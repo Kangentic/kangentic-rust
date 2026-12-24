@@ -5,19 +5,6 @@ use serde_json::{Value, json};
 use crate::each_case;
 
 #[test]
-fn compares_texts_as_electron_does() {
-    each_case("locale-compare", |case| {
-        let left: String = case.argument(0);
-        let rights: Vec<String> = case.argument(1);
-        let signs: Vec<i8> = rights
-            .iter()
-            .map(|right| js::locale_compare(&left, right) as i8)
-            .collect();
-        case.assert_returns(&signs);
-    });
-}
-
-#[test]
 fn writes_numbers_with_fixed_digits() {
     each_case("to-fixed", |case| {
         let value = case.argument::<kangentic_shared_types::Number>(0).get();

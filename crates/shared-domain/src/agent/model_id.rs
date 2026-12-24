@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_i18n::compare_text;
 use kangentic_shared_types::{ModelAliasOption, Number};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -242,7 +243,7 @@ pub fn group_model_ids<Id: AsRef<str>>(ids: &[Id]) -> Vec<ModelDisplayGroup> {
     }
 
     let mut groups: Vec<ModelDisplayGroup> = groups.into_iter().map(|(_, group)| group).collect();
-    groups.sort_by(|first, second| js::locale_compare(&first.primary_id, &second.primary_id));
+    groups.sort_by(|first, second| compare_text(&first.primary_id, &second.primary_id));
     groups
 }
 
@@ -263,7 +264,7 @@ fn group_of(members: &[ParsedModelId]) -> Option<ModelDisplayGroup> {
         second
             .dated_snapshot
             .cmp(&first.dated_snapshot)
-            .then_with(|| js::locale_compare(&first.id, &second.id))
+            .then_with(|| compare_text(&first.id, &second.id))
     });
     let primary = undated(false)
         .or_else(|| {
@@ -324,9 +325,9 @@ pub struct ModelPickerRows {
 fn compare_version_rows(first: &ModelVersionRow, second: &ModelVersionRow) -> Ordering {
     let first_family = family_of(first.sort_id());
     let second_family = family_of(second.sort_id());
-    js::locale_compare(&first_family.family, &second_family.family)
+    compare_text(&first_family.family, &second_family.family)
         .then_with(|| compare_model_version(&second_family.version, &first_family.version))
-        .then_with(|| js::locale_compare(first.sort_id(), second.sort_id()))
+        .then_with(|| compare_text(first.sort_id(), second.sort_id()))
 }
 
 fn family_of(id: &str) -> ParsedModelFamily {

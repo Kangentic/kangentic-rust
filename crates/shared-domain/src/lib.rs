@@ -6,7 +6,8 @@
 //! - **A text the user reads** comes back as a `kangentic_i18n` message, or the function takes the
 //!   language. The original hands a translator in, and English is its default.
 //! - **[`js`]** holds what JavaScript does and Rust does not: `trim()`, lengths in UTF-16,
-//!   `JSON.stringify`, `localeCompare`. Use it in other crates too.
+//!   `JSON.stringify`, `toFixed`. Use it in other crates too.
+//!   `localeCompare` is `kangentic_i18n::compare_text`.
 //! - **No files, threads, processes or clock.** The screens use this crate, so it has to build for
 //!   `wasm32-unknown-unknown`. A function that needs the time takes it.
 

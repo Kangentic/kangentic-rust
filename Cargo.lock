@@ -1243,10 +1243,10 @@ dependencies = [
 name = "kangentic-shared-domain"
 version = "0.74.0"
 dependencies = [
- "icu_collator",
  "indexmap",
  "jiff",
  "kangentic-i18n",
+ "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
  "kangentic-shared-types",
  "proptest",

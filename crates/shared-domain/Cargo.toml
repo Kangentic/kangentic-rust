@@ -85,8 +85,6 @@ sources = [
     "src/shared/workflows/workflow-waiting.ts",
 ]
 open = [
-    { name = "MAX_RELAY_ADDRESS_LENGTH", from = "packages/protocol/src/pairing/relay-address.ts" },
-    { name = "isSecureRelayAddress", from = "packages/protocol/src/pairing/relay-address.ts" },
     { name = "parseArtifactUrl", from = "src/shared/artifacts/artifact-platforms.ts" },
     { name = "isMoveByAPerson", from = "src/shared/board/task-move-origin.ts" },
     { name = "effectiveCombo", from = "src/shared/keybindings/keybindings.ts" },
@@ -97,10 +95,10 @@ open = [
 workspace = true
 
 [dependencies]
-icu_collator = "2.4"
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true

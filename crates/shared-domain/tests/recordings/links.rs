@@ -1,5 +1,6 @@
 //! Issue links, the relay and dictation.
 
+use kangentic_mobile_protocol::pairing::relay_address::{MAX_RELAY_ADDRESS_LENGTH, is_secure_relay_address};
 use kangentic_shared_domain::dictation::*;
 use kangentic_shared_domain::issue_links::*;
 use kangentic_shared_domain::js;
@@ -76,38 +77,23 @@ fn tells_the_same_issue() {
     });
 }
 
-/// Stands in for `isSecureRelayAddress`. A recording holds it to the original's answers.
-fn is_secure(address: &str) -> bool {
-    let host = address
-        .strip_prefix("ws://")
-        .and_then(|rest| rest.split(['/', '?', '#']).next())
-        .map(|authority| {
-            authority
-                .rsplit_once(':')
-                .filter(|(_, port)| js::is_digits(port))
-                .map_or(authority, |(host, _)| host)
-        });
-    address.starts_with("wss://") || matches!(host, Some("localhost" | "127.0.0.1" | "[::1]"))
-}
-
-const RULES: RelayAddressRules = RelayAddressRules {
-    max_length: 512,
-    is_secure,
-};
-
 #[test]
 fn checks_a_relays_address() {
     assert_constant(
         "relay-constants",
-        &(KANGENTIC_HOSTED_RELAY_URL, LOCAL_DEV_RELAY_URL, RULES.max_length),
+        &(
+            KANGENTIC_HOSTED_RELAY_URL,
+            LOCAL_DEV_RELAY_URL,
+            MAX_RELAY_ADDRESS_LENGTH,
+        ),
     );
     each_case("validate-relay-url", |case| {
         let raw: String = case.argument(0);
-        let validation = match validate_relay_url(&raw, RULES) {
+        let validation = match validate_relay_url(&raw) {
             Ok(normalized) => Value::String(normalized),
             Err(reason) => json!({ "reason": reason.english() }),
         };
-        case.assert_returns(&(validation, is_secure(&raw)));
+        case.assert_returns(&(validation, is_secure_relay_address(&raw)));
     });
     each_case("relay-health-url", |case| {
         let url = relay_health_url(&case.argument::<String>(0));
@@ -123,7 +109,7 @@ fn chooses_a_relay() {
         case.assert_returns(&(
             infer_relay_mode(bridge),
             resolve_relay_mode(bridge, false),
-            resolve_relay_url(bridge, false, RULES),
+            resolve_relay_url(bridge, false),
         ));
     });
 }
@@ -135,7 +121,7 @@ fn only_a_development_build_has_the_local_relay() {
         relay_mode: Some(OrUnknown::Known(AppConfigMobileBridgeRelayMode::Local)),
         ..Default::default()
     };
-    let relay = |is_dev_build| resolve_relay_url(Some(&bridge), is_dev_build, RULES);
+    let relay = |is_dev_build| resolve_relay_url(Some(&bridge), is_dev_build);
     assert_eq!(relay(true), LOCAL_DEV_RELAY_URL);
     assert_eq!(relay(false), KANGENTIC_HOSTED_RELAY_URL);
 }

@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
+use kangentic_i18n::compare_text;
 use kangentic_shared_types::{
     Announcement, AnnouncementArchiveEntry, AnnouncementLink, AnnouncementPlatform, AnnouncementSection,
     Number, OrUnknown, StringEnum,
@@ -154,7 +155,7 @@ pub fn select_active_announcements(
             .partial_cmp(&priority(first))
             .unwrap_or(Ordering::Equal)
             .then_with(|| published(second).cmp(&published(first)))
-            .then_with(|| js::locale_compare(&first.id, &second.id))
+            .then_with(|| compare_text(&first.id, &second.id))
     });
     active
 }

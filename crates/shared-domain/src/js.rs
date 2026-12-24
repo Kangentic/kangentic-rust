@@ -3,7 +3,6 @@
 use std::cmp::Ordering;
 use std::sync::LazyLock;
 
-use icu_collator::{Collator, CollatorBorrowed, options::CollatorOptions};
 use jiff::Timestamp;
 use kangentic_shared_types::Number;
 use regex::Regex;
@@ -230,23 +229,6 @@ pub fn parse_date(text: &str) -> Option<i64> {
 #[must_use]
 pub fn to_iso_string(time: Timestamp) -> String {
     format!("{time:.3}")
-}
-
-static ENGLISH_ORDER: LazyLock<CollatorBorrowed<'static>> = LazyLock::new(|| {
-    #[expect(
-        clippy::expect_used,
-        reason = "the order of the root language is compiled in, and a test compares with it"
-    )]
-    Collator::try_new(Default::default(), CollatorOptions::default()).expect("the root order is compiled in")
-});
-
-/// `left.localeCompare(right)`, in English.
-///
-/// The original names no language, so it takes the one the app runs in, which is always `en-US`: the
-/// packaged app ships no other.
-#[must_use]
-pub fn locale_compare(left: &str, right: &str) -> Ordering {
-    ENGLISH_ORDER.compare(left, right)
 }
 
 /// `JSON.stringify(value)`: keys that look like whole numbers first, and numbers as JavaScript writes them.
