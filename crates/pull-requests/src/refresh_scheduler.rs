@@ -36,6 +36,18 @@ struct State {
     generation: u64,
 }
 
+impl State {
+    /// Stops what runs, and makes this the open project. Answers the count that work for it goes by.
+    fn restart(&mut self, active_project_id: Option<String>) -> u64 {
+        self.generation += 1;
+        if let Some(timer) = self.timer.take() {
+            timer.task.abort();
+        }
+        self.active_project_id = active_project_id;
+        self.generation
+    }
+}
+
 /// A round that waits for its time. One that began is never stopped.
 struct Timer {
     number: u64,
@@ -60,12 +72,8 @@ impl PrRefreshScheduler {
     /// `startForProject(context, project)`: looks at every pull request of the project now, and goes on with
     /// the queue when its settings ask for that.
     pub fn start_for_project(&self, project: &Project) {
-        self.stop(None);
-        let generation = {
-            let mut state = self.state();
-            state.active_project_id = Some(project.id.clone());
-            state.generation
-        };
+        let generation = self.state().restart(Some(project.id.clone()));
+        self.forget_looks();
         let settings = self.links.parts().settings.effective(Some(&project.path));
         let is_queue_enabled = settings.git.pr_auto_refresh;
         let (scheduler, project) = (self.clone(), project.clone());
@@ -88,12 +96,12 @@ impl PrRefreshScheduler {
             if project_id.is_some() && project_id != state.active_project_id.as_deref() {
                 return;
             }
-            state.generation += 1;
-            if let Some(timer) = state.timer.take() {
-                timer.task.abort();
-            }
-            state.active_project_id = None;
+            state.restart(None);
         }
+        self.forget_looks();
+    }
+
+    fn forget_looks(&self) {
         self.links.clear_pr_check_stamps();
         self.links.cancel_pending_verdict_repolls();
     }

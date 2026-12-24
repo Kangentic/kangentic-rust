@@ -87,6 +87,32 @@ async fn goes_on_with_the_queue_after_a_defect() {
     }
 }
 
+#[tokio::test]
+async fn sweeps_on_after_a_defect() {
+    let task = |id: &str, number: u32| {
+        let url = format!("https://git.test/team/app/pull/{number}");
+        json!({ "id": id, "pr_number": number, "pr_url": url, "pr_state": "open" })
+    };
+    let board = json!({
+        "tasks": [task("one", 1), task("two", 2)],
+        "git": { "prAutoRefresh": true },
+        "answers": [["number 1", { "fails": "panics", "text": "a defect" }], ["number 2", { "number": 2, "state": "merged" }]],
+    });
+    let told = play_board(
+        board,
+        json!([["start", "p"], ["wait", PR_REFRESH_INTERVAL_MS * 2]]),
+    )
+    .await;
+    assert_eq!(
+        told[0]["changes"],
+        json!({ "two": { "pr_state": "merged" } }),
+        "{}",
+        told[0]
+    );
+    // The queue starts after it.
+    assert!(told[1]["asked"].to_string().contains("number 1"), "{}", told[1]);
+}
+
 #[test]
 fn picks_the_one_checked_longest_ago() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "next-due-pr") {

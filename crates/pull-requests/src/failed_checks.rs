@@ -119,9 +119,9 @@ impl PrLinks {
     ) -> Result<FailedChecksMessage, GitActionError> {
         let project = self.project_of(project_id)?;
         let (project_id, project_path) = project.ok_or_else(|| refused("No project is open"))?;
-        let task = self.on_board(&project_id, |connection| {
+        let task = self.open_board(&project_id, |connection| {
             TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)
-        })?;
+        })??;
         let task = task.ok_or_else(|| refused("Task not found"))?;
         let no_pull_request = || refused("This task has no pull request");
         let pr_number = task.pr_number.ok_or_else(no_pull_request)?;
@@ -191,9 +191,9 @@ impl PrLinks {
         let Some((project_id, project_path)) = self.project_of(project_id)? else {
             return Ok(None);
         };
-        let task = self.on_board(&project_id, |connection| {
+        let task = self.open_board(&project_id, |connection| {
             TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)
-        })?;
+        })??;
         let Some(task) = task else { return Ok(None) };
         let Some(pr_number) = task.pr_number else {
             return Ok(None);

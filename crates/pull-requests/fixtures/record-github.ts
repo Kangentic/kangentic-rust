@@ -74,6 +74,8 @@ const CHECKS = [
   { ...run('COMPLETED', 'SUCCESS', 'build'), detailsUrl: JOB.replace('22', '23'), workflowName: 'CI', startedAt: '2026-06-01T01:00:00Z' },
   { ...run('IN_PROGRESS', null, 'build'), detailsUrl: 'https://ci.example.com:8443/1', workflowName: 'CI', startedAt: '2026-06-01T00:00:00Z' },
   { ...run('COMPLETED', 'SKIPPED', 'docs'), detailsUrl: 'not a url', workflowName: '' }, { ...run('COMPLETED', 'STALE', 'docs'), startedAt: '' },
+  // The newer one comes first.
+  { ...run('COMPLETED', 'SUCCESS', 'again'), workflowName: 'CI', startedAt: '2026-06-01T02:00:00Z' }, { ...run('COMPLETED', 'FAILURE', 'again'), workflowName: 'CI', startedAt: '2026-06-01T01:00:00Z' },
   run('COMPLETED', null, 'odd'), run('COMPLETED', 'SOMETHING_NEW', 'new'), run('QUEUED', null, 'later'), { __typename: 'Newer' },
   { ...context('SUCCESS', 'deploy'), targetUrl: 'https://deploy.example.com/1', startedAt: '2026-06-01T00:00:00Z' }, { ...context('FAILURE', 'deploy'), startedAt: '2026-06-01T00:00:00Z' },
   context('ERROR', 'lint'), context('EXPECTED', 'wait'), context('PENDING', 'wait 2'),
@@ -94,6 +96,8 @@ export default {
       [at(view({ mergeStateStatus: undefined, mergeable: undefined })), [['readiness', 7]]], [at(view({ mergeStateStatus: undefined, mergeable: 'CONFLICTING' })), [['readiness', 7]]],
       [at(blocked()), [['readiness', 7], ['readiness', 7, { bypassCountsAsReady: false }]]], [at(blocked({ isDraft: true })), [['readiness', 7, BYPASS]]], [at(blocked({ state: 'MERGED' })), [['readiness', 7, BYPASS]]],
       [at(blocked(), REQUIRED, ['viewerCanMergeAsAdmin', GONE]), [['readiness', 7, BYPASS]]],
+      // What passes for a rule the viewer may bypass.
+      ...[context('SUCCESS'), context('PENDING'), ...['NEUTRAL', 'SKIPPED', 'STALE'].map((conclusion) => run('COMPLETED', conclusion, 'ci/legacy'))].map((check) => [at(blocked({ statusCheckRollup: [GREEN, check] }), ['viewerCanMergeAsAdmin', classicRule(true, ['ci/legacy'])], ['ref(qualifiedName', required('ci/legacy')]), [['readiness', 7, BYPASS]]]),
       ...[['CI'], ['CI', 'other'], ['ci/legacy']].map((names) => [at(view({ mergeStateStatus: 'BLOCKED', statusCheckRollup: [GREEN, context('SUCCESS')] }), ['ref(qualifiedName', required(...names)]), [['readiness', 7]]]),
     ] as Array<[Outside, Step[]]>,
   },

@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
+use kangentic_agent_common::Platform as System;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::SystemFiles as SystemDisk;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
@@ -40,9 +41,10 @@ use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_port_fixtures::load;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
+use kangentic_shared_domain::sessions::is_shell_pane_session;
 use kangentic_shared_types::{
     ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project, Session,
-    Task,
+    SessionStatus, Task,
 };
 use parking_lot::ReentrantMutex;
 use rusqlite::types::{Value as Cell, ValueRef};
@@ -63,7 +65,8 @@ use crate::git_actions::action_target::{GitActionError, GitActionSessions, GitAc
 use crate::git_actions::actions::GitActionsReporter;
 use crate::git_actions::draft_text::DraftWriter;
 use crate::linking::{
-    LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, TaskLock, TaskLocks,
+    LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, ProjectContext, TaskLock,
+    TaskLocks,
 };
 use crate::refresh_scheduler::PrRefreshScheduler;
 use crate::registry::{PullRequestRegistry, WorktreePullRequests};
@@ -325,10 +328,13 @@ impl BoardWorld {
         self.asked.lock().unwrap().push(line.into());
     }
 
-    fn reply_to(&self, line: String) -> Option<Value> {
+    fn reply_to(&self, folder: Option<&str>, line: &str) -> Option<Value> {
         let is_on_checkout = self.is_on_checkout.load(Ordering::Relaxed);
         if !is_on_checkout || !WORK_STATE.iter().any(|read| line.starts_with(read)) {
-            self.note(line.clone());
+            self.note(match folder {
+                Some(folder) => format!("{}> {line}", folder.replace('\\', "/")),
+                None => line.to_owned(),
+            });
         }
         let mut answers = self.answers.lock().unwrap();
         let (_, left) = answers
@@ -342,7 +348,7 @@ impl BoardWorld {
     }
 
     /// What git does. While it runs, a session may start or the board may change.
-    fn git_answer(&self, line: &str) -> Answer {
+    fn git_answer(&self, folder: Option<&str>, line: &str) -> Answer {
         if line.split(' ').any(|argument| argument == "remote") {
             let Some(remotes) = &self.remotes else {
                 return Answer::failed(128, "no");
@@ -357,7 +363,7 @@ impl BoardWorld {
             Some((command, file)) => format!("{command} -F <{}>", fs::read_to_string(file).unwrap()),
             None => line.to_owned(),
         };
-        let reply = match self.reply_to(line) {
+        let reply = match self.reply_to(folder, &line) {
             Some(Value::String(printed)) => return Answer::printed(&printed),
             Some(reply) => reply,
             None => return Answer::failed(1, "no"),
@@ -382,7 +388,7 @@ impl BoardWorld {
 
     /// What the platform answers, or how it fails.
     pub async fn answer(&self, line: String) -> Result<Value, PrError> {
-        let reply = self.reply_to(line).unwrap_or_else(|| json!({}));
+        let reply = self.reply_to(None, &line).unwrap_or_else(|| json!({}));
         if let Some(after) = reply["after"].as_u64() {
             tokio::time::sleep(Duration::from_millis(after)).await;
         }
@@ -743,6 +749,18 @@ impl GitActionSessions for BoardWorld {
         let session = live.find(|session| session["taskId"] == task_id)?;
         Some(session["id"].as_str().unwrap().to_owned())
     }
+
+    fn has_live_session_in(&self, directory: &str) -> bool {
+        let is_occupant = |session: Session| {
+            let is_of_workflow = session.workflow_id.as_ref().and_then(Option::as_deref);
+            matches!(session.status, SessionStatus::Running | SessionStatus::Queued)
+                && is_of_workflow.is_none_or(str::is_empty)
+                && !is_shell_pane_session(&session)
+                && !session.cwd.is_empty()
+                && System::current().relative(&session.cwd, directory).is_empty()
+        };
+        self.list().into_iter().any(is_occupant)
+    }
 }
 
 /// The parts of the worktrees that no git action reaches.
@@ -927,12 +945,43 @@ struct Player {
     drafts: Rc<DraftWriter>,
 }
 
+impl BoardWorld {
+    /// `resolveProjectContext`
+    fn project_context(&self, project_id: Option<&str>) -> Result<ProjectContext, ArtifactError> {
+        let current = Projects::current(self);
+        let project_id = project_id.map(str::to_owned).or_else(|| current.clone());
+        let Some(project_id) = project_id.filter(|project_id| !project_id.is_empty()) else {
+            return Ok(ProjectContext::default());
+        };
+        let project_path = if current.as_ref() == Some(&project_id) {
+            Some(self.root.clone())
+        } else {
+            Projects::get(self, &project_id)?.map(|project| project.path)
+        };
+        Ok(ProjectContext {
+            project_id: Some(project_id),
+            project_path,
+        })
+    }
+
+    /// `resolveProjectDefaultBaseBranch`
+    fn default_base_branch(&self) -> String {
+        let candidates = [
+            self.board_base.clone().unwrap_or_default(),
+            self.settings.git.default_base_branch.clone(),
+        ];
+        let base = candidates.into_iter().find(|base| !base.is_empty());
+        base.unwrap_or_else(|| "main".to_owned())
+    }
+}
+
 /// The links of a board, with this git.
 pub(crate) fn links_of(world: &Arc<BoardWorld>, git: Git) -> PrLinks {
     let reports = Arc::new(PrReporter::new(world.clone()));
     let platform: Arc<dyn PrConnector> = Arc::new(Platform(Arc::clone(world)));
     let registry = PullRequestRegistry::of(vec![platform], world.clone(), Arc::clone(&reports));
     let board_base = world.board_base.clone();
+    let context_of = Arc::clone(world);
     let usage = UsageAnalytics::new(
         world.clone(),
         world.clone(),
@@ -946,6 +995,7 @@ pub(crate) fn links_of(world: &Arc<BoardWorld>, git: Git) -> PrLinks {
         clock: world.clone(),
         databases: world.clone(),
         projects: world.clone(),
+        project_context: Arc::new(move |project_id| context_of.project_context(project_id)),
         settings: world.clone(),
         board_default_base_branch: Arc::new(move |_path| board_base.clone()),
         sessions: world.clone(),
@@ -983,9 +1033,11 @@ pub(crate) fn actions_of(world: &Arc<BoardWorld>, git: Git) -> GitActions {
         copy_client: Arc::new(copy_client),
         worktree_folders_of: |_tasks| panic!("nothing here names a folder"),
     });
+    let base_of = Arc::clone(world);
     GitActions::new(GitActionsParts {
         links,
         sessions: world.clone(),
+        default_base_branch: Arc::new(move |_path| base_of.default_base_branch()),
         worktrees,
         temp_directory: world.temp_directory(),
         reports: Arc::new(GitActionsReporter::new(world.clone())),
@@ -996,7 +1048,7 @@ pub(crate) fn actions_of(world: &Arc<BoardWorld>, git: Git) -> GitActions {
 impl Player {
     fn new(world: Arc<BoardWorld>) -> Self {
         let script = Arc::clone(&world);
-        let git = ScriptedGit::local(move |line| script.git_answer(line)).git;
+        let git = ScriptedGit::local_in(move |folder, line| script.git_answer(folder, line)).git;
         let actions = actions_of(&world, git);
         let links = actions.parts().links.clone();
         Self {

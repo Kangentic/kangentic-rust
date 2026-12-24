@@ -100,6 +100,8 @@ export default {
         [one(flavor, flavor.refusal(404)), [['number', 7], ['url', flavor.link]]], [pulled(flavor), [['url', `${flavor.link}/diff`], ['url', 'https://github.com/a/b/pull/7'], ['url', 'https://other.example.com/projects/A/repos/b/pull-requests/7']]],
         ...[null, [], ['https://github.com/a/b'], ['https://github.com/a/b', flavor.remote]].map((remotes) => [{ ...pulled(flavor), remotes }, [['number', 7], ['branch', 'work'], ['commit', SHA], ['checks', 7], ['log', 'pipeline-1', 100], ['create', INPUT], ['blocked']]]),
         [at(flavor, [flavor.list, page(flavor.pull(3), flavor.pull(7, flavor === CLOUD ? { updated_on: '2026-06-03T00:00:00+00:00' } : { updatedDate: 1_790_000_000_000 }), flavor.pull(5, { state: 'MERGED' }))]), [['branch', 'work', 'main'], ['branch', 'é/"x" \\y&z'], ['branch', 'work', 'release', { lookupCaller: 'refresh_poll' }]]],
+        // One without a number and an address does not matter while another is better.
+        [at(flavor, [flavor.list, page(flavor.pull(3, { state: 'MERGED', id: undefined, links: undefined }), flavor.pull())]), [['branch', 'work']]],
         [at(flavor, [flavor.list, page()]), [['branch', 'work']]], [at(flavor, [flavor.list, page(flavor.pull(5, { state: 'MERGED' }))]), [['branch', 'work']]],
         ...['{}', 'null', '<html>', page(null), flavor.refusal(404)].map((answer) => [at(flavor, [flavor.list, answer]), [['branch', 'work', null, { lookupCaller: 'person' }]]]),
       ]),
@@ -120,6 +122,7 @@ export default {
     platform: 'linux',
     inputs: both((flavor) => ([
       [[flavor.commit, page(flavor.pull())], ['commit', SHA]], [[flavor.commit, page()], ['commit', SHA]], [[flavor.commit, page(flavor.pull(3), flavor.pull(5, { state: 'MERGED' }))], ['commit', SHA, 'work'], ['commit', SHA, 'other']],
+      [[flavor.commit, page(flavor.pull(3, { source: cloudEnd('other'), fromRef: serverEnd('other'), id: undefined, links: undefined }), flavor.pull())], ['commit', SHA, 'work']],
       ...[SHA, SHA.slice(0, 12).toUpperCase(), SHA.slice(0, 6), 'b'.repeat(40)].map((merged) => [[flavor.commit, page(flavor.pull(7, { state: 'MERGED', merge_commit: { hash: merged }, properties: { mergeCommit: { id: merged } } }))], ['commit', SHA, 'work'], ['commit', SHA], ['commit', 'c'.repeat(40)]]),
       [[flavor.commit, page(flavor.pull(7, { state: 'MERGED', destination: null, toRef: null }))], ['commit', 'c'.repeat(40)]],
       ...['{}', 'null', page(null), flavor.refusal(404), flavor.refusal(500), flavor.refusal(401), { status: 202, body: '{}' }].map((answer) => [[flavor.commit, answer], ['commit', SHA, null, { lookupCaller: 'link_pass' }]]),
@@ -151,7 +154,7 @@ export default {
         [pulled(flavor), [['together', ['number', 7], ['number', 7], ['number', 7], ['number', 7]], ['number', 7], ['wait', 299_999], ['number', 7], ['wait', 1], ['number', 7]]],
         [{ ...at(flavor), answers: [[flavor.repository, flavor.refusal(404), '{}'], [flavor.one, json(flavor.pull())], ...flavor.ready] }, [['together', ['number', 7], ['number', 7]], ['number', 7]]],
       ]),
-      ...['https://git.example.com:7990/code/scm/team/web.git', 'ssh://git@git.example.com:7999/team/web.git', 'git@git.example.com:team/web.git', 'https://git.example.com/scm/~dev/web.git', 'https://bitbucket.example.com/scm/a/b.git'].flatMap((remote) =>
+      ...['https://git.example.com:7990/code/scm/team/web.git', 'ssh://git@git.example.com:7999/team/web.git', 'git@git.example.com:team/web.git', 'https://git.example.com/scm/~dev/web.git', 'https://bitbucket.example.com/scm/a/b.git', 'https://git.example.com:99999/code/scm/team/web.git'].flatMap((remote) =>
         [[SERVER], ['https://git.example.com'], ['https://git.example.com', SERVER], ['https://bitbucket.org']].map((sites) => [elsewhere(remote, ...sites), [['number', 7], ['blocked']]])),
       [elsewhere(DATA_CENTER.remote, SERVER), [SERVER_LINK, 'https://git.example.com/projects/A/repos/b/pull-requests/7', 'https://other.example.com/projects/A/repos/b/pull-requests/7', CLOUD_LINK, 'nothing', ''].map((url) => ['sign-in missing', url])],
       ...[json({ access_token: 'renewed', refresh_token: 'next', expires_in: 7200, scopes: 'pullrequest:write' }), cloudError(400, 'invalid_grant'), cloudError(401), cloudError(500), { offline: 'ENOTFOUND' }, '{}'].map((token) => [{ ...at(CLOUD, ['access_token', token], [CLOUD.one, json(cloudPull())]), signIns: [oauth()] }, [['number', 7], ['blocked'], ['number', 7]]]),

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_git_core::{Git, GitError};
 use kangentic_git_worktrees::Worktrees;
@@ -78,7 +78,13 @@ pub trait GitActionSessions: SessionTurns + Send + Sync {
 
     /// `findLiveSessionByTaskId(taskId)`: the id of the task's running or waiting session.
     fn live_session_of_task(&self, task_id: &str) -> Option<String>;
+
+    /// `findLiveSessionInDirectory(context, directory)`: whether an agent runs or waits in this folder.
+    fn has_live_session_in(&self, directory: &str) -> bool;
 }
+
+/// `resolveProjectDefaultBaseBranch(context, projectPath)`
+pub type ProjectDefaultBaseBranch = Arc<dyn Fn(&str) -> String + Send + Sync>;
 
 /// `ResolvedGitTarget`
 #[derive(Debug, Clone)]
@@ -105,6 +111,8 @@ pub struct GitActionsParts {
     pub links: PrLinks,
     /// The sessions.
     pub sessions: Arc<dyn GitActionSessions>,
+    /// The branch the work of a project starts from.
+    pub default_base_branch: ProjectDefaultBaseBranch,
     /// Reads what a checkout has to commit and push, and lets one git at a time change a repository.
     pub worktrees: Worktrees,
     /// `os.tmpdir()`, for the message of a commit.
@@ -177,17 +185,6 @@ impl GitActions {
         self.git().parts().platform.resolve(&[directory])
     }
 
-    /// `resolveProjectDefaultBaseBranch(context, projectPath)`
-    fn default_base_branch(&self, project_path: &str) -> String {
-        let parts = self.parts().links.parts();
-        let of_board = (parts.board_default_base_branch)(project_path);
-        let base = of_board.filter(|base| !base.is_empty()).unwrap_or_else(|| {
-            let settings = parts.settings.effective(Some(project_path));
-            settings.git.default_base_branch
-        });
-        if base.is_empty() { "main".to_owned() } else { base }
-    }
-
     /// `resolveGitTarget(context, target, projectId)`
     ///
     /// # Errors
@@ -200,7 +197,7 @@ impl GitActions {
         let links = &self.parts().links;
         let project = links.project_of(project_id)?;
         let (project_id, project_path) = project.ok_or_else(|| refused("No project is open"))?;
-        let default_base = self.default_base_branch(&project_path);
+        let default_base = (self.parts().default_base_branch)(&project_path);
 
         let task_id = match &target {
             GitActionTarget::Terminal { slot } => {
@@ -218,7 +215,7 @@ impl GitActions {
             }
             GitActionTarget::Task { task_id } => task_id,
         };
-        let (task, role) = links.on_board(&project_id, |connection| {
+        let (task, role) = links.open_board(&project_id, |connection| {
             let task = TaskRepository::new(connection, &SystemStamps).get_by_id(task_id)?;
             let lane = match &task {
                 Some(task) => {
@@ -226,8 +223,8 @@ impl GitActions {
                 }
                 None => None,
             };
-            Ok::<_, RepositoryError>((task, lane.and_then(|lane| lane.role)))
-        })?;
+            Ok((task, lane.and_then(|lane| lane.role)))
+        })??;
         let task = task.ok_or_else(|| refused("Task not found"))?;
         let is_in = |wanted: SwimlaneRole| role.as_ref().is_some_and(|role| *role == wanted);
         if task.archived_at.is_some() || is_in(SwimlaneRole::Done) {

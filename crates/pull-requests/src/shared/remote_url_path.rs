@@ -21,6 +21,17 @@ pub struct RemoteUrlParts {
     pub git_suffix: bool,
 }
 
+/// `stripGitSuffix`
+pub(crate) fn without_git_suffix(path: &str) -> &str {
+    path.len()
+        .checked_sub(4)
+        .filter(|start| {
+            path.get(*start..)
+                .is_some_and(|end| end.eq_ignore_ascii_case(".git"))
+        })
+        .map_or(path, |end| &path[..end])
+}
+
 /// `splitRemoteUrl(url)`
 #[must_use]
 pub fn split_remote_url(url: &str) -> Option<RemoteUrlParts> {
@@ -29,16 +40,8 @@ pub fn split_remote_url(url: &str) -> Option<RemoteUrlParts> {
         .captures(trimmed)
         .or_else(|| SCP_FORM.captures(trimmed))?;
     let (prefix, path) = (found.get(1)?.as_str(), found.get(2)?.as_str());
-    let without_suffix = path
-        .len()
-        .checked_sub(4)
-        .filter(|start| {
-            path.get(*start..)
-                .is_some_and(|end| end.eq_ignore_ascii_case(".git"))
-        })
-        .map(|end| &path[..end]);
+    let without_suffix = without_git_suffix(path);
     let segments: Vec<String> = without_suffix
-        .unwrap_or(path)
         .split('/')
         .filter(|segment| !segment.is_empty())
         .map(str::to_owned)
@@ -46,7 +49,7 @@ pub fn split_remote_url(url: &str) -> Option<RemoteUrlParts> {
     (!segments.is_empty()).then(|| RemoteUrlParts {
         prefix: prefix.to_owned(),
         segments,
-        git_suffix: without_suffix.is_some(),
+        git_suffix: without_suffix.len() < path.len(),
     })
 }
 

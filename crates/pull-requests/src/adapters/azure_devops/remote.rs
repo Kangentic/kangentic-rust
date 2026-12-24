@@ -6,7 +6,8 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 
-use crate::adapters::{number_of, without_git_suffix};
+use crate::adapters::number_of;
+use crate::shared::remote_url_path::without_git_suffix;
 
 static REMOTES: LazyLock<[JsRegex; 4]> = LazyLock::new(|| {
     [

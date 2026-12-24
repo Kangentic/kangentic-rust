@@ -9,7 +9,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 
 use crate::adapters::gitlab::remote::AddressParts;
-use crate::adapters::{number_of, without_git_suffix};
+use crate::adapters::number_of;
+use crate::shared::remote_url_path::without_git_suffix;
 
 const CLOUD_HOST: &str = "bitbucket.org";
 

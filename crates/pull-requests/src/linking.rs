@@ -61,6 +61,19 @@ pub type TaskLock = Box<dyn Send + Sync>;
 /// `boardConfigManager.getDefaultBaseBranchForPath(projectPath)`
 pub type BoardDefaultBaseBranch = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
+/// The project a call is about.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProjectContext {
+    /// Its id. `None` when no project is open.
+    pub project_id: Option<String>,
+    /// Its folder. `None` when nobody knows the project.
+    pub project_path: Option<String>,
+}
+
+/// `resolveProjectContext(context, projectId)`: this project, or the open one with none given.
+pub type ResolveProjectContext =
+    Arc<dyn Fn(Option<&str>) -> Result<ProjectContext, ArtifactError> + Send + Sync>;
+
 /// Told of a task whose link changed.
 pub type OnLinked = Arc<dyn Fn(&Task) + Send + Sync>;
 
@@ -78,6 +91,8 @@ pub struct PrLinksParts {
     pub databases: Arc<dyn ProjectDatabases>,
     /// The projects, and which one is open.
     pub projects: Arc<dyn Projects>,
+    /// The project a call is about.
+    pub project_context: ResolveProjectContext,
     /// The settings.
     pub settings: Arc<dyn Settings>,
     /// The base branch in a project's board file.
@@ -282,20 +297,17 @@ impl PrLinks {
         self.state().last_checked_at.clear();
     }
 
-    /// `resolveProjectContext(context, projectId)`: the id and the folder of this project, or of the open one.
+    /// The id and the folder of this project, or of the open one, when both are there.
     pub(crate) fn project_of(
         &self,
         project_id: Option<&str>,
     ) -> Result<Option<(String, String)>, ArtifactError> {
-        let projects = &self.parts().projects;
-        let project_id = project_id.map(str::to_owned).or_else(|| projects.current());
-        let Some(project_id) = project_id.filter(|project_id| !project_id.is_empty()) else {
-            return Ok(None);
-        };
-        let path = self.project_path(&project_id)?;
-        Ok(path
-            .filter(|path: &String| !path.is_empty())
-            .map(|path| (project_id, path)))
+        let ProjectContext {
+            project_id,
+            project_path,
+        } = (self.parts().project_context)(project_id)?;
+        let is_there = |text: &String| !text.is_empty();
+        Ok(project_id.filter(is_there).zip(project_path.filter(is_there)))
     }
 
     /// Does `work` on the board of a project that is there.

@@ -1,7 +1,9 @@
 //! `pr-refresh.ts`: which tasks' pull requests can still change, and which one to look at next.
 
 use std::collections::HashMap;
+use std::panic::AssertUnwindSafe;
 
+use futures_util::FutureExt as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_shared_types::{OrUnknown, PRState, SwimlaneRole, Task};
@@ -77,7 +79,8 @@ impl PrLinks {
     pub async fn refresh_project_prs(&self, project_id: &str) {
         for task in self.list_refresh_eligible_tasks(project_id) {
             let options = LinkPrOptions::for_task(Some(project_id), &task.id, PrLookupCaller::RefreshPoll);
-            drop(self.link_pr(options).await);
+            // A defect is one that fails too.
+            drop(AssertUnwindSafe(self.link_pr(options)).catch_unwind().await);
         }
     }
 }

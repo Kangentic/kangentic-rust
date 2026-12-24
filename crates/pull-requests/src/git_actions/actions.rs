@@ -8,7 +8,7 @@ use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
+use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::GitError;
@@ -17,10 +17,10 @@ use kangentic_git_worktrees::git_queue::GitLockOptions;
 use kangentic_git_worktrees::work_state::GitWorkDetail;
 use kangentic_shared_domain::git::{create_pull_request_blocked_text, task_pr_head};
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::sessions::{find_live_command_terminal_session, is_shell_pane_session};
+use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::{
     GitActionResult, GitActionResultDonePullRequest, GitActionStep, GitActionTarget, GitCommitInput,
-    GitCreatePullRequestInput, Number, PRState, SessionStatus, SwimlaneRole, TaskUpdateInput,
+    GitCreatePullRequestInput, Number, PRState, SwimlaneRole, TaskUpdateInput,
 };
 
 use super::action_target::{GitActionError, GitActions, ResolvedGitTarget, refused};
@@ -108,14 +108,6 @@ impl GitActions {
         }));
     }
 
-    fn update_task(&self, project_id: &str, patch: &TaskUpdateInput) -> Result<(), ArtifactError> {
-        self.parts().links.on_board(project_id, |connection| {
-            TaskRepository::new(connection, &SystemStamps)
-                .update(patch.clone())
-                .map(drop)
-        })
-    }
-
     /// Changes the head of a task's pull request that this checkout has.
     async fn record_fork_push(
         &self,
@@ -125,7 +117,7 @@ impl GitActions {
         let head = self.git().read_worktree_head(&resolved.directory).await.sha;
         let links = &self.parts().links;
         let held = links.parts().locks.lock(task_id).await;
-        links.on_board(&resolved.project_id, |connection| {
+        links.open_board(&resolved.project_id, |connection| {
             let tasks = TaskRepository::new(connection, &SystemStamps);
             let fresh = tasks.get_by_id(task_id)?;
             let (Some(fresh), Some(head)) = (fresh, filled(head.as_deref())) else {
@@ -139,7 +131,7 @@ impl GitActions {
                 ..unchanged(task_id)
             };
             tasks.update(patch).map(drop)
-        })?;
+        })??;
         drop(held);
         self.link_in_background(resolved, task_id, "link_fork_push");
         Ok(())
@@ -161,10 +153,10 @@ impl GitActions {
         let links = &self.parts().links;
         let _held = links.parts().locks.lock(&task.id).await;
         let branch = destination.branch.as_str();
-        links.on_board(&resolved.project_id, |connection| {
+        links.open_board(&resolved.project_id, |connection| {
             let tasks = TaskRepository::new(connection, &SystemStamps);
             let Some(fresh) = tasks.get_by_id(&task.id)? else {
-                return Ok::<_, RepositoryError>(());
+                return Ok(());
             };
             let lane = SwimlaneRepository::new(connection, &SystemStamps).get_by_id(&fresh.swimlane_id)?;
             let role = lane.and_then(|lane| lane.role);
@@ -185,7 +177,7 @@ impl GitActions {
                 ..unchanged(&task.id)
             };
             tasks.update(patch).map(drop)
-        })?;
+        })??;
         Ok(())
     }
 
@@ -305,19 +297,9 @@ impl GitActions {
         self.with_directory_action(&resolved.directory, pushing).await
     }
 
-    /// `assertNoLiveAgent(context, directory)`, with `findLiveSessionInDirectory` of `task-git.ts`.
+    /// `assertNoLiveAgent(context, directory)`
     fn assert_no_live_agent(&self, directory: &str) -> Result<(), GitActionError> {
-        let platform = self.git().parts().platform;
-        let is_occupied = self.parts().sessions.list().into_iter().any(|session| {
-            let is_of_workflow = filled(session.workflow_id.as_ref().and_then(Option::as_deref)).is_some();
-            let is_live = matches!(session.status, SessionStatus::Running | SessionStatus::Queued);
-            is_live
-                && !is_of_workflow
-                && !is_shell_pane_session(&session)
-                && !session.cwd.is_empty()
-                && platform.relative(&session.cwd, directory).is_empty()
-        });
-        if is_occupied {
+        if self.parts().sessions.has_live_session_in(directory) {
             let message = "Cannot pull while an agent is running in this checkout. Stop it first.";
             return Err(refused(message));
         }
@@ -374,15 +356,13 @@ impl GitActions {
         project_id: &str,
         patch: &TaskUpdateInput,
     ) -> Result<(), ArtifactError> {
-        let is_there = self.parts().links.on_board(project_id, |connection| {
-            let task = TaskRepository::new(connection, &SystemStamps).get_by_id(&patch.id)?;
-            Ok::<_, RepositoryError>(task.is_some())
-        })?;
-        if is_there {
-            self.update_task(project_id, patch)
-        } else {
+        self.parts().links.open_board(project_id, |connection| {
+            let tasks = TaskRepository::new(connection, &SystemStamps);
+            if tasks.get_by_id(&patch.id)?.is_some() {
+                tasks.update(patch.clone())?;
+            }
             Ok(())
-        }
+        })?
     }
 
     /// `pullPullRequestForTarget(context, resolved)`

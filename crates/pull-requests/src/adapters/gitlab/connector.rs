@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use super::remote::GitLabRemote;
 use crate::adapters::number_of;
 use crate::adapters::site::{
-    Place, Provider, SEEN_TTL_MS, Site, SiteConnectorParts, filled_in, host_of, id_after, number_in, present,
-    text_in,
+    Place, Provider, SEEN_TTL_MS, Site, SiteConnectorParts, filled_in, host_of, id_after, needed, number_in,
+    present, text_in,
 };
 use crate::shared::base_history::drop_candidates_sharing_base_history;
 use crate::shared::ci_log_tail::{strip_log_timestamp, tail_raw_log};
@@ -63,7 +63,7 @@ static SECTION_MARKER: LazyLock<JsRegex> =
 /// `GitLabMergeRequestRaw`, as much of it as is used.
 #[derive(Debug, Clone)]
 struct MergeRequest {
-    iid: Number,
+    iid: Option<Number>,
     state: String,
     is_draft: bool,
     source_branch: Option<String>,
@@ -71,7 +71,7 @@ struct MergeRequest {
     /// The project ids, as they came. A fork that is gone has `null`, which is an id like any other here.
     source_project: Option<Value>,
     target_project: Option<Value>,
-    web_url: String,
+    web_url: Option<String>,
     updated_at: Option<String>,
     sha: Option<String>,
     /// The commits that merging made.
@@ -94,17 +94,15 @@ impl MergeRequest {
     fn read(raw: &Value) -> Result<Self, BoardError> {
         let raw = present(raw)?;
         let is_true = |key: &str| raw[key].as_bool().unwrap_or_default();
-        let web_url = text_in(&raw["web_url"]);
         Ok(Self {
-            iid: number_in(&raw["iid"])?,
+            iid: number_in(&raw["iid"]),
             state: text_in(&raw["state"]).unwrap_or_default(),
             is_draft: is_true("draft") || is_true("work_in_progress"),
             source_branch: text_in(&raw["source_branch"]),
             target_branch: text_in(&raw["target_branch"]),
             source_project: raw.get("source_project_id").cloned(),
             target_project: raw.get("target_project_id").cloned(),
-            web_url: web_url
-                .ok_or_else(|| BoardError::unexpected_shape("the merge request has no address"))?,
+            web_url: text_in(&raw["web_url"]),
             updated_at: text_in(&raw["updated_at"]),
             sha: filled_in(&raw["sha"]).map(str::to_owned),
             merge_products: ["merge_commit_sha", "squash_commit_sha", "merged_commit_sha"]
@@ -183,16 +181,16 @@ impl MergeRequest {
     }
 
     /// `toResolvedPR`
-    fn resolved(&self, head: Option<PRHead>) -> ResolvedPr {
-        ResolvedPr {
-            url: self.web_url.clone(),
-            number: self.iid,
+    fn resolved(&self, head: Option<PRHead>) -> Result<ResolvedPr, BoardError> {
+        Ok(ResolvedPr {
+            url: needed(self.web_url.clone(), "address")?,
+            number: needed(self.iid, "number")?,
             state: self.pr_state(),
             base_ref_name: self.target_branch.clone(),
             updated_at: self.updated_at.clone().filter(|time| !time.is_empty()),
             merge_readiness: self.merge_readiness(),
             head,
-        }
+        })
     }
 }
 
@@ -274,7 +272,7 @@ pub(super) fn strip_log_line(line: &str) -> String {
     let content = RUNNER_LINE_PREFIX.replace(line, "");
     let content = content.trim_end_matches('\r');
     let shown = content.rsplit('\r').next().unwrap_or(content);
-    strip_log_timestamp(&SECTION_MARKER.replace(shown, ""))
+    strip_log_timestamp(&SECTION_MARKER.replace_all(shown, ""))
 }
 
 /// `SourceProject`: the fork a merge request comes from.
@@ -314,12 +312,12 @@ const fn fork_push_right(allows_collaboration: Option<bool>, viewer_can_push: Op
     }
 }
 
-fn place_of(remote: &GitLabRemote) -> Place {
-    Place {
-        host: host_of(&remote.origin),
+fn place_of(remote: &GitLabRemote) -> Result<Place, BoardError> {
+    Ok(Place {
+        host: host_of(&remote.origin)?,
         host_name: remote.host_name.clone(),
         web_url: remote.web_url(),
-    }
+    })
 }
 
 /// `projectPathFor`: the project as its server names it, which may live under a path itself.
@@ -374,19 +372,19 @@ impl GitLabConnector {
         self.first_remote(remote_urls.get(..1)?)
     }
 
-    fn session(&self, credential: &GitLabCredential, remote: &GitLabRemote) -> Session {
+    fn session(&self, credential: &GitLabCredential, remote: &GitLabRemote) -> Result<Session, BoardError> {
         let project_path = project_path_for(&credential.site, remote);
-        Session {
+        Ok(Session {
             client: Arc::new(GitLabClient::new(&self.site.parts.accounts, credential)),
             project_route: format!("/projects/{}", js::encode_uri_component(&project_path)),
             project_path,
-            host: host_of(&remote.origin),
-        }
+            host: host_of(&remote.origin)?,
+        })
     }
 
     /// A session on a project that this sign-in can open.
     async fn open(&self, credential: &GitLabCredential, remote: &GitLabRemote) -> Result<Session, PrError> {
-        let session = self.session(credential, remote);
+        let session = self.session(credential, remote)?;
         let (client, route) = (Arc::clone(&session.client), session.project_route.clone());
         let read = async move { client.request(&route, &[]).await.map(drop) };
         let key = format!("{}\0{}", session.client.base(), session.project_path);
@@ -466,7 +464,7 @@ impl GitLabConnector {
     }
 
     async fn resolved(&self, session: &Session, raw: &MergeRequest) -> Result<ResolvedPr, PrError> {
-        Ok(raw.resolved(self.head_of(session, raw).await?))
+        Ok(raw.resolved(self.head_of(session, raw).await?)?)
     }
 
     async fn find_by_number(
@@ -484,7 +482,7 @@ impl GitLabConnector {
             }
         };
         let caller = options.lookup_caller;
-        self.site.ask(&place_of(remote), stage, caller, find).await
+        self.site.ask(&place_of(remote)?, stage, caller, find).await
     }
 
     async fn find_for_branch(
@@ -504,7 +502,7 @@ impl GitLabConnector {
         let best = disambiguate_pr_candidates(&items, MergeRequest::is_open, base_branch, Some(branch_name));
         let Some(best) = best else { return Ok(None) };
         // The list leaves out what tells whether it can merge.
-        let full = self.merge_request(session, best.iid).await?;
+        let full = self.merge_request(session, needed(best.iid, "number")?).await?;
         let found = self.resolved(session, full.as_ref().unwrap_or(best)).await?;
         Ok(Some(found))
     }
@@ -548,9 +546,10 @@ impl GitLabConnector {
         )
         .await;
         let best = disambiguate_pr_candidates(&survivors, MergeRequest::is_open, None, branch_hint);
-        Ok(best.map(|best| ResolvedPr {
+        let Some(best) = best else { return Ok(None) };
+        Ok(Some(ResolvedPr {
             merge_readiness: None,
-            ..best.resolved(None)
+            ..best.resolved(None)?
         }))
     }
 
@@ -558,7 +557,7 @@ impl GitLabConnector {
         let Some(raw) = self.merge_request(session, iid).await? else {
             return Ok(None);
         };
-        let page_url = format!("{}/pipelines", raw.web_url);
+        let page_url = format!("{}/pipelines", needed(raw.web_url, "address")?);
         let mut checks = Vec::new();
         let pipeline = raw.head_pipeline.flatten();
         if let Some((id, pipeline)) = pipeline.and_then(|pipeline| Some((pipeline.id?, pipeline))) {
@@ -694,7 +693,7 @@ impl PrConnector for GitLabConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.find_for_branch(&session, branch_name, base_branch).await
             };
-            let place = place_of(&remote);
+            let place = place_of(&remote)?;
             self.site
                 .ask(&place, "mr_branch", options.lookup_caller, find)
                 .await
@@ -765,7 +764,7 @@ impl PrConnector for GitLabConnector {
                 self.find_by_commit(&session, repo_cwd, commit_sha, branch_hint)
                     .await
             };
-            let place = place_of(&remote);
+            let place = place_of(&remote)?;
             self.site
                 .ask(&place, "mr_commit", options.lookup_caller, find)
                 .await
@@ -785,7 +784,7 @@ impl PrConnector for GitLabConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.read_checks(&session, pr_number).await
             };
-            self.site.ask(&place_of(&remote), "mr_checks", None, read).await
+            self.site.ask(&place_of(&remote)?, "mr_checks", None, read).await
         }))
     }
 
@@ -809,7 +808,7 @@ impl PrConnector for GitLabConnector {
                 let raw = session.client.request_text(&route).await?;
                 Ok(raw.map(|raw| tail_raw_log(&raw, strip_log_line, max_units)))
             };
-            self.site.ask(&place_of(&remote), "mr_log", None, read).await
+            self.site.ask(&place_of(&remote)?, "mr_log", None, read).await
         }))
     }
 
@@ -824,9 +823,11 @@ impl PrConnector for GitLabConnector {
                 .await
                 .ok_or_else(|| PrError::Unavailable("This repository has no GitLab remote.".to_owned()))?;
             let create = async |credential: GitLabCredential| {
-                self.create(&self.session(&credential, &remote), input).await
+                self.create(&self.session(&credential, &remote)?, input).await
             };
-            self.site.ask(&place_of(&remote), "mr_create", None, create).await
+            self.site
+                .ask(&place_of(&remote)?, "mr_create", None, create)
+                .await
         }))
     }
 

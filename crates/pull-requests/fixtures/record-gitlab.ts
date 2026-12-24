@@ -91,6 +91,8 @@ export default {
       ...[null, [], ['https://github.com/a/b'], ['https://github.com/a/b', REMOTE]].map((remotes) => [{ ...one(request()), remotes }, [['number', 7], ['branch', 'work'], ['commit', SHA], ['checks', 7], ['log', 'job-1', 100], ['create', INPUT], ['blocked']]]),
       // The branch's list, and then the whole of the best.
       [at(['/merge_requests?', json([numbered(3, { source_project_id: 2 }), numbered(7), numbered(5, { state: 'merged' })])], ['/merge_requests/7 as', request({ detailed_merge_status: 'not_approved' })]), [['branch', 'work', 'main'], ['branch', 'é/"x" y&z'], ['branch', 'work', 'release', { lookupCaller: 'refresh_poll' }]]],
+      // One without a number and an address does not matter while another is better.
+      [at(['/merge_requests?', json([numbered(3, { state: 'merged', iid: undefined, web_url: undefined }), numbered(7)])], ['/merge_requests/7 as', request()]), [['branch', 'work']]],
       [at(['/merge_requests?', json([numbered(7)])]), [['branch', 'work']]], [at(['/merge_requests?', '[]']), [['branch', 'work']]], [at(['/merge_requests?', json([numbered(3, { source_project_id: 2 })])]), [['branch', 'work']]],
       [at(['/merge_requests?', json([numbered(5, { state: 'merged' }), numbered(6, { state: 'closed', updated_at: '2026-06-03T00:00:00.000Z' })])], ['/merge_requests/', refusal(500)]), [['branch', 'work']]],
       ...['{}', 'null', '[null]', '<html>', refusal(404)].map((answer) => [at(['/merge_requests?', answer], commits()), [['branch', 'work', null, { lookupCaller: 'person' }]]]),
@@ -115,6 +117,7 @@ export default {
     platform: 'linux',
     inputs: ([
       [commits(numbered(7)), ['commit', SHA]], [commits(), ['commit', SHA]], [commits(numbered(3, { source_project_id: 2 }), numbered(7), numbered(8, { source_branch: 'other' })), ['commit', SHA, 'other'], ['commit', SHA, 'none']],
+      [commits(numbered(3, { source_branch: 'other', iid: undefined, web_url: undefined }), numbered(7)), ['commit', SHA, 'work']],
       ...['merge_commit_sha', 'squash_commit_sha', 'merged_commit_sha'].map((key) => [commits(numbered(7, { [key]: SHA, state: 'merged', sha: 'b' })), ['commit', SHA, 'work']]),
       [commits(numbered(7, { state: 'merged' })), ['commit', SHA, 'work'], ['commit', SHA, 'other'], ['commit', SHA]], [commits(numbered(7, { state: 'merged', sha: 'b' })), ['commit', SHA]],
       ...['{}', 'null', '[null]', refusal(404), refusal(500), refusal(401)].map((answer) => [['/repository/commits/', answer], ['commit', SHA, null, { lookupCaller: 'link_pass' }]]),
@@ -145,7 +148,7 @@ export default {
     platform: 'linux',
     inputs: [
       [{ ...one(request()), signIns: [] }, [['number', 7], ['url', LINK], ['blocked'], ['sign-in missing', LINK], ['create', INPUT], ['save', SIGN_IN], ['number', 7], ['blocked'], ['sign-in missing', LINK]]],
-      ...['https://git.example.com:8443/group/web.git', 'ssh://git@git.example.com:2222/group/web.git', 'git@git.example.com:group/web.git', 'https://git.example.com/gitlab/group/web.git', 'http://git.example.com/group/web', 'https://gitlab.example.com:9443/a/b.git'].flatMap((remote) =>
+      ...['https://git.example.com:8443/group/web.git', 'ssh://git@git.example.com:2222/group/web.git', 'git@git.example.com:group/web.git', 'https://git.example.com/gitlab/group/web.git', 'http://git.example.com/group/web', 'https://gitlab.example.com:9443/a/b.git', 'https://git.example.com:99999/group/web.git'].flatMap((remote) =>
         [[own], [prefixed], [own, prefixed], [{}]].map((signIns) => [elsewhere(remote, ...signIns), [['number', 7], ['blocked']]])),
       [elsewhere(REMOTE, own, prefixed), ['https://git.example.com:8443/a/b/-/merge_requests/7', 'https://git.example.com/gitlab/a/b/-/merge_requests/7', 'https://git.example.com/a/b/-/merge_requests/7', 'https://GIT.example.com/a', 'https://other.example.com/a/b/-/merge_requests/7', LINK, 'nothing', ''].map((url) => ['sign-in missing', url])],
       // One read of the project serves all who ask, and one that failed is not kept.
@@ -193,5 +196,5 @@ export default {
       REMOTE, 'https://gitlab.com/group/sub/web.git', 'https://git.example.com:8443/group/web.git', 'ssh://git@git.example.com:2222/group/web.git', 'https://git.example.com/gitlab/group/web', 'https://github.com/a/b.git', 'https://user@gitlab.internal/a/b',
     ], ['them/web', 'web', 'a/b/c'], [SIGN_IN, signedIn(own), signedIn(prefixed)])],
   },
-  'strip-gitlab-log-line': { call: stripGitLabLogLine, inputs: [...LOG.split('\n'), '\r', 'a\rb\r', 'x section_start:1:a[collapsed=true]\r', '2026-01-01T00:00:00.000Z 0gO x', 'xsection_end:12:nameé y'].map((line) => [line]) },
+  'strip-gitlab-log-line': { call: stripGitLabLogLine, inputs: [...LOG.split('\n'), '\r', 'a\rb\r', 'x section_start:1:a[collapsed=true]\r', '2026-01-01T00:00:00.000Z 0gO x', 'xsection_end:12:nameé y', 'section_start:1:a section_end:2:b\rc'].map((line) => [line]) },
 };

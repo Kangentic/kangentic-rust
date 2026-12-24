@@ -117,7 +117,10 @@ impl PrLinks {
 
     /// `scheduleInFlightVerdictRepoll`
     pub(super) fn schedule_in_flight(&self, task: &Task, request: &PrLinkRequest) {
-        let number = task.pr_number.unwrap_or_default();
+        // The original writes a number that is not there into its log this way.
+        let number = task
+            .pr_number
+            .map_or_else(|| "null".to_owned(), |number| number.to_string());
         let now = self.parts().clock.now_ms();
         let mut state = self.state();
         let started_at = match state.repolls.in_flight.get(&task.id) {

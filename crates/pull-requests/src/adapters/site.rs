@@ -87,16 +87,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `new URL(url).host`
-pub(super) fn host_of(url: &str) -> String {
-    let host = Url::parse(url).ok().and_then(|url| {
-        let host = url.host_str()?;
-        Some(
-            url.port()
-                .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}")),
-        )
-    });
-    host.unwrap_or_else(|| url.to_owned())
+/// `new URL(url).host`, which fails for an address such as one with a port that no server can have.
+pub(super) fn host_of(url: &str) -> Result<String, BoardError> {
+    let url = Url::parse(url).map_err(|_| BoardError::unexpected_shape("Invalid URL"))?;
+    let host = url.host_str().unwrap_or_default();
+    Ok(url
+        .port()
+        .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}")))
 }
 
 /// A member of a list or an answer the original reads into. That fails in JavaScript when it is nothing.
@@ -108,10 +105,15 @@ pub(super) fn present(value: &Value) -> Result<&Value, BoardError> {
     }
 }
 
-/// The number of a pull request in an answer. The original goes on without one, which no caller can use.
-pub(super) fn number_in(value: &Value) -> Result<Number, BoardError> {
-    let number = value.as_f64().map(Number::new);
-    number.ok_or_else(|| BoardError::unexpected_shape("the pull request has no number"))
+/// The number of a pull request in an answer.
+pub(super) fn number_in(value: &Value) -> Option<Number> {
+    value.as_f64().map(Number::new)
+}
+
+/// The number or the address of the pull request that was picked. The original goes on without one, which no
+/// caller can use.
+pub(super) fn needed<Part>(part: Option<Part>, name: &str) -> Result<Part, BoardError> {
+    part.ok_or_else(|| BoardError::unexpected_shape(format!("the pull request has no {name}")))
 }
 
 /// The text of a field.

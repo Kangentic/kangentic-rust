@@ -10,17 +10,6 @@ pub use site::SiteConnectorParts;
 
 use kangentic_shared_types::Number;
 
-/// `stripGitSuffix`
-fn without_git_suffix(path: &str) -> &str {
-    path.len()
-        .checked_sub(4)
-        .filter(|start| {
-            path.get(*start..)
-                .is_some_and(|end| end.eq_ignore_ascii_case(".git"))
-        })
-        .map_or(path, |end| &path[..end])
-}
-
 /// `Number(digits)`
 fn number_of(digits: &str) -> Option<Number> {
     digits.parse().ok().map(Number::new)

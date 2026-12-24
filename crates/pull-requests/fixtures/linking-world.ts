@@ -56,7 +56,7 @@ export type Reply =
 /** The Automation agent of Settings, and what is wrong with it. */
 export interface Helper { lacks?: 'model' | 'cli' | 'answers' | 'home'; account?: boolean }
 
-/** A session, and what the app knows of it. It takes keys unless writable says no, and its agent never launches when launches does. */
+/** A session, and what the app knows of it. It takes keys unless writable says no. Its agent launched when launches says yes, never does when it says no, and else is still at it. */
 export type Running = Partial<Session> & { id: string; commandCwd?: string; activity?: string; held?: boolean; writable?: boolean; launches?: boolean; starting?: boolean; agent?: string };
 
 export interface Board {
@@ -73,8 +73,8 @@ export interface Board {
   /** What the platform does not have. */
   lacks?: string[];
   sessions?: Running[];
-  /** Pasting into a terminal fails, or runs out of time. */
-  pasteFails?: 'odd' | 'timeout';
+  /** Pasting into a terminal fails, runs out of time, or stops before the first byte. */
+  pasteFails?: 'odd' | 'timeout' | 'unwritten';
   helper?: Helper;
 }
 
@@ -103,8 +103,10 @@ export const sessionsOf = (sessions: Running[]) => {
     isTurnHeldByBackgroundWork: (id: string) => session(id)?.held ?? false,
     getSessionAgentName: (id: string) => session(id)?.agent,
     agentStartPending: (id: string) => session(id)?.starting ?? false,
-    // One that launches takes its time, so the paste goes on.
-    awaitAgentLaunched: (id: string) => (session(id)?.launches === false ? Promise.resolve(false) : new Promise(() => undefined)),
+    awaitAgentLaunched: (id: string) => (({ launches }) => (launches === undefined ? new Promise(() => undefined) : Promise.resolve(launches)))(session(id)!),
+    awaitInputReady: () => Promise.resolve(true),
+    on: () => undefined,
+    off: () => undefined,
   };
 };
 
@@ -145,8 +147,8 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
   };
   const answers = (board.answers ?? []).map(([part, ...rest]) => ({ part, left: rest }));
   let isOnCheckout = false;
-  const replyTo = (line: string): Reply | undefined => {
-    if (!isOnCheckout || !WORK_STATE.test(line)) asked.push(line);
+  const replyTo = (line: string, folder?: string): Reply | undefined => {
+    if (!isOnCheckout || !WORK_STATE.test(line)) asked.push(folder ? `${folder.replaceAll('\\', '/')}> ${line}` : line);
     const found = answers.find(({ part }) => line.includes(part));
     return found && (found.left.length > 1 ? found.left.shift()! : found.left[0]);
   };
@@ -228,10 +230,12 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     mainWindow: { isDestroyed: () => false, webContents: { send: (...sent: unknown[]) => asked.push(`send ${JSON.stringify(sent)}`) } },
     boardEvents: { emitBoardChanged: (event: unknown) => asked.push(`changed ${JSON.stringify(event)}`) },
     sessionManager: { ...sessionsOf(sessions), getSessionProjectId: (id: string) => (id.startsWith('session') ? 'p' : undefined) },
+    terminalSubmitScheduler: { hasPending: () => false },
     terminalSubmit: {
       submitContent: async (id: string, message: string, { bracketed, source, verifier, automated, clearanceTimeoutMs }: Record<string, unknown>) => {
         asked.push(`submit to ${id} ${JSON.stringify([source, bracketed ?? false, automated ?? false, clearanceTimeoutMs ?? null, verifier !== undefined])} ${message}`);
         if (board.pasteFails === 'timeout') throw new PasteSubmitError('timeout', 'too late');
+        if (board.pasteFails === 'unwritten') throw new PasteSubmitError('aborted', 'too early', { beforeWrite: true });
         if (board.pasteFails) throw new TypeError('no terminal');
       },
     },
@@ -296,11 +300,11 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
   prReporter.report = noteReport;
   gitActionsReporter.report = noteReport;
   // git as a run whose output is followed.
-  setOffMainCliSpawner((command, given) => {
+  setOffMainCliSpawner((command, given, { cwd }) => {
     const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: { end: () => undefined }, pid: 1, exitCode: null, signalCode: null, kill: () => true });
     const args = given.map((argument, index) => (given[index - 1] === '-F' ? `<${fs.readFileSync(argument, 'utf8')}>` : argument));
     const line = `${command} ${args.join(' ')}`;
-    const reply = replyTo(line) ?? { stderr: 'no' };
+    const reply = replyTo(line, cwd) ?? { stderr: 'no' };
     const { prints, stdout, stderr, exitCode, starts, sql } = (typeof reply === 'string' ? { prints: reply } : reply) as { prints?: string; stdout?: string; stderr?: string; exitCode?: number; starts?: string; sql?: string };
     if (sql) getProjectDb('p').exec(sql);
     for (const session of sessions) if (session.id === starts) session.status = 'running';
@@ -318,7 +322,7 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
       if (remotes) return { ok: true, stdout: remotes.map((url, index) => `${index === 0 ? 'origin' : `other${index}`}\t${url} (fetch)`).join('\n'), stderr: '' };
       return { ok: false, error: { message: 'no', exitCode: 128, killed: false, signal: null, stdout: '', stderr: 'no' } } as never;
     }
-    const reply = replyTo(`${request.file} ${request.args.join(' ')}`);
+    const reply = replyTo(`${request.file} ${request.args.join(' ')}`, request.options.cwd as string | undefined);
     if (typeof reply === 'string') return { ok: true, stdout: reply, stderr: '' };
     return { ok: false, error: { message: 'no', exitCode: 1, killed: false, signal: null, stdout: '', stderr: (reply as { stderr?: string })?.stderr ?? 'no' } } as never;
   });

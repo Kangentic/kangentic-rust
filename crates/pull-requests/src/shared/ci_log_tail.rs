@@ -1,10 +1,13 @@
 //! `ci-log-tail.ts`: the end of a check's log, up to its last error. Lengths are in UTF-16 units.
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
+
+use crate::js_text;
 
 /// Stands for the lines that did not fit.
 pub const EARLIER_LINES_CUT: &str = "[earlier lines cut]";
@@ -21,27 +24,30 @@ pub fn strip_log_timestamp(line: &str) -> String {
 }
 
 /// The part of a large log that ends with its last error, so that only that part is cleaned.
-fn last_error_window(raw: &str) -> &str {
+fn last_error_window(raw: &str) -> Cow<'_, str> {
     if js::length(raw) <= RAW_LOG_WINDOW_UNITS {
-        return raw;
+        return raw.into();
     }
     let end = raw
         .rfind(ERROR_COMMAND)
         .and_then(|error_at| Some(error_at + raw[error_at..].find('\n')?))
         .unwrap_or(raw.len());
-    let window = js::last_units(&raw[..end], RAW_LOG_WINDOW_UNITS);
+    let raw = &raw[..end];
+    let window = js::last_units(raw, RAW_LOG_WINDOW_UNITS);
     if window.len() == end {
-        return window;
+        return window.into();
     }
-    window
-        .find('\n')
-        .map_or(window, |first_break| &window[first_break + 1..])
+    match window.find('\n') {
+        Some(first_break) => window[first_break + 1..].into(),
+        None => js_text::tail(raw, RAW_LOG_WINDOW_UNITS).into(),
+    }
 }
 
 /// `tailRawLog(raw, stripPrefix, maxChars)`
 #[must_use]
 pub fn tail_raw_log(raw: &str, strip_prefix: impl Fn(&str) -> String, max_units: usize) -> String {
-    let mut lines = last_error_window(raw).split('\n').peekable();
+    let window = last_error_window(raw);
+    let mut lines = window.split('\n').peekable();
     let mut stripped = Vec::new();
     while let Some(line) = lines.next() {
         // The last piece has no line end, so a `\r` there is part of the line.
@@ -50,13 +56,6 @@ pub fn tail_raw_log(raw: &str, strip_prefix: impl Fn(&str) -> String, max_units:
         stripped.push(strip_prefix(line));
     }
     tail_to_last_error(&stripped, max_units)
-}
-
-/// `line.slice(0, units)`. A cut through an emoji leaves the mark JavaScript writes for its half.
-fn cut_line(line: &str, units: usize) -> String {
-    let kept = js::first_units(line, units);
-    let is_halved = kept.len() < line.len() && js::length(kept) < units;
-    format!("{kept}{}", if is_halved { "\u{FFFD}" } else { "" })
 }
 
 /// `tailToLastError(lines, maxChars)`
@@ -96,7 +95,7 @@ pub fn tail_to_last_error<Line: AsRef<str>>(lines: &[Line], max_units: usize) ->
     match (&relevant[first..], relevant.last()) {
         (tail @ [_, ..], _) => format!("{EARLIER_LINES_CUT}\n{}", tail.join("\n")),
         ([], Some(last)) if max_units > marker => {
-            format!("{EARLIER_LINES_CUT}\n{}", cut_line(last, max_units - marker))
+            format!("{EARLIER_LINES_CUT}\n{}", js_text::head(last, max_units - marker))
         }
         _ => String::new(),
     }

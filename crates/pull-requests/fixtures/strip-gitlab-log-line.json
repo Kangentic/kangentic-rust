@@ -15,6 +15,7 @@
     {"input":["a\rb\r"],"output":"b"},
     {"input":["x section_start:1:a[collapsed=true]\r"],"output":"x "},
     {"input":["2026-01-01T00:00:00.000Z 0gO x"],"output":"0gO x"},
-    {"input":["xsection_end:12:nameé y"],"output":"x y"}
+    {"input":["xsection_end:12:nameé y"],"output":"x y"},
+    {"input":["section_start:1:a section_end:2:b\rc"],"output":"c"}
   ]
 }

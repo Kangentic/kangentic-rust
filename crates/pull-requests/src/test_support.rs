@@ -67,7 +67,8 @@ impl Answer {
     }
 }
 
-type Script = Arc<dyn Fn(&str) -> Answer + Send + Sync>;
+/// It gets the folder git runs in, and the line.
+type Script = Arc<dyn Fn(Option<&str>, &str) -> Answer + Send + Sync>;
 
 struct ScriptedChild {
     status: Mutex<ExitStatus>,
@@ -106,7 +107,7 @@ impl Processes for ScriptedProcesses {
         self.environments.lock().unwrap().push(options.env.clone());
         let (events, receiver) = mpsc::unbounded_channel();
         let mut status = ExitStatus::default();
-        let told = match (self.script)(&line) {
+        let told = match (self.script)(options.cwd.as_deref(), &line) {
             Answer::Ends { code, stdout, stderr } => {
                 status.code = Some(code);
                 vec![
@@ -157,7 +158,7 @@ impl RemoteGitRunner for ScriptedHost {
         let line = format!("git {}", args.join(" "));
         self.lines.lock().unwrap().push(line.clone());
         Box::pin(async move {
-            match (self.script)(&line) {
+            match (self.script)(None, &line) {
                 Answer::Ends { code, stdout, stderr } => Ok(RemoteGitResult {
                     code,
                     stdout: stdout.into_bytes(),
@@ -253,6 +254,11 @@ pub(crate) struct ScriptedGit {
 impl ScriptedGit {
     /// On this computer.
     pub fn local(script: impl Fn(&str) -> Answer + Send + Sync + 'static) -> Self {
+        Self::local_in(move |_folder, line| script(line))
+    }
+
+    /// On this computer, with a script that hears of the folder too.
+    pub fn local_in(script: impl Fn(Option<&str>, &str) -> Answer + Send + Sync + 'static) -> Self {
         let lines = Arc::new(Mutex::default());
         let environments = Arc::new(Mutex::default());
         let processes = ScriptedProcesses {
@@ -293,7 +299,7 @@ impl ScriptedGit {
     pub fn remote(script: impl Fn(&str) -> Answer + Send + Sync + 'static) -> Self {
         let scripted = Self::local(|line| unreachable!("{line} ran on this computer"));
         let host: Arc<dyn RemoteGitRunner> = Arc::new(ScriptedHost {
-            script: Arc::new(script),
+            script: Arc::new(move |_folder, line| script(line)),
             lines: Arc::clone(&scripted.lines),
         });
         scripted

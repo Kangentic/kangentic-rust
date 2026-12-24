@@ -3,6 +3,7 @@
 use std::sync::{Arc, OnceLock, Weak};
 
 use futures_util::future::BoxFuture;
+use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::local_only_commits::PullRequests;
 use kangentic_shared_types::{Number, PRState};
@@ -37,13 +38,19 @@ impl PullRequests for WorktreePullRequests {
             let Some(registry) = self.registry() else {
                 return Ok(None);
             };
-            let options = PrResolveOptions::default();
-            let found = registry
-                .resolve_pr_by_number(repo_cwd, Number::new(number), options)
-                .await;
-            found
-                .map(|found| found.map(|found| found.state))
-                .map_err(|error| Arc::new(error) as Cause)
+            let repo_cwd = repo_cwd.to_owned();
+            // The caller waits only so long. The lookup goes on without it, as in the original.
+            let looking = tokio::spawn(carry_project_log(async move {
+                let options = PrResolveOptions::default();
+                registry
+                    .resolve_pr_by_number(&repo_cwd, Number::new(number), options)
+                    .await
+            }));
+            match looking.await {
+                Ok(Ok(found)) => Ok(found.map(|found| found.state)),
+                Ok(Err(error)) => Err(Arc::new(error) as Cause),
+                Err(error) => Err(Arc::new(error) as Cause),
+            }
         })
     }
 
@@ -76,8 +83,11 @@ impl PullRequests for WorktreePullRequests {
         })
     }
 }
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::json;
 
     use super::*;
@@ -114,5 +124,24 @@ mod tests {
         // It does not keep the registry alive.
         drop(links);
         assert!(!pull_requests.is_foreign_to(elsewhere, "/repo").await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn looks_on_when_the_caller_stops_waiting() {
+        let answers = json!([["number 7", { "number": 7, "after": 500 }]]);
+        let world = BoardWorld::open(&json!({ "tasks": [], "answers": answers }));
+        let links = links_of(&world, ScriptedGit::local(|line| panic!("{line}")).git);
+        let registry = &links.parts().registry;
+        let pull_requests = WorktreePullRequests::default();
+        pull_requests.bind(registry);
+
+        let holders = Arc::strong_count(registry);
+        let looking = pull_requests.state_by_number("/repo", 7.0);
+        let waited = tokio::time::timeout(Duration::from_millis(100), looking).await;
+        assert!(waited.is_err());
+        // A lookup holds the registry until it ends.
+        assert_eq!(Arc::strong_count(registry), holders + 1);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(Arc::strong_count(registry), holders);
     }
 }

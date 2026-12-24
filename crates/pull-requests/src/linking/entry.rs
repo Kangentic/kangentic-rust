@@ -211,7 +211,7 @@ impl PrLinks {
             return;
         }
         let links = self.clone();
-        let options = LinkPrOptions::for_task(project_id, task_id, PrLookupCaller::LinkPass);
+        let options = LinkPrOptions::for_task(Some(&board), task_id, PrLookupCaller::LinkPass);
         let task_id = task_id.to_owned();
         tokio::spawn(carry_project_log(async move {
             if let Err(error) = links.link_pr(options).await {

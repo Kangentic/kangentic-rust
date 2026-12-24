@@ -98,6 +98,7 @@ export default {
     [{ tasks: [task()], answers: git(status('work', CHANGED), ['git push', REJECTED, OFFLINE]) }, [commit('feat: a', true), commit('feat: a', true)]],
     // One at a time in a folder, and the next one after a failure.
     [{ tasks: [task()], answers: git(status('work', CHANGED), ['git add', { stderr: 'odd' }, '']) }, [commit('feat: a'), commit('feat: a')]],
+    [{ tasks: [task()], answers: git(status('work', CHANGED), PUBLISHED, ['> create', { number: 7, after: 500 }]) }, [create(), commit('feat: a'), ['wait', 1_000]]],
   ]),
   'action-checkout': recording([
     [{ tasks: [task()], answers: [['status --porcelain', { stderr: 'fatal: not a git repository', exitCode: 128 }]] }, [commit('a'), PUSH]],
@@ -111,6 +112,7 @@ export default {
     // The first paste never ends, and the pastes of one task wait for each other, so it has a task of its own.
     [{ tasks: [task({ id: 'u' })], answers: git(status('work'), ['git push', REJECTED]), sessions: [session({ taskId: 'u' })] }, [['push', { kind: 'task', taskId: 'u' }]]],
     [{ tasks: [task()], answers: git(status('work'), ['git push', REJECTED]), sessions: [session({ launches: false })] }, [PUSH]],
+    ...[undefined, 'odd', 'timeout', 'unwritten'].map((pasteFails) => [{ tasks: [task()], answers: git(status('work'), ['git push', REJECTED]), sessions: [session({ launches: true })], pasteFails }, [PUSH, ['wait', 1_500]]] as [Board, Step[]]),
     [{ tasks: [task()], answers: git(status('work'), ['git push', REJECTED]), sessions: [session({ writable: false })] }, [PUSH]],
     [{ tasks: [task()], answers: git(status('work'), ['git push', REJECTED]), sessions: [session({ status: 'exited' })] }, [PUSH]],
     // The user reads it when the task cannot hold it, or went away.
@@ -168,6 +170,9 @@ export default {
     [{ tasks: [task()], answers: git(status('work'), PUBLISHED, ['branch work', { fails: 'transient', text: 'later' }, { fails: 'unavailable', text: 'gone' }], ['> create', { fails: 'unavailable', text: 'gh is not installed\nGet it' }]) }, [create()]],
     [{ tasks: [task()], answers: git(status('work'), PUBLISHED, ['> create', { fails: 'transient', text: 'timed out\nafter 30 s' }, { fails: 'sign-in', text: 'git.test' }, { fails: 'broken', text: 'it broke' }, { number: 3 }]) }, [create(), create(), create(), create()]],
     [{ tasks: [task()], answers: git(status('work'), PUBLISHED, ['branch work', { fails: 'broken', text: 'it broke' }]) }, [create()]],
+    [{ tasks: [task()], answers: git(status('work'), PUBLISHED, ['> create', { fails: 'refused', text: `${'x'.repeat(13_000)}\nno commits between\n` }]) }, [create()]],
+    // The look after it fails, and the link stays.
+    ...['broken', 'transient'].map((fails) => [{ tasks: [task()], answers: git(status('work'), PUBLISHED, ['> create', { number: 7 }], ['number 7', { fails, text: 'later' } as Reply]) }, [create()]] as [Board, Step[]]),
     // A push that fails takes the title and the body along.
     [{ tasks: [task()], answers: git(status('work'), ['git push', REJECTED, OFFLINE]) }, [create(DRAFT), create()]],
     // Nothing to push.

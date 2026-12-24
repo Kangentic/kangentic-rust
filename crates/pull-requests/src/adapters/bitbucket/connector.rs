@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 use super::remote::{BitbucketFlavor, BitbucketRemote};
 use crate::adapters::number_of;
 use crate::adapters::site::{
-    Place, Provider, Site, SiteConnectorParts, filled_in, host_of, id_after, number_in, present, text_in,
+    Place, Provider, Site, SiteConnectorParts, filled_in, host_of, id_after, needed, number_in, present,
+    text_in,
 };
 use crate::shared::base_history::drop_candidates_sharing_base_history;
 use crate::shared::ci_log_tail::{strip_log_timestamp, tail_raw_log};
@@ -92,7 +93,7 @@ fn web_url_of(remote: &BitbucketRemote, number: Number) -> String {
 /// `PullRequestView`: a pull request, whichever of the two products it is on.
 #[derive(Debug, Clone)]
 struct View {
-    number: Number,
+    number: Option<Number>,
     raw_state: String,
     is_draft: bool,
     head_ref_name: String,
@@ -101,7 +102,7 @@ struct View {
     merge_sha: Option<String>,
     is_cross_repository: bool,
     head_repository: Option<String>,
-    url: String,
+    url: Option<String>,
     updated_at: Option<String>,
 }
 
@@ -114,7 +115,8 @@ impl View {
         let destination_name = destination["repository"]["full_name"].as_str();
         let destination_name = destination_name.map(str::to_lowercase);
         let is_elsewhere = source_name.map(str::to_lowercase) != destination_name;
-        let number = number_in(&raw["id"])?;
+        let number = number_in(&raw["id"]);
+        let own_url = || number.map(|number| web_url_of(remote, number));
         Ok(Self {
             number,
             raw_state: upper(&raw["state"]),
@@ -125,7 +127,7 @@ impl View {
             merge_sha: text_in(&raw["merge_commit"]["hash"]),
             is_cross_repository: destination_name.is_some() && is_elsewhere,
             head_repository: source_name.filter(|_| is_elsewhere).map(str::to_owned),
-            url: text_in(&raw["links"]["html"]["href"]).unwrap_or_else(|| web_url_of(remote, number)),
+            url: text_in(&raw["links"]["html"]["href"]).or_else(own_url),
             updated_at: text_in(&raw["updated_on"]),
         })
     }
@@ -138,7 +140,8 @@ impl View {
         let joined = |(key, slug): (&str, &str)| format!("{key}/{slug}").to_lowercase();
         let is_fork = !to["repository"].is_null() && joined(source) != joined(target);
         let is_named = !source.0.is_empty() && !source.1.is_empty();
-        let number = number_in(&raw["id"])?;
+        let number = number_in(&raw["id"]);
+        let own_url = || number.map(|number| web_url_of(remote, number));
         Ok(Self {
             number,
             raw_state: upper(&raw["state"]),
@@ -149,7 +152,7 @@ impl View {
             merge_sha: text_in(&raw["properties"]["mergeCommit"]["id"]),
             is_cross_repository: is_fork,
             head_repository: (is_fork && is_named).then(|| format!("{}/{}", source.0, source.1)),
-            url: text_in(&raw["links"]["self"][0]["href"]).unwrap_or_else(|| web_url_of(remote, number)),
+            url: text_in(&raw["links"]["self"][0]["href"]).or_else(own_url),
             updated_at: raw["updatedDate"].as_f64().map(iso_time).transpose()?,
         })
     }
@@ -184,16 +187,16 @@ impl View {
     }
 
     /// `toResolvedPR`
-    fn resolved(&self, merge_readiness: Option<PRMergeReadiness>) -> ResolvedPr {
-        ResolvedPr {
-            url: self.url.clone(),
-            number: self.number,
+    fn resolved(&self, merge_readiness: Option<PRMergeReadiness>) -> Result<ResolvedPr, BoardError> {
+        Ok(ResolvedPr {
+            url: needed(self.url.clone(), "address")?,
+            number: needed(self.number, "number")?,
             state: self.state(),
             base_ref_name: Some(self.base_ref_name.clone()).filter(|base| !base.is_empty()),
             updated_at: self.updated_at.clone().filter(|time| !time.is_empty()),
             merge_readiness,
             head: self.head(),
-        }
+        })
     }
 }
 
@@ -372,12 +375,12 @@ fn quoted(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-fn place_of(remote: &BitbucketRemote) -> Place {
-    Place {
-        host: host_of(&remote.web_base),
+fn place_of(remote: &BitbucketRemote) -> Result<Place, BoardError> {
+    Ok(Place {
+        host: host_of(&remote.web_base)?,
         host_name: remote.host_name.clone(),
         web_url: remote.web_url(),
-    }
+    })
 }
 
 /// One repository, with the sign-in for it.
@@ -463,13 +466,13 @@ impl BitbucketConnector {
         &self,
         credential: &BitbucketCredential,
         remote: &'remote BitbucketRemote,
-    ) -> Session<'remote> {
-        Session {
+    ) -> Result<Session<'remote>, BoardError> {
+        Ok(Session {
             client: Arc::new(BitbucketClient::new(&self.site.parts.accounts, credential)),
             remote,
             route: remote.route(),
-            host: host_of(&remote.web_base),
-        }
+            host: host_of(&remote.web_base)?,
+        })
     }
 
     /// A session on a repository that this sign-in can open.
@@ -478,7 +481,7 @@ impl BitbucketConnector {
         credential: &BitbucketCredential,
         remote: &'remote BitbucketRemote,
     ) -> Result<Session<'remote>, PrError> {
-        let session = self.session(credential, remote);
+        let session = self.session(credential, remote)?;
         let (client, route) = (Arc::clone(&session.client), session.route.clone());
         let read = async move { client.request(&route, &[]).await.map(drop) };
         let key = format!(
@@ -509,13 +512,14 @@ impl BitbucketConnector {
         session: &Session<'_>,
         view: &View,
     ) -> Result<PRMergeReadiness, BoardError> {
-        let route = format!("{}/mergeability/checks", session.pull_request_route(view.number));
+        let number = needed(view.number, "number")?;
+        let route = format!("{}/mergeability/checks", session.pull_request_route(number));
         let checks = match session.client.paginate(&route, &[], None).await {
             Ok(checks) => Some(checks),
             Err(error) if http_error_of(&error).is_some_and(|refusal| refusal.status >= 500) => None,
             Err(error) => return Err(error),
         };
-        let statuses = session.statuses(view.number).await?;
+        let statuses = session.statuses(number).await?;
         let mut rows = checks.iter().flatten();
         rows.try_for_each(|check| present(check).map(drop))?;
         Ok(fold_cloud(view.is_draft, checks.as_deref(), &statuses))
@@ -527,7 +531,8 @@ impl BitbucketConnector {
         session: &Session<'_>,
         view: &View,
     ) -> Result<PRMergeReadiness, BoardError> {
-        let route = format!("{}/merge", session.pull_request_route(view.number));
+        let number = needed(view.number, "number")?;
+        let route = format!("{}/merge", session.pull_request_route(number));
         let merge = match session.client.request(&route, &[]).await {
             Ok(answer) => answer.data,
             Err(error) if self.site.has_status(&error, &[409]) => Value::Null,
@@ -557,7 +562,7 @@ impl BitbucketConnector {
         } else {
             Some(self.data_center_readiness(session, view).await?)
         };
-        Ok(view.resolved(readiness))
+        Ok(view.resolved(readiness)?)
     }
 
     async fn find_by_number(
@@ -575,7 +580,7 @@ impl BitbucketConnector {
             }
         };
         let caller = options.lookup_caller;
-        self.site.ask(&place_of(remote), stage, caller, find).await
+        self.site.ask(&place_of(remote)?, stage, caller, find).await
     }
 
     async fn find_for_branch(
@@ -675,7 +680,7 @@ impl BitbucketConnector {
         )
         .await;
         let best = disambiguate_pr_candidates(&survivors, View::is_open, None, branch_hint);
-        Ok(best.map(|best| best.resolved(None)))
+        Ok(best.map(|best| best.resolved(None)).transpose()?)
     }
 
     async fn read_checks(&self, session: &Session<'_>, number: Number) -> Result<Option<PRChecks>, PrError> {
@@ -688,10 +693,11 @@ impl BitbucketConnector {
             let sha = view.head_sha.as_deref().unwrap_or_default();
             (self.data_center_builds(session, sha).await?, None)
         };
-        let checks = rows.iter().map(|row| check_of(row, &view.url, pipelines_of));
+        let url = needed(view.url, "address")?;
+        let checks = rows.iter().map(|row| check_of(row, &url, pipelines_of));
         Ok(Some(PRChecks {
             checks: checks.collect(),
-            checks_page_url: Some(view.url.clone()),
+            checks_page_url: Some(url),
             sign_in_required: None,
         }))
     }
@@ -837,7 +843,7 @@ impl PrConnector for BitbucketConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.find_for_branch(&session, branch_name, base_branch).await
             };
-            let place = place_of(&remote);
+            let place = place_of(&remote)?;
             self.site
                 .ask(&place, "pr_branch", options.lookup_caller, find)
                 .await
@@ -903,7 +909,7 @@ impl PrConnector for BitbucketConnector {
                 self.find_by_commit(&session, repo_cwd, commit_sha, branch_hint)
                     .await
             };
-            let place = place_of(&remote);
+            let place = place_of(&remote)?;
             self.site
                 .ask(&place, "pr_commit", options.lookup_caller, find)
                 .await
@@ -923,7 +929,7 @@ impl PrConnector for BitbucketConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.read_checks(&session, pr_number).await
             };
-            self.site.ask(&place_of(&remote), "pr_checks", None, read).await
+            self.site.ask(&place_of(&remote)?, "pr_checks", None, read).await
         }))
     }
 
@@ -946,7 +952,7 @@ impl PrConnector for BitbucketConnector {
                 let session = self.open(&credential, &remote).await?;
                 self.read_log(&session, build_number, max_units).await
             };
-            self.site.ask(&place_of(&remote), "pr_log", None, read).await
+            self.site.ask(&place_of(&remote)?, "pr_log", None, read).await
         }))
     }
 
@@ -961,9 +967,11 @@ impl PrConnector for BitbucketConnector {
                 .await
                 .ok_or_else(|| PrError::Unavailable("This repository has no Bitbucket remote.".to_owned()))?;
             let create = async |credential: BitbucketCredential| {
-                self.create(&self.session(&credential, &remote), input).await
+                self.create(&self.session(&credential, &remote)?, input).await
             };
-            self.site.ask(&place_of(&remote), "pr_create", None, create).await
+            self.site
+                .ask(&place_of(&remote)?, "pr_create", None, create)
+                .await
         }))
     }
 

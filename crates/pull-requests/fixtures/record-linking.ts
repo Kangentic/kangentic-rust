@@ -70,8 +70,11 @@ const LADDER: Array<[Board, Step[]]> = [
   [board([task({ head_sha: A })], [...ahead(1), ...tips('refs/remotes/origin/feature', 'refs/remotes/origin/main'), on('feature', { number: 6 })]), [link()]],
   // A branch found at the commit stays, whatever comes of the look.
   [board([task({ head_sha: A, branch_name: 'work' })], [...ahead(1), on('work', { fails: 'transient', text: 'busy' }), ...tips('refs/remotes/origin/feature')]), [link()]],
+  [board([task({ head_sha: A, branch_name: 'work', pushed_branch: 'feature' })], [...ahead(1), ...tips('refs/remotes/origin/feature')]), [link()]],
   // Nobody said which branch the work starts from.
   [board([task({ head_sha: A })], [...ahead(1), ...tips('refs/remotes/origin/feature'), on('feature', { number: 6 })]), [['link with', 't', {}], ['link with', 't', { projectPath: null, force: true }]]],
+  // Without a project the checkout is all there is.
+  [board([task({ worktree_path: WT, resolved_base_branch: 'main' })], [...checkout('HEAD', A), ...ahead(1), ...tips('refs/remotes/origin/feature'), on('feature', { number: 6 })]), [['link with', 't', { projectPath: null }]]],
   [board([task({ head_sha: A, resolved_base_branch: 'main' })], [...ahead(1), ...tips('refs/remotes/origin/feature'), on('feature', { number: 6 })]), [['link with', 't', {}]]],
 ];
 
@@ -114,6 +117,7 @@ const HEADS: Array<[Board, Step[]]> = [
   [board([task({ branch_name: 'work', worktree_path: WT })], [...checkout('work', A), [`rev-parse --verify`, { stderr: 'no' }], on('work', { number: 3, head: head('B'.repeat(12)) })]), [link()]],
   // The platform lags behind a push, so the newer commit stays. After another push it goes.
   [board([task({ ...linked(3), pr_head_sha: B, pr_head_branch: 'work', pr_head_local_sha: B, branch_name: 'work', worktree_path: WT })], [...checkout('work', A), [`rev-parse --verify --quiet ${C}`, C], ['merge-base', C, B], ['number 3', { number: 3, head: head(C) }]]), [link(), link({ force: true })]],
+  [board([task({ ...linked(3), pr_head_sha: B, pr_head_branch: 'work', pr_head_local_sha: B, branch_name: 'work', worktree_path: WT })], [...checkout('work', A), [`rev-parse --verify --quiet ${C}`, C], ['merge-base', { stderr: '' }], ['number 3', { number: 3, head: head(C) }]]), [link()]],
   [board([task({ ...linked(3), pr_head_sha: 'ABC1234', pr_head_branch: 'work', pr_head_local_sha: `abc1234${'0'.repeat(33)}`, branch_name: 'work', worktree_path: WT })], [...checkout('work', A), ['number 3', { number: 3, head: head('ABC1234') }]]), [link()]],
   [board([task({ ...linked(3), pr_head_sha: B, pr_head_branch: 'work', pr_head_local_sha: B, branch_name: 'work' })], [['number 3', { number: 3, head: head(C) }, { number: 3, head: head(null) }]]), [link(), link({ force: true })]],
 ];
@@ -131,6 +135,8 @@ const REPOLLS: Array<[Board, Step[]]> = [
   [board([task({ branch_name: 'work' })], [on('work', { number: 7, ready: 'running' }), ['number 7', { number: 7, ready: 'running' }]]), [link(), ['wait', 60_000]]],
   [board([task({ ...linked(7, { pr_merge_readiness: 'running' }), branch_name: 'work' })], [['number 7', { number: 7, ready: 'running' }]], { git: { prAutoRefresh: true } }), [link(), ['wait', 29 * 60_000], ['wait', 60_000], ['wait', 60_000], ['wait', 60_000], link()]],
   [board([task({ ...linked(7, { pr_merge_readiness: 'running' }), branch_name: 'work' })], [['number 7', { number: 7, state: 'draft', ready: 'running' }]], { git: { prAutoRefresh: true } }), [link(), ['wait', 60_000]]],
+  // A look that fails later does not read the terminal's text of the first one. A defect is reported once, and the reporter here does not count.
+  ...(['unavailable', 'transient', 'broken'] as const).map((fails): [Board, Step[]] => [board([task({ branch_name: 'work' })], [on('work', { number: 7, ready: 'running' }), ['number 7', { fails, text: 'later' }]], { git: { prAutoRefresh: true } }), [link({ scrollback: pull(9) }), ['wait', 30_000], ...(fails === 'broken' ? [] : [['wait', 30_000] as Step])]]),
   // A trigger inside the minute still starts the wait.
   [board([task({ ...linked(7, { pr_merge_readiness: 'running' }), branch_name: 'work' })], [['number 7', { number: 7, ready: 'running' }]], { git: { prAutoRefresh: true } }), [link(), ['cancel'], link(), ['wait', 31_000]]],
   // A caller with settings of its own hears of a later look in another way.
@@ -147,6 +153,7 @@ const THROTTLE: Array<[Board, Step[]]> = [
   [board([task({ ...linked(7, { pr_state: 'closed' }), branch_name: 'work' })], [['number 7', { number: 7 }]]), [link(), link({ bypassThrottle: true }), link({ force: true })]],
   [board([task({ branch_name: 'work', session_id: 'session-1' })], [on('work', { number: 7 })], { git: { prBypassCountsAsReady: true } }), [['link', { sessionId: 'session-2' }], ['link', { sessionId: 'session-1', caller: 'agent' }]]],
   [board([task({ branch_name: 'work' })], [on('work', { number: 7 })]), [['open', 'q'], ['link', { branchName: 'work' }], ['link', { branchName: 'work', projectId: 'p' }]]],
+  [board([task({ branch_name: 'work', session_id: 'session-1' })], [on('work', { number: 7 })]), [['open', 'q'], ['link', { sessionId: 'session-1' }]]],
 ];
 
 const AFTER_A_MOVE: Array<[Board, Step[]]> = [

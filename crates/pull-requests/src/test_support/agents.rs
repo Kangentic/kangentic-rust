@@ -52,6 +52,14 @@ struct Agents(Arc<BoardWorld>);
 #[error("too late")]
 struct PasteTimedOut;
 
+/// What a paste fails with when it stops before the first byte.
+#[derive(Debug, Error)]
+#[error("too early")]
+struct PasteUnwritten;
+
+/// How long a terminal is quiet before the turn of its idle agent counts as over.
+const QUIET: Duration = Duration::from_millis(1_500);
+
 impl AgentSessions for Agents {
     fn get(&self, session_id: &str) -> Option<Session> {
         let mut sessions = self.0.list().into_iter();
@@ -86,12 +94,10 @@ impl AgentSessions for Agents {
         panic!("nothing here asks for the mode")
     }
 
-    /// One that launches takes its time, so the paste goes on.
     fn agent_launched(&self, session_id: &str, _: f64, _: &AbortSignal) -> LocalBoxFuture<'static, bool> {
-        if self.0.session(session_id)["launches"] == false {
-            Box::pin(async { false })
-        } else {
-            Box::pin(std::future::pending())
+        match self.0.session(session_id)["launches"].as_bool() {
+            Some(has_launched) => Box::pin(async move { has_launched }),
+            None => Box::pin(std::future::pending()),
         }
     }
 
@@ -100,7 +106,7 @@ impl AgentSessions for Agents {
     }
 
     fn input_ready(&self, _: &str, _: f64, _: &AbortSignal) -> LocalBoxFuture<'static, bool> {
-        panic!("no agent gets this far")
+        Box::pin(async { true })
     }
 
     fn read_pending_draft(&self, _: &str) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
@@ -113,12 +119,16 @@ impl AgentSessions for Agents {
 }
 
 impl TurnWaits for Agents {
-    fn completion(&self, _: &str, _: TurnWait) -> LocalBoxFuture<'static, TurnCompletion> {
-        panic!("no agent gets this far")
+    fn completion(&self, session_id: &str, _: TurnWait) -> LocalBoxFuture<'static, TurnCompletion> {
+        assert_eq!(self.0.session(session_id)["activity"], "idle");
+        Box::pin(async {
+            tokio::time::sleep(QUIET).await;
+            TurnCompletion::Completed
+        })
     }
 
     fn paint_give_up_ms(&self) -> f64 {
-        panic!("no agent gets this far")
+        60_000.0
     }
 }
 
@@ -163,6 +173,7 @@ impl TerminalPaste for Agents {
         let outcome: Result<(), Failure> = match self.0.paste_fails.as_deref() {
             None => Ok(()),
             Some("timeout") => Err(PasteTimedOut.into()),
+            Some("unwritten") => Err(PasteUnwritten.into()),
             Some(_) => Err(Caught::named("TypeError", "no terminal").into()),
         };
         Box::pin(async { outcome })
@@ -174,8 +185,8 @@ impl PasteErrors for Agents {
         None
     }
 
-    fn wrote_nothing(&self, _error: &(dyn std::error::Error + 'static)) -> bool {
-        false
+    fn wrote_nothing(&self, error: &(dyn std::error::Error + 'static)) -> bool {
+        error.is::<PasteUnwritten>()
     }
 
     fn reached_permission_prompt(&self, _error: &(dyn std::error::Error + 'static)) -> bool {
