@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use kangentic_shared_content::retrieval::embedding_models::{EmbeddingDtype, EmbeddingPooling};
 use ort::environment::Environment;
 use ort::ep::{DirectML, WebGPU};
 use ort::logging::LogLevel;
 use ort::session::{Session, SessionInputValue};
 use ort::value::Tensor;
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::text_tokens::{TextTokens, TokenBatch, TokensError};
@@ -32,14 +32,6 @@ pub enum ModelError {
     UnsupportedDevice(String),
     #[error("no embedding execution provider available")]
     NoDevice,
-}
-
-/// How one vector is made of a text's token states.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Pooling {
-    Mean,
-    Cls,
 }
 
 /// Where a model runs. The names are what the app's status shows.
@@ -67,7 +59,8 @@ pub struct ModelSettings {
     pub library_dir: PathBuf,
     /// The model's own folder, with `tokenizer.json` and `onnx/`.
     pub model_dir: PathBuf,
-    pub pooling: Pooling,
+    pub dtype: EmbeddingDtype,
+    pub pooling: EmbeddingPooling,
 }
 
 /// Several texts in, one vector of length 1 for each out.
@@ -78,7 +71,7 @@ pub trait SentenceModel: Send {
 pub struct OnnxModel {
     session: Session,
     tokens: TextTokens,
-    pooling: Pooling,
+    pooling: EmbeddingPooling,
 }
 
 impl OnnxModel {
@@ -102,7 +95,7 @@ impl OnnxModel {
             Device::Cpu => builder,
         };
         let session = builder
-            .commit_from_file(settings.model_dir.join("onnx").join("model_quantized.onnx"))
+            .commit_from_file(settings.model_dir.join("onnx").join(model_file(settings.dtype)))
             .map_err(runtime_error)?;
         Ok(Self {
             session,
@@ -159,10 +152,17 @@ impl SentenceModel for OnnxModel {
     }
 }
 
-fn pool(states: &[f32], attention: &[i64], dimensions: usize, pooling: Pooling) -> Vec<f32> {
+/// The name transformers.js looks for.
+const fn model_file(dtype: EmbeddingDtype) -> &'static str {
+    match dtype {
+        EmbeddingDtype::Q8 => "model_quantized.onnx",
+    }
+}
+
+fn pool(states: &[f32], attention: &[i64], dimensions: usize, pooling: EmbeddingPooling) -> Vec<f32> {
     match pooling {
-        Pooling::Cls => states[..dimensions].to_vec(),
-        Pooling::Mean => {
+        EmbeddingPooling::Cls => states[..dimensions].to_vec(),
+        EmbeddingPooling::Mean => {
             let mut sums = vec![0.0_f64; dimensions];
             let mut count = 0.0_f64;
             for (state, _) in states

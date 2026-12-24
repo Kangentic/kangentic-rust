@@ -8,9 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
-use kangentic_embeddings::embedder::{
-    Device, ModelSettings, OnnxModel, Pooling, SentenceModel as _, TextTokens,
-};
+use kangentic_embeddings::embedder::{Device, ModelSettings, OnnxModel, SentenceModel as _, TextTokens};
+use kangentic_shared_content::retrieval::embedding_models::{EmbeddingDtype, EmbeddingPooling};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
@@ -210,7 +209,8 @@ fn every_vector_is_within_a_thousandth_of_the_apps() {
         let settings = ModelSettings {
             library_dir: library_dir(),
             model_dir: folder,
-            pooling: Pooling::Cls,
+            dtype: EmbeddingDtype::Q8,
+            pooling: EmbeddingPooling::Cls,
         };
         let device = Device::from_name(&recorded.device).expect("a device");
         let mut model = OnnxModel::open(&settings, device).expect("the model");
