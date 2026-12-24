@@ -3,14 +3,17 @@
 mod bar;
 mod diff;
 mod font;
+mod keys;
 mod layer;
 mod listen;
 mod measure;
+mod mouse;
 mod node;
 mod pace;
 mod ruler;
 mod side;
 mod styles;
+mod target;
 mod timer;
 
 pub use diff::{DiffEditor, Event, Options, Side};

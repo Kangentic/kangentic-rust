@@ -1,8 +1,4 @@
 //! One of the two texts, as elements. A port of what `view.js` and the parts under `browser/viewParts` draw.
-#![expect(
-    dead_code,
-    reason = "the mouse, the selection and find come next and use the rest"
-)]
 
 use std::collections::VecDeque;
 
@@ -21,10 +17,12 @@ use super::{Error, document};
 use crate::ranges::{Position, Range};
 use crate::tokens::Theme;
 use crate::view::layout::{VisibleRows, Zone};
+use crate::view::line::Places;
 use crate::view::overlays::{Decoration, Measure};
 use crate::view::pane::{DOWN_BAR, Pane, ROW_HEIGHT};
 use crate::view::ruler::Ruler;
-use crate::view::scroll::{Axis, float};
+use crate::view::scroll::{Axis, Reveal, float};
+use crate::view::wrap::as_float;
 
 /// The highest an element is made.
 const HIGHEST: i64 = 1_000_000;
@@ -45,6 +43,8 @@ pub(super) struct ViewZone {
     pub margin: Option<Node>,
     /// Whether the comparison made it.
     pub is_own: bool,
+    /// Whether a press on it goes to the text.
+    pub takes_press: bool,
     is_hidden: bool,
     is_seen: bool,
 }
@@ -61,6 +61,7 @@ impl ViewZone {
             node,
             margin,
             is_own: true,
+            takes_press: true,
             is_hidden: false,
             is_seen: false,
         }
@@ -72,6 +73,10 @@ struct RevealAcross {
     row: usize,
     from: usize,
     to: usize,
+    by_mouse: bool,
+    /// Scrolling to somewhere else ends it.
+    across: i64,
+    down: (i64, i64),
 }
 
 pub(super) struct SideView {
@@ -86,7 +91,6 @@ pub(super) struct SideView {
     glyphs: Node,
     margin_zones: Node,
     margin_rows: RowLayer,
-    pub glyph_widgets: Node,
     pub scrolled: Node,
     content: Node,
     behind: RowLayer,
@@ -95,6 +99,7 @@ pub(super) struct SideView {
     pub widgets: Node,
     cursors: Node,
     cursor: Node,
+    cursor_at: Option<(Position, f64, f64)>,
     pub across: BarView,
     pub down: BarView,
     ruler: Canvas,
@@ -248,7 +253,6 @@ impl SideView {
             glyphs,
             margin_zones,
             margin_rows: RowLayer::new(margin_rows, ""),
-            glyph_widgets,
             scrolled,
             content,
             behind: RowLayer::new(behind, ""),
@@ -257,6 +261,7 @@ impl SideView {
             widgets,
             cursors,
             cursor,
+            cursor_at: None,
             across,
             down,
             ruler,
@@ -337,18 +342,27 @@ impl SideView {
         self.pane.set_zones(zones);
     }
 
-    /// Scrolls to a piece of the text across, once its row is drawn.
-    pub(super) fn reveal_across_later(&mut self, range: Range) {
-        let rows = self.pane.rows();
-        let range = rows.range_to_rows(self.pane.text(), range, crate::view::wrap::Side::Either);
-        self.reveal = (range.start.line == range.end.line).then_some(RevealAcross {
+    /// Scrolls to a range of the rows. Across it goes once its row is drawn.
+    pub(super) fn reveal(&mut self, range: Range, how: Reveal, by_mouse: bool, goes_across: bool) {
+        let before = self.pane.down().position();
+        self.pane.reveal_rows(range, how, by_mouse);
+        self.reveal = None;
+        if !goes_across {
+            return;
+        }
+        if range.start.line != range.end.line {
+            self.pane.scroll_across(0);
+            return;
+        }
+        let after = self.pane.down().position();
+        self.reveal = Some(RevealAcross {
             row: range.start.line,
             from: range.start.column,
             to: range.end.column,
+            by_mouse,
+            across: self.pane.across().position(),
+            down: (before.min(after), before.max(after)),
         });
-        if self.reveal.is_none() {
-            self.pane.scroll_across(0);
-        }
     }
 
     pub(super) fn forget_reveal(&mut self) {
@@ -414,15 +428,18 @@ impl SideView {
 
     /// Scrolls across to what was asked for, now that its row can be measured.
     fn follow_reveal(&mut self, view: &VisibleRows) {
-        let Some(reveal) = &self.reveal else {
+        let Some(reveal) = self.reveal.take() else {
             return;
         };
-        if !(view.first..=view.last).contains(&reveal.row) {
+        let (across, down) = self.pane.scroll_position();
+        if across != reveal.across || down < reveal.down.0 || down > reveal.down.1 {
             return;
         }
-        let RevealAcross { row, from, to } = *reveal;
-        self.reveal = None;
-        let pieces = self.reader().pieces(row, from, to);
+        if !(view.first..=view.last).contains(&reveal.row) {
+            self.reveal = Some(reveal);
+            return;
+        }
+        let pieces = self.reader().pieces(reveal.row, reveal.from, reveal.to);
         let Some(pieces) = pieces.map(|measured| measured.pieces) else {
             return;
         };
@@ -435,7 +452,8 @@ impl SideView {
             .map(|piece| piece.left + piece.width)
             .fold(0.0, f64::max);
         if left.is_finite() {
-            self.pane.reveal_across(left, right, room(self.side));
+            self.pane
+                .reveal_across(left, right, room(self.side), reveal.by_mouse);
         }
     }
 
@@ -466,10 +484,6 @@ impl SideView {
         }
         self.pane.saw_width(widest);
         is_whole
-    }
-
-    pub(super) fn forget_widths(&self) {
-        self.texts.iter().for_each(RowText::forget_width);
     }
 
     fn draw_overlays(&mut self, view: &VisibleRows, marks: &[Decoration]) -> Result<(), Error> {
@@ -533,6 +547,11 @@ impl SideView {
         }
     }
 
+    /// The place of the cursor as it was drawn, how far right it is and how far down. Nothing when it is out of view.
+    pub(super) fn cursor_place(&self) -> Option<(Position, f64, f64)> {
+        self.cursor_at
+    }
+
     fn draw_cursor(&mut self, view: &VisibleRows) {
         let place = self.pane.cursor_in_rows();
         let is_selected = !self.pane.selection().range().is_empty();
@@ -548,6 +567,7 @@ impl SideView {
             let left = measured.pieces.first()?.left;
             (!measured.is_past_end).then_some((*top, left))
         });
+        self.cursor_at = measured.map(|(top, left)| (place, left, as_float(top + view.shift)));
         let Some((top, left)) = measured else {
             self.cursor.show(false);
             return;
@@ -631,6 +651,21 @@ impl SideView {
     /// The place of the text under a place of the window, for a place in a row.
     pub(super) fn place_in_text(&self, place: Position) -> Position {
         self.pane.rows().to_text(self.pane.text(), place)
+    }
+
+    pub(super) fn guard(&self) -> &web_sys::HtmlElement {
+        &self.guard.element
+    }
+
+    /// Which row an element is.
+    pub(super) fn row_of(&self, element: &web_sys::Element) -> Option<usize> {
+        self.lines.row_of(element)
+    }
+
+    /// Where the characters of a drawn row are.
+    pub(super) fn places_of(&self, row: usize) -> Option<&Places> {
+        let text = self.texts.get(row.checked_sub(self.first)?)?;
+        Some(&text.row.line.places)
     }
 
     /// The element all rows are in, for finding out what the pointer is on.

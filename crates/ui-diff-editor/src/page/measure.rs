@@ -48,11 +48,6 @@ impl RowText {
     pub(super) fn width_is_known(&self) -> bool {
         self.width.get().is_some() || (self.is_even && self.length() < EXACT)
     }
-
-    pub(super) fn forget_width(&self) {
-        self.width.set(None);
-        self.lefts.borrow_mut().clear();
-    }
 }
 
 pub(super) struct Reader<'view> {

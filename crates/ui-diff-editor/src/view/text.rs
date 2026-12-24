@@ -16,6 +16,8 @@ pub struct Text {
     lines: Vec<Vec<u16>>,
     tab_size: usize,
     is_huge: bool,
+    /// Whether most of its lines end in `\r\n` or `\r`.
+    has_returns: bool,
 }
 
 /// The lines of a text without their ends, which are `\r\n`, `\r` or `\n`.
@@ -62,7 +64,9 @@ impl Text {
     fn with_tab_size(lines: Vec<Vec<u16>>, text: &str, tab_size: usize) -> Self {
         let is_huge =
             lines.len() > MOST_LINES || (text.len() > LONGEST && text.encode_utf16().count() > LONGEST);
+        let returns = text.bytes().filter(|byte| *byte == b'\r').count();
         Self {
+            has_returns: returns * 2 > lines.len() - 1,
             lines,
             tab_size,
             is_huge,
@@ -91,6 +95,12 @@ impl Text {
     #[must_use]
     pub fn tab_size(&self) -> usize {
         self.tab_size
+    }
+
+    /// How its lines end, all in one way: `getEOL`.
+    #[must_use]
+    pub fn line_end(&self) -> &'static str {
+        if self.has_returns { "\r\n" } else { "\n" }
     }
 
     #[must_use]

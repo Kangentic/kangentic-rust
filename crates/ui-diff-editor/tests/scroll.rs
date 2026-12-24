@@ -1,7 +1,9 @@
 //! Scrolling against recordings of monaco's own.
 
 use kangentic_port_fixtures::load;
-use kangentic_ui_diff_editor::view::scroll::{Axis, Bar, Reveal, Wheel, reveal_across, reveal_down};
+use kangentic_ui_diff_editor::view::scroll::{
+    Axis, Bar, Reveal, STICKY_LINES, Wheel, reveal_across, reveal_down,
+};
 use serde_json::json;
 
 const FOLDER: &str = env!("CARGO_MANIFEST_DIR");
@@ -73,11 +75,20 @@ fn scrolls_to_a_place_as_monaco_does() {
         };
         let area = axis(height, 1_000_000, top);
         let [top, bottom] = [first - 1, last].map(|row| row * ROW_HEIGHT);
-        case.assert_returns(&reveal_down(area, ROW_HEIGHT, top, bottom, how, case.argument(5)));
+        let free = if case.argument(6) { STICKY_LINES } else { 0 };
+        let free = (!case.argument::<bool>(5)).then_some(free);
+        case.assert_returns(&reveal_down(area, ROW_HEIGHT, top, bottom, how, free));
     }
     for case in load(FOLDER, "revealed-pieces") {
         let area = axis(case.argument(1), 1_000_000, case.argument(0));
         let (from, to) = (case.argument(3), case.argument(4));
-        case.assert_returns(&reveal_across(area, 14, case.argument(2), from, to));
+        case.assert_returns(&reveal_across(
+            area,
+            14,
+            case.argument(2),
+            from,
+            to,
+            case.argument(5),
+        ));
     }
 }

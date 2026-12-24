@@ -1,4 +1,6 @@
 // What monaco-editor 0.58 answers, for the port to be tested against. scripts/port-record.mjs runs this.
+import cursor from './cursor';
+import keys from './keys';
 import layout from './layout';
 import lines from './lines';
 import overlays from './overlays';
@@ -93,6 +95,8 @@ const outOfTime = [
 
 export default {
   ...tokens,
+  ...cursor,
+  ...keys,
   ...lines,
   ...layout,
   ...overlays,

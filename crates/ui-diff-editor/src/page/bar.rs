@@ -1,16 +1,10 @@
 //! A scrollbar. A port of `abstractScrollbar.js` and `scrollbarVisibilityController.js`.
-#![expect(
-    dead_code,
-    reason = "the mouse, the selection and find come next and use the rest"
-)]
-
-use web_sys::HtmlElement;
 
 use super::Error;
 use super::node::Node;
 use super::timer::Timer;
 use crate::view::pane::{ACROSS_BAR, DOWN_BAR};
-use crate::view::scroll::{Axis, Bar, whole};
+use crate::view::scroll::{Axis, Bar};
 
 /// How far to the side of the bar the pointer may go before a drag goes back to where it started, on Windows.
 const LEAVES_AT: f64 = 140.0;
@@ -182,16 +176,6 @@ impl BarView {
     pub(super) fn end_drag(&mut self) {
         self.drag = None;
         self.slider.class("slider");
-    }
-
-    pub(super) fn element(&self) -> &HtmlElement {
-        &self.node.element
-    }
-
-    /// How long the slider is and where it is, for the marker beside both texts.
-    pub(super) fn slider(&self) -> (i64, i64) {
-        self.bar
-            .map_or((0, 0), |bar| (whole(bar.slider_at), whole(bar.slider)))
     }
 }
 

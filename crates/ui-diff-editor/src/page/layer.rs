@@ -48,6 +48,12 @@ impl RowLayer {
         Some(&shown.element)
     }
 
+    /// Which row an element is.
+    pub(super) fn row_of(&self, element: &web_sys::Element) -> Option<usize> {
+        let index = self.rows.iter().position(|shown| *shown.element == *element)?;
+        Some(self.first + index)
+    }
+
     pub(super) fn show(&mut self, first: usize, contents: Vec<RowContent>) -> Result<(), Error> {
         let end = first + contents.len();
         if first >= self.first + self.rows.len() || end <= self.first || self.rows.is_empty() {

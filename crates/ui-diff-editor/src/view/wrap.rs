@@ -51,6 +51,9 @@ pub enum Side {
     Left,
     Right,
     Either,
+    /// Before an injected text. At a break it stays where it is.
+    BeforeInjected,
+    AfterInjected,
 }
 
 /// One shown line, with all that drawing it takes but the decorations of the text.
@@ -372,8 +375,8 @@ impl Breaks {
             let moved = match side {
                 Side::Either if offset == end.0 => end.0,
                 Side::Either => start.0,
-                Side::Left => start.1,
-                Side::Right => end.1,
+                Side::Left | Side::BeforeInjected => start.1,
+                Side::Right | Side::AfterInjected => end.1,
             };
             if moved != offset {
                 return self.place_of(moved, side);
@@ -425,15 +428,21 @@ impl Breaks {
         self.injected_at(self.with_injected_offset(place)).is_some()
     }
 
+    /// The characters of a shown line, its indent and the injected texts included.
+    #[must_use]
+    pub fn shown_text(&self, line: &[u16], index: usize) -> Vec<u16> {
+        let mut text = vec![SPACE; self.first_offset(index)];
+        text.extend_from_slice(&with_injected(line, &self.injected)[self.start(index)..self.end(index)]);
+        text
+    }
+
     /// One of the shown lines: `getViewLineData`.
     #[must_use]
     pub fn shown_line(&self, line: &[u16], tokens: &[(usize, TokenStyle)], index: usize) -> ShownLine {
         let (start, end) = (self.start(index), self.end(index));
         let first = self.first_offset(index);
-        let mut text = vec![SPACE; first];
-        text.extend_from_slice(&with_injected(line, &self.injected)[start..end]);
         ShownLine {
-            text,
+            text: self.shown_text(line, index),
             tokens: self.shown_tokens(tokens, start, end, first),
             first_column: first + 1,
             start_visible_column: index

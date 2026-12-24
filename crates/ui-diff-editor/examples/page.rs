@@ -28,6 +28,7 @@ fn change(options: &mut Options, given: &JsValue) {
     set("wraps", &mut options.wraps);
     set("ignoreTrimWhitespace", &mut options.ignores_trim_whitespace);
     set("hideUnchanged", &mut options.hides_unchanged);
+    set("stickyLines", &mut options.has_sticky_lines);
     if let Some(is_legacy) = read("legacy").as_bool() {
         options.algorithm = if is_legacy {
             Algorithm::Legacy
@@ -62,6 +63,7 @@ impl Shown {
             wraps: false,
             ignores_trim_whitespace: false,
             hides_unchanged: false,
+            has_sticky_lines: false,
             algorithm: Algorithm::Advanced,
             max_computation_time: 5000.0,
             theme: Theme::Dark,

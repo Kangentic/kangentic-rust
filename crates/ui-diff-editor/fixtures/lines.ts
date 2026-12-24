@@ -155,7 +155,10 @@ const wrapped = TEXTS.flatMap((text, index) => injections.flatMap((injected, whi
   return [null, 20, 41, 100].filter((column) => which < 2 || column !== 100).map((column) => [text, tokensFor(index, text), fitting, index % 3 === 0 ? 2 : 4, column, half, full]);
 })) as Parameters<typeof wrap>[];
 
-const colorize = (text: string, id: string) => monaco.editor.colorize(text, id, {}) as Promise<string>;
+function colorize(text: string, id: string): Promise<string> {
+  monaco.editor.setTheme('vs-dark');
+  return monaco.editor.colorize(text, id, {});
+}
 const fences = [
   ['const a = "b"; // c\r\n\tif (a) {\n\n}', 'typescript'], ['{ "a": [1, true] }', 'json'], ['text <b>\n\ttext', 'unknown'], ['\ufeffa: b\n- c # d', 'yaml'], ['', 'css'], ['a\rb', 'plaintext'],
   ['x = "日本 \u{1F600} שלום"', 'python'], [`${'word '.repeat(30)}\n${'x'.repeat(120)}`, 'markdown'], ['{ a', 'clojure'],

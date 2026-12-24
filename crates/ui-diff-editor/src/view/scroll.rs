@@ -1,6 +1,8 @@
 //! Where a text is scrolled to, its scrollbars, and how far to scroll for a place to be seen. A port of `scrollable.js`,
 //! `scrollbarState.js`, the wheel of `scrollableElement.js`, and the revealing of `viewLines.js`.
 
+use super::wrap::as_float;
+
 /// The smallest part of a scrollbar one can still take hold of.
 const SMALLEST_SLIDER: f64 = 20.0;
 /// How far one notch of the wheel goes.
@@ -10,7 +12,7 @@ const FAST: f64 = 5.0;
 /// What is kept free to the left of a place that is scrolled to.
 const LEFT_ROOM: i64 = 30;
 /// The most lines that can stand still at the top. A place scrolled to stays clear of them.
-const STICKY_LINES: f64 = 5.0;
+pub const STICKY_LINES: usize = 5;
 
 /// `Math.round`
 pub(crate) fn round(value: f64) -> f64 {
@@ -179,19 +181,26 @@ pub enum Reveal {
     CenterIfOutside,
 }
 
-/// Where to scroll down to for the rows between two heights to be seen. `by_mouse` is for a place someone clicked or
-/// drags to, which may be next to the edge.
+/// Where to scroll down to for the rows between two heights to be seen. `free` is how many rows
+/// at the top may be covered. Without it the place is one someone clicked or drags to, which may be at the edge.
 #[must_use]
-pub fn reveal_down(axis: Axis, row_height: i64, top: i64, bottom: i64, how: Reveal, by_mouse: bool) -> f64 {
+pub fn reveal_down(
+    axis: Axis,
+    row_height: i64,
+    top: i64,
+    bottom: i64,
+    how: Reveal,
+    free: Option<usize>,
+) -> f64 {
     let row = float(row_height);
     let (size, start) = (float(axis.size), float(axis.position()));
-    let (above, mut below) = if by_mouse {
-        (row, 0.0)
-    } else {
-        let lines = (size / row / 2.0).min(STICKY_LINES);
+    let (above, mut below) = if let Some(free_rows) = free {
+        let lines = (size / row / 2.0).min(as_float(free_rows));
         (lines * row, (lines - 1.0).max(0.0) * row)
+    } else {
+        (0.0, 0.0)
     };
-    if how == Reveal::Near {
+    if how == Reveal::Near && free.is_some() {
         below += row;
     }
     let (top, bottom) = (float(top) - above, float(bottom) + below);
@@ -206,11 +215,12 @@ pub fn reveal_down(axis: Axis, row_height: i64, top: i64, bottom: i64, how: Reve
 }
 
 /// Where to scroll across to for a piece of a row to be seen. `covered` is the bar over the right end, and `room` what is
-/// kept free to the right of the piece.
+/// kept free to the right of the piece. A place that is pressed gets no room.
 #[must_use]
-pub fn reveal_across(axis: Axis, covered: i64, room: i64, left: f64, right: f64) -> i64 {
+pub fn reveal_across(axis: Axis, covered: i64, room: i64, left: f64, right: f64, by_mouse: bool) -> i64 {
     let start = float(axis.position());
-    let left = float((whole(round(left)) - LEFT_ROOM).max(0));
+    let (left_room, room) = if by_mouse { (0, 0) } else { (LEFT_ROOM, room) };
+    let left = float((whole(round(left)) - left_room).max(0));
     let right = float(whole(round(right)) + room);
     nearest(start, start + float(axis.size - covered), left, right)
 }

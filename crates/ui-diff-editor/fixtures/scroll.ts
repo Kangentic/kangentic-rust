@@ -45,20 +45,20 @@ function turnWheel(deltaX: number, deltaY: number, shiftKey: boolean, altKey: bo
 
 const HOW = { near: 0, center: 1, centerIfOutside: 2 };
 
-function revealRows(top: number, height: number, first: number, last: number, how: keyof typeof HOW, byMouse: boolean) {
+function revealRows(top: number, height: number, first: number, last: number, how: keyof typeof HOW, byMouse: boolean, hasStickyLines: boolean) {
   const lines = Object.assign(Object.create(ViewLines.prototype), {
     _context: { viewLayout: { getVerticalOffsetForLineNumber: (row: number) => (row - 1) * ROW_HEIGHT } },
-    _lineHeight: ROW_HEIGHT, _cursorSurroundingLinesStyle: 'default', _cursorSurroundingLines: 0, _stickyScrollEnabled: true, _maxNumberStickyLines: 5,
+    _lineHeight: ROW_HEIGHT, _cursorSurroundingLinesStyle: 'default', _cursorSurroundingLines: 0, _stickyScrollEnabled: hasStickyLines, _maxNumberStickyLines: 5,
   });
-  return lines._computeScrollTopToRevealRange({ top, height }, byMouse ? 'mouse' : 'api', false, { startLineNumber: first, endLineNumber: last }, null, HOW[how]);
+  return lines._computeScrollTopToRevealRange({ top, height }, byMouse ? 'mouse' : 'api', byMouse, { startLineNumber: first, endLineNumber: last }, null, HOW[how]);
 }
 
-function revealPiece(left: number, width: number, room: number, from: number, to: number) {
+function revealPiece(left: number, width: number, room: number, from: number, to: number, byMouse: boolean) {
   const lines = Object.assign(Object.create(ViewLines.prototype), {
     _context: { viewLayout: { getCurrentViewport: () => ({ left, width }) }, configuration: { options: { get: () => ({ verticalScrollbarWidth: 14 }) } } },
     _lineIsRenderedRTL: () => false, _visibleRangesForLineRange: () => ({ ranges: [{ left: from, width: to - from }] }), _revealHorizontalRightPadding: room,
   });
-  return lines._computeScrollLeftToReveal({ type: 'range', minimalReveal: false }).scrollLeft;
+  return lines._computeScrollLeftToReveal({ type: 'range', minimalReveal: byMouse }).scrollLeft;
 }
 
 const next = counter(77);
@@ -73,10 +73,10 @@ export default {
   'wheel': { call: turnWheel, inputs: [[0, 1], [0, -1], [1, 0], [0.004, 0], [0, -0.004], [1, 1], [1, -1], [-2, 1.5], [0.3, 0.2], [0, 3]].flatMap(([across, down]) => [[false, false], [true, false], [false, true], [true, true]].map(([shift, alt]) => [across, down, shift, alt] as const)) },
   'revealed-rows': { call: revealRows, inputs: some(90, () => {
     const first = 1 + next(60);
-    return [next(1200), 30 + next(700), first, first + (next(3) === 0 ? next(30) : 0), (['near', 'center', 'centerIfOutside'] as const)[next(3)], next(3) === 0] as const;
+    return [next(1200), 30 + next(700), first, first + (next(3) === 0 ? next(30) : 0), (['near', 'center', 'centerIfOutside'] as const)[next(3)], next(3) === 0, next(3) > 0] as const;
   }) },
   'revealed-pieces': { call: revealPiece, inputs: some(40, () => {
     const from = next(9000) / 10;
-    return [next(700), 100 + next(600), next(2) ? 15 : 45, from, from + next(next(4) === 0 ? 9000 : 300) / 10] as const;
+    return [next(700), 100 + next(600), next(2) ? 15 : 45, from, from + next(next(4) === 0 ? 9000 : 300) / 10, next(3) === 0] as const;
   }) },
 };

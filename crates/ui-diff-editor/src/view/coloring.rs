@@ -35,6 +35,11 @@ impl Coloring {
     }
 
     #[must_use]
+    pub fn theme(&self) -> Theme {
+        self.theme
+    }
+
+    #[must_use]
     pub fn language(&self) -> LanguageId {
         self.language
     }

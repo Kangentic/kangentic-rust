@@ -1,0 +1,152 @@
+//! The focus, the keys and the clipboard. Parts of `nativeEditContext.js`, `standaloneServices.js` and
+//! `coreCommands.js`.
+
+use web_sys::{ClipboardEvent, FocusEvent, KeyboardEvent};
+
+use super::diff::{BOTH, Side, State};
+use super::document;
+use super::font::Platform;
+use super::listen::Order;
+use super::{Error, side::SideView};
+use crate::ranges::Range;
+use crate::view::copied::System;
+use crate::view::cursor::Move;
+use crate::view::keys::{Command, Key, command_of};
+use crate::view::pane::ROW_HEIGHT;
+use crate::view::scroll::Reveal;
+
+impl Platform {
+    pub(super) fn system(self) -> System {
+        match self {
+            Self::Windows => System::Windows,
+            Self::Mac => System::Mac,
+            Self::Linux => System::Linux,
+        }
+    }
+}
+
+impl SideView {
+    /// Scrolls to the cursor after a key.
+    fn show_cursor(&mut self) {
+        let cursor = self.pane.cursor_in_rows();
+        self.reveal(Range::new(cursor, cursor), Reveal::Near, false, true);
+    }
+}
+
+impl State {
+    pub(super) fn listen_to_keys(&mut self) -> Result<(), Error> {
+        for side in BOTH {
+            let input = self.side(side).input.element.clone();
+            for name in ["focus", "blur"] {
+                self.listen(&input, name, Order::Usual, move |state, _: &FocusEvent| {
+                    state.see_focus(side)
+                })?;
+            }
+            self.listen(
+                &input,
+                "keydown",
+                Order::Usual,
+                move |state, event: &KeyboardEvent| {
+                    state.key_down(side, event);
+                    Ok(())
+                },
+            )?;
+        }
+        // Without a selection of its own the browser sends these to the page, not to what has the focus.
+        let page = document()?;
+        for name in ["copy", "cut"] {
+            self.listen(&page, name, Order::First, |state, event: &ClipboardEvent| {
+                state.copy(event)
+            })?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn focus(&mut self, side: Side) -> Result<(), Error> {
+        self.side(side).input.element.focus()?;
+        self.see_focus(side)
+    }
+
+    /// The browser is asked, because it also tells of a focus when the window comes back.
+    fn see_focus(&mut self, side: Side) -> Result<(), Error> {
+        let active = document()?.active_element();
+        let theme = self.options.theme;
+        let view = self.side(side);
+        let is_focused = active.is_some_and(|active| *view.input.element == active);
+        if view.is_focused != is_focused {
+            view.is_focused = is_focused;
+            view.set_theme(theme);
+            self.wants_frame = true;
+        }
+        Ok(())
+    }
+
+    fn key_down(&mut self, side: Side, event: &KeyboardEvent) {
+        let key = Key {
+            code: event.key_code(),
+            ctrl: event.ctrl_key(),
+            shift: event.shift_key(),
+            alt: event.alt_key(),
+            meta: event.meta_key(),
+        };
+        let command = command_of(key, self.platform.system());
+        let has_selection = !self.pane(side).selection().range().is_empty();
+        let Some(command) = command.filter(|command| *command != Command::LetGo || has_selection) else {
+            return;
+        };
+        event.prevent_default();
+        event.stop_propagation();
+        self.run(side, command);
+    }
+
+    fn run(&mut self, side: Side, command: Command) {
+        self.wants_frame = true;
+        let view = self.side(side);
+        let pane = &mut view.pane;
+        let page = pane.page_rows();
+        let further = |down: bool, rows: usize| {
+            let distance = i64::try_from(rows * ROW_HEIGHT).unwrap_or(0);
+            pane.down().position() + if down { distance } else { -distance }
+        };
+        match command {
+            Command::Move { to, selects } => pane.move_cursor(to, selects),
+            Command::MovePage { down, selects } => {
+                pane.move_cursor(if down { Move::Down(page) } else { Move::Up(page) }, selects);
+            }
+            Command::ScrollRow { down } => {
+                let position = further(down, 1);
+                return self.scroll(side, None, Some(position));
+            }
+            Command::ScrollPage { down } => {
+                let position = further(down, page);
+                return self.scroll(side, None, Some(position));
+            }
+            // This one does not scroll to the cursor.
+            Command::SelectAll => return pane.select_all(),
+            Command::SelectNextLine => pane.select_next_line(),
+            Command::LetGo => pane.let_go(),
+            Command::GoToBracket => pane.go_to_bracket(),
+            Command::Nothing => return,
+        }
+        view.show_cursor();
+    }
+
+    fn copy(&mut self, event: &ClipboardEvent) -> Result<(), Error> {
+        let system = self.platform.system();
+        let family = self.options.font_family.clone();
+        let Some(view) = self.sides.iter().find(|view| view.is_focused) else {
+            return Ok(());
+        };
+        let Some(clipboard) = event.clipboard_data() else {
+            return Ok(());
+        };
+        let size = usize::try_from(super::diff::FONT_SIZE).unwrap_or(0);
+        let copied = view.pane.copy((&family, size, ROW_HEIGHT), system);
+        event.prevent_default();
+        clipboard.set_data("text/plain", &copied.text)?;
+        if let Some(html) = &copied.html {
+            clipboard.set_data("text/html", html)?;
+        }
+        Ok(())
+    }
+}

@@ -53,7 +53,7 @@ function readText(text: string, places: [number, number][]) {
   return answer;
 }
 
-const authors = (model: { deltaDecorations(old: string[], next: unknown[]): string[] }, lines: number[]) => model.deltaDecorations([], lines.map((line) => ({
+export const authors = (model: { deltaDecorations(old: string[], next: unknown[]): string[] }, lines: number[]) => model.deltaDecorations([], lines.map((line) => ({
   range: new Range(line, 1, line, 1), options: { description: 'author', before: { content: 'a1b2c3d  Some Author', inlineClassName: 'blame' }, showIfCollapsed: true },
 })));
 

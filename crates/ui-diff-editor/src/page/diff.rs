@@ -10,6 +10,7 @@ use web_sys::{Element, EventTarget, ResizeObserver, ResizeObserverEntry, WheelEv
 
 use super::font::{FontStyle, Platform};
 use super::listen::{Listener, Order};
+use super::mouse::Mouse;
 use super::node::Node;
 use super::pace::{PIECE, PagePace, breathe};
 use super::ruler::Canvas;
@@ -28,7 +29,7 @@ use crate::view::layout::Zone;
 use crate::view::overlays::{Decoration, Look};
 use crate::view::pane::{Injections, LONGEST_LINE, Owner, Pane, PaneOptions, ROW_HEIGHT};
 use crate::view::ruler::Ruler;
-use crate::view::scroll::{Axis, Bar, Wheel, float, whole};
+use crate::view::scroll::{Axis, Bar, STICKY_LINES, Wheel, float, whole};
 use crate::view::swatches::{Swatch, swatches};
 use crate::view::text::Text;
 use crate::view::wrap::{Breaks, CharacterWidths, Injected, Side as BreakSide, as_float};
@@ -48,7 +49,7 @@ const WIDTHS_WAIT: i32 = 200;
 const SWATCHES_WAIT: i32 = 1000;
 /// How wide the square before a color is with its margins, in ems.
 const SWATCH_WIDTH: f64 = 1.2;
-const FONT_SIZE: u32 = 12;
+pub(super) const FONT_SIZE: u32 = 12;
 /// Until a scrollbar goes away again.
 const BAR_WAIT: i32 = 500;
 /// `contextLineCount` and `minimumLineCount`
@@ -89,6 +90,8 @@ pub struct Options {
     pub wraps: bool,
     pub ignores_trim_whitespace: bool,
     pub hides_unchanged: bool,
+    /// Whether the lines a place is inside of stand still at the top. Hiding what is unchanged turns it off.
+    pub has_sticky_lines: bool,
     pub algorithm: Algorithm,
     /// Milliseconds.
     pub max_computation_time: f64,
@@ -113,7 +116,7 @@ type Work = Box<dyn FnOnce(&mut State) -> Result<(), Error>>;
 /// Watches the size of the viewer, and what it calls.
 type Watcher = (ResizeObserver, Closure<dyn FnMut(js_sys::Array)>);
 
-struct Inner {
+pub(super) struct Inner {
     state: RefCell<State>,
     /// What came while the state was in use, as a focus that moves while the viewer moves it.
     waiting: RefCell<Vec<Work>>,
@@ -129,18 +132,19 @@ struct Overview {
     canvases: [Canvas; 2],
 }
 
-struct State {
+pub(super) struct State {
     root: Node,
-    sides: [SideView; 2],
+    pub sides: [SideView; 2],
     overview: Overview,
-    sash: Node,
-    options: Options,
-    platform: Platform,
+    pub sash: Node,
+    pub options: Options,
+    pub platform: Platform,
     font: FontStyle,
     colors: Colors,
     size: (f64, f64),
     /// Where the bar between the texts was dragged to, as a part of the width.
-    split: Option<f64>,
+    pub split: Option<f64>,
+    pub mouse: Mouse,
     is_side_by_side: bool,
     /// Only how the texts are compared was changed last.
     guesses_tabs: bool,
@@ -153,7 +157,7 @@ struct State {
     comparison: u64,
     coloring: u64,
     is_colored: [bool; 2],
-    wants_frame: bool,
+    pub wants_frame: bool,
     wants_overview: bool,
     frame: Option<Frame>,
     comparing: Option<Timer>,
@@ -164,7 +168,7 @@ struct State {
     /// How far each text was scrolled when that was last looked at.
     seen: [(i64, i64); 2],
     events: Vec<Event>,
-    itself: Weak<Inner>,
+    pub itself: Weak<Inner>,
     listeners: Vec<Listener>,
     watcher: Option<Watcher>,
 }
@@ -197,21 +201,21 @@ impl Inner {
 }
 
 /// Runs something on the state of a viewer that is still there.
-fn act(inner: &Weak<Inner>, work: impl FnOnce(&mut State) -> Result<(), Error> + 'static) {
+pub(super) fn act(inner: &Weak<Inner>, work: impl FnOnce(&mut State) -> Result<(), Error> + 'static) {
     if let Some(inner) = inner.upgrade() {
         inner.act(work);
     }
 }
 
 /// Where a text stands in the lists of two.
-fn at(side: Side) -> usize {
+pub(super) fn at(side: Side) -> usize {
     match side {
         Side::Original => 0,
         Side::Modified => 1,
     }
 }
 
-const BOTH: [Side; 2] = [Side::Original, Side::Modified];
+pub(super) const BOTH: [Side; 2] = [Side::Original, Side::Modified];
 
 fn coloring(language: LanguageId, theme: Theme) -> Coloring {
     let known = Known {
@@ -242,7 +246,14 @@ impl DiffEditor {
             SideView::new(side, pane, &font, options.theme)
         };
         let sides = [side(Side::Original, original)?, side(Side::Modified, modified)?];
-        let mut sash = Node::new("div", "monaco-sash vertical")?;
+        let mut sash = Node::new(
+            "div",
+            if platform == Platform::Mac {
+                "monaco-sash mac vertical"
+            } else {
+                "monaco-sash vertical"
+            },
+        )?;
         sash.style("top", "0px");
         let overview = Overview::new()?;
         for child in [&sides[0].outer, &sides[1].outer, &overview.root] {
@@ -261,6 +272,7 @@ impl DiffEditor {
                 font,
                 size: (rect.width(), rect.height()),
                 split: None,
+                mouse: Mouse::default(),
                 is_side_by_side: true,
                 guesses_tabs: false,
                 diff: None,
@@ -337,6 +349,9 @@ impl Drop for DiffEditor {
             if let Some((observer, _)) = state.watcher.take() {
                 observer.disconnect();
             }
+            state.stop_selecting();
+            // What it took from the page while it was dragged goes back.
+            state.stop_splitting().ok();
             state.frame = None;
             state.comparison += 1;
             state.coloring += 1;
@@ -370,16 +385,16 @@ impl Overview {
 }
 
 impl State {
-    fn side(&mut self, side: Side) -> &mut SideView {
+    pub(super) fn side(&mut self, side: Side) -> &mut SideView {
         &mut self.sides[at(side)]
     }
 
-    fn pane(&self, side: Side) -> &Pane {
+    pub(super) fn pane(&self, side: Side) -> &Pane {
         &self.sides[at(side)].pane
     }
 
     /// Adds a listener that works on the state.
-    fn listen<E: JsCast + Clone + 'static>(
+    pub(super) fn listen<E: JsCast + Clone + 'static>(
         &mut self,
         target: &EventTarget,
         name: &'static str,
@@ -438,6 +453,8 @@ impl State {
         self.listen(&overview, "wheel", Order::Holding, |state, event: &WheelEvent| {
             state.wheel(Side::Modified, event)
         })?;
+        self.listen_to_mouse()?;
+        self.listen_to_keys()?;
         for side in &mut self.sides {
             side.pane.set_space_color(&self.colors.space);
         }
@@ -464,8 +481,7 @@ impl State {
     fn resize(&mut self, size: (f64, f64)) -> Result<(), Error> {
         if self.size != size {
             self.size = size;
-            self.lay_out();
-            self.align()?;
+            self.lay_out_again()?;
             // Monaco waits for a frame before it takes a new size, so this one can be drawn at once.
             self.frame = None;
             self.follow_scrolls()?;
@@ -474,9 +490,25 @@ impl State {
         Ok(())
     }
 
+    pub(super) fn lay_out_again(&mut self) -> Result<(), Error> {
+        self.lay_out();
+        self.align()?;
+        self.check_selecting();
+        Ok(())
+    }
+
+    pub(super) fn overview_element(&self) -> web_sys::HtmlElement {
+        self.overview.root.element.clone()
+    }
+
+    /// How wide both texts are together.
+    pub(super) fn width_for_texts(&self) -> f64 {
+        self.size.0 - float(OVERVIEW)
+    }
+
     /// Where the bar between the texts is: `_computeSashLeft`.
-    fn sash_left(&self) -> f64 {
-        let width = self.size.0 - float(OVERVIEW);
+    pub(super) fn sash_left(&self) -> f64 {
+        let width = self.width_for_texts();
         let middle = (0.5 * width).floor();
         if width <= NARROWEST * 2.0 {
             return middle;
@@ -504,6 +536,16 @@ impl State {
             wraps,
             has_glyphs: false,
         });
+        let has_sticky_lines = self.options.has_sticky_lines && !self.options.hides_unchanged;
+        for side in BOTH {
+            let is_seen = is_side_by_side || side == Side::Modified;
+            let sticky_lines = if has_sticky_lines && is_seen {
+                STICKY_LINES
+            } else {
+                0
+            };
+            self.side(side).pane.set_sticky_lines(sticky_lines);
+        }
         let sash_left = self.sash_left();
         let left = if is_side_by_side {
             sash_left
@@ -830,6 +872,8 @@ impl State {
                 }
                 margin.element.set_inner_html(&signs);
                 let mut zone = ViewZone::new(after, height, lines, Some(margin));
+                // The browser selects in the deleted lines.
+                zone.takes_press = false;
                 let half = self.pane(Side::Modified).font().half;
                 zone.min_width = usize::try_from(whole(as_float(columns + 4) * half)).unwrap_or(0);
                 zone
@@ -936,7 +980,7 @@ impl State {
 
     // Drawing
 
-    fn draw(&mut self) -> Result<(), Error> {
+    pub(super) fn draw(&mut self) -> Result<(), Error> {
         let mut widths_are_open = false;
         // A place across is only known once its row is there, so scrolling to it can need a second time.
         for _ in 0..2 {
@@ -1008,7 +1052,7 @@ impl State {
     // Scrolling
 
     /// Scrolls one text. [`State::follow_scrolls`] takes the other along.
-    fn scroll(&mut self, side: Side, across: Option<i64>, down: Option<i64>) {
+    pub(super) fn scroll(&mut self, side: Side, across: Option<i64>, down: Option<i64>) {
         let pane = &mut self.side(side).pane;
         if let Some(position) = across {
             pane.scroll_across(position);
@@ -1020,7 +1064,7 @@ impl State {
 
     /// Finds what moved, whoever moved it, and takes the other text along. A text that became shorter moves too.
     /// Returns whether anything did.
-    fn follow_scrolls(&mut self) -> Result<bool, Error> {
+    pub(super) fn follow_scrolls(&mut self) -> Result<bool, Error> {
         let mut has_moved = false;
         // Where one of the two ends earlier, the other has to come back to that.
         for _ in 0..4 {
@@ -1080,14 +1124,14 @@ impl State {
         Ok(())
     }
 
-    fn show_bars(&mut self, side: Side) -> Result<(), Error> {
+    pub(super) fn show_bars(&mut self, side: Side) -> Result<(), Error> {
         let view = self.side(side);
         view.across.want(true)?;
         view.down.want(true)?;
         self.hide_bars_later(side)
     }
 
-    fn hide_bars_later(&mut self, side: Side) -> Result<(), Error> {
+    pub(super) fn hide_bars_later(&mut self, side: Side) -> Result<(), Error> {
         let itself = Weak::clone(&self.itself);
         self.hiding[at(side)] = Some(Timer::after(BAR_WAIT, move || {
             act(&itself, move |state| {

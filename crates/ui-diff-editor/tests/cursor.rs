@@ -1,0 +1,192 @@
+//! The cursor, by keys and by the mouse, and what a copy takes, against recordings of monaco's own.
+
+use kangentic_port_fixtures::load;
+use kangentic_ui_diff_editor::ranges::{LineRange, Position};
+use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
+use kangentic_ui_diff_editor::view::blocks::{between_brackets, between_quotes, bracket_to_go_to};
+use kangentic_ui_diff_editor::view::coloring::Coloring;
+use kangentic_ui_diff_editor::view::copied::{System, copy};
+use kangentic_ui_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
+use kangentic_ui_diff_editor::view::rows::Rows;
+use kangentic_ui_diff_editor::view::text::Text;
+use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected};
+use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde_json::{Value, json};
+
+const FOLDER: &str = env!("CARGO_MANIFEST_DIR");
+const PAGE_ROWS: usize = 5;
+
+/// One step of `fixtures/cursor.ts`: its name, then what it takes.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Step {
+    Key(IgnoredAny, String, bool),
+    Press(IgnoredAny, usize, usize, usize, bool, bool),
+    Select(IgnoredAny, usize, usize, usize, usize),
+    Hide(IgnoredAny, Vec<(usize, usize)>),
+    Other((String,)),
+}
+
+fn colored(text: &Text, language: &str, theme: Theme) -> Coloring {
+    let mut coloring = Coloring::new(Known { json: true }, LanguageId::new(language), theme);
+    while coloring.go_on(text) {}
+    coloring
+}
+
+fn rows_of(text: &Text, column: Option<usize>, authored: &[usize]) -> Rows {
+    let breaks = |line: usize| {
+        let author = authored.contains(&line).then(|| Injected {
+            offset: 0,
+            text: "a1b2c3d  Some Author".encode_utf16().collect(),
+            class: "blame".into(),
+            affects_letter_spacing: false,
+            width: None,
+        });
+        let widths = CharacterWidths {
+            half: 7.0,
+            full: 14.0,
+        };
+        let injected = author.into_iter().collect();
+        Breaks::new(text.line(line), injected, text.tab_size(), column, widths)
+    };
+    Rows::new((1..=text.count()).map(breaks).collect())
+}
+
+fn move_of(name: &str) -> Move {
+    match name {
+        "left" => Move::Left,
+        "right" => Move::Right,
+        "up" => Move::Up(1),
+        "down" => Move::Down(1),
+        "pageUp" => Move::Up(PAGE_ROWS),
+        "pageDown" => Move::Down(PAGE_ROWS),
+        "home" => Move::Home,
+        "end" => Move::End,
+        "lineStart" => Move::LineStart,
+        "lineEnd" => Move::LineEnd,
+        "top" => Move::Top,
+        "bottom" => Move::Bottom,
+        "wordLeft" => Move::WordLeft,
+        _ => Move::WordRight,
+    }
+}
+
+fn numbers(Selection { anchor, cursor }: Selection) -> [usize; 4] {
+    [anchor.line, anchor.column, cursor.line, cursor.column]
+}
+
+#[test]
+fn moves_the_cursor_as_monaco_does() {
+    for case in load(FOLDER, "moved-cursor") {
+        let text = Text::new(&case.argument::<String>(0));
+        let coloring = colored(&text, &case.argument::<String>(1), Theme::Dark);
+        let authored: Vec<usize> = case.argument(3);
+        let mut rows = rows_of(&text, case.argument(2), &authored);
+        let mut cursor = Cursor::default();
+        cursor = Cursor::new(
+            Page {
+                text: &text,
+                rows: &rows,
+            },
+            cursor.selection(),
+        );
+        let steps: Vec<Step> = case.argument(4);
+        let answers = steps.into_iter().map(|step| {
+            if let Step::Hide(_, hidden) = &step {
+                let hidden = hidden.iter().map(|(start, end)| LineRange::new(*start, *end));
+                if rows.hide(&hidden.collect::<Vec<_>>()) {
+                    cursor = cursor.placed_again(Page {
+                        text: &text,
+                        rows: &rows,
+                    });
+                }
+            }
+            let page = Page {
+                text: &text,
+                rows: &rows,
+            };
+            let mut shown = None;
+            match step {
+                Step::Key(_, name, selects) => cursor = cursor.moved(page, move_of(&name), selects),
+                Step::Press(_, row, column, count, on_numbers, selects) => {
+                    let row = row.min(rows.count());
+                    let place = Position::new(row, column.min(rows.last_column(&text, row)));
+                    let press = Press {
+                        place,
+                        count,
+                        on_numbers,
+                        selects,
+                        on_injected: rows.is_injected(place),
+                    };
+                    let block = |place: Position| {
+                        let brackets = coloring.brackets()?;
+                        between_brackets(brackets, place).or_else(|| {
+                            let tokens = coloring.tokens(&text, place.line);
+                            between_quotes(text.line(place.line), &tokens, place)
+                        })
+                    };
+                    let (pressed, how) = cursor.pressed(page, press, block);
+                    cursor = pressed;
+                    shown = Some(match how {
+                        Shown::No => Value::Null,
+                        Shown::Down => json!(false),
+                        Shown::DownAndAcross => json!(true),
+                    });
+                }
+                Step::Select(_, anchor_line, anchor, line, column) => {
+                    let selection = Selection {
+                        anchor: Position::new(anchor_line, anchor),
+                        cursor: Position::new(line, column),
+                    };
+                    cursor = Cursor::new(page, selection);
+                }
+                Step::Hide(..) => {}
+                Step::Other((name,)) => {
+                    cursor = match name.as_str() {
+                        "all" => Cursor::all(page),
+                        "nextLine" => cursor.with_next_line(page),
+                        "letGo" => cursor.let_go(page),
+                        _ => {
+                            let from = cursor.selection().range().start;
+                            let brackets = coloring.brackets().cloned().unwrap_or_default();
+                            Cursor::new(page, Selection::at(bracket_to_go_to(&brackets, from)))
+                        }
+                    };
+                }
+            }
+            let mut answer = vec![
+                json!(numbers(cursor.selection())),
+                json!(numbers(cursor.selection_in_rows())),
+            ];
+            answer.extend(shown);
+            answer
+        });
+        case.assert_returns(&answers.collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn copies_what_monaco_copies() {
+    for case in load(FOLDER, "copied") {
+        let text = Text::new(&case.argument::<String>(0));
+        let theme = if case.argument::<String>(2) == "vs" {
+            Theme::Light
+        } else {
+            Theme::Dark
+        };
+        let coloring = colored(&text, &case.argument::<String>(1), theme);
+        let family: String = case.argument(3);
+        let selections: Vec<[usize; 4]> = case.argument(4);
+        let answers = selections.into_iter().map(|[anchor_line, anchor, line, column]| {
+            let selection = Selection {
+                anchor: Position::new(anchor_line, anchor),
+                cursor: Position::new(line, column),
+            };
+            let on = |system| copy(&text, &coloring, selection, (&family, 12, 18), system);
+            let windows = on(System::Windows);
+            json!({ "windows": windows.text, "linux": on(System::Linux).text, "html": windows.html })
+        });
+        case.assert_returns(&answers.collect::<Vec<_>>());
+    }
+}
