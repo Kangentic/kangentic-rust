@@ -4,17 +4,15 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliRunError, CliTarget, CliTargets, ExecCliOptions};
+use kangentic_agent_common::agent::cli_target::CliTargets;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_agent_common::{Platform, SharedAnswer};
-use kangentic_shared_domain::utils::quote_cmd_executable;
 use kangentic_shared_types::AgentCapabilities;
 
+use crate::help::HelpRuns;
 use crate::shared::{js_regex, locked, share};
 
 const HELP_TIMEOUT: Duration = Duration::from_secs(15);
-const HELP_MAX_BUFFER: usize = 1024 * 1024;
 
 /// `helpListsModelFlag(helpText)`
 #[must_use]
@@ -37,9 +35,7 @@ pub struct AiderCapabilityDiscovery {
 }
 
 struct Probe {
-    off_main: Arc<OffMain>,
-    targets: Arc<CliTargets>,
-    platform: Platform,
+    runs: HelpRuns,
     by_cli_path: Mutex<HashMap<String, AgentCapabilities>>,
     in_flight: Mutex<HashMap<String, SharedAnswer<AgentCapabilities>>>,
 }
@@ -47,10 +43,14 @@ struct Probe {
 impl AiderCapabilityDiscovery {
     #[must_use]
     pub fn new(off_main: Arc<OffMain>, targets: Arc<CliTargets>, platform: Platform) -> Self {
-        let probe = Probe {
+        let runs = HelpRuns {
             off_main,
             targets,
             platform,
+            timeout: HELP_TIMEOUT,
+        };
+        let probe = Probe {
+            runs,
             by_cli_path: Mutex::default(),
             in_flight: Mutex::default(),
         };
@@ -95,40 +95,14 @@ impl std::fmt::Debug for AiderCapabilityDiscovery {
 
 impl Probe {
     async fn read(&self, cli_path: &str) -> AgentCapabilities {
-        let Ok(target) = self.targets.resolve_cli_target(Some(cli_path), true).await else {
+        let Ok(target) = self.runs.targets.resolve_cli_target(Some(cli_path), true).await else {
             return capabilities(false);
         };
-        let Ok(help) = self.help(cli_path, target.as_ref()).await else {
+        let Ok(help) = self.runs.read(cli_path, target.as_ref(), &[]).await else {
             return capabilities(false);
         };
         let answer = capabilities(help_lists_model_flag(&help));
         locked(&self.by_cli_path).insert(cli_path.to_owned(), answer.clone());
         answer
-    }
-
-    async fn help(&self, cli_path: &str, target: Option<&CliTarget>) -> Result<String, CliRunError> {
-        let help = ["--help".to_owned()];
-        if let Some(target) = target {
-            let options = ExecCliOptions {
-                timeout: HELP_TIMEOUT,
-                max_buffer: Some(HELP_MAX_BUFFER),
-                ..ExecCliOptions::default()
-            };
-            let output = self.targets.exec_cli_for_target(target, &help, options).await?;
-            return Ok(output.stdout);
-        }
-        let options = ExecOptions {
-            timeout: Some(HELP_TIMEOUT),
-            max_buffer: Some(HELP_MAX_BUFFER),
-            windows_hide: self.platform.is_windows(),
-            ..ExecOptions::default()
-        };
-        let output = if self.platform.is_windows() {
-            let line = format!("{} --help", quote_cmd_executable(cli_path));
-            self.off_main.exec_async(&line, options).await
-        } else {
-            self.off_main.exec_file_async(cli_path, &help, options).await
-        };
-        Ok(output?.stdout)
     }
 }

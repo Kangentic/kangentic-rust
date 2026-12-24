@@ -3,13 +3,16 @@
 //! The file is the user's, so it is read and changed line by line. That keeps their comments and their order.
 //! Codex writes one path in several ways: in single or double quotes, with either slash, and with `\\?\` in front.
 
+use std::sync::Arc;
+
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, host_path_for_target};
 use kangentic_agent_common::shared::child_env::variable;
+use kangentic_agent_launch::folders::SerialLock;
 use kangentic_shared_domain::js;
 
 use crate::Machine;
-use crate::shared::js_regex;
+use crate::shared::{js_regex, share};
 
 const LONG_PATH_PREFIX: &str = r"\\?\";
 
@@ -46,6 +49,34 @@ pub fn config_toml_path(machine: &Machine, place: Option<&CliPlace>) -> String {
     machine
         .platform
         .join(&[&codex_home_dir(machine, place), "config.toml"])
+}
+
+/// The `config.toml` as this app changes it, one change at a time: `withCodexConfigLock`. The app makes one.
+#[derive(Debug, Clone)]
+pub struct CodexConfig {
+    machine: Machine,
+    turn: Arc<SerialLock>,
+}
+
+impl CodexConfig {
+    #[must_use]
+    pub fn new(machine: Machine) -> Self {
+        let turn = Arc::default();
+        Self { machine, turn }
+    }
+
+    pub(super) const fn machine(&self) -> &Machine {
+        &self.machine
+    }
+
+    /// Does the change after all that came before it. It goes on when nobody waits for it.
+    pub(super) async fn change<Answer: Clone + Send + Sync + 'static>(
+        &self,
+        work: impl FnOnce(&Machine) -> Answer + Send + 'static,
+    ) -> Answer {
+        let Self { machine, turn } = self.clone();
+        share(async move { turn.run(machine.blocking(work)).await }).await
+    }
 }
 
 /// A `[projects.'<path>']` line in its parts.

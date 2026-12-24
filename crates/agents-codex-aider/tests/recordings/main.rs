@@ -5,6 +5,8 @@
 mod aider;
 mod codex_catalog;
 mod codex_conversations;
+mod codex_hook_trust;
+mod codex_launch;
 mod codex_parsers;
 mod fake_disk;
 mod handoff;

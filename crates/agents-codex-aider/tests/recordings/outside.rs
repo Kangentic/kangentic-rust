@@ -1,16 +1,22 @@
 //! What the tests put in place of programs, distros and the log.
 
 use std::fmt::{Debug, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::FutureExt;
+use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::host_files::{
+    HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite, HostFilesChanged,
+    JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
+};
 use kangentic_agent_common::agent::wsl_distro::{WslDistros, WslExec};
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, ChildHandle, CliStopMode, ExitStatus, NodeError, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -116,6 +122,8 @@ pub struct AppServerRun {
     reply: Reply,
     messages: Mutex<Vec<Value>>,
     ended: Mutex<ExitStatus>,
+    /// Whether it goes on after it was told to stop.
+    lingers: Arc<AtomicBool>,
     events: Mutex<Option<UnboundedSender<ChildEvent>>>,
 }
 
@@ -185,13 +193,18 @@ impl ChildHandle for AppServerRun {
     }
 
     fn stop_tree(&self, _mode: CliStopMode) {
-        self.exits(0);
+        if !self.lingers.load(Ordering::Relaxed) {
+            self.exits(0);
+        }
     }
 }
 
 /// Every app-server that was started, oldest first.
 #[derive(Clone, Default)]
-pub struct AppServers(Arc<Mutex<Vec<Arc<AppServerRun>>>>);
+pub struct AppServers {
+    started: Arc<Mutex<Vec<Arc<AppServerRun>>>>,
+    lingers: Arc<AtomicBool>,
+}
 
 impl AppServers {
     /// Plays each app-server `off_main` starts from now on.
@@ -210,9 +223,10 @@ impl AppServers {
                 reply: Arc::clone(&reply),
                 messages: Mutex::default(),
                 ended: Mutex::default(),
+                lingers: Arc::clone(&started.lingers),
                 events: Mutex::new(Some(events)),
             });
-            started.0.lock().unwrap().push(Arc::clone(&run));
+            started.started.lock().unwrap().push(Arc::clone(&run));
             Child {
                 handle: run,
                 events: receiver,
@@ -222,7 +236,95 @@ impl AppServers {
     }
 
     pub fn started(&self) -> Vec<Arc<AppServerRun>> {
-        self.0.lock().unwrap().clone()
+        self.started.lock().unwrap().clone()
+    }
+
+    /// Lets each one go on after it is told to stop, until the test ends it.
+    pub fn linger(&self) {
+        self.lingers.store(true, Ordering::Relaxed);
+    }
+}
+
+type HostReply = dyn Fn(&HostCommandRequest) -> Result<HostCommandResult, NodeError> + Send + Sync;
+
+/// A host that only runs commands, which `reply` answers.
+#[derive(Clone)]
+pub struct Host {
+    reply: Arc<HostReply>,
+    asked: Arc<Mutex<Vec<HostCommandRequest>>>,
+}
+
+impl Host {
+    pub fn that_answers(
+        reply: impl Fn(&HostCommandRequest) -> Result<HostCommandResult, NodeError> + Send + Sync + 'static,
+    ) -> Self {
+        let reply = Arc::new(reply);
+        Self {
+            reply,
+            asked: Arc::default(),
+        }
+    }
+
+    pub fn files(&self) -> PlaceFiles {
+        PlaceFiles(Arc::new(self.clone()))
+    }
+
+    /// Every command it was asked to run.
+    pub fn asked(&self) -> Vec<HostCommandRequest> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+/// A host that cannot be reached.
+pub fn host_gone() -> NodeError {
+    NodeError {
+        message: "the host is gone".to_owned(),
+        code: None,
+    }
+}
+
+/// A command that ended well.
+pub fn host_printed(stdout: &str) -> HostCommandResult {
+    HostCommandResult {
+        code: Some(0),
+        stdout: stdout.to_owned(),
+        ..HostCommandResult::default()
+    }
+}
+
+impl SshPlaceFiles for Host {
+    fn read_file<'a>(&'a self, _host_path: &'a str) -> HostAnswer<'a, HostFileContent> {
+        unreachable!("a test read a file of the host")
+    }
+
+    fn json_patch(&self, _request: JsonPatchRequest) -> HostAnswer<'_, JsonPatchResult> {
+        unreachable!("a test changed a file of the host")
+    }
+
+    fn write_files(&self, _files: Vec<HostFileWrite>) -> HostAnswer<'_, HostFilesChanged> {
+        unreachable!("a test wrote a file of the host")
+    }
+
+    fn remove_files(
+        &self,
+        _paths: Vec<String>,
+        _expect: Option<IndexMap<String, String>>,
+    ) -> HostAnswer<'_, HostFilesChanged> {
+        unreachable!("a test removed a file of the host")
+    }
+
+    fn path_presence(&self, _paths: Vec<String>) -> HostAnswer<'_, Vec<PathPresence>> {
+        unreachable!("a test looked for a file of the host")
+    }
+
+    fn run_command(&self, request: HostCommandRequest) -> HostAnswer<'_, HostCommandResult> {
+        let answer = (self.reply)(&request);
+        self.asked.lock().unwrap().push(request);
+        std::future::ready(answer).boxed()
+    }
+
+    fn is_command_not_started(&self, _error: &str) -> bool {
+        false
     }
 }
 

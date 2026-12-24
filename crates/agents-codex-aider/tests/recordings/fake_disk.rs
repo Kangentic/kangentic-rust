@@ -29,6 +29,7 @@ struct State {
     /// What a call about a path fails with.
     failing: BTreeMap<(&'static str, String), ErrorKind>,
     calls: Vec<String>,
+    temp_folders: usize,
 }
 
 #[derive(Debug, Default)]
@@ -222,8 +223,12 @@ impl Files for FakeDisk {
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let state = self.call("read", path)?;
-        let file = state.files.get(&state.resolved(path));
-        file.map_or_else(|| error(ErrorKind::NotFound), |file| Ok(file.bytes.clone()))
+        let path = state.resolved(path);
+        match state.files.get(&path) {
+            Some(file) => Ok(file.bytes.clone()),
+            None if state.has_folder(&path) => error(ErrorKind::IsADirectory),
+            None => error(ErrorKind::NotFound),
+        }
     }
 
     fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>> {
@@ -326,7 +331,12 @@ impl Files for FakeDisk {
     }
 
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
-        let path = format!("{prefix}000001");
+        let number = {
+            let mut state = self.state.lock().unwrap();
+            state.temp_folders += 1;
+            state.temp_folders
+        };
+        let path = format!("{prefix}{number:06}");
         self.create_private_directory(&path)?;
         Ok(path)
     }
