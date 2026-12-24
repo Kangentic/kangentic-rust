@@ -204,8 +204,6 @@ struct UnsavedRenewal {
 pub struct JiraAccounts {
     pub(super) http: Arc<dyn Http>,
     pub(super) clock: Arc<dyn Clock>,
-    /// The computer's own zone, in which comments show their time.
-    pub(super) zone: TimeZone,
     store: SiteCredentialStore<JiraCredential>,
     renewals: OnceAtATime<JiraCredential>,
     unsaved: Arc<Mutex<HashMap<String, UnsavedRenewal>>>,
@@ -214,7 +212,7 @@ pub struct JiraAccounts {
 impl JiraAccounts {
     /// The sign-ins saved on this computer.
     #[must_use]
-    pub fn new(parts: &ServiceParts, zone: TimeZone) -> Self {
+    pub fn new(parts: &ServiceParts) -> Self {
         let file = parts.secret_file(
             "jira-credentials.json",
             "jira_credential",
@@ -224,7 +222,6 @@ impl JiraAccounts {
         Self {
             http: parts.http.clone(),
             clock: parts.clock.clone(),
-            zone,
             store: SiteCredentialStore::new(file, parts.clock.clone()),
             renewals: OnceAtATime::default(),
             unsaved: Arc::default(),

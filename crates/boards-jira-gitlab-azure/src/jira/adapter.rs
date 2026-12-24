@@ -8,7 +8,7 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::shared::adapter::{
     BoardAdapter, DownloadedAttachment, Downloads, FindImported, IssueLookupResult, PreparedSource,
-    PrerequisiteResult, SourceProject, Supported,
+    PrerequisiteResult, SourceProject, Supported, look_up_imported,
 };
 use kangentic_boards_github_linear::shared::comments_section::{ImportedComment, format_comments_section};
 use kangentic_boards_github_linear::shared::connect_messages::{
@@ -462,7 +462,7 @@ impl JiraAdapter {
                 });
             }
         }
-        let section = || format_comments_section(&shown, &self.accounts.zone);
+        let section = || format_comments_section(&shown, &self.accounts.clock.zone());
         Ok((!shown.is_empty()).then(|| (id.to_owned(), section())))
     }
 
@@ -588,7 +588,7 @@ impl BoardAdapter for JiraAdapter {
     async fn fetch(
         &self,
         input: &ImportFetchInput,
-        find_already_imported: FindImported<'_>,
+        find_already_imported: FindImported,
         _project: Option<&SourceProject>,
     ) -> Result<ImportFetchResult, BoardError> {
         let source = JiraSource::decode(&input.repository)?;
@@ -599,7 +599,7 @@ impl BoardAdapter for JiraAdapter {
             None => error,
         };
         let Fetched { page, columns } = self.fetch_page(&client, &source, input).await.map_err(shown)?;
-        let already_imported = find_already_imported(self.id(), &page.ids()?)?;
+        let already_imported = look_up_imported(find_already_imported, self.id(), page.ids()?).await?;
         let issue = |raw| to_external_issue(raw, &source.site, &columns, &already_imported);
         let issues = page.issues.iter().map(issue).collect::<Result<Vec<_>, _>>()?;
         Ok(ImportFetchResult {

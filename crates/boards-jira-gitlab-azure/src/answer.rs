@@ -7,9 +7,14 @@ use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::Number;
 use serde_json::Value;
 
-/// `JSON.parse(text)`
+/// `JSON.parse(text)`, with half of an emoji read as every board reads it.
 pub(crate) fn parse_json(text: &str) -> Result<Value, BoardError> {
-    serde_json::from_str(text).map_err(|error| BoardError::unreadable_json(&error))
+    let text = Fetched {
+        status: 200,
+        headers: Vec::new(),
+        body: Ok(text.as_bytes().to_vec()),
+    };
+    text.json()
 }
 
 /// The text of a field.

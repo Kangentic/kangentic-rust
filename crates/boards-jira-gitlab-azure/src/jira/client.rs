@@ -438,7 +438,10 @@ impl JiraClient {
             body: body.to_owned(),
         };
         let retry_after = (status == 429)
-            .then(|| retry_after_ms_from(answer.header("retry-after"), self.accounts.clock.now_ms()))
+            .then(|| {
+                let clock = &self.accounts.clock;
+                retry_after_ms_from(answer.header("retry-after"), clock.now_ms(), &clock.zone())
+            })
             .flatten();
         Err(ServiceError {
             code: message_in(body),
