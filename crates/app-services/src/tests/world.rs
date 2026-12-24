@@ -1,0 +1,397 @@
+//! The app around the port, made of answers that each recording gives. Whatever is asked of it is written down under
+//! a name, and `fixtures/record/world.ts` has the same for the original.
+
+use std::cell::RefCell;
+use std::error::Error;
+use std::io;
+use std::rc::Rc;
+use std::time::Duration;
+
+use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
+use kangentic_database::project_in_memory;
+use kangentic_db_repositories::{AttachmentFiles, FailureLog, SoftAccess};
+use kangentic_shared_types::{Project, Session, StoredCliTarget};
+use kangentic_workflow_core::WorkflowError;
+use kangentic_workflow_core::app::{Database, Databases, Projects};
+use rusqlite::Connection;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value, json};
+use tokio::sync::oneshot;
+
+use super::bench::{Bench, hold};
+use crate::app::{AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, Sessions};
+use crate::project_repos::ProjectRepos;
+
+#[derive(Deserialize, Default, Clone)]
+#[serde(default)]
+struct Open {
+    id: Option<String>,
+    path: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ProjectOf {
+    id: String,
+    name: Option<String>,
+    path: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct World {
+    open: Open,
+    projects: Vec<ProjectOf>,
+    window_gone: bool,
+    sql: IndexMap<String, Vec<String>>,
+    answers: Map<String, Value>,
+}
+
+pub(super) struct FakeApp {
+    pub(super) bench: Rc<Bench>,
+    open: RefCell<Open>,
+    projects: Vec<ProjectOf>,
+    window_gone: bool,
+    databases: IndexMap<String, Rc<Connection>>,
+    answers: RefCell<Map<String, Value>>,
+}
+
+pub(super) fn project(id: &str, path: &str) -> Project {
+    let project = json!({
+        "id": id, "name": "Project", "path": path, "github_url": null, "default_agent": "claude", "default_model": null,
+        "default_effort": null, "group_id": null, "position": 0, "last_opened": "t", "created_at": "t",
+    });
+    serde_json::from_value(project).unwrap()
+}
+
+/// The answer that counts now.
+fn find(answer: &mut Value, first: &Value) -> Value {
+    if let Some(Value::Object(by)) = answer.get_mut("$by") {
+        let key = first.as_str().unwrap_or("null");
+        return by.get_mut(key).map_or(Value::Null, |answer| find(answer, first));
+    }
+    if let Some(Value::Array(each)) = answer.get_mut("$each") {
+        return if each.len() > 1 {
+            find(&mut each.remove(0), first)
+        } else {
+            find(&mut each[0], first)
+        };
+    }
+    answer.clone()
+}
+
+fn told(answer: Value) -> Result<Value, Failure> {
+    match answer.get("$throws").and_then(Value::as_str) {
+        Some(message) => Err(message.into()),
+        None => Ok(answer),
+    }
+}
+
+impl FakeApp {
+    pub(super) fn new(bench: &Rc<Bench>, world: World) -> Rc<Self> {
+        let mut databases = IndexMap::new();
+        for (project, statements) in world.sql {
+            let database = project_in_memory(&**bench).unwrap();
+            for statement in statements {
+                database.execute_batch(&statement).unwrap();
+            }
+            databases.insert(project, Rc::new(database));
+        }
+        let empty = Connection::open_in_memory().unwrap();
+        databases.insert("nowhere".to_owned(), Rc::new(empty));
+        Rc::new(Self {
+            bench: bench.clone(),
+            open: RefCell::new(world.open),
+            projects: world.projects,
+            window_gone: world.window_gone,
+            databases,
+            answers: RefCell::new(world.answers),
+        })
+    }
+
+    fn answer(&self, name: &str, first: &Value) -> Value {
+        let mut answers = self.answers.borrow_mut();
+        answers
+            .get_mut(name)
+            .map_or(Value::Null, |answer| find(answer, first))
+    }
+
+    fn note(&self, name: &str, values: Value) -> Value {
+        let Value::Array(values) = values else {
+            panic!("the values of {name} are no list");
+        };
+        let first = values.first().cloned().unwrap_or_default();
+        let event = std::iter::once(json!(name)).chain(values);
+        self.bench.log(event.collect());
+        first
+    }
+
+    /// Writes a question down, and answers it. `values` is a list.
+    pub(super) fn ask(&self, name: &str, values: Value) -> Result<Value, Failure> {
+        let first = self.note(name, values);
+        told(self.answer(name, &first))
+    }
+
+    /// For what cannot fail.
+    pub(super) fn tell<Answer: DeserializeOwned>(&self, name: &str, values: Value) -> Answer {
+        serde_json::from_value(self.ask(name, values).unwrap()).unwrap()
+    }
+
+    /// Answers without writing it down.
+    pub(super) fn quiet<Answer: DeserializeOwned>(&self, name: &str, first: &str) -> Option<Answer> {
+        serde_json::from_value(self.answer(name, &json!(first))).unwrap()
+    }
+
+    pub(super) fn later(&self, name: &str, values: Value) -> LocalBoxFuture<'static, Result<Value, Failure>> {
+        let first = self.note(name, values);
+        let answer = self.answer(name, &first);
+        let wait = answer.get("$after").and_then(Value::as_u64).map(|milliseconds| {
+            let (over, wait) = oneshot::channel();
+            self.bench
+                .timers
+                .after(Duration::from_millis(milliseconds), move || {
+                    over.send(()).unwrap()
+                });
+            wait
+        });
+        Box::pin(async move {
+            match wait {
+                Some(wait) => {
+                    wait.await?;
+                    told(answer.get("$value").cloned().unwrap_or_default())
+                }
+                None => told(answer),
+            }
+        })
+    }
+
+    pub(super) fn repos(self: &Rc<Self>) -> ProjectRepos {
+        ProjectRepos {
+            open: self.clone(),
+            projects: self.clone(),
+            databases: self.clone(),
+            stamps: self.bench.clone(),
+            failure_log: self.clone(),
+            attachment_files: self.clone(),
+        }
+    }
+
+    /// The rows a query finds, by their columns' names.
+    pub(super) fn rows(&self, project: &str, query: &str) -> Value {
+        let database = &self.databases[project];
+        let mut statement = database.prepare(query).unwrap();
+        let columns: Vec<String> = statement.column_names().map(str::to_owned).collect();
+        let rows = statement.query_map([], |row| {
+            let value = |index: usize| -> rusqlite::Result<Value> {
+                Ok(match row.get(index)? {
+                    rusqlite::types::Value::Null => Value::Null,
+                    rusqlite::types::Value::Integer(number) => json!(number),
+                    rusqlite::types::Value::Real(number) => json!(number),
+                    rusqlite::types::Value::Text(text) => json!(text),
+                    rusqlite::types::Value::Blob(bytes) => json!(bytes),
+                })
+            };
+            let members = columns.iter().enumerate();
+            members
+                .map(|(index, name)| Ok((name.clone(), value(index)?)))
+                .collect::<rusqlite::Result<Map<_, _>>>()
+        });
+        rows.unwrap().map(|row| Value::Object(row.unwrap())).collect()
+    }
+
+    pub(super) fn execute(&self, project: &str, statement: &str) {
+        self.databases[project].execute_batch(statement).unwrap();
+    }
+}
+
+impl Reports for FakeApp {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) {
+        let members = |tags: FixedTags<'_>| -> Map<String, Value> {
+            let members = tags
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), json!(value)));
+            members.collect()
+        };
+        let event = json!([
+            "report",
+            source,
+            error.to_string(),
+            members(tags),
+            members(detail_tags)
+        ]);
+        self.bench.log(event);
+    }
+}
+
+impl AppState for FakeApp {
+    fn is_shutting_down(&self) -> bool {
+        self.quiet("shutting-down", "").unwrap_or_default()
+    }
+}
+
+impl OpenProject for FakeApp {
+    fn id(&self) -> Option<String> {
+        self.open.borrow().id.clone()
+    }
+
+    fn path(&self) -> Option<String> {
+        self.open.borrow().path.clone()
+    }
+
+    fn close(&self) {
+        self.open.take();
+    }
+}
+
+impl MainWindow for FakeApp {
+    fn is_destroyed(&self) -> bool {
+        self.window_gone
+    }
+
+    fn page_id(&self) -> u32 {
+        1
+    }
+
+    fn project_list_changed(&self) {
+        self.tell("send", json!(["project:listChanged"]))
+    }
+
+    fn task_changed_in_other_window(&self, project_id: &str) -> Result<(), Failure> {
+        self.ask("send", json!(["task:changedInOtherWindow", project_id]))?;
+        Ok(())
+    }
+}
+
+impl Sessions for FakeApp {
+    fn list(&self) -> Vec<Session> {
+        self.quiet("sessions", "").unwrap_or_default()
+    }
+
+    fn get(&self, session_id: &str) -> Option<Session> {
+        let mut sessions = Sessions::list(self).into_iter();
+        sessions.find(|session| session.id == session_id)
+    }
+
+    fn agent_name(&self, session_id: &str) -> Option<String> {
+        self.quiet("agent-name", session_id)
+    }
+
+    fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
+        self.quiet("cli-target", session_id)
+    }
+
+    fn end_command_terminal(&self, session_id: &str) {
+        self.tell("end-command-terminal", json!([session_id]))
+    }
+
+    fn end_shell_pane(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        let ended = self.later("end-shell-pane", json!([session_id]));
+        Box::pin(async move { ended.await.map(drop) })
+    }
+}
+
+impl Projects for FakeApp {
+    fn list(&self) -> Result<Vec<Project>, WorkflowError> {
+        let projects = self.projects.iter();
+        let projects = projects.map(|known| {
+            let mut project = project(&known.id, &known.path);
+            project.name = known.name.clone().unwrap_or(project.name);
+            project
+        });
+        Ok(projects.collect())
+    }
+
+    fn list_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
+        Ok(Vec::new())
+    }
+
+    fn get(&self, project_id: &str) -> Result<Option<Project>, WorkflowError> {
+        if project_id == "broken" {
+            return Err(WorkflowError::App("The projects cannot be read".into()));
+        }
+        let mut projects = Projects::list(self)?.into_iter();
+        Ok(projects.find(|project| project.id == project_id))
+    }
+
+    fn is_hidden(&self, _: &str) -> Result<bool, WorkflowError> {
+        Ok(false)
+    }
+
+    fn list_including_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
+        Projects::list(self)
+    }
+
+    fn context_path(&self, project_id: &str) -> Result<Option<String>, WorkflowError> {
+        Ok(Projects::get(self, project_id)?.map(|project| project.path))
+    }
+}
+
+impl Databases for FakeApp {
+    fn get(&self, project_id: &str) -> Result<Database, WorkflowError> {
+        self.open(project_id).ok_or(WorkflowError::DatabaseClosed)
+    }
+
+    fn existing(&self, project_id: &str) -> Result<Option<Database>, WorkflowError> {
+        Ok(self.open(project_id))
+    }
+
+    fn open(&self, project_id: &str) -> Option<Database> {
+        self.databases.get(project_id).map(hold)
+    }
+
+    fn peek(
+        &self,
+        project_id: &str,
+        read: &mut dyn FnMut(&Connection) -> Result<(), WorkflowError>,
+    ) -> Result<(), WorkflowError> {
+        read(&*Databases::get(self, project_id)?)
+    }
+}
+
+impl FailureLog for FakeApp {
+    fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
+        panic!("{stage}: {error}");
+    }
+
+    fn degraded(&self, error: &(dyn Error + 'static), _: SoftAccess) {
+        panic!("{error}");
+    }
+}
+
+/// No recording has a file of an attachment.
+impl AttachmentFiles for FakeApp {
+    fn create_folder(&self, _: &str) -> io::Result<()> {
+        unreachable!()
+    }
+
+    fn write(&self, _: &str, _: &[u8]) -> io::Result<()> {
+        unreachable!()
+    }
+
+    fn read(&self, _: &str) -> io::Result<Vec<u8>> {
+        unreachable!()
+    }
+
+    fn size(&self, _: &str) -> io::Result<u64> {
+        unreachable!()
+    }
+
+    fn remove_file(&self, _: &str) -> io::Result<()> {
+        unreachable!()
+    }
+
+    fn remove_folder(&self, _: &str) -> io::Result<()> {
+        unreachable!()
+    }
+
+    fn windows_paths(&self) -> bool {
+        false
+    }
+}
