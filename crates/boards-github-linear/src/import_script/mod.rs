@@ -4,7 +4,7 @@ mod adapter;
 mod parse_output;
 mod runner;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use adapter::{ImportScriptAdapter, URL_PARSER};
 pub use runner::{
