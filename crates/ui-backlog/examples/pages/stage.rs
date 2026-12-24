@@ -15,25 +15,37 @@ use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{BoardConnectPrefill, ImportSource, Task};
+use kangentic_shared_types::{
+    AppConfig, AppConfigBacklogPriority, BacklogTask, BoardConnectPrefill, ImportSource, Task,
+};
 use kangentic_ui_backlog::asking::{Host, use_life};
 use kangentic_ui_backlog::import_dialog::ImportDialog;
 use kangentic_ui_backlog::import_popover::ImportPopover;
 use kangentic_ui_backlog::import_providers::{
     PROVIDERS, ProviderSetupDialogProps, SignInKind, SourcePicker, SourcePickerProps,
 };
+use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
+use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
 use kangentic_ui_backlog::stores::BacklogStores;
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside_provider};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_common::tab_focus::tab_focus;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_helpers_board::dnd_accessibility::{
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
+    sortable_role_description,
+};
 use kangentic_ui_helpers_board::open::TimedToastInput;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
+use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::rows;
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+use self::held_app::KeptConfig;
 
 #[derive(Default)]
 struct Given {
@@ -60,6 +72,7 @@ impl Future for Later {
 pub struct HeldCore {
     heard: Rc<RefCell<Vec<Value>>>,
     waiting: Rc<RefCell<VecDeque<(&'static str, Later)>>>,
+    config: KeptConfig,
 }
 
 impl HeldCore {
@@ -178,6 +191,11 @@ pub struct WalkProps {
     tasks: Vec<Task>,
     /// The pull requests asked about, with the service that has no sign-in.
     missing_sign_ins: IndexMap<String, Option<String>>,
+    backlog: Vec<BacklogTask>,
+    /// The colors in the settings, and the priorities where they are not the app's own.
+    label_colors: IndexMap<String, String>,
+    priorities: Option<Vec<AppConfigBacklogPriority>>,
+    skip_delete_confirm: bool,
 }
 
 /// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which another crate has.
@@ -207,10 +225,48 @@ pub fn show(core: &HeldCore, walk: Option<Walk>) {
     *shown = (walk, shown.1 + 1);
 }
 
+/// What the app says of every drag.
+struct Help;
+
+fn place(over: Option<&Over>) -> Option<DragOver> {
+    over.map(|over| match over.place {
+        Some(place) => DragOver::ListItem {
+            index: place.index,
+            total: place.total,
+        },
+        None => DragOver::Area,
+    })
+}
+
+impl DragHelp for Help {
+    fn instructions(&self) -> String {
+        drag_instructions()
+    }
+
+    fn role_description(&self) -> String {
+        sortable_role_description()
+    }
+
+    fn announce(&self, news: &DragNews) -> String {
+        match news {
+            DragNews::PickedUp => drag_started_text(),
+            DragNews::Over(over) => drag_moved_text(place(over.as_ref())),
+            DragNews::Dropped(over) => drag_dropped_text(place(over.as_ref())),
+            DragNews::Cancelled => drag_cancelled_text(),
+        }
+    }
+
+    fn reached_by_keyboard(&self, _: &web_sys::Element) -> bool {
+        tab_focus().focus_came_from_tab()
+    }
+}
+
 /// Draws the walk that shows, and hears what it tells.
 #[component]
 pub fn Stage() -> Element {
     let core = use_context::<HeldCore>();
+    provide_drag_help(Rc::new(Help));
+    let config = core.config.clone();
     let life = use_life();
     use_context_provider(|| Host(life));
     let outside = use_hook(try_consume_context::<Rc<dyn Outside>>);
@@ -243,8 +299,22 @@ pub fn Stage() -> Element {
             "trello" => SignInKind::Trello,
             "gitlab" => SignInKind::GitLab,
             "bitbucket" => SignInKind::Bitbucket,
+            "labels" | "priorities" => {
+                let collapse = props.in_toolbar.then_some(IN_TOOLBAR);
+                let label_hidden = props.label_hidden;
+                fill(&stores, &config, props);
+                return if walk.draw == "labels" {
+                    rsx! {
+                        LabelsPopover { collapse, label_hidden }
+                    }
+                } else {
+                    rsx! {
+                        PrioritiesPopover { collapse, label_hidden }
+                    }
+                };
+            }
             "import-popover" => {
-                fill(&stores, props.tasks, props.missing_sign_ins);
+                fill(&stores, &config, props.clone());
                 return rsx! {
                     ImportPopover {
                         open_import_dialog: move |source| onopenexisting.call(source),
@@ -254,7 +324,7 @@ pub fn Stage() -> Element {
                 };
             }
             "import-dialog" => {
-                fill(&stores, props.tasks, props.missing_sign_ins);
+                fill(&stores, &config, props.clone());
                 return rsx! {
                     if let Some(source) = props.source {
                         ImportDialog { source, onclose, onsourcereplaced }
@@ -297,11 +367,22 @@ pub fn Stage() -> Element {
     }
 }
 
-fn fill(stores: &BacklogStores, tasks: Vec<Task>, missing_sign_ins: IndexMap<String, Option<String>>) {
-    stores.board.set(|board| board.tasks = rows(tasks).into());
+fn fill(stores: &BacklogStores, kept: &KeptConfig, props: WalkProps) {
+    stores.board.set(|board| board.tasks = rows(props.tasks).into());
+    stores
+        .backlog
+        .set(|backlog| backlog.items = rows(props.backlog).into());
     stores
         .pr_sign_ins
-        .set(|sign_ins| sign_ins.missing_by_url = missing_sign_ins.into());
+        .set(|sign_ins| sign_ins.missing_by_url = props.missing_sign_ins.into());
+    let mut config = AppConfig::default();
+    config.backlog.label_colors = props.label_colors;
+    if let Some(priorities) = props.priorities {
+        config.backlog.priorities = priorities;
+    }
+    config.skip_delete_confirm = props.skip_delete_confirm;
+    kept.set(config.clone());
+    stores.configs.set(|state| state.config = config.into());
     stores.failures.reset_renderer_failure_reports();
 }
 

@@ -16,7 +16,9 @@
 )]
 
 use std::any::Any;
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::fmt::Write;
 use std::future::Future;
 use std::rc::Rc;
 use std::task::{Context, Waker};
@@ -82,7 +84,13 @@ struct Recording {
 /// What a step looks for.
 #[derive(Clone, Copy)]
 enum Wanted<'a> {
-    TestId(&'a str),
+    Named {
+        /// `tag` for the element's own name.
+        attribute: &'a str,
+        value: &'a str,
+        /// How many of the same name still come before it.
+        before: &'a Cell<usize>,
+    },
     /// A button with this text.
     Button(&'a str),
     /// The first field.
@@ -94,6 +102,18 @@ struct Found {
     element: ElementId,
     is_disabled: bool,
     is_checkbox: bool,
+}
+
+/// `find` of `examples/original/walk.ts`: a test id, or `attribute=value@place`.
+fn named<T>(name: &str, act: impl FnOnce(Wanted<'_>) -> T) -> T {
+    let (attribute, rest) = name.split_once('=').unwrap_or(("data-testid", name));
+    let (value, place) = rest.split_once('@').unwrap_or((rest, "0"));
+    let before = Cell::new(place.parse().expect("a place"));
+    act(Wanted::Named {
+        attribute,
+        value,
+        before: &before,
+    })
 }
 
 struct Page {
@@ -127,7 +147,7 @@ impl Page {
         }
     }
 
-    /// Sends it to the element of this test id. Nothing happens where there is none, which the next look shows.
+    /// Sends it to the element. Nothing happens where there is none, which the next look shows.
     fn send<Data: 'static>(&self, name: &str, data: Data, bubbles: bool, wanted: Wanted<'_>) {
         let Some(found) = find(&self.dom, self.dom.base_scope().root_node(), wanted) else {
             return;
@@ -138,13 +158,13 @@ impl Page {
         }
         // And it tells of a click on a checkbox that it changed.
         if name == "click" && found.is_checkbox {
-            self.send(
-                "change",
-                SerializedFormData::new(String::new(), Vec::new()),
-                true,
-                wanted,
-            );
+            let changed = SerializedFormData::new("true".to_owned(), Vec::new());
+            self.tell("change", changed, true, found);
         }
+        self.tell(name, data, bubbles, found);
+    }
+
+    fn tell<Data: 'static>(&self, name: &str, data: Data, bubbles: bool, found: Found) {
         let data = Rc::new(PlatformEventData::new(Box::new(data))) as Rc<dyn Any>;
         let event = Event::new(data, bubbles);
         self.dom.runtime().handle_event(name, event, found.element);
@@ -152,14 +172,9 @@ impl Page {
 
     fn act(&mut self, step: Step) {
         match step {
-            Step::Click(test_id) => {
-                self.send(
-                    "click",
-                    SerializedMouseData::default(),
-                    true,
-                    Wanted::TestId(&test_id),
-                );
-            }
+            Step::Click(name) => named(&name, |wanted| {
+                self.send("click", SerializedMouseData::default(), true, wanted);
+            }),
             Step::ClickText(text) => {
                 self.send(
                     "click",
@@ -168,11 +183,11 @@ impl Page {
                     Wanted::Button(&text),
                 );
             }
-            Step::Type(test_id, text) => {
+            Step::Type(name, text) => {
                 let data = SerializedFormData::new(text, Vec::new());
-                self.send("input", data, true, Wanted::TestId(&test_id));
+                named(&name, |wanted| self.send("input", data, true, wanted));
             }
-            Step::Key(test_id, key) => {
+            Step::Key(name, key) => {
                 let key = key.parse::<Key>().expect("a key");
                 let data = SerializedKeyboardData::new(
                     key,
@@ -182,11 +197,11 @@ impl Page {
                     Modifiers::empty(),
                     false,
                 );
-                self.send("keydown", data, true, Wanted::TestId(&test_id));
+                named(&name, |wanted| self.send("keydown", data, true, wanted));
             }
-            Step::Blur(test_id) => {
+            Step::Blur(name) => {
                 let data = SerializedFocusData::default();
-                self.send("focusout", data, true, Wanted::TestId(&test_id));
+                named(&name, |wanted| self.send("focusout", data, true, wanted));
             }
             Step::Answer(channel, value) => self.core.answer(&channel, Ok(value)),
             Step::Refuse(channel, message) => {
@@ -263,31 +278,47 @@ fn find_in_template(
             tag, attrs, children, ..
         } => {
             let mut is_it = match wanted {
-                Wanted::TestId(_) => false,
+                Wanted::Named { attribute, value, .. } => attribute == "tag" && *tag == value,
                 Wanted::Button(text) => *tag == "button" && text_of(dom, node, template) == text,
                 Wanted::Input => *tag == "input",
             };
-            let is_test_id = |value: &str| matches!(wanted, Wanted::TestId(test_id) if test_id == value);
+            let is_named = |name: &str, given: &str| matches!(wanted, Wanted::Named { attribute, value, .. } if (attribute, value) == (name, given));
             let mut is_checkbox = false;
             let mut is_disabled = false;
+            // `LEAVES` of `examples/original/walk.ts`: nobody presses what fades out.
+            let mut leaves = false;
             let mut element = None;
             for attribute in *attrs {
                 match attribute {
                     TemplateAttribute::Static { name, value, .. } => {
-                        is_it |= *name == "data-testid" && is_test_id(value);
+                        is_it |= is_named(name, value);
                         is_checkbox |= *name == "type" && *value == "checkbox";
+                        leaves |= *name == "class" && value.contains("overlay-popover-out");
                     }
                     TemplateAttribute::Dynamic { id } => {
                         element = element.or_else(|| node.mounted_dynamic_attribute(*id, dom));
                         for attribute in node.dynamic_attrs[*id].iter() {
                             match (&attribute.value, attribute.name) {
-                                (AttributeValue::Text(text), "data-testid") => is_it |= is_test_id(text),
                                 (AttributeValue::Bool(is_set), "disabled") => is_disabled = *is_set,
+                                (AttributeValue::Text(text), name) => {
+                                    is_it |= is_named(name, text);
+                                    leaves |= name == "class" && text.contains("overlay-popover-out");
+                                }
                                 _ => {}
                             }
                         }
                     }
                 }
+            }
+            if leaves {
+                return None;
+            }
+            if let Wanted::Named { before, .. } = wanted
+                && is_it
+                && before.get() > 0
+            {
+                before.set(before.get() - 1);
+                is_it = false;
             }
             let mut inside = children.iter();
             // A click on a label is one on the field in it.
@@ -334,8 +365,68 @@ fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
     kept
 }
 
+/// `rgb(1, 2, 3)` as a hex color, which is how the originals write one.
+fn hex_colors(style: &str) -> String {
+    let mut parts = style.split("rgb(");
+    let mut plain = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (color, rest) = part.split_once(')').expect("a closed color");
+        plain.push('#');
+        for part in color.split(',') {
+            let part: u8 = part.trim().parse().expect("a part of a color");
+            write!(plain, "{part:02x}").expect("a text takes it");
+        }
+        plain.push_str(rest);
+    }
+    plain
+}
+
+/// `#123` as `#112233`.
+fn long_hex(value: &str) -> String {
+    match value.strip_prefix('#') {
+        Some(digits) if digits.len() == 3 => {
+            let twice = digits.chars().flat_map(|digit| [digit, digit]);
+            std::iter::once('#').chain(twice).collect()
+        }
+        _ => value.to_owned(),
+    }
+}
+
+/// `color-mix(in srgb, red 14%, transparent 86%)` without the second share, which the browser writes and nobody gave.
+fn one_share(rule: &str) -> String {
+    let Some((mix, share)) = rule.split_once(", transparent ") else {
+        return rule.to_owned();
+    };
+    let rest = share.trim_start_matches(|letter: char| letter.is_ascii_digit());
+    format!("{mix}, transparent{}", rest.strip_prefix('%').unwrap_or(rest))
+}
+
+/// The recording has a style as the browser writes it, and the port as it was given.
+fn same_style(piece: &str) -> String {
+    // The browser rounds the places in the color picker. `hex-color-picker.json` has them as they are. What a
+    // screen reader hears of a drag is `ui-kit`'s to hide.
+    let is_unread = piece.contains("react-colorful__") || piece.contains("id=DndLiveRegion");
+    let parts = piece.split(" | ").filter_map(|part| {
+        // Counted from the first drag area of the page.
+        if let Some((name, _)) = part.split_once("=Dnd") {
+            let (kind, _) = part.rsplit_once('-')?;
+            return name.is_ascii().then(|| format!("{kind}-N"));
+        }
+        let Some(style) = part.strip_prefix("style=") else {
+            return Some(part.to_owned());
+        };
+        let rules = style.split(';').filter_map(|rule| rule.split_once(':'));
+        let rules = rules.filter(|(_, value)| !value.trim().is_empty());
+        let rules =
+            rules.map(|(name, value)| one_share(&format!("{}: {}", name.trim(), long_hex(value.trim()))));
+        let style = hex_colors(&rules.collect::<Vec<_>>().join("; ").to_lowercase());
+        (!is_unread && !style.is_empty()).then(|| format!("style={style}"))
+    });
+    parts.collect::<Vec<_>>().join(" | ")
+}
+
 /// The first few differences, each with its place.
-fn differences(expected: &[&str], found: &[&str]) -> Vec<String> {
+fn differences(expected: &[String], found: &[String]) -> Vec<String> {
     let longest = expected.len().max(found.len());
     let differ = (0..longest).filter(|&index| expected.get(index) != found.get(index));
     let shown = differ.take(4).map(|index| {
@@ -389,8 +480,11 @@ fn a_dialog_goes_the_way_the_original_goes() {
                 .map(|&place| output.pieces[place].as_str())
                 .collect();
             let found = page.markup();
-            let found = without_rows(found.iter().map(String::as_str).collect());
-            let differ = differences(&without_rows(markup), &found);
+            let same = |pieces: Vec<&str>| -> Vec<String> {
+                without_rows(pieces).into_iter().map(same_style).collect()
+            };
+            let (markup, found) = (same(markup), same(found.iter().map(String::as_str).collect()));
+            let differ = differences(&markup, &found);
             if !differ.is_empty() {
                 problems.push(format!("{name} {index} {action}\n{}", differ.join("\n")));
             }

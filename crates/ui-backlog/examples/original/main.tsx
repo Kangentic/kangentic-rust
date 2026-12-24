@@ -11,7 +11,7 @@ import { I18nProvider } from '@lingui/react';
 import { Globe, KeyRound } from 'lucide-react';
 import '../../../../src/renderer/index.css';
 import { activateLocale } from '../../../../src/renderer/i18n';
-import type { ImportSource, IssueLinkRefusal, Task, TaskIssueLink, TaskIssueLinkChanges } from '../../../../src/shared/types';
+import type { AppConfig, BacklogTask, ImportSource, IssueLinkRefusal, Task, TaskIssueLink, TaskIssueLinkChanges } from '../../../../src/shared/types';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 import { KebabMenu } from '../../../../src/renderer/components/KebabMenu';
 import {
@@ -21,6 +21,8 @@ import { ImportDialog } from '../../../../src/renderer/components/backlog/Import
 import { ImportPopover } from '../../../../src/renderer/components/backlog/ImportPopover';
 import { ImportSubmenuBack, ImportSubmenuHeader } from '../../../../src/renderer/components/backlog/ImportSubmenu';
 import { PROVIDERS, type ProviderSetupDialogProps } from '../../../../src/renderer/components/backlog/import-providers';
+import { LabelsPopover } from '../../../../src/renderer/components/backlog/manage-labels/LabelsPopover';
+import { PrioritiesPopover } from '../../../../src/renderer/components/backlog/manage-labels/PrioritiesPopover';
 import { IssueKebabItems } from '../../../../src/renderer/components/issue-links/IssueKebabItems';
 import { IssuesField } from '../../../../src/renderer/components/issue-links/IssuesField';
 import { AsanaSetupDialog } from '../../../../src/renderer/components/asana/AsanaSetupDialog';
@@ -30,7 +32,9 @@ import { JiraConnectDialog } from '../../../../src/renderer/components/jira/Jira
 import { TrelloBoardPicker } from '../../../../src/renderer/components/trello/TrelloBoardPicker';
 import { TrelloSetupDialog } from '../../../../src/renderer/components/trello/TrelloSetupDialog';
 import { TOOLBAR_COLLAPSE } from '../../../../src/renderer/components/board/toolbar-collapse';
+import { useBacklogStore } from '../../../../src/renderer/stores/backlog-store';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
+import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { usePrSignInStore } from '../../../../src/renderer/stores/pr-sign-in-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
@@ -132,8 +136,20 @@ const next = (channel: string) => {
 };
 const told = (what: string) => (value?: unknown) => { heard.push(value === undefined ? ['told', what] : ['told', what, value]); };
 
+/** The settings main keeps, which take a change at once. */
+let config: AppConfig;
+
 function holdMain() {
   const { backlog, dialog, git, shell, tasks } = window.electronAPI;
+  Object.assign(window.electronAPI.config, {
+    get: async () => config,
+    getGlobal: async () => config,
+    set: async (patch: Partial<AppConfig>) => {
+      heard.push(['asked', 'config:set', { config: patch }]);
+      config = { ...config, ...patch };
+      return { persisted: true };
+    },
+  });
   Object.assign(git, { prSignInsMissing: held('git:prSignInsMissing', ['prUrls']) });
   Object.assign(tasks, { resolvePr: held('task:resolvePr', ['taskId', 'projectId']) });
   Object.assign(dialog, { selectFolder: held('dialog:selectFolder', ['options']) });
@@ -147,6 +163,9 @@ function holdMain() {
     importReconcile: held('backlog:importReconcile', ['input']),
     importExecute: held('backlog:importExecute', ['input']),
     list: held('backlog:list', []),
+    renameLabel: held('backlog:renameLabel', ['oldName', 'newName']),
+    deleteLabel: held('backlog:deleteLabel', ['name']),
+    remapPriorities: held('backlog:remapPriorities', ['mapping']),
   });
   const server = (area: 'gitlab' | 'bitbucket') => ({
     authStatus: held(`boards:${area}:authStatus`, ['target']),
@@ -186,10 +205,11 @@ const DIALOGS: Record<string, React.ComponentType<ProviderSetupDialogProps>> = {
 function Walked({ walk }: { walk: Walk }) {
   const Dialog = DIALOGS[walk.draw];
   if (Dialog) return <Dialog {...walk.props} onClose={() => told('close')()} onSaved={() => told('saved')()} />;
-  if (walk.draw === 'import-popover') {
-    const { inToolbar, labelHidden } = (walk.props ?? {}) as { inToolbar?: boolean; labelHidden?: boolean };
-    return <ImportPopover onOpenImportDialog={(source) => told('open')(source.id)} collapse={inToolbar ? TOOLBAR_COLLAPSE.filterControl : undefined} labelHidden={labelHidden} />;
-  }
+  const { inToolbar, labelHidden } = (walk.props ?? {}) as { inToolbar?: boolean; labelHidden?: boolean };
+  const button = { collapse: inToolbar ? TOOLBAR_COLLAPSE.filterControl : undefined, labelHidden };
+  if (walk.draw === 'import-popover') return <ImportPopover onOpenImportDialog={(source) => told('open')(source.id)} {...button} />;
+  if (walk.draw === 'labels') return <LabelsPopover {...button} />;
+  if (walk.draw === 'priorities') return <PrioritiesPopover {...button} />;
   if (walk.draw === 'import-dialog') {
     const { source } = walk.props as unknown as { source: ImportSource };
     return <ImportDialog source={source} onClose={() => told('close')()} onSourceReplaced={(replacement) => told('replaced')(replacement.id)} />;
@@ -211,10 +231,17 @@ function Walked({ walk }: { walk: Walk }) {
   );
 }
 
-interface Filled { tasks?: Task[]; missingSignIns?: Record<string, string | null> }
-function fill({ tasks = [], missingSignIns = {} }: Filled = {}) {
+const defaults = useConfigStore.getState().config;
+interface Filled {
+  tasks?: Task[]; missingSignIns?: Record<string, string | null>;
+  backlog?: BacklogTask[]; labelColors?: Record<string, string>; priorities?: AppConfig['backlog']['priorities']; skipDeleteConfirm?: boolean;
+}
+function fill({ tasks = [], missingSignIns = {}, backlog = [], labelColors = {}, priorities = defaults.backlog.priorities, skipDeleteConfirm = false }: Filled = {}) {
   resetRendererFailureReports();
-  useBoardStore.setState({ tasks });
+  config = { ...defaults, backlog: { priorities, labelColors }, skipDeleteConfirm };
+  useConfigStore.setState({ config });
+  useBacklogStore.setState({ items: backlog });
+  useBoardStore.setState({ tasks, loadBoard: async () => { heard.push(['told', 'load-board']); } });
   usePrSignInStore.setState({ missingByUrl: missingSignIns, askInFlight: {} });
 }
 

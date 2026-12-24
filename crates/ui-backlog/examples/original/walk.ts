@@ -7,7 +7,10 @@
 //   JSON.stringify(await record())
 import { walks } from './walks';
 
-/** What happens next. A screen is found by its `data-testid`. */
+/**
+ * What happens next. An element is found by its `data-testid`. One without is found by another attribute, or by its
+ * tag, and its place among those: `aria-label=Rename@1` is the second one, and `tag=input` the first field.
+ */
 export type Step =
   | { click: string }
   /** The first button with this text, where it has no test id. */
@@ -24,6 +27,12 @@ export type Step =
   | { press: string }
   /** A key that only the document listens to. */
   | { keyOnPage: string }
+  /** It gets the keyboard, as the Tab key gives it. */
+  | { focus: string }
+  /** The mouse goes down on its middle, moves that far from there, and goes up. */
+  | { down: string }
+  | { moveTo: [x: number, y: number] }
+  | { up: true }
   /** The screen that opened it takes it away. */
   | { remove: true };
 
@@ -61,8 +70,12 @@ const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|nbsp|amp);/g, (e
 const FADES = new Set(['overlay-backdrop-in', 'overlay-content-in', 'overlay-popover-in']);
 
 const cleaned = (key: string, value: string) => {
+  // Counted from the first drag area of the page.
+  if (/^Dnd\w+-\d+$/.test(value)) return value.replace(/\d+$/, 'N');
   if (key === 'class') return value.split(/\s+/).filter((name) => name && !FADES.has(name)).join(' ');
-  return key === 'style' ? value.replace(/;+$/, '') : value;
+  if (key !== 'style') return value;
+  // A sortable row keeps its transition for a while after a drag. With nothing to move it shows nothing.
+  return (/(^|; )transform:/.test(value) ? value : value.replace(/(; )?transition: transform[^;]*/, '')).replace(/;+$/, '');
 };
 
 /** `pieces` of `../../fixtures/record/markup.ts`, for the markup of a page. */
@@ -99,6 +112,8 @@ const alone = (element: Element): string => {
   for (const layer of copy.querySelectorAll(LAYERS)) layer.remove();
   // React writes the text of one here too, and Dioxus does not.
   for (const field of copy.querySelectorAll('textarea')) field.textContent = '';
+  // As the browser writes it, however it was given.
+  for (const styled of copy.querySelectorAll<HTMLElement>('[style]')) styled.setAttribute('style', styled.style.cssText);
   // Says where it stands, which the boxes compare.
   if (copy.matches(POPOVER)) copy.removeAttribute('style');
   return copy.outerHTML;
@@ -109,10 +124,25 @@ const within = (element: Element): Element[] => [element, ...element.querySelect
   return !layer || layer === element || !element.contains(layer);
 });
 
-const find = (testId: string): HTMLElement => {
-  const element = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
-  if (!element) throw new Error(`there is no ${testId}`);
+const find = (name: string): HTMLElement => {
+  const [, attribute = 'data-testid', value = name, place = '0'] = /^([\w-]+)=(.*?)(?:@(\d+))?$/.exec(name) ?? [];
+  const all = document.querySelectorAll<HTMLElement>(attribute === 'tag' ? value : `[${attribute}="${value}"]`);
+  const element = [...all].filter((one) => !one.closest(LEAVES))[Number(place)];
+  if (!element) throw new Error(`there is no ${name}`);
   return element;
+};
+
+const KEY_CODES: Record<string, number> = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+const keyDown = (key: string) => new KeyboardEvent('keydown', {
+  key, code: key === ' ' ? 'Space' : key, keyCode: KEY_CODES[key] ?? 0, bubbles: true, cancelable: true,
+});
+
+/** Where the mouse went down. */
+let pressedAt = { x: 0, y: 0 };
+const mouse = (target: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) => {
+  const at = { clientX: pressedAt.x + x, clientY: pressedAt.y + y, buttons: what === 'up' ? 0 : 1, bubbles: true, cancelable: true };
+  target.dispatchEvent(new PointerEvent(`pointer${what}`, { ...at, pointerId: 1, isPrimary: true }));
+  target.dispatchEvent(new MouseEvent(`mouse${what}`, at));
 };
 
 /** Until both have drawn. A page nobody looks at runs its timers once a second, and a message at once. */
@@ -146,31 +176,49 @@ const act = (stage: Stage, step: Step) => {
     Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(field, step.type[1]);
     field.dispatchEvent(new InputEvent('input', { bubbles: true }));
   } else if ('key' in step) {
-    find(step.key[0]).dispatchEvent(new KeyboardEvent('keydown', { key: step.key[1], bubbles: true, cancelable: true }));
+    find(step.key[0]).dispatchEvent(keyDown(step.key[1]));
   } else if ('blur' in step) {
     // A window that is not in front moves its focus and tells nobody.
     find(step.blur).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   } else if ('answer' in step) stage.answer(step.answer[0], JSON.stringify(step.answer[1]));
   else if ('refuse' in step) stage.refuse(step.refuse[0], step.refuse[1]);
   else if ('press' in step) (step.press === 'page' ? document.body : find(step.press)).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-  else if ('keyOnPage' in step) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: step.keyOnPage, bubbles: true, cancelable: true }));
+  else if ('keyOnPage' in step) (document.activeElement ?? document.body).dispatchEvent(keyDown(step.keyOnPage));
+  else if ('focus' in step) {
+    window.dispatchEvent(keyDown('Tab'));
+    find(step.focus).focus();
+  } else if ('down' in step) {
+    const { x, y, width, height } = find(step.down).getBoundingClientRect();
+    pressedAt = { x: x + width / 2, y: y + height / 2 };
+    mouse(find(step.down), 'down');
+  } else if ('moveTo' in step) mouse(document.body, 'move', ...step.moveTo);
+  else if ('up' in step) mouse(document.body, 'up');
   else stage.show('null');
 };
 
 /** Takes every fade to its end, and a wheel that turns to its start. */
-const still = () => {
+const still = async () => {
+  let fades = false;
   for (const animation of document.getAnimations()) {
     if (animation.effect?.getComputedTiming().endTime === Infinity) {
       animation.pause();
       animation.currentTime = 0;
-    } else animation.finish();
+    } else {
+      fades ||= animation instanceof CSSAnimation;
+      animation.finish();
+    }
+  }
+  // The page hears that a fade has ended when it draws next. Until then what is fixed in it stands elsewhere.
+  if (fades) {
+    await new Promise((resolve) => { requestAnimationFrame(resolve); });
+    await settle();
   }
 };
 
 const STYLES = ['color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'fontSize', 'fontWeight', 'fontFamily', 'lineHeight', 'opacity', 'cursor', 'display', 'overflowX'] as const;
 
-const look = (stage: Stage, withBoxes: boolean): Seen => {
-  if (withBoxes) still();
+const look = async (stage: Stage, withBoxes: boolean): Promise<Seen> => {
+  if (withBoxes) await still();
   // The browser takes the focus away from what is inert when it draws next, and that can be a second from now.
   if (document.activeElement?.closest('[inert]')) (document.activeElement as HTMLElement).blur();
   const markup = drawn().flatMap((element) => {
@@ -181,7 +229,8 @@ const look = (stage: Stage, withBoxes: boolean): Seen => {
     }
     return pieces(alone(element));
   });
-  const focus = document.activeElement?.getAttribute('data-testid') ?? null;
+  const focused = document.activeElement === document.body ? null : document.activeElement;
+  const focus = focused?.getAttribute('data-testid') ?? focused?.getAttribute('aria-label') ?? focused?.tagName.toLowerCase() ?? null;
   const seen: Seen = { heard: JSON.parse(stage.heard()), focus, markup };
   if (withBoxes) {
     seen.boxes = drawn().flatMap(within).map((element) => {
@@ -201,11 +250,11 @@ export async function record(withBoxes = false, named?: string) {
       stage.heard();
       stage.show(JSON.stringify(walk));
       await settle();
-      const steps = [look(stage, withBoxes)];
+      const steps = [await look(stage, withBoxes)];
       for (const step of walk.steps) {
         act(stage, step);
         await settle();
-        steps.push(look(stage, withBoxes));
+        steps.push(await look(stage, withBoxes));
       }
       cases.push({ input: [walk], output: together(steps) });
     } catch (error) {

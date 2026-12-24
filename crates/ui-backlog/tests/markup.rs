@@ -18,6 +18,7 @@ use kangentic_ui_backlog::connect::connect_parts::{
     ConnectOpenLink, ConnectStep, ConnectStepText, ConnectSteps, ConnectWaiting,
 };
 use kangentic_ui_backlog::github_icon::GitHubIcon;
+use kangentic_ui_backlog::hex_color_picker::HexColorPicker;
 use kangentic_ui_backlog::import_submenu::{ImportSubmenuBack, ImportSubmenuHeader};
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
 use kangentic_ui_backlog::issue_links::issues_field::IssuesField;
@@ -244,12 +245,31 @@ fn Shows(name: String) -> Element {
     component(&name)
 }
 
+#[component]
+fn Picker(color: String) -> Element {
+    rsx! {
+        HexColorPicker { color, onchange: |_| {}, class: "w-full" }
+    }
+}
+
 #[test]
 fn a_component_draws_what_the_original_draws() {
+    assert_draws("markup", |name| {
+        VirtualDom::new_with_props(Shows, ShowsProps { name })
+    });
+}
+
+#[test]
+fn the_color_picker_stands_where_the_original_does() {
+    assert_draws("hex-color-picker", |color| {
+        VirtualDom::new_with_props(Picker, PickerProps { color })
+    });
+}
+
+fn assert_draws(recording: &str, page: impl Fn(String) -> VirtualDom) {
     let mut different = 0;
-    for case in load(env!("CARGO_MANIFEST_DIR"), "markup") {
-        let name = case.argument(0);
-        let mut page = VirtualDom::new_with_props(Shows, ShowsProps { name });
+    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
+        let mut page = page(case.argument(0));
         page.rebuild_in_place();
         let drawn = drawn::drawn(&dioxus_ssr::render(&page));
         // Every case that differs is printed, not just the first.

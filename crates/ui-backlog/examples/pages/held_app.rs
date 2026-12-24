@@ -1,7 +1,8 @@
 //! The stores of an app whose core answers nothing by itself. What the backlog and the sign-ins ask goes to
 //! [`HeldCore`], where a walk answers it. The rest of the app does nothing.
 
-use std::future::ready;
+use std::cell::RefCell;
+use std::future::{pending, ready};
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
@@ -84,7 +85,10 @@ impl Window for HeldApp {
     }
 
     fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
-        self.heard.hear(json!(["reported", area, operation]));
+        // The board's own load is not what a walk is about: `list_tasks` tells of it, and what else it asks fails.
+        if area != "board" {
+            self.heard.hear(json!(["reported", area, operation]));
+        }
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {
@@ -177,11 +181,44 @@ impl PrSignInWindow for HeldApp {
     }
 }
 
+/// The settings main keeps, which take a change at once.
+#[derive(Clone, Default)]
+pub struct KeptConfig(Rc<RefCell<AppConfig>>);
+
+impl KeptConfig {
+    pub fn get(&self) -> AppConfig {
+        self.0.borrow().clone()
+    }
+
+    pub fn set(&self, config: AppConfig) {
+        self.0.replace(config);
+    }
+}
+
 impl ConfigWindow for HeldApp {
+    fn config(&self) -> Answer<AppConfig> {
+        Box::pin(ready(Ok(self.heard.config.get())))
+    }
+
+    fn global_config(&self) -> Answer<AppConfig> {
+        self.config()
+    }
+
+    fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
+        self.heard
+            .hear(json!(["asked", "config:set", { "config": patch }]));
+        let mut config = json!(self.heard.config.get());
+        if let Some(config) = config.as_object_mut() {
+            config.extend(patch.0.clone());
+        }
+        match serde_json::from_value(config) {
+            Ok(config) => self.heard.config.set(config),
+            Err(error) => self.heard.hear(json!(["not a config", error.to_string()])),
+        }
+        Box::pin(ready(Ok(ConfigSetResult { persisted: true })))
+    }
+
     quiet! {
-        fn config() -> Answer<AppConfig>;
-        fn global_config() -> Answer<AppConfig>;
-        fn set_config(&ConfigPatch) -> Answer<ConfigSetResult>;
         fn set_config_now(&ConfigPatch);
         fn project_overrides(&str) -> Answer<Option<ConfigPatch>>;
         fn set_project_overrides(&str, &ConfigPatch) -> Answer<ConfigSetResult>;
@@ -229,8 +266,12 @@ impl BoardWindow for HeldApp {
         false
     }
 
+    fn list_tasks(&self) -> Answer<Vec<Task>> {
+        self.heard.hear(json!(["told", "load-board"]));
+        Box::pin(pending())
+    }
+
     quiet! {
-        fn list_tasks() -> Answer<Vec<Task>>;
         fn list_archived_tasks() -> Answer<Vec<Task>>;
         fn list_archived_preview(u32) -> Answer<BoardArchivedPreview>;
         fn create_task(&TaskCreateInput, Option<&str>) -> Answer<Task>;

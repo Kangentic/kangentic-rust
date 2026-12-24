@@ -4,10 +4,14 @@
 //! original:
 //!
 //! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
+//! - [`hex_color_picker`] stands in for `react-colorful`.
 //! - [`keyed_rows`] says which rows of a long list are drawn.
 //! - [`linear`] is what the crate with the Linear screens hands over.
 //! - [`rich`] draws a text with bright words in it.
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
+//!
+//! The settings take [`manage_labels::color_picker_popover`], and the dialog for boards
+//! [`hex_color_picker::HexColorPicker`].
 //!
 //! What a task's window takes from here:
 //!
@@ -24,6 +28,7 @@ pub mod bitbucket;
 pub mod connect;
 pub mod github_icon;
 pub mod gitlab;
+pub mod hex_color_picker;
 pub mod import_dialog;
 pub mod import_popover;
 pub mod import_providers;
@@ -34,6 +39,7 @@ pub mod issue_links;
 pub mod jira;
 pub mod keyed_rows;
 pub mod linear;
+pub mod manage_labels;
 pub mod messages;
 pub mod rich;
 pub mod stores;

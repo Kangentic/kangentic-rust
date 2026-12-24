@@ -1,16 +1,9 @@
 // The ways through the dialogs that connect a tracker, among them those of `tests/ui/{asana-auth,bitbucket-connect,
 // gitlab-import,jira-import,trello-import}.spec.ts` that happen in the dialog.
+import { labelsAndPriorities } from './label-walks';
+import { answer, blur, click, clickText, enter, escape, press, refuse, remove, scroll, type, walk } from './steps';
 import type { Step, Walk } from './walk';
 
-const click = (testId: string): Step => ({ click: testId });
-const type = (testId: string, text: string): Step => ({ type: [testId, text] });
-const enter = (testId: string): Step => ({ key: [testId, 'Enter'] });
-const blur = (testId: string): Step => ({ blur: testId });
-const answer = (channel: string, value: unknown): Step => ({ answer: [channel, value] });
-const refuse = (channel: string, message: string): Step => ({ refuse: [channel, message] });
-const remove: Step = { remove: true };
-
-const walk = (draw: string) => (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ name: `${draw}: ${name}`, draw, ...(props && { props }), steps });
 
 const asana = walk('asana');
 const PAT = 'boards:asana:setPat';
@@ -171,8 +164,6 @@ const bitbucketWalks = [
 const menu = walk('import-popover');
 /** One that listens to the document. */
 const menuInBrowser = (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ ...menu(name, steps, props), inBrowser: true });
-const press = (testId: string): Step => ({ press: testId });
-const escape: Step = { keyOnPage: 'Escape' };
 const SOURCES = 'backlog:importSourcesList';
 const CHECK = 'backlog:importCheckCli';
 const ADD = 'backlog:importSourcesAdd';
@@ -290,8 +281,6 @@ const menuWalks = [
 
 const list = walk('import-dialog');
 const listInBrowser = (name: string, steps: Step[], props?: Record<string, unknown>): Walk => ({ ...list(name, steps, props), inBrowser: true });
-const clickText = (text: string): Step => ({ clickText: text });
-const scroll = (to: number): Step => ({ scroll: to });
 const CACHED = 'backlog:importGetCached';
 const RECONCILE = 'backlog:importReconcile';
 const EXECUTE = 'backlog:importExecute';
@@ -395,4 +384,4 @@ const listWalks = [
   ], of('jira')),
 ];
 
-export const walks: Walk[] = [...listWalks, ...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];
+export const walks: Walk[] = [...labelsAndPriorities, ...listWalks, ...menuWalks, ...asanaWalks, ...jiraWalks, ...trelloWalks, ...boardWalks, ...gitlabWalks, ...bitbucketWalks];

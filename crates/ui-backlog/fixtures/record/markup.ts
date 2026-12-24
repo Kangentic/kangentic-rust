@@ -3,6 +3,7 @@ import { drawn } from '../../../../scripts/port-record-page';
 import { createElement as h, Fragment } from 'react';
 import type { ReactElement } from 'react';
 import { Globe, KeyRound } from 'lucide-react';
+import { HexColorPicker } from 'react-colorful';
 import {
   ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
 } from '../../../../src/renderer/components/backlog/connect/ConnectParts';
@@ -131,7 +132,14 @@ const sourceLabels = (source: ImportSource['source']) => ({
   small: mark(getSourceIcon(source, 13)),
 });
 
+const colors = [
+  '#3b82f6', '#ABCDEF', '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#808080', '#010101', '#fefefe', '#7f0001', '#123', 'abc', '#1234', '#12345678', '#12345', '#ff000080',
+  '', '#', 'red', '#12G', '#1234G6', '#zzzzzz', '#1', '#12', '#1234567', '#6b7280', '#eab308', '#f97316',
+];
+const picker = (color: string) => draw(h(HexColorPicker, { color, onChange: nothing, className: 'w-full' }));
+
 export const screens = {
+  'hex-color-picker': { call: picker, inputs: colors.map((color): [string] => [color]) },
   markup: { call: (name: string) => draw(markup[name]()), inputs: Object.keys(markup).map((name): [string] => [name]) },
   providers: { call: providers, inputs: [[]] },
   'import-issue-row': { call: issueRow, inputs: rows },
