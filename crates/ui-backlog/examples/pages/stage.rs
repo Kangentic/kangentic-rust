@@ -16,9 +16,11 @@ use indexmap::IndexMap;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    AppConfig, AppConfigBacklogPriority, BacklogTask, BoardConnectPrefill, ImportSource, Task,
+    AppConfig, AppConfigBacklogPriority, BacklogTask, BoardConnectPrefill, ImportSource, Swimlane, Task,
 };
 use kangentic_ui_backlog::asking::{Host, use_life};
+use kangentic_ui_backlog::backlog_context_menu::BacklogContextMenu;
+use kangentic_ui_backlog::backlog_view::BacklogView;
 use kangentic_ui_backlog::import_dialog::ImportDialog;
 use kangentic_ui_backlog::import_popover::ImportPopover;
 use kangentic_ui_backlog::import_providers::{
@@ -26,7 +28,12 @@ use kangentic_ui_backlog::import_providers::{
 };
 use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
 use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
-use kangentic_ui_backlog::stores::BacklogStores;
+use kangentic_ui_backlog::page_text::PageText;
+use kangentic_ui_backlog::stores::{BacklogStores, use_backlog_stores};
+use kangentic_ui_backlog::view::use_backlog_columns::{
+    ColumnsInput, backlog_min_table_width, use_backlog_columns,
+};
+use kangentic_ui_common::data_table::{SortDirection, SortValue, column_cell_props};
 use kangentic_ui_common::outside::{KeybindingOptions, Outside, use_outside_provider};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::tab_focus::tab_focus;
@@ -38,10 +45,13 @@ use kangentic_ui_helpers_board::dnd_accessibility::{
 use kangentic_ui_helpers_board::open::TimedToastInput;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_text::text_measure::TextMeasurer;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
-use kangentic_ui_stores::rows;
+use kangentic_ui_stores::backlog::BacklogState;
+use kangentic_ui_stores::{Shared, rows};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -171,6 +181,10 @@ impl Outside for Reporting {
     fn current_project_id(&self) -> Option<String> {
         Some(held_app::PROJECT.to_owned())
     }
+
+    fn priorities(&self) -> Vec<AppConfigBacklogPriority> {
+        self.core.config.get().backlog.priorities
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -196,6 +210,22 @@ pub struct WalkProps {
     label_colors: IndexMap<String, String>,
     priorities: Option<Vec<AppConfigBacklogPriority>>,
     skip_delete_confirm: bool,
+    swimlanes: Vec<Swimlane>,
+    /// The state of the backlog's store.
+    selected: Vec<String>,
+    not_hydrated: bool,
+    /// With the letters of the page, which are as wide as its font makes them.
+    measured: bool,
+    query: String,
+    priority_filters: Vec<i64>,
+    label_filters: Vec<String>,
+    scroll_to: Option<String>,
+    /// The row whose menu is open.
+    menu_item_id: Option<String>,
+    /// Where a menu opens, and for how many.
+    x: f64,
+    y: f64,
+    count: usize,
 }
 
 /// `filterControl` of `TOOLBAR_COLLAPSE` in `board/toolbar-collapse.ts`, which another crate has.
@@ -261,6 +291,122 @@ impl DragHelp for Help {
     }
 }
 
+/// Letters that are as wide everywhere, so that a column is as wide with no browser.
+struct FixedText;
+
+impl TextMeasurer for FixedText {
+    fn body_font_family(&self) -> Option<String> {
+        None
+    }
+
+    fn text_width(&self, text: &str, font: &str) -> Option<f64> {
+        let letters = u32::try_from(text.encode_utf16().count()).ok()?;
+        Some(f64::from(letters) * if font.starts_with("500 ") { 6.8 } else { 6.5 })
+    }
+}
+
+/// The list, with the browser to say how wide a text is.
+#[component]
+fn Measured() -> Element {
+    use_context_provider(PageText::default);
+    rsx! {
+        BacklogView {}
+    }
+}
+
+/// What the list asks of the dialogs, which stand elsewhere.
+#[component]
+fn Kept() -> Element {
+    let stores = use_backlog_stores();
+    let kept = use_store(stores.backlog.store(), |state| {
+        let selected: Vec<_> = state.selected_ids.iter().map(String::as_str).collect();
+        let parts = [
+            state.show_new_dialog.then(|| "new".to_owned()),
+            state.editing_item.as_ref().map(|item| item.id.clone()),
+            state.pending_delete_id.clone(),
+            state.pending_bulk_delete.then(|| "bulk".to_owned()),
+            state.import_source.as_ref().map(|source| source.id.clone()),
+            state.scroll_to_backlog_id.clone(),
+            Some(state.search_query.clone()),
+            Some(selected.join(",")),
+        ];
+        let parts = parts.map(|part| {
+            part.filter(|part| !part.is_empty())
+                .unwrap_or_else(|| "-".to_owned())
+        });
+        parts.join(" | ")
+    });
+    rsx! {
+        output { {kept} }
+    }
+}
+
+/// The cells of the list, with no table around them that waits for a height.
+#[component]
+fn Cells(menu_item_id: Option<String>, told: Callback<Value>) -> Element {
+    let stores = use_backlog_stores();
+    let items = use_store(stores.backlog.store(), |state| state.items.clone());
+    let selected_ids = use_store(stores.backlog.store(), |state| state.selected_ids.clone());
+    let settings = use_store(stores.configs.store(), |state| state.config.backlog.clone());
+    let (toggles, selects) = (stores.backlog.clone(), stores.backlog.clone());
+    let columns = use_backlog_columns(ColumnsInput {
+        selected_ids,
+        label_colors: settings.label_colors,
+        priority_level_count: settings.priorities.len(),
+        menu_item_id,
+        toggle_selected: use_callback(move |id: String| {
+            toggles.set(|state| state.toggle_selected(&id));
+        }),
+        select_all: use_callback(move |ids: Vec<String>| {
+            selects.set(|state| state.select_all(&ids));
+        }),
+        open_row_menu: use_callback(move |(id, _): (String, _)| told.call(json!(["told", "menu", id]))),
+    });
+    let heads = columns.iter().map(|column| {
+        let props = column_cell_props(column);
+        let first = match column.initial_sort_direction {
+            Some(SortDirection::Asc) => "asc",
+            Some(SortDirection::Desc) => "desc",
+            None => "none",
+        };
+        let content = column.header_render.as_ref().map(|render| render.call(&items[..]));
+        rsx! {
+            th { "data-first": first, class: props.class, style: props.style, {content} {column.label.clone()} }
+        }
+    });
+    let rows = items.iter().map(|item| {
+        let sorts = columns.iter().map(|column| {
+            let value = column.sort_value.as_ref().and_then(|value| value.call(item));
+            match value {
+                Some(SortValue::Number(number)) => number.to_string(),
+                Some(SortValue::Text(text)) => text,
+                None => "-".to_owned(),
+            }
+        });
+        let sorts = sorts.collect::<Vec<_>>().join(" | ");
+        let cells = columns.iter().map(|column| {
+            let props = column_cell_props(column);
+            let content = column.render.call(item);
+            rsx! {
+                td { class: props.class, style: props.style, {content} }
+            }
+        });
+        rsx! {
+            tr { "data-sorts": sorts, {cells} }
+        }
+    });
+    rsx! {
+        table {
+            style: "min-width: {backlog_min_table_width(&columns, true)}px;",
+            "data-without-grip": "{backlog_min_table_width(&columns, false)}",
+            thead {
+                tr { {heads} }
+            }
+            tbody { {rows} }
+        }
+    }
+}
+
 /// Draws the walk that shows, and hears what it tells.
 #[component]
 pub fn Stage() -> Element {
@@ -278,6 +424,7 @@ pub fn Stage() -> Element {
         })
     });
     use_core_provider(|| Core::new(core.clone()));
+    use_context_provider(|| PageText(Rc::new(FixedText)));
     let stores = use_context_provider(|| held_app::held_stores(Core::new(core.clone()), core.clone()));
     let told = use_callback(move |what: Value| core.hear(what));
     let onclose = use_callback(move |()| told.call(json!(["told", "close"])));
@@ -299,6 +446,40 @@ pub fn Stage() -> Element {
             "trello" => SignInKind::Trello,
             "gitlab" => SignInKind::GitLab,
             "bitbucket" => SignInKind::Bitbucket,
+            "backlog" => {
+                let measured = props.measured;
+                fill(&stores, &config, props);
+                return rsx! {
+                    div { style: "height: 500px;",
+                        if measured {
+                            Measured {}
+                        } else {
+                            BacklogView {}
+                        }
+                    }
+                    Kept {}
+                };
+            }
+            "backlog-cells" => {
+                let menu_item_id = props.menu_item_id.clone();
+                fill(&stores, &config, props);
+                return rsx! {
+                    Cells { menu_item_id, told }
+                };
+            }
+            "row-menu" => {
+                return rsx! {
+                    BacklogContextMenu {
+                        position: (props.x, props.y),
+                        swimlanes: rows(props.swimlanes).into(),
+                        selected_count: props.count,
+                        onmovetoboard: move |id: String| told.call(json!(["told", "move", id])),
+                        onedit: move |()| told.call(json!(["told", "edit"])),
+                        ondelete: move |()| told.call(json!(["told", "delete"])),
+                        onclose,
+                    }
+                };
+            }
             "labels" | "priorities" => {
                 let collapse = props.in_toolbar.then_some(IN_TOOLBAR);
                 let label_hidden = props.label_hidden;
@@ -368,10 +549,22 @@ pub fn Stage() -> Element {
 }
 
 fn fill(stores: &BacklogStores, kept: &KeptConfig, props: WalkProps) {
-    stores.board.set(|board| board.tasks = rows(props.tasks).into());
-    stores
-        .backlog
-        .set(|backlog| backlog.items = rows(props.backlog).into());
+    stores.board.set(|board| {
+        board.tasks = rows(props.tasks).into();
+        board.swimlanes = rows(props.swimlanes).into();
+    });
+    stores.backlog.set(|backlog| {
+        *backlog = BacklogState {
+            items: rows(props.backlog).into(),
+            hydrated: !props.not_hydrated,
+            selected_ids: Shared::new(props.selected.into_iter().collect()),
+            search_query: props.query,
+            priority_filters: Shared::new(props.priority_filters.into_iter().collect()),
+            label_filters: Shared::new(props.label_filters.into_iter().collect()),
+            scroll_to_backlog_id: props.scroll_to,
+            ..BacklogState::default()
+        };
+    });
     stores
         .pr_sign_ins
         .set(|sign_ins| sign_ins.missing_by_url = props.missing_sign_ins.into());

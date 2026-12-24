@@ -70,7 +70,12 @@ impl Window for HeldApp {
     }
 
     fn now(&self) -> i64 {
-        0
+        #[expect(clippy::cast_possible_truncation, reason = "a date in milliseconds")]
+        if cfg!(target_family = "wasm") {
+            js_sys::Date::now() as i64
+        } else {
+            0
+        }
     }
 
     fn current_project(&self) -> Option<OpenProject> {

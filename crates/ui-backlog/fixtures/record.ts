@@ -1,6 +1,7 @@
 // What the plain functions of the originals answer. What draws, or reads a text, is in `record/markup.ts`, which
 // comes first because it makes the page the originals find.
 import { screens } from './record/markup';
+import { columnWidths } from './record/column-widths';
 import { keyedInputs, keyedRows } from './record/keyed-rows';
 import { draftAddIssueLink, draftRemoveIssueLink, hasIssueLinkChanges, previewIssueLinks } from '../../../src/renderer/components/issue-links/issue-link-draft';
 import { labelFromSourceText } from '../../../src/renderer/components/backlog/import-source-label';
@@ -34,6 +35,7 @@ const texts = [
 
 export default {
   ...screens,
+  ...columnWidths,
   'preview-issue-links': {
     call: previewIssueLinks,
     inputs: [

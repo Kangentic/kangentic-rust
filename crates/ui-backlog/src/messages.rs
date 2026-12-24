@@ -35,4 +35,5 @@ pub use kangentic_artifact_viewer::bridge::messages::backlog_trello::{
     SignIn as SignInToTrello,
 };
 pub use kangentic_artifact_viewer::bridge::messages::dialog::SelectFolder;
+pub use kangentic_artifact_viewer::bridge::messages::shell::OpenPath;
 pub use kangentic_artifact_viewer::bridge::messages::tasks::{ResolveIssueLink, ResolvePr};

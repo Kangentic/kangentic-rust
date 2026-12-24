@@ -11,12 +11,16 @@ import { I18nProvider } from '@lingui/react';
 import { Globe, KeyRound } from 'lucide-react';
 import '../../../../src/renderer/index.css';
 import { activateLocale } from '../../../../src/renderer/i18n';
-import type { AppConfig, BacklogTask, ImportSource, IssueLinkRefusal, Task, TaskIssueLink, TaskIssueLinkChanges } from '../../../../src/shared/types';
+import type { AppConfig, BacklogTask, ImportSource, IssueLinkRefusal, Swimlane, Task, TaskIssueLink, TaskIssueLinkChanges } from '../../../../src/shared/types';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 import { KebabMenu } from '../../../../src/renderer/components/KebabMenu';
 import {
   ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
 } from '../../../../src/renderer/components/backlog/connect/ConnectParts';
+import { BacklogContextMenu } from '../../../../src/renderer/components/backlog/BacklogContextMenu';
+import { BacklogView } from '../../../../src/renderer/components/backlog/BacklogView';
+import { backlogMinTableWidth, useBacklogColumns } from '../../../../src/renderer/components/backlog/view/useBacklogColumns';
+import { columnCellProps } from '../../../../src/renderer/components/DataTable';
 import { ImportDialog } from '../../../../src/renderer/components/backlog/ImportDialog';
 import { ImportPopover } from '../../../../src/renderer/components/backlog/ImportPopover';
 import { ImportSubmenuBack, ImportSubmenuHeader } from '../../../../src/renderer/components/backlog/ImportSubmenu';
@@ -163,6 +167,10 @@ function holdMain() {
     importReconcile: held('backlog:importReconcile', ['input']),
     importExecute: held('backlog:importExecute', ['input']),
     list: held('backlog:list', []),
+    delete: held('backlog:delete', ['id']),
+    bulkDelete: held('backlog:bulk-delete', ['ids']),
+    promote: held('backlog:promote', ['input']),
+    reorder: held('backlog:reorder', ['ids', 'movedId']),
     renameLabel: held('backlog:renameLabel', ['oldName', 'newName']),
     deleteLabel: held('backlog:deleteLabel', ['name']),
     remapPriorities: held('backlog:remapPriorities', ['mapping']),
@@ -175,7 +183,7 @@ function holdMain() {
     reopenSignIn: held(`boards:${area}:reopenSignIn`, []),
     cancelSignIn: held(`boards:${area}:cancelSignIn`, []),
   });
-  Object.assign(shell, { openExternal: held('shell:openExternal', ['url']) });
+  Object.assign(shell, { openExternal: held('shell:openExternal', ['url']), openPath: held('shell:openPath', ['dirPath']) });
   Object.assign(backlog.asana, { authStatus: held('boards:asana:authStatus', []), setPat: held('boards:asana:setPat', ['input']) });
   Object.assign(backlog.jira, {
     authStatus: held('boards:jira:authStatus', ['target']),
@@ -202,7 +210,36 @@ const DIALOGS: Record<string, React.ComponentType<ProviderSetupDialogProps>> = {
   asana: AsanaSetupDialog, jira: JiraConnectDialog, trello: TrelloSetupDialog, gitlab: GitLabConnectDialog, bitbucket: BitbucketConnectDialog,
 };
 
+/** What the list asks of the dialogs, which stand elsewhere. */
+function Kept() {
+  const kept = useBacklogStore();
+  const { showNewDialog, editingItem, pendingDeleteId, pendingBulkDelete, importSource, scrollToBacklogId, backlogSearchQuery, selectedIds } = kept;
+  const parts = [showNewDialog && 'new', editingItem?.id, pendingDeleteId, pendingBulkDelete && 'bulk', importSource?.id, scrollToBacklogId, backlogSearchQuery, [...selectedIds].join()];
+  return <output>{parts.map((part) => part || '-').join(' | ')}</output>;
+}
+
+/** The cells of the list, with no table around them that waits for a height. */
+function Cells({ menuItemId }: { menuItemId: string | null }) {
+  const { items, selectedIds, toggleSelected, selectAll } = useBacklogStore();
+  const { labelColors, priorities } = useConfigStore((state) => state.config.backlog);
+  const columns = useBacklogColumns({ selectedIds, labelColors, priorityLevelCount: priorities.length, menuItemId, toggleSelected, selectAll, openRowMenu });
+  const sorts = (item: BacklogTask) => columns.map((column) => column.sortValue?.(item) ?? '-').join(' | ');
+  return (
+    <table style={{ minWidth: backlogMinTableWidth(columns, true) }} data-without-grip={String(backlogMinTableWidth(columns, false))}>
+      <thead><tr>{columns.map((column) => <th key={column.key} data-first={column.initialSortDirection ?? 'none'} {...columnCellProps(column)}>{column.headerRender?.(items)}{column.label}</th>)}</tr></thead>
+      <tbody>{items.map((item) => <tr key={item.id} data-sorts={sorts(item)}>{columns.map((column) => <td key={column.key} {...columnCellProps(column)}>{column.render(item)}</td>)}</tr>)}</tbody>
+    </table>
+  );
+}
+const openRowMenu = (itemId: string) => told('menu')(itemId);
+
 function Walked({ walk }: { walk: Walk }) {
+  if (walk.draw === 'backlog') return <><div style={{ height: 500 }}><BacklogView /></div><Kept /></>;
+  if (walk.draw === 'backlog-cells') return <Cells menuItemId={(walk.props?.menuItemId as string | undefined) ?? null} />;
+  if (walk.draw === 'row-menu') {
+    const { x, y, count, swimlanes } = walk.props as unknown as { x: number; y: number; count: number; swimlanes: Swimlane[] };
+    return <BacklogContextMenu position={{ x, y }} swimlanes={swimlanes} selectedCount={count} onMoveToBoard={told('move')} onEdit={() => told('edit')()} onDelete={() => told('delete')()} onClose={() => told('close')()} />;
+  }
   const Dialog = DIALOGS[walk.draw];
   if (Dialog) return <Dialog {...walk.props} onClose={() => told('close')()} onSaved={() => told('saved')()} />;
   const { inToolbar, labelHidden } = (walk.props ?? {}) as { inToolbar?: boolean; labelHidden?: boolean };
@@ -234,14 +271,23 @@ function Walked({ walk }: { walk: Walk }) {
 const defaults = useConfigStore.getState().config;
 interface Filled {
   tasks?: Task[]; missingSignIns?: Record<string, string | null>;
+  swimlanes?: Swimlane[]; selected?: string[]; notHydrated?: boolean; measured?: boolean; query?: string; priorityFilters?: number[]; labelFilters?: string[]; scrollTo?: string;
   backlog?: BacklogTask[]; labelColors?: Record<string, string>; priorities?: AppConfig['backlog']['priorities']; skipDeleteConfirm?: boolean;
 }
-function fill({ tasks = [], missingSignIns = {}, backlog = [], labelColors = {}, priorities = defaults.backlog.priorities, skipDeleteConfirm = false }: Filled = {}) {
+/** Whether the letters are as wide as the page's font makes them. */
+let isMeasured = false;
+function fill({
+  tasks = [], missingSignIns = {}, backlog = [], labelColors = {}, priorities = defaults.backlog.priorities, skipDeleteConfirm = false, swimlanes = [], selected = [], notHydrated = false, measured = false, query = '', priorityFilters = [], labelFilters = [], scrollTo,
+}: Filled = {}) {
   resetRendererFailureReports();
+  isMeasured = measured;
   config = { ...defaults, backlog: { priorities, labelColors }, skipDeleteConfirm };
   useConfigStore.setState({ config });
-  useBacklogStore.setState({ items: backlog });
-  useBoardStore.setState({ tasks, loadBoard: async () => { heard.push(['told', 'load-board']); } });
+  useBacklogStore.setState({
+    items: backlog, hydrated: !notHydrated, selectedIds: new Set(selected), backlogSearchQuery: query, backlogPriorityFilters: new Set(priorityFilters), backlogLabelFilters: new Set(labelFilters), scrollToBacklogId: scrollTo ?? null,
+    showNewDialog: false, editingItem: null, pendingDeleteId: null, pendingBulkDelete: false, importSource: null,
+  });
+  useBoardStore.setState({ tasks, swimlanes, loadBoard: async () => { heard.push(['told', 'load-board']); } });
   usePrSignInStore.setState({ missingByUrl: missingSignIns, askInFlight: {} });
 }
 
@@ -269,6 +315,14 @@ const query = new URLSearchParams(location.search);
 document.documentElement.className = `theme-${query.get('theme') ?? 'night'}`;
 const isWalks = query.get('page') === 'walks';
 if (isWalks) {
+  // As wide in every browser, and with none: `FixedText` of the port's stage.
+  const measureText = CanvasRenderingContext2D.prototype.measureText;
+  CanvasRenderingContext2D.prototype.measureText = function fixedText(text) {
+    if (isMeasured) return measureText.call(this, text);
+    return { width: text.length * (this.font.startsWith('500 ') ? 6.8 : 6.5) } as TextMetrics;
+  };
+  // A promise nobody waits for, as the list leaves them.
+  window.addEventListener('unhandledrejection', (event) => event.preventDefault());
   holdMain();
   useProjectStore.setState({ currentProject: { id: 'p', path: '/mock/project' } as never });
   useToastStore.setState({ addToast: (toast) => { heard.push(['toast', toast]); return ''; } });

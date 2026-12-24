@@ -45,6 +45,8 @@ mod stage;
 enum Step {
     Click(String),
     ClickText(String),
+    DoubleClick(String),
+    ContextMenu(String),
     Type(String, String),
     Key(String, String),
     Blur(String),
@@ -174,6 +176,12 @@ impl Page {
         match step {
             Step::Click(name) => named(&name, |wanted| {
                 self.send("click", SerializedMouseData::default(), true, wanted);
+            }),
+            Step::DoubleClick(name) => named(&name, |wanted| {
+                self.send("doubleclick", SerializedMouseData::default(), true, wanted);
+            }),
+            Step::ContextMenu(name) => named(&name, |wanted| {
+                self.send("contextmenu", SerializedMouseData::default(), true, wanted);
             }),
             Step::ClickText(text) => {
                 self.send(
@@ -338,12 +346,21 @@ fn find_in_template(
     }
 }
 
-/// Without the rows of a long list and how high they are together. None is in view where nothing has a height.
+/// Without the rows of a long list and how high they are together, and without those of the backlog's table. None
+/// is in view where nothing has a height. The walks of `backlog-cells` draw the table's cells.
 fn without_rows(pieces: Vec<&str>) -> Vec<&str> {
     let mut kept = Vec::new();
     // How many elements are open inside the list.
     let mut depth = None;
-    for piece in pieces {
+    let mut is_in_row = false;
+    let mut pieces = pieces.into_iter().peekable();
+    while let Some(piece) = pieces.next() {
+        let is_row = piece.starts_with("<tr | ") && piece.contains("data-testid=backlog-task-row");
+        let is_space = |next: &&str| next.starts_with("<td | colspan=") && next.contains(" | style=height: ");
+        if is_in_row || is_row || (piece == "<tr" && pieces.peek().is_some_and(is_space)) {
+            is_in_row = piece != "</tr";
+            continue;
+        }
         if let Some(open) = depth.as_mut() {
             if piece == "</div" {
                 if *open > 0 {

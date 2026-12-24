@@ -4,9 +4,11 @@
 //! original:
 //!
 //! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
+//! - [`core_shell`] opens a link or a file through the core.
 //! - [`hex_color_picker`] stands in for `react-colorful`.
 //! - [`keyed_rows`] says which rows of a long list are drawn.
 //! - [`linear`] is what the crate with the Linear screens hands over.
+//! - [`page_text`] measures a text as the page draws it.
 //! - [`rich`] draws a text with bright words in it.
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
 //!
@@ -24,8 +26,12 @@
 
 pub mod asana;
 pub mod asking;
+pub mod backlog_bulk_toolbar;
+pub mod backlog_context_menu;
+pub mod backlog_view;
 pub mod bitbucket;
 pub mod connect;
+pub mod core_shell;
 pub mod github_icon;
 pub mod gitlab;
 pub mod hex_color_picker;
@@ -41,6 +47,9 @@ pub mod keyed_rows;
 pub mod linear;
 pub mod manage_labels;
 pub mod messages;
+pub mod page_text;
+pub mod promote_popover;
 pub mod rich;
 pub mod stores;
 pub mod trello;
+pub mod view;

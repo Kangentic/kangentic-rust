@@ -2,6 +2,8 @@
 import type { Step, Walk } from './walk';
 
 export const click = (name: string): Step => ({ click: name });
+export const doubleClick = (name: string): Step => ({ doubleClick: name });
+export const contextMenu = (name: string): Step => ({ contextMenu: name });
 export const clickText = (text: string): Step => ({ clickText: text });
 export const scroll = (to: number): Step => ({ scroll: to });
 export const type = (name: string, text: string): Step => ({ type: [name, text] });

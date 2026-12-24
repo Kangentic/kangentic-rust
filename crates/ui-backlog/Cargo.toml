@@ -13,10 +13,14 @@ open = [
 ]
 sources = [
     "src/renderer/components/asana/AsanaSetupDialog.tsx",
+    "src/renderer/components/backlog/BacklogBulkToolbar.tsx",
+    "src/renderer/components/backlog/BacklogContextMenu.tsx",
+    "src/renderer/components/backlog/BacklogView.tsx",
     "src/renderer/components/backlog/ImportDialog.tsx",
     "src/renderer/components/backlog/ImportPopover.tsx",
     "src/renderer/components/backlog/ImportSourceForm.tsx",
     "src/renderer/components/backlog/ImportSubmenu.tsx",
+    "src/renderer/components/backlog/PromotePopover.tsx",
     "src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx",
     "src/renderer/components/backlog/connect/ConnectParts.tsx",
     "src/renderer/components/backlog/connect/useBrowserSignIn.ts",
@@ -27,6 +31,10 @@ sources = [
     "src/renderer/components/backlog/manage-labels/LabelsPopover.tsx",
     "src/renderer/components/backlog/manage-labels/PopoverShell.tsx",
     "src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx",
+    "src/renderer/components/backlog/view/BacklogLabels.tsx",
+    "src/renderer/components/backlog/view/BacklogRowActions.tsx",
+    "src/renderer/components/backlog/view/column-widths.ts",
+    "src/renderer/components/backlog/view/useBacklogColumns.tsx",
     "src/renderer/components/icons/GitHubIcon.tsx",
     "src/renderer/components/issue-links/IssueKebabItems.tsx",
     "src/renderer/components/issue-links/IssuesField.tsx",
@@ -53,6 +61,7 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
@@ -65,18 +74,25 @@ wasm-bindgen.workspace = true
 [dependencies.web-sys]
 workspace = true
 features = [
+    "CanvasRenderingContext2d",
     "ClipboardEvent",
+    "CssStyleDeclaration",
     "DataTransfer",
+    "Document",
     "DomRect",
     "Element",
     "Event",
+    "HtmlCanvasElement",
     "HtmlElement",
     "MouseEvent",
+    "ScrollBehavior",
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
+    "TextMetrics",
     "Touch",
     "TouchEvent",
     "TouchList",
+    "Window",
 ]
 
 [dev-dependencies]
@@ -86,5 +102,4 @@ dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] 
 dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
 js-sys.workspace = true
-kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-port-fixtures.workspace = true

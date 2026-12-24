@@ -13,6 +13,9 @@ import { walks } from './walks';
  */
 export type Step =
   | { click: string }
+  | { doubleClick: string }
+  /** The right button, on its middle. */
+  | { contextMenu: string }
   /** The first button with this text, where it has no test id. */
   | { clickText: string }
   /** The list with rows in view goes to this place. */
@@ -159,6 +162,11 @@ const settle = async () => {
 
 const act = (stage: Stage, step: Step) => {
   if ('click' in step) find(step.click).click();
+  else if ('doubleClick' in step) find(step.doubleClick).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  else if ('contextMenu' in step) {
+    const { x, y, width, height } = find(step.contextMenu).getBoundingClientRect();
+    find(step.contextMenu).dispatchEvent(new MouseEvent('contextmenu', { clientX: Math.round(x + width / 2), clientY: Math.round(y + height / 2), bubbles: true, cancelable: true }));
+  }
   else if ('clickText' in step) {
     // A menu that fades out still has its buttons, and nobody clicks those.
     const button = [...document.querySelectorAll('button')].find((one) => one.textContent === step.clickText && !one.closest(LEAVES));
