@@ -3965,6 +3965,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "kangentic-accounts",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
  "kangentic-agent-launch",

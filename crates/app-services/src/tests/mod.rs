@@ -10,9 +10,11 @@ mod delivery;
 mod fake_disk;
 mod files;
 mod projects;
+mod real_git;
 mod report;
 mod session_files;
 mod small;
+mod task_git;
 mod terminals;
 mod world;
 

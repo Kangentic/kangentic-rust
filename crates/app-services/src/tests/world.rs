@@ -12,7 +12,8 @@ use indexmap::IndexMap;
 use kangentic_database::project_in_memory;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog, SoftAccess};
 use kangentic_shared_types::{
-    AutoCommandResultNotice, LeftoverProcessReport, Project, Session, StoredCliTarget,
+    AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Project, Session,
+    SpawnWarningKind, StoredCliTarget,
 };
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases, Projects};
@@ -295,6 +296,24 @@ impl MainWindow for FakeApp {
     fn close_browser_panes(&self, project_id: &str, owner_keys: &[String]) -> Result<(), Failure> {
         let asked = json!(["browser:paneCloseRequest", project_id, owner_keys]);
         self.ask("broadcast", asked).map(drop)
+    }
+
+    fn spawn_blocked(&self, task_id: &str, title: &str, reason: &str, project_id: Option<&str>) {
+        self.tell(
+            "send",
+            json!(["task:spawnBlocked", task_id, title, reason, project_id]),
+        )
+    }
+
+    fn spawn_warning(&self, task_id: &str, message: &str, project_id: Option<&str>, kind: SpawnWarningKind) {
+        self.tell(
+            "send",
+            json!(["task:spawnWarning", task_id, message, project_id, kind]),
+        )
+    }
+
+    fn conversation_expired(&self, notice: &ConversationExpiredNotice) {
+        self.tell("send", json!(["task:conversationExpired", notice]))
     }
 }
 

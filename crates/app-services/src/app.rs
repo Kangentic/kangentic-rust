@@ -8,7 +8,8 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_shared_types::{
-    AutoCommandResultNotice, LeftoverProcessReport, Session, SessionEvent, SessionUsage, StoredCliTarget,
+    AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Session, SessionEvent,
+    SessionUsage, SpawnWarningKind, StoredCliTarget,
 };
 use kangentic_transitions::agent::Asked;
 use kangentic_transitions::column_capacity::ColumnHolder;
@@ -58,6 +59,15 @@ pub trait MainWindow {
     /// # Errors
     /// When the page is gone.
     fn auto_command_result(&self, notice: &AutoCommandResultNotice) -> Result<(), Failure>;
+
+    /// Sends `IPC.TASK_SPAWN_BLOCKED`.
+    fn spawn_blocked(&self, task_id: &str, title: &str, reason: &str, project_id: Option<&str>);
+
+    /// Sends `IPC.TASK_SPAWN_WARNING`.
+    fn spawn_warning(&self, task_id: &str, message: &str, project_id: Option<&str>, kind: SpawnWarningKind);
+
+    /// Sends `IPC.TASK_CONVERSATION_EXPIRED`.
+    fn conversation_expired(&self, notice: &ConversationExpiredNotice);
 
     /// Broadcasts `IPC.BROWSER_PANE_CLOSE_REQUEST`, which reaches the detached windows too.
     ///

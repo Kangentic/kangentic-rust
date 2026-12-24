@@ -49,6 +49,8 @@ sources = [
   "src/main/ipc/helpers/session-file-delivery.ts",
   "src/main/ipc/helpers/session-folders.ts",
   "src/main/ipc/helpers/spare-worktrees.ts",
+  "src/main/ipc/helpers/spawn-failure.ts",
+  "src/main/ipc/helpers/task-git.ts",
   "src/main/ipc/helpers/task-profile.ts",
   "src/main/ipc/helpers/task-report-assemble.ts",
   "src/main/ipc/helpers/task-report.ts",
@@ -73,6 +75,7 @@ open = [
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
   { name = "isColumnExempt", from = "src/main/pty/session-queue.ts" },
   { name = "QueuedInput", from = "src/main/pty/session-queue.ts" },
+  { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
   { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
   { name = "KeysReachedPermissionPromptError", from = "src/main/pty/automated-keys-guard.ts" },
   { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
@@ -96,6 +99,7 @@ async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
@@ -132,4 +136,4 @@ tracing.workspace = true
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
