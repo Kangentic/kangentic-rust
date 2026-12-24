@@ -63,7 +63,7 @@ fn popped_out(project_ids: &Value) -> Vec<String> {
     project_ids.iter().map(key).collect()
 }
 
-fn project(id: &str) -> Shared<Project> {
+pub fn project(id: &str) -> Shared<Project> {
     Shared::new(read(&json!({
         "id": id, "name": format!("Project {id}"), "path": format!("/work/{id}"), "github_url": null,
         "default_agent": "claude", "default_model": null, "default_effort": null, "group_id": null,

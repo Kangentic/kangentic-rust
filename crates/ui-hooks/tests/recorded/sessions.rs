@@ -73,16 +73,20 @@ fn reload(window: &Rc<FakeWindow>, name: &Value) -> impl FnOnce() + 'static {
     move || window.note(json!(["reload", name]))
 }
 
+pub fn updates_of(window: &Rc<FakeWindow>) -> SessionUpdates {
+    SessionUpdates::new(
+        Rc::clone(window) as Rc<dyn SessionBatches>,
+        Rc::clone(window) as Rc<dyn Timers>,
+        Rc::clone(window) as Rc<dyn Microtasks>,
+        Rc::clone(window) as Rc<dyn WindowFocus>,
+    )
+}
+
 #[test]
 fn holds_back_what_disturbs_a_drag() {
     check("session-updates", |case| {
         let window = Rc::new(FakeWindow::default());
-        let updates = SessionUpdates::new(
-            Rc::clone(&window) as Rc<dyn SessionBatches>,
-            Rc::clone(&window) as Rc<dyn Timers>,
-            Rc::clone(&window) as Rc<dyn Microtasks>,
-            Rc::clone(&window) as Rc<dyn WindowFocus>,
-        );
+        let updates = updates_of(&window);
         let stops: Rc<RefCell<HashMap<String, Subscription>>> = Rc::default();
         let stop = |stops: &RefCell<HashMap<String, Subscription>>, name: &str| {
             let stopped = stops.borrow_mut().remove(name);
@@ -167,10 +171,10 @@ impl AutoNameWindow for FakeWindow {
     }
 }
 
-/// A cache in which each project is up to date, so that one that is not any more shows.
-fn warm_projects() -> ProjectCache {
+/// A cache in which each of these projects is up to date, so that one that is not any more shows.
+pub fn warm_projects(ids: &[&str]) -> ProjectCache {
     let projects = ProjectCache::default();
-    for id in ["project-1", "project-2"] {
+    for id in ids {
         let snapshot = ProjectSnapshot {
             board: BoardSnapshot::default(),
             backlog: Shared::default(),
@@ -193,7 +197,7 @@ fn names_a_task_whose_title_says_nothing() {
             board: Store::<BoardState>::default(),
             config: Store::<ConfigState>::default(),
             sessions: Store::<SessionState>::default(),
-            projects: warm_projects(),
+            projects: warm_projects(&["project-1", "project-2"]),
         };
         let tasks = |tasks: &Value| rows(read::<Vec<Task>>(tasks)).into();
         let sessions = |sessions: &Value| rows(read::<Vec<Session>>(sessions)).into();

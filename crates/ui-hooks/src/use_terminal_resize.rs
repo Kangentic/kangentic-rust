@@ -15,9 +15,15 @@ pub(crate) fn plain_sessions(state: &SessionState) -> Vec<Session> {
         .collect()
 }
 
-/// The session whose terminal the bottom panel shows once it is open.
-#[must_use]
-pub fn panel_arrival_session_id(state: &SessionState, project_id: Option<&str>) -> Option<String> {
+/// The session whose terminal the bottom panel shows, when it has a terminal in the page at all.
+pub(crate) fn panel_session_id(
+    state: &SessionState,
+    project_id: Option<&str>,
+    panel_shows_terminal: bool,
+) -> Option<String> {
+    if !panel_shows_terminal {
+        return None;
+    }
     let sessions = plain_sessions(state);
     let panel = derive_panel_sessions(&PanelSessionsInput {
         sessions: &sessions,
@@ -33,7 +39,13 @@ pub fn panel_arrival_session_id(state: &SessionState, project_id: Option<&str>) 
         current_project_id: project_id,
         session_activity: &state.session_activity,
         owned_session_ids: Some(&owned),
-        panel_shows_terminal: true,
+        panel_shows_terminal,
     })
     .map(str::to_owned)
+}
+
+/// The session whose terminal the bottom panel shows once it is open.
+#[must_use]
+pub fn panel_arrival_session_id(state: &SessionState, project_id: Option<&str>) -> Option<String> {
+    panel_session_id(state, project_id, true)
 }

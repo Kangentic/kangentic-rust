@@ -14,6 +14,7 @@ mod play;
 mod reactive;
 mod samples;
 mod sessions;
+mod sync;
 mod texts;
 mod times;
 
