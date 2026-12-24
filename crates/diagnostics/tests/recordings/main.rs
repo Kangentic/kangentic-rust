@@ -7,7 +7,11 @@
 )]
 
 mod append_queue;
+mod artifact_app;
+mod artifact_links;
+mod artifacts;
 mod crashes;
+mod design_guide;
 mod facts;
 mod health;
 mod lag;

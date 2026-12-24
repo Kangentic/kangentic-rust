@@ -8,6 +8,20 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/artifacts/artifact-detection.ts",
+    "src/main/artifacts/artifact-domain-report.ts",
+    "src/main/artifacts/artifact-linking.ts",
+    "src/main/artifacts/artifacts-view-state.ts",
+    "src/main/artifacts/design-agent-prompt.ts",
+    "src/main/artifacts/design-agent-resume-report.ts",
+    "src/main/artifacts/design-guide-block.ts",
+    "src/main/artifacts/design-guide-delivery.ts",
+    "src/main/artifacts/design-guide-source.ts",
+    "src/main/artifacts/design-guide-store.ts",
+    "src/main/artifacts/design-note-id.ts",
+    "src/main/artifacts/design-roles.ts",
+    "src/main/artifacts/drawing-folder.ts",
+    "src/main/artifacts/first-design-agent.ts",
     "src/main/artifacts/local/picture/picture-decode.ts",
     "src/main/artifacts/local/picture/picture-formats.ts",
     "src/main/artifacts/local/picture/picture-thread-client.ts",
@@ -39,12 +53,33 @@ sources = [
 open = [
     { name = "libheif.HeifDecoder", from = "src/main/artifacts/local/picture/picture-decode.ts" },
     { name = "app.getAppMetrics", from = "src/main/index.ts" },
+    { name = "registerArtifactAnswerTurns", from = "src/main/artifacts/local/artifact-answer-turns-wiring.ts" },
+    { name = "registerArtifactPublishing", from = "src/main/artifacts/local/artifact-publish-wiring.ts" },
+    { name = "isArtifactPublishLink", from = "src/main/artifacts/local/artifact-publish.ts" },
+    { name = "guideConversationOf", from = "src/main/artifacts/local/artifact-delivery.ts" },
+    { name = "localArtifactEvents", from = "src/main/artifacts/local/local-artifact-service.ts" },
+    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    { name = "MessageTrailTracker", from = "src/main/agent/message-trail-tracker.ts" },
+    { name = "MessageTrailReadFacts", from = "src/main/agent/message-trail-tracker.ts" },
+    { name = "onKangenticText", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
+    { name = "ownersMessageCheck", from = "src/main/automations/turn-end/typed-message-ledger.ts" },
+    { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
+    { name = "getOpenProjectDb", from = "src/main/db/database.ts" },
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
+    { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "TurnEndedPayload", from = "src/main/pty/session-manager.ts" },
+    { name = "collectRemoteTargets", from = "src/main/retrieval/remote-targets.ts" },
+    { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 indexmap.workspace = true
 jiff.workspace = true
@@ -53,6 +88,7 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -62,6 +98,7 @@ png = "0.18"
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
