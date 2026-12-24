@@ -2,6 +2,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::time::Duration;
 
+use kangentic_agent_common::agent::agent_reply::OwnerReply;
 use kangentic_agent_launch::launch::TurnMessageReading;
 use kangentic_agent_launch::running_work::*;
 use kangentic_shared_types::Session;
@@ -9,13 +10,14 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
+use crate::approval::Said;
 use crate::terminal_namer::terminal;
 use crate::{assert_constant, each_case};
 
 #[derive(Deserialize, Clone)]
 #[serde(untagged)]
 enum Read {
-    Replies(Vec<OwnerReply>),
+    Replies(Vec<Said>),
     /// `"fails"`
     Fails(String),
     NoMarker(()),
@@ -122,7 +124,7 @@ impl ApprovalHost for Host {
         // Lets a call beside this one read too, as a read of a real conversation does.
         tokio::task::yield_now().await;
         match read {
-            Read::Replies(replies) => Ok(Some(replies)),
+            Read::Replies(replies) => Ok(Some(replies.into_iter().map(OwnerReply::from).collect())),
             Read::Fails(failure) => Err(failure),
             Read::NoMarker(()) => Ok(None),
         }
@@ -258,7 +260,7 @@ fn asked() -> Vec<ApprovalTask> {
 }
 
 fn yes() -> Read {
-    Read::Replies(vec![OwnerReply::Message {
+    Read::Replies(vec![Said::Message {
         text: "yes".to_owned(),
         shown: "This resets #212".to_owned(),
     }])

@@ -1,7 +1,11 @@
 //! An agent's answer to one question, read from the JSON lines its command writes.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
+use kangentic_agent_common::agent::cli_print::{
+    CliPrintDefaults, CliPrintError, CliRuns, RunCliPrintOptions, parse_json_line, pick_string_field,
+};
 use kangentic_shared_types::{AgentCallUsage, Number};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -28,21 +32,6 @@ pub enum AnswerStreamEvent {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct AnswerFailed(pub String);
-
-/// `parseJsonLine` of `cli-print.ts`
-fn parse_json_line(line: &str) -> Option<Record> {
-    let line = js::trim(line);
-    match line.starts_with('{').then(|| js::parse_json(line))?? {
-        Value::Object(record) => Some(record),
-        _ => None,
-    }
-}
-
-/// `pickStringField` of `cli-print.ts`
-fn string_field<'a>(record: &'a Record, key: &str) -> Option<&'a str> {
-    let value = record.get(key)?.as_str()?;
-    (!js::trim(value).is_empty()).then_some(value)
-}
 
 fn is_type(record: &Record, name: &str) -> bool {
     record.get("type").and_then(Value::as_str) == Some(name)
@@ -263,7 +252,7 @@ pub fn extract_json_result(
     if let Some(usage) = usage_from_result_record(&record) {
         on_usage(usage);
     }
-    let result = string_field(&record, "result");
+    let result = pick_string_field(&record, "result");
     check_result(&record, result)?;
     Ok(result.unwrap_or_default().to_owned())
 }
@@ -314,7 +303,7 @@ pub fn extract_streamed_answer(
             if let Some(usage) = usage_from_result_record(&record) {
                 on_usage(usage);
             }
-            let result = string_field(&record, "result");
+            let result = pick_string_field(&record, "result");
             check_result(&record, result)?;
             if let Some(result) = result {
                 return Ok(result.to_owned());
@@ -335,7 +324,7 @@ pub fn extract_last_turn_answer(stdout: &str) -> Result<String, AnswerFailed> {
     let mut result_text = String::new();
     for record in lines(stdout).filter_map(parse_json_line) {
         if is_type(&record, "result") {
-            let result = string_field(&record, "result");
+            let result = pick_string_field(&record, "result");
             check_result(&record, result)?;
             if let Some(result) = result {
                 result.clone_into(&mut result_text);
@@ -351,6 +340,30 @@ pub fn extract_last_turn_answer(stdout: &str) -> Result<String, AnswerFailed> {
         .unwrap_or_default())
 }
 
+/// What a run gets that says nothing else about it.
+pub const ANSWER_DEFAULTS: CliPrintDefaults = CliPrintDefaults {
+    timeout: Duration::from_millis(ANSWER_TIMEOUT_MS),
+    output_budget: ANSWER_OUTPUT_BUDGET,
+    shape: |raw| clean_answer_output(raw).to_owned(),
+};
+
+/// `runCliPrintAnswer`: gives the CLI a question, and answers with all it says.
+///
+/// The original has no `shape` among these options, so one that is given is not used.
+pub fn run_cli_print_answer(
+    runs: &Arc<CliRuns>,
+    options: RunCliPrintOptions,
+) -> impl Future<Output = Result<String, CliPrintError>> + Send + 'static {
+    runs.run_cli_print(
+        RunCliPrintOptions {
+            shape: None,
+            ..options
+        },
+        ANSWER_DEFAULTS,
+    )
+}
+
+/// The answer as it came, for it may hold code and several paragraphs.
 #[must_use]
 pub fn clean_answer_output(raw: &str) -> &str {
     js::trim(raw)

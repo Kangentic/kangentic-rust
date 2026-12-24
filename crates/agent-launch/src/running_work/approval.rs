@@ -5,11 +5,12 @@ use std::future::Future;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use kangentic_agent_common::agent::agent_reply::OwnerReply;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{Number, Session};
 use tokio::time::{Instant, sleep};
 
-use super::{ApprovalTask, OwnerReply, PendingAsk, PendingAsks, ReplyVerdict, judge_owner_replies};
+use super::{ApprovalTask, PendingAsk, PendingAsks, ReplyVerdict, judge_owner_replies};
 use crate::launch::{TurnMessageReading, can_read_turn_user_messages};
 
 /// How long a call waits for the owner's answer to reach the conversation.

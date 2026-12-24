@@ -1,27 +1,8 @@
+use kangentic_agent_common::agent::agent_reply::OwnerReply;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 
 use crate::js;
-
-/// What a person said after the agent got the question. `shown` is what the agent wrote before it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum OwnerReply {
-    Message {
-        text: String,
-        shown: String,
-    },
-    /// An answer picked or typed in a question box.
-    Answer {
-        text: String,
-        question: String,
-        shown: String,
-    },
-    /// The person stopped the agent.
-    Interrupt {
-        shown: String,
-    },
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

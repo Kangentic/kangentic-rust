@@ -1,3 +1,4 @@
+use kangentic_agent_common::agent::agent_reply::OwnerReply;
 use kangentic_agent_launch::board_prompts::*;
 use kangentic_agent_launch::plan_approval::*;
 use kangentic_agent_launch::running_work::*;
@@ -8,10 +9,47 @@ use serde_json::{Value, json};
 
 use crate::{assert_constant, each_case};
 
+/// An [`OwnerReply`] of a recording. The app only writes them.
+#[derive(Deserialize, Clone)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Said {
+    Message {
+        text: String,
+        shown: String,
+    },
+    Answer {
+        text: String,
+        question: String,
+        shown: String,
+    },
+    Interrupt {
+        shown: String,
+    },
+}
+
+impl From<Said> for OwnerReply {
+    fn from(said: Said) -> Self {
+        match said {
+            Said::Message { text, shown } => Self::Message { text, shown },
+            Said::Answer {
+                text,
+                question,
+                shown,
+            } => Self::Answer {
+                text,
+                question,
+                shown,
+            },
+            Said::Interrupt { shown } => Self::Interrupt { shown },
+        }
+    }
+}
+
 #[test]
 fn judges_what_the_owner_said() {
     each_case("judge-owner-replies", |case| {
-        let replies: Vec<OwnerReply> = case.argument(0);
+        let replies: Vec<Said> = case.argument(0);
+        let replies: Vec<OwnerReply> = replies.into_iter().map(OwnerReply::from).collect();
         let display_ids: Vec<Number> = case.argument(1);
         let asked_ids: Vec<Number> = case.argument(2);
         case.assert_returns(&judge_owner_replies(&replies, &display_ids, &asked_ids));

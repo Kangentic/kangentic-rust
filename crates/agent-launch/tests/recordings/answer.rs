@@ -14,6 +14,8 @@ fn reads_an_answer_while_it_is_written() {
             ANSWER_JSON_OUTPUT_BUDGET,
         ),
     );
+    assert_eq!(ANSWER_DEFAULTS.timeout.as_millis(), u128::from(ANSWER_TIMEOUT_MS));
+    assert_eq!(ANSWER_DEFAULTS.output_budget * 2, ANSWER_JSON_OUTPUT_BUDGET);
     each_case("answer-stream", |case| {
         let mut reducer = AnswerStreamReducer::default();
         let lines: Vec<String> = case.argument(0);
@@ -58,6 +60,6 @@ fn takes_the_answer_out_of_the_output() {
         case.assert_result(&extract_last_turn_answer(&case.argument::<String>(0)));
     });
     each_case("answer-clean", |case| {
-        case.assert_returns(&clean_answer_output(&case.argument::<String>(0)));
+        case.assert_returns(&(ANSWER_DEFAULTS.shape)(&case.argument::<String>(0)));
     });
 }
