@@ -6,11 +6,13 @@
 )]
 
 mod accounts;
+mod board;
 mod fake_page;
 mod fakes;
 mod fields;
 mod focus;
 mod formats;
+mod keys;
 mod panels;
 mod progress;
 mod shared_state;
