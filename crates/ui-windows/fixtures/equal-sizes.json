@@ -1,0 +1,9 @@
+{
+  "sources": ["src/renderer/stores/hmr-store-pin.ts","src/renderer/utils/terminal-capture-registry.ts","src/renderer/utils/terminal-grid-registry.ts","src/renderer/window-manager/persistence/workspace.ts","src/renderer/window-manager/store/geometry.ts","src/renderer/window-manager/store/monitor-anchor.ts","src/renderer/window-manager/store/tree-invariants.ts","src/renderer/window-manager/store/types.ts","src/renderer/window-manager/store/window-store.ts","src/renderer/window-manager/terminal/manager-resize-gate.ts","src/renderer/window-manager/terminal/resize-coalescer.ts","src/renderer/window-manager/tiling/host-arrangement.ts","src/renderer/window-manager/tiling/resolve-layout.ts","src/renderer/window-manager/tiling/tree-ops.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[0],"output":[]},
+    {"input":[1],"output":[1]},
+    {"input":[3],"output":[0.3333333333333333,0.3333333333333333,0.3333333333333333]},
+    {"input":[7],"output":[0.14285714285714285,0.14285714285714285,0.14285714285714285,0.14285714285714285,0.14285714285714285,0.14285714285714285,0.14285714285714285]}
+  ]
+}

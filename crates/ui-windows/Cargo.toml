@@ -1,0 +1,46 @@
+[package]
+name = "kangentic-ui-windows"
+description = "The windows inside the app: open, tile, focus, close and restore"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/window-manager/persistence/workspace.ts",
+    "src/renderer/window-manager/store/geometry.ts",
+    "src/renderer/window-manager/store/monitor-anchor.ts",
+    "src/renderer/window-manager/store/tree-invariants.ts",
+    "src/renderer/window-manager/store/types.ts",
+    "src/renderer/window-manager/store/window-store.ts",
+    "src/renderer/window-manager/terminal/manager-resize-gate.ts",
+    "src/renderer/window-manager/terminal/resize-coalescer.ts",
+    "src/renderer/window-manager/tiling/host-arrangement.ts",
+    "src/renderer/window-manager/tiling/resolve-layout.ts",
+    "src/renderer/window-manager/tiling/tree-ops.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["Event", "EventTarget", "PointerEvent", "Window"]
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

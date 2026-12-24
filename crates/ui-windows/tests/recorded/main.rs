@@ -1,0 +1,13 @@
+//! The port against what the original did with the same input.
+#![expect(clippy::expect_used, clippy::panic, reason = "a test fails by panicking")]
+
+mod gate;
+mod pure;
+mod store;
+mod workspaces;
+
+use kangentic_port_fixtures::Case;
+
+fn cases(fixture: &str) -> impl Iterator<Item = Case> {
+    kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture).into_iter()
+}
