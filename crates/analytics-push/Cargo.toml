@@ -73,12 +73,25 @@ open = [
     { name = "resolveBrowserAutomationConfig", from = "src/main/browser/browser-automation-config.ts" },
     # Its facts come in as fixed words, and any other word is left out of the report.
     { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
-    # The notifier is handed the events of these two. The task that joins them subscribes it.
+    { name = "PasteFailureFacts", from = "src/main/pty/paste-engine.ts" },
+    { name = "PasteOutputBucket", from = "src/main/pty/paste-engine.ts" },
+    { name = "DescriptorTableTags", from = "src/main/diagnostics/descriptor-table.ts" },
+    # Passed in: the folder of the settings, and this computer's keys for a pairing.
+    { name = "PATHS", from = "src/main/config/paths.ts" },
+    { name = "BridgeIdentity", from = "src/main/mobile-bridge/identity.ts" },
+    # The registration store asks the disk's error itself whether the file or a folder above it is missing.
+    { name = "isAbsentFile", from = "src/main/mobile-bridge/roster-store.ts" },
+    # The paste takes the two parts it uses, the sessions and `TerminalSubmit`.
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    # The notifier is handed the events of these. The task that joins them subscribes it.
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "TurnEndedPayload", from = "src/main/pty/session-manager.ts" },
     { name = "BoardEventBus", from = "src/main/mobile-bridge/board-event-bus.ts" },
+    { name = "BoardChangedEvent", from = "src/main/mobile-bridge/board-event-bus.ts" },
     # Defined here, because what is read back from a file or sent needs them. The files they come from
     # belong to app-core and app-config, which use these instead of a second copy.
     { name = "QuitBy", from = "src/main/quit-cause.ts" },
+    { name = "isQuitBy", from = "src/main/quit-cause.ts" },
     { name = "AppNapActivityState", from = "src/main/platform/app-nap-activity.ts" },
 ]
 
