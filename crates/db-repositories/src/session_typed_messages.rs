@@ -7,6 +7,7 @@ use kangentic_shared_content::automations::final_line_match::normalize_for_match
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
+use crate::design_guide_deliveries::hex;
 use crate::error::{RepositoryError, Result};
 use crate::sql::{column_of_all, exists, run};
 
@@ -16,12 +17,7 @@ pub const TYPED_MESSAGES_KEPT_PER_SESSION: i64 = 50;
 #[must_use]
 pub fn typed_message_key(text: &str) -> Option<String> {
     let normalized = normalize_for_match(text);
-    (!normalized.is_empty()).then(|| {
-        Sha256::digest(normalized)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
-    })
+    (!normalized.is_empty()).then(|| hex(&Sha256::digest(normalized)))
 }
 
 pub struct SessionTypedMessageRepository<'a> {

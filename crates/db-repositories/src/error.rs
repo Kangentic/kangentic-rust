@@ -3,7 +3,7 @@
 use kangentic_shared_types::Number;
 use serde::Serialize;
 
-use kangentic_database::{DatabaseError, OpenFailure, sqlite_message};
+use kangentic_database::{OpenFailure, sqlite_message};
 
 /// Why a read or a write did not happen. The text is the one the app shows.
 #[derive(Debug, thiserror::Error)]
@@ -24,9 +24,6 @@ pub enum RepositoryError {
     /// The global database is not open and did not open.
     #[error(transparent)]
     Open(#[from] OpenFailure),
-    /// The same, from a caller that opens it another way.
-    #[error(transparent)]
-    Database(#[from] DatabaseError),
     /// A file could not be read or written.
     #[error(transparent)]
     File(#[from] std::io::Error),

@@ -18,7 +18,7 @@ use crate::session_marks::{
     CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition, parse_carried_owner_turn,
     parse_stored_turn_position, serialize_owed_messages,
 };
-use crate::sql::{all, at, column, column_of_all, exists, first, from_row, run};
+use crate::sql::{all, at, column, column_of_all, exists, first, from_row, places, run};
 use crate::tool_breakdowns::{MergeToolBreakdowns, StoredBreakdown, ToolCallTotals, parse_tool_breakdown};
 use crate::usage_history::UsageHistoryGitStatsInput;
 
@@ -156,10 +156,6 @@ fn read(row: &Row<'_>) -> rusqlite::Result<SessionRecord> {
         open_turn: Some(column(row, "open_turn")?),
         carried_owner_turn: Some(column(row, "carried_owner_turn")?),
     })
-}
-
-fn places(count: usize) -> String {
-    vec!["?"; count].join(", ")
 }
 
 /// The session a stored id names, or the task's latest one. The id can be the app's or the agent's own.

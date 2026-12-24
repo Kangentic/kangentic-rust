@@ -14,8 +14,9 @@ use kangentic_port_fixtures::load;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::AutomationWriteInput;
 use serde::Deserialize;
+use serde_json::json;
 
-use crate::harness::{CRATE, answer, replay};
+use crate::harness::{CRATE, World, answer, replay};
 
 #[test]
 fn remote_item_cache() {
@@ -161,6 +162,35 @@ fn automations() {
             other => panic!("{other}"),
         }
     });
+}
+
+/// A trigger of a later version has no position in the original, which its database driver stores as NULL. The
+/// recorder's own driver refuses such a value, so this is not recorded.
+#[test]
+fn a_trigger_that_is_not_known_changes_nothing() {
+    let world = World::new(Project);
+    let automations = AutomationRepository::new(&world.connection, &world.stamps, &world.asked);
+    let columns = SwimlaneRepository::new(&world.connection, &world.stamps);
+    let column = columns.list().unwrap().remove(0).id;
+    let automation = |name: &str, trigger: &str| -> AutomationWriteInput {
+        serde_json::from_value(json!({
+            "name": name, "type": "send_message", "trigger": trigger, "enabled": true, "config": {},
+            "final_line": null, "text_match_source": "agent", "filter": null,
+        }))
+        .unwrap()
+    };
+    let before = automations
+        .replace_for_column(&column, &[automation("Old", "enter")])
+        .unwrap();
+    let written = automations.replace_for_column(
+        &column,
+        &[automation("New", "enter"), automation("Later", "later")],
+    );
+    assert_eq!(
+        written.unwrap_err().to_string(),
+        "NOT NULL constraint failed: column_automations.position"
+    );
+    assert_eq!(automations.list_for_column(&column).unwrap(), before);
 }
 
 #[test]

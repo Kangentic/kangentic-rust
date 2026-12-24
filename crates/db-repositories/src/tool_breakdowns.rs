@@ -6,6 +6,8 @@ use kangentic_shared_types::{Number, PerToolStat};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::js::parse_json;
+
 /// `mergeToolBreakdowns(groups)`: the rows of several sessions as one row for each tool.
 pub type MergeToolBreakdowns<'a> = &'a dyn Fn(Vec<Vec<PerToolStat>>) -> Vec<PerToolStat>;
 
@@ -20,7 +22,7 @@ pub struct ToolCallTotals {
 /// Reads a stored breakdown. A row that is not one is left out, and a text that is no list is empty.
 #[must_use]
 pub fn parse_tool_breakdown(raw: Option<&str>) -> Vec<PerToolStat> {
-    let Some(Ok(Value::Array(rows))) = raw.map(serde_json::from_str) else {
+    let Some(Ok(Value::Array(rows))) = raw.map(parse_json) else {
         return Vec::new();
     };
     rows.into_iter()
@@ -54,7 +56,7 @@ pub(crate) struct StoredBreakdown(Vec<Map<String, Value>>);
 impl StoredBreakdown {
     /// `None` when the text is not a list of rows that are all well formed.
     pub(crate) fn read(raw: &str) -> Option<Self> {
-        let rows: Vec<Value> = serde_json::from_str(raw).ok()?;
+        let rows: Vec<Value> = parse_json(raw).ok()?;
         if rows.is_empty() || !rows.iter().all(is_per_tool_stat) {
             return None;
         }

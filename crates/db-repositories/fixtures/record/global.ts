@@ -74,6 +74,7 @@ export default {
     [
       ['sql', 'DELETE FROM agent_accounts', account('a-1', 1, { key_names: 'broken', last_usage_json: '{}', absent_windows_json: '["a",5,null]', refused_at: '', usage_source: 'later', history_private: 2 }), account('a-2', 2, { key_names: '', last_usage_json: '', absent_windows_json: '{}', status: 'later', refused_at: 'x' })],
       ['list'], ['usageSourceOf', 'a-1'],
+      ['sql', 'DELETE FROM agent_accounts', account('a-3', 1, { key_names: JSON.stringify(['cut \ud83d', 'KEY']) })], ['getById', 'a-3'],
     ],
   ]),
 
@@ -122,6 +123,12 @@ export default {
       ['rename', id(1), 'Box 2'], ['rename', 'gone', 'x'], ['setDestination', id(1), 'dev@other'], ['setDestination', 'gone', 'x'],
       ['markRemoved', id(2)], ['markRemoved', 'gone'], ['list'], ['listRemoved'], ['getById', id(2)],
       ['restore', id(2), 'Key again'], ['restore', 'gone', 'x'], ['clearRevealPending', id(2)], ['clearRevealPending', 'gone'],
+      ['restore', id(2), 'Key'], ['markRemoved', id(2)],
+    ],
+    // Only 1 is true, and a delete that fails keeps the ports and the projects.
+    [
+      threeProjects, ['sql', host('odd', { key_created: 2, reveal_pending: 2 }), port(5173, 'p-1', 'task-1'), port(5174, 'p-2', 'task-2'), "CREATE TRIGGER no_delete BEFORE DELETE ON ssh_hosts BEGIN SELECT RAISE(ABORT, 'no'); END"],
+      ['list'], ['delete', 'h-1'],
     ],
     [threeProjects, ['sql', port(5173, 'p-1', 'task-1'), port(5174, 'p-2', 'task-2')], ['delete', 'h-1'], ['delete', 'gone'], ['listRemoved']],
   ]),

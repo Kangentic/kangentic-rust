@@ -103,7 +103,7 @@ pub struct TaskOverrides<'a> {
     pub effort_override: Option<Option<&'a str>>,
 }
 
-/// The conversation of a task's Design agent, as text that crate reads.
+/// The conversation of a task's Design agent, as the JSON text of its column.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesignAgentConversation {
@@ -579,8 +579,15 @@ impl<'a> TaskRepository<'a> {
     /// When `SQLite` fails.
     pub fn set_local_artifacts(&self, task_id: &str, summaries: &[LocalArtifactSummary]) -> Result<bool> {
         let next = as_json(&summaries)?;
-        let sql = "UPDATE tasks SET local_artifacts = ?1 WHERE id = ?2 AND local_artifacts IS NOT ?1";
-        Ok(run(self.connection, sql, [&next, task_id])? > 0)
+        // Read first, because an UPDATE takes the write lock even when it changes no row.
+        let sql = "SELECT local_artifacts FROM tasks WHERE id = ?";
+        let stored: Option<Option<String>> = first(self.connection, sql, [task_id], |row| at(row, 0))?;
+        if stored.is_none_or(|stored| stored.as_ref() == Some(&next)) {
+            return Ok(false);
+        }
+        let sql = "UPDATE tasks SET local_artifacts = ? WHERE id = ?";
+        self.change(sql, [&next, task_id])?;
+        Ok(true)
     }
 
     /// # Errors

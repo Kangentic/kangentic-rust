@@ -8,7 +8,7 @@ use rusqlite::{Connection, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::sql::{all, at, column, first, from_row, run};
+use crate::sql::{all, at, column, first, from_row, places, run};
 
 /// Who sent a message. All three are `None` when no agent did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,7 +257,7 @@ impl<'a> SentSessionMessageRepository<'a> {
         if ids.is_empty() {
             return Ok(0);
         }
-        let places = vec!["?"; ids.len()].join(", ");
+        let places = places(ids.len());
         let sql = format!(
             "UPDATE session_messages_sent SET {assignments} WHERE status = 'held' AND id IN ({places})"
         );

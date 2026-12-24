@@ -14,8 +14,9 @@ use serde_json::Value;
 
 use crate::error::{RepositoryError, Result, as_json, refused};
 use crate::issue_links::{IssueLinkOwner, IssueLinkRepository};
+use crate::js::parse_json;
 use crate::labels::{Labelled, delete_label, remap_priorities, rename_label};
-use crate::sql::{all, at, column, column_of_all, first, from_row, number_positions, run};
+use crate::sql::{all, at, column, column_of_all, first, from_row, number_positions, places, run};
 
 /// How many ids one query asks for, because `SQLite` limits how many values a statement takes.
 const EXTERNAL_ID_QUERY_CHUNK: usize = 400;
@@ -36,9 +37,9 @@ fn read(row: &Row<'_>) -> rusqlite::Result<BacklogTask> {
     from_row!(row => BacklogTask {
         id, title, description, priority, position, assignee, due_date, item_type, external_id,
         external_source, external_url, sync_status, attachment_count, created_at, updated_at;
-        labels: serde_json::from_str(&labels).unwrap_or_default(),
+        labels: parse_json(&labels).unwrap_or_default(),
         external_repository: Some(column(row, "external_repository")?),
-        external_metadata: metadata.and_then(|text| serde_json::from_str(&text).ok()),
+        external_metadata: metadata.and_then(|text| parse_json(&text).ok()),
     })
 }
 
@@ -261,7 +262,7 @@ impl<'a> BacklogRepository<'a> {
     ) -> Result<IndexSet<String>> {
         let mut matched = IndexSet::new();
         for chunk in external_ids.chunks(EXTERNAL_ID_QUERY_CHUNK) {
-            let places = vec!["?"; chunk.len()].join(", ");
+            let places = places(chunk.len());
             let filter = format!(
                 "external_source = ? AND external_id IN ({places}) AND (? IS NULL OR external_repository IS NULL OR external_repository = ?)"
             );

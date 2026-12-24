@@ -2,12 +2,13 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::error::Error;
 
 use kangentic_database::DatabaseKind::Global;
 use kangentic_database::{DatabaseError, DatabaseKind, OpenFailure, OpenStage};
 use kangentic_db_repositories::{
-    AgentAccountRepository, DevPortListener, DevPortListeners, DevPortRepository, GlobalDatabase,
-    ProjectGroupRepository, ProjectRepository, RepositoryError, SshHostRepository,
+    AgentAccountRepository, DevPortListener, DevPortListeners, DevPortRepository, FailureLog, GlobalDatabase,
+    ProjectGroupRepository, ProjectRepository, RepositoryError, SoftAccess, SshHostRepository,
 };
 use kangentic_shared_types::{Number, ProjectRemote, RateLimitWindow};
 use rusqlite::Connection;
@@ -218,4 +219,33 @@ fn a_database_that_does_not_open_holds_no_ports() {
     assert!(!ports.claim(Number::new(5173.0), "p-1", "task-1"));
     ports.release_by_task_id("task-1");
     assert!(ProjectGroupRepository::new(&Unreachable, &stamps).list().is_err());
+}
+
+/// Keeps how each failed access is to be logged. The recordings have only that it was reported.
+#[derive(Default)]
+struct Accesses(RefCell<Vec<SoftAccess>>);
+
+impl FailureLog for Accesses {
+    fn report(&self, _: &(dyn Error + 'static), _: &'static str) {}
+
+    fn degraded(&self, _: &(dyn Error + 'static), access: SoftAccess) {
+        self.0.borrow_mut().push(access);
+    }
+}
+
+/// The words are those of `project-repository.ts`.
+#[test]
+fn projects_that_cannot_be_read_do_not_stop_the_start() {
+    let (asked, log) = (Asked::default(), Accesses::default());
+    let listeners = listeners(&asked);
+    let stamps = kangentic_database::SystemStamps;
+    ProjectRepository::new(&Unreachable, &stamps, &listeners, &asked, &log).remember_registered_roots();
+    assert!(asked.take().is_empty());
+    let access = SoftAccess {
+        operation: "rememberRegisteredRoots",
+        note: "Sentry path redaction starts without the registered project roots.",
+        tag: "[db]",
+        expected: false,
+    };
+    assert_eq!(*log.0.borrow(), [access]);
 }

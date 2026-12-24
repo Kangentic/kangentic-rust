@@ -142,5 +142,7 @@ export default {
       ['delete', 'b', 'a'], ['delete', 'b', 'a'], ['deleteForProject', 'p-2'], ['deleteForTask', 'b'], ['deleteForTask', 'b'],
     ],
     [workflows, ['insert', link('a', 'b')], ['insert', link('b', 'c', { workflow_id: 'flow-2' })], ['insert', link('d', 'a')], ['deleteForTask', 'a'], ['deleteForProject', 'p-1']],
+    // Two links of one workflow, which is named once.
+    [workflows, ['insert', link('a', 'b')], ['insert', link('a', 'c')], ['deleteForProject', 'p-1']],
   ]),
 };

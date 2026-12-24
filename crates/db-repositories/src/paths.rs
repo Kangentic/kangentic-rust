@@ -28,20 +28,19 @@ fn resolved(path: &str, absolute: bool, windows: bool) -> Vec<&str> {
 fn windows_root(path: &str) -> (String, bool, &str) {
     let separator = |character| is_separator(character, true);
     let rest = path.trim_start_matches(separator);
-    if path.len() - rest.len() == 2 {
-        let mut parts = rest.splitn(3, separator);
-        if let (Some(server), Some(share)) = (parts.next(), parts.next())
-            && !share.is_empty()
-        {
-            let root = format!(r"\\{server}\{share}");
-            return (root, true, parts.next().unwrap_or_default());
+    if path.len() - rest.len() == 2
+        && let Some((server, rest)) = rest.split_once(separator)
+    {
+        let rest = rest.trim_start_matches(separator);
+        let (share, rest) = rest.split_once(separator).unwrap_or((rest, ""));
+        if !share.is_empty() {
+            return (format!(r"\\{server}\{share}"), true, rest);
         }
     }
     if rest.len() < path.len() {
         return (String::new(), true, rest);
     }
-    let mut characters = path.chars();
-    if characters.next().is_some_and(|drive| drive.is_ascii_alphabetic()) && characters.next() == Some(':') {
+    if has_drive(path) {
         let (drive, rest) = path.split_at(2);
         return (drive.to_owned(), rest.starts_with(separator), rest);
     }
@@ -76,9 +75,19 @@ pub(crate) fn join(folder: &str, parts: &[&str], windows: bool) -> String {
     format!("{root}{start}{path}")
 }
 
+/// Whether the path begins with a drive, such as `C:`.
+fn has_drive(path: &str) -> bool {
+    matches!(path.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
+}
+
 /// `path.basename(path)`
 pub(crate) fn base_name(path: &str, windows: bool) -> &str {
     let separator = |character| is_separator(character, windows);
+    let path = if windows && has_drive(path) {
+        &path[2..]
+    } else {
+        path
+    };
     let path = path.trim_end_matches(separator);
     path.rsplit(separator).next().unwrap_or(path)
 }

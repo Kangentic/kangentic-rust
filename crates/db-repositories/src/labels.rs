@@ -7,6 +7,7 @@ use kangentic_shared_types::Number;
 use rusqlite::Connection;
 
 use crate::error::{RepositoryError, Result, as_json};
+use crate::js::parse_json;
 use crate::sql::{all, at, run};
 
 /// The rows that keep labels.
@@ -63,7 +64,7 @@ fn change_labels(
         let sql = format!("UPDATE {table} SET labels = ?, updated_at = ? WHERE id = ?");
         let mut changed = 0;
         for (id, labels) in stored {
-            let labels = serde_json::from_str(&labels).ok().and_then(&change);
+            let labels = parse_json(&labels).ok().and_then(&change);
             if let Some(labels) = labels {
                 run(connection, &sql, [&as_json(&labels)?, now, &id])?;
                 changed += 1;

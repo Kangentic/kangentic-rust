@@ -21,6 +21,12 @@ use crate::sql::{all, at, column, exists, first, from_row, run};
 /// How many runs are kept, besides the ones [`AutomationRunRepository::prune_to`] always keeps.
 pub const AUTOMATION_RUN_RETENTION: u32 = 200;
 
+/// How many runs [`AutomationRunRepository::list_for_task`] gives where the original's caller names no limit.
+pub const TASK_RUNS_LISTED: u32 = 50;
+
+/// The same for [`AutomationRunRepository::list_for_automation`].
+pub const AUTOMATION_RUNS_LISTED: u32 = 20;
+
 /// How long a finished workflow's runs are kept.
 pub const WORKFLOW_RUNS_KEPT_AFTER_DONE_MS: i64 = 24 * 60 * 60_000;
 
@@ -266,8 +272,8 @@ static PRUNE_SQL: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
-/// A task given up on in the column it is in, since it last came there, with nothing done for it after. `{}` is
-/// for one task.
+/// A task given up on in the column it is in, since it last came there, with nothing done for it after.
+/// `$of_task` is a condition for one task, or empty.
 macro_rules! stalled {
     ($of_task:literal) => {
         concat!(
@@ -783,7 +789,7 @@ impl<'a> AutomationRunRepository<'a> {
         Ok(count.unwrap_or(Number::ZERO))
     }
 
-    /// A task's last runs, the newest first. The app shows 50.
+    /// A task's last runs, the newest first. The original's own limit is [`TASK_RUNS_LISTED`].
     ///
     /// # Errors
     /// When `SQLite` fails.
@@ -791,7 +797,7 @@ impl<'a> AutomationRunRepository<'a> {
         self.runs("ar.task_id", task_id, limit)
     }
 
-    /// An automation's last runs, the newest first. The app shows 20.
+    /// An automation's last runs, the newest first. The original's own limit is [`AUTOMATION_RUNS_LISTED`].
     ///
     /// # Errors
     /// When `SQLite` fails.

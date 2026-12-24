@@ -157,6 +157,12 @@ fn tasks() {
             "listArchivedPage" => {
                 answer(tasks.list_archived_page(values.get::<Number>(0), values.get::<Number>(1)))
             }
+            "archivePageSizes" => answer(tasks.list_archived_page(values.get(0), Number::ZERO).and_then(
+                |page| {
+                    let preview = tasks.list_archived_preview(values.get(0))?;
+                    Ok([page.tasks.len(), preview.tasks.len()])
+                },
+            )),
             "listAllInSwimlane" => answer(tasks.list_all_in_swimlane(&id())),
             "renameLabel" => answer(tasks.rename_label(&id(), &text(1))),
             "deleteLabel" => answer(tasks.delete_label(&id())),

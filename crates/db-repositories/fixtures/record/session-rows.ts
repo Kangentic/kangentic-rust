@@ -40,11 +40,12 @@ const storedTexts = [
   JSON.stringify(position('talk', 5, { opensConversation: 'yes' })), JSON.stringify(position('', 0)), JSON.stringify(position('talk', -1)), JSON.stringify(position('talk', 1.5)), JSON.stringify(position('talk', 0, { startedAt: 'later' })),
   JSON.stringify(position('talk', 0, { startedAt: 5 })), '{"agentSessionId":"talk","byteOffset":3.0,"startedAt":"2026-12-01T10:00:00.000Z","more":1}', '{"agentSessionId":"talk","byteOffset":"3","startedAt":"2026-12-01T10:00:00.000Z"}',
   ...[['s-1'], ['s-1', 's-2'], [], ['s-1', ''], ['s-1', 2], 'x'].map((recordIds) => JSON.stringify(position('talk', 4, { recordIds }))),
-  JSON.stringify(position('talk', 4.5, { recordIds: ['s-1'] })),
+  JSON.stringify(position('talk', 4.5, { recordIds: ['s-1'] })), JSON.stringify(position('cut \ud83d', 0, { recordIds: ['s-1'] })),
 ];
 const storedBreakdowns = [
   null, '', 'not json', '{}', '[]', breakdown(stat('Read', 2), stat('Bash', 1, { waitedCount: 1, costUsd: 0.5, inputTokens: 1, outputTokens: 2, resultTokens: 3 })),
   breakdown(stat('Read', 2), { toolName: 'Bash' }, { ...stat('Edit', 1), toolName: 5 }), '[null, 1, "x", [], {"toolName":"Read","callCount":1,"totalDurationMs":1,"interruptedCount":"0"}]',
+  breakdown(stat('cut \ud83d', 1)),
   ...['waitedCount', 'costUsd', 'inputTokens', 'outputTokens', 'resultTokens'].flatMap((name) => [breakdown(stat('Read', 1, { [name]: null })), breakdown(stat('Read', 1, { [name]: '1' }))]),
 ];
 
@@ -133,6 +134,10 @@ export default {
       ['sql', "UPDATE sessions SET carried_owner_turn = 'broken', open_turn = 'broken' WHERE id = 's-1'", "UPDATE sessions SET carried_owner_turn = '' WHERE id = 's-2'"], ['takeCarriedOwnerTurn', 's-2'], ['carryOpenTurn', 's-1', 's-2'],
       ['sql', "UPDATE sessions SET carried_owner_turn = 'broken' WHERE id = 's-1'"], ['takeCarriedOwnerTurn', 's-1'],
     ],
+    // A second restart before the owner's turn is taken up.
+    [
+      tasks, ['sql', ...['s-1', 's-2', 's-3'].map((id) => session(id, 'a'))], ['setOpenTurn', 's-1', position('talk', 0)], ['carryOpenTurn', 's-1', 's-2'], ['carryOpenTurn', 's-2', 's-3'], ['takeCarriedOwnerTurn', 's-3'],
+    ],
     // Numbers.
     [
       tasks, ['sql', session('s-1', 'a'), session('s-2', 'a'), session('s-3', 'a')], ['updateMetrics', 's-1', metrics()], ['updateMetrics', 's-1', nothing], ['updateMetrics', 'gone', metrics()],
@@ -149,6 +154,8 @@ export default {
       ['patchToolBreakdownDurations', 's-3', [stat('Read', 4, { interruptedCount: 1, totalDurationMs: 0.1, waitedCount: 2 })]], ['patchToolBreakdownDurations', 's-3', [stat('Read', 5, { interruptedCount: 1 })]], ['patchToolBreakdownDurations', 's-3', [stat('Read', 4)]],
       ['patchToolBreakdownDurations', 's-3', [stat('Read', 9), stat('Read', 4, { interruptedCount: 1, totalDurationMs: 250 })]], ['patchToolBreakdownDurations', 's-3', [stat('Read', 4, { interruptedCount: 1, totalDurationMs: 250, waitedCount: 1 })]], ['patchToolBreakdownDurations', 's-3', []],
       ['patchToolBreakdownDurations', 'gone', []],
+      // One row that is not well formed keeps the whole list as it is.
+      ['sql', session('s-5', 'a', { tool_call_count: 1, tool_breakdown: breakdown(stat('Read', 1), { toolName: 'Bash' }) })], ['mergeTranscriptResultTokens', 's-5', { Read: 9 }], ['patchToolBreakdownDurations', 's-5', [stat('Read', 1, { totalDurationMs: 250 })]],
     ],
     // The sessions before the one that is shown.
     [

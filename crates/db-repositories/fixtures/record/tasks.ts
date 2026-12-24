@@ -22,6 +22,7 @@ const tasks = (db: Database.Database, asked: unknown[]) => withMethods(new TaskR
     });
     try { repository.delete(taskId as string); } finally { stopListening(); setHomeLinkRemover(null); }
   },
+  archivePageSizes: (repository, limit) => [repository.listArchivedPage(limit as number, 0).tasks.length, repository.listArchivedPreview(limit as number).tasks.length],
 });
 
 const input = (title: string, values: object = {}) => ({ title, description: 'Do it é🚀', swimlane_id: TO_DO, ...values });
@@ -38,10 +39,13 @@ const DRAWING = 'https://www.figma.com/design/AbCdEf123456/Login-flow';
 const SITE = 'https://my-site.netlify.app/';
 const DOCUMENT = 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdef/edit';
 const SPACED = 'https://example.sharepoint.com/sites/team/Shared%20Documents/The%20plan.docx';
+const ACCENTED = 'https://example.sharepoint.com/sites/team/Documents/r%C3%A9sum%C3%A9.docx';
+const BROKEN = 'https://example.sharepoint.com/sites/team/Shared%20Documents/The%zzplan.docx';
 const stored = (url: string, name: string | null, values: object = {}) => ({ url, name, source: 'user', added_at: 't', ...values });
 
 const board: Call = ['sql', task('a', { position: 0 }), task('b', { position: 1 }), task('c', { position: 2 }), task('d', { position: 0, swimlane_id: PLANNING }), task('e', { position: 1, swimlane_id: PLANNING })];
 const own = { agent_override: 'codex', model_override: 'gpt', effort_override: 'high', permission_mode: 'plan' };
+const ONE_OWN_SETTING = Object.entries(own).map(([name, value]) => ({ [name]: value }));
 const none = { agent_override: null, model_override: null, effort_override: null, permission_mode: null };
 const everyColumn = {
   title: 'New', description: 'Other', swimlane_id: PLANNING, position: 4, agent: 'claude', session_id: 's', worktree_path: 'C:\\w', branch_name: 'b', pr_number: 7, pr_url: 'u', pr_state: 'open', pr_merge_readiness: 'ready', pr_head_sha: 'h1', pr_head_branch: 'h2', pr_head_repository: 'h3',
@@ -54,7 +58,13 @@ const everyColumnEmpty = {
 const archived = (taskId: string, at: string, values: object = {}) => task(taskId, { swimlane_id: DONE, archived_at: at, ...values });
 const exclusive = (values: object): ExclusiveFields => ({ ...none, profile_id: null, run_mode: 'column_settings', ...values }) as ExclusiveFields;
 
+/** `null` where it throws. */
+function decoded(address: string): string | null {
+  try { return decodeURI(address); } catch { return null; }
+}
+
 export default {
+  'decode-uri': { call: decoded, inputs: ['', '/a%20b%2Fc%c3%A9%23%25', '/%3b%2f%3F%3a%40%26%3D%2b%24%2C%23', '/%f0%9f%9a%80', '/%', '/%4', '/%zz', '/%c3', '/é'].map((address) => [address]) },
   // The next number of a board, and everything a new task can have.
   tasks: { files: {}, ...projectCalls(tasks, [
     [
@@ -63,7 +73,7 @@ export default {
       ['create', input('Blank', { baseBranch: '', useWorktree: false, customBranchName: ' ', issueLinks: [], artifacts: [], dismissedArtifacts: [] })], ['create', input('Null', { useWorktree: null, ...none, auto_command: null, profile_id: null })],
       ['create', input('Own', own)], ['create', input('Profile', { ...own, profile_id: 'p' })], ['create', input('Mode', { run_mode: 'agent_override' })], ['create', input('Column', { run_mode: 'column_settings', profile_id: null })],
       ['create', input('Member', { workflow: fullMembership })], ['create', input('Bare member', { workflow: membership() })], ['create', input('Nowhere', { swimlane_id: 'gone' })],
-      ['getByDisplayId', 2], ['getByDisplayId', 99], ['delete', id(24)], ['delete', id(22)], ['create', input('After')], ['sql', "UPDATE project_meta SET value = 'broken' WHERE key = 'display_id_high_water'"], ['create', input('Broken')], ['sql', "UPDATE project_meta SET value = ' 40x' WHERE key = 'display_id_high_water'"], ['create', input('Forty')], ['countAll'],
+      ['getByDisplayId', 2], ['getByDisplayId', 99], ['delete', id(24)], ['delete', id(22)], ['create', input('After')], ...ONE_OWN_SETTING.map((values): Call => ['create', input('One of its own', { profile_id: null, ...values })]), ['sql', "UPDATE project_meta SET value = 'broken' WHERE key = 'display_id_high_water'"], ['create', input('Broken')], ['sql', "UPDATE project_meta SET value = ' 40x' WHERE key = 'display_id_high_water'"], ['create', input('Forty')], ['countAll'],
     ],
     // Which tasks each list takes.
     [
@@ -94,6 +104,7 @@ export default {
       board, ['sql', "UPDATE tasks SET fork_point_sha = 'f' WHERE id = 'a'"], ['update', { id: 'gone' }], ['update', { id: 'a' }], ['update', { id: 'a', ...everyColumn }], ['update', { id: 'a', ...everyColumnEmpty }], ['update', { id: 'a', pr_maintainer_can_push: false, title: '', labels: [] }], ['update', { id: 'a', swimlane_id: 'gone' }],
       ['update', { id: 'b', ...own }], ['update', { id: 'b', model_override: null }], ['update', { id: 'b', profile_id: 'p' }], ['update', { id: 'b', profile_id: null }], ['update', { id: 'b', effort_override: 'low' }], ['update', { id: 'b', run_mode: 'column_settings' }], ['update', { id: 'b', run_mode: 'agent_override' }],
       ['update', { id: 'b', profile_id: 'p', ...own }], ['update', { id: 'b', run_mode: 'agent_override', profile_id: null }],
+      ...ONE_OWN_SETTING.flatMap((values): Call[] => [['update', { id: 'e', profile_id: 'p' }], ['update', { id: 'e', ...values }]]),
       ['updateOverrides', 'gone', {}], ['updateOverrides', 'b', {}], ['updateOverrides', 'b', { model_override: 'opus' }], ['updateOverrides', 'b', { effort_override: 'max' }], ['updateOverrides', 'b', { model_override: null, effort_override: null }],
       ['sql', "UPDATE tasks SET profile_id = 'p', run_mode = 'column_settings', agent_override = 'codex' WHERE id = 'c'"], ['updateOverrides', 'c', { model_override: null }], ['updateOverrides', 'c', { model_override: 'opus' }],
       ['update', { id: 'c', issueLinkChanges: { add: [github(1), github(2)] } }], ['update', { id: 'c', issueLinkChanges: { remove: ['gone'] } }], ['update', { id: 'c', issueLinkChanges: { remove: [github(1).url], add: [github(3, 'Three')] } }],
@@ -102,7 +113,7 @@ export default {
     ],
     // Places.
     [
-      board, ['move', { taskId: 'gone', targetSwimlaneId: TO_DO, targetPosition: 0 }, { origin: 'renderer' }], ['move', { taskId: 'a', targetSwimlaneId: TO_DO, targetPosition: 2 }, { origin: 'renderer' }], ['move', { taskId: 'b', targetSwimlaneId: PLANNING, targetPosition: 1 }, { origin: 'renderer', reason: 'Why', ownerRequested: true }],
+      board, ['move', { taskId: 'gone', targetSwimlaneId: TO_DO, targetPosition: 0 }, { origin: 'renderer' }], ['move', { taskId: 'a', targetSwimlaneId: TO_DO }, { origin: 'renderer' }], ['move', { taskId: 'a', targetSwimlaneId: TO_DO, targetPosition: 0 }, { origin: 'renderer' }], ['move', { taskId: 'a', targetSwimlaneId: TO_DO, targetPosition: 2 }, { origin: 'renderer' }], ['move', { taskId: 'b', targetSwimlaneId: PLANNING, targetPosition: 1 }, { origin: 'renderer', reason: 'Why', ownerRequested: true }],
       ['move', { taskId: 'c', targetSwimlaneId: PLANNING }, { origin: 'agent', ownerRequested: true, reason: null }], ['move', { taskId: 'c', targetSwimlaneId: EXECUTING }, { origin: 'agent', ownerRequested: false }], ['move', { taskId: 'c', targetSwimlaneId: 'gone' }, { origin: 'agent' }],
       ['reorderWithinSwimlane', PLANNING, ['e', 'gone', 'a', 'b', 'd']], ['reorderWithinSwimlane', PLANNING, []],
       ['archive', 'e'], ['archive', 'gone'], ['nextPositionInSwimlane', PLANNING], ['unarchive', 'e', TO_DO, 7], ['unarchive', 'gone', TO_DO, 0], ['archive', 'e'], ['clearArchived', 'e'], ['unarchive', 'e', 'gone', 0],
@@ -112,10 +123,11 @@ export default {
       ['countArchived'], ['listArchived'], ['listArchivedPreview', 5], ['listArchivedPage', 5, 0],
       ['sql', archived('a', '1', { labels: '["x","y"]' }), archived('b', '2', { labels: '["y"]' }), archived('c', '3', { labels: '["z"]' }), archived('d', '4', { labels: 'broken' }), task('e', { labels: '["x"]' })], ['countAll'], ['countArchived'], ['listArchived'],
       ['listArchivedPreview', 1.9], ['listArchivedPreview', 0], ['listArchivedPreview', 100], ['listArchivedPage', 2, 1], ['listArchivedPage', 2, 1.9], ['listArchivedPage', -1, -5], ['listArchivedPage', 1000, 3], ['listArchivedPage', 2, 9],
+      ['sql', ...Array.from({ length: 98 }, (_, index) => archived(`old-${index}`, '0'))], ['archivePageSizes', 1000], ['archivePageSizes', 99],
     ],
     // Labels and priorities.
     [
-      ['sql', task('a', { labels: '["one","two","one"]', priority: 1 }), task('b', { labels: '["two"]', priority: 2 }), task('c', { labels: '["three","two"]', priority: 9 })],
+      ['sql', task('a', { labels: '["one","two","one"]', priority: 1 }), task('b', { labels: '["two"]', priority: 2 }), task('c', { labels: '["three","two"]', priority: 9 }), task('d', { labels: JSON.stringify(['keep', 'cut \ud83d']) })], ['getById', 'd'],
       ['renameLabel', 'two', 'three'], ['renameLabel', 'gone', 'x'], ['deleteLabel', 'three'], ['deleteLabel', 'three'], ['remapPriorities', { 1: 2, 2: 1, 9: 9 }], ['remapPriorities', {}],
     ],
     // Membership of a workflow.
@@ -141,11 +153,18 @@ export default {
       ['create', input('Linked', { description: `See [The page](${OTHER_PAGE}) and ${DOCUMENT}` })], ['create', input('Given', { description: `See ${DRAWING}`, artifacts: [{ url: PAGE }], dismissedArtifacts: [DRAWING] })], ['create', input('By an agent', { artifacts: [{ url: PAGE, name: 'Mine' }], artifactSource: 'agent' })],
       ['create', input('Many', { dismissedArtifacts: Array.from({ length: 201 }, (_, index) => `d-${index}`) })],
       ['update', { id: 'c', description: `Now ${PAGE}` }], ['update', { id: 'c', description: `Now ${PAGE}`, title: 'Same' }], ['update', { id: 'c', artifactChanges: { add: [{ url: DOCUMENT, name: 'Doc' }], source: 'user' }, description: `Both ${DRAWING}` }], ['update', { id: 'c', artifactChanges: {} }],
+      // A link that is in the description already is not looked for again.
+      ['sql', task('f', { description: PAGE })], ['update', { id: 'f', title: 'T' }], ['update', { id: 'f', description: PAGE }],
       ['setLocalArtifacts', 'a', []], ['setLocalArtifacts', 'a', []], ['setLocalArtifacts', 'a', [{ id: 'x', name: 'Page é🚀', kind: 'html', latestVersion: 2, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]], ['setLocalArtifacts', 'gone', []], ['getById', 'a'],
     ],
     // Whose name a page takes: the oldest task's.
     [
       ['sql', ...[['z', '1', 'First'], ['y', '1', 'Before'], ['x', '0', null], ['w', '3', 'Late']].map(([taskId, createdAt, name]) => task(taskId as string, { created_at: createdAt, artifacts: JSON.stringify([stored(PAGE, name as string | null)]) })), task('a')], ['applyArtifactChanges', 'a', { add: [{ url: `${PAGE}/` }] }],
+    ],
+    // A stored link with its path as the page wrote it, and a path that cannot be decoded.
+    [
+      ['sql', task('z', { artifacts: JSON.stringify([stored(decodeURI(ACCENTED), 'The plan')]) }), task('y', { artifacts: JSON.stringify([stored(BROKEN, 'Broken')]) }), task('a')],
+      ['applyArtifactChanges', 'a', { add: [{ url: ACCENTED }, { url: BROKEN }] }],
     ],
   ]) },
   'profile-exclusivity': {

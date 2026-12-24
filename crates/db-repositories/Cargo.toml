@@ -42,11 +42,13 @@ sources = [
   "src/main/db/repositories/workflow-home-links.ts",
   "src/main/db/repositories/workflow-repository.ts",
 ]
-# attachmentDiskName, ToolCallTotals, HELD_PAUSE_SOURCES, serializeOwedMessages, OwedMessage, parseStringList and
-# columnNameKey are here and public, because the crate that owns each uses this one. Its owner takes it from here.
+# attachmentDiskName, sanitizeAttachmentFilename, ToolCallTotals, HELD_PAUSE_SOURCES, serializeOwedMessages,
+# OwedMessage, parseStringList and columnNameKey are here and public, because the crate that owns each uses this
+# one. Its owner takes it from here.
 open = [
   { name = "replacePathPrefix", from = "src/main/shared/paths.ts" },
   { name = "attachmentDiskName", from = "src/main/db/attachment-filename.ts" },
+  { name = "sanitizeAttachmentFilename", from = "src/main/db/attachment-filename.ts" },
   { name = "mergeToolBreakdowns", from = "src/main/usage-stats/tool-call-totals.ts" },
   { name = "ToolCallTotals", from = "src/main/usage-stats/tool-call-totals.ts" },
   { name = "HELD_PAUSE_SOURCES", from = "src/main/transition-engine/held-pause.ts" },

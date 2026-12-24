@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::Result;
+use crate::js::parse_json;
 use crate::sql::{all, at, column, column_of_all, first, from_row, run};
 
 /// Whose links they are, by id.
@@ -62,7 +63,7 @@ fn is_issue_link(link: &TaskIssueLink) -> bool {
 
 #[must_use]
 pub fn parse_issue_links_column(json: Option<&str>) -> Vec<TaskIssueLink> {
-    let Some(Ok(Value::Array(links))) = json.map(serde_json::from_str) else {
+    let Some(Ok(Value::Array(links))) = json.map(parse_json) else {
         return Vec::new();
     };
     links

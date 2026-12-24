@@ -19,6 +19,7 @@ use rusqlite::{Connection, Params, Row, params};
 use serde_json::{Map, Value};
 
 use crate::error::{RepositoryError, Result, as_json};
+use crate::js::parse_json;
 use crate::outside::FailureLog;
 use crate::sql::{all, at, column, first, from_row, run};
 
@@ -129,7 +130,13 @@ impl<'a> AutomationRepository<'a> {
                     automation.final_line.as_deref(),
                     Some(&automation.text_match_source),
                 );
-                let position = next_position.entry(trigger).or_default();
+                // The original counts only the triggers it knows. A row with another one has no position, which the
+                // table refuses.
+                let position = automation.trigger.known().map(|_| {
+                    let next = next_position.entry(trigger).or_default();
+                    *next += 1;
+                    *next - 1
+                });
                 run(
                     connection,
                     "INSERT INTO column_automations
@@ -141,7 +148,7 @@ impl<'a> AutomationRepository<'a> {
                         automation.name,
                         automation.r#type.as_str(),
                         trigger,
-                        *position,
+                        position,
                         automation.enabled,
                         as_json(&automation.config)?,
                         kinds.condition,
@@ -153,7 +160,6 @@ impl<'a> AutomationRepository<'a> {
                         now,
                     ],
                 )?;
-                *position += 1;
                 used.insert(id);
             }
             Ok::<_, RepositoryError>(())
@@ -225,7 +231,7 @@ impl<'a> AutomationRepository<'a> {
     }
 
     fn parse_config(&self, config: &str) -> AutomationConfig {
-        match serde_json::from_str(config) {
+        match parse_json(config) {
             Ok(Value::Object(members)) => config_from(members),
             Ok(_) => AutomationConfig::default(),
             Err(error) => {

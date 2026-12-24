@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 
 use crate::command_terminal_history::TerminalGrid;
 use crate::error::{RepositoryError, Result, as_json, refused};
+use crate::js::parse_json;
 use crate::outside::FailureLog;
 use crate::sql::{all, at, column, exists, first, from_row, run};
 use crate::string_list::parse_string_list;
@@ -195,7 +196,7 @@ impl<'a> WorkflowRepository<'a> {
         let stored: Option<Option<String>> = first(self.connection, sql, [id], |row| at(row, 0))?;
         Ok(stored
             .flatten()
-            .is_some_and(|text| !text.is_empty() && serde_json::from_str::<Value>(&text).is_err()))
+            .is_some_and(|text| !text.is_empty() && parse_json::<Value>(&text).is_err()))
     }
 
     /// Stores where the plan's tasks lie on the canvas. That is no change of the plan, so the revision stays.
@@ -433,9 +434,11 @@ fn reopened_json(tasks: Option<&[WorkflowReopenedTask]>) -> Result<Option<String
 }
 
 fn parse_reopened_tasks(raw: Option<&str>) -> Option<Vec<WorkflowReopenedTask>> {
-    let entries: Vec<Value> = serde_json::from_str(raw?).ok()?;
+    let entries: Vec<Value> = parse_json(raw?).ok()?;
     let tasks: Vec<WorkflowReopenedTask> = entries
         .into_iter()
+        // serde also reads a struct from a list of its values.
+        .filter(Value::is_object)
         .filter_map(|entry| serde_json::from_value(entry).ok())
         .collect();
     (!tasks.is_empty()).then_some(tasks)
@@ -446,7 +449,7 @@ fn parse_reopened_tasks(raw: Option<&str>) -> Option<Vec<WorkflowReopenedTask>> 
 #[must_use]
 pub fn parse_draft(raw: Option<&str>, log: &dyn FailureLog) -> Option<WorkflowDraft> {
     let raw = raw.filter(|raw| !raw.is_empty())?;
-    let stored: Value = serde_json::from_str(raw).unwrap_or_else(|error| {
+    let stored: Value = parse_json(raw).unwrap_or_else(|error| {
         log.report(&error, "draft_parse");
         Value::Null
     });

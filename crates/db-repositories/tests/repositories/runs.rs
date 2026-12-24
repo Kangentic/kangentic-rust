@@ -2,9 +2,9 @@
 
 use kangentic_database::DatabaseKind::Project;
 use kangentic_db_repositories::{
-    AUTOMATION_RUN_RETENTION, AutomationRunRepository, ColumnStopCause, RunAutomation, RunConditionAnswer,
-    RunFinalLineAnswer, StartRunInput, WORKFLOW_RUNS_KEPT_AFTER_DONE_MS, WorkflowStepCheck, WorkflowTask,
-    workflow_keeps_runs,
+    AUTOMATION_RUN_RETENTION, AUTOMATION_RUNS_LISTED, AutomationRunRepository, ColumnStopCause,
+    RunAutomation, RunConditionAnswer, RunFinalLineAnswer, StartRunInput, TASK_RUNS_LISTED,
+    WORKFLOW_RUNS_KEPT_AFTER_DONE_MS, WorkflowStepCheck, WorkflowTask, workflow_keeps_runs,
 };
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{AutomationRunStatus, Number};
@@ -206,10 +206,17 @@ fn automation_runs() {
             "hasEnterRunSince" => answer(runs.has_enter_run_since(&text(0), &text(1), since(2).as_deref())),
             "hasSkipSince" => answer(runs.has_skip_since(&text(0), &text(1), since(2).as_deref(), &text(3))),
             "countRuns" => answer(runs.count_runs(&text(0), &text(1))),
-            "listForTask" => answer(runs.list_for_task(&text(0), values.get::<Option<u32>>(1).unwrap_or(50))),
-            "listForAutomation" => {
-                answer(runs.list_for_automation(&text(0), values.get::<Option<u32>>(1).unwrap_or(20)))
+            "listForTask" => {
+                answer(runs.list_for_task(&text(0), values.get::<Option<u32>>(1).unwrap_or(TASK_RUNS_LISTED)))
             }
+            "listForAutomation" => answer(runs.list_for_automation(
+                &text(0),
+                values.get::<Option<u32>>(1).unwrap_or(AUTOMATION_RUNS_LISTED),
+            )),
+            "listedByDefault" => answer(runs.list_for_task("a", TASK_RUNS_LISTED).and_then(|of_task| {
+                let of_automation = runs.list_for_automation("auto", AUTOMATION_RUNS_LISTED)?;
+                Ok([of_task.len(), of_automation.len()])
+            })),
             "markStaleRunsInterrupted" => answer(runs.mark_stale_runs_interrupted(&text(0))),
             "pruneTo" => {
                 let limit = values.get::<Option<u32>>(0).unwrap_or(AUTOMATION_RUN_RETENTION);

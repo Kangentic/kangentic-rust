@@ -6,12 +6,13 @@ use std::collections::HashSet;
 use jiff::tz::TimeZone;
 use kangentic_database::write_transaction;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{ExternalIssue, ExternalSource, OrValue};
+use kangentic_shared_types::{ExternalIssue, ExternalSource, Number, OrValue};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::{RepositoryError, Result, as_json};
+use crate::js::parse_json;
 use crate::sql::{at, column_of_all, first, run};
 
 /// How many of the issues that were written are new, and how many were there.
@@ -58,7 +59,7 @@ impl<'a> RemoteItemCacheRepository<'a> {
         let payloads: Vec<String> = column_of_all(self.connection, sql, [source.as_str(), repository])?;
         let mut issues = Vec::with_capacity(payloads.len());
         for payload in payloads {
-            let Ok(issue) = serde_json::from_str::<Value>(&payload) else {
+            let Ok(issue) = parse_json::<Value>(&payload) else {
                 continue;
             };
             if is_usable(&issue) {
@@ -92,8 +93,12 @@ impl<'a> RemoteItemCacheRepository<'a> {
 
     /// # Errors
     /// When `SQLite` fails.
-    pub fn count(&self, source: ExternalSource, repository: &str) -> Result<usize> {
-        Ok(self.cached_ids(source, repository)?.len())
+    pub fn count(&self, source: ExternalSource, repository: &str) -> Result<Number> {
+        let sql = "SELECT COUNT(*) FROM remote_item_cache WHERE external_source = ? AND repository = ?";
+        let count = first(self.connection, sql, [source.as_str(), repository], |row| {
+            at(row, 0)
+        })?;
+        Ok(count.unwrap_or(Number::ZERO))
     }
 
     /// Stores issues, each in the place of the one with its id.

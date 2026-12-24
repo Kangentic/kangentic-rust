@@ -81,6 +81,11 @@ macro_rules! from_row {
 }
 pub(crate) use from_row;
 
+/// One `?` for each of `count` values.
+pub(crate) fn places(count: usize) -> String {
+    vec!["?"; count].join(", ")
+}
+
 /// Runs a statement that returns no rows. Answers how many rows it changed.
 pub(crate) fn run(connection: &Connection, sql: &str, params: impl Params) -> rusqlite::Result<usize> {
     connection.prepare_cached(sql)?.execute(params)

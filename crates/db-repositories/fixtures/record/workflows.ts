@@ -15,8 +15,10 @@ const workflow = (workflowId: string, values: object = {}) => row('workflows', {
 const move = (moveId: string, taskId: string, at: string, values: object = {}) => row('task_moves', { id: moveId, task_id: taskId, from_swimlane_id: TO_DO, to_swimlane_id: DONE, origin: 'workflow', reason: 'Superseded by One', at, ...values });
 const reopened = [{ taskId: 'a', reopenedAt: 't-1' }, { taskId: 'b', reopenedAt: 't-2' }];
 
+/** A title cut in the middle of an emoji. */
+const CUT_PLAN = JSON.stringify({ tasks: [{ key: 'a', title: 'cut \ud83d' }], links: [] });
 const storedPlans = [
-  null, '', 'broken', 'null', '5', '[]', '{}', '{"tasks":{},"links":5}', JSON.stringify(draft),
+  null, '', 'broken', 'null', '5', '[]', '{}', '{"tasks":{},"links":5}', JSON.stringify(draft), CUT_PLAN,
   JSON.stringify({ tasks: [null, 1, 'x', [], {}, { key: 'a' }, { title: 'a' }, { key: 5, title: 'a' }, { key: 'a', title: 'Least' }, {
     key: 'b', title: 'Wrong', description: 5, project_id: '', existing_task_id: 5, route_start_swimlane_id: 'x', route_last_swimlane_id: '', skipped_swimlane_ids: ['a', 5, null], wait_swimlane_ids: 'a', labels: ['a', []], priority: '2', canvas_x: '1', canvas_y: 0,
     plan_approval: 'later', base_branch: '', use_worktree: true, run_mode: 'later', profile_id: 5, agent_override: '', model_override: 'opus', effort_override: null, permission_mode: 'later', more: 1,
@@ -39,9 +41,9 @@ export default {
     ],
     // A plan that cannot be read, and what a later version stored.
     [
-      ['sql', workflow('broken', { draft_json: 'broken' }), workflow('later', { state: 'later', plan_approval: 'later', agent_read_project_ids: '["a",5]', reopened_tasks: JSON.stringify(reopened) }), workflow('blank', { draft_json: '', plan_approval: 'manual', agent_read_project_ids: 'broken' }),
-        ...['broken', '{}', '[]', '[null,1,{"taskId":"a"},{"taskId":"a","reopenedAt":5}]', '[{"reopenedAt":"t","taskId":"a","more":1}]'].map((text, index) => workflow(`paused-${index}`, { state: 'paused', reopened_tasks: text }))],
-      ['getById', 'broken'], ['saveDraft', 'broken', draft], ['writeDraftLayout', 'broken', draft], ['writeAdoptedDraft', 'broken', draft], ['getById', 'later'], ['getById', 'blank'], ['saveDraft', 'blank', empty], ['clearLegacyPlanApproval', 'blank'], ['listAll'],
+      ['sql', workflow('broken', { draft_json: 'broken' }), workflow('later', { state: 'later', plan_approval: 'later', agent_read_project_ids: '["a",5]', reopened_tasks: JSON.stringify(reopened) }), workflow('blank', { draft_json: '', plan_approval: 'manual', agent_read_project_ids: 'broken' }), workflow('cut', { draft_json: CUT_PLAN }),
+        ...['broken', '{}', '[]', '[null,1,{"taskId":"a"},{"taskId":"a","reopenedAt":5}]', '[{"reopenedAt":"t","taskId":"a","more":1}]', '[["a","t"]]'].map((text, index) => workflow(`paused-${index}`, { state: 'paused', reopened_tasks: text }))],
+      ['getById', 'broken'], ['saveDraft', 'broken', draft], ['writeDraftLayout', 'broken', draft], ['writeAdoptedDraft', 'broken', draft], ['getById', 'later'], ['getById', 'blank'], ['saveDraft', 'blank', empty], ['getById', 'cut'], ['saveDraft', 'cut', empty], ['clearLegacyPlanApproval', 'blank'], ['listAll'],
       ['sql', "UPDATE workflows SET agent_pty_cols = 5 WHERE id = 'blank'"], ['getAgentGrid', 'blank'],
     ],
     // The colors.

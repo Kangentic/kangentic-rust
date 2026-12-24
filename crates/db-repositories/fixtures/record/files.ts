@@ -88,7 +88,7 @@ const setBacklogPath = (rowId: string, file: string): Call => ['sql', `UPDATE ba
 const tasks = (db: ConstructorParameters<typeof AttachmentRepository>[0], asked: unknown[]) => onDisk(new AttachmentRepository(db), asked);
 const backlog = (db: ConstructorParameters<typeof AttachmentRepository>[0], asked: unknown[]) => onDisk(new BacklogAttachmentRepository(db), asked);
 
-const windowsJoins = ['C:/repo', 'c:repo', 'C:\\', 'C:', '\\', '\\\\', '//srv/share/x', '\\\\srv\\share', '///a/b', '\\\\srv', '', '.', '..\\a', 'C:\\a\\..\\..\\b', '\\\\srv\\share\\..\\..\\b', '/a/./b/', '\\\\?\\C:\\a', 'a\\..\\..\\b'];
+const windowsJoins = ['C:/repo', 'c:repo', 'C:\\', 'C:', '\\', '\\\\', '//srv/share/x', '\\\\srv\\share', '///a/b', '\\\\srv', '', '.', '..\\a', 'C:\\a\\..\\..\\b', '\\\\srv\\share\\..\\..\\b', '/a/./b/', '\\\\?\\C:\\a', 'a\\..\\..\\b', '\\\\srv\\\\share\\x', '//srv//share', '\\\\srv\\\\'];
 const linuxJoins = ['/repo', '/', '', '.', '../a', '/a/../../b', 'a/../../b', '//srv/share/', '/a\\b/./c/', 'C:\\repo'];
 const joinParts = [['.kangentic', 'tasks', 'id', 'attachments'], ['x_..png'], ['..', 't']];
 const joins = (folders: string[]) => folders.flatMap((folder) => joinParts.map((parts) => [folder, parts]));
@@ -106,7 +106,7 @@ export default {
 
   'path-join-windows': { call: join, inputs: joins(windowsJoins), platform: 'win32' },
   'path-join-linux': { call: join, inputs: joins(linuxJoins), platform: 'linux' },
-  'path-split-windows': { call: split, inputs: [['C:\\a\\b.png'], ['C:/a/b\\c d.png'], ['\\\\srv\\share\\a\\b'], ['a\\b\\']], platform: 'win32' },
+  'path-split-windows': { call: split, inputs: [['C:\\a\\b.png'], ['C:/a/b\\c d.png'], ['\\\\srv\\share\\a\\b'], ['a\\b\\'], ['C:a\\b.png']], platform: 'win32' },
   'path-split-linux': { call: split, inputs: [['/a/b.png'], ['/a/b\\c.png'], ['a/b/']], platform: 'linux' },
 
   'media-type-for-filename': { call: mediaTypeForFilename, inputs: names.map((name) => [name]) },
@@ -124,6 +124,6 @@ export default {
     inputs: [[[1, 2, 255], '/home/dev/a.png', null], [[], 'C:\\x\\b.txt', 'mine.md'], [[104], 'plain', ''], [[104], '', null]],
   },
   'attachment-too-large-message': { call: attachmentTooLargeMessage, inputs: [[52_428_801], [78_643_200], [5_000_000_000]] },
-  'read-file-as-attachment-windows': { call: (file: string, name: string | null) => readFileAsAttachment(file, name ?? undefined), inputs: [['C:\\x\\a.png', null], ['C:/x/a.png', 'b.txt']], files: { 'C:/x/a.png': 'picture' }, platform: 'win32' },
+  'read-file-as-attachment-windows': { call: (file: string, name: string | null) => readFileAsAttachment(file, name ?? undefined), inputs: [['C:\\x\\a.png', null], ['C:/x/a.png', 'b.txt'], ['C:a.png', null]], files: { 'C:/x/a.png': 'picture', 'C:a.png': 'picture' }, platform: 'win32' },
   'read-file-as-attachment-linux': { call: (file: string, name: string | null) => readFileAsAttachment(file, name ?? undefined), inputs: [['/x/a\\b.png', null], ['/x/c.md', null]], files: { '/x/a/b.png': 'picture', '/x/c.md': '# é' }, platform: 'linux' },
 };

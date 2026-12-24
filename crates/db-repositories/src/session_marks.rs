@@ -5,7 +5,7 @@ use kangentic_shared_types::{AutoCommandMode, Number, SuspendedBy};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::js::is_time;
+use crate::js::{is_time, parse_json};
 
 /// Where a turn began in the agent's own record of the conversation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,7 +59,7 @@ pub fn parse_carried_owner_turn(raw: Option<&str>) -> Option<CarriedOwnerTurn> {
 }
 
 fn stored_object(raw: Option<&str>) -> Option<Map<String, Value>> {
-    match serde_json::from_str(raw?) {
+    match parse_json(raw?) {
         Ok(Value::Object(members)) => Some(members),
         _ => None,
     }

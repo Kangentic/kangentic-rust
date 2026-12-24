@@ -5,6 +5,10 @@
     {"input":[""],"output":[]},
     {"input":["broken"],"output":[]},
     {"input":["{}"],"output":[]},
-    {"input":["[\"a\",1,null,\"b\",[\"c\"]]"],"output":["a","b"]}
+    {"input":["[\"a\",1,null,\"b\",[\"c\"]]"],"output":["a","b"]},
+    {"input":["[\"keep\",\"\\ud83d\",\"\\ud83d\\ude00\",\"\\\\ud83d\",\"\\ude00\\ud83d x\\n\\u0041\"]"],"output":["keep",{"$js":"utf16","value":[55357]},"😀","\\ud83d",{"$js":"utf16","value":[56832,55357,32,120,10,65]}]},
+    {"input":["[\"\\ud83d\""],"output":[]},
+    {"input":["[\"\\ud83"],"output":[]},
+    {"input":["[\"\\"],"output":[]}
   ]
 }

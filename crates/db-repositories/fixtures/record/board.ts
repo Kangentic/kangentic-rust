@@ -24,6 +24,9 @@ const github = (number: number, title: string | null = null, values: object = {}
 const linkRow = (linkId: string, values: object) =>
   row('task_issue_links', { id: linkId, tracker: 'github', issue_id: '1', display_id: '#1', url: `https://github.com/dev/repo/issues/${linkId}`, created_at: linkId, ...values });
 
+/** The same issue to the original: only the project in the address differs. */
+const azure = (project: string) => ({ url: `https://dev.azure.com/org/${project}/_workitems/edit/5`, tracker: 'azuredevops', issue_id: '5', display_id: '#5', repository: 'org', title: null });
+
 const backlogItem = (itemId: string, position: number, values: object = {}) =>
   row('backlog_tasks', { id: itemId, title: itemId, description: '', priority: 0, labels: '[]', position, created_at: 't', updated_at: 't', ...values });
 
@@ -41,6 +44,8 @@ const everySettingEmpty = {
   description: null, icon: null, permission_mode: null, auto_command: null, first_message: null, first_message_filter: null, first_message_condition: null, plan_exit_target_id: null, agent_override: null, model_override: null,
   effort_override: null, max_agents: null,
 };
+/** Empty text and 0, which the original stores as they are and reads as none. */
+const everySettingBlank = { auto_command: '', plan_exit_target_id: '', agent_override: '', model_override: '', effort_override: '', max_agents: 0 };
 
 const issueLinks = (db: Database.Database) => withMethods(new IssueLinkRepository(db), {
   listUntitled: (repository, limit, skip) => repository.listUntitled(limit as number, skip ? new Set(skip as string[]) : undefined),
@@ -71,8 +76,16 @@ export default {
     // What an earlier version stored.
     [
       ['sql', cached('1', 'broken'), cached('2', 'null'), cached('3', '[]'), cached('4', '{"externalId":4,"stateCategory":"open"}'), cached('5', '{"externalId":"5"}'), cached('6', '{"externalId":"6","stateCategory":"other"}'),
-        cached('7', '{"stateCategory":"closed","externalId":"7","more":{"b":1,"a":[1.5]}}'), cached('8', JSON.stringify(issue('8')))],
+        cached('7', '{"stateCategory":"closed","externalId":"7","more":{"b":1,"a":[1.5]}}'), cached('8', JSON.stringify(issue('8'))),
+        // Text cut in the middle of an emoji.
+        cached('9', JSON.stringify(issue('9', { title: 'cut \ud83d' })))],
       ['getForSource', ...REPOSITORY], ['count', ...REPOSITORY],
+    ],
+    // A write that fails halfway changes nothing.
+    [
+      ['upsertMany', ...REPOSITORY, [issue('1'), issue('2')], 'f-1'],
+      ['sql', "CREATE TRIGGER no_new BEFORE INSERT ON remote_item_cache WHEN NEW.external_id = '4' BEGIN SELECT RAISE(ABORT, 'no'); END", "CREATE TRIGGER no_delete BEFORE DELETE ON remote_item_cache WHEN OLD.external_id = '2' BEGIN SELECT RAISE(ABORT, 'no'); END"],
+      ['upsertMany', ...REPOSITORY, [issue('3'), issue('4')], 'f-2'], ['pruneMissing', ...REPOSITORY, []], ['count', ...REPOSITORY],
     ],
   ]),
 
@@ -106,11 +119,17 @@ export default {
       ['sql', linkRow('1', { task_id: 'a', position: 2 }), linkRow('2', { task_id: 'a', position: 1 }), linkRow('3', { task_id: 'a', position: 1.5 }), linkRow('4', { task_id: 'a', position: 0, tracker: 'later' }), linkRow('5', { task_id: 'b', url: 'https://github.com/dev/repo/issues/1' })],
       ['list', { taskId: 'a' }], ['listUntitled', 3], ['setTitle', 'https://github.com/dev/repo/issues/1', 'One'], ['add', { taskId: 'a' }, [github(4)]], ['add', { taskId: 'a' }, [github(9)]], ['move', { taskId: 'a' }, { taskId: 'c' }],
     ],
+    // One issue under two addresses, two links at one place, and an owner with only links of a later version.
+    [
+      ['add', { taskId: 'a' }, [azure('One'), azure('Two')]], ['add', { taskId: 'a' }, [azure('Three')]],
+      ['sql', linkRow('late', { task_id: 'b', position: 0, created_at: '2' }), linkRow('early', { task_id: 'b', position: 0, created_at: '1' }), linkRow('x', { task_id: 'd', tracker: 'later' })],
+      ['list', { taskId: 'b' }], ['move', { taskId: 'd' }, { taskId: 'e' }],
+    ],
   ]),
   'parse-issue-links-column': {
     call: parseIssueLinksColumn,
     inputs: [null, '', '[]', 'broken', '{}', 'null', JSON.stringify([github(1), github(2, 'Two')]), JSON.stringify([null, 1, 'x', [], {}, github(1, null, { tracker: 'later' }), github(1, null, { tracker: 5 }), github(1, null, { issue_id: 5 }), github(1, null, { url: null }),
-      github(1, null, { display_id: null }), github(1, null, { repository: 5 }), github(1, null, { repository: undefined }), { ...github(1), title: 5 }, { ...github(1), title: undefined }, github(3)])].map((text) => [text]),
+      github(1, null, { display_id: null }), github(1, null, { repository: 5 }), github(1, null, { repository: undefined }), { ...github(1), title: 5 }, { ...github(1), title: undefined }, github(3)]), JSON.stringify([github(1, 'cut \ud83d')])].map((text) => [text]),
   },
 
   backlog: projectCalls(backlog, [
@@ -129,7 +148,8 @@ export default {
       ['sql', linkRow('1', { backlog_task_id: 'b-1' }), linkRow('2', { backlog_task_id: 'b-2' }), 'UPDATE backlog_tasks SET position = 10 WHERE id = \'b-4\''], ['bulkDelete', []], ['bulkDelete', ['b-1', 'gone']],
     ],
     [
-      labelled, ['renameLabel', 'two', 'three'], ['renameLabel', 'gone', 'x'], ['renameLabel', 'one', 'new'], ['deleteLabel', 'three'], ['deleteLabel', 'three'],
+      labelled, ['sql', backlogItem('b-5', 4, { labels: JSON.stringify(['keep', 'cut \ud83d']), external_metadata: JSON.stringify({ note: 'cut \ud83d' }) })], ['getById', 'b-5'], ['sql', "DELETE FROM backlog_tasks WHERE id = 'b-5'"],
+      ['renameLabel', 'two', 'three'], ['renameLabel', 'gone', 'x'], ['renameLabel', 'one', 'new'], ['deleteLabel', 'three'], ['deleteLabel', 'three'],
       ['remapPriorities', { 1: 2, 2: 1, 3: 3 }], ['remapPriorities', {}],
     ],
     [
@@ -160,6 +180,9 @@ export default {
       ['replaceForColumn', PLANNING, [automation('É', { type: 'run_script', config: { script: 'npm test', timeoutMinutes: 2, workingDir: 'worktree' } }), automation('é', { type: 'webhook', config: { url: 'https://example.com', method: 'POST', body: '{}', headers: { b: '1', a: '2' } } })]],
       // Only A to Z are the same in either case.
       ['replaceForColumn', PLANNING, [automation('É'), automation('Zed')]], ['replaceForColumn', PLANNING, [automation('é'), automation('zED')]],
+      // One old row for two new ones, and a list that fails after the old rows are gone.
+      ['replaceForColumn', PLANNING, [automation('Same')]], ['replaceForColumn', PLANNING, [automation('Same'), automation('SAME')]],
+      ['replaceForColumn', PLANNING, [automation('One', { id: 'x' }), automation('Two', { id: 'x' })]], ['listAll'],
       ['replaceForColumn', PLANNING, []], ['replaceForColumn', 'gone', [automation('First')]], ['replaceForColumn', 'gone', []],
     ],
     [
@@ -167,7 +190,7 @@ export default {
         automationRow('a-1', { trigger: 'later' }), automationRow('a-2', { config_json: 'broken' }), automationRow('a-3', { config_json: 'null' }), automationRow('a-4', { config_json: '5', enabled: 2 }), automationRow('a-5', { type: 'later', condition: ' x ', max_runs: 2.5 }),
         automationRow('a-6', { trigger: 'turn_end', final_line: 'DONE', text_match_source: 'later' }), automationRow('a-7', { trigger: 'turn_end', text_match_source: 'user' }), automationRow('a-8', { final_line: 'DONE', text_match_source: 'user', max_runs: 0 }),
         automationRow('a-9', { trigger: 'turn_end', final_line: 'DONE', text_match_source: 'agent', filter_json: 'broken' }), automationRow('b-1', { trigger: 'turn_end', final_line: ' \n ', condition: '' }),
-        automationRow('b-2', { type: 'webhook', position: 9, config_json: '{"headers":{"b":"1","a":"é"},"timeoutMinutes":2.5,"method":"PATCH","url":"https://example.com"}' })],
+        automationRow('b-2', { type: 'webhook', position: 9, config_json: '{"headers":{"b":"1","a":"é"},"timeoutMinutes":2.5,"method":"PATCH","url":"https://example.com"}' }), automationRow('b-3', { config_json: JSON.stringify({ message: 'cut \ud83d' }) })],
       ['listForColumn', PLANNING], ['getById', 'a-1'], ['getById', 'a-2'], ['getForTrigger', PLANNING, 'enter'], ['deleteForColumn', PLANNING], ['deleteForColumn', PLANNING],
     ],
     [
@@ -185,18 +208,20 @@ export default {
   'normalize-final-line': { call: normalizeFinalLine, inputs: [[null, 'turn_end'], ['a', 'enter'], ['a', 'exit'], [' a\n\nb ', 'turn_end'], [' ', 'turn_end']] },
   'is-whole-max-runs': { call: isWholeMaxRuns, inputs: [[1], [0], [1.5], [-1], [3]] },
   'normalize-max-runs': { call: normalizeMaxRuns, inputs: [[null], [0], [0.9], [1], [2.9], [-3]] },
-  'parse-string-list': { call: parseStringList, inputs: [[null], [''], ['broken'], ['{}'], ['["a",1,null,"b",["c"]]']] },
+  'parse-string-list': { call: parseStringList, inputs: [[null], [''], ['broken'], ['{}'], ['["a",1,null,"b",["c"]]'],
+    // Half an emoji, a whole one, a \ before the letters, and halves the wrong way round.
+    ['["keep","\\ud83d","\\ud83d\\ude00","\\\\ud83d","\\ude00\\ud83d x\\n\\u0041"]'], ['["\\ud83d"'], ['["\\ud83'], ['["\\']] },
 
   swimlanes: projectCalls(swimlanes, [
     [
       ['list'], ['getById', PLANNING], ['getById', 'gone'], ['create', { name: 'New é🚀' }], ['create', { name: 'Full', ...everySetting }],
       ['create', { name: 'Empty', ...everySettingEmpty, color: '', icon: '', description: '' }], ['create', { name: 'Placed', id: 'mine', is_ghost: true, role: 'done', position: 20 }], ['create', { name: 'Again', id: 'mine', position: 21 }],
-      ['create', { name: 'Nowhere', plan_exit_target_id: 'gone', position: 22 }], ['create', { name: 'Default message', first_message: 'default' }], ['list'],
+      ['create', { name: 'Nowhere', plan_exit_target_id: 'gone', position: 22 }], ['create', { name: 'Default message', first_message: 'default' }], ['create', { name: 'Again, last', id: 'mine' }], ['create', { name: 'Blank', ...everySettingBlank }], ['list'],
       ['sql', "UPDATE swimlanes SET role = NULL WHERE role = 'done'"], ['create', { name: 'Last' }], ['sql', 'DELETE FROM swimlanes'], ['create', { name: 'Only' }],
     ],
     [
       ['update', { id: PLANNING }], ['update', { id: PLANNING, ...everySetting, position: 1.5, is_ghost: true }], ['update', { id: PLANNING, ...everySettingEmpty }], ['update', { id: 'gone', name: 'x' }],
-      ['sql', automationRow('a-1', { type: 'move_to_column', config_json: '{"targetColumn":"planning"}' })], ['update', { id: PLANNING, name: 'Planning', color: '', icon: '' }], ['update', { id: PLANNING, name: 'Plan' }],
+      ['sql', automationRow('a-1', { type: 'move_to_column', config_json: '{"targetColumn":"planning"}' })], ['update', { id: PLANNING, name: 'Planning', color: '', icon: '' }], ['update', { id: PLANNING, name: 'Plan' }], ['update', { id: PLANNING, ...everySettingBlank }],
     ],
     // What an earlier or a later version stored.
     [

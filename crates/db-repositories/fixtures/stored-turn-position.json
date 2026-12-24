@@ -26,6 +26,7 @@
     {"input":["{\"agentSessionId\":\"talk\",\"byteOffset\":4,\"startedAt\":\"2026-12-01T10:00:00.000Z\",\"recordIds\":[\"s-1\",\"\"]}"],"output":{"agentSessionId":"talk","byteOffset":4,"startedAt":"2026-12-01T10:00:00.000Z"}},
     {"input":["{\"agentSessionId\":\"talk\",\"byteOffset\":4,\"startedAt\":\"2026-12-01T10:00:00.000Z\",\"recordIds\":[\"s-1\",2]}"],"output":{"agentSessionId":"talk","byteOffset":4,"startedAt":"2026-12-01T10:00:00.000Z"}},
     {"input":["{\"agentSessionId\":\"talk\",\"byteOffset\":4,\"startedAt\":\"2026-12-01T10:00:00.000Z\",\"recordIds\":\"x\"}"],"output":{"agentSessionId":"talk","byteOffset":4,"startedAt":"2026-12-01T10:00:00.000Z"}},
-    {"input":["{\"agentSessionId\":\"talk\",\"byteOffset\":4.5,\"startedAt\":\"2026-12-01T10:00:00.000Z\",\"recordIds\":[\"s-1\"]}"],"output":null}
+    {"input":["{\"agentSessionId\":\"talk\",\"byteOffset\":4.5,\"startedAt\":\"2026-12-01T10:00:00.000Z\",\"recordIds\":[\"s-1\"]}"],"output":null},
+    {"input":["{\"agentSessionId\":\"cut \\ud83d\",\"byteOffset\":0,\"startedAt\":\"2026-12-01T10:00:00.000Z\",\"recordIds\":[\"s-1\"]}"],"output":{"agentSessionId":{"$js":"utf16","value":[99,117,116,32,55357]},"byteOffset":0,"startedAt":"2026-12-01T10:00:00.000Z"}}
   ]
 }

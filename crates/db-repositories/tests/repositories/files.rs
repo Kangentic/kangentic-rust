@@ -21,6 +21,8 @@ use crate::harness::{Answer, CRATE, Values, World, answer, replay, sure};
 pub struct Disk {
     files: RefCell<BTreeMap<String, Vec<u8>>>,
     folders: RefCell<BTreeSet<String>>,
+    /// A path that nobody may look at.
+    refused: RefCell<Option<String>>,
 }
 
 impl Disk {
@@ -105,6 +107,9 @@ impl AttachmentFiles for Computer<'_> {
 
     fn size(&self, path: &str) -> io::Result<u64> {
         let key = slashes(path);
+        if self.disk.refused.borrow().as_ref() == Some(&key) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         match self.disk.files.borrow().get(&key) {
             Some(bytes) => Ok(bytes.len() as u64),
             None if self.disk.is_folder(&key) => Ok(0),
@@ -142,6 +147,16 @@ fn replace_path_prefix(windows: bool) -> impl Fn(&str, &str, &str) -> Option<Str
         let rest = target.strip_prefix(old_prefix)?;
         (rest.is_empty() || rest.starts_with(separator)).then(|| format!("{new_prefix}{rest}"))
     }
+}
+
+fn add_a_task(world: &World) {
+    world
+        .connection
+        .execute_batch(
+            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at)
+             SELECT 'a', 'a', id, 0, 't', 't' FROM swimlanes LIMIT 1",
+        )
+        .unwrap();
 }
 
 /// Makes the calls that change the disk itself, and says what each call left there.
@@ -238,6 +253,35 @@ fn files_to_attach() {
     }
 }
 
+/// A stored file that cannot be looked at may still be there, so its row stays. The recorder's disk refuses
+/// nothing, so this is not recorded.
+#[test]
+fn a_file_that_cannot_be_looked_at_has_not_moved() {
+    let world = World::new(Project);
+    add_a_task(&world);
+    let computer = Computer {
+        disk: &world.disk,
+        windows: false,
+    };
+    let attachments = AttachmentRepository::new(&world.connection, &world.stamps, &computer);
+    world.disk.folders.borrow_mut().insert("/old".to_owned());
+    let file = NewAttachment {
+        filename: "one.png",
+        base64_data: "",
+        media_type: "image/png",
+    };
+    let stored = attachments.add("/old", "a", file).unwrap().file_path;
+    let moved = stored.replacen("/old", "/new", 1);
+    world.disk.files.borrow_mut().insert(moved, Vec::new());
+    let replace = replace_path_prefix(false);
+
+    world.disk.refused.replace(Some(stored.clone()));
+    assert_eq!(attachments.heal_moved_files("/new", &replace).unwrap(), 0);
+    world.disk.refused.replace(None);
+    world.disk.files.borrow_mut().remove(&stored);
+    assert_eq!(attachments.heal_moved_files("/new", &replace).unwrap(), 1);
+}
+
 /// A file over the limit is refused before it is read.
 #[test]
 fn a_file_that_is_too_large() {
@@ -259,13 +303,7 @@ fn attachments_on_this_computer() {
     let root = std::env::temp_dir().join(format!("kangentic-attachments-{}", std::process::id()));
     let project = root.to_str().unwrap().to_owned();
     let world = World::new(Project);
-    world
-        .connection
-        .execute_batch(
-            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at)
-             SELECT 'a', 'a', id, 0, 't', 't' FROM swimlanes LIMIT 1",
-        )
-        .unwrap();
+    add_a_task(&world);
     let files = LocalAttachmentFiles;
     let attachments = AttachmentRepository::new(&world.connection, &world.stamps, &files);
     let file = NewAttachment {

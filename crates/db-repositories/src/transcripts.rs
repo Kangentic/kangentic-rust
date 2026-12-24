@@ -34,6 +34,12 @@ struct Legacy {
     updated_at: String,
 }
 
+impl Legacy {
+    fn times(&self) -> [&str; 2] {
+        [&self.created_at, &self.updated_at]
+    }
+}
+
 /// What a session's pieces add up to.
 struct Totals {
     pieces: Number,
@@ -80,16 +86,22 @@ impl<'a> TranscriptRepository<'a> {
     /// # Errors
     /// When `SQLite` fails.
     pub fn get_transcript_text(&self, session_id: &str) -> Result<Option<String>> {
-        let legacy = self.legacy(session_id)?;
-        let sql = "SELECT transcript FROM session_transcripts WHERE session_id = ?";
-        let oldest: Option<String> = first(self.connection, sql, [session_id], |row| at(row, 0))?;
-        let (condition, values) = pieces_of(session_id, legacy.as_ref());
+        // The text and its times in one read: the search worker deletes the row on a connection of its own.
+        let sql = "SELECT transcript, created_at, updated_at FROM session_transcripts WHERE session_id = ?";
+        let oldest: Option<[String; 3]> = first(self.connection, sql, [session_id], |row| {
+            Ok([at(row, 0)?, at(row, 1)?, at(row, 2)?])
+        })?;
+        let times = oldest
+            .as_ref()
+            .map(|[_, created_at, updated_at]| [created_at.as_str(), updated_at.as_str()]);
+        let (condition, values) = pieces_of(session_id, times);
         let sql = format!("SELECT text FROM session_transcript_chunks WHERE {condition} ORDER BY seq");
         let pieces: Vec<String> = column_of_all(self.connection, &sql, params_from_iter(values))?;
         if oldest.is_none() && pieces.is_empty() {
             return Ok(None);
         }
-        Ok(Some(oldest.unwrap_or_default() + &pieces.concat()))
+        let oldest = oldest.map(|[text, ..]| text).unwrap_or_default();
+        Ok(Some(oldest + &pieces.concat()))
     }
 
     /// The last `max_chars` UTF-16 units of a transcript, without reading the rest.
@@ -98,7 +110,7 @@ impl<'a> TranscriptRepository<'a> {
     /// When `SQLite` fails.
     pub fn get_transcript_tail(&self, session_id: &str, max_chars: usize) -> Result<Option<TranscriptTail>> {
         let legacy = self.legacy(session_id)?;
-        let (condition, values) = pieces_of(session_id, legacy.as_ref());
+        let (condition, values) = pieces_of(session_id, legacy.as_ref().map(Legacy::times));
         let sql = format!(
             "SELECT COUNT(*) AS pieces, COALESCE(SUM(chars), 0) AS chars, COALESCE(SUM(bytes), 0) AS bytes,
                     MIN(created_at) AS first_at, MAX(created_at) AS last_at
@@ -151,7 +163,7 @@ impl<'a> TranscriptRepository<'a> {
     /// When `SQLite` fails.
     pub fn get_size_bytes(&self, session_id: &str) -> Result<Number> {
         let legacy = self.legacy(session_id)?;
-        let (condition, values) = pieces_of(session_id, legacy.as_ref());
+        let (condition, values) = pieces_of(session_id, legacy.as_ref().map(Legacy::times));
         let sql = format!("SELECT COALESCE(SUM(bytes), 0) FROM session_transcript_chunks WHERE {condition}");
         let pieces: Option<Number> =
             first(self.connection, &sql, params_from_iter(values), |row| at(row, 0))?;
@@ -192,12 +204,12 @@ impl<'a> TranscriptRepository<'a> {
 
 /// The condition for a session's pieces, with its values. While the older row is there, the pieces already cut
 /// from it are left out: they have a negative `seq` and one of its two times.
-fn pieces_of<'a>(session_id: &'a str, legacy: Option<&'a Legacy>) -> (&'static str, Vec<&'a str>) {
-    match legacy {
+fn pieces_of<'a>(session_id: &'a str, legacy_times: Option<[&'a str; 2]>) -> (&'static str, Vec<&'a str>) {
+    match legacy_times {
         None => ("session_id = ?", vec![session_id]),
-        Some(legacy) => (
+        Some([created_at, updated_at]) => (
             "session_id = ? AND NOT (seq < 0 AND created_at IN (?, ?))",
-            vec![session_id, &legacy.created_at, &legacy.updated_at],
+            vec![session_id, created_at, updated_at],
         ),
     }
 }

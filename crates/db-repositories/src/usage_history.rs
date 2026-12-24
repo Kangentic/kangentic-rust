@@ -12,7 +12,7 @@ use rusqlite::{Connection, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{RepositoryError, Result};
-use crate::sql::{all, at, column, first, run};
+use crate::sql::{all, at, column, first, places, run};
 
 /// The sums over a stretch of time.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -150,7 +150,7 @@ impl Conditions {
     }
 
     fn add_records(&mut self, session_record_ids: &[String]) {
-        let places = vec!["?"; session_record_ids.len()].join(", ");
+        let places = places(session_record_ids.len());
         let ids = session_record_ids.iter().cloned().map(Value::Text);
         self.add(format!("session_record_id IN ({places})"), ids);
     }
@@ -305,7 +305,7 @@ impl<'a> UsageHistoryRepository<'a> {
                 .filter(|id| *id != canonical_record_id)
                 .collect();
             if changed > 0 && !siblings.is_empty() {
-                let places = vec!["?"; siblings.len()].join(", ");
+                let places = places(siblings.len());
                 let sql = format!(
                     "UPDATE usage_history SET lines_added = 0, lines_removed = 0, files_changed = 0
                      WHERE session_record_id IN ({places})"

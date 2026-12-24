@@ -8,6 +8,7 @@ const runs = (db: Database.Database) => withMethods(new AutomationRunRepository(
     const { at, ...start } = input as { taskId: string; swimlaneId: string; workflowId: string; at?: string };
     return repository.recordWorkflowRecoveryStart({ ...start, ...(at ? { at: new Date(at) } : {}) });
   },
+  listedByDefault: (repository) => [repository.listForTask('a').length, repository.listForAutomation('auto').length],
   workflowIdsKeepingRuns: (repository, now, elsewhere) => repository.workflowIdsKeepingRuns(now as number, (home, workflow) => (elsewhere as string[]).includes(`${home}/${workflow}`)),
 });
 
@@ -50,6 +51,12 @@ export default {
       ['at', at(7)], ['recordWorkflowStall', { ...step, reason: 'It is stuck', countedNudges: 2 }], ['workflowRecoverySince', ...HERE, null], ['workflowRecoverySince', ...HERE, at(7)], ['listStalledTasks'], ['isStalled', 'a'], ['isStalled', 'b'],
       ['at', at(8)], ['recordWorkflowRecovery', { ...step, status: 'failed', detail: 'No' }], ['isStalled', 'a'], ['workflowRecoverySince', ...HERE, null], ['recordWorkflowRecovery', { ...step, status: 'succeeded', detail: 'Yes' }], ['isStalled', 'a'], ['listStalledTasks'],
     ],
+    // A recovery at the moment of the stall is from before it.
+    [
+      tasks, ['recordWorkflowStall', { ...step, reason: 'It is stuck', countedNudges: 2 }], ['recordWorkflowRecovery', { ...step, status: 'succeeded', detail: 'Nudged' }], ['workflowRecoverySince', ...HERE, null],
+      ['at', '2026-12-23T09:08:07.655Z'], ['recordWorkflowRecovery', { ...step, status: 'succeeded', detail: 'Nudged' }], ['workflowRecoverySince', ...HERE, null],
+    ],
+    [tasks, ['sql', ...Array.from({ length: 51 }, (_, index) => run(`r-${index}`, at(1)))], ['listedByDefault']],
     // When a task is stalled no longer.
     [
       tasks, ['sql', run('r-1', at(2), { type: 'workflow_stalled', trigger: 'turn_end' }), run('r-2', at(1), { type: 'workflow_stalled', condition_reason: 'Old' }), run('r-3', at(2), { task_id: 'b', type: 'workflow_stalled', condition_reason: 'Why' })], ['listStalledTasks'],

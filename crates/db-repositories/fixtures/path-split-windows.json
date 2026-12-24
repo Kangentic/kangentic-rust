@@ -4,6 +4,7 @@
     {"input":["C:\\a\\b.png"],"output":["C:\\a","b.png"]},
     {"input":["C:/a/b\\c d.png"],"output":["C:/a/b","c d.png"]},
     {"input":["\\\\srv\\share\\a\\b"],"output":["\\\\srv\\share\\a","b"]},
-    {"input":["a\\b\\"],"output":["a","b"]}
+    {"input":["a\\b\\"],"output":["a","b"]},
+    {"input":["C:a\\b.png"],"output":["C:a","b.png"]}
   ]
 }

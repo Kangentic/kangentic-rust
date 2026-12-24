@@ -54,6 +54,15 @@
     {"input":["\\\\?\\C:\\a",["..","t"]],"output":"\\\\?\\C:\\t"},
     {"input":["a\\..\\..\\b",[".kangentic","tasks","id","attachments"]],"output":"..\\b\\.kangentic\\tasks\\id\\attachments"},
     {"input":["a\\..\\..\\b",["x_..png"]],"output":"..\\b\\x_..png"},
-    {"input":["a\\..\\..\\b",["..","t"]],"output":"..\\t"}
+    {"input":["a\\..\\..\\b",["..","t"]],"output":"..\\t"},
+    {"input":["\\\\srv\\\\share\\x",[".kangentic","tasks","id","attachments"]],"output":"\\\\srv\\share\\x\\.kangentic\\tasks\\id\\attachments"},
+    {"input":["\\\\srv\\\\share\\x",["x_..png"]],"output":"\\\\srv\\share\\x\\x_..png"},
+    {"input":["\\\\srv\\\\share\\x",["..","t"]],"output":"\\\\srv\\share\\t"},
+    {"input":["//srv//share",[".kangentic","tasks","id","attachments"]],"output":"\\\\srv\\share\\.kangentic\\tasks\\id\\attachments"},
+    {"input":["//srv//share",["x_..png"]],"output":"\\\\srv\\share\\x_..png"},
+    {"input":["//srv//share",["..","t"]],"output":"\\\\srv\\share\\t"},
+    {"input":["\\\\srv\\\\",[".kangentic","tasks","id","attachments"]],"output":"\\\\srv\\.kangentic\\tasks\\id\\attachments"},
+    {"input":["\\\\srv\\\\",["x_..png"]],"output":"\\\\srv\\x_..png\\"},
+    {"input":["\\\\srv\\\\",["..","t"]],"output":"\\\\srv\\..\\t"}
   ]
 }

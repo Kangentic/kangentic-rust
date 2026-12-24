@@ -135,6 +135,8 @@ export default {
       ['hasEnteredOtherLane', 'a', PLANNING], ['hasEnteredOtherLane', 'd', PLANNING], ['columnAt', 'a', '0'], ['columnAt', 'a', '3'], ['columnAt', 'a', '4.5'], ['listForTask', 'a'],
       ['recentFinishedColumnVisits', DONE, 0], ['recentFinishedColumnVisits', DONE, 1], ['recentFinishedColumnVisits', DONE, 2], ['recentFinishedColumnVisits', DONE, 100],
     ],
+    // Two moves at one moment: the later row counts.
+    [['sql', task('a'), move('m-1', 'a', EXECUTING, '1'), move('m-2', 'a', PLANNING, '1')], ['columnAt', 'a', '1']],
   ]),
 
   'usage-history': projectCalls((db) => new UsageHistoryRepository(db), [

@@ -2,6 +2,43 @@
 
 use jiff::{SignedDuration, Timestamp};
 use kangentic_shared_domain::js::{decode_uri_component, to_iso_string};
+use serde::de::DeserializeOwned;
+
+/// `JSON.parse(text)`. The original stores text that was cut in the middle of an emoji as `"\ud83d"` and reads it
+/// back, and `serde_json` refuses the whole document. Such a half is read as U+FFFD, because Rust text cannot
+/// hold it.
+pub(crate) fn parse_json<T: DeserializeOwned>(text: &str) -> serde_json::Result<T> {
+    serde_json::from_str(text).or_else(|error| match without_lone_halves(text) {
+        Some(whole) => serde_json::from_str(&whole),
+        None => Err(error),
+    })
+}
+
+/// The text with `\ufffd` for each `\uXXXX` that is half a pair. `None` when it has none.
+fn without_lone_halves(text: &str) -> Option<String> {
+    let unit_at = |at: usize| {
+        let digits = text.get(at..at + 6)?.strip_prefix("\\u")?;
+        u16::from_str_radix(digits, 16).ok()
+    };
+    let mut whole = String::new();
+    let mut copied = 0;
+    let mut at = 0;
+    while let Some(found) = text.get(at..).and_then(|rest| rest.find('\\')) {
+        at += found;
+        at += match (unit_at(at), unit_at(at + 6)) {
+            (Some(0xD800..=0xDBFF), Some(0xDC00..=0xDFFF)) => 12,
+            (Some(0xD800..=0xDFFF), _) => {
+                whole.push_str(&text[copied..at]);
+                whole.push_str("\\ufffd");
+                copied = at + 6;
+                6
+            }
+            // Any other escape. The character after the `\` may be a `\` too.
+            _ => 2,
+        };
+    }
+    (copied > 0).then(|| whole + &text[copied..])
+}
 
 /// `text.slice(text.length - units)`. Half an emoji becomes U+FFFD, as it does when the original's text is
 /// written anywhere.
@@ -51,25 +88,14 @@ pub(crate) fn is_time(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_port_fixtures::load;
+
     use super::*;
 
-    /// From `decodeURI` in Node.
     #[test]
     fn decodes_an_address() {
-        assert_eq!(
-            decode_uri("/a%20b%2Fc%c3%A9%23%25").as_deref(),
-            Some("/a b%2Fc\u{e9}%23%")
-        );
-        for broken in ["/%", "/%4", "/%zz", "/%c3"] {
-            assert_eq!(decode_uri(broken), None, "{broken}");
+        for case in load(env!("CARGO_MANIFEST_DIR"), "decode-uri") {
+            case.assert_returns(&decode_uri(&case.argument::<String>(0)));
         }
-    }
-
-    #[test]
-    fn an_earlier_time_keeps_its_form() {
-        assert_eq!(
-            earlier("2026-03-01T00:00:00.007Z", 86_400_007),
-            "2026-02-28T00:00:00.000Z"
-        );
     }
 }

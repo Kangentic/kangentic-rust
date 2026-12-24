@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{RepositoryError, Result, as_json};
+use crate::js::parse_json;
 use crate::outside::GlobalDatabase;
 use crate::sql::{all, at, column, first, from_row, run};
 
@@ -63,7 +64,7 @@ impl AccountUsageSource {
 }
 
 fn json_list<T: DeserializeOwned>(text: Option<&str>) -> Option<Vec<T>> {
-    serde_json::from_str(text?).ok()
+    parse_json(text?).ok()
 }
 
 fn read(row: &Row<'_>) -> rusqlite::Result<AgentAccount> {
