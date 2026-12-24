@@ -114,6 +114,15 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_initializer_keeps_its_code() {
+        let refused = OpenError::Initialize(Box::new(sqlite(10, "disk I/O error")));
+        let repository = RepositoryError::from(refused);
+        assert_eq!(describe_failure(&repository), "disk I/O error (SQLITE_IOERR)");
+        let caught = caught_error(&repository);
+        assert_eq!(caught.name.as_deref(), Some("SqliteError"));
+    }
+
+    #[test]
     fn any_other_error_is_shown_by_its_text() {
         // The name better-sqlite3 gives an unknown code does not start with SQLITE_.
         assert_eq!(describe_failure(&sqlite(773, "words")), "words");

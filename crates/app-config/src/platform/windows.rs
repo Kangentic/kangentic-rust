@@ -92,3 +92,18 @@ pub(super) fn show_minimized_not_activated(window: isize) {
     // SAFETY: Windows checks the handle, and does nothing for one that names no window.
     let _was_visible = unsafe { ShowWindow(HWND(window as *mut _), SW_SHOWMINNOACTIVE) };
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fallback's own request. Its failure shows only in the log, so a blocker that holds proves nothing.
+    #[test]
+    fn windows_takes_the_request_of_the_fallback() {
+        let request = Request::create(PowerRequestExecutionRequired).unwrap();
+        request.set().unwrap();
+        request.clear().unwrap();
+        // Windows refuses to clear what is not set, so the set above was real.
+        assert!(request.clear().is_err());
+    }
+}

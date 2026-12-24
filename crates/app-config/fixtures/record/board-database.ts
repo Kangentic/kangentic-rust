@@ -219,6 +219,8 @@ const lists: Step[][] = [
     ['apply', file([toDo, bare, done], { actions: [{ name: 'N', type: null, config: {} }] })],
   ],
   [['apply', file([toDo, bare, done], { actions: [{ id: '', name: 'A', type: 'webhook', config: {} }, { id: '', name: 'B', type: 'webhook', config: {} }] })]],
+  // The same file twice: an empty id is taken the second time, and a null one makes another action.
+  ...['', null].map((id): Step[] => [1, 2].map(() => ['apply', file([toDo, bare, done], { actions: [{ id, name: 'A', type: 'webhook', config: {} }] })])),
 
   // A column's texts that are none.
   [
