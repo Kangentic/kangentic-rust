@@ -2428,6 +2428,7 @@ name = "kangentic-dictation"
 version = "0.74.0"
 dependencies = [
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "libloading",

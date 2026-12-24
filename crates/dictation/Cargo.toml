@@ -10,6 +10,8 @@ publish.workspace = true
 sources = [
     "src/main/transcription/audio/pcm.ts",
     "src/main/transcription/dictation-info.ts",
+    "src/main/transcription/dictation-session-owners.ts",
+    "src/main/transcription/dictation-worker.ts",
     "src/main/transcription/engines/chunked-offline-engine.ts",
     "src/main/transcription/engines/engine-build.ts",
     "src/main/transcription/engines/engine-infos.ts",
@@ -21,13 +23,19 @@ sources = [
     "src/main/transcription/engines/stub-engine.ts",
     "src/main/transcription/engines/transcription-engine.ts",
     "src/main/transcription/hardware/select-tier.ts",
+    "src/main/transcription/models/download-model.ts",
+    "src/main/transcription/models/model-manager.ts",
     "src/main/transcription/models/model-registry.ts",
+]
+open = [
+    { name = "PATHS", from = "src/main/config/paths.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 libloading = "0.9"

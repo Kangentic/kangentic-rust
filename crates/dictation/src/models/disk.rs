@@ -1,0 +1,61 @@
+//! The disk the model files are on.
+
+use std::fs;
+use std::io::{self, Write};
+use std::path::Path;
+
+use crate::node_error::NodeError;
+
+/// What the downloads need from a disk. Every call may block.
+pub trait ModelDisk: Send + Sync {
+    fn exists(&self, path: &Path) -> bool;
+    /// Creates a folder and those above it. One that is there already is fine.
+    fn create_folders(&self, path: &Path) -> io::Result<()>;
+    /// Creates a file, or empties it. Dropping the writer closes it.
+    fn create_file(&self, path: &Path) -> io::Result<Box<dyn Write + Send>>;
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+    fn remove_file(&self, path: &Path) -> io::Result<()>;
+    /// Removes a folder with all that is in it. One that is not there is fine.
+    fn remove_tree(&self, path: &Path) -> io::Result<()>;
+}
+
+/// The real disk.
+pub struct SystemDisk;
+
+impl ModelDisk for SystemDisk {
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+
+    fn create_folders(&self, path: &Path) -> io::Result<()> {
+        fs::create_dir_all(path)
+    }
+
+    fn create_file(&self, path: &Path) -> io::Result<Box<dyn Write + Send>> {
+        Ok(Box::new(fs::File::create(path)?))
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        fs::remove_file(path)
+    }
+
+    fn remove_tree(&self, path: &Path) -> io::Result<()> {
+        match fs::remove_dir_all(path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            outcome => outcome,
+        }
+    }
+}
+
+/// Runs disk work on a thread that may block.
+pub(crate) async fn blocking<Output: Send + 'static>(
+    work: impl FnOnce() -> Output + Send + 'static,
+) -> Result<Output, NodeError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| NodeError::plain(error.to_string()))
+}
