@@ -240,7 +240,7 @@ async function runScheduler(steps: Step[]): Promise<Json> {
       await at('before', project);
       if (before === 'fails') throw new Error('no sweep');
     },
-    onWritten: (_context, project, caughtUp) => { asks.push(`written ${project} ${caughtUp}`); },
+    onWritten: (_context, project, caughtUp) => { asks.push(`written ${project} ${caughtUp} ${scheduler.skipped(project)}`); },
     onStatusChanged: (project) => { pushes.push(project); },
     runPass: (project, _writer, options) => {
       asks.push(`pass ${project} ${options.maxBatches} [${[...(options.skip ?? [])].join(' ')}]`);

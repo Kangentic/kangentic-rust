@@ -104,6 +104,8 @@ export default {
       ...BODIES.map((body) => [{ sha: SHA, committedMs: 1_764_000_000_000, subject: 'Subject', body }]),
       [{ sha: SHA, committedMs: 0, subject: '', body: '' }], [{ sha: SHA, committedMs: 0, subject: '', body: 'x' }],
       [{ sha: SHA, committedMs: 0, subject: 'Long', body: letters(5_000) }], [{ sha: SHA, committedMs: 0, subject: 'Emoji', body: 'x' + '😀'.repeat(900) }],
+      // The empty line after the subject makes this one's cut fall inside an emoji.
+      [{ sha: SHA, committedMs: 0, subject: 'Emojis', body: 'x' + '😀'.repeat(900) }],
     ],
   },
   'link-phrase': { call: commitLinkPhrase, inputs: SUBJECTS.map((subject) => [subject]) },

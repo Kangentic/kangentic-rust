@@ -443,14 +443,15 @@ impl Inner {
             if result.failed { " failed" } else { "" }
         );
         let is_caught_up = !result.failed && remaining == 0;
+        // Not there when it was forgotten while the pass ran: the tasks are then asked for again.
+        if let Some(skip) = lock(&self.state).skip.get_mut(project_id) {
+            skip.extend(result.unanswered.iter().cloned());
+        }
+        // After that, because the listener reads how many were passed over.
         if written > 0 {
             work.on_written(project_id, is_caught_up);
         }
         let mut state = lock(&self.state);
-        // Not there when it was forgotten while the pass ran: the tasks are then asked for again.
-        if let Some(skip) = state.skip.get_mut(project_id) {
-            skip.extend(result.unanswered.iter().cloned());
-        }
         // The original says so also when `invalidate` came while the pass ran. Summaries that were marked then
         // wait for the next change of the board.
         match fingerprint.filter(|_| is_caught_up) {

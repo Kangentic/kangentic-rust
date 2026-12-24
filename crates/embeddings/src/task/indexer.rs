@@ -39,6 +39,7 @@ pub fn read_task_record_sources(connection: &Connection) -> Result<Vec<TaskRecor
         })
     })?;
     let mut sources: Vec<TaskRecordSource> = tasks.collect::<Result<_, _>>()?;
+    // The original takes any failure for a database without a backlog. The sweep then removes the items it had.
     sources.extend(read_backlog(connection).unwrap_or_default());
     Ok(sources)
 }

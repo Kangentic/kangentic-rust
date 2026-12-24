@@ -8,6 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
+#[cfg(windows)]
+use kangentic_embeddings::embedder::ModelError;
 use kangentic_embeddings::embedder::{Device, ModelSettings, OnnxModel, SentenceModel as _, TextTokens};
 use kangentic_shared_content::retrieval::embedding_models::{EmbeddingDtype, EmbeddingPooling};
 use serde::Deserialize;
@@ -197,6 +199,29 @@ fn a_batch_is_filled_up_to_its_longest_text() {
         let rows: Vec<Vec<i64>> = batch.ids.chunks_exact(batch.width).map(<[i64]>::to_vec).collect();
         assert_eq!(rows, recorded.batch_ids);
     }
+}
+
+/// The app goes on with the processor when the `DirectML.dll` beside onnxruntime does not load.
+#[cfg(windows)]
+#[test]
+fn a_broken_direct_ml_costs_only_the_graphics_card() {
+    let Some(model_dir) = model_dir("bge-small") else {
+        return;
+    };
+    let mut settings = ModelSettings {
+        library_dir: library_dir(),
+        model_dir,
+        dtype: EmbeddingDtype::Q8,
+        pooling: EmbeddingPooling::Cls,
+    };
+    // onnxruntime is loaded once in a process, from this folder.
+    OnnxModel::open(&settings, Device::Cpu).expect("the model");
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("DirectML.dll"), "not a library").expect("a file");
+    settings.library_dir = folder.path().to_owned();
+    let failed = OnnxModel::open(&settings, Device::DirectMl).err();
+    assert!(matches!(failed, Some(ModelError::Runtime(_))), "{failed:?}");
+    OnnxModel::open(&settings, Device::Cpu).expect("the model on the processor");
 }
 
 #[test]

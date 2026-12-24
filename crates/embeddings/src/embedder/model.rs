@@ -77,8 +77,12 @@ pub struct OnnxModel {
 impl OnnxModel {
     /// Load the model on `device`, and fail when that device cannot run it, so that the caller can try the next.
     pub fn open(settings: &ModelSettings, device: Device) -> Result<Self, ModelError> {
-        let tokens = TextTokens::open(&settings.model_dir)?;
+        // The library first, as in the original: without it no device works, whatever else is missing.
         let environment = open_library(&settings.library_dir)?;
+        let tokens = TextTokens::open(&settings.model_dir)?;
+        if device == Device::DirectMl {
+            preload_direct_ml(&settings.library_dir)?;
+        }
         let builder = Session::builder(&environment).map_err(runtime_error)?;
         let builder = builder.with_log_level(LogLevel::Error).map_err(runtime_error)?;
         // `error_on_failure`: otherwise the session silently runs on the processor.
@@ -181,13 +185,11 @@ fn pool(states: &[f32], attention: &[i64], dimensions: usize, pooling: Embedding
 }
 
 fn normalized(mut vector: Vec<f32>) -> Vec<f32> {
-    let length = vector
-        .iter()
-        .map(|value| f64::from(*value) * f64::from(*value))
-        .sum::<f64>()
-        .sqrt();
-    // The original keeps the length in a 32 bit number before it divides by it.
-    let length = f64::from(length as f32);
+    // The original keeps the sum in a 32 bit number after each value, and the length as well.
+    let squares = vector.iter().fold(0.0_f32, |sum, value| {
+        (f64::from(sum) + f64::from(*value) * f64::from(*value)) as f32
+    });
+    let length = f64::from(f64::from(squares).sqrt() as f32);
     for value in &mut vector {
         *value = (f64::from(*value) / length) as f32;
     }
@@ -202,15 +204,6 @@ fn open_library(library_dir: &Path) -> Result<Environment, ModelError> {
     if let Some(environment) = &*opened {
         return Ok(environment.clone());
     }
-    // Windows looks in System32 before it looks beside onnxruntime, and has an older DirectML there. One that is
-    // loaded already wins over both.
-    #[cfg(windows)]
-    {
-        let direct_ml = library_dir.join("DirectML.dll");
-        if direct_ml.exists() {
-            ort::util::preload_dylib(&direct_ml).map_err(|error| ModelError::Library(error.to_string()))?;
-        }
-    }
     let environment = ort::init_from(library_file(library_dir))
         .map_err(|error| ModelError::Library(error.to_string()))?
         .with_name("kangentic-embeddings")
@@ -219,6 +212,16 @@ fn open_library(library_dir: &Path) -> Result<Environment, ModelError> {
         .map_err(runtime_error)?;
     *opened = Some(environment.clone());
     Ok(environment)
+}
+
+/// Windows looks in System32 before it looks beside onnxruntime, and has an older DirectML there. One that is loaded
+/// already wins over both. onnxruntime itself needs it only for this device, so without it the next one gets its turn.
+fn preload_direct_ml(library_dir: &Path) -> Result<(), ModelError> {
+    let direct_ml = library_dir.join("DirectML.dll");
+    if direct_ml.exists() {
+        ort::util::preload_dylib(&direct_ml).map_err(|error| ModelError::Runtime(error.to_string()))?;
+    }
+    Ok(())
 }
 
 /// The names onnxruntime-node gives the library.

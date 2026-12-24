@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use common::{RecordedStamps, Shared, StillClock, no_timer};
@@ -521,6 +521,8 @@ struct ScriptedWork {
     held: Mutex<Gate>,
     pushes: Mutex<Vec<String>>,
     asks: Arc<Mutex<Vec<String>>>,
+    /// The one that asks, for what its listener reads.
+    scheduler: OnceLock<Weak<dyn SummaryScheduler>>,
 }
 
 impl Default for ScriptedWork {
@@ -534,6 +536,7 @@ impl Default for ScriptedWork {
             held: Mutex::default(),
             pushes: Mutex::default(),
             asks: Arc::default(),
+            scheduler: OnceLock::new(),
         }
     }
 }
@@ -609,7 +612,9 @@ impl SummaryWork for ScriptedWork {
     }
 
     fn on_written(&self, project_id: &str, caught_up: bool) {
-        let written = format!("written {project_id} {caught_up}");
+        let scheduler = self.scheduler.get().and_then(Weak::upgrade).unwrap();
+        let skipped = scheduler.skipped(project_id);
+        let written = format!("written {project_id} {caught_up} {skipped}");
         self.asks.lock().unwrap().push(written);
     }
 
@@ -664,8 +669,10 @@ impl Stage {
             clock: clock.clone(),
             runtime: Handle::current(),
         };
+        let scheduler = create_summary_scheduler(parts)(work.clone());
+        assert!(work.scheduler.set(Arc::downgrade(&scheduler)).is_ok());
         Self {
-            scheduler: create_summary_scheduler(parts)(work.clone()),
+            scheduler,
             work,
             timers,
             clock,
@@ -882,7 +889,9 @@ async fn a_thread_outside_the_runtime_may_ask() {
         let scheduler = create_summary_scheduler(parts)(Arc::new(ScriptedWork::default()));
         scheduler.request("a");
         // The second pass is the one the timer starts.
+        let started = std::time::Instant::now();
         while passes.load(Ordering::SeqCst) < 2 {
+            assert!(started.elapsed() < Duration::from_secs(20), "no second pass");
             std::thread::sleep(Duration::from_millis(5));
         }
         scheduler.invalidate("a");

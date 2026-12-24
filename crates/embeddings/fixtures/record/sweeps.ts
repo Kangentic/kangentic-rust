@@ -173,6 +173,10 @@ const changes: Step[][] = [
   // Stopped after some conversations, and during the writes.
   ...[0, 1, 2, 3, 4].map((times): Step[] => [BOARD, task('t1', 'One'), session('s1', 'claude_agent'), ...['a1', 'a2'].flatMap((id) => [talk(id, 0, edit('src/a.ts')), state('conversation', id)]), ['changes', 'p', ROOT, times], STATES]),
   [BOARD, task('t1', 'One'), session('s1', 'claude_agent'), ...['a1', 'a2'].flatMap((id) => [talk(id, 0, edit('src/a.ts')), state('conversation', id)]), refuse('no_one', 'INSERT', 'memory_index_state', 'new', 'a1'), CHANGES, HELD, drop('no_one'), CHANGES, HELD, sql('ALTER TABLE memory_index_state RENAME TO gone'), CHANGES],
+  // The first page is of two sessions and two tasks, and the last passage of it is of another one.
+  [BOARD, task('t1', 'One'), session('s1', 'claude_agent'), session('s2', 'claude_agent'), talk('a1', 0, edit('src/a.ts'), { session_id: null, task_id: null }), talk('a1', 1, edit('src/b.ts'), { session_id: 's2', task_id: 't2' }), talk('a1', 2, edit('src/c.ts')), state('conversation', 'a1'), CHANGES, CHUNKS, STATES],
+  // One conversation that cannot be read: its text is no text.
+  [BOARD, task('t1', 'One'), session('s1', 'claude_agent'), ...['a1', 'a2'].flatMap((id) => [talk(id, 0, edit('src/a.ts')), state('conversation', id)]), sql(`UPDATE memory_chunks SET text = X'00ff' WHERE corpus = 'conversation' AND doc_id = 'a1'`), CHANGES, HELD],
 ];
 
 const sha = (seed: number) => seed.toString(16).padStart(40, '0');
@@ -216,6 +220,8 @@ const commits: Step[][] = [
   // One that cannot be written keeps the head, and so does one that cannot be removed.
   [BOARD, ['git', { head: head(1), commits: [FIRST] }], COMMITS, ['git', { head: head(3), commits: [THIRD, SECOND, FIRST], ancestors: [sha(1)] }], refuse('no_two', 'INSERT', 'memory_chunks', 'new', sha(2)), COMMITS, HELD, META, drop('no_two'), COMMITS, HELD, META,
     ['git', { head: head(4), commits: [FIRST] }], refuse('no_delete', 'DELETE', 'memory_chunks', 'old', sha(3)), COMMITS, HELD, META, drop('no_delete'), COMMITS, HELD, META],
+  // A conversation that came later names the commit, and the tie cannot be written.
+  [BOARD, task('t1', 'Late'), ['git', { head: head(1), commits: [commit(1, 'fix(memory): drop the stale coverage cache', NOW_MS - DAY)] }], COMMITS, mention('t1', 'fix(memory): drop the stale coverage cache', 5), refuse('no_tie', 'UPDATE', 'memory_chunks', 'new', sha(1)), COMMITS, LINKS, META, drop('no_tie'), COMMITS, LINKS, META],
   // Stopped at every point of a first read.
   ...[1, 2, 3, 4, 5].map((times): Step[] => [BOARD, ['git', { head: head(20), commits: Array.from({ length: 20 }, (_, index) => commit(20 - index, `docs: commit number ${20 - index}`, NOW_MS - index)) }], state('commit', 'gone', { source_path: 'x' }), passage('commit', 'gone', 0, 'gone'), ['commits', 'p', ROOT, true, times], HELD, META, COMMITS, COUNTS, META]),
 ];
@@ -240,6 +246,8 @@ const code: Step[][] = [
   ...[2, 3, 4, 5, 6].map((times): Step[] => [BOARD, files(...Array.from({ length: 12 }, (_, index): Git['files'][number] => [`src/m${index}.ts`, `b${index}`, `export const v${index} = ${index};\n`])), state('code', 'src/gone.ts', { source_path: 'x' }), ['code', 'p', ROOT, true, times], HELD, META, CODE, HELD, META]),
   ...[0, 1, 2, 3].map((times): Step[] => [BOARD, together(...Array.from({ length: 200 }, (_, index) => passage('code', `src/m${index % 5}.ts`, index, 'x'))), ['purge', 'p', times], HELD, ['purge', 'p'], HELD]),
   [BOARD, state('code', 'src/a.ts'), ['purge', 'p'], STATES],
+  // Records of another version, by the head and by the file.
+  [BOARD, files(pacer), CODE, sql(`UPDATE memory_meta SET value = replace(value, '"version":', '"version":9') WHERE key = 'code_index_head'`), ['code', 'p', ROOT, false], CODE, META, sql(`UPDATE memory_index_state SET source_path = 'code-record-v0'`), CODE, STATES, META, sql(`UPDATE memory_meta SET value = 'no json' WHERE key = 'code_index_head'`), CODE, META],
 ];
 
 const at = (seed: number, text: string, taskId: string | null, ms: number | null): Step => passage('commit', sha(seed), 0, text, { task_id: taskId, role: 'commit', ts_start: ms, ts_end: ms });

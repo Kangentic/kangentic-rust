@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use futures_util::FutureExt as _;
 use indexmap::IndexSet;
 use kangentic_search_index::app::{KnownProjects, SearchSettings};
 use kangentic_search_index::corpora::CONVERSATION_CORPUS;
@@ -91,7 +92,8 @@ struct Inner {
 struct ActiveClient {
     client: Arc<dyn EmbedWorkerClient>,
     model_id: &'static str,
-    acceleration: KnowledgeGraphAcceleration,
+    /// As it is in the settings. Another word is another client, one the app does not know as well.
+    acceleration: OrUnknown<KnowledgeGraphAcceleration>,
 }
 
 type OnRecordsEmbedded = Arc<dyn Fn(&str) + Send + Sync>;
@@ -161,17 +163,15 @@ impl Inner {
         self.parts.models.is_supported() && settings.enabled == Some(true)
     }
 
-    /// The client for these settings. One for other settings is let go of. None when the engine is done.
+    /// The client for these settings. One for other settings is let go of. None when the engine is done, or search
+    /// by meaning is off by now.
     fn client_for(
         &self,
         model: &'static EmbeddingModelDef,
         settings: &AppConfigKnowledgeGraph,
     ) -> Option<Arc<dyn EmbedWorkerClient>> {
-        // The original looks for cpu alone, so a word it does not know is as good as auto.
-        let acceleration = match &settings.acceleration {
-            Some(OrUnknown::Known(acceleration)) => *acceleration,
-            _ => KnowledgeGraphAcceleration::Auto,
-        };
+        let auto = OrUnknown::Known(KnowledgeGraphAcceleration::Auto);
+        let acceleration = settings.acceleration.clone().unwrap_or(auto);
         let mut state = lock(&self.state);
         if state.is_disposed {
             return None;
@@ -184,13 +184,31 @@ impl Inner {
         }
         // A client takes the runtime it is made in, and this can run on a thread outside of it.
         let _runtime = self.runtime.enter();
-        let client = (self.parts.create_client)(model, acceleration);
+        // The original looks for cpu alone, so a word it does not know is as good as auto.
+        let known = match &acceleration {
+            OrUnknown::Known(acceleration) => *acceleration,
+            OrUnknown::Unknown(_) => KnowledgeGraphAcceleration::Auto,
+        };
+        let client = (self.parts.create_client)(model, known);
         state.active = Some(ActiveClient {
             client: Arc::clone(&client),
             model_id: model.id,
             acceleration,
         });
+        drop(state);
+        // Switched off on another thread just before, when there was no client yet to let go of.
+        if !self.is_semantic_enabled(&self.knowledge_graph()) {
+            self.let_go();
+            return None;
+        }
         Some(client)
+    }
+
+    fn let_go(&self) {
+        let active = lock(&self.state).active.take();
+        if let Some(active) = active {
+            active.client.dispose();
+        }
     }
 
     /// The client for a question, or None when the search has to go by words alone.
@@ -234,6 +252,8 @@ impl Inner {
 
     async fn run_loop(&self) {
         loop {
+            // What woke the loop until here is in what it reads next. Kept, it would end the next wait at once.
+            let _ = self.wake.notified().now_or_never();
             let is_idle = {
                 let state = lock(&self.state);
                 if state.is_disposed {
@@ -247,14 +267,30 @@ impl Inner {
                     client.set_warm_hold(false);
                 }
             }
-            if is_idle || !self.is_semantic_enabled(&self.knowledge_graph()) {
+            let settings = self.knowledge_graph();
+            if is_idle || !self.is_semantic_enabled(&settings) {
                 self.wake.notified().await;
+                continue;
+            }
+            let model = resolve_embedding_model(settings.local_model.as_deref());
+            let models = Arc::clone(&self.parts.models);
+            let look = tokio::task::spawn_blocking(move || models.is_present(model));
+            let is_present = look.await.unwrap_or(false);
+            // The original looks and goes on in one step. Here a setting can change meanwhile, and a client for the
+            // old ones would take the place of the right one.
+            let now = self.knowledge_graph();
+            if (now.enabled, &now.local_model, &now.acceleration)
+                != (settings.enabled, &settings.local_model, &settings.acceleration)
+            {
                 continue;
             }
             let Some(project_id) = lock(&self.state).dirty.shift_remove_index(0) else {
                 continue;
             };
-            let result = self.drain_once(&project_id).await;
+            if !is_present {
+                continue;
+            }
+            let result = self.drain_once(&project_id, model, &settings).await;
             if lock(&self.state).is_disposed {
                 return;
             }
@@ -275,16 +311,15 @@ impl Inner {
     }
 
     /// Embeds one batch of a project at most.
-    async fn drain_once(&self, project_id: &str) -> Result<DrainResult, DrainFailure> {
-        let settings = self.knowledge_graph();
-        let model = resolve_embedding_model(settings.local_model.as_deref());
-        let models = Arc::clone(&self.parts.models);
-        let look = tokio::task::spawn_blocking(move || models.is_present(model));
-        if !look.await.unwrap_or(false) {
-            return Ok(DrainResult::Drained);
-        }
-        let Some(client) = self.client_for(model, &settings) else {
-            return Ok(DrainResult::Drained);
+    async fn drain_once(
+        &self,
+        project_id: &str,
+        model: &'static EmbeddingModelDef,
+        settings: &AppConfigKnowledgeGraph,
+    ) -> Result<DrainResult, DrainFailure> {
+        // It is off or done. The project still waits.
+        let Some(client) = self.client_for(model, settings) else {
+            return Ok(DrainResult::MorePending);
         };
         if client.is_crashed() {
             return Ok(DrainResult::Crashed);
@@ -341,6 +376,11 @@ impl Inner {
             return Ok(self.back_off().await);
         };
         let batch_size = batch.len();
+        // The original fails on the first text without one while it writes.
+        if vectors.len() < batch_size {
+            let count = vectors.len();
+            return Err(DrainFailure(format!("{count} vectors for {batch_size} texts")));
+        }
         let side_chunks = batch
             .iter()
             .filter(|chunk| {
@@ -472,10 +512,7 @@ impl EmbedEngine for CentralEmbedEngine {
         let is_enabled = self.0.is_semantic_enabled(&settings);
         let open_project = self.0.parts.projects.open_project_id();
         if !is_enabled || open_project.is_none() {
-            let active = lock(&self.0.state).active.take();
-            if let Some(active) = active {
-                active.client.dispose();
-            }
+            self.0.let_go();
         }
         let model = resolve_embedding_model(settings.local_model.as_deref());
         // The original takes an empty id for no project here.

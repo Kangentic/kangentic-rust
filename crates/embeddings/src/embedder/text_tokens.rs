@@ -1,11 +1,12 @@
 //! Text to token ids, the way transformers.js 4.3 calls a tokenizer for `feature-extraction`:
 //! `tokenizer(texts, { padding: true, truncation: true })`.
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use serde_json::Value;
 use thiserror::Error;
-use tokenizers::Tokenizer;
+use tokenizers::{NormalizerWrapper, Tokenizer};
 
 #[derive(Debug, Error)]
 pub enum TokensError {
@@ -30,6 +31,32 @@ pub struct TextTokens {
     pad_id: i64,
     /// `None` when the model names no limit.
     limit: Option<usize>,
+    /// What the original's `BertNormalizer` does in another way than the library's, and so is done here.
+    puts_spaces_around_chinese: bool,
+    lowercases: bool,
+}
+
+/// The original looks at one UTF-16 unit at a time, so it never sees the rarer characters, which take two.
+const fn is_chinese_unit(character: char) -> bool {
+    matches!(character, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')
+}
+
+/// A capital sigma that ends a word becomes `ς` in the original, which lowercases the text as a whole. The library
+/// goes letter by letter. Nothing else is made small here: the names of special tokens still have to match.
+fn with_small_sigmas(text: &str) -> String {
+    let lowered = text.to_lowercase();
+    let mut sigmas = lowered.chars().filter(|character| matches!(character, 'σ' | 'ς'));
+    let mut next = |character| sigmas.next().unwrap_or(character);
+    text.chars()
+        .map(|character| match character {
+            'Σ' => next(character),
+            'σ' | 'ς' => {
+                next(character);
+                character
+            }
+            _ => character,
+        })
+        .collect()
 }
 
 impl TextTokens {
@@ -46,6 +73,15 @@ impl TextTokens {
         tokenizer
             .with_truncation(None)
             .map_err(|error| unreadable(&error))?;
+        let (mut puts_spaces_around_chinese, mut lowercases) = (false, false);
+        if let Some(NormalizerWrapper::BertNormalizer(normalizer)) = tokenizer.get_normalizer() {
+            let mut normalizer = *normalizer;
+            puts_spaces_around_chinese = std::mem::take(&mut normalizer.handle_chinese_chars);
+            lowercases = normalizer.lowercase;
+            tokenizer
+                .with_normalizer(Some(normalizer))
+                .map_err(|error| unreadable(&error))?;
+        }
         let pad_token = match &config["pad_token"] {
             Value::Object(token) => token.get("content").and_then(Value::as_str),
             token => token.as_str(),
@@ -60,7 +96,28 @@ impl TextTokens {
             tokenizer,
             pad_id: i64::from(pad_id),
             limit,
+            puts_spaces_around_chinese,
+            lowercases,
         })
+    }
+
+    fn prepared<'text>(&self, text: &'text str) -> Cow<'text, str> {
+        let mut prepared = Cow::Borrowed(text);
+        if self.lowercases && prepared.contains('Σ') {
+            prepared = Cow::Owned(with_small_sigmas(&prepared));
+        }
+        if self.puts_spaces_around_chinese && prepared.contains(is_chinese_unit) {
+            let mut spaced = String::with_capacity(prepared.len() * 2);
+            for character in prepared.chars() {
+                if is_chinese_unit(character) {
+                    spaced.extend([' ', character, ' ']);
+                } else {
+                    spaced.push(character);
+                }
+            }
+            prepared = Cow::Owned(spaced);
+        }
+        prepared
     }
 
     /// Each text's ids with the model's own start and end, cut at the model's limit and filled up to
@@ -71,7 +128,7 @@ impl TextTokens {
     pub fn batch(&self, texts: &[String]) -> Result<TokenBatch, TokensError> {
         let encodings = texts
             .iter()
-            .map(|text| self.tokenizer.encode_fast(text.as_str(), true))
+            .map(|text| self.tokenizer.encode_fast(self.prepared(text), true))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|error| TokensError::Encode(error.to_string()))?;
         let longest = encodings

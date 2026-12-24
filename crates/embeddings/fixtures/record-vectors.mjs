@@ -99,11 +99,14 @@ const tokenTexts = [
   'supercalifragilisticexpialidocious antidisestablishmentarianism',
   'C:\\Users\\dev\\project\\src\\main.ts /home/dev/project https://example.com/a?b=c#d',
   paragraph.repeat(30),
+  'a\u{20bb7}b',
+  '\u{20bb7}\u{20bb7}',
+  '\u039f\u0394\u039f\u03a3 \u03a3\u0391 \u03a3',
 ];
 // Past the limit of 8192 tokens. Only its tokens: running the model on it takes gigabytes of memory.
 const pastEveryLimit = 'word '.repeat(9000);
 
-// The frozen reference has real code, prose and seven languages. Line ends depend on the checkout.
+// The frozen reference has real code, prose and fifteen languages. Line ends depend on the checkout.
 const readSource = (file) => fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\r\n', '\n');
 const sourceFiles = [
   ...fs.readdirSync(path.join(root, 'src/main/retrieval')).filter((name) => name.endsWith('.ts')).map((name) => `src/main/retrieval/${name}`),

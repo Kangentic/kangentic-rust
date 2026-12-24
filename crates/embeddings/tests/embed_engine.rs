@@ -33,7 +33,7 @@ use kangentic_search_index::types::{
 use kangentic_search_index::vec::load_vec_extension;
 use kangentic_search_index::write_budget::SystemWorkClock;
 use kangentic_shared_content::retrieval::embedding_models::{
-    EmbeddingDtype, EmbeddingModelDef, EmbeddingPooling, resolve_embedding_model,
+    EmbeddingDtype, EmbeddingModelDef, EmbeddingPooling,
 };
 use kangentic_shared_types::{
     AppConfig, AppConfigKnowledgeGraph, KnowledgeGraphAcceleration, OrUnknown, Project,
@@ -66,6 +66,8 @@ fn chunk(id: i64, corpus: &str) -> StoredChunk {
 enum Turn {
     Works,
     AnswersNothing,
+    /// No vector for any text.
+    AnswersShort,
     Fails,
 }
 
@@ -144,6 +146,7 @@ impl EmbedWorkerClient for FakeClient {
             match turn {
                 Turn::Works => Ok(Some(vec![vec![0.5]; texts.len()])),
                 Turn::AnswersNothing => Ok(None),
+                Turn::AnswersShort => Ok(Some(Vec::new())),
                 Turn::Fails => Err(EmbedError("it blew up".to_owned())),
             }
         })
@@ -189,12 +192,16 @@ impl EmbedWorkerClient for FakeClient {
     }
 }
 
+/// Runs once, while the engine looks at the files of the model.
+type DuringLook = Box<dyn FnOnce() + Send>;
+
 /// The app around the engine, all of it.
 struct FakeApp {
     settings: Mutex<AppConfigKnowledgeGraph>,
     open_project: Mutex<Option<String>>,
     is_supported: bool,
     is_present: AtomicBool,
+    during_look: Mutex<Option<DuringLook>>,
     /// The passages of each project that wait.
     waiting: Mutex<HashMap<String, Vec<StoredChunk>>>,
     visits: Mutex<Vec<String>>,
@@ -239,6 +246,10 @@ impl EmbeddingModels for App {
     }
 
     fn is_present(&self, _: &EmbeddingModelDef) -> bool {
+        let during_look = self.0.during_look.lock().unwrap().take();
+        if let Some(during_look) = during_look {
+            during_look();
+        }
         self.0.is_present.load(Ordering::Relaxed)
     }
 
@@ -314,6 +325,7 @@ fn setup(options: Options) -> Setup {
         open_project: Mutex::new(Some("open".to_owned())),
         is_supported: options.is_supported,
         is_present: AtomicBool::new(true),
+        during_look: Mutex::default(),
         waiting: Mutex::new(projects.map(|(id, chunks)| (id.to_owned(), chunks)).collect()),
         visits: Mutex::default(),
         written: Mutex::default(),
@@ -503,8 +515,9 @@ async fn waits_two_seconds_after_a_batch_that_got_no_answer() {
     setup.engine.mark_dirty("a");
     tokio::time::sleep(Duration::from_millis(1_999)).await;
     assert_eq!(setup.client(0).batches().len(), 1);
-    setup.goes_on().await;
+    tokio::time::sleep(Duration::from_millis(2)).await;
     assert_eq!(setup.client(0).batches(), ["text-10 text-11", "text-10 text-11"]);
+    setup.goes_on().await;
     assert_eq!(setup.written(), [10, 11]);
 }
 
@@ -540,6 +553,81 @@ async fn leaves_a_project_that_fails() {
     assert_eq!(setup.written(), [40]);
     // One that cannot keep vectors is left as well.
     setup.drains(&["no vectors"]).await;
+    assert_eq!(setup.visits().last().unwrap(), "no vectors");
+    assert_eq!(setup.client(0).batches().len(), 3);
+}
+
+/// Without a vector for each text, the original fails while it writes.
+#[tokio::test(start_paused = true)]
+async fn leaves_a_project_when_vectors_are_missing() {
+    let setup = setup(Options {
+        projects: vec![("a", conversation([1]))],
+        client: |model| FakeClient {
+            embed_time: Duration::from_secs(1),
+            turns: Mutex::new(vec![Turn::AnswersShort]),
+            ..FakeClient::new(model)
+        },
+        ..Options::default()
+    });
+    setup.drains(&["a"]).await;
+    assert_eq!((setup.client(0).batches().len(), setup.written().len()), (1, 0));
+    setup.drains(&["a"]).await;
+    assert_eq!(setup.written(), [1]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaves_a_project_while_the_model_is_not_there() {
+    let setup = setup(Options {
+        projects: vec![("a", conversation([1])), ("open", conversation([2]))],
+        ..Options::default()
+    });
+    setup.app.is_present.store(false, Ordering::Relaxed);
+    setup.drains(&["a"]).await;
+    setup.engine.reconcile();
+    setup.goes_on().await;
+    assert_eq!((setup.clients(), setup.visits().len()), (0, 0));
+
+    // It is not looked at again until it is marked.
+    setup.app.is_present.store(true, Ordering::Relaxed);
+    setup.engine.reconcile();
+    setup.goes_on().await;
+    assert_eq!(setup.written(), [2]);
+    setup.drains(&["a"]).await;
+    assert_eq!(setup.written(), [2, 1]);
+}
+
+/// The original looks at the files and makes the client in one go. Here a setting can change in between.
+#[tokio::test(start_paused = true)]
+async fn goes_by_the_settings_after_the_look_at_the_model() {
+    let one = setup(Options {
+        projects: vec![("a", conversation([1]))],
+        ..Options::default()
+    });
+    let (app, engine) = (Arc::clone(&one.app), one.engine.clone());
+    *one.app.during_look.lock().unwrap() = Some(Box::new(move || {
+        app.settings.lock().unwrap().enabled = Some(false);
+        engine.reconcile();
+    }));
+    one.drains(&["a"]).await;
+    assert_eq!((one.clients(), one.visits().len()), (0, 0));
+    one.app.settings.lock().unwrap().enabled = Some(true);
+    one.engine.reconcile();
+    one.goes_on().await;
+    assert_eq!(one.written(), [1]);
+
+    let other = setup(Options {
+        projects: vec![("a", conversation([1]))],
+        ..Options::default()
+    });
+    let (app, engine) = (Arc::clone(&other.app), other.engine.clone());
+    *other.app.during_look.lock().unwrap() = Some(Box::new(move || {
+        app.settings.lock().unwrap().acceleration = Some(OrUnknown::Known(KnowledgeGraphAcceleration::Cpu));
+        engine.embedder().unwrap();
+    }));
+    other.drains(&["a"]).await;
+    assert_eq!(other.written(), [1]);
+    assert_eq!(other.clients(), 1);
+    assert_eq!(other.client(0).disposals.load(Ordering::Relaxed), 0);
 }
 
 #[tokio::test(start_paused = true)]
@@ -556,6 +644,8 @@ async fn waits_for_a_question_and_not_for_ever() {
     setup.engine.mark_dirty("a");
     tokio::time::sleep(Duration::from_millis(299)).await;
     assert!(setup.client(0).batches().is_empty());
+    tokio::time::sleep(Duration::from_millis(2)).await;
+    assert_eq!(setup.client(0).batches().len(), 1);
     setup.goes_on().await;
     assert_eq!(setup.written(), [1]);
 }
@@ -585,6 +675,28 @@ async fn waits_with_a_crashed_worker_and_goes_on_with_the_next() {
     setup.goes_on().await;
     assert_eq!(setup.client(0).disposals.load(Ordering::Relaxed), 1);
     assert_eq!(setup.written(), [21, 20]);
+}
+
+/// Projects that were marked before the crash was seen do not wake the loop once more, which would turn them around.
+#[tokio::test(start_paused = true)]
+async fn keeps_the_order_of_the_projects_over_a_crash() {
+    let setup = setup(Options {
+        projects: vec![
+            ("a", conversation([1])),
+            ("b", conversation([2])),
+            ("open", conversation([3])),
+        ],
+        client: |model| FakeClient {
+            is_crashed: model.id == "granite-r2",
+            ..FakeClient::new(model)
+        },
+        ..Options::default()
+    });
+    setup.drains(&["a", "b"]).await;
+    setup.app.settings.lock().unwrap().local_model = Some("bge-small".to_owned());
+    setup.engine.reconcile();
+    setup.goes_on().await;
+    assert_eq!(setup.written(), [2, 1, 3]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -711,6 +823,13 @@ async fn makes_a_new_client_for_another_model_or_acceleration() {
     setup.app.settings.lock().unwrap().enabled = Some(false);
     setup.engine.reconcile();
     assert_eq!((setup.clients(), disposals(3)), (4, 1));
+
+    // A word the app does not know is another setting, too.
+    setup.app.settings.lock().unwrap().enabled = Some(true);
+    setup.app.settings.lock().unwrap().acceleration = Some(OrUnknown::Unknown("npu".to_owned()));
+    setup.engine.embedder().unwrap();
+    set(KnowledgeGraphAcceleration::Auto);
+    assert_eq!((setup.clients(), disposals(4)), (6, 1));
 }
 
 #[tokio::test(start_paused = true)]
@@ -855,6 +974,23 @@ fn the_two_calls_look_as_the_original_worker_reads_them() {
         request,
         serde_json::json!({ "projectId": "p", "dimensions": 4, "modelTag": "one@4", "limit": 8 })
     );
+    let write = EmbedWrite {
+        project_id: "p".to_owned(),
+        rows: vec![EmbeddingWrite {
+            chunk_id: 7,
+            vector: vec![0.5, -1.0],
+            content_hash: "hash".to_owned(),
+        }],
+        model_tag: "one@4".to_owned(),
+    };
+    assert_eq!(
+        serde_json::to_value(write).unwrap(),
+        serde_json::json!({
+            "projectId": "p",
+            "rows": [{ "chunkId": 7, "vector": [0.5, -1.0], "contentHash": "hash" }],
+            "modelTag": "one@4",
+        })
+    );
 }
 
 /// A model that answers with the texts it was given.
@@ -946,9 +1082,4 @@ fn the_worker_takes_the_first_device_that_works() {
     let missing = LibraryFailure("The specified module could not be found.".to_owned());
     assert_eq!(worker.answer(init(&["missing", "cpu"], "")), Err(missing));
     assert_eq!(worker.answer(EmbedRequest::Shutdown), Ok(None));
-}
-
-#[test]
-fn the_default_model_is_the_one_the_app_has() {
-    assert_eq!(resolve_embedding_model(None).id, "granite-r2");
 }

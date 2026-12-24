@@ -494,6 +494,23 @@ async fn lets_go_of_an_idle_worker_and_never_takes_it_for_a_crash() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_request_starts_the_idle_wait_again() {
+    let setup = setup();
+    let worker = setup.serves_one().await;
+    advance(IDLE_SHUTDOWN - MILLISECOND).await;
+    let answer = setup.asks("again", None);
+    // No wait runs while the request does.
+    advance(MILLISECOND * 2).await;
+    assert_eq!(worker.kills(), 0);
+    worker.answers(0.4).await;
+    assert_eq!(answer.await.unwrap(), Some(vec![vec![0.4]]));
+    advance(IDLE_SHUTDOWN - MILLISECOND).await;
+    assert_eq!(worker.kills(), 0);
+    advance(MILLISECOND).await;
+    assert_eq!(worker.kills(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_held_worker_stays() {
     let setup = setup();
     let worker = setup.serves_one().await;
