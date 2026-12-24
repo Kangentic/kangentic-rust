@@ -138,6 +138,8 @@ features = [
 
 [dev-dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has typing that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
 # For the answers of the window in the example pages, whose type it is.
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }

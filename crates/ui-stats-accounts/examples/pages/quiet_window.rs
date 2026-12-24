@@ -63,6 +63,8 @@ enum Says {
 pub struct Talk {
     pub says: RefCell<HashMap<String, Given>>,
     pub asked: RefCell<Vec<(&'static str, Value)>>,
+    /// Takes the keyboard from the field of the settings that has it. Without it nothing has the keyboard.
+    pub leave_field: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 /// What the main process of a page answers.
@@ -238,6 +240,14 @@ impl ConfigWindow for QuietWindow {
         answer.unwrap_or_else(failed)
     }
 
+    fn leave_settings_field(&self) {
+        let talk = self.answers.talk.as_ref();
+        let leave = talk.and_then(|talk| talk.leave_field.borrow().clone());
+        if let Some(leave) = leave {
+            leave();
+        }
+    }
+
     fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
         self.ask("config.set", json!([patch])).unwrap_or_else(failed)
     }
@@ -248,7 +258,6 @@ impl ConfigWindow for QuietWindow {
         fn save_design_guide(&DesignGuideEdit) -> Answer<ConfigSetResult>;
         fn app_version() -> Answer<String>;
         fn detect_git(Option<bool>) -> Answer<GitDetectResult>;
-        fn leave_settings_field();
         fn remember_theme(&OrUnknown<ThemeMode>);
         fn paint_theme(&OrUnknown<ThemeMode>);
         fn turn_motion(bool);

@@ -1,21 +1,29 @@
 //! What the settings say when a change is not saved: the cases of `tests/ui/settings-write-failure-toast.spec.ts`, and
 //! what opening the two pages reports, of `tests/ui/feature-usage-telemetry.spec.ts`. Then what opening the settings
 //! asks for, of `settings-panel-agent-gate.spec.ts`, and whose settings they are, of `settings-project-target.spec.ts`.
-//! The texts are those the specs expect.
+//! Last, an edit that is still in its field when the settings close, of `setting-text-input-commit.spec.ts`. The texts
+//! are those the specs expect.
 
+use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::pin::pin;
 use std::rc::Rc;
 use std::task::{Context, Waker};
 
-use dioxus::core::NoOpMutations;
+use dioxus::core::{ElementId, Mutation, Mutations, NoOpMutations};
 use dioxus::prelude::*;
+use dioxus_html::{
+    PlatformEventData, SerializedFocusData, SerializedFormData, SerializedHtmlEventConverter,
+    set_event_converter,
+};
 use kangentic_shared_types::{AgentDetectionInfo, ConfigPatch, Number, Project};
+use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stats_accounts::app::{OpenParts, StatsAccountsApp, use_stats_accounts_app_provider};
 use kangentic_ui_stats_accounts::settings::app_settings_panel::SettingsTabContext;
 use kangentic_ui_stats_accounts::settings::lazy_settings_panel::SettingsPanel;
 use kangentic_ui_stats_accounts::settings::setting_scope::{SettingScope, use_scoped_update};
 use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
+use kangentic_ui_stats_accounts::settings::shared::SettingTextInput;
 use serde_json::{Value, json};
 
 use super::quiet_window::{Answers, Talk, quiet_app_with};
@@ -23,13 +31,21 @@ use super::quiet_window::{Answers, Talk, quiet_app_with};
 const PROJECT: &str = "/work/sample";
 const COOLDOWN_MS: i64 = 60_000;
 
+fn patch_of(change: Value) -> ConfigPatch {
+    serde_json::from_value(change).expect("a change is an object")
+}
+
 /// What the tab on screen can do, for a test to call.
 #[derive(Clone, Copy)]
 struct Saves(Callback<(SettingScope, Value)>);
 
-/// A tab that saves what a test tells it to.
+/// A tab that saves what a test tells it to, and what is typed in its field.
 #[derive(Clone, Default)]
-struct SavingTab(Rc<RefCell<Option<Saves>>>);
+struct SavingTab {
+    saves: Rc<RefCell<Option<Saves>>>,
+    /// Whether the field is a setting of the app, not of the project.
+    is_global: Rc<Cell<bool>>,
+}
 
 impl OpenParts for SavingTab {
     fn icon_picker(&self, _: String, _: Callback<Option<String>>, _: Callback<()>) -> Element {
@@ -40,14 +56,23 @@ impl OpenParts for SavingTab {
         let global = use_scoped_update(SettingScope::Global);
         let project = use_scoped_update(SettingScope::Project);
         let save = use_callback(move |(scope, change): (SettingScope, Value)| {
-            let patch = ConfigPatch(change.as_object().cloned().expect("a change is an object"));
+            let patch = patch_of(change);
             match scope {
                 SettingScope::Global => global.save(patch),
                 SettingScope::Project => project.save(patch),
             }
         });
-        self.0.replace(Some(Saves(save)));
-        VNode::empty()
+        self.saves.replace(Some(Saves(save)));
+        let is_global = Rc::clone(&self.is_global);
+        rsx! {
+            SettingTextInput {
+                value: "",
+                oncommit: move |text: String| {
+                    let scope = if is_global.get() { global } else { project };
+                    scope.save(patch_of(json!({ "git": { "initScript": text } })));
+                },
+            }
+        }
     }
 }
 
@@ -58,6 +83,8 @@ struct Panel {
     tab: SavingTab,
     talk: Rc<Talk>,
     clock: Rc<Cell<i64>>,
+    /// The field of the tab.
+    field: ElementId,
 }
 
 type Shown = Rc<RefCell<Option<StatsAccountsApp>>>;
@@ -77,9 +104,13 @@ impl PartialEq for RootProps {
 #[expect(non_snake_case, reason = "a component")]
 fn Root(RootProps { make, shown }: RootProps) -> Element {
     let app = use_stats_accounts_app_provider(|| make());
+    // As `AppLayout` draws it.
+    let is_open = use_store(app.configs.store(), |state| state.settings_open);
     shown.replace(Some(app));
     rsx! {
-        SettingsPanel {}
+        if is_open {
+            SettingsPanel {}
+        }
     }
 }
 
@@ -122,13 +153,21 @@ impl Panel {
             shown: shown.clone(),
         };
         let mut page = VirtualDom::new_with_props(Root, props);
-        page.rebuild_in_place();
+        let mut drawn = Mutations::default();
+        page.rebuild(&mut drawn);
+        // The tab comes after the search field.
+        let mut fields = drawn.edits.iter().filter_map(|edit| match edit {
+            Mutation::NewEventListener { name, id } if name == "input" => Some(*id),
+            _ => None,
+        });
+        let field = fields.next_back().expect("a field");
         let mut panel = Self {
             page,
             app: shown,
             tab,
             talk,
             clock,
+            field,
         };
         panel.settle();
         panel
@@ -142,8 +181,37 @@ impl Panel {
     }
 
     fn save(&mut self, scope: SettingScope, change: Value) {
-        let Saves(save) = self.tab.0.borrow().expect("a tab on screen");
+        let Saves(save) = self.tab.saves.borrow().expect("a tab on screen");
         self.page.in_scope(ScopeId::ROOT, || save.call((scope, change)));
+        self.settle();
+    }
+
+    fn type_in_the_field(&mut self, text: &str) {
+        set_event_converter(Box::new(SerializedHtmlEventConverter));
+        let typed = SerializedFormData::new(text.to_owned(), Vec::new());
+        let event = Event::new(
+            Rc::new(PlatformEventData::new(Box::new(typed))) as Rc<dyn Any>,
+            true,
+        );
+        self.page.runtime().handle_event("input", event, self.field);
+        self.settle();
+    }
+
+    /// The field has the keyboard, so closing the settings takes it away and the page hears of that at once.
+    fn focus_the_field(&self) {
+        let (runtime, field) = (self.page.runtime(), self.field);
+        let leave = move || {
+            let event = PlatformEventData::new(Box::new(SerializedFocusData::default()));
+            let event = Event::new(Rc::new(event) as Rc<dyn Any>, false);
+            runtime.handle_event("blur", event, field);
+        };
+        self.talk.leave_field.replace(Some(Rc::new(leave)));
+    }
+
+    fn close(&mut self) {
+        let app = self.app.borrow().clone().expect("an app");
+        let close = || app.configs.set_settings_open(false);
+        self.page.in_scope(ScopeId::ROOT, close);
         self.settle();
     }
 
@@ -316,4 +384,40 @@ fn a_project_that_opens_under_the_settings_becomes_the_one_they_change() {
     panel.save(SettingScope::Project, json!({ "git": { "prAutoRefresh": true } }));
     let asked = panel.asked("config.setProjectOverridesByPath");
     assert_eq!(asked, [json!([PROJECT, { "git": { "prAutoRefresh": true } }])]);
+}
+
+#[test]
+fn an_edit_that_is_still_in_its_field_is_saved_when_the_settings_close() {
+    let mut panel = Panel::open(&json!({ "ok": { "persisted": true } }));
+    panel.save(SettingScope::Project, json!({ "git": { "autoFetch": false } }));
+    panel.type_in_the_field("npm run build");
+    assert_eq!(panel.asked("config.setProjectOverridesByPath").len(), 1);
+    panel.focus_the_field();
+    panel.close();
+    let asked = panel.asked("config.setProjectOverridesByPath");
+    let saved = json!({ "git": { "autoFetch": false, "initScript": "npm run build" } });
+    assert_eq!(asked[1..], [json!([PROJECT, saved])]);
+}
+
+/// Nothing tells the field that it was left, so it saves as it goes away with everything around it.
+#[test]
+fn an_edit_is_saved_by_a_field_that_goes_away_with_the_settings() {
+    let mut panel = Panel::open(&json!({ "ok": { "persisted": true } }));
+    panel.tab.is_global.set(true);
+    panel.type_in_the_field("npm run build");
+    assert!(panel.asked("config.set").is_empty());
+    panel.close();
+    let saved = json!([{ "git": { "initScript": "npm run build" } }]);
+    assert_eq!(panel.asked("config.set"), [saved]);
+}
+
+/// The answer comes when the panel is gone. The original's `updateSetting` still waits for it then.
+#[test]
+fn an_edit_that_is_lost_while_the_settings_close_says_so() {
+    let mut panel = Panel::open(&full_disk());
+    panel.type_in_the_field("npm run build");
+    panel.focus_the_field();
+    panel.close();
+    assert_eq!(panel.asked("config.setProjectOverridesByPath").len(), 1);
+    assert_eq!(panel.toasts(), [no_file()]);
 }
