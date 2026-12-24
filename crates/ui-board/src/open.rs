@@ -6,13 +6,15 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_types::{
-    ColumnAutomation, Number, Swimlane, Task, WorkflowBoardEnds, WorkflowRouteStep, WorkflowTaskPlace,
-    WorkflowViewLink, WorkflowViewTask,
+    ColumnAutomation, ImportSource, Number, Swimlane, Task, WorkflowBoardEnds, WorkflowRouteStep,
+    WorkflowTaskPlace, WorkflowViewLink, WorkflowViewTask,
 };
+use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
+use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 
 /// The tab of a finished task's window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +45,19 @@ pub struct WorkflowCardStrip {
 #[derive(Clone, PartialEq)]
 pub struct CompletedTasksDialog {
     pub onclose: EventHandler<()>,
+}
+
+/// What `useCommandTerminalControl` says about the open project's Command Terminal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CommandTerminalControl {
+    pub tone: CommandTerminalTone,
+    /// How many of its terminals run.
+    pub count: usize,
+    /// A press waits for terminals to come back after a restart.
+    pub opening: bool,
+    pub tip: String,
+    /// The action whose shortcut the tip draws.
+    pub keys: Option<String>,
 }
 
 /// The components, hooks and functions of other crates. One that reads a store reads its signal, so the component
@@ -87,6 +102,28 @@ pub trait BoardOthers {
     fn transitive_reduction(&self, keys: &[String], links: &[WorkflowViewLink]) -> Vec<WorkflowViewLink>;
     /// `currentWorkflowOrigin`
     fn current_workflow_origin(&self) -> Option<WorkflowOrigin>;
+
+    /// `PrioritiesPopover`
+    fn priorities_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element;
+    /// `LabelsPopover`
+    fn labels_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element;
+    /// `ImportPopover`. `onopen` takes the source whose dialog should open.
+    fn import_popover(
+        &self,
+        onopen: EventHandler<ImportSource>,
+        collapse: ToolbarControlCollapse,
+        label_hidden: bool,
+    ) -> Element;
+
+    /// `useCommandTerminalControl`
+    fn use_command_terminal_control(&self, panel_open: bool) -> CommandTerminalControl;
+    /// `CommandTerminalControlMark`
+    fn command_terminal_control_mark(
+        &self,
+        control: &CommandTerminalControl,
+        size: f64,
+        test_id_prefix: &'static str,
+    ) -> Element;
 
     /// `openCompletedTask`
     fn open_completed_task(&self, task_id: &str, tab: CompletedTab);

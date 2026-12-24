@@ -24,6 +24,7 @@ workspace = true
 dioxus.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link = { path = "../core-link" }
 kangentic-i18n = { path = "../i18n" }
@@ -37,23 +38,41 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
 features = [
+    "Clipboard",
     "CssStyleDeclaration",
     "Document",
     "DomRect",
     "Element",
+    "DomTokenList",
     "Event",
+    "EventInit",
     "EventTarget",
+    "FontFaceSet",
     "HtmlElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "KeyboardEventInit",
+    "MediaQueryList",
     "MouseEvent",
+    "MutationObserver",
+    "MutationObserverInit",
+    "Navigator",
     "Node",
     "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverEntry",
+    "ResizeObserverSize",
+    "Selection",
+    "TransitionEvent",
     "Window",
 ]
 
@@ -61,5 +80,4 @@ features = [
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
-jiff.workspace = true
 kangentic-port-fixtures.workspace = true

@@ -31,7 +31,7 @@ impl Glyph {
             ActivityReason::Tool { .. } => (Self::Icon(WRENCH), "text-blue-400"),
             ActivityReason::Subagent { .. } => (Self::Icon(ORBIT), "text-purple-400"),
             ActivityReason::BackgroundShell { .. } => (Self::Icon(TERMINAL), "text-active"),
-            ActivityReason::TurnActive { .. } => (Self::Mark(ActivityMarkName::AgentWorking), "text-active"),
+            ActivityReason::TurnActive => (Self::Mark(ActivityMarkName::AgentWorking), "text-active"),
         }
     }
 
@@ -48,7 +48,6 @@ impl Glyph {
 }
 
 /// `activityReasonIcon`
-#[must_use]
 pub fn activity_reason_icon(reason: &ActivityReason) -> Element {
     Glyph::of(reason).0.draw("")
 }

@@ -4922,6 +4922,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "js-sys",
  "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-i18n",
@@ -4939,6 +4940,7 @@ dependencies = [
  "serde",
  "serde_json",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

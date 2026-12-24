@@ -2,7 +2,14 @@
 //!
 //! The row carries a step in its attributes, and the classes here follow those.
 
+use dioxus::prelude::*;
+use kangentic_ui_common::page::{self, ElementRef, SizeWatch};
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
+use wasm_bindgen::JsCast;
+use wasm_bindgen::closure::Closure;
+use web_sys::{Element as WebElement, HtmlElement, MutationObserver, MutationObserverInit};
 
 pub const TOOLBAR_ROW_CLASS: &str = "@container group/toolbar";
 pub const TOOLBAR_COLLAPSE_STEP_COUNT: usize = 5;
@@ -52,6 +59,109 @@ pub fn collapse_step_attributes(
         ("data-collapse-primary", mark(primary_collapsed(step))),
         ("data-collapse-terminal", mark(terminal_tightened(step))),
     ]
+}
+
+fn apply_step_attributes(row: &WebElement, step: usize) {
+    for (name, value) in collapse_step_attributes(step) {
+        // Fails only for a name that is none.
+        let _ = match value {
+            Some(value) => row.set_attribute(name, &value),
+            None => row.remove_attribute(name),
+        };
+    }
+}
+
+fn pixels(element: &WebElement, property: &str) -> f64 {
+    let style = page::window().and_then(|window| window.get_computed_style(element).ok().flatten());
+    let value = style.and_then(|style| style.get_property_value(property).ok());
+    let value = value.and_then(|value| value.trim_end_matches("px").parse().ok());
+    value.unwrap_or_default()
+}
+
+fn set_flex(element: Option<&HtmlElement>, value: &str) {
+    if let Some(element) = element {
+        let _ = element.style().set_property("flex", value);
+    }
+}
+
+/// How wide the row's controls are at each step, with no room for the search.
+fn measure_step_costs(row: &WebElement) -> Vec<f64> {
+    let selector = format!("[{TOOLBAR_SEARCH_ATTRIBUTE}]");
+    let search = row.query_selector(&selector).ok().flatten();
+    let search = search.and_then(|search| search.dyn_into::<HtmlElement>().ok());
+    let group = search.as_ref().and_then(|search| search.parent_element());
+    let group = group.filter(|group| group != row);
+    let group = group.and_then(|group| group.dyn_into::<HtmlElement>().ok());
+    let content_left = row.get_bounding_client_rect().left() + pixels(row, "padding-left");
+    set_flex(search.as_ref(), "0 0 0px");
+    set_flex(group.as_ref(), "none");
+    let costs = (0..TOOLBAR_COLLAPSE_STEP_COUNT).map(|step| {
+        apply_step_attributes(row, step);
+        row.last_element_child().map_or(0.0, |last| {
+            let right = last.get_bounding_client_rect().right();
+            (right + pixels(&last, "margin-right") - content_left).ceil()
+        })
+    });
+    let costs = costs.collect();
+    set_flex(search.as_ref(), "");
+    set_flex(group.as_ref(), "");
+    costs
+}
+
+/// The first step the row fits at, measured again when it gets another width or another text.
+#[must_use]
+pub fn use_toolbar_collapse_step(row: &ElementRef) -> usize {
+    let mut step = use_signal(|| 0);
+    let mut costs = use_hook(|| CopyValue::new(Vec::new()));
+    let row = row.clone();
+    use_effect_on((), move |()| {
+        let row = row.get()?;
+        let choose = {
+            let row = row.clone();
+            move || {
+                let padding = pixels(&row, "padding-left") + pixels(&row, "padding-right");
+                let available = f64::from(row.client_width()) - padding;
+                let next = choose_collapse_step(&costs.read(), available, TOOLBAR_SEARCH_ROOM_PX);
+                if *step.peek() != next {
+                    step.set(next);
+                }
+            }
+        };
+        let measure = {
+            let (row, mut choose) = (row.clone(), choose.clone());
+            move || {
+                let rendered = row.get_attribute(COLLAPSE_STEP_ATTRIBUTE);
+                let rendered = rendered.and_then(|step| step.parse().ok()).unwrap_or_default();
+                costs.set(measure_step_costs(&row));
+                apply_step_attributes(&row, rendered);
+                choose();
+            }
+        };
+        let mut first = measure.clone();
+        first();
+        let sizes = SizeWatch::new(choose);
+        if let Some(sizes) = &sizes {
+            sizes.watch(&row);
+        }
+        let screens = Screens::here();
+        let mut again = measure;
+        let changed = Closure::<dyn FnMut()>::new(move || {
+            let _screens = screens.enter();
+            again();
+        });
+        let observer = MutationObserver::new(changed.as_ref().unchecked_ref()).ok()?;
+        let what = MutationObserverInit::new();
+        what.set_child_list(true);
+        what.set_character_data(true);
+        what.set_subtree(true);
+        // Fails only when it is told to watch nothing.
+        let _ = observer.observe_with_options(&row, &what);
+        Some(Subscription::new(move || {
+            observer.disconnect();
+            drop((sizes, changed));
+        }))
+    });
+    step()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

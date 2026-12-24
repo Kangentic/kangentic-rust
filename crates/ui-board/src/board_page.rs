@@ -11,7 +11,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{Session, TaskUpdateInput, WorkflowSummary};
+use kangentic_shared_types::{OrUnknown, Session, Swimlane, SwimlaneRole, TaskUpdateInput, WorkflowSummary};
 use kangentic_ui_helpers_board::open::{
     PersistentToastInput, TimedToastInput, ToastVariant as HelperVariant,
 };
@@ -22,6 +22,7 @@ use kangentic_ui_helpers_text::session_toggle::TaskSessions;
 use kangentic_ui_helpers_text::task_automations::TaskAutomationWrites;
 use kangentic_ui_helpers_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
 use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::backlog::Backlog;
 use kangentic_ui_stores::config::Configs;
@@ -54,6 +55,8 @@ pub struct BoardParts {
     pub ssh: SshHosts,
     pub toasts: Toasts,
     pub pop_outs: PopOuts,
+    /// The window's one, which also holds back the reloads that would disturb a drag.
+    pub session_updates: SessionUpdates,
     /// What crates own that are not ported yet.
     pub others: Rc<dyn BoardOthers>,
 }
@@ -84,6 +87,12 @@ pub fn use_board_page_provider(page: impl FnOnce() -> BoardPage) -> BoardPage {
 #[must_use]
 pub fn use_board_page() -> BoardPage {
     use_context::<BoardPage>()
+}
+
+/// What a column is for. `None` is an ordinary one.
+#[must_use]
+pub fn lane_role(lane: &Swimlane) -> Option<SwimlaneRole> {
+    lane.role.as_ref().and_then(OrUnknown::known)
 }
 
 /// How a failed request reads: the functions of `src/renderer/lib/ipc-error.ts`.
