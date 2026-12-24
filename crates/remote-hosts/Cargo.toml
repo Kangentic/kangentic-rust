@@ -29,6 +29,7 @@ sources = [
   "src/main/remote/rejoin-sessions.ts",
   "src/main/remote/remote-board-config.ts",
   "src/main/remote/remote-host-service.ts",
+  "src/main/remote/remote-hosting.ts",
   "src/main/remote/remote-launch.ts",
   "src/main/remote/remote-report.ts",
   "src/main/remote/remote-session-relay.ts",
@@ -42,9 +43,12 @@ sources = [
 ]
 open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  { name = "invalidateHostAgentList", from = "src/main/agent/agent-list.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
+  { name = "PATHS", from = "src/main/config/paths.ts" },
   { name = "isRenameOntoHeldFile", from = "src/main/config/write-failure-notice.ts" },
+  { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
   { name = "recordedPtyGrid", from = "src/main/db/recorded-pty-grid.ts" },
   { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
   { name = "isSafeBranchName", from = "src/main/git/push-command.ts" },

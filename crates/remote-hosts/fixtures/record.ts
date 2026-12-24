@@ -3,6 +3,7 @@ import { files } from './files';
 import { hostAccess } from './host-access';
 import { hostAdmin } from './host-admin';
 import { hostGit } from './host-git';
+import { hosting } from './hosting';
 import { leaves } from './leaves';
 import { programUpdate } from './program-update';
 import { rejoin } from './rejoin';
@@ -12,4 +13,4 @@ import { signIn } from './sign-in';
 
 takeAwayDisk();
 
-export default { ...leaves, ...hostAccess, ...routing, ...hostGit, ...files, ...signIn, ...relay, ...programUpdate, ...rejoin, ...hostAdmin };
+export default { ...leaves, ...hostAccess, ...routing, ...hostGit, ...files, ...signIn, ...relay, ...programUpdate, ...rejoin, ...hostAdmin, ...hosting };

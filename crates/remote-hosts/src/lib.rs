@@ -35,6 +35,7 @@ pub mod record_host;
 pub mod rejoin_sessions;
 pub mod remote_board_config;
 pub mod remote_host_service;
+pub mod remote_hosting;
 pub mod remote_launch;
 pub mod remote_session_relay;
 pub mod remote_worktrees;
