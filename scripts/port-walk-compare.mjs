@@ -23,10 +23,34 @@ if (String(original.window) !== String(port.window)) {
   console.log(`the windows differ, so the boxes will too: ${original.window} and ${port.window}`);
 }
 
+// React and Dioxus write some things in two ways that mean the same in a page, and those are no difference.
+const YES_OR_NO = /^(disabled|checked|selected|readonly|required|multiple|autofocus|hidden|inert|open|novalidate)=true$/;
+const evenAttribute = (attribute) => {
+  if (YES_OR_NO.test(attribute)) return attribute.slice(0, -4);
+  return attribute.startsWith('style=') ? `style=${attribute.slice(6).split('; ').sort().join('; ')}` : attribute;
+};
+const evenMarkup = (piece) => (piece?.startsWith('<') ? piece.split(' | ').map(evenAttribute).join(' | ') : piece);
+/** A place or a size that is a tenth of a pixel off comes from rounding, and differs from run to run too. */
+const evenBox = (piece, other) => {
+  if (!piece || !other) return piece;
+  const theirs = other.split(' ');
+  const near = (value, index) => index > 1 && index < 6 && Math.abs(Number(value) - Number(theirs[index])) < 0.15;
+  return piece.split(' ').map((value, index) => (near(value, index) ? theirs[index] : value)).join(' ');
+};
+/** An argument left out at the end is `null` in one page and missing in the other. */
+const evenHeard = (value) => {
+  if (Array.isArray(value)) {
+    const all = value.map(evenHeard);
+    while (all.length > 0 && all.at(-1) === null) all.pop();
+    return all;
+  }
+  return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, evenHeard(inner)])) : value;
+};
+
 /** Where two lists of places part, in words. */
 const parts = (what, one, other) => {
-  const mine = (one ?? []).map((at) => original.pieces[at]);
-  const theirs = (other ?? []).map((at) => port.pieces[at]);
+  const theirs = (other ?? []).map((at) => evenMarkup(port.pieces[at]));
+  const mine = (one ?? []).map((at, index) => (what === 'box' ? evenBox(original.pieces[at], theirs[index]) : evenMarkup(original.pieces[at])));
   const at = mine.findIndex((piece, index) => piece !== theirs[index]);
   if (at < 0 && mine.length === theirs.length) return [];
   const place = at < 0 ? mine.length : at;
@@ -46,7 +70,7 @@ for (const walk of original.walks) {
     looks += 1;
     const [one, two] = [walk.steps[index] ?? {}, other?.steps[index] ?? {}];
     const says = [
-      ...same('failed', one.failed, two.failed), ...same('heard', one.heard, two.heard), ...same('focus', one.focus, two.focus),
+      ...same('failed', one.failed, two.failed), ...same('heard', evenHeard(one.heard), evenHeard(two.heard)), ...same('focus', one.focus, two.focus),
       ...parts('markup', one.markup, two.markup), ...parts('box', one.boxes, two.boxes),
     ];
     if (says.length === 0) continue;
