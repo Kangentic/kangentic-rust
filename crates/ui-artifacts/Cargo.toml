@@ -1,0 +1,49 @@
+[package]
+name = "kangentic-ui-artifacts"
+description = "The artifact views, the language prompts and the first steps of a new user"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = [
+    { name = "agentWaitKind", from = "src/renderer/components/board/agent-wait.ts" },
+]
+sources = [
+    "src/renderer/components/artifacts/artifact-agent-state.ts",
+    "src/renderer/components/artifacts/artifact-draft.ts",
+    "src/renderer/components/artifacts/view/artifact-agent.ts",
+    "src/renderer/components/artifacts/view/artifact-notes-model.ts",
+    "src/renderer/components/artifacts/view/artifact-tool-choice.ts",
+    "src/renderer/components/artifacts/view/artifacts-view-model.ts",
+    "src/renderer/components/artifacts/view/mark-note-place.ts",
+    "src/renderer/components/artifacts/view/overview-layout.ts",
+    "src/renderer/components/artifacts/view/publish-button-state.ts",
+    "src/renderer/components/artifacts/view/timeline-model.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
