@@ -3,11 +3,12 @@
 use std::time::Duration;
 
 use futures_util::FutureExt as _;
+use kangentic_agent_common::Platform;
 use kangentic_agents_antigravity_qwen::pop_out::*;
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind, ipc};
 use serde_json::{Value, json};
 
-use crate::desk::{Bench, WORK_AREA, rect};
+use crate::desk::{Bench, Build, WORK_AREA, rect};
 use crate::{browser, file};
 
 const MOMENT: Duration = Duration::from_millis(1);
@@ -183,8 +184,13 @@ fn moves_it_to_the_other_display_for_a_click() {
         ..OpenOptions::default()
     };
     // How often it is asked, when it lands narrower than that.
-    for (narrower, wayland, asked) in [(0.0, false, 1), (120.0, false, 2), (120.0, true, 1)] {
-        let bench = Bench::new();
+    let cases = [(0.0, "x11", 1), (120.0, "x11", 2), (120.0, "wayland", 1)];
+    for (narrower, display_platform, asked) in cases {
+        let bench = Bench::of(Build {
+            platform: Platform::Linux,
+            is_dev: false,
+            dev_server: None,
+        });
         let second = rect(1920.0, 0.0, 2560.0, 1440.0);
         bench.desk.displays.replace(
             [WORK_AREA, second]
@@ -194,7 +200,7 @@ fn moves_it_to_the_other_display_for_a_click() {
                 })
                 .into(),
         );
-        bench.desk.wayland.set(wayland);
+        bench.desk.display_platform.set(display_platform);
         let warm = bench.warm();
         warm.lands_narrower.set(narrower);
         bench.open_with(file("a.tsx"), clicked());

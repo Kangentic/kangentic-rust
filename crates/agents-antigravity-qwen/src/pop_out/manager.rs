@@ -15,6 +15,7 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
+use kangentic_browser_sessions::display_server::{DisplayServer, read_display_server};
 use kangentic_shared_domain::i18n::{LOCALE_ARGUMENT_PREFIX, LocalizedText};
 use kangentic_shared_domain::pop_out::{
     POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX, pop_out_instance_key, pop_out_surface, resolve_surface_title,
@@ -428,7 +429,7 @@ impl PopOutWindowManager {
             window.set_bounds(placed)?;
             // A move to a display with another scale can leave another size. Asked again on that display, the
             // window takes it.
-            if !self.services.windows.is_wayland() {
+            if !self.is_wayland() {
                 let landed = window.bounds()?;
                 #[expect(clippy::float_cmp, reason = "the original asks again for any difference")]
                 let differs = landed.width != placed.width || landed.height != placed.height;
@@ -449,6 +450,12 @@ impl PopOutWindowManager {
             window.set_bounds(saved.bounds)?;
         }
         Ok(saved)
+    }
+
+    /// There the compositor places the windows, and tells nobody where.
+    fn is_wayland(&self) -> bool {
+        let is_linux = self.services.platform == Platform::Linux;
+        read_display_server(is_linux, &self.services.windows.display_platform()) == DisplayServer::Wayland
     }
 
     /// Focuses an open window. With `terminal`, a Command Terminal's window also shows that one. `false` when

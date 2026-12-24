@@ -58,7 +58,7 @@ enum SettingsError {
 }
 
 /// `AntigravityCommandBuilder`
-pub(super) struct CommandBuilder {
+pub(super) struct CommandLines {
     undiscovered_logged: Mutex<HashSet<String>>,
 }
 
@@ -70,7 +70,7 @@ pub(super) struct Launch<'a> {
     pub options: &'a SpawnOptions<'a>,
 }
 
-impl CommandBuilder {
+impl CommandLines {
     pub(super) fn new() -> Self {
         Self {
             undiscovered_logged: Mutex::default(),

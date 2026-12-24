@@ -235,7 +235,7 @@ pub struct Desk {
     pub displays: RefCell<Vec<Display>>,
     pub displays_fail: Cell<bool>,
     pub builds_fail: Cell<bool>,
-    pub wayland: Cell<bool>,
+    pub display_platform: Cell<&'static str>,
     pub saved: Cell<Option<SavedBounds>>,
     /// The kinds whose bounds were saved.
     pub saves: RefCell<Vec<PopOutKind>>,
@@ -288,8 +288,8 @@ impl WindowSystem for Desk {
         Ok(WORK_AREA)
     }
 
-    fn is_wayland(&self) -> bool {
-        self.wayland.get()
+    fn display_platform(&self) -> String {
+        self.display_platform.get().to_owned()
     }
 }
 
@@ -383,7 +383,7 @@ impl Bench {
             }]),
             displays_fail: Cell::new(false),
             builds_fail: Cell::new(false),
-            wayland: Cell::new(false),
+            display_platform: Cell::new("x11"),
             saved: Cell::new(None),
             saves: RefCell::default(),
             error_reporting: Cell::new(false),

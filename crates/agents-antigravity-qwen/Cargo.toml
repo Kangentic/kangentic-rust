@@ -63,8 +63,6 @@ open = [
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "identifyRejectedHomeSettings", from = "src/main/agent/adapters/gemini/startup-failure.ts" },
     { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
-    { name = "readDisplayServer", from = "src/main/browser/display-server.ts" },
-    { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
     { name = "recordPush", from = "src/main/diagnostics/ipc-recorder.ts" },
     { name = "mirrorRendererConsole", from = "src/main/diagnostics/log-mirror.ts" },
     { name = "showMinimizedInactive", from = "src/main/platform/show-minimized-inactive.ts" },
@@ -85,6 +83,7 @@ kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

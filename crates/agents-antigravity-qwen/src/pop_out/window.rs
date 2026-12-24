@@ -82,7 +82,7 @@ pub trait PopOutWindow: MessageTarget {
     fn show(&self);
     /// Shows it without raising it or taking the keyboard.
     fn show_inactive(&self);
-    /// `showMinimizedInactive` of `src/main/platform/show-minimized-inactive.ts`
+    /// `show_minimized_inactive` of `kangentic-app-config`
     fn show_minimized_inactive(&self);
     fn maximize(&self);
     fn set_icon(&self, path: &str);
@@ -141,8 +141,9 @@ pub trait WindowSystem {
     /// The work area of the display that holds most of `bounds`.
     fn work_area_matching(&self, bounds: Rect) -> Result<Rect, WindowError>;
 
-    /// `readDisplayServer() === 'wayland'`: the compositor places the windows and tells nobody where.
-    fn is_wayland(&self) -> bool;
+    /// The display platform the windows are made for, such as `x11` or `wayland`: the value of Electron's
+    /// `ozone-platform` switch in the original.
+    fn display_platform(&self) -> String;
 }
 
 /// What the app does for these windows as for its main one.

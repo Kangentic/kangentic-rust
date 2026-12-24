@@ -43,7 +43,7 @@ use super::answer::{
     stream_usage, user_message,
 };
 use super::capabilities::AntigravityCapabilities;
-use super::command::{AGY_SESSION_SETTINGS_FILE, CommandBuilder, CommandError, Launch, build_env};
+use super::command::{AGY_SESSION_SETTINGS_FILE, CommandError, CommandLines, Launch, build_env};
 use super::data_paths::AntigravityData;
 use super::hooks::{HookLoadQuestion, hook_load_evidence, remove_hooks};
 use super::print::run_print;
@@ -116,7 +116,7 @@ pub struct AntigravityAdapter {
     detector: AgentDetector,
     discovery_warmup: DiscoveryWarmup,
     trust: Arc<AntigravityTrust>,
-    commands: CommandBuilder,
+    commands: CommandLines,
     hook_holds: SharedFolderHolds,
     submitted: TranscriptTailCache,
 }
@@ -180,7 +180,7 @@ impl AntigravityAdapter {
             detector: detector(&services),
             discovery_warmup: DiscoveryWarmup::new(),
             trust: Arc::new(trust),
-            commands: CommandBuilder::new(),
+            commands: CommandLines::new(),
             hook_holds: SharedFolderHolds::new(services.platform),
             submitted: TranscriptTailCache::default(),
             services,

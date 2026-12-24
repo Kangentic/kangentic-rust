@@ -2417,6 +2417,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics-push",
+ "kangentic-browser-sessions",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
