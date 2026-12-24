@@ -2247,6 +2247,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-helpers-board"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "proptest",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "keyboard-types"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

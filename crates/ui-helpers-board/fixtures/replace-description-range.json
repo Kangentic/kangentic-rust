@@ -1,0 +1,11 @@
+{
+  "sources": ["src/renderer/utils/account-cards.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/board-task-index.ts","src/renderer/utils/chunk-load-error.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/description-mentions.ts","src/renderer/utils/diff-scroll-memory.ts","src/renderer/utils/dnd-accessibility.ts","src/renderer/utils/dnd-sensor-options.ts","src/renderer/utils/external-issue-link.ts","src/renderer/utils/folding-edge-drag.ts","src/renderer/utils/format-session.ts","src/renderer/utils/gpu-notice.ts"],
+  "cases": [
+    {"input":["see @ma",4,7,"src/main.ts "],"output":{"text":"see src/main.ts ","cursor":16}},
+    {"input":["",0,0,"a"],"output":{"text":"a","cursor":1}},
+    {"input":["abc",2,1,"X"],"output":{"text":"abXc","cursor":3}},
+    {"input":["abc",9,12,"X"],"output":{"text":"abcX","cursor":4}},
+    {"input":["🚀 @né",3,6,"🚀🚀"],"output":{"text":"🚀 🚀🚀","cursor":7}},
+    {"input":["abc",0,3,""],"output":{"text":"","cursor":0}}
+  ]
+}

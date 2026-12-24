@@ -1,0 +1,11 @@
+{
+  "sources": ["src/renderer/utils/account-cards.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/board-task-index.ts","src/renderer/utils/chunk-load-error.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/description-mentions.ts","src/renderer/utils/diff-scroll-memory.ts","src/renderer/utils/dnd-accessibility.ts","src/renderer/utils/dnd-sensor-options.ts","src/renderer/utils/external-issue-link.ts","src/renderer/utils/folding-edge-drag.ts","src/renderer/utils/format-session.ts","src/renderer/utils/gpu-notice.ts"],
+  "cases": [
+    {"input":[{"scrollTop":300,"scrollLeft":5},[{"modifiedStartLineNumber":50}]],"output":{"kind":"restore","position":{"scrollTop":300,"scrollLeft":5}}},
+    {"input":[{"scrollTop":80,"scrollLeft":0},null],"output":{"kind":"restore","position":{"scrollTop":80,"scrollLeft":0}}},
+    {"input":[{"$js":"undefined"},null],"output":null},
+    {"input":[{"$js":"undefined"},[{"modifiedStartLineNumber":87},{"modifiedStartLineNumber":140}]],"output":{"kind":"revealLineInCenter","lineNumber":87}},
+    {"input":[{"$js":"undefined"},[{"modifiedStartLineNumber":0}]],"output":{"kind":"revealLineInCenter","lineNumber":1}},
+    {"input":[{"$js":"undefined"},[]],"output":{"kind":"scrollToTop"}}
+  ]
+}

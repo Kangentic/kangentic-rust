@@ -1,0 +1,8 @@
+{
+  "sources": ["src/renderer/utils/account-cards.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/board-task-index.ts","src/renderer/utils/chunk-load-error.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/description-mentions.ts","src/renderer/utils/diff-scroll-memory.ts","src/renderer/utils/dnd-accessibility.ts","src/renderer/utils/dnd-sensor-options.ts","src/renderer/utils/external-issue-link.ts","src/renderer/utils/folding-edge-drag.ts","src/renderer/utils/format-session.ts","src/renderer/utils/gpu-notice.ts"],
+  "cases": [
+    {"input":["task-1","src/app.ts"],"output":"task-1:src/app.ts"},
+    {"input":["",""],"output":":"},
+    {"input":["a:b","C:\\x\\é.ts"],"output":"a:b:C:\\x\\é.ts"}
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "sources": ["src/renderer/utils/account-cards.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/board-task-index.ts","src/renderer/utils/chunk-load-error.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/description-mentions.ts","src/renderer/utils/diff-scroll-memory.ts","src/renderer/utils/dnd-accessibility.ts","src/renderer/utils/dnd-sensor-options.ts","src/renderer/utils/external-issue-link.ts","src/renderer/utils/folding-edge-drag.ts","src/renderer/utils/format-session.ts","src/renderer/utils/gpu-notice.ts"],
+  "cases": [
+    {"input":["claude"],"output":["Claude Code","Claude","https://docs.anthropic.com/en/docs/claude-code/overview",null]},
+    {"input":["codex"],"output":["Codex CLI","Codex","https://github.com/openai/codex",null]},
+    {"input":["gemini"],"output":["Gemini CLI","Gemini","https://github.com/google-gemini/gemini-cli",null]},
+    {"input":["aider"],"output":["Aider","Aider","https://aider.chat",null]},
+    {"input":["warp"],"output":["Oz CLI","Oz","https://docs.warp.dev/reference/cli/cli",null]},
+    {"input":["copilot"],"output":["GitHub Copilot CLI","Copilot","https://docs.github.com/en/copilot/how-tos/copilot-cli/cli-getting-started",null]},
+    {"input":["opencode"],"output":["OpenCode","OpenCode","https://opencode.ai/docs","opencode auth login"]},
+    {"input":["qwen"],"output":["Qwen Code","Qwen","https://github.com/QwenLM/qwen-code",null]},
+    {"input":["kimi"],"output":["Kimi Code","Kimi","https://github.com/MoonshotAI/kimi-code","kimi login"]},
+    {"input":["droid"],"output":["Droid","Droid","https://docs.factory.ai/cli/getting-started/overview",null]},
+    {"input":["ollama"],"output":["Ollama","Ollama","https://ollama.com/download",null]},
+    {"input":["cursor"],"output":["Cursor CLI","Cursor","https://cursor.com/cli",null]},
+    {"input":["grok"],"output":["Grok Build","Grok","https://github.com/xai-org/grok-build","grok login"]},
+    {"input":["antigravity"],"output":["Antigravity CLI","Antigravity","https://antigravity.google/docs/cli/getting-started",null]},
+    {"input":["goose"],"output":["Goose CLI","Goose","https://github.com/aaif-goose/goose",null]},
+    {"input":["kilo"],"output":["Kilo CLI","Kilo","https://kilo.ai/docs/cli","kilo auth login"]},
+    {"input":[""],"output":["Agent","Agent",null,null]},
+    {"input":[null],"output":["Agent","Agent",null,null]},
+    {"input":[{"$js":"undefined"}],"output":["Agent","Agent",null,null]},
+    {"input":["mystery"],"output":["Mystery","Mystery",null,null]},
+    {"input":["Claude"],"output":["Claude","Claude",null,null]},
+    {"input":["x"],"output":["X","X",null,null]},
+    {"input":["über-agent"],"output":["Über-agent","Über-agent",null,null]},
+    {"input":["ßharp"],"output":["SSharp","SSharp",null,null]},
+    {"input":["🚀rocket"],"output":["🚀rocket","🚀rocket",null,null]},
+    {"input":["constructor"],"output":["Constructor","Constructor",null,null]},
+    {"input":["ıstanbul"],"output":["Istanbul","Istanbul",null,null]}
+  ]
+}

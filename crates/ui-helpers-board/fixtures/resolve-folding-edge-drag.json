@@ -1,0 +1,20 @@
+{
+  "sources": ["src/renderer/utils/account-cards.ts","src/renderer/utils/agent-display-name.ts","src/renderer/utils/board-task-index.ts","src/renderer/utils/chunk-load-error.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/description-mentions.ts","src/renderer/utils/diff-scroll-memory.ts","src/renderer/utils/dnd-accessibility.ts","src/renderer/utils/dnd-sensor-options.ts","src/renderer/utils/external-issue-link.ts","src/renderer/utils/folding-edge-drag.ts","src/renderer/utils/format-session.ts","src/renderer/utils/gpu-notice.ts"],
+  "cases": [
+    {"input":[{"raw":230,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":230}},
+    {"input":[{"raw":301.6,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":302}},
+    {"input":[{"raw":301.5,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":302}},
+    {"input":[{"raw":900,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":400}},
+    {"input":[{"raw":199,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":200}},
+    {"input":[{"raw":150,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":200}},
+    {"input":[{"raw":100,"minWidth":200,"maxWidth":400}],"output":{"collapsed":false,"width":200}},
+    {"input":[{"raw":99.99,"minWidth":200,"maxWidth":400}],"output":{"collapsed":true,"width":200}},
+    {"input":[{"raw":99,"minWidth":200,"maxWidth":400}],"output":{"collapsed":true,"width":200}},
+    {"input":[{"raw":36,"minWidth":200,"maxWidth":400}],"output":{"collapsed":true,"width":200}},
+    {"input":[{"raw":-50,"minWidth":200,"maxWidth":400}],"output":{"collapsed":true,"width":200}},
+    {"input":[{"raw":380,"minWidth":200,"maxWidth":248}],"output":{"collapsed":false,"width":248}},
+    {"input":[{"raw":380,"minWidth":200,"maxWidth":200}],"output":{"collapsed":false,"width":200}},
+    {"input":[{"raw":380,"minWidth":200,"maxWidth":150}],"output":{"collapsed":false,"width":200}},
+    {"input":[{"raw":200.5,"minWidth":200.5,"maxWidth":400}],"output":{"collapsed":false,"width":201}}
+  ]
+}
