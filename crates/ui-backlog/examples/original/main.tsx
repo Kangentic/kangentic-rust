@@ -116,7 +116,7 @@ window.electronAPI.tasks.resolveIssueLink = async (text) => {
 let heard: unknown[] = [];
 const waiting: { channel: string; resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
 const held = (channel: string, names: string[]) => (...values: unknown[]) => {
-  heard.push(['asked', channel, Object.fromEntries(names.flatMap((name, index) => (values[index] === undefined ? [] : [[name, values[index]]])))]);
+  heard.push(['asked', channel, Object.fromEntries(names.flatMap((name, index) => (values[index] == null ? [] : [[name, values[index]]])))]);
   return new Promise<never>((resolve, reject) => { waiting.push({ channel, resolve: resolve as (value: unknown) => void, reject }); });
 };
 const next = (channel: string) => {

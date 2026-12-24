@@ -81,7 +81,11 @@ impl HeldCore {
 }
 
 impl CoreLink for HeldCore {
-    fn request(&self, name: &'static str, params: Value) -> Answer {
+    fn request(&self, name: &'static str, mut params: Value) -> Answer {
+        // No handler tells a parameter that is missing from one that is null.
+        if let Some(params) = params.as_object_mut() {
+            params.retain(|_, value| !value.is_null());
+        }
         self.hear(json!(["asked", name, params]));
         let later = Later::default();
         self.waiting.borrow_mut().push_back((name, later.clone()));
