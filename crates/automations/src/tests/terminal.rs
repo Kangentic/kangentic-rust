@@ -10,6 +10,7 @@ use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
+use kangentic_search_index::calls::{CallError, WorkerFailure};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, StringEnum};
 use serde::Deserialize;
@@ -23,7 +24,7 @@ use crate::app::{Failure, InjectionOutcome, InjectionReport};
 use crate::started::timer_delay;
 use crate::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, OnReport, PasteOptions, TerminalPaste,
-    TurnCompletion, TurnQuery, TurnTranscriptError, TurnTranscripts, TurnWait, TurnWaits,
+    TurnCompletion, TurnQuery, TurnTranscripts, TurnWait, TurnWaits,
 };
 use crate::turn_end::TurnSessions;
 
@@ -226,7 +227,7 @@ impl Terminal {
         part: &str,
         query: TurnQuery,
         timeout_ms: f64,
-    ) -> LocalBoxFuture<'static, Result<Value, TurnTranscriptError>> {
+    ) -> LocalBoxFuture<'static, Result<Value, CallError>> {
         let facts = json!({
             "sessionType": query.session_type, "agentSessionId": query.agent_session_id, "cwd": query.cwd,
             "cliTarget": query.cli_target, "transcriptPath": query.transcript_path,
@@ -240,9 +241,13 @@ impl Terminal {
         Box::pin(async move {
             answer.await.map_err(|error| {
                 if error.is::<ReaderGone>() {
-                    TurnTranscriptError::Unavailable(error.to_string())
+                    CallError::Unavailable(error.to_string())
                 } else {
-                    TurnTranscriptError::Failed(error.to_string())
+                    CallError::Failed(WorkerFailure {
+                        message: error.to_string(),
+                        name: None,
+                        code: None,
+                    })
                 }
             })
         })
@@ -406,7 +411,7 @@ impl TurnTranscripts for Terminal {
         &self,
         query: TurnQuery,
         timeout_ms: f64,
-    ) -> LocalBoxFuture<'static, Result<Option<AgentReply>, TurnTranscriptError>> {
+    ) -> LocalBoxFuture<'static, Result<Option<AgentReply>, CallError>> {
         let answer = self.read_turn("reply", query, timeout_ms);
         Box::pin(async move {
             let reply = answer.await?;
@@ -422,7 +427,7 @@ impl TurnTranscripts for Terminal {
         &self,
         query: TurnQuery,
         timeout_ms: f64,
-    ) -> LocalBoxFuture<'static, Result<Option<TurnUserMessages>, TurnTranscriptError>> {
+    ) -> LocalBoxFuture<'static, Result<Option<TurnUserMessages>, CallError>> {
         let answer = self.read_turn("user", query, timeout_ms);
         Box::pin(async move {
             let said = answer.await?;

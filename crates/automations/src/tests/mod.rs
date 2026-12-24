@@ -20,8 +20,6 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{FailureLog, SoftAccess};
 use kangentic_port_fixtures::Case;
 
-use crate::app::PromptTags;
-
 fn cases(name: &str) -> Vec<Case> {
     kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), name)
 }
@@ -53,16 +51,5 @@ impl FailureLog for NoFailures {
 
     fn degraded(&self, error: &(dyn Error + 'static), _: SoftAccess) {
         panic!("{error}");
-    }
-}
-
-/// `prompt-tags.ts`, which another task ports.
-struct TestTags;
-
-impl PromptTags for TestTags {
-    fn defuse(&self, text: &str, tag_names: &[&str]) -> String {
-        let source = format!(r"<(\s*/?\s*(?:{}))(?=[\s/>])", tag_names.join("|"));
-        let pattern = kangentic_agent_common::js_regex::JsRegex::new(&source, "gi");
-        pattern.replace_all_with(text, |found| format!("\u{2039}{}", &found[1]))
     }
 }

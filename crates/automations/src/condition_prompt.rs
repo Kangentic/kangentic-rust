@@ -6,11 +6,11 @@ use std::sync::LazyLock;
 use indexmap::IndexMap;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_db_repositories::RunConditionAnswer;
+use kangentic_search_index::query_text::{defuse_prompt_tags, prompt_tag_pattern};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutomationTrigger, OrUnknown, PRMergeReadiness, PRState, Task};
 use serde::{Deserialize, Serialize};
 
-use crate::app::PromptTags;
 use crate::js::{first_units, last_units};
 
 /// One condition to answer.
@@ -92,7 +92,8 @@ const DESCRIPTION_CHARS: usize = 2_000;
 const AGENT_REPLY_CHARS: usize = 24_000;
 const REASON_CHARS: usize = 200;
 /// The tags the question is built from.
-const CONDITION_TAGS: [&str; 5] = ["task", "move", "agent_reply", "conditions", "condition"];
+static CONDITION_TAGS: LazyLock<JsRegex> =
+    LazyLock::new(|| prompt_tag_pattern(&["task", "move", "agent_reply", "conditions", "condition"]));
 
 fn one_line(text: &str) -> String {
     js::trim(&js::join_spaces(text)).to_owned()
@@ -173,12 +174,8 @@ const RETRY_LINE: &str = "Your last reply did not give one clear answer for each
 
 /// The question. `is_retry` asks again for what the last reply left out.
 #[must_use]
-pub fn build_condition_prompt(
-    input: &ConditionPromptInput,
-    is_retry: bool,
-    prompt_tags: &dyn PromptTags,
-) -> String {
-    let defuse = |text: &str| prompt_tags.defuse(text, &CONDITION_TAGS);
+pub fn build_condition_prompt(input: &ConditionPromptInput, is_retry: bool) -> String {
+    let defuse = |text: &str| defuse_prompt_tags(text, &CONDITION_TAGS);
     let task = &input.task;
     let mut task_lines = vec![format!("Title: {}", collapse(&task.title, 300))];
     let description = collapse(&task.description, DESCRIPTION_CHARS);

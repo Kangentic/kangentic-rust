@@ -63,8 +63,6 @@ open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "getAccountService", from = "src/main/accounts/account-service.ts" },
   { name = "BackgroundRunAccount", from = "src/main/accounts/account-service.ts" },
-  { name = "defusePromptTags", from = "src/main/retrieval/prompt-tags.ts" },
-  { name = "promptTagPattern", from = "src/main/retrieval/prompt-tags.ts" },
   { name = "userFacingDetailOf", from = "src/main/pty/paste-engine.ts" },
   { name = "InjectionReport", from = "src/main/transition-engine/terminal-submit-scheduler.ts" },
   { name = "TaskStop", from = "src/main/pty/session-manager.ts" },
@@ -91,9 +89,7 @@ open = [
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
   { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
   { name = "resolveInjectionVerifier", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "collectRemoteTargets", from = "src/main/retrieval/remote-targets.ts" },
-  { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
-  { name = "RetrievalUnavailableError", from = "src/main/retrieval/retrieval-client.ts" },
+  { name = "TranscriptMethods", from = "src/main/retrieval/worker/transcript-methods.ts" },
   { name = "isSessionInOwnCall", from = "src/main/ipc/handlers/own-call-turn-wait.ts" },
   { name = "createTransitionEngine", from = "src/main/ipc/helpers/agent-spawn.ts" },
   { name = "reportAutomationFailures", from = "src/main/ipc/helpers/automation-failures.ts" },
@@ -123,6 +119,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

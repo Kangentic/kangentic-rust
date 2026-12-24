@@ -30,13 +30,6 @@ pub trait AppState {
     fn is_shutting_down(&self) -> bool;
 }
 
-/// `src/main/retrieval/prompt-tags.ts`
-pub trait PromptTags {
-    /// `defusePromptTags(text, promptTagPattern(tag_names))`: the text, in which none of these tags opens or
-    /// closes any more.
-    fn defuse(&self, text: &str, tag_names: &[&str]) -> String;
-}
-
 /// `backgroundCallSink(context)`: where runs of the app's own are written down.
 pub trait CallRecords {
     /// Writes nothing for a project that was deleted while the run went on.

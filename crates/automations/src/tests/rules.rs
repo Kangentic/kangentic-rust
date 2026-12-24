@@ -11,7 +11,7 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use super::{NoFailures, TestStamps, TestTags, cases};
+use super::{NoFailures, TestStamps, cases};
 use crate::interpolate::text_of;
 use crate::{
     build_condition_prompt, column_name_key, interpolate_automation_config, interpolate_text_match,
@@ -157,11 +157,7 @@ fn a_columns_message_is_written_to_the_same_row() {
 #[test]
 fn the_automation_agent_is_asked_the_same() {
     for case in cases("condition-prompt") {
-        case.assert_returns(&build_condition_prompt(
-            &case.argument(0),
-            case.argument(1),
-            &TestTags,
-        ));
+        case.assert_returns(&build_condition_prompt(&case.argument(0), case.argument(1)));
     }
 }
 

@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::bench::{Answer, Bench, Values, replay};
-use super::{TestTags, cases};
+use super::cases;
 use crate::app::{
     AgentRun, AnswerAgent, AnswerAgents, AnswerFolders, BackgroundAccounts, BackgroundRunAccount,
     CallRecords, Failure, InRunFolder,
@@ -314,7 +314,7 @@ pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
     let calls = BackgroundCalls::new(fake.clone(), bench.clone(), bench.clone(), bench.timers.clone());
     let agent = Rc::new(AutomationAgent::new(agents, fake.clone(), fake, calls));
     TestApp {
-        checks: ConditionChecks::new(agent.clone(), Rc::new(TestTags)),
+        checks: ConditionChecks::new(agent.clone()),
         agent,
         config: Rc::new(config),
         held,

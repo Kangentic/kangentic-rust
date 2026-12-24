@@ -7,6 +7,7 @@ use kangentic_agent_launch::board_prompts::{PromptVarsHost, prompt_template_vars
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
+use kangentic_search_index::calls::CallError;
 use kangentic_shared_types::{AutoCommandMode, Session, SessionRecord, StoredCliTarget, SwimlaneRole, Task};
 
 use crate::abort::AbortSignal;
@@ -251,16 +252,6 @@ pub struct TurnQuery {
     pub since: Option<TranscriptAnchor>,
 }
 
-/// Why a turn was not read.
-#[derive(Debug, thiserror::Error)]
-pub enum TurnTranscriptError {
-    /// `RetrievalUnavailableError`: the reader is not there now, and may be in a moment.
-    #[error("{0}")]
-    Unavailable(String),
-    #[error("{0}")]
-    Failed(String),
-}
-
 /// `retrievalClient`, for the two questions about a turn, with the project's folder on its host.
 pub trait TurnTranscripts {
     /// `transcript.finalReply`
@@ -268,14 +259,14 @@ pub trait TurnTranscripts {
         &self,
         query: TurnQuery,
         timeout_ms: f64,
-    ) -> LocalBoxFuture<'static, Result<Option<AgentReply>, TurnTranscriptError>>;
+    ) -> LocalBoxFuture<'static, Result<Option<AgentReply>, CallError>>;
 
     /// `transcript.turnUserMessages`. `None` when the agent cannot tell.
     fn user_messages(
         &self,
         query: TurnQuery,
         timeout_ms: f64,
-    ) -> LocalBoxFuture<'static, Result<Option<TurnUserMessages>, TurnTranscriptError>>;
+    ) -> LocalBoxFuture<'static, Result<Option<TurnUserMessages>, CallError>>;
 
     /// `canReadTurnUserMessages` of the agent of that session type. `None` for a type of no agent.
     fn reports_user_messages(&self, session_type: &str) -> Option<bool>;

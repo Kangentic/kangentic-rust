@@ -9,6 +9,7 @@ use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::SessionRepository;
+use kangentic_search_index::calls::CallError;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
 use kangentic_workflow_core::app::Databases;
 use kangentic_workflow_core::turn_app::EndedTaskTurn;
@@ -16,7 +17,7 @@ use kangentic_workflow_core::turn_app::EndedTaskTurn;
 use super::{TypedMessages, short};
 use crate::app::Failure;
 use crate::started::sleep;
-use crate::turn_app::{TurnQuery, TurnTranscriptError, TurnTranscripts};
+use crate::turn_app::{TurnQuery, TurnTranscripts};
 
 /// `AGENT_REPLY_TIMEOUT_MS`
 pub const AGENT_REPLY_TIMEOUT_MS: f64 = 15_000.0;
@@ -86,12 +87,7 @@ impl TurnReader {
         })
     }
 
-    async fn ask(
-        &self,
-        question: Question,
-        query: TurnQuery,
-        timeout_ms: f64,
-    ) -> Result<Asked, TurnTranscriptError> {
+    async fn ask(&self, question: Question, query: TurnQuery, timeout_ms: f64) -> Result<Asked, CallError> {
         match question {
             Question::Reply => {
                 let reply = self.transcripts.final_reply(query, timeout_ms).await?;
@@ -136,7 +132,7 @@ impl TurnReader {
             since: turn.transcript_anchor.clone(),
         };
         let answer = match self.ask(question, query.clone(), timeout_ms).await {
-            Err(TurnTranscriptError::Unavailable(_)) => {
+            Err(CallError::Unavailable(_)) => {
                 sleep(&self.timers, RETRY_DELAY_MS).await;
                 self.ask(question, query, timeout_ms).await?
             }

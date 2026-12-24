@@ -13,7 +13,6 @@ use serde::Serialize;
 use tokio::sync::oneshot;
 
 use crate::abort::{AbortController, AbortSignal};
-use crate::app::PromptTags;
 use crate::automation_agent::{
     AutomationAgent, AutomationAgentGapCause, AutomationAgentJob, ResolvedAutomationAgent,
 };
@@ -147,7 +146,6 @@ enum AskResult {
 #[derive(Clone)]
 pub struct ConditionChecks {
     agent: Rc<AutomationAgent>,
-    prompt_tags: Rc<dyn PromptTags>,
     slots: Rc<CheckSlots>,
 }
 
@@ -180,10 +178,9 @@ impl Limit {
 
 impl ConditionChecks {
     #[must_use]
-    pub fn new(agent: Rc<AutomationAgent>, prompt_tags: Rc<dyn PromptTags>) -> Self {
+    pub fn new(agent: Rc<AutomationAgent>) -> Self {
         Self {
             agent,
-            prompt_tags,
             slots: Rc::default(),
         }
     }
@@ -268,7 +265,7 @@ impl ConditionChecks {
             return Err(limit.stopped(None));
         }
 
-        let prompt = build_condition_prompt(&input, false, &*self.prompt_tags);
+        let prompt = build_condition_prompt(&input, false);
         let (reply, call_id) = match self.ask(&agent, prompt, signal, call).await {
             AskResult::Reply { reply, call_id } => (reply, call_id),
             AskResult::Stopped { call_id } => return Err(limit.stopped(call_id)),
@@ -287,7 +284,7 @@ impl ConditionChecks {
                 .iter()
                 .map(|position| input.rows[*position].clone())
                 .collect();
-            let prompt = build_condition_prompt(&input, true, &*self.prompt_tags);
+            let prompt = build_condition_prompt(&input, true);
             if let AskResult::Reply { reply, call_id } = self.ask(&agent, prompt, signal, call).await {
                 let (retried, left_out) = answers_from(&reply, &input.rows, &call_id);
                 answers.extend(retried);
