@@ -1,5 +1,13 @@
 //! The port against what the original answered.
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
+mod bench;
+#[path = "../../../agent-launch/tests/recordings/fake_disk.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod fake_disk;
+mod goose;
+mod goose_adapter;
+mod support;
 mod task_detail;
 
 use kangentic_port_fixtures::Case;

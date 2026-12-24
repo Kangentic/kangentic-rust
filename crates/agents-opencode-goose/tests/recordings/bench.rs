@@ -1,0 +1,178 @@
+//! What an adapter is made from, with a disk, databases and programs only a test has.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::cli_print::CliRuns;
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts, WslDistros, WslExec};
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
+use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput, HostExecRequest};
+use kangentic_agents_opencode_goose::spawn::AdapterServices;
+use kangentic_agents_opencode_goose::store::{AgentDatabases, StoreAccess, untimed};
+use rusqlite::Connection;
+
+use crate::fake_disk::FakeDisk;
+
+struct NoProcesses;
+
+impl Processes for NoProcesses {
+    fn spawn(&self, command: &str, _args: &[String], _options: &SpawnOptions) -> Child {
+        unreachable!("a test started {command}")
+    }
+
+    fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
+        unreachable!("a test signalled a process")
+    }
+}
+
+struct NoTags;
+
+impl WslTags for NoTags {
+    fn list_in_wsl_env(
+        &self,
+        environment: Environment,
+        _names: &[String],
+        _inherited_wsl_env: Option<&str>,
+    ) -> Environment {
+        environment
+    }
+
+    fn parse_wsl_shell_spec(&self, _shell: &str) -> Option<WslShellSpec> {
+        None
+    }
+
+    fn parse_default_distro(&self, _output: &str) -> Option<String> {
+        None
+    }
+}
+
+/// Every path opens a new database that these statements made.
+#[derive(Default)]
+pub struct SqlDatabases(pub Mutex<Vec<String>>);
+
+impl AgentDatabases for SqlDatabases {
+    fn open_read_only(&self, _path: &str) -> rusqlite::Result<Connection> {
+        let connection = Connection::open_in_memory()?;
+        for statement in &*self.0.lock().unwrap() {
+            connection.execute_batch(statement)?;
+        }
+        Ok(connection)
+    }
+
+    fn open_writable(&self, path: &str) -> rusqlite::Result<Connection> {
+        self.open_read_only(path)
+    }
+}
+
+/// What programs answer, one after another, and what was asked of them.
+#[derive(Default)]
+pub struct Programs {
+    pub answers: Mutex<VecDeque<Result<ExecOutput, ExecError>>>,
+    pub asked: Mutex<Vec<HostExecRequest>>,
+}
+
+pub struct Bench {
+    pub disk: Arc<FakeDisk>,
+    pub databases: Arc<SqlDatabases>,
+    pub programs: Arc<Programs>,
+    pub services: AdapterServices,
+}
+
+impl Bench {
+    pub fn new(platform: Platform, environment: Environment) -> Self {
+        Self::with_hook(platform, environment, "/app/kangentic-hook")
+    }
+
+    pub fn with_hook(platform: Platform, environment: Environment, hook: &str) -> Self {
+        let disk = Arc::new(FakeDisk::default());
+        let databases = Arc::new(SqlDatabases::default());
+        let programs = Arc::new(Programs::default());
+        let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
+        let asked = Arc::clone(&programs);
+        off_main.set_executor(Some(Arc::new(move |request, _budget| {
+            asked.asked.lock().unwrap().push(request);
+            let answer = asked.answers.lock().unwrap().pop_front().unwrap();
+            Box::pin(async move { answer })
+        })));
+        let run: WslExec = Arc::new(|_, _: Duration| unreachable!("a test asked a distro"));
+        let distros = Arc::new(WslDistros::new(run, Arc::new(SystemClock)));
+        let targets = CliTargets::new(
+            Arc::clone(&off_main),
+            Arc::clone(&distros),
+            Arc::new(NoTags),
+            platform,
+        );
+        let targets = Arc::new(targets);
+        let read = environment.clone();
+        let mut detection = DetectionServices::new(
+            disk.clone(),
+            Arc::clone(&off_main),
+            distros,
+            Arc::clone(&targets),
+            Arc::new(SystemClock),
+            platform,
+        );
+        detection.environment = Arc::new(move || read.clone());
+        detection.look_up = Arc::new(|_| Box::pin(async { Vec::new() }));
+        let runs = CliRuns::new(off_main, Arc::clone(&targets), disk.clone(), platform);
+        let services = AdapterServices {
+            disk: disk.clone(),
+            store: StoreAccess {
+                files: disk.clone(),
+                databases: databases.clone(),
+                time_sync_work: untimed(),
+            },
+            detection: Arc::new(detection),
+            targets,
+            runs: Arc::new(runs),
+            hook: AgentHook::new(hook, platform),
+            platform,
+            environment: Arc::new(move || environment.clone()),
+            home: "/home/dev".to_owned(),
+        };
+        Self {
+            disk,
+            databases,
+            programs,
+            services,
+        }
+    }
+}
+
+pub fn printed(stdout: &str) -> Result<ExecOutput, ExecError> {
+    Ok(ExecOutput {
+        stdout: stdout.to_owned(),
+        stderr: String::new(),
+    })
+}
+
+pub fn variables<const COUNT: usize>(entries: [(&str, &str); COUNT]) -> Environment {
+    Environment::from_iter(entries.map(|(name, value)| (name.to_owned(), value.to_owned())))
+}
+
+/// A CLI in a WSL distribution.
+pub fn distro_target(linux_cli_path: &str) -> CliTarget {
+    let facts = WslDistroFacts {
+        distro: "Ubuntu".to_owned(),
+        home_linux: "/home/dev".to_owned(),
+        home_unc: r"\\wsl.localhost\Ubuntu\home\dev".to_owned(),
+        unc_root: r"\\wsl.localhost\Ubuntu".to_owned(),
+        interactive_path: "/usr/bin".to_owned(),
+        env: indexmap::IndexMap::new(),
+        networking_mode: NetworkingMode::Nat,
+    };
+    let place = kangentic_agent_common::agent::cli_target::WslCliPlace {
+        distro: "Ubuntu".to_owned(),
+        facts,
+        linux_cli_path: None,
+    };
+    CliTarget::new(CliPlace::Wsl(place), linux_cli_path)
+}

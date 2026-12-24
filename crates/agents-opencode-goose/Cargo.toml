@@ -8,8 +8,26 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/adapters/goose/detector.ts",
+    "src/main/agent/adapters/goose/export-reader.ts",
+    "src/main/agent/adapters/goose/goose-adapter.ts",
+    "src/main/agent/adapters/goose/hook-manager.ts",
+    "src/main/agent/adapters/goose/index.ts",
+    "src/main/agent/adapters/goose/mcp-relay.ts",
+    "src/main/agent/adapters/goose/program-status-parser.ts",
+    "src/main/agent/adapters/goose/session-store.ts",
+    "src/main/agent/adapters/goose/transcript-cleanup.ts",
+    "src/main/agent/adapters/goose/transcript-parser.ts",
     "src/main/task-detail/detail-owner-registry.ts",
     "src/main/task-detail/left-open-task-windows.ts",
+]
+open = [
+    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+    { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
+    { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
+    { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
+    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
 ]
 
 [lints]
