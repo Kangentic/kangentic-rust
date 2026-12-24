@@ -4833,6 +4833,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-tool-commands"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-automations",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-port-fixtures",
+ "kangentic-search-index",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-workflow-core",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-tool-server"
 version = "0.74.0"
 dependencies = [
