@@ -7,6 +7,7 @@
 )]
 
 mod fakes;
+mod lag;
 mod memory;
 mod preview;
 mod terminal;

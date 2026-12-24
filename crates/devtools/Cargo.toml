@@ -11,15 +11,22 @@ sources = [
     "src/devtools/main/cdp.ts",
     "src/devtools/main/composed-width-sampler.ts",
     "src/devtools/main/composed-width.ts",
+    "src/devtools/main/diagnostics-budget.ts",
     "src/devtools/main/instances.ts",
+    "src/devtools/main/lag-journal-host.ts",
+    "src/devtools/main/lag-journal-reader.ts",
+    "src/devtools/main/lag-journal.ts",
     "src/devtools/main/lockfile.ts",
     "src/devtools/main/preview-task-title.ts",
     "src/devtools/main/screenshot.ts",
     "src/devtools/main/simulate-low-memory.ts",
     "src/devtools/main/spawn-tracer.ts",
+    "src/devtools/main/stall-profiler.ts",
     "src/devtools/main/terminal-trace-persist.ts",
 ]
 open = [
+    { name = "RendererLongFrame", from = "src/devtools/renderer/lag-recorder.ts" },
+    { name = "takeRendererLagRecords", from = "src/devtools/renderer/lag-recorder.ts" },
     { name = "PreviewInstanceRecord", from = "src/devtools/shared/types.ts" },
     { name = "PreviewLockfile", from = "src/devtools/shared/types.ts" },
     { name = "PreviewLockfileStatus", from = "src/devtools/shared/types.ts" },
@@ -27,6 +34,8 @@ open = [
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "TerminalTraceEvent", from = "src/main/pty/terminal-trace.ts" },
     { name = "TerminalTraceListener", from = "src/main/pty/terminal-trace.ts" },
+    { name = "StartupMark", from = "src/main/startup-timer.ts" },
+    { name = "setStartupTimelineSink", from = "src/main/startup-timer.ts" },
     { name = "findTaskByWorktreePath", from = "src/main/worktree-task-lookup.ts" },
 ]
 
@@ -43,9 +52,11 @@ kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 

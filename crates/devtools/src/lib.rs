@@ -3,6 +3,7 @@
 //! Development builds only. The app takes this crate as an optional dependency that a packaged build leaves
 //! out, and nothing here is behind a setting.
 //!
+//! - [`lag`] writes down what held the app up.
 //! - [`preview`] finds the previews that run, by the file each one writes.
 //! - [`terminal`] reads how wide an agent draws, and keeps the trace of the terminals on disk.
 //! - [`spawn_tracer`] times every start of a program.
@@ -12,15 +13,33 @@
 //! registers a message that calls one function, and here the message `SimulateLowMemory` is a type the app
 //! answers.
 
+pub mod lag;
 pub mod preview;
 pub mod spawn_tracer;
 pub mod terminal;
 #[cfg(test)]
 mod testing;
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use jiff::Timestamp;
+use kangentic_browser_driver::PageDriver;
+use kangentic_shared_domain::js;
+
+/// The page of the main window, while there is one.
+pub type MainPage = Arc<dyn Fn() -> Option<PageDriver> + Send + Sync>;
 
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `new Date(ms).toISOString()`
+pub(crate) fn iso_string(now_ms: i64) -> String {
+    js::to_iso_string(Timestamp::from_millisecond(now_ms).unwrap_or_default())
+}
+
+/// The time as part of a file name.
+pub(crate) fn file_time(now_ms: i64) -> String {
+    iso_string(now_ms).replace([':', '.'], "-")
 }

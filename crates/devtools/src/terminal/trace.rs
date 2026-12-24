@@ -5,12 +5,13 @@
 
 use std::sync::Arc;
 
-use jiff::Timestamp;
 use kangentic_agent_common::Platform;
 use kangentic_diagnostics::append_queue::AppendQueue;
 use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+
+use crate::iso_string;
 
 pub const TERMINAL_TRACE_FILE_NAME: &str = "terminal-trace.jsonl";
 pub const TERMINAL_TRACE_MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -67,7 +68,7 @@ pub fn format_terminal_trace_line(entry: &TerminalTraceEvent) -> String {
         detail: Option<&'entry Map<String, Value>>,
     }
     let line = Line {
-        ts: js::to_iso_string(Timestamp::from_millisecond(entry.ts).unwrap_or_default()),
+        ts: iso_string(entry.ts),
         process: entry.process,
         session_id: &entry.session_id,
         event: &entry.event,

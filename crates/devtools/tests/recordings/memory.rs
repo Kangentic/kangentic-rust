@@ -64,6 +64,11 @@ impl MemoryFiles {
         disk
     }
 
+    /// Refuses to change this file from now on, as when somebody has it open.
+    pub fn hold(&self, path: &str) {
+        self.0.lock().unwrap().held.insert(key(path));
+    }
+
     /// Every file, path to text, for `Case::assert_files`.
     pub fn left(&self) -> BTreeMap<String, String> {
         let entries = self.0.lock().unwrap();

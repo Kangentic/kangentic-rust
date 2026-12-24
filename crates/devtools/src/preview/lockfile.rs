@@ -6,7 +6,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use jiff::Timestamp;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::Processes;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
@@ -16,6 +15,8 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::iso_string;
 
 const LOCKFILE_NAME: &str = "preview.lock";
 
@@ -63,14 +64,13 @@ impl Lockfiles {
             return;
         }
         self.reset_shots(options.project_root);
-        let started_at = Timestamp::from_millisecond(self.clock.now_ms()).unwrap_or_default();
         let record = PreviewLockfile {
             pid: Number::new(options.pid.into()),
             port: Number::new(options.port.into()),
             worktree_path: options.worktree_path.to_owned(),
             project_root: options.project_root.to_owned(),
             project_id: options.project_id.to_owned(),
-            started_at: js::to_iso_string(started_at),
+            started_at: iso_string(self.clock.now_ms()),
             kangentic_version: options.kangentic_version.to_owned(),
         };
         let text = js::stringify_pretty(&serde_json::to_value(record).unwrap_or_default());
