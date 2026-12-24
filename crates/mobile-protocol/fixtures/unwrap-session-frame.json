@@ -1,0 +1,12 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[[0,1,2]],"output":{"kind":0,"payload":{"$js":"bytes","value":[1,2]}}},
+    {"input":[[1,1,2]],"output":{"kind":1,"payload":{"$js":"bytes","value":[1,2]}}},
+    {"input":[[0]],"output":{"kind":0,"payload":{"$js":"bytes","value":[]}}},
+    {"input":[[1]],"output":{"kind":1,"payload":{"$js":"bytes","value":[]}}},
+    {"input":[[]],"threw":"Session frame is too short to contain a kind byte"},
+    {"input":[[2,1]],"threw":"Unknown session frame kind: 2"},
+    {"input":[[255]],"threw":"Unknown session frame kind: 255"}
+  ]
+}

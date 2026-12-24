@@ -1,0 +1,9 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[0,[1,2,3]],"output":{"$js":"bytes","value":[0,1,2,3]}},
+    {"input":[1,[1,2,3]],"output":{"$js":"bytes","value":[1,1,2,3]}},
+    {"input":[0,[]],"output":{"$js":"bytes","value":[0]}},
+    {"input":[1,[]],"output":{"$js":"bytes","value":[1]}}
+  ]
+}

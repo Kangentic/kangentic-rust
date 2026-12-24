@@ -1,0 +1,29 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[""],"output":{"$js":"bytes","value":[]}},
+    {"input":["AA"],"output":{"$js":"bytes","value":[0]}},
+    {"input":["_w"],"output":{"$js":"bytes","value":[255]}},
+    {"input":["AAE"],"output":{"$js":"bytes","value":[0,1]}},
+    {"input":["-_-_"],"output":{"$js":"bytes","value":[251,255,191]}},
+    {"input":["AQIDBA"],"output":{"$js":"bytes","value":[1,2,3,4]}},
+    {"input":["AB"],"output":{"$js":"bytes","value":[0]}},
+    {"input":["_x"],"output":{"$js":"bytes","value":[255]}},
+    {"input":["AAF"],"output":{"$js":"bytes","value":[0,1]}},
+    {"input":["__9"],"output":{"$js":"bytes","value":[255,255]}},
+    {"input":["A"],"threw":"Invalid base64url length"},
+    {"input":["AAAAA"],"threw":"Invalid base64url length"},
+    {"input":["=AAAA"],"threw":"Invalid base64url length"},
+    {"input":["é"],"threw":"Invalid base64url length"},
+    {"input":["AAA😀"],"threw":"Invalid base64url length"},
+    {"input":["AA=="],"threw":"Invalid base64url character: \"=\""},
+    {"input":["AA+/"],"threw":"Invalid base64url character: \"+\""},
+    {"input":["A A"],"threw":"Invalid base64url character: \" \""},
+    {"input":["AA\n"],"threw":"Invalid base64url character: \"\n\""},
+    {"input":["éA"],"threw":"Invalid base64url character: \"é\""},
+    {"input":["A😀"],"threw":"Invalid base64url character: \"😀\""},
+    {"input":["😀"],"threw":"Invalid base64url character: \"😀\""},
+    {"input":["ab\"d"],"threw":"Invalid base64url character: \"\"\""},
+    {"input":["\u0000A"],"threw":"Invalid base64url character: \"\u0000\""}
+  ]
+}

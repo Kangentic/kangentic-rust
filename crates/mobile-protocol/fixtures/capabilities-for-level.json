@@ -1,0 +1,7 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":["full"],"output":["read-stream","read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment"]},
+    {"input":["view"],"output":["read-stream","read-board","read-diff","board-tool-read","register-push"]}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[[]],"output":[]},
+    {"input":[["read-stream","read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment"]],"output":["read-stream","read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment"]},
+    {"input":[["upload-attachment","command-terminal","pause-session","start-session","register-push","board-tool-write","board-tool-read","interactive-terminal","answer-permission-prompt","move-task","send-user-message","read-diff","read-board","read-stream"]],"output":["upload-attachment","command-terminal","pause-session","start-session","register-push","board-tool-write","board-tool-read","interactive-terminal","answer-permission-prompt","move-task","send-user-message","read-diff","read-board","read-stream"]},
+    {"input":[["move-task","read-board","move-task"]],"output":["move-task","read-board"]},
+    {"input":[["run-shell","read-board","","READ-BOARD"," read-board","toString"]],"output":["read-board"]}
+  ]
+}

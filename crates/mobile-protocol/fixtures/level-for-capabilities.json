@@ -1,0 +1,16 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[["read-stream","read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment"]],"output":"full"},
+    {"input":[["upload-attachment","command-terminal","pause-session","start-session","register-push","board-tool-write","board-tool-read","interactive-terminal","answer-permission-prompt","move-task","send-user-message","read-diff","read-board","read-stream"]],"output":"full"},
+    {"input":[["read-stream","read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment","read-board"]],"output":"full"},
+    {"input":[["read-stream","read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment","a-newer-verb"]],"output":"custom"},
+    {"input":[["read-board","read-diff","send-user-message","move-task","answer-permission-prompt","interactive-terminal","board-tool-read","board-tool-write","register-push","start-session","pause-session","command-terminal","upload-attachment"]],"output":"custom"},
+    {"input":[["read-stream","read-board","read-diff","board-tool-read","register-push"]],"output":"view"},
+    {"input":[["register-push","board-tool-read","read-diff","read-board","read-stream"]],"output":"view"},
+    {"input":[["read-stream","read-board","read-diff","board-tool-read","register-push","move-task"]],"output":"custom"},
+    {"input":[["read-board","read-diff","board-tool-read","register-push"]],"output":"custom"},
+    {"input":[[]],"output":"custom"},
+    {"input":[["nonsense"]],"output":"custom"}
+  ]
+}

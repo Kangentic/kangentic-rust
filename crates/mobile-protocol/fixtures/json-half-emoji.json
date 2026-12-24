@@ -1,0 +1,11 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":["[\"\\ud83d\"]"],"output":[{"$js":"utf16","value":[55357]}]},
+    {"input":["[\"\\ude00\"]"],"output":[{"$js":"utf16","value":[56832]}]},
+    {"input":["[\"\\ud83d\\ud83d\\ude00\"]"],"output":[{"$js":"utf16","value":[55357,55357,56832]}]},
+    {"input":["[\"\\ud83dx\"]"],"output":[{"$js":"utf16","value":[55357,120]}]},
+    {"input":["[\"\\ud83d\\n\"]"],"output":[{"$js":"utf16","value":[55357,10]}]},
+    {"input":["[\"\\ude00\\ud83d\"]"],"output":[{"$js":"utf16","value":[56832,55357]}]}
+  ]
+}

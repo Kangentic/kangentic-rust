@@ -1,0 +1,15 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":[[]],"output":""},
+    {"input":[[239,187,191,97]],"output":"a"},
+    {"input":[[239,187,191,239,187,191]],"output":"﻿"},
+    {"input":[[239,187]],"output":"�"},
+    {"input":[[97,255,98]],"output":"a�b"},
+    {"input":[[240,159,152]],"output":"�"},
+    {"input":[[240,159,152,128]],"output":"😀"},
+    {"input":[[237,160,128]],"output":"���"},
+    {"input":[[192,128]],"output":"��"},
+    {"input":[[226,130,65]],"output":"�A"}
+  ]
+}

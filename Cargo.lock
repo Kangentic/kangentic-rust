@@ -620,6 +620,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-mobile-protocol"
+version = "0.74.0"
+dependencies = [
+ "base64",
+ "indexmap",
+ "kangentic-port-fixtures",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "kangentic-port-fixtures"
 version = "0.74.0"
 dependencies = [

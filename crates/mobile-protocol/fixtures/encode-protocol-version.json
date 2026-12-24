@@ -1,0 +1,9 @@
+{
+  "sources": ["packages/protocol/src/capabilities/board-tools.ts","packages/protocol/src/capabilities/levels.ts","packages/protocol/src/capabilities/verbs.ts","packages/protocol/src/pairing/relay-address.ts","packages/protocol/src/roster/fingerprint.ts","packages/protocol/src/version.ts","packages/protocol/src/wire/base64url.ts","packages/protocol/src/wire/session-frame.ts"],
+  "cases": [
+    {"input":["3"],"output":{"$js":"bytes","value":[107,97,110,103,101,110,116,105,99,45,98,114,105,100,103,101,45,118,51]}},
+    {"input":["2"],"output":{"$js":"bytes","value":[107,97,110,103,101,110,116,105,99,45,98,114,105,100,103,101,45,118,50]}},
+    {"input":[""],"output":{"$js":"bytes","value":[107,97,110,103,101,110,116,105,99,45,98,114,105,100,103,101,45,118]}},
+    {"input":["é😀"],"output":{"$js":"bytes","value":[107,97,110,103,101,110,116,105,99,45,98,114,105,100,103,101,45,118,195,169,240,159,152,128]}}
+  ]
+}
