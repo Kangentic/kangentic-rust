@@ -514,6 +514,8 @@ const STARTS: Array<[World, Call[]]> = [
   [given([card(), "CREATE TRIGGER keep BEFORE INSERT ON automation_runs BEGIN SELECT RAISE(ABORT, 'The runs are kept'); END", says('sent', 'Look')]), [spawn(), look]],
   ...['detect', 'spawn'].map((step): [World, Call[]] => [given([card(), says('sent', 'Look')], { [step]: after(20) }), [hold(), spawn({ signal: true }), ['abort'], ['tick', 20], look]]),
   [given([card()]), [['abort'], spawn({ signal: true })]],
+  // The board names its own base branch.
+  [given([card(), lane("first_message = 'From {{baseBranch}}'"), says('sent', 'Look at {{baseBranch}}')], { 'board-branch': 'develop' }), [spawn(), look]],
 ];
 
 /** Messages that waited for the agent. */
@@ -559,6 +561,10 @@ const TYPED: Array<[World, Call[]]> = [
   [given(long(), { ...boxed, spawns: 'queued' }), [hold(), spawn(), ['gone', made(9)], look]],
   [given(long(), { ...boxed, spawns: 'queued', input: { $each: [false, true] } }), [spawn(), ['changed', made(8), 'running'], look]],
   [given(long(), { ...boxed, spawns: 'queued', input: after(20) }), [spawn(), ['changed', made(8), 'running'], ['changed', made(8), 'suspended'], ['tick', 20], look]],
+  // A held message is part of what is typed.
+  [given([card({ auto_command: 'Look' }), ...long().slice(1)], { ...boxed, paste: throws('It is busy') }), [hold(), spawn(), look]],
+  [given([...long(), says('sent', 'Look')], { ...boxed, input: { $each: [false, after(50), true] } }), [hold(), spawn(), look, ['tick', 50], look]],
+  [given([...long(), says('sent', 'Look')], { ...boxed, input: { $each: [false, after(50), true] }, paste: throws('It is busy') }), [hold(), spawn(), ['tick', 50], look]],
 ];
 
 /** What the column's own conversation did while the task's was away. */
@@ -611,6 +617,11 @@ const HANDOFFS: Array<[World, Call[]]> = [
   [given([...worked(), says('sent', 'Look')], { spawn: throws('No terminal') }), [hold(), spawn(), look]],
   [given([...worked(), "CREATE TRIGGER keep BEFORE INSERT ON handoffs BEGIN SELECT RAISE(ABORT, 'The handoffs are kept'); END"]), [spawn(), look]],
   [given([...worked(), "CREATE TRIGGER keep BEFORE UPDATE ON handoffs BEGIN SELECT RAISE(ABORT, 'The handoffs are kept'); END"]), [spawn(), look]],
+  // What the agent is told of the work so far is typed, with the column's message or before it.
+  [given([...worked(), says('sent', 'Look', {}, 'deferred')], { agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [hold(), spawn(), ['outcome', 0, 'confirmed'], look]],
+  [given(worked(), { agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [spawn(), look]],
+  [given([...worked(), lane('first_message_enabled = 0')], { agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [spawn(), look]],
+  [given([...worked(), lane('first_message_enabled = 0'), says('sent', '/review')], { turn: 'exited', agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [spawn(), look]],
   ...['history', 'detect', 'spawn'].map((step): [World, Call[]] => [given([...worked(), says('sent', 'Look')], { [step]: after(20) }), [hold(), spawn({ signal: true }), ['abort'], ['tick', 20], look]]),
 ];
 
@@ -657,10 +668,11 @@ const AUTOS: Array<[World, Call[]]> = [
   // It fails.
   [given([card()], { ensure: throws('git is broken') }), [start({ startPath: 'workflow' }), look]],
   [given([card()], { ensure: after(20, tree) }), [start(), ['abort-resume'], ['tick', 20], look]],
-  [given([card({ base_branch: 'release', use_worktree: 0 })], { ensure: { skipped: true, reason: 'disabled' }, git: throws('git is broken') }), [start(), look]],
+  [given([card({ base_branch: 'release', use_worktree: 0 })], { ensure: { skipped: true, reason: 'disabled' }, switch: throws('git is broken') }), [start(), look]],
   [given([card()], { ensure: tree, detect: throws('It is broken') }), [start(), look]],
   [given([card({ agent_override: 'codex' })], { ensure: tree, detect: throws('It is broken') }), [start({ startPath: 'workflow' })]],
   [given([card()], { ensure: tree, spawn: throws('No terminal') }), [start(), look]],
+  ...[{}, { agent_override: 'codex' }].map((values): [World, Call[]] => [given([card(values)], { ensure: after(20, tree) }), [start(), sql('ALTER TABLE swimlanes RENAME TO lanes'), ['tick', 20]]]),
 ];
 
 const linux = (list: Array<[World, Call[]]>) => ({ ...scenarios(app, list), platform: 'linux' as const, files: { '/p/.git/HEAD': '' } });
