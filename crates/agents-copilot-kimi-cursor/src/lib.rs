@@ -1,6 +1,7 @@
 //! The adapters for Copilot, Kimi Code and Cursor.
 //!
-//! Each module is one file of the original, under the folder of its agent. An adapter has the members of the
+//! A module in the folder of an agent is one file of the original. Those beside the folders hold what the three
+//! agents share. An adapter has the members of the
 //! original's `AgentAdapter` as constants and methods of its own. The task that owns that interface joins them.
 //!
 //! What the original keeps in a variable of a file, such as a config it has read, is a field of the adapter. The

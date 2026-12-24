@@ -6,6 +6,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
+use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::ReadEnvironment;
 use kangentic_agent_common::clock::{Clock, SystemClock};
@@ -15,12 +16,11 @@ use kangentic_agent_launch::disk::Disk;
 
 /// The times of files that [`Disk`] neither tells nor sets.
 pub trait FileTimes: Send + Sync {
-    /// `stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs`, in whole milliseconds. Some Linux file systems
-    /// keep no time of creation.
+    /// `stat.birthtimeMs` in whole milliseconds. `None` where the file system keeps no time of creation.
     ///
     /// # Errors
     /// When there is nothing at the path, or it cannot be read.
-    fn created_ms(&self, path: &str) -> io::Result<i64>;
+    fn created_ms(&self, path: &str) -> io::Result<Option<i64>>;
 
     /// `fs.utimesSync(path, now, now)`
     ///
@@ -30,17 +30,10 @@ pub trait FileTimes: Send + Sync {
 }
 
 impl FileTimes for SystemFiles {
-    fn created_ms(&self, path: &str) -> io::Result<i64> {
-        let metadata = std::fs::metadata(path)?;
-        let after_1970 = |time: std::time::SystemTime| {
-            let since = time.duration_since(UNIX_EPOCH).ok()?;
-            i64::try_from(since.as_millis()).ok()
-        };
-        let created = metadata.created().ok().and_then(after_1970);
-        match created.filter(|created| *created > 0) {
-            Some(created) => Ok(created),
-            None => Ok(after_1970(metadata.modified()?).unwrap_or(0)),
-        }
+    fn created_ms(&self, path: &str) -> io::Result<Option<i64>> {
+        let created = std::fs::metadata(path)?.created().ok();
+        let since_1970 = created.and_then(|created| created.duration_since(UNIX_EPOCH).ok());
+        Ok(since_1970.and_then(|since| i64::try_from(since.as_millis()).ok()))
     }
 
     fn set_changed_ms(&self, path: &str, now_ms: i64) -> io::Result<()> {
@@ -69,6 +62,8 @@ pub struct Machine {
     pub environment: ReadEnvironment,
     /// `os.homedir()`
     pub home: String,
+    /// Where a time without a zone is read.
+    pub time_zone: TimeZone,
 }
 
 impl Machine {
@@ -82,6 +77,7 @@ impl Machine {
             platform: Platform::current(),
             environment: Arc::new(process_environment),
             home: home.into(),
+            time_zone: TimeZone::system(),
         }
     }
 

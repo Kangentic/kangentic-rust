@@ -1,6 +1,6 @@
 //! Kimi Code, as the app sees any agent.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
@@ -39,7 +39,7 @@ use crate::text::{filled, lines};
 use crate::{
     ActivityDetection, AgentServices, AnswerError, Machine, ParsedSubagentUsage, ParsedTranscript,
     ParsedTranscriptWindow, RemoteTranscriptIndex, SessionIdSearch, SpawnCommandOptions,
-    SubagentTranscriptSignature, TranscriptSource, blocking,
+    SubagentTranscriptSignature, TranscriptSource, blocking, lock,
 };
 
 /// A folder with nothing in it. Kimi Code looks here for the data of the older Kimi CLI, and offers no move of it.
@@ -52,6 +52,9 @@ pub struct KimiAdapter {
     pub(super) home: Arc<KimiHome>,
     detector: AgentDetector,
     mcp_holds: SharedFolderHolds,
+    /// Held while the project's file and its holds change together, which the original does in one turn. Without it,
+    /// a session that ends could take out what one that starts has just written.
+    project_file: Mutex<()>,
 }
 
 impl KimiAdapter {
@@ -97,6 +100,7 @@ impl KimiAdapter {
             home: Arc::new(KimiHome::new(services.machine.clone())),
             detector: AgentDetector::new(config, Arc::clone(&services.detection)),
             mcp_holds: SharedFolderHolds::new(services.machine.platform),
+            project_file: Mutex::default(),
             services,
         }
     }
@@ -180,6 +184,7 @@ impl KimiAdapter {
     /// # Errors
     /// When that file cannot be written.
     pub fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, KimiMcpError> {
+        let _changing = lock(&self.project_file);
         let command = build_kimi_command(&self.services, options)?;
         if options.mcp_connection().is_some() {
             let session = options.pty_session_id.as_deref();
@@ -245,6 +250,7 @@ impl KimiAdapter {
 
     /// Takes the app's server out of the folder once no session of it is left.
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
+        let _changing = lock(&self.project_file);
         if let Some(folder) = self.mcp_holds.release(session_id, directory) {
             remove_kimi_project_mcp_config(&*self.machine().disk, self.platform(), &folder);
         }

@@ -179,7 +179,8 @@ pub fn cursor_timestamp_before(disk: &dyn Disk, path: &str, before_byte: u64) ->
         _ => stored.split_once('\n')?.1,
     };
     whole.rsplit('\n').find_map(|line| {
-        let record = parse_record(line).filter(|_| line.contains("\"user\""))?;
+        let line = Some(line).filter(|line| line.contains("\"user\""))?;
+        let record = parse_record(line)?;
         let message = object(&record, "message").filter(|_| text(&record, "role") == Some("user"))?;
         let stored = text_of(message.get("content")?);
         cursor_displayed_user_text(&stored)?;

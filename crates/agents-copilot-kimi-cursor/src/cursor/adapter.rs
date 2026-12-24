@@ -86,6 +86,9 @@ pub struct CursorAdapter {
     discovery_warmup: DiscoveryWarmup,
     hook_holds: SharedFolderHolds,
     mcp_holds: SharedFolderHolds,
+    /// Held while the project's files and their holds change together, which the original does in one turn. Without
+    /// it, a session that ends could take out what one that starts has just written.
+    project_files: Mutex<()>,
     /// By the id of the terminal's session.
     session_launches: SessionLaunches,
 }
@@ -131,6 +134,7 @@ impl CursorAdapter {
             discovery_warmup: DiscoveryWarmup::new(),
             hook_holds: SharedFolderHolds::new(platform),
             mcp_holds: SharedFolderHolds::new(platform),
+            project_files: Mutex::default(),
             session_launches: SessionLaunches::default(),
             services,
         }
@@ -229,6 +233,7 @@ impl CursorAdapter {
         let platform = self.machine().platform;
         let session = filled(options.pty_session_id.as_deref());
         let model = filled(options.model.as_deref()).map(|model| self.models.resolve(model));
+        let changing = lock(&self.project_files);
         if self.add_hooks(options) {
             self.hook_holds.retain(session, &options.cwd);
         }
@@ -236,6 +241,7 @@ impl CursorAdapter {
         if has_mcp {
             self.mcp_holds.retain(session, &options.cwd);
         }
+        drop(changing);
         let command = build_cursor_command(options, platform, &model.unwrap_or_default(), has_mcp);
         if let Some(session) = session {
             let resumes = options.resume && filled(options.session_id.as_deref()).is_some();
@@ -370,12 +376,14 @@ impl CursorAdapter {
     pub fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
         let session = filled(session_id);
         let (disk, platform) = (&*self.machine().disk, self.machine().platform);
+        let changing = lock(&self.project_files);
         if let Some(folder) = self.hook_holds.release(session, directory) {
             remove_cursor_project_hooks(disk, platform, &self.services.hook, &folder);
         }
         if let Some(folder) = self.mcp_holds.release(session, directory) {
             remove_cursor_project_mcp_config(disk, platform, &folder);
         }
+        drop(changing);
         if let Some(session) = session {
             lock(&self.session_launches).remove(session);
         }

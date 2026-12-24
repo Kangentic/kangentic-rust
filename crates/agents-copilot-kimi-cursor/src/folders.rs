@@ -19,21 +19,26 @@ pub(crate) fn folder_names(disk: &dyn Disk, platform: Platform, folder: &str) ->
     names
 }
 
-/// `fs.cpSync(from, to, { recursive: true })`, for a `to` that is not there. A link becomes a copy of what it leads
-/// to, where the original makes a link.
+/// `fs.cpSync(from, to, { recursive: true })` of a folder, for a `to` that is not there. The original makes a link
+/// where there is one. Here a link to a file becomes a copy of that file, and any other link is left out, because a
+/// link to a folder may lead back to where it is.
 pub(crate) fn copy_tree(disk: &dyn Disk, platform: Platform, from: &str, to: &str) -> io::Result<()> {
-    match disk.stat(from)?.kind {
-        EntryKind::File => disk.copy(from, to),
-        EntryKind::Directory => {
-            disk.create_directories(to)?;
-            for (name, _) in disk.entries_in(from)? {
-                let [from, to] = [from, to].map(|folder| platform.join(&[folder, &name]));
-                copy_tree(disk, platform, &from, &to)?;
+    disk.create_directories(to)?;
+    for (name, kind) in disk.entries_in(from)? {
+        let [from, to] = [from, to].map(|folder| platform.join(&[folder, &name]));
+        match kind {
+            EntryKind::File => disk.copy(&from, &to)?,
+            EntryKind::Directory => copy_tree(disk, platform, &from, &to)?,
+            EntryKind::Link => {
+                let leads_to = disk.stat(&from).map(|stat| stat.kind);
+                if leads_to.is_ok_and(|kind| kind == EntryKind::File) {
+                    disk.copy(&from, &to)?;
+                }
             }
-            Ok(())
+            EntryKind::Other => return Err(ErrorKind::Unsupported.into()),
         }
-        EntryKind::Link | EntryKind::Other => Err(ErrorKind::Unsupported.into()),
     }
+    Ok(())
 }
 
 /// `EPERM`, `EACCES` or `EBUSY`, which Windows answers while another program has the file open.

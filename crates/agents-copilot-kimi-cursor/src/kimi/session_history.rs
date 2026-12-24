@@ -12,6 +12,7 @@ use kangentic_shared_types::{SessionIdStoreEvidence, StoredCliTarget};
 
 use super::home::KimiHome;
 use super::wire::{WireParseOptions, parse_wire_jsonl};
+use crate::machine::modified_ms;
 use crate::{SessionIdSearch, SessionReading, blocking};
 
 /// How far the clock of a folder may be behind the one of the launch.
@@ -114,10 +115,12 @@ impl KimiHome {
         let mut attempts = 0;
         while search.max_attempts.is_none_or(|most| attempts < most) {
             attempts += 1;
-            let claimed = search.claimed_session_ids.as_ref().map(|claimed| claimed());
+            let claimed = search.claimed_session_ids.clone();
             let (home, work_dirs, place) = (Arc::clone(self), Arc::clone(&work_dirs), place.clone());
             let newest = move || {
-                home.newest_session_since(&work_dirs, floor_ms, place.as_ref(), &claimed.unwrap_or_default())
+                // Asked for just before the look, so that little time is left for another capture to take one.
+                let claimed = claimed.map(|claimed| claimed()).unwrap_or_default();
+                home.newest_session_since(&work_dirs, floor_ms, place.as_ref(), &claimed)
             };
             let found = blocking(newest).await;
             if found.is_some() {
@@ -191,8 +194,17 @@ impl KimiHome {
             .rev()
             .filter(|session| !claimed.contains(&session.session_id));
         candidates.find_map(|session| {
-            let created_ms = self.machine.file_times.created_ms(&session.session_dir).ok()?;
-            Some((created_ms >= floor_ms).then_some(session.session_id))
+            let created_ms = self.created_ms(&session.session_dir)?;
+            Some((created_ms >= floor_ms as f64).then_some(session.session_id))
         })?
+    }
+
+    /// `stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs`. Some Linux file systems keep no time of creation.
+    fn created_ms(&self, folder: &str) -> Option<f64> {
+        let created_ms = self.machine.file_times.created_ms(folder).ok()?;
+        match created_ms.filter(|created_ms| *created_ms > 0) {
+            Some(created_ms) => Some(created_ms as f64),
+            None => Some(modified_ms(&self.machine.disk.stat(folder).ok()?)),
+        }
     }
 }

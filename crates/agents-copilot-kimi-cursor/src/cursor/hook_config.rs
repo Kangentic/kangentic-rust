@@ -32,13 +32,13 @@ use super::project_file::{self, ProjectFile, path_of};
 use crate::json::{Record, text};
 
 /// Tells a session's hooks where its events go.
-pub const CURSOR_HOOK_EVENTS_ENV: &str = "KANGENTIC_EVENTS_PATH_INTERACTIVE";
+pub(super) const CURSOR_HOOK_EVENTS_ENV: &str = "KANGENTIC_EVENTS_PATH_INTERACTIVE";
 /// What the variable holds in a distro or on a host, where the script knows the place itself.
-pub const CURSOR_WSL_HOOK_FLAG: &str = "1";
+pub(super) const CURSOR_WSL_HOOK_FLAG: &str = "1";
 /// The script of these hooks there, in the project's `.kangentic`.
-pub const CURSOR_WSL_HOOK_COPY_NAME: &str = "cursor-wsl-hook.sh";
+const CURSOR_WSL_HOOK_COPY_NAME: &str = "cursor-wsl-hook.sh";
 /// The shells Cursor runs a hook in.
-pub const CURSOR_HOOK_SHELL: HookShell = HookShell::ShOrPowerShell;
+const CURSOR_HOOK_SHELL: HookShell = HookShell::ShOrPowerShell;
 
 const HOOK_TIMEOUT_SECONDS: u32 = 10;
 const FILE: &str = "hooks.json";
@@ -46,7 +46,7 @@ const HOOKS: &str = "hooks";
 
 /// Why the hooks' commands could not be made.
 #[derive(Debug, thiserror::Error)]
-pub enum CursorHookError {
+enum CursorHookError {
     #[error(transparent)]
     Disk(#[from] io::Error),
     #[error(transparent)]
@@ -59,7 +59,7 @@ pub enum CursorHookError {
 
 /// What runs the hooks.
 #[derive(Clone, Copy)]
-pub enum CursorHookRunner<'a> {
+enum CursorHookRunner<'a> {
     /// The app's hook program, on this computer.
     Program(&'a AgentHook),
     /// The script, in a distro or on a host.
@@ -108,7 +108,7 @@ impl CursorHookRunner<'_> {
 ///
 /// # Errors
 /// When the hooks' shell cannot carry the program's path.
-pub fn build_cursor_hook_commands(
+fn build_cursor_hook_commands(
     runner: CursorHookRunner<'_>,
 ) -> Result<IndexMap<&'static str, String>, CursorHookError> {
     let tool = vec![
@@ -182,10 +182,11 @@ fn commands_for(
     else {
         return build_cursor_hook_commands(CursorHookRunner::Program(hook));
     };
+    let transport = prepare_wsl_hook_transport(disk, session_directory, platform)?;
     let paths = WslHookPaths {
         // The file outlives the session, and so does the project's own copy of the script.
         script: copy_wsl_hook_script_into(disk, directory, CURSOR_WSL_HOOK_COPY_NAME, platform)?,
-        ..prepare_wsl_hook_transport(disk, session_directory, platform)?
+        ..transport
     };
     build_cursor_hook_commands(CursorHookRunner::Script {
         paths: &paths,

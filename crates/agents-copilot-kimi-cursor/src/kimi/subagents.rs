@@ -34,7 +34,11 @@ fn agents_directory(session_directory: &str, platform: Platform) -> String {
 /// The files of the subagents. None for a session that has none.
 fn subagent_wire_files(machine: &Machine, session_directory: &str) -> Vec<SubagentFile> {
     let agents = agents_directory(session_directory, machine.platform);
-    let folders = machine.disk.names_in(&agents).unwrap_or_default();
+    let mut folders = machine.disk.names_in(&agents).unwrap_or_default();
+    // Node lists a folder in this order, except on Windows, where the disk has the order.
+    if !machine.platform.is_windows() {
+        folders.sort_unstable();
+    }
     let folders = folders.into_iter().filter(|folder| folder != MAIN_AGENT_FOLDER);
     let files = folders.filter_map(|subagent_id| {
         let path = machine.platform.join(&[&agents, &subagent_id, "wire.jsonl"]);

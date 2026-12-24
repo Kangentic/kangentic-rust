@@ -19,9 +19,7 @@ pub use capability_discovery::{
     CursorModelCatalog, CursorModels, parse_cursor_models_output, resolve_cursor_model_id,
 };
 pub use hook_config::{
-    CURSOR_HOOK_EVENTS_ENV, CURSOR_HOOK_SHELL, CURSOR_WSL_HOOK_COPY_NAME, CURSOR_WSL_HOOK_FLAG,
-    CursorHookError, CursorHookRunner, CursorWslHooks, build_cursor_hook_commands,
-    cursor_session_id_from_hook, parse_cursor_hook_event, remove_cursor_project_hooks,
+    CursorWslHooks, cursor_session_id_from_hook, parse_cursor_hook_event, remove_cursor_project_hooks,
     write_cursor_project_hooks,
 };
 pub use project_mcp_config::{
