@@ -13,9 +13,12 @@ sources = [
   "src/main/retrieval/answer-session-pool.ts",
   "src/main/retrieval/answer-tasks.ts",
   "src/main/retrieval/board-task-facts.ts",
+  "src/main/retrieval/branch-git.ts",
+  "src/main/retrieval/checkpoint-driver.ts",
   "src/main/retrieval/corpora.ts",
   "src/main/retrieval/fts-query.ts",
   "src/main/retrieval/fusion.ts",
+  "src/main/retrieval/graph-facade.ts",
   "src/main/retrieval/index-builds.ts",
   "src/main/retrieval/index-counts.ts",
   "src/main/retrieval/memory-search.ts",
@@ -24,6 +27,7 @@ sources = [
   "src/main/retrieval/related-query-text.ts",
   "src/main/retrieval/related-work.ts",
   "src/main/retrieval/remote-targets.ts",
+  "src/main/retrieval/retrieval-client.ts",
   "src/main/retrieval/retrieval-queries.ts",
   "src/main/retrieval/retrieval-store.ts",
   "src/main/retrieval/task-knowledge.ts",
@@ -43,7 +47,10 @@ open = [
   { name = "appendAnswerCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
   { name = "ANSWER_SEARCH_BUDGET", from = "src/main/agent/mcp-http/answer-search-trace.ts" },
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "recordRelayedSyncSpan", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "recordRetrievalWriteHold", from = "src/main/diagnostics/sqlite-busy-holders.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+  { name = "appMayBeDescheduled", from = "src/main/pty/host/pty-host-report.ts" },
   { name = "namesCodeIdentifier", from = "src/main/retrieval/code/code-record.ts" },
   { name = "commitSubjectOf", from = "src/main/retrieval/commit/commit-record.ts" },
   { name = "subjectForAgents", from = "src/main/retrieval/commit/commit-record.ts" },
@@ -51,6 +58,7 @@ open = [
   { name = "createTaskChangeTextsReader", from = "src/main/retrieval/summary/summary-sources.ts" },
   { name = "rankChangedFiles", from = "src/main/retrieval/summary/summary-sources.ts" },
   { name = "SummaryStore", from = "src/main/retrieval/summary/summary-store.ts" },
+  { name = "isCheckpointHoldLine", from = "src/main/retrieval/worker/checkpoint-labels.ts" },
 ]
 
 [lints]
@@ -60,6 +68,7 @@ workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
 kangentic-shared-content = { path = "../shared-content" }

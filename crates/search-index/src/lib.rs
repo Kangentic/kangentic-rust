@@ -12,6 +12,10 @@
 //!
 //! The search worker reads and writes the index. The app only asks it, through [`calls`] and
 //! [`retrieval_queries`].
+//!
+//! - [`retrieval_client`] runs the worker, and [`worker_messages`] is what the two say.
+//! - [`checkpoint_driver`] has the worker copy the write-ahead log, and [`graph_facade`] has it build the map.
+//! - [`branch_git`] is the branch the index reads.
 
 pub mod answer_prompt;
 pub mod answer_run;
@@ -19,10 +23,13 @@ pub mod answer_session_pool;
 pub mod answer_tasks;
 pub mod app;
 pub mod board_task_facts;
+pub mod branch_git;
 pub mod calls;
+pub mod checkpoint_driver;
 pub mod connection;
 pub mod corpora;
 pub mod fusion;
+pub mod graph_facade;
 pub mod index_builds;
 pub mod index_counts;
 pub mod memory_search;
@@ -30,10 +37,12 @@ pub mod query_text;
 pub mod query_vectors;
 pub mod related_work;
 pub mod remote_targets;
+pub mod retrieval_client;
 pub mod retrieval_queries;
 pub mod store;
 pub mod task_knowledge;
 pub mod timed_slices;
 pub mod types;
 pub mod vec;
+pub mod worker_messages;
 pub mod write_budget;

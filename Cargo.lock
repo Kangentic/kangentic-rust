@@ -4141,6 +4141,7 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-agent-common",
+ "kangentic-analytics-push",
  "kangentic-app-config",
  "kangentic-database",
  "kangentic-port-fixtures",
