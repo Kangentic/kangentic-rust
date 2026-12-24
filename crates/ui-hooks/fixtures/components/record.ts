@@ -1,8 +1,12 @@
-/** The Command Terminal panel. Its hook imports the panel's components, so `record.mjs` beside this file runs it. */
+/** The Command Terminal panel and the Branch row. Both hooks import components, so `record.mjs` beside this file runs them. */
 import { endings, play, type Step } from '../record/page';
 import { mount } from '../record/hooks';
 import { key } from '../record/keys';
 import { agent, popOut, project, reset, terminal } from '../record/panels';
+import { looked } from '../record/data';
+import { useBranchSettings, type UseBranchSettingsOptions } from '../../../../src/renderer/hooks/useBranchSettings';
+import { invalidateGitBranchesCache } from '../../../../src/renderer/utils/git-branches';
+import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/project-probe';
 import { useCommandBar } from '../../../../src/renderer/hooks/useCommandBar';
 import { isPanelEnterSkipped, reopenCommandTerminalPanelAfterRestart } from '../../../../src/renderer/components/command-bar/reopen-panel';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
@@ -141,6 +145,64 @@ const bars: Step[][] = [
   [['popped', ['a']], ['mount'], ['launch', 'a', 'p1'], ['answer', SPAWN, started('a', 2, { checkoutError: 'It has changes.' })], ['answer', FOCUS, true], ['answer', FOCUS, false], ['close']],
 ];
 
+/** The hint as its parts. A branch is an element of its own in the sentence. */
+const hintParts = (node: unknown): object[] => {
+  if (Array.isArray(node)) return node.flatMap(hintParts);
+  if (typeof node === 'string') return [{ text: node }];
+  return [{ branch: (node as { props: { children: string } }).props.children }];
+};
+const row: UseBranchSettingsOptions = { title: 'Fix login', initial: { baseBranch: '', customBranchName: '', useWorktree: null }, worktreesEnabled: true, defaultBaseBranch: 'main', active: true, projectPath: '/repo', remoteAgent: false };
+const playBranches = (steps: Step[]) => play(steps, ({ note }) => {
+  invalidateGitBranchesCache();
+  invalidateProjectProbeCache();
+  useProjectStore.setState({ currentProject: project('a') });
+  let options = row;
+  let settings: ReturnType<typeof mount<UseBranchSettingsOptions, ReturnType<typeof useBranchSettings>>>;
+  return {
+    mount: (change: object = {}) => {
+      options = { ...row, ...change };
+      settings = mount(useBranchSettings, options);
+    },
+    options: (change: object) => {
+      options = { ...options, ...change };
+      settings.update(options);
+    },
+    base: (name: string) => settings.result().setBaseBranch(name),
+    name: (name: string) => settings.result().setCustomBranchName(name),
+    worktree: (choice: boolean | null) => settings.result().setUseWorktree(choice),
+    reset: (next: UseBranchSettingsOptions['initial']) => settings.result().reset(next),
+    look: () => {
+      const { branchHint, ...shown } = settings.result();
+      const hint = branchHint as { props: { children: unknown } } | null;
+      const values = Object.fromEntries(Object.entries(shown).filter(([, value]) => typeof value !== 'function'));
+      note('shown', { ...values, branchHint: hint ? hintParts(hint.props.children) : [] });
+    },
+  };
+});
+const [BRANCHES, PROBE, REF] = ['git.listBranches', 'projects.probePath', 'git.resolveRef'];
+const branch = (name: string) => ({ name, local: true });
+const probe = (change: object = {}) => ({ exists: true, isDirectory: true, isGitRepo: true, isInsideWorktree: false, hasCommits: true, currentBranch: 'develop', suggestedName: 'Repo', alreadyRegisteredProjectId: null, ...change });
+const ref = (kind: string) => ({ ok: true, kind, sha: 'abc' });
+const drawn = (change: object = {}): Step[] => [['mount', change], ['answer', BRANCHES, [branch('main'), branch('taken')]], ['answer', PROBE, probe()]];
+// The original keeps what a base names for as long as it runs, so every scene has bases of its own.
+const branchRows: Step[][] = [
+  [...drawn(), ['name', 'taken'], ['name', ' taken '], ['worktree', false], ['name', 'new-one'], ['worktree', true], ['name', 'not..valid'], ['name', ''], ['worktree', false], ['worktree', null]],
+  [...drawn({ title: '  ' }), ['options', { title: 'A title that is a good deal longer than a branch' }], ['options', { title: '!!!' }], ['options', { worktreesEnabled: false }], ['worktree', true], ['options', { defaultBaseBranch: '' }]],
+  [...drawn({ defaultBaseBranch: 'develop' }), ['base', 'w1/x'], ['answer', REF, ref('branch')], ['worktree', false], ['base', '  '], ['base', '']],
+  // A tag and a commit need a named branch in the project folder.
+  [...drawn({ initial: { baseBranch: 'w2-tag', customBranchName: '', useWorktree: false } }), ['answer', REF, ref('tag')], ['name', 'release'], ['name', ''], ['worktree', true], ['base', '0123456789abcdef'], ['worktree', false], ['answer', REF, ref('commit')], ['name', 'from-commit'], ['worktree', null]],
+  [...drawn({ initial: { baseBranch: 'w3-tag', customBranchName: '', useWorktree: null }, remoteAgent: true }), ['answer', REF, ref('tag')], ['options', { remoteAgent: false }]],
+  // What the folder is rules a worktree out.
+  ...[{ isGitRepo: false, currentBranch: null }, { isInsideWorktree: true }, { hasCommits: false }, { currentBranch: null }].map((change): Step[] => [['mount'], ['answer', PROBE, probe(change)], ['worktree', false], ['name', 'mine']]),
+  [['mount'], ['fail', BRANCHES, 'gone'], ['fail', PROBE, 'gone'], ['name', 'taken']],
+  // What is asked, and what an answer that comes late does.
+  [['mount', { active: false }], ['options', { probesFolder: true }], ['answer', PROBE, probe({ hasCommits: false })], ['base', 'w4'], ['options', { active: true }], ['answer', REF, ref('tag')], ['options', { active: false, probesFolder: false }], ['answer', BRANCHES, [branch('taken')]], ['name', 'taken']],
+  [['mount', { probesFolder: false }], ['options', { probesFolder: true, projectPath: null }], ['options', { projectPath: '' }], ['options', { projectPath: '/one' }], ['options', { projectPath: '/two' }], ['answer', PROBE, probe({ hasCommits: false })], ['answer', PROBE, probe({ isGitRepo: false })]],
+  [['mount', { projectId: 'a' }], ['name', 'taken'], ['options', { projectId: 'b' }], ['answer', BRANCHES, [branch('taken')]], ['answer', BRANCHES, [branch('main')]], ['base', 'w5'], ['answer', REF, ref('branch')]],
+  [...drawn({ initial: { baseBranch: 'w6', customBranchName: 'mine', useWorktree: false } }), ['options', { initial: { baseBranch: '', customBranchName: 'other', useWorktree: true } }], ['reset', { baseBranch: '', customBranchName: 'taken', useWorktree: null }]],
+];
+
 export default {
+  'branch-settings': { call: playBranches, inputs: branchRows.map((steps) => [looked(steps)]), now: '2026-10-04T12:00:00.000Z' },
   'command-bar': { call: playBar, inputs: bars.map((steps) => [steps]) },
 };

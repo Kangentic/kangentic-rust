@@ -88,13 +88,14 @@ export type Step = [string, ...unknown[]];
  * A call to the main process is a line `['call', name, ...arguments]` and waits for `['answer', name, value]` or
  * `['fail', name, message]`, the oldest call of that name first. A `message` of null throws a value that is no error.
  */
-export async function play(steps: Step[], start: (scene: Scene) => Record<string, (...values: never[]) => unknown>): Promise<unknown[]> {
+export async function play(steps: Step[], begin: (scene: Scene) => Record<string, (...values: never[]) => unknown>): Promise<unknown[]> {
   let lines: unknown[] = [];
   const waiting: Call[] = [];
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0;
   let nextId = 0;
-  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, warn: console.warn, performance: globalThis.performance };
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, warn: console.warn, performance: globalThis.performance, now: Date.now };
+  const start = Date.now();
   const note = (...line: unknown[]): void => { lines.push(plain(line)); };
   const later = (run: () => void, delay = 0): number => { nextId += 1; timers.set(nextId, { at: now + delay, run }); return nextId; };
   const cancel = (id: number): void => { timers.delete(id); };
@@ -110,6 +111,7 @@ export async function play(steps: Step[], start: (scene: Scene) => Record<string
     document: Object.assign(page, eventTarget('document')),
   });
   Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
+  Date.now = () => start + now;
   console.warn = () => { lines.push(['warning']); };
   call = (name, args) => {
     note('call', name, ...args);
@@ -132,7 +134,7 @@ export async function play(steps: Step[], start: (scene: Scene) => Record<string
     note('listeners', listeners.filter((known) => /^(key|pointer)/.test(known.name)).map((known) => `${known.target} ${known.name}${known.capture ? ' first' : ''}`).sort());
   };
   try {
-    const actions = start({ note, dispatch: (name) => { for (const known of [...listeners]) if (known.target === 'window' && known.name === name) known.listener(); }, send, noteListeners, push: (name, ...values) => { for (const known of [...pushes]) if (known.name === name) known.hear(...values); } });
+    const actions = begin({ note, dispatch: (name) => { for (const known of [...listeners]) if (known.target === 'window' && known.name === name) known.listener(); }, send, noteListeners, push: (name, ...values) => { for (const known of [...pushes]) if (known.name === name) known.hear(...values); } });
     const answers: unknown[] = [];
     for (const [name, ...values] of steps) {
       if (name === 'wait') {
@@ -165,6 +167,7 @@ export async function play(steps: Step[], start: (scene: Scene) => Record<string
     for (const end of endings.splice(0)) end();
     Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, document: undefined });
     Object.defineProperty(globalThis, 'performance', { configurable: true, value: real.performance });
+    Date.now = real.now;
     console.warn = real.warn;
     call = () => undefined;
   }

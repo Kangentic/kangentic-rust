@@ -5,11 +5,14 @@
     reason = "a recording that does not read as expected fails its test"
 )]
 
+mod branches;
+mod data;
 mod keys;
 mod leftovers;
 mod panels;
 mod play;
 mod reactive;
+mod samples;
 mod sessions;
 mod texts;
 mod times;

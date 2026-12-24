@@ -11,7 +11,7 @@ use kangentic_i18n::Locale;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_ui_helpers_board::keybindings::{ComboEvent, PointerEventKind, PointerInput};
-use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_helpers_board::page::{Clock, Spawn};
 use kangentic_ui_helpers_text::page::{Frames, Microtasks, TimerId, Timers};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};
@@ -99,6 +99,7 @@ pub struct FakeWindow {
     work: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     calls: RefCell<Vec<(String, Outcome)>>,
     blur: Listeners,
+    focus: Listeners,
     pushes: Pushes,
     inputs: Rc<RefCell<Vec<InputListener>>>,
 }
@@ -286,11 +287,58 @@ impl FakeWindow {
     }
 
     pub fn blur(&self) {
-        let listeners: Vec<Rc<dyn Fn()>> = {
-            let blur = self.blur.borrow();
-            blur.iter().map(|(_, run)| Rc::clone(run)).collect()
-        };
-        listeners.into_iter().for_each(|run| run());
+        tell(&self.blur);
+    }
+
+    pub fn focus(&self) {
+        tell(&self.focus);
+    }
+
+    /// Gives what asks for `draw`, which then runs once when everything else of the moment is done.
+    pub fn redraws(self: &Rc<Self>, draw: impl Fn() + 'static) -> Rc<dyn Fn()> {
+        let (window, draw, waits) = (Rc::clone(self), Rc::new(draw), Rc::new(Cell::new(false)));
+        Rc::new(move || {
+            if waits.replace(true) {
+                return;
+            }
+            let (draw, waits) = (Rc::clone(&draw), Rc::clone(&waits));
+            window.queue_microtask(Box::new(move || {
+                waits.set(false);
+                draw();
+            }));
+        })
+    }
+
+    fn listen_to(&self, listeners: &Listeners, run: Box<dyn Fn()>) -> Subscription {
+        let (id, listeners) = (self.id(), Rc::clone(listeners));
+        listeners.borrow_mut().push((id, run.into()));
+        Subscription::new(move || {
+            let ended = {
+                let mut listeners = listeners.borrow_mut();
+                let place = listeners.iter().position(|(known, _)| *known == id);
+                place.map(|place| listeners.remove(place))
+            };
+            drop(ended);
+        })
+    }
+}
+
+fn tell(listeners: &Listeners) {
+    let listeners: Vec<Rc<dyn Fn()>> = {
+        let listeners = listeners.borrow();
+        listeners.iter().map(|(_, run)| Rc::clone(run)).collect()
+    };
+    listeners.into_iter().for_each(|run| run());
+}
+
+/// The time the recordings hold the clock at. It goes on with the scene.
+const HELD_AT: i64 = 1_791_115_200_000;
+
+impl Clock for FakeWindow {
+    fn now(&self) -> i64 {
+        #[expect(clippy::cast_possible_truncation, reason = "a scene waits whole milliseconds")]
+        let waited = self.now.get() as i64;
+        HELD_AT + waited
     }
 }
 
@@ -353,16 +401,11 @@ impl Microtasks for FakeWindow {
 
 impl WindowFocus for FakeWindow {
     fn on_blur(&self, run: Box<dyn Fn()>) -> Subscription {
-        let (id, blur) = (self.id(), Rc::clone(&self.blur));
-        blur.borrow_mut().push((id, run.into()));
-        Subscription::new(move || {
-            let ended = {
-                let mut blur = blur.borrow_mut();
-                let place = blur.iter().position(|(known, _)| *known == id);
-                place.map(|place| blur.remove(place))
-            };
-            drop(ended);
-        })
+        self.listen_to(&self.blur, run)
+    }
+
+    fn on_focus(&self, run: Box<dyn Fn()>) -> Subscription {
+        self.listen_to(&self.focus, run)
     }
 }
 

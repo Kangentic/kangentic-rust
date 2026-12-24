@@ -1,0 +1,88 @@
+//! Whole records from the few fields a recording gives.
+
+use kangentic_shared_types::{BacklogTask, Task};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+/// `nulls` are the fields that have to be there and may be null.
+fn filled<Record: DeserializeOwned>(mut record: Value, nulls: &[&str], fields: &Value) -> Record {
+    for name in nulls {
+        record[name] = Value::Null;
+    }
+    for (name, value) in fields.as_object().unwrap() {
+        record[name] = value.clone();
+    }
+    serde_json::from_value(record).unwrap()
+}
+
+pub fn task(fields: &Value) -> Task {
+    let whole = json!({
+        "id": "t1", "display_id": 1, "title": "", "description": "", "issue_links": [], "artifacts": [],
+        "swimlane_id": "todo", "position": 0, "labels": [], "priority": 0, "run_mode": "agent",
+        "automations_disabled": false, "skipped_swimlane_ids": [], "wait_swimlane_ids": [],
+        "attachment_count": 0, "created_at": "", "updated_at": "",
+    });
+    let nulls = [
+        "agent",
+        "session_id",
+        "worktree_path",
+        "worktree_folder",
+        "worktree_skip_reason",
+        "branch_name",
+        "pr_number",
+        "pr_url",
+        "pr_state",
+        "pr_merge_readiness",
+        "pr_head_sha",
+        "pr_head_branch",
+        "pr_head_repository",
+        "pr_maintainer_can_push",
+        "pr_head_local_sha",
+        "head_sha",
+        "pushed_branch",
+        "external_id",
+        "external_source",
+        "external_url",
+        "base_branch",
+        "resolved_base_branch",
+        "use_worktree",
+        "model_override",
+        "effort_override",
+        "agent_override",
+        "permission_mode",
+        "auto_command",
+        "profile_id",
+        "workflow_id",
+        "workflow_project_id",
+        "route_start_swimlane_id",
+        "route_last_swimlane_id",
+        "canvas_x",
+        "canvas_y",
+        "plan_approval",
+        "auto_command_state",
+        "auto_command_text",
+        "auto_command_error",
+        "auto_command_at",
+        "detail_view_state",
+        "archived_at",
+    ];
+    filled(whole, &nulls, fields)
+}
+
+pub fn backlog_task(fields: &Value) -> BacklogTask {
+    let whole = json!({
+        "id": "b1", "title": "", "description": "", "priority": 0, "labels": [], "position": 0,
+        "attachment_count": 0, "created_at": "", "updated_at": "",
+    });
+    let nulls = [
+        "assignee",
+        "due_date",
+        "item_type",
+        "external_id",
+        "external_source",
+        "external_url",
+        "sync_status",
+        "external_metadata",
+    ];
+    filled(whole, &nulls, fields)
+}

@@ -28,4 +28,6 @@ pub trait HooksWindow {
 pub trait WindowFocus {
     /// Calls `run` each time the window loses the focus, until what comes back is dropped. `run` can drop it.
     fn on_blur(&self, run: Box<dyn Fn()>) -> Subscription;
+    /// The same for each time the window gets the focus.
+    fn on_focus(&self, run: Box<dyn Fn()>) -> Subscription;
 }
