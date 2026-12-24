@@ -490,3 +490,21 @@ async fn marks_the_start_of_the_capture() {
     assert_eq!(error.host_gap_mark.0.downcast_ref::<u64>(), Some(&3));
     pane.page.change(|state| assert_eq!(state.gap_marks, 1));
 }
+
+/// Chromium may never answer a capture it lost. Waiting on for that answer would keep the page, and its
+/// connection, for as long as the app runs.
+#[tokio::test(start_paused = true)]
+async fn lets_the_page_go_after_a_capture_that_was_never_answered() {
+    let pane = Pane::asked(VISIBLE, |_| never(), |_| never());
+    let page = Arc::new(pane.page.clone());
+    let left = Arc::downgrade(&page);
+    let driver = PageDriver::new(page, Arc::new(pane.page.clone()), Handle::current());
+    assert!(driver.attach());
+    let shot = driver.screenshot(false, ScreenshotOptions::new(None));
+    sleep(milliseconds(100)).await;
+    pane.page.commit_document();
+    timeout_of(shot).await;
+    drop(driver);
+    sleep(milliseconds(1)).await;
+    assert!(left.upgrade().is_none());
+}

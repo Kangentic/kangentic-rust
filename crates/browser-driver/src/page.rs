@@ -15,6 +15,9 @@
 //!   protocol is not connected is refused,
 //! - a command goes out when `send` is called, whether or not anybody polls or keeps its [`Reply`],
 //! - `send` may be called from inside a listener,
+//! - a [`Reply`] still pending when its connection ends, from either side or with the page, resolves with
+//!   an error, as Electron's debugger does it. A [`FrameReply`] ends when its surface is destroyed. Work
+//!   that waits for one holds the page, so an answer that never comes would keep it for good,
 //! - the plain questions ([`Surface::is_destroyed`], [`Surface::window`], [`Page::zoom_factor`] and the
 //!   rest) answer from values the page keeps up to date, and never wait for another thread.
 //!

@@ -13,6 +13,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
+use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until};
 
 use crate::capture_bounds::CaptureClip;
@@ -170,6 +171,9 @@ struct AttemptState {
     commits: u32,
     question: Option<Question>,
     ended: bool,
+    /// Whatever still waits for the page to answer. It ends with the capture, because an attempt the page
+    /// lost is never answered, and waiting on would keep the page for as long as its connection lasts.
+    waiting: JoinSet<()>,
 }
 
 /// One capture, sent as often as the page starts over.
@@ -193,13 +197,16 @@ impl Attempts {
         let reply = self
             .driver
             .send("Page.captureScreenshot", Some(self.params.clone()));
-        let this = Arc::clone(self);
-        self.driver.runtime().spawn(async move {
+        // Not a counted reference: what waits belongs to the capture, and must not keep it.
+        let this = Arc::downgrade(self);
+        let wait = async move {
             let outcome = reply.await;
+            let Some(this) = this.upgrade() else { return };
             if outcome.is_ok() || this.lock().newest == number {
                 let _ = this.outcomes.send(outcome);
             }
-        });
+        };
+        state.waiting.spawn_on(wait, self.driver.runtime());
         // After the capture, so the question never holds it up.
         self.ask_page(state);
     }
@@ -212,9 +219,10 @@ impl Attempts {
             asked_at: Instant::now(),
             answered: Arc::clone(&answered),
         });
-        self.driver.runtime().spawn(async move {
+        let wait = async move {
             let _ = answered.set(reply.await.is_ok());
-        });
+        };
+        state.waiting.spawn_on(wait, self.driver.runtime());
     }
 
     fn document_committed(self: &Arc<Self>) {
