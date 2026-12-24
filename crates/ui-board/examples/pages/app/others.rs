@@ -1,0 +1,562 @@
+//! What crates own that are not ported yet, small, but drawn as the original draws it before anybody clicks. A
+//! dialog is only its name.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_i18n::t;
+use kangentic_shared_content::board::prompts::BoardPrompt;
+use kangentic_shared_domain::sessions::{QueuePlace, queue_place_of};
+use kangentic_shared_types::{
+    AutomationTrigger, ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task, WorkflowBoardEnds,
+    WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState, WorkflowTaskPlace, WorkflowViewLink,
+    WorkflowViewTask,
+};
+use kangentic_ui_board::card_strip::CardStrip;
+use kangentic_ui_board::open::{
+    BoardOthers, CommandTerminalControl, CompletedTab, CompletedTasksDialog, QueuedPlace, WorkflowCardStrip,
+};
+use kangentic_ui_common::activity_mark::ActivityMark;
+use kangentic_ui_common::backlog::priority_meter::PriorityMeter;
+use kangentic_ui_common::icon_slot::IconSlot;
+use kangentic_ui_common::link_pill_classes::{CARD_REST_CLASS, CARD_SLOT_CLASS};
+use kangentic_ui_common::marks::ActivityMarkName;
+use kangentic_ui_common::page::{self, Timeout};
+use kangentic_ui_common::pill::{PillShape, PillSize};
+use kangentic_ui_common::stack_chevron::StackChevron;
+use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_common::{Pill, Tooltip};
+use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_kit::Icon;
+use kangentic_ui_kit::icon::{DOWNLOAD, LOADER_CIRCLE, TAGS, WALLPAPER, WORKFLOW};
+use kangentic_ui_stores::workflows_page::WorkflowOrigin;
+use kangentic_ui_stores_board::Shared;
+use kangentic_ui_stores_board::board::AutomationCounts;
+use kangentic_ui_stores_board::screen::{SESSIONS, use_shown};
+use kangentic_ui_stores_board::sessions::{CommandTerminalTone, select_command_terminal_summary};
+
+/// What a page starts with that no store holds.
+#[derive(Default)]
+pub struct Others {
+    /// Holds the time still. `None` is the clock.
+    pub time: Option<LocalTime>,
+    pub project_id: Option<String>,
+    pub prompts: Rc<Vec<BoardPrompt>>,
+}
+
+const UNCOLORED: &str = "var(--color-fg-faint)";
+
+struct TrackStop {
+    column: WorkflowColumnEnd,
+    /// `todo`, `done` or none.
+    end: Option<&'static str>,
+    state: WorkflowRouteStepState,
+}
+
+/// `trackStops`
+fn track_stops(
+    steps: &[WorkflowRouteStep],
+    ends: &WorkflowBoardEnds,
+    place: WorkflowTaskPlace,
+) -> Vec<TrackStop> {
+    let mut stops = Vec::new();
+    if let Some(todo) = &ends.todo {
+        let is_there = matches!(place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo);
+        stops.push(TrackStop {
+            column: todo.clone(),
+            end: Some("todo"),
+            state: if is_there {
+                WorkflowRouteStepState::Current
+            } else {
+                WorkflowRouteStepState::Done
+            },
+        });
+    }
+    let visited = steps
+        .iter()
+        .filter(|step| step.state != WorkflowRouteStepState::Skipped);
+    stops.extend(visited.map(|step| TrackStop {
+        column: WorkflowColumnEnd {
+            swimlane_id: step.swimlane_id.clone(),
+            name: step.name.clone(),
+            color: step.color.clone(),
+            icon: step.icon.clone(),
+        },
+        end: None,
+        state: step.state,
+    }));
+    if let Some(done) = &ends.done {
+        let is_there = place == WorkflowTaskPlace::Done;
+        stops.push(TrackStop {
+            column: done.clone(),
+            end: Some("done"),
+            state: if is_there {
+                WorkflowRouteStepState::Current
+            } else {
+                WorkflowRouteStepState::Ahead
+            },
+        });
+    }
+    stops
+}
+
+/// `WorkflowStepTrack` with bars alone.
+#[component]
+fn WorkflowStepTrack(strip: WorkflowCardStrip) -> Element {
+    let bars = track_stops(&strip.steps, &strip.ends, strip.place)
+        .into_iter()
+        .map(|stop| {
+            let color = stop.column.color.as_deref().unwrap_or(UNCOLORED);
+            let name = stop.column.name.as_str();
+            let (label, state, class, style) = match stop.state {
+                WorkflowRouteStepState::Current => (
+                    t!("{stopName}: now", stopName = name),
+                    "current",
+                    "block w-[15px] h-[6px] rounded-[3px]",
+                    format!(
+                        "background:{color};box-shadow:0 0 0 2px color-mix(in srgb, {color} 18%, transparent)"
+                    ),
+                ),
+                WorkflowRouteStepState::Done => (
+                    t!("{stopName}: done", stopName = name),
+                    "done",
+                    "block w-[11px] h-[4px] rounded-[2px]",
+                    format!("background:{UNCOLORED};opacity:0.55"),
+                ),
+                _ => (
+                    t!("{stopName}: next", stopName = name),
+                    "ahead",
+                    "block w-[11px] h-[4px] rounded-[2px]",
+                    format!("background:color-mix(in srgb, {color} 45%, transparent)"),
+                ),
+            };
+            let end = stop.end;
+            let key = stop.column.swimlane_id;
+            rsx! {
+                Tooltip {
+                    key: "{key}",
+                    label: label.clone(),
+                    draw: move |tip: Vec<Attribute>| rsx! {
+                        i {
+                            role: "img",
+                            aria_label: "{label}",
+                            "data-step-state": state,
+                            "data-step-end": end,
+                            class,
+                            style: "{style}",
+                            ..tip,
+                        }
+                    },
+                }
+            }
+        });
+    rsx! {
+        span { class: "inline-flex items-center gap-0.5 shrink-0", "data-testid": "workflow-step-track",
+            {bars}
+        }
+    }
+}
+
+/// A toolbar button whose popover other crates own.
+#[component]
+fn ToolbarTrigger(
+    label: String,
+    test_id: &'static str,
+    class: &'static str,
+    collapse: ToolbarControlCollapse,
+    label_hidden: bool,
+    icon: Element,
+) -> Element {
+    let tip = if label_hidden {
+        label.clone()
+    } else {
+        String::new()
+    };
+    rsx! {
+        div { class: "relative shrink-0",
+            Tooltip {
+                label: tip,
+                draw: move |tip: Vec<Attribute>| rsx! {
+                    button {
+                        r#type: "button",
+                        aria_label: "{label}",
+                        class: "{class} {collapse.button}",
+                        "data-testid": test_id,
+                        ..tip,
+                        {icon.clone()}
+                        span { class: collapse.label, "{label}" }
+                    }
+                },
+            }
+        }
+    }
+}
+
+const POPOVER_TRIGGER: &str = "flex items-center gap-1.5 py-1.5 text-sm border rounded transition-colors text-fg-muted hover:text-fg border-edge/50 hover:bg-surface-hover/40";
+
+#[component]
+fn ArtifactsChip(names: Vec<String>, test_id: &'static str) -> Element {
+    let count = names.len();
+    let Some(first) = names.first().cloned() else {
+        return VNode::empty();
+    };
+    let tip = if count > 1 {
+        t!(
+            "{count, plural, one {# artifact} other {# artifacts}}",
+            count = count
+        )
+    } else {
+        t!("Show artifacts")
+    };
+    let has_menu = count > 1;
+    rsx! {
+        span { class: CARD_SLOT_CLASS,
+            Tooltip {
+                label: tip,
+                draw: move |tip: Vec<Attribute>| {
+                    let mut attributes = tip;
+                    attributes.push(Attribute::new("data-testid", test_id, None, false));
+                    attributes.push(Attribute::new("data-artifact-count", count.to_string(), None, false));
+                    if has_menu {
+                        attributes.push(Attribute::new("aria-expanded", "false", None, false));
+                        attributes.push(Attribute::new("aria-haspopup", "menu", None, false));
+                    }
+                    rsx! {
+                        Pill {
+                            shape: PillShape::Square,
+                            size: PillSize::Card,
+                            onclick: |event: MouseEvent| event.stop_propagation(),
+                            class: "w-full min-w-0 transition-colors {CARD_REST_CLASS}",
+                            attributes,
+                            Icon { icon: WALLPAPER, size: 13.0, class: "flex-shrink-0" }
+                            span { class: "min-w-0 truncate", "{first}" }
+                            if has_menu {
+                                StackChevron {}
+                            }
+                        }
+                    }
+                },
+            }
+        }
+    }
+}
+
+#[component]
+fn NamedDialog(name: String, onclose: EventHandler<()>) -> Element {
+    rsx! {
+        button {
+            class: "fixed bottom-4 left-4 z-50 rounded border border-edge bg-surface px-3 py-2 text-sm text-fg",
+            "data-open-dialog": "{name}",
+            onclick: move |_| onclose.call(()),
+            "{name}"
+        }
+    }
+}
+
+impl BoardOthers for Others {
+    fn local_time(&self) -> LocalTime {
+        self.time.clone().unwrap_or_else(LocalTime::now)
+    }
+
+    fn use_now(&self, tick_ms: u32, is_on: bool) -> f64 {
+        let held = self.time.as_ref().map(|time| time.now);
+        let mut now = use_signal(|| held.unwrap_or_else(page::now));
+        let timer = use_hook(|| Rc::new(RefCell::new(None::<Timeout>)));
+        let is_running = is_on && held.is_none();
+        use_effect(use_reactive((&is_running,), move |(is_running,)| {
+            // Each drawing of a new time sets the next timer.
+            now();
+            let delay = i32::try_from(tick_ms).unwrap_or(i32::MAX);
+            let next = is_running.then(|| Timeout::new(delay, move || now.set(page::now())));
+            timer.replace(next.flatten());
+        }));
+        now()
+    }
+
+    fn use_queue_place(&self, session_id: Option<&str>) -> Option<QueuedPlace> {
+        use_shown(&SESSIONS, session_id.map(str::to_owned), |state, session_id| {
+            let place = queue_place_of(&state.queue_snapshot, session_id.as_deref()?)?;
+            Some(match place {
+                QueuePlace::Column { position, line, .. } => QueuedPlace {
+                    position: Number::from(position as f64),
+                    column_name: Some(line.column_name.clone()),
+                },
+                QueuePlace::Global { position, .. } => QueuedPlace {
+                    position: Number::from(position as f64),
+                    column_name: None,
+                },
+            })
+        })
+    }
+
+    fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
+        if is_on && project_path.is_some() {
+            Rc::clone(&self.prompts)
+        } else {
+            Rc::default()
+        }
+    }
+
+    fn reveal_task(&self, _: &str, _: &str) {}
+
+    fn artifacts_card_chip(&self, task: Shared<Task>, test_id: &'static str) -> Element {
+        let own = task
+            .local_artifacts
+            .iter()
+            .flatten()
+            .map(|artifact| artifact.name.clone());
+        let links = task.artifacts.iter();
+        let links = links.map(|link| link.name.clone().unwrap_or_else(|| link.url.clone()));
+        let names: Vec<String> = own.chain(links).collect();
+        rsx! {
+            ArtifactsChip { names, test_id }
+        }
+    }
+
+    fn workflow_card_strip(&self, strip: WorkflowCardStrip) -> Element {
+        rsx! {
+            CardStrip { "data-testid": "workflow-card-strip",
+                {strip.leading.clone()}
+                WorkflowStepTrack { strip }
+            }
+        }
+    }
+
+    fn workflow_glyph(&self, color_slot: Number) -> Element {
+        let color = self.workflow_color(color_slot);
+        rsx! {
+            Icon { icon: WORKFLOW, size: 12.0, stroke_width: 2.0, class: "shrink-0", style: "color:{color}" }
+        }
+    }
+
+    fn workflow_strip_label(&self, icon: Element, label: String, class: &'static str) -> Element {
+        rsx! {
+            span { class: "inline-flex items-center text-xs min-w-0 {class}",
+                span { class: "inline-flex shrink-0", {icon} }
+                Tooltip {
+                    label: label.clone(),
+                    draw: move |tip: Vec<Attribute>| rsx! {
+                        span { class: "truncate", ..tip, "{label}" }
+                    },
+                }
+            }
+        }
+    }
+
+    fn workflow_color(&self, color_slot: Number) -> String {
+        // Whole names: Tailwind leaves a color out of the styles when no source names it.
+        let color = match color_slot.get().round() {
+            2.0 => "var(--color-chart-2)",
+            3.0 => "var(--color-chart-3)",
+            4.0 => "var(--color-chart-4)",
+            5.0 => "var(--color-chart-5)",
+            slot if slot >= 6.0 => "var(--color-chart-6)",
+            _ => "var(--color-chart-1)",
+        };
+        color.to_owned()
+    }
+
+    fn can_block(&self, task: &WorkflowViewTask) -> bool {
+        task.place != WorkflowTaskPlace::Done
+    }
+
+    fn can_wait(&self, task: &WorkflowViewTask) -> bool {
+        matches!(task.place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo)
+    }
+
+    fn transitive_reduction(&self, keys: &[String], links: &[WorkflowViewLink]) -> Vec<WorkflowViewLink> {
+        let is_known = |key: &String| keys.contains(key);
+        let valid = links.iter().filter(|link| {
+            is_known(&link.blocker_key) && is_known(&link.blocked_key) && link.blocker_key != link.blocked_key
+        });
+        let valid: Vec<&WorkflowViewLink> = valid.collect();
+        let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
+        for link in &valid {
+            next.entry(&link.blocker_key).or_default().push(&link.blocked_key);
+        }
+        let after = |key: &str| next.get(key).cloned().unwrap_or_default();
+        let is_said_already = |from: &str, to: &str| {
+            let mut waiting: Vec<&str> = after(from).into_iter().filter(|middle| *middle != to).collect();
+            let mut seen = HashSet::new();
+            while let Some(current) = waiting.pop() {
+                if current == to {
+                    return true;
+                }
+                if seen.insert(current) {
+                    waiting.extend(after(current));
+                }
+            }
+            false
+        };
+        let mut seen = HashSet::new();
+        valid
+            .into_iter()
+            .filter(|link| seen.insert((link.blocker_key.clone(), link.blocked_key.clone())))
+            .filter(|link| !is_said_already(&link.blocker_key, &link.blocked_key))
+            .cloned()
+            .collect()
+    }
+
+    fn current_workflow_origin(&self) -> Option<WorkflowOrigin> {
+        None
+    }
+
+    fn priorities_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element {
+        rsx! {
+            ToolbarTrigger {
+                label: t!("Priorities", context: "toolbar button"),
+                test_id: "manage-priorities-btn",
+                class: POPOVER_TRIGGER,
+                collapse,
+                label_hidden,
+                icon: rsx! { PriorityMeter { level: 2, level_count: 5, color: "currentColor" } },
+            }
+        }
+    }
+
+    fn labels_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element {
+        rsx! {
+            ToolbarTrigger {
+                label: t!("Labels", context: "toolbar button"),
+                test_id: "manage-labels-btn",
+                class: POPOVER_TRIGGER,
+                collapse,
+                label_hidden,
+                icon: rsx! { Icon { icon: TAGS, size: 14.0, class: "shrink-0" } },
+            }
+        }
+    }
+
+    fn import_popover(
+        &self,
+        _: EventHandler<ImportSource>,
+        collapse: ToolbarControlCollapse,
+        label_hidden: bool,
+    ) -> Element {
+        rsx! {
+            ToolbarTrigger {
+                label: t!("Import Tasks"),
+                test_id: "import-sources-btn",
+                class: POPOVER_TRIGGER,
+                collapse,
+                label_hidden,
+                icon: rsx! { Icon { icon: DOWNLOAD, size: 14.0, class: "shrink-0" } },
+            }
+        }
+    }
+
+    fn use_command_terminal_control(&self, panel_open: bool) -> CommandTerminalControl {
+        let project_id = self.project_id.clone();
+        let (tone, count, opening) = use_shown(&SESSIONS, project_id, |state, project_id| {
+            let summary = select_command_terminal_summary(
+                &state.sessions,
+                &state.session_activity,
+                project_id.as_deref(),
+            );
+            (summary.tone, summary.count, state.command_bar_opening)
+        });
+        let tip = match (opening, panel_open, count, tone) {
+            (true, ..) => t!("Resuming terminals..."),
+            (_, true, ..) => t!("Hide Command Terminal"),
+            (_, _, 0, _) => t!("No terminals running"),
+            (.., CommandTerminalTone::Thinking) => t!(
+                "{count, plural, one {# Command Terminal running (working)} other {# Command Terminals running (working)}}",
+                count = count
+            ),
+            (.., CommandTerminalTone::Idle) => t!(
+                "{count, plural, one {# Command Terminal running (needs you)} other {# Command Terminals running (needs you)}}",
+                count = count
+            ),
+            (.., CommandTerminalTone::Rest) => t!(
+                "{count, plural, one {# Command Terminal running (resting)} other {# Command Terminals running (resting)}}",
+                count = count
+            ),
+        };
+        CommandTerminalControl {
+            tone,
+            count,
+            opening,
+            tip,
+            keys: (!panel_open && !opening).then(|| "commandBar.toggle".to_owned()),
+        }
+    }
+
+    fn command_terminal_control_mark(
+        &self,
+        control: &CommandTerminalControl,
+        size: f64,
+        test_id_prefix: &'static str,
+    ) -> Element {
+        let (mark, tone, class) = match control.tone {
+            CommandTerminalTone::Thinking => (ActivityMarkName::TerminalWorking, "thinking", "text-active"),
+            CommandTerminalTone::Idle => (ActivityMarkName::TerminalIdle, "idle", "text-attention"),
+            CommandTerminalTone::Rest => (ActivityMarkName::TerminalIdle, "rest", ""),
+        };
+        rsx! {
+            IconSlot { size, class: "shrink-0",
+                if control.opening {
+                    Icon {
+                        icon: LOADER_CIRCLE,
+                        size: size - 2.0,
+                        class: "animate-spin",
+                        "data-testid": "{test_id_prefix}-opening",
+                    }
+                } else {
+                    ActivityMark {
+                        mark,
+                        size,
+                        class,
+                        "data-testid": "{test_id_prefix}-icon",
+                        "data-activity": tone,
+                        "data-plus": "false",
+                    }
+                }
+            }
+        }
+    }
+
+    fn open_completed_task(&self, _: &str, _: CompletedTab) {}
+
+    fn resync_board_after_monitor_write(&self, _: &str) {}
+
+    fn task_changes_dialog(&self, task: Shared<Task>, onclose: EventHandler<()>) -> Element {
+        let name = format!("changes of {}", task.id);
+        rsx! { NamedDialog { name, onclose } }
+    }
+
+    fn new_task_dialog(&self, swimlane_id: &str, onclose: EventHandler<()>) -> Element {
+        let name = format!("new task in {swimlane_id}");
+        rsx! { NamedDialog { name, onclose } }
+    }
+
+    fn completed_tasks_dialog(&self, dialog: CompletedTasksDialog) -> Element {
+        rsx! { NamedDialog { name: "completed tasks", onclose: dialog.onclose } }
+    }
+
+    fn board_manager_dialog(&self, initial_id: Option<&str>, onclose: EventHandler<()>) -> Element {
+        let name = format!("board manager at {}", initial_id.unwrap_or("nothing"));
+        rsx! { NamedDialog { name, onclose } }
+    }
+
+    /// Every enabled one, as if each could run.
+    fn runnable_automation_counts(
+        &self,
+        automations: &[&ColumnAutomation],
+        _: &Swimlane,
+        _: Option<bool>,
+        _: Option<bool>,
+    ) -> AutomationCounts {
+        let mut counts = AutomationCounts::default();
+        for automation in automations.iter().filter(|automation| automation.enabled) {
+            match automation.trigger {
+                OrUnknown::Known(AutomationTrigger::Enter) => counts.enter += 1,
+                OrUnknown::Known(AutomationTrigger::TurnEnd) => counts.turn_end += 1,
+                OrUnknown::Known(AutomationTrigger::Exit) => counts.exit += 1,
+                OrUnknown::Unknown(_) => {}
+            }
+        }
+        counts
+    }
+}

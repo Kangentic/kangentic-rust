@@ -4,13 +4,19 @@ use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, ColumnWidth, SessionDisplayState, SessionStatus, SuspendedBy,
+    ActivityReason, ActivityState, ActivityStatsSnapshot, ColumnWidth, Number, SessionDisplayState,
+    SessionStatus, SuspendedBy,
+};
+use kangentic_ui_board::activity_debug_overlay::{
+    compute_grid_layout, format_hhmmss, format_pty_age, format_signal_age, reasons_equal,
+    snapshots_content_equal, trigger_explanation,
 };
 use kangentic_ui_board::activity_line::{
     ActivityLineInput, ActivityLineMark, ActivityLineTone, activity_line, activity_line_mark_class,
     activity_line_sort_value, activity_line_text_class, is_live_line,
 };
 use kangentic_ui_board::activity_reason_text::format_activity_reason_text;
+use kangentic_ui_board::activity_timeline::pick_watchdog;
 use kangentic_ui_board::agent_wait::{
     AgentWaitKind, CardTitleMark, agent_activity_mark, agent_wait_kind, card_title_mark, is_stall_flagged,
     is_stopped_reason, title_row_mark, wait_mark_for_reason,
@@ -262,6 +268,44 @@ fn the_toolbar_has_the_classes_of_the_original() {
             "board": classes(TOOLBAR_COLLAPSE),
             "backlog": classes(BACKLOG_TOOLBAR_COLLAPSE),
         }));
+    }
+}
+
+#[test]
+fn the_debug_panel_lays_out_and_compares_as_the_original() {
+    for case in cases("grid-layout") {
+        let layout = compute_grid_layout(case.argument(0));
+        case.assert_returns(&json!({ "cols": layout.cols, "widthPx": layout.width_px }));
+    }
+    for case in cases("reasons-equal") {
+        let (first, second): (ActivityReason, ActivityReason) = (case.argument(0), case.argument(1));
+        case.assert_returns(&reasons_equal(&first, &second));
+    }
+    for case in cases("snapshots-equal") {
+        let first: ActivityStatsSnapshot = case.argument(0);
+        case.assert_returns(&snapshots_content_equal(&first, &case.argument(1)));
+    }
+}
+
+#[test]
+fn the_debug_panel_says_what_the_original_says() {
+    for case in cases("trigger-explanation") {
+        let trigger: String = case.argument(0);
+        case.assert_returns(&trigger_explanation(&trigger, case.argument(1)));
+    }
+    for case in cases("signal-age") {
+        let age: Option<Number> = case.argument(0);
+        case.assert_returns(&[format_signal_age(age), format_pty_age(age)]);
+    }
+    for case in cases("clock") {
+        let zone = TimeZone::get("America/New_York").expect("a known zone");
+        case.assert_returns(&format_hhmmss(case.argument(0), zone));
+    }
+    for case in cases("watchdog") {
+        let pick = pick_watchdog(&case.argument(0));
+        case.assert_returns(&pick.map(
+            |pick| json!({ "thresholdMs": Number::from(pick.threshold_ms), "shortLabel": pick.short_label }),
+        ));
     }
 }
 

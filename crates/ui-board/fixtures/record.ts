@@ -1,6 +1,8 @@
-// The board's plain functions. What it draws is recorded by markup.mts beside this file.
-import { i18n } from '@lingui/core';
-import { compileMessage } from '@lingui/message-utils/compileMessage';
+// The board: its plain functions, and what its components draw for the scenarios in `record/`.
+import { draw } from './record/draw';
+import type { Scenario } from './record/draw';
+import { ages, clocks, panels, reasonPairs, snapshotPairs, snapshots, triggers } from './record/debug';
+import { boards, cardParts, cards, lanes, menus, toolbars } from './record/scenarios';
 import { activityLine, activityLineMarkClass, activityLineSortValue, activityLineTextClass, isLiveLine } from '../../../src/renderer/components/board/activity-line';
 import type { ActivityLineInput } from '../../../src/renderer/components/board/activity-line';
 import { formatActivityReasonText } from '../../../src/renderer/components/board/activity-reason-text';
@@ -11,10 +13,11 @@ import type { LaneShape, LaneShapeInput } from '../../../src/renderer/components
 import { RESTING_TRANSFORM } from '../../../src/renderer/components/board/resting-transform';
 import { BACKLOG_TOOLBAR_COLLAPSE, TOOLBAR_COLLAPSE, TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_ROOM_PX, chooseCollapseStep, collapseStepAttributes } from '../../../src/renderer/components/board/toolbar-collapse';
 import { arrowheadLength, linkPaths, linkPorts } from '../../../src/renderer/components/board/workflow-links-geometry';
+import {
+  computeGridLayout, formatHHMMSS, formatPtyAge, formatSignalAge, reasonsEqual, snapshotsContentEqual, triggerExplanation,
+} from '../../../src/renderer/components/debug/ActivityDebugOverlay';
+import { pickWatchdog } from '../../../src/renderer/components/debug/ActivityTimeline';
 import type { ActivityReason, ActivityState, ColumnWidth, SessionDisplayState } from '../../../src/shared/types';
-
-i18n.setMessagesCompiler(compileMessage);
-i18n.loadAndActivate({ locale: 'en', messages: {} });
 
 const NOW = Date.UTC(2026, 0, 2, 12, 0, 0);
 const ago = (milliseconds: number) => NOW - milliseconds;
@@ -85,6 +88,11 @@ const links = [
   [{ key: 'near', fromId: 'x', from: card(-5, 0, { portY: 0 }), toId: 'y', to: card(18.9, 10) }],
 ];
 const costs = [700, 560, 480, 400, 380];
+const drawing = (scenarios: Scenario[]) => ({ call: draw, inputs: scenarios.map((scenario) => [scenario]), now: new Date(NOW).toISOString() });
+const knownTriggers = [
+  'force-thinking', 'force-idle', 'interrupted', 'timer:stability', 'timer:stale-thinking', 'timer:bg-shell-hatch', 'timer:stuck-pending-tools',
+  'timer:stuck-subagent', 'event:bg-shells-adopted', 'event:bg-shell-service:mcp',
+];
 
 export default {
   'activity-line': {
@@ -133,4 +141,18 @@ export default {
   'toolbar-classes': { call: () => ({ row: TOOLBAR_ROW_CLASS, room: TOOLBAR_SEARCH_ROOM_PX, board: TOOLBAR_COLLAPSE, backlog: BACKLOG_TOOLBAR_COLLAPSE }), inputs: [[]] },
   'link-paths': { call: linkPaths, inputs: links.flatMap((some) => [[some, 0], [some, arrowheadLength(1.5)], [some, arrowheadLength(2)]]) },
   'link-ports': { call: linkPorts, inputs: links.map((some) => [some]) },
+  'grid-layout': { call: computeGridLayout, inputs: [0, 1, 2, 3, 4, 5, 9, 10, 50].map((count) => [count]) },
+  'reasons-equal': { call: reasonsEqual, inputs: reasonPairs },
+  'snapshots-equal': { call: snapshotsContentEqual, inputs: snapshotPairs },
+  'trigger-explanation': { call: triggerExplanation, inputs: triggers(knownTriggers) },
+  'signal-age': { call: (age: number | null) => [formatSignalAge(age), formatPtyAge(age)], inputs: ages },
+  'clock': { call: (time: number) => formatHHMMSS(new Date(time)), inputs: clocks, timeZone: 'America/New_York' },
+  'watchdog': { call: pickWatchdog, inputs: snapshots.map((snapshot) => [snapshot]) },
+  'draw-cards': drawing(cards),
+  'draw-card-parts': drawing(cardParts(lines.filter((_, index) => index % 17 === 0).map((line) => activityLine(line, NOW)))),
+  'draw-lanes': drawing(lanes),
+  'draw-boards': drawing(boards),
+  'draw-toolbars': drawing(toolbars),
+  'draw-menus': drawing(menus),
+  'draw-debug': drawing(panels),
 };

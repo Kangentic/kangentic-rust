@@ -1,0 +1,335 @@
+//! The app around the board, filled from JSON: `{ board, session, config, projects, workflows, backlog, ssh, popOut }`,
+//! each with the fields the original's store has. The tests draw with it too, from the recordings.
+
+#![expect(
+    clippy::panic,
+    reason = "a page whose data does not read as expected shows nothing useful"
+)]
+
+mod others;
+mod outside;
+mod popover;
+mod quiet;
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
+use kangentic_shared_content::board::prompts::{BoardPrompt, BoardPromptTag};
+use kangentic_shared_types::{
+    ActivityStatsSnapshot, AppConfig, Session, Task, TaskMoveInput, WorkflowDetail,
+};
+use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
+use kangentic_ui_board::browser_page::{BrowserFocus, BrowserMicrotasks};
+use kangentic_ui_common::outside::use_outside_provider;
+use kangentic_ui_common::page;
+use kangentic_ui_common::tab_focus::{PageTimers, tab_focus};
+use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_helpers_board::dnd_accessibility::{
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
+    sortable_role_description,
+};
+use kangentic_ui_helpers_text::rebind_state::RebindCapture;
+use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
+use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::window::WindowFocus;
+use kangentic_ui_kit::drag::{DragHelp, DragNews, Over, provide_drag_help};
+use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_stores::backlog::{Backlog, BacklogState};
+use kangentic_ui_stores::config::{ConfigState, Configs};
+use kangentic_ui_stores::pop_out::{PopOutState, PopOuts};
+use kangentic_ui_stores::projects::{Projects, ProjectsState};
+use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica};
+use kangentic_ui_stores::ssh::{SshHosts, SshState};
+use kangentic_ui_stores::toasts::Toasts;
+use kangentic_ui_stores::updater::Updater;
+use kangentic_ui_stores::workflows::{Workflows, WorkflowsState};
+use kangentic_ui_stores::workflows_page::WorkflowsPage;
+use kangentic_ui_stores_board::board::{DoneMove, PendingDoneConfirm};
+use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, show_store};
+use kangentic_ui_stores_board::sessions::set_sessions;
+use kangentic_ui_stores_board::{Board, BoardState, SessionState, Sessions, Shared, Store};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use others::Others;
+use outside::AppOutside;
+use quiet::{AlwaysHere, Quiet};
+
+/// A value of the data, or none where the data says nothing.
+pub fn read<T: DeserializeOwned>(value: &Value) -> T {
+    match serde_json::from_value(value.clone()) {
+        Ok(read) => read,
+        Err(error) => panic!("{error} in {value}"),
+    }
+}
+
+/// Puts what the data has in the fields of a state, by their names in the original.
+macro_rules! filled {
+    ($data:expr, $state:ident; $($field:ident $name:literal),* $(,)?) => {{
+        let mut state = <$state>::default();
+        for (name, value) in $data.as_object().into_iter().flatten() {
+            match name.as_str() {
+                $($name => state.$field = read(value),)*
+                _ => panic!("nothing fills {name}"),
+            }
+        }
+        state
+    }};
+}
+
+/// Lays one object over another, as `deepMergeConfig` does. A list replaces a list.
+fn lay_over(under: &mut Value, over: &Value) {
+    match (under, over) {
+        (Value::Object(under), Value::Object(over)) => {
+            for (name, value) in over {
+                lay_over(under.entry(name.clone()).or_insert(Value::Null), value);
+            }
+        }
+        (under, over) => *under = over.clone(),
+    }
+}
+
+fn config_state(data: &Value) -> ConfigState {
+    let mut state = ConfigState::default();
+    if let Some(settings) = data.get("config") {
+        let mut config = serde_json::to_value(AppConfig::default()).unwrap_or_default();
+        lay_over(&mut config, settings);
+        state.config = read(&config);
+        state.global_config = state.config.clone();
+    }
+    if let Some(agents) = data.get("agentList") {
+        state.agent_list = read(agents);
+        state.agent_list_loaded = true;
+    }
+    state.config_loaded = true;
+    state
+}
+
+fn session_state(data: &Value) -> SessionState {
+    let mut data = data.clone();
+    let sessions = data.as_object_mut().and_then(|data| data.remove("sessions"));
+    let mut state = filled!(data, SessionState;
+        session_usage "sessionUsage", session_activity "sessionActivity",
+        session_activity_reason "sessionActivityReason", session_message_trails "sessionMessageTrails",
+        session_first_output "sessionFirstOutput", session_events "sessionEvents",
+        queue_snapshot "queueSnapshot", pending_command_label "pendingCommandLabel",
+        spawn_progress "spawnProgress", browser_open_tasks "browserOpenTasks",
+        browser_guest_tasks "browserGuestTasks", browser_crashed_tasks "browserCrashedTasks",
+        browser_offscreen_tasks "browserOffscreenTasks", command_bar_visible "commandBarVisible",
+        command_bar_opening "commandBarOpening", detail_task_id "detailTaskId",
+        active_session_id "activeSessionId",
+    );
+    let sessions: Vec<Shared<Session>> = sessions.as_ref().map(read).unwrap_or_default();
+    set_sessions(&mut state, sessions);
+    state
+}
+
+fn prompt(data: &Value) -> BoardPrompt {
+    let text = |name: &str| read::<String>(&data[name]);
+    BoardPrompt {
+        id: text("id"),
+        name: text("name"),
+        body: text("body"),
+        icon: text("icon"),
+        tag: match data["tag"].as_str() {
+            Some("team") => BoardPromptTag::Team,
+            Some("personal") => BoardPromptTag::Personal,
+            _ => BoardPromptTag::BuiltIn,
+        },
+        file: None,
+        starter_id: None,
+    }
+}
+
+/// A move a menu asked for, which waits for a yes.
+fn done_confirm(data: &Value) -> Shared<PendingDoneConfirm> {
+    let task: Shared<Task> = read(&data["task"]);
+    let input = TaskMoveInput {
+        task_id: task.id.clone(),
+        target_swimlane_id: String::new(),
+        target_position: None,
+    };
+    Shared::new(PendingDoneConfirm {
+        task,
+        how: DoneMove::Direct { input },
+        changes: read(data),
+    })
+}
+
+fn board_state(data: &Value) -> BoardState {
+    let mut data = data.clone();
+    let confirm = data
+        .as_object_mut()
+        .and_then(|data| data.remove("pendingDoneConfirm"));
+    let mut state = filled!(data, BoardState;
+        tasks "tasks", swimlanes "swimlanes", archived_tasks "archivedTasks",
+        archived_total_count "archivedTotalCount", recently_archived_id "recentlyArchivedId",
+        completing_task_ids "completingTaskIds", config_warnings "configWarnings", loading "loading",
+        hydrated "hydrated", active_view "activeView", priority_filters "priorityFilters",
+        label_filters "labelFilters", board_search_query "boardSearchQuery", automations "automations",
+        automations_loaded "automationsLoaded", board_manager_open "boardManagerOpen",
+        board_manager_initial_id "boardManagerInitialId", pending_move_confirm "pendingMoveConfirm",
+        pending_config_change "pendingConfigChange");
+    state.pending_done_confirm = confirm.as_ref().filter(|data| !data.is_null()).map(done_confirm);
+    state
+}
+
+/// The page, with the time held at `now` when there is one.
+fn board_page(data: &Value, now: Option<LocalTime>, core: Core) -> BoardPage {
+    let part = |name: &str| data.get(name).cloned().unwrap_or(Value::Null);
+    let prompts = data.get("prompts").and_then(Value::as_array);
+    let prompts: Vec<BoardPrompt> = prompts.into_iter().flatten().map(prompt).collect();
+    let details: Vec<WorkflowDetail> = data.get("workflowDetails").map(read).unwrap_or_default();
+    let is_held = now.is_some();
+    let quiet = Rc::new(Quiet::here(
+        now.as_ref().map_or_else(page::now, |now| now.now),
+        details,
+    ));
+    let projects_state = filled!(part("projects"), ProjectsState;
+        projects "projects", current_project "currentProject");
+    let others = Others {
+        time: now,
+        project_id: projects_state.current_id().map(str::to_owned),
+        prompts: Rc::new(prompts),
+    };
+    let configs = Configs::new(Store::new(config_state(&part("config"))), quiet.clone());
+    let toasts = Toasts::new(Store::default(), quiet.clone(), configs.clone());
+    let projects = Projects::new(Store::new(projects_state), quiet.clone(), configs.clone());
+    let pop_outs = PopOuts::new(
+        Store::new(filled!(part("popOut"), PopOutState; open_instance_keys "openInstanceKeys")),
+        quiet.clone(),
+    );
+    let neighbors = SessionNeighbors {
+        configs: configs.clone(),
+        updater: Updater::new(Store::default(), quiet.clone()),
+        reasons: Rc::new(ReasonStarts::default()),
+    };
+    let session_store = Store::new(session_state(&part("session")));
+    let session_replica = SessionReplica::new(session_store.clone(), quiet.clone(), neighbors);
+    let workflows = Workflows::new(
+        Store::new(filled!(part("workflows"), WorkflowsState;
+            project_id "projectId", summaries "summaries", home_summaries "homeSummaries")),
+        quiet.clone(),
+        session_replica.clone(),
+    );
+    let board = Board::new(
+        Store::new(board_state(&part("board"))),
+        session_store.clone(),
+        quiet.clone(),
+    );
+    let focus: Rc<dyn WindowFocus> = if is_held {
+        Rc::new(AlwaysHere)
+    } else {
+        Rc::new(BrowserFocus)
+    };
+    let page = BoardPage::new(BoardParts {
+        core,
+        window: quiet.clone(),
+        sessions: Sessions::new(session_store, quiet.clone()),
+        backlog: Backlog::new(
+            Store::new(filled!(part("backlog"), BacklogState; items "items", hydrated "hydrated")),
+            quiet.clone(),
+            board.clone(),
+        ),
+        board,
+        workflows_page: WorkflowsPage::new(
+            Store::default(),
+            quiet.clone(),
+            (workflows.clone(), pop_outs.clone()),
+        ),
+        workflows,
+        ssh: SshHosts::new(
+            Store::new(
+                filled!(part("ssh"), SshState; hosts "hosts", hosts_loaded "hostsLoaded", client "client"),
+            ),
+            quiet.clone(),
+            projects.clone(),
+        ),
+        projects,
+        session_updates: SessionUpdates::new(
+            quiet.clone(),
+            Rc::new(PageTimers::default()),
+            Rc::new(BrowserMicrotasks::here()),
+            focus,
+        ),
+        session_replica,
+        configs,
+        toasts,
+        pop_outs,
+        others: Rc::new(others),
+    });
+    quiet.page.replace(Some(page.clone()));
+    page
+}
+
+struct Help;
+
+fn place(over: Option<&Over>) -> Option<DragOver> {
+    over.map(|over| match &over.place {
+        Some(place) => DragOver::ListItem {
+            index: place.index,
+            total: place.total,
+        },
+        None => DragOver::Area,
+    })
+}
+
+impl DragHelp for Help {
+    fn instructions(&self) -> String {
+        drag_instructions()
+    }
+
+    fn role_description(&self) -> String {
+        sortable_role_description()
+    }
+
+    fn announce(&self, news: &DragNews) -> String {
+        match news {
+            DragNews::PickedUp => drag_started_text(),
+            DragNews::Over(over) => drag_moved_text(place(over.as_ref())),
+            DragNews::Dropped(over) => drag_dropped_text(place(over.as_ref())),
+            DragNews::Cancelled => drag_cancelled_text(),
+        }
+    }
+
+    fn reached_by_keyboard(&self, _: &web_sys::Element) -> bool {
+        tab_focus().focus_came_from_tab()
+    }
+}
+
+/// Answers what the activity panel asks.
+fn fake_core(data: &Value) -> FakeCore {
+    let core = FakeCore::default();
+    let stats: Vec<ActivityStatsSnapshot> = data.get("stats").map(read).unwrap_or_default();
+    core.answer(move |asked: GetActivityStats| {
+        let snapshot = stats
+            .iter()
+            .find(|snapshot| snapshot.session_id == asked.session_id);
+        Ok(snapshot.cloned())
+    });
+    core
+}
+
+/// Gives a component below everything the board needs of the app.
+pub fn use_app(data: &Value, now: Option<LocalTime>) -> BoardPage {
+    let core = use_core_provider(|| Core::new(fake_core(data)));
+    let page = use_board_page_provider(|| board_page(data, now, core));
+    provide_drag_help(Rc::new(Help));
+    use_context_provider(|| page.drag_page());
+    use_context_provider(|| Shortcuts {
+        config: page.configs.store().clone(),
+        rebind: Rc::new(RebindCapture::default()),
+        page: Rc::new(BrowserInput),
+        is_mac: false,
+    });
+    use_outside_provider(|| Rc::new(AppOutside { page: page.clone() }));
+    // Kept as long as the page.
+    use_hook(|| {
+        let sessions = show_store(page.sessions.store(), &SESSIONS);
+        Rc::new((sessions, show_store(page.board.store(), &BOARD)))
+    });
+    page
+}
