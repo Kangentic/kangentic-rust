@@ -32,6 +32,7 @@ sources = [
   "src/main/pty/spawn/typed-launch-input.ts",
   "src/main/pty/spawn/typed-launch.ts",
   "src/main/pty/terminal-input-content.ts",
+  "src/main/pty/terminal-submit.ts",
   "src/main/pty/turn-settled.ts",
   "src/main/pty/virtual-screen.ts",
   "src/main/pty/write-queue.ts",
@@ -48,6 +49,11 @@ open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },
+  { name = "PasteEngine", from = "src/main/pty/paste-engine.ts" },
+  { name = "waitForOutputSettle", from = "src/main/pty/output-settle.ts" },
+  { name = "waitUntilAutomatedKeysClear", from = "src/main/pty/automated-keys-guard.ts" },
+  # Defined here, because the held keys name it. `pty-sessions` uses this one.
+  { name = "SESSION_EXITED_REASON", from = "src/main/pty/paste-engine.ts" },
   { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
 ]
 
@@ -74,6 +80,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio-util = "0.7"
 tracing.workspace = true
 url.workspace = true
 

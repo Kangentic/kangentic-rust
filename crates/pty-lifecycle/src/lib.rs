@@ -2,6 +2,7 @@
 //!
 //! - [`spawn`] builds what a terminal is started with and what is typed into it.
 //! - [`write_queue`] and [`terminal_input_content`] are what goes into a running one.
+//! - [`terminal_submit`] types and pastes for the app.
 //! - [`lifecycle`] is what is kept for a session while its terminal runs, and [`turn_settled`] whether its
 //!   agent is done.
 //! - [`readers`] reads what the agent writes to its files.
@@ -20,6 +21,7 @@ pub mod pty_handle;
 pub mod readers;
 pub mod spawn;
 pub mod terminal_input_content;
+pub mod terminal_submit;
 #[cfg(test)]
 mod testing;
 pub mod turn_settled;
