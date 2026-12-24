@@ -12,6 +12,7 @@ use kangentic_shared_types::{
     TaskReportSummaryState,
 };
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_common::page::{SizeWatch, use_element_ref};
 use kangentic_ui_common::swimlane_icons::ColumnIcon;
@@ -287,7 +288,9 @@ fn RouteCard(
         };
         let visits = column.visits.iter();
         let stays: Vec<_> = visits.filter(|visit| visit.duration_ms.get() >= VISIT_CARD_MIN_MS).collect();
-        let stays = stays.iter().filter(|_| stays.len() >= 2).map(|visit| {
+        // Two visits can start at the same moment.
+        let keys = unique_keys(stays.iter().map(|visit| visit.started_at.as_str()));
+        let stays = stays.iter().zip(keys).filter(|_| stays.len() >= 2).map(|(visit, key)| {
             let (started_at, open) = (visit.started_at.clone(), open.clone());
             let lead = format!(
                 "{}: {}",
@@ -300,7 +303,7 @@ fn RouteCard(
             let color = column.color.clone();
             rsx! {
                 Tooltip {
-                    key: "{visit.started_at}",
+                    key: "{key}",
                     label,
                     detail: OPENS_CONVERSATION_DETAIL.show(),
                     draw: move |tip: Vec<Attribute>| {

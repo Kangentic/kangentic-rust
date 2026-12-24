@@ -74,6 +74,7 @@ const [OPEN, CLOSED]: Step[] = [click('Actions'), ['ended', 'data-dismissable-la
 /** Picks an item of the menu, which closes it. */
 const pick = (name: string, keys?: object): Step[] => [OPEN, click(name, keys), CLOSED];
 const shortcuts: (ShortcutConfig & { source: string })[] = [{ id: 's1', label: 'Run  All Tests', icon: 'play', command: 'npm test', source: 'team' }, { label: 'Editor', command: 'code .', source: 'local' }];
+const twins = ['code .', 'vim'].map((of) => ({ label: 'Editor', command: of, source: 'local' }));
 const issue = (id: string, title: string | null = `Title of ${id}`) => ({ url: `https://example.com/issues/${id}`, tracker: 'github', issue_id: id, display_id: `#${id}`, repository: 'owner/repo', title });
 const past = (sessionId: string) => ({ sessionId, agentName: 'claude', startedAt: '2026-10-20T17:00:00.000Z', exitedAt: null, isolatedSwimlaneId: null, status: 'exited' });
 const everything = {
@@ -136,6 +137,8 @@ const barScenes: Step[][] = [
   [show({ canShowChanges: true }, withPr()), ...known(state({ uncommittedFileCount: 3 })), show({ canShowChanges: true, host: { projectId: 'p2' } }, withPr()), show({ canShowChanges: true }, withPr({ pr_number: 46, pr_merge_readiness: 'ready' })), show({ canShowChanges: true }, withPr({ pr_number: 46, pr_state: 'closed', pr_merge_readiness: 'ready' })), ['gone']],
   [show({ canShowChanges: true, windowShowing: false }), ['wait', 0], show({ canShowChanges: true }), ...known(state({ uncommittedFileCount: 1 })), show(), ['gone']],
   [show({ canShowChanges: true, projectPath: null }), ['wait', 0], show({ canShowChanges: true, projectPath: '' }), ['wait', 0], ['gone']],
+  // Two shortcuts of one name.
+  [show({ headerShortcuts: twins }), show({ headerShortcuts: twins, isSessionActive: true }), OPEN, show({ headerShortcuts: twins }), ['gone']],
 ];
 
 const [TARGETS] = [[lane('planning', 1, { name: 'Planning', color: '#3b82f6' }), lane('review', 3, { name: 'Review', color: '#f59e0b', icon: 'wrench' })]];

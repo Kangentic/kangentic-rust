@@ -159,6 +159,8 @@ const scenes: Step[][] = [
   [...opened(report({ conversations: conversations.map((conversation) => ({ ...conversation, isolatedColumn: null, runs: conversation.runs.map((one) => ({ ...one, columns: [], compactionCount: 0 })) })), agentTokenSource: 'sessions', agents: full.agents.slice(0, 1), backgroundCalls: many, totals: { ...totals, runs: { ...totals.runs, costUsd: null, runtimeMs: null } } })), tab('usage'), ...sorts('runs', 'runtime'), ['click', 'completed-background-calls-sort-cost'], ['click', 'completed-background-calls-toggle'], ['click', 'completed-background-calls-toggle']],
   [...opened(full), tab('usage'), ...sorts('agents', 'agent', 'model', 'effort', 'input', 'output', 'cacheRead', 'toolCalls', 'cost')],
   [...opened(full), tab('usage'), ...sorts('background-calls', 'column', 'call', 'started', 'model', 'effort', 'outcome', 'runtime', 'cost', 'tokens')],
+  // Two visits of a column that start at once.
+  [...opened(report({ ...active, route: [{ ...active.route[0], visits: [stay('03:04', 20), stay('03:04', 10)] }] })), ['show', { task: task({ title: 'Another one' }) }]],
   // A job of a newer version.
   [...opened(report({ backgroundCalls: [call('call-new', '04:00', { job: 'something_new' })] })), tab('usage')],
 ];

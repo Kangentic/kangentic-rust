@@ -64,6 +64,8 @@ const smallScenes: Step[][] = [
   [['show', { part: 'picture' }], ['click', '<img'], ['click', '<p'], ['click', '<button'], ['gone']],
   ...([null, 'working', 'waiting'] as const).map((designerState): Step[] => [['show', { part: 'button', open: false, designerState }], ['click', 'artifacts-view-toggle'], ['show', { part: 'button', open: true, designerState }], ['gone']]),
   [['show', { part: 'task button', open: false, projectId: 'p1' }], ['show', { part: 'task button', open: true, projectId: 'p2' }], ['click', 'artifacts-view-toggle'], ['gone']],
+  // A command and a skill of one name.
+  [['show', { part: 'commands' }], ['answer', LIST, [command('deploy'), command('deploy', { source: 'skill', description: 'The skill' }), command('test')]], key('ArrowDown'), key('Enter'), ['gone']],
 ];
 
 // The line a task waits in.

@@ -26,6 +26,7 @@ use kangentic_ui_common::isolated_badge::IsolatedBadge;
 use kangentic_ui_common::issue_links::issue_chip::{IssueChip, IssueChipVariant};
 use kangentic_ui_common::issue_links::issue_links_focus::request_issue_links_focus;
 use kangentic_ui_common::kebab_menu::{KebabMenu, KebabMenuDivider, KebabMenuItem};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_common::popover_position::{
@@ -208,6 +209,14 @@ fn has_pr_url(task: &Task) -> bool {
 
 fn shortcut_key(shortcut: &BoardConfigGetShortcutsResultItem) -> &str {
     shortcut.id.as_deref().unwrap_or(&shortcut.label)
+}
+
+/// Shortcuts without an id can have one name. The original gives them the same key, which only warns there.
+fn keyed_shortcuts(
+    shortcuts: Vec<BoardConfigGetShortcutsResultItem>,
+) -> impl Iterator<Item = (String, BoardConfigGetShortcutsResultItem)> {
+    let keys = unique_keys(shortcuts.iter().map(shortcut_key));
+    keys.into_iter().zip(shortcuts)
 }
 
 fn shortcut_pill_id(shortcut: &BoardConfigGetShortcutsResultItem) -> String {
@@ -821,9 +830,9 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
                             }
                         }
                     }
-                    for shortcut in props.shortcuts.iter().filter(|shortcut| shows(&shortcut_pill_id(shortcut))).cloned() {
+                    for (key, shortcut) in keyed_shortcuts(props.shortcuts.clone()).filter(|(_, shortcut)| shows(&shortcut_pill_id(shortcut))) {
                         div {
-                            key: "{shortcut_key(&shortcut)}",
+                            key: "{key}",
                             "data-pill-id": shortcut_pill_id(&shortcut),
                             class: "flex-shrink-0",
                             ShortcutPill { shortcut: shortcut.clone(), onshortcut: props.onshortcut }
@@ -1397,9 +1406,9 @@ fn TaskDetailKebabItems(
 
         if !header.shortcuts.is_empty() {
             KebabMenuDivider {}
-            for shortcut in header.shortcuts.clone() {
+            for (key, shortcut) in keyed_shortcuts(header.shortcuts.clone()) {
                 KebabMenuItem {
-                    key: "{shortcut_key(&shortcut)}",
+                    key: "{key}",
                     icon: rsx! {
                         ShortcutGlyph { name: shortcut.icon.clone(), size: 14.0 }
                     },

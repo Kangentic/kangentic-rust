@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{Number, TaskReport, TaskReportActivityKind};
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{WebEvent, use_element_ref};
 use kangentic_ui_helpers_board::format_session::format_span;
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -13,7 +14,8 @@ use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::Shared;
 
 use super::route_timeline_layout::{
-    RouteTimelineLayout, TimelineKind, TimelineSegment, layout_route_timeline, segment_at_percent,
+    RouteTimelineLayout, TimelineKind, TimelineSegment, TimelineStripSegment, layout_route_timeline,
+    segment_at_percent,
 };
 use crate::app::use_task_detail_app;
 
@@ -210,6 +212,10 @@ pub fn RouteTimeline(report: Shared<TaskReport>, aria_label: String) -> Element 
             }
         }
     };
+    // Two visits of a column can start at the same moment.
+    let stay_key = |stay: &TimelineStripSegment| format!("{}-{}", stay.swimlane_id, stay.start_ms);
+    let stay_keys: Vec<_> = layout.strip.iter().map(stay_key).collect();
+    let stay_keys = unique_keys(stay_keys.iter().map(String::as_str));
     rsx! {
         div { class: "mb-3 flex flex-col gap-1", "data-testid": "route-timeline",
             div {
@@ -241,9 +247,9 @@ pub fn RouteTimeline(report: Shared<TaskReport>, aria_label: String) -> Element 
                 class: "relative h-1 w-full overflow-hidden rounded-[2px] bg-edge/40",
                 "aria-hidden": "true",
                 "data-testid": "route-timeline-strip",
-                for stay in &layout.strip {
+                for (stay, key) in layout.strip.iter().zip(stay_keys) {
                     div {
-                        key: "{stay.swimlane_id}-{stay.start_ms}",
+                        key: "{key}",
                         class: "absolute top-0 h-full",
                         style: "{place(stay.left_percent, stay.width_percent)};background-color:{stay.color}",
                     }

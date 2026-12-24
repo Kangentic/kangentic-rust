@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::agent;
 use kangentic_i18n::t;
 use kangentic_shared_types::AgentCommand;
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOADER_CIRCLE, SEARCH};
@@ -97,6 +98,8 @@ pub fn CommandSearchList(
         }
         _ => {}
     };
+    // A command and a skill can have one name. The original gives both the same key, which only warns there.
+    let keys = unique_keys(shown.read().iter().map(|command| command.name.as_str()));
     rsx! {
         div { class: "flex flex-col min-h-0 h-full", onkeydown: keydown,
             div { class: "flex items-center gap-2 px-2.5 py-2 border-b border-edge flex-shrink-0",
@@ -122,9 +125,9 @@ pub fn CommandSearchList(
                 } else if shown.read().is_empty() {
                     div { class: "px-3 py-6 text-center text-xs text-fg-faint", {t!("No commands or skills found")} }
                 } else {
-                    for (index, command) in (0_isize..).zip(shown()) {
+                    for ((index, command), key) in (0_isize..).zip(shown()).zip(keys) {
                         button {
-                            key: "{command.name}",
+                            key: "{key}",
                             "data-command-item": "true",
                             onclick: {
                                 let command = command.clone();
