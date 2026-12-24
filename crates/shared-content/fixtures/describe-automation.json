@@ -48,6 +48,10 @@
     {"input":["webhook",{"url":"https://hooks.example.com:8443/abc?signature=secret","method":"PUT"}],"output":{"text":"PUT to hooks.example.com:8443","tooltip":"PUT to hooks.example.com:8443","code":false}},
     {"input":["webhook",{"url":" HTTPS://User:pw@EXAMPLE.com:443/x ","method":"GET"}],"output":{"text":"GET to example.com","tooltip":"GET to example.com","code":false}},
     {"input":["webhook",{"url":"{{url}}/a/long/address/that/is/no/address/at/all"}],"output":{"text":"POST to {{url}}/a/long/address/that/is/no/addre...","tooltip":"POST to {{url}}/a/long/address/that/is/no/addre...","code":false}},
-    {"input":["webhook",{"url":"mailto:dev@example.com"}],"output":{"text":"POST to ","tooltip":"POST to ","code":false}}
+    {"input":["webhook",{"url":"mailto:dev@example.com"}],"output":{"text":"POST to ","tooltip":"POST to ","code":false}},
+    {"input":["webhook",{"url":"https://example.com","method":"DELETE"}],"output":{"text":"DELETE to example.com","tooltip":"DELETE to example.com","code":false}},
+    {"input":["webhook",{"url":"https://{{branchName}}.example.com/x"}],"output":{"text":"POST to {{branchname}}.example.com","tooltip":"POST to {{branchname}}.example.com","code":false}},
+    {"input":["webhook",{"url":"foo://HOST:80/x"}],"output":{"text":"POST to HOST:80","tooltip":"POST to HOST:80","code":false}},
+    {"input":["webhook",{"url":"http://0x7f.1/"}],"output":{"text":"POST to 127.0.0.1","tooltip":"POST to 127.0.0.1","code":false}}
   ]
 }

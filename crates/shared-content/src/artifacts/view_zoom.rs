@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::viewer_protocol::{ViewerPoint, ViewerViewState};
-use crate::js::{max, min};
+use crate::js::{exp, max, min};
 
 /// How far out a wheel or a key zooms.
 pub const MIN_ZOOM: f64 = 0.1;
@@ -70,8 +70,7 @@ impl WheelTurn {
 /// What a turn of the wheel multiplies the zoom by.
 #[must_use]
 pub fn wheel_zoom(turn: &WheelTurn, page_height: f64) -> f64 {
-    // libm's `exp` is the one V8 has, so the factor is the same number on every system.
-    libm::exp(-turn.delta_y * turn.unit(page_height) * 0.0015)
+    exp(-turn.delta_y * turn.unit(page_height) * 0.0015)
 }
 
 /// How far a turn of the wheel moves the view. With Shift, a plain wheel moves it sideways.

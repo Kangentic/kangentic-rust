@@ -39,6 +39,7 @@
     {"input":[{"deltaMode":0,"deltaX":0,"deltaY":425.36,"shiftKey":false},900],"output":[0.5283269306794965,{"x":0,"y":425.36}]},
     {"input":[{"deltaMode":0,"deltaX":0,"deltaY":478.53000000000003,"shiftKey":false},900],"output":[0.48782672885538775,{"x":0,"y":478.53000000000003}]},
     {"input":[{"deltaMode":0,"deltaX":0,"deltaY":531.7,"shiftKey":false},900],"output":[0.45043116972985187,{"x":0,"y":531.7}]},
-    {"input":[{"deltaMode":0,"deltaX":0,"deltaY":584.87,"shiftKey":false},900],"output":[0.4159022592719539,{"x":0,"y":584.87}]}
+    {"input":[{"deltaMode":0,"deltaX":0,"deltaY":584.87,"shiftKey":false},900],"output":[0.4159022592719539,{"x":0,"y":584.87}]},
+    {"input":[{"deltaMode":0,"deltaX":0,"deltaY":-666.6666666666666,"shiftKey":false},900],"output":[2.718281828459045,{"x":0,"y":-666.6666666666666}]}
   ]
 }

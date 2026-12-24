@@ -189,6 +189,14 @@ const runs: [BoardPromptFiles, BoardPromptChange[]][] = [
   [{ team: [{ starter: 'review-board', removed: true }], local: [{ starter: 'review-board', icon: 'rocket' }] }, [remove(STARTERS[0])]],
   // Entries no change would write: they are cleaned first.
   [{ team: [own('bad id', 'Named'), own('blank', ' '), { starter: 'review-board', name: ' ', icon: '@', message: '' }], local: [own('l1'), own('l1', 'Again')] }, [create(input('n'), 'personal')]],
+  // With no scope a prompt stays in the file it is in.
+  [NONE, [create(input('p'), 'personal'), update(input('p', 'Prompt p', 'New body')), create(input('b'), 'team'), update(input('ghost', 'Prompt b'))]],
+  [NONE, [update(shipped(1, { icon: 'rocket' }))]],
+  [NONE, [update(shipped(2, { body: 'Own text' }))]],
+  [NONE, [update(shipped(0, { body: `${shipped(0).body}\n` }))]],
+  [NONE, [update(shipped(0, { name: ' Review my board ' }))]],
+  [{ team: [{ starter: 'review-board', name: 'Team name' }], local: [{ starter: 'review-board', icon: 'rocket' }] }, []],
+  [{ team: [{ starter: 'review-board', name: 'Mine' }], local: [{ starter: 'review-board', removed: true }] }, [{ kind: 'add-starter', starterId: 'review-board' }]],
 ];
 
 const prompt = input('daily');
@@ -207,6 +215,7 @@ export const board = {
         profile('three', {}),
       ], 'gone', ' Brand Review'],
       [[{ ...profile('one', { gone: {} }), description: 'Kept' }], 'gone', ''],
+      [[profile('one', { planning: { planExitTarget: '\ufeffReview' } })], 'gone', 'Review'],
     ],
   },
   'prompt-starters': constant([
@@ -226,8 +235,16 @@ export const board = {
     inputs: each([
       '', ' ', '\ufeff', 'Name', ' Name ', 'a\tb', 'a\nb', 'a\rb', 'a\u0000b', 'a\u000bb', 'a\u000cb', 'a\u001fb', 'a\u007fb', 'a\u0085b',
       'x\n', '-lead', '_lead', '9-ok_A', 'caf\u00e9', 'a'.repeat(128), 'a'.repeat(129), `  ${'n'.repeat(80)}  `, '\u{1f600}'.repeat(40), '\u{1f600}'.repeat(41),
-      'starter:review-board', 'starter:nobody', 'starter:', 'Starter:review-board', '\u0130STANBUL', '\u039f\u0394\u039f\u03a3', 'STRASSE \u1e9e',
+      'starter:review-board', 'starter:nobody', 'starter:', 'Starter:review-board', '\u0130STANBUL', '\u039f\u0394\u039f\u03a3', 'STRASSE \u1e9e', '\u0085',
     ]),
+  },
+  'board-prompt-lengths': {
+    // A text and how often it stands there after what is ahead of it, so the recording stays small.
+    call: (ahead: string, part: string, times: number) => [isValidBoardPromptName(ahead + part.repeat(times)), isValidBoardPromptBody(ahead + part.repeat(times))],
+    inputs: [
+      ['', 'a', 20_000], ['', 'a', 20_001], [' ', 'a', 20_000], ['', '\u00e9', 20_000], ['', '\u00e9', 20_001], ['', '\u{1f600}', 10_000], ['', '\u{1f600}', 10_001],
+      ['', '\u00e9', 80], ['', '\u00e9', 81],
+    ],
   },
   'normalize-board-prompt-entries': {
     call: (value: unknown) => normalizeBoardPromptEntries(value).map(inOrder),
@@ -305,7 +322,7 @@ export const board = {
     call: (width: number, height: number, longEdge?: number) => resolveResizeTarget(width, height, longEdge ?? undefined),
     inputs: [
       [2000, 1000], [2001, 1000], [4000, 3000], [3000, 4000], [10_000, 1], [1, 10_000], [0, 10], [10, 0], [-5, 3000],
-      [4001, 3001], [100, 50, 10], [25, 5, 10], [35, 5, 10], [100, 50, 0], [2000.5, 1999.5], [3, 2, 1],
+      [4001, 3001], [100, 50, 10], [25, 5, 10], [35, 5, 10], [100, 50, 0], [2000.5, 1999.5], [3, 2, 1], [4000, 1001],
     ],
   },
   'label-palette': constant([LABEL_PALETTE, describeLabelPalette()]),
@@ -347,6 +364,7 @@ export const board = {
     inputs: [
       [['a', 27_500], null], [['a', 27_501], null], [['\u{1f600}', 13_751], null], [['\u00e9', 27_500], null], [['a', 27_600], ['b', 27_600]],
       [['a', 27_600], ['b', 27_599]], [['a', 27_600], ['b', 30_000]], [['a', 27_600], ['b', 10]], [['a', 0], null], [['a', 40_000], null],
+      [['a', 27_600], ['\u{1f600}', 13_800]],
     ],
   },
   'move-by-a-person': { call: isMoveByAPerson, inputs: each(Object.keys(MOVED_BY_A_PERSON) as TaskMoveRecordOrigin[]) },

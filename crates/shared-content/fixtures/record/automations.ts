@@ -15,6 +15,7 @@ import {
 } from '../../../../src/shared/automations/automation-describe';
 import {
   BOARD_FILTER_SHAPE,
+  TASK_FILTER_MODES,
   boardFilterUsesModes,
   hasTaskFilter,
   matchesTaskFilter,
@@ -44,6 +45,7 @@ import {
   automationMovesTask,
   canColumnOfferTrigger,
   canColumnRun,
+  canTaskRunAutomations,
   canTriggerRun,
   isExitAgentRow,
   isRetiredActionType,
@@ -185,7 +187,7 @@ const lineCases: [string, string][] = [
   ['!Ready for review\nReady for *', 'Ready for testing'], ['!Ready for review\nReady for *', 'Done'], ['!a\n!b', 'c'], ['!a\n!b', 'b'], ['!---\n!b', 'c'], ['Ready\n---', '...'], [SIGN_OFF, 'not signed off'],
 ];
 const values = [
-  null, '', ' \n \n', ' Ready ', 'A\nB', 'A\rB', 'A\r\nB\nC\rD', '  A \r\n\r\n B  \n', 'Ready for *\n !  Ready for review \n\nDone', '!', '!!', '!---', '---', '...\n*', 'Verdict: Ready\n!---\n...',
+  null, '', ' \n \n', ' Ready ', 'A\nB', 'A\rB', 'A\r\nB\nC\rD', '  A \r\n\r\n B  \n', 'Ready for *\n !  Ready for review \n\nDone', '!', '!!', '!---', '---', '---\n!A', '...\n*', 'Verdict: Ready\n!---\n...',
   'Verdict: Ready\n!Design: *', '!Ready', '!! Ready', ' ! \ufeff!Ready!', 'Ready!', '\u2028a\u2028', '! \n! ',
 ];
 
@@ -215,6 +217,8 @@ const configs: [AutomationType, AutomationConfig][] = [
   ]),
   ['send_message', { command: '/legacy' }], ['send_message', { message: '', command: '/legacy' }], ['webhook', { url: 'https://hooks.example.com:8443/abc?signature=secret', method: 'PUT' }],
   ['webhook', { url: ' HTTPS://User:pw@EXAMPLE.com:443/x ', method: 'GET' }], ['webhook', { url: '{{url}}/a/long/address/that/is/no/address/at/all' }], ['webhook', { url: 'mailto:dev@example.com' }],
+  ['webhook', { url: 'https://example.com', method: 'DELETE' }],
+  ...['https://{{branchName}}.example.com/x', 'foo://HOST:80/x', 'http://0x7f.1/'].map((url): [AutomationType, AutomationConfig] => ['webhook', { url }]),
 ];
 
 interface MarksRow {
@@ -241,7 +245,7 @@ const rows: MarksRow[] = [
   row({ type: 'send_message', trigger: 'enter', config: { message: 'Review', mode: 'immediate' } }),
   row({ type: 'move_to_column', config: { message: '   ' } }),
   row({ type: 'webhook', trigger: 'exit', config: { url: 'https://example.com', body: '{"a":1}', headers: { Authorization: 'x' } } }),
-  ...['', '  ', '...', 'CI is green', 'A test', 'I agree?!', 'It works. Always.', '\u00c9t\u00e9', '\n\n  Two\r\n\rlines \n'].map((condition) => row({ condition })),
+  ...['', '  ', '...', 'CI is green', 'A test', 'I agree?!', 'It works. Always.', '\u00c9t\u00e9', '\n\n  Two\r\n\rlines \n', 'One.\nTwo.'].map((condition) => row({ condition })),
   ...[1, 2, 0, 1000, 1234567].map((max_runs) => row({ max_runs })),
   row({ filter: filterOf([], []) }), row({ filter: filterOf([1], []) }), row({ filter: filterOf([], ['a', 'b']) }), row({ filter: filterOf([], [], [1, 2, 3]) }),
 ];
@@ -257,13 +261,14 @@ export const automations = {
   'matches-task-filter': {
     call: (filter: AutomationTaskFilter | null, priority: number, labels: string[] | null) => matchesTaskFilter(filter, { priority, labels }),
     inputs: [null, filterOf([3, 4], []), filterOf([], ['bug', 'ui']), filterOf([3], ['bug']), filterOf([], [], [4], ['bug', 'feature']), filterOf([], ['bug'], [], ['ui'])].flatMap((filter) =>
-      [[3, ['bug']], [4, ['ui', 'other']], [0, null], [3, ['bug', 'ui']], [1, []]].map((task) => [filter, ...task]),
+      [[3, ['bug']], [4, ['ui', 'other']], [0, null], [3, ['bug', 'ui']], [1, []], [3, [' bug ', 'BUG']]].map((task) => [filter, ...task]),
     ),
   },
   'task-filter-from-json': {
     call: taskFilterFromJson,
     inputs: each([
       null, '', '  ', 'not json', '[1]', 'null', '5', '"x"', '{}', '{"priorities":[3],"labels":["bug"]}', '{"labels":{"without":["bug"]}}', '{"priorities":[1e0,2.0,-0],"labels":[" y "],"other":1}',
+      '\ufeff{"priorities":[3]}', '{"priorities":[1e400,2],"labels":["a"]}', '{"priorities":[1e400]}',
     ]),
   },
   'task-filter-from-board': {
@@ -275,6 +280,13 @@ export const automations = {
     inputs: each(boardFilters),
   },
   'board-filter-shape': constant(BOARD_FILTER_SHAPE),
+  'task-filter-modes': constant(TASK_FILTER_MODES),
+  'missing-board-filter': constant(taskFilterFromBoard(undefined, LEVELS)),
+  // Levels of the project's own, one of them with no name.
+  'task-filter-to-board': {
+    call: (filter: AutomationTaskFilter, labels: string[]) => taskFilterToBoard(filter, labels.map((label) => ({ label }))),
+    inputs: [[filterOf([0, 1], []), [' ', 'Low']], [filterOf([0], []), ['']], [filterOf([0, 1, 7], [], [1, 2]), ['P0', 'P1 ', 'P2']]],
+  },
   'priority-level-index': {
     call: (name: string, labels: string[]) => priorityLevelIndex(name, labels.map((label) => ({ label }))),
     inputs: [['MEDIUM', ['Low', ' medium ']], ['  ', ['', 'a']], ['a', ['A', 'a']], ['gone', ['a']], ['\u039f\u03a3', ['\u03bf\u03c2']], ['x', []]],
@@ -385,8 +397,12 @@ export const automations = {
           [true, false].flatMap((turnEnd) => [true, false].flatMap((userMessages) => ['agent', 'user'].map((source) => [trigger, role, autoSpawn, turnEnd, userMessages, source]))),
         ),
       ),
+      // An agent that does not say whether it reports the user's messages.
+      [trigger, null, true, null, null, 'user'],
     ]),
   },
+  'exit-agent-row-with-no-trigger': constant(TYPES.map((type) => isExitAgentRow(undefined, type))),
+  'task-runs-automations': { call: (disabled: boolean) => reason(canTaskRunAutomations({ automations_disabled: disabled })), inputs: each([true, false]) },
   'automation-move-target': {
     call: automationMoveTargetName,
     inputs: [
@@ -395,17 +411,20 @@ export const automations = {
   },
   'describe-automation': { call: (type: AutomationType, config: AutomationConfig) => describeAutomationSentence(type, config, englishI18n), inputs: configs },
   'describe-automation-marks': {
-    call: (marksRow: MarksRow) => [
-      describeAutomationMarks(marksRow, englishI18n),
-      describeAutomationMarksInWords(marksRow, englishI18n),
-      describeAutomationGuards(marksRow, englishI18n),
-      describeFirstMessageConditionMark(marksRow, englishI18n),
-    ],
-    inputs: each(rows),
+    call: (marksRow: MarksRow, labels?: string[]) => {
+      const levels = labels?.map((label) => ({ label }));
+      return [
+        describeAutomationMarks(marksRow, englishI18n, levels),
+        describeAutomationMarksInWords(marksRow, englishI18n, levels),
+        describeAutomationGuards(marksRow, englishI18n),
+        describeFirstMessageConditionMark(marksRow, englishI18n, levels),
+      ];
+    },
+    inputs: [...each(rows), [row({ filter: filterOf([0, 1, 2], []) }), ['', 'P  one']]],
   },
   'text-match-rule': {
     call: (finalLine: string) => textMatchRule(finalLine, englishI18n),
-    inputs: each(['', 'A', 'A\nB', 'A\nB\nC', '!A', '!A\n!B', '!A\n!B\n!C', '!Ready for review\nReady for *\nDone', '!', '---\n!', 'A\n!', '!\n!A', 'Verdict:      Ready', '!A\n!  B  C']),
+    inputs: each(['', 'A', 'A\nB', 'A\nB\nC', '!A', '!A\n!B', '!A\n!B\n!C', '!Ready for review\nReady for *\nDone', '!', '---\n!', 'A\n!', '!\n!A', 'Verdict:      Ready', '!A\n!  B  C', '---\n!A']),
   },
   'automation-values': {
     // A text and how often it stands there, so a long one stays small.

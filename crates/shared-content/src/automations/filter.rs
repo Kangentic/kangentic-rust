@@ -11,6 +11,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::js;
+use crate::text_enum::text_enum;
 
 /// One of the project's priority levels. Its number is its place in the list.
 pub trait PriorityLevelName {
@@ -44,6 +45,15 @@ pub(crate) fn level_label<Level: PriorityLevelName>(
     priority_levels.get(index).map(PriorityLevelName::label)
 }
 
+text_enum! {
+    /// Whether a list names what a task has to have or what it must not have. `TASK_FILTER_MODES` is
+    /// [`TaskFilterMode::ALL`].
+    pub enum TaskFilterMode {
+        With = "with",
+        Without = "without",
+    }
+}
+
 /// `emptyFilterList`.
 #[must_use]
 pub const fn empty_filter_list<Entry>() -> TaskFilterList<Entry> {
@@ -57,8 +67,10 @@ pub const fn empty_filter_list<Entry>() -> TaskFilterList<Entry> {
 fn normalize_levels(values: impl Iterator<Item = f64>) -> Vec<Number> {
     let mut levels: Vec<Number> = Vec::new();
     for level in values {
-        // An infinity has no whole part of its own, so it is no whole number here either.
-        if level.fract() == 0.0 && level >= 0.0 && !levels.contains(&level.into()) {
+        // An infinity has no whole part of its own, so it is no whole number here either. `parse_json` reads
+        // one as `f64::MAX`.
+        let is_whole = level.fract() == 0.0 && level != f64::MAX;
+        if is_whole && level >= 0.0 && !levels.contains(&level.into()) {
             levels.push(level.into());
         }
     }
@@ -427,10 +439,22 @@ mod tests {
             let problem = task_filter_read_problem(&read, LEVELS, "filter");
             case.assert_returns(&(read, problem, board_filter_uses_modes(&value)));
         }
-        assert_eq!(
-            task_filter_from_board(None, LEVELS),
-            BoardFilterReadResult::default()
-        );
+        for case in load(CRATE, "missing-board-filter") {
+            case.assert_returns(&task_filter_from_board(None, LEVELS));
+        }
+    }
+
+    #[test]
+    fn writes_a_filter_for_the_file() {
+        for case in load(CRATE, "task-filter-to-board") {
+            let filter: AutomationTaskFilter = case.argument(0);
+            let labels: Vec<String> = case.argument(1);
+            let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+            case.assert_returns(&task_filter_to_board(Some(&filter), &labels));
+        }
+        for case in load(CRATE, "task-filter-modes") {
+            case.assert_returns(&TaskFilterMode::ALL);
+        }
     }
 
     #[test]

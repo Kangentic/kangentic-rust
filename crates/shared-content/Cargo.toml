@@ -67,7 +67,7 @@ indexmap.workspace = true
 jiff.workspace = true
 # JavaScript's own regular expressions, so the original's patterns stand here as they were written.
 regress = { version = "0.12", features = ["utf16"] }
-# The `exp` and `hypot` V8 has, so a zoom is the same number on every system.
+# The `exp` V8 has, so a zoom is the same number on every system.
 # By the Rust project, with 235 million downloads in 90 days as of December 2026.
 libm = "0.2"
 serde.workspace = true

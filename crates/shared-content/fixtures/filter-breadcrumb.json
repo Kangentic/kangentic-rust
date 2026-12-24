@@ -78,6 +78,16 @@
     {"input":[{"category":"sentry.event","message":"x"}],"output":null},
     {"input":[{"category":"navigation","message":"x"}],"output":null},
     {"input":[{"category":"some.future.category","message":"x"}],"output":null},
-    {"input":[{"message":"x"}],"output":null}
+    {"input":[{"message":"x"}],"output":null},
+    {"input":[{"category":"ui.click","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["ui.click","button.px-2",null,null]},
+    {"input":[{"category":"ui.input","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["ui.input","button.px-2",null,null]},
+    {"input":[{"category":"electron","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["electron","button.px-2",null,null]},
+    {"input":[{"category":"child_process","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["child_process","button.px-2",null,null]},
+    {"input":[{"category":"http","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["http",null,null,{}]},
+    {"input":[{"category":"electron.net","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["electron.net",null,null,{}]},
+    {"input":[{"category":"fetch","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["fetch",null,null,{}]},
+    {"input":[{"category":"xhr","message":"button.px-2","arguments":["C:\\Users\\dev\\secret"]}],"output":["xhr",null,null,{}]},
+    {"input":[{"category":"mobile-bridge.relay-dial","message":"relay dial failed","data":{"relay_dial_id":"0123456789abcdef","stack":"node","outcome":"opened"},"arguments":["C:\\Users\\dev\\secret"]}],"output":["mobile-bridge.relay-dial","relay dial opened",null,{"relay_dial_id":"0123456789abcdef","stack":"node","outcome":"opened"}]},
+    {"input":[{"category":"console","level":"log","message":"as logged","arguments":["[APP] x",{"error":{"message":"boom"}},{"error":{"code":"EBUSY"}},1]}],"output":["console","[APP] x 1","log",{"logger":"console"}]}
   ]
 }

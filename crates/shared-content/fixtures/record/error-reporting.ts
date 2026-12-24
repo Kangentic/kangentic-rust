@@ -69,7 +69,7 @@ const breadcrumb = ({ category, message, level, data, arguments: logged }: Crumb
     ? { data: { ...data, ...(logged ? { arguments: logged.map((value) => (isDescribed(value) ? thrown(value.error) : value)) } : {}) } }
     : {}),
 });
-const logged = (args: unknown[], level = 'log'): Crumb => ({ category: 'console', level, message: 'as logged', arguments: args });
+const logged = (values: unknown[], level = 'log'): Crumb => ({ category: 'console', level, message: 'as logged', arguments: values });
 const withData = (category: string, data: Record<string, unknown>, message?: string): Crumb => ({ category, message, data });
 const relayDial = (data: Record<string, unknown>) => withData(RELAY_DIAL_BREADCRUMB_CATEGORY, data, 'relay dial failed');
 
@@ -134,6 +134,11 @@ const crumbs: Crumb[] = [
   { category: 'navigation', message: 'x' },
   { category: 'some.future.category', message: 'x' },
   { message: 'x' },
+  // Logged arguments on a crumb that is no log line go with the rest of its data.
+  ...['ui.click', 'ui.input', 'electron', 'child_process', 'http', 'electron.net', 'fetch', 'xhr'].map((category): Crumb => ({ category, message: 'button.px-2', arguments: ['C:\\Users\\dev\\secret'] })),
+  { ...relayDial({ relay_dial_id: DIAL, stack: 'node', outcome: 'opened' }), arguments: ['C:\\Users\\dev\\secret'] },
+  // Thrown values that are no error.
+  logged(['[APP] x', { error: { message: 'boom' } }, { error: { code: 'EBUSY' } }, 1]),
 ];
 
 const paths = [
@@ -195,6 +200,7 @@ export const errorReporting = {
       { name: 'Error', errno: 9_007_199_254_740_991 }, { name: 'Error', errno: 9_007_199_254_740_992 },
       { message: 'a string' },
       { code: 'EBUSY', errno: 16 }, { errno: 16, syscall: 'read' },
+      { name: 'Error', code: 'SQLITE_BUSY' }, { name: 'Error', code: 'E2BIG' }, { name: 'Error', code: 'E'.repeat(64), syscall: 'a'.repeat(32) },
     ]),
   },
   'path-free-copy': {
@@ -248,7 +254,7 @@ export const errorReporting = {
       rejectionMessage(new Error(text)),
       rejectionMessage(text),
     ],
-    inputs: each([marked, `${marked} \n`, `${marked}\ufeff`, `${marked}.`, REPORTED_FAILURE_MARKER, REPORTED_FAILURE_MARKER.trim(), `${marked}${REPORTED_FAILURE_MARKER}`, 'Disk full  ', '']),
+    inputs: each([marked, `${marked} \n`, `${marked}\ufeff`, `${marked}.`, REPORTED_FAILURE_MARKER, REPORTED_FAILURE_MARKER.trim(), `${marked}${REPORTED_FAILURE_MARKER}`, 'Disk full  ', '', `${marked}\u0085`]),
   },
   'breadcrumb-lists': constant([CONSOLE_BREADCRUMB_TAGS, EXTERNAL_CONSOLE_BREADCRUMB_PREFIXES, KANGENTIC_URL_PREFIXES, RELAY_DIAL_BREADCRUMB_CATEGORY]),
   'filter-breadcrumb': {

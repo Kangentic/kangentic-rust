@@ -238,7 +238,9 @@ mod tests {
                 code_sweep_plan::<()>(Ok(config)),
             ));
         }
-        assert_eq!(code_sweep_plan(Err("unreadable")), CodeSweepPlan::Keep);
+        for case in load(env!("CARGO_MANIFEST_DIR"), "code-sweep-plan-unreadable") {
+            case.assert_returns(&code_sweep_plan(Err("unreadable")));
+        }
     }
 
     #[test]

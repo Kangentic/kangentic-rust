@@ -9,6 +9,7 @@
     {"input":["(kangentic:reported)"],"output":[false,"(kangentic:reported)","(kangentic:reported)","(kangentic:reported)"]},
     {"input":["Disk full (kangentic:reported) (kangentic:reported)"],"output":[true,"Disk full (kangentic:reported)","Disk full (kangentic:reported)","Disk full (kangentic:reported) (kangentic:reported)"]},
     {"input":["Disk full  "],"output":[false,"Disk full  ","Disk full  ","Disk full  "]},
-    {"input":[""],"output":[false,"","",""]}
+    {"input":[""],"output":[false,"","",""]},
+    {"input":["Disk full (kangentic:reported)"],"output":[false,"Disk full (kangentic:reported)","Disk full (kangentic:reported)","Disk full (kangentic:reported)"]}
   ]
 }

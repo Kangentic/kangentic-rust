@@ -25,6 +25,12 @@
     {"input":[{"type":"viewClick"}],"output":{"type":"viewClick"}},
     {"input":[{"type":"viewKey","key":"escape"}],"output":{"type":"viewKey","key":"escape"}},
     {"input":[{"type":"boardMenu","board":1,"mark":2,"x":3,"y":4}],"output":{"type":"boardMenu","board":1,"mark":2,"x":3,"y":4}},
-    {"input":[{"type":"boardMenuDismiss"}],"output":{"type":"boardMenuDismiss"}}
+    {"input":[{"type":"boardMenuDismiss"}],"output":{"type":"boardMenuDismiss"}},
+    {"input":[{"type":"tool","tool":"select"}],"output":{"type":"tool","tool":"select"}},
+    {"input":[{"type":"zoomKey","zoom":"width"}],"output":{"type":"zoomKey","zoom":"width"}},
+    {"input":[{"type":"zoomKey","zoom":"view"}],"output":{"type":"zoomKey","zoom":"view"}},
+    {"input":[{"type":"viewKey","key":"left"}],"output":{"type":"viewKey","key":"left"}},
+    {"input":[{"type":"viewKey","key":"right"}],"output":{"type":"viewKey","key":"right"}},
+    {"input":[{"type":"viewKey","key":"enter"}],"output":{"type":"viewKey","key":"enter"}}
   ]
 }

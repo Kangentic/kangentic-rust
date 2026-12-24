@@ -33,6 +33,9 @@
     {"input":[{"debug.toggleOverlay":"Mod+Shift+S","view.toggleSidebar":"Ctrl+Backquote"},false,true],"output":[{"combo":"Ctrl+Backquote","ids":["view.toggleSidebar","project.cycleNext"],"severity":"conflict"}]},
     {"input":[{"terminal.copy":"Mod+Shift+S","gone":"Mod+Shift+S","view.toggleSidebar":""},false,false],"output":[]},
     {"input":[{"terminal.copy":"Mod+Shift+S","gone":"Mod+Shift+S","view.toggleSidebar":""},true,true],"output":[]},
-    {"input":[{"terminal.copy":"Mod+Shift+S","gone":"Mod+Shift+S","view.toggleSidebar":""},false,true],"output":[]}
+    {"input":[{"terminal.copy":"Mod+Shift+S","gone":"Mod+Shift+S","view.toggleSidebar":""},false,true],"output":[]},
+    {"input":[{"terminal.find":"Mod+Shift+T"},false,false],"output":[{"combo":"Mod+Shift+T","ids":["taskDetail.toggleShell","terminal.find","commandTerminal.toggleShell"],"severity":"conflict"}]},
+    {"input":[{"terminal.find":"Mod+Shift+T"},true,true],"output":[{"combo":"Ctrl+Shift+T","ids":["taskDetail.toggleShell","terminal.find","commandTerminal.toggleShell"],"severity":"conflict"}]},
+    {"input":[{"terminal.find":"Mod+Shift+T"},false,true],"output":[{"combo":"Ctrl+Shift+T","ids":["taskDetail.toggleShell","terminal.find","commandTerminal.toggleShell"],"severity":"conflict"}]}
   ]
 }

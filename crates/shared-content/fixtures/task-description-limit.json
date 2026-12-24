@@ -10,6 +10,7 @@
     {"input":[["a",27600],["b",30000]],"output":[0,null]},
     {"input":[["a",27600],["b",10]],"output":[100,"The description is over the 27500 character limit by 100. Shorten it, or attach the rest as a file."]},
     {"input":[["a",0],null],"output":[0,null]},
-    {"input":[["a",40000],null],"output":[12500,"The description is over the 27500 character limit by 12500. Shorten it, or attach the rest as a file."]}
+    {"input":[["a",40000],null],"output":[12500,"The description is over the 27500 character limit by 12500. Shorten it, or attach the rest as a file."]},
+    {"input":[["a",27600],["😀",13800]],"output":[0,null]}
   ]
 }

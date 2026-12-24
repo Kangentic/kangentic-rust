@@ -72,6 +72,7 @@ export const keybindings = {
       { 'panel.closeViaHeaderClick': 'Mouse:Back+Mouse:Middle', 'dictation.pushToTalk': 'Mouse:Middle+Mouse:Back', 'panel.close': 'Mouse:Middle+Mouse:Back' },
       { 'debug.toggleOverlay': 'Mod+Shift+S', 'view.toggleSidebar': 'Ctrl+Backquote' },
       { 'terminal.copy': 'Mod+Shift+S', gone: 'Mod+Shift+S', 'view.toggleSidebar': '' },
+      { 'terminal.find': 'Mod+Shift+T' },
     ].flatMap((overrides) => [[false, false], [true, true], [false, true]].map((options) => [overrides, ...options])),
   },
   'key-state-matches-combo': {

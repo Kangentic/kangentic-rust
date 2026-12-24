@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use url::Url;
 
-use crate::js::{self, is_space};
+use crate::js::{self, base_36, is_space};
 
 /// The folder under `.kangentic/` that holds them.
 pub const ARTIFACTS_FOLDER: &str = "artifacts";
@@ -70,27 +70,17 @@ pub fn version_of_folder(name: &str) -> Option<u32> {
 /// that cannot be read.
 ///
 /// The original reads whatever `Date.parse` does. The app writes one form, `2026-01-02T03:04:05.000Z`, so
-/// this reads ISO 8601 times that name their zone, and plain dates.
+/// this reads ISO 8601 times that name their zone, and plain dates. A time with no zone is `None`: the
+/// original reads it on the computer's clock, which this crate does not know.
 #[must_use]
 pub fn version_revision(saved_at: &str) -> Option<String> {
-    let midnight = |_| {
-        let day = saved_at.parse::<Date>()?.to_datetime(Time::midnight());
-        TimeZone::UTC.to_timestamp(day)
+    let midnight = || {
+        let is_plain_date = saved_at.len() == "2026-01-02".len();
+        let day: Date = is_plain_date.then(|| saved_at.parse().ok())??;
+        TimeZone::UTC.to_timestamp(day.to_datetime(Time::midnight())).ok()
     };
-    let time = saved_at.parse::<Timestamp>().or_else(midnight).ok()?;
+    let time = saved_at.parse::<Timestamp>().ok().or_else(midnight)?;
     u64::try_from(time.as_millisecond()).ok().map(base_36)
-}
-
-/// `number.toString(36)`.
-fn base_36(mut number: u64) -> String {
-    let mut digits = Vec::new();
-    loop {
-        digits.push(char::from_digit((number % 36) as u32, 36).unwrap_or('0'));
-        number /= 36;
-        if number == 0 {
-            return digits.iter().rev().collect();
-        }
-    }
 }
 
 /// A version's part of its address: `v3`, or `v3.r` and its revision.
@@ -420,6 +410,17 @@ mod tests {
             let revision = version_revision(&case.argument::<String>(1));
             let segment = version_url_segment(number, revision.as_deref());
             case.assert_returns(&(revision, segment));
+        }
+    }
+
+    #[test]
+    fn reads_no_time_without_a_zone() {
+        for time in [
+            "2026-12-21T10:00:00",
+            "2026-12-21T10:00",
+            "2026-12-21 10:00:00.000",
+        ] {
+            assert_eq!(version_revision(time), None, "{time}");
         }
     }
 

@@ -6,6 +6,8 @@
     {"input":[0,0,3.99,0],"output":false},
     {"input":[10,10,7,7],"output":true},
     {"input":[10,10,7.2,7.2],"output":false},
-    {"input":[1,1,-1,4.5],"output":true}
+    {"input":[1,1,-1,4.5],"output":true},
+    {"input":[0,0,3.9999999999999996,6e-8],"output":false},
+    {"input":[0,0,1e+200,1e+200],"output":true}
   ]
 }

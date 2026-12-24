@@ -16,6 +16,7 @@
     {"input":[35,5,10],"output":{"width":10,"height":1}},
     {"input":[100,50,0],"output":{"width":1,"height":1}},
     {"input":[2000.5,1999.5],"output":{"width":2000,"height":1999}},
-    {"input":[3,2,1],"output":{"width":1,"height":1}}
+    {"input":[3,2,1],"output":{"width":1,"height":1}},
+    {"input":[4000,1001],"output":{"width":2000,"height":501}}
   ]
 }

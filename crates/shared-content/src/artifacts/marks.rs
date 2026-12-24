@@ -3,7 +3,7 @@
 use kangentic_shared_types::ViewerRect;
 
 use super::viewer_protocol::{ViewerMark, ViewerPoint};
-use crate::js::{max, min};
+use crate::js::{hypot, max, min};
 
 /// How far a press may move and still be a click.
 pub const CLICK_SLOP_PX: f64 = 4.0;
@@ -11,7 +11,7 @@ pub const CLICK_SLOP_PX: f64 = 4.0;
 /// Whether a press that began at one place and is now at another is a drag.
 #[must_use]
 pub fn moved_past_slop(start_x: f64, start_y: f64, x: f64, y: f64) -> bool {
-    libm::hypot(x - start_x, y - start_y) >= CLICK_SLOP_PX
+    hypot(x - start_x, y - start_y) >= CLICK_SLOP_PX
 }
 
 fn rect(left: f64, top: f64, right: f64, bottom: f64) -> ViewerRect {

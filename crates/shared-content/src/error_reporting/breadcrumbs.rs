@@ -16,7 +16,8 @@ pub struct Breadcrumb {
     pub message: Option<String>,
     pub level: Option<String>,
     pub data: Option<Map<String, Value>>,
-    /// What a log line was called with. The original has them in `data`, but an error is no JSON.
+    /// What a log line was called with. The original has them in `data`, but an error is no JSON. They go
+    /// wherever the original drops or replaces `data`.
     pub arguments: Option<Vec<ConsoleArgument>>,
 }
 
@@ -103,14 +104,19 @@ pub fn keep_power_monitor_breadcrumb(event_name: &str) -> bool {
 /// The crumb as a report may keep it, or `None` to drop it.
 #[must_use]
 pub fn filter_breadcrumb(mut crumb: Breadcrumb) -> Option<Breadcrumb> {
+    let arguments = crumb.arguments.take();
     let keep = match crumb.category.as_deref()? {
-        "console" => keep_console_crumb(&mut crumb),
+        "console" => keep_console_crumb(&mut crumb, &arguments.unwrap_or_default()),
         "ui.click" | "ui.input" => keep_ui_crumb(&mut crumb),
         "electron" => {
             strip_electron_crumb(&mut crumb);
             true
         }
-        "child-process" => true,
+        // The original keeps all of its data.
+        "child-process" => {
+            crumb.arguments = arguments;
+            true
+        }
         "child_process" => {
             strip_node_child_process_crumb(&mut crumb);
             true
@@ -149,8 +155,7 @@ fn is_kept_console_line(line: &str) -> bool {
         || EXTERNAL_CONSOLE_BREADCRUMB_PREFIXES.iter().any(starts_line)
 }
 
-fn keep_console_crumb(crumb: &mut Breadcrumb) -> bool {
-    let arguments = crumb.arguments.take().unwrap_or_default();
+fn keep_console_crumb(crumb: &mut Breadcrumb, arguments: &[ConsoleArgument]) -> bool {
     let Some((ConsoleArgument::Text(line), rest)) = arguments.split_first() else {
         return false;
     };
@@ -159,7 +164,8 @@ fn keep_console_crumb(crumb: &mut Breadcrumb) -> bool {
     }
     let mut parts = vec![redact_paths(line)];
     parts.extend(rest.iter().filter_map(|argument| match argument {
-        ConsoleArgument::Error(error) => Some(describe_error(error)),
+        // A thrown value with no name is no error, so it is left out like any other object.
+        ConsoleArgument::Error(error) => error.name.is_some().then(|| describe_error(error)),
         ConsoleArgument::Number(number) => Some(number.to_string()),
         ConsoleArgument::Bool(value) => Some(value.to_string()),
         ConsoleArgument::Text(_) | ConsoleArgument::Other => None,

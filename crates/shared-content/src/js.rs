@@ -98,6 +98,41 @@ pub(crate) fn round(value: f64) -> f64 {
     if value - below >= 0.5 { below + 1.0 } else { below }
 }
 
+/// `Math.hypot(x, y)`, rounded the way V8 does it.
+pub(crate) fn hypot(x: f64, y: f64) -> f64 {
+    let (x, y) = (x.abs(), y.abs());
+    if x.is_infinite() || y.is_infinite() {
+        return f64::INFINITY;
+    }
+    let largest = max(x, y);
+    if largest == 0.0 {
+        return 0.0;
+    }
+    let (x, y) = (x / largest, y / largest);
+    (x * x + y * y).sqrt() * largest
+}
+
+/// `Math.exp(value)`. libm's `exp` is the one V8 has, but for this one value.
+pub(crate) fn exp(value: f64) -> f64 {
+    if value == 1.0 {
+        std::f64::consts::E
+    } else {
+        libm::exp(value)
+    }
+}
+
+/// `number.toString(36)`.
+pub(crate) fn base_36(mut number: u64) -> String {
+    let mut digits = Vec::new();
+    loop {
+        digits.extend(char::from_digit((number % 36) as u32, 36));
+        number /= 36;
+        if number == 0 {
+            return digits.iter().rev().collect();
+        }
+    }
+}
+
 /// `value.toFixed(2)`: a value exactly between two cents goes away from zero, where Rust picks the even one.
 pub(crate) fn to_fixed_2(value: f64) -> String {
     if !value.is_finite() || value.abs() >= 1e21 {
@@ -126,10 +161,59 @@ pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
 ///
 /// Text the app cut in the middle of an emoji is written as `"\ud83d"`. JavaScript reads that back, and
 /// `serde_json` refuses the whole document, so such a half is read as U+FFFD.
+///
+/// A number too large for a double is Infinity there, and refused here as well. It is read as `f64::MAX`,
+/// because a [`Value`] cannot hold Infinity. One difference stays: lists and objects nested deeper than 128
+/// levels are refused, which keeps a hostile file from using up the stack.
 pub(crate) fn parse_json(text: &str) -> Option<Value> {
     serde_json::from_str(text)
-        .or_else(|_| serde_json::from_str(&without_lone_halves(text)))
+        .or_else(|_| serde_json::from_str(&without_huge_numbers(&without_lone_halves(text))))
         .ok()
+}
+
+/// The text with each number that is too large for a double written as the largest one.
+fn without_huge_numbers(text: &str) -> String {
+    static JSON_NUMBER: Pattern = Pattern::new(r"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$");
+    let bytes = text.as_bytes();
+    let mut fixed = String::with_capacity(text.len());
+    let mut copied = 0;
+    let mut at = 0;
+    while let Some(byte) = bytes.get(at) {
+        match byte {
+            b'"' => at = end_of_string(bytes, at),
+            b'-' | b'0'..=b'9' => {
+                let start = at;
+                let is_part = |byte: &u8| matches!(byte, b'0'..=b'9' | b'+' | b'-' | b'.' | b'e' | b'E');
+                while bytes.get(at).is_some_and(is_part) {
+                    at += 1;
+                }
+                let written = &text[start..at];
+                let is_huge = written.parse::<f64>().is_ok_and(f64::is_infinite);
+                if is_huge && JSON_NUMBER.matches(written) {
+                    fixed.push_str(&text[copied..start]);
+                    fixed.push_str(if *byte == b'-' { "-" } else { "" });
+                    fixed.push_str("1.7976931348623157e308");
+                    copied = at;
+                }
+            }
+            _ => at += 1,
+        }
+    }
+    fixed.push_str(&text[copied..]);
+    fixed
+}
+
+/// The place after the JSON string that starts at `start`.
+fn end_of_string(bytes: &[u8], start: usize) -> usize {
+    let mut at = start + 1;
+    while let Some(byte) = bytes.get(at) {
+        match byte {
+            b'"' => return at + 1,
+            b'\\' => at += 2,
+            _ => at += 1,
+        }
+    }
+    at
 }
 
 /// The text with each `\uXXXX` that is half a pair written as `\ufffd`.
@@ -261,11 +345,34 @@ mod tests {
         assert_eq!(parse_json("[1,]"), None);
     }
 
+    #[test]
+    fn reads_json_that_holds_a_huge_number() {
+        let most = f64::MAX;
+        assert_eq!(
+            parse_json(r#"{"a":[1e999,-1E+999,1e-999,2.5],"b":"1e999 \" 1e999"}"#),
+            Some(serde_json::json!({ "a": [most, -most, 0.0, 2.5], "b": "1e999 \" 1e999" }))
+        );
+        for refused in ["[01e999]", "[1.e999]", "[.5e999]", "[+1e999]", "[1e999", r#"["\"#] {
+            assert_eq!(parse_json(refused), None, "{refused}");
+        }
+    }
+
+    #[test]
+    fn writes_a_number_in_base_36() {
+        assert_eq!([0, 35, 36, 1_295].map(base_36), ["0", "z", "10", "zz"]);
+    }
+
     proptest! {
         #[test]
         fn leaves_whole_json_alone(text in ".*") {
             let written = serde_json::to_string(&text).unwrap();
-            prop_assert_eq!(without_lone_halves(&written), written);
+            prop_assert_eq!(without_lone_halves(&written), written.clone());
+            prop_assert_eq!(without_huge_numbers(&written), written);
+        }
+
+        #[test]
+        fn never_panics_on_broken_json(text in r#"[\\"é😀1e9.-]*"#) {
+            without_huge_numbers(&text);
         }
 
         #[test]

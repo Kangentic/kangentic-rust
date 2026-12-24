@@ -423,6 +423,8 @@ mod tests {
         assert_round_trips::<ViewerToolKeys>("viewer-tool-keys");
         assert_round_trips::<ViewerMarkPlaces>("viewer-mark-places");
         assert_round_trips::<ViewerThemeColors>("viewer-theme-colors");
+        assert_round_trips::<ViewerMark>("viewer-marks");
+        assert_round_trips::<ViewerTheme>("viewer-themes");
     }
 
     #[test]

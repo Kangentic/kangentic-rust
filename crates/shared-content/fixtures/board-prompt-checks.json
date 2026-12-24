@@ -31,6 +31,7 @@
     {"input":["Starter:review-board"],"output":[true,true,false,null,"starter:review-board"]},
     {"input":["İSTANBUL"],"output":[true,true,false,null,"i̇stanbul"]},
     {"input":["ΟΔΟΣ"],"output":[true,true,false,null,"οδος"]},
-    {"input":["STRASSE ẞ"],"output":[true,true,false,null,"strasse ß"]}
+    {"input":["STRASSE ẞ"],"output":[true,true,false,null,"strasse ß"]},
+    {"input":[""],"output":[true,true,false,null,""]}
   ]
 }

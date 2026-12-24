@@ -104,6 +104,14 @@ const steps: [ArtifactState, TaskArtifactChanges[]][] = [
     { add: [{ url: NEW_CANVAS, name: TITLE, accountId: 'account-a' }], source: 'publish' },
     { add: [{ url: FIGMA, accountId: '' }] },
   ]],
+  // A full task still takes a name for a row it has.
+  [EMPTY, [
+    { add: Array.from({ length: MAX_TASK_ARTIFACTS }, (_, place) => ({ url: `https://example.org/${place}` })) },
+    { add: [{ url: 'https://example.org/0', name: 'Late' }] },
+  ]],
+  [holding(row(CANVAS), row(`${CANVAS}#page-1`), row(FIGMA)), [{ remove: [CANVAS] }]],
+  [EMPTY, [{ add: [{ url: `https://example.org/${'\u00e9'.repeat(8000)}` }] }]],
+  [EMPTY, [{ add: [{ url: FIGMA, name: 'x', nameFrom: '' as never }] }, { add: [{ url: FIGMA, name: 'x', nameFrom: '' as never }] }]],
 ];
 
 const accounts = { 'account-a': 'dev@example.com', 'account-b': 'dev.second@example.com', 'account-c': '' };
@@ -128,6 +136,7 @@ export const taskArtifacts = {
     call: applyAll,
     inputs: steps.map(([state, changes]) => [state, changes, '2026-02-03T04:05:06.007Z']),
   },
+  'has-artifact-changes': { call: hasArtifactChanges, inputs: each([null, {}, { rename: [{ url: FIGMA, name: null }] }]) },
   'fold-artifacts': {
     call: (state: ArtifactState) => {
       const { artifacts, dismissed, changed } = foldArtifacts(state);
@@ -179,6 +188,8 @@ export const taskArtifacts = {
         { url: MIRO, name: 7, source: 'detected', added_at: 5, account_id: '' },
         { url: ` ${MIRO}`, name: ' x ', name_from: 'robot' },
         { url: MIRO, name: '\u00e9"\\\u2028\u0001' },
+        { url: MIRO, name: 'T', name_from: 'link' },
+        { url: MIRO, name: 'T', name_from: 'borrowed' },
       ]),
     ]),
   },

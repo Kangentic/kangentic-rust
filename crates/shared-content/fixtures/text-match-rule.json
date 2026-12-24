@@ -14,6 +14,7 @@
     {"input":["A\n!"],"output":"reads \"A\""},
     {"input":["!\n!A"],"output":"does not read \"A\""},
     {"input":["Verdict:      Ready"],"output":"reads \"Verdict: Ready\""},
-    {"input":["!A\n!  B  C"],"output":"reads neither \"A\" nor \"B C\""}
+    {"input":["!A\n!  B  C"],"output":"reads neither \"A\" nor \"B C\""},
+    {"input":["---\n!A"],"output":"reads \"---\" or \"!A\""}
   ]
 }

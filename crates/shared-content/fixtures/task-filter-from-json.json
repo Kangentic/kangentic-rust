@@ -12,6 +12,9 @@
     {"input":["{}"],"output":null},
     {"input":["{\"priorities\":[3],\"labels\":[\"bug\"]}"],"output":{"priorities":{"with":[3],"without":[]},"labels":{"with":["bug"],"without":[]}}},
     {"input":["{\"labels\":{\"without\":[\"bug\"]}}"],"output":{"priorities":{"with":[],"without":[]},"labels":{"with":[],"without":["bug"]}}},
-    {"input":["{\"priorities\":[1e0,2.0,-0],\"labels\":[\" y \"],\"other\":1}"],"output":{"priorities":{"with":[0,1,2],"without":[]},"labels":{"with":["y"],"without":[]}}}
+    {"input":["{\"priorities\":[1e0,2.0,-0],\"labels\":[\" y \"],\"other\":1}"],"output":{"priorities":{"with":[0,1,2],"without":[]},"labels":{"with":["y"],"without":[]}}},
+    {"input":["﻿{\"priorities\":[3]}"],"output":null},
+    {"input":["{\"priorities\":[1e400,2],\"labels\":[\"a\"]}"],"output":{"priorities":{"with":[2],"without":[]},"labels":{"with":["a"],"without":[]}}},
+    {"input":["{\"priorities\":[1e400]}"],"output":null}
   ]
 }

@@ -112,6 +112,11 @@ export const retrieval = {
       { enabled: true, agent: 'claude' }, { sourceCode: false },
     ]),
   },
+  'code-sweep-plan-unreadable': constant(
+    codeSweepPlan(() => {
+      throw new Error('unreadable');
+    }),
+  ),
   'answer-setup': {
     call: (candidates: NamingAgentCandidate[], stored: Automation | null, requireFound: boolean) => {
       const config = stored ?? undefined;
@@ -140,7 +145,11 @@ export const retrieval = {
   'empty-index': constant([NO_SUMMARY_ACTIVITY, NO_SUMMARIES, NO_SOURCE, [0, 1].map(isIndexedProject)]),
   'sum-summary-counts': {
     call: sumSummaryCounts,
-    inputs: each([[], [busy], [waiting, soon], [soon, unsure, waiting], [unsure], [busy, waiting, unsure], [NO_SUMMARIES, soon]]),
+    inputs: each([[], [busy], [waiting, soon], [soon, unsure, waiting], [unsure], [busy, waiting, unsure], [NO_SUMMARIES, soon],
+      // A wait only counts while it retries, and a count is per agent, model and effort.
+      [summaries({ state: 'retrying', retryInMs: 5000 }), summaries({ retryInMs: 100 })],
+      [summaries({ writtenWith: [{ ...claude, count: 1 }, { ...claude, model: 'claude-opus-5-6', count: 1 }, { agent: 'codex', model: null, effort: null, count: 1 }, { agent: 'gemini', model: null, effort: null, count: 1 }] })],
+    ]),
   },
   'sum-index': {
     call: (list: KnowledgeGraphIndexSummary[]) => {
@@ -174,6 +183,16 @@ export const retrieval = {
       }),
     timeZone: 'UTC',
     inputs: each(written),
+  },
+  // The reader's clock dates what a person reads, and UTC what an agent does.
+  'last-activity-in-new-york': {
+    call: (lastActivityMs: number) => {
+      const field = KNOWLEDGE_GRAPH_TASK_FIELDS.find(({ key }) => key === 'last_active');
+      const display = field?.display(facts({ lastActivityMs }));
+      return [field?.cell(facts({ lastActivityMs })), display && englishText(display)];
+    },
+    timeZone: 'America/New_York',
+    inputs: each([0, Date.UTC(2026, 0, 1, 4, 59), Date.UTC(2026, 0, 1, 5), Date.UTC(2026, 6, 1, 3, 59), Date.UTC(2026, 6, 1, 4)]),
   },
   'constant-task-fields': {
     call: (rows: KnowledgeGraphTaskFacts[]) => constantFields(rows).map((field) => field.key),

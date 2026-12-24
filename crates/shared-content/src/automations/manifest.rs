@@ -849,11 +849,19 @@ mod tests {
             ]));
         }
         assert!(!is_retired_action_type("webhook"));
-        assert_eq!(can_task_run_automations(false), Ok(()));
-        assert_eq!(
-            can_task_run_automations(true),
-            Err(AUTOMATIONS_DISABLED_REASON.into())
-        );
+    }
+
+    #[test]
+    fn answers_for_a_task_and_a_row_with_no_trigger() {
+        for case in load(CRATE, "task-runs-automations") {
+            let answer = can_task_run_automations(case.argument(0));
+            case.assert_returns(&answer.err().map(|reason| reason.english()));
+        }
+        for case in load(CRATE, "exit-agent-row-with-no-trigger") {
+            let types = AutomationType::ALL.iter();
+            let answers: Vec<_> = types.map(|row_type| is_exit_agent_row(None, *row_type)).collect();
+            case.assert_returns(&answers);
+        }
     }
 
     #[test]

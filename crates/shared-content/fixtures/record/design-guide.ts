@@ -68,7 +68,7 @@ export const designGuide = {
     inputs: ruleSets,
   },
   'guide-changes-from-text': {
-    call: (...args: Parameters<typeof guideChangesFromText>) => guideChangesFromText(...args).map(inOrder),
+    call: (...parameters: Parameters<typeof guideChangesFromText>) => guideChangesFromText(...parameters).map(inOrder),
     inputs: [
       [RULES, paragraphs(texts[0], 'Give every option a short code the owner can answer with.', REWORDED, ADDED), [change('wells', REWORDED, 'codes')], NOW],
       [RULES, paragraphs(texts[0], texts[2]), [], NOW],
@@ -81,6 +81,9 @@ export const designGuide = {
       [RULES, paragraphs('PUT ONE decision, on EACH', 'Give every option', 'Write'), [], NOW],
       [[{ key: 'accents', text: 'Le caf\u00e9 \u00e9tait ferm\u00e9 \u4eca\u65e5 \u0130' }], 'le CAF\u00c9 \u00c9TAIT ouvert \u4eca\u65e5 i\u0307', [], NOW],
       [[...DEFAULT_DESIGN_GUIDE_RULES], DEFAULT_DESIGN_GUIDE.replace('The owner reviews', 'The boss reviews'), [], NOW],
+      // Alike by exactly the least that counts, and a word that repeats, which counts once for each time.
+      [[{ key: 'r', text: 'one two three four' }], 'one', [], NOW],
+      [[{ key: 'r', text: 'x y z w v' }], 'x x x x x', [], NOW],
     ],
   },
   'merge-guide-edit': {
@@ -94,7 +97,7 @@ export const designGuide = {
     ],
   },
   'with-guide-rule': {
-    call: (...args: Parameters<typeof withGuideRule>) => withGuideRule(...args).map(inOrder),
+    call: (...parameters: Parameters<typeof withGuideRule>) => withGuideRule(...parameters).map(inOrder),
     inputs: [
       [RULES, [], null, ADDED, NOW],
       [RULES, both, null, 'Another.', NOW],
@@ -109,7 +112,7 @@ export const designGuide = {
     ],
   },
   'without-guide-change': {
-    call: (...args: Parameters<typeof withoutGuideChange>) => withoutGuideChange(...args).map(inOrder),
+    call: (...parameters: Parameters<typeof withoutGuideChange>) => withoutGuideChange(...parameters).map(inOrder),
     inputs: [
       [RULES, both, 'wells'],
       [RULES, both, 'added-1'],
@@ -127,6 +130,7 @@ export const designGuide = {
       { designGuideChanges: 'text' },
       { designGuideChanges: [change('wells', REWORDED, 'codes'), { id: 4 }, null, { id: 'a' }, { ...change('b', 'x', null), at: 5 }] },
       { designGuideChanges: [{ id: 'a', at: null, text: null }, { id: 'a', text: 'x', after: null }, { id: 'purpose', at: null, text: 'Mine.', after: null }] },
+      { designGuideChanges: [['purpose', null, null, null]] },
     ]),
   },
 };

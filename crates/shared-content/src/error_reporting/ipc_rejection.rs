@@ -8,6 +8,8 @@ pub(crate) static IPC_REJECTION_DUPLICATE: Pattern = Pattern::new(
     r"^Error invoking remote method '[^']*': (?!Error: (?:No handler registered for |An object could not be cloned))",
 );
 
+/// Whether the main process reported this failure. The original also hands `IPC_REJECTION_DUPLICATE_PATTERN`
+/// itself to its reporting library. Ask this instead.
 #[must_use]
 pub fn is_ipc_rejection_main_saw(message: &str) -> bool {
     IPC_REJECTION_DUPLICATE.matches(message)

@@ -10,6 +10,7 @@ use kangentic_shared_types::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use thiserror::Error;
 
 use super::platforms::{
     artifact_key, artifact_name_from_url, artifact_platform_of, artifact_short_link, parse_artifact_url,
@@ -48,9 +49,9 @@ pub fn clean_artifact_name(name: Option<&str>) -> Option<String> {
     js::filled(Some(js::trim(&one_line))).map(|name| js::first_units(name, MAX_ARTIFACT_NAME_LENGTH))
 }
 
-/// Names a row. Where the name came from is only kept for a name nobody chose.
+/// Names a row. Where the name came from is only kept for a name nobody chose, and an empty text is no place.
 fn set_name(artifact: &mut TaskArtifact, name: Option<String>, name_from: Option<NameFrom>) {
-    artifact.name_from = name_from.filter(|_| name.is_some());
+    artifact.name_from = name_from.filter(|name_from| name.is_some() && !name_from.as_str().is_empty());
     artifact.name = name;
 }
 
@@ -151,14 +152,15 @@ pub fn apply_artifact_changes(
         if (is_dismissed && source == TaskArtifactSource::Detected) || artifacts.len() >= MAX_TASK_ARTIFACTS {
             continue;
         }
-        let artifact = TaskArtifact {
+        let mut artifact = TaskArtifact {
             url: url.to_owned(),
-            name,
-            name_from,
+            name: None,
+            name_from: None,
             source: source.clone(),
             added_at: now.to_owned(),
             account_id,
         };
+        set_name(&mut artifact, name, name_from);
         artifacts.push(artifact.clone());
         added.push(artifact);
         if dismissed_keys.remove(&key) {
@@ -273,6 +275,11 @@ pub fn parse_stored_artifacts(raw: Option<&str>) -> Vec<TaskArtifact> {
     entries.filter_map(read_artifact).collect()
 }
 
+/// The rows could not be written as JSON.
+#[derive(Debug, Error)]
+#[error("The task's artifacts could not be written as JSON: {0}")]
+pub struct ArtifactsNotWritten(#[from] serde_json::Error);
+
 /// The text of a task's `artifacts` column.
 ///
 /// `name_from` is the last key of a row, where the original writes it. [`TaskArtifact`] itself has it after
@@ -280,7 +287,7 @@ pub fn parse_stored_artifacts(raw: Option<&str>) -> Vec<TaskArtifact> {
 ///
 /// # Errors
 /// Never for a row this crate made: every part of it is text.
-pub fn stored_artifacts_text(artifacts: &[TaskArtifact]) -> serde_json::Result<String> {
+pub fn stored_artifacts_text(artifacts: &[TaskArtifact]) -> Result<String, ArtifactsNotWritten> {
     let rows = artifacts.iter().map(|artifact| {
         let mut row = serde_json::to_value(artifact)?;
         if let Some(row) = row.as_object_mut()
@@ -290,7 +297,8 @@ pub fn stored_artifacts_text(artifacts: &[TaskArtifact]) -> serde_json::Result<S
         }
         Ok(row)
     });
-    serde_json::to_string(&rows.collect::<serde_json::Result<Vec<_>>>()?)
+    let rows = rows.collect::<serde_json::Result<Vec<_>>>()?;
+    Ok(serde_json::to_string(&rows)?)
 }
 
 /// What a row is called: its name, else the name in its link, else the link itself without its query.
@@ -470,7 +478,10 @@ mod tests {
                 .collect();
             case.assert_returns(&results);
         }
-        assert!(!has_artifact_changes(None));
+        for case in load(CRATE, "has-artifact-changes") {
+            let changes: Option<TaskArtifactChanges> = case.argument(0);
+            case.assert_returns(&has_artifact_changes(changes.as_ref()));
+        }
     }
 
     #[test]

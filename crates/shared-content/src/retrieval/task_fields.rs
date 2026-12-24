@@ -77,15 +77,18 @@ pub fn format_task_duration(milliseconds: Number) -> String {
         return format!("{}m", Number::new(minutes));
     }
     let hours = Number::new((minutes / 60.0).floor());
-    let remainder = Number::new(minutes % 60.0);
-    if remainder == 0.0 {
+    let remainder = minutes % 60.0;
+    // A duration that is no number has no remainder either.
+    if remainder == 0.0 || remainder.is_nan() {
         format!("{hours}h")
     } else {
-        format!("{hours}h {remainder}m")
+        format!("{hours}h {}m", Number::new(remainder))
     }
 }
 
 /// `950`, `12k`, `3.1M`, `1.2B`.
+///
+/// A bug of the original, kept: 999,500 to 999,999 tokens read `1000k`, and just under a billion `1000M`.
 #[must_use]
 pub fn format_task_tokens(tokens: Number) -> String {
     let rounded = |unit: f64| js::round(tokens.get() / unit);
@@ -123,7 +126,7 @@ fn pull_request_text(number: Number, state: Option<&str>, locale: Locale) -> Str
 /// The moment on a clock in this time zone. `None` for one no date can name.
 ///
 /// The original goes on to the year 275760. This stops at the end of December 30, 9999, which no activity
-/// reaches.
+/// reaches. A date before the year 0 is written with another number of digits here.
 fn moment(milliseconds: Number, time_zone: &TimeZone) -> Option<DateTime> {
     let whole = Number::new(milliseconds.get().trunc()).as_i64()?;
     let moment = Timestamp::from_millisecond(whole).ok()?;
@@ -339,14 +342,23 @@ mod tests {
 
     #[test]
     fn dates_the_last_activity_on_the_readers_clock() {
-        let facts = KnowledgeGraphTaskFacts {
-            last_activity_ms: Some(Number::new(0.0)),
-            ..KnowledgeGraphTaskFacts::default()
-        };
-        let west = TimeZone::fixed(jiff::tz::offset(-5));
-        let shown = KnowledgeGraphTaskField::LastActive.display(&facts, Locale::En, &west);
-        assert_eq!(shown.as_deref(), Some("Dec 31, 1969"));
-        assert_eq!(KnowledgeGraphTaskField::LastActive.cell(&facts), "1970-01-01");
+        let new_york = TimeZone::get("America/New_York").unwrap();
+        for case in load(env!("CARGO_MANIFEST_DIR"), "last-activity-in-new-york") {
+            let facts = KnowledgeGraphTaskFacts {
+                last_activity_ms: Some(case.argument(0)),
+                ..KnowledgeGraphTaskFacts::default()
+            };
+            let field = KnowledgeGraphTaskField::LastActive;
+            case.assert_returns(&(field.cell(&facts), field.display(&facts, Locale::En, &new_york)));
+        }
+    }
+
+    /// A recording hands NaN and the infinities over as `null`. The original's `remainder ? ... : ...` has no
+    /// minutes for either.
+    #[test]
+    fn writes_a_duration_that_is_no_number() {
+        assert_eq!(format_task_duration(Number::new(f64::NAN)), "NaNh");
+        assert_eq!(format_task_duration(Number::new(f64::INFINITY)), "Infinityh");
     }
 
     #[test]

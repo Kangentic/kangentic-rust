@@ -1,6 +1,5 @@
 //! `src/shared/artifacts/artifact-platforms.ts`: which links are artifacts, and what each is called.
 
-use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -775,6 +774,9 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
 });
 
 /// The link as a URL, or `None` when it is not one http(s) address with nothing unsafe inside.
+///
+/// One difference to the original: a `..` right after a part such as `c:` does not remove that part, because
+/// `url` takes it for a Windows drive.
 #[must_use]
 pub fn parse_artifact_url(text: &str) -> Option<Url> {
     let link = js::trim(text);
@@ -794,9 +796,6 @@ pub fn artifact_platform_of(link: &str) -> Option<&'static ArtifactPlatform> {
 /// [`artifact_platform_of`] for a link that is parsed already.
 #[must_use]
 pub fn platform_of_url(url: &Url) -> Option<&'static ArtifactPlatform> {
-    if !matches!(url.scheme(), "https" | "http") {
-        return None;
-    }
     let host = plain_host(url);
     ARTIFACT_PLATFORMS.iter().find(|platform| {
         platform
@@ -810,6 +809,9 @@ pub fn platform_of_url(url: &Url) -> Option<&'static ArtifactPlatform> {
 ///
 /// The scheme and the host are in lower case, and a slash at the end is dropped. The query stays: for Figma
 /// it names the frame. The fragment stays too, except on a platform where it only points inside the page.
+///
+/// A bug of the original, kept: `http://a.com:443` has the key `https://a.com:443`, whose own key is
+/// `https://a.com`. So a removed link of that form is not known again once its key was stored.
 #[must_use]
 pub fn artifact_key(link: &str) -> String {
     let Some(url) = parse_artifact_url(link) else {
@@ -1248,7 +1250,7 @@ const PRIVATE_SUFFIXES: [&str; 12] = [
 #[must_use]
 pub fn is_private_host(hostname: &str) -> bool {
     let lowered = hostname.to_lowercase();
-    let host = Cow::from(lowered.strip_suffix('.').unwrap_or(&lowered));
+    let host = lowered.strip_suffix('.').unwrap_or(&lowered);
     let is_address = host.contains(':') || host.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
     !host.contains('.') || is_address || PRIVATE_SUFFIXES.iter().any(|suffix| host.ends_with(suffix))
 }

@@ -27,6 +27,7 @@
     {"input":[{"url":5,"version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
     {"input":[{"url":"https://claude.ai/artifact/a","version":0,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
     {"input":[{"url":"https://claude.ai/artifact/a","version":{"$js":"undefined"},"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
-    {"input":[{"url":"https:/","version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}}
+    {"input":[{"url":"https:/","version":2,"form":"canvas","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":null,"isVersion":false}},
+    {"input":[{"url":"https://claude.ai/artifact/a","version":2,"form":"page","files":["a.html",5],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"}],"output":{"digest":null,"published":{"url":"https://claude.ai/artifact/a","version":2,"form":"page","files":["a.html"],"accountId":"account-a","publishedAt":"2026-01-02T03:04:05.000Z"},"isVersion":false}}
   ]
 }

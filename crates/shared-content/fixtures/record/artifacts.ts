@@ -18,6 +18,7 @@ import type {
   ViewerMarkPlaces,
   ViewerShowRequest,
   ViewerShowResult,
+  ViewerTheme,
   ViewerThemeColors,
   ViewerToolKeys,
   ViewerViewState,
@@ -46,6 +47,8 @@ const marks: Partial<ViewerMark>[] = [
   { strokes: [[at(0, 0)], [at(12, 0)], [at(24.1, 0)]] },
   { rects: [box(10, 10, 80, 20), box(10.5, 110.25, 80, 20)], strokes: [[at(150, 60), at(190, 80)], [at(150, 300), at(190, 320)]] },
   { rects: [box(10, 10, 80, 20)] },
+  { strokes: [[at(100, 100)], [at(0, 100)]] },
+  { strokes: [[at(100, 100)], [at(100, 0)]] },
 ];
 
 const events: ViewerEvent[] = [
@@ -74,6 +77,9 @@ const events: ViewerEvent[] = [
   { type: 'viewKey', key: 'escape' },
   { type: 'boardMenu', board: 1, mark: 2, x: 3, y: 4 },
   { type: 'boardMenuDismiss' },
+  { type: 'tool', tool: 'select' },
+  ...(['width', 'view'] as const).map((fit): ViewerEvent => ({ type: 'zoomKey', zoom: fit })),
+  ...(['left', 'right', 'enter'] as const).map((key): ViewerEvent => ({ type: 'viewKey', key })),
 ];
 
 const requests: ViewerShowRequest[] = [
@@ -118,12 +124,17 @@ const manifests = [
   withOptions({ label: 'One', recommended: true }, { label: 'Two', recommended: true }),
   withOptions({ label: 'One', picked: true }, { label: 'Two', picked: true }),
   manifest(board({ fidelity: 'wireframe' })), manifest(board({ fidelity: 'real' })), manifest(board({ fidelity: 'sketch' })), manifest(board({ fidelity: null })),
+  withOptions(...Array.from({ length: 12 }, () => ({ label: 'x' }))), withOptions({ label: 'One' }, { label: ' ' }),
+  manifest(board({ file: '\u00c9.html' }), board({ file: '\u00e9.html' })), manifest(board({ title: '\ufeff' })), manifest(board({ title: '\u0085' })),
+  // Numbers no double holds, which JSON.parse reads as Infinity, and texts that only look like one.
+  ...['"width":1e999', '"width":800,"extra":-1e999', '"width":800,"options":1e999', '"width":800,"options":[{"label":"1e999 \\" 1e999"}]', '"width":01e999', `"width":8${'0'.repeat(400)}`]
+    .map((fields) => `{"boards":[{"file":"a.html","title":"A",${fields}}]}`),
 ];
 
 const files = [
   'a.html', 'a/b/c.css', '', '/a', 'a/', 'a//b', '.', '..', 'a/../b', '.hidden', 'a.', 'a ', ' a', 'a\\b', 'C:/a', 'a<b', 'a>b', 'a"b', 'a|b', 'a?b', 'a*b',
   'a\u0000b', 'a\nb', 'a\u007fb', 'a\u0085b', 'con', 'CON.txt', 'con.a.b', 'console', 'aux', 'NUL', 'prn', 'com1', 'com0.x', 'com10', 'lpt9', 'x/lpt1.html', '\u00e9/\u{1f600}.html',
-  'a'.repeat(240), 'a'.repeat(241), '\u{1f600}'.repeat(121),
+  'a'.repeat(240), 'a'.repeat(241), '\u{1f600}'.repeat(121), 'a./b.html', 'a /b.html', 'con/a.html',
 ];
 
 const views: ViewerViewState[] = [{ x: 0, y: 0, zoom: 1 }, { x: -120.5, y: 40, zoom: 0.37, fit: 'width' }];
@@ -136,6 +147,7 @@ const records = [
   { url: 'HTTP://example.org', version: 1 },
   { ...published, form: 'other', files: 'x', accountId: '', publishedAt: 5 },
   { ...published, url: 'ftp://example.org' }, { ...published, url: 5 }, { ...published, version: 0 }, { ...published, version: undefined }, { ...published, url: 'https:/' },
+  { ...published, form: 'page' },
 ];
 
 const summary = (id: string, overrides: Partial<LocalArtifactSummary> = {}): LocalArtifactSummary => ({
@@ -162,6 +174,11 @@ const localArtifacts: LocalArtifact[] = [
     nextVersion: 6, published: { url: 'https://claude.ai/artifact/a', version: 3, form: 'canvas', files: ['a.html'], accountId: 'account-a', publishedAt: 'p' }, createdAt: 'c', updatedAt: 'u',
   },
   { id: id('e'), taskId: 't', name: 'Nothing', kind: 'page', original: null, versions: [], nextVersion: 1, createdAt: 'c', updatedAt: 'u' },
+  { id: id('f'), taskId: 't', name: 'A real copy', kind: 'page', original: { kind: 'web', url: 'https://example.org', file: 'index.html', bytes: 5, savedAt: 'x' }, versions: [], nextVersion: 1, createdAt: 'c', updatedAt: 'u' },
+  {
+    id: id('g'), taskId: 't', name: 'The last is not the highest', kind: 'page', original: null,
+    versions: [{ number: 3, savedAt: 'x', bytes: 1 }, { number: 5, savedAt: 'x', bytes: 1 }, { number: 1, savedAt: 'x', bytes: 1 }], nextVersion: 6, createdAt: 'c', updatedAt: 'u',
+  },
 ];
 
 const pathNames = [
@@ -170,6 +187,7 @@ const pathNames = [
   'a-b-1', '-', 'a_b', 'a'.repeat(64), 'a'.repeat(65), 'caf\u00e9',
   'https://EXAMPLE.org', ' https://example.org/a b ', 'not a link', 'mailto:Dev@example.com',
   '  One\n\ttwo\u0000\u0007 three\u00a0 ', '\u0000', 'a'.repeat(121), `${'a'.repeat(119)} b`, `${'a'.repeat(118)} \u{1f600}\u{1f600}`, '\ufeffx\u0085y',
+  'claude', 'image', 'video', 'audio', 'text',
 ];
 
 export const artifacts = {
@@ -201,7 +219,7 @@ export const artifacts = {
 
   'moved-past-slop': {
     call: movedPastSlop,
-    inputs: [[0, 0, 0, 0], [0, 0, 4, 0], [0, 0, 3.99, 0], [10, 10, 7, 7], [10, 10, 7.2, 7.2], [1, 1, -1, 4.5]],
+    inputs: [[0, 0, 0, 0], [0, 0, 4, 0], [0, 0, 3.99, 0], [10, 10, 7, 7], [10, 10, 7.2, 7.2], [1, 1, -1, 4.5], [0, 0, 3.9999999999999996, 6e-8], [0, 0, 1e200, 1e200]],
   },
   'mark-boxes': {
     call: (mark: ViewerMark) => ({
@@ -226,6 +244,11 @@ export const artifacts = {
     global: VIEWER_GLOBAL,
   }),
   'viewer-events': samples<ViewerEvent>(events),
+  'viewer-marks': samples<ViewerMark>([
+    { number: 1, board: 0 },
+    { number: 2, board: 1, rects: [box(1, 2.5, 3, 4)], strokes: [[at(1, 2)], []], pending: true },
+  ]),
+  'viewer-themes': samples<ViewerTheme>(['dark', 'light']),
   'viewer-show-requests': samples<ViewerShowRequest>(requests),
   'viewer-show-results': samples<ViewerShowResult>([
     { ok: true, kind: 'canvas', boards: 3 },
@@ -370,6 +393,7 @@ export const artifacts = {
       ...[0, 1, 2].flatMap((deltaMode) => [[0, 100, false], [0, -3.5, true], [4, 7, true], [-12.25, 0, false], [0, 0, true]]
         .map(([deltaX, deltaY, shiftKey]) => [{ deltaMode, deltaX, deltaY, shiftKey }, 900])),
       ...Array.from({ length: 24 }, (_, index) => [{ deltaMode: 0, deltaX: 0, deltaY: (index - 12) * 53.17, shiftKey: false }, 900]),
+      [{ deltaMode: 0, deltaX: 0, deltaY: -666.6666666666666, shiftKey: false }, 900],
     ],
   },
 };

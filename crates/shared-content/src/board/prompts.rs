@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::js::{length, trim};
+use crate::js::{base_36, length, trim};
 use crate::text_enum::text_enum;
 
 pub const DEFAULT_BOARD_PROMPT_ICON: &str = "message-square-text";
@@ -129,7 +129,7 @@ pub const fn prompt_starter(id: PromptStarterId) -> &'static PromptStarter {
 }
 
 /// Whether the text can be an id or an icon: 1 to 128 letters, digits, `-` and `_`, the first a letter or
-/// a digit.
+/// a digit. It is `isValidBoardPromptIcon` as well.
 #[must_use]
 pub fn is_board_prompt_identifier(text: &str) -> bool {
     text.len() <= 128
@@ -178,19 +178,7 @@ fn id_from_name(name: &str) -> String {
             let first_unit = character.encode_utf16(&mut [0; 2])[0];
             hash.wrapping_mul(31).wrapping_add(first_unit.into())
         });
-    format!("p-{}", base_36(hash))
-}
-
-/// `number.toString(36)`.
-fn base_36(mut number: u32) -> String {
-    let mut digits = Vec::new();
-    loop {
-        digits.extend(char::from_digit(number % 36, 36));
-        number /= 36;
-        if number == 0 {
-            return digits.iter().rev().collect();
-        }
-    }
+    format!("p-{}", base_36(hash.into()))
 }
 
 fn valid_icon(icon: Option<&str>) -> Option<String> {
@@ -849,9 +837,15 @@ mod tests {
                 board_prompt_name_key(&text),
             ));
         }
-        let long = |count: usize| "\u{e9}".repeat(count);
-        assert!(is_valid_board_prompt_name(&long(80)) && !is_valid_board_prompt_name(&long(81)));
-        assert!(is_valid_board_prompt_body(&long(20_000)) && !is_valid_board_prompt_body(&long(20_001)));
+        for case in load(env!("CARGO_MANIFEST_DIR"), "board-prompt-lengths") {
+            // What is ahead, then a text and how often it stands there, so the recording stays small.
+            let (ahead, part): (String, String) = (case.argument(0), case.argument(1));
+            let text = ahead + &part.repeat(case.argument(2));
+            case.assert_returns(&(
+                is_valid_board_prompt_name(&text),
+                is_valid_board_prompt_body(&text),
+            ));
+        }
     }
 
     #[test]

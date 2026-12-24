@@ -570,12 +570,16 @@ mod tests {
                 filter: row.filter.clone(),
                 condition: row.condition.clone(),
             };
-            let levels = &DEFAULT_PRIORITY_CONFIG;
+            let labels: Option<Vec<String>> = case.argument(1);
+            let levels: Vec<&str> = match &labels {
+                Some(labels) => labels.iter().map(String::as_str).collect(),
+                None => DEFAULT_PRIORITY_CONFIG.iter().map(|level| level.label).collect(),
+            };
             case.assert_returns(&(
-                describe_automation_marks(&marks_row, Locale::En, levels),
-                describe_automation_marks_in_words(&marks_row, Locale::En, levels),
+                describe_automation_marks(&marks_row, Locale::En, &levels),
+                describe_automation_marks_in_words(&marks_row, Locale::En, &levels),
                 describe_automation_guards(&marks_row, Locale::En),
-                describe_first_message_condition_mark(&guard, Locale::En, levels),
+                describe_first_message_condition_mark(&guard, Locale::En, &levels),
             ));
         }
     }

@@ -191,6 +191,16 @@
     {"input":["https://"],"output":{"href":null,"platform":null,"key":"https://","name":null,"short":"https://"}},
     {"input":["figma design file"],"output":{"href":null,"platform":null,"key":"figma design file","name":null,"short":"figma design file"}},
     {"input":["  not a link "],"output":{"href":null,"platform":null,"key":"not a link","name":null,"short":"  not a link "}},
-    {"input":[""],"output":{"href":null,"platform":null,"key":"","name":null,"short":""}}
+    {"input":[""],"output":{"href":null,"platform":null,"key":"","name":null,"short":""}},
+    {"input":["https://www.notion.so/Launch-plan"],"output":{"href":"https://www.notion.so/Launch-plan","platform":"notion","key":"https://notion.so/Launch-plan","name":null,"short":"notion.so/Launch-plan"}},
+    {"input":["https://www.notion.so/Plan-a1a1a1a1a1a1a1a1a1b"],"output":{"href":"https://www.notion.so/Plan-a1a1a1a1a1a1a1a1a1b","platform":"notion","key":"https://notion.so/Plan-a1a1a1a1a1a1a1a1a1b","name":null,"short":"notion.so/Plan-a1a1a1a1a1a1a1a1a1b"}},
+    {"input":["https://www.notion.so/Plan-a1a1a1a1a1a1a1a1a1a1"],"output":{"href":"https://www.notion.so/Plan-a1a1a1a1a1a1a1a1a1a1","platform":"notion","key":"https://notion.so/Plan-a1a1a1a1a1a1a1a1a1a1","name":"Plan","short":"notion.so/Plan-a1a1a1a1a1a1a1a1a1a1"}},
+    {"input":["https://www.notion.so/Plan-abc_def0123456789012345"],"output":{"href":"https://www.notion.so/Plan-abc_def0123456789012345","platform":"notion","key":"https://notion.so/Plan-abc_def0123456789012345","name":null,"short":"notion.so/Plan-abc_def0123456789012345"}},
+    {"input":["https://mermaid.live/edit"],"output":{"href":"https://mermaid.live/edit","platform":null,"key":"https://mermaid.live/edit","name":null,"short":"mermaid.live/edit"}},
+    {"input":["https://mermaid.live/#pako:abc"],"output":{"href":"https://mermaid.live/#pako:abc","platform":null,"key":"https://mermaid.live#pako:abc","name":null,"short":"mermaid.live"}},
+    {"input":["https://app.diagrams.net/#Xabc"],"output":{"href":"https://app.diagrams.net/#Xabc","platform":null,"key":"https://app.diagrams.net#Xabc","name":null,"short":"app.diagrams.net"}},
+    {"input":["https://app.diagrams.net/"],"output":{"href":"https://app.diagrams.net/","platform":null,"key":"https://app.diagrams.net","name":null,"short":"app.diagrams.net"}},
+    {"input":["https://design.penpot.app/"],"output":{"href":"https://design.penpot.app/","platform":null,"key":"https://design.penpot.app","name":null,"short":"design.penpot.app"}},
+    {"input":["https://.figma.site/x"],"output":{"href":"https://.figma.site/x","platform":null,"key":"https://.figma.site/x","name":null,"short":".figma.site/x"}}
   ]
 }

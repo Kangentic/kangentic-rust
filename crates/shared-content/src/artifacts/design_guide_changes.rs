@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use kangentic_shared_types::DesignGuideChange;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::design_guide::{DEFAULT_DESIGN_GUIDE_RULES, DesignGuideRule, GUIDE_RULE_SEPARATOR};
@@ -442,11 +442,15 @@ pub fn guide_rules_in_effect(
 
 /// The changes in `artifacts.designGuideChanges` of a settings file, without an entry a hand edit broke.
 /// Settings that were read into an `ArtifactsConfig` hold them already.
+///
+/// `isStoredGuideChange` has no counterpart: reading a [`DesignGuideChange`] answers it.
 #[must_use]
 pub fn stored_guide_changes(stored: Option<&Value>) -> Vec<DesignGuideChange> {
     let entries = stored.and_then(Value::as_array).into_iter().flatten();
     entries
-        .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+        // Serde would read a list as the fields in their order.
+        .filter(|entry| entry.is_object())
+        .filter_map(|entry| DesignGuideChange::deserialize(entry).ok())
         .collect()
 }
 

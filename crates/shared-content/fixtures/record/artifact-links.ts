@@ -213,6 +213,18 @@ const links = [
   'figma design file',
   '  not a link ',
   '',
+
+  // An ID after the last hyphen has 20 letters and digits or more. A shorter end belongs to the name.
+  'https://www.notion.so/Launch-plan',
+  `https://www.notion.so/Plan-${'a1'.repeat(9)}b`,
+  `https://www.notion.so/Plan-${'a1'.repeat(10)}`,
+  'https://www.notion.so/Plan-abc_def0123456789012345',
+  'https://mermaid.live/edit',
+  'https://mermaid.live/#pako:abc',
+  'https://app.diagrams.net/#Xabc',
+  'https://app.diagrams.net/',
+  'https://design.penpot.app/',
+  'https://.figma.site/x',
 ];
 
 const generic = ['here', 'Click here.', 'this link', FIGMA, 'figma.com/design/AbC123xyz', 'a'.repeat(120), 'a'.repeat(121), '  ', 'IT?!', '**here**'];
@@ -292,6 +304,28 @@ const texts = [
   `[_Checkout  flow_ *](${FIGMA}).`,
   `[Release notes 2.0](${FIGMA})`,
   `[notes.md](${FIGMA}) [app.Config.x](${MIRO})`,
+
+  // Fences with an empty line in them, which no code span can cross.
+  ...['```', '~~~'].flatMap((fence) => {
+    const other = fence === '~~~' ? '```' : '~~~';
+    return [
+      `${fence}\n${other}\n\n[Checkout flow](${FIGMA})\n${fence}`,
+      `${fence}\n${fence} x\n\n[Checkout flow](${FIGMA})\n${fence}`,
+      `${fence}${fence[0]}\n${fence}\n\n[Checkout flow](${FIGMA})\n${fence}${fence[0]}`,
+      `> ${fence}\n>\n\n> [Checkout flow](${FIGMA})\n> ${fence}`,
+      `- Step\n\n  ${fence}\n\n  [Checkout flow](${FIGMA})\n  ${fence}`,
+      `${fence}\r\n\r\n[Checkout flow](${FIGMA})\r\n${fence}\r\n[After](${MIRO})`,
+    ];
+  }),
+  // The lengths a name, a link text and a label may have.
+  ...[60, 61].map((times) => `See [${'\u{1f600}'.repeat(times)}](${FIGMA})`),
+  ...[196, 197].flatMap((times) => [`[${'*'.repeat(times)}Flow](${FIGMA})`, `[${'*'.repeat(times)}Flow][1]\n\n[1]: ${FIGMA}`]),
+  ...[200, 201].map((times) => `[Flow][${'n'.repeat(times)}]\n\n[${'n'.repeat(times)}]: ${FIGMA}`),
+  ...['link', 'the link', 'this', 'that', 'open', 'open it', 'view', 'view it', 'see', 'url', 'page', 'this page', 'the page'].map((name) => `See [${name}](${FIGMA})`),
+  ...['Figma diagram', 'Figma doc', 'Figma document', 'Figma link', 'Figma project', 'Figma prototype', 'Figma sheet', 'Figma whiteboard', 'Figma board', 'an Figma file', 'my Figma file', 'this Figma file']
+    .map((name) => `See [${name}](${FIGMA})`),
+  'see https://... https://[ https://a.example:99999/x',
+  `[see https://example.org/a](${FIGMA}) [the docs at example.com](${FIGMA}2)`,
 ];
 
 const hosts = [

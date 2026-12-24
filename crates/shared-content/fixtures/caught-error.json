@@ -21,6 +21,9 @@
     {"input":[{"name":"Error","errno":9007199254740992}],"output":["Error",null,null,null,null,false]},
     {"input":[{"message":"a string"}],"output":["NonError",null,null,null,null,false]},
     {"input":[{"code":"EBUSY","errno":16}],"output":["NonError","EBUSY",null,"EBUSY",null,false]},
-    {"input":[{"errno":16,"syscall":"read"}],"output":["NonError",null,16,"16","read",false]}
+    {"input":[{"errno":16,"syscall":"read"}],"output":["NonError",null,16,"16","read",false]},
+    {"input":[{"name":"Error","code":"SQLITE_BUSY"}],"output":["Error","SQLITE_BUSY",null,"SQLITE_BUSY",null,false]},
+    {"input":[{"name":"Error","code":"E2BIG"}],"output":["Error","E2BIG",null,"E2BIG",null,false]},
+    {"input":[{"name":"Error","code":"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE","syscall":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"output":["Error","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",null,"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",false]}
   ]
 }
