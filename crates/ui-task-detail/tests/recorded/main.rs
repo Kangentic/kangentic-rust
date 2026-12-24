@@ -4,11 +4,15 @@
 #[path = "../shared/mod.rs"]
 mod shared;
 
+mod actions;
 mod body;
 mod completed;
 mod drawn;
+mod form;
 mod git;
+mod header;
 mod hooks;
+mod linear;
 mod opening;
 mod play;
 mod small;

@@ -14,8 +14,14 @@ mod body;
 mod common;
 #[path = "../../tests/recorded/completed.rs"]
 mod completed;
+#[path = "../../tests/recorded/form.rs"]
+mod form;
 #[path = "../../tests/recorded/git.rs"]
 mod git;
+#[path = "../../tests/recorded/header.rs"]
+mod header;
+#[path = "../../tests/recorded/linear.rs"]
+mod linear;
 mod outside;
 mod scenes;
 #[path = "../../tests/shared/mod.rs"]
@@ -55,6 +61,13 @@ fn app() -> Element {
         "completed-task-view" => completed::COMPLETED,
         "git-actions" => git::ACTIONS,
         "staging-actions" => git::STAGING,
+        "task-detail-header" => header::HEADER,
+        "task-detail-menu" => header::HEADER,
+        "task-detail-edit-form" => form::FORM,
+        "edit-form-issues" => form::FORM,
+        "edit-form-asked" => form::FORM,
+        "linear-setup-dialog" => linear::SETUP,
+        "linear-team-picker" => linear::PICKER,
     };
     rsx! {
         Pages { pages }
