@@ -6,9 +6,10 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::error::{Result, failed};
+use crate::js::present;
 use crate::live_page::{PageFiles, PageFrame};
 
-mod files;
+pub(crate) mod files;
 mod written;
 
 pub use files::{import_conditions, without_unused_font_slices};
@@ -99,11 +100,6 @@ pub struct SerializedPage {
     pub width: Number,
     #[serde(default, deserialize_with = "not_null")]
     pub fragments: Option<Vec<Option<String>>>,
-}
-
-/// A field that may be `null`, and may not be missing.
-fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(from: D) -> Result<Option<T>, D::Error> {
-    Option::deserialize(from)
 }
 
 /// A field that may be missing, and may not be `null`.

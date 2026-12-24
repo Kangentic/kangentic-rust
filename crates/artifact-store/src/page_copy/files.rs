@@ -183,7 +183,7 @@ pub(super) fn under_conditions(css: String, conditions: &[String]) -> String {
 
 /// `withImportsRead` with the texts at hand. A future that holds its reader across an await cannot be shown to be
 /// `Send`, so the caller lists the imports with it, fetches them, and then writes them in.
-fn with_imports(sheet: &[CssPiece], mut read: impl FnMut(&str, &str) -> String) -> Vec<CssPiece> {
+pub(crate) fn with_imports(sheet: &[CssPiece], mut read: impl FnMut(&str, &str) -> String) -> Vec<CssPiece> {
     let read = async |address: &str, condition: &str| Ok::<_, Infallible>(read(address, condition));
     match with_imports_read(sheet, read).now_or_never() {
         Some(Ok(pieces)) => pieces,

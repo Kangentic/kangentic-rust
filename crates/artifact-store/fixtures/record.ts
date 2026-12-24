@@ -16,8 +16,10 @@ import { kit } from './kit';
 import { MARKDOWN } from './markdown';
 import { MemoryFs, ROOT } from './memory';
 import { pictures } from './picture';
+import { artifactMessages } from './messages';
 import { office } from './office';
 import { pages } from './page';
+import { publish } from './publish';
 import { serve } from './serve';
 import type { HostCommandRequest, HostCommandResult } from '../../../src/main/remote/protocol/messages';
 
@@ -297,6 +299,8 @@ const recordings = {
   ...files,
   ...pictures,
   ...pages,
+  ...publish,
+  ...artifactMessages,
   ...serve,
   ...kit,
   'markdown': { call: (source: string) => micromark(source, { extensions: [gfm()], htmlExtensions: [gfmHtml()] }), inputs: MARKDOWN.map((source) => [source]) },

@@ -5,6 +5,7 @@ use std::fmt::Write;
 
 use indexmap::IndexMap;
 use kangentic_shared_domain::js::{first_units, length, trim};
+use serde::{Deserialize, Deserializer};
 
 /// `encodeURI(text)`
 #[must_use]
@@ -99,4 +100,11 @@ pub(crate) fn in_object_order<T>(members: &mut IndexMap<String, T>) {
     };
     // Stable, so the others stay as they were added.
     members.sort_by_cached_key(|key, _| index(key).map_or((1, 0), |index| (0, index)));
+}
+
+/// A field that may be `null`, and may not be missing.
+pub(crate) fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    from: D,
+) -> std::result::Result<Option<T>, D::Error> {
+    Option::deserialize(from)
 }

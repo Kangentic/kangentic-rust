@@ -10,8 +10,13 @@ publish.workspace = true
 sources = [
     "src/main/artifacts/local/artifact-builds.ts",
     "src/main/artifacts/local/artifact-fs.ts",
+    "src/main/artifacts/local/artifact-messages.ts",
+    "src/main/artifacts/local/artifact-note-input.ts",
     "src/main/artifacts/local/artifact-originals.ts",
     "src/main/artifacts/local/artifact-picture-report.ts",
+    "src/main/artifacts/local/artifact-publish-report.ts",
+    "src/main/artifacts/local/artifact-publish-wiring.ts",
+    "src/main/artifacts/local/artifact-publish.ts",
     "src/main/artifacts/local/artifact-server.ts",
     "src/main/artifacts/local/artifact-source-files.ts",
     "src/main/artifacts/local/artifact-still.ts",
@@ -25,8 +30,10 @@ sources = [
     "src/main/artifacts/local/claude-shell-check.ts",
     "src/main/artifacts/local/convert-file-reporting.ts",
     "src/main/artifacts/local/design-kit.ts",
+    "src/main/artifacts/local/drawn-boards.ts",
     "src/main/artifacts/local/file-originals-shared.ts",
     "src/main/artifacts/local/file-originals.ts",
+    "src/main/artifacts/local/flat-board.ts",
     "src/main/artifacts/local/host-artifact-fs.ts",
     "src/main/artifacts/local/image-png.ts",
     "src/main/artifacts/local/kit-folders.ts",
@@ -39,12 +46,15 @@ sources = [
     "src/main/artifacts/local/page-serializer.ts",
     "src/main/artifacts/local/pane-original.ts",
     "src/main/artifacts/local/picture-size.ts",
+    "src/main/artifacts/local/publish-build.ts",
+    "src/main/artifacts/local/publish-buttons-shown.ts",
     "src/main/artifacts/local/shown-picture.ts",
     "src/main/artifacts/local/stacked-page.ts",
 ]
 open = [
     { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
     { name = "retryTransient", from = "src/main/git/removed-worktrees.ts" },
+    { name = "translatePasteSubmitError", from = "src/main/ipc/helpers/paste-error-message.ts" },
 ]
 
 [lints]
@@ -71,6 +81,8 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
+kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
@@ -81,6 +93,7 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

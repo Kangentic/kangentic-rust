@@ -148,7 +148,7 @@ pub async fn original_from_path(
 
 /// `Buffer.from(text, 'base64')`: takes both alphabets, passes over any other character, and ends at the first
 /// `=`.
-fn from_base64(text: &str) -> Vec<u8> {
+pub(crate) fn from_base64(text: &str) -> Vec<u8> {
     const LENIENT: GeneralPurpose = GeneralPurpose::new(
         &alphabet::STANDARD,
         GeneralPurposeConfig::new()
