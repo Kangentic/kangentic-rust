@@ -16,6 +16,7 @@ use web_sys::{HtmlButtonElement, HtmlTextAreaElement, KeyboardEvent as WebKey, P
 use super::artifact_card::ArtifactSourceIcon;
 use super::artifact_picture_menu::ArtifactPictureMenu;
 use super::floating_pill_classes::FLOAT_SURFACE_CLASS;
+use super::overview_canvas::point;
 use super::timeline_model::{
     TimelineStop, dot_shows, first_shown_card, stop_at, stops_to_draw, tick_at, timeline_layout,
 };
@@ -188,7 +189,7 @@ pub fn ArtifactTimeline(
         let row = row.clone();
         move |pointer: &WebPointer| {
             if let Some(row) = row.get() {
-                let x = f64::from(pointer.client_x()) - row.get_bounding_client_rect().left();
+                let x = point(pointer).0 - row.get_bounding_client_rect().left();
                 timeline.step_to(stop_at(&layout, count, width, x));
             }
         }

@@ -86,8 +86,14 @@ fn html(element: &ElementRef) -> Option<HtmlElement> {
     element.get()?.dyn_into().ok()
 }
 
-fn point(event: &MouseEvent) -> (f64, f64) {
-    (f64::from(event.client_x()), f64::from(event.client_y()))
+/// Where an event is in the window. On a scaled display a pointer is between two whole pixels, and `web-sys` reads
+/// `clientX` as a whole number.
+pub(crate) fn point(event: &MouseEvent) -> (f64, f64) {
+    let read = |name: &str| {
+        let value = Reflect::get(event, &name.into()).ok();
+        value.and_then(|value| value.as_f64()).unwrap_or_default()
+    };
+    (read("clientX"), read("clientY"))
 }
 
 /// One keyframe with one property.

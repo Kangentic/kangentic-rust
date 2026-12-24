@@ -99,6 +99,9 @@ const canvases: Walk[] = [
     { wheel: [0, -240], on: canvas, mod: true }, { down: canvas, button: 0 }, { moveTo: [2, 2], on: canvas }, { moveTo: [-60, -80], on: canvas }, { moveTo: [-90, -40], on: canvas }, { up: true, on: canvas },
     { down: canvas, button: 1 }, { moveTo: [50, 50], on: canvas }, { moveTo: [60, 60], on: canvas, isFree: true }, { moveTo: [90, 90], on: canvas },
   ]),
+  view('canvas drag between pixels', { listed: many }, [
+    { wheel: [0, -240], on: canvas, mod: true }, { down: canvas, button: 0 }, { moveTo: [-60.4, -80.6], on: canvas }, { moveTo: [-61.2, -81.3], on: canvas }, { moveTo: [-62.9, -82.7], on: canvas }, { up: true, on: canvas },
+  ]),
   view('canvas buttons', { listed: many }, [{ click: 'artifact-zoom-percent' }, longer, { click: 'artifact-fit-view' }, longer]),
   view('canvas keys', { listed: many }, [
     { key: '3' }, longer, { key: '5' }, longer, { key: '5' }, longer, { key: 'Mod+=' }, { key: 'Mod+-' }, { key: 'Mod+-' }, { key: 'Mod+0' }, longer, { key: '5', repeats: true }, longer,
