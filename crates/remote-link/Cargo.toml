@@ -14,12 +14,16 @@ sources = [
   "src/main/remote/helper/json-patch.ts",
   "src/main/remote/helper/listening-ports.ts",
   "src/main/remote/helper/program-versions.ts",
+  "src/main/remote/link/host-installer.ts",
   "src/main/remote/link/host-request-unanswered-error.ts",
   "src/main/remote/link/host-unreachable-error.ts",
   "src/main/remote/link/link-hub.ts",
   "src/main/remote/link/link-request-timeout.ts",
+  "src/main/remote/link/port-forward.ts",
   "src/main/remote/link/remote-link.ts",
   "src/main/remote/link/repeat-safe-request.ts",
+  "src/main/remote/link/ssh-connection.ts",
+  "src/main/remote/link/ssh-run.ts",
   "src/main/remote/protocol/frame-codec.ts",
   "src/main/remote/protocol/host-reply-too-large-error.ts",
   "src/main/remote/protocol/message-parts.ts",
@@ -35,6 +39,7 @@ base64.workspace = true
 bytes = "1"
 crc32fast = "1"
 indexmap.workspace = true
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true
@@ -49,4 +54,5 @@ rustix = { version = "1", features = ["process"] }
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

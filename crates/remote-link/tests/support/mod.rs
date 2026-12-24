@@ -1,4 +1,4 @@
-//! A host's disk in memory, and the rules `shared-domain` will hand in.
+//! A host's disk in memory.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
 pub mod programs;
@@ -9,23 +9,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use indexmap::IndexMap;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::host_files::{FileFacts, FileKind, FolderEntry, HostFiles, OpenHostFile};
-use kangentic_remote_link::rules::SharedRules;
 use serde::Deserialize;
-use serde_json::Value;
 use tokio::time::Instant;
 
 /// The time every test starts at, in milliseconds since 1970.
 pub const START_MS: f64 = 1_000_000.0;
-
-pub fn rules() -> SharedRules {
-    SharedRules {
-        is_fish_shell: |name| name.contains("fish"),
-        is_nushell_shell: |name| name == "nu" || name.contains("nushell"),
-        host_held_sentence: |owner| format!("{owner} has this host."),
-        to_json: Value::to_string,
-        to_pretty_json: |value| format!("{value:#}"),
-    }
-}
 
 /// What someone else does to the disk. The folders of a path are made on the way.
 #[derive(Debug, Clone, Deserialize)]

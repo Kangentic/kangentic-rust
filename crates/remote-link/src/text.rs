@@ -1,29 +1,6 @@
-//! Small text rules of JavaScript that several parts need.
+//! Text that arrives in pieces.
 
-use std::cmp::Ordering;
-
-/// `text.length`
-#[must_use]
-pub(crate) fn units(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
-}
-
-/// `text.slice(0, units)`, without the half an emoji a cut can leave at the end.
-#[must_use]
-pub(crate) fn first_units(text: &str, units: usize) -> &str {
-    let mut taken = 0;
-    let end = text.char_indices().find(|(_, character)| {
-        taken += character.len_utf16();
-        taken > units
-    });
-    end.map_or(text, |(index, _)| &text[..index])
-}
-
-/// `left < right` for two texts, which compares their UTF-16 units.
-#[must_use]
-pub(crate) fn compare_units(left: &str, right: &str) -> Ordering {
-    left.encode_utf16().cmp(right.encode_utf16())
-}
+use kangentic_shared_domain::js::{last_units, trim};
 
 /// Text that arrives in pieces: a character cut by the edge of a piece is held until the rest of it comes.
 #[derive(Debug, Default)]
@@ -70,6 +47,41 @@ impl TextPieces {
     }
 }
 
+/// The end of what a program complained about, which says why it ended.
+pub(crate) struct Complaints {
+    pieces: TextPieces,
+    tail: String,
+    /// In UTF-16 units.
+    limit: usize,
+}
+
+impl Complaints {
+    pub(crate) fn new(limit: usize) -> Self {
+        Self {
+            pieces: TextPieces::default(),
+            tail: String::new(),
+            limit,
+        }
+    }
+
+    pub(crate) fn push(&mut self, bytes: &[u8]) {
+        let text = self.pieces.push(bytes);
+        self.add(&text);
+    }
+
+    fn add(&mut self, text: &str) {
+        self.tail.push_str(text);
+        self.tail = last_units(&self.tail, self.limit).to_owned();
+    }
+
+    /// All of it, or `None` when the program said nothing.
+    pub(crate) fn end(mut self) -> Option<String> {
+        let rest = self.pieces.end();
+        self.add(rest);
+        Some(trim(&self.tail).to_owned()).filter(|said| !said.is_empty())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,15 +108,5 @@ mod tests {
         assert_eq!(pieces.push(b"\xF0\x9F"), "");
         assert_eq!(pieces.end(), "\u{FFFD}");
         assert_eq!(pieces.end(), "");
-    }
-
-    #[test]
-    fn cuts_by_utf16_units() {
-        let text = "ab\u{1F600}cd";
-        assert_eq!(units(text), 6);
-        assert_eq!(first_units(text, 3), "ab");
-        assert_eq!(first_units(text, 4), "ab\u{1F600}");
-        assert_eq!(first_units(text, 9), text);
-        assert_eq!(compare_units("\u{FFFD}", "\u{1F600}"), Ordering::Greater);
     }
 }

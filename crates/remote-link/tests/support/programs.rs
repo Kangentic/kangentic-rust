@@ -10,20 +10,23 @@ use kangentic_remote_link::process::{
     ProgramWrites, RunningProgram, StopMode,
 };
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 
 /// A program the code under test thinks it started.
 pub struct Played {
     pub start: ProgramStart,
     events: Option<mpsc::Sender<ProgramEvent>>,
     writes: Option<ProgramWrites>,
-    stops: Arc<Mutex<Vec<StopMode>>>,
+    stops: Stops,
 }
 
-struct Stops(Arc<Mutex<Vec<StopMode>>>);
+#[derive(Clone, Default)]
+struct Stops(Arc<Mutex<Vec<(StopMode, Instant)>>>);
 
 impl ProgramStop for Stops {
     fn stop(&self, mode: StopMode) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).push(mode);
+        let mut stops = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        stops.push((mode, Instant::now()));
     }
 }
 
@@ -65,7 +68,16 @@ impl Played {
     }
 
     pub fn stops(&self) -> Vec<StopMode> {
-        self.stops.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.timed_stops().into_iter().map(|(mode, _)| mode).collect()
+    }
+
+    /// Each stop, and when it came.
+    pub fn timed_stops(&self) -> Vec<(StopMode, Instant)> {
+        self.stops
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 
@@ -112,17 +124,17 @@ impl ProgramStarter for FakePrograms {
         } else {
             (None, None)
         };
-        let stops = Arc::new(Mutex::new(Vec::new()));
+        let stops = Stops::default();
         state.started.push_back(Played {
             start,
             events: Some(events),
             writes,
-            stops: Arc::clone(&stops),
+            stops: stops.clone(),
         });
         Ok(RunningProgram {
             events: receiver,
             input,
-            stop: Arc::new(Stops(stops)),
+            stop: Arc::new(stops),
         })
     }
 }

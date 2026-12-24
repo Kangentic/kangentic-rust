@@ -10,6 +10,9 @@ use tokio::sync::mpsc;
 
 use crate::error::RemoteError;
 
+/// Gives the whole environment of a program that is started now.
+pub type ProgramEnv = Arc<dyn Fn() -> IndexMap<String, String> + Send + Sync>;
+
 /// What a started program reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProgramInput {
@@ -59,11 +62,13 @@ impl ProgramExit {
 pub enum ProgramEvent {
     Output(Bytes),
     ErrorOutput(Bytes),
+    /// The program will print no more on its standard output.
+    OutputEnded,
     /// The program ended. A child it left behind can still hold its output open.
     Exited(ProgramExit),
     /// The program ended and all of its output was read. Nothing follows.
     Closed(ProgramExit),
-    /// The program could not be waited for. Nothing follows.
+    /// The program could not be started, or not be waited for. Nothing follows.
     Failed(RemoteError),
 }
 
@@ -75,7 +80,7 @@ pub enum StopMode {
     TreeNow,
 }
 
-/// Ends a started program. Stopping one that has ended does nothing.
+/// Ends a started program and what it started.
 pub trait ProgramStop: Send + Sync {
     fn stop(&self, mode: StopMode);
 }
@@ -166,6 +171,7 @@ pub trait ProgramStarter: Send + Sync {
     /// Start a program. It needs a Tokio runtime.
     ///
     /// # Errors
-    /// When the program cannot be started, worded as Node does: `spawn ssh ENOENT`.
+    /// When the program cannot be started, worded as Node does: `spawn ssh ENOENT`. A starter that does not
+    /// wait for the start gives the same error as a [`ProgramEvent::Failed`].
     fn start(&self, start: ProgramStart) -> Result<RunningProgram, RemoteError>;
 }

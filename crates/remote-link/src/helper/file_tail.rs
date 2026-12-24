@@ -17,7 +17,7 @@ use crate::error::RemoteError;
 use crate::host_path::join;
 use crate::lock;
 use crate::protocol::messages::{HostFileSearch, PtyEvent, WatchedFile};
-use crate::text::{compare_units, first_units};
+use kangentic_shared_domain::js::{compare_units, first_units};
 
 /// The bytes `from..to` of the stream to the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

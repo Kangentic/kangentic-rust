@@ -17,8 +17,8 @@ use kangentic_remote_link::helper::host_files::HostFiles;
 use kangentic_remote_link::process::{ProgramEvent, ProgramExit, StopMode};
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use serde_json::{Value, json};
+use support::MemoryFiles;
 use support::programs::{FakePrograms, Played, settle};
-use support::{MemoryFiles, rules};
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
@@ -28,7 +28,7 @@ fn plans_the_same_shell() {
         let request: Value = case.argument(1);
         let args: Vec<String> = serde_json::from_value(request["args"].clone()).unwrap();
         let file = request["file"].as_str().unwrap();
-        let plan = plan_host_command(rules(), &case.argument::<String>(0), file, &args);
+        let plan = plan_host_command(&case.argument::<String>(0), file, &args);
         case.assert_returns(&json!({ "file": plan.file, "args": plan.args }));
     }
 }
@@ -62,7 +62,6 @@ fn spawn(programs: FakePrograms, mut request: Value) -> JoinHandle<HostCommandRe
         .map_or("/home/dev".to_owned(), |cwd| cwd.as_str().unwrap().to_owned());
     let request: HostCommandRequest = serde_json::from_value(request).unwrap();
     let options = HostCommandOptions {
-        rules: rules(),
         shell_path: "/bin/bash".to_owned(),
         cwd,
         base_env: IndexMap::from([

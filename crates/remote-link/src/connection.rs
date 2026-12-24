@@ -18,7 +18,7 @@ use crate::protocol::frame_codec::FrameError;
 use crate::protocol::message_parts::MessagePartError;
 use crate::protocol::messages::{JsonObject, PtyEvent};
 use crate::protocol::resume_endpoint::{ConnectionId, LinkStream, ResumeEndpoint};
-use crate::{Millis, lock};
+use crate::{Later, Millis, lock};
 
 /// What arrives on a connection, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,8 +38,7 @@ pub struct Connection {
 }
 
 /// Opens a connection to the host.
-pub type Connect =
-    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Connection, RemoteError>> + Send>> + Send + Sync>;
+pub type Connect = Arc<dyn Fn() -> Later<Result<Connection, RemoteError>> + Send + Sync>;
 
 /// Gives the time now.
 pub type Clock = Arc<dyn Fn() -> Millis + Send + Sync>;

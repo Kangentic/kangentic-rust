@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use indexmap::IndexMap;
+use kangentic_shared_domain::js::{compare_units, first_units, length, stringify};
 use serde_json::{Map, Value};
 
 use super::host_files::{HostFiles, on_disk};
@@ -13,7 +14,6 @@ use crate::host_path::{base_name, join};
 use crate::json;
 use crate::lock;
 use crate::protocol::messages::PtyEvent;
-use crate::text::{compare_units, first_units, units};
 
 const DEFAULT_INTERVAL: Duration = Duration::from_millis(100);
 /// A record's text as JSON, which has to fit a frame's JSON body with room for the rest of the event.
@@ -41,7 +41,7 @@ fn escaped_bytes(text: &str) -> usize {
 
 /// The record, cut to fit: three header lines, then the hook's JSON with its long texts shortened.
 #[must_use]
-pub fn fit_hook_record(to_json: fn(&Value) -> String, content: String, max_json_bytes: usize) -> String {
+pub fn fit_hook_record(content: String, max_json_bytes: usize) -> String {
     if escaped_bytes(&content) <= max_json_bytes {
         return content;
     }
@@ -53,7 +53,7 @@ pub fn fit_hook_record(to_json: fn(&Value) -> String, content: String, max_json_
         for limit in [20_000, 2_000, 200, 20] {
             let mut trimmed = record.clone();
             trim_strings(&mut trimmed, limit);
-            let fitted = format!("{header}{}", to_json(&trimmed));
+            let fitted = format!("{header}{}", stringify(&trimmed));
             if escaped_bytes(&fitted) <= max_json_bytes {
                 return fitted;
             }
@@ -64,7 +64,7 @@ pub fn fit_hook_record(to_json: fn(&Value) -> String, content: String, max_json_
 
 fn trim_strings(value: &mut Value, limit: usize) {
     match value {
-        Value::String(text) if units(text) > limit => {
+        Value::String(text) if length(text) > limit => {
             *text = format!("{}...[trimmed]", first_units(text, limit));
         }
         Value::Array(items) => items.iter_mut().for_each(|item| trim_strings(item, limit)),
@@ -109,7 +109,6 @@ struct Sent {
 struct Shared {
     files: Arc<dyn HostFiles>,
     sink: Arc<dyn EventSink>,
-    to_json: fn(&Value) -> String,
     limits: HookWatcherLimits,
     state: Mutex<State>,
 }
@@ -129,17 +128,11 @@ pub struct HookWatcher {
 
 impl HookWatcher {
     #[must_use]
-    pub fn new(
-        files: Arc<dyn HostFiles>,
-        sink: Arc<dyn EventSink>,
-        to_json: fn(&Value) -> String,
-        limits: HookWatcherLimits,
-    ) -> Self {
+    pub fn new(files: Arc<dyn HostFiles>, sink: Arc<dyn EventSink>, limits: HookWatcherLimits) -> Self {
         Self {
             shared: Arc::new(Shared {
                 files,
                 sink,
-                to_json,
                 limits,
                 state: Mutex::default(),
             }),
@@ -262,7 +255,7 @@ async fn scan_folder(
         let Some(content) = read_text(shared, join(&folder_path, name)).await else {
             continue;
         };
-        let content = fit_hook_record(shared.to_json, content, shared.limits.max_content_json_bytes);
+        let content = fit_hook_record(content, shared.limits.max_content_json_bytes);
         let mut event = hook_event(session_id, folder, name, content);
         event.insert("claim".to_owned(), true.into());
         {

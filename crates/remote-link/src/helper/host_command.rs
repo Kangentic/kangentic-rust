@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use indexmap::IndexMap;
+use kangentic_shared_domain::js::{self, length};
+use kangentic_shared_domain::utils::{is_fish_shell, is_nushell_shell};
 use kangentic_shared_types::Number;
 use tokio::time::{Instant, sleep_until};
 
@@ -14,8 +16,7 @@ use crate::process::{
     ProgramEvent, ProgramInput, ProgramStart, ProgramStarter, ProgramWriter, RunningProgram, StopMode,
 };
 use crate::protocol::messages::{HostCommandRequest, HostCommandResult, host_command_reply_of};
-use crate::rules::SharedRules;
-use crate::text::{TextPieces, units};
+use crate::text::TextPieces;
 use crate::timer_delay;
 
 const BEGIN_MARKER_LINE: &str = "__KANGENTIC_BEGIN__\n";
@@ -37,14 +38,9 @@ pub struct HostCommandPlan {
 
 /// How to run a program through a shell. The program and its arguments are never part of the script.
 #[must_use]
-pub fn plan_host_command(
-    rules: SharedRules,
-    shell_path: &str,
-    file: &str,
-    args: &[String],
-) -> HostCommandPlan {
+pub fn plan_host_command(shell_path: &str, file: &str, args: &[String]) -> HostCommandPlan {
     let name = base_name(shell_path).to_lowercase();
-    let speaks_posix = !(rules.is_fish_shell)(&name) && !(rules.is_nushell_shell)(&name);
+    let speaks_posix = !is_fish_shell(&name) && !is_nushell_shell(&name);
     let (shell, option) = match name.as_str() {
         "bash" | "zsh" | "ksh" if speaks_posix => (shell_path, "-ilc"),
         // dash rejects -i with -c in some builds.
@@ -75,11 +71,12 @@ pub fn read_bracketed_output(raw: &str) -> (&str, Option<i64>) {
     let Some(end) = end else {
         return (&raw[after_begin..], None);
     };
-    let status = raw[end + 1 + END_MARKER_START.len()..]
-        .split('\n')
-        .next()
-        .unwrap_or_default()
-        .trim();
+    let status = js::trim(
+        raw[end + 1 + END_MARKER_START.len()..]
+            .split('\n')
+            .next()
+            .unwrap_or_default(),
+    );
     let digits = status.strip_prefix('-').unwrap_or(status);
     let is_number = !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit());
     let status = if is_number { status.parse().ok() } else { None };
@@ -122,7 +119,7 @@ impl Printed {
     fn add_output(&mut self, text: &str) -> Next {
         let piece_start = self.output.len();
         self.output.push_str(text);
-        self.output_units += units(text);
+        self.output_units += length(text);
         if self.output_units > MAX_OUTPUT_UNITS && !self.capped {
             self.capped = true;
             return Next::Stop;
@@ -172,7 +169,7 @@ impl Printed {
     fn add_errors(&mut self, text: &str) {
         if self.error_units < MAX_OUTPUT_UNITS {
             self.errors.push_str(text);
-            self.error_units += units(text);
+            self.error_units += length(text);
         }
     }
 
@@ -214,7 +211,6 @@ fn not_run(error: String) -> HostCommandResult {
 }
 
 pub struct HostCommandOptions {
-    pub rules: SharedRules,
     pub shell_path: String,
     pub cwd: String,
     pub base_env: IndexMap<String, String>,
@@ -228,7 +224,7 @@ pub async fn run_host_command(
     programs: &dyn ProgramStarter,
 ) -> HostCommandResult {
     let file = &request.file;
-    let plan = plan_host_command(options.rules, &options.shell_path, file, &request.args);
+    let plan = plan_host_command(&options.shell_path, file, &request.args);
     let mut env = options.base_env;
     env.extend(request.env.clone().unwrap_or_default());
     let cwd = options.cwd.clone();
@@ -291,6 +287,7 @@ async fn follow(
                     Next::Stop => program.stop.stop(StopMode::TreeNow),
                 },
                 Some(ProgramEvent::ErrorOutput(bytes)) => printed.take_errors(&bytes),
+                Some(ProgramEvent::OutputEnded) => {}
                 Some(ProgramEvent::Exited(exit)) => {
                     exit_code = exit.code();
                     drained_at = Some(Instant::now() + PIPE_DRAIN_GRACE);

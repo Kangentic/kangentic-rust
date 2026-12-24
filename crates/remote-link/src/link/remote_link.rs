@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use indexmap::{IndexMap, IndexSet};
+use kangentic_shared_domain::js::first_units;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -46,7 +47,7 @@ use crate::protocol::resume_endpoint::{
     ConnectionId, EndpointLimits, EndpointOptions, Event, GapDirection, GapInfo, PeerHello, ProtocolRange,
     ResumeEndpoint, Role,
 };
-use crate::text::first_units;
+
 use crate::{Millis, lock, timer_delay};
 
 /// The one renderer the helper knows. The link splits its output over the windows here.

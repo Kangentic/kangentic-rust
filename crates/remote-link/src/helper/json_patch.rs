@@ -17,7 +17,7 @@ use crate::host_path::folder_of;
 use crate::json;
 use crate::lock;
 use crate::protocol::messages::{JsonPatchOp, JsonPatchRefusal, JsonPatchRequest, JsonPatchResult};
-use crate::rules::SharedRules;
+use kangentic_shared_domain::js::{stringify, stringify_pretty};
 
 /// Keys that reach the prototype of a JavaScript object. No file needs them.
 const FORBIDDEN_SEGMENTS: [&str; 3] = ["__proto__", "constructor", "prototype"];
@@ -90,12 +90,7 @@ fn value_at<'a>(
 ///
 /// # Errors
 /// When an operation does not fit the data. The data can be half changed by then.
-pub fn apply_json_patch(
-    rules: SharedRules,
-    root: &mut Map<String, Value>,
-    ops: &[JsonPatchOp],
-) -> Result<bool, JsonPatchError> {
-    let to_json = rules.to_json;
+pub fn apply_json_patch(root: &mut Map<String, Value>, ops: &[JsonPatchOp]) -> Result<bool, JsonPatchError> {
     let mut changed = false;
     for op in ops {
         match op {
@@ -104,7 +99,7 @@ pub fn apply_json_patch(
                 let parent = parent_of(root, at)?;
                 if parent
                     .get(key)
-                    .is_some_and(|existing| to_json(existing) == to_json(value))
+                    .is_some_and(|existing| stringify(existing) == stringify(value))
                 {
                     continue;
                 }
@@ -127,8 +122,8 @@ pub fn apply_json_patch(
                     .ok_or_else(|| {
                         JsonPatchError(format!("{key} is not an array, so nothing can be added to it."))
                     })?;
-                let added = to_json(value);
-                if list.iter().any(|item| to_json(item) == added) {
+                let added = stringify(value);
+                if list.iter().any(|item| stringify(item) == added) {
                     continue;
                 }
                 list.push(value.clone());
@@ -148,7 +143,7 @@ pub fn apply_json_patch(
             JsonPatchOp::Unknown(op) => {
                 return Err(JsonPatchError(format!(
                     "Unknown patch operation: {}",
-                    to_json(op)
+                    stringify(op)
                 )));
             }
         }
@@ -160,7 +155,6 @@ pub fn apply_json_patch(
 /// Edits JSON files, one at a time per lock folder.
 pub struct JsonFilePatcher {
     files: Arc<dyn HostFiles>,
-    rules: SharedRules,
     process_id: u32,
     /// Stale locks a request here is breaking. Two that saw the same one would otherwise both take it.
     breaking: Arc<Mutex<HashSet<String>>>,
@@ -169,10 +163,9 @@ pub struct JsonFilePatcher {
 
 impl JsonFilePatcher {
     #[must_use]
-    pub fn new(files: Arc<dyn HostFiles>, rules: SharedRules, process_id: u32) -> Self {
+    pub fn new(files: Arc<dyn HostFiles>, process_id: u32) -> Self {
         Self {
             files,
-            rules,
             process_id,
             breaking: Arc::default(),
             staged: AtomicU64::new(0),
@@ -189,11 +182,10 @@ impl JsonFilePatcher {
         {
             return Ok(JsonPatchResult::refused(JsonPatchRefusal::Locked));
         }
-        let rules = self.rules;
         let staged = self.staged.fetch_add(1, Ordering::Relaxed) + 1;
         let staging_suffix = format!(".kangentic-{}-{staged}.tmp", self.process_id);
         on_disk(&self.files, move |files| {
-            let answer = patch_file(files, rules, &request, &staging_suffix);
+            let answer = patch_file(files, &request, &staging_suffix);
             if let Some(lock_folder) = &request.lock_directory {
                 // The CLI breaks a lock left behind after ten seconds.
                 let _ = files.remove_folder(lock_folder);
@@ -266,7 +258,6 @@ fn take_stale_lock(files: &dyn HostFiles, folder: &str) -> Result<bool, RemoteEr
 
 fn patch_file(
     files: &dyn HostFiles,
-    rules: SharedRules,
     request: &JsonPatchRequest,
     staging_suffix: &str,
 ) -> Result<JsonPatchResult, RemoteError> {
@@ -278,7 +269,7 @@ fn patch_file(
         Err(error) if error.has_code("ENOENT") => Map::new(),
         Err(_) => return Ok(JsonPatchResult::refused(JsonPatchRefusal::Unreadable)),
     };
-    match apply_json_patch(rules, &mut data, &request.ops) {
+    match apply_json_patch(&mut data, &request.ops) {
         Ok(true) => {}
         Ok(false) => return Ok(JsonPatchResult::applied(false)),
         Err(_) => return Ok(JsonPatchResult::refused(JsonPatchRefusal::BadPatch)),
@@ -291,11 +282,7 @@ fn patch_file(
     files.make_folders(folder_of(&target))?;
     let staging = format!("{target}{staging_suffix}");
     let written = files
-        .write(
-            &staging,
-            (rules.to_pretty_json)(&Value::Object(data)).as_bytes(),
-            mode,
-        )
+        .write(&staging, stringify_pretty(&Value::Object(data)).as_bytes(), mode)
         .and_then(|()| files.rename(&staging, &target));
     let _ = files.remove_all(&staging);
     written.map(|()| JsonPatchResult::applied(true))

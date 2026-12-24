@@ -26,7 +26,7 @@ use kangentic_remote_link::helper::program_versions::{
 use kangentic_remote_link::protocol::messages::{HostFileSearch, JsonPatchRequest, PtyEvent, WatchedFile};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use support::{DiskStep, MemoryFiles, START_MS, rules};
+use support::{DiskStep, MemoryFiles, START_MS};
 use tokio::time::sleep;
 
 fn cases(fixture: &str) -> Vec<Case> {
@@ -37,7 +37,7 @@ fn cases(fixture: &str) -> Vec<Case> {
 fn patches_json_as_the_original_does() {
     for case in cases("apply-json-patch") {
         let mut root: Map<String, Value> = case.argument(0);
-        let patched = apply_json_patch(rules(), &mut root, &case.argument::<Vec<_>>(1));
+        let patched = apply_json_patch(&mut root, &case.argument::<Vec<_>>(1));
         case.assert_returns(&match patched {
             Ok(changed) => json!({ "changed": changed, "root": root }),
             Err(error) => json!({ "error": error.to_string() }),
@@ -52,11 +52,7 @@ fn lists_and_fits_hook_records() {
         case.assert_returns(&published_names(&names, &case.argument::<String>(1)));
     }
     for case in cases("fit-hook-record") {
-        case.assert_returns(&fit_hook_record(
-            rules().to_json,
-            case.argument(0),
-            case.argument(1),
-        ));
+        case.assert_returns(&fit_hook_record(case.argument(0), case.argument(1)));
     }
 }
 
@@ -293,8 +289,8 @@ impl World {
         };
         let world = Arc::new(Self {
             tail: FileTail::new(Arc::clone(&files), sink.clone(), tail_limits),
-            hooks: HookWatcher::new(Arc::clone(&files), sink.clone(), rules().to_json, hook_limits),
-            patcher: Arc::new(JsonFilePatcher::new(files, rules(), 4242)),
+            hooks: HookWatcher::new(Arc::clone(&files), sink.clone(), hook_limits),
+            patcher: Arc::new(JsonFilePatcher::new(files, 4242)),
             disk,
             sink,
             during: Mutex::default(),

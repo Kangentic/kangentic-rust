@@ -33,6 +33,9 @@ import { isRepeatSafeRequest } from '../../../src/main/remote/link/repeat-safe-r
 import { HOOK_SCRIPTS, PATCH_SCRIPTS, TAIL_SCRIPTS, runDiskScript } from './disk-script';
 import { ENDPOINT_SCRIPTS, runEndpointScript } from './endpoint-script';
 import { HUB_SCRIPTS, LINK_SCRIPTS, runLinkScript } from './link-script';
+import { forwardArguments } from '../../../src/main/remote/link/port-forward';
+import { posixShellCommand } from '../../../src/main/remote/link/ssh-run';
+import { FORWARD_SCRIPTS, INSTALLS, RUN_SCRIPTS, STREAM_SCRIPTS, runForwards, runInstall, runSshRun, runSshStream } from './ssh-script';
 
 const bytes = (hex: string): Buffer => Buffer.from(hex, 'hex');
 const hexOf = (text: string): string => Buffer.from(text, 'utf8').toString('hex');
@@ -464,6 +467,13 @@ export default {
   'hook-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: HOOK_SCRIPTS },
   'patch-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: PATCH_SCRIPTS },
   'endpoint-script': { call: runEndpointScript, inputs: ENDPOINT_SCRIPTS },
+  'posix-shell-command': { call: posixShellCommand, inputs: [['uname -s; echo "$HOME"'], [''], ["it's"], ['a\\b'], ['a\nb'], ['a\rb']] },
+  'forward-arguments': { call: forwardArguments, inputs: [[['-o', 'BatchMode=yes', '-i', '/keys/host', 'dev@build-box'], 7300], [['lab'], 1]] },
+  'ssh-run-script': { call: runSshRun, inputs: RUN_SCRIPTS },
+  // On Linux, where the original ends a program with a signal and not with another program.
+  'ssh-stream-script': { call: runSshStream, inputs: STREAM_SCRIPTS, platform: 'linux' },
+  'install-host': { call: runInstall, inputs: INSTALLS },
+  'forward-script': { call: runForwards, inputs: FORWARD_SCRIPTS },
   'link-script': { call: runLinkScript, inputs: LINK_SCRIPTS },
   'hub-script': { call: runLinkScript, inputs: HUB_SCRIPTS },
 };
