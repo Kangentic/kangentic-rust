@@ -9,7 +9,12 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/db/repositories/action-repository.ts",
+  "src/main/db/repositories/attachment-paths.ts",
+  "src/main/db/repositories/attachment-repository.ts",
+  "src/main/db/repositories/attachment-utils.ts",
   "src/main/db/repositories/background-call-repository.ts",
+  "src/main/db/repositories/backlog-attachment-repository.ts",
+  "src/main/db/repositories/command-terminal-history-repository.ts",
   "src/main/db/repositories/design-agent-usage-repository.ts",
   "src/main/db/repositories/design-guide-delivery-repository.ts",
   "src/main/db/repositories/dev-port-repository.ts",
@@ -17,10 +22,17 @@ sources = [
   "src/main/db/repositories/project-group-repository.ts",
   "src/main/db/repositories/project-repository.ts",
   "src/main/db/repositories/remote-command-terminal-repository.ts",
+  "src/main/db/repositories/sent-session-message-repository.ts",
   "src/main/db/repositories/ssh-host-repository.ts",
   "src/main/db/repositories/task-link-repository.ts",
+  "src/main/db/repositories/task-move-repository.ts",
+  "src/main/db/repositories/transcript-repository.ts",
+  "src/main/db/repositories/usage-history-repository.ts",
 ]
+# attachmentDiskName is here and public, because the crate that owns it uses this one. Its owner takes it from here.
 open = [
+  { name = "replacePathPrefix", from = "src/main/shared/paths.ts" },
+  { name = "attachmentDiskName", from = "src/main/db/attachment-filename.ts" },
   { name = "rememberProjectRoots", from = "src/main/shared/project-roots.ts" },
   { name = "getGlobalDb", from = "src/main/db/database.ts" },
   { name = "dbReporter", from = "src/main/db/db-report.ts" },
@@ -31,6 +43,8 @@ open = [
 workspace = true
 
 [dependencies]
+base64.workspace = true
+indexmap.workspace = true
 jiff.workspace = true
 kangentic-database = { path = "../database" }
 kangentic-shared-types = { path = "../shared-types" }

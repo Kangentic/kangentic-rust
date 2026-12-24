@@ -21,6 +21,9 @@ pub enum RepositoryError {
     /// The same, from a caller that opens it another way.
     #[error(transparent)]
     Database(#[from] DatabaseError),
+    /// A file could not be read or written.
+    #[error(transparent)]
+    File(#[from] std::io::Error),
 }
 
 pub(crate) type Result<T> = std::result::Result<T, RepositoryError>;

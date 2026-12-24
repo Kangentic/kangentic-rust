@@ -50,6 +50,7 @@ fn projects() {
             connection,
             stamps,
             asked,
+            ..
         } = world;
         let projects = ProjectRepository::new(connection, stamps, &listeners, asked, asked);
         let (first, second) = (|| values.text(0), || values.optional_text(1));

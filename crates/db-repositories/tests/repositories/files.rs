@@ -1,0 +1,288 @@
+//! Attachments, whose files are in memory. The disk behaves as the recorder's does.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use kangentic_database::DatabaseKind::Project;
+use kangentic_db_repositories::{
+    AttachmentFiles, AttachmentRepository, BacklogAttachmentRepository, LocalAttachmentFiles, NewAttachment,
+    RepositoryError, read_file_as_attachment,
+};
+use kangentic_port_fixtures::load;
+use serde_json::{Value, json};
+
+use crate::harness::{Answer, CRATE, Values, World, answer, replay, sure};
+
+/// The files with their bytes, and the folders that were made.
+#[derive(Default)]
+pub struct Disk {
+    files: RefCell<BTreeMap<String, Vec<u8>>>,
+    folders: RefCell<BTreeSet<String>>,
+}
+
+impl Disk {
+    fn contents(&self) -> Value {
+        let files: Vec<(String, String)> = self
+            .files
+            .borrow()
+            .iter()
+            .map(|(path, bytes)| (path.clone(), STANDARD.encode(bytes)))
+            .collect();
+        json!([files, *self.folders.borrow()])
+    }
+
+    /// Whether anything is in the folder.
+    fn has_entries(&self, folder: &str) -> bool {
+        let start = format!("{folder}/");
+        let (files, folders) = (self.files.borrow(), self.folders.borrow());
+        files
+            .keys()
+            .chain(folders.iter())
+            .any(|path| path.starts_with(&start))
+    }
+
+    fn is_folder(&self, path: &str) -> bool {
+        self.folders.borrow().contains(path) || self.has_entries(path)
+    }
+}
+
+fn slashes(path: &str) -> String {
+    path.replace('\\', "/")
+}
+
+fn failed(kind: io::ErrorKind, text: &str, call: &str, path: &str) -> io::Error {
+    io::Error::new(kind, format!("{text}, {call} '{path}'"))
+}
+
+fn missing(call: &str, path: &str) -> io::Error {
+    failed(
+        io::ErrorKind::NotFound,
+        "ENOENT: no such file or directory",
+        call,
+        path,
+    )
+}
+
+/// The disk of a computer with this system.
+struct Computer<'a> {
+    disk: &'a Disk,
+    windows: bool,
+}
+
+impl AttachmentFiles for Computer<'_> {
+    fn create_folder(&self, path: &str) -> io::Result<()> {
+        if self.disk.files.borrow().contains_key(&slashes(path)) {
+            let kind = io::ErrorKind::AlreadyExists;
+            return Err(failed(kind, "EEXIST: file already exists", "mkdir", path));
+        }
+        self.disk.folders.borrow_mut().insert(slashes(path));
+        Ok(())
+    }
+
+    fn write(&self, path: &str, bytes: &[u8]) -> io::Result<()> {
+        let key = slashes(path);
+        if !self.disk.is_folder(key.rsplit_once('/').unwrap().0) {
+            return Err(missing("open", path));
+        }
+        self.disk.files.borrow_mut().insert(key, bytes.to_vec());
+        Ok(())
+    }
+
+    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        let key = slashes(path);
+        if let Some(bytes) = self.disk.files.borrow().get(&key) {
+            return Ok(bytes.clone());
+        }
+        if self.disk.is_folder(&key) {
+            let text = "EISDIR: illegal operation on a directory, read";
+            return Err(io::Error::new(io::ErrorKind::IsADirectory, text));
+        }
+        Err(missing("open", path))
+    }
+
+    fn size(&self, path: &str) -> io::Result<u64> {
+        let key = slashes(path);
+        match self.disk.files.borrow().get(&key) {
+            Some(bytes) => Ok(bytes.len() as u64),
+            None if self.disk.is_folder(&key) => Ok(0),
+            None => Err(missing("stat", path)),
+        }
+    }
+
+    fn remove_file(&self, path: &str) -> io::Result<()> {
+        let removed = self.disk.files.borrow_mut().remove(&slashes(path));
+        removed.map(|_| ()).ok_or_else(|| missing("unlink", path))
+    }
+
+    fn remove_folder(&self, path: &str) -> io::Result<()> {
+        let key = slashes(path);
+        if self.disk.has_entries(&key) {
+            let kind = io::ErrorKind::DirectoryNotEmpty;
+            return Err(failed(kind, "ENOTEMPTY: directory not empty", "rmdir", path));
+        }
+        if self.disk.folders.borrow_mut().remove(&key) {
+            Ok(())
+        } else {
+            Err(missing("rmdir", path))
+        }
+    }
+
+    fn windows_paths(&self) -> bool {
+        self.windows
+    }
+}
+
+/// `replacePathPrefix` for the paths of these recordings, which have no `..` and one letter case.
+fn replace_path_prefix(windows: bool) -> impl Fn(&str, &str, &str) -> Option<String> {
+    let separator = if windows { '\\' } else { '/' };
+    move |target, old_prefix, new_prefix| {
+        let rest = target.strip_prefix(old_prefix)?;
+        (rest.is_empty() || rest.starts_with(separator)).then(|| format!("{new_prefix}{rest}"))
+    }
+}
+
+/// Makes the calls that change the disk itself, and says what each call left there.
+fn on_disk(world: &World, method: &str, values: &Values<'_>, call: impl FnOnce() -> Answer) -> Answer {
+    let disk = &world.disk;
+    let before = disk.contents();
+    let result = match method {
+        "makeFolder" => sure(disk.folders.borrow_mut().insert(values.text(0))).map(|_| Value::Null),
+        "putFile" => {
+            let bytes = values.text(1).into_bytes();
+            disk.files.borrow_mut().insert(values.text(0), bytes);
+            Ok(Value::Null)
+        }
+        "dropFile" => {
+            disk.files.borrow_mut().remove(&values.text(0));
+            Ok(Value::Null)
+        }
+        _ => call(),
+    };
+    let after = disk.contents();
+    if after != before {
+        world.asked.push(after);
+    }
+    result
+}
+
+/// Replays the recordings of one of the two repositories, which have the same methods.
+macro_rules! replay_attachments {
+    ($repository:ident, $windows:literal, $linux:literal) => {
+        for (fixture, windows) in [($windows, true), ($linux, false)] {
+            let replace = replace_path_prefix(windows);
+            replay(fixture, Project, |world, method, values| {
+                let computer = Computer {
+                    disk: &world.disk,
+                    windows,
+                };
+                let attachments = $repository::new(&world.connection, &world.stamps, &computer);
+                on_disk(world, method, values, || match method {
+                    "list" => answer(attachments.list(&values.text(0))),
+                    "getById" => answer(attachments.get_by_id(&values.text(0))),
+                    "getPathsForTask" => answer(attachments.get_paths_for_task(&values.text(0))),
+                    "add" => {
+                        let file = NewAttachment {
+                            filename: &values.text(2),
+                            base64_data: &values.text(3),
+                            media_type: &values.text(4),
+                        };
+                        answer(attachments.add(&values.text(0), &values.text(1), file))
+                    }
+                    "remove" => answer(attachments.remove(&values.text(0))),
+                    "deleteByTaskId" => answer(attachments.delete_by_task_id(&values.text(0))),
+                    "getDataUrl" => answer(attachments.get_data_url(&values.text(0))),
+                    "rewritePathPrefix" => {
+                        answer(attachments.rewrite_path_prefix(&values.text(0), &values.text(1), &replace))
+                    }
+                    "healMovedFiles" => answer(attachments.heal_moved_files(&values.text(0), &replace)),
+                    other => panic!("{other}"),
+                })
+            });
+        }
+    };
+}
+
+#[test]
+fn attachments() {
+    replay_attachments!(AttachmentRepository, "attachments-windows", "attachments-linux");
+}
+
+#[test]
+fn backlog_attachments() {
+    replay_attachments!(
+        BacklogAttachmentRepository,
+        "backlog-attachments-windows",
+        "backlog-attachments-linux"
+    );
+}
+
+#[test]
+fn files_to_attach() {
+    for (fixture, windows) in [
+        ("read-file-as-attachment-windows", true),
+        ("read-file-as-attachment-linux", false),
+    ] {
+        for case in load(CRATE, fixture) {
+            let disk = Disk::default();
+            for (path, text) in case.files() {
+                let bytes = text.clone().into_bytes();
+                disk.files.borrow_mut().insert(slashes(path), bytes);
+            }
+            let computer = Computer { disk: &disk, windows };
+            let (path, name): (String, Option<String>) = (case.argument(0), case.argument(1));
+            case.assert_result(&read_file_as_attachment(&computer, &path, name.as_deref()));
+        }
+    }
+}
+
+/// A file over the limit is refused before it is read.
+#[test]
+fn a_file_that_is_too_large() {
+    let disk = Disk::default();
+    let bytes = vec![0; 50 * 1024 * 1024 + 1];
+    disk.files.borrow_mut().insert("/big.bin".to_owned(), bytes);
+    let computer = Computer {
+        disk: &disk,
+        windows: false,
+    };
+    let refused = read_file_as_attachment(&computer, "/big.bin", None);
+    let text = "File too large (50MB). Maximum attachment size is 50MB.";
+    assert!(matches!(refused, Err(RepositoryError::Refused(reason)) if reason == text));
+}
+
+/// The real disk, in a folder of its own: the file is there after `add`, and all of it is gone after a delete.
+#[test]
+fn attachments_on_this_computer() {
+    let root = std::env::temp_dir().join(format!("kangentic-attachments-{}", std::process::id()));
+    let project = root.to_str().unwrap().to_owned();
+    let world = World::new(Project);
+    world
+        .connection
+        .execute_batch(
+            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at)
+             SELECT 'a', 'a', id, 0, 't', 't' FROM swimlanes LIMIT 1",
+        )
+        .unwrap();
+    let files = LocalAttachmentFiles;
+    let attachments = AttachmentRepository::new(&world.connection, &world.stamps, &files);
+    let file = NewAttachment {
+        filename: "a.txt",
+        base64_data: "b25l",
+        media_type: "text/plain",
+    };
+    let added = attachments.add(&project, "a", file).unwrap();
+    assert_eq!(std::fs::read(&added.file_path).unwrap(), b"one");
+    assert_eq!(
+        attachments.get_data_url(&added.id).unwrap(),
+        "data:text/plain;base64,b25l"
+    );
+    std::fs::remove_file(&added.file_path).unwrap();
+    let gone = attachments.get_data_url(&added.id).unwrap_err();
+    assert_eq!(gone.to_string(), "Attachment file not found: a.txt");
+    attachments.delete_by_task_id("a").unwrap();
+    assert!(!root.join(".kangentic/tasks/a").exists());
+    std::fs::remove_dir_all(&root).unwrap();
+}

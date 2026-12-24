@@ -9,6 +9,26 @@ pub(crate) fn trim(text: &str) -> &str {
     })
 }
 
+/// `text.length`
+pub(crate) fn length(text: &str) -> usize {
+    text.chars().map(char::len_utf16).sum()
+}
+
+/// `text.slice(text.length - units)`. Half an emoji becomes U+FFFD, as it does when the original's text is
+/// written anywhere.
+pub(crate) fn tail(text: &str, units: usize) -> String {
+    let mut left = units;
+    for (index, character) in text.char_indices().rev() {
+        let size = character.len_utf16();
+        if size > left {
+            let half = if left > 0 { "\u{FFFD}" } else { "" };
+            return format!("{half}{}", &text[index + character.len_utf8()..]);
+        }
+        left -= size;
+    }
+    text.to_owned()
+}
+
 /// `Math.round(value)`, where a half goes up.
 pub(crate) fn round(value: f64) -> f64 {
     let floor = value.floor();

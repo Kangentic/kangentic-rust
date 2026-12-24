@@ -1,0 +1,197 @@
+//! What sessions leave behind: transcripts, messages, moves, Command Terminal conversations and costs.
+
+use kangentic_database::DatabaseKind::Project;
+use kangentic_db_repositories::{
+    CommandTerminalHistoryRepository, HeldMessageCaller, MessageTarget, SentSessionMessageRepository,
+    TaskMoveRepository, TranscriptRepository, TurnWindow, UsageHistoryRepository, UsageWindow,
+};
+use kangentic_shared_types::{Number, SentSessionMessageStatus};
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::harness::{answer, replay};
+
+#[test]
+fn transcripts() {
+    replay("transcripts", Project, |world, method, values| {
+        let transcripts = TranscriptRepository::new(&world.connection, &world.stamps);
+        match method {
+            "appendChunk" => answer(transcripts.append_chunk(&values.text(0), &values.text(1))),
+            "getTranscriptText" => answer(transcripts.get_transcript_text(&values.text(0))),
+            "getTranscriptTail" => answer(transcripts.get_transcript_tail(&values.text(0), values.get(1))),
+            "getSizeBytes" => answer(transcripts.get_size_bytes(&values.text(0))),
+            other => panic!("{other}"),
+        }
+    });
+}
+
+#[test]
+fn command_terminal_history() {
+    #[derive(Deserialize)]
+    struct Settings {
+        model: Option<String>,
+        effort: Option<String>,
+    }
+    replay("command-terminal-history", Project, |world, method, values| {
+        let history = CommandTerminalHistoryRepository::new(&world.connection, &world.stamps);
+        let text = |index| values.text(index);
+        match method {
+            "recordConversation" => answer(history.record_conversation(&values.get(0))),
+            "setGrid" => answer(history.set_grid(&text(0), values.get(1))),
+            "setRuntimeSettings" => {
+                let Settings { model, effort } = values.get(1);
+                answer(history.set_runtime_settings(&text(0), model.as_deref(), effort.as_deref()))
+            }
+            "markTouched" => answer(history.mark_touched(&text(0))),
+            "setLabel" => {
+                let (label, by_user) = (values.optional_text(1), values.get::<Option<bool>>(2));
+                answer(history.set_label(&text(0), label.as_deref(), by_user.unwrap_or(false)))
+            }
+            "setFirstPrompt" => answer(history.set_first_prompt(&text(0), &text(1))),
+            "markEnded" => answer(history.mark_ended(&text(0), values.optional_text(1).as_deref())),
+            "delete" => answer(history.delete(&text(0))),
+            "deleteUnusedExcept" => answer(history.delete_unused_except(&values.get(0))),
+            "get" => answer(history.get(&text(0))),
+            "listUsed" => answer(history.list_used()),
+            "listOpenUsed" => answer(history.list_open_used()),
+            "isOwnedElsewhere" => answer(history.is_owned_elsewhere(&text(0))),
+            other => panic!("{other}"),
+        }
+    });
+}
+
+/// The fields the original takes as one object, in either spelling.
+#[derive(Deserialize)]
+struct Sent {
+    session_id: Option<String>,
+    #[serde(rename = "taskId")]
+    task_id: Option<String>,
+    message: String,
+    status: Option<SentSessionMessageStatus>,
+    error: Option<String>,
+    template: Option<bool>,
+    #[serde(flatten)]
+    caller: HeldMessageCaller,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "agent", rename_all = "lowercase", rename_all_fields = "camelCase")]
+enum Target {
+    Task { session_id: String },
+    Design { task_id: String },
+}
+
+#[test]
+fn sent_session_messages() {
+    replay("sent-session-messages", Project, |world, method, values| {
+        let messages = SentSessionMessageRepository::new(&world.connection, &world.stamps);
+        match method {
+            "insert" => {
+                let sent: Sent = values.get(0);
+                answer(messages.insert(
+                    &sent.session_id.unwrap(),
+                    &sent.caller,
+                    &sent.message,
+                    sent.status.unwrap(),
+                    sent.error.as_deref(),
+                ))
+            }
+            "insertForDesignAgent" => {
+                let sent: Sent = values.get(0);
+                answer(messages.insert_for_design_agent(
+                    &sent.task_id.unwrap(),
+                    &sent.caller,
+                    &sent.message,
+                    sent.status.unwrap(),
+                    sent.error.as_deref(),
+                ))
+            }
+            "insertHeld" => {
+                let sent: Sent = values.get(0);
+                let template = sent.template.unwrap_or(false);
+                answer(messages.insert_held(&sent.task_id.unwrap(), &sent.caller, &sent.message, template))
+            }
+            "listHeldForTask" => answer(messages.list_held_for_task(&values.text(0))),
+            "markDeliveredFromHold" => {
+                answer(messages.mark_delivered_from_hold(&values.get::<Vec<_>>(0), &values.text(1)))
+            }
+            "markHeldFailed" => answer(messages.mark_held_failed(&values.get::<Vec<_>>(0), &values.text(1))),
+            "markClearedForTask" => answer(messages.mark_cleared_for_task(&values.text(0))),
+            "listForSession" => answer(messages.list_for_session(&values.text(0))),
+            "listForTask" => answer(messages.list_for_task(&values.text(0))),
+            "newestLandedAt" => {
+                let target: Target = values.get(0);
+                let target = match &target {
+                    Target::Task { session_id } => MessageTarget::TaskAgent { session_id },
+                    Target::Design { task_id } => MessageTarget::DesignAgent { task_id },
+                };
+                answer(messages.newest_landed_at(target, values.optional_text(1).as_deref()))
+            }
+            other => panic!("{other}"),
+        }
+    });
+}
+
+#[test]
+fn task_moves() {
+    replay("task-moves", Project, |world, method, values| {
+        let moves = TaskMoveRepository::new(&world.connection);
+        let text = |index| values.text(index);
+        match method {
+            "listCappedColumnTasks" => answer(moves.list_capped_column_tasks()),
+            "visitStartedAt" => answer(moves.visit_started_at(&text(0), &text(1))),
+            "currentVisit" => answer(moves.current_visit(&text(0), &text(1))),
+            "hasEnteredOtherLane" => answer(moves.has_entered_other_lane(&text(0), &text(1))),
+            "columnAt" => answer(moves.column_at(&text(0), &text(1))),
+            "recentFinishedColumnVisits" => {
+                // The original's visits are a `Map`, which the recorder writes as pairs.
+                let recent = moves.recent_finished_column_visits(&text(0), values.get(1));
+                answer(recent.map(|recent| {
+                    let visits: Vec<_> = recent.visits.into_iter().collect();
+                    json!({ "finished": recent.finished, "visits": visits })
+                }))
+            }
+            "listForTask" => answer(moves.list_for_task(&text(0))),
+            other => panic!("{other}"),
+        }
+    });
+}
+
+#[test]
+fn usage_history() {
+    replay("usage-history", Project, |world, method, values| {
+        let usage = UsageHistoryRepository::new(&world.connection, &world.stamps);
+        match method {
+            "recordSessionUsage" => return answer(usage.record_session_usage(&values.get(0))),
+            "updateGitStats" => return answer(usage.update_git_stats(&values.text(0), values.get(1))),
+            "setTaskGitStats" => {
+                let ids: Vec<String> = values.get(0);
+                return answer(usage.set_task_git_stats(&ids, &values.text(1), values.get(2)));
+            }
+            _ => {}
+        }
+        // Every read begins with the stretch of time.
+        let (since, until) = (values.optional_text(0), values.optional_text(1));
+        let window = UsageWindow {
+            since: since.as_deref(),
+            until: until.as_deref(),
+        };
+        let turns = || TurnWindow {
+            since_ms: values.get::<Option<Number>>(2),
+            until_ms: values.get(3),
+        };
+        match method {
+            "getUsageTotals" => answer(usage.get_usage_totals(window)),
+            "listUsageRollup" => answer(usage.list_usage_rollup(window, turns())),
+            "listDesignAgentGroups" => answer(usage.list_design_agent_groups(window, turns())),
+            "listUsageCostGroups" => answer(usage.list_usage_cost_groups(window, values.get(2))),
+            "countSessionsRepresented" => {
+                answer(usage.count_sessions_represented(window, &values.get::<Vec<_>>(2)))
+            }
+            "sumSessionsRepresented" => {
+                answer(usage.sum_sessions_represented(window, &values.get::<Vec<_>>(2)))
+            }
+            other => panic!("{other}"),
+        }
+    });
+}

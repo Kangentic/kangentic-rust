@@ -14,6 +14,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use crate::files::Disk;
+
 pub const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
 /// What a call answered, or why it failed.
@@ -78,10 +80,11 @@ pub struct World {
     pub connection: Connection,
     pub stamps: TestStamps,
     pub asked: Asked,
+    pub disk: Disk,
 }
 
 impl World {
-    fn new(kind: DatabaseKind) -> Self {
+    pub fn new(kind: DatabaseKind) -> Self {
         let stamps = TestStamps {
             now: RefCell::new("2026-12-23T09:08:07.654Z".to_owned()),
             ids: Cell::new(0),
@@ -94,6 +97,7 @@ impl World {
             connection: connection.unwrap(),
             stamps,
             asked: Asked::default(),
+            disk: Disk::default(),
         }
     }
 }
@@ -160,7 +164,7 @@ pub fn replay(fixture: &str, kind: DatabaseKind, mut call: impl FnMut(&World, &s
                 Err(error) => {
                     let name = match error {
                         RepositoryError::Refused(_) => "RefusalError",
-                        RepositoryError::Failed(_) => "Error",
+                        RepositoryError::Failed(_) | RepositoryError::File(_) => "Error",
                         _ => "SqliteError",
                     };
                     entry.insert("threw".to_owned(), json!([name, error.to_string()]));

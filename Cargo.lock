@@ -2097,6 +2097,8 @@ dependencies = [
 name = "kangentic-db-repositories"
 version = "0.74.0"
 dependencies = [
+ "base64",
+ "indexmap",
  "jiff",
  "kangentic-database",
  "kangentic-port-fixtures",
