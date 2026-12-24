@@ -37,7 +37,7 @@ kangentic-run-guard.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 
-# For `examples/pane_check.rs`, which nothing starts by itself.
+# For `examples/pane_check`, which nothing starts by itself.
 [target.'cfg(windows)'.dev-dependencies]
 tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
 windows = { version = "0.62", features = [
