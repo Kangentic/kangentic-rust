@@ -267,13 +267,17 @@ static STAT_INSERTIONS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(\d+
 static STAT_DELETIONS: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"(\d+) d", ""));
 static RENAMED: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^(.+)\0(.+)$", ""));
 
+/// `Number.parseInt(text, 10)` for a count, which has no sign and no space before it. `None` for `NaN`.
+pub(crate) fn leading_number(text: &str) -> Option<u64> {
+    let end = text
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(text.len());
+    text[..end].parse().ok()
+}
+
 /// `Number.parseInt(source, 10)`, with 0 for what is no number.
 fn as_number(source: Option<&str>) -> u64 {
-    let digits = source.unwrap_or_default();
-    let end = digits
-        .find(|character: char| !character.is_ascii_digit())
-        .unwrap_or(digits.len());
-    digits[..end].parse().unwrap_or(0)
+    source.and_then(leading_number).unwrap_or(0)
 }
 
 /// `parseDiffStatSummary(output)`

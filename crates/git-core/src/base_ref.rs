@@ -1,0 +1,508 @@
+//! `base-ref.ts`: what a task's base names, a branch, a tag or a commit, and where to cut from it.
+
+use std::convert::Infallible;
+use std::sync::LazyLock;
+use std::time::Duration;
+
+use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
+use kangentic_shared_domain::js;
+use kangentic_shared_types::Is;
+use kangentic_shared_types::{GitResolveRefFailure, GitResolveRefResult, GitResolveRefResultOkKind};
+use tokio_util::sync::CancellationToken;
+
+use crate::git::Git;
+use crate::git_spawn::GitSpawnOptions;
+
+const TAG_FETCH_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// `TAG_REF_PREFIX`
+pub const TAG_REF_PREFIX: &str = "refs/tags/";
+
+/// `BaseRef`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BaseRef {
+    /// A branch, here or on origin or both.
+    Branch {
+        /// Its commit here.
+        local_sha: Option<String>,
+        /// Its commit on origin, as last fetched.
+        remote_sha: Option<String>,
+    },
+    /// A tag.
+    Tag {
+        /// `refs/tags/` and its name.
+        reference: String,
+        /// The commit it leads to.
+        sha: String,
+    },
+    /// A commit.
+    Commit {
+        /// Its whole id.
+        sha: String,
+    },
+    /// None of them.
+    Unresolved,
+}
+
+impl BaseRef {
+    /// `isFixedBase(baseRef)`: whether it never moves.
+    #[must_use]
+    pub const fn is_fixed(&self) -> bool {
+        matches!(self, Self::Tag { .. } | Self::Commit { .. })
+    }
+
+    /// `fixedBaseStartPoint(baseRef)`. `None` for one that is not fixed.
+    #[must_use]
+    pub fn fixed_start_point(&self) -> Option<&str> {
+        match self {
+            Self::Tag { reference, .. } => Some(reference),
+            Self::Commit { sha } => Some(sha),
+            Self::Branch { .. } | Self::Unresolved => None,
+        }
+    }
+}
+
+/// Which form of a branch to use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BranchForm {
+    /// The branch here.
+    Local,
+    /// The one on origin.
+    Remote,
+}
+
+/// What a caller of [`Git::preferred_branch_start_point`] knows already. The outer `None` is "not looked yet".
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KnownTips {
+    /// The commit of the branch here.
+    pub local_sha: Option<Option<String>>,
+    /// The commit of the branch on origin.
+    pub remote_sha: Option<Option<String>>,
+}
+
+/// `isOptionShapedRef(value)`: git would read it as an option.
+#[must_use]
+pub fn is_option_shaped_ref(value: &str) -> bool {
+    value.starts_with('-')
+}
+
+fn is_plausible_ref_name(name: &str) -> bool {
+    if name.is_empty() || is_option_shaped_ref(name) || matches!(name, "HEAD" | "@") {
+        return false;
+    }
+    let refused = |character: char| {
+        js::is_space(character)
+            || matches!(
+                character,
+                '\0'..='\u{1F}' | '\u{7F}' | '~' | '^' | ':' | '?' | '*' | '[' | '\\'
+            )
+    };
+    !(name.contains(refused)
+        || ["..", "@{", "//"].iter().any(|part| name.contains(part))
+        || name.starts_with('/')
+        || [".lock", "/", "."].iter().any(|end| name.ends_with(end)))
+}
+
+static SHA_SHAPE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^[0-9a-f]{4,64}$", "i"));
+
+/// `classifyBaseRefWith(peel, base)`. `peel` gives the commit a ref leads to.
+pub async fn classify_base_ref_with<Peeled, Failure>(
+    peel: impl Fn(String) -> Peeled,
+    base: &str,
+) -> Result<BaseRef, Failure>
+where
+    Peeled: Future<Output = Result<Option<String>, Failure>>,
+{
+    let name = js::trim(base);
+    if !is_plausible_ref_name(name) {
+        return Ok(BaseRef::Unresolved);
+    }
+    let (local_sha, remote_sha) = tokio::try_join!(
+        peel(format!("refs/heads/{name}")),
+        peel(format!("refs/remotes/origin/{name}")),
+    )?;
+    if local_sha.is_some() || remote_sha.is_some() {
+        return Ok(BaseRef::Branch {
+            local_sha,
+            remote_sha,
+        });
+    }
+    let reference = format!("{TAG_REF_PREFIX}{name}");
+    if let Some(sha) = peel(reference.clone()).await? {
+        return Ok(BaseRef::Tag { reference, sha });
+    }
+    if SHA_SHAPE.is_match(name) {
+        let commit = peel(name.to_owned()).await?;
+        let is_its_start = |sha: &String| sha.to_lowercase().starts_with(&name.to_lowercase());
+        if let Some(sha) = commit.filter(is_its_start) {
+            return Ok(BaseRef::Commit { sha });
+        }
+    }
+    Ok(BaseRef::Unresolved)
+}
+
+/// `chooseBranchForm(localSha, remoteSha, isAncestor)`: origin, unless the branch here is ahead of it.
+/// `is_ancestor` is asked about an ancestor and a descendant.
+pub async fn choose_branch_form<Asked, Failure>(
+    local_sha: Option<&str>,
+    remote_sha: Option<&str>,
+    is_ancestor: impl FnOnce(String, String) -> Asked,
+) -> Result<Option<BranchForm>, Failure>
+where
+    Asked: Future<Output = Result<bool, Failure>>,
+{
+    Ok(match (local_sha, remote_sha) {
+        (None, None) => None,
+        (Some(_), None) => Some(BranchForm::Local),
+        (None, Some(_)) => Some(BranchForm::Remote),
+        (Some(local), Some(remote)) if local == remote => Some(BranchForm::Remote),
+        (Some(local), Some(remote)) => {
+            if is_ancestor(remote.to_owned(), local.to_owned()).await? {
+                Some(BranchForm::Local)
+            } else {
+                Some(BranchForm::Remote)
+            }
+        }
+    })
+}
+
+impl Git {
+    /// `execFileAsync('git', args, { cwd, windowsHide: true })`. Always on this computer, as the original.
+    pub(crate) async fn exec_git(&self, cwd: &str, args: &[&str]) -> Result<String, ExecError> {
+        let args: Vec<String> = args.iter().map(|argument| (*argument).to_owned()).collect();
+        let options = ExecOptions {
+            cwd: Some(cwd.to_owned()),
+            windows_hide: true,
+            ..ExecOptions::default()
+        };
+        let run = self.parts().off_main.exec_file_async("git", &args, options);
+        Ok(run.await?.stdout)
+    }
+
+    /// `peelToCommit(projectPath, ref)`
+    pub async fn peel_to_commit(&self, project_path: &str, reference: &str) -> Option<String> {
+        if reference.is_empty() || is_option_shaped_ref(reference) {
+            return None;
+        }
+        let commit = format!("{reference}^{{commit}}");
+        let args = ["rev-parse", "--verify", "--quiet", &commit];
+        let output = self.exec_git(project_path, &args).await.ok()?;
+        Some(js::trim(&output).to_owned()).filter(|sha| !sha.is_empty())
+    }
+
+    /// `classifyBaseRef(projectPath, base)`
+    pub async fn classify_base_ref(&self, project_path: &str, base: &str) -> BaseRef {
+        let peel = |reference: String| async move {
+            Ok::<_, Infallible>(self.peel_to_commit(project_path, &reference).await)
+        };
+        let Ok(base_ref) = classify_base_ref_with(peel, base).await;
+        base_ref
+    }
+
+    async fn branch_form(
+        &self,
+        project_path: &str,
+        local_sha: Option<&str>,
+        remote_sha: Option<&str>,
+    ) -> Option<BranchForm> {
+        let is_ancestor = |ancestor: String, descendant: String| async move {
+            let args = ["merge-base", "--is-ancestor", &ancestor, &descendant];
+            Ok::<_, Infallible>(self.exec_git(project_path, &args).await.is_ok())
+        };
+        let Ok(form) = choose_branch_form(local_sha, remote_sha, is_ancestor).await;
+        form
+    }
+
+    /// `preferredBranchStartPoint(projectPath, name, known)`. The branch here goes by its full ref, so a tag of
+    /// the same name is never taken for it.
+    pub async fn preferred_branch_start_point(
+        &self,
+        project_path: &str,
+        name: &str,
+        known: KnownTips,
+    ) -> Option<String> {
+        let local_ref = format!("refs/heads/{name}");
+        let remote_ref = format!("refs/remotes/origin/{name}");
+        let tip = |known: Option<Option<String>>, reference: String| async move {
+            match known {
+                Some(known) => known,
+                None => self.peel_to_commit(project_path, &reference).await,
+            }
+        };
+        let (local_sha, remote_sha) = tokio::join!(
+            tip(known.local_sha, local_ref.clone()),
+            tip(known.remote_sha, remote_ref),
+        );
+        let form = self
+            .branch_form(project_path, local_sha.as_deref(), remote_sha.as_deref())
+            .await?;
+        Some(match form {
+            BranchForm::Local => local_ref,
+            BranchForm::Remote => format!("origin/{name}"),
+        })
+    }
+
+    /// `fetchTagFromOrigin(projectPath, name, { signal })`: whether the tag is here now.
+    pub async fn fetch_tag_from_origin(
+        &self,
+        project_path: &str,
+        name: &str,
+        signal: Option<&CancellationToken>,
+    ) -> bool {
+        if !is_plausible_ref_name(name) {
+            return false;
+        }
+        let tag_ref = format!("{TAG_REF_PREFIX}{name}");
+        let refspec = format!("{tag_ref}:{tag_ref}");
+        let args = ["fetch", "--no-auto-gc", "--no-tags", "origin", &refspec];
+        let options = GitSpawnOptions {
+            signal: signal.cloned(),
+            ..GitSpawnOptions::within(TAG_FETCH_TIMEOUT)
+        };
+        self.run_git_with_timeout(project_path, &args, options)
+            .await
+            .is_ok()
+            && self.peel_to_commit(project_path, &tag_ref).await.is_some()
+    }
+
+    /// `resolveRefForDisplay(projectPath, ref, { fetchTag })`
+    pub async fn resolve_ref_for_display(
+        &self,
+        project_path: &str,
+        reference: &str,
+        fetch_tag: bool,
+    ) -> GitResolveRefResult {
+        let name = js::trim(reference);
+        if name.is_empty() {
+            return failed(
+                GitResolveRefFailure::Empty,
+                "Type a branch, tag or commit.".to_owned(),
+            );
+        }
+        if is_option_shaped_ref(name) {
+            let error = format!("'{name}' starts with a dash, so git would read it as an option.");
+            return failed(GitResolveRefFailure::OptionShaped, error);
+        }
+        let mut classified = self.classify_base_ref(project_path, name).await;
+        if classified == BaseRef::Unresolved
+            && fetch_tag
+            && self.fetch_tag_from_origin(project_path, name, None).await
+        {
+            classified = self.classify_base_ref(project_path, name).await;
+        }
+        let resolved = match classified {
+            BaseRef::Branch {
+                local_sha,
+                remote_sha,
+            } => {
+                let form = self
+                    .branch_form(project_path, local_sha.as_deref(), remote_sha.as_deref())
+                    .await;
+                let sha = match form {
+                    Some(BranchForm::Local) => local_sha,
+                    Some(BranchForm::Remote) => remote_sha,
+                    None => None,
+                };
+                sha.map(|sha| (GitResolveRefResultOkKind::Branch, sha))
+            }
+            BaseRef::Tag { sha, .. } => Some((GitResolveRefResultOkKind::Tag, sha)),
+            BaseRef::Commit { sha } => Some((GitResolveRefResultOkKind::Commit, sha)),
+            BaseRef::Unresolved => None,
+        };
+        if let Some((kind, sha)) = resolved {
+            return GitResolveRefResult::Ok { ok: Is, kind, sha };
+        }
+        let commit = format!("{name}^{{commit}}");
+        match self
+            .exec_git(project_path, &["rev-parse", "--verify", &commit])
+            .await
+        {
+            Ok(_) => failed(
+                GitResolveRefFailure::NotABase,
+                format!("'{name}' is not a branch, tag or commit SHA."),
+            ),
+            Err(error) => failed(GitResolveRefFailure::Git, what_git_said(&error)),
+        }
+    }
+}
+
+fn failed(reason: GitResolveRefFailure, error: String) -> GitResolveRefResult {
+    GitResolveRefResult::Failed {
+        ok: Is,
+        reason,
+        error,
+    }
+}
+
+fn what_git_said(error: &ExecError) -> String {
+    let stderr = match error {
+        ExecError::Failed(failure) => js::trim(&failure.stderr),
+        _ => "",
+    };
+    if stderr.is_empty() {
+        error.to_string()
+    } else {
+        stderr.to_owned()
+    }
+}
+
+/// The cases of `tests/unit/base-ref.test.ts`, and recordings with a `peel` that knows a few refs.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{Repository, real_git};
+    use kangentic_port_fixtures::load;
+    use serde_json::json;
+    use std::collections::BTreeMap;
+
+    #[tokio::test]
+    async fn classifies_a_base_by_what_its_refs_lead_to() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "classify-base-ref") {
+            let base: String = case.argument(0);
+            let known: BTreeMap<String, String> = case.argument(1);
+            let peel = |reference: String| {
+                let sha = known.get(&reference).cloned();
+                async move { Ok::<_, Infallible>(sha) }
+            };
+            let Ok(base_ref) = classify_base_ref_with(peel, &base).await;
+            case.assert_returns(&match base_ref {
+                BaseRef::Branch {
+                    local_sha,
+                    remote_sha,
+                } => json!({ "kind": "branch", "localSha": local_sha, "remoteSha": remote_sha }),
+                BaseRef::Tag { reference, sha } => json!({ "kind": "tag", "ref": reference, "sha": sha }),
+                BaseRef::Commit { sha } => json!({ "kind": "commit", "sha": sha }),
+                BaseRef::Unresolved => json!({ "kind": "unresolved" }),
+            });
+        }
+    }
+
+    fn resolved(kind: GitResolveRefResultOkKind, sha: &str) -> GitResolveRefResult {
+        GitResolveRefResult::Ok {
+            ok: Is,
+            kind,
+            sha: sha.to_owned(),
+        }
+    }
+
+    fn reason(result: GitResolveRefResult) -> (GitResolveRefFailure, String) {
+        match result {
+            GitResolveRefResult::Failed { reason, error, .. } => (reason, error),
+            GitResolveRefResult::Ok { .. } => panic!("it resolved: {result:?}"),
+        }
+    }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
+    async fn reads_a_typed_base() {
+        let repository = Repository::new();
+        let first = repository.commit_file("first");
+        repository.git(&["tag", "-a", "v1.0.0", "-m", "release"]);
+        repository.git(&["tag", "release"]);
+        let second = repository.commit_file("second");
+        repository.git(&["branch", "release"]);
+        let (git, folder) = (real_git(), repository.path());
+
+        let tag = git.classify_base_ref(&folder, "v1.0.0").await;
+        assert_eq!(tag.fixed_start_point(), Some("refs/tags/v1.0.0"));
+        let release = git.classify_base_ref(&folder, "release").await;
+        assert!(!release.is_fixed() && matches!(release, BaseRef::Branch { .. }));
+        let missing = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(git.classify_base_ref(&folder, missing).await, BaseRef::Unresolved);
+
+        let show = async |reference: &str| git.resolve_ref_for_display(&folder, reference, false).await;
+        assert_eq!(
+            show(" v1.0.0 ").await,
+            resolved(GitResolveRefResultOkKind::Tag, &first)
+        );
+        assert_eq!(
+            show(&first[..7]).await,
+            resolved(GitResolveRefResultOkKind::Commit, &first)
+        );
+        assert_eq!(
+            show("main").await,
+            resolved(GitResolveRefResultOkKind::Branch, &second)
+        );
+        assert_eq!(reason(show("  ").await).1, "Type a branch, tag or commit.");
+        assert_eq!(
+            reason(show("--output=pwned").await).1,
+            "'--output=pwned' starts with a dash, so git would read it as an option."
+        );
+        assert!(!std::path::Path::new(&repository.at("pwned")).exists());
+        for expression in ["main~1", "HEAD"] {
+            assert_eq!(
+                reason(show(expression).await),
+                (
+                    GitResolveRefFailure::NotABase,
+                    format!("'{expression}' is not a branch, tag or commit SHA.")
+                )
+            );
+        }
+        let (why, said) = reason(show("v9.9.9").await);
+        assert_eq!(why, GitResolveRefFailure::Git);
+        assert!(said.starts_with("fatal:"), "{said}");
+    }
+
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn takes_origin_unless_the_branch_here_is_ahead() {
+        let origin = Repository::new();
+        origin.commit_file("init");
+        let clone = origin.clone_here();
+        let (git, folder) = (real_git(), clone.path());
+        let start = async |name: &str| {
+            git.preferred_branch_start_point(&folder, name, KnownTips::default())
+                .await
+        };
+        assert_eq!(start("main").await.as_deref(), Some("origin/main"));
+        clone.git(&["branch", "local-only"]);
+        clone.git(&["update-ref", "refs/remotes/origin/remote-only", "HEAD"]);
+        assert_eq!(
+            start("local-only").await.as_deref(),
+            Some("refs/heads/local-only")
+        );
+        assert_eq!(start("remote-only").await.as_deref(), Some("origin/remote-only"));
+        assert_eq!(start("nowhere").await, None);
+
+        let ahead = clone.commit_file("merged but not pushed");
+        assert_eq!(start("main").await.as_deref(), Some("refs/heads/main"));
+        assert_eq!(
+            git.resolve_ref_for_display(&folder, "main", false).await,
+            resolved(GitResolveRefResultOkKind::Branch, &ahead)
+        );
+        let known = KnownTips {
+            local_sha: Some(None),
+            remote_sha: None,
+        };
+        let told = git.preferred_branch_start_point(&folder, "main", known).await;
+        assert_eq!(told.as_deref(), Some("origin/main"));
+
+        origin.commit_file("teammate pushed");
+        clone.git(&["fetch", "-q", "origin"]);
+        assert_eq!(start("main").await.as_deref(), Some("origin/main"));
+    }
+
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn fetches_a_tag_only_when_asked_and_never_a_pattern() {
+        let origin = Repository::new();
+        origin.commit_file("init");
+        let clone = origin.clone_here();
+        let tagged = origin.commit_file("release commit");
+        origin.git(&["tag", "v7.0.0"]);
+        origin.git(&["tag", "v8.0.0"]);
+        let (git, folder) = (real_git(), clone.path());
+        for pattern in ["*", "v*"] {
+            assert!(!git.fetch_tag_from_origin(&folder, pattern, None).await);
+        }
+        let passive = git.resolve_ref_for_display(&folder, "v7.0.0", false).await;
+        assert_eq!(reason(passive).0, GitResolveRefFailure::Git);
+        assert_eq!(clone.git(&["tag", "--list"]), "");
+        assert_eq!(
+            git.resolve_ref_for_display(&folder, "v7.0.0", true).await,
+            resolved(GitResolveRefResultOkKind::Tag, &tagged)
+        );
+        assert_eq!(clone.git(&["tag", "--list"]), "v7.0.0\n");
+    }
+}

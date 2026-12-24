@@ -3,8 +3,17 @@
 //! Each module is one file of `src/main/git/`. A function that reads `process.platform` in the original takes
 //! a [`kangentic_agent_common::Platform`].
 
+pub mod base_branch;
+pub mod base_ref;
+pub mod blame;
+pub mod branch_adds_nothing;
+pub mod branch_summary;
+pub mod commit_graph;
 pub mod error;
+pub mod fetch_throttle;
+pub mod file_history;
 pub mod git;
+pub mod git_checks;
 pub mod git_client;
 pub mod git_command_error;
 pub mod git_detector;
@@ -25,6 +34,7 @@ mod text_enum;
 pub mod windows_path_budget;
 pub mod worktree_errors;
 pub mod worktree_folder;
+pub mod worktree_head;
 
 pub use error::GitError;
 pub use git::{Git, GitParts};

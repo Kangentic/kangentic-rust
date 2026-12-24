@@ -1,0 +1,471 @@
+//! `fetch-throttle.ts`: a fetch at most every 30 seconds, and why one failed.
+
+use std::collections::HashMap;
+use std::error::Error;
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use futures_util::FutureExt;
+use futures_util::future::{BoxFuture, Shared};
+use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agent_common::shared::child_env::{Environment, child_process_env_over};
+use kangentic_shared_domain::js;
+use tokio_util::sync::CancellationToken;
+
+use crate::git::Git;
+use crate::git_spawn::{GitSpawnOptions, is_git_timeout_error};
+use crate::text_enum::text_enum;
+
+const FETCH_THROTTLE_MS: i64 = 30 * 1000;
+const FETCH_TIMEOUT: Duration = Duration::from_secs(15);
+const ALL_REMOTES_SENTINEL: &str = "*all-remotes*";
+const PROBE_FETCH_TIMEOUT: Duration = Duration::from_secs(5);
+
+text_enum! {
+    /// `FetchFailureReason`
+    pub enum FetchFailureReason {
+        Timeout = "timeout",
+        Auth = "auth",
+        Network = "network",
+        Other = "other",
+        Abort = "abort",
+        NoRemote = "no-remote",
+        BranchMissing = "branch-missing",
+    }
+}
+
+/// `FetchIfStaleOutcome`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FetchIfStaleOutcome {
+    /// Git asked origin.
+    Fetched,
+    /// It had, less than 30 seconds ago.
+    Throttled,
+    /// It could not.
+    Failed {
+        /// Why.
+        reason: FetchFailureReason,
+        /// What the run said.
+        message: String,
+    },
+}
+
+/// What [`Git::fetch_if_stale`] answers. The original gives the outcome to a callback, `onOutcome`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FetchedBranch {
+    /// `origin/<branch>`, or the branch itself after a failure.
+    pub start_point: String,
+    /// What happened.
+    pub outcome: FetchIfStaleOutcome,
+}
+
+/// The options of `fetchIfStale`
+#[derive(Debug, Clone, Default)]
+pub struct FetchOptions {
+    /// Calls it off.
+    pub signal: Option<CancellationToken>,
+    /// Never asks the user for a password.
+    pub non_interactive: bool,
+}
+
+/// When what was fetched last, and which fetches run.
+#[derive(Default)]
+pub(crate) struct Fetches(Mutex<FetchState>);
+
+#[derive(Default)]
+struct FetchState {
+    fetched_at: HashMap<String, i64>,
+    in_flight: HashMap<String, Shared<BoxFuture<'static, ()>>>,
+}
+
+impl Fetches {
+    fn lock(&self) -> MutexGuard<'_, FetchState> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl FetchState {
+    fn is_fresh(&self, key: &str, now: i64) -> bool {
+        self.fetched_at
+            .get(key)
+            .is_some_and(|fetched_at| now - fetched_at < FETCH_THROTTLE_MS)
+    }
+}
+
+/// The reasons in the order they are looked for. An ssh refusal ends in the words of a network failure.
+static REASONS: LazyLock<[(JsRegex, FetchFailureReason); 6]> = LazyLock::new(|| {
+    [
+        (
+            JsRegex::new(r"aborted \(external abort\)|aborted before spawn", ""),
+            FetchFailureReason::Abort,
+        ),
+        (
+            JsRegex::new(r"killed by signal .+ after \d+ms timeout", ""),
+            FetchFailureReason::Timeout,
+        ),
+        (
+            JsRegex::new("couldn't find remote ref", "i"),
+            FetchFailureReason::BranchMissing,
+        ),
+        (
+            JsRegex::new("does not appear to be a git repository|No such remote", "i"),
+            FetchFailureReason::NoRemote,
+        ),
+        (
+            JsRegex::new(
+                concat!(
+                    r"authentication failed|could not read Username|Permission denied \(|publickey|",
+                    "Invalid username or password|terminal prompts disabled|HTTP 40[13]|returned error: 40[13]",
+                ),
+                "i",
+            ),
+            FetchFailureReason::Auth,
+        ),
+        (
+            JsRegex::new(
+                concat!(
+                    "Could not resolve host|unable to access|Failed to connect|",
+                    "Connection (refused|timed out|reset)|Network is unreachable|",
+                    "Could not read from remote repository",
+                ),
+                "i",
+            ),
+            FetchFailureReason::Network,
+        ),
+    ]
+});
+
+/// `classifyFetchFailure(error)`
+#[must_use]
+pub fn classify_fetch_failure(error: &(dyn Error + 'static)) -> FetchFailureReason {
+    if is_git_timeout_error(error) {
+        return FetchFailureReason::Timeout;
+    }
+    let message = error.to_string();
+    REASONS
+        .iter()
+        .find(|(pattern, _)| pattern.is_match(&message))
+        .map_or(FetchFailureReason::Other, |(_, reason)| *reason)
+}
+
+impl Git {
+    /// `clearFetchCache()`
+    pub fn clear_fetch_cache(&self) {
+        *self.fetches().lock() = FetchState::default();
+    }
+
+    /// `forgetRecentFetches(projectPath)`: the next fetch there asks origin again.
+    pub fn forget_recent_fetches(&self, project_path: &str) {
+        let prefix = self.fetch_cache_key(project_path, "");
+        self.fetches()
+            .lock()
+            .fetched_at
+            .retain(|key, _| !key.starts_with(&prefix));
+    }
+
+    /// `nonInteractiveGitEnv()`
+    #[must_use]
+    pub fn non_interactive_git_env(&self) -> Environment {
+        child_process_env_over(
+            &(self.parts().environment)(),
+            [
+                ("GIT_TERMINAL_PROMPT", Some("0")),
+                ("GCM_INTERACTIVE", Some("never")),
+            ],
+        )
+    }
+
+    fn fetch_cache_key(&self, project_path: &str, branch: &str) -> String {
+        if self.platform().is_windows() {
+            format!("{}:{branch}", project_path.to_lowercase())
+        } else {
+            format!("{project_path}:{branch}")
+        }
+    }
+
+    /// `fetchIfStale(git, projectPath, branch, options)`, without the client, which it never uses.
+    pub async fn fetch_if_stale(
+        &self,
+        project_path: &str,
+        branch: &str,
+        options: FetchOptions,
+    ) -> FetchedBranch {
+        let on_origin = |outcome| FetchedBranch {
+            start_point: format!("origin/{branch}"),
+            outcome,
+        };
+        let key = self.fetch_cache_key(project_path, branch);
+        let clock = &self.parts().clock;
+        if self.fetches().lock().is_fresh(&key, clock.now_ms()) {
+            return on_origin(FetchIfStaleOutcome::Throttled);
+        }
+        let run_options = GitSpawnOptions {
+            signal: options.signal,
+            env: options.non_interactive.then(|| self.non_interactive_git_env()),
+            ..GitSpawnOptions::within(FETCH_TIMEOUT)
+        };
+        let args = ["fetch", "--no-auto-gc", "origin", branch];
+        match self.run_git_with_timeout(project_path, &args, run_options).await {
+            Ok(_) => {
+                self.fetches().lock().fetched_at.insert(key, clock.now_ms());
+                on_origin(FetchIfStaleOutcome::Fetched)
+            }
+            Err(error) => {
+                if is_git_timeout_error(&error) {
+                    let limit = FETCH_TIMEOUT.as_secs();
+                    tracing::warn!("[FETCH] timed out after {limit}s, falling back to local branch {branch}");
+                }
+                FetchedBranch {
+                    start_point: branch.to_owned(),
+                    outcome: FetchIfStaleOutcome::Failed {
+                        reason: classify_fetch_failure(&error),
+                        message: error.to_string(),
+                    },
+                }
+            }
+        }
+    }
+
+    /// `fetchAllRemotesIfStale(checkPath, { nonInteractive })`. Never fails. Worktrees of one repository share
+    /// a fetch, which goes on when nobody waits for it any more.
+    pub async fn fetch_all_remotes_if_stale(&self, check_path: &str, non_interactive: bool) {
+        let env = non_interactive.then(|| self.non_interactive_git_env());
+        let identity = self.repo_identity(check_path, env.clone()).await;
+        let key = self.fetch_cache_key(&identity, ALL_REMOTES_SENTINEL);
+        let fetch = {
+            let mut state = self.fetches().lock();
+            if state.is_fresh(&key, self.parts().clock.now_ms()) {
+                return;
+            }
+            if let Some(running) = state.in_flight.get(&key) {
+                running.clone()
+            } else {
+                let fetch = self
+                    .clone()
+                    .fetch_all_remotes(check_path.to_owned(), key.clone(), env)
+                    .boxed()
+                    .shared();
+                tokio::spawn(fetch.clone());
+                state.in_flight.insert(key, fetch.clone());
+                fetch
+            }
+        };
+        fetch.await;
+    }
+
+    async fn fetch_all_remotes(self, check_path: String, key: String, env: Option<Environment>) {
+        let args = ["fetch", "--all", "--prune", "--quiet", "--no-auto-gc"];
+        let options = GitSpawnOptions {
+            env,
+            ..GitSpawnOptions::within(PROBE_FETCH_TIMEOUT)
+        };
+        let result = self.run_git_with_timeout(&check_path, &args, options).await;
+        let now = self.parts().clock.now_ms();
+        let mut state = self.fetches().lock();
+        state.in_flight.remove(&key);
+        match result {
+            Ok(_) => {
+                state.fetched_at.insert(key, now);
+            }
+            Err(error) if is_git_timeout_error(&error) => {
+                let limit = PROBE_FETCH_TIMEOUT.as_secs();
+                tracing::warn!("[FETCH] all-remotes refresh timed out after {limit}s; using existing refs");
+            }
+            Err(_) => {}
+        }
+    }
+
+    /// `resolveRepoIdentity(checkPath, env)`: the folder every worktree of a repository shares.
+    async fn repo_identity(&self, check_path: &str, env: Option<Environment>) -> String {
+        let options = GitSpawnOptions {
+            env,
+            ..GitSpawnOptions::within(PROBE_FETCH_TIMEOUT)
+        };
+        let args = ["rev-parse", "--git-common-dir"];
+        let output = self.run_git_with_timeout(check_path, &args, options).await;
+        let output = output.map(|output| output.stdout).unwrap_or_default();
+        match js::trim(&output) {
+            "" => check_path.to_owned(),
+            common => self.platform().resolve(&[check_path, common]),
+        }
+    }
+
+    /// `lastAllRemotesFetchAt(checkPath)`, in milliseconds.
+    pub async fn last_all_remotes_fetch_at(&self, check_path: &str) -> Option<i64> {
+        let env = self.non_interactive_git_env();
+        let identity = self.repo_identity(check_path, Some(env)).await;
+        let key = self.fetch_cache_key(&identity, ALL_REMOTES_SENTINEL);
+        self.fetches().lock().fetched_at.get(&key).copied()
+    }
+}
+
+/// The cases of `tests/unit/fetch-throttle.test.ts`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::PlainError;
+    use crate::remote_git::RemoteGitResult;
+    use crate::test_support::{FakeGit, FakeRemote, fake_git, fake_git_on};
+    use kangentic_agent_common::Platform;
+    use kangentic_port_fixtures::load;
+    use std::sync::Arc;
+
+    #[test]
+    fn names_why_a_fetch_failed() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "fetch-failure") {
+            let error = PlainError::new(case.argument::<String>(0));
+            case.assert_returns(&classify_fetch_failure(&error));
+        }
+    }
+
+    /// A git whose every folder is on another computer, so a test gives each answer.
+    fn remote_git(platform: Platform) -> (FakeGit, Arc<FakeRemote>) {
+        let fake = fake_git_on(platform);
+        let remote = FakeRemote::answering_for(&fake.git, "");
+        (fake, remote)
+    }
+
+    fn worked(stdout: &str) -> RemoteGitResult {
+        RemoteGitResult {
+            stdout: stdout.as_bytes().to_vec(),
+            ..RemoteGitResult::default()
+        }
+    }
+
+    fn refused(stderr: &str) -> RemoteGitResult {
+        RemoteGitResult {
+            code: 128,
+            stderr: stderr.to_owned(),
+            ..RemoteGitResult::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn fetches_a_branch_once_in_thirty_seconds() {
+        let (fake, remote) = remote_git(Platform::Windows);
+        let fetch = async |project: &str| {
+            let fetched = fake
+                .git
+                .fetch_if_stale(project, "main", FetchOptions::default())
+                .await;
+            (fetched.start_point, fetched.outcome)
+        };
+        let origin = "origin/main".to_owned();
+        remote.answer(refused("fatal: couldn't find remote ref main"));
+        assert_eq!(
+            fetch("C:\\p").await,
+            (
+                "main".to_owned(),
+                FetchIfStaleOutcome::Failed {
+                    reason: FetchFailureReason::BranchMissing,
+                    message: "git fetch --no-auto-gc origin main exited with code 128: fatal: couldn't find \
+                              remote ref main"
+                        .to_owned(),
+                }
+            )
+        );
+        for _ in 0..4 {
+            remote.answer(worked(""));
+        }
+        assert_eq!(
+            fetch("C:\\p").await,
+            (origin.clone(), FetchIfStaleOutcome::Fetched)
+        );
+        fake.clock.advance(FETCH_THROTTLE_MS - 1);
+        assert_eq!(fetch("c:\\P").await, (origin, FetchIfStaleOutcome::Throttled));
+        fake.clock.advance(1);
+        assert_eq!(fetch("C:\\p").await.1, FetchIfStaleOutcome::Fetched);
+        assert_eq!(fetch("C:\\p-two").await.1, FetchIfStaleOutcome::Fetched);
+
+        fake.git.forget_recent_fetches("C:\\P");
+        assert_eq!(fetch("C:\\p-two").await.1, FetchIfStaleOutcome::Throttled);
+        assert_eq!(fetch("C:\\p").await.1, FetchIfStaleOutcome::Fetched);
+        assert_eq!(remote.asked(), ["fetch --no-auto-gc origin main (15s)"; 5]);
+    }
+
+    #[tokio::test]
+    async fn never_asks_for_a_password_when_told_not_to() {
+        let fake = fake_git();
+        fake.set_environment(&[("PROBE", "present"), ("CHROME_CRASHPAD_PIPE_NAME", "pipe")]);
+        for (non_interactive, prompt) in [(true, Some("0")), (false, None)] {
+            fake.git.clear_fetch_cache();
+            let git = fake.git.clone();
+            let options = FetchOptions {
+                non_interactive,
+                ..FetchOptions::default()
+            };
+            let running = tokio::spawn(async move { git.fetch_if_stale("/p", "main", options).await });
+            tokio::task::yield_now().await;
+            let child = fake.processes.last();
+            child.exits(0);
+            assert_eq!(running.await.unwrap().outcome, FetchIfStaleOutcome::Fetched);
+            let env = &child.options.env;
+            assert_eq!(env.get("GIT_TERMINAL_PROMPT").map(String::as_str), prompt);
+            assert_eq!(env.get("GCM_INTERACTIVE").is_some(), non_interactive);
+            assert_eq!(env.get("PROBE").map(String::as_str), Some("present"));
+            assert!(!env.contains_key("CHROME_CRASHPAD_PIPE_NAME"));
+        }
+    }
+
+    #[tokio::test]
+    async fn worktrees_of_one_repository_share_a_fetch() {
+        const FETCH: &str = "git fetch --all --prune --quiet --no-auto-gc";
+        const COMMON_DIR: &str = "git rev-parse --git-common-dir";
+        let fake = fake_git();
+        let settle = async || {
+            for _ in 0..20 {
+                tokio::task::yield_now().await;
+            }
+        };
+        let refresh = |folder: &'static str| {
+            let git = fake.git.clone();
+            tokio::spawn(async move { git.fetch_all_remotes_if_stale(folder, false).await })
+        };
+        // Tells the newest refresh which repository its worktree is of.
+        let is_of = async |common_dir: &str| {
+            settle().await;
+            let question = fake.processes.last();
+            question.prints(common_dir);
+            question.exits(0);
+            settle().await;
+        };
+        // One that failed is tried again.
+        let failed = refresh("/repo/a");
+        is_of("/repo/.git\n").await;
+        fake.processes.last().exits(128);
+        failed.await.unwrap();
+
+        let first = refresh("/repo/a");
+        is_of("/repo/.git\n").await;
+        let fetch = fake.processes.last();
+        let second = refresh("/repo/b");
+        is_of("/repo/.git\n").await;
+        assert!(!first.is_finished() && !second.is_finished());
+        fake.clock.advance(7);
+        fetch.exits(0);
+        first.await.unwrap();
+        second.await.unwrap();
+        // Now it is fresh, for a worktree that names the repository from its own folder too.
+        let third = refresh("/repo/c");
+        is_of("../.git\n").await;
+        third.await.unwrap();
+        assert_eq!(
+            fake.processes.lines(),
+            [COMMON_DIR, FETCH, COMMON_DIR, FETCH, COMMON_DIR, COMMON_DIR]
+        );
+    }
+
+    #[tokio::test]
+    async fn tells_when_a_repository_was_last_fetched() {
+        let (fake, remote) = remote_git(Platform::Linux);
+        fake.clock.advance(7);
+        for answer in ["/repo/.git\n", "", "/repo/.git"] {
+            remote.answer(worked(answer));
+        }
+        fake.git.fetch_all_remotes_if_stale("/repo/a", false).await;
+        assert_eq!(fake.git.last_all_remotes_fetch_at("/repo/b").await, Some(7));
+        // A folder with no repository goes by its own name.
+        remote.answer(refused("fatal: not a git repository"));
+        assert_eq!(fake.git.last_all_remotes_fetch_at("/other").await, None);
+    }
+}

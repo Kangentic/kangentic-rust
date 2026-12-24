@@ -177,6 +177,12 @@ impl Processes for FakeProcesses {
 #[derive(Default)]
 pub(crate) struct FakeClock(Mutex<i64>);
 
+impl FakeClock {
+    pub fn advance(&self, milliseconds: i64) {
+        *self.0.lock().unwrap() += milliseconds;
+    }
+}
+
 impl Clock for FakeClock {
     fn now_ms(&self) -> i64 {
         *self.0.lock().unwrap()
@@ -227,6 +233,7 @@ pub(crate) fn printed(stdout: &str) -> RunAnswer {
 pub(crate) struct FakeGit {
     pub git: Git,
     pub processes: Arc<FakeProcesses>,
+    pub clock: Arc<FakeClock>,
     pub reports: Arc<Reports>,
     answers: Arc<Mutex<VecDeque<RunAnswer>>>,
     requests: Arc<Mutex<Vec<HostExecRequest>>>,
@@ -307,6 +314,7 @@ pub(crate) fn fake_git_on(platform: Platform) -> FakeGit {
             Box::pin(async move { answer })
         })));
     }
+    let clock = Arc::new(FakeClock::default());
     let reports = Arc::new(Reports::default());
     let environment = Arc::new(Mutex::new(Environment::default()));
     let on_path = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -327,7 +335,7 @@ pub(crate) fn fake_git_on(platform: Platform) -> FakeGit {
                 Box::pin(async move { found })
             })
         },
-        clock: Arc::new(FakeClock::default()),
+        clock: Arc::clone(&clock) as _,
         create_reporter: {
             let reports = Arc::clone(&reports);
             Arc::new(move |source| {
@@ -342,6 +350,7 @@ pub(crate) fn fake_git_on(platform: Platform) -> FakeGit {
     FakeGit {
         git,
         processes,
+        clock,
         reports,
         answers,
         requests,
@@ -361,10 +370,16 @@ fn shell_line(command: &str) -> ShellLaunch {
 
 /// The git of this computer.
 pub(crate) fn real_git() -> Git {
+    real_git_with().0
+}
+
+/// [`real_git`], and what it reports.
+pub(crate) fn real_git_with() -> (Git, Arc<Reports>) {
     let platform = Platform::current();
     let files = Arc::new(SystemFiles);
     let reports = Arc::new(Reports::default());
-    Git::new(GitParts {
+    let told = Arc::clone(&reports);
+    let git = Git::new(GitParts {
         off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
         files: files.clone(),
         platform,
@@ -374,17 +389,18 @@ pub(crate) fn real_git() -> Git {
         create_reporter: Arc::new(move |source| {
             Arc::new(FakeReporter {
                 source,
-                reports: Arc::clone(&reports),
+                reports: Arc::clone(&told),
             })
         }),
         resolve_shell_launch: Arc::new(shell_line),
-    })
+    });
+    (git, reports)
 }
 
 /// Git on another computer, as a test plays it.
 #[derive(Default)]
 pub(crate) struct FakeRemote {
-    answers: Mutex<VecDeque<RemoteGitResult>>,
+    answers: Mutex<VecDeque<Result<RemoteGitResult, GitError>>>,
     asked: Mutex<Vec<String>>,
 }
 
@@ -402,7 +418,11 @@ impl FakeRemote {
     }
 
     pub fn answer(&self, result: RemoteGitResult) {
-        self.answers.lock().unwrap().push_back(result);
+        self.answers.lock().unwrap().push_back(Ok(result));
+    }
+
+    pub fn fail(&self, error: GitError) {
+        self.answers.lock().unwrap().push_back(Err(error));
     }
 
     pub fn asked(&self) -> Vec<String> {
@@ -423,7 +443,7 @@ impl RemoteGitRunner for FakeRemote {
             .unwrap()
             .push(format!("{}{limit}", args.join(" ")));
         let answer = self.answers.lock().unwrap().pop_front();
-        Box::pin(async { answer.ok_or_else(|| PlainError::new("the test gave no answer").into()) })
+        Box::pin(async { answer.unwrap_or_else(|| Err(PlainError::new("the test gave no answer").into())) })
     }
 
     fn read_object<'a>(
@@ -462,15 +482,17 @@ impl Repository {
             folder: tempfile::Builder::new().prefix("git-core-").tempdir().unwrap(),
         };
         repository.git(&["init", "-q", "-b", "main"]);
-        for (key, value) in [
-            ("user.email", "dev@example.com"),
-            ("user.name", "Dev"),
-            ("core.autocrlf", "false"),
-            ("commit.gpgsign", "false"),
-        ] {
-            repository.git(&["config", key, value]);
-        }
+        repository.configure();
         repository
+    }
+
+    /// Written to the file, because a start of git is slow on a busy computer.
+    fn configure(&self) {
+        let path = self.folder.path().join(".git/config");
+        let settings = "[user]\n\temail = dev@example.com\n\tname = Dev\n\
+                        [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";
+        let before = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(path, format!("{before}{settings}")).unwrap();
     }
 
     pub fn path(&self) -> String {
@@ -495,6 +517,23 @@ impl Repository {
     /// Runs git here, and gives what it printed.
     pub fn git(&self, args: &[&str]) -> String {
         git_in(self.folder.path(), args)
+    }
+
+    /// Commits a new file, and gives the id of the commit.
+    pub fn commit_file(&self, message: &str) -> String {
+        self.write(&format!("{}.txt", message.replace(' ', "-")), message.as_bytes());
+        self.commit(message);
+        self.git(&["rev-parse", "HEAD"]).trim().to_owned()
+    }
+
+    /// A clone of it, in a temp folder of its own.
+    pub fn clone_here(&self) -> Self {
+        let clone = Self {
+            folder: tempfile::Builder::new().prefix("git-core-").tempdir().unwrap(),
+        };
+        clone.git(&["clone", "-q", &self.path(), "."]);
+        clone.configure();
+        clone
     }
 
     /// Commits everything.

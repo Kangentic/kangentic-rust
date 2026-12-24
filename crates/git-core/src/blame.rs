@@ -1,0 +1,122 @@
+//! `blame.ts`: who wrote each line of a file.
+
+use std::sync::LazyLock;
+
+use jiff::Timestamp;
+use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_shared_domain::js;
+use kangentic_shared_types::Number;
+use kangentic_shared_types::{GitBlameInput, GitBlameLine, GitBlameResult};
+
+use crate::git::Git;
+use crate::git_command_error::lines;
+use crate::git_version::number;
+
+/// 40 digits only, so in a repository with SHA-256 ids the original finds no lines. Kept.
+static BLAME_HEADER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^([0-9a-f]{40}) \d+ (\d+)", ""));
+
+/// `new Date(seconds * 1000).toISOString()`. `None` for a time no date can hold, where the original throws.
+fn iso_date(seconds: f64) -> Option<String> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a date drops the part below a millisecond, and a number that is too big is no date"
+    )]
+    let milliseconds = (seconds * 1000.0) as i64;
+    Timestamp::from_millisecond(milliseconds)
+        .ok()
+        .map(js::to_iso_string)
+}
+
+/// `parseBlamePorcelain(stdout)`. `None` where the original throws, for a time no date can hold.
+#[must_use]
+pub fn parse_blame_porcelain(stdout: &str) -> Option<Vec<GitBlameLine>> {
+    let mut result = Vec::new();
+    let mut raw_lines = lines(stdout);
+    while let Some(line) = raw_lines.next() {
+        let Some(header) = BLAME_HEADER.captures(line) else {
+            continue;
+        };
+        let group = |index| header.get(index).map_or("", |group| group.as_str());
+        let mut author = "";
+        let mut author_time = None;
+        // Up to the line of the file itself, which starts with a tab.
+        for detail in raw_lines.by_ref() {
+            if detail.starts_with('\t') {
+                break;
+            }
+            if let Some(name) = detail.strip_prefix("author ") {
+                author = name;
+            } else if let Some(time) = detail.strip_prefix("author-time ") {
+                author_time = Some(number(time)).filter(|time| time.is_finite());
+            }
+        }
+        let hash = group(1);
+        let is_uncommitted = hash.bytes().all(|digit| digit == b'0');
+        let date = match author_time.filter(|_| !is_uncommitted) {
+            Some(seconds) => iso_date(seconds)?,
+            None => String::new(),
+        };
+        result.push(GitBlameLine {
+            line: Number::new(number(group(2))),
+            hash: hash.to_owned(),
+            short_hash: hash.chars().take(7).collect(),
+            author: if is_uncommitted { "Uncommitted" } else { author }.to_owned(),
+            date,
+        });
+    }
+    Some(result)
+}
+
+impl Git {
+    /// `getBlame(input)`. No lines for a file git cannot tell about.
+    pub async fn get_blame(&self, input: &GitBlameInput) -> GitBlameResult {
+        let folder = input.worktree_path.as_ref().unwrap_or(&input.project_path);
+        let read = async {
+            let client = self.git_at(folder).await.ok()?;
+            let args = ["blame", "--line-porcelain", "--", &input.file_path];
+            parse_blame_porcelain(&client.raw(&args).await.ok()?)
+        };
+        GitBlameResult {
+            lines: read.await.unwrap_or_default(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{Repository, real_git};
+    use kangentic_port_fixtures::load;
+
+    #[test]
+    fn reads_what_blame_prints() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "blame") {
+            case.assert_returns(&parse_blame_porcelain(&case.argument::<String>(0)));
+        }
+        let header = format!("{} 1 1 1\nauthor-time 1e300\n\tx", "a".repeat(40));
+        assert_eq!(parse_blame_porcelain(&header), None);
+    }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
+    async fn blames_a_real_file() {
+        let repository = Repository::new();
+        repository.write("-a b.txt", b"one\ntwo\n");
+        repository.commit("first");
+        repository.write("-a b.txt", b"one\ntwo\nthree\n");
+        let git = real_git();
+        let blame = async |file: &str| {
+            let input = GitBlameInput {
+                worktree_path: Some(repository.path()),
+                project_path: "/no/such/project".to_owned(),
+                file_path: file.to_owned(),
+            };
+            git.get_blame(&input).await.lines
+        };
+        let found = blame("-a b.txt").await;
+        let authors: Vec<&str> = found.iter().map(|line| line.author.as_str()).collect();
+        assert_eq!(authors, ["Dev", "Dev", "Uncommitted"]);
+        assert!(repository.git(&["rev-parse", "HEAD"]).starts_with(&found[0].hash));
+        assert_eq!(blame("none.txt").await, []);
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "sources": ["src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/handled-report.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/git/base-branch.ts","src/main/git/base-ref.ts","src/main/git/blame.ts","src/main/git/branch-adds-nothing.ts","src/main/git/fetch-throttle.ts","src/main/git/file-history.ts","src/main/git/git-checks.ts","src/main/git/git-client.ts","src/main/git/git-command-error.ts","src/main/git/git-detector.ts","src/main/git/git-object-reader.ts","src/main/git/git-quoted-path.ts","src/main/git/git-spawn.ts","src/main/git/git-version.ts","src/main/git/git-worktree-report.ts","src/main/git/kangentic-worktree-path.ts","src/main/git/push-command.ts","src/main/git/remote-git.ts","src/main/git/spawn-with-abort.ts","src/main/git/task-worktree-folder.ts","src/main/git/windows-path-budget.ts","src/main/git/worktree-errors.ts","src/main/git/worktree-folder.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/spawn/shell-launch.ts","src/main/pty/spawn/spawn-helper-permissions.ts","src/main/quit-cause.ts","src/main/shared/abort-utils.ts","src/main/shared/child-env.ts","src/main/shared/child-tree-stop.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/off-main-cli.ts","src/main/utility-process/off-main-exec.ts","src/main/utility-process/off-main-spawn.ts","src/main/utility-process/stderr-tail.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/git/git-minimum-version.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":["git fetch origin main aborted (timeout after 15000ms) (child process killed)"],"output":"timeout"},
+    {"input":["git fetch origin main killed by signal SIGKILL after 15000ms timeout"],"output":"timeout"},
+    {"input":["git fetch origin main killed by signal SIGKILL"],"output":"other"},
+    {"input":["git fetch origin main aborted (external abort) (child process killed)"],"output":"abort"},
+    {"input":["git fetch origin main aborted before spawn"],"output":"abort"},
+    {"input":["git fetch origin main exited with code 128: fatal: couldn't find remote ref foo"],"output":"branch-missing"},
+    {"input":["git fetch origin main exited with code 128: fatal: Couldn't Find Remote Ref foo"],"output":"branch-missing"},
+    {"input":["git fetch origin main exited with code 128: fatal: 'origin' does not appear to be a git repository"],"output":"no-remote"},
+    {"input":["git fetch origin main exited with code 128: error: No such remote 'origin'"],"output":"no-remote"},
+    {"input":["git fetch origin main exited with code 128: fatal: Authentication failed for 'https://github.com/acme/app.git/'"],"output":"auth"},
+    {"input":["git fetch origin main exited with code 128: Permission denied (publickey).\nfatal: Could not read from remote repository."],"output":"auth"},
+    {"input":["git fetch origin main exited with code 128: fatal: could not read Username for 'https://github.com': terminal prompts disabled"],"output":"auth"},
+    {"input":["git fetch origin main exited with code 128: remote: Invalid username or password."],"output":"auth"},
+    {"input":["git fetch origin main exited with code 128: fatal: unable to access 'https://github.com/acme/app.git/': The requested URL returned error: 403"],"output":"auth"},
+    {"input":["git fetch origin main exited with code 128: error: RPC failed; HTTP 401 curl 22"],"output":"auth"},
+    {"input":["git fetch origin main exited with code 128: error: RPC failed; HTTP 500 curl 22"],"output":"other"},
+    {"input":["git fetch origin main exited with code 128: fatal: unable to access 'https://github.com/acme/app.git/': Could not resolve host: github.com"],"output":"network"},
+    {"input":["git fetch origin main exited with code 128: ssh: connect to host github.com port 22: Connection refused\nfatal: Could not read from remote repository."],"output":"network"},
+    {"input":["git fetch origin main exited with code 128: Connection timed out"],"output":"network"},
+    {"input":["git fetch origin main exited with code 128: connection reset by peer"],"output":"network"},
+    {"input":["git fetch origin main exited with code 128: Network is unreachable"],"output":"network"},
+    {"input":["git fetch origin main exited with code 128: fatal: bad config line 3 in file .git/config"],"output":"other"},
+    {"input":["git fetch origin main exited with code 128: error: unable to unlink old '.git/objects/pack/pack-1a2b3c.idx': Permission denied"],"output":"other"},
+    {"input":[""],"output":"other"}
+  ]
+}

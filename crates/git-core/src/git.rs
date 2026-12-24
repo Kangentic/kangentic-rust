@@ -12,6 +12,8 @@ use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::shared::cached_singleton::CachedSingleton;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 
+use crate::branch_adds_nothing::AddsNothing;
+use crate::fetch_throttle::Fetches;
 use crate::git_read_queue::GitReadQueue;
 use crate::git_worktree_report::{ChokepointReporter, CreateReporter};
 use crate::remote_git::RemoteGitResolver;
@@ -47,6 +49,8 @@ struct Inner {
     parts: GitParts,
     remote: RwLock<Option<RemoteGitResolver>>,
     reads: GitReadQueue,
+    fetches: Fetches,
+    adds_nothing: AddsNothing,
     installed_version: CachedSingleton<String, ()>,
     reporter: Arc<dyn ChokepointReporter>,
 }
@@ -59,6 +63,8 @@ impl Git {
             inner: Arc::new(Inner {
                 remote: RwLock::new(None),
                 reads: GitReadQueue::default(),
+                fetches: Fetches::default(),
+                adds_nothing: AddsNothing::default(),
                 installed_version: CachedSingleton::new(),
                 reporter: (parts.create_reporter)("git_worktree"),
                 parts,
@@ -88,6 +94,14 @@ impl Git {
 
     pub(crate) fn reads(&self) -> &GitReadQueue {
         &self.inner.reads
+    }
+
+    pub(crate) fn fetches(&self) -> &Fetches {
+        &self.inner.fetches
+    }
+
+    pub(crate) fn adds_nothing(&self) -> &AddsNothing {
+        &self.inner.adds_nothing
     }
 
     pub(crate) fn installed_version(&self) -> &CachedSingleton<String, ()> {

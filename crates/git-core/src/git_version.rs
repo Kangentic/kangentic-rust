@@ -15,17 +15,17 @@ pub fn parse_git_version(version_output: &str) -> Option<String> {
     VERSION.group(js::trim(version_output), 1).map(str::to_owned)
 }
 
+/// `Number(text)` for a plain number. No text at all is 0.
+pub(crate) fn number(text: &str) -> f64 {
+    match js::trim(text) {
+        "" => 0.0,
+        text => text.parse().unwrap_or(f64::NAN),
+    }
+}
+
 /// `isVersionAtLeast(actual, minimum)`. A part that is missing is 0, and one that is no number decides nothing.
 #[must_use]
 pub fn is_version_at_least(actual: &str, minimum: &str) -> bool {
-    let number = |part: &str| {
-        let part = js::trim(part);
-        if part.is_empty() {
-            0.0
-        } else {
-            part.parse::<f64>().unwrap_or(f64::NAN)
-        }
-    };
     let mut actual_parts = actual.split('.').map(number);
     for minimum_part in minimum.split('.').map(number) {
         let actual_part = actual_parts.next().unwrap_or(0.0);
