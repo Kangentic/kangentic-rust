@@ -19,15 +19,30 @@ sources = [
     "src/main/shared/priority-scale.ts",
     "src/main/shared/project-roots.ts",
     "src/main/shared/temp-text-file.ts",
+    "src/main/utility-process/commit-ceiling.ts",
+    "src/main/utility-process/event-loop-watchdog.ts",
+    "src/main/utility-process/late-timer.ts",
+    "src/main/utility-process/paths.ts",
+    "src/main/utility-process/restart-policy.ts",
+    "src/main/utility-process/stderr-tail.ts",
 ]
 partial = [
     { path = "src/main/shared/paths.ts", left = "quoteArg, quoteArgKeepsNewlines, adaptCommandForShell and buildSpawnClearPrelude, which call shell-quote.ts of shared-domain" },
+]
+
+open = [
+    { name = "reportHandledError", from = "src/main/analytics/error-reporting.ts" },
+    { name = "trackEvent", from = "src/main/analytics/analytics.ts" },
+    { name = "redactEventText", from = "src/main/analytics/redact-event-paths.ts" },
+    { name = "setSyncSpanLabelSink", from = "src/main/diagnostics/event-loop-lag.ts" },
+    { name = "ProcessAppNapState", from = "src/main/platform/app-nap-activity.ts" },
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-shared-types = { path = "../shared-types" }
@@ -36,6 +51,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

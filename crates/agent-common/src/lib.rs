@@ -7,13 +7,16 @@
 //! The original reads `process.platform`. A function here takes a [`Platform`], and the app passes
 //! [`Platform::current`].
 
+pub mod clock;
 pub mod files;
 pub mod js;
 pub mod node_path;
 pub mod platform;
 pub mod shared;
+pub mod telemetry;
 pub mod text_decoder;
 mod text_enum;
+pub mod utility_process;
 
 pub use platform::Platform;
 

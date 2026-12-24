@@ -2240,6 +2240,7 @@ dependencies = [
 name = "kangentic-agent-common"
 version = "0.74.0"
 dependencies = [
+ "fancy-regex",
  "futures-util",
  "indexmap",
  "kangentic-port-fixtures",
@@ -2250,6 +2251,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

@@ -1,0 +1,33 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/shared/child-env.ts","src/main/shared/cli-output-shape.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/map-with-concurrency.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/shared/priority-scale.ts","src/main/shared/project-roots.ts","src/main/utility-process/event-loop-watchdog.ts","src/main/utility-process/late-timer.ts","src/main/utility-process/stderr-tail.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["Require stack:\n- C:\\Users\\dev\\AppData\\x.js\n- c:/users/DEV/app/y.js","C:\\Users\\dev",true],"output":"Require stack:\n- ~\\AppData\\x.js\n- ~/app/y.js"},
+    {"input":["at /home/dev/app/index.js and /home/DEV/app","/home/dev",false],"output":"at ~/app/index.js and /home/DEV/app"},
+    {"input":["/home/developer/x /home/dev-x /home/dev_x /home/dev.x /home/devé","/home/dev",false],"output":"/home/developer/x /home/dev-x /home/dev_x ~.x ~é"},
+    {"input":["/home/dev/x","/home/dev//",false],"output":"~/x"},
+    {"input":["/home/dev/x","",false],"output":"/home/dev/x"},
+    {"input":["/home/dev/x","/",false],"output":"/home/dev/x"},
+    {"input":["","/home/dev",false],"output":""},
+    {"input":["file:///C:/Users/Dev%20User/AppData/x.js file:///c%3a/Users/Dev%20User/y.js ?path=C%3A%5CUsers%5CDev%20User%5Cz","C:\\Users\\Dev User",true],"output":"file:///~/AppData/x.js file:///~/y.js ?path=~%5Cz"},
+    {"input":["?p=%2Fhome%2Fd%C3%A9v%2Fx and /home/d%c3%a9v/y and /home/DÉV/z","/home/dév",false],"output":"?p=~%2Fx and ~/y and /home/DÉV/z"},
+    {"input":["/home/DÉV/z","/home/dév",true],"output":"~/z"},
+    {"input":["?path=C%3A%5CUsers%5CDev+User%5Cz","C:\\Users\\Dev User",true],"output":"?path=~%5Cz"},
+    {"input":["C%3A%5CUsers%5CDEVUSE%7E1%5Cx c%3a%5cusers%5cdevuse%7e1%5cx C:\\Users\\DEVUSE~1\\x","C:\\Users\\DEVUSE~1",true],"output":"~%5Cx ~%5cx ~\\x"},
+    {"input":["C:\\Users\\Dev (1)\\App's!*\\z C%3A%5CUsers%5CDev%20(1)%5CApp's!*%5Cz C%3A%5CUsers%5CDev+%281%29%5CApp%27s%21*%5Cz","C:\\Users\\Dev (1)\\App's!*",true],"output":"~\\z ~%5Cz ~%5Cz"},
+    {"input":["%2fhome%2fdev%2fx //home///dev","/home/dev",false],"output":"~%2fx ~"},
+    {"input":["/home/Kim /home/KIM /home/kim","/home/kim",true],"output":"/home/Kim ~ ~"},
+    {"input":["/home/ſam /home/SAM","/home/sam",true],"output":"/home/ſam ~"},
+    {"input":["/home/ΣΑΣ /home/σας /home/σασ","/home/σας",true],"output":"~ ~ ~"},
+    {"input":["/home/straße /home/STRASSE /home/STRAẞE","/home/straße",true],"output":"~ /home/STRASSE /home/STRAẞE"},
+    {"input":["/home/ı /home/I /home/i /home/İ","/home/ı",true],"output":"~ /home/I /home/i /home/İ"},
+    {"input":["/home/I /home/ı /home/i","/home/i",true],"output":"~ /home/ı ~"},
+    {"input":["/home/😀x /home/😀 %F0%9F%98%80 /home/%F0%9F%98%80/","/home/😀",true],"output":"/home/😀x ~ %F0%9F%98%80 ~/"},
+    {"input":["/home/𐐀 /home/𐐨","/home/𐐀",true],"output":"~ /home/𐐨"},
+    {"input":["/home/100% /home/100%25 /home/100%25/x","/home/100%",false],"output":"~ ~ ~/x"},
+    {"input":["/home/ǆ /home/ǅ /home/Ǆ","/home/ǆ",true],"output":"~ ~ ~"},
+    {"input":["/home/a#b&c /home/a%23b%26c","/home/a#b&c",false],"output":"~ ~"},
+    {"input":["/home/a b\tc","/home/a b\tc",false],"output":"~"},
+    {"input":["~/x","~",false],"output":"~/x"},
+    {"input":["/home/µ /home/μ /home/Μ","/home/µ",true],"output":"~ ~ ~"}
+  ]
+}
