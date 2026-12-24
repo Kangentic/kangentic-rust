@@ -1,0 +1,6 @@
+{
+  "sources": ["src/main/transcription/audio/pcm.ts","src/main/transcription/dictation-info.ts","src/main/transcription/engines/engine-infos.ts","src/main/transcription/engines/engine-selection.ts","src/main/transcription/engines/remote-openai-engine.ts","src/main/transcription/engines/sherpa-whisper-engine.ts","src/main/transcription/engines/transcription-engine.ts","src/main/transcription/hardware/select-tier.ts","src/main/transcription/models/model-registry.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts"],
+  "cases": [
+    {"input":[],"output":["cohere-transcribe-2b","parakeet-tdt-0.6b-v3","parakeet-tdt-0.6b-en","parakeet-unified-0.6b-en","whisper-tiny-en","whisper-base-en","whisper-small-en","whisper-medium-en","moonshine-tiny-en","moonshine-base-en","whisper-distil-small-en","whisper-distil-medium-en","whisper-base-multi","whisper-small-multi"]}
+  ]
+}

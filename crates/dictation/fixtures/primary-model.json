@@ -1,0 +1,8 @@
+{
+  "sources": ["src/main/transcription/audio/pcm.ts","src/main/transcription/dictation-info.ts","src/main/transcription/engines/engine-infos.ts","src/main/transcription/engines/engine-selection.ts","src/main/transcription/engines/remote-openai-engine.ts","src/main/transcription/engines/sherpa-whisper-engine.ts","src/main/transcription/engines/transcription-engine.ts","src/main/transcription/hardware/select-tier.ts","src/main/transcription/models/model-registry.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts"],
+  "cases": [
+    {"input":[[]],"output":null},
+    {"input":[["streaming-zipformer-en"]],"output":"streaming-zipformer-en"},
+    {"input":[["streaming-zipformer-en","whisper-tiny-en","moonshine-base-en"]],"output":"whisper-tiny-en"}
+  ]
+}

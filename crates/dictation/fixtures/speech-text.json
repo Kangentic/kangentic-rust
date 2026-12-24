@@ -1,0 +1,573 @@
+{
+ "library": "2.0.4",
+ "frameSamples": 320,
+ "runs": [
+  {
+   "engine": "online",
+   "folder": "streaming-zipformer",
+   "kind": "online-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [
+      "AFTER",
+      "AFTER EARLY",
+      "AFTER EARLY NIGHT",
+      "AFTER EARLY NIGHTFALL",
+      "AFTER EARLY NIGHTFALL THE YE",
+      "AFTER EARLY NIGHTFALL THE YELLOW LA",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUA",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUALID",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUALID QUARTER",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUALID QUARTER OF THE",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUALID QUARTER OF THE BROTH",
+      "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUALID QUARTER OF THE BROTHEL"
+     ],
+     "text": "AFTER EARLY NIGHTFALL THE YELLOW LAMPS WOULD LIGHT UP HERE AND THERE THE SQUALID QUARTER OF THE BROTHELS"
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [
+      "GOD",
+      "GOD AS",
+      "GOD AS A DIRECT",
+      "GOD AS A DIRECT CONSE",
+      "GOD AS A DIRECT CONSEQUEN",
+      "GOD AS A DIRECT CONSEQUENCE OF",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS P",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISH",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVE",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHO",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHO",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNEC",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR E",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DE",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTAL",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINAL",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINALLY",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINALLY A BLESS",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINALLY A BLESSED SO",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINALLY A BLESSED SOUL",
+      "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINALLY A BLESSED SOUL IN HE"
+     ],
+     "text": "GOD AS A DIRECT CONSEQUENCE OF THE SIN WHICH MAN THUS PUNISHED HAD GIVEN HER A LOVELY CHILD WHOSE PLACE WAS ON THAT SAME DISHONOURED BOSOM TO CONNECT HER PARENT FOR EVER WITH THE RACE AND DESCENT OF MORTALS AND TO BE FINALLY A BLESSED SOUL IN HEAVEN"
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [
+      "THE",
+      "THE DRIBAL",
+      "THE DRIBAL CHI",
+      "THE DRIBAL CHIEFTA",
+      "THE DRIBAL CHIEFTAIN CALL",
+      "THE DRIBAL CHIEFTAIN CALLED FOR",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BO",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENT",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM WITH",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM WITH FIFTY",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM WITH FIFTY PIECES",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM WITH FIFTY PIECES OF",
+      "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM WITH FIFTY PIECES OF GOL"
+     ],
+     "text": "THE DRIBAL CHIEFTAIN CALLED FOR THE BOY AND PRESENTED HIM WITH FIFTY PIECES OF GOLD"
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 71083163,
+    "decoder.onnx": 2092621,
+    "joiner.int8.onnx": 259335,
+    "tokens.txt": 5048
+   }
+  },
+  {
+   "engine": "online",
+   "folder": "nemotron-streaming-en",
+   "kind": "online-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [
+      "After early",
+      "After early nightfall",
+      "After early nightfall the",
+      "After early nightfall the yellow lamps would",
+      "After early nightfall the yellow lamps would light up",
+      "After early nightfall the yellow lamps would light up here and there",
+      "After early nightfall the yellow lamps would light up here and there the squalid",
+      "After early nightfall the yellow lamps would light up here and there the squalid quarter of the",
+      "After early nightfall the yellow lamps would light up here and there the squalid quarter of the brothels"
+     ],
+     "text": "After early nightfall the yellow lamps would light up here and there the squalid quarter of the brothels"
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [
+      "God",
+      "God, as a direct conse",
+      "God, as a direct consequence of",
+      "God, as a direct consequence of the sin",
+      "God, as a direct consequence of the sin which man",
+      "God, as a direct consequence of the sin which man thus punished",
+      "God, as a direct consequence of the sin which man thus punished had",
+      "God, as a direct consequence of the sin which man thus punished had given her",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dish",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and des",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals and to",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals and to be finally",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals and to be finally a bl",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals and to be finally a blessed soul",
+      "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals and to be finally a blessed soul in heaven"
+     ],
+     "text": "God, as a direct consequence of the sin which man thus punished had given her a lovely child whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals and to be finally a blessed soul in heaven"
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [
+      "The",
+      "The tribal",
+      "The tribal chieftain",
+      "The tribal chieftain called for the",
+      "The tribal chieftain called for the boy",
+      "The tribal chieftain called for the boy and present",
+      "The tribal chieftain called for the boy and presented him with",
+      "The tribal chieftain called for the boy and presented him with fifty",
+      "The tribal chieftain called for the boy and presented him with fifty pieces of"
+     ],
+     "text": "The tribal chieftain called for the boy and presented him with fifty pieces of gold"
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 652916849,
+    "decoder.int8.onnx": 7257753,
+    "joiner.int8.onnx": 1735862,
+    "tokens.txt": 8952
+   }
+  },
+  {
+   "engine": "online",
+   "folder": "nemotron-3.5-streaming",
+   "kind": "online-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "de",
+   "clips": [
+    {
+     "clip": "nemotron-3.5-streaming/de.wav",
+     "sha256": "36d3c4845b9808a1656a2a2e92d884590e2db94389e6fe559643291ae0cd3710",
+     "partials": [
+      "Alles",
+      "Alles hat ein En",
+      "Alles hat ein Ende,",
+      "Alles hat ein Ende, nur die Wurst"
+     ],
+     "text": "Alles hat ein Ende, nur die Wurst hat zwei"
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 657601403,
+    "decoder.int8.onnx": 14978075,
+    "joiner.int8.onnx": 9504438,
+    "tokens.txt": 131440
+   }
+  },
+  {
+   "engine": "online",
+   "folder": "nemotron-3.5-streaming",
+   "kind": "online-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [
+      "The",
+      "The tribal",
+      "The tribal chief then",
+      "The tribal chief then called for the",
+      "The tribal chief then called for the boy",
+      "The tribal chief then called for the boy and present",
+      "The tribal chief then called for the boy and presented him with",
+      "The tribal chief then called for the boy and presented him with fifty",
+      "The tribal chief then called for the boy and presented him with fifty pieces of",
+      "The tribal chief then called for the boy and presented him with fifty pieces of gold"
+     ],
+     "text": "The tribal chief then called for the boy and presented him with fifty pieces of gold"
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 657601403,
+    "decoder.int8.onnx": 14978075,
+    "joiner.int8.onnx": 9504438,
+    "tokens.txt": 131440
+   }
+  },
+  {
+   "engine": "offline",
+   "folder": "parakeet-v3",
+   "kind": "offline-nemo-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall the yellow lamps would light up here and there the squalid quarter of the brothers."
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [],
+     "text": "God, as a direct consequence of the sin which man thus punished, had given her a lovely child, whose place was on that same dishonored bosom to connect her parent for ever with the race and descent of mortals, and to be finally a blessed soul in heaven."
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [],
+     "text": "The tribal chieftain called for the boy, and presented him with fifty pieces of gold."
+    },
+    {
+     "clip": "nemotron-3.5-streaming/de.wav",
+     "sha256": "36d3c4845b9808a1656a2a2e92d884590e2db94389e6fe559643291ae0cd3710",
+     "partials": [],
+     "text": "Alles hat ein Ende, nur die Wurst hat zwei."
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 652184281,
+    "decoder.int8.onnx": 11845275,
+    "joiner.int8.onnx": 6355277,
+    "tokens.txt": 93939
+   }
+  },
+  {
+   "engine": "chunked",
+   "folder": "parakeet-v3",
+   "kind": "offline-nemo-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall the yellow lamps would light up here and there the squalid quarter of the brothers."
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 652184281,
+    "decoder.int8.onnx": 11845275,
+    "joiner.int8.onnx": 6355277,
+    "tokens.txt": 93939
+   }
+  },
+  {
+   "engine": "offline",
+   "folder": "parakeet-unified",
+   "kind": "offline-nemo-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall the yellow lamps would light up here and there the squalid quarter of the brothels"
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [],
+     "text": "God, as a direct consequence of the sin which man thus punished, had given her a lovely child, whose place was on that same dishonored bosom to connect her parent forever with the race and descent of mortals, and to be finally a blessed soul in heaven"
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [],
+     "text": "The tribal chieftain called for the boy and presented him with fifty pieces of gold."
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 654040552,
+    "decoder.int8.onnx": 7257753,
+    "joiner.int8.onnx": 1735860,
+    "tokens.txt": 8952
+   }
+  },
+  {
+   "engine": "offline",
+   "folder": "parakeet",
+   "kind": "offline-nemo-transducer",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall the yellow lamps would light up, here and there, the squalid quarter of the brothels."
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [],
+     "text": "God, as a direct consequence of the sin which man thus punished, had given her a lovely child, whose place was on that same dishonoured bosom to connect her parent for ever with the race and descent of mortals, and to be finally a blest soul in heaven."
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [],
+     "text": "The tribal chieftain called for the boy, and presented him with fifty pieces of gold."
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 652184296,
+    "decoder.int8.onnx": 7257753,
+    "joiner.int8.onnx": 1739080,
+    "tokens.txt": 9384
+   }
+  },
+  {
+   "engine": "offline",
+   "folder": "whisper-tiny",
+   "kind": "offline-whisper",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall, the yellow lamps would light up here and there the squalid quarter of the brothels."
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [],
+     "text": "God, as a direct consequence of the sin which man thus punished, had given her a lovely child, whose place was on that same dishonored bosom to connect her parent forever with the race and descent of mortals, and to be finally a blessed soul in heaven."
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [],
+     "text": "The tribal chief's been called for the boy and presented him with 50 pieces of gold."
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 12937772,
+    "decoder.int8.onnx": 89853865,
+    "tokens.txt": 835554
+   }
+  },
+  {
+   "engine": "chunked",
+   "folder": "whisper-tiny",
+   "kind": "offline-whisper",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall, the yellow lamps would light up here and there the squalid quarter of the brothels."
+    }
+   ],
+   "sizes": {
+    "encoder.int8.onnx": 12937772,
+    "decoder.int8.onnx": 89853865,
+    "tokens.txt": 835554
+   }
+  },
+  {
+   "engine": "offline",
+   "folder": "moonshine-base",
+   "kind": "offline-moonshine",
+   "files": {
+    "preprocessor": "preprocess.onnx",
+    "encoder": "encode.int8.onnx",
+    "uncachedDecoder": "uncached_decode.int8.onnx",
+    "cachedDecoder": "cached_decode.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "language": "en",
+   "clips": [
+    {
+     "clip": "wav/0.wav",
+     "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f",
+     "partials": [],
+     "text": "After early nightfall, the yellow lamps would light up here and there the squalid quarter of the brothels."
+    },
+    {
+     "clip": "nemotron-streaming-en/1.wav",
+     "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a",
+     "partials": [],
+     "text": "God, as a direct consequence of the sin which man thus punished, had given her a lovely child, whose place was on that same dishonoured bosom to connect her parent forever with the race and descent of mortals, and to be finally a blessed soul in heaven."
+    },
+    {
+     "clip": "nemotron-3.5-streaming/en.wav",
+     "sha256": "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4",
+     "partials": [],
+     "text": "The tribal chieftain called for the boy and presented him with fifty pieces of gold."
+    }
+   ],
+   "sizes": {
+    "preprocess.onnx": 14077290,
+    "encode.int8.onnx": 50311494,
+    "uncached_decode.int8.onnx": 122120451,
+    "cached_decode.int8.onnx": 99983837,
+    "tokens.txt": 436688
+   }
+  }
+ ],
+ "refusals": [
+  {
+   "engine": "online",
+   "folder": "streaming-zipformer",
+   "kind": "online-transducer",
+   "language": "en",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.onnx",
+    "joiner": "joiner.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "keptBytes": 4096,
+   "name": "ModelLoadError",
+   "message": "Failed to create online recognizer. Config:\n{\n  \"featConfig\": {\n    \"sampleRate\": 16000,\n    \"featureDim\": 80\n  },\n  \"modelConfig\": {\n    \"transducer\": {\n      \"encoder\": \"FOLDER/encoder.int8.onnx\",\n      \"decoder\": \"FOLDER/decoder.onnx\",\n      \"joiner\": \"FOLDER/joiner.int8.onnx\"\n    },\n    \"tokens\": \"FOLDER/tokens.txt\",\n    \"numThreads\": 2,\n    \"provider\": \"cpu\",\n    \"debug\": 0\n  },\n  \"decodingMethod\": \"greedy_search\",\n  \"enableEndpoint\": false\n}"
+  },
+  {
+   "engine": "offline",
+   "folder": "whisper-tiny",
+   "kind": "offline-whisper",
+   "language": "en",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "keptBytes": 4096,
+   "name": "ModelLoadError",
+   "message": "Failed to create offline recognizer. Config:\n{\n  \"featConfig\": {\n    \"sampleRate\": 16000,\n    \"featureDim\": 80\n  },\n  \"modelConfig\": {\n    \"whisper\": {\n      \"encoder\": \"FOLDER/encoder.int8.onnx\",\n      \"decoder\": \"FOLDER/decoder.int8.onnx\",\n      \"language\": \"en\",\n      \"task\": \"transcribe\"\n    },\n    \"tokens\": \"FOLDER/tokens.txt\",\n    \"numThreads\": 4,\n    \"provider\": \"cpu\",\n    \"debug\": 0\n  }\n}"
+  },
+  {
+   "engine": "chunked",
+   "folder": "whisper-tiny",
+   "kind": "offline-whisper",
+   "language": "en",
+   "files": {
+    "encoder": "encoder.int8.onnx",
+    "decoder": "decoder.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "keptBytes": 4096,
+   "name": "ModelLoadError",
+   "message": "Failed to create offline recognizer. Config:\n{\n  \"featConfig\": {\n    \"sampleRate\": 16000,\n    \"featureDim\": 80\n  },\n  \"modelConfig\": {\n    \"whisper\": {\n      \"encoder\": \"FOLDER/encoder.int8.onnx\",\n      \"decoder\": \"FOLDER/decoder.int8.onnx\",\n      \"language\": \"en\",\n      \"task\": \"transcribe\"\n    },\n    \"tokens\": \"FOLDER/tokens.txt\",\n    \"numThreads\": 4,\n    \"provider\": \"cpu\",\n    \"debug\": 0\n  }\n}"
+  }
+ ]
+}

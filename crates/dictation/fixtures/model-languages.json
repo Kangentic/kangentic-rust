@@ -1,0 +1,25 @@
+{
+  "sources": ["src/main/transcription/audio/pcm.ts","src/main/transcription/dictation-info.ts","src/main/transcription/engines/engine-infos.ts","src/main/transcription/engines/engine-selection.ts","src/main/transcription/engines/remote-openai-engine.ts","src/main/transcription/engines/sherpa-whisper-engine.ts","src/main/transcription/engines/transcription-engine.ts","src/main/transcription/hardware/select-tier.ts","src/main/transcription/models/model-registry.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts"],
+  "cases": [
+    {"input":["cohere-transcribe-2b"],"output":["en","pt","es","it","fr","de","nl","pl","zh","ja","ko","ar"]},
+    {"input":["parakeet-tdt-0.6b-v3"],"output":["en","pt","es","it","fr","de","nl","ru","pl","uk"]},
+    {"input":["nemotron-streaming-0.6b-en"],"output":["en"]},
+    {"input":["parakeet-tdt-0.6b-en"],"output":["en"]},
+    {"input":["parakeet-unified-0.6b-en"],"output":["en"]},
+    {"input":["nemotron-3.5-streaming-0.6b"],"output":["en","pt","es","it","fr","de","nl","ru","pl","uk","tr","zh","ja","ko","ar"]},
+    {"input":["whisper-tiny-en"],"output":["en"]},
+    {"input":["whisper-base-en"],"output":["en"]},
+    {"input":["whisper-small-en"],"output":["en"]},
+    {"input":["whisper-medium-en"],"output":["en"]},
+    {"input":["moonshine-tiny-en"],"output":["en"]},
+    {"input":["moonshine-base-en"],"output":["en"]},
+    {"input":["whisper-distil-small-en"],"output":["en"]},
+    {"input":["whisper-distil-medium-en"],"output":["en"]},
+    {"input":["whisper-base-multi"],"output":["en","pt","es","it","fr","de","nl","ru","pl","uk","tr","zh","ja","ko","ar"]},
+    {"input":["whisper-small-multi"],"output":["en","pt","es","it","fr","de","nl","ru","pl","uk","tr","zh","ja","ko","ar"]},
+    {"input":["streaming-zipformer-en"],"output":["en"]},
+    {"input":["gone-model"],"output":null},
+    {"input":[""],"output":null},
+    {"input":["none"],"output":null}
+  ]
+}

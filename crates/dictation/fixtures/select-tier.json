@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/transcription/audio/pcm.ts","src/main/transcription/dictation-info.ts","src/main/transcription/engines/engine-infos.ts","src/main/transcription/engines/engine-selection.ts","src/main/transcription/engines/remote-openai-engine.ts","src/main/transcription/engines/sherpa-whisper-engine.ts","src/main/transcription/engines/transcription-engine.ts","src/main/transcription/hardware/select-tier.ts","src/main/transcription/models/model-registry.ts","src/shared/dictation/dictation-languages.ts","src/shared/dictation/dictation-presets.ts"],
+  "cases": [
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":8,"totalRamGb":16,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"accurate-base"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":2,"totalRamGb":16,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"streaming-tiny"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":3,"totalRamGb":16,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"streaming-tiny"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":4,"totalRamGb":16,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"accurate-base"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":4,"totalRamGb":3.9,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"streaming-tiny"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":4,"totalRamGb":4,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"accurate-base"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":2,"totalRamGb":16,"hasAvx2":false,"gpu":"cuda","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"accurate-base"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":2,"totalRamGb":2,"hasAvx2":false,"gpu":"metal","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"accurate-base"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":2,"totalRamGb":16,"hasAvx2":false,"gpu":"unknown","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"streaming-tiny"},
+    {"input":[{"cpuModel":"Test CPU 8-Core","cpuCores":0,"totalRamGb":0,"hasAvx2":false,"gpu":"none","gpuDescription":"A card","platform":"linux","arch":"x64"}],"output":"streaming-tiny"}
+  ]
+}
