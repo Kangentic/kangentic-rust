@@ -11,14 +11,30 @@ const START = Date.UTC(2026, 0, 1);
 const changedAt = new Map<string, number>();
 let lastAsked = '';
 
-const openInMemory = async (file: string) => {
+/** The files and the times of change. The recorder keeps only the text of a file. */
+export const timesOfChange = (): Record<string, number> => Object.fromEntries([...recorded().files.keys()].sort().map((file) => [file, changedAt.get(file) ?? 0]));
+
+const missing = (file: string) => Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { code: 'ENOENT' });
+/** One answer for `openSync` and for `await open`: a handle that is its own descriptor. */
+const openInMemory = (file: string) => {
   const bytes = recorded().files.get(file.replaceAll('\\', '/'));
-  if (!bytes) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { code: 'ENOENT' });
-  return {
-    stat: async () => ({ size: bytes.length }),
-    read: async (buffer: Buffer, offset: number, length: number, position: number) => ({ bytesRead: bytes.copy(buffer, offset, position, position + length) }),
-    close: async () => undefined,
-  };
+  if (!bytes) throw missing(file);
+  const copy = (buffer: Buffer, offset: number, length: number, position: number) => bytes.copy(buffer, offset, position, position + length);
+  return { copy, stat: async () => ({ size: bytes.length }), read: async (...where: Parameters<typeof copy>) => ({ bytesRead: copy(...where) }), close: async () => undefined };
+};
+const copyFolder = (from: string, to: string) => {
+  for (const [file, bytes] of [...recorded().files]) {
+    const target = file.startsWith(`${from}/`) ? to + file.slice(from.length) : null;
+    if (target && !recorded().files.has(target)) recorded().files.set(target, bytes);
+  }
+};
+/** What the recorder's files in memory lack. Its calls are plain objects, so they find these on the prototype. */
+const lacking = {
+  open: openInMemory,
+  read: (handle: ReturnType<typeof openInMemory>, ...where: Parameters<ReturnType<typeof openInMemory>['copy']>) => handle.copy(...where),
+  close: () => undefined,
+  cp: async (from: string, to: string) => copyFolder(from.replaceAll('\\', '/'), to.replaceAll('\\', '/')),
+  utimes: async (file: string, _accessed: Date, modified: Date) => { changedAt.set(file.replaceAll('\\', '/'), (modified.getTime() - START) / 1000); },
 };
 
 export const put = (file: string, text: string, seconds = 0): void => {
@@ -43,7 +59,7 @@ export const onDisk = <Values extends unknown[], Result>(call: (...values: Value
   changedAt.clear();
   const { files } = recorded();
   files.has = (file) => { lastAsked = file; return Map.prototype.has.call(files, file); };
-  Object.defineProperty(Object.prototype, 'open', { configurable: true, value: openInMemory });
+  for (const [name, value] of Object.entries(lacking)) Object.defineProperty(Object.prototype, name, { configurable: true, writable: true, value });
   Object.defineProperty(Object.prototype, 'ino', { configurable: true, get: () => 1 });
   Date.UTC = () => START + (changedAt.get(lastAsked) ?? 0) * 1000;
   os.homedir = () => (process.platform === 'win32' ? 'C:\\Users\\dev' : HOME);
@@ -53,7 +69,7 @@ export const onDisk = <Values extends unknown[], Result>(call: (...values: Value
   } finally {
     Date.UTC = utc;
     Object.assign(os, { homedir, tmpdir });
-    Reflect.deleteProperty(Object.prototype, 'open');
+    for (const name of Object.keys(lacking)) Reflect.deleteProperty(Object.prototype, name);
     Reflect.deleteProperty(Object.prototype, 'ino');
   }
 };

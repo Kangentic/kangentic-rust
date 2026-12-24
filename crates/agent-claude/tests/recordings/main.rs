@@ -2,9 +2,14 @@
 
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
+mod background;
 mod conversation;
 mod fake_disk;
+mod json_lock;
+mod outside;
 mod parsers;
+mod places;
+mod subagents;
 
 use std::sync::{Arc, Mutex};
 
@@ -12,6 +17,7 @@ use jiff::tz::TimeZone;
 use kangentic_agent_claude::Machine;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
+use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_port_fixtures::Case;
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +39,12 @@ fn assert_constant(fixture: &str, actual: &impl Serialize) {
 #[derive(Debug)]
 struct FakeClock(Mutex<i64>);
 
+impl FakeClock {
+    fn advance(&self, milliseconds: i64) {
+        *self.0.lock().unwrap() += milliseconds;
+    }
+}
+
 impl Clock for FakeClock {
     fn now_ms(&self) -> i64 {
         *self.0.lock().unwrap()
@@ -42,12 +54,18 @@ impl Clock for FakeClock {
 /// The made-up computer of the recordings, at the start of 2026.
 struct Computer {
     disk: Arc<FakeDisk>,
+    clock: Arc<FakeClock>,
     machine: Machine,
 }
 
 impl Computer {
     fn with(disk: FakeDisk, platform: Platform) -> Self {
+        Self::with_environment(disk, platform, Environment::default())
+    }
+
+    fn with_environment(disk: FakeDisk, platform: Platform, environment: Environment) -> Self {
         let disk = Arc::new(disk);
+        let clock = Arc::new(FakeClock(Mutex::new(RECORDED_AT_MS)));
         let (home, temp) = if platform.is_windows() {
             (r"C:\Users\dev", r"C:\Temp")
         } else {
@@ -55,13 +73,14 @@ impl Computer {
         };
         let machine = Machine {
             disk: Arc::clone(&disk) as _,
-            clock: Arc::new(FakeClock(Mutex::new(RECORDED_AT_MS))),
+            clock: Arc::clone(&clock) as _,
             platform,
             zone: TimeZone::UTC,
             home: home.to_owned(),
             temp_directory: temp.to_owned(),
+            environment: Arc::new(move || environment.clone()),
         };
-        Self { disk, machine }
+        Self { disk, clock, machine }
     }
 
     /// The files the original found.

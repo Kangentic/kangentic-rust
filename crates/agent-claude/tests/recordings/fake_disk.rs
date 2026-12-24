@@ -1,11 +1,10 @@
 //! Files in memory, with `/` between folders. Another way to write a path finds the same file.
 
-#![expect(dead_code, reason = "the modules that are still to be ported use the rest")]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind};
 use std::sync::{Mutex, MutexGuard};
 
+use kangentic_agent_claude::HomeDisk;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 use kangentic_agent_launch::disk::{Disk, OpenFile};
 use kangentic_port_fixtures::Case;
@@ -25,9 +24,11 @@ struct State {
     files: BTreeMap<String, FakeFile>,
     /// Folders that stay when they are empty.
     folders: BTreeSet<String>,
+    /// When a folder changed, for one that has a time of its own.
+    folder_times: BTreeMap<String, i64>,
     links: BTreeMap<String, String>,
-    /// What a call about a path fails with.
-    failing: BTreeMap<(&'static str, String), ErrorKind>,
+    /// What a call about a path fails with, and how often it still does.
+    failing: BTreeMap<(&'static str, String), (ErrorKind, usize)>,
     calls: Vec<String>,
 }
 
@@ -116,6 +117,13 @@ impl FakeDisk {
         self.state.lock().unwrap().folders.insert(key(path));
     }
 
+    /// A folder that changed then. It stays when it is empty.
+    pub fn put_folder_at(&self, path: &str, changed_at_ms: i64) {
+        self.put_folder(path);
+        let mut state = self.state.lock().unwrap();
+        state.folder_times.insert(key(path), changed_at_ms);
+    }
+
     pub fn put_link(&self, path: &str, target: &str) {
         self.state.lock().unwrap().links.insert(key(path), key(target));
     }
@@ -124,9 +132,15 @@ impl FakeDisk {
         self.state.lock().unwrap().files.remove(&key(path));
     }
 
-    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`.
+    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `mkdir`, `rename` or `remove`.
     pub fn fail(&self, call: &'static str, path: &str, kind: ErrorKind) {
-        self.state.lock().unwrap().failing.insert((call, key(path)), kind);
+        self.fail_times(call, path, kind, usize::MAX);
+    }
+
+    /// [`Self::fail`], for the next few calls.
+    pub fn fail_times(&self, call: &'static str, path: &str, kind: ErrorKind, times: usize) {
+        let mut state = self.state.lock().unwrap();
+        state.failing.insert((call, key(path)), (kind, times));
     }
 
     /// Every file, as `Case::assert_files` takes them.
@@ -140,6 +154,17 @@ impl FakeDisk {
             .collect()
     }
 
+    /// When every file changed, in seconds after the start of the recordings.
+    pub fn times(&self) -> BTreeMap<String, i64> {
+        let state = self.state.lock().unwrap();
+        let seconds = |file: &FakeFile| (file.changed_at_ms - RECORDED_AT_MS) / 1000;
+        state
+            .files
+            .iter()
+            .map(|(path, file)| (path.clone(), seconds(file)))
+            .collect()
+    }
+
     /// How often a kind of call was made.
     pub fn count(&self, call: &str) -> usize {
         let state = self.state.lock().unwrap();
@@ -150,9 +175,12 @@ impl FakeDisk {
     fn call(&self, call: &'static str, path: &str) -> io::Result<MutexGuard<'_, State>> {
         let mut state = self.state.lock().unwrap();
         state.calls.push(call.to_owned());
-        match state.failing.get(&(call, key(path))) {
-            Some(kind) => error(*kind),
-            None => Ok(state),
+        match state.failing.get_mut(&(call, key(path))) {
+            Some((kind, times)) if *times > 0 => {
+                *times -= 1;
+                error(*kind)
+            }
+            _ => Ok(state),
         }
     }
 }
@@ -190,7 +218,11 @@ impl Files for FakeDisk {
         if !state.has_folder(&path) {
             return error(ErrorKind::NotFound);
         }
-        Ok(stat_of(EntryKind::Directory, None))
+        let mut stat = stat_of(EntryKind::Directory, None);
+        if let Some(changed_at_ms) = state.folder_times.get(&path) {
+            stat.modified_ns = i128::from(*changed_at_ms) * 1_000_000;
+        }
+        Ok(stat)
     }
 
     fn link_stat(&self, path: &str) -> io::Result<FileStat> {
@@ -315,10 +347,15 @@ impl Files for FakeDisk {
     }
 
     fn create_private_directory(&self, path: &str) -> io::Result<()> {
-        if self.exists(path) {
+        let mut state = self.call("mkdir", path)?;
+        let path = state.resolved(path);
+        if state.has(&path) {
             return error(ErrorKind::AlreadyExists);
         }
-        self.create_directories(path)
+        state.may_hold(&path)?;
+        state.folder_times.remove(&path);
+        state.folders.insert(path);
+        Ok(())
     }
 
     fn make_private(&self, _directory: &str) -> io::Result<()> {
@@ -327,8 +364,30 @@ impl Files for FakeDisk {
 
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
         let path = format!("{prefix}000001");
-        self.create_private_directory(&path)?;
+        self.create_directories(&path)?;
         Ok(path)
+    }
+}
+
+impl HomeDisk for FakeDisk {
+    fn copy_new(&self, from: &str, to: &str) -> io::Result<()> {
+        if self.exists(to) {
+            return error(ErrorKind::AlreadyExists);
+        }
+        self.copy(from, to)
+    }
+
+    fn copy_times(&self, from: &str, to: &str) -> io::Result<()> {
+        let mut state = self.call("write", to)?;
+        let (from, to) = (state.resolved(from), state.resolved(to));
+        let changed_at_ms = state.files.get(&from).map(|file| file.changed_at_ms);
+        match (changed_at_ms, state.files.get_mut(&to)) {
+            (Some(changed_at_ms), Some(file)) => {
+                file.changed_at_ms = changed_at_ms;
+                Ok(())
+            }
+            _ => error(ErrorKind::NotFound),
+        }
     }
 }
 

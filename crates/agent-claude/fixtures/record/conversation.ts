@@ -97,7 +97,7 @@ const walk = async (steps: Walk, windowBytes: number | null, budget: number | nu
   if (budget !== null) setIncrementalStateBudgetForTests(budget);
   const answers = [];
   for (const step of steps) {
-    if ('read' in step) answers.push(plain(inTypeOrder(await parseClaudeTranscript(step.read))));
+    if (Object.hasOwn(step, 'read')) answers.push(plain(inTypeOrder(await parseClaudeTranscript(step.read))));
     else apply(step);
   }
   resetIncrementalParseStateForTests();

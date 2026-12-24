@@ -8,18 +8,35 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/agent/adapters/claude/auto-memory-folder.ts",
+    "src/main/agent/adapters/claude/background-sessions.ts",
+    "src/main/agent/adapters/claude/background-shell-transcript.ts",
+    "src/main/agent/adapters/claude/background-task-output.ts",
+    "src/main/agent/adapters/claude/claude-json-lock.ts",
+    "src/main/agent/adapters/claude/cli-run.ts",
     "src/main/agent/adapters/claude/file-change-tools.ts",
+    "src/main/agent/adapters/claude/home-transcript.ts",
     "src/main/agent/adapters/claude/model-display-name.ts",
     "src/main/agent/adapters/claude/pasted-content.ts",
+    "src/main/agent/adapters/claude/physical-path.ts",
+    "src/main/agent/adapters/claude/plan-carry.ts",
     "src/main/agent/adapters/claude/question-tool.ts",
+    "src/main/agent/adapters/claude/repository-root.ts",
     "src/main/agent/adapters/claude/status-parser.ts",
+    "src/main/agent/adapters/claude/subagent-usage-parser.ts",
     "src/main/agent/adapters/claude/thinking-signature.ts",
     "src/main/agent/adapters/claude/tool-result-tokens.ts",
+    "src/main/agent/adapters/claude/transcript-carry.ts",
+    "src/main/agent/adapters/claude/transcript-locator.ts",
     "src/main/agent/adapters/claude/transcript-parser.ts",
 ]
 open = [
+    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
     { name = "TranscriptPageReadRequest", from = "src/main/agent/agent-adapter.ts" },
     { name = "TranscriptPageReadResult", from = "src/main/agent/agent-adapter.ts" },
+    { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
 ]
 
@@ -40,6 +57,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

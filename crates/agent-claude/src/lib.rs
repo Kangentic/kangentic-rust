@@ -13,4 +13,4 @@ mod json;
 mod machine;
 mod turns;
 
-pub use machine::Machine;
+pub use machine::{HomeDisk, Machine};
