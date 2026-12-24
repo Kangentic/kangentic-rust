@@ -212,6 +212,9 @@ struct HeldInventory {
     entry: RememberedInventory,
     /// The capabilities as the file had them. The original writes them back whole, with what it does not know.
     capabilities_as_read: Option<Value>,
+    /// Whether the file had it. The original builds such an entry with `readAt` before what is optional, and
+    /// `agent-list.ts` records a new one with `readAt` last.
+    is_loaded: bool,
 }
 
 impl HeldInventory {
@@ -220,6 +223,11 @@ impl HeldInventory {
         let mut saved = serde_json::to_value(&self.entry).ok()?;
         if let Some(as_read) = &self.capabilities_as_read {
             saved["capabilities"] = as_read.clone();
+        }
+        if !self.is_loaded {
+            let fields = saved.as_object_mut()?;
+            let read_at = fields.shift_remove("readAt")?;
+            fields.insert("readAt".to_owned(), read_at);
         }
         Some(saved)
     }
@@ -301,6 +309,7 @@ impl OpenStore {
             entries.inventory.entry(key).or_insert_with(|| HeldInventory {
                 entry,
                 capabilities_as_read: value.get("capabilities").cloned(),
+                is_loaded: true,
             });
         }
     }
@@ -494,6 +503,7 @@ impl AgentProbeStore {
             let held = HeldInventory {
                 entry,
                 capabilities_as_read: None,
+                is_loaded: false,
             };
             inventory.insert(key, held);
             prune(inventory, MAX_INVENTORY);

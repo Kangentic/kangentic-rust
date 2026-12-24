@@ -239,8 +239,8 @@ pub fn in_current_chat<T>(work: impl Future<Output = T>) -> impl Future<Output =
 
 struct LiveRun {
     number: u64,
-    /// None for a run whose prompt file is still being written. A stop then takes the run away, and nothing
-    /// starts.
+    /// None until the process has started. A stop then takes the run away: while its prompt file is written
+    /// nothing starts any more, and a process that is just starting is stopped once it is there.
     stopper: Option<ChildStopper>,
     chat_id: Option<String>,
 }
@@ -249,25 +249,37 @@ struct LiveRun {
 struct LiveRuns {
     runs: Vec<LiveRun>,
     started: u64,
+    /// The number of the last run there was at a quit.
+    last_at_quit: u64,
 }
 
 impl LiveRuns {
     /// Adds a run of the current chat, and gives its number.
-    fn add(&mut self, stopper: Option<ChildStopper>) -> u64 {
+    fn add(&mut self) -> u64 {
         self.started += 1;
         self.runs.push(LiveRun {
             number: self.started,
-            stopper,
+            stopper: None,
             chat_id: current_chat().map(|chat| chat.id),
         });
         self.started
     }
 
-    /// Whether the run was still there.
-    fn forget(&mut self, number: u64) -> bool {
-        let count = self.runs.len();
+    /// The run, unless a stop took it away.
+    fn get(&mut self, number: u64) -> Option<&mut LiveRun> {
+        self.runs.iter_mut().find(|run| run.number == number)
+    }
+
+    fn forget(&mut self, number: u64) {
         self.runs.retain(|run| run.number != number);
-        self.runs.len() < count
+    }
+
+    /// Takes runs away, and gives what stops the ones that started.
+    fn take(&mut self, is_taken: impl Fn(&LiveRun) -> bool) -> Vec<ChildStopper> {
+        self.runs
+            .extract_if(.., |run| is_taken(run))
+            .filter_map(|run| run.stopper)
+            .collect()
     }
 }
 
@@ -327,10 +339,10 @@ impl CliRuns {
         let prompt = std::mem::take(&mut options.prompt);
         let start = &mut options.start;
         let (flag, directory) = match &options.prompt_via {
-            PromptVia::Stdin => return self.print_resolved(options, defaults, Some(prompt)),
+            PromptVia::Stdin => return self.print_resolved(options, defaults, Some(prompt), None),
             PromptVia::Argument => {
                 start.args.push(prompt);
-                return self.print_resolved(options, defaults, None);
+                return self.print_resolved(options, defaults, None, None);
             }
             PromptVia::File { flag, directory } => (flag, directory),
         };
@@ -342,7 +354,7 @@ impl CliRuns {
         let place = start.cli_target.as_ref().map(CliTarget::place);
         let argument = cli_path_for_target(&path, place, self.platform);
         start.args.extend([flag.clone(), argument]);
-        let number = lock(&self.live).add(None);
+        let number = lock(&self.live).add();
         let (files, written) = (Arc::clone(&self.files), path.clone());
         let written = blocking(move || {
             let result = files.write(&written, prompt.as_bytes());
@@ -351,10 +363,13 @@ impl CliRuns {
         let runs = Arc::clone(self);
         let work = async move {
             let written = written.await;
-            let goes_on = lock(&runs.live).forget(number);
-            written.map_err(CliPrintError::PromptFile)?;
+            if let Err(error) = written {
+                lock(&runs.live).forget(number);
+                return Err(CliPrintError::PromptFile(error));
+            }
+            let goes_on = lock(&runs.live).get(number).is_some();
             let answer = if goes_on {
-                runs.print_resolved(options, defaults, None).await
+                runs.print_resolved(options, defaults, None, Some(number)).await
             } else {
                 // What a CLI answers that a signal ended before it printed anything.
                 Err(CliPrintError::Exited {
@@ -370,19 +385,28 @@ impl CliRuns {
         work.boxed()
     }
 
+    /// `number` is the run's, when it is among the live ones already.
     fn print_resolved(
         &self,
         options: RunCliPrintOptions,
         defaults: CliPrintDefaults,
         stdin: Option<String>,
+        number: Option<u64>,
     ) -> BoxFuture<'static, Result<String, CliPrintError>> {
         let has_ended = || current_chat().is_some_and(|chat| (chat.ended)());
-        if has_ended() {
-            return ready(Err(CliPrintError::ChatEnded)).boxed();
-        }
-        let run = match self.spawn_cli(&options.start) {
+        let started = if has_ended() {
+            Err(CliPrintError::ChatEnded)
+        } else {
+            self.start_run(&options.start, number).map_err(Into::into)
+        };
+        let run = match started {
             Ok(run) => run,
-            Err(error) => return ready(Err(error.into())).boxed(),
+            Err(error) => {
+                if let Some(number) = number {
+                    lock(&self.live).forget(number);
+                }
+                return ready(Err(error)).boxed();
+            }
         };
         // Another thread can end the chat while the run starts, and then stops only what it finds.
         if has_ended() {
@@ -400,6 +424,10 @@ impl CliRuns {
     /// # Errors
     /// When the CLI's place starts nothing this way.
     pub fn spawn_cli(&self, start: &CliStart) -> Result<OffMainChild, CliRunError> {
+        self.start_run(start, None)
+    }
+
+    fn start_run(&self, start: &CliStart, number: Option<u64>) -> Result<OffMainChild, CliRunError> {
         let CliStart {
             cli_path, args, env, ..
         } = start;
@@ -429,15 +457,28 @@ impl CliRuns {
             detached: !self.platform.is_windows(),
             ..SpawnOptions::default()
         };
-        Ok(self.follow(self.off_main.spawn_off_main(&command, &args, &options)))
+        // Before the start, so a stop on another thread cannot miss a process that is just starting.
+        let number = number.unwrap_or_else(|| lock(&self.live).add());
+        let run = self.off_main.spawn_off_main(&command, &args, &options);
+        Ok(self.follow(run, number))
     }
 
-    /// Keeps the run among the live ones until it ends.
-    fn follow(&self, run: OffMainChild) -> OffMainChild {
-        let number = {
-            let stopper = run.stopper.clone();
-            lock(&self.live).add(Some(stopper))
+    /// Keeps the run among the live ones until it ends, or stops it when a stop came during its start.
+    fn follow(&self, run: OffMainChild, number: u64) -> OffMainChild {
+        let (is_live, is_quit) = {
+            let mut live = lock(&self.live);
+            let entry = live.get(number);
+            let is_live = entry.is_some();
+            if let Some(entry) = entry {
+                entry.stopper = Some(run.stopper.clone());
+            }
+            (is_live, number <= live.last_at_quit)
         };
+        if !is_live && is_quit {
+            self.stop_at_quit(&run.stopper);
+        } else if !is_live {
+            stop_cli(&run.stopper);
+        }
         let live = Arc::clone(&self.live);
         let forget = move || {
             lock(&live).forget(number);
@@ -473,29 +514,30 @@ impl CliRuns {
         Ok(())
     }
 
-    /// Takes runs away, and gives what stops the ones that started.
-    fn take_live(&self, is_taken: impl Fn(&LiveRun) -> bool) -> Vec<ChildStopper> {
-        lock(&self.live)
-            .runs
-            .extract_if(.., |run| is_taken(run))
-            .filter_map(|run| run.stopper)
-            .collect()
-    }
-
     /// `stopAllCliRuns()`, at a quit.
     pub fn stop_all_cli_runs(&self) {
-        for run in self.take_live(|_| true) {
-            stop_cli(&run);
-            // The host may be gone before it reads the stop.
-            if let Some(pid) = run.handle().pid().filter(|_| run.is_hosted()) {
-                self.off_main.trees().kill_child_tree_by_pid(pid);
-            }
+        let runs = {
+            let mut live = lock(&self.live);
+            live.last_at_quit = live.started;
+            live.take(|_| true)
+        };
+        for run in runs {
+            self.stop_at_quit(&run);
+        }
+    }
+
+    fn stop_at_quit(&self, run: &ChildStopper) {
+        stop_cli(run);
+        // The host may be gone before it reads the stop.
+        if let Some(pid) = run.handle().pid().filter(|_| run.is_hosted()) {
+            self.off_main.trees().kill_child_tree_by_pid(pid);
         }
     }
 
     /// `stopCliRunsForChat(chatId)`
     pub fn stop_cli_runs_for_chat(&self, chat_id: &str) {
-        for run in self.take_live(|run| run.chat_id.as_deref() == Some(chat_id)) {
+        let runs = lock(&self.live).take(|run| run.chat_id.as_deref() == Some(chat_id));
+        for run in runs {
             stop_cli(&run);
         }
     }

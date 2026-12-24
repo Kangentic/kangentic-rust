@@ -85,7 +85,7 @@ export const recordings = {
       await store.flushAgentProbeStoreForTests();
     },
     inputs: [
-      [null, [], []], [null, [probe], [{ ...entry, authenticated: null, capabilities: { models: ['a'] } }]],
+      [null, [], []], [null, [probe], [{ agent: 'cli', path: entry.path, version: '1.0', authenticated: null, capabilities: { models: ['a'] }, readAt: entry.readAt }]],
       [saved({ schema: 1, probes: [probe, { ...probe, detector: 'old' }], inventory: [entry] }), [{ ...probe, path: 'c:\\a.EXE', outcome: { ok: false, detail: 'new' } }], [{ ...entry, version: '2.0' }]],
       [saved({ schema: 1, inventory: [{ ...entry, more: 1, capabilities: { models: ['a'], later: { b: 1 }, effortLevels: [] }, authenticated: true }] }), [probe], []],
       [null, [probe, { ...probe, detector: 'b' }, probe], [entry, { ...entry, agent: 'b' }, { ...entry, path: 'c:\\A.exe', version: null }]],

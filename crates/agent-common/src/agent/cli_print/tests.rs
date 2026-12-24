@@ -452,6 +452,47 @@ async fn ends_a_hosted_run_by_its_number_too_at_a_quit() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn stops_a_run_whose_process_is_just_starting() {
+    let stop_chat: fn(&CliRuns) = |runs| runs.stop_cli_runs_for_chat("a");
+    let in_file = PromptVia::File {
+        flag: "--prompt-file".to_owned(),
+        directory: None,
+    };
+    for prompt_via in [PromptVia::Argument, in_file] {
+        for (stop, is_quit) in [(stop_chat, false), (CliRuns::stop_all_cli_runs, true)] {
+            let bench = Bench::on(Platform::Linux);
+            bench.files.create_directories("/run").unwrap();
+            let hosted = Arc::new(Mutex::new(None));
+            let (made, runs) = (Arc::clone(&hosted), Arc::downgrade(&bench.runs));
+            bench
+                .off_main
+                .set_cli_spawner(Some(Arc::new(move |command, args, options| {
+                    // What another thread does while the process starts.
+                    stop(&runs.upgrade().unwrap());
+                    let (fake, child) = FakeChild::start(command, args, options, Some(77), true);
+                    *lock(&made) = Some(fake);
+                    child
+                })));
+            let mut asked = options();
+            asked.prompt_via = prompt_via.clone();
+            let in_chat = async { drop(run_cli_print_summarize(&bench.runs, asked)) };
+            run_cli_for_chat("a", || false, in_chat).await;
+            while lock(&hosted).is_none() {
+                tokio::task::yield_now().await;
+            }
+            settle().await;
+            let fake = lock(&hosted).clone().unwrap();
+            assert_eq!(
+                fake.asked(),
+                [Asked::StopTree(CliStopMode::Tree), Asked::EndStdin]
+            );
+            let killed = (SignalTarget::Group(77), Some(Signal::Kill));
+            assert_eq!(bench.processes.signals(), vec![killed; usize::from(is_quit)]);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn starts_nothing_for_a_chat_that_ended() {
     let bench = Bench::on(Platform::Linux);
     let ended = Arc::new(AtomicBool::new(false));
