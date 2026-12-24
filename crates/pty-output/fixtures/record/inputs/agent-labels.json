@@ -1,0 +1,23 @@
+[
+["CLAUDE",["claude"]],
+["python (aider.exe)",["aider"]],
+["Python (Aider.EXE)",["aider"]],
+["node (claude-helper)",["claude"]],
+["node (index.js)",["claude"]],
+["claude",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["codex",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["node (@google/gemini-cli)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["node (@qwen-code/qwen-code)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["opencode",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["copilot",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["droid",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["grok",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["agy",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["kimi",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["node (@anthropic-ai/claude-code)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["python (aider.exe)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["node (index.js)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["warp",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["ollama",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],
+["node (vite)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]]
+]

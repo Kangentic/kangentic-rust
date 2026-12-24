@@ -1,0 +1,16 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":["7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"],"output":true},
+    {"input":["7A1F2C3D-4B5E-4F60-8A71-92B3C4D5E6F7"],"output":true},
+    {"input":[""],"output":false},
+    {"input":["task-1"],"output":false},
+    {"input":["7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7; rm -rf /"],"output":false},
+    {"input":["'7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7'"],"output":false},
+    {"input":["7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7 7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"],"output":false},
+    {"input":["7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7\n"],"output":false},
+    {"input":["é1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"],"output":false},
+    {"input":["7a1f2c3d_4b5e_4f60_8a71_92b3c4d5e6f7"],"output":false},
+    {"input":["a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"],"output":false}
+  ]
+}

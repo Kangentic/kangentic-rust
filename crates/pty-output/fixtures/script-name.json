@@ -1,0 +1,29 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":["/repo/node_modules/vite/bin/vite.js"],"output":"vite"},
+    {"input":["node_modules/.bin/vite"],"output":"vite"},
+    {"input":["C:\\repo\\node_modules\\.bin\\next.cmd"],"output":"next"},
+    {"input":["/repo/node_modules/@angular/cli/bin/ng.js"],"output":"@angular/cli"},
+    {"input":["/repo/server.js"],"output":"server.js"},
+    {"input":["manage.py"],"output":"manage.py"},
+    {"input":["C:\\repo\\node_modules\\.bin\\\\..\\expo\\bin\\cli"],"output":"expo"},
+    {"input":["/repo/node_modules/.bin/../@expo/cli/build/bin/cli"],"output":"@expo/cli"},
+    {"input":["/repo/node_modules/./vite/bin/vite.js"],"output":"vite"},
+    {"input":["/repo/tools/../server.js"],"output":"server.js"},
+    {"input":[""],"output":""},
+    {"input":["/"],"output":"/"},
+    {"input":[".."],"output":".."},
+    {"input":["../.."],"output":".."},
+    {"input":["../../a"],"output":"a"},
+    {"input":["node_modules"],"output":"node_modules"},
+    {"input":["node_modules/one.mjs"],"output":"one"},
+    {"input":["node_modules/.bin"],"output":".bin"},
+    {"input":["node_modules/@scope"],"output":"@scope"},
+    {"input":["node_modules/@scope/name"],"output":"@scope/name"},
+    {"input":["node_modules/@scope/name/x"],"output":"@scope/name"},
+    {"input":["a/node_modules/b/node_modules/c/d.js"],"output":"c"},
+    {"input":["x.JS"],"output":"x.JS"},
+    {"input":["node_modules/é/x"],"output":"é"}
+  ]
+}

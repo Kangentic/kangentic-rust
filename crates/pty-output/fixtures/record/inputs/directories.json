@@ -1,0 +1,14 @@
+[
+["/home/dev/project/.kangentic/worktrees/task-1","/home/dev/project/.kangentic/worktrees/task-1/"],
+["/home/dev/project/.kangentic/worktrees/task-1/a/b","/home/dev/project/.kangentic/worktrees/task-1"],
+["/home/dev/project/.kangentic/worktrees/task-1-other","/home/dev/project/.kangentic/worktrees/task-1"],
+["/anything","/"],
+["C:\\anything","C:\\"],
+["/anything",""],
+["\\\\srv\\share\\proj\\src","\\\\.\\UNC\\srv\\share\\proj"],
+["\\\\.\\UNC\\srv\\share\\proj\\src","\\\\srv\\share\\proj"],
+["\\\\.\\UNC\\srv\\share\\proj\\src","\\\\?\\UNC\\srv\\share\\proj"],
+["\\\\srv\\share\\proj2","\\\\.\\UNC\\srv\\share\\proj"],
+["/Home/Dev/Project","/home/dev/project",true],
+["/Home/Dev/Project","/home/dev/project",false]
+]

@@ -12,16 +12,26 @@ sources = [
   "src/main/pty/buffer/output-peek.ts",
   "src/main/pty/buffer/spawn-handoff.ts",
   "src/main/pty/buffer/terminal-mode-reset.ts",
+  "src/main/pty/process-tag/local-connections.ts",
+  "src/main/pty/process-tag/memory-census.ts",
+  "src/main/pty/process-tag/process-label.ts",
+  "src/main/pty/process-tag/process-scan.ts",
+  "src/main/pty/process-tag/reap-plan.ts",
+  "src/main/pty/process-tag/task-directories.ts",
+  "src/main/pty/process-tag/task-process-tag.ts",
+  "src/main/pty/process-tag/task-tree-probe.ts",
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+kangentic-shared-types = { path = "../shared-types" }
 indexmap.workspace = true
 regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-serde.workspace = true
 serde_json.workspace = true

@@ -2,6 +2,7 @@
 //!
 //! - [`buffer`] keeps each terminal's output: the ring a window replays, the parsed screen behind it, what
 //!   still has to be sent, and when to hold the source up.
+//! - [`process_tag`] finds the processes a task started, and says which of them a finished task may stop.
 //!
 //! **Lengths and offsets are UTF-16 units,** as in the original. A window, a phone and the program that owns
 //! the terminal compare them, so they count what JavaScript's `length` counts. A place *inside* a text that
@@ -10,4 +11,5 @@
 //! **Nothing here reads a clock.** A function that needs the time takes it, in milliseconds since 1970.
 
 pub mod buffer;
+pub mod process_tag;
 mod text;

@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1]],"output":"0:0:0:0:0:0:0:1"},
+    {"input":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"output":"0:0:0:0:0:0:0:0"},
+    {"input":[[0,0,0,0,0,0,0,0,0,0,255,255,127,0,0,1]],"output":"127.0.0.1"},
+    {"input":[[254,128,0,0,0,0,0,0,0,0,255,255,127,0,0,1]],"output":"fe80:0:0:0:0:ffff:7f00:1"},
+    {"input":[[32,1,13,184,0,0,0,0,0,0,0,0,0,0,0,1]],"output":"2001:db8:0:0:0:0:0:1"},
+    {"input":[[0,0,0,0,0,0,0,0,0,0,0,0,1,2,3,4]],"output":"0:0:0:0:0:0:102:304"}
+  ]
+}

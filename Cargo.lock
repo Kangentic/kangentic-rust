@@ -2215,9 +2215,11 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "kangentic-port-fixtures",
+ "kangentic-shared-types",
  "regex",
  "serde",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]

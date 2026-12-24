@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":[{"KANGENTIC_EVENTS_PATH":"/x/events.jsonl"},"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7",{"wslShell":false}],"output":{"KANGENTIC_EVENTS_PATH":"/x/events.jsonl","KANGENTIC_TASK_ID":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"}},
+    {"input":[{"KANGENTIC_TASK_ID":"0b1c2d3e-4f50-4617-8829-3a4b5c6d7e8f","A":"1"},"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7",{"wslShell":false,"inheritedWslEnv":"B/p"}],"output":{"KANGENTIC_TASK_ID":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7","A":"1"}},
+    {"input":[{},"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7",{"wslShell":true}],"output":{"KANGENTIC_TASK_ID":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7","WSLENV":"KANGENTIC_TASK_ID/u"}},
+    {"input":[{},"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7",{"wslShell":true,"inheritedWslEnv":"USERPROFILE/p:GOPATH/l"}],"output":{"KANGENTIC_TASK_ID":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7","WSLENV":"USERPROFILE/p:GOPATH/l:KANGENTIC_TASK_ID/u"}},
+    {"input":[{"WSLENV":"KANGENTIC_TASK_ID/u"},"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7",{"wslShell":true}],"output":{"WSLENV":"KANGENTIC_TASK_ID/u","KANGENTIC_TASK_ID":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"}},
+    {"input":[{"WSLENV":"X/p","A":"1"},"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7",{"wslShell":true,"inheritedWslEnv":"USERPROFILE/p"}],"output":{"WSLENV":"X/p:KANGENTIC_TASK_ID/u","A":"1","KANGENTIC_TASK_ID":"7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"}}
+  ]
+}

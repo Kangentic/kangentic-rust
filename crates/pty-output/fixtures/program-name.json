@@ -1,0 +1,16 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":["C:\\Program Files\\nodejs\\node.exe"],"output":"node"},
+    {"input":["/usr/bin/python3.12"],"output":"python3.12"},
+    {"input":["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],"output":"Google Chrome"},
+    {"input":[""],"output":""},
+    {"input":[" node.EXE "],"output":"node"},
+    {"input":["﻿a.exe"],"output":"a"},
+    {"input":["exe"],"output":"exe"},
+    {"input":[".exe"],"output":""},
+    {"input":["a.exe.exe"],"output":"a.exe"},
+    {"input":["/bin/"],"output":""},
+    {"input":["a\\b/c"],"output":"c"}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":[{},["CLAUDE_CODE_NO_FLICKER","KANGENTIC_TASK_ID"],"USERPROFILE/p:GOPATH/l"],"output":{"WSLENV":"USERPROFILE/p:GOPATH/l:CLAUDE_CODE_NO_FLICKER/u:KANGENTIC_TASK_ID/u"}},
+    {"input":[{"WSLENV":"KANGENTIC_TASK_ID/p"},["KANGENTIC_TASK_ID"]],"output":{"WSLENV":"KANGENTIC_TASK_ID/p"}},
+    {"input":[{"WSLENV":"KANGENTIC_TASK_ID"},["KANGENTIC_TASK_ID"]],"output":{"WSLENV":"KANGENTIC_TASK_ID"}},
+    {"input":[{"WSLENV":"A/u:KANGENTIC_TASK_ID/p:B/l"},["KANGENTIC_TASK_ID","C"]],"output":{"WSLENV":"A/u:KANGENTIC_TASK_ID/p:B/l:C/u"}},
+    {"input":[{"WSLENV":"KANGENTIC_TASK_ID_OTHER/u"},["KANGENTIC_TASK_ID"]],"output":{"WSLENV":"KANGENTIC_TASK_ID_OTHER/u:KANGENTIC_TASK_ID/u"}},
+    {"input":[{"WSLENV":"OWN_ONE/p"},["ADDED"],"INHERITED/p"],"output":{"WSLENV":"OWN_ONE/p:ADDED/u"}},
+    {"input":[{"OTHER":"x"},["ADDED"],"INHERITED/p"],"output":{"OTHER":"x","WSLENV":"INHERITED/p:ADDED/u"}},
+    {"input":[{},["ADDED"]],"output":{"WSLENV":"ADDED/u"}},
+    {"input":[{"WSLENV":":A/u::B/p:"},["C"]],"output":{"WSLENV":"A/u:B/p:C/u"}},
+    {"input":[{},["C"],"::A/u:"],"output":{"WSLENV":"A/u:C/u"}},
+    {"input":[{"WSLENV":""},["C"],"A/u"],"output":{"WSLENV":"C/u"}},
+    {"input":[{"WSLENV":"A/u","Z":"1"},["B","B"]],"output":{"WSLENV":"A/u:B/u","Z":"1"}},
+    {"input":[{},["KANGENTIC_EVENTS_PATH"],"A/u","up"],"output":{"WSLENV":"A/u:KANGENTIC_EVENTS_PATH/up"}},
+    {"input":[{"WSLENV":"KANGENTIC_EVENTS_PATH/u"},["KANGENTIC_EVENTS_PATH"],{"$js":"undefined"},"up"],"output":{"WSLENV":"KANGENTIC_EVENTS_PATH/u"}},
+    {"input":[{"A":"1"},[]],"output":{"A":"1","WSLENV":""}}
+  ]
+}

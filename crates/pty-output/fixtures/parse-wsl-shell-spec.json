@@ -1,0 +1,18 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":["wsl -d Ubuntu"],"output":{"distro":"Ubuntu"}},
+    {"input":["wsl.exe --distribution Debian"],"output":{"distro":"Debian"}},
+    {"input":["wsl"],"output":{"distro":null}},
+    {"input":["C:\\Program Files\\PowerShell\\7\\pwsh.exe"],"output":null},
+    {"input":["/bin/bash"],"output":null},
+    {"input":[""],"output":null},
+    {"input":["  "],"output":null},
+    {"input":["WSL.EXE  -d\tUbuntu-24.04 --cd ~"],"output":{"distro":"Ubuntu-24.04"}},
+    {"input":["wsl -d"],"output":{"distro":null}},
+    {"input":["wsl -e -d"],"output":{"distro":null}},
+    {"input":["wsl -d -d Ubuntu"],"output":{"distro":"-d"}},
+    {"input":["wsl -u root -d Alpine -d Other"],"output":{"distro":"Alpine"}},
+    {"input":["﻿wsl -d X"],"output":{"distro":"X"}}
+  ]
+}

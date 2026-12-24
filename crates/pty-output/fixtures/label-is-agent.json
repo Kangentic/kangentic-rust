@@ -1,0 +1,33 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts","src/main/pty/process-tag/local-connections.ts","src/main/pty/process-tag/memory-census.ts","src/main/pty/process-tag/process-label.ts","src/main/pty/process-tag/process-scan.ts","src/main/pty/process-tag/reap-plan.ts","src/main/pty/process-tag/task-directories.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/process-tag/task-tree-probe.ts"],
+  "cases": [
+    {"input":["CLAUDE",["claude"]],"output":true},
+    {"input":["python (aider.exe)",["aider"]],"output":true},
+    {"input":["Python (Aider.EXE)",["aider"]],"output":true},
+    {"input":["node (claude-helper)",["claude"]],"output":false},
+    {"input":["node (index.js)",["claude"]],"output":false},
+    {"input":["claude",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["codex",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["node (@google/gemini-cli)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["node (@qwen-code/qwen-code)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["opencode",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["copilot",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["droid",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["grok",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["agy",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["kimi",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["node (@anthropic-ai/claude-code)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["python (aider.exe)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":true},
+    {"input":["node (index.js)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":false},
+    {"input":["warp",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":false},
+    {"input":["ollama",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":false},
+    {"input":["node (vite)",["claude","@anthropic-ai/claude-code","codex","@openai/codex","gemini","@google/gemini-cli","aider","copilot","@github/copilot","opencode","qwen","@qwen-code/qwen-code","kimi","@moonshot-ai/kimi-code","droid","grok","agy","goose","kilo"]],"output":false},
+    {"input":["node (claude) x",["claude"]],"output":false},
+    {"input":[" (claude)",["claude"]],"output":false},
+    {"input":["x (claude.exe)",["claude"]],"output":true},
+    {"input":["x (a) (Claude)",["claude"]],"output":true},
+    {"input":["claude.exe",["claude"]],"output":false},
+    {"input":["x (",[""]],"output":false},
+    {"input":["",[""]],"output":true}
+  ]
+}
