@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-ui-knowledge-graph"
+description = "The map of a project's conversations, its search box and its chat"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/knowledge-graph/active-clustering.ts",
+    "src/renderer/components/knowledge-graph/answer-focus.ts",
+    "src/renderer/components/knowledge-graph/color-mode-availability.ts",
+    "src/renderer/components/knowledge-graph/compose-islands.ts",
+    "src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts",
+    "src/renderer/components/knowledge-graph/open-knowledge-graph-settings.ts",
+    "src/renderer/components/knowledge-graph/use-graph-view.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-windows = { path = "../ui-windows" }
+serde.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "Element",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+]
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true
