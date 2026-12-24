@@ -1,0 +1,31 @@
+{
+  "sources": ["src/main/activity-engine/background-shell/process-tree.ts","src/main/activity-engine/background-shell/watcher.ts","src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-approval-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/pty-activity-tracker.ts","src/main/activity-engine/push-command-detector.ts","src/main/activity-engine/user-interrupt-coordinator.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/shared/process-liveness.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["bash"],"output":[true,false]},
+    {"input":["sh"],"output":[true,false]},
+    {"input":["zsh"],"output":[true,false]},
+    {"input":["fish"],"output":[true,false]},
+    {"input":["cmd"],"output":[true,false]},
+    {"input":["pwsh"],"output":[true,false]},
+    {"input":["powershell"],"output":[true,false]},
+    {"input":["cmd.exe"],"output":[true,false]},
+    {"input":["BASH"],"output":[true,false]},
+    {"input":["Cmd.Exe"],"output":[true,false]},
+    {"input":["bash.exe.exe"],"output":[false,false]},
+    {"input":["conhost"],"output":[false,true]},
+    {"input":["conhost.exe"],"output":[false,true]},
+    {"input":["OpenConsole.exe"],"output":[false,true]},
+    {"input":["openconsole2"],"output":[false,false]},
+    {"input":["myconhost"],"output":[false,false]},
+    {"input":["node"],"output":[false,false]},
+    {"input":["node.exe"],"output":[false,false]},
+    {"input":["npm.cmd"],"output":[false,false]},
+    {"input":["python3"],"output":[false,false]},
+    {"input":["claude"],"output":[false,false]},
+    {"input":["mcp-server"],"output":[false,false]},
+    {"input":["dash"],"output":[false,false]},
+    {"input":[""],"output":[false,false]},
+    {"input":[".exe"],"output":[false,false]},
+    {"input":[" bash"],"output":[false,false]}
+  ]
+}

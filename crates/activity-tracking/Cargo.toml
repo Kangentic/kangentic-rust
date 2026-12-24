@@ -9,6 +9,8 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
   "src/main/activity-engine/background-shell/background-hold-id.ts",
+  "src/main/activity-engine/background-shell/process-tree.ts",
+  "src/main/activity-engine/background-shell/watcher.ts",
   "src/main/activity-engine/conversation-switch-gate.ts",
   "src/main/activity-engine/plan-approval-gate.ts",
   "src/main/activity-engine/plan-mode-trail.ts",
@@ -21,6 +23,7 @@ sources = [
   "src/main/usage-stats/tool-call-totals.ts",
 ]
 open = [
+  { name = "isProcessAlive", from = "src/main/shared/process-liveness.ts" },
   { name = "ActivityEngine", from = "src/main/activity-engine/engine/index.ts" },
   { name = "matchesPRCommand", from = "src/main/pr/pr-registry.ts" },
   { name = "parsePushedBranch", from = "src/main/git/push-command.ts" },
@@ -38,7 +41,10 @@ kangentic-shared-types = { path = "../shared-types" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

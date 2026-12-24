@@ -1,6 +1,7 @@
 //! Compares each part with what the original returned, over `fixtures/*.json`.
 
 mod readers;
+mod shells;
 mod usage_totals;
 mod waiters;
 

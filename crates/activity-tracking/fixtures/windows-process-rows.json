@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/activity-engine/background-shell/process-tree.ts","src/main/activity-engine/background-shell/watcher.ts","src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-approval-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/pty-activity-tracker.ts","src/main/activity-engine/push-command-detector.ts","src/main/activity-engine/user-interrupt-coordinator.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/shared/process-liveness.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[""],"output":[]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\""],"output":[]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"100\",\"200\",\"NODE.EXE\""],"output":[{"pid":100,"ppid":200,"comm":"node"}]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\n\"100\",\"200\",\"node.exe\"\n\"300\",\"100\",\"bash.exe\""],"output":[{"pid":100,"ppid":200,"comm":"node"},{"pid":300,"ppid":100,"comm":"bash"}]},
+    {"input":["\r\n  \r\n\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"100\",\"200\",\"node.exe\"\r\n\r\n"],"output":[{"pid":100,"ppid":200,"comm":"node"}]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"abc\",\"def\",\"node.exe\"\r\n\"100\",\"\",\"a.exe\"\r\n\"100\",\"200\",\"valid.exe\""],"output":[{"pid":100,"ppid":200,"comm":"valid"}]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"1234\",\"5678\",\"my app.exe\"\r\n\"2345\",\"1234\",\"weird \"\"quoted\"\", name.exe\""],"output":[{"pid":1234,"ppid":5678,"comm":"my app"},{"pid":2345,"ppid":1234,"comm":"weird \"quoted\", name"}]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n1,2,cmd\r\n\" 3x\",\" +4\",\"a\r\"\r\n5,6\r\n7,8,,\r\n9,10,\"open"],"output":[{"pid":1,"ppid":2,"comm":"cmd"},{"pid":3,"ppid":4,"comm":"a\r"},{"pid":7,"ppid":8,"comm":""},{"pid":9,"ppid":10,"comm":"open"}]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n0,0,System Idle Process\r\n4,0,\"System\",\"extra\""],"output":[{"pid":0,"ppid":0,"comm":"system idle process"},{"pid":4,"ppid":0,"comm":"system"}]},
+    {"input":["\"ProcessId\",\"ParentProcessId\",\"Name\"\r\n\"12\",\"1\",\"ÄPP.EXE\"\r\n\"13\",\"1\",\"a.exe.exe\"\r\n\"14\",\"1\",\".exe\""],"output":[{"pid":12,"ppid":1,"comm":"äpp"},{"pid":13,"ppid":1,"comm":"a.exe"},{"pid":14,"ppid":1,"comm":""}]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "sources": ["src/main/activity-engine/background-shell/process-tree.ts","src/main/activity-engine/background-shell/watcher.ts","src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-approval-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/pty-activity-tracker.ts","src/main/activity-engine/push-command-detector.ts","src/main/activity-engine/user-interrupt-coordinator.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/shared/process-liveness.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[""],"output":[]},
+    {"input":["\n\n\n"],"output":[]},
+    {"input":["  1234  5678 /usr/bin/node\n  2345  1234 bash\n  3456  2345 /opt/homebrew/bin/python3"],"output":[{"pid":1234,"ppid":5678,"comm":"node"},{"pid":2345,"ppid":1234,"comm":"bash"},{"pid":3456,"ppid":2345,"comm":"python3"}]},
+    {"input":["100 1 NODE"],"output":[{"pid":100,"ppid":1,"comm":"node"}]},
+    {"input":["100\t1\tnode\n200   1   bash"],"output":[{"pid":100,"ppid":1,"comm":"node"},{"pid":200,"ppid":1,"comm":"bash"}]},
+    {"input":["not a process line\n100 1 node\nalso not a row"],"output":[{"pid":100,"ppid":1,"comm":"node"}]},
+    {"input":["   100   1   node   "],"output":[{"pid":100,"ppid":1,"comm":"node"}]},
+    {"input":["100 1 /usr/local/bin/python3"],"output":[{"pid":100,"ppid":1,"comm":"python3"}]},
+    {"input":["100 1 [kworker/0:1]\r\n101 1 my app name"],"output":[{"pid":100,"ppid":1,"comm":"0:1]"},{"pid":101,"ppid":1,"comm":"my app name"}]},
+    {"input":["100 1\n100 1 \n100x 1 node\n100 1 /ends/with/"],"output":[{"pid":100,"ppid":1,"comm":""}]},
+    {"input":["100 1 C:\\bin\\SH.exe"],"output":[{"pid":100,"ppid":1,"comm":"sh.exe"}]}
+  ]
+}

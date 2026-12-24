@@ -1,0 +1,6 @@
+{
+  "sources": ["src/main/activity-engine/background-shell/process-tree.ts","src/main/activity-engine/background-shell/watcher.ts","src/main/activity-engine/conversation-switch-gate.ts","src/main/activity-engine/plan-approval-gate.ts","src/main/activity-engine/plan-mode-trail.ts","src/main/activity-engine/pty-activity-tracker.ts","src/main/activity-engine/push-command-detector.ts","src/main/activity-engine/user-interrupt-coordinator.ts","src/main/git/git-command-error.ts","src/main/git/push-command.ts","src/main/shared/process-liveness.ts","src/main/usage-stats/leg-deltas.ts","src/main/usage-stats/period-cutoff.ts","src/main/usage-stats/tool-call-totals.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["===KANGENTIC_PS_PROBE_END_x==="],"output":"$ErrorActionPreference = 'SilentlyContinue'; while ($true) { $cmd = [Console]::In.ReadLine(); if ($null -eq $cmd -or $cmd -eq 'EXIT') { break } if ($cmd -eq 'Q') { Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Csv -NoTypeInformation; Write-Output '===KANGENTIC_PS_PROBE_END_x===' } }"}
+  ]
+}
