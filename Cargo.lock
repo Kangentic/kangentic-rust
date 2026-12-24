@@ -2719,8 +2719,10 @@ dependencies = [
 name = "kangentic-ui-helpers-text"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "html5ever",
  "indexmap",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -2729,6 +2731,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.24",
+ "tracing",
 ]
 
 [[package]]

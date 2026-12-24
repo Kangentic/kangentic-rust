@@ -7,7 +7,15 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
+open = [
+    { name = "ClickModifiers", from = "src/renderer/utils/keybindings.ts" },
+    { name = "formatComboSegments", from = "src/renderer/utils/keybindings.ts" },
+    { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
+    { name = "useToastStore", from = "src/renderer/stores/toast-store.ts" },
+]
 sources = [
+    "src/renderer/addons/fit-addon.ts",
+    "src/renderer/utils/link-open.ts",
     "src/renderer/utils/markdown-alert-kinds.ts",
     "src/renderer/utils/markdown-document-pipeline.ts",
     "src/renderer/utils/markdown-document-plugins.ts",
@@ -15,20 +23,34 @@ sources = [
     "src/renderer/utils/markdown-paste-html.ts",
     "src/renderer/utils/markdown-repo-link.ts",
     "src/renderer/utils/strip-markdown.ts",
+    "src/renderer/utils/terminal-file-place.ts",
+    "src/renderer/utils/terminal-link-handler.ts",
+    "src/renderer/utils/terminal-links/buffer-line-text.ts",
+    "src/renderer/utils/terminal-links/link-gesture.ts",
+    "src/renderer/utils/terminal-links/link-path-cache.ts",
+    "src/renderer/utils/terminal-links/link-providers.ts",
+    "src/renderer/utils/terminal-links/link-targets.ts",
+    "src/renderer/utils/terminal-links/link-tip.ts",
+    "src/renderer/utils/terminal-links/parse-links.ts",
+    "src/renderer/utils/terminal-links/register-terminal-links.ts",
+    "src/renderer/utils/tooltip.ts",
 ]
 
 [lints]
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 html5ever = "0.40"
 indexmap.workspace = true
+kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

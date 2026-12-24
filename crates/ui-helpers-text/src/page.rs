@@ -1,0 +1,24 @@
+//! What the stateful helpers ask of the page they run in.
+//!
+//! The screens' framework is not settled yet, so there is no implementation on a real page here. Whoever
+//! starts the app gives one, with no decision in it: each function is one call into the page.
+
+use futures_util::future::LocalBoxFuture;
+
+/// Names a timer that has not run yet.
+pub type TimerId = u32;
+
+/// The window's clock and timers.
+pub trait Timers {
+    /// Milliseconds since the page opened (`performance.now()`).
+    fn now(&self) -> f64;
+    /// Runs `run` once, on a later turn of the event loop and never inside this call.
+    fn set_timeout(&self, delay_ms: f64, run: Box<dyn FnOnce()>) -> TimerId;
+    /// Stops a timer. One that ran already, or never was, is no error.
+    fn clear_timeout(&self, timer: TimerId);
+}
+
+/// Runs work that nobody waits for.
+pub trait Spawn {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>);
+}
