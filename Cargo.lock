@@ -3579,6 +3579,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-git-core",
+ "kangentic-git-worktrees",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

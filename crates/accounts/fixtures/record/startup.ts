@@ -407,7 +407,9 @@ const insert = (table: string, row: Plain): string => `INSERT INTO ${table} (${O
 
 /** A column in place of the ones a new board has. */
 const lane = (id: string, more: Plain = {}): string => insert('swimlanes', { id, name: id, position: 0, created_at: NOW, ...more });
-const task = (id: string, laneId: string, more: Plain = {}): string => insert('tasks', { id, title: `Task ${id}`, swimlane_id: laneId, position: 0, created_at: NOW, updated_at: NOW, ...more });
+/** Every task of the app has a number of its own. */
+const numberOf = (id: string): number => [...id].reduce((sum, letter) => sum * 128 + letter.charCodeAt(0), 0);
+const task = (id: string, laneId: string, more: Plain = {}): string => insert('tasks', { id, display_id: numberOf(id), title: `Task ${id}`, swimlane_id: laneId, position: 0, created_at: NOW, updated_at: NOW, ...more });
 const record = (id: string, taskId: string, more: Plain = {}): string => insert('sessions', {
   id, task_id: taskId, session_type: 'claude_agent', agent_session_id: `talk-${id}`, command: 'claude', cwd: REPO, permission_mode: 'default', status: 'suspended', started_at: '2026-02-01T00:00:00.000Z', ...more,
 });
