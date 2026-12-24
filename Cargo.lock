@@ -4300,6 +4300,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-workflow-core"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "keyboard-types"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

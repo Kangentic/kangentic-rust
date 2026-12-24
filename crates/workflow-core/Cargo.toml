@@ -1,0 +1,44 @@
+[package]
+name = "kangentic-workflow-core"
+description = "Linked tasks that run on their own: links, locks, turn checks, recovery and the workflow agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/workflows/workflow-agent-effort.ts",
+  "src/main/workflows/workflow-agent-record.ts",
+  "src/main/workflows/workflow-format.ts",
+  "src/main/workflows/workflow-limits.ts",
+  "src/main/workflows/workflow-memory-gate.ts",
+  "src/main/workflows/workflow-needs-owner.ts",
+  "src/main/workflows/workflow-no-changes.ts",
+  "src/main/workflows/workflow-recovery-state.ts",
+  "src/main/workflows/workflow-step-condition.ts",
+]
+# MemoryHeadroom is here and public, because the crate that owns it is not there yet. Its owner takes it from here.
+open = [
+  { name = "createLowMemoryLatch", from = "src/main/diagnostics/host-memory.ts" },
+  { name = "memoryHeadroom", from = "src/main/diagnostics/host-memory.ts" },
+  { name = "updateLowMemoryLatch", from = "src/main/diagnostics/host-memory.ts" },
+  { name = "resolveMoveTarget", from = "src/main/automations/move-target.ts" },
+  { name = "hasFinalLine", from = "src/main/automations/row-guards.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
