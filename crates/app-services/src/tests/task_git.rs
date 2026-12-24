@@ -54,11 +54,22 @@ use crate::worktree_setup_error::WorktreeSetupError;
 const TASK: &str = "task-1234567890";
 
 #[derive(Deserialize)]
-struct GitWorld {
+pub(super) struct GitWorld {
     #[serde(flatten)]
     world: World,
     #[serde(default)]
     files: Map<String, Value>,
+}
+
+impl GitWorld {
+    /// The app and the disk it runs on.
+    pub(super) fn into_app(self, bench: &Rc<Bench>) -> (Rc<FakeApp>, Arc<FakeDisk>) {
+        let disk = FakeDisk::default();
+        for (path, text) in &self.files {
+            disk.put(path, text.as_str().unwrap());
+        }
+        (FakeApp::new(bench, self.world), Arc::new(disk))
+    }
 }
 
 /// The errors that have a kind of their own, by what an answer throws.
@@ -99,24 +110,51 @@ fn created_of(result: &Value) -> WorktreeCreateResult {
 
 /// The worktrees and git, made of the recording's answers.
 #[derive(Clone)]
-struct FakeWorktrees {
+pub(super) struct FakeWorktrees {
     fake: Rc<FakeApp>,
     /// Stops the script that runs in the background.
     script: Rc<RefCell<Option<CancellationToken>>>,
 }
 
 impl FakeWorktrees {
-    fn work(&self, name: &str, values: Value) -> Work<'static, Value> {
+    pub(super) fn of(fake: &Rc<FakeApp>) -> Self {
+        Self {
+            fake: fake.clone(),
+            script: Rc::default(),
+        }
+    }
+
+    /// Whether a `WorktreeManager` can be made.
+    pub(super) fn made(&self) -> Result<(), WorktreeError> {
+        let failure: Value = self.fake.quiet("manager", "").unwrap_or_default();
+        let message = failure["$throws"].as_str();
+        message.map_or(Ok(()), |message| Err(failed(message.into())))
+    }
+
+    /// Asks for the project's git lock.
+    pub(super) fn lock_as(
+        &self,
+        project_path: &str,
+        label: String,
+        priority: GitQueuePriority,
+    ) -> Work<'static, Held> {
+        let in_background = priority == GitQueuePriority::Background;
+        let locked = self.work("lock", json!([project_path, label, in_background]));
+        let worktrees = self.clone();
+        Box::pin(async move { locked.await.map(|_| worktrees.held("unlock")) })
+    }
+
+    pub(super) fn work(&self, name: &str, values: Value) -> Work<'static, Value> {
         let answer = self.fake.later(name, values);
         Box::pin(async move { answer.await.map_err(failed) })
     }
 
-    fn done(&self, name: &str, values: Value) -> Work<'static, ()> {
+    pub(super) fn done(&self, name: &str, values: Value) -> Work<'static, ()> {
         let answer = self.work(name, values);
         Box::pin(async move { answer.await.map(drop) })
     }
 
-    fn certain(&self, name: &str, values: Value) -> LocalBoxFuture<'static, Value> {
+    pub(super) fn certain(&self, name: &str, values: Value) -> LocalBoxFuture<'static, Value> {
         let answer = self.work(name, values);
         Box::pin(async move { answer.await.unwrap() })
     }
@@ -228,16 +266,12 @@ impl TaskWorktrees for FakeWorktrees {
     }
 
     fn manager<'a>(&'a self, project_path: &'a str) -> Work<'a, Rc<dyn ProjectWorktrees>> {
-        let failure: Value = self.fake.quiet("manager", "").unwrap_or_default();
-        let manager = failure["$throws"].as_str().map_or_else(
-            || {
-                Ok(Rc::new(FakeManager {
-                    worktrees: self.clone(),
-                    path: project_path.to_owned(),
-                }) as Rc<dyn ProjectWorktrees>)
-            },
-            |message| Err(failed(message.into())),
-        );
+        let manager = self.made().map(|()| {
+            Rc::new(FakeManager {
+                worktrees: self.clone(),
+                path: project_path.to_owned(),
+            }) as Rc<dyn ProjectWorktrees>
+        });
         Box::pin(std::future::ready(manager))
     }
 
@@ -250,10 +284,7 @@ impl TaskWorktrees for FakeWorktrees {
                 running_elapsed_ms: line["runningElapsedMs"].as_i64().unwrap(),
             });
         }
-        let in_background = request.priority == GitQueuePriority::Background;
-        let locked = self.work("lock", json!([project_path, request.label, in_background]));
-        let worktrees = self.clone();
-        Box::pin(async move { locked.await.map(|_| worktrees.held("unlock")) })
+        self.lock_as(project_path, request.label, request.priority)
     }
 
     fn is_git_repo<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, bool> {
@@ -563,7 +594,7 @@ impl LaunchReports for FakeApp {
     }
 }
 
-fn with_changes<T: serde::Serialize + serde::de::DeserializeOwned>(
+pub(super) fn with_changes<T: serde::Serialize + serde::de::DeserializeOwned>(
     before: &T,
     changes: Map<String, Value>,
 ) -> T {
@@ -628,15 +659,8 @@ struct App {
 }
 
 fn app(bench: &Rc<Bench>, given: GitWorld, platform: Platform) -> App {
-    let fake = FakeApp::new(bench, given.world);
-    let disk = Arc::new(FakeDisk::default());
-    for (path, text) in &given.files {
-        disk.put(path, text.as_str().unwrap());
-    }
-    let worktrees = FakeWorktrees {
-        fake: fake.clone(),
-        script: Rc::default(),
-    };
+    let (fake, disk) = given.into_app(bench);
+    let worktrees = FakeWorktrees::of(&fake);
     let expired = Rc::new(PendingConversationExpired::default());
     let log = bench.clone();
     let progress = SpawnProgress::new(

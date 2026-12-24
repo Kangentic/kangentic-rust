@@ -4,9 +4,13 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_launch::accounts::AnyError;
+use kangentic_app_config::outside::Later;
 use kangentic_shared_types::{
     AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Session, SessionEvent,
     SessionUsage, SpawnWarningKind, StoredCliTarget,
@@ -16,6 +20,7 @@ use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::transition_engine::LaunchAgent;
 
 pub use kangentic_automations::app::{AppState, Failure, FixedTags, Reports};
+pub use kangentic_transitions::cleanup_outside::TaskLock;
 pub use kangentic_transitions::main_thread::Listening;
 pub use kangentic_workflow_core::agent_app::McpConnection;
 
@@ -178,6 +183,24 @@ pub trait SessionEvents {
     fn on_usage(&self, listener: UsageListener) -> Listening;
 }
 
+/// `withTaskLock`: one piece of work at a time for each task, in the order they asked.
+pub trait TaskLocks {
+    /// Takes the task's place in line at once. The work that has the lock ends when the answer is dropped.
+    fn lock(&self, task_id: &str) -> LocalBoxFuture<'static, TaskLock>;
+}
+
+/// A background session to stop.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackgroundStop {
+    pub agent_session_id: String,
+    pub cli_path: String,
+    /// The environment of the login it runs on. `None` is the app's own.
+    pub env: Option<Environment>,
+}
+
+/// An adapter's `stopBackgroundSession`. True when its CLI stopped one.
+pub type BackgroundStopper = Arc<dyn Fn(BackgroundStop) -> Later<Result<bool, AnyError>> + Send + Sync>;
+
 /// An agent's adapter, as far as this crate asks it.
 pub trait ServiceAgent: LaunchAgent {
     /// `backgroundSessionOf`: the background session a conversation went on in. `None` for an agent without it.
@@ -189,6 +212,27 @@ pub trait ServiceAgent: LaunchAgent {
     ) -> Option<Asked<'a, Option<String>>> {
         None
     }
+
+    /// `stopBackgroundSession`. There for an agent whose `stops_background_sessions` says so.
+    fn background_stopper(&self) -> Option<BackgroundStopper> {
+        None
+    }
+
+    /// `onWorktreeRemoved`: drops what the agent's CLI remembers of the folder, in its home at `place`. `None`
+    /// for an agent that remembers nothing.
+    fn on_worktree_removed<'a>(
+        &'a self,
+        _worktree_path: &'a str,
+        _place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ()>> {
+        None
+    }
+
+    /// `sweepRemovedFolderTrust`: drops what the agent's CLI remembers of folders that are gone, and says how many
+    /// those were. `None` for an agent that remembers nothing.
+    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
+        None
+    }
 }
 
 /// `agentRegistry`
@@ -197,6 +241,14 @@ pub trait Agents {
 
     /// `list`: the names, in the order of the registry.
     fn names(&self) -> Vec<String>;
+
+    /// `getBySessionType`: the first agent whose sessions are recorded as this type.
+    fn get_by_session_type(&self, session_type: &str) -> Option<Rc<dyn ServiceAgent>> {
+        let agents = self.names().into_iter().filter_map(|name| self.get(&name));
+        agents
+            .into_iter()
+            .find(|agent| agent.session_type() == session_type)
+    }
 }
 
 /// `mcpServerHandle`: the app's own tools, as an agent reaches them.

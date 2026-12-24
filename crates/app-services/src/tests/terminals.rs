@@ -13,10 +13,10 @@ use kangentic_db_repositories::{CommandTerminalHistoryRow, TerminalGrid};
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_shared_types::{
-    CommandTerminalHistorySearchResult, ResolvedExecutionTarget, Session, SessionEvent, SessionUsage,
-    StoredCliTarget,
+    CommandTerminalHistorySearchResult, ResolvedExecutionTarget, Session, SessionEvent, SessionStartReport,
+    SessionUsage, StoredCliTarget,
 };
-use kangentic_transitions::agent::{Agent, Asked, ResumePromptDelivery};
+use kangentic_transitions::agent::{Agent, Asked, BackgroundMove, ResumePromptDelivery, StatusFile};
 use kangentic_transitions::transition_engine::{FreshConversation, LaunchAgent, SpawnCommandOptions};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -121,6 +121,16 @@ struct AgentFacts {
     resumes: bool,
     stated_permission_mode_wins_on_resume: bool,
     resume_keeps_session_model: bool,
+    session_type: String,
+    /// It reads which conversations its sessions start.
+    starts: bool,
+    /// The conversations it confirms a move to.
+    moves: Option<Value>,
+    /// It remembers worktrees, and forgets one that is gone.
+    forgets: bool,
+    /// It looks for folders that are gone.
+    sweeps: bool,
+    wsl: bool,
 }
 
 struct FakeAgent {
@@ -147,7 +157,37 @@ fn asked<'a, Answer: DeserializeOwned>(
     })
 }
 
+impl StatusFile for FakeAgent {
+    fn parse_status(&self, _: &str) -> Option<SessionUsage> {
+        unreachable!()
+    }
+
+    fn reads_session_starts(&self) -> bool {
+        true
+    }
+
+    fn parse_session_start(&self, hook_context: &str) -> Option<SessionStartReport> {
+        serde_json::from_str(hook_context).ok()
+    }
+
+    fn confirms_background_move<'a>(&'a self, moved: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+        let moves = self.facts.moves.as_ref()?;
+        Some(Box::pin(async move {
+            let to = moved.to_agent_session_id;
+            let target = json!(moved.cli_target)["kind"].clone();
+            let event = json!(["confirm-move", moved.cwd, moved.from_agent_session_id, to, target]);
+            self.fake.bench.log(event);
+            let failed = || Caught::named("Error", "The transcript cannot be read");
+            Ok(moves.as_array().ok_or_else(failed)?.contains(&json!(to)))
+        }))
+    }
+}
+
 impl Agent for FakeAgent {
+    fn status_file(&self) -> Option<&dyn StatusFile> {
+        self.facts.starts.then_some(self as _)
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         ResumePromptDelivery::CommandLine
     }
@@ -197,7 +237,11 @@ impl LaunchAgent for FakeAgent {
     }
 
     fn session_type(&self) -> &str {
-        unreachable!()
+        &self.facts.session_type
+    }
+
+    fn supports_wsl_cli(&self) -> bool {
+        self.facts.wsl
     }
 
     fn parser(&self) -> Rc<dyn AgentParser> {
@@ -248,6 +292,21 @@ impl ServiceAgent for FakeAgent {
         self.facts
             .background
             .then(|| asked(self.fake.later("background-of", question)))
+    }
+
+    fn on_worktree_removed<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ()>> {
+        let name = place.map_or("forget-worktree", |_| "forget-in-place");
+        let question = json!([self.name, worktree_path, place_name(place)]);
+        self.facts.forgets.then(|| asked(self.fake.later(name, question)))
+    }
+
+    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
+        let sweep = || asked(self.fake.later("sweep-trust", json!([self.name])));
+        self.facts.sweeps.then(sweep)
     }
 }
 
@@ -369,7 +428,7 @@ impl TerminalBrowsers for FakeApp {
     }
 }
 
-struct FakeHold(Rc<Bench>);
+pub(super) struct FakeHold(pub(super) Rc<Bench>);
 
 impl ReapReportHold for FakeHold {
     fn settle(&self, outcome: LaterReapOutcome) {

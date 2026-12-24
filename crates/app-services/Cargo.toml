@@ -50,6 +50,8 @@ sources = [
   "src/main/ipc/helpers/session-folders.ts",
   "src/main/ipc/helpers/spare-worktrees.ts",
   "src/main/ipc/helpers/spawn-failure.ts",
+  "src/main/ipc/helpers/task-cleanup.ts",
+  "src/main/ipc/helpers/task-delete.ts",
   "src/main/ipc/helpers/task-git.ts",
   "src/main/ipc/helpers/task-profile.ts",
   "src/main/ipc/helpers/task-report-assemble.ts",
@@ -63,12 +65,14 @@ sources = [
 open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-  { name = "stopBackgroundSessionOnAccount", from = "src/main/accounts/account-background-stop.ts" },
   { name = "translateText", from = "src/main/i18n/main-i18n.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
   { name = "TaskReapReportHold", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "holdOutcomeAfterReap", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "LaterReapOutcome", from = "src/main/pty/task-reap-failure-report.ts" },
+  { name = "TaskReapCaller", from = "src/main/pty/task-reap-failure-report.ts" },
+  { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
+  { name = "waitForChurnRead", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
@@ -105,10 +109,12 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-devtools = { path = "../devtools" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }

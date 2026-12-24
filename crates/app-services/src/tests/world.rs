@@ -28,6 +28,7 @@ use crate::app::{
     AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, SessionPathContext, Sessions,
 };
 use crate::project_repos::ProjectRepos;
+use crate::task_cleanup::outside::ReapRequest;
 
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
@@ -63,6 +64,8 @@ pub(super) struct FakeApp {
     window_gone: bool,
     databases: IndexMap<String, Rc<Connection>>,
     answers: RefCell<Map<String, Value>>,
+    /// What the last look for leftovers was asked with.
+    pub(super) reaped: RefCell<Option<ReapRequest>>,
 }
 
 pub(super) fn project(id: &str, path: &str) -> Project {
@@ -115,6 +118,7 @@ impl FakeApp {
             window_gone: world.window_gone,
             databases,
             answers: RefCell::new(world.answers),
+            reaped: RefCell::default(),
         })
     }
 
@@ -454,11 +458,11 @@ impl AttachmentFiles for FakeApp {
     }
 
     fn remove_file(&self, _: &str) -> io::Result<()> {
-        unreachable!()
+        Err(io::ErrorKind::NotFound.into())
     }
 
     fn remove_folder(&self, _: &str) -> io::Result<()> {
-        unreachable!()
+        Err(io::ErrorKind::NotFound.into())
     }
 
     fn windows_paths(&self) -> bool {

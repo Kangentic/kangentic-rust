@@ -49,11 +49,14 @@ pub mod session_file_delivery;
 pub mod session_folders;
 pub mod spare_worktrees;
 pub mod spawn_failure;
+pub mod task_cleanup;
+pub mod task_delete;
 pub mod task_git;
 pub mod task_profile;
 pub mod task_report;
 pub mod task_report_assemble;
 pub mod task_running_work;
+mod task_update;
 pub mod task_windows;
 pub mod task_write_announce;
 pub mod tool_breakdown_repair;
@@ -61,6 +64,22 @@ pub mod worktree_setup_error;
 
 #[cfg(test)]
 mod tests;
+
+use std::task::{Context, Waker};
+
+use futures_util::FutureExt;
+use kangentic_workflow_core::agent_app::Background;
+
+/// Runs work that nobody waits for. As with a call of an `async` function, what comes before the first wait
+/// happens now.
+pub(crate) fn detach(background: &dyn Background, work: impl Future<Output = ()> + 'static) {
+    let mut work = work.boxed_local();
+    let mut now = Context::from_waker(Waker::noop());
+    // Whoever runs it polls it again, which is when its first wait learns whom to wake.
+    if work.poll_unpin(&mut now).is_pending() {
+        background.spawn(work);
+    }
+}
 
 /// Runs work that blocks, such as a look at the disk, on the threads tokio has for it. It starts at once.
 pub(crate) fn blocking<T: Send + 'static>(
