@@ -367,3 +367,42 @@ async fn requests_start_in_the_order_they_were_sent() {
     }
     numbers.read(|state| assert!(state.iter().copied().eq(0..50), "{state:?}"));
 }
+
+/// The app passes a screen's messages on as text, without knowing their types.
+#[tokio::test]
+async fn a_message_can_be_passed_on_by_its_name() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let numbers = Arc::new(SharedState::<Added>::new(vec![1]));
+    let _core = Core::start(&guard, Role::Core, adding(&numbers));
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+
+    let mut follower = window.follow_by_name("added").await.unwrap();
+    let mut heard = Vec::new();
+    heard.push(serde_json::to_string(&soon(follower.next()).await.unwrap()).unwrap());
+    let two = serde_json::value::to_raw_value(&Add(2)).unwrap();
+    let total = soon(window.request_by_name("add", two)).await.unwrap();
+    heard.push(serde_json::to_string(&soon(follower.next()).await.unwrap()).unwrap());
+    assert_eq!(total.get(), "3");
+    assert_eq!(
+        heard,
+        [
+            r#"{"whole":{"revision":0,"state":[1]}}"#,
+            r#"{"change":{"revision":1,"change":2}}"#
+        ]
+    );
+
+    let nothing = serde_json::value::to_raw_value(&()).unwrap();
+    let unheard = soon(window.request_by_name("unheard", nothing))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&unheard, LinkError::UnknownName { name } if name == "unheard"),
+        "{unheard:?}"
+    );
+    let mut unknown = window.follow_by_name("unheard").await.unwrap();
+    assert!(matches!(
+        soon(unknown.next()).await,
+        Err(LinkError::UnknownName { .. })
+    ));
+}

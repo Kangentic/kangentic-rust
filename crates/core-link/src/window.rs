@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use kangentic_run_guard::RunGuard;
-use serde_json::value::to_raw_value;
+use serde::Serialize;
+use serde_json::value::{RawValue, to_raw_value};
 use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -190,13 +191,27 @@ impl Window {
     /// [`LinkError::Failed`] with the other end's words. [`LinkError::ConnectionLost`] when no answer
     /// can come any more: the request may have been carried out, and is not sent again.
     pub async fn request<R: Request>(&self, request: &R) -> Result<R::Answer, LinkError> {
+        let answer = self.request_by_name(R::NAME, to_raw_value(request)?).await?;
+        Ok(serde_json::from_str(answer.get())?)
+    }
+
+    /// [`Window::request`] for whoever passes a message on without knowing its type.
+    ///
+    /// # Errors
+    /// As [`Window::request`].
+    pub async fn request_by_name(
+        &self,
+        name: &str,
+        params: Box<RawValue>,
+    ) -> Result<Box<RawValue>, LinkError> {
         let id = self.waiting.new_id();
+        let name = name.to_owned();
         let message = encode_json(
             Kind::Message,
             &ToCore::Request {
                 id,
-                name: R::NAME.to_owned(),
-                params: to_raw_value(request)?,
+                name: name.clone(),
+                params,
             },
         )?;
         let (asker, answer) = oneshot::channel();
@@ -214,11 +229,9 @@ impl Window {
             .await
             .map_err(|_| LinkError::ConnectionLost)?;
         match answer.await.map_err(|_| LinkError::ConnectionLost)? {
-            ToWindow::Answer { value, .. } => Ok(serde_json::from_str(value.get())?),
+            ToWindow::Answer { value, .. } => Ok(value),
             ToWindow::Failed { failure, .. } => Err(failure.into()),
-            _ => Err(LinkError::UnknownName {
-                name: R::NAME.to_owned(),
-            }),
+            _ => Err(LinkError::UnknownName { name }),
         }
     }
 
@@ -227,17 +240,28 @@ impl Window {
     /// # Errors
     /// [`LinkError::ConnectionLost`]. A name nothing answers to comes from [`Follower::next`].
     pub async fn follow<T: Topic>(&self) -> Result<Follower<T>, LinkError> {
+        Ok(Follower {
+            by_name: self.follow_by_name(T::NAME).await?,
+            topic: PhantomData,
+        })
+    }
+
+    /// [`Window::follow`] for whoever passes a state on without knowing its type.
+    ///
+    /// # Errors
+    /// As [`Window::follow`].
+    pub async fn follow_by_name(&self, name: &str) -> Result<FollowerByName, LinkError> {
         let (id, updates) = self.waiting.follow()?;
-        let follower = Follower {
+        let follower = FollowerByName {
             id,
+            name: name.to_owned(),
             updates,
             over: false,
             waiting: Arc::clone(&self.waiting),
             queue: self.queue.clone(),
-            topic: PhantomData,
         };
         self.queue
-            .send(follow_message::<T>(id)?)
+            .send(follow_message(id, name)?)
             .await
             .map_err(|_| LinkError::ConnectionLost)?;
         Ok(follower)
@@ -288,8 +312,8 @@ impl Window {
     }
 }
 
-fn follow_message<T: Topic>(id: u64) -> Result<Vec<u8>, LinkError> {
-    let name = T::NAME.to_owned();
+fn follow_message(id: u64, name: &str) -> Result<Vec<u8>, LinkError> {
+    let name = name.to_owned();
     encode_json(Kind::Message, &ToCore::Follow { id, name })
 }
 
@@ -382,12 +406,7 @@ async fn open(
 
 /// A state as it reaches this window. Dropping it stops the updates.
 pub struct Follower<T: Topic> {
-    id: u64,
-    updates: mpsc::Receiver<ToWindow>,
-    /// It was told that no more will come.
-    over: bool,
-    waiting: Arc<Waiting>,
-    queue: mpsc::Sender<Vec<u8>>,
+    by_name: FollowerByName,
     topic: PhantomData<fn() -> T>,
 }
 
@@ -399,6 +418,44 @@ impl<T: Topic> Follower<T> {
     /// again after a reconnect: the first update is the whole state. [`LinkError::UnknownName`], or
     /// [`LinkError::Failed`] for a state that cannot be sent, is the last thing a follower gets.
     pub async fn next(&mut self) -> Result<Update<T>, LinkError> {
+        Ok(match self.by_name.next().await? {
+            UpdateByName::Whole { revision, state } => Update::Whole {
+                revision,
+                state: serde_json::from_str(state.get())?,
+            },
+            UpdateByName::Change { revision, change } => Update::Change {
+                revision,
+                change: serde_json::from_str(change.get())?,
+            },
+        })
+    }
+}
+
+/// [`Update`] before it has a type.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdateByName {
+    Whole { revision: u64, state: Box<RawValue> },
+    Change { revision: u64, change: Box<RawValue> },
+}
+
+/// [`Follower`] of a state without a type.
+pub struct FollowerByName {
+    id: u64,
+    name: String,
+    updates: mpsc::Receiver<ToWindow>,
+    /// It was told that no more will come.
+    over: bool,
+    waiting: Arc<Waiting>,
+    queue: mpsc::Sender<Vec<u8>>,
+}
+
+impl FollowerByName {
+    /// The next update, as [`Follower::next`].
+    ///
+    /// # Errors
+    /// As [`Follower::next`].
+    pub async fn next(&mut self) -> Result<UpdateByName, LinkError> {
         let update = loop {
             if let Some(update) = self.updates.recv().await {
                 break update;
@@ -410,17 +467,11 @@ impl<T: Topic> Follower<T> {
         };
         self.over = !matches!(update, ToWindow::Whole { .. } | ToWindow::Change { .. });
         match update {
-            ToWindow::Whole { revision, state, .. } => Ok(Update::Whole {
-                revision,
-                state: serde_json::from_str(state.get())?,
-            }),
-            ToWindow::Change { revision, change, .. } => Ok(Update::Change {
-                revision,
-                change: serde_json::from_str(change.get())?,
-            }),
+            ToWindow::Whole { revision, state, .. } => Ok(UpdateByName::Whole { revision, state }),
+            ToWindow::Change { revision, change, .. } => Ok(UpdateByName::Change { revision, change }),
             ToWindow::Failed { failure, .. } => Err(failure.into()),
             ToWindow::Answer { .. } | ToWindow::UnknownName { .. } => Err(LinkError::UnknownName {
-                name: T::NAME.to_owned(),
+                name: self.name.clone(),
             }),
         }
     }
@@ -433,7 +484,7 @@ impl<T: Topic> Follower<T> {
         let room = room.map_err(|_| LinkError::ConnectionLost)?;
         let unfollow = encode_json(Kind::Message, &ToCore::Unfollow { id: self.id })?;
         (self.id, self.updates) = self.waiting.follow()?;
-        let messages = [unfollow, follow_message::<T>(self.id)?];
+        let messages = [unfollow, follow_message(self.id, &self.name)?];
         for (place, message) in room.zip(messages) {
             place.send(message);
         }
@@ -441,7 +492,7 @@ impl<T: Topic> Follower<T> {
     }
 }
 
-impl<T: Topic> Drop for Follower<T> {
+impl Drop for FollowerByName {
     fn drop(&mut self) {
         let followed = lock(&self.waiting.followers)
             .as_mut()

@@ -44,5 +44,5 @@ pub use self::{
     server::{Claim, OpenTerminal, Services, Terminals, WindowId, claim},
     start::{Detached, find_or_start, start_detached},
     state::SharedState,
-    window::{Follower, TerminalEvent, TerminalInput, TerminalView, Window},
+    window::{Follower, FollowerByName, TerminalEvent, TerminalInput, TerminalView, UpdateByName, Window},
 };
