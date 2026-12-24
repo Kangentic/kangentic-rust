@@ -123,6 +123,9 @@ const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|nbsp|amp);/g, (e
 /** On a layer that is still fading in, which ends by the clock and not by a step. The recorded markup has them. */
 const FADES = new Set(['overlay-backdrop-in', 'overlay-content-in', 'overlay-popover-in']);
 
+/** Where a drawing has its lines, circles and dots. */
+const DRAWN_AT = new Set(['d', 'cx', 'cy', 'x', 'y', 'width', 'height', 'patternTransform']);
+
 const cleaned = (key: string, value: string) => {
   // Counted from the first drag area of the page.
   if (/^Dnd\w+-\d+$/.test(value)) return value.replace(/\d+$/, 'N');
@@ -130,11 +133,12 @@ const cleaned = (key: string, value: string) => {
   if (key === 'src' && value.startsWith('blob:')) return 'blob:';
   // Vite and Dioxus each have an address of their own for a picture of the app.
   if (key === 'src' && /\/assets\/[^?]*\.\w+$/.test(value)) return value.replace(/^.*\//, '').replace(/-dxh\w+(?=\.\w+$)/, '');
+  // Measured in the page, so the last digits differ from one run to the next.
+  const rounded = value.replace(/\d+\.\d{3,}/g, (measured) => Number(measured).toFixed(2));
+  if (DRAWN_AT.has(key)) return rounded;
   if (key !== 'style') return value;
   // A sortable row keeps its transition for a while after a drag. With nothing to move it shows nothing.
-  return (/(^|; )transform:/.test(value) ? value : value.replace(/(; )?transition: transform[^;]*/, '')).replace(/;+$/, '')
-    // Measured in the page, so the last digits differ from one run to the next.
-    .replace(/\d+\.\d{3,}/g, (measured) => Number(measured).toFixed(2));
+  return (/(^|; )transform:/.test(rounded) ? rounded : rounded.replace(/(; )?transition: transform[^;]*/, '')).replace(/;+$/, '');
 };
 
 /** Each tag with its attributes in one order, and each text. */
