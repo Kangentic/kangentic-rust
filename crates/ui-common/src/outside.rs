@@ -15,11 +15,11 @@ use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_types::{
-    AppConfigBacklogPriority, DEFAULT_PRIORITY_CONFIG, DefaultPriority, PRMergeReadiness, PRState,
-    RendererErrorContext,
+    AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, DEFAULT_PRIORITY_CONFIG,
+    DefaultPriority, PRMergeReadiness, PRState, ProjectSearchEntry, RendererErrorContext,
 };
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
-use kangentic_ui_helpers_board::open::TimedToastInput;
+use kangentic_ui_helpers_board::open::{FailureFields, TimedToastInput};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
 use kangentic_ui_kit::IconData;
@@ -69,6 +69,18 @@ pub trait Outside {
     fn as_sentence(&self, reason: &str) -> String {
         reason.to_owned()
     }
+
+    /// The body of a toast about a failed request, and whether main has reported it:
+    /// `ipcFailureToastFields(error, reasonFallback)`.
+    fn failure_toast_fields(&self, error: &CaughtError, _reason_fallback: &str) -> FailureFields {
+        FailureFields {
+            message: self.as_sentence(&self.describe_ipc_error(error)),
+            reported: false,
+        }
+    }
+
+    /// Reports a failure the user may not see, under two fixed words: `reportRendererFailure`.
+    fn report_renderer_failure(&self, _area: &'static str, _operation: &'static str, _error: &CaughtError) {}
 
     /// Reports an error a boundary caught: `reportCaughtRenderError`, which reads `boundaryReportTags`.
     fn report_boundary_error(&self, _error: &CapturedError, _tags: &RendererErrorContext) {}
@@ -210,6 +222,65 @@ pub trait Outside {
         ""
     }
 
+    /// The agents on this computer: `useConfigStore().agentList`.
+    fn agent_list(&self) -> Vec<AgentDetectionInfo> {
+        Vec::new()
+    }
+
+    /// Which agent does the small jobs: `globalConfig.automation`.
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        None
+    }
+
+    /// The project that is open: `useProjectStore().currentProject?.id`.
+    fn current_project_id(&self) -> Option<String> {
+        None
+    }
+
+    /// The `{{` the caret stands in, between the start and the end of the selection:
+    /// `detectTemplateVariableTrigger`.
+    fn template_variable_trigger(
+        &self,
+        _value: &str,
+        _start: usize,
+        _end: usize,
+    ) -> Option<TemplateVariableTrigger> {
+        None
+    }
+
+    /// The text with this in place of a part of it: `spliceAtRange`.
+    fn splice_at_range(&self, value: &str, _start: usize, end: usize, _inserted: &str) -> SplicedText {
+        SplicedText {
+            text: value.to_owned(),
+            cursor: end,
+        }
+    }
+
+    /// The text cut into variables and what is between them: `splitTemplateSegments`.
+    fn split_template_segments(&self, value: &str) -> Vec<TemplateSegment> {
+        let whole = TemplateSegment {
+            text: value.to_owned(),
+            variable: None,
+        };
+        Vec::from_iter((!value.is_empty()).then_some(whole))
+    }
+
+    /// The menu of files behind an `@` in a description. A hook: `useDescriptionMentions`.
+    fn use_description_mentions(&self, _options: DescriptionMentionsOptions) -> DescriptionMentions {
+        DescriptionMentions {
+            menu_open: false,
+            items: Vec::new(),
+            is_loading: false,
+            helper_text: String::new(),
+            active_index: 0,
+            follow_field: use_callback(|()| {}),
+            handle_key: use_callback(|_| {}),
+            set_active_index: use_callback(|_| {}),
+            select_item: use_callback(|_| {}),
+            reset: use_callback(|()| {}),
+        }
+    }
+
     /// The icon whose tooltip explains a setting: `InfoTip`.
     fn info_tip(&self, _label: &str, _text: &str) -> Element {
         VNode::empty()
@@ -287,6 +358,57 @@ pub struct LinkOpener {
     pub rows: Vec<TooltipRow>,
     /// Opens a link where a click with these keys goes.
     pub open: Callback<(String, ClickModifiers)>,
+}
+
+/// Where a variable is being typed, in UTF-16 units as a text field counts: `TemplateVariableTrigger`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateVariableTrigger {
+    pub query: String,
+    pub range_start: usize,
+    pub range_end: usize,
+}
+
+/// A text after an insert, and where the caret goes, in UTF-16 units.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplicedText {
+    pub text: String,
+    pub cursor: usize,
+}
+
+/// A piece of a template: `TemplateSegment`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateSegment {
+    pub text: String,
+    /// The name, when the piece is a variable.
+    pub variable: Option<String>,
+}
+
+/// What `useDescriptionMentions` needs.
+#[derive(Clone, PartialEq)]
+pub struct DescriptionMentionsOptions {
+    pub value: String,
+    pub onchange: Callback<String>,
+    /// The folder it looks in. Without one there is no menu.
+    pub search_folder: Option<String>,
+    pub disabled: bool,
+    pub textarea: ElementRef,
+}
+
+/// What `useDescriptionMentions` gives.
+#[derive(Clone, PartialEq)]
+pub struct DescriptionMentions {
+    pub menu_open: bool,
+    pub items: Vec<ProjectSearchEntry>,
+    pub is_loading: bool,
+    pub helper_text: String,
+    pub active_index: usize,
+    /// Reads the text and the caret of the field again, after either changed.
+    pub follow_field: Callback<()>,
+    /// Takes a key of the field. It prevents the key's own action when the menu had a use for it.
+    pub handle_key: Callback<KeyboardEvent>,
+    pub set_active_index: Callback<usize>,
+    pub select_item: Callback<ProjectSearchEntry>,
+    pub reset: Callback<()>,
 }
 
 /// What a list under a text field needs: `SuggestionMenuOptions`.

@@ -26,6 +26,9 @@ import { StackChevron } from '../../../src/renderer/components/StackChevron';
 import { Tabs } from '../../../src/renderer/components/Tabs';
 import { ToggleCard, ToggleIndicator } from '../../../src/renderer/components/ToggleCard';
 import { AgentLogo, ArtifactPlatformLogo } from '../../../src/renderer/components/VendorMark';
+import { markdownInputs, markdownMarkup, markdownNodes, markupInputs, urlInputs, urlTransform } from './record/markdown';
+import { qrInputs, qrPixels } from './record/qr';
+import { virtualInputs, virtualRows } from './record/virtual-rows';
 
 const ENTITIES: Record<string, string> = { '&quot;': '"', '&#x27;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
 const plain = (text: string) => text.replace(/&(quot|#x27|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
@@ -129,4 +132,9 @@ export default {
     call: (typed: string) => matchingConfigHosts(hosts, typed).map((host) => [host.alias, describeConfigHost(host)]),
     inputs: ['', '  ', 'build', ' Build ', 'RIG', 'gpu-rig', 'GPU-RIG', 'node', 'a', 'dev@build.example.test'].map((typed): [string] => [typed]),
   },
+  'markdown-nodes': { call: markdownNodes, inputs: markdownInputs },
+  'markdown-markup': { call: (content: string, isDocument: boolean) => pieces(markdownMarkup(content, isDocument)), inputs: markupInputs },
+  'url-transform': { call: urlTransform, inputs: urlInputs },
+  'qr-pixels': { call: qrPixels, inputs: qrInputs },
+  'virtual-rows': { call: virtualRows, inputs: virtualInputs },
 };

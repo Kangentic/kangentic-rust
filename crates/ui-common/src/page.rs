@@ -14,8 +14,8 @@ use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement, ResizeObserver,
-    Window,
+    AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement, HtmlTextAreaElement,
+    ResizeObserver, Window,
 };
 
 #[must_use]
@@ -228,6 +228,15 @@ impl Drop for Frame {
     }
 }
 
+/// Calls back before the next frame. [`Frame`] is the one that can be called off.
+pub fn next_frame(call: impl FnOnce() + 'static) {
+    if let Some(window) = window() {
+        let call = Closure::once_into_js(call);
+        // Fails only for a page that is not shown any more.
+        let _ = window.request_animation_frame(call.unchecked_ref());
+    }
+}
+
 /// Calls back when an element it watches changes size, and once right after it starts to watch one.
 #[must_use = "it stops watching when it is dropped"]
 pub struct SizeWatch {
@@ -332,6 +341,45 @@ fn use_document_listener(
         *listener.borrow_mut() = document
             .map(|document| Listener::new(&document, name, is_capture, move |event| call.call(event)));
     }));
+}
+
+/// React's `onSelect` of a text field: calls `changed` when the field has the keyboard and its caret or its
+/// selection is somewhere else than last time. The browser's own `select` tells only of a new selection.
+pub fn use_selection_change(field: &ElementRef, mut changed: impl FnMut() + 'static) {
+    let mut is_pressed = use_hook(|| CopyValue::new(false));
+    let mut last = use_hook(|| CopyValue::new(None::<(Option<u32>, Option<u32>)>));
+    let mut check = {
+        let field = field.clone();
+        move || {
+            let field = field.get().filter(|field| focused().as_ref() == Some(field));
+            let Some(field) = field.filter(|_| !is_pressed()) else {
+                return;
+            };
+            let Some(field) = field.dyn_ref::<HtmlTextAreaElement>() else {
+                return;
+            };
+            let selection = (
+                field.selection_start().ok().flatten(),
+                field.selection_end().ok().flatten(),
+            );
+            if last() != Some(selection) {
+                last.set(Some(selection));
+                changed();
+            }
+        }
+    };
+    let check = use_callback(move |()| check());
+    use_document_capture(true, "focusin", move |_| last.set(None));
+    use_document_capture(true, "mousedown", move |_| is_pressed.set(true));
+    for name in ["contextmenu", "mouseup", "dragend"] {
+        use_document_capture(true, name, move |_| {
+            is_pressed.set(false);
+            check.call(());
+        });
+    }
+    for name in ["selectionchange", "keydown", "keyup"] {
+        use_document_capture(true, name, move |_| check.call(()));
+    }
 }
 
 /// Calls `close` for a press outside all of these elements. A menu that was moved to the end of the page
@@ -463,6 +511,15 @@ where
     if let Some(event) = event.web() {
         event.stop_propagation();
     }
+}
+
+/// React's `event.defaultPrevented`: whether a handler here or one of the page's own said no.
+#[must_use]
+pub fn is_prevented<Data: ?Sized + 'static>(event: &Event<Data>) -> bool
+where
+    Event<Data>: WebEvent,
+{
+    !event.default_action_enabled() || event.web().is_some_and(|event| event.default_prevented())
 }
 
 /// Whether the event came from the element that listens, or from something in it.

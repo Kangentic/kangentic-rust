@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_types::{RendererErrorContext, ipc};
+use kangentic_shared_types::{AgentSummarizeInput, AgentSummarizeResult, RendererErrorContext, ipc};
 use kangentic_ui_kit::link::Core;
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +50,17 @@ pub struct Restart {}
 impl Request for Restart {
     const NAME: &'static str = ipc::APP_RESTART;
     type Answer = ();
+}
+
+/// `agent.summarize`: a short title for a longer text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Summarize {
+    pub input: AgentSummarizeInput,
+}
+
+impl Request for Summarize {
+    const NAME: &'static str = ipc::AGENT_SUMMARIZE;
+    type Answer = AgentSummarizeResult;
 }
 
 /// Asks and does not wait: `void window.electronAPI...`.
