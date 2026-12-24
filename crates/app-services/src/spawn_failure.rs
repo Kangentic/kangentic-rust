@@ -5,11 +5,13 @@ use std::error::Error;
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::abort_utils::AbortError;
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_automations::AutomationError;
 use kangentic_git_core::worktree_errors::worktree_failure_cause;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{LaunchStartPath, Task};
-use kangentic_transitions::transition_engine::StartError;
+use kangentic_transitions::transition_engine::{GroupError, StartError};
 
 use crate::directory_occupant::BranchCheckoutBlockedError;
 use crate::worktree_setup_error::{WORKTREE_SETUP_FAILED_PREFIX, WorktreeSetupError};
@@ -82,6 +84,16 @@ pub(crate) fn is_abort(error: &(dyn Error + 'static)) -> bool {
             .downcast_ref::<WorktreeError>()
             .is_some_and(WorktreeError::is_abort)
         || matches!(error.downcast_ref(), Some(StartError::CalledOff(_)))
+        || error
+            .downcast_ref::<Caught>()
+            .or(match error.downcast_ref() {
+                Some(GroupError::Failed(caught)) => Some(caught),
+                _ => None,
+            })
+            .is_some_and(|caught| caught.error().name.as_deref() == Some("AbortError"))
+        || error
+            .downcast_ref::<AutomationError>()
+            .is_some_and(|error| error.name() == Some("AbortError"))
 }
 
 /// `spawnFailureOf`: the step a start failed in, and the error to report for it.

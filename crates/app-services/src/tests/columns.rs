@@ -228,7 +228,7 @@ const fn group_name(group: RunGroup) -> &'static str {
 /// A report as the original writes it, where what is left out has a meaning.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Report {
+pub(super) struct Report {
     task_id: String,
     session_id: String,
     commands: Vec<String>,

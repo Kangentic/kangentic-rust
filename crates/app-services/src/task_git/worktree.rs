@@ -485,7 +485,8 @@ impl WorktreeStart {
             project_id: self.options.project_id.clone(),
         };
         let background = git.background.clone();
-        background.spawn(Box::pin(git.surface_base_drift(probe)));
+        // It asks for the lock now, ahead of whoever asks for it after this.
+        crate::detach(&*background, git.surface_base_drift(probe));
     }
 
     /// The files and the script of a worktree that was made just now.

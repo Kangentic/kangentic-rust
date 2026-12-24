@@ -495,10 +495,7 @@ fn app(bench: &Rc<Bench>, given: GitWorld, platform: Platform) -> App {
         locks: shared.clone(),
         churn: shared.clone(),
         timers: bench.timers.clone(),
-        background: Rc::new(DiskWork {
-            bench: bench.clone(),
-            runtime: Rc::new(runtime),
-        }),
+        background: Rc::new(DiskWork::new(bench, &Rc::new(runtime))),
         platform,
         reports: fake.clone(),
         app: fake.clone(),
@@ -525,9 +522,18 @@ fn app(bench: &Rc<Bench>, given: GitWorld, platform: Platform) -> App {
 
 /// The bench's work, which may ask the disk. That runs on a thread of its own, and here is only one: what is put
 /// behind a question ends after it.
-struct DiskWork {
+pub(super) struct DiskWork {
     bench: Rc<Bench>,
     runtime: Rc<Runtime>,
+}
+
+impl DiskWork {
+    pub(super) fn new(bench: &Rc<Bench>, runtime: &Rc<Runtime>) -> Self {
+        Self {
+            bench: bench.clone(),
+            runtime: runtime.clone(),
+        }
+    }
 }
 
 impl Background for DiskWork {

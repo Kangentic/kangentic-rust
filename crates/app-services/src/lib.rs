@@ -5,11 +5,13 @@
 //!
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 
+pub mod agent_spawn;
 pub mod app;
 pub mod attachment_open;
 pub mod auto_command_outcome;
 pub mod automation_agent_deps;
 pub mod automation_failures;
+pub mod automation_run_again;
 pub mod background_call_sink;
 pub mod clipboard_image;
 pub mod column_run_groups;

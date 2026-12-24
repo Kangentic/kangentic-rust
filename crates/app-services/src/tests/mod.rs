@@ -15,6 +15,8 @@ mod real_git;
 mod report;
 mod session_files;
 mod small;
+mod spawns;
+mod start_world;
 mod task_cleanup;
 mod task_git;
 mod terminals;

@@ -99,6 +99,23 @@ fn told(answer: Value) -> Result<Value, Failure> {
     }
 }
 
+/// Says of a run of 1000 `x` or more how long it is, as `spawns.ts` does.
+pub(super) fn short(value: Value) -> Value {
+    match value {
+        Value::String(text) if text.len() >= 1000 => {
+            let runs = regex::Regex::new("x{1000,}").unwrap();
+            let length = |run: &regex::Captures<'_>| format!("x*{}", run[0].len());
+            json!(runs.replace_all(&text, length))
+        }
+        Value::Array(items) => items.into_iter().map(short).collect(),
+        Value::Object(members) => {
+            let members = members.into_iter().map(|(key, member)| (key, short(member)));
+            Value::Object(members.collect())
+        }
+        other => other,
+    }
+}
+
 impl FakeApp {
     pub(super) fn new(bench: &Rc<Bench>, world: World) -> Rc<Self> {
         let mut databases = IndexMap::new();
@@ -135,7 +152,7 @@ impl FakeApp {
         };
         let first = values.first().cloned().unwrap_or_default();
         let event = std::iter::once(json!(name)).chain(values);
-        self.bench.log(event.collect());
+        self.bench.log(short(event.collect()));
         first
     }
 
@@ -168,7 +185,7 @@ impl FakeApp {
             self.bench
                 .timers
                 .after(Duration::from_millis(milliseconds), move || {
-                    over.send(()).unwrap()
+                    let _ = over.send(());
                 });
             wait
         });

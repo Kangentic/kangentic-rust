@@ -8,10 +8,12 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/ipc/helpers/agent-spawn.ts",
   "src/main/ipc/helpers/attachment-open.ts",
   "src/main/ipc/helpers/auto-command-outcome.ts",
   "src/main/ipc/helpers/automation-agent-deps.ts",
   "src/main/ipc/helpers/automation-failures.ts",
+  "src/main/ipc/helpers/automation-run-again.ts",
   "src/main/ipc/helpers/background-call-sink.ts",
   "src/main/ipc/helpers/clipboard-image.ts",
   "src/main/ipc/helpers/column-run-groups.ts",
@@ -26,6 +28,7 @@ sources = [
   "src/main/ipc/helpers/hide-project.ts",
   "src/main/ipc/helpers/idle-pause-lift.ts",
   "src/main/ipc/helpers/idle-restart-keeps-recap.ts",
+  "src/main/ipc/helpers/index.ts",
   "src/main/ipc/helpers/leftover-process-reports.ts",
   "src/main/ipc/helpers/live-session-fate.ts",
   "src/main/ipc/helpers/mcp-connection-watch.ts",
@@ -99,6 +102,9 @@ open = [
   { name = "endCommandTerminalForRestart", from = "src/main/ipc/handlers/transient-sessions.ts" },
   { name = "resumeSessionsAfterProgramUpdate", from = "src/main/ipc/handlers/projects.ts" },
   { name = "TaskConversationUsageRow", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
+  { name = "registerResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
+  { name = "releaseResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
+  { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "prRefreshScheduler", from = "src/main/pr/pr-refresh-scheduler.ts" },
 ]
 
@@ -114,6 +120,7 @@ kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-artifact-store = { path = "../artifact-store" }
@@ -135,6 +142,7 @@ kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 regex.workspace = true

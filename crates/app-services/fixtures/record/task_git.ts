@@ -64,14 +64,9 @@ function errorOf({ kind, message = '', id = 'blocking-task-id', title = null }: 
   }
 }
 
-function app(world: GitWorld, log: Log): Methods {
-  const fake = new Fake(world as World, log);
-  openDatabases(world as World);
-  __resetSpawnProgressForTest();
-  taskGit.__resetSpawnWarningCooldownsForTest();
-  expired.__resetPendingConversationExpiredForTest();
+/** The worktrees and the git of a world, in the place of the original's. */
+export function standInGit(fake: Fake, log: Log) {
   const work = (name: string, ...values: unknown[]) => fake.later(name, ...values).catch(failed);
-  const caller = new AbortController();
   let script: AbortController | undefined;
 
   const tellFetch = (name: string, first: string, onOutcome?: (outcome: FetchIfStaleOutcome) => void) => {
@@ -130,35 +125,6 @@ function app(world: GitWorld, log: Log): Methods {
 
     async checkoutBranch(branch: string) { await work('switch', this.path, branch); }
   }
-
-  const pool = {
-    claim: async (asked: { projectPath: string; task: Task; inputs: object; referencedFolders: () => Set<string>; signal?: AbortSignal } & Omit<Told, 'signal'> & { onFetchOutcome: (outcome: FetchIfStaleOutcome) => void }) => {
-      const claimed = work('claim', asked.projectPath, asked.task.id, asked.task.title, asked.inputs, asked.signal !== undefined);
-      asked.onProgress?.('fetching');
-      tellFetch('base-fetch', '', asked.onFetchOutcome);
-      const taken = await claimed as object | null;
-      return taken && { ...taken, release: () => { log(['release']); } };
-    },
-    discard: async (projectPath: string, worktreePath: string) => { await work('discard', projectPath, worktreePath); },
-    yieldBuilds: () => { log(['yield-builds']); },
-    noteCatchUp: async (projectPath: string, initScript: string, catchUpMs: number, buildInstallMs: number | null) => { await work('catch-up', projectPath, initScript, catchUpMs, buildInstallMs); },
-    request: (projectPath: string) => { log(['request-spare', projectPath]); },
-  };
-  const context = contextOf(fake, {}, {
-    projectRepo: {
-      list: () => world.projects ?? [],
-      getById: (id: string) => world.projects?.find((project) => project.id === id),
-    },
-    configManager: {
-      getEffectiveConfig: () => ({
-        ...DEFAULT_CONFIG,
-        git: { ...DEFAULT_CONFIG.git, ...(fake.quiet('git') as object | undefined) },
-        agent: { ...DEFAULT_CONFIG.agent, execution: fake.quiet('execution') ?? {} },
-      }),
-    },
-    boardConfigManager: { getDefaultBaseBranchForPath: () => fake.quiet('board-branch') ?? 'trunk', getBoardProfiles: (path?: string) => fake.ask('profiles', path ?? null) ?? [] },
-    spareWorktrees: fake.quiet('spares') ? pool : undefined,
-  });
   const restore = replace({
     WorktreeManager: Manager,
     remoteWorktreeBackendFor: () => (fake.quiet('on-host') ? {} : null),
@@ -198,6 +164,52 @@ function app(world: GitWorld, log: Log): Methods {
     preferredBranchStartPoint: async (path: string, name: string, known: { localSha: string | null }) => (await work('preferred', path, name, known.localSha)) ?? null,
     gitAt: (path: string) => ({ raw: (args: string[]) => work('git', args.join(' '), path) }),
     runGitWithTimeout: async (path: string, args: string[], options: { timeoutMs: number; signal?: AbortSignal }) => ({ stdout: await work('git-briefly', args.join(' '), path, options.timeoutMs, options.signal !== undefined) }),
+  }, () => ({
+    WorktreeManager, remoteWorktreeBackendFor, isWorktreeCreationInFlight, runWorktreeCreation, registerBackgroundSetup, avoidFolderOfAnotherTask, prepareStaleWorktreeForCreation, worktreeSkipBeforeBase,
+    readLocalBranchSha, isGitRepo, hasCommits, classifyBaseRef, fetchIfStale, refResolvesLocally, preferredBranchStartPoint, gitAt, runGitWithTimeout,
+  }));
+  return { restore, work, tellFetch, script: () => script };
+}
+
+function app(world: GitWorld, log: Log): Methods {
+  const fake = new Fake(world as World, log);
+  openDatabases(world as World);
+  __resetSpawnProgressForTest();
+  taskGit.__resetSpawnWarningCooldownsForTest();
+  expired.__resetPendingConversationExpiredForTest();
+  const caller = new AbortController();
+  const git = standInGit(fake, log);
+  const { work, tellFetch } = git;
+
+  const pool = {
+    claim: async (asked: { projectPath: string; task: Task; inputs: object; referencedFolders: () => Set<string>; signal?: AbortSignal } & Omit<Told, 'signal'> & { onFetchOutcome: (outcome: FetchIfStaleOutcome) => void }) => {
+      const claimed = work('claim', asked.projectPath, asked.task.id, asked.task.title, asked.inputs, asked.signal !== undefined);
+      asked.onProgress?.('fetching');
+      tellFetch('base-fetch', '', asked.onFetchOutcome);
+      const taken = await claimed as object | null;
+      return taken && { ...taken, release: () => { log(['release']); } };
+    },
+    discard: async (projectPath: string, worktreePath: string) => { await work('discard', projectPath, worktreePath); },
+    yieldBuilds: () => { log(['yield-builds']); },
+    noteCatchUp: async (projectPath: string, initScript: string, catchUpMs: number, buildInstallMs: number | null) => { await work('catch-up', projectPath, initScript, catchUpMs, buildInstallMs); },
+    request: (projectPath: string) => { log(['request-spare', projectPath]); },
+  };
+  const context = contextOf(fake, {}, {
+    projectRepo: {
+      list: () => world.projects ?? [],
+      getById: (id: string) => world.projects?.find((project) => project.id === id),
+    },
+    configManager: {
+      getEffectiveConfig: () => ({
+        ...DEFAULT_CONFIG,
+        git: { ...DEFAULT_CONFIG.git, ...(fake.quiet('git') as object | undefined) },
+        agent: { ...DEFAULT_CONFIG.agent, execution: fake.quiet('execution') ?? {} },
+      }),
+    },
+    boardConfigManager: { getDefaultBaseBranchForPath: () => fake.quiet('board-branch') ?? 'trunk', getBoardProfiles: (path?: string) => fake.ask('profiles', path ?? null) ?? [] },
+    spareWorktrees: fake.quiet('spares') ? pool : undefined,
+  });
+  const restore = replace({
     holdTaskMessage: (_context: unknown, asked: { projectId: string; taskId: string; message: string }) => {
       const refused = fake.ask('hold', asked.projectId, asked.taskId, asked.message);
       return refused ? { status: 'refused', error: refused } : { status: 'held' };
@@ -206,10 +218,7 @@ function app(world: GitWorld, log: Log): Methods {
       log(['preflight', failure.cause, failure.error.message, failure.agent ?? null, failure.startPath, failure.alreadyCounted ?? false]);
     },
     isShuttingDown: () => fake.quiet('shutting-down') ?? false,
-  }, () => ({
-    WorktreeManager, remoteWorktreeBackendFor, isWorktreeCreationInFlight, runWorktreeCreation, registerBackgroundSetup, avoidFolderOfAnotherTask, prepareStaleWorktreeForCreation, worktreeSkipBeforeBase,
-    readLocalBranchSha, isGitRepo, hasCommits, classifyBaseRef, fetchIfStale, refResolvesLocally, preferredBranchStartPoint, gitAt, runGitWithTimeout, holdTaskMessage, reportPreflightFailure, isShuttingDown,
-  }));
+  }, () => ({ holdTaskMessage, reportPreflightFailure, isShuttingDown }));
 
   const tasks = world.sql?.p ? new TaskRepository(projectDbs.get('p')!) : null;
   const started = tasks?.getById(TASK) ?? wholeTask();
@@ -230,7 +239,10 @@ function app(world: GitWorld, log: Log): Methods {
     onWaitProgress: options.heard ? (info: unknown) => { log(['waiting', info]); } : undefined,
   });
   return {
-    end: restore,
+    end: () => {
+      restore();
+      git.restore();
+    },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     sql: (statement: string) => { projectDbs.get('p')!.exec(statement); },
     ensure: async (path: string | null, options: Options) => {
@@ -242,7 +254,7 @@ function app(world: GitWorld, log: Log): Methods {
     look: () => [placed(started), projectDbs.get('p')!.prepare('SELECT worktree_path, worktree_folder, branch_name, resolved_base_branch, fork_point_sha, worktree_skip_reason, head_sha FROM tasks').all()],
     checkout: (path: string | null, changes: Partial<Task>, options: Options) => taskGit.ensureTaskBranchCheckout(context, { ...started, ...changes }, path, told(options)),
     abort: () => { caller.abort(); },
-    'stop-script': () => { script!.abort(); },
+    'stop-script': () => { git.script()!.abort(); },
     label: () => { emitSpawnProgress(context.mainWindow, TASK, 'starting-agent'); },
     clear: () => { clearSpawnProgress(context.mainWindow, TASK); },
     occupant: (directory: string, excludeTaskId: string | null) => {

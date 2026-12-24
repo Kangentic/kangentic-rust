@@ -233,6 +233,12 @@ pub trait ServiceAgent: LaunchAgent {
     fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
         None
     }
+
+    /// The agent has the app's tools when it reads its first prompt: it has a `kangenticMcp`, and no
+    /// `kangenticMcpMissesFirstTurn`.
+    fn has_tools_on_first_turn(&self) -> bool {
+        false
+    }
 }
 
 /// `agentRegistry`
