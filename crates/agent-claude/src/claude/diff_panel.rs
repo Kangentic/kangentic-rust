@@ -20,6 +20,8 @@ const PANEL_KEY: &str = "diffSidebarOpen";
 /// Closes the panel in the `.claude.json` of this computer's Claude. A lock that stays held only leaves the write out:
 /// the panel then opens once.
 ///
+/// Wait for its end. Dropped before, it gives the lock back while the write still runs.
+///
 /// # Errors
 /// When the lock cannot be made at all.
 pub async fn ensure_diff_panel_closed(
@@ -39,7 +41,7 @@ fn close_panel(machine: &Machine) {
     let path = claude_json_path(machine, None);
     let mut state = match machine.disk.read_text(&path) {
         // The file holds the user's login. One that is read while Claude writes it must not be written back. That goes
-        // for JSON Rust cannot hold as well.
+        // for JSON Rust cannot hold as well, such as half an emoji: written back it would be another text.
         Ok(raw) => {
             let Ok(Value::Object(state)) = serde_json::from_str(&raw) else {
                 tracing::warn!("{LOG_TAG} {path} is not a JSON object; leaving it untouched");

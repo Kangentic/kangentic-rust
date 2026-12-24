@@ -83,10 +83,17 @@ struct Listed {
     files: Option<Arc<Listing>>,
 }
 
+#[derive(Debug, Default)]
+struct Listings {
+    by_root: HashMap<String, Listed>,
+    /// How often one was forgotten. A listing that began before that is out of date, and is not kept.
+    forgotten: u64,
+}
+
 struct Shared {
     machine: Machine,
     located: Mutex<IndexMap<String, Located>>,
-    listings: Mutex<HashMap<String, Listed>>,
+    listings: Mutex<Listings>,
     searches: Turns,
     listing: Turns,
     /// The searches that [`ClaudeTranscriptLocator::peek`] started.
@@ -284,7 +291,11 @@ impl Shared {
             return Some(found);
         }
         locked(&self.located).shift_remove(&points.key);
-        locked(&self.listings).remove(&self.machine.projects_root_of(&points.derived));
+        let mut listings = locked(&self.listings);
+        listings
+            .by_root
+            .remove(&self.machine.projects_root_of(&points.derived));
+        listings.forgotten += 1;
         None
     }
 
@@ -357,19 +368,23 @@ impl Shared {
     fn files_under(&self, projects_root: &str) -> Option<Arc<Listing>> {
         self.listing.take(projects_root, || {
             let now_ms = self.machine.clock.now_ms();
-            {
+            let forgotten_before = {
                 let mut listings = locked(&self.listings);
-                listings.retain(|_, listed| listed.expires_at_ms > now_ms);
-                if let Some(listed) = listings.get(projects_root) {
+                listings.by_root.retain(|_, listed| listed.expires_at_ms > now_ms);
+                if let Some(listed) = listings.by_root.get(projects_root) {
                     return listed.files.clone();
                 }
-            }
+                listings.forgotten
+            };
             let files = self.list(projects_root).map(Arc::new);
             let listed = Listed {
                 expires_at_ms: now_ms + LISTING_LIFE_MS,
                 files: files.clone(),
             };
-            locked(&self.listings).insert(projects_root.to_owned(), listed);
+            let mut listings = locked(&self.listings);
+            if listings.forgotten == forgotten_before {
+                listings.by_root.insert(projects_root.to_owned(), listed);
+            }
             files
         })
     }

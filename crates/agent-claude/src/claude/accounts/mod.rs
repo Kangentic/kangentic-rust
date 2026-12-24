@@ -9,7 +9,7 @@ mod config;
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -44,6 +44,7 @@ use super::status_parser::RATE_LIMIT_WINDOWS;
 use super::transcript_carry::carry_claude_conversation;
 use crate::Machine;
 use crate::json;
+use crate::turns::locked;
 
 const HOME_VARIABLE: &str = "CLAUDE_CONFIG_DIR";
 const STATUS_TIMEOUT: Duration = Duration::from_secs(30);
@@ -209,14 +210,13 @@ impl ClaudeAccounts {
     fn home_login(&self, home: Option<&str>) -> Option<HomeIdentity> {
         let path = self.state_path(home);
         let stat = self.machine.disk.stat(&path).ok()?;
-        let logins = || self.logins.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((modified_ns, size, login)) = logins().get(&path)
+        if let Some((modified_ns, size, login)) = locked(&self.logins).get(&path)
             && (*modified_ns, *size) == (stat.modified_ns, stat.size)
         {
             return login.clone();
         }
         let login = claude_state_login(&json::parse(&(self.read_file_tracked)(&path).ok()?)?);
-        logins().insert(path, (stat.modified_ns, stat.size, login.clone()));
+        locked(&self.logins).insert(path, (stat.modified_ns, stat.size, login.clone()));
         login
     }
 

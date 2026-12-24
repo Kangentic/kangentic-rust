@@ -26,6 +26,7 @@ pub(super) fn apply_tool_call_line(cursor: &mut ToolCallCursor<IsSidechain>, lin
     let blocks = content.iter().filter_map(|block| block.as_object());
     match json::text(&record, "type") {
         Some("assistant") if may_hold_tool_use => {
+            // The cursors take a plain function, so it cannot have the `Machine` and its zone. Claude writes times in UTC.
             let timestamp_ms = tool_call_timestamp_ms(record.get("timestamp"), &TimeZone::system());
             let is_sidechain = IsSidechain(json::is_true(&record, "isSidechain"));
             for block in blocks.filter(|block| json::text(block, "type") == Some("tool_use")) {

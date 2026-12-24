@@ -188,7 +188,10 @@ fn refusal_first_sentence(result: Option<&Value>) -> Option<String> {
         sentence.push('.');
     }
     if js::length(&sentence) > REFUSAL_TEXT_MAX_LENGTH {
-        sentence = format!("{}...", js::first_units(&sentence, REFUSAL_TEXT_MAX_LENGTH - 3));
+        let kept = js::first_units(&sentence, REFUSAL_TEXT_MAX_LENGTH - 3);
+        // The original keeps the half of an emoji at the cut.
+        let is_whole = js::length(kept) == REFUSAL_TEXT_MAX_LENGTH - 3;
+        sentence = format!("{kept}{}...", if is_whole { "" } else { "\u{fffd}" });
     }
     Some(sentence)
 }

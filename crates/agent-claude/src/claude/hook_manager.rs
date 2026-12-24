@@ -404,25 +404,32 @@ pub fn build_hooks(
 /// A hook of Claude, what it tells the app, the directives of its command, and the entries after that one.
 type HookOfEvent = (&'static str, EventType, Vec<String>, Vec<Option<Value>>);
 
-/// The commands of an entry, or `None` for one the original fails on.
-fn commands_of(entry: &Value) -> Option<Vec<String>> {
+/// An entry the original fails on. The file then stays as it is.
+#[derive(Debug, thiserror::Error)]
+#[error("a hook in it is null, or its hooks are no list")]
+struct BrokenHookEntry;
+
+/// The commands of an entry.
+fn commands_of(entry: &Value) -> Result<Vec<String>, BrokenHookEntry> {
     if entry.is_null() {
-        return None;
+        return Err(BrokenHookEntry);
     }
     let hooks = match entry.get("hooks") {
-        None | Some(Value::Null) => return Some(Vec::new()),
-        Some(hooks) => hooks.as_array()?,
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(hooks) => hooks.as_array().ok_or(BrokenHookEntry)?,
     };
     if hooks.iter().any(Value::is_null) {
-        return None;
+        return Err(BrokenHookEntry);
     }
     let commands = hooks.iter().filter_map(|hook| hook.get("command")?.as_str());
-    Some(commands.map(str::to_owned).collect())
+    Ok(commands.map(str::to_owned).collect())
 }
 
 /// The settings without the app's hooks, or `None` when there is nothing to change.
-fn without_our_hooks(hook: &AgentHook, mut settings: Value) -> Option<Value> {
-    let events = settings.get_mut("hooks")?.as_object_mut()?;
+fn without_our_hooks(hook: &AgentHook, mut settings: Value) -> Result<Option<Value>, BrokenHookEntry> {
+    let Some(events) = settings.get_mut("hooks").and_then(Value::as_object_mut) else {
+        return Ok(None);
+    };
     let mut changed = false;
     let names: Vec<String> = events.keys().cloned().collect();
     for name in names {
@@ -442,18 +449,25 @@ fn without_our_hooks(hook: &AgentHook, mut settings: Value) -> Option<Value> {
         }
     }
     if !changed {
-        return None;
+        return Ok(None);
     }
-    if events.is_empty() {
-        settings.as_object_mut()?.shift_remove("hooks");
+    if events.is_empty()
+        && let Some(settings) = settings.as_object_mut()
+    {
+        settings.shift_remove("hooks");
     }
-    Some(settings)
+    Ok(Some(settings))
 }
 
 /// Takes the app's hooks out of a folder's `.claude/settings.local.json`. Only versions before the one that started
 /// Claude with settings of its own wrote them there.
 pub fn remove_hooks(machine: &Machine, hook: &AgentHook, directory: &str) {
     let path = machine.join(&[directory, ".claude", "settings.local.json"]);
-    let transform = |settings| without_our_hooks(hook, settings);
+    let transform = |settings| {
+        without_our_hooks(hook, settings).unwrap_or_else(|error| {
+            tracing::error!("[removeHooks] Failed to update {path}: {error}");
+            None
+        })
+    };
     safely_update_settings_file(&*machine.disk, machine.platform, &path, transform, "removeHooks");
 }

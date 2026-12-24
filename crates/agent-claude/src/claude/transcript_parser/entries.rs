@@ -40,13 +40,15 @@ impl EntryReader<'_> {
 
     fn read_record(&mut self, record: &Record, entries: &mut Vec<TranscriptEntry>) {
         let uuid = json::text(record, "uuid").unwrap_or("");
+        // Once for the line, so all its entries have one time.
+        let ts = self.time_of(record);
         match json::text(record, "type") {
             Some("system") if json::text(record, "subtype") == Some("compact_boundary") => {
                 let text = describe_compact_boundary(record);
-                entries.push(self.system(record, uuid, TranscriptSystemSubtype::Compaction, text));
+                entries.push(system(uuid, ts, TranscriptSystemSubtype::Compaction, text));
             }
-            Some("user") => self.read_user(record, uuid, entries),
-            Some("assistant") => entries.extend(self.read_assistant(record, uuid)),
+            Some("user") => read_user(record, uuid, ts, entries),
+            Some("assistant") => entries.extend(self.read_assistant(record, uuid, ts)),
             _ => {}
         }
     }
@@ -59,106 +61,7 @@ impl EntryReader<'_> {
             .into()
     }
 
-    fn system(
-        &self,
-        record: &Record,
-        uuid: &str,
-        subtype: TranscriptSystemSubtype,
-        text: String,
-    ) -> TranscriptEntry {
-        TranscriptEntry::System {
-            uuid: uuid.to_owned(),
-            ts: self.time_of(record),
-            ts_precision: None,
-            subtype: subtype.into(),
-            text,
-            origin: None,
-            earlier_history: None,
-        }
-    }
-
-    fn user(&self, record: &Record, uuid: &str, text: String, is_interrupt: bool) -> TranscriptEntry {
-        TranscriptEntry::User {
-            uuid: uuid.to_owned(),
-            ts: self.time_of(record),
-            ts_precision: None,
-            text,
-            origin: None,
-            interrupt: is_interrupt.then_some(true),
-        }
-    }
-
-    fn read_user(&self, record: &Record, uuid: &str, entries: &mut Vec<TranscriptEntry>) {
-        if json::is_true(record, "isMeta") {
-            return;
-        }
-        let Some(message) = json::object(record, "message") else {
-            return;
-        };
-        let user_text = match message.get("content") {
-            Some(Value::String(text)) => text.clone(),
-            Some(Value::Array(blocks)) => {
-                entries.extend(self.read_tool_results(record, uuid, blocks));
-                let texts = blocks
-                    .iter()
-                    .filter_map(Value::as_object)
-                    .filter_map(text_of_block);
-                texts.collect::<Vec<_>>().join("\n")
-            }
-            _ => String::new(),
-        };
-        if user_text.is_empty() {
-            return;
-        }
-        if json::is_true(record, "isCompactSummary") {
-            entries.push(self.system(record, uuid, TranscriptSystemSubtype::Compaction, user_text));
-            return;
-        }
-        match command_of(&user_text) {
-            Some(Command::Typed(label)) => entries.push(self.user(record, uuid, label, false)),
-            Some(Command::Printed(output)) => {
-                entries.push(self.system(record, uuid, TranscriptSystemSubtype::CommandOutput, output));
-            }
-            Some(Command::PrintedNothing) => {}
-            None => {
-                let unwrapped = unwrap_pasted_content(&strip_system_reminders(&user_text));
-                let text = js::trim(&unwrapped);
-                if !text.is_empty() {
-                    let is_interrupt = is_interrupt_record(record, text);
-                    entries.push(self.user(record, uuid, text.to_owned(), is_interrupt));
-                }
-            }
-        }
-    }
-
-    fn read_tool_results(&self, record: &Record, uuid: &str, blocks: &[Value]) -> Vec<TranscriptEntry> {
-        let results: Vec<&Record> = blocks
-            .iter()
-            .filter_map(Value::as_object)
-            .filter(|block| json::text(block, "type") == Some("tool_result"))
-            .collect();
-        // The record says once who approved and what came back, so it is said only about a result that is alone.
-        let is_alone = results.len() == 1;
-        let approval = is_alone.then(|| tool_approval_of(record)).flatten();
-        let returned = json::object(record, "toolUseResult").filter(|_| is_alone);
-        let plan = returned.and_then(approved_plan_of);
-        let answers = returned.and_then(question_answers_of);
-        let entry = |result: &Record| TranscriptEntry::ToolResult {
-            uuid: uuid.to_owned(),
-            ts: self.time_of(record),
-            ts_precision: None,
-            tool_use_id: json::text(result, "tool_use_id").unwrap_or("").to_owned(),
-            content: stringify_tool_result_content(result.get("content")),
-            is_error: Some(json::is_true(result, "is_error")),
-            approval: approval.map(Into::into),
-            plan: plan.clone(),
-            answers: answers.clone(),
-            origin: None,
-        };
-        results.into_iter().map(entry).collect()
-    }
-
-    fn read_assistant(&mut self, record: &Record, uuid: &str) -> Option<TranscriptEntry> {
+    fn read_assistant(&mut self, record: &Record, uuid: &str, ts: Number) -> Option<TranscriptEntry> {
         let message = json::object(record, "message")?;
         let blocks: Vec<TranscriptBlock> = json::list(message, "content")?
             .iter()
@@ -176,7 +79,7 @@ impl EntryReader<'_> {
         }
         Some(TranscriptEntry::Assistant {
             uuid: uuid.to_owned(),
-            ts: self.time_of(record),
+            ts,
             ts_precision: None,
             model: json::text(message, "model").map(str::to_owned),
             agent_name: None,
@@ -218,6 +121,99 @@ impl EntryReader<'_> {
             _ => None,
         }
     }
+}
+
+fn system(uuid: &str, ts: Number, subtype: TranscriptSystemSubtype, text: String) -> TranscriptEntry {
+    TranscriptEntry::System {
+        uuid: uuid.to_owned(),
+        ts,
+        ts_precision: None,
+        subtype: subtype.into(),
+        text,
+        origin: None,
+        earlier_history: None,
+    }
+}
+
+fn user(uuid: &str, ts: Number, text: String, is_interrupt: bool) -> TranscriptEntry {
+    TranscriptEntry::User {
+        uuid: uuid.to_owned(),
+        ts,
+        ts_precision: None,
+        text,
+        origin: None,
+        interrupt: is_interrupt.then_some(true),
+    }
+}
+
+fn read_user(record: &Record, uuid: &str, ts: Number, entries: &mut Vec<TranscriptEntry>) {
+    if json::is_true(record, "isMeta") {
+        return;
+    }
+    let Some(message) = json::object(record, "message") else {
+        return;
+    };
+    let user_text = match message.get("content") {
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Array(blocks)) => {
+            entries.extend(read_tool_results(record, uuid, ts, blocks));
+            let texts = blocks
+                .iter()
+                .filter_map(Value::as_object)
+                .filter_map(text_of_block);
+            texts.collect::<Vec<_>>().join("\n")
+        }
+        _ => String::new(),
+    };
+    if user_text.is_empty() {
+        return;
+    }
+    if json::is_true(record, "isCompactSummary") {
+        entries.push(system(uuid, ts, TranscriptSystemSubtype::Compaction, user_text));
+        return;
+    }
+    match command_of(&user_text) {
+        Some(Command::Typed(label)) => entries.push(user(uuid, ts, label, false)),
+        Some(Command::Printed(output)) => {
+            entries.push(system(uuid, ts, TranscriptSystemSubtype::CommandOutput, output));
+        }
+        Some(Command::PrintedNothing) => {}
+        None => {
+            let unwrapped = unwrap_pasted_content(&strip_system_reminders(&user_text));
+            let text = js::trim(&unwrapped);
+            if !text.is_empty() {
+                let is_interrupt = is_interrupt_record(record, text);
+                entries.push(user(uuid, ts, text.to_owned(), is_interrupt));
+            }
+        }
+    }
+}
+
+fn read_tool_results(record: &Record, uuid: &str, ts: Number, blocks: &[Value]) -> Vec<TranscriptEntry> {
+    let results: Vec<&Record> = blocks
+        .iter()
+        .filter_map(Value::as_object)
+        .filter(|block| json::text(block, "type") == Some("tool_result"))
+        .collect();
+    // The record says once who approved and what came back, so it is said only about a result that is alone.
+    let is_alone = results.len() == 1;
+    let approval = is_alone.then(|| tool_approval_of(record)).flatten();
+    let returned = json::object(record, "toolUseResult").filter(|_| is_alone);
+    let plan = returned.and_then(approved_plan_of);
+    let answers = returned.and_then(question_answers_of);
+    let entry = |result: &Record| TranscriptEntry::ToolResult {
+        uuid: uuid.to_owned(),
+        ts,
+        ts_precision: None,
+        tool_use_id: json::text(result, "tool_use_id").unwrap_or("").to_owned(),
+        content: stringify_tool_result_content(result.get("content")),
+        is_error: Some(json::is_true(result, "is_error")),
+        approval: approval.map(Into::into),
+        plan: plan.clone(),
+        answers: answers.clone(),
+        origin: None,
+    };
+    results.into_iter().map(entry).collect()
 }
 
 fn text_of_block(block: &Record) -> Option<&str> {

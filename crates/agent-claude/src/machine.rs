@@ -30,10 +30,18 @@ pub trait HomeDisk: Disk {
 
 impl HomeDisk for SystemFiles {
     fn copy_new(&self, from: &str, to: &str) -> io::Result<()> {
+        let copy = |source: &mut File, target: &mut File| {
+            io::copy(source, target)?;
+            let there = source.metadata()?;
+            if cfg!(windows) {
+                // Node copies with `CopyFile` there, which keeps the time of the last change.
+                target.set_times(FileTimes::new().set_modified(there.modified()?))?;
+            }
+            target.set_permissions(there.permissions())
+        };
         let mut source = File::open(from)?;
         let mut target = File::create_new(to)?;
-        let copied = io::copy(&mut source, &mut target)
-            .and_then(|_| target.set_permissions(source.metadata()?.permissions()));
+        let copied = copy(&mut source, &mut target);
         if copied.is_err() {
             drop(target);
             // The copy's own failure is what the caller hears about.
@@ -47,7 +55,44 @@ impl HomeDisk for SystemFiles {
         let times = FileTimes::new()
             .set_accessed(source.accessed()?)
             .set_modified(source.modified()?);
-        File::options().write(true).open(to)?.set_times(times)
+        open_for_its_times(to)?.set_times(times)
+    }
+}
+
+/// Opens a file to change its times, which a file that may only be read allows as well.
+#[cfg(windows)]
+fn open_for_its_times(path: &str) -> io::Result<File> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+    File::options().access_mode(FILE_WRITE_ATTRIBUTES).open(path)
+}
+
+/// Opens a file to change its times, which a file that may only be read allows as well.
+#[cfg(not(windows))]
+fn open_for_its_times(path: &str) -> io::Result<File> {
+    File::open(path)
+}
+
+/// `os.tmpdir()`. Rust's own `temp_dir` asks Windows, which reads the variables in another order, and Unix only for
+/// `TMPDIR`.
+fn temp_directory(platform: Platform, variable: impl Fn(&str) -> Option<String>) -> String {
+    let filled = |name: &str| variable(name).filter(|value| !value.is_empty());
+    if platform.is_windows() {
+        let path = filled("TEMP").or_else(|| filled("TMP")).unwrap_or_else(|| {
+            let system = filled("SystemRoot").or_else(|| filled("windir"));
+            format!(r"{}\temp", system.unwrap_or_default())
+        });
+        return match path.strip_suffix('\\') {
+            Some(folder) if !folder.is_empty() && !folder.ends_with(':') => folder.to_owned(),
+            _ => path,
+        };
+    }
+    let path = ["TMPDIR", "TMP", "TEMP"].into_iter().find_map(filled);
+    let path = path.unwrap_or_else(|| "/tmp".to_owned());
+    match path.strip_suffix('/') {
+        Some(folder) if !folder.is_empty() => folder.to_owned(),
+        _ => path,
     }
 }
 
@@ -71,13 +116,17 @@ impl Machine {
     /// This computer.
     #[must_use]
     pub fn system(home: impl Into<String>) -> Self {
+        let (platform, environment) = (Platform::current(), process_environment());
+        let temp_directory = temp_directory(platform, |name| {
+            variable(&environment, name, platform).map(str::to_owned)
+        });
         Self {
             disk: Arc::new(SystemFiles),
             clock: Arc::new(SystemClock),
-            platform: Platform::current(),
+            platform,
             zone: TimeZone::system(),
             home: home.into(),
-            temp_directory: std::env::temp_dir().to_string_lossy().into_owned(),
+            temp_directory,
             environment: Arc::new(process_environment),
         }
     }
@@ -154,12 +203,54 @@ mod tests {
         let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(2_000);
         let file = File::options().write(true).open(&from).unwrap();
         file.set_times(FileTimes::new().set_modified(old)).unwrap();
+        // A copy of a file that may only be read is such a file too, and gets its times all the same.
+        let writable = fs::metadata(&from).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&from, read_only).unwrap();
         SystemFiles.copy_new(&from, &to).unwrap();
+        assert!(fs::metadata(&to).unwrap().permissions().readonly());
+        if cfg!(windows) {
+            assert_eq!(SystemFiles.stat(&to).unwrap().modified_ns, 2_000_000_000_000);
+        }
         SystemFiles.copy_times(&from, &to).unwrap();
+        for path in [&from, &to] {
+            fs::set_permissions(path, writable.clone()).unwrap();
+        }
         assert_eq!(SystemFiles.read(&to).unwrap(), b"plan");
         assert_eq!(SystemFiles.stat(&to).unwrap().modified_ns, 2_000_000_000_000);
         let again = SystemFiles.copy_new(&from, &to).unwrap_err();
         assert_eq!(again.kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(SystemFiles.read(&to).unwrap(), b"plan");
+    }
+
+    /// What Node 24 answered on Windows, and what its source does elsewhere.
+    #[test]
+    fn finds_the_temp_folder_as_node_does() {
+        let found = |platform, variables: &[(&str, &str)]| {
+            let value = |name: &str| variables.iter().find(|(known, _)| *known == name);
+            temp_directory(platform, |name| value(name).map(|(_, value)| (*value).to_owned()))
+        };
+        for (variables, folder) in [
+            ([("TEMP", r"C:\a\"), ("TMP", r"C:\b")], r"C:\a"),
+            ([("TEMP", ""), ("TMP", r"C:\b")], r"C:\b"),
+            ([("SystemRoot", r"C:\W"), ("windir", r"C:\V")], r"C:\W\temp"),
+            ([("SystemRoot", ""), ("windir", r"C:\V")], r"C:\V\temp"),
+            ([("TEMP", r"C:\"), ("TMP", "")], r"C:\"),
+            ([("TEMP", r"C:\a\\"), ("TMP", "")], r"C:\a\"),
+            ([("TEMP", "C:/a/"), ("TMP", "")], "C:/a/"),
+            ([("TEMP", r"\"), ("TMP", "")], r"\"),
+        ] {
+            assert_eq!(found(Platform::Windows, &variables), folder);
+        }
+        for (variables, folder) in [
+            ([("TMPDIR", "/a/"), ("TMP", "/b")], "/a"),
+            ([("TMPDIR", ""), ("TMP", "/b")], "/b"),
+            ([("TMPDIR", "/"), ("TEMP", "/c")], "/"),
+            ([("TMP", ""), ("TEMP", "/c")], "/c"),
+            ([("TMP", ""), ("TEMP", "")], "/tmp"),
+        ] {
+            assert_eq!(found(Platform::Linux, &variables), folder);
+        }
     }
 }

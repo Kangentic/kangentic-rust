@@ -5,9 +5,12 @@
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
+use kangentic_shared_domain::js;
 use kangentic_shared_domain::release::compare_versions;
+
+use crate::turns::locked;
 
 /// The first version that knows it.
 pub const SAFE_MODE_SINCE: &str = "2.1.169";
@@ -21,14 +24,13 @@ pub struct ClaudeCliVersions(Mutex<HashMap<String, String>>);
 /// `/^\d+\.\d+\.\d+$/`
 fn is_plain_version(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();
-    let is_number = |part: &&str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
-    parts.len() == 3 && parts.iter().all(is_number)
+    parts.len() == 3 && parts.into_iter().all(js::is_digits)
 }
 
 impl ClaudeCliVersions {
     /// Keeps the version that was found, or forgets it when none was.
     pub fn note(&self, cli_path: &str, version: Option<&str>) {
-        let mut versions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut versions = locked(&self.0);
         match version {
             Some(version) => versions.insert(cli_path.to_owned(), version.to_owned()),
             None => versions.remove(cli_path),
@@ -39,7 +41,7 @@ impl ClaudeCliVersions {
     /// fails and says so.
     #[must_use]
     pub fn takes_safe_mode(&self, cli_path: &str) -> bool {
-        let versions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let versions = locked(&self.0);
         let version = versions.get(cli_path).filter(|version| is_plain_version(version));
         version.is_none_or(|version| compare_versions(version, SAFE_MODE_SINCE) != Ordering::Less)
     }

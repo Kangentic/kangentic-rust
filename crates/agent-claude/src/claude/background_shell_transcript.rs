@@ -156,7 +156,8 @@ impl ClaudeShellNotifications {
         }
     }
 
-    /// `None` when there is no whole line, or the file cannot be read. Then the next call reads the same part again.
+    /// `None` when the file cannot be read, and then the next call reads the same part again. `None` as well when all of it
+    /// is the rest of the line the first part began in, which is skipped.
     fn read_from(&self, path: &str, size: u64, cursor: Cursor) -> Option<Vec<String>> {
         let file = self.locator.machine().disk.open(path).ok()?;
         let length = usize::try_from(size - cursor.byte_offset).ok()?;

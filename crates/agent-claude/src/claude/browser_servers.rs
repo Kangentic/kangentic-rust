@@ -4,7 +4,7 @@
 //! project. Servers of a plugin or of an organization are not read. The hook knows the usual names of those.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use indexmap::IndexSet;
 use kangentic_agent_common::agent::browser_policy_hook::McpServerDescription;
@@ -15,6 +15,7 @@ use super::physical_path::physical_path;
 use crate::Machine;
 use crate::json::{self, Record};
 use crate::mcp_servers::{browser_server_names, read_record, servers_in};
+use crate::turns::locked;
 
 /// Claude's own browser server, which no file names.
 pub const CLAUDE_IN_CHROME_SERVER: &str = "claude-in-chrome";
@@ -62,12 +63,11 @@ impl ClaudeBrowserServers {
     }
 
     fn claude_json_servers(&self, path: &str) -> Arc<ClaudeJsonServers> {
-        let mut by_file = self.by_file.lock().unwrap_or_else(PoisonError::into_inner);
         let Ok(stat) = self.machine.disk.stat(path) else {
-            by_file.remove(path);
+            locked(&self.by_file).remove(path);
             return Arc::default();
         };
-        if let Some((modified_ns, size, servers)) = by_file.get(path)
+        if let Some((modified_ns, size, servers)) = locked(&self.by_file).get(path)
             && (*modified_ns, *size) == (stat.modified_ns, stat.size)
         {
             return Arc::clone(servers);
@@ -80,7 +80,7 @@ impl ClaudeBrowserServers {
                 .unwrap_or_default(),
         );
         let cached = (stat.modified_ns, stat.size, Arc::clone(&servers));
-        by_file.insert(path.to_owned(), cached);
+        locked(&self.by_file).insert(path.to_owned(), cached);
         servers
     }
 

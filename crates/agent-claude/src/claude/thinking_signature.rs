@@ -16,7 +16,7 @@ const NARRATION_BLOCK_KIND: &str = "narration";
 const MAX_VARINT_BYTES: usize = 10;
 
 /// `atob`, once its spaces and its padding are gone.
-const FORGIVING: GeneralPurpose = GeneralPurpose::new(
+pub(super) const FORGIVING: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
     GeneralPurposeConfig::new()
         .with_decode_allow_trailing_bits(true)

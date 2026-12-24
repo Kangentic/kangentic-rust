@@ -110,8 +110,15 @@ pub fn claude_json_lock_path(machine: &Machine, place: Option<&CliPlace>) -> Str
     lock_path_of(&claude_json_path(machine, place))
 }
 
+/// `rmSync(path, { recursive: true, force: true })`, which takes a plain file as well.
+fn remove_lock(machine: &Machine, lock_path: &str) -> io::Result<()> {
+    let disk = &machine.disk;
+    disk.remove_tree(lock_path)
+        .or_else(|error| disk.remove_file(lock_path).map_err(|_| error))
+}
+
 fn release(machine: &Machine, lock_path: &str) {
-    if let Err(error) = machine.disk.remove_tree(lock_path) {
+    if let Err(error) = remove_lock(machine, lock_path) {
         tracing::warn!("[CLAUDE_JSON_LOCK] Could not release {lock_path}: {error}");
     }
 }
@@ -154,7 +161,7 @@ fn attempt(machine: &Machine, lock_path: &str) -> io::Result<Attempt> {
             .disk
             .stat(lock_path)
             .is_ok_and(|stat| stat.modified_ns < oldest_ns);
-        if !is_stale || machine.disk.remove_tree(lock_path).is_err() {
+        if !is_stale || remove_lock(machine, lock_path).is_err() {
             return Ok(Attempt::Held);
         }
     }

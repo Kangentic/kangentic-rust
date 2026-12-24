@@ -76,9 +76,10 @@ fn spread(value: Option<&Value>) -> Record {
                 .collect()
         }
         Some(Value::String(text)) => {
-            let numbered = text.chars().enumerate();
+            // By UTF-16 units, so an emoji makes two members. Rust's text has U+FFFD for each half.
+            let numbered = text.encode_utf16().enumerate();
             numbered
-                .map(|(index, letter)| (index.to_string(), letter.to_string().into()))
+                .map(|(index, unit)| (index.to_string(), String::from_utf16_lossy(&[unit]).into()))
                 .collect()
         }
         _ => Map::new(),

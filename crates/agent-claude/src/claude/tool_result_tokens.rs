@@ -1,12 +1,11 @@
 //! `tool-result-tokens.ts`: about how many tokens the result of a tool costs. Claude does not say.
 
 use base64::Engine;
-use base64::alphabet;
-use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use serde_json::Value;
 
+use super::thinking_signature::FORGIVING;
 use crate::json;
 
 const IMAGE_PATCH_PIXELS: f64 = 28.0;
@@ -15,13 +14,6 @@ const IMAGE_LONG_EDGE_LIMIT: f64 = 2576.0;
 pub const IMAGE_TOKEN_CAP: Number = Number::new(4784.0);
 /// How far into an image its size is looked for: 64 KB, in characters of base64.
 const IMAGE_HEAD_CHARACTERS: usize = (64_usize * 1024).div_ceil(3) * 4;
-
-const LENIENT: GeneralPurpose = GeneralPurpose::new(
-    &alphabet::STANDARD,
-    GeneralPurposeConfig::new()
-        .with_decode_allow_trailing_bits(true)
-        .with_decode_padding_mode(DecodePaddingMode::RequireNone),
-);
 
 fn estimate_text_tokens(text: &str) -> f64 {
     js::length(text).div_ceil(4) as f64
@@ -88,7 +80,7 @@ fn decode_base64(text: impl Iterator<Item = char>) -> Vec<u8> {
     if compact.len() % 4 == 1 {
         compact.pop();
     }
-    LENIENT.decode(compact).unwrap_or_default()
+    FORGIVING.decode(compact).unwrap_or_default()
 }
 
 fn big_endian_u32(bytes: &[u8], offset: usize) -> Option<u32> {
