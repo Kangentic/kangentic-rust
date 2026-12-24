@@ -16,9 +16,16 @@ sources = [
     "src/main/boards/adapters/asana/ipc-handlers.ts",
     "src/main/boards/adapters/asana/mapper.ts",
     "src/main/boards/adapters/asana/url-parser.ts",
+    "src/main/boards/adapters/azure-devops/adapter.ts",
+    "src/main/boards/adapters/azure-devops/client.ts",
+    "src/main/boards/adapters/azure-devops/index.ts",
+    "src/main/boards/adapters/azure-devops/url-parser.ts",
+    "src/main/boards/adapters/azure-devops/wiql.ts",
 ]
 open = [
     { name = "PATHS", from = "src/main/config/paths.ts" },
+    { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
+    { name = "prReporter", from = "src/main/pr/pr-report.ts" },
 ]
 
 [lints]
@@ -27,6 +34,7 @@ workspace = true
 [dependencies]
 async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
 jiff.workspace = true
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-i18n = { path = "../i18n" }
@@ -35,6 +43,7 @@ kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
