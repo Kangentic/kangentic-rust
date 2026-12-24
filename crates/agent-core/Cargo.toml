@@ -87,6 +87,7 @@ kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-tool-server = { path = "../tool-server" }
 kangentic-workflow-core = { path = "../workflow-core" }
 
+async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http-body-util = "0.1"
 # The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program

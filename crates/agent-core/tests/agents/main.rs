@@ -2,6 +2,7 @@
 #![expect(clippy::expect_used, reason = "a test fails by panicking")]
 
 mod agent_list;
+mod asked_by_commands;
 mod computer;
 mod connection_check;
 mod registry;

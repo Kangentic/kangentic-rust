@@ -4,6 +4,7 @@
 //! It stays on the app's own thread, as the parts it works with do. The server's tools reach it through
 //! [`ToolContexts`].
 
+mod agents;
 mod app;
 mod app_thread;
 mod board;
@@ -28,6 +29,7 @@ use kangentic_search_index::calls::CallError;
 use kangentic_shared_types::Project;
 use serde_json::Value;
 
+pub use self::agents::{AccountSwitcherNow, AppAccounts, AppAgents};
 pub use self::app::{
     AgentLinks, AgentMessages, AgentMove, AgentSlotSessions, Approvals, BoardRows, ContextApp,
     PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork,
