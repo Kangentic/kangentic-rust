@@ -13,5 +13,6 @@ export { useCopyDisplayId } from '../../../../../../../../src/renderer/component
 export { useTaskSessionState } from '../../../../../../../../src/renderer/components/dialogs/task-detail/useTaskSessionState';
 export { useTaskActions } from '../../../../../../../../src/renderer/components/dialogs/task-detail/useTaskActions';
 export { taskHasDescriptionContent } from '../../../../../../../../src/renderer/components/dialogs/task-detail/description-content';
+export { BoardTaskDetailHost } from '../../../../../../../../src/renderer/components/dialogs/task-detail/BoardTaskDetailHost';
 export { TaskDetailHostProvider, useTaskDetailHost } from '../../../../../../../../src/renderer/components/dialogs/task-detail/task-detail-host';
 export { adjacentSwimlane } from '../../../../../../../../src/renderer/components/dialogs/task-detail/adjacent-swimlane';

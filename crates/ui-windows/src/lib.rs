@@ -19,11 +19,15 @@ pub mod terminal;
 pub mod tiling;
 pub mod views;
 
+// The names of the original's `index.ts`. `isWindowDormant` is a method of `ManagedWindow`.
 pub use app::{AppHost, WindowsApp, WindowsHost, WindowsParts, use_windows_app, use_windows_app_provider};
+pub use components::{WindowContent, WindowLayer, WindowManagerLayer, portal_host};
 pub use context::{
     RevealTask, TaskDetailRenderInput, WindowManagerContext, WindowManagerLayerOptions, use_window_manager,
     use_window_manager_provider,
 };
+pub use hmr::clear_snap_preview_dom;
+pub use persistence::workspace_saver::WorkspaceSaver;
 pub use store::types::{
     FractionalRect, ManagedWindow, SnapEdge, TileNode, TileTree, WindowContentKind, WindowState,
 };

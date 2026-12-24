@@ -10,6 +10,7 @@ import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { FootprintResizer, type FootprintEdge } from '../../../../src/renderer/window-manager/components/FootprintResizer';
 import { SnapPreview } from '../../../../src/renderer/window-manager/components/SnapPreview';
 import { TileSplitter } from '../../../../src/renderer/window-manager/components/TileSplitter';
+import { WindowManagerLayer } from '../../../../src/renderer/window-manager/components/WindowLayer';
 import { WindowFrame } from '../../../../src/renderer/window-manager/components/WindowFrame';
 import { WindowManagerProvider, type WindowManagerLayerOptions } from '../../../../src/renderer/window-manager/context';
 import { createSnapPreviewController } from '../../../../src/renderer/window-manager/dnd/snap-preview-controller';
@@ -36,7 +37,9 @@ interface Scene {
   /** What the session store has for a conversation that is open already. */
   sessions?: Record<string, unknown>;
 }
-type Part = ['frame', string] | ['frame', string, { left: number; top: number; width: number; height: number }] | ['snap'] | ['seam', number] | ['edge', FootprintEdge];
+/** What a layer is drawn with. */
+interface LayerLook { className: string; inert?: boolean; backdrop?: string }
+type Part = ['layer', LayerLook] | ['frame', string] | ['frame', string, { left: number; top: number; width: number; height: number }] | ['snap'] | ['seam', number] | ['edge', FootprintEdge];
 
 const draw = ({ actions, min = 300, hostArranged, reveals, drawsTasks, conversation, sessions = {} }: Scene, [part, ...of]: Part): unknown[] => {
   const manager: WindowManager = createWindowManagerStore({ idPrefix: 'w', kind: 'task-detail' });
@@ -57,6 +60,13 @@ const draw = ({ actions, min = 300, hostArranged, reveals, drawsTasks, conversat
   const { windows, tileTree, tileTreeRect } = manager.store.getState();
   const element = (): ReactElement => {
     switch (part) {
+      case 'layer': {
+        const { className, inert, backdrop } = of[0] as LayerLook;
+        return h(WindowManagerLayer, {
+          manager, layer, portalHostId: 'host', portalHost: {} as HTMLElement, overlayTestId: 'overlay', overlayClassName: className,
+          overlayInert: inert, backdrop: backdrop && h('p', null, backdrop),
+        });
+      }
       case 'frame':
         return h(WindowFrame, { managedWindow: windows[of[0] as string], containerSize: container, overlayRef, tiledRect: (of[1] ?? null) as never });
       case 'snap':
@@ -90,6 +100,11 @@ export const markupRecordings = {
       [{ actions: tiled, min: 700 }, ['seam', 0]],
       [{ actions: [...two, ['dockIntoWindow', 'w-window-1', 'w-window-2', 'top']] }, ['seam', 0]],
       ...(['left', 'right', 'top', 'bottom'] as const).map((edge) => [{ actions: [...tiled, ['setTileTreeRect', { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }]] }, ['edge', edge]]),
+      // A whole layer. It has no size yet when it is first drawn, so its tiles have no place.
+      [{ actions: [] }, ['layer', { className: 'fixed' }]],
+      [{ actions: two, drawsTasks: true }, ['layer', { className: 'fixed opacity-0', inert: true }]],
+      [{ actions: tiled, drawsTasks: true }, ['layer', { className: 'fixed', inert: false }]],
+      [{ actions: tiled, drawsTasks: true, hostArranged: true }, ['layer', { className: 'fixed', backdrop: 'behind' }]],
       // The place, the edges and the way in of a window.
       [{ actions: one }, ['frame', 'w-window-1']],
       [{ actions: two }, ['frame', 'w-window-1']],

@@ -19,25 +19,10 @@ use kangentic_ui_stores::toasts::{Callback, NewToast};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{BoardState, Ids, SessionState, Shared, State, Store, Subscription};
 use kangentic_ui_windows::bridge::pane_open_action::{PaneOpenFacts, resolve_pane_open_action};
-use kangentic_ui_windows::bridge::use_browser_download_toast::use_browser_download_toast;
-use kangentic_ui_windows::bridge::use_browser_pane_request_bridge::use_browser_pane_request_bridge;
-use kangentic_ui_windows::bridge::use_click_outside_to_close::{
-    DeadSpaceClicks, DismissScope, PressTarget, use_click_outside_to_close,
-};
-use kangentic_ui_windows::bridge::use_conversation_window_bridge::use_conversation_window_bridge;
-use kangentic_ui_windows::bridge::use_detail_ownership_sync::{
-    board_detail_ownership, use_detail_ownership_sync,
-};
-use kangentic_ui_windows::bridge::use_task_detail_window_bridge::use_task_detail_window_bridge;
-use kangentic_ui_windows::bridge::use_window_auto_close_on_done::use_window_auto_close_on_done;
-use kangentic_ui_windows::bridge::use_window_focus_reconcile::{
-    WindowFocusReconcile, use_window_focus_reconcile,
-};
-use kangentic_ui_windows::bridge::use_window_session_claims::use_window_session_claims;
-use kangentic_ui_windows::bridge::use_workspace_persistence::use_workspace_persistence;
-use kangentic_ui_windows::bridge::window_parking::{
-    should_park_task_detail_window_on_close, use_parked_window_reaper,
-};
+use kangentic_ui_windows::bridge::use_click_outside_to_close::{DeadSpaceClicks, DismissScope, PressTarget};
+use kangentic_ui_windows::bridge::use_window_focus_reconcile::WindowFocusReconcile;
+use kangentic_ui_windows::bridge::window_parking::should_park_task_detail_window_on_close;
+use kangentic_ui_windows::components::BoardBridges;
 use kangentic_ui_windows::dnd::gesture_page::Pointer;
 use kangentic_ui_windows::light_dismiss::resolve_light_dismiss_targets;
 use kangentic_ui_windows::persistence::restore_workspace::{
@@ -348,23 +333,14 @@ impl WindowsHost for Stores {
     }
 }
 
-/// `BoardBridges`, with its hooks in the same order.
+/// The bridges, in the layer of the board.
 #[expect(non_snake_case, reason = "a component")]
-fn BoardBridges() -> Element {
+fn Bridges() -> Element {
     let app = use_windows_app();
     use_window_manager_provider(&app.layers.board, &WindowManagerLayerOptions::default());
-    use_task_detail_window_bridge(&app);
-    use_browser_pane_request_bridge(&app);
-    use_browser_download_toast(&app);
-    use_conversation_window_bridge(&app);
-    use_window_session_claims(&app);
-    use_detail_ownership_sync(&app, board_detail_ownership(&app));
-    use_window_auto_close_on_done(&app);
-    use_window_focus_reconcile(&app);
-    use_workspace_persistence(&app);
-    use_click_outside_to_close(DismissScope::Board);
-    use_parked_window_reaper(&app);
-    rsx! {}
+    rsx! {
+        BoardBridges {}
+    }
 }
 
 #[test]
@@ -390,7 +366,7 @@ fn the_bridges_of_the_board() {
             .scene
             .play(&case.argument::<Vec<Step>>(1), |name, values| match name {
                 "mount" => {
-                    let mut dom = VirtualDom::new(BoardBridges).with_root_context(app.clone());
+                    let mut dom = VirtualDom::new(Bridges).with_root_context(app.clone());
                     dom.rebuild_in_place();
                     stores.scene.dom.replace(Some(dom));
                 }

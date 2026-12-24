@@ -13,7 +13,7 @@ use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 use kangentic_ui_stores_board::{Shared, Store};
 use kangentic_ui_windows::components::{
-    FootprintPlace, FootprintResizer, SeamPlace, SnapPreview, TileSplitter, WindowFrame,
+    FootprintPlace, FootprintResizer, SeamPlace, SnapPreview, TileSplitter, WindowFrame, WindowManagerLayer,
 };
 use kangentic_ui_windows::store::geometry::{ContainerSize, PixelRect};
 use kangentic_ui_windows::store::window_store::WindowManagerOptions;
@@ -128,6 +128,16 @@ fn draw_task(task: TaskDetailRenderInput) -> Element {
     }
 }
 
+/// What a layer is drawn with.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LayerLook {
+    class_name: String,
+    #[serde(default)]
+    inert: bool,
+    backdrop: Option<String>,
+}
+
 #[expect(non_snake_case, reason = "a component")]
 fn Shows(Drawn { given, part, stores }: Drawn) -> Element {
     let app = use_windows_app_provider(|| stores.app_with(FakeViews(given.conversation.clone())));
@@ -181,6 +191,24 @@ fn Shows(Drawn { given, part, stores }: Drawn) -> Element {
         ..LayoutOptions::default()
     };
     match part[0].as_str().expect("the name of a part") {
+        "layer" => {
+            let look: LayerLook = read(&part, 1);
+            rsx! {
+                WindowManagerLayer {
+                    manager,
+                    layer,
+                    portal_host_id: "host",
+                    overlay_test_id: "overlay",
+                    overlay_class_name: look.class_name,
+                    overlay_inert: look.inert,
+                    backdrop: rsx! {
+                        if let Some(text) = look.backdrop {
+                            p { {text} }
+                        }
+                    },
+                }
+            }
+        }
         "snap" => rsx! {
             SnapPreview {}
         },

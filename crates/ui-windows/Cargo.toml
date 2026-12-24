@@ -37,6 +37,7 @@ sources = [
     "src/renderer/window-manager/dnd/useWindowDrag.ts",
     "src/renderer/window-manager/dnd/useWindowResize.ts",
     "src/renderer/window-manager/hmr.ts",
+    "src/renderer/window-manager/index.ts",
     "src/renderer/window-manager/light-dismiss/resolve-targets.ts",
     "src/renderer/window-manager/persistence/restore-workspace.ts",
     "src/renderer/window-manager/persistence/workspace-saver.ts",
@@ -96,4 +97,7 @@ features = ["CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "E
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+
+# It does not build for the page, which the example pages do.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 proptest.workspace = true

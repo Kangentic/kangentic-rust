@@ -6,6 +6,7 @@ mod snap_preview;
 mod tile_splitter;
 mod window_content;
 mod window_frame;
+mod window_layer;
 mod window_resize_handles;
 mod window_title_bar;
 
@@ -15,5 +16,6 @@ pub use snap_preview::SnapPreview;
 pub use tile_splitter::{SeamDrag, SeamPlace, TileSplitter};
 pub use window_content::WindowContent;
 pub use window_frame::WindowFrame;
+pub use window_layer::{BoardBridges, WindowLayer, WindowManagerLayer, portal_host};
 pub use window_resize_handles::WindowResizeHandles;
 pub use window_title_bar::WindowTitleBar;
