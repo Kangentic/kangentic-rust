@@ -169,6 +169,13 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
   let engine: TraceEntry[] = [];
   const realEnvironment = { ...process.env };
   const { kill, pid: realPid } = process;
+  // The recorder's disk cannot be watched. The original looks at its files every second then, which is played here.
+  // Any other refusal still ends the recording.
+  let refused: string | undefined;
+  Object.defineProperty(globalThis, 'portRecordRefused', {
+    configurable: true, get: () => refused, set: (what: string) => { if (what !== 'fs.watch()') refused = what; },
+  });
+
   try {
     const calls = await scene(async ({ time, log }) => {
       for (const name of Object.keys(process.env)) if (name !== 'KANGENTIC_TELEMETRY') delete process.env[name];
@@ -201,6 +208,7 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
       for (const name of [...EVENTS, ...(story.hears ?? [])]) manager.on(name, (...values: unknown[]) => log('event', name, ...values.map(plain)));
 
       const parser = managerAgentOf(story.agent, log);
+      let found: (sessionId: string, agentSessionId: string) => void = () => undefined;
       const undo: Record<string, (...values: unknown[]) => void> = {};
       const looks = new Looks();
       const aborts: Record<string, AbortController> = {};
@@ -253,6 +261,24 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
         },
         open: (tasks: string[]) => { manager.setTaskWindowLookup((_projectId, taskId) => tasks.includes(taskId)); },
         approves: (sessions: string[]) => { manager.setPlanApprovalLookup((sessionId) => sessions.includes(sessionId)); },
+        relay: (given: { refuses?: string; settles?: string[]; after?: number }) => {
+          manager.setRemoteSessionRelay({
+            register: async (asked: Record<string, unknown>) => {
+              const { hostId, sessionId, place, localSessionDirectory, statusOutputPath, extraFiles, launcher, agentSessionId, reattach, resumeSeed } = asked as { place: Record<string, unknown>; launcher?: { filePath: string; contents?: string } } & Record<string, unknown>;
+              log('register', { hostId, sessionId, place: { hostId: place.hostId, home: place.home, shellName: place.shellName, localHome: place.localHome, roots: place.roots }, localSessionDirectory, statusOutputPath, extraFiles, launcher: launcher ? { filePath: launcher.filePath, contents: launcher.contents ?? null } : null, agentSessionId, reattach: reattach === true, resumeSeed: resumeSeed ?? null });
+              if (given.after) await new Promise<void>((resolve) => { setTimeout(resolve, given.after); });
+              if (given.refuses) throw new Error(given.refuses);
+            },
+            release: async (sessionId: string) => { log('relay', 'release', sessionId); },
+            setAgentSessionId: (sessionId: string, agentSessionId: string) => { log('relay', 'agent id', sessionId, agentSessionId); },
+            transcriptSettled: (sessionId: string) => ((given.settles ?? []).includes(sessionId) ? Promise.resolve() : null),
+            deliver: (file: unknown) => { log('relay', 'file', file); },
+            deliverChunk: (chunk: unknown) => { log('relay', 'chunk', chunk); },
+            onSessionIdFound: (listener: (sessionId: string, agentSessionId: string) => void) => { found = listener; },
+          } as never);
+        },
+        found: (sessionId: string, agentSessionId: string) => { found(sessionId, agentSessionId); },
+        settler: (settlement: unknown) => { manager.setLiveSpawnRefusalSettler({ settle: async (asked) => { log('settle', asked); return settlement as never; } }); },
         phone: (held: string[], streaming: string[]) => { manager.setMobileTerminalProbe({ isSizeHeld: (id) => held.includes(id), hasStreamSubscriber: (id) => streaming.includes(id) }); },
         trail: (position: { anchor: unknown; pending: boolean; reading: boolean }) => {
           manager.setTranscriptPositionSource({ transcriptPosition: () => position.anchor as never, hasPendingRead: () => position.pending, hasReadInFlight: () => position.reading });
@@ -274,6 +300,7 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
     return JSON.parse(withNumberedIds(JSON.stringify({ calls, engine })));
   } finally {
     process.kill = kill;
+    Object.defineProperty(globalThis, 'portRecordRefused', { configurable: true, writable: true, value: refused });
     Object.defineProperty(process, 'pid', { configurable: true, value: realPid });
     for (const name of Object.keys(process.env)) delete process.env[name];
     Object.assign(process.env, realEnvironment);
@@ -306,7 +333,7 @@ const first: Story[] = [{
   ],
 }];
 
-const files = { '/project/file': '', '/bin/bash': '', '/home/dev/file': '' };
+const files = { '/project/file': '', '/project/.kangentic/sessions/a/settings.json': '{}', '/bin/bash': '', '/home/dev/file': '' };
 
 const told = (stories: Story[]) => ({ call: managerStory, platform: 'linux' as const, files, inputs: stories.map((story): [Story, Record<string, string>] => [story, files]) });
 
@@ -322,4 +349,5 @@ export const recordings = {
   'manager-endings': told(STORIES.endings),
   'manager-programs': told(STORIES.programs),
   'manager-late': told(STORIES.late),
+  'manager-remote': told(STORIES.remote),
 };

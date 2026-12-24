@@ -261,6 +261,11 @@ pub fn call(
         }
         "checkReportedProcesses" => later(manager.check_reported_processes(get(step, at + 1))),
         "closeProjectInPtyHost" => later(manager.close_project_in_host(text(1))),
+        "remoteTranscriptSettled" => match manager.remote_transcript_settled(text(1)) {
+            Some(settled) => later(settled),
+            None => now(Value::Null),
+        },
+        "liveRemotePtys" => now(manager.host().live_remote_ptys(text(1))),
         "remoteHostRequest" => asked(manager.remote_host_request(get(step, at + 1))),
 
         "getScrollback" => asked(manager.scrollback(text(1))),

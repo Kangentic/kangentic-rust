@@ -83,8 +83,8 @@ use crate::typing::automated_keys::AutomatedKeys;
 pub use self::host_events::DataTapHold;
 pub use self::input::AccountHome;
 pub use self::outside::{
-    AllSessions, DistroReaper, EarlierRuns, GracefulEnd, MobileTerminals, OffMainDistroReaper, PtyKillReport,
-    RemoteRelay, Shutdown, TaskFolders, TaskFoldersOnDisk,
+    AllSessions, DistroReaper, EarlierRuns, GracefulEnd, HearSessionId, MobileTerminals, OffMainDistroReaper,
+    PtyKillReport, RemoteRelay, Shutdown, TaskFolders, TaskFoldersOnDisk,
 };
 pub use self::processes::{ReapOptions, TaskOfReap};
 pub use self::reading::{SessionPathContext, SessionPipelineStats, SessionTerminalDimensions, TaskStop};

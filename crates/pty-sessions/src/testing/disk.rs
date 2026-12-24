@@ -10,6 +10,9 @@ use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 use kangentic_app_config::disk::{Disk, DiskError, FileStamp, Syscall};
 use kangentic_pty_lifecycle::main_thread::SessionFiles;
 
+/// When every file of the recorder was written: the first of January 2026.
+const MODIFIED_NS: i128 = 1_767_225_600_000_000_000;
+
 #[derive(Default)]
 pub struct MemoryDisk(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -53,7 +56,7 @@ impl Files for MemoryDisk {
         Ok(FileStat {
             kind,
             size,
-            modified_ns: 0,
+            modified_ns: MODIFIED_NS,
             inode: 0,
             owner: None,
             mode: None,

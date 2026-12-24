@@ -41,7 +41,7 @@ use serde_json::{Map, Value, json};
 use tokio::task::LocalSet;
 use tokio_util::sync::CancellationToken;
 
-use self::around::{PlayedGate, PlayedPhone, PlayedRuns, PlayedTrail};
+use self::around::{PlayedGate, PlayedPhone, PlayedRelay, PlayedRuns, PlayedSettler, PlayedTrail};
 use self::calls::{Reply, call, failure};
 use self::looks::Looks;
 use crate::agent::SessionAgent;
@@ -203,6 +203,7 @@ struct Player {
     looks: Looks,
     held: RefCell<HashMap<String, Held>>,
     aborts: RefCell<HashMap<String, CancellationToken>>,
+    relay: RefCell<Option<Rc<PlayedRelay>>>,
     _listening: Vec<Subscription>,
 }
 
@@ -359,6 +360,7 @@ impl Player {
             looks: Looks::default(),
             held: RefCell::default(),
             aborts: RefCell::default(),
+            relay: RefCell::default(),
             _listening: listening,
         }
     }
@@ -531,6 +533,19 @@ impl Player {
                 let sessions: Vec<String> = step.get(1);
                 manager.set_plan_approval_lookup(move |id| sessions.iter().any(|approved| approved == id));
             }
+            "relay" => {
+                let relay = Rc::new(PlayedRelay::new(step.get(1), &self.fake.log, &self.fake.timers));
+                *self.relay.borrow_mut() = Some(relay.clone());
+                manager.set_relay(relay);
+            }
+            "found" => {
+                let relay = self.relay.borrow().clone().unwrap();
+                relay.find(step.text(1), step.text(2));
+            }
+            "settler" => manager.set_refusal_settler(Rc::new(PlayedSettler {
+                log: self.fake.log.clone(),
+                settlement: step.get(1),
+            })),
             "phone" => manager.set_mobile_terminals(Rc::new(PlayedPhone {
                 held: step.get(1),
                 streaming: step.get(2),
@@ -747,6 +762,11 @@ fn sessions_end_pause_and_leave() {
 #[test]
 fn the_programs_of_a_task_are_found_and_ended() {
     assert_all_play("manager-programs", Platform::Linux);
+}
+
+#[test]
+fn a_session_on_a_host_runs_there() {
+    assert_all_play("manager-remote", Platform::Linux);
 }
 
 #[test]

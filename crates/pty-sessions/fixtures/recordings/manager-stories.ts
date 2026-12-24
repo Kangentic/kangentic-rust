@@ -268,12 +268,67 @@ const queue: Story[] = [
   {
     // Sessions that a host kept.
     agent: { ...hooks, usage: { model: { id: 'm-2', displayName: 'M2' } } as never },
-    answers: { remote: [{ value: [{ sessionId: ONE, rejoined: true }] }, { value: [{ sessionId: TWO, rejoined: false }] }, { value: [{ sessionId: TWO, rejoined: false }] }, { value: [{ sessionId: TWO, rejoined: false }] }, { value: { hostId: 'host-0001' } }], getScrollback: [{ value: 'a screen' }] },
+    answers: { remote: [{ value: [{ sessionId: ONE, rejoined: true }] }, { value: [{ sessionId: TWO, rejoined: false }] }, { value: [{ sessionId: TWO, rejoined: false }] }, { value: [{ sessionId: TWO, rejoined: false }] }, { value: { hostId: 'host-0001' } }], getScrollback: [{ value: 'a screen', after: 10 }] },
     steps: [
       ['adopt', { id: ONE, remote: REMOTE, agentSessionId: 'agent-1', restoredGrid: { cols: 100, rows: 40 }, runSoFar: { toolBreakdown: [], compactionCount: 2 }, modelSoFar: { id: 'm-1', displayName: 'M' }, occupancySoFar: 12 }], ['adopt', { id: ONE, remote: REMOTE }], look(), wait(100), look(),
       ['adopt', { id: ONE, remote: REMOTE }], ['adopt', { id: TWO, taskId: '00000002-0000-0000-0000-000000000000', remote: REMOTE }], look(ONE, TWO), call('remoteHostRequest', { op: 'addHost', hostId: 'host-0001', connection: { sshPath: 'ssh', args: ['box'], remoteCommand: 'relay', installId: 'install-1', label: 'desk' }, sessions: [{ sessionId: ONE, ptyId: 1 }, { sessionId: TWO, ptyId: 2 }] }),
     ],
   },
+];
+
+/** What a start on an SSH host brings. */
+const there = {
+  remote: REMOTE, cliTarget: { kind: 'ssh', hostId: 'host-0001', home: '/home/box', shellName: 'bash', localHome: '/mirror/home', roots: [{ local: '/project', host: '/home/box/project' }] },
+  statusOutputPath: '/project/.kangentic/sessions/a/status.json', eventsOutputPath: '/project/.kangentic/sessions/a/events.jsonl', exitSequence: ['\x03', { delayMs: 50 }, '/exit\r'],
+};
+const REFUSED = { value: { ok: false, error: { message: 'live', code: 'SPAWN_REFUSED_LIVE' }, previousScrollback: '' } };
+const STARTED = { value: { ok: true, pid: 5 } };
+const chunk = { type: 'fileChunk', sessionId: ONE, key: 'transcript', offset: 0, reset: true, size: 3, data: 'YWJj' };
+const file = { type: 'hookFile', sessionId: ONE, folder: 'inbox', name: '1.json', content: '{}' };
+const kept = (id: string, extra: Fields = {}): Step => ['adopt', { id, agentName: 'claude', agentSessionId: `agent-${id}`, ...there, ...extra }];
+const rejoined = (...ids: string[]) => ({ value: ids.map((sessionId) => ({ sessionId, rejoined: true })) });
+/** Sessions on SSH hosts. */
+const remote: Story[] = [
+  {
+    // From its start to its end.
+    agent: { ...hooks, graceful: true }, answers: { spawn: [STARTED] },
+    steps: [
+      ['relay', { settles: [ONE] }], spawn(ONE, there), look(), call('liveRemotePtys', 'host-0001'), upAndRunning(ONE), host(file, { ...file, claim: true }, chunk), look(), host({ type: 'agentSessionId', sessionId: ONE, capturedId: 'agent-9' }), look(),
+      ['found', ONE, 'agent-10'], look(), call('remoteTranscriptSettled', ONE), call('remoteTranscriptSettled', TWO), call('write', ONE, 'hello'), call('resize', ONE, 100, 30), host(stream(ONE, [{ type: 'prompt' }])), call('remoteHostRequest', { op: 'addHost', hostId: 'host-0001', connection: { sshPath: 'ssh', args: ['box'], remoteCommand: 'relay', installId: 'install-1', label: 'desk' }, sessions: [{ sessionId: ONE, ptyId: 1 }, { sessionId: TWO, ptyId: 2 }] }),
+      call('remoteHostRequest', { op: 'removeHost', hostId: 'host-0001' }), host(link('host-0001', 'reconnecting')), wait(30_000), look(), call('suspend', ONE, { suspendedBy: 'user' }), wait(500), exit(ONE, 1), wait(3_000), look(), call('remove', ONE), look(),
+    ],
+  },
+  {
+    // An agent that is typed into at its end, and a second session that takes the place of the first.
+    agent: hooks, answers: { spawn: [STARTED] },
+    steps: [
+      ['relay', {}], ['found', ONE, 'agent-7'], spawn(ONE, there), ['found', ONE, 'agent-7'], look(), upAndRunning(ONE), call('kill', ONE), look(), wait(2_000), exit(ONE, 1), look(),
+      spawn(TWO, { ...there, resuming: true, resumedBy: 'user' }), look(ONE, TWO), call('awaitExit', TWO), call('kill', TWO, { immediate: true }), exit(TWO, 2), wait(100), look(ONE, TWO), call('removeByTaskId', TASKS[0], {}), look(ONE, TWO),
+    ],
+  },
+  { agent: hooks, steps: [['relay', { refuses: 'The host has no room.' }], spawn(ONE, there), wait(100), look(), spawn(TWO, { ...there, startPath: 'retry' }), wait(100), look(ONE, TWO)] },
+  { agent: hooks, answers: { spawn: [{ fails: 'timeout' }, { fails: 'exited' }, { fails: 'no room' }] }, steps: [['relay', {}], spawn(ONE, there), wait(100), look(), spawn(TWO, there), wait(100), look(ONE, TWO), spawn(THREE, there), wait(100), look(ONE, TWO, THREE)] },
+  // Called off while the host gets the files.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', { after: 500 }], spawn(ONE, there), wait(100), call('kill', ONE), call('awaitExit', ONE), wait(1_000), look(), spawn(TWO, there), wait(100), ['quit'], wait(1_000), look(ONE, TWO)] },
+  // The host still has an earlier terminal of the task.
+  { agent: hooks, answers: { spawn: [REFUSED, STARTED] }, steps: [['relay', {}], spawn(ONE, there), look(), spawn(TWO, there), look(ONE, TWO)] },
+  { agent: hooks, answers: { spawn: [STARTED, REFUSED, STARTED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), ['settler', { outcome: 'cleared_by_wait', ranForMs: 750, liveSessionIds: [] }], spawn(TWO, there), look(ONE, TWO)] },
+  { agent: hooks, answers: { spawn: [STARTED, REFUSED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), ['settler', { outcome: 'cleared', ranForMs: 10, liveSessionIds: [] }], spawn(TWO, there), look(ONE, TWO), exit(ONE, 1), look(ONE, TWO)] },
+  { agent: hooks, answers: { spawn: [STARTED, REFUSED] }, steps: [['relay', {}], ['settler', { outcome: 'still_live', ranForMs: 5_000, liveSessionIds: ['session-8'] }], spawn(ONE, there), exit(ONE, 1), spawn(TWO, there), look(ONE, TWO)] },
+  {
+    // Agents that ran on while the app was closed.
+    agent: { ...hooks, usage: { model: { id: 'm-2', displayName: 'M2' } } as never }, answers: { remote: [rejoined(ONE), rejoined(TWO)], getScrollback: [{ value: 'a screen', after: 10 }] },
+    steps: [
+      ['relay', { after: 200 }], kept(ONE, { restoredGrid: { cols: 100, rows: 40 }, runSoFar: { toolBreakdown: [{ toolName: 'Bash', callCount: 3, totalDurationMs: 40, interruptedCount: 1 }], compactionCount: 2 }, modelSoFar: { id: 'm-1', displayName: 'M' }, occupancySoFar: 12 }), kept(ONE), look(), wait(300), look(), kept(ONE), wait(5_000), look(), host(stream(ONE, [{ type: 'prompt' }])), look(),
+      kept(TWO, { taskId: TASKS[1] }), wait(300), look(ONE, TWO), host({ type: 'remoteSessions', hostId: 'host-0001', lost: [TWO], adoptable: [] }), look(ONE, TWO), call('killAll', { allowGrace: true }), look(ONE, TWO),
+    ],
+  },
+  { agent: hooks, answers: { remote: [rejoined(ONE)] }, steps: [['relay', { refuses: 'no' }], kept(ONE), look(), call('liveRemotePtys', 'host-0001')] },
+  { agent: hooks, answers: { remote: [{ fails: 'timeout' }, { fails: 'broken' }] }, steps: [['relay', {}], kept(ONE), wait(100), look(), kept(ONE), look()] },
+  // A shell beside the agent has no files there.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), spawn(TWO, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined, taskId: 'shell-1', shellFor: { kind: 'task', taskId: TASKS[0] }, processTag: TASKS[0], remote: REMOTE, cliTarget: there.cliTarget }), look(ONE, TWO), call('listShellPanes', { kind: 'task', taskId: TASKS[0] }), exit(TWO, 2), look(ONE, TWO)] },
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, command: `claude --prompt '${'x'.repeat(4_000)}'` }), look(), exit(ONE, 1, 1), look()] },
+  { agent: hooks, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), host(link('host-0001', 'reconnecting')), call('endCommandTerminal', ONE, {}), wait(20_000), look()] },
 ];
 
 /** What is typed, whose account it is, and what a Design agent works on. */
@@ -381,4 +436,4 @@ const late: Story[] = [
   { agent: hooks, answers: { stopReportedProcess: [{ fails: 'timeout' }] }, steps: [['stops', 9, 'k'], wait(10), ['late', { ...STOPPED, outcome: 'ended' }], wait(10), call('stopProcessByCreationTime', 9, 5), wait(10), ['late', STOPPED], wait(10)] },
 ];
 
-export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late };
+export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote };
