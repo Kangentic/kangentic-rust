@@ -34,6 +34,7 @@ pub mod record_host;
 pub mod remote_board_config;
 pub mod remote_host_service;
 pub mod remote_launch;
+pub mod remote_session_relay;
 pub mod remote_worktrees;
 pub mod report;
 mod script_answer;
@@ -63,6 +64,12 @@ pub(crate) fn share<T: Clone + Send + Sync + 'static>(
     let answer = work.boxed().shared();
     tokio::spawn(answer.clone());
     answer
+}
+
+/// Runs an answer nobody waits for yet: up to its first wait now, and the rest on its own.
+pub(crate) fn start<T: Clone + Send + Sync + 'static>(answer: &SharedAnswer<T>) {
+    let _ = answer.clone().now_or_never();
+    tokio::spawn(answer.clone());
 }
 
 /// Runs the work up to its first wait now, as a JavaScript async function does. The rest runs once it is

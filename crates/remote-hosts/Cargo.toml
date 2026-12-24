@@ -29,6 +29,7 @@ sources = [
   "src/main/remote/remote-host-service.ts",
   "src/main/remote/remote-launch.ts",
   "src/main/remote/remote-report.ts",
+  "src/main/remote/remote-session-relay.ts",
   "src/main/remote/remote-worktrees.ts",
   "src/main/remote/ssh-client.ts",
   "src/main/remote/ssh-config-hosts.ts",
@@ -41,6 +42,7 @@ open = [
   { name = "isPlainRelativePath", from = "src/main/agent/shared/remote-files.ts" },
   { name = "RemoteFileDeclaration", from = "src/main/agent/shared/remote-files.ts" },
   { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
+  { name = "isRenameOntoHeldFile", from = "src/main/config/write-failure-notice.ts" },
   { name = "isSafeBranchName", from = "src/main/git/push-command.ts" },
   { name = "RemoteGitRunner", from = "src/main/git/remote-git.ts" },
   { name = "setRemoteGitResolver", from = "src/main/git/remote-git.ts" },
@@ -55,6 +57,8 @@ open = [
   { name = "TASK_MARK_FILE", from = "src/main/git/worktree-task-mark.ts" },
   { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
   { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
+  { name = "oversizeAnswer", from = "src/main/pty/readers/wsl-mcp-relay.ts" },
+  { name = "AgentParser", from = "src/shared/types.ts" },
 ]
 
 [lints]

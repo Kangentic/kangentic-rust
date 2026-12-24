@@ -26,8 +26,8 @@ use kangentic_remote_link::protocol::messages::{
     ListeningPortsResult, OLDEST_HOST_PROGRAM_VERSION, PathPresence, PathsParams, PruneVersionsParams,
     PruneVersionsResult, ReadFileParams, ReadFileResult, RemoteHostConnection, RemoteHostRequest,
     RemoteSessionRoute, RemoveEmptyDirectoriesResult, RemoveFilesParams, RemoveFilesResult,
-    RetireIfIdleParams, RetireIfIdleResult, SessionParams, WatchFilesParams, WatchFilesResult,
-    WatchHooksParams, WatchedFile, WatchingResult, WriteFileRawParams, WriteFilesParams,
+    RetireIfIdleParams, RetireIfIdleResult, SessionParams, WatchFilesParams, WatchHooksParams, WatchedFile,
+    WatchingResult, WriteFileRawParams, WriteFilesParams,
 };
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_domain::release::compare_versions;
@@ -92,6 +92,22 @@ pub type LiveSessions = Arc<dyn Fn(&str) -> Vec<RemoteSessionRoute> + Send + Syn
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WriteFileRawResult {
     pub written: u64,
+}
+
+/// What a program says to `watchFiles`. One from before a member was added leaves it out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WatchFilesAnswer {
+    pub watching: bool,
+    /// Each file's size as the host answers, by key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<IndexMap<String, u64>>,
+    /// The program looks for the files of a search.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub searching: Option<bool>,
+    /// The program sends a file again from its start once a drop has lost part of the stream.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restarts: Option<bool>,
 }
 
 pub struct RemoteHostServiceDeps {
@@ -499,7 +515,7 @@ impl RemoteHostService {
         session_id: &str,
         files: Vec<WatchedFile>,
         searches: Vec<HostFileSearch>,
-    ) -> Later<Result<WatchFilesResult>> {
+    ) -> Later<Result<WatchFilesAnswer>> {
         let params = WatchFilesParams {
             session_id: session_id.to_owned(),
             files,
