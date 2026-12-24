@@ -14,6 +14,8 @@ mod turns;
 pub mod typing;
 mod words;
 
+pub use turns::Answer;
+
 #[cfg(test)]
 mod recordings;
 #[cfg(test)]

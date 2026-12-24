@@ -7,6 +7,7 @@
 //! What a listener throws has no counterpart, so the reports the original makes of that are not here.
 
 mod anchors;
+mod distros;
 mod ending;
 mod grids;
 mod host_events;
@@ -80,6 +81,7 @@ use crate::terminal_trace::{TerminalTrace, TerminalTraceProcess};
 use crate::turns::Answer;
 use crate::typing::automated_keys::AutomatedKeys;
 
+pub use self::distros::WslPrograms;
 pub use self::host_events::DataTapHold;
 pub use self::input::AccountHome;
 pub use self::outside::{
