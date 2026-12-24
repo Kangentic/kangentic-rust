@@ -18,6 +18,15 @@ sources = [
     "src/main/agent/adapters/goose/session-store.ts",
     "src/main/agent/adapters/goose/transcript-cleanup.ts",
     "src/main/agent/adapters/goose/transcript-parser.ts",
+    "src/main/agent/adapters/opencode/answer-stream.ts",
+    "src/main/agent/adapters/opencode/command-builder.ts",
+    "src/main/agent/adapters/opencode/hook-manager.ts",
+    "src/main/agent/adapters/opencode/session-id.ts",
+    "src/main/agent/adapters/opencode/startup-failure.ts",
+    "src/main/agent/adapters/opencode/status-parser.ts",
+    "src/main/agent/adapters/opencode/transcript-cleanup.ts",
+    "src/main/agent/adapters/opencode/v2-messages.ts",
+    "src/main/agent/adapters/opencode/version.ts",
     "src/main/task-detail/detail-owner-registry.ts",
     "src/main/task-detail/left-open-task-windows.ts",
 ]
@@ -36,9 +45,11 @@ workspace = true
 [dependencies]
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+getrandom = "0.4"
 indexmap.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

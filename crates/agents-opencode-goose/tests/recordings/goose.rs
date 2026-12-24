@@ -1,18 +1,16 @@
 use std::collections::HashMap;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agents_opencode_goose::goose::*;
-use kangentic_agents_opencode_goose::handoff::HandoffText;
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptPageDirection};
 use proptest::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::load;
-use crate::support::{TestDatabase, store_access};
+use crate::support::{Cleanup, TestDatabase, store_access};
 
 /// 2026-12-24T03:00:00.000Z
 const NOW: f64 = 1_798_081_200_000.0;
@@ -261,25 +259,6 @@ fn reads_the_program_status() {
             .iter()
             .map(|chunk| json!(parser.parse_telemetry(chunk, Number::new(NOW))));
         case.assert_returns(&events.collect::<Vec<_>>());
-    }
-}
-
-/// The part of the shared cleanup these inputs reach.
-struct Cleanup;
-
-impl HandoffText for Cleanup {
-    fn filter_noise_lines<'text>(
-        &self,
-        lines: Vec<&'text str>,
-        agent_patterns: &[JsRegex],
-    ) -> Vec<&'text str> {
-        let is_noise = |line: &str| agent_patterns.iter().any(|pattern| pattern.is_match(line));
-        lines.into_iter().filter(|line| !is_noise(line)).collect()
-    }
-
-    fn finalize_transcript(&self, text: &str) -> Option<String> {
-        let text = JsRegex::new(r"\n{3,}", "g").replace_all_with(text, |_| "\n\n".to_owned());
-        Some(text.trim().to_owned()).filter(|text| !text.is_empty())
     }
 }
 

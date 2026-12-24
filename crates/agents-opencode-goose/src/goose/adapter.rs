@@ -14,7 +14,7 @@ use kangentic_agent_common::agent::cli_target::{
 use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
 use kangentic_agent_common::agent::wsl_hook_transport::WslHookCopyError;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_common::shared::paths::{quote_arg, quote_multiline_arg};
+use kangentic_agent_common::shared::paths::quote_arg;
 use kangentic_agent_launch::answer::run_cli_print_answer;
 use kangentic_agent_launch::conversation::{
     MAX_PARSE_SOURCE_BYTES, TranscriptPageRead, TranscriptPageReadRequest,
@@ -25,7 +25,6 @@ use kangentic_agent_launch::hooks::{FileChangeTool, kangentic_mcp_relay, kangent
 use kangentic_agent_launch::launch::RemoteFileDeclaration;
 use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_agent_launch::terminal::ProgramStatusParser;
-use kangentic_shared_domain::utils::is_unix_like_shell;
 use kangentic_shared_types::{
     AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, Number, OrUnknown, PermissionMode,
     RemoteTranscriptSnapshot, SessionEvent, SessionUsagePatch, StoredCliTarget,
@@ -47,7 +46,7 @@ use super::relay::{
 use super::session_store::{GooseDatabaseStamp, GooseStore, goose_config_path, goose_sessions_database_path};
 use super::terminal::{goose_detector, goose_program_status_parser};
 use crate::js;
-use crate::spawn::{AdapterServices, AgentRunError, ParsedTranscript, SpawnOptions, full};
+use crate::spawn::{AdapterServices, AgentRunError, ParsedTranscript, SpawnOptions, full, quote_prompt};
 
 const GOOSE_USAGE_POLL: Duration = Duration::from_secs(3);
 
@@ -249,16 +248,7 @@ impl GooseAdapter {
             parts.extend(["--with-extension".to_owned(), quoted(&extension)]);
         }
         if let Some(prompt) = options.prompt() {
-            let keeps_double_quotes = full(options.shell).map_or(!platform.is_windows(), is_unix_like_shell);
-            let prompt = if keeps_double_quotes {
-                prompt.to_owned()
-            } else {
-                prompt.replace('"', "'")
-            };
-            parts.extend([
-                "-t".to_owned(),
-                quote_multiline_arg(&prompt, options.shell, platform),
-            ]);
+            parts.extend(["-t".to_owned(), quote_prompt(prompt, options.shell, platform)]);
             if !options.non_interactive {
                 parts.push("-s".to_owned());
             }

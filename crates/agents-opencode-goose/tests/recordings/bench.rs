@@ -15,7 +15,7 @@ use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, Sig
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput, HostExecRequest};
-use kangentic_agents_opencode_goose::spawn::AdapterServices;
+use kangentic_agents_opencode_goose::spawn::{AdapterServices, PluginFolders};
 use kangentic_agents_opencode_goose::store::{AgentDatabases, StoreAccess, untimed};
 use rusqlite::Connection;
 
@@ -134,6 +134,10 @@ impl Bench {
             targets,
             runs: Arc::new(runs),
             hook: AgentHook::new(hook, platform),
+            plugins: PluginFolders {
+                program: "/app".to_owned(),
+                working: "/work".to_owned(),
+            },
             platform,
             environment: Arc::new(move || environment.clone()),
             home: "/home/dev".to_owned(),

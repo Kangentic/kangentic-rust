@@ -8,8 +8,10 @@ use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
+use kangentic_agent_common::shared::paths::quote_multiline_arg;
 use kangentic_agent_launch::disk::Disk;
-use kangentic_shared_types::{Number, OrUnknown, PermissionMode, TranscriptEntry};
+use kangentic_shared_domain::utils::is_unix_like_shell;
+use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, TranscriptEntry};
 
 use crate::store::StoreAccess;
 
@@ -18,6 +20,8 @@ use crate::store::StoreAccess;
 pub struct SpawnOptions<'a> {
     pub agent_path: &'a str,
     pub cwd: &'a str,
+    /// The project's own folder, when `cwd` is a worktree of it.
+    pub project_root: Option<&'a str>,
     pub permission_mode: OrUnknown<PermissionMode>,
     pub prompt: Option<&'a str>,
     /// The agent's own id of the conversation.
@@ -27,11 +31,14 @@ pub struct SpawnOptions<'a> {
     pub non_interactive: bool,
     pub shell: Option<&'a str>,
     pub model: Option<&'a str>,
+    pub effort: Option<&'a str>,
     pub events_output_path: Option<&'a str>,
     /// The app's id of the terminal.
     pub pty_session_id: Option<&'a str>,
     /// Where the CLI runs, when that is not this computer.
     pub cli_target: Option<&'a CliTarget>,
+    /// The agent's own server, when the session runs there.
+    pub execution_target: Option<&'a ResolvedExecutionTarget>,
     pub mcp_server_enabled: Option<bool>,
     pub mcp_server_url: Option<&'a str>,
     pub mcp_server_token: Option<&'a str>,
@@ -43,6 +50,7 @@ impl<'a> SpawnOptions<'a> {
         Self {
             agent_path,
             cwd,
+            project_root: None,
             permission_mode: PermissionMode::Default.into(),
             prompt: None,
             session_id: None,
@@ -50,9 +58,11 @@ impl<'a> SpawnOptions<'a> {
             non_interactive: false,
             shell: None,
             model: None,
+            effort: None,
             events_output_path: None,
             pty_session_id: None,
             cli_target: None,
+            execution_target: None,
             mcp_server_enabled: None,
             mcp_server_url: None,
             mcp_server_token: None,
@@ -80,6 +90,26 @@ pub(crate) fn full(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 
+/// `quotePrompt(prompt, shell)`: a shell of Windows gets single quotes for the double ones in a prompt.
+#[must_use]
+pub fn quote_prompt(prompt: &str, shell: Option<&str>, platform: Platform) -> String {
+    let keeps_double_quotes = full(shell).map_or(!platform.is_windows(), is_unix_like_shell);
+    if keeps_double_quotes {
+        quote_multiline_arg(prompt, shell, platform)
+    } else {
+        quote_multiline_arg(&prompt.replace('"', "'"), shell, platform)
+    }
+}
+
+/// Where a plugin that ships with the app is looked for, in `resolvePluginScript`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PluginFolders {
+    /// The folder of the app's program.
+    pub program: String,
+    /// The folder the app was started in.
+    pub working: String,
+}
+
 /// What both adapters are made from. The app has one of each.
 #[derive(Clone)]
 pub struct AdapterServices {
@@ -89,6 +119,7 @@ pub struct AdapterServices {
     pub targets: Arc<CliTargets>,
     pub runs: Arc<CliRuns>,
     pub hook: AgentHook,
+    pub plugins: PluginFolders,
     pub platform: Platform,
     pub environment: ReadEnvironment,
     /// The user's home folder.

@@ -7,6 +7,8 @@ mod bench;
 mod fake_disk;
 mod goose;
 mod goose_adapter;
+mod opencode;
+mod opencode_plugin;
 mod support;
 mod task_detail;
 

@@ -2,11 +2,12 @@
 
 use std::sync::LazyLock;
 
+use kangentic_agent_common::Platform;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
-pub(crate) use kangentic_shared_domain::js::{length, trim};
+pub(crate) use kangentic_shared_domain::js::{last_units, length, trim, trim_end};
 
 /// `JSON.parse(text)`, or `None` where it throws.
 ///
@@ -34,6 +35,42 @@ fn without_lone_halves(text: &str) -> String {
 /// `numberOrNull(value)` and every `typeof value === 'number'` on read JSON, which holds no other number.
 pub(crate) fn number(value: Option<&Value>) -> Option<Number> {
     value.and_then(Value::as_f64).map(Number::new)
+}
+
+/// `positiveNumber(value)`: 0 for everything else.
+pub(crate) fn positive_number(value: Option<&Value>) -> f64 {
+    let number = value.and_then(Value::as_f64);
+    number.filter(|number| *number > 0.0).unwrap_or_default()
+}
+
+/// `pathToFileURL(path).href` for an absolute path. What is escaped is Node's choice.
+///
+/// `file_url` of the browser driver writes the same, but only for the system it runs on. Here a path of Windows and
+/// one of a distro on it both come up.
+pub(crate) fn file_url(path: &str, platform: Platform) -> String {
+    let path = if platform.is_windows() {
+        path.replace('\\', "/")
+    } else {
+        path.to_owned()
+    };
+    let (server, path) = match path.strip_prefix("//") {
+        // `\\server\share` names its server where a drive has nothing.
+        Some(share) if platform.is_windows() => {
+            let (server, rest) = share.split_at(share.find('/').unwrap_or(share.len()));
+            (server.to_ascii_lowercase(), rest)
+        }
+        _ => (String::new(), path.as_str()),
+    };
+    let root = if path.starts_with('/') { "" } else { "/" };
+    let is_plain = |byte: u8| byte.is_ascii_graphic() && !br##""#%<>?[\]^`{|}~"##.contains(&byte);
+    let escaped = path.bytes().map(|byte| {
+        if is_plain(byte) {
+            char::from(byte).to_string()
+        } else {
+            format!("%{byte:02X}")
+        }
+    });
+    format!("file://{server}{root}{}", escaped.collect::<String>())
 }
 
 /// A text that is not empty.

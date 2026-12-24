@@ -2409,10 +2409,12 @@ dependencies = [
 name = "kangentic-agents-opencode-goose"
 version = "0.74.0"
 dependencies = [
+ "getrandom 0.4.4",
  "indexmap",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "proptest",
