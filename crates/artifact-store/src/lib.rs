@@ -11,7 +11,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use crate::error::{Result, failed};
 
 pub mod blank_canvas;
+pub mod builds;
 pub mod canvas_manifest_file;
+pub mod canvas_sheet;
+pub mod design_kit;
 pub mod error;
 pub mod files;
 mod js;
@@ -21,8 +24,10 @@ pub mod markup_lines;
 pub mod originals;
 pub mod outside;
 pub mod picture_size;
+pub mod server;
 pub mod service;
 pub mod source_files;
+pub mod stacked_page;
 pub mod store;
 
 /// Lock a mutex. A panic under it is the panic's own problem: nothing here leaves half a change behind.

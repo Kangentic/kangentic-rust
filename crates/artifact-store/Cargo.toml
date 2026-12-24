@@ -8,11 +8,15 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/artifacts/local/artifact-builds.ts",
     "src/main/artifacts/local/artifact-fs.ts",
+    "src/main/artifacts/local/artifact-server.ts",
     "src/main/artifacts/local/artifact-source-files.ts",
     "src/main/artifacts/local/blank-canvas.ts",
     "src/main/artifacts/local/canvas-manifest-file.ts",
+    "src/main/artifacts/local/canvas-sheet.ts",
     "src/main/artifacts/local/convert-file-reporting.ts",
+    "src/main/artifacts/local/design-kit.ts",
     "src/main/artifacts/local/file-originals-shared.ts",
     "src/main/artifacts/local/file-originals.ts",
     "src/main/artifacts/local/host-artifact-fs.ts",
@@ -22,6 +26,7 @@ sources = [
     "src/main/artifacts/local/markup-lines.ts",
     "src/main/artifacts/local/office-originals.ts",
     "src/main/artifacts/local/picture-size.ts",
+    "src/main/artifacts/local/stacked-page.ts",
 ]
 open = [
     { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
@@ -34,14 +39,21 @@ workspace = true
 [dependencies]
 async-trait = "0.1"
 base64.workspace = true
+bytes = "1"
 comrak = { version = "1.4", default-features = false }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
-futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-git-core = { path = "../git-core" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
@@ -51,8 +63,12 @@ kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util = "0.7"
+tracing.workspace = true
+url.workspace = true
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]

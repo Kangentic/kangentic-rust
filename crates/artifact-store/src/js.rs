@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::fmt::Write;
 
+use indexmap::IndexMap;
 use kangentic_shared_domain::js::{first_units, length, trim};
 
 /// `encodeURI(text)`
@@ -87,4 +88,15 @@ pub(crate) fn grouped(count: usize) -> String {
         written.push(digit);
     }
     written
+}
+
+/// Puts the keys in the order a JavaScript object has them: whole numbers first.
+pub(crate) fn in_object_order<T>(members: &mut IndexMap<String, T>) {
+    let index = |key: &str| {
+        key.parse::<u32>()
+            .ok()
+            .filter(|index| *index != u32::MAX && index.to_string() == key)
+    };
+    // Stable, so the others stay as they were added.
+    members.sort_by_cached_key(|key, _| index(key).map_or((1, 0), |index| (0, index)));
 }

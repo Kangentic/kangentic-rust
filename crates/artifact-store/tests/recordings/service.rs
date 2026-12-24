@@ -7,9 +7,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_artifact_store::design_kit::{KitBuild, KitCapture, KitKey, PageKit, write_design_kit};
 use kangentic_artifact_store::error::Result;
 use kangentic_artifact_store::files::local::{LocalDisk, PatientDisk};
 use kangentic_artifact_store::listeners::Listening;
@@ -278,4 +280,50 @@ async fn a_project_whose_host_is_not_set_up_is_refused() {
         setup.artifacts.drawings(&place, "/shells/lab").err().unwrap(),
     ];
     assert!(errors.iter().all(|error| error.to_string() == refusal));
+}
+
+/// `designKitLineFor`: the newest kit of the project, and nothing for a project that has none.
+#[tokio::test]
+async fn names_the_newest_design_kit_of_a_project() {
+    let setup = Setup::new(0);
+    let project = setup.project();
+    assert_eq!(setup.artifacts.design_kit_line(None).await, None);
+    assert_eq!(setup.artifacts.design_kit_line(Some("")).await, None);
+    assert_eq!(setup.artifacts.design_kit_line(Some(&project)).await, None);
+    // Its host cannot be reached.
+    assert_eq!(setup.artifacts.design_kit_line(Some("/shells/lab")).await, None);
+
+    let kit = setup
+        .artifacts
+        .design_kit(&setup.artifacts.place(&project))
+        .unwrap();
+    for (key, page, now_ms) in [
+        ("7d41e09", "board", 1_797_501_600_000),
+        ("1111111", "older", 1_797_415_200_000),
+    ] {
+        let capture = KitCapture {
+            url: format!("http://localhost:5173/{page}"),
+            kit: PageKit {
+                sheets: vec![".a{}".to_owned()],
+                page: "<main></main>".to_owned(),
+                fragments: Vec::new(),
+                assets: IndexMap::new(),
+            },
+            picks: Vec::new(),
+        };
+        let build = KitBuild {
+            commit: format!("{key}{}", "a".repeat(33)),
+            dirty: false,
+        };
+        let target = KitKey {
+            key: key.to_owned(),
+            build: Some(build),
+        };
+        write_design_kit(kit.as_ref(), &capture, &target, now_ms)
+            .await
+            .unwrap();
+    }
+    let line = setup.artifacts.design_kit_line(Some(&project)).await.unwrap();
+    let start = "This project has a design kit, captured from http://localhost:5173/board on 2026-12-17 at 10:00 UTC, a build of 7d41e09. ";
+    assert!(line.starts_with(start), "{line}");
 }

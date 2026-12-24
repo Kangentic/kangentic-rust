@@ -1,9 +1,7 @@
 /** What the originals of this crate answer. `node scripts/port-record.mjs` runs it. */
 import path from 'node:path';
 import * as hostArtifactFsModule from '../../../src/main/artifacts/local/host-artifact-fs';
-import {
-  isAbandonedStaging, isInsideRoot, type ArtifactCopySource, type ArtifactFs,
-} from '../../../src/main/artifacts/local/artifact-fs';
+import { isAbandonedStaging, isInsideRoot } from '../../../src/main/artifacts/local/artifact-fs';
 import { blankCanvasFiles } from '../../../src/main/artifacts/local/blank-canvas';
 import {
   allowedBoardWidth, canvasManifestFile, listedBoards, newestCanvasBoards, wireframeBoardsOf,
@@ -14,98 +12,14 @@ import { cropOnPage, pictureSize } from '../../../src/main/artifacts/local/pictu
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
 import { files } from './files';
+import { kit } from './kit';
 import { MARKDOWN } from './markdown';
+import { MemoryFs, ROOT } from './memory';
 import { office } from './office';
+import { serve } from './serve';
 import type { HostCommandRequest, HostCommandResult } from '../../../src/main/remote/protocol/messages';
 
 type Hidden = Record<string, unknown>;
-
-const ROOT = '/p/.kangentic/artifacts';
-
-/** A folder in memory. `failAt` names calls that fail, such as `renameFolder:/v2`. */
-class MemoryFs implements ArtifactFs {
-  readonly location = 'local' as const;
-  readonly root = ROOT;
-  readonly files = new Map<string, Buffer>();
-  readonly folders = new Set<string>();
-  readonly failAt = new Set<string>();
-
-  join(...parts: string[]): string {
-    return path.posix.join(...parts);
-  }
-
-  private check(call: string, target: string): void {
-    for (const failure of this.failAt) {
-      const [name, end] = failure.split(':');
-      if (name === call && target.endsWith(end)) throw new Error(`no ${call}`);
-    }
-  }
-
-  private beneath(folder: string): string[] {
-    return [...this.files.keys()].filter((file) => file.startsWith(`${folder}/`));
-  }
-
-  async readFile(filePath: string, maxBytes: number): Promise<Buffer | null> {
-    const bytes = this.files.get(filePath);
-    if (!bytes) return null;
-    if (bytes.length > maxBytes) throw new Error('too large');
-    return bytes;
-  }
-
-  async openRead(filePath: string) {
-    const bytes = this.files.get(filePath);
-    if (!bytes) return null;
-    return {
-      size: bytes.length,
-      modifiedMs: 1,
-      read: async (start: number, length: number) => bytes.subarray(start, start + length),
-      close: async () => undefined,
-    };
-  }
-
-  async writeFile(filePath: string, bytes: Buffer): Promise<void> {
-    this.check('writeFile', filePath);
-    this.files.set(filePath, bytes);
-  }
-
-  async copyIn(filePath: string, source: ArtifactCopySource): Promise<number> {
-    this.check('copyIn', filePath);
-    this.files.set(filePath, Buffer.from(`copy of ${source.path}`));
-    return source.size;
-  }
-
-  async listDir(folderPath: string) {
-    const names = new Map<string, boolean>();
-    for (const file of this.beneath(folderPath)) {
-      const [name, ...rest] = file.slice(folderPath.length + 1).split('/');
-      names.set(name, rest.length > 0);
-    }
-    if (names.size === 0) return null;
-    return [...names].sort(([left], [right]) => (left < right ? -1 : 1)).map(([name, isDirectory]) => ({ name, isDirectory }));
-  }
-
-  async treeBytes(folderPath: string): Promise<number> {
-    return this.beneath(folderPath).reduce((total, file) => total + (this.files.get(file)?.length ?? 0), 0);
-  }
-
-  async renameFolder(fromPath: string, toPath: string): Promise<void> {
-    this.check('renameFolder', toPath);
-    for (const file of this.beneath(fromPath)) {
-      const bytes = this.files.get(file);
-      this.files.delete(file);
-      if (bytes) this.files.set(`${toPath}${file.slice(fromPath.length)}`, bytes);
-    }
-  }
-
-  async removeTree(folderPath: string): Promise<void> {
-    this.check('removeTree', folderPath);
-    for (const file of this.beneath(folderPath)) this.files.delete(file);
-  }
-
-  tree(): Record<string, string> {
-    return Object.fromEntries([...this.files].sort(([left], [right]) => (left < right ? -1 : 1)).map(([file, bytes]) => [file, bytes.toString('utf8')]));
-  }
-}
 
 type FileInput = [path: string, text: string] | [path: string, from: string, size: number];
 
@@ -379,6 +293,8 @@ const recordings = {
   },
   ...office,
   ...files,
+  ...serve,
+  ...kit,
   'markdown': { call: (source: string) => micromark(source, { extensions: [gfm()], htmlExtensions: [gfmHtml()] }), inputs: MARKDOWN.map((source) => [source]) },
   'host-folder-script': { call: () => (hostArtifactFsModule as unknown as Hidden).FOLDER_SCRIPT, inputs: [[]] },
   'host-files': {
