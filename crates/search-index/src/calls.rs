@@ -82,18 +82,20 @@ fn unreadable(error: &serde_json::Error) -> CallError {
     })
 }
 
-/// Asks the worker.
+/// Asks the worker. The request is on its way when this returns, so two calls arrive in their order.
 ///
 /// # Errors
-/// When the worker is not there, does not answer in time, or could not do it.
-pub async fn call<Request: RetrievalRequest>(
+/// The answer is an error when the worker is not there, does not answer in time, or could not do it.
+pub fn call<Request: RetrievalRequest>(
     calls: &dyn RetrievalCalls,
     request: &Request,
     timeout: CallTimeout,
-) -> Result<Request::Answer, CallError> {
-    let params = serde_json::to_value(request).map_err(|error| unreadable(&error))?;
-    let answer = calls.send(Request::METHOD, params, timeout).await?;
-    serde_json::from_value(answer).map_err(|error| unreadable(&error))
+) -> impl Future<Output = Result<Request::Answer, CallError>> + use<Request> {
+    let sent = serde_json::to_value(request).map(|params| calls.send(Request::METHOD, params, timeout));
+    async move {
+        let answer = sent.map_err(|error| unreadable(&error))?.await?;
+        serde_json::from_value(answer).map_err(|error| unreadable(&error))
+    }
 }
 
 /// Tells the worker something, when it runs.

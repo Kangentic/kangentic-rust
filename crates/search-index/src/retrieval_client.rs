@@ -105,7 +105,7 @@ pub enum RetrievalEvent {
 /// Hears each event, one after the other. It must not wait.
 pub type RetrievalListener = Arc<dyn Fn(&RetrievalEvent) + Send + Sync>;
 
-pub trait RetrievalEvents {
+pub trait RetrievalEvents: Send + Sync {
     fn listen(&self, listener: RetrievalListener);
 }
 

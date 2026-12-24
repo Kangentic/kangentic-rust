@@ -175,9 +175,9 @@ impl GraphService {
             urgent,
             summary_names_on: self.summary_names_on(),
         };
-        let calls = Arc::clone(&self.calls);
+        let named = call(&*self.calls, &request, CallTimeout::Interactive);
         self.runtime.spawn(async move {
-            if let Err(error) = call(&*calls, &request, CallTimeout::Interactive).await {
+            if let Err(error) = named.await {
                 warn_unavailable("a region naming request", &error);
             }
         });

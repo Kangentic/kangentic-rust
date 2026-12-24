@@ -16,6 +16,10 @@
 //! - [`retrieval_client`] runs the worker, and [`worker_messages`] is what the two say.
 //! - [`checkpoint_driver`] has the worker copy the write-ahead log, and [`graph_facade`] has it build the map.
 //! - [`branch_git`] is the branch the index reads.
+//! - [`retrieval_service`] decides when the worker reads what is new, and says how the index is.
+//!
+//! [`shell_pane_service`] is no part of the search: it starts the shell beside an agent, as
+//! `src/main/shell-pane/` has it.
 
 pub mod answer_prompt;
 pub mod answer_run;
@@ -39,6 +43,8 @@ pub mod related_work;
 pub mod remote_targets;
 pub mod retrieval_client;
 pub mod retrieval_queries;
+pub mod retrieval_service;
+pub mod shell_pane_service;
 pub mod store;
 pub mod task_knowledge;
 pub mod timed_slices;
