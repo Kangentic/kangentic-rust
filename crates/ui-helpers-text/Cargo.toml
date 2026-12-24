@@ -11,6 +11,10 @@ sources = [
     "src/renderer/utils/markdown-alert-kinds.ts",
     "src/renderer/utils/markdown-document-pipeline.ts",
     "src/renderer/utils/markdown-document-plugins.ts",
+    "src/renderer/utils/markdown-editing.ts",
+    "src/renderer/utils/markdown-paste-html.ts",
+    "src/renderer/utils/markdown-repo-link.ts",
+    "src/renderer/utils/strip-markdown.ts",
 ]
 
 [lints]
@@ -19,6 +23,8 @@ workspace = true
 [dependencies]
 html5ever = "0.40"
 indexmap.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 serde.workspace = true

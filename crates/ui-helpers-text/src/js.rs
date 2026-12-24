@@ -1,31 +1,32 @@
-//! The JavaScript text and number rules the originals rely on.
+//! The JavaScript text and number rules the originals rely on, past the ones `shared-domain` has.
 
-/// What `\s` and `trim()` count as a space. Unlike Rust, they take U+FEFF and leave U+0085.
-pub(crate) const fn is_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t'..='\r'
-            | ' '
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
-            | '\u{feff}'
-    )
-}
+use kangentic_shared_domain::js::SPACE;
+pub(crate) use kangentic_shared_domain::js::{is_space, trim};
+use regex::Regex;
 
 /// The characters `.` does not match, and `^` and `$` stop at with the `m` flag.
 pub(crate) const fn is_line_break(character: char) -> bool {
     matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
-/// `text.trim()`.
-pub(crate) fn trim(text: &str) -> &str {
-    text.trim_matches(is_space)
+/// A pattern as JavaScript reads it, written with S for `\s`, N for `\S` and D for `.`. Outside a class only.
+///
+/// Its other letters mean what they do in Rust, so write `[0-9]` for `\d`.
+#[expect(
+    clippy::expect_used,
+    reason = "every pattern is a constant, and the tests use each of them"
+)]
+pub(crate) fn pattern(source: &str) -> Regex {
+    let mut written = String::with_capacity(source.len());
+    for character in source.chars() {
+        match character {
+            'S' => written.push_str(SPACE),
+            'N' => written.push_str(&SPACE.replacen('[', "[^", 1)),
+            'D' => written.push_str(r"[^\n\r\u{2028}\u{2029}]"),
+            _ => written.push(character),
+        }
+    }
+    Regex::new(&written).expect("the pattern is valid")
 }
 
 /// `Number(text)`, or `None` for NaN.

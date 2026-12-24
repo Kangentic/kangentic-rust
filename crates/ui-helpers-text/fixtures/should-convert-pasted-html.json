@@ -1,0 +1,22 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/strip-markdown.ts","src/shared/browser/external-url.ts"],
+  "cases": [
+    {"input":["<p>See <a href=\"x\">d</a></p>"],"output":true},
+    {"input":["<h2>T</h2>"],"output":true},
+    {"input":["<h7>"],"output":false},
+    {"input":["<table>"],"output":true},
+    {"input":["<div><span>x</span></div>"],"output":false},
+    {"input":["<P><A HREF>"],"output":true},
+    {"input":["<article>"],"output":false},
+    {"input":["<button>"],"output":false},
+    {"input":["<input>"],"output":false},
+    {"input":["<iframe>"],"output":false},
+    {"input":["<b>"],"output":true},
+    {"input":["<bé>"],"output":true},
+    {"input":["<li\n>"],"output":true},
+    {"input":["<EM>"],"output":true},
+    {"input":["</a>"],"output":false},
+    {"input":["<ſtrong>"],"output":false},
+    {"input":[""],"output":false}
+  ]
+}

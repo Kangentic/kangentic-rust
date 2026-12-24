@@ -1,0 +1,17 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/strip-markdown.ts","src/shared/browser/external-url.ts"],
+  "cases": [
+    {"input":["- item",2,2],"output":{"replaceStart":2,"replaceEnd":2,"insert":"[]()","selectionStart":3,"selectionEnd":3}},
+    {"input":["  - item",8,8],"output":{"replaceStart":8,"replaceEnd":8,"insert":"[]()","selectionStart":9,"selectionEnd":9}},
+    {"input":[" - item",7,7],"output":{"replaceStart":7,"replaceEnd":7,"insert":"[]()","selectionStart":8,"selectionEnd":8}},
+    {"input":["- one\n- two\n- three",0,19],"output":{"replaceStart":0,"replaceEnd":19,"insert":"[- one\n- two\n- three]()","selectionStart":22,"selectionEnd":22}},
+    {"input":["- one\n\n- two",0,12],"output":{"replaceStart":0,"replaceEnd":12,"insert":"[- one\n\n- two]()","selectionStart":15,"selectionEnd":15}},
+    {"input":["\n- a\n- b",0,8],"output":{"replaceStart":0,"replaceEnd":8,"insert":"[\n- a\n- b]()","selectionStart":11,"selectionEnd":11}},
+    {"input":["\n  - a",0,6],"output":{"replaceStart":0,"replaceEnd":6,"insert":"[\n  - a]()","selectionStart":9,"selectionEnd":9}},
+    {"input":["**hello** world",2,7],"output":{"replaceStart":2,"replaceEnd":7,"insert":"[hello]()","selectionStart":10,"selectionEnd":10}},
+    {"input":["hello world",0,5],"output":{"replaceStart":0,"replaceEnd":5,"insert":"[hello]()","selectionStart":8,"selectionEnd":8}},
+    {"input":["hello world",5,5],"output":{"replaceStart":5,"replaceEnd":5,"insert":"[]()","selectionStart":6,"selectionEnd":6}},
+    {"input":["see docs",4,8],"output":{"replaceStart":4,"replaceEnd":8,"insert":"[docs]()","selectionStart":11,"selectionEnd":11}},
+    {"input":["",0,0],"output":{"replaceStart":0,"replaceEnd":0,"insert":"[]()","selectionStart":1,"selectionEnd":1}}
+  ]
+}

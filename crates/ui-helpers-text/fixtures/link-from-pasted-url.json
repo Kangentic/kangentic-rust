@@ -1,0 +1,8 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/strip-markdown.ts","src/shared/browser/external-url.ts"],
+  "cases": [
+    {"input":["read the docs",9,13," https://a.example "],"output":{"replaceStart":9,"replaceEnd":13,"insert":"[docs](https://a.example)","selectionStart":34,"selectionEnd":34}},
+    {"input":["docs",1,1,"https://a.example"],"output":null},
+    {"input":["docs",0,4,"not a url"],"output":null}
+  ]
+}

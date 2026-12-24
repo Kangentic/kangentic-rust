@@ -1,0 +1,17 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/strip-markdown.ts","src/shared/browser/external-url.ts"],
+  "cases": [
+    {"input":["https://example.com/path"],"output":true},
+    {"input":["  https://example.com  \n"],"output":true},
+    {"input":["see https://a.example"],"output":false},
+    {"input":["example.com"],"output":false},
+    {"input":["  "],"output":false},
+    {"input":["a:b"],"output":false},
+    {"input":["x+1.-://y"],"output":true},
+    {"input":["HTTPS://A"],"output":true},
+    {"input":["https://"],"output":false},
+    {"input":["1a://b"],"output":false},
+    {"input":["K://x"],"output":false},
+    {"input":["a://b c"],"output":false}
+  ]
+}

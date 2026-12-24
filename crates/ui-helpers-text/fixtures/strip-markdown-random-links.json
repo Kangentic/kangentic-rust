@@ -1,0 +1,255 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/strip-markdown.ts","src/shared/browser/external-url.ts"],
+  "cases": [
+    {"input":["> ]*<!--\n<https://d***>[^   "],"output":"]*[^   "},
+    {"input":["?>> =<b ~~﻿[^<b <https://a.example/a_b_c>\n    <https://l>[^1]<a href=\"﻿"],"output":"?>> =\n    https://l<a href=\"﻿"},
+    {"input":["***\n~~~\n.- ~~<b \n    <https://l>![~~1. <=---~~~<!x``<?"],"output":".- ![1. <=---~<!x``<?"},
+    {"input":["[^\r``](<https://e_f_g>)<https://d-->\n~~~\n<https://a.example/a_b_c>\n```\n\n~~~\n<b>[^(- \"t\""],"output":"^\r``https://d--\n\n`\n\n[^(- \"t\""},
+    {"input":["<`<https://k>`<http://b.example/*x*>\\<b>'\n~~~\n]: <https://h>![<!--]: ## )word<a href=\""],"output":"`http://b.example/*x*\\'\n]: !"},
+    {"input":["![<https://a.example/a_b_c>\n```\n\\<https://i_j_>]: ~~<b <![CDATA[# > \n```\n12.~~~)_"],"output":"![https://a.example/a_b_c\n\\]: \n12.~)_"},
+    {"input":["~"],"output":"~"},
+    {"input":["*a'## \"t\""],"output":"*a'## \"t\""},
+    {"input":["<![CDATA[é|a]: <1. <https://<b>```***<https://a.example/a_b_c># **> -  "],"output":"`*# **> -  "},
+    {"input":["<https://d==`<https://k>`-->\n|---__[?>[^12.> <b -->\n    <https://l>: <https://[<https://a.example/a_b_c>~~1. >"],"output":"`-->\n|---__[?>[^12.> \n    https://l: 1. >"},
+    {"input":["![\n```\n]: <https://h>\n ]: <https://h>\n- a\n\n      "],"output":"![\n`\n]: \n ]: \na\n\n      "},
+    {"input":["<![CDATA[\n- a\n\n      0<![CDATA[)<http://b.example/*x*>\n<a href=\"# \"==#<b>~[^1]\\<https://i_j_><https://d\r[^1]<=` ``` "],"output":"\n~\\<https://d\r<=` ` "},
+    {"input":["    ---\n\n</b> \n- a\n\n      <http://b.example/*x*><https://a.example/a_b_c>b1]: \n- a\n\n      <!--b1 ## `\n    <https://l>  "],"output":"    ---\n\n \na\n\n      b1]: \na\n\n      <!--b1 ## `\n    https://l  "},
+    {"input":["\n\n<?12.\n~~~\n)<!--`<https://k>`> <https://d~~~\n)\\](<https://e_f_g>)<http://b.example/*x*>> [^' "],"output":"\n\n`> )> [^' "},
+    {"input":["---x_y<a href=\": \n    <https://l>]: ["],"output":"---x_y]: ["},
+    {"input":["## <=<??>![\r]: <https://h>~~~>?><https://a.example/a_b_c>#\\<https://i_j_> <https://d<HTTP://c>"],"output":"![\r]: ~>?>https://a.example/a_b_c#\\ "},
+    {"input":["x_y <https://a.example/a_b_c>"],"output":"x_y https://a.example/a_b_c"},
+    {"input":["```</b><_]\t<?<!x<?word`>---~\n    <https://l>|~+ "],"output":"`---~\n    https://l|~+ "},
+    {"input":["__\n\na\"t\"__        <=1. "],"output":"__\n\na\"t\"__        <=1. "},
+    {"input":["\r\n](1. "],"output":"\r\n](1. "},
+    {"input":["\\ |`<https://k>`~~~?> ﻿    <![CDATA[\n~~~\n"],"output":"\\ |``"},
+    {"input":["~~ # =<?"],"output":"=<?"},
+    {"input":["+ <![CDATA[`<https://k>`<b>`<b>é ``\n- a\n\n      >\n- a\n\n      \n[^<https://d\n~~~\n"],"output":"`é `\na\n\n      >\na\n\n      \n[^<https://d\n"},
+    {"input":["<https://~~\n- a\n\n      ) ~~~'<b><?é<b \n~~~\n<![CDATA[\\\"t\"```'?><?\n"],"output":"<?\n"},
+    {"input":["]]>\r\r\n``]: <https://h>---><![CDATA[\"<https://d]]>"],"output":"]]>\r\r\n``]: --->"},
+    {"input":["\n\n1. \n    <https://l>x_y]: <https://h><http://b.example/*x*></b> \n\n<!--"],"output":"\n\nhttps://lx_y]: http://b.example/*x* \n\n<!--"},
+    {"input":[" 12.~~='==."],"output":" 12.='==."},
+    {"input":["\n    <https://l>\n\n   a    > \"- \n\n"],"output":"\n    \n\n   a    > \"- \n\n"},
+    {"input":["![~~<https://d]: <https://h>(```<a href=\"\n- a\n\n      ]\n- - - é\\<https://i_j_>]: __~    ![*<a href=\"***"],"output":"!"},
+    {"input":["\n~~~\n#- - - .<=<https://]]>~é ="],"output":"\n#- - - .~é ="},
+    {"input":["12.<https://<https://12.**]: \n~~~\n\\\\<https://i_j_>__\"</b>+ 0<b>\r\n__\"t\""],"output":"12.__\"+ 0\r\n__\"t\""},
+    {"input":["<https://a.example/a_b_c>"],"output":"https://a.example/a_b_c"},
+    {"input":["\n- a\n\n      <a href=\"```]: <https://h>``_\n0_</b><b>a~~\n]]>]]>["],"output":"\na\n\n      ``_\n0_a\n]]>]]>["},
+    {"input":["\n# \"t\"<HTTP://c>'**~~]: x_y</b><?](<https://e_f_g>)[~~~ )"],"output":"\n\"t\"HTTP://c'**]: x_y)[~ )"},
+    {"input":["|"],"output":"|"},
+    {"input":["![\n- a\n\n      ##      \n    <https://l>~~~~(**1. # 0<!--(x_y"],"output":"![\na\n\nhttps://l(**1. # 0<!--(x_y"},
+    {"input":["]]>"],"output":"]]>"},
+    {"input":[" ?><!x\n~~~\n+  '<? - word-->[__<?"],"output":" ?>[__<?"},
+    {"input":["'](x_y#+ _    \"\r\n﻿<http://b.example/*x*><https://a.example/a_b_c>\r\n- *** \n- a\n\n      <![CDATA["],"output":"'](x_y#+ _    \"\r\n﻿http://b.example/*x*https://a.example/a_b_c\r\n* \na\n\n      <![CDATA["},
+    {"input":["0~~~<!--==- |<<https://\r\n<\n\na[^\t\n?>    ](<https://e_f_g>)"],"output":"0~    ]()"},
+    {"input":["x_y**[_==\"t\"<a href=\"   ~__<?"],"output":"x_y**[==\"t\"<a href=\"   ~_<?"},
+    {"input":["](<https://e_f_g>)<https://a.example/a_b_c>. ~~~<?\t<!x<- "],"output":"]()https://a.example/a_b_c. ~<?\t<!x<- "},
+    {"input":["?>\n```\n>![~~\t'#-->- ]: *: ("],"output":"?>\n`\n!"},
+    {"input":["_```\t# )😀.<![CDATA["],"output":"_`\t# )😀.<![CDATA["},
+    {"input":[": |<HTTP://c><![CDATA[](<https://e_f_g>) ~~~\n\n- a\n\n      # word<!--=\n~~~\nx_y"],"output":": |HTTP://c) \na\n\nword<!--=\nx_y"},
+    {"input":["<?a](***](<https://e_f_g>)<?   \n~~~\n```\\<https://i_j_></b> \t<![CDATA[</b>"],"output":") \t"},
+    {"input":["\n\n_<https://a.example/a_b_c>\n<a href=\"]([.+ [^1]</b>"],"output":"\n\n_https://a.example/a_b_c\n"},
+    {"input":["<http://b.example/*x*><!x\n~~~\na==0?>\n\n\n    <https://l><https://a.example/a_b_c>\t12.<![CDATA[# ``<https://<HTTP://c>"],"output":"http://b.example/*x*\n\n\n    \t12."},
+    {"input":["<HTTP://c>\\1. \n```\n)-->`***==\"]]><http://b.example/*x*>`<https://k>`\"t\"    ](?>`<https://k>`---]"],"output":"HTTP://c\\1. \n`\n)-->*==\"]]>\"t\"    ](?>`---]"},
+    {"input":[": "],"output":": "},
+    {"input":["<!--\n\r\n\n- a\n\n      \r   \n\n```)\"\"<http://b.example/*x*>+ <b>"],"output":"+ "},
+    {"input":["</b>\r<https://a.example/a_b_c>``b1<https://a.example/a_b_c>: |"],"output":"\rhttps://a.example/a_b_c``b1https://a.example/a_b_c: |"},
+    {"input":["x_y\r\n"],"output":"x_y\r\n"},
+    {"input":["](# \\<https://i_j_>\\)]: <!--*]: <https://h>"],"output":"](# \\\\)]: "},
+    {"input":["\n`---\r\n</b>(]- ](# ==+ "],"output":"\n`---\r\n(]- ](# ==+ "},
+    {"input":["]--- >"],"output":"]--- >"},
+    {"input":["<![CDATA[0é![([^]]>- \"==<http://b.example/*x*>"],"output":"- \"==http://b.example/*x*"},
+    {"input":["<b>'\n    <https://l>a## "],"output":"'\n    https://la## "},
+    {"input":["   <=é"],"output":"   <=é"},
+    {"input":["       ]:  <HTTP://c><http://b.example/*x*>=```\\ "],"output":"       ]:  =`\\ "},
+    {"input":["`<https://k>`<<![CDATA[# \"t\"=<![CDATA[<__`<https://k>`\r\n# <https://d***: <http://b.example/*x*> =="],"output":"`\r\n =="},
+    {"input":["<b ~~</b>>\\ ]: <https://h>"],"output":"\\ ]: "},
+    {"input":["[> -->   <http://b.example/*x*>a \n<a href=\"</b>~~~\n\n<https://d<a href=\"``\"#  <a href=\"---12.é"],"output":"[> -->   http://b.example/*x*a \n\n<https://d<a href=\"``\"#  <a href=\"---12.é"},
+    {"input":["\tb1\r\n\r\n```~~<<http://b.example/*x*><\n\n\n\n \n    <https://l>"],"output":"\tb1\r\n\r\n`"},
+    {"input":["\"t\"(- ](<https://e_f_g>)~\r"],"output":"\"t\"(- ]()~\r"},
+    {"input":["\\<https://i_j_>\n~~~\n<a href=\"\"t\"\n\n \"t\" [^1]] ]: <a href=\"\r\n"],"output":"\\\n<a href=\"\"t\"\n\n \"t\" ] ]: <a href=\"\r\n"},
+    {"input":["1. <https://a.example/a_b_c>==0é]: <https://h>a"],"output":"https://a.example/a_b_c==0é]: a"},
+    {"input":["b1\n- a\n\n      ![: <https://a.example/a_b_c><https://a.example/a_b_c>](<https://a.example/a_b_c>\n- a\n\n      **]: _<![CDATA[`````"],"output":"b1\na\n\n      ![: ](\na\n\n      **]: _<![CDATA[```"},
+    {"input":["<?﻿')](<]]>\n`<https://k>`<!--![# 12.]: <https://h>"],"output":"\n``"},
+    {"input":["\n~~~\n`<https://k>` ==.\"t\""],"output":"\n`` ==.\"t\""},
+    {"input":["](<https://e_f_g>)"],"output":"]()"},
+    {"input":["](<https://e_f_g>)\n"],"output":"]()\n"},
+    {"input":["![# \n~~~\n12.\r\n## <http://b.example/*x*>"],"output":"![# \n"},
+    {"input":["["],"output":"["},
+    {"input":["](***\n~~~\n\r\\=\n```\né<![CDATA[]: `<https://k>`   <?__\n    <https://l>("],"output":"](*\n\r\\=\n`\né`   ("},
+    {"input":["]<a href=\"<!x<https://d<?a[=\"t\"_<https://d**<![CDATA[<a href=\"x_y<=|`` \n    <https://l>-->__```<!--"],"output":"]-->__`<!--"},
+    {"input":["'12.😀"],"output":"'12.😀"},
+    {"input":["\n](<https://e_f_g>)]: <https://h>\n```\n>\n\n<http://b.example/*x*>]: <https://h>"],"output":"\n]()]: \n`\n\n]: "},
+    {"input":["~~~**<!xé# 😀\"~>     <b ]("],"output":"~**     <b ]("},
+    {"input":["<![CDATA[\\]: <https://h>"],"output":""},
+    {"input":["\n    <https://l><https://d\n~~~\n<http://b.example/*x*><HTTP://c>\n<![CDATA[\r\t"],"output":"\n    \n<![CDATA[\r\t"},
+    {"input":["==b1`﻿<https://a.example/a_b_c>\n~~~\n<https://d``__\n- a\n\n      <https://d<b><https://d\n~~~\n![<https://a.example/a_b_c>`]<http://b.example/*x*>-->\\<https://d```"],"output":"==b1`﻿https://a.example/a_b_c\n\\<https://d`"},
+    {"input":["]: \r<\n[^x_y\r= ]: <https://h>\r\n😀\n\n <b> ~"],"output":"]: \r\r\n😀\n\n  ~"},
+    {"input":["=="],"output":""},
+    {"input":[".</b><https://d---[ ****]: <https://h>\n\n\n- a\n\n      1. \n- a\n\n      )\t<https://"],"output":".\n\n\na\n\n      a\n\n      )\t<https://"},
+    {"input":["0b1- - -~     - - -\r\\<https://i_j_>?>](<https://e_f_g>)\n    <https://l>]: <https://h>\n```\n## ."],"output":"0b1- - -~     - -\r\\?>]()\n    https://l]: \n`\n."},
+    {"input":["😀\n]: ~~~   [^<a href=\"-->\n~~~\n~~~x_y"],"output":"😀\n]: ~x_y"},
+    {"input":["  ~\t> 😀<!x\"t\"***\t**?>](<https://e_f_g>): <https:// [😀"],"output":"  ~\t> 😀](): <https:// [😀"},
+    {"input":["<a href=\"+ <https://a.example/a_b_c> ``b1]: <https://h>=|[^<http://b.example/*x*>\n~~~\n~~~<https://d]"],"output":" ``b1]: =|[^\n~<https://d]"},
+    {"input":[": \"t\"\n\n<![CDATA[<"],"output":": \"t\"\n\n<![CDATA[<"},
+    {"input":["1. *~ ***[>*<=>## ><?\"t\": <!--`<https://k>`'<![CDATA[<!x_"],"output":"~ *[>## >`'<![CDATA[<!x_"},
+    {"input":["<!--12.\"[^1]> "],"output":" "},
+    {"input":["\n```\n|<`---0***   \"\n```\n    \n__---x_y ]]>~~*- a\"t\"]"],"output":"\n|*- a\"t\"]"},
+    {"input":[")\"]()😀<!x(<HTTP://c>- 12.`<https://k>`    é"],"output":")\"]()😀- 12.``    é"},
+    {"input":["\"+ ~]]>[: \n\n]: `` \n~~~\n![   "],"output":"\"+ ~]]>[: \n\n]: `` \n![   "},
+    {"input":["\\~~~<https://\\<![CDATA[><?~</b>`<https://k>`</b>_``"],"output":"\\~`_`"},
+    {"input":["<![CDATA[_## ["],"output":"<![CDATA[_## ["},
+    {"input":["\n<b>é|\n~~~\n<a href=\"<HTTP://c>"],"output":"\né|\n"},
+    {"input":["\n    <https://l>12."],"output":"\n    12."},
+    {"input":["|---\\<https://i_j_>x_y<﻿~\n- a\n\n      + "],"output":"|---\\x_y<﻿~\na\n\n      "},
+    {"input":["\r\"t\"~~![`- - -~~x_y]:  `<https://k>`"],"output":"\r\"t\"!"},
+    {"input":["**=[^1]#<?'](<https://e_f_g>)<https://> <a href=\"`~<a href=\"+ **\n```\n~~~"],"output":"*=#) <a href=\"`~<a href=\"+ *\n`\n~"},
+    {"input":["```\n\n![\r\n#--><![CDATA[<https://<=~**[^   ==~~~- "],"output":"`\n\n![\r\n#--><![CDATA[<https://<=**[^   ==- "},
+    {"input":["<HTTP://c><![CDATA[``=`<https://k>`0    (12.1. <https://a.example/a_b_c>    [^"],"output":"HTTP://c`0    (12.1.     [^"},
+    {"input":["-->[^1]"],"output":"-->"},
+    {"input":["1. -->## <?]]>\n    <https://l>\r\n[<HTTP://c>\n```\n("],"output":"-->## \n    \r\n[\n`\n("},
+    {"input":["<a href=\"|é> '_- - -:  "],"output":" '_- - -:  "},
+    {"input":["<?<https://a.example/a_b_c><https://\n\n---<!--_~## [^1]```~<https://a.example/a_b_c>\n\n"],"output":"\n\n"},
+    {"input":["#(😀 \n```\n😀<a href=\""],"output":"#(😀 \n`\n😀<a href=\""},
+    {"input":["0    <!x[^1]\n~~~\n\\<https://i_j_>*](<https://e_f_g>)~\t]]>"],"output":"0    *]()~\t]]>"},
+    {"input":[" # - - -==0<=. > \t"],"output":" # - - -==0 \t"},
+    {"input":["> a﻿<HTTP://c>\"t\"x_y(---﻿[\n```\n`` \n    <https://l>\"t\"\\<https://i_j_><?x_y\n- a\n\n      >---\n"],"output":"a﻿HTTP://c\"t\"x_y(---﻿[\n`\n`` \n    \"t\"\\---\n"},
+    {"input":["x_y[^1]==<?a**<https://d[^\n\n>\n~~~\n"],"output":"x_y==\n"},
+    {"input":["b1---]: <https://h>#.\r\n    \n~~~\n]]> \n😀\r\n\t_\n~~~\n](\n\n~~~\n<http://b.example/*x*>"],"output":"b1---]: #.\r\n    \n]]> \n😀\r\n\t_\n](\n\n"},
+    {"input":["<https://a.example/a_b_c>*\n```\nword``<!xx_y﻿<HTTP://c><a href=\"~~"],"output":"https://a.example/a_b_c*\n`\nword``<a href=\""},
+    {"input":["<=😀\r=![\n\n)<!x#]"],"output":"<=😀\r=![\n\n)<!x#]"},
+    {"input":["\\<https://i_j_>x_y#](x_y\n\n~~~\n\n~~~\n]([<https://d"],"output":"\\x_y#](x_y\n\n\n]([<https://d"},
+    {"input":["**\n\n+ ==</b> 1. é<b>```0`<https://k>`- '<HTTP://c>    \t]: "],"output":"**\n\n é`0``- 'HTTP://c    \t]: "},
+    {"input":[" ]\"t\"a|'==a__- - -|word``=***# (\n\na]"],"output":" ]\"t\"a|'==a__- - -|word``=*# (\n\na]"},
+    {"input":["~﻿é---*<a href=\"_~~~+ \"_<!x\\<https://i_j_><![CDATA['> ]"],"output":"~﻿é---* ]"},
+    {"input":["<https://d---~~~[(é_>\n\n    <https://l><!--<https://a.example/a_b_c><a href=\"<!x=``\n- a\n\n      _ "],"output":"https://d---~~~[(é_\n\n    <a href=\"<!x=``\na\n\n      _ "},
+    {"input":["<![CDATA[]: <http://b.example/*x*>#<![CDATA[<![CDATA[<=<=    ~~ = <"],"output":"#<![CDATA[<![CDATA[<=<=     = <"},
+    {"input":["</b>\n😀﻿<https://a.example/a_b_c><https://daword]: <https://h>![ é~~~\n\n~~~\n\n\nword\\'\n~~~\n<http://b.example/*x*>0?>"],"output":"\n😀﻿https://a.example/a_b_c![ é\n\n\nword\\'\nhttp://b.example/*x*0?>"},
+    {"input":["?>+ \"12.﻿`<https://k>`~]: <https://h>](#+ <b>\n\n\"t\"`'```"],"output":"?>+ \"12.﻿``~]: ](#+ \n\n\"t\"'``"},
+    {"input":["'.~~<!--"],"output":"'.<!--"},
+    {"input":["</b>==﻿😀\n```\n```'\n```\n\n    <https://l> )\"\n    <https://l>a<https://a.example/a_b_c>\n~~~\nword\n~~~\n   "],"output":"==﻿😀\n'\n`\n\n     )\"\n    a\nword\n   "},
+    {"input":[")1. #12.?>`<https://k>`]?>]_\"t\"=](<https://e_f_g>)😀`<https://k>`"],"output":")1. #12.?>`]?>]_\"t\"=]()😀`"},
+    {"input":["]]><b>]\n    <https://l>__>)***`<https://k>`](<=<a href=\" \r\n    <https://l>\n    <https://l> "],"output":"]]>]\n    https://l__>)*``](\n    https://l "},
+    {"input":["0# </b><http://b.example/*x*> ](<https://e_f_g>)<![CDATA[word[^1]__"],"output":"0# http://b.example/*x* ]()<![CDATA[word__"},
+    {"input":["\n\né<https://<https://+ 😀<!---->x_y*`<https://k>`?> + <a href=\" \r\n😀_"],"output":"\n\néx_y*``?> + <a href=\" \r\n😀_"},
+    {"input":["- x_y<a href=\"==*- - -<https://d"],"output":"x_y<a href=\"==*- - -<https://d"},
+    {"input":["</b>\n"],"output":"\n"},
+    {"input":["b1\n   <HTTP://c>éé\n\n\n[^<!x\n]`<HTTP://c>?><https://d=="],"output":"b1\n   HTTP://céé\n\n\n[^?><https://d=="},
+    {"input":["+ 0<b><https://d<https://1. \n<a href=\"]<https://da > ``"],"output":"0 ``"},
+    {"input":["\t[^1]<HTTP://c>\r<https://\\<https://i_j_>]]>- - -]]>\n12.\n~~~\n- - -<![CDATA[]()](\r12."],"output":"\t\r]]>- - -]]>\n- -<](\r12."},
+    {"input":["](<https://e_f_g>)<HTTP://c>>```\n\n<a href=\"= |<https://"],"output":"]()HTTP://c>`\n\n<a href=\"= |<https://"},
+    {"input":["a#\"\"t\"<**\"`[^1]12.~\n~~~\n"],"output":"a#\"\"t\"<**\"`12.~\n"},
+    {"input":["[^1]<?- --><b \""],"output":"<b \""},
+    {"input":["<?~~~"],"output":"<?~"},
+    {"input":["~x_y<!x<b ]: <https://h> a__: <a href=\"\n    <https://l>: 1. >a<https://d \n```\n*<a href=\"\"t\"."],"output":"~x_y a__: : 1. >a<https://d \n`\n*<a href=\"\"t\"."},
+    {"input":["<=<?\n- a\n\n      \"t\"   - - -|\n```\n+ \n]: \n]: ~ ]: __[^"],"output":"<=<?\na\n\n      \"t\"   - - -|\n`\n]: \n]: ~ ]: __[^"},
+    {"input":["<?😀<a href=\"](<https://e_f_g>)\n~~~\n![    !["],"output":")\n![    !["},
+    {"input":["> word😀1. ==<https://a.example/a_b_c>\n?>"],"output":"word😀1. ==https://a.example/a_b_c\n?>"},
+    {"input":["\rx_y\n~~~\n    \n~~~\n<https://](*>#\n\n<https://0- - -## b1\t==\n~~~\n- - -"],"output":"\rx_y\n    \nhttps://](*#\n\n<https://0- - -## b1\t==\n"},
+    {"input":["``---12.## '~~``- - -![- - -\n    <https://l>|1. "],"output":"`---12.## '`- - -![- - -\n    https://l|1. "},
+    {"input":["<https://d<https://a.example/a_b_c>12.![]<https://a.example/a_b_c>x_y😀😀<b # <b>+ \n1. ## \"<HTTP://c>-->`<https://k>`~~~b1"],"output":"12.![]https://a.example/a_b_cx_y😀😀+ \n\"HTTP://c-->``~b1"},
+    {"input":["`[^<!--?>\n\n ]: <https://h>\"<=    >__``)\t- <https://\r\n \n```\n]: <https://h>"],"output":"`[^\n\n ]: \"__``)\t- "},
+    {"input":["]: ==](\"<b><?<a href=\"<!x   # \n#  \"t\"<"],"output":"]: ==](\"<?<a href=\"<!x   # \n\"t\"<"},
+    {"input":["\r\n\n\nb1= ~[^1]\n~~~\n](<https://e_f_g>)\r\n__<https://><!x- - -](<https://e_f_g>)__"],"output":"\r\n\n\nb1= ~\n]()\r\n)"},
+    {"input":["﻿[]: <https://h><b ---]: <https://h>"],"output":""},
+    {"input":["<"],"output":"<"},
+    {"input":["\"t\"\n![![]12.b1?><https://+ \ta=\n\n# \n~~~\nb1]:    <https://a.example/a_b_c>1. "],"output":"\"t\"\n![![]12.b1?>1. "},
+    {"input":["~~1. "],"output":"1. "},
+    {"input":["``` - (|](<https://e_f_g>)__]: <https://h>é``\n    <https://l>' \\> --><https://d"],"output":"` - (|]()__]: é``\n    https://l' \\> --><https://d"},
+    {"input":["`- - -<?1. 0#]: <https://h>**>?>    \r<![CDATA[#"],"output":"`- - -**>?>    \r<![CDATA[#"},
+    {"input":["\"﻿+ \n\n<b>~==]]>word\\[^1]<http://b.example/*x*>]]>==](<https://e_f_g>)?><?__<?<![CDATA[](<https://e_f_g>)\"t\"word"],"output":"\"﻿+ \n\n~==]]>word\\http://b.example/*x*]]>==]()?>)\"t\"word"},
+    {"input":["[^1]_\n~~~\n`<https://k>`word\n\n    <https://l>]: *\ra\\<https://i_j_><?\n```\n<!--<b># + ]: <https://h>`<https://k>`"],"output":"_\n``word\n\n    ]: *\ra\\# + ]: ``"},
+    {"input":["?>.~~<HTTP://c>> </b>[^]: + `[^b1<?b1"],"output":"?>.HTTP://c>"},
+    {"input":["<!x=[---    "],"output":"<!x=[---    "},
+    {"input":["<?'[^<b>- - -"],"output":"- - -"},
+    {"input":["*a<http://b.example/*x*>x_y(\r]]>](word<https://a.example/a_b_c>=== x_y</b>wordx_y*é\")---*"],"output":"*ahttp://b.example/*x*x_y(\r]]>](wordhttps://a.example/a_b_c=== x_ywordx_yé\")---"},
+    {"input":["]: ```<-->\\<https://i_j_>.a<=]]>\n\n   <!--#     😀[^1]**\\<https://i_j_># `<https://k>`>*"],"output":"]: `\\.a\n\n``>*"},
+    {"input":[")<![~"],"output":")<![~"},
+    {"input":["![- - -é\n\n\"t\"``- - -<b>![\\<https://i_j_>~|#﻿~~~"],"output":"![- - -é\n\n\"t\"``- - -![\\|#﻿"},
+    {"input":["?><=*#- \n```\n"],"output":"?><=*#- \n`\n"},
+    {"input":["- - \r\n\n- a\n\n      (]_    ==\n    <https://l>- ## \n~~~\n\n\n\n~~~\n\"t\"> [`<https://d"],"output":"- \r\n\na\n\n      (]_    ==\n    https://l- ## \n\n\n\n\"t\"> [`<https://d"},
+    {"input":["\r \n~~~\n<b <b> \r\t \\<https://i_j_>***=#"],"output":"\r \n \r\t \\*=#"},
+    {"input":["]__\r\n> `.~~~    .\n```\n-  \n    <https://l><https://- - -b1![<https://a.example/a_b_c>"],"output":"]__\r\n`.~    .\n`\n"},
+    {"input":["\n<https://\"t\"<b>﻿<b ~😀"],"output":"\n﻿<b ~😀"},
+    {"input":["`>0\n~~~\nworda<b ||a﻿'﻿**\n\n<!--<![CDATA[\n```\n- *==![word"],"output":"`>0\nworda<b ||a﻿'﻿**\n\n<!--<![CDATA[\n`\n*==![word"},
+    {"input":["\n~~~\n## \n- a\n\n      \n\n***## ' <a href=\"b1<https://d1. #:  ---"],"output":"\n\na\n\n      \n\n*## ' <a href=\"b1<https://d1. #:  ---"},
+    {"input":["<HTTP://c><<HTTP://c>[^1]\""],"output":"HTTP://c\""},
+    {"input":[" "],"output":" "},
+    {"input":["#]]>- - -<https://﻿><=]: <https://h><https://a.example/a_b_c>![-->\n\n"],"output":"#]]>- - -https://a.example/a_b_c![-->\n\n"},
+    {"input":["![ ﻿-  \n~~~\n]: <https://h>*\n    <https://l><http://b.example/*x*>?>    <=(\\<https://i_j_>\t😀-->"],"output":"![ ﻿]: *\n    ?>    \t😀-->"},
+    {"input":["](<=x_y<!--```<a href=\"\n\n<!--"],"output":"](<=x_y<!--`<a href=\"\n\n<!--"},
+    {"input":["\"_\n~~~\n***<=\n\n    \n*``**\"t\"("],"output":"\"_\n*<=\n\n    \n``*\"t\"("},
+    {"input":["<a href=\"> <https://d\n\n1. \\\t </b>**(\n- a\n\n      \n    <https://l>\t]("],"output":" **(\na\n\n      \n    \t]("},
+    {"input":["12.x_y\"t\""],"output":"12.x_y\"t\""},
+    {"input":["]: <https://h><b>   é~"],"output":"]:    é~"},
+    {"input":["***<b 1. <a href=\"~~~_<!--'\n]]><'---\n- a\n\n      -  #[.a"],"output":"*<'---\na\n\n      #[.a"},
+    {"input":["*> \n~~~\n"],"output":"*> \n"},
+    {"input":["<![CDATA[(== ==\n~~~\n<https://d---\"t\"``## ]b1 "],"output":"<![CDATA[(== ==\n<https://d---\"t\"``## ]b1 "},
+    {"input":["<b>~~~]: <https://h>\t\n~~~\n[^1]﻿\n~~~\n- - -).<=\n <https://`<https://k>`_## "],"output":"﻿\n- -).`_## "},
+    {"input":["]: <https://h>12._é\n    <https://l>![<!x]    **- - -?>.*?>?>\\<https://i_j_>"],"output":"]: 12._é\n    https://l![.*?>?>\\"},
+    {"input":["</b><!x<!--?>?>\n~~~\n# ~~~\r\n\"__``]]>b1\\<https://i_j_><HTTP://c>>\n\n|~~*"],"output":"?>\n~\r\n\"__``]]>b1\\>\n\n|*"},
+    {"input":["<0\n\n> \r"],"output":" \r"},
+    {"input":["__<![CDATA[\n```\n<\n~~~\n\r```***<?>x_y---\\=--><https://d: ?>\n\n```\n\n~~~\n'12."],"output":"__x_y---\\=-->\n\n`\n\n'12."},
+    {"input":["<!x \n```\n\n    <https://l>~~"],"output":""},
+    {"input":["``\n- a\n\n      - - -\n: ## ]]>``.\n](<https://e_f_g>)a[^1]12.# <https://d]![\n- a\n\n      +  # # "],"output":"``\na\n\n      - -\n: ## ]]>``.\n]()a12.# <https://d]![\na\n\n# "},
+    {"input":["b1.\"t\""],"output":"b1.\"t\""},
+    {"input":["\\<https://i_j_>`- ==<="],"output":"\\`- ==<="},
+    {"input":["\"t\"="],"output":"\"t\"="},
+    {"input":["\n```\na##  - ***'<b>]😀 >](<https://e_f_g>)- - -]>word<https:// é\\<https://i_j_>b1"],"output":"\n`\na##  - *']😀 >]()- - -]>wordb1"},
+    {"input":["**__``<http://b.example/*x*><https://d"],"output":"**__``http://b.example/*x*<https://d"},
+    {"input":["</b>`~﻿x_y"],"output":"`~﻿x_y"},
+    {"input":["]]>    "],"output":"]]>    "},
+    {"input":["<https://<!x> ax_y<b>]]><HTTP://c>"],"output":" ax_y]]>HTTP://c"},
+    {"input":["---<HTTP://c>---<HTTP://c>``word\n- a\n\n      "],"output":"---HTTP://c---HTTP://c``word\na\n\n      "},
+    {"input":["\n```\n</b>```](<https://e_f_g>)a <!--]]><b><=\n \n~~~\n\n- a\n\n      >  "],"output":"\n]()a   "},
+    {"input":["![]***![____***\n~~~\n    \\]: <https://h><\n---: =***<!x\"t\"﻿"],"output":"![]![__\n    \\]: <\n---: =*<!x\"t\"﻿"},
+    {"input":["`<https://k>`<https://1. ]: <https://h><b - - -\\\\***]: <https://h>\n\n   "],"output":"``\n\n   "},
+    {"input":["é~~.<!--<http://b.example/*x*>word< ]<https://_ ?>**\n"],"output":"é.word**\n"},
+    {"input":["\n|]: <https://h>\n***#"],"output":"\n|]: \n*#"},
+    {"input":["?>"],"output":"?>"},
+    {"input":["\n\n<https://a.example/a_b_c>\r\n : <http://b.example/*x*>?>\"t\"[^1] `` ** <http://b.example/*x*><!x]: "],"output":"\n\nhttps://a.example/a_b_c\r\n : http://b.example/*x*?>\"t\" `` ** http://b.example/*x*<!x]: "},
+    {"input":["--><=: (?>-->|"],"output":"-->-->|"},
+    {"input":["\n"],"output":"\n"},
+    {"input":["a+ __<?<a href=\"+ \n```\n   ![<![CDATA[_<?```|<b )\n\n"],"output":"a+ __<?<a href=\"+ \n![<![CDATA[_<?|<b )\n\n"},
+    {"input":["#\\**<http://b.example/*x*>--- [^1]<a href=\"<![CDATA[<=<? \n~~~\n"],"output":"#\\**http://b.example/*x*--- <a href=\"<![CDATA[<=<? \n"},
+    {"input":["\n\n1. ]_<https://a.example/a_b_c>=> ==1. ***word\n```\n"],"output":"\n\n]_https://a.example/a_b_c=> ==1. *word\n`\n"},
+    {"input":["``]]>-->\n\n\t]]>\n`<https://k>`<?_\n~~~\n~~~~~~\n\n\n <?"],"output":"``]]>-->\n\n\t]]>\n``<?_\n\n\n <?"},
+    {"input":["\n0<http://b.example/*x*>\n\n]: <https://h>~-->\n- a\n\n      0<![CDATA[]: <https://h><HTTP://c>-->>  ```"],"output":"\n0http://b.example/*x*\n\n]: ~-->\na\n\n      0-->>  `"},
+    {"input":["[^1]'\r\n> ]: <https://h>[^\n~~~\n<a href=\"+ **<http://b.example/*x*>\n~~~\n=---a\"t\""],"output":"'\r\n]: [^\n\n=---a\"t\""},
+    {"input":["\n```\n<http://b.example/*x*>|# ' `<https://k>`~~<b  >=a[^1]<https://`<https://k>`\n~~~\n<https://d"],"output":"\n`\n|# ' `=a\n<https://d"},
+    {"input":["`<https://k>`    # ``1. <?[word](<https://e_f_g>)\n    <https://l>- - -[^<!--"],"output":"`    # `1. )\n    - - -[^<!--"},
+    {"input":["_|<https://a.example/a_b_c><https://[^](# - \n    <https://l>``# \n]]>    `*]`<https://k>` #<b =="],"output":"_|https://a.example/a_b_c``# \n]]>    *]https://k` #<b =="},
+    {"input":["'>|<a href=\"_<\n\n\t\n~~~\n<![CDATA[]: <https://h>]: #`# <b>"],"output":"'>|]: #`# "},
+    {"input":["[^1][***\n    <https://l>**\r    **]: "],"output":"[*\n    https://l**\r    **]: "},
+    {"input":["</b>-->~﻿"],"output":"-->~﻿"},
+    {"input":["\n\n+ ``<a href=\"<HTTP://c>é```[^1]é_0]: <https://h>[^1]'- ****`"],"output":"\n\n`é`é_0]: '- **"},
+    {"input":["+ </b>']](<https://e_f_g>) ~~~\n~~~\n](<![CDATA[ #"],"output":"']]() ](<![CDATA[ "},
+    {"input":["\n\n</b>![<!--\n~~~\nb1   <!--\\---﻿\n\\<https://i_j_>~~é<!--<?+ \n- a\n\n      "],"output":"\n\n![é<!--<?+ \na\n\n      "},
+    {"input":["- <b>: \n- a\n\n       ](<https://e_f_g>)"],"output":": \na\n\n       ]()"},
+    {"input":["\r<!--```==<http://b.example/*x*>b1 1. <https://"],"output":"\rb1 1. <https://"},
+    {"input":["]: word)\n<b>- ?><!--\\# ](<https://e_f_g>)"],"output":"]: word)\n- ?>)"},
+    {"input":["\n<https://d        '("],"output":"\n<https://d        '("},
+    {"input":[" ~~~    ]"],"output":" ~    ]"},
+    {"input":["## \n- a\n\n      <https://d---**<https://a.example/a_b_c>12.[^```[]]> <HTTP://c>\\<https://i_j_>](<https://e_f_g>): <https://a.example/a_b_c>00 > "],"output":"\na\n\n      12.]> \\](): 00 > "},
+    {"input":["]: <HTTP://c>]]>](- |~~~\"t\"]]><![CDATA[](<https://e_f_g>)<![==[^<b <a href=\""],"output":"]: ]]>](- |~\"t\"]]>)<![==[^<b <a href=\""},
+    {"input":[" ](<https://e_f_g>)**é]: <https://h>******\n~~~\n<https://d[^1]](<https://e_f_g>)x_y=    **---<https://d\n- a\n\n      <https://a.example/a_b_c>__    \n    <https://l>\n~~~\n"],"output":" ]()é]: **\n)x_y=    **---__    \n    \n"},
+    {"input":["> <b .\n    <https://l>a<b>]<!x=\r\n```##  !["],"output":"a]<!x=\r\n`##  !["},
+    {"input":["\\[^1]"],"output":"\\"},
+    {"input":["😀<HTTP://c>\\<https://i_j_>\n\n ]#word\n\n=?>``0     )word>)<b>    "],"output":"😀HTTP://c\\\n\n ]#word\n\n=?>``0     )word>)    "},
+    {"input":["[^1]a12.#b1b1\n\n[]: <https://h>"],"output":"a12.#b1b1"},
+    {"input":[">     \n~~~\n\n\n   0\n    <https://l>'[^<https://d~.\n~~~\n\"<"],"output":"    \n\n\n   0\n    '[^<https://d~.\n\"<"},
+    {"input":["~~"],"output":""},
+    {"input":["<http://b.example/*x*>a<https://a.example/a_b_c>a1. <https://d__<https://a.example/a_b_c><<!x . ["],"output":"http://b.example/*x*ahttps://a.example/a_b_ca1. <<!x . ["},
+    {"input":["\n.<!--\n1. \n\n12.>\n~~~\n```x_y---</b>---\r\n- \n```\n﻿é\\<https://i_j_>"],"output":"\n.\n`x_y------\r\n`\n﻿é\\"},
+    {"input":["   ## "],"output":""},
+    {"input":["\n\r~\t# |\"<http://b.example/*x*>+ ]: <https://<http://b.example/*x*>word\r\n<a href=\"12.<b <!--<![CDATA[![\n- a\n\n      \n    <https://l><b "],"output":"\n\r~\t# |\"http://b.example/*x*+ ]: word\r\n<b "},
+    {"input":["   \\<https://i_j_>1. \r: \n~~~\n- ]]>_é-  ``    ![\n~~~\n\\<https://i_j_>_.]: <https://h>[^]: <https://h>"],"output":"   \\1. \r: \n]]>_é-  ``    ![\n\\_.]:"},
+    {"input":["`<https://k>`b1]]>---](\n      <\n- a\n\n      \"![- - -"],"output":"``b1]]>---](\n      <\na\n\n      \"![- - -"},
+    {"input":["(~~.<<b <HTTP://c>--><https://\"t\"\n- a\n\n      "],"output":"(.--><https://\"t\"\na\n\n      "},
+    {"input":["1. ]]>```<https://d<a href=\"x_y \n- a\n\n      ] | <![CDATA[<b>[^"],"output":"]]>`[^"},
+    {"input":["0é# "],"output":"0é# "},
+    {"input":["_.😀]> \r\n***~.<b>](<https://e_f_g>)"],"output":"_.😀]> \r\n*~.]()"},
+    {"input":["~~<?: - ]]>\n=="],"output":"\n"},
+    {"input":["﻿\n\né\"t\""],"output":"﻿\n\né\"t\""},
+    {"input":["<a href=\"<https://d+ <https://__?>]]> \n12."],"output":"]]> \n12."}
+  ]
+}

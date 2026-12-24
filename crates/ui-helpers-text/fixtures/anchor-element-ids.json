@@ -1,0 +1,10 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-editing.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/markdown-repo-link.ts","src/renderer/utils/strip-markdown.ts","src/shared/browser/external-url.ts"],
+  "cases": [
+    {"input":["install"],"output":["user-content-install","install"]},
+    {"input":["Install"],"output":["user-content-Install","Install","user-content-install","install"]},
+    {"input":[""],"output":["user-content-",""]},
+    {"input":["İΣ"],"output":["user-content-İΣ","İΣ","user-content-i̇ς","i̇ς"]},
+    {"input":["日本"],"output":["user-content-日本","日本"]}
+  ]
+}
