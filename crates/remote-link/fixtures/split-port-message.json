@@ -1,5 +1,5 @@
 {
-  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts"],
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/helper/file-tail.ts","src/main/remote/helper/hook-watcher.ts","src/main/remote/helper/host-command.ts","src/main/remote/helper/json-patch.ts","src/main/remote/helper/listening-ports.ts","src/main/remote/helper/program-versions.ts","src/main/remote/link/host-request-unanswered-error.ts","src/main/remote/link/repeat-safe-request.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts","src/shared/utils/shell-quote.ts"],
   "cases": [
     {"input":[{"type":"data","sessionId":"a","data":"café 😀\u001b[0m"}],"output":{"body":{"type":"data","sessionId":"a"},"raw":"636166c3a920f09f98801b5b306d"}},
     {"input":[{"type":"data","data":{"$js":"utf16","value":[120,55357]},"sessionId":"a"}],"output":{"body":{"type":"data","sessionId":"a"},"raw":"78efbfbd"}},

@@ -1,0 +1,104 @@
+//! The host's end: what runs on the remote computer, beside the agents.
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tokio::sync::watch;
+use tokio::task::AbortHandle;
+
+use crate::lock;
+use crate::protocol::messages::PtyEvent;
+
+pub mod file_tail;
+pub mod hook_watcher;
+pub mod host_command;
+pub mod host_files;
+pub mod json_patch;
+pub mod listening_ports;
+pub mod program_versions;
+
+/// Where the file tail and the hook watcher send what they read.
+pub trait EventSink: Send + Sync {
+    /// Send an event to the app. It is called with a lock of the caller held, so it must not call back.
+    fn emit(&self, event: PtyEvent);
+
+    /// After an `emit`, with no lock held: the place to handle what that send brought about.
+    fn settle(&self) {}
+
+    /// Whether the link has room for more of what can wait.
+    fn may_send(&self) -> bool {
+        true
+    }
+
+    /// How far the stream to the app has got, in bytes.
+    fn stream_offset(&self) -> u64 {
+        0
+    }
+}
+
+/// A piece of work that is under way at most once. Whoever asks for it meanwhile waits for that one.
+#[derive(Default)]
+pub(crate) struct OneAtATime {
+    /// Closed once the work under way is done.
+    current: Mutex<Option<watch::Receiver<()>>>,
+}
+
+impl OneAtATime {
+    /// Start the work, unless it is under way. Awaiting the answer waits for the end of whichever it is.
+    /// The work goes on when nobody waits.
+    pub(crate) fn run<Work>(&self, work: Work) -> impl Future<Output = ()> + use<Work>
+    where
+        Work: Future<Output = ()> + Send + 'static,
+    {
+        let mut current = lock(&self.current);
+        let done = match current.as_ref().filter(|done| done.has_changed().is_ok()) {
+            Some(done) => done.clone(),
+            None => {
+                let (running, done) = watch::channel(());
+                tokio::spawn(async move {
+                    work.await;
+                    drop(running);
+                });
+                current.insert(done).clone()
+            }
+        };
+        until_closed(done)
+    }
+
+    /// Wait for the work that is under way now, if any is.
+    pub(crate) fn finished(&self) -> impl Future<Output = ()> + use<> {
+        let done = lock(&self.current).clone();
+        async move {
+            if let Some(done) = done {
+                until_closed(done).await;
+            }
+        }
+    }
+}
+
+async fn until_closed(mut done: watch::Receiver<()>) {
+    while done.changed().await.is_ok() {}
+}
+
+/// `setInterval`: the tick runs every `every`, first after one of it, until the handle is dropped.
+pub(crate) struct Repeating(AbortHandle);
+
+impl Repeating {
+    pub(crate) fn start(every: Duration, mut tick: impl FnMut() + Send + 'static) -> Self {
+        let mut interval = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let task = tokio::spawn(async move {
+            loop {
+                interval.tick().await;
+                tick();
+            }
+        });
+        Self(task.abort_handle())
+    }
+}
+
+impl Drop for Repeating {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}

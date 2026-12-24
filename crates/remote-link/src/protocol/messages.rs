@@ -101,6 +101,9 @@ pub enum JsonPatchOp {
         at: JsonPointer,
         fallback: Value,
     },
+    /// An operation of a newer app, or one that lacks a part. It never applies.
+    #[serde(untagged)]
+    Unknown(Value),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

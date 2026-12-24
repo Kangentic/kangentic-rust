@@ -2627,6 +2627,7 @@ dependencies = [
 name = "kangentic-remote-link"
 version = "0.74.0"
 dependencies = [
+ "base64",
  "bytes",
  "crc32fast",
  "indexmap",
@@ -2634,9 +2635,12 @@ dependencies = [
  "kangentic-shared-types",
  "proptest",
  "regex",
+ "rustix",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

@@ -7,6 +7,8 @@ use serde_json::{Map, Value};
 
 use kangentic_shared_types::Number;
 
+use crate::link::host_request_unanswered::HostRequestWait;
+
 /// Yes or no, as an error's link facts write it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum YesNo {
@@ -56,6 +58,8 @@ pub struct RemoteError {
     /// The error this one was made from. It never crosses to another process.
     #[source]
     pub cause: Option<Box<RemoteError>>,
+    /// How long a request waited, noted for an error report. It never crosses to another process either.
+    pub wait: Option<Box<HostRequestWait>>,
 }
 
 impl RemoteError {
@@ -75,6 +79,7 @@ impl RemoteError {
             host_gap: None,
             host_took_request: None,
             cause: None,
+            wait: None,
         }
     }
 

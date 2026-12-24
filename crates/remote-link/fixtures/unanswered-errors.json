@@ -1,0 +1,17 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/helper/file-tail.ts","src/main/remote/helper/hook-watcher.ts","src/main/remote/helper/host-command.ts","src/main/remote/helper/json-patch.ts","src/main/remote/helper/listening-ports.ts","src/main/remote/helper/program-versions.ts","src/main/remote/link/host-request-unanswered-error.ts","src/main/remote/link/repeat-safe-request.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["link_stopped",0,{}],"output":{"code":"HOST_LINK_STOPPED","stopped":true,"down":false,"noAnswer":false,"replyLost":false,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"no"}}},
+    {"input":["link_stopped",1,{"hostGap":"yes"}],"output":{"code":"HOST_LINK_STOPPED","stopped":false,"down":false,"noAnswer":false,"replyLost":false,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"yes"}}},
+    {"input":["link_stopped",2,{"hostTookRequest":"yes"}],"output":{"code":"HOST_LINK_STOPPED","stopped":false,"down":false,"noAnswer":false,"replyLost":false,"wait":null}},
+    {"input":["link_down",0,{}],"output":{"code":"HOST_LINK_DOWN","stopped":false,"down":true,"noAnswer":false,"replyLost":false,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"no"}}},
+    {"input":["link_down",1,{"hostGap":"yes"}],"output":{"code":"HOST_LINK_DOWN","stopped":false,"down":false,"noAnswer":false,"replyLost":false,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"yes"}}},
+    {"input":["link_down",2,{"hostTookRequest":"yes"}],"output":{"code":"HOST_LINK_DOWN","stopped":false,"down":false,"noAnswer":false,"replyLost":false,"wait":null}},
+    {"input":["no_answer",0,{}],"output":{"code":"HOST_NO_ANSWER","stopped":false,"down":false,"noAnswer":true,"replyLost":false,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"no"}}},
+    {"input":["no_answer",1,{"hostGap":"yes"}],"output":{"code":"HOST_NO_ANSWER","stopped":false,"down":false,"noAnswer":true,"replyLost":false,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"yes"}}},
+    {"input":["no_answer",2,{"hostTookRequest":"yes"}],"output":{"code":"HOST_NO_ANSWER","stopped":false,"down":false,"noAnswer":false,"replyLost":false,"wait":null}},
+    {"input":["reply_lost",0,{}],"output":{"code":"HOST_REPLY_LOST","stopped":false,"down":false,"noAnswer":false,"replyLost":true,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"no"}}},
+    {"input":["reply_lost",1,{"hostGap":"yes"}],"output":{"code":"HOST_REPLY_LOST","stopped":false,"down":false,"noAnswer":false,"replyLost":true,"wait":{"method":"snapshot","waitedMs":5,"linkState":"dropped","hostGap":"yes"}}},
+    {"input":["reply_lost",2,{"hostTookRequest":"yes"}],"output":{"code":"HOST_REPLY_LOST","stopped":false,"down":false,"noAnswer":false,"replyLost":false,"wait":null}}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/helper/file-tail.ts","src/main/remote/helper/hook-watcher.ts","src/main/remote/helper/host-command.ts","src/main/remote/helper/json-patch.ts","src/main/remote/helper/listening-ports.ts","src/main/remote/helper/program-versions.ts","src/main/remote/link/host-request-unanswered-error.ts","src/main/remote/link/repeat-safe-request.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":[{"projects":{"/parent":{"servers":["a"]}}},[{"op":"copyIfAbsent","from":["projects","/parent","servers"],"at":["projects","/child","servers"],"fallback":[]},{"op":"setDefault","at":["projects","/child","tools"],"value":[]},{"op":"set","at":["projects","/child","trusted"],"value":true},{"op":"addToArray","at":["projects","/child","servers"],"value":"k"},{"op":"set","at":["open"],"value":false}]],"output":{"changed":true,"root":{"projects":{"/parent":{"servers":["a"]},"/child":{"servers":["a","k"],"tools":[],"trusted":true}},"open":false}}},
+    {"input":[{"a":1,"b":null,"c":[{"x":1}],"d":{"y":1,"z":2}},[{"op":"set","at":["a"],"value":1},{"op":"setDefault","at":["b"],"value":2},{"op":"addToArray","at":["c"],"value":{"x":1}},{"op":"copyIfAbsent","from":["a"],"at":["d"],"fallback":3}]],"output":{"changed":false,"root":{"a":1,"b":null,"c":[{"x":1}],"d":{"y":1,"z":2}}}},
+    {"input":[{"d":{"y":1,"z":2}},[{"op":"set","at":["d"],"value":{"z":2,"y":1}}]],"output":{"changed":true,"root":{"d":{"z":2,"y":1}}}},
+    {"input":[{},[{"op":"copyIfAbsent","from":["x","y","z"],"at":["a"],"fallback":{"n":1}},{"op":"copyIfAbsent","from":["a"],"at":["b"],"fallback":"no array"}]],"output":{"changed":true,"root":{"a":{"n":1},"b":"no array"}}},
+    {"input":[{"a":1},[{"op":"copyIfAbsent","from":["a","y"],"at":["b"],"fallback":1}]],"output":{"error":"a is not an object, so the patch cannot go through it."}},
+    {"input":[{"a":[]},[{"op":"set","at":["a","b"],"value":1}]],"output":{"error":"a is not an object, so the patch cannot go through it."}},
+    {"input":[{"a":{}},[{"op":"addToArray","at":["a"],"value":1}]],"output":{"error":"a is not an array, so nothing can be added to it."}},
+    {"input":[{"a":null},[{"op":"addToArray","at":["a"],"value":1}]],"output":{"error":"a is not an array, so nothing can be added to it."}},
+    {"input":[{},[{"op":"set","at":[],"value":1}]],"output":{"error":"A patch path needs at least one key."}},
+    {"input":[{},[{"op":"set","at":["a","__proto__","b"],"value":1}]],"output":{"error":"The key __proto__ cannot be patched."}},
+    {"input":[{},[{"op":"setDefault","at":["constructor"],"value":1}]],"output":{"error":"The key constructor cannot be patched."}},
+    {"input":[{},[{"op":"copyIfAbsent","from":["prototype"],"at":["a"],"fallback":1}]],"output":{"error":"The key prototype cannot be patched."}},
+    {"input":[{},[{"op":"other","at":["a"]}]],"output":{"error":"Unknown patch operation: {\"op\":\"other\",\"at\":[\"a\"]}"}},
+    {"input":[{},[{"op":"set","at":["toString"],"value":1}]],"output":{"changed":true,"root":{"toString":1}}},
+    {"input":[{},[]],"output":{"changed":false,"root":{}}}
+  ]
+}

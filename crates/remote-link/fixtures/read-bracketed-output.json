@@ -1,0 +1,16 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/helper/file-tail.ts","src/main/remote/helper/hook-watcher.ts","src/main/remote/helper/host-command.ts","src/main/remote/helper/json-patch.ts","src/main/remote/helper/listening-ports.ts","src/main/remote/helper/program-versions.ts","src/main/remote/link/host-request-unanswered-error.ts","src/main/remote/link/repeat-safe-request.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["Welcome\nnvm is ready\n__KANGENTIC_BEGIN__\n{\"ok\":true}\n\n__KANGENTIC_END__ 0\n"],"output":{"output":"{\"ok\":true}\n","status":0}},
+    {"input":["__KANGENTIC_BEGIN__\nabc\n__KANGENTIC_END__ 3\n"],"output":{"output":"abc","status":3}},
+    {"input":["__KANGENTIC_BEGIN__\n\n__KANGENTIC_END__ 0\n"],"output":{"output":"","status":0}},
+    {"input":["__KANGENTIC_BEGIN__\n__KANGENTIC_END__ 4\n"],"output":{"output":"","status":4}},
+    {"input":["__KANGENTIC_BEGIN__\npartial"],"output":{"output":"partial","status":null}},
+    {"input":["bash: cannot start\n"],"output":{"output":"","status":null}},
+    {"input":["__KANGENTIC_BEGIN__\nabc\n__KANGENTIC_END__ 0\nlogout\nbye\n"],"output":{"output":"abc","status":0}},
+    {"input":["__KANGENTIC_BEGIN__\na\n__KANGENTIC_END__ 1\nb\n__KANGENTIC_END__ -15 \r\n"],"output":{"output":"a\n__KANGENTIC_END__ 1\nb","status":-15}},
+    {"input":["__KANGENTIC_BEGIN__\na\n__KANGENTIC_END__ x1\n"],"output":{"output":"a","status":null}},
+    {"input":["__KANGENTIC_BEGIN__\na\n__KANGENTIC_END__ "],"output":{"output":"a","status":null}},
+    {"input":["\n__KANGENTIC_END__ 1\n__KANGENTIC_BEGIN__\ntext"],"output":{"output":"text","status":null}}
+  ]
+}

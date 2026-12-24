@@ -8,6 +8,16 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/remote/helper/file-tail.ts",
+  "src/main/remote/helper/hook-watcher.ts",
+  "src/main/remote/helper/host-command.ts",
+  "src/main/remote/helper/json-patch.ts",
+  "src/main/remote/helper/listening-ports.ts",
+  "src/main/remote/helper/program-versions.ts",
+  "src/main/remote/link/host-request-unanswered-error.ts",
+  "src/main/remote/link/host-unreachable-error.ts",
+  "src/main/remote/link/link-request-timeout.ts",
+  "src/main/remote/link/repeat-safe-request.ts",
   "src/main/remote/protocol/frame-codec.ts",
   "src/main/remote/protocol/host-reply-too-large-error.ts",
   "src/main/remote/protocol/message-parts.ts",
@@ -19,6 +29,7 @@ sources = [
 workspace = true
 
 [dependencies]
+base64.workspace = true
 bytes = "1"
 crc32fast = "1"
 indexmap.workspace = true
@@ -27,7 +38,13 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -14,6 +14,23 @@ import {
 } from '../../../src/main/remote/protocol/messages';
 import { fromPtyHostError, toPtyHostError, type PtyHostError } from '../../../src/main/pty/host/protocol';
 import type { FromPtyHostPortMessage } from '../../../src/shared/pty/pty-port-protocol';
+import { applyJsonPatch, type JsonPatchOp } from '../../../src/main/remote/helper/json-patch';
+import { fitHookRecord, publishedNames } from '../../../src/main/remote/helper/hook-watcher';
+import { planHostCommand, readBracketedOutput } from '../../../src/main/remote/helper/host-command';
+import { isReachableThroughLocalhost, parseListeningPorts, readListeningPorts } from '../../../src/main/remote/helper/listening-ports';
+import { listInstalledVersions, programDirectoryOf, pruneOldVersions } from '../../../src/main/remote/helper/program-versions';
+import {
+  HostRequestUnansweredError,
+  hostRequestWaitOf,
+  isHostLinkDownError,
+  isHostLinkStoppedError,
+  isHostNoAnswerError,
+  isHostReplyLostError,
+  noteHostRequestWait,
+  type HostRequestUnansweredReason,
+} from '../../../src/main/remote/link/host-request-unanswered-error';
+import { isRepeatSafeRequest } from '../../../src/main/remote/link/repeat-safe-request';
+import { HOOK_SCRIPTS, PATCH_SCRIPTS, TAIL_SCRIPTS, runDiskScript } from './disk-script';
 import { ENDPOINT_SCRIPTS, runEndpointScript } from './endpoint-script';
 
 const bytes = (hex: string): Buffer => Buffer.from(hex, 'hex');
@@ -82,6 +99,31 @@ const long = partSteps(1, { n: 1, text: 'caf\u00e9 \u{1f600}' }, 'first '.repeat
 const next = partSteps(2, { n: 2 }, 'second', 20);
 
 const wire = (error: Record<string, unknown>): PtyHostError => error as unknown as PtyHostError;
+
+const PORT_ROW = '00000000:00000000 00:00000000 00000000  1000        0 11111 1 0000000000000000 100 0 0 10 0';
+const portTable = (...rows: string[]): string => ['  sl  local_address rem_address   st tx_queue', ...rows].join('\n');
+const portRow = (local: string, state = '0A'): string => `   0: ${local} 00000000:0000 ${state} ${PORT_ROW}`;
+const TCP = portTable(portRow('0100007F:1C84'), portRow('00000000:0016'), portRow('0100007F:1C85', '01'), portRow('0500000A:1F90'), portRow('0100007F:1C84'));
+const TCP6 = portTable(portRow('00000000000000000000000001000000:1C86'), portRow('00000000000000000000000000000000:0016'), portRow('0000000000000000FFFF00000100007F:1C88'), portRow('B80D0120000000000000000001000000:1C89'));
+
+const patched = (root: Record<string, unknown>, ops: JsonPatchOp[]): unknown => {
+  try {
+    return { changed: applyJsonPatch(root, ops), root };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+};
+
+function describeUnanswered(reason: HostRequestUnansweredReason, depth: number, facts: Record<string, 'yes' | 'no'>): unknown {
+  const made = new HostRequestUnansweredError('m', reason, facts);
+  noteHostRequestWait(made, { method: 'snapshot', waitedMs: 5, linkState: 'dropped', hostGap: 'no' });
+  let error: Error = made;
+  for (let wrapped = 0; wrapped < depth; wrapped += 1) error = new Error('outer', { cause: error });
+  return {
+    code: made.code, stopped: isHostLinkStoppedError(error), down: isHostLinkDownError(error),
+    noAnswer: isHostNoAnswerError(error), replyLost: isHostReplyLostError(error), wait: hostRequestWaitOf(error),
+  };
+}
 
 export default {
   'encode-frame': {
@@ -305,5 +347,120 @@ export default {
       [{ message: 'm', hostGap: 'maybe', hostTookRequest: true }],
     ],
   },
+  'unanswered-errors': {
+    call: describeUnanswered,
+    inputs: (['link_stopped', 'link_down', 'no_answer', 'reply_lost'] as const).flatMap((reason) => [[reason, 0, {}], [reason, 1, { hostGap: 'yes' }], [reason, 2, { hostTookRequest: 'yes' }]]),
+  },
+  'repeat-safe-request': {
+    call: isRepeatSafeRequest,
+    inputs: [
+      ...Object.keys(HELPER_METHOD_SINCE), 'spawn', 'write', 'kill', 'resize', 'snapshot', 'rebind', 'drainWrites', 'getScrollback', 'getScrollbackForRenderer', 'getSerializedFrame',
+      'getSeedFrame', 'getRawScrollback', 'getOutputPeek', 'getPromptDraft', 'unknown',
+    ].filter((method) => method !== 'writeFiles').map((method) => [method, {}]).concat([
+      ['writeFiles', { files: [] }], ['writeFiles', { files: [{ path: '/a' }, { path: '/b' }] }], ['writeFiles', { files: [{ path: '/a' }, { path: '/b', expect: null }] }],
+      ['writeFiles', { files: [{ path: '/a', expect: 'x' }] }],
+    ]),
+  },
+  'apply-json-patch': {
+    call: patched,
+    inputs: [
+      [{ projects: { '/parent': { servers: ['a'] } } }, [
+        { op: 'copyIfAbsent', from: ['projects', '/parent', 'servers'], at: ['projects', '/child', 'servers'], fallback: [] },
+        { op: 'setDefault', at: ['projects', '/child', 'tools'], value: [] },
+        { op: 'set', at: ['projects', '/child', 'trusted'], value: true },
+        { op: 'addToArray', at: ['projects', '/child', 'servers'], value: 'k' },
+        { op: 'set', at: ['open'], value: false },
+      ]],
+      [{ a: 1, b: null, c: [{ x: 1 }], d: { y: 1, z: 2 } }, [
+        { op: 'set', at: ['a'], value: 1 }, { op: 'setDefault', at: ['b'], value: 2 }, { op: 'addToArray', at: ['c'], value: { x: 1 } }, { op: 'copyIfAbsent', from: ['a'], at: ['d'], fallback: 3 },
+      ]],
+      [{ d: { y: 1, z: 2 } }, [{ op: 'set', at: ['d'], value: { z: 2, y: 1 } }]],
+      [{}, [{ op: 'copyIfAbsent', from: ['x', 'y', 'z'], at: ['a'], fallback: { n: 1 } }, { op: 'copyIfAbsent', from: ['a'], at: ['b'], fallback: 'no array' }]],
+      [{ a: 1 }, [{ op: 'copyIfAbsent', from: ['a', 'y'], at: ['b'], fallback: 1 }]],
+      [{ a: [] }, [{ op: 'set', at: ['a', 'b'], value: 1 }]],
+      [{ a: {} }, [{ op: 'addToArray', at: ['a'], value: 1 }]],
+      [{ a: null }, [{ op: 'addToArray', at: ['a'], value: 1 }]],
+      [{}, [{ op: 'set', at: [], value: 1 }]],
+      [{}, [{ op: 'set', at: ['a', '__proto__', 'b'], value: 1 }]],
+      [{}, [{ op: 'setDefault', at: ['constructor'], value: 1 }]],
+      [{}, [{ op: 'copyIfAbsent', from: ['prototype'], at: ['a'], fallback: 1 }]],
+      [{}, [{ op: 'other', at: ['a'] } as never]],
+      [{}, [{ op: 'set', at: ['toString'], value: 1 }]],
+      [{}, []],
+    ],
+  },
+  'published-names': {
+    call: publishedNames,
+    inputs: [[['20-b.rec', '10-a.rec', '.5.rec', 'x.req', '.rec', 'Z.rec', '\ufffd.rec', '\u{1f600}.rec', 'rec'], '.rec'], [[], '.req']],
+  },
+  'fit-hook-record': {
+    call: fitHookRecord,
+    inputs: [
+      ['a\nb\nc\n{}', 100],
+      ['a\nb\nc\n{}', 12],
+      ['no lines at all, and longer than fits', 30],
+      ['two\nlines, and longer than fits', 5],
+      [`a\nb\nc\n{"tool":"${'x'.repeat(500)}","n":1,"list":["${'y'.repeat(250)}",{"z":null}]}`, 600],
+      [`a\nb\nc\n{"tool":"${'x'.repeat(500)}","n":1,"list":["${'y'.repeat(250)}",{"z":null}]}`, 160],
+      [`a\nb\nc\n{"tool":"${'x'.repeat(500)}","n":1,"list":["${'y'.repeat(250)}",{"z":null}]}`, 60],
+      [`a\nb\nc\nnot json ${'x'.repeat(500)}`, 60],
+      [`a\nb\nc\n"${'caf\u00e9 '.repeat(90)}"`, 300],
+    ],
+  },
+  'reachable-through-localhost': {
+    call: isReachableThroughLocalhost,
+    inputs: ['0100007F', '0200007f', '00000000', '0500000A', '00000000000000000000000001000000', '0'.repeat(32), '0000000000000000FFFF00000100007F', '0000000000000000ffff000000000000', '0000000000000000FFFF00000500000A', 'B80D0120000000000000000001000000', 'not hex', ''].map((address) => [address]),
+  },
+  'parse-listening-ports': {
+    call: parseListeningPorts,
+    inputs: [[TCP], [TCP6], [''], [portTable('   0: garbage', portRow('0100007F:ZZZZ'), portRow('0100007F:0000'), portRow('0100007F:1FFFF'), portRow('0100007F:16ZZ'), portRow('0100007F'), portRow('0100007F:17:18'), '', '')]],
+  },
+  'read-listening-ports': {
+    call: async (folder: string) => readListeningPorts(folder).catch((error: Error) => ({ failed: error.message })),
+    platform: 'linux',
+    files: (folder: string) => ({
+      '/both/net/tcp': TCP, '/both/net/tcp6': TCP6, '/four/net/tcp': TCP, '/six/net/tcp6': TCP6, '/odd/net/tcp': TCP, '/odd/net/tcp6/x': folder,
+    }),
+    inputs: [['/both'], ['/four'], ['/six']],
+  },
+  'program-directory-of': {
+    call: programDirectoryOf,
+    platform: 'linux',
+    inputs: [['/home/dev/.kangentic/host/0.53.0/app/host.js'], ['/home/dev/checkout/dist/app/host.js'], ['/host/1/app/../app/host.js'], ['/host/app/host.js'], ['/host.js']],
+  },
+  'installed-versions': {
+    call: async (root: string, keep: string[], olderThanDays: number, nowMs: number) => ({
+      listed: await listInstalledVersions(root), removed: await pruneOldVersions({ root, keep: new Set(keep), olderThanDays, nowMs }),
+    }),
+    platform: 'linux',
+    files: Object.fromEntries(['0.53.0', '0.51.0', '0.52.0_rc-1', 'run', '1.0.partial', '1.0.upload', '-x', '.hidden', 'a b', 'running'].map((name) => [`/host/${name}/.complete`, ''])
+      .concat([['/host/0.50.0/app/host.js', ''], ['/host/0.49.0', 'a stray file']])),
+    // The files in memory all say 2026-01-01.
+    inputs: [['/host', ['0.51.0'], 30, Date.UTC(2026, 1, 1)], ['/host', [], 31, Date.UTC(2026, 1, 1) - 1], ['/host', [], 31, Date.UTC(2026, 1, 1)], ['/absent', [], 1, Date.UTC(2027, 1, 1)]],
+  },
+  'plan-host-command': {
+    call: planHostCommand,
+    platform: 'linux',
+    inputs: ['/bin/bash', '/usr/bin/zsh', '/usr/bin/KSH', '/bin/sh', '/usr/bin/dash', '/bin/ash', '/usr/bin/fish', '/usr/bin/nu', '/bin/tcsh', '/opt/odd/shell', 'bash', '/bin/bash/', ''].map((shell) => [shell, { file: 'tool', args: ['$(touch /tmp/x)', '; true', '"quoted"'] }]),
+  },
+  'read-bracketed-output': {
+    call: readBracketedOutput,
+    inputs: [
+      ['Welcome\nnvm is ready\n__KANGENTIC_BEGIN__\n{"ok":true}\n\n__KANGENTIC_END__ 0\n'],
+      ['__KANGENTIC_BEGIN__\nabc\n__KANGENTIC_END__ 3\n'],
+      ['__KANGENTIC_BEGIN__\n\n__KANGENTIC_END__ 0\n'],
+      ['__KANGENTIC_BEGIN__\n__KANGENTIC_END__ 4\n'],
+      ['__KANGENTIC_BEGIN__\npartial'],
+      ['bash: cannot start\n'],
+      ['__KANGENTIC_BEGIN__\nabc\n__KANGENTIC_END__ 0\nlogout\nbye\n'],
+      ['__KANGENTIC_BEGIN__\na\n__KANGENTIC_END__ 1\nb\n__KANGENTIC_END__ -15 \r\n'],
+      ['__KANGENTIC_BEGIN__\na\n__KANGENTIC_END__ x1\n'],
+      ['__KANGENTIC_BEGIN__\na\n__KANGENTIC_END__ '],
+      ['\n__KANGENTIC_END__ 1\n__KANGENTIC_BEGIN__\ntext'],
+    ],
+  },
+  'tail-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: TAIL_SCRIPTS },
+  'hook-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: HOOK_SCRIPTS },
+  'patch-script': { call: runDiskScript, platform: 'linux', files: {}, inputs: PATCH_SCRIPTS },
   'endpoint-script': { call: runEndpointScript, inputs: ENDPOINT_SCRIPTS },
 };

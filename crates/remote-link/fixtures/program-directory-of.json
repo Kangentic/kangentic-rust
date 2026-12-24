@@ -1,0 +1,10 @@
+{
+  "sources": ["src/main/pty/host/protocol.ts","src/main/remote/helper/file-tail.ts","src/main/remote/helper/hook-watcher.ts","src/main/remote/helper/host-command.ts","src/main/remote/helper/json-patch.ts","src/main/remote/helper/listening-ports.ts","src/main/remote/helper/program-versions.ts","src/main/remote/link/host-request-unanswered-error.ts","src/main/remote/link/repeat-safe-request.ts","src/main/remote/protocol/frame-codec.ts","src/main/remote/protocol/host-reply-too-large-error.ts","src/main/remote/protocol/message-parts.ts","src/main/remote/protocol/messages.ts","src/main/remote/protocol/resume-endpoint.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["/home/dev/.kangentic/host/0.53.0/app/host.js"],"output":"/home/dev/.kangentic/host/0.53.0"},
+    {"input":["/home/dev/checkout/dist/app/host.js"],"output":null},
+    {"input":["/host/1/app/../app/host.js"],"output":"/host/1"},
+    {"input":["/host/app/host.js"],"output":null},
+    {"input":["/host.js"],"output":null}
+  ]
+}
