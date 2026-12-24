@@ -1,10 +1,7 @@
 // What each component draws first, by the names `tests/markup.rs` uses, and what the providers are.
-import './page';
+import { drawn } from '../../../../scripts/port-record-page';
 import { createElement as h, Fragment } from 'react';
 import type { ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { i18n } from '@lingui/core';
-import { I18nProvider } from '@lingui/react';
 import { Globe, KeyRound } from 'lucide-react';
 import {
   ConnectChoices, ConnectError, ConnectField, ConnectFooter, ConnectFootnote, ConnectOpenLink, ConnectSteps, ConnectStepText, ConnectWaiting,
@@ -33,7 +30,7 @@ const pieces = (html: string): string[] => (html.match(/<[^>]*>|[^<]+/g) ?? []).
     .sort();
   return [[name, ...attributes].join(' | ')];
 });
-const draw = (element: ReactElement): string[] => pieces(renderToStaticMarkup(h(I18nProvider, { i18n }, element)));
+const draw = (element: ReactElement): string[] => pieces(drawn(element));
 
 const nothing = () => {};
 const icon = h(KeyRound, { size: 14 });
@@ -118,14 +115,12 @@ const sourceLabels = (source: ImportSource['source']) => ({
   small: mark(getSourceIcon(source, 13)),
 });
 
-const recorded = <Input extends unknown[]>(call: (...input: Input) => unknown, inputs: Input[]) => inputs.map((input) => ({ input, output: call(...input) }));
-
-export default {
-  'markup': recorded((name: string) => draw(markup[name]()), Object.keys(markup).map((name): [string] => [name])),
-  'providers': recorded(providers, [[]]),
-  'source-labels': recorded(sourceLabels, sources.map((source): [ImportSource['source']] => [source])),
-  'saved-source-labels': recorded(getSavedSourceLabel, [
+export const screens = {
+  markup: { call: (name: string) => draw(markup[name]()), inputs: Object.keys(markup).map((name): [string] => [name]) },
+  providers: { call: providers, inputs: [[]] },
+  'source-labels': { call: sourceLabels, inputs: sources.map((source): [ImportSource['source']] => [source]) },
+  'saved-source-labels': { call: getSavedSourceLabel, inputs: [
     [saved('github_issues')], [saved('gitlab', { scopeKind: 'group' })], [saved('gitlab', { scopeKind: 'project', host: 'gitlab.example.com' })], [saved('gitlab', { host: 'gitlab.example.com' })],
     [saved('jira', { host: 'acme.atlassian.net' })], [saved('script', { host: '' })], [saved('someday', { scopeKind: 'group', host: 'example.com' })],
-  ]),
+  ] },
 };

@@ -1,4 +1,6 @@
-// What the plain functions of the originals answer. What draws, or reads a text, is in `record-markup.mts`.
+// What the plain functions of the originals answer. What draws, or reads a text, is in `record/markup.ts`, which
+// comes first because it makes the page the originals find.
+import { screens } from './record/markup';
 import { draftAddIssueLink, draftRemoveIssueLink, hasIssueLinkChanges, previewIssueLinks } from '../../../src/renderer/components/issue-links/issue-link-draft';
 import { labelFromSourceText } from '../../../src/renderer/components/backlog/import-source-label';
 import { groupBoardsByWorkspace } from '../../../src/renderer/components/trello/group-boards';
@@ -30,6 +32,7 @@ const texts = [
 ];
 
 export default {
+  ...screens,
   'preview-issue-links': {
     call: previewIssueLinks,
     inputs: [
