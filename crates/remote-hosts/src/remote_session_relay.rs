@@ -16,6 +16,7 @@ use kangentic_agent_common::agent::cli_target::{SshCliPlace, local_path_to_host,
 use kangentic_agent_common::agent::wsl_hook_transport::{WslHookPaths, wsl_hook_paths};
 use kangentic_agent_common::{Platform, SharedAnswer};
 use kangentic_agent_launch::launch::is_plain_relative_path;
+use kangentic_pty_lifecycle::remote_sessions::RemoteLauncher;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult, RemoveFilesResult,
@@ -169,15 +170,6 @@ impl RemoteSessionFiles for RemoteHostService {
     }
 }
 
-/// A file with a secret the agent is started from, which only its launch may read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Launcher {
-    /// On the host.
-    pub file_path: String,
-    /// Missing for one that is there already.
-    pub contents: Option<String>,
-}
-
 /// A session whose agent runs on a host.
 #[derive(Clone)]
 pub struct RemoteSessionRegistration {
@@ -188,7 +180,8 @@ pub struct RemoteSessionRegistration {
     pub status_output_path: String,
     /// More files of the session folder the agent reads, with `/` between their folders.
     pub extra_files: Vec<String>,
-    pub launcher: Option<Launcher>,
+    /// A file with a secret the agent is started from, which only its launch may read.
+    pub launcher: Option<RemoteLauncher>,
     pub transcript_files: Vec<RemoteTranscriptFile>,
     pub agent_session_id: Option<String>,
     pub transcripts: Option<RemoteTranscriptSource>,

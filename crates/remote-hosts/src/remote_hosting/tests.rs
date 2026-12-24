@@ -1,6 +1,8 @@
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_analytics_push::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::{Case, load};
+use kangentic_pty_lifecycle::remote_sessions::LiveRefusalInput;
+use kangentic_pty_lifecycle::spawn::start_error::LiveRefusalOutcome;
 use kangentic_remote_link::link::host_installer::{
     HostArch, HostAsset, HostInstallErrorCode, HostInstallStep, InstalledHost,
 };
@@ -15,7 +17,7 @@ use std::time::Duration;
 use super::*;
 use crate::disk::MemoryDisk;
 use crate::error::InstallFailure;
-use crate::live_spawn_refusal::{LiveRefusalInput, LiveRefusalOutcome, settle_live_refusal};
+use crate::live_spawn_refusal::settle_live_refusal;
 use crate::lock;
 use crate::port_forward_plan::PortLease;
 use crate::program_update::{
@@ -862,7 +864,7 @@ fn only_a_terminal_that_no_record_names_is_hung_up() {
             run.world.answers.queue("runCommand", answer(&done), false);
             let (wait, poll) = (Duration::from_secs(5), Duration::from_millis(250));
             let settled = settle_live_refusal(&*run.hosting.refusals, &input, wait, poll).await;
-            assert!(settled.ran_for <= wait + poll);
+            assert!(settled.ran_for_ms <= 5250);
             let calls = lock(&run.world.calls).clone();
             let ended = calls.iter().filter(|call| call[1] == "hang up");
             told = Some((

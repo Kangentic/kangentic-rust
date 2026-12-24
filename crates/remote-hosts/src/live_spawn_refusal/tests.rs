@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Mutex;
 
+use crate::error::HostError;
 use crate::lock;
 
 #[derive(Clone, Deserialize)]
@@ -151,8 +152,7 @@ async fn finds_out_what_became_of_the_other_terminal() {
             .poll_ms
             .map_or(LIVE_REFUSAL_POLL, Duration::from_millis);
         let settled = settle_live_refusal(&host, &input, wait, poll).await;
-        let ran_for = u64::try_from(settled.ran_for.as_millis()).unwrap();
-        let mut shown = json!({ "outcome": settled.outcome.as_str(), "ranForMs": ran_for });
+        let mut shown = json!({ "outcome": settled.outcome.as_str(), "ranForMs": settled.ran_for_ms });
         if let Some(live) = settled.live_session_ids {
             shown["liveSessionIds"] = json!(live);
         }
@@ -165,19 +165,15 @@ async fn finds_out_what_became_of_the_other_terminal() {
 #[test]
 fn removes_only_what_the_host_says_is_over() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "sibling-host-removal") {
-        let (held, live): (HashSet<String>, Option<Vec<String>>) = (case.argument(1), case.argument(2));
-        let removal = sibling_host_removal(&case.argument::<String>(0), &held, live.as_deref());
-        let unsettled = LiveRefusalSettlement::unsettled();
-        let unsettled =
-            json!({ "outcome": unsettled.outcome.as_str(), "ranForMs": unsettled.ran_for.as_secs() });
-        case.assert_returns(&json!([removal.as_str(), unsettled]));
+        let (held, live): (Vec<String>, Option<Vec<String>>) = (case.argument(1), case.argument(2));
+        let removal = match sibling_host_removal(&case.argument::<String>(0), &held, live.as_deref()) {
+            SiblingHostRemoval::Now => "now",
+            SiblingHostRemoval::AtExit => "at_exit",
+            SiblingHostRemoval::Keep => "keep",
+        };
+        let unsettled = unsettled_refusal();
+        assert_eq!(unsettled.live_session_ids, None);
+        let unsettled = json!({ "outcome": unsettled.outcome.as_str(), "ranForMs": unsettled.ran_for_ms });
+        case.assert_returns(&json!([removal, unsettled]));
     }
-}
-
-#[test]
-fn knows_the_refusal_by_its_code() {
-    let mut error = HostError::new("refused");
-    assert!(!is_live_spawn_refusal(&error));
-    error.error.code = Some("SPAWN_REFUSED_LIVE".to_owned());
-    assert!(is_live_spawn_refusal(&error));
 }

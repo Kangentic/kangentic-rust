@@ -12,8 +12,6 @@ use kangentic_remote_link::node_error::{file_error, two_file_error};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
-use crate::live_spawn_refusal::LiveRefusalSettlement;
-
 /// What a report makes of an error.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -40,8 +38,6 @@ pub struct HostError {
     pub error: Box<RemoteError>,
     pub kind: ErrorKind,
     pub install: Option<InstallFailure>,
-    /// `noteLiveRefusal`: for a start a host refused, what became of the terminal it was refused for.
-    pub live_refusal: Option<Box<LiveRefusalSettlement>>,
     /// `error.syscall`: the file call that failed.
     pub syscall: Option<String>,
 }
@@ -145,7 +141,6 @@ impl From<RemoteError> for HostError {
             error: Box::new(error),
             kind: ErrorKind::Plain,
             install: None,
-            live_refusal: None,
             syscall: None,
         }
     }

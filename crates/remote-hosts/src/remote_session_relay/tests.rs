@@ -431,7 +431,7 @@ impl Places {
             status_output_path: self.platform.join(&[&session_directory, "status.json"]),
             local_session_directory: session_directory,
             extra_files: registering.extra,
-            launcher: registering.launcher.map(|launcher| Launcher {
+            launcher: registering.launcher.map(|launcher| RemoteLauncher {
                 file_path: launcher.file_path,
                 contents: launcher.contents,
             }),

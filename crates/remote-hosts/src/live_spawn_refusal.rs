@@ -4,100 +4,26 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use kangentic_pty_lifecycle::remote_sessions::{LiveRefusalInput, SiblingHostRemoval};
+use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusal, LiveRefusalOutcome};
 use kangentic_remote_link::Later;
-use kangentic_remote_link::protocol::messages::{
-    HelperSessionRecord, HelperSnapshot, SPAWN_REFUSED_LIVE_CODE,
-};
+use kangentic_remote_link::protocol::messages::{HelperSessionRecord, HelperSnapshot};
 use tokio::time::Instant;
 
-use crate::error::{HostError, Result};
+use crate::error::Result;
 
 /// The longest a refused start waits for the other terminal, as the original's default.
 pub const LIVE_REFUSAL_WAIT: Duration = Duration::from_millis(5000);
 /// How long to wait before the host is asked again.
 pub const LIVE_REFUSAL_POLL: Duration = Duration::from_millis(250);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LiveRefusalOutcome {
-    /// Nothing else of the task was alive.
-    Cleared,
-    /// A terminal this app holds ended by itself.
-    ClearedByWait,
-    /// A terminal nothing here knows of was ended.
-    EndedUnowned,
-    /// A record still names the other terminal, so it waits to be taken back.
-    PendingTakeBack,
-    StillLive,
-    HangupFailed,
-    CouldNotAsk,
-    /// The second try was refused as well.
-    RetryRefused,
-    RetrySkipped,
-    /// Nothing looked.
-    NotSettled,
-}
-
-impl LiveRefusalOutcome {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Cleared => "cleared",
-            Self::ClearedByWait => "cleared_by_wait",
-            Self::EndedUnowned => "ended_unowned",
-            Self::PendingTakeBack => "pending_take_back",
-            Self::StillLive => "still_live",
-            Self::HangupFailed => "hangup_failed",
-            Self::CouldNotAsk => "could_not_ask",
-            Self::RetryRefused => "retry_refused",
-            Self::RetrySkipped => "retry_skipped",
-            Self::NotSettled => "not_settled",
-        }
-    }
-
-    /// `isClearedRefusal`: whether the start can be tried again.
-    #[must_use]
-    pub const fn is_cleared(self) -> bool {
-        matches!(self, Self::Cleared | Self::ClearedByWait | Self::EndedUnowned)
-    }
-}
-
-/// What was found, and after how long. [`HostError::live_refusal`] carries it on the start's error.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveRefusalSettlement {
-    pub outcome: LiveRefusalOutcome,
-    pub ran_for: Duration,
-    /// The task's other terminals that were alive when the host last said. `None` when it never did.
-    pub live_session_ids: Option<Vec<String>>,
-}
-
-impl LiveRefusalSettlement {
-    /// `unsettledRefusal()`
-    #[must_use]
-    pub const fn unsettled() -> Self {
-        Self {
-            outcome: LiveRefusalOutcome::NotSettled,
-            ran_for: Duration::ZERO,
-            live_session_ids: None,
-        }
-    }
-}
-
-/// When to remove what a host keeps for another session of the task.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SiblingHostRemoval {
-    Now,
-    AtExit,
-    Keep,
-}
-
-impl SiblingHostRemoval {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Now => "now",
-            Self::AtExit => "at_exit",
-            Self::Keep => "keep",
-        }
+/// `unsettledRefusal()`
+#[must_use]
+pub const fn unsettled_refusal() -> LiveRefusal {
+    LiveRefusal {
+        outcome: LiveRefusalOutcome::NotSettled,
+        ran_for_ms: 0,
+        live_session_ids: None,
     }
 }
 
@@ -105,30 +31,16 @@ impl SiblingHostRemoval {
 #[must_use]
 pub fn sibling_host_removal(
     sibling_id: &str,
-    held_here: &HashSet<String>,
+    held_here: &[String],
     live_session_ids: Option<&[String]>,
 ) -> SiblingHostRemoval {
-    if held_here.contains(sibling_id) {
+    if held_here.iter().any(|session_id| session_id == sibling_id) {
         return SiblingHostRemoval::AtExit;
     }
     match live_session_ids {
         Some(live) if !live.iter().any(|session_id| session_id == sibling_id) => SiblingHostRemoval::Now,
         _ => SiblingHostRemoval::Keep,
     }
-}
-
-#[must_use]
-pub fn is_live_spawn_refusal(error: &HostError) -> bool {
-    error.code() == Some(SPAWN_REFUSED_LIVE_CODE)
-}
-
-/// The start that was refused.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiveRefusalInput {
-    pub host_id: String,
-    pub task_id: String,
-    pub project_id: String,
-    pub session_id: String,
 }
 
 /// The terminals of a host to end, as [`LiveRefusalHost::hang_up`] takes them.
@@ -161,13 +73,13 @@ pub async fn settle_live_refusal(
     input: &LiveRefusalInput,
     wait: Duration,
     poll: Duration,
-) -> LiveRefusalSettlement {
+) -> LiveRefusal {
     let started = Instant::now();
     let mut last_seen = None;
     let outcome = settle(host, input, started + wait, poll, &mut last_seen).await;
-    LiveRefusalSettlement {
+    LiveRefusal {
         outcome: outcome.unwrap_or_else(|stopped| stopped),
-        ran_for: started.elapsed(),
+        ran_for_ms: i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX),
         live_session_ids: last_seen,
     }
 }
