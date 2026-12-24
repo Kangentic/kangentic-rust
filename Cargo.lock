@@ -2601,6 +2601,7 @@ version = "0.74.0"
 dependencies = [
  "js-sys",
  "kangentic-port-fixtures",
+ "kangentic-shared-domain",
  "memchr",
  "serde",
  "serde_json",

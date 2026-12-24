@@ -13,5 +13,4 @@ mod terminal;
 pub use links::Link;
 pub use terminal::{
     Activity, Content, CursorStyle, Dirty, Event, Modes, MouseEncoding, MouseProtocol, Options, Terminal,
-    WidthOf,
 };

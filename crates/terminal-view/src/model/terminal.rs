@@ -8,6 +8,8 @@
 use std::collections::HashSet;
 use std::mem;
 
+use kangentic_shared_domain::terminal::wcwidth_v11;
+
 use super::buffer::Buffer;
 use super::charset::Charsets;
 use super::color_code::{self, ColorRequest, slot};
@@ -19,9 +21,6 @@ const SOFT_HYPHEN: char = '\u{ad}';
 const MIN_COLUMNS: usize = 2;
 const MIN_ROWS: usize = 1;
 const MAX_ARGUMENTS: usize = 32;
-
-/// The columns a character takes: 0, 1 or 2. The app's one table is `wcwidthV11`.
-pub type WidthOf = fn(char) -> u8;
 
 /// The arguments of a control sequence, each with the parts that follow it after a colon.
 pub struct Arguments<'a> {
@@ -236,7 +235,6 @@ impl Preceding {
 /// The content, apart from the parser, so the parser can call into it.
 #[derive(Debug)]
 pub struct Content {
-    width_of: WidthOf,
     options: Options,
     columns: usize,
     rows: usize,
@@ -268,10 +266,10 @@ pub struct Terminal {
 
 impl Terminal {
     #[must_use]
-    pub fn new(columns: usize, rows: usize, options: Options, width_of: WidthOf) -> Self {
+    pub fn new(columns: usize, rows: usize, options: Options) -> Self {
         Self {
             parser: Parser::new(),
-            content: Content::new(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS), options, width_of),
+            content: Content::new(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS), options),
         }
     }
 
@@ -341,10 +339,9 @@ impl Terminal {
 }
 
 impl Content {
-    fn new(columns: usize, rows: usize, options: Options, width_of: WidthOf) -> Self {
+    fn new(columns: usize, rows: usize, options: Options) -> Self {
         let (normal, alternate) = Self::screens(columns, rows, options.scrollback);
         Self {
-            width_of,
             options,
             columns,
             rows,
@@ -652,7 +649,7 @@ impl Content {
             code
         };
         let columns = self.columns as i32;
-        let mut width = u32::from((self.width_of)(code));
+        let mut width = u32::from(wcwidth_v11(code));
         let before = self.preceding;
         let joined = width == 0 && before.width != 0;
         if joined {

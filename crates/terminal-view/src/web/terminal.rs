@@ -281,14 +281,12 @@ fn is_web_address(text: &str) -> bool {
 impl Terminal {
     /// Puts a terminal into `parent`. It draws on a 2D canvas until [`Terminal::use_webgl`].
     ///
-    /// `width_of` says how many cells a character takes, `finders` how many link finders answer an
-    /// [`Event::Ask`].
+    /// `finders` is how many link finders answer an [`Event::Ask`].
     pub fn mount(
         parent: &Element,
         (columns, rows): (usize, usize),
         options: Options,
         platform: Platform,
-        width_of: fn(char) -> u8,
         finders: usize,
         handler: Handler,
     ) -> Result<Self, Error> {
@@ -306,7 +304,6 @@ impl Terminal {
                 cursor_style: options.cursor_style,
                 cursor_blink: options.cursor_blink,
             },
-            width_of,
         );
         let surface = Surface::Flat(FlatCanvas::new(&document)?);
         elements.screen.append_child(surface.canvas())?;

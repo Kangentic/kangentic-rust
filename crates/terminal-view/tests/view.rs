@@ -6,7 +6,6 @@
 )]
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_terminal_view::input::compose::TextBox;
@@ -19,16 +18,6 @@ use kangentic_terminal_view::model::{Options, Terminal};
 use kangentic_terminal_view::select::Point;
 use kangentic_terminal_view::view::{Effect, Hit, MouseEvent, Outcome, Timer, View};
 use serde_json::{Map, Value, json};
-
-static WIDTHS: LazyLock<Vec<(u32, u8)>> = LazyLock::new(|| {
-    let recording: Value = serde_json::from_str(include_str!("../fixtures/widths.json")).unwrap();
-    serde_json::from_value(recording["cases"][0]["output"].clone()).unwrap()
-});
-
-fn width_of(code: char) -> u8 {
-    let after = WIDTHS.partition_point(|(first, _)| *first <= u32::from(code));
-    WIDTHS[after - 1].1
-}
 
 /// As `CELL` in `fixtures/page.ts`.
 const CELL: (f64, f64) = (10.0, 20.0);
@@ -108,7 +97,7 @@ impl Page {
             ..Options::default()
         };
         let mut view = View::new(
-            Terminal::new(columns, rows, options, width_of),
+            Terminal::new(columns, rows, options),
             platform,
             FINDERS,
             is_web_address,

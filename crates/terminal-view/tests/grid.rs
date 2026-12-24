@@ -6,7 +6,6 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::sync::LazyLock;
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_terminal_view::model::buffer::Buffer;
@@ -15,16 +14,6 @@ use kangentic_terminal_view::model::{
     Content, CursorStyle, Event, MouseEncoding, MouseProtocol, Options, Terminal,
 };
 use serde_json::{Value, json};
-
-static WIDTHS: LazyLock<Vec<(u32, u8)>> = LazyLock::new(|| {
-    let recording: Value = serde_json::from_str(include_str!("../fixtures/widths.json")).unwrap();
-    serde_json::from_value(recording["cases"][0]["output"].clone()).unwrap()
-});
-
-fn width_of(code: char) -> u8 {
-    let after = WIDTHS.partition_point(|(first, _)| *first <= u32::from(code));
-    WIDTHS[after - 1].1
-}
 
 /// The same text `lineText` in `fixtures/drive.ts` writes.
 fn line_text(line: &Line, columns: usize, content: &Content) -> String {
@@ -148,7 +137,6 @@ fn open([columns, rows]: [usize; 2], scrollback: usize) -> Terminal {
             scrollback,
             ..Options::default()
         },
-        width_of,
     )
 }
 

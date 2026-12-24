@@ -9,9 +9,6 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[package.metadata.port]
-open = [{ name = "wcwidthV11", from = "src/shared/terminal/xterm-unicode11.ts" }]
-
 [features]
 default = ["page"]
 # The drawing in a page. Without it the crate is a terminal's content only.
@@ -19,6 +16,7 @@ page = ["dep:js-sys", "dep:thiserror", "dep:wasm-bindgen", "dep:web-sys"]
 
 [dependencies]
 js-sys = { version = "0.3", optional = true }
+kangentic-shared-domain = { path = "../shared-domain" }
 memchr = "2"
 thiserror = { workspace = true, optional = true }
 vte = "0.15"

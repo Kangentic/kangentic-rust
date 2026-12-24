@@ -4,8 +4,6 @@
 //! wasm32-unknown-unknown`, then run `wasm-bindgen --target web` on the result. The page calls
 //! `new Shown(parent, columns, rows, font, size, told)`.
 
-use std::sync::LazyLock;
-
 use js_sys::Function;
 use kangentic_terminal_view::draw::color::Color;
 use kangentic_terminal_view::draw::scene::{CursorShape, FindColors};
@@ -14,21 +12,6 @@ use kangentic_terminal_view::web::{Error, Event, Options, Terminal};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
 use web_sys::Element;
-
-/// The widths the app uses, as recorded from it: a character and the width from there on.
-static WIDTHS: LazyLock<Vec<(u32, u8)>> = LazyLock::new(|| {
-    let recording: serde_json::Value =
-        serde_json::from_str(include_str!("../fixtures/widths.json")).unwrap_or_default();
-    serde_json::from_value(recording["cases"][0]["output"].clone()).unwrap_or_default()
-});
-
-fn width_of(code: char) -> u8 {
-    let after = WIDTHS.partition_point(|(first, _)| *first <= u32::from(code));
-    after
-        .checked_sub(1)
-        .and_then(|at| WIDTHS.get(at))
-        .map_or(1, |(_, width)| *width)
-}
 
 #[wasm_bindgen]
 pub struct Shown(Terminal);
@@ -78,7 +61,6 @@ impl Shown {
             (columns, rows),
             options,
             Platform::Windows,
-            width_of,
             1,
             Box::new(handler),
         )?;

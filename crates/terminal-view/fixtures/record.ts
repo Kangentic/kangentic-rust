@@ -2,7 +2,6 @@ import './page';
 import { customGlyphDefinitions } from '../../../node_modules/@xterm/addon-webgl/src/customGlyphs/CustomGlyphDefinitions';
 import { evaluateKeyboardEvent } from '../../../node_modules/@xterm/xterm/src/common/input/Keyboard';
 import { parseColor, toRgbString } from '../../../node_modules/@xterm/xterm/src/common/input/XParseColor';
-import { wcwidthV11 } from '../../../src/shared/terminal/xterm-unicode11';
 import claude from '../../../tests/captures/fixtures/demo/contoso-web-claude-terminal.json';
 import claudeShort from '../../../tests/captures/fixtures/demo/redis-claude-pin-expire.json';
 import copilot from '../../../tests/captures/fixtures/demo/contoso-web-copilot-rate-limit.json';
@@ -25,16 +24,6 @@ const SESSION_SCROLLBACK = 60;
 function session(name: string, scrollback: number, sizes: [number, number][]): object {
   const { cols, rows, stream } = SESSIONS[name];
   return drive([cols, rows], scrollback, [...stream.map(({ data }) => data), ...sizes.map((size): Step => ({ size }))]);
-}
-
-/** The code points where the width changes, each with the width from there on. */
-function widthChanges(): [number, number][] {
-  const changes: [number, number][] = [];
-  for (let code = 0; code <= 0x10ffff; code += 1) {
-    const width = wcwidthV11(code);
-    if (changes.at(-1)?.[1] !== width) changes.push([code, width]);
-  }
-  return changes;
 }
 
 const KINDS = ['any', 'resize', 'resize', 'edit', 'screens'] as const;
@@ -88,7 +77,6 @@ export default {
       [[[500, 'move'], [1000, 'focus'], [1590, 'move'], [2200, 'move'], [2800, 'move']], 5000],
     ],
   },
-  'widths': { call: widthChanges, inputs: [[]] },
   'keys': { call: keyTable, inputs: KEYS.flatMap(([plain, shifted, code, number]) => [...new Set([plain, shifted])].map((key) => [key, code, number])) },
   ...views('win32', Object.keys(VIEW_HABITS), 1, 80),
   ...views('darwin', SYSTEM_HABITS, 1001, 40),

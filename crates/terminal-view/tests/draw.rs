@@ -8,9 +8,9 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
-use std::sync::LazyLock;
 
 use kangentic_port_fixtures::{Case, load};
+use kangentic_shared_domain::terminal::wcwidth_v11;
 use kangentic_terminal_view::draw::atlas::{Atlas, Glyph, Glyphs, Text};
 use kangentic_terminal_view::draw::blink::{Blink, IDLE, Step};
 use kangentic_terminal_view::draw::cells::Paint;
@@ -27,16 +27,6 @@ use kangentic_terminal_view::model::{CursorStyle, Dirty, Options, Terminal};
 use kangentic_terminal_view::view::{Effect, Timer, View};
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-static WIDTHS: LazyLock<Vec<(u32, u8)>> = LazyLock::new(|| {
-    let recording: Value = serde_json::from_str(include_str!("../fixtures/widths.json")).unwrap();
-    serde_json::from_value(recording["cases"][0]["output"].clone()).unwrap()
-});
-
-fn width_of(code: char) -> u8 {
-    let after = WIDTHS.partition_point(|(first, _)| *first <= u32::from(code));
-    WIDTHS[after - 1].1
-}
 
 /// As `Look` in `fixtures/draw.ts`.
 #[derive(Deserialize)]
@@ -376,7 +366,7 @@ fn draw_glyphs(case: &Case) -> Value {
         // Two cells of one case can be the same, and the original draws each here.
         atlas.clear();
         marks.borrow_mut().clear();
-        let cells = text.chars().map(|letter| u32::from(width_of(letter))).sum();
+        let cells = text.chars().map(|letter| u32::from(wcwidth_v11(letter))).sum();
         let mut letters = text.chars();
         let letter = letters.next().unwrap();
         let shown = if letters.next().is_none() {
@@ -651,7 +641,7 @@ fn draw_screens(case: &Case) -> Value {
         scrollback: 20,
         ..Options::default()
     };
-    let terminal = Terminal::new(columns, rows, options, width_of);
+    let terminal = Terminal::new(columns, rows, options);
     let mut view = View::new(terminal, Platform::Windows, 0, |_| false);
     view.set_find_limit(50);
     let style = look.style();
