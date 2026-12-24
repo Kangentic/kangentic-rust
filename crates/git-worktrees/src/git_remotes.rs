@@ -155,11 +155,7 @@ mod tests {
     #[test]
     fn reads_the_list_of_git_the_same() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "remote-urls") {
-            let urls: Vec<String> = parse_remote_output(&case.argument::<String>(0))
-                .into_iter()
-                .map(|remote| remote.url)
-                .collect();
-            case.assert_returns(&urls);
+            case.assert_returns(&parse_remote_output(&case.argument::<String>(0)));
         }
     }
 

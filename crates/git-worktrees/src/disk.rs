@@ -6,7 +6,9 @@
 //! A [`WorktreeDisk`] answers with the system's error. The functions of `dyn WorktreeDisk` name the call that
 //! failed and its path, because what a removal reports depends on both.
 
+use std::borrow::Cow;
 use std::io;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileStat, SystemFiles};
@@ -39,7 +41,11 @@ impl DiskError {
     /// [`DiskError::new`] for a call with two paths, such as `rename`.
     #[must_use]
     pub fn between(error: &io::Error, syscall: &'static str, path: &str, to: Option<&str>) -> Self {
-        let code = code_of(error);
+        let code = if is_file_read_as_a_folder(error, syscall) {
+            "ENOTDIR"
+        } else {
+            code_of(error)
+        };
         let (errno, text) = CODES
             .iter()
             .find(|(known, ..)| *known == code)
@@ -103,6 +109,35 @@ fn errno_of(error: &io::Error, on_windows: i32) -> i32 {
     }
 }
 
+/// `uv_fs_scandir` tells a file from a folder that is not there. Every other call gives both the same number.
+fn is_file_read_as_a_folder(error: &io::Error, syscall: &str) -> bool {
+    const ERROR_DIRECTORY: i32 = 267;
+    cfg!(windows) && syscall == "scandir" && error.raw_os_error() == Some(ERROR_DIRECTORY)
+}
+
+/// The path as Node gives it to Windows, which otherwise takes a dot or a space off the end of a name and may
+/// read `nul` as a device. Only a path with such a name changes.
+#[cfg(windows)]
+fn exact(path: &str) -> Cow<'_, str> {
+    let platform = Platform::Windows;
+    if !platform.is_absolute(path) || path.starts_with(r"\\?\") || path.starts_with(r"\\.\") {
+        return Cow::Borrowed(path);
+    }
+    let resolved = platform.resolve(&[path]);
+    if std::path::absolute(&resolved).is_ok_and(|seen| seen.as_os_str() == resolved.as_str()) {
+        return Cow::Borrowed(path);
+    }
+    Cow::Owned(match resolved.strip_prefix(r"\\") {
+        Some(share) => format!(r"\\?\UNC\{share}"),
+        None => format!(r"\\?\{resolved}"),
+    })
+}
+
+#[cfg(not(windows))]
+const fn exact(path: &str) -> Cow<'_, str> {
+    Cow::Borrowed(path)
+}
+
 /// `uv_translate_sys_error`
 #[cfg(windows)]
 fn code_of(error: &io::Error) -> &'static str {
@@ -127,7 +162,7 @@ fn code_of(error: &io::Error) -> &'static str {
         Some(8 | 14) => "ENOMEM",
         Some(50) => "ENOTSUP",
         Some(121) => "ETIMEDOUT",
-        Some(23 | 1101..=1106 | 1111 | 1117 | 1129 | 1393) => "EIO",
+        Some(23 | 31 | 110 | 156 | 205 | 1101..=1106 | 1111 | 1117 | 1129 | 1393) => "EIO",
         Some(_) => "UNKNOWN",
         None => code_of_kind(error.kind()),
     }
@@ -225,12 +260,47 @@ pub trait WorktreeDisk: Disk {
     /// When the path cannot be looked at.
     fn is_read_only(&self, path: &str) -> io::Result<bool>;
 
-    /// `utimes`: the contents changed at this time, in nanoseconds since 1970, and were read when those of
-    /// `source` were.
+    /// When the file was read last, in nanoseconds since 1970.
+    ///
+    /// # Errors
+    /// When the path cannot be looked at.
+    fn accessed_ns(&self, path: &str) -> io::Result<i128>;
+
+    /// `utimes`: when the contents changed, and when they were read, in nanoseconds since 1970. Without the
+    /// second, that time stays.
     ///
     /// # Errors
     /// When the system refuses.
-    fn set_times(&self, path: &str, modified_ns: i128, source: &str) -> io::Result<()>;
+    fn set_times(&self, path: &str, modified_ns: i128, accessed_ns: Option<i128>) -> io::Result<()>;
+
+    /// `mkdir` of one folder, in a folder that is there.
+    ///
+    /// # Errors
+    /// When something is there already, or the folder above is not.
+    fn make_directory(&self, path: &str) -> io::Result<()>;
+}
+
+fn time_at(nanoseconds: i128) -> SystemTime {
+    let apart = u64::try_from(nanoseconds.unsigned_abs()).unwrap_or(u64::MAX);
+    let apart = Duration::from_nanos(apart);
+    if nanoseconds < 0 {
+        UNIX_EPOCH - apart
+    } else {
+        UNIX_EPOCH + apart
+    }
+}
+
+fn nanoseconds_at(time: SystemTime) -> i128 {
+    let count = |apart: Duration| i128::try_from(apart.as_nanos()).unwrap_or(i128::MAX);
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => count(after),
+        Err(before) => -count(before.duration()),
+    }
+}
+
+/// The time a `Date` keeps of it, which has whole milliseconds.
+const fn as_date(nanoseconds: i128) -> i128 {
+    (nanoseconds + 500_000).div_euclid(1_000_000) * 1_000_000
 }
 
 impl WorktreeDisk for SystemFiles {
@@ -245,20 +315,19 @@ impl WorktreeDisk for SystemFiles {
         std::fs::symlink_metadata(path).map(|found| found.permissions().mode() & 0o200 == 0)
     }
 
-    fn set_times(&self, path: &str, modified_ns: i128, source: &str) -> io::Result<()> {
-        let since_1970 = |nanoseconds: i128| {
-            let nanoseconds = u64::try_from(nanoseconds.unsigned_abs()).unwrap_or(u64::MAX);
-            std::time::Duration::from_nanos(nanoseconds)
-        };
-        let modified = if modified_ns < 0 {
-            std::time::UNIX_EPOCH - since_1970(modified_ns)
-        } else {
-            std::time::UNIX_EPOCH + since_1970(modified_ns)
-        };
-        let read = std::fs::metadata(source)?.accessed()?;
-        let times = std::fs::FileTimes::new()
-            .set_modified(modified)
-            .set_accessed(read);
+    fn accessed_ns(&self, path: &str) -> io::Result<i128> {
+        std::fs::metadata(path)?.accessed().map(nanoseconds_at)
+    }
+
+    fn make_directory(&self, path: &str) -> io::Result<()> {
+        std::fs::create_dir(path)
+    }
+
+    fn set_times(&self, path: &str, modified_ns: i128, accessed_ns: Option<i128>) -> io::Result<()> {
+        let mut times = std::fs::FileTimes::new().set_modified(time_at(modified_ns));
+        if let Some(accessed_ns) = accessed_ns {
+            times = times.set_accessed(time_at(accessed_ns));
+        }
         let mut options = std::fs::OpenOptions::new();
         // Enough for the times, and allowed on a file nobody may write.
         #[cfg(windows)]
@@ -274,6 +343,13 @@ impl WorktreeDisk for SystemFiles {
 
     #[cfg(windows)]
     fn make_link(&self, target: &str, link: &str, kind: LinkKind) -> io::Result<()> {
+        // Windows follows no relative link with a `/` in it, so Node writes the other one.
+        let is_relative = !Platform::Windows.is_absolute(target);
+        let target = &*if is_relative {
+            Cow::Owned(target.replace('/', r"\"))
+        } else {
+            Cow::Borrowed(target)
+        };
         match kind {
             LinkKind::File => std::os::windows::fs::symlink_file(target, link),
             LinkKind::Directory => std::os::windows::fs::symlink_dir(target, link),
@@ -322,17 +398,17 @@ const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
 /// Each call by the name Node gives it in an error.
 impl dyn WorktreeDisk + '_ {
     pub(crate) fn lstat(&self, path: &str) -> DiskResult<FileStat> {
-        self.link_stat(path)
+        self.link_stat(&exact(path))
             .map_err(|error| DiskError::new(&error, "lstat", path))
     }
 
     pub(crate) fn stat_path(&self, path: &str) -> DiskResult<FileStat> {
-        self.stat(path)
+        self.stat(&exact(path))
             .map_err(|error| DiskError::new(&error, "stat", path))
     }
 
     pub(crate) fn readlink(&self, path: &str) -> DiskResult<String> {
-        self.read_link(path)
+        self.read_link(&exact(path))
             .map_err(|error| DiskError::new(&error, "readlink", path))
     }
 
@@ -347,30 +423,53 @@ impl dyn WorktreeDisk + '_ {
     }
 
     pub(crate) fn unlink_path(&self, path: &str) -> DiskResult<()> {
-        self.unlink(path)
+        self.unlink(&exact(path))
             .map_err(|error| DiskError::new(&error, "unlink", path))
     }
 
     pub(crate) fn rmdir(&self, path: &str) -> DiskResult<()> {
-        self.remove_directory(path)
+        self.remove_directory(&exact(path))
             .map_err(|error| DiskError::new(&error, "rmdir", path))
     }
 
     pub(crate) fn chmod(&self, path: &str, mode: u32) -> DiskResult<()> {
-        self.set_mode(path, mode)
+        self.set_mode(&exact(path), mode)
             .map_err(|error| DiskError::new(&error, "chmod", path))
     }
 
     /// `mkdir(path, { recursive: true })`
     pub(crate) fn mkdir_all(&self, path: &str) -> DiskResult<()> {
-        self.create_directories(path)
+        self.create_directories(&exact(path)).map_err(|error| {
+            let known = DiskError::new(&error, "mkdir", path);
+            // Rust's error is about the file in the way, further up.
+            if known.is("EEXIST") && self.link_stat(&exact(path)).is_err() {
+                return DiskError::new(&io::ErrorKind::NotADirectory.into(), "mkdir", path);
+            }
+            known
+        })
+    }
+
+    /// `mkdir(path)`
+    pub(crate) fn mkdir(&self, path: &str) -> DiskResult<()> {
+        self.make_directory(&exact(path))
             .map_err(|error| DiskError::new(&error, "mkdir", path))
+    }
+
+    /// `!(stats.mode & 0o200)`
+    pub(crate) fn may_not_be_written(&self, path: &str) -> DiskResult<bool> {
+        self.is_read_only(&exact(path))
+            .map_err(|error| DiskError::new(&error, "lstat", path))
+    }
+
+    /// `stats.atime`, when the system tells.
+    pub(crate) fn last_read(&self, path: &str) -> Option<i128> {
+        self.accessed_ns(&exact(path)).ok()
     }
 
     /// The names in a folder, on macOS and Linux in the order of their bytes, as `readdir` of Node has them.
     pub(crate) fn readdir(&self, path: &str, platform: Platform) -> DiskResult<Vec<String>> {
         let mut names = self
-            .names_in(path)
+            .names_in(&exact(path))
             .map_err(|error| DiskError::new(&error, "scandir", path))?;
         if !platform.is_windows() {
             names.sort_unstable();
@@ -380,7 +479,7 @@ impl dyn WorktreeDisk + '_ {
 
     /// `readFile(path, 'utf8')`. A folder fails with `EISDIR`, which Windows does not say.
     pub(crate) fn read_utf8(&self, path: &str) -> DiskResult<String> {
-        match self.read_text(path) {
+        match self.read_text(&exact(path)) {
             Ok(text) => Ok(text),
             Err(_)
                 if self
@@ -397,17 +496,18 @@ impl dyn WorktreeDisk + '_ {
     }
 
     pub(crate) fn write_file(&self, path: &str, contents: &[u8]) -> DiskResult<()> {
-        self.write(path, contents)
+        self.write(&exact(path), contents)
             .map_err(|error| DiskError::new(&error, "open", path))
     }
 
     pub(crate) fn copy_file(&self, from: &str, to: &str) -> DiskResult<()> {
-        self.copy(from, to)
+        self.copy(&exact(from), &exact(to))
             .map_err(|error| DiskError::between(&error, "copyfile", from, Some(to)))
     }
 
-    pub(crate) fn utimes(&self, path: &str, modified_ns: i128, source: &str) -> DiskResult<()> {
-        self.set_times(path, modified_ns, source)
+    /// `utimes(path, atime, mtime)`
+    pub(crate) fn utimes(&self, path: &str, accessed_ns: Option<i128>, modified_ns: i128) -> DiskResult<()> {
+        self.set_times(&exact(path), as_date(modified_ns), accessed_ns.map(as_date))
             .map_err(|error| DiskError::new(&error, "utime", path))
     }
 
@@ -416,7 +516,7 @@ impl dyn WorktreeDisk + '_ {
     /// # Errors
     /// With the system's reason.
     pub fn rename_path(&self, from: &str, to: &str) -> DiskResult<()> {
-        self.rename(from, to)
+        self.rename(&exact(from), &exact(to))
             .map_err(|error| DiskError::between(&error, "rename", from, Some(to)))
     }
 }
@@ -464,6 +564,41 @@ mod tests {
             code_of(&io::Error::other("Unsupported reparse point type")),
             "EINVAL"
         );
+    }
+
+    /// The codes are Node's on both kinds of system.
+    #[test]
+    fn a_file_in_the_place_of_a_folder_is_not_a_missing_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = |name: &str| Platform::current().join(&[folder.path().to_str().unwrap(), name]);
+        disk().write_file(&at("file"), b"a").unwrap();
+        let read = |name: &str| disk().readdir(&at(name), Platform::current()).unwrap_err();
+        assert_eq!(read("file").code(), "ENOTDIR");
+        assert_eq!(read("none").code(), "ENOENT");
+        assert_eq!(disk().mkdir_all(&at("file")).unwrap_err().code(), "EEXIST");
+        assert_eq!(disk().mkdir_all(&at("file/a/b")).unwrap_err().code(), "ENOTDIR");
+        assert_eq!(disk().mkdir(&at("none/a")).unwrap_err().code(), "ENOENT");
+        assert_eq!(disk().mkdir(&at("file")).unwrap_err().code(), "EEXIST");
+    }
+
+    /// Git Bash and WSL make such names, and `foo.` is not `foo`.
+    #[cfg(windows)]
+    #[test]
+    fn takes_a_name_as_it_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().to_str().unwrap().to_owned();
+        let at = |name: &str| format!(r"{root}\{name}");
+        for name in ["foo", "foo.", "foo ", "nul"] {
+            std::fs::write(format!(r"\\?\{}", at(name)), name).unwrap();
+        }
+        assert_eq!(exact(&at("foo")), at("foo"));
+        for name in ["foo.", "foo ", "nul"] {
+            assert_eq!(disk().read_utf8(&at(name)).unwrap(), name);
+            disk().unlink_path(&at(name)).unwrap();
+            assert_eq!(disk().lstat(&at(name)).unwrap_err().path, at(name));
+        }
+        assert_eq!(disk().readdir(&root, Platform::Windows).unwrap(), ["foo"]);
+        assert_eq!(exact(r"\\server\share\a."), r"\\?\UNC\server\share\a.");
     }
 
     #[test]

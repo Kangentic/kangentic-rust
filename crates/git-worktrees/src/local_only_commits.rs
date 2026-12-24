@@ -455,4 +455,46 @@ mod tests {
         repository.commit_file("third");
         assert_eq!(count(&[&head]).await, 1);
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn waits_five_seconds_for_the_state_of_a_pull_request() {
+        let host = ScriptedRemote::playing(|line| Checkout::default().answer(line));
+        let fake = fake_worktrees_at_host(&host);
+        fake.pull_requests.set(42.0, PRState::Merged);
+        fake.pull_requests
+            .hangs
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let folder = fake.host_folder("repo");
+        let started_at = tokio::time::Instant::now();
+        let context = pull_request(42.0, PRState::Open);
+        let count = fake
+            .worktrees
+            .count_local_only_commits(&folder, Some(&context), None)
+            .await;
+        assert_eq!(count.unwrap(), 2);
+        assert_eq!(started_at.elapsed().as_secs(), 5);
+    }
+
+    /// The commits of a pull request that nobody could look up are not commits that are not there.
+    #[tokio::test]
+    async fn a_host_that_goes_away_during_the_count_is_an_error() {
+        let host = ScriptedRemote::playing(|line| {
+            if line.starts_with("rev-parse") {
+                Said::Down("host is down")
+            } else {
+                Checkout::default().answer(line)
+            }
+        });
+        let fake = fake_worktrees_at_host(&host);
+        let folder = fake.host_folder("repo");
+        let context = PrMergeContext {
+            head_shas: vec!["a".repeat(40)],
+            ..PrMergeContext::default()
+        };
+        let count = fake
+            .worktrees
+            .count_local_only_commits(&folder, Some(&context), None)
+            .await;
+        assert_eq!(count.unwrap_err().to_string(), "host is down");
+    }
 }

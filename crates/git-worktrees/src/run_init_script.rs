@@ -1,7 +1,9 @@
 //! `run-init-script.ts`: the project's Post-Worktree Script, and how many of them run.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::GitError;
 use kangentic_git_core::spawn_with_abort::{RunOutput, SpawnTarget, SpawnWithAbortOptions};
 use tokio::sync::watch;
@@ -12,28 +14,35 @@ use crate::worktrees::Worktrees;
 /// `INIT_SCRIPT_TIMEOUT_MS`
 pub const INIT_SCRIPT_TIMEOUT: Duration = Duration::from_mins(10);
 
-/// How many run now, in every project.
-pub(crate) struct RunningScripts(watch::Sender<usize>);
-
-impl Default for RunningScripts {
-    fn default() -> Self {
-        Self(watch::Sender::new(0))
-    }
+#[derive(Debug, Clone, Copy, Default)]
+struct Count {
+    running: usize,
+    /// How often the last one ended. Who waits for that hears of it though the next one started since.
+    ends: u64,
 }
+
+/// How many run now, in every project.
+#[derive(Default)]
+pub(crate) struct RunningScripts(Arc<watch::Sender<Count>>);
 
 /// One of them, until this goes away.
-pub(crate) struct RunningScript<'a>(&'a RunningScripts);
+pub(crate) struct RunningScript(Arc<watch::Sender<Count>>);
 
 impl RunningScripts {
-    pub fn start(&self) -> RunningScript<'_> {
-        self.0.send_modify(|count| *count += 1);
-        RunningScript(self)
+    pub fn start(&self) -> RunningScript {
+        self.0.send_modify(|count| count.running += 1);
+        RunningScript(Arc::clone(&self.0))
     }
 }
 
-impl Drop for RunningScript<'_> {
+impl Drop for RunningScript {
     fn drop(&mut self) {
-        self.0.0.send_modify(|count| *count = count.saturating_sub(1));
+        self.0.send_modify(|count| {
+            count.running = count.running.saturating_sub(1);
+            if count.running == 0 {
+                count.ends += 1;
+            }
+        });
     }
 }
 
@@ -41,14 +50,17 @@ impl Worktrees {
     /// `isAnyInitScriptRunning()`
     #[must_use]
     pub fn is_any_init_script_running(&self) -> bool {
-        *self.running_scripts().0.borrow() > 0
+        self.running_scripts().0.borrow().running > 0
     }
 
     /// `whenNoInitScriptRuns()`
     pub async fn when_no_init_script_runs(&self) {
         let mut count = self.running_scripts().0.subscribe();
+        let ends = count.borrow().ends;
         // It fails only when the count is gone, and this has a hold on it.
-        let _ = count.wait_for(|count| *count == 0).await;
+        let _ = count
+            .wait_for(|count| count.running == 0 || count.ends != ends)
+            .await;
     }
 
     /// `runInitScript(script, cwd, options)`: runs a line of the platform's shell.
@@ -62,19 +74,30 @@ impl Worktrees {
         timeout: Duration,
         signal: Option<CancellationToken>,
     ) -> Result<RunOutput, GitError> {
-        let _running = self.running_scripts().start();
-        let target = SpawnTarget {
-            command: script,
-            args: None,
-            cwd,
-            label: "init script",
-            signal_kill_asserts_timeout: false,
-        };
-        let options = SpawnWithAbortOptions {
-            signal,
-            ..SpawnWithAbortOptions::within(timeout)
-        };
-        self.git().spawn_with_abort(target, options).await
+        let running = self.running_scripts().start();
+        let (git, script, cwd) = (self.git().clone(), script.to_owned(), cwd.to_owned());
+        // It counts for as long as it runs, though nobody waits for it any more.
+        let run = tokio::spawn(carry_project_log(async move {
+            let _running = running;
+            let target = SpawnTarget {
+                command: &script,
+                args: None,
+                cwd: &cwd,
+                label: "init script",
+                signal_kill_asserts_timeout: false,
+            };
+            let options = SpawnWithAbortOptions {
+                signal,
+                ..SpawnWithAbortOptions::within(timeout)
+            };
+            git.spawn_with_abort(target, options).await
+        }));
+        match run.await {
+            Ok(outcome) => outcome,
+            // The runtime ends, and with it this wait.
+            Err(failure) if failure.is_cancelled() => std::future::pending().await,
+            Err(failure) => std::panic::resume_unwind(failure.into_panic()),
+        }
     }
 }
 
@@ -96,8 +119,27 @@ mod tests {
         assert!(worktrees.is_any_init_script_running());
         assert!((&mut idle).now_or_never().is_none());
         drop(second);
+        // The next one starts before the one that waited looks.
+        let _third = worktrees.running_scripts().start();
         idle.await;
-        assert!(!worktrees.is_any_init_script_running());
+        assert!(worktrees.is_any_init_script_running());
+    }
+
+    /// The shell reads one line and ends by itself.
+    #[tokio::test]
+    async fn counts_one_for_as_long_as_it_runs() {
+        let folder = TempFolder::new();
+        let worktrees = real_worktrees();
+        let path = folder.path();
+        let mut run =
+            Box::pin(worktrees.run_init_script("echo made> made.txt", &path, INIT_SCRIPT_TIMEOUT, None));
+        assert!((&mut run).now_or_never().is_none());
+        assert!(worktrees.is_any_init_script_running());
+        // Nobody waits for it any more, and it runs on.
+        drop(run);
+        assert!(worktrees.is_any_init_script_running());
+        worktrees.when_no_init_script_runs().await;
+        assert!(folder.exists("made.txt"));
     }
 
     /// The shell only prints and ends by itself.

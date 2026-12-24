@@ -277,10 +277,15 @@ impl Worktrees {
         let entries = self.on_disk(move |disk| disk.entries_in(&root)).await;
         // Without that folder there are none.
         let folders = entries.unwrap_or_default().into_iter();
-        folders
+        let mut spares: Vec<String> = folders
             .filter(|(name, kind)| *kind == EntryKind::Directory && is_spare_worktree_folder(name))
             .map(|(name, _)| name)
-            .collect()
+            .collect();
+        // As `readdir` of Node has them there. Windows has an order of its own.
+        if !self.platform().is_windows() {
+            spares.sort_unstable();
+        }
+        spares
     }
 
     async fn new_spare_folder_name(&self, project_path: &str) -> String {
@@ -428,8 +433,8 @@ impl SpareWorktreePool {
         self.worktrees.report(error, stage, ReportLevel::Error);
     }
 
-    /// A discard that failed. One that still waited when its project closed is no failure: the next open
-    /// discards the spare.
+    /// A discard that failed. One that still waited when its project closed is no failure, because the next
+    /// open discards the spare.
     fn report_discard(&self, error: &WorktreeError) {
         if !matches!(error, WorktreeError::QueueCleared(_)) {
             self.report(error, "spare_discard");
@@ -696,7 +701,9 @@ impl SpareWorktreePool {
             tracing::info!("[SPARE] {folder} is ready, built in {}ms", elapsed());
             return Ok(true);
         };
-        // When the app ends, the next start discards the folder: it has no record.
+        // Before the discard, because a stop during that is no stop of the build.
+        let is_aborted = signal.is_cancelled() || error.is_abort();
+        // When the app ends, the next start discards the folder, because it has no record.
         if !self.worktrees.is_shutting_down() && self.worktrees.exists(&spare_path).await {
             let options = GitLockOptions::background(format!("discard-spare:{folder}"));
             let discarded = self.queue_discard(&manager, options, &spare_path, &folder).await;
@@ -705,7 +712,7 @@ impl SpareWorktreePool {
                 tracing::warn!("[SPARE] Could not discard {folder}: {}", first_line_of(&error));
             }
         }
-        if signal.is_cancelled() || error.is_abort() {
+        if is_aborted {
             tracing::info!("[SPARE] build of {folder} stopped after {}ms", elapsed());
             return Err(error);
         }

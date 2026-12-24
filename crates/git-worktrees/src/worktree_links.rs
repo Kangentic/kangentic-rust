@@ -461,4 +461,57 @@ mod tests {
                 .await
         );
     }
+
+    /// A removal goes on only when this says yes.
+    #[tokio::test]
+    async fn refuses_while_the_link_of_node_modules_stays() {
+        let project = Project::new();
+        project.root.write("node_modules/a.js", "1");
+        let link = "tree/node_modules";
+        make_link(&project.root, "node_modules", link, LinkKind::Junction);
+        for call in ["rmdir", "unlink"] {
+            project.disk.fail_always(call, "node_modules", "EPERM");
+        }
+        assert!(!project.clear().await);
+        assert!(project.root.exists("node_modules/a.js") && project.root.exists(link));
+        // It goes even when the other links cannot be known.
+        project.disk.heal();
+        project
+            .root
+            .write(".git/worktrees/tree/kangentic-links.json", "{ torn");
+        assert!(!project.clear().await);
+        assert!(project.root.exists("node_modules/a.js") && !project.root.exists(link));
+    }
+
+    #[tokio::test]
+    async fn a_moved_worktree_with_a_torn_record_still_loses_node_modules() {
+        let project = Project::new();
+        project.link(&["datasets"]).await;
+        project.root.write("node_modules/a.js", "1");
+        make_link(
+            &project.root,
+            "node_modules",
+            "tree/node_modules",
+            LinkKind::Junction,
+        );
+        project
+            .root
+            .write(".git/worktrees/tree/kangentic-links.json", "{ torn");
+        std::fs::rename(project.root.at("tree"), project.root.at("moved")).unwrap();
+        let moved = project.root.at("moved");
+        project.fake.worktrees.clear_moved_worktree_links(&moved).await;
+        assert!(!project.root.exists("moved/node_modules"));
+        assert!(project.root.exists("node_modules/a.js"));
+        // The one that deletes the copy does not enter this link.
+        assert!(project.root.exists("moved/datasets") && project.root.exists("datasets/big/a.bin"));
+    }
+
+    #[tokio::test]
+    async fn makes_no_link_without_a_git_folder_to_write_it_down_in() {
+        let project = Project::new();
+        std::fs::remove_file(project.root.at("tree/.git")).unwrap();
+        project.link(&["datasets"]).await;
+        assert!(!project.root.exists("tree/datasets"));
+        assert!(project.disk.calls("symlink").is_empty());
+    }
 }

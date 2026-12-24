@@ -125,6 +125,14 @@ impl WorktreeError {
         })
     }
 
+    /// `error.code ?? 'unknown'`, for one that comes from the disk or from a check before it.
+    pub(crate) fn disk_code(&self) -> &str {
+        match self {
+            Self::Disk(error) => error.code(),
+            _ => "unknown",
+        }
+    }
+
     /// Whether the work was called off, and so nothing went wrong.
     #[must_use]
     pub const fn is_abort(&self) -> bool {

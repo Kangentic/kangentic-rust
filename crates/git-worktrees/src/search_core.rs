@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::{BoxFuture, join_all};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_launch::disk::{Disk, OpenFile};
 use kangentic_app_config::databases::{Databases, OpenError};
 use kangentic_git_core::error::Cause;
@@ -22,8 +21,9 @@ use kangentic_shared_types::{
 use rusqlite::Row;
 use serde_json::{Map, Value};
 
+use crate::disk::DiskError;
 use crate::worktree_list::AgentPaths;
-use crate::worktrees::{blocking, lock};
+use crate::worktrees::{blocking, lock, parse_json_object};
 
 /// `PER_KIND_CAP`: the most hits of each kind, so that one kind leaves room for the others.
 pub const PER_KIND_CAP: Budget = Budget {
@@ -232,7 +232,7 @@ fn push_titles_first(
 
 struct TaskRow {
     id: String,
-    display_id: Number,
+    display_id: Option<Number>,
     title: String,
     description: String,
     archived: bool,
@@ -244,8 +244,7 @@ impl TaskRow {
     fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
         Ok(Self {
             id: row.get(0)?,
-            // The schema allows none. Every task the app made has one.
-            display_id: row.get::<_, Option<i64>>(1)?.unwrap_or_default().into(),
+            display_id: row.get::<_, Option<i64>>(1)?.map(Number::from),
             title: row.get(2)?,
             description: row.get(3)?,
             archived: row.get::<_, Option<String>>(4)?.is_some(),
@@ -260,7 +259,8 @@ impl TaskRow {
             match_start: snippet.match_start.into(),
             match_end: snippet.match_end.into(),
             task_id: self.id,
-            display_id: self.display_id,
+            // The schema allows none, and a hit does not. Every task the app made has one.
+            display_id: self.display_id.unwrap_or_else(|| 0.into()),
             task_title: self.title,
             archived: self.archived,
             snippet_field: field,
@@ -291,6 +291,12 @@ impl Read for FromStart {
     }
 }
 
+/// A link that leads back to itself, or a name that is too long.
+fn is_a_path_that_leads_nowhere(error: &io::Error) -> bool {
+    let error = DiskError::new(error, "access", "");
+    error.is("ELOOP") || error.is("ENAMETOOLONG")
+}
+
 /// `searchEventsFile(filePath, needleLower, emit)`, until `emit` has enough. A file that is not there has none, and
 /// neither has one that may not be read. Windows does not say so before the file is opened, and then it fails.
 ///
@@ -310,8 +316,9 @@ fn search_events_file(
         Err(error) => {
             let is_passed_over = match error.kind() {
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => true,
+                // `access` answers with these there too, and on Windows it only looks whether the file is there.
                 io::ErrorKind::PermissionDenied => !platform.is_windows(),
-                _ => false,
+                _ => !platform.is_windows() && is_a_path_that_leads_nowhere(&error),
             };
             if is_passed_over {
                 return Ok(());
@@ -330,7 +337,7 @@ fn search_events_file(
         let text = String::from_utf8_lossy(&bytes);
         for line in text.split(LINE_ENDS).filter(|line| !line.is_empty()) {
             // `null`, a number or a list is no event.
-            let Some(event) = parse_json_line(line) else {
+            let Some(event) = parse_json_object(line) else {
                 continue;
             };
             let field = |name| event.get(name).and_then(Value::as_str).unwrap_or_default();
@@ -417,11 +424,12 @@ impl SearchParts {
         }
         let query = format!("SELECT {} FROM tasks", TaskRow::COLUMNS);
         let mut rows = self.rows(&project.id, &query, TaskRow::read)?;
-        rows.retain(|row| matches_ticket_prefix(row.display_id, digits));
+        rows.retain(|row| row.display_id.is_some_and(|id| matches_ticket_prefix(id, digits)));
         let exact = digits.parse::<f64>().unwrap_or(f64::NAN);
         rows.sort_by(|first, second| {
-            let group = |row: &TaskRow| (row.archived, row.display_id != exact);
-            let by_number = first.display_id.get().total_cmp(&second.display_id.get());
+            let number = |row: &TaskRow| row.display_id.map_or(f64::NAN, Number::get);
+            let group = |row: &TaskRow| (row.archived, row.display_id.is_none_or(|id| id != exact));
+            let by_number = number(first).total_cmp(&number(second));
             group(first).cmp(&group(second)).then(by_number)
         });
         rows.truncate(found.budget.task);
@@ -617,13 +625,16 @@ impl SearchParts {
         let (parts, found) = (self.clone(), Arc::clone(found));
         blocking(move || {
             let mut live: HashMap<String, HashSet<String>> = HashMap::new();
-            for hit in answer {
+            let hits = answer.into_iter().map(|hit| {
                 let live = live
                     .entry(hit.project_id.clone())
                     .or_insert_with(|| parts.live_session_ids(&hit.project_id));
                 let is_active = live.contains(&hit.session_id);
-                lock(&found).hits.push(to_conversation_search_hit(hit, is_active));
-            }
+                to_conversation_search_hit(hit, is_active)
+            });
+            // All at once, so that no event gets in between.
+            let hits: Vec<SearchHit> = hits.collect();
+            lock(&found).hits.extend(hits);
         })
         .await;
     }

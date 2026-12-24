@@ -2,7 +2,7 @@
 //!
 //! A removal renames the worktree into `.kangentic/removed-worktrees/`, which is over at once. The delete goes
 //! in small batches and waits between two of them while a Post-Worktree Script runs, so it does not take the
-//! disk from an install. Nothing is kept of it but the folder: the next open of the project goes on with it.
+//! disk from an install. Nothing is kept of it but the folder. The next open of the project goes on with it.
 //!
 //! [`Worktrees::delete_tree_without_following_links`] never enters a link. What a link in a removed worktree
 //! names can be the live code of a task that came back.
@@ -316,7 +316,8 @@ impl RunningDrain {
             ),
             Ok(TreeDeletion::Stopped) => {}
             Err(error) => tracing::warn!(
-                "[REMOVED-WORKTREES] Could not delete {name}, will retry on next project open: {error}"
+                "[REMOVED-WORKTREES] Could not delete {name} (code={}), will retry on next project open: {error}",
+                error.disk_code()
             ),
         }
         outcome.is_ok()
@@ -392,7 +393,10 @@ impl Worktrees {
         self.move_into_folder_with_unique_name(&root, worktree_path)
             .await
             .inspect_err(|error| {
-                tracing::warn!("[REMOVED-WORKTREES] Could not move {worktree_path} aside: {error}");
+                tracing::warn!(
+                    "[REMOVED-WORKTREES] Could not move {worktree_path} aside (code={}): {error}",
+                    error.code()
+                );
             })
             .ok()
     }
@@ -501,8 +505,8 @@ impl Worktrees {
         let drain = {
             let mut drains = lock(&self.drains().0);
             if let Some(existing) = drains.get(&key) {
-                // One that was told to stop ends because its project moves or goes. Nothing starts after it:
-                // the next open of the project sweeps the folder.
+                // One that was told to stop ends because its project moves or goes. Nothing starts after it.
+                // The next open of the project sweeps the folder.
                 if !existing.stop.is_cancelled() {
                     lock(&existing.progress).rerun = true;
                 }
@@ -529,16 +533,16 @@ impl Worktrees {
         tokio::spawn(carry_project_log(async move { running.run().await }));
     }
 
-    fn drain_of(&self, project_path: &str) -> Option<Arc<Drain>> {
-        let key = path_key(self.platform(), project_path);
-        lock(&self.drains().0).get(&key).cloned()
-    }
-
     /// `stopRemovedWorktreeDeletion(projectPath)`: until the deleter let go of the folder. For a project that
     /// is about to move or go.
     pub async fn stop_removed_worktree_deletion(&self, project_path: &str) {
-        if let Some(drain) = self.drain_of(project_path) {
-            drain.stop.cancel();
+        let key = path_key(self.platform(), project_path);
+        let drain = {
+            let drains = lock(&self.drains().0);
+            // Under the lock, so that no other delete starts between the look and the stop.
+            drains.get(&key).inspect(|drain| drain.stop.cancel()).cloned()
+        };
+        if let Some(drain) = drain {
             drain.done.cancelled().await;
         }
     }
@@ -562,7 +566,10 @@ impl Worktrees {
             if let Err(error) = deleted {
                 // Nothing tries this one again.
                 self.report(&error, "removed_delete", ReportLevel::Error);
-                tracing::warn!("[REMOVED-WORKTREES] Could not delete {name}: {error}");
+                tracing::warn!(
+                    "[REMOVED-WORKTREES] Could not delete {name} (code={}): {error}",
+                    error.disk_code()
+                );
             }
         }
         self.on_disk(move |disk| may_hold_link(disk, platform, root))
@@ -576,7 +583,10 @@ impl Worktrees {
         let names = self.on_disk(move |disk| disk.readdir(&folder, platform)).await;
         names.unwrap_or_else(|error| {
             if !error.is("ENOENT") {
-                tracing::warn!("[REMOVED-WORKTREES] Could not list {root}: {error}");
+                tracing::warn!(
+                    "[REMOVED-WORKTREES] Could not list {root} (code={})",
+                    error.code()
+                );
             }
             Vec::new()
         })
@@ -625,9 +635,7 @@ impl SweepOutside for Worktrees {
 mod tests {
     use super::*;
     use crate::disk::LinkKind;
-    use crate::test_support::{
-        FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees, fake_worktrees_on, make_link,
-    };
+    use crate::test_support::{FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees_on, make_link};
     use kangentic_port_fixtures::load;
 
     const ASIDE: &str = ".kangentic/removed-worktrees";
@@ -677,14 +685,20 @@ mod tests {
                 .await;
         }
 
+        fn drain(&self) -> Option<Arc<Drain>> {
+            let worktrees = &self.fake.worktrees;
+            let key = path_key(worktrees.platform(), &self.folder.path());
+            lock(&worktrees.drains().0).get(&key).cloned()
+        }
+
         fn state(&self) -> Option<(Phase, usize)> {
-            let drain = self.fake.worktrees.drain_of(&self.folder.path())?;
+            let drain = self.drain()?;
             let progress = lock(&drain.progress);
             Some((progress.phase, progress.removed_entries))
         }
 
         async fn idle(&self) {
-            while let Some(drain) = self.fake.worktrees.drain_of(&self.folder.path()) {
+            while let Some(drain) = self.drain() {
                 drain.done.cancelled().await;
             }
         }
@@ -833,6 +847,44 @@ mod tests {
         assert_eq!(project.left(), [""; 0]);
     }
 
+    /// Somebody put a link where the copies are.
+    #[tokio::test]
+    async fn a_copy_that_is_a_link_itself_goes_without_what_it_names() {
+        let project = Project::new(&[]);
+        make_link(&project.folder, "live", &format!("{ASIDE}/a"), LinkKind::Junction);
+        assert_eq!(project.delete("a").await, Ok(TreeDeletion::Deleted));
+        assert!(!project.has("a") && project.folder.exists("live/kept.txt"));
+    }
+
+    /// Something else deletes there too.
+    #[tokio::test]
+    async fn what_goes_while_it_deletes_is_no_failure() {
+        let project = Project::new(&["a"]);
+        project.disk.fail_always("unlink", "4.txt", "ENOENT");
+        let gone = project.folder.at(&format!("{ASIDE}/a/src/4.txt"));
+        project
+            .disk
+            .on("unlink", "4.txt", move || std::fs::remove_file(gone).unwrap());
+        assert_eq!(project.delete("a").await, Ok(TreeDeletion::Deleted));
+        assert!(!project.has("a"));
+    }
+
+    /// Git Bash can make one, and Windows takes the dot off unless it is told not to.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn deletes_a_name_windows_would_change() {
+        let project = Project::new(&["a"]);
+        let folder = project.folder.at(&format!("{ASIDE}/a/src"));
+        project.folder.write(&format!("{ASIDE}/a/src/foo"), "x");
+        for name in ["foo.", "nul"] {
+            std::fs::write(format!(r"\\?\{folder}\{name}"), "x").unwrap();
+        }
+        std::fs::create_dir(format!(r"\\?\{folder}\deep.")).unwrap();
+        std::fs::write(format!(r"\\?\{folder}\deep.\inner.txt"), "x").unwrap();
+        assert_eq!(project.delete("a").await, Ok(TreeDeletion::Deleted));
+        assert!(!project.has("a"));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn waits_for_the_whole_batch_before_it_fails() {
         let project = Project::new(&["a"]);
@@ -856,9 +908,10 @@ mod tests {
         assert_eq!(project.delete("b").await, Ok(TreeDeletion::Deleted));
     }
 
+    #[cfg(windows)]
     #[tokio::test]
     async fn clears_the_mark_of_a_read_only_file() {
-        let project = Project::on(Platform::Windows, &["a"]);
+        let project = Project::new(&["a"]);
         project.disk.fail_times("unlink", "2.txt", "EPERM", 1);
         assert_eq!(project.delete("a").await, Ok(TreeDeletion::Deleted));
         assert_eq!(project.disk.calls("chmod").len(), 1);
@@ -878,9 +931,10 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
     #[tokio::test]
     async fn never_enters_what_may_be_a_link() {
-        let project = Project::on(Platform::Windows, &["a"]);
+        let project = Project::new(&["a"]);
         project.disk.fail_always("readlink", "src", "EACCES");
         assert_eq!(project.delete("a").await, Err("EACCES".to_owned()));
         assert_eq!(project.folder.names_in(&format!("{ASIDE}/a/src")).len(), 11);
@@ -935,6 +989,6 @@ mod tests {
         assert_eq!(delete().await, TreeDeletion::Stopped);
         project.fake.reports.set_shutting_down(false);
         assert_eq!(delete().await, TreeDeletion::Deleted);
-        assert!(fake_worktrees(FaultyDisk::default()).reports.all().is_empty());
+        assert!(project.fake.reports.all().is_empty());
     }
 }

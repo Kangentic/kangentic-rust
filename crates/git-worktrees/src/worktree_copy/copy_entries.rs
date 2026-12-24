@@ -414,7 +414,7 @@ impl Writer<'_> {
             let is_link = is_link_entry(self.disk, self.platform, &destination, &stat);
             return Ok(stat.kind == EntryKind::Directory && !is_link?);
         }
-        match self.disk.mkdir_all(&destination) {
+        match self.disk.mkdir(&destination) {
             Err(error) if !error.is("EEXIST") => Err(error),
             _ => Ok(true),
         }
@@ -443,17 +443,18 @@ impl Writer<'_> {
                 return Ok(Copied::Unchanged);
             }
             // The first copy took over that nobody may write it, and a copy over it fails.
-            let is_read_only = self.disk.is_read_only(&destination);
-            if is_read_only.map_err(|error| DiskError::new(&error, "lstat", &destination))? {
+            if self.disk.may_not_be_written(&destination)? {
                 self.disk.unlink_path(&destination)?;
             }
         }
+        // Before the copy reads it, and while it is there.
+        let accessed_ns = self.disk.last_read(&source);
         match self.disk.copy_file(&source, &destination) {
             // A cache changes while it is read, and a file that left is no failure.
             Err(error) if error.is("ENOENT") => return Ok(Copied::Skipped),
             answer => answer?,
         }
-        self.disk.utimes(&destination, stat.modified_ns, &source)?;
+        self.disk.utimes(&destination, accessed_ns, stat.modified_ns)?;
         Ok(Copied::Yes)
     }
 
@@ -705,12 +706,19 @@ mod tests {
             ".kangentic/worktrees/other/.env",
             ".kangentic/removed-worktrees/gone/.env",
             "node_modules/some-package/.env",
+            "tools/Node_Modules/some-package/.env",
             "packages/app/index.js",
             "packages/app/node_modules/dep/index.js",
         ]);
         setup.copy(&["**/.env", "**/*"]);
         assert_eq!(setup.copied()[0], ".env");
-        let expected = [".env", "packages", "packages/app", "packages/app/index.js"];
+        let expected = [
+            ".env",
+            "packages",
+            "packages/app",
+            "packages/app/index.js",
+            "tools",
+        ];
         assert_eq!(setup.copied(), expected);
     }
 
@@ -936,18 +944,24 @@ mod tests {
         let files: Vec<String> = (0..20).map(|index| format!("config/{index}.json")).collect();
         let files: Vec<&str> = files.iter().map(String::as_str).collect();
         let setup = setup(&files);
-        let running = Arc::new(AtomicUsize::new(0));
+        let (running, began) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         for index in 0..20 {
             let running = Arc::clone(&running);
-            setup.disk.on("utime", &format!("/{index}.json"), move || {
+            let (began, name) = (Arc::clone(&began), format!("{index}.json"));
+            let name = Platform::current().join(&["config", &name]);
+            setup.disk.on("utime", &name, move || {
+                began.fetch_add(1, Ordering::SeqCst);
                 running.fetch_add(1, Ordering::SeqCst);
                 std::thread::sleep(Duration::from_millis(2));
                 running.fetch_sub(1, Ordering::SeqCst);
             });
         }
-        setup.disk.fail_always("copyfile", "3.json", "EBUSY");
+        // The last one, so that others were on their way.
+        let last = Platform::current().join(&["config", "9.json"]);
+        setup.disk.fail_always("copyfile", &last, "EBUSY");
         let error = setup.try_copy(&["config"]).unwrap_err();
         assert!(error.to_string().starts_with("EBUSY: resource busy or locked"));
+        assert!(began.load(Ordering::SeqCst) > 0);
         assert_eq!(running.load(Ordering::SeqCst), 0);
     }
 
@@ -957,5 +971,85 @@ mod tests {
         setup.disk.fail_always("copyfile", "a.json", "ENOENT");
         assert_eq!(setup.copy(&["config"]).copied, 1);
         assert_eq!(setup.copied(), ["config", "config/b.json"]);
+    }
+
+    #[test]
+    fn a_source_that_goes_after_its_copy_leaves_the_copy() {
+        let setup = setup(&["config/a.json"]);
+        let source = setup.folder.at("project/config/a.json");
+        let read_at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let file = std::fs::File::options().write(true).open(&source).unwrap();
+        file.set_times(std::fs::FileTimes::new().set_accessed(read_at))
+            .unwrap();
+        drop(file);
+        let name = Platform::current().join(&["config", "a.json"]);
+        setup
+            .disk
+            .on("utime", &name, move || std::fs::remove_file(source).unwrap());
+        assert_eq!(setup.copy(&["config"]).copied, 1);
+        let copy = std::fs::metadata(setup.folder.at("worktree/config/a.json")).unwrap();
+        assert_eq!(copy.accessed().unwrap(), read_at);
+    }
+
+    /// The original makes one folder at a time, so a worktree that went does not come back half made.
+    #[test]
+    fn makes_no_worktree_that_is_gone() {
+        let setup = setup(&["config/a.json"]);
+        std::fs::remove_dir(setup.folder.at("worktree")).unwrap();
+        let error = setup.try_copy(&["config"]).unwrap_err().to_string();
+        assert!(
+            error.starts_with("ENOENT: no such file or directory, mkdir"),
+            "{error}"
+        );
+        assert!(!setup.folder.exists("worktree"));
+    }
+
+    #[test]
+    fn stops_between_two_files() {
+        let files: Vec<String> = (0..60).map(|index| format!("config/{index}.json")).collect();
+        let files: Vec<&str> = files.iter().map(String::as_str).collect();
+        let setup = setup(&files);
+        let is_called_off = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let call_off = Arc::clone(&is_called_off);
+        setup.disk.on("copyfile", ".json", move || {
+            call_off.store(true, Ordering::SeqCst)
+        });
+        let check = || {
+            if is_called_off.load(Ordering::SeqCst) {
+                Err(AbortError.into())
+            } else {
+                Ok(())
+            }
+        };
+        let request = setup.request(&["config"]);
+        let answer = copy_entries(&setup.disk, Platform::current(), &request, COPY_LIMITS, &check);
+        assert!(matches!(answer, Err(WorktreeError::Aborted(_))));
+        let begun = setup.disk.calls("copyfile").len();
+        assert!((1..60).contains(&begun), "{begun}");
+    }
+
+    #[test]
+    fn leaves_out_an_absolute_link_though_it_stays_inside() {
+        let setup = setup(&["tool/lib/cli.js"]);
+        let target = setup.folder.at("project/tool/lib");
+        if !setup.link(&target, "project/tool/current", LinkKind::Directory) {
+            return;
+        }
+        let result = setup.copy(&["tool"]);
+        assert_eq!((result.copied, result.skipped_links), (1, 1));
+        assert!(!setup.folder.exists("worktree/tool/current"));
+    }
+
+    /// Windows does not follow one with a `/`, and Node writes the other.
+    #[cfg(windows)]
+    #[test]
+    fn a_relative_link_leads_somewhere_on_windows() {
+        let setup = setup(&["tool/lib/cli.js"]);
+        if setup.link("lib/cli.js", "project/tool/cli", LinkKind::File) {
+            let disk: &dyn WorktreeDisk = &setup.disk;
+            let read = disk.readlink(&setup.folder.at("project/tool/cli")).unwrap();
+            assert_eq!(read, r"lib\cli.js");
+            assert_eq!(setup.contents_of("project/tool/cli"), "contents");
+        }
     }
 }

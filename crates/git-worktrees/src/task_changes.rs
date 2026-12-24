@@ -421,7 +421,8 @@ impl Worktrees {
         commits: Vec<GitCommitGraphCommit>,
         truncated: bool,
     ) -> TaskChangesResolution {
-        let diffed = commits.iter().take(UNION_MAX_COMMITS).map(|commit| async move {
+        let newest = commits.iter().take(UNION_MAX_COMMITS).enumerate();
+        let diffed = newest.map(|(index, commit)| async move {
             let parent = commit.parents.first().map_or(EMPTY_TREE_HASH, String::as_str);
             let range = GitDiffRange {
                 base: parent.to_owned(),
@@ -435,12 +436,14 @@ impl Worktrees {
                 },
                 |diff| diff.files,
             );
-            (commit.hash.as_str(), files)
+            (index, commit.hash.as_str(), files)
         });
-        let diffs: Vec<(&str, Vec<GitDiffFileEntry>)> =
-            stream::iter(diffed).buffered(UNION_CONCURRENCY).collect().await;
+        // A slow one holds none of the others up.
+        let diffs = stream::iter(diffed).buffer_unordered(UNION_CONCURRENCY);
+        let mut diffs: Vec<(usize, &str, Vec<GitDiffFileEntry>)> = diffs.collect().await;
+        diffs.sort_by_key(|(index, ..)| *index);
         let mut by_path: IndexMap<String, GitTaskChangesFile> = IndexMap::new();
-        for (sha, files) in diffs {
+        for (_, sha, files) in diffs {
             for file in files {
                 if let Some(known) = by_path.get_mut(&file.path) {
                     known.insertions += file.insertions;
@@ -859,6 +862,118 @@ mod tests {
             assert_eq!(reports.len(), 1, "{refused}: {reports:?}");
             assert!(reports[0].contains(&format!("stage={stage}")), "{reports:?}");
             assert!(!reports[0].contains("login"), "{reports:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_file_with_the_most_lines_is_the_first() {
+        let fixture = Fixture::new();
+        let small = fixture.commit("src/a.ts", "a\n");
+        let big = fixture.commit("src/z.ts", "1\n2\n3\n");
+        let ordered = |changes: &TaskChangesResolution| -> Vec<String> {
+            changes.files.iter().map(|file| file.path.clone()).collect()
+        };
+        let run = fixture.linked(&[&big, &small]).await;
+        assert!(run.range.is_some());
+        assert_eq!(ordered(&run), ["src/z.ts", "src/a.ts"]);
+        fixture.commit("src/other.ts", "x\n");
+        let again = fixture.commit("src/z.ts", "1\n2\n");
+        let apart = fixture.linked(&[&again, &big, &small]).await;
+        assert!(apart.range.is_none());
+        assert_eq!(ordered(&apart), ["src/z.ts", "src/a.ts"]);
+    }
+
+    #[tokio::test]
+    async fn takes_only_whole_ids_and_the_branch_before_the_head() {
+        let fixture = Fixture::new();
+        fixture.run(&["checkout", "-q", "-b", "task-branch"]);
+        let first = fixture.commit("src/first.ts", "1\n");
+        let tip = fixture.commit("src/second.ts", "2\n");
+        fixture.run(&["checkout", "-q", "main"]);
+        // The branch went on after its head was written down.
+        let went_on = fixture.resolve(|input| {
+            input.branch_name = Some("task-branch".to_owned());
+            input.head_sha = Some(first.clone());
+        });
+        assert_eq!(went_on.await.range, range(&fixture.root, &tip));
+        let short_head = fixture.resolve(|input| input.head_sha = Some(tip[..12].to_owned()));
+        assert_eq!(short_head.await.range, None);
+        let short_fork = fixture.resolve(|input| {
+            input.branch_name = Some("task-branch".to_owned());
+            input.fork_point_sha = Some(first[..12].to_owned());
+        });
+        assert_eq!(short_fork.await.range, range(&fixture.root, &tip));
+        // No linked commit is here, and the branch still has the work.
+        let missing = fixture.resolve(|input| {
+            input.branch_name = Some("task-branch".to_owned());
+            input.linked_commit_shas = Some(missing(2));
+        });
+        let missing = missing.await;
+        assert_eq!(
+            (missing.range, missing.empty_reason),
+            (range(&fixture.root, &tip), None)
+        );
+        // One that is named twice is one.
+        let twice = fixture.linked(&[&first, &tip, &first]).await;
+        assert_eq!(hashes(&twice), [&tip, &first]);
+    }
+
+    /// Git on another computer, with more commits than a list has.
+    #[tokio::test]
+    async fn lists_only_so_many_commits_and_reads_the_files_of_fewer() {
+        let shas = missing(TASK_CHANGES_MAX_COMMITS + 1);
+        let log: String = shas
+            .iter()
+            .map(|sha| {
+                format!(
+                    "{sha}\u{1f}ddddddd\u{1f}{}\u{1f}Dev\u{1f}2026-10-31T12:00:00Z\u{1f}x\n",
+                    "c".repeat(40)
+                )
+            })
+            .collect();
+        for has_branch in [true, false] {
+            let (log, tip) = (log.clone(), shas[0].clone());
+            let host = ScriptedRemote::playing(move |line| {
+                if line.contains("refs/heads/task-branch^") && has_branch {
+                    Said::Prints(tip.clone())
+                } else if line.contains("refs/heads/main^") {
+                    Said::Prints("b".repeat(40))
+                } else if line.starts_with("merge-base") && has_branch {
+                    Said::Prints("c".repeat(40))
+                } else if line.starts_with(if has_branch {
+                    "log --first-parent"
+                } else {
+                    "log --no-walk"
+                }) {
+                    Said::Prints(log.clone())
+                } else if line.contains("diff") {
+                    Said::Prints(String::new())
+                } else {
+                    Said::Refuses
+                }
+            });
+            let fake = fake_worktrees_at_host(&host);
+            let input = TaskChangesResolveInput {
+                repo_path: fake.host_folder("repo"),
+                base_branch: "main".to_owned(),
+                branch_name: has_branch.then(|| "task-branch".to_owned()),
+                head_sha: None,
+                fork_point_sha: None,
+                linked_commit_shas: Some(if has_branch { vec![] } else { shas[..60].to_vec() }),
+            };
+            let changes = fake.worktrees.resolve_task_changes(&input).await.unwrap();
+            if has_branch {
+                assert_eq!((changes.commits.len(), changes.truncated), (300, true));
+            } else {
+                assert_eq!(changes.range, None);
+                let asked = host.asked();
+                let is_read = |sha: &String| {
+                    asked
+                        .iter()
+                        .any(|line| line.contains("diff") && line.contains(sha))
+                };
+                assert_eq!(shas.iter().filter(|sha| is_read(sha)).count(), 50);
+            }
         }
     }
 }

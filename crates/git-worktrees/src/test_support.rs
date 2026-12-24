@@ -290,6 +290,7 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "EEXIST" => 183,
         "EXDEV" => 17,
         "ENOSPC" => 112,
+        "ELOOP" => 1921,
         other => panic!("no number for {other}"),
     };
     #[cfg(unix)]
@@ -303,6 +304,7 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "EEXIST" => libc::EEXIST,
         "EXDEV" => libc::EXDEV,
         "ENOSPC" => libc::ENOSPC,
+        "ELOOP" => libc::ELOOP,
         other => panic!("no number for {other}"),
     };
     io::Error::from_raw_os_error(number)
@@ -364,7 +366,9 @@ impl WorktreeDisk for FaultyDisk {
         "readlink" fn read_link(path: &str) -> String;
         "unlink" fn unlink(path: &str) -> ();
         "lstat" fn is_read_only(path: &str) -> bool;
-        "utime" fn set_times(path: &str, modified_ns: i128, source: &str) -> ();
+        "utime" fn set_times(path: &str, modified_ns: i128, accessed_ns: Option<i128>) -> ();
+        "stat" fn accessed_ns(path: &str) -> i128;
+        "mkdir" fn make_directory(path: &str) -> ();
     }
 
     fn set_mode(&self, path: &str, mode: u32) -> io::Result<()> {
@@ -477,6 +481,7 @@ impl Telemetry for Counted {
 #[derive(Default)]
 pub(crate) struct FakeProcesses {
     calls: Mutex<Vec<String>>,
+    paths: Mutex<Vec<String>>,
     reaped: Mutex<Vec<ReapedProcess>>,
     holders: Mutex<Vec<WorktreeHolder>>,
     on_reap: Mutex<Option<Hook>>,
@@ -493,6 +498,11 @@ impl FakeProcesses {
         *self.holders.lock().unwrap() = holders;
     }
 
+    /// The worktree of each call.
+    pub fn paths(&self) -> Vec<String> {
+        self.paths.lock().unwrap().clone()
+    }
+
     /// `reap` and `holders`, each with the milliseconds it had.
     pub fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
@@ -500,7 +510,8 @@ impl FakeProcesses {
 }
 
 impl WorktreeProcesses for FakeProcesses {
-    fn reap<'a>(&'a self, _path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<ReapedProcess>> {
+    fn reap<'a>(&'a self, path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<ReapedProcess>> {
+        self.paths.lock().unwrap().push(path.to_owned());
         let call = format!("reap {}", timeout.as_millis());
         self.calls.lock().unwrap().push(call);
         let hook = self.on_reap.lock().unwrap().take();
@@ -511,7 +522,8 @@ impl WorktreeProcesses for FakeProcesses {
         Box::pin(async move { reaped })
     }
 
-    fn holders<'a>(&'a self, _path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
+    fn holders<'a>(&'a self, path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
+        self.paths.lock().unwrap().push(path.to_owned());
         let call = format!("holders {}", timeout.as_millis());
         self.calls.lock().unwrap().push(call);
         let holders = self.holders.lock().unwrap().clone();
@@ -539,6 +551,8 @@ pub(crate) struct FakePullRequests {
     asked: Mutex<Vec<String>>,
     availability: Mutex<CreatePullRequestAvailability>,
     head_location: Mutex<Option<PullRequestHeadLocation>>,
+    /// Set for a host that never answers.
+    pub hangs: std::sync::atomic::AtomicBool,
 }
 
 impl FakePullRequests {
@@ -572,7 +586,13 @@ impl PullRequests for FakePullRequests {
             .find(|(known, _)| known.total_cmp(&number).is_eq())
             .map(|(_, state)| *state);
         let missing = || -> Cause { Arc::new(PlainError::new("gh not found")) };
-        Box::pin(async move { state.map(Some).ok_or_else(missing) })
+        let hangs = self.hangs.load(std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async move {
+            if hangs {
+                std::future::pending::<()>().await;
+            }
+            state.map(Some).ok_or_else(missing)
+        })
     }
 
     fn is_foreign_to<'a>(&'a self, url: &'a str, _repo_cwd: &'a str) -> BoxFuture<'a, bool> {
@@ -774,6 +794,7 @@ type Answer = dyn Fn(&[String]) -> Result<RemoteGitResult, &'static str> + Send 
 pub(crate) struct ScriptedRemote {
     answer: Box<Answer>,
     asked: Mutex<Vec<String>>,
+    timeouts: Mutex<Vec<Option<Duration>>>,
 }
 
 impl ScriptedRemote {
@@ -783,6 +804,7 @@ impl ScriptedRemote {
         Arc::new(Self {
             answer: Box::new(answer),
             asked: Mutex::default(),
+            timeouts: Mutex::default(),
         })
     }
 
@@ -826,17 +848,19 @@ impl ScriptedRemote {
         self.asked.lock().unwrap().clone()
     }
 
+    /// How long each command had.
+    pub fn timeouts(&self) -> Vec<Option<Duration>> {
+        self.timeouts.lock().unwrap().clone()
+    }
+
     fn unanswered<T: Send + 'static>() -> RemoteAnswer<'static, T> {
         Box::pin(async { Err(PlainError::new("the test gave no answer").into()) })
     }
 }
 
 impl RemoteGitRunner for ScriptedRemote {
-    fn run<'a>(
-        &'a self,
-        args: &'a [String],
-        _timeout: Option<Duration>,
-    ) -> RemoteAnswer<'a, RemoteGitResult> {
+    fn run<'a>(&'a self, args: &'a [String], timeout: Option<Duration>) -> RemoteAnswer<'a, RemoteGitResult> {
+        self.timeouts.lock().unwrap().push(timeout);
         self.asked.lock().unwrap().push(args.join(" "));
         let answer = (self.answer)(args);
         Box::pin(async move { answer.map_err(|reason| RemoteGitUnavailableError::new(reason, None).into()) })

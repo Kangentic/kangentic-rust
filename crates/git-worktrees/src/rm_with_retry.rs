@@ -9,7 +9,7 @@
 
 use std::error::Error;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures_util::future::{BoxFuture, join_all};
@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 use crate::disk::{DiskError, DiskResult, WorktreeDisk};
 use crate::error::WorktreeError;
 use crate::link_check::is_link_entry;
-use crate::worktrees::{Worktrees, blocking};
+use crate::worktrees::{Worktrees, blocking, lock};
 
 const RETRY_DELAYS: [Duration; 5] = [
     Duration::ZERO,
@@ -202,7 +202,9 @@ impl TreeRemoval {
             .iter()
             .map(|name| self.platform.join(&[folder, name]))
             .collect();
-        let settled = join_all(paths.chunks(CHUNK).map(async |chunk| {
+        // The first that fails, as in Node. A later one may be of a kind that is not tried again.
+        let failure: Mutex<Option<DiskError>> = Mutex::default();
+        join_all(paths.chunks(CHUNK).map(async |chunk| {
             let chunk = chunk.to_vec();
             let firsts = self
                 .run(move |disk, platform| {
@@ -213,10 +215,16 @@ impl TreeRemoval {
                     tried.collect::<Vec<_>>()
                 })
                 .await;
-            join_all(firsts.into_iter().map(|(path, first)| self.settle(path, first))).await
-        }));
-        for result in settled.await.into_iter().flatten() {
-            result?;
+            join_all(firsts.into_iter().map(async |(path, first)| {
+                if let Err(error) = self.settle(path, first).await {
+                    lock(&failure).get_or_insert(error);
+                }
+            }))
+            .await;
+        }))
+        .await;
+        if let Some(error) = failure.into_inner().unwrap_or_else(PoisonError::into_inner) {
+            return Err(error);
         }
         let path = folder.to_owned();
         self.run(move |disk, _| disk.rmdir(&path)).await

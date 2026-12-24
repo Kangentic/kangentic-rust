@@ -225,6 +225,16 @@ fn names_how_long_a_folder_stayed_and_what_would_not_go() {
     ] {
         assert_eq!(class(Some(path)), expected, "{path}");
     }
+    let class = |path| removal_path_class_of(Platform::Windows, r"C:\dev\app\5", Some(path));
+    for (path, expected) in [
+        (r"c:\DEV\app\5", "root"),
+        ("C:/dev/app/5/.git/index", ".git"),
+        (r"C:\dev\app\5\web\node_modules\x", "node_modules"),
+        (r"D:\dev\app\5", "other"),
+        (r"C:\dev\app\5.old\.git", "other"),
+    ] {
+        assert_eq!(class(path), expected, "{path}");
+    }
     assert_eq!(holder_tree_of(&[]), "none");
     assert_eq!(holder_tree_of(&[holder(false)]), "outside");
     assert_eq!(holder_tree_of(&[holder(false), holder(true)]), "kangentic");
@@ -382,19 +392,21 @@ async fn a_prune_that_fails_after_the_folder_is_gone_reads_as_a_failed_removal()
 
 #[tokio::test(start_paused = true)]
 async fn a_folder_that_is_held_costs_no_more_than_its_profile_allows() {
-    for (profile, limit, scan) in [
-        (WorktreeRemovalProfile::Thorough, 31_000, 5_000),
-        (WorktreeRemovalProfile::Moderate, 3_000, 5_000),
-        (WorktreeRemovalProfile::Fast, 10, 1_500),
+    for (profile, least, limit, scan) in [
+        (WorktreeRemovalProfile::Thorough, 29_000, 31_000, 5_000),
+        (WorktreeRemovalProfile::Moderate, 500, 3_000, 5_000),
+        (WorktreeRemovalProfile::Fast, 0, 10, 1_500),
     ] {
         let project = Scripted::new().await;
         project.hold("EBUSY");
         let started_at = Instant::now();
         assert!(!project.remove(&by(WorktreeRemovalCaller::Cleanup, profile)).await);
         let took = started_at.elapsed().as_millis();
-        assert!(took <= limit, "{profile:?} took {took}ms");
+        assert!((least..=limit).contains(&took), "{profile:?} took {took}ms");
         let looked = [format!("reap {scan}"), format!("holders {scan}")];
         assert_eq!(project.fake.processes.calls(), looked);
+        assert_eq!(project.fake.processes.paths(), [project.tree(), project.tree()]);
+        assert!(project.remote.asked().last().unwrap().contains("worktree prune"));
         let timed_out = format!("timed_out={}", profile == WorktreeRemovalProfile::Thorough);
         assert!(project.fake.reports.all()[0].contains(&timed_out));
     }
@@ -554,11 +566,9 @@ async fn a_busy_folder_nobody_holds_is_counted_while_another_try_follows() {
         assert!(!project.remove(&by(caller, fast)).await);
         let counted = project.fake.counted.all();
         assert_eq!(counted.len(), usize::from(is_counted), "{caller:?}");
-        assert_eq!(
-            project.fake.reports.all().len(),
-            usize::from(!is_counted),
-            "{caller:?}"
-        );
+        let reports = project.fake.reports.all();
+        assert_eq!(reports.len(), usize::from(!is_counted), "{caller:?}");
+        assert!(reports.iter().all(|report| report.ends_with(" warning")));
         assert!(counted.iter().all(|line| line.contains("reason=no_holder_seen")));
     }
 }
@@ -588,7 +598,8 @@ async fn the_listeners_hear_of_a_removal_and_cannot_stop_it() {
     project.fake.worktrees.set_worktree_removing_listener(hanging);
     let started_at = Instant::now();
     assert!(project.remove(&fast()).await);
-    assert!(started_at.elapsed() < Duration::from_millis(2_100));
+    let took = started_at.elapsed().as_millis();
+    assert!((2_000..2_100).contains(&took), "{took}ms");
 }
 
 #[tokio::test(start_paused = true)]
@@ -640,13 +651,18 @@ async fn a_removal_stops_the_setup_and_waits_for_the_creation() {
     let elsewhere = real.repository.at(".kangentic/worktrees/6");
     let _other_setup = worktrees.register_background_setup(&elsewhere, other.clone());
     // The creation ends once its script was stopped.
+    let is_over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let ends = Arc::clone(&is_over);
     let creation = tokio::spawn(async move {
         own.cancelled().await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        ends.store(true, std::sync::atomic::Ordering::SeqCst);
         drop(hold);
     });
     worktrees
         .prepare_worktree_for_removal(&real.tree(), WorktreeRemovalProfile::Thorough, None)
         .await;
+    assert!(is_over.load(std::sync::atomic::Ordering::SeqCst));
     creation.await.unwrap();
     assert!(!other.is_cancelled());
     assert!(!real.repository.exists(&format!("{TREE}/node_modules")));
@@ -719,4 +735,97 @@ async fn a_folder_link_git_never_knew_stays_whole_too() {
     assert!(real.manager.remove_worktree(&real.tree(), &plain).await.unwrap());
     assert!(!real.repository.exists(TREE));
     assert!(real.repository.exists("shared/file.txt"));
+}
+
+/// The check is what stands between a wrong path and the owner's own folder.
+#[tokio::test]
+async fn neither_way_to_remove_touches_anything_but_a_worktree() {
+    let real = Real::new().await;
+    real.link().await;
+    real.fake
+        .worktrees
+        .set_worktree_removing_listener(Some(Arc::new(|path| {
+            panic!("{path} was about to be removed");
+        })));
+    let changes = || ["unlink", "rmdir", "rename"].map(|call| real.disk.calls(call));
+    let before = changes();
+    let own = WorktreeRemovalOptions {
+        own_creation: true,
+        ..fast()
+    };
+    for path in [
+        String::new(),
+        ".kangentic/worktrees".to_owned(),
+        format!("{TREE}/src"),
+        format!("{TREE}/../../.."),
+        "node_modules".to_owned(),
+    ] {
+        let path = real.repository.at(&path);
+        real.manager.remove_worktree(&path, &own).await.unwrap_err();
+        real.manager.move_worktree_aside(&path, &own).await.unwrap_err();
+    }
+    assert_eq!(changes(), before);
+    real.assert_project_is_whole();
+    assert!(real.is_known_to_git() && real.repository.exists(&format!("{TREE}/first.txt")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_prune_that_fails_after_a_move_is_not_the_moves_failure() {
+    let project = Scripted::playing(|_| Said::Refuses).await;
+    let options = WorktreeRemovalOptions {
+        timeout: Some(Duration::from_secs(3)),
+        ..WorktreeRemovalOptions::default()
+    };
+    let tree = project.tree();
+    let moved = project.manager.move_worktree_aside(&tree, &options);
+    assert!(moved.await.unwrap());
+    assert!(!project.is_there());
+    assert!(project.remote.asked().last().unwrap().contains("worktree prune"));
+    assert_eq!(
+        project.remote.timeouts().last(),
+        Some(&Some(Duration::from_secs(3)))
+    );
+}
+
+/// The second round fails for another reason, and at once.
+#[tokio::test(start_paused = true)]
+async fn a_report_has_the_error_of_the_last_round_and_the_time_of_both() {
+    let project = Scripted::new().await;
+    project.hold("EBUSY");
+    let disk = project.disk.clone();
+    project.fake.processes.reaps(vec![reaped()], move || {
+        disk.heal();
+        disk.fail_always("rmdir", "5", "ENOSPC");
+    });
+    assert!(!project.remove(&WorktreeRemovalOptions::default()).await);
+    let reports = project.fake.reports.all();
+    let report = &reports[0];
+    assert!(
+        report.contains("errno=ENOSPC") && report.contains("timed_out=true"),
+        "{report}"
+    );
+}
+
+/// Only a refusal of a folder itself is one nobody can explain.
+#[tokio::test(start_paused = true)]
+async fn a_busy_folder_inside_is_counted_and_a_busy_file_is_reported() {
+    let is_windows = Platform::current().is_windows();
+    for (call, name, is_counted) in [("rmdir", "src", is_windows), ("unlink", "a.txt", false)] {
+        let project = Scripted::new().await;
+        let file = Platform::current().join(&[&project.tree(), "src", "a.txt"]);
+        std::fs::write(file, "a").unwrap();
+        project.disk.fail_always(call, name, "EBUSY");
+        let options = by(WorktreeRemovalCaller::DoneFallback, WorktreeRemovalProfile::Fast);
+        assert!(!project.remove(&options).await);
+        assert_eq!(
+            project.fake.counted.all().len(),
+            usize::from(is_counted),
+            "{call}"
+        );
+        assert_eq!(
+            project.fake.reports.all().len(),
+            usize::from(!is_counted),
+            "{call}"
+        );
+    }
 }

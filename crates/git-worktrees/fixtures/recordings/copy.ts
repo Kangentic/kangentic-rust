@@ -47,9 +47,20 @@ const GLOBS = [
   'a+*', 'a.?', '^*', '$*', '(*', '*)', '*|', '*]', '*}', '😀*', '?.txt', '??.txt', '[😀]*', 'É', '[é]', 'é*', 'ß*', 'a *', '* b', '#*',
 ];
 
+/** One letter that another has as its capital or its small form in some rules and not in those of an expression. */
+const SAME_LETTERS = [
+  's', 'S', '\u017f', 'k', 'K', '\u212a', '\u00e5', '\u00c5', '\u212b', '\u03c9', '\u03a9', '\u2126', '\u00df', '\u1e9e', '\u03b8', '\u0398',
+  '\u03d1', '\u03f4', '\u03c2', '\u03c3', '\u03a3', '\u00b5', '\u03bc', '\u0131', '\u0130', 'i', 'I',
+];
+
 export const recordings = {
   'matches-glob': {
     call: matching,
-    inputs: GLOBS.map((glob) => [glob, PATHS]),
+    inputs: [
+      ...GLOBS.map((glob) => [glob, PATHS]),
+      ...SAME_LETTERS.flatMap((letter) => [[`${letter}*`, SAME_LETTERS], [`[${letter}]`, SAME_LETTERS]]),
+      ['{1..3..-1}', ['1', '2', '3', '4']],
+      ['a{0..2..0}', ['a0']],
+    ],
   },
 };

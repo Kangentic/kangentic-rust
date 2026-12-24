@@ -47,15 +47,21 @@ pub fn answer_copy_message(
     platform: Platform,
     message: &Value,
 ) -> Option<WorktreeCopyAnswer> {
-    let WorktreeCopyMessage::Copy { request } = WorktreeCopyMessage::deserialize(message).ok()?;
-    let answer = match copy_entries(disk, platform, &request, COPY_LIMITS, &|| Ok(())) {
+    if message.get("type").and_then(Value::as_str) != Some("copy") {
+        return None;
+    }
+    let copied = WorktreeCopyMessage::deserialize(message)
+        .map_err(|error| WorktreeError::plain(error.to_string()))
+        .and_then(|WorktreeCopyMessage::Copy { request }| {
+            copy_entries(disk, platform, &request, COPY_LIMITS, &|| Ok(()))
+        });
+    Some(match copied {
         Ok(result) => WorktreeCopyAnswer::Result { result },
         Err(error) => WorktreeCopyAnswer::Failed {
             message: error.to_string(),
             over_limit: matches!(error, WorktreeError::CopyLimit(_)),
         },
-    };
-    Some(answer)
+    })
 }
 
 /// The cases of `tests/unit/worktree-copy-worker.test.ts`.
@@ -94,6 +100,8 @@ mod tests {
         ] {
             assert_eq!(answer(unknown), None);
         }
+        // Without what to copy, it says that it failed.
+        assert_eq!(answer(json!({ "type": "copy" })).unwrap()["type"], "failed");
         folder.write("project/a.txt", "longer");
         disk.fail_always("copyfile", "a.txt", "EBUSY");
         let failed = answer(copy).unwrap();

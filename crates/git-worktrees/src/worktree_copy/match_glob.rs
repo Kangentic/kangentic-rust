@@ -47,7 +47,7 @@ impl Glob {
         // `nocase`
         let ignore_case = platform != Platform::Linux;
         let mut seen = HashSet::new();
-        let expanded = expand_braces(glob).into_iter();
+        let expanded = expand_braces(glob)?.into_iter();
         let parts = expanded
             .filter(|pattern| seen.insert(pattern.clone()))
             .map(|pattern| slash_split(&pattern))
@@ -66,7 +66,9 @@ impl Glob {
     }
 }
 
-/// Each unit of UTF-16 as a character: one of two units becomes two private ones.
+/// Each unit of UTF-16 as a character. One of two units becomes two private ones. So does one that Rust takes
+/// for another in any case and JavaScript does not without the flag `u`: the long s, the sharp S, the theta
+/// symbol, and the signs for ohm, kelvin and angstrom.
 fn as_utf16(text: &str) -> String {
     let mut units = [0; 2];
     text.chars()
@@ -75,6 +77,11 @@ fn as_utf16(text: &str) -> String {
             let private = |unit: u16| char::from_u32(0xF_0000 + u32::from(unit)).unwrap_or(character);
             if let [first, second] = *encoded {
                 [Some(private(first)), Some(private(second))]
+            } else if matches!(
+                character,
+                '\u{17f}' | '\u{1e9e}' | '\u{3f4}' | '\u{2126}' | '\u{212a}' | '\u{212b}'
+            ) {
+                [Some(private(encoded[0])), None]
             } else {
                 [Some(character), None]
             }
@@ -168,21 +175,22 @@ fn has_identity_escape(source: &str) -> bool {
 // The patterns of one glob.
 
 /// `braceExpand(pattern)`
-fn expand_braces(pattern: &str) -> Vec<String> {
+fn expand_braces(pattern: &str) -> Result<Vec<String>, PlainError> {
     let has_braces = pattern.match_indices('{').any(|(at, _)| {
         let inside = pattern[at + 1..].split('{').next().unwrap_or_default();
         inside.contains('}')
     });
     if !has_braces {
-        return vec![pattern.to_owned()];
+        return Ok(vec![pattern.to_owned()]);
     }
     let escaped = pattern
         .strip_prefix("{}")
         .map(|rest| format!("{ESCAPED_OPEN}{ESCAPED_CLOSE}{rest}"));
-    expand(escaped.as_deref().unwrap_or(pattern), true)
+    let expanded = expand(escaped.as_deref().unwrap_or(pattern), true)?;
+    let restored = expanded
         .into_iter()
-        .map(|text| text.replace(ESCAPED_OPEN, "{").replace(ESCAPED_CLOSE, "}"))
-        .collect()
+        .map(|text| text.replace(ESCAPED_OPEN, "{").replace(ESCAPED_CLOSE, "}"));
+    Ok(restored.collect())
 }
 
 /// `balanced('{', '}', text)`: what is before the first pair, in it and after it.
@@ -230,22 +238,23 @@ fn comma_parts(text: &str) -> Vec<String> {
 }
 
 /// `expand_(text, max, isTop)`
-fn expand(text: &str, is_top: bool) -> Vec<String> {
+fn expand(text: &str, is_top: bool) -> Result<Vec<String>, PlainError> {
     let Some((before, inside, after)) = balanced(text) else {
-        return vec![text.to_owned()];
+        return Ok(vec![text.to_owned()]);
     };
     let ends = if after.is_empty() {
         vec![String::new()]
     } else {
-        expand(after, false)
+        expand(after, false)?
+    };
+    let with_ends = |middle: &str| {
+        let ends = ends.iter();
+        ends.map(|end| format!("{before}{{{middle}}}{end}")).collect()
     };
     if before.ends_with('$') {
-        return ends
-            .iter()
-            .map(|end| format!("{before}{{{inside}}}{end}"))
-            .collect();
+        return Ok(with_ends(inside));
     }
-    let sequence = sequence_of(inside);
+    let sequence = sequence_of(inside)?;
     let is_sequence = sequence.is_some();
     let middles = match sequence {
         Some(sequence) => sequence,
@@ -257,37 +266,48 @@ fn expand(text: &str, is_top: bool) -> Vec<String> {
             if closes_later {
                 return expand(&format!("{before}{{{inside}{ESCAPED_CLOSE}{after}"), true);
             }
-            return vec![text.to_owned()];
+            return Ok(vec![text.to_owned()]);
         }
         None => {
             let parts = comma_parts(inside);
             if let [only] = parts.as_slice() {
-                let inner = expand(only, false);
+                let inner = expand(only, false)?;
                 if let [one] = inner.as_slice() {
-                    return ends.iter().map(|end| format!("{before}{{{one}}}{end}")).collect();
+                    return Ok(with_ends(one));
                 }
-                let inner = inner.iter().map(|one| format!("{{{one}}}"));
-                inner.flat_map(|part| expand(&part, false)).collect()
+                let inner: Vec<String> = inner.iter().map(|one| format!("{{{one}}}")).collect();
+                expand_all(&inner)?
             } else {
-                parts.iter().flat_map(|part| expand(part, false)).collect()
+                expand_all(&parts)?
             }
         }
     };
-    middles
+    let expanded = middles
         .iter()
         .flat_map(|middle| ends.iter().map(move |end| format!("{before}{middle}{end}")))
         .filter(|expanded| !is_top || is_sequence || !expanded.is_empty())
-        .take(EXPANSION_MAX)
-        .collect()
+        .take(EXPANSION_MAX);
+    Ok(expanded.collect())
+}
+
+fn expand_all(parts: &[String]) -> Result<Vec<String>, PlainError> {
+    let mut expanded = Vec::new();
+    for part in parts {
+        expanded.extend(expand(part, false)?);
+    }
+    Ok(expanded)
 }
 
 /// What `1..9`, `01..09..2` or `a..e` counts through.
-fn sequence_of(text: &str) -> Option<Vec<String>> {
+///
+/// # Errors
+/// When the step is zero. The original then counts for seconds, until its list is as long as one can be.
+fn sequence_of(text: &str) -> Result<Option<Vec<String>>, PlainError> {
     let parts: Vec<&str> = text.split("..").collect();
     let (from, to, step) = match parts.as_slice() {
         [from, to] => (*from, *to, None),
         [from, to, step] => (*from, *to, Some(*step)),
-        _ => return None,
+        _ => return Ok(None),
     };
     let is_number = |text: &str| {
         let digits = text.strip_prefix('-').unwrap_or(text);
@@ -298,13 +318,13 @@ fn sequence_of(text: &str) -> Option<Vec<String>> {
         _ => None,
     };
     if step.is_some_and(|step| !is_number(step)) {
-        return None;
+        return Ok(None);
     }
     let number = |text: &str| text.parse::<i64>().unwrap_or(i64::MAX);
     let (start, end, is_letters) = match (letter(from), letter(to)) {
         (Some(start), Some(end)) => (start, end, true),
         _ if is_number(from) && is_number(to) => (number(from), number(to), false),
-        _ => return None,
+        _ => return Ok(None),
     };
     let is_padded = |text: &&str| {
         let digits = text.strip_prefix('-').unwrap_or(text).as_bytes();
@@ -313,8 +333,10 @@ fn sequence_of(text: &str) -> Option<Vec<String>> {
     let width = from.len().max(to.len());
     let padded = parts.iter().any(is_padded);
     let step = step.map_or(1, |step| number(step).saturating_abs());
+    if step == 0 {
+        return Err(PlainError::new("Invalid array length"));
+    }
     let step = if end < start { -step } else { step };
-    // A step of zero never ends in the original.
     let counted = std::iter::successors(Some(start), |at| at.checked_add(step))
         .take_while(|at| if end < start { *at >= end } else { *at <= end })
         .take(EXPANSION_MAX);
@@ -333,7 +355,7 @@ fn sequence_of(text: &str) -> Option<Vec<String>> {
         let zeros = if padded { "0".repeat(zeros) } else { String::new() };
         format!("{sign}{zeros}{digits}")
     });
-    Some(written.collect())
+    Ok(Some(written.collect()))
 }
 
 fn is_plain(part: Option<&String>) -> bool {

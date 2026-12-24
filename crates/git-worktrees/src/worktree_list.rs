@@ -556,6 +556,42 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_main_checkout_of_a_host_is_the_one_named_so_or_the_first() {
+        let flags = |paths: &[&str]| -> Vec<bool> {
+            let entry = |path: &&str| ParsedWorktree {
+                path: (*path).to_owned(),
+                branch: None,
+                is_main_checkout: false,
+            };
+            let mut parsed: Vec<_> = paths.iter().map(entry).collect();
+            mark_main_checkout_of_host(&mut parsed, "/srv/repo");
+            parsed.iter().map(|entry| entry.is_main_checkout).collect()
+        };
+        assert_eq!(flags(&["/srv/repo/task", "/srv/repo"]), [false, true]);
+        assert_eq!(flags(&["/data/repo", "/data/repo/task"]), [true, false]);
+    }
+
+    #[tokio::test]
+    async fn a_checkout_with_a_changed_file_is_dirty() {
+        let repository = crate::test_support::Repository::new();
+        repository.commit_file("first");
+        let fake = crate::test_support::fake_worktrees(crate::test_support::FaultyDisk::default());
+        let mut project = Fixture::new(None, LISTED, |_| Said::Refuses).project;
+        project.path = repository.path();
+        let is_dirty = async || {
+            let projects = std::slice::from_ref(&project);
+            let listed = fake
+                .worktrees
+                .enumerate_worktrees(projects, &paths_for, None)
+                .await;
+            listed[0].worktrees[0].dirty
+        };
+        assert!(!is_dirty().await);
+        repository.write("new.txt", "x");
+        assert!(is_dirty().await);
+    }
+
     #[tokio::test]
     async fn a_project_on_a_host_is_listed_by_the_paths_over_there() {
         // Git says `/data/repo` where the project says `/srv/repo`, and one worktree is elsewhere.

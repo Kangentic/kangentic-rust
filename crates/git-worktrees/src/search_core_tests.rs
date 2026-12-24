@@ -349,15 +349,24 @@ async fn a_line_that_is_no_event_is_passed_over() {
     ]
     .map(str::to_owned)
     .into();
+    // `JSON.parse` takes neither of these around it.
+    lines.push(format!("\u{feff}{}", event("needle")));
+    lines.push(format!("{}\u{a0}", event("needle")));
     lines.push(event("needle one"));
     // A hook cut this one inside an emoji.
     lines.push(r#"{"ts":1,"type":"a","tool":7,"detail":"needle \ud83d"}"#.to_owned());
     lines.push(event("needle three"));
+    lines.push(r#"{"ts":1,"type":"a","tool":"needle four"}"#.to_owned());
     let alpha = fixture.add_project_with_events("alpha", &lines.join("\r\n"));
     let found = fixture.search("needle", &[&alpha]).await;
     assert_eq!(
         snippets(&found),
-        ["Bash: needle one", "needle \u{fffd}", "Bash: needle three"]
+        [
+            "Bash: needle one",
+            "needle \u{fffd}",
+            "Bash: needle three",
+            "needle four"
+        ]
     );
 }
 
@@ -383,7 +392,7 @@ async fn events_stop_at_their_cap() {
     fixture.add_session("alpha", ["older", "t1", "claude_agent", "2026-04-01", "exited"]);
     fixture.write_events("alpha", "older", &event("needle"));
     let found = fixture.search("needle", &[&alpha]).await;
-    assert_eq!(snippets(&found).len(), PER_KIND_CAP.session_event);
+    assert_eq!(snippets(&found).len(), 50);
     assert_eq!(
         fixture.disk.calls("open").len(),
         1,
@@ -405,15 +414,14 @@ async fn a_file_that_fails_ends_the_events_of_its_project_alone() {
     assert_eq!(snippets(&found), ["Bash: needle in beta"]);
 
     // One that may not be read is no failure, where the system says so before it is opened.
-    fixture.disk.heal();
-    fixture.disk.fail_always("open", &busy, "EPERM");
-    for platform in [Platform::Linux, Platform::current()] {
-        fixture.parts.platform = platform;
-        let expected = usize::from(!platform.is_windows());
-        assert_eq!(
-            snippets(&fixture.search("needle", &[&alpha]).await).len(),
-            expected
-        );
+    for code in ["EPERM", "ELOOP", "ENAMETOOLONG"] {
+        fixture.disk.heal();
+        fixture.disk.fail_always("open", &busy, code);
+        for (platform, expected) in [(Platform::Linux, 1), (Platform::MacOs, 1), (Platform::Windows, 0)] {
+            fixture.parts.platform = platform;
+            let found = fixture.search("needle", &[&alpha]).await;
+            assert_eq!(snippets(&found).len(), expected, "{code} {platform:?}");
+        }
     }
 }
 

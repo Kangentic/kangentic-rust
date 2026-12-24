@@ -866,13 +866,20 @@ impl WorktreeManager {
             WorktreeError::Git(kangentic_git_core::GitError::Spawn(failure)) => failure.code.clone(),
             _ => None,
         };
-        let path = disk_error.map(|error| error.path.as_str());
+        // Node names the program that did not start as the path, and `spawn git` as the call.
+        let is_git_missing = spawn_code.is_some();
+        let path = disk_error
+            .map(|error| error.path.as_str())
+            .or(is_git_missing.then_some("git"));
+        let syscall = disk_error
+            .map(|error| error.syscall)
+            .or(is_git_missing.then_some("spawn git"));
         let attempt = GitRemovalAttempt {
             removed: false,
             timed_out,
             refused: false,
             errno: disk_error.map(|error| error.code().to_owned()).or(spawn_code),
-            syscall: Some(removal_syscall_of(disk_error.map(|error| error.syscall))),
+            syscall: Some(removal_syscall_of(syscall)),
             path_class: Some(removal_path_class_of(worktrees.platform(), worktree_path, path)),
         };
         let message = disk_error.map_or_else(|| error.to_string(), ToString::to_string);
@@ -881,7 +888,7 @@ impl WorktreeManager {
              syscall={} path={}): {message}",
             attempt.errno.as_deref().unwrap_or("unknown"),
             disk_error.map_or_else(|| "?".to_owned(), |error| error.errno.to_string()),
-            disk_error.map_or("?", |error| error.syscall),
+            syscall.unwrap_or("?"),
             path.unwrap_or("?")
         );
         attempt

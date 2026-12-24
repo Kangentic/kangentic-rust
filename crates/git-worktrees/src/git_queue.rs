@@ -86,14 +86,22 @@ impl GitLockOptions {
     }
 }
 
+/// Tells the caller of a job how it ended.
+type Tell = Box<dyn FnOnce() + Send>;
+/// Starts a job, which goes on to its end.
+type Run = Box<dyn FnOnce() -> BoxFuture<'static, Tell> + Send>;
+
 /// `GitJob`. One that is dropped before it ran tells its caller that the queue was cleared.
 struct Job {
     id: u64,
     priority: GitQueuePriority,
     label: String,
     enqueued_at: i64,
-    run: Box<dyn FnOnce() -> BoxFuture<'static, ()> + Send>,
+    run: Run,
     wait_timer: Option<AbortHandle>,
+    /// Whether it started, for one that tells what it waits for. Held while it tells, so that no word of
+    /// waiting comes after the first of the job itself.
+    started: Option<Arc<Mutex<bool>>>,
 }
 
 impl Drop for Job {
@@ -183,14 +191,17 @@ impl Worktrees {
         Work: Future<Output = Result<Answer, Failure>> + Send + 'static,
     {
         let (sender, outcome) = oneshot::channel::<Outcome<Answer, Failure>>();
-        let run = Box::new(move || {
+        let run: Run = Box::new(move || {
             let work = async move {
                 // A panic ends the job, never the queue.
                 let outcome = AssertUnwindSafe(async move { operation().await })
                     .catch_unwind()
                     .await;
-                // Nobody may wait for the answer any more.
-                let _ = sender.send(outcome);
+                let tell: Tell = Box::new(move || {
+                    // Nobody may wait for the answer any more.
+                    let _ = sender.send(outcome);
+                });
+                tell
             };
             work.boxed()
         });
@@ -204,15 +215,16 @@ impl Worktrees {
         }
     }
 
-    fn enqueue(
-        &self,
-        project_path: &str,
-        options: GitLockOptions,
-        run: Box<dyn FnOnce() -> BoxFuture<'static, ()> + Send>,
-    ) {
+    fn enqueue(&self, project_path: &str, options: GitLockOptions, run: Run) {
         let key = queue_key(self.platform(), project_path);
         let now = self.now_ms();
         let priority = options.priority;
+        let started = options
+            .on_wait_progress
+            .is_some()
+            .then(|| Arc::new(Mutex::new(false)));
+        // The first word of waiting comes before the job starts, however soon that is.
+        let telling = started.as_deref().map(lock);
         let (job_id, progress) = {
             let mut queues = lock(&self.git_queues().0);
             let job_id = queues.next_id();
@@ -231,6 +243,7 @@ impl Worktrees {
                 enqueued_at: now,
                 run,
                 wait_timer: None,
+                started: started.clone(),
             };
             if !queue.is_running && queue.waiting.is_empty() {
                 self.run_job(&key, queue, job, now);
@@ -242,6 +255,7 @@ impl Worktrees {
         };
         if let Some(on_progress) = options.on_wait_progress {
             on_progress(progress);
+            drop(telling);
             self.tell_while_it_waits(key, job_id, priority, on_progress);
         }
     }
@@ -260,6 +274,7 @@ impl Worktrees {
         let Some(job) = queue.and_then(|queue| queue.waiting.iter_mut().find(|job| job.id == job_id)) else {
             return;
         };
+        let started = job.started.clone();
         let timer = tokio::spawn(carry_project_log(async move {
             let mut ticks = interval_at(Instant::now() + WAIT_PROGRESS_INTERVAL, WAIT_PROGRESS_INTERVAL);
             loop {
@@ -272,6 +287,10 @@ impl Worktrees {
                     queue.map(|queue| queue.progress_of(job_id, priority, now))
                 };
                 let Some(progress) = progress else { return };
+                let has_started = started.as_deref().map(lock);
+                if has_started.as_deref() == Some(&true) {
+                    return;
+                }
                 on_progress(progress);
             }
         }));
@@ -291,22 +310,29 @@ impl Worktrees {
             now - job.enqueued_at,
             queue.waiting.len()
         );
-        let run = std::mem::replace(&mut job.run, Box::new(|| Box::pin(async {})));
+        let nothing: Run = Box::new(|| Box::pin(async { Box::new(|| {}) as Tell }));
+        let run = std::mem::replace(&mut job.run, nothing);
+        let started = job.started.take();
         drop(job);
         let (worktrees, key, queue_id) = (self.clone(), key.to_owned(), queue.id);
         // As in the original, a job that waited logs as the project of the job before it.
         tokio::spawn(carry_project_log(async move {
+            if let Some(started) = started {
+                *lock(&started) = true;
+            }
             let mut work = run();
             let mut heartbeat = interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
-            loop {
+            let tell = loop {
                 tokio::select! {
                     biased;
-                    () = &mut work => break,
+                    tell = &mut work => break tell,
                     _ = heartbeat.tick() => worktrees.log_running_job(&key, &label, now),
                 }
-            }
+            };
             tracing::info!("[GIT_QUEUE] done {label} in {}ms", worktrees.now_ms() - now);
             worktrees.run_next(&key, queue_id);
+            // After that, so that what the caller asks for next finds the queue as this job leaves it.
+            tell();
         }));
     }
 
@@ -662,5 +688,67 @@ mod tests {
         worktrees.schedule_background_prune(&repository.path());
         wait(after_the_prune).await.unwrap();
         assert_eq!(known(), 1);
+    }
+
+    /// Notes who is running when it goes away.
+    struct Watcher(Worktrees, Log);
+
+    impl Drop for Watcher {
+        fn drop(&mut self) {
+            let queues = lock(&self.0.git_queues().0);
+            let running = queues
+                .projects
+                .get("/dev/one")
+                .and_then(|queue| queue.running.as_ref());
+            self.1.note(running.map_or("nothing", |running| &running.label));
+        }
+    }
+
+    /// So a caller that asks for the next job finds the queue as the last one left it.
+    #[tokio::test]
+    async fn the_next_job_has_its_turn_before_the_caller_hears() {
+        let worktrees = real_worktrees();
+        let log = Log::default();
+        let watcher = Watcher(worktrees.clone(), log.clone());
+        // Nobody waits for it, and so the answer goes away where the caller would have it.
+        drop(
+            worktrees.with_git_lock("/dev/one", GitLockOptions::labeled("first"), || async {
+                Ok::<_, WorktreeError>(watcher)
+            }),
+        );
+        let options = GitLockOptions::labeled("second");
+        let second = worktrees.with_git_lock("/dev/one", options, || async { Ok::<_, WorktreeError>(()) });
+        second.await.unwrap();
+        assert_eq!(log.take(), ["second"]);
+    }
+
+    /// The job ahead ends while the first word of waiting is told.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn tells_of_waiting_only_before_the_job_starts() {
+        let worktrees = real_worktrees();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let first = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "first", &go));
+        let (told, release) = (log.clone(), Arc::clone(&go));
+        let options = GitLockOptions {
+            on_wait_progress: Some(Arc::new(move |_| {
+                release.notify_one();
+                std::thread::sleep(Duration::from_millis(50));
+                told.note("told");
+            })),
+            ..GitLockOptions::default()
+        };
+        let second = worktrees.with_git_lock("/dev/one", options, job(&log, "second", &go));
+        first.await.unwrap();
+        go.notify_one();
+        second.await.unwrap();
+        let log = log.take();
+        let place = |line: &str| log.iter().position(|known| known == line).unwrap();
+        assert!(place("told") < place("second starts"), "{log:?}");
+    }
+
+    #[test]
+    fn only_windows_takes_two_cases_for_one_project() {
+        assert_eq!(queue_key(Platform::Windows, r"C:\Dev\One"), r"c:\dev\one");
+        assert_eq!(queue_key(Platform::Linux, "/Dev/One"), "/Dev/One");
     }
 }

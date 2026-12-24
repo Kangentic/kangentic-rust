@@ -23,13 +23,27 @@ pub fn path_key(platform: Platform, worktree_path: &str) -> String {
     }
 }
 
-/// Who waits for a path that is held.
+/// One who waits for a path that is held.
+enum Waiter {
+    /// To make a worktree there.
+    Turn(oneshot::Sender<CreationHold>),
+    /// Until nothing is made there.
+    Idle(oneshot::Sender<()>),
+}
+
+/// Who waits, in the order in which they look at a path that gets free. In the original all of them wake up,
+/// and the first creation among them takes the path before the ones after it look.
 #[derive(Default)]
 struct Waiting {
-    /// To make a worktree there, first come first served.
-    turns: VecDeque<oneshot::Sender<CreationHold>>,
-    /// Until nothing is made there.
-    idle: Vec<oneshot::Sender<()>>,
+    first: VecDeque<Waiter>,
+    /// Creations that can be called off. These wake up one step later there.
+    second: VecDeque<Waiter>,
+}
+
+impl Waiting {
+    fn next(&mut self) -> Option<Waiter> {
+        self.first.pop_front().or_else(|| self.second.pop_front())
+    }
 }
 
 #[derive(Default)]
@@ -55,17 +69,19 @@ impl Drop for CreationHold {
     fn drop(&mut self) {
         let next = {
             let mut paths = lock(&self.paths);
-            let turn = paths
-                .held
-                .get_mut(&self.key)
-                .and_then(|waiting| waiting.turns.pop_front());
-            if turn.is_none() {
-                for idle in paths.held.remove(&self.key).unwrap_or_default().idle {
-                    // One that no longer waits needs no answer.
-                    let _ = idle.send(());
+            loop {
+                match paths.held.get_mut(&self.key).and_then(Waiting::next) {
+                    Some(Waiter::Turn(turn)) => break Some(turn),
+                    Some(Waiter::Idle(idle)) => {
+                        // One that no longer waits needs no answer.
+                        let _ = idle.send(());
+                    }
+                    None => {
+                        paths.held.remove(&self.key);
+                        break None;
+                    }
                 }
             }
-            turn
         };
         if let Some(turn) = next {
             let hold = Self {
@@ -113,7 +129,7 @@ impl Worktrees {
     where
         Creation: Future<Output = Result<Answer, WorktreeError>>,
     {
-        let turn = match self.hold_or_queue(worktree_path) {
+        let turn = match self.hold_or_queue(worktree_path, signal.is_some()) {
             Ok(_hold) => return creation(false).await,
             Err(turn) => turn,
         };
@@ -136,12 +152,21 @@ impl Worktrees {
     }
 
     /// Holds the path, or gets in line for it.
-    fn hold_or_queue(&self, worktree_path: &str) -> Result<CreationHold, oneshot::Receiver<CreationHold>> {
+    fn hold_or_queue(
+        &self,
+        worktree_path: &str,
+        has_signal: bool,
+    ) -> Result<CreationHold, oneshot::Receiver<CreationHold>> {
         let key = self.creation_key(worktree_path);
         let mut paths = lock(&self.creations().0);
         if let Some(waiting) = paths.held.get_mut(&key) {
             let (sender, turn) = oneshot::channel();
-            waiting.turns.push_back(sender);
+            let line = if has_signal {
+                &mut waiting.second
+            } else {
+                &mut waiting.first
+            };
+            line.push_back(Waiter::Turn(sender));
             return Err(turn);
         }
         paths.held.insert(key.clone(), Waiting::default());
@@ -162,7 +187,7 @@ impl Worktrees {
     #[must_use]
     pub fn try_hold_worktree_creation(&self, worktree_path: &str) -> Option<CreationHold> {
         // A place in line that is given up is passed over.
-        self.hold_or_queue(worktree_path).ok()
+        self.hold_or_queue(worktree_path, false).ok()
     }
 
     /// `registerBackgroundSetup(worktreePath, controller)`: what stops the script that still runs there.
@@ -195,24 +220,21 @@ impl Worktrees {
         controller.inspect(CancellationToken::cancel).is_some()
     }
 
-    /// `waitForWorktreeCreation(worktreePath)`: until nothing is made there. Whether it had to wait.
+    /// `waitForWorktreeCreation(worktreePath)`: until what is made there now is done, and what waits before this. Whether it had to wait.
     pub async fn wait_for_worktree_creation(&self, worktree_path: &str) -> bool {
         let key = self.creation_key(worktree_path);
-        let mut has_waited = false;
-        loop {
-            let idle = {
-                let mut paths = lock(&self.creations().0);
-                let Some(waiting) = paths.held.get_mut(&key) else {
-                    return has_waited;
-                };
-                let (sender, idle) = oneshot::channel();
-                waiting.idle.push(sender);
-                idle
+        let idle = {
+            let mut paths = lock(&self.creations().0);
+            let Some(waiting) = paths.held.get_mut(&key) else {
+                return false;
             };
-            has_waited = true;
-            // An error says that nobody holds the path any more either.
-            let _ = idle.await;
-        }
+            let (sender, idle) = oneshot::channel();
+            waiting.first.push_back(Waiter::Idle(sender));
+            idle
+        };
+        // It was free when this was told, though a creation behind this one may have it by now.
+        let _ = idle.await;
+        true
     }
 }
 
@@ -269,11 +291,48 @@ mod tests {
         }));
         assert!((&mut creation).now_or_never().is_none());
         drop(hold);
-        // The one that waited has it now, before it knows.
+        // The creation has it now, before it knows. Who waited before it saw the path free, and who comes now
+        // waits for it.
         assert!(worktrees.is_worktree_creation_in_flight(PATH));
-        assert!((&mut wait).now_or_never().is_none());
+        assert_eq!(wait.now_or_never(), Some(true));
+        let mut later = Box::pin(worktrees.wait_for_worktree_creation(PATH));
+        assert!((&mut later).now_or_never().is_none());
         assert!(creation.await.unwrap());
+        assert!(later.await);
+    }
+
+    /// The order is the one in which the promises of the original wake up.
+    #[tokio::test]
+    async fn one_that_can_be_called_off_looks_after_the_others() {
+        let worktrees = real_worktrees();
+        let hold = worktrees.try_hold_worktree_creation(PATH).unwrap();
+        let log = Mutex::new(Vec::new());
+        let signal = CancellationToken::new();
+        let create = |name: &'static str, signal: Option<CancellationToken>| {
+            let (worktrees, log) = (&worktrees, &log);
+            async move {
+                let creation = |_| async {
+                    log.lock().unwrap().push(name);
+                    Ok(())
+                };
+                worktrees
+                    .run_worktree_creation(PATH, signal.as_ref(), creation)
+                    .await
+                    .unwrap();
+            }
+        };
+        let mut signaled = Box::pin(create("signaled", Some(signal)));
+        let mut plain = Box::pin(create("plain", None));
+        assert!((&mut signaled).now_or_never().is_none());
+        assert!((&mut plain).now_or_never().is_none());
+        let mut wait = Box::pin(worktrees.wait_for_worktree_creation(PATH));
+        assert!((&mut wait).now_or_never().is_none());
+        drop(hold);
+        // The plain creation came before it.
+        assert!((&mut wait).now_or_never().is_none());
+        tokio::join!(signaled, plain);
         assert!(wait.await);
+        assert_eq!(*log.lock().unwrap(), ["plain", "signaled"]);
     }
 
     #[tokio::test]

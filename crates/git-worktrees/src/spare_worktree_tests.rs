@@ -764,3 +764,60 @@ async fn a_stop_waits_for_the_claim_that_has_a_spare() {
     drop(claimed);
     stop.await;
 }
+
+/// The build failed by itself, so it is no stop, and the loop does not start it again.
+#[tokio::test]
+async fn a_stop_while_a_failed_build_is_discarded_changes_nothing() {
+    let fixture = Fixture::new();
+    let mut failing = inputs();
+    failing.init_script = "exit 3".to_owned();
+    let signal = CancellationToken::new();
+    let cancel = signal.clone();
+    // Its first rename is the one that moves it aside.
+    fixture.disk.on("rename", "", move || cancel.cancel());
+    let built = fixture.pool.build(&fixture.project(), &failing, &signal).await;
+    assert!(signal.is_cancelled());
+    assert!(!built.unwrap());
+    assert!(fixture.spares().is_empty());
+}
+
+#[tokio::test]
+async fn a_spare_that_cannot_be_moved_is_removed() {
+    let fixture = Fixture::new();
+    let spare = fixture.build(&inputs()).await;
+    fixture.disk.fail_always("rename", &spare, "EPERM");
+    let path = fixture.path_of(&spare);
+    fixture.pool.discard(&fixture.project(), &path).await.unwrap();
+    assert!(fixture.spares().is_empty() && fixture.records().is_empty());
+    assert_eq!(fixture.worktrees_git_knows(), 1);
+}
+
+#[tokio::test]
+async fn a_spare_of_other_settings_does_not_keep_the_loop_from_making_one() {
+    let fixture = Fixture::new();
+    let mut other = inputs();
+    other.init_script = "echo other".to_owned();
+    let stale = fixture.build(&other).await;
+    fixture.request(&Hooks::with(Some(inputs()))).await;
+    let spares = fixture.spares();
+    assert!(spares.len() == 2 && spares.contains(&stale));
+}
+
+#[tokio::test]
+async fn makes_no_spare_without_a_base_and_no_claim_without_the_tasks() {
+    let fixture = Fixture::new();
+    let spare = fixture.build(&inputs()).await;
+    let broken = SpareClaim {
+        referenced_folders: Arc::new(|| Err(Arc::new(PlainError::new("closed")))),
+        ..fixture.claim_of()
+    };
+    let refused = fixture.pool.claim(broken).await.err().unwrap();
+    assert_eq!(refused.to_string(), "closed");
+    assert_eq!(fixture.records(), [format!("{spare}.json")]);
+
+    fixture.repository.git(&["branch", "-m", "trunk"]);
+    let signal = CancellationToken::new();
+    let built = fixture.pool.build(&fixture.project(), &inputs(), &signal).await;
+    assert!(!built.unwrap());
+    assert_eq!(fixture.spares(), [spare]);
+}

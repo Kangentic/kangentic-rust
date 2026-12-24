@@ -70,7 +70,7 @@ export const recordings = {
     ]),
   },
   'remote-urls': {
-    call: (output: string) => parseRemoteOutput(output).map((remote: { url: string }) => remote.url),
+    call: parseRemoteOutput,
     inputs: [
       [''],
       ['origin\tgit@example.com:v3/org/My%20Project/repo (fetch)\norigin\tgit@example.com:v3/org/My%20Project/repo (push)\n'],

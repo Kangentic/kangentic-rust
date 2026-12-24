@@ -32,12 +32,23 @@ pub trait AutoFetchApp: Send + Sync {
 
 #[derive(Default)]
 struct State {
+    /// The one that waits, or that asks when the last fetch was.
     timer: Option<AbortHandle>,
     active_project_id: Option<String>,
     /// When it last began a sweep.
     last_attempt_at: i64,
     /// One more with every stop, so that a tick from before one knows.
     generation: u64,
+}
+
+impl State {
+    fn stop(&mut self) {
+        self.generation += 1;
+        if let Some(timer) = self.timer.take() {
+            timer.abort();
+        }
+        self.active_project_id = None;
+    }
 }
 
 struct Inner {
@@ -63,15 +74,15 @@ impl GitFetchScheduler {
 
     /// `startForProject(context, project)`: called when a project opens, and when its settings change.
     pub fn start_for_project(&self, project: &Project) {
-        self.stop(None);
         let project = Arc::new(project.clone());
         let generation = {
             let mut state = lock(&self.0.state);
+            state.stop();
             state.active_project_id = Some(project.id.clone());
             state.generation
         };
         let (scheduler, swept) = (self.clone(), Arc::clone(&project));
-        tokio::spawn(async move { scheduler.sweep(&swept) });
+        tokio::spawn(async move { scheduler.sweep(&swept, None) });
         if self.is_auto_fetch_on(&project.path) {
             self.arm(project, generation, AUTO_FETCH_INTERVAL_MS);
         }
@@ -83,11 +94,7 @@ impl GitFetchScheduler {
         if project_id.is_some() && project_id != state.active_project_id.as_deref() {
             return;
         }
-        state.generation += 1;
-        if let Some(timer) = state.timer.take() {
-            timer.abort();
-        }
-        state.active_project_id = None;
+        state.stop();
     }
 
     fn is_auto_fetch_on(&self, project_path: &str) -> bool {
@@ -99,12 +106,20 @@ impl GitFetchScheduler {
         })
     }
 
-    fn sweep(&self, project: &Project) {
+    /// `sweep(context, project)`. The one of a tick gives its generation, and stays out after a stop.
+    fn sweep(&self, project: &Project, generation: Option<u64>) {
         let inner = &self.0;
         if inner.app.current_project_id().as_ref() != Some(&project.id) {
             return;
         }
-        lock(&inner.state).last_attempt_at = inner.worktrees.now_ms();
+        let now = inner.worktrees.now_ms();
+        {
+            let mut state = lock(&inner.state);
+            if generation.is_some_and(|generation| generation != state.generation) {
+                return;
+            }
+            state.last_attempt_at = now;
+        }
         let (worktrees, path) = (inner.worktrees.clone(), project.path.clone());
         let work = async move {
             let git = worktrees.git().clone();
@@ -161,7 +176,7 @@ impl GitFetchScheduler {
             self.arm(project, generation, wait);
             return;
         }
-        self.sweep(&project);
+        self.sweep(&project, Some(generation));
         self.arm(project, generation, AUTO_FETCH_INTERVAL_MS);
     }
 }

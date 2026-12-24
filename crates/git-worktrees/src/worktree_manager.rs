@@ -869,7 +869,10 @@ impl WorktreeManager {
             tokio::select! {
                 biased;
                 outcome = &mut run => break outcome,
-                _ = heartbeat.tick(), if !is_aborted() => options.progress("init-script"),
+                // It may be called off while this waits.
+                _ = heartbeat.tick() => if !is_aborted() {
+                    options.progress("init-script");
+                },
             }
         };
         let elapsed = started_at.elapsed().as_millis();

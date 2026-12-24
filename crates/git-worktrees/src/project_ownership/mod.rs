@@ -13,22 +13,23 @@ pub mod set_aside;
 use std::collections::HashSet;
 use std::error::Error;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_analytics_push::mobile_bridge::uploads::sweep;
+use kangentic_app_config::databases::{DatabaseConnection, Databases, OpenError};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SessionRepository, TaskRepository};
 use kangentic_shared_types::Task;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::OptionalExtension;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::disk::{DiskError, DiskResult};
 use crate::spare_worktree::is_spare_worktree_folder;
-use crate::worktrees::{Worktrees, blocking, lock};
+use crate::worktrees::{Worktrees, blocking, parse_json_object};
 
 const PROJECT_OWNER_FILE: &str = "project-owner.json";
 const OWNER_TOKEN_KEY: &str = "folder_owner_token";
@@ -162,9 +163,30 @@ pub trait OwnerDatabase: Send + Sync {
     fn session_ids(&self) -> Result<Vec<String>, DatabaseFailure>;
 }
 
-impl OwnerDatabase for Mutex<Connection> {
+/// The app's database of a project.
+pub struct ProjectDatabase {
+    databases: Arc<Databases>,
+    project_id: String,
+}
+
+impl ProjectDatabase {
+    /// The one of this project. It is opened when it is first asked something.
+    #[must_use]
+    pub fn new(databases: Arc<Databases>, project_id: impl Into<String>) -> Self {
+        Self {
+            databases,
+            project_id: project_id.into(),
+        }
+    }
+
+    fn connection(&self) -> Result<DatabaseConnection, OpenError> {
+        self.databases.project(&self.project_id)
+    }
+}
+
+impl OwnerDatabase for ProjectDatabase {
     fn token(&self) -> Result<Option<String>, DatabaseFailure> {
-        let connection = lock(self);
+        let connection = self.connection()?;
         let read = connection.query_row(
             "SELECT value FROM schema_meta WHERE key = ?",
             [OWNER_TOKEN_KEY],
@@ -175,12 +197,12 @@ impl OwnerDatabase for Mutex<Connection> {
 
     fn set_token(&self, token: &str) -> Result<(), DatabaseFailure> {
         let statement = "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)";
-        lock(self).execute(statement, [OWNER_TOKEN_KEY, token])?;
+        self.connection()?.execute(statement, [OWNER_TOKEN_KEY, token])?;
         Ok(())
     }
 
     fn tasks(&self) -> Result<Vec<Task>, DatabaseFailure> {
-        let connection = lock(self);
+        let connection = self.connection()?;
         let repository = TaskRepository::new(&connection, &SystemStamps);
         let mut tasks = repository.list(None)?;
         tasks.extend(repository.list_archived()?);
@@ -188,7 +210,7 @@ impl OwnerDatabase for Mutex<Connection> {
     }
 
     fn session_ids(&self) -> Result<Vec<String>, DatabaseFailure> {
-        let connection = lock(self);
+        let connection = self.connection()?;
         Ok(SessionRepository::new(&connection, &SystemStamps).list_all_session_ids()?)
     }
 }
@@ -201,9 +223,7 @@ fn grant_ownership(project_path: &str) -> VerifiedOwnership {
 
 /// The file as it was read, with keys this version may not know.
 fn parse_marker(text: &str) -> Option<(ProjectOwnerMarker, Map<String, Value>)> {
-    let Ok(Value::Object(fields)) = serde_json::from_str(text) else {
-        return None;
-    };
+    let fields = parse_json_object(text)?;
     let marker = serde_json::from_value(Value::Object(fields.clone())).ok()?;
     Some((marker, fields))
 }
@@ -274,12 +294,23 @@ impl Worktrees {
         .await
     }
 
-    /// Writes the file, once no read of it by this app is open.
-    async fn write_marker(&self, project_path: &str, marker: Value) -> bool {
+    /// Writes the file, once no read of it by this app is open. What goes in it is made at that moment, with no
+    /// other claim in between. So of two claims at once, the last one leaves a token that is the same in the
+    /// database and in the folder.
+    async fn write_marker(
+        &self,
+        project_path: &str,
+        marker: impl FnOnce() -> Result<Value, DatabaseFailure> + Send + 'static,
+    ) -> Result<bool, DatabaseFailure> {
         let path = self.marker_path_for(project_path);
         let files = Arc::clone(&self.parts().app_files);
         files.open_read_blocking_rename(&path).await;
-        blocking(move || files.safe_write_json(&path, &marker, "project_owner")).await
+        let worktrees = self.clone();
+        blocking(move || {
+            let _claim = worktrees.ownership_claim();
+            Ok(files.safe_write_json(&path, &marker()?, "project_owner"))
+        })
+        .await
     }
 
     async fn check_ownership(
@@ -332,25 +363,25 @@ impl Worktrees {
                 if let Some((_, mut fields)) = marker.filter(|_| has_moved) {
                     fields.insert("projectPath".to_owned(), project_path.into());
                     // The token is the proof, so it does not matter when this fails.
-                    self.write_marker(project_path, Value::Object(fields)).await;
+                    self.write_marker(project_path, || Ok(Value::Object(fields)))
+                        .await?;
                 }
                 Ok(owned())
             }
             OwnershipDecision::Claim => {
-                // The database first: when the app ends in between, the next open uses the same token.
-                let token = blocking(move || -> Result<_, DatabaseFailure> {
-                    if let Some(token) = facts.database_token {
-                        return Ok(token);
-                    }
-                    let token = uuid::Uuid::new_v4().to_string();
-                    database.set_token(&token)?;
-                    Ok(token)
-                })
-                .await?;
-                let marker =
-                    json!({ "token": token, "database": database_path, "projectPath": project_path });
-                let is_written = self.write_marker(project_path, marker).await;
-                Ok(if is_written {
+                let (database_path, folder) = (database_path.to_owned(), project_path.to_owned());
+                // The database first. When the app ends in between, the next open uses the same token.
+                let marker = move || -> Result<Value, DatabaseFailure> {
+                    let token = if let Some(token) = facts.database_token {
+                        token
+                    } else {
+                        let token = uuid::Uuid::new_v4().to_string();
+                        database.set_token(&token)?;
+                        token
+                    };
+                    Ok(json!({ "token": token, "database": database_path, "projectPath": folder }))
+                };
+                Ok(if self.write_marker(project_path, marker).await? {
                     owned()
                 } else {
                     ProjectStanding::Unclaimed
@@ -365,8 +396,6 @@ impl Worktrees {
 
     /// `verifyProjectOwnership(...)`: asked once when a project is opened, before anything is deleted in it. A
     /// check that fails leaves the folder unclaimed.
-    ///
-    /// It waits for open reads of the file before it writes a token, and the original after that.
     pub async fn verify_project_ownership(
         &self,
         project_path: &str,
@@ -390,7 +419,11 @@ mod tests {
     use super::*;
     use crate::disk::LinkKind;
     use crate::test_support::{FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees, make_link, task};
+    use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
+    use kangentic_app_config::databases::ProjectAccess;
+    use kangentic_app_config::disk::LocalDisk;
     use kangentic_port_fixtures::load;
+    use std::sync::Mutex;
 
     /// A database with rows a test sets.
     #[derive(Default)]
@@ -655,6 +688,85 @@ mod tests {
         assert!(token.is_some() && owner.token().unwrap() == token);
     }
 
+    /// The original's check throws there, and so nothing is swept.
+    #[tokio::test]
+    async fn a_file_in_the_place_of_a_swept_folder_proves_nothing() {
+        let computer = Computer::new();
+        computer.folder.write("project/.kangentic/tasks", "a file");
+        let owner = Arc::new(with_task("one"));
+        assert_eq!(computer.verify("owner", &owner).await, ProjectStanding::Unclaimed);
+        assert_eq!((computer.marker("project"), owner.token().unwrap()), (None, None));
+    }
+
+    /// Whose folder it is cannot be told, so nobody gets it.
+    #[tokio::test]
+    async fn a_marker_that_cannot_be_read_proves_nothing() {
+        let computer = Computer::new();
+        computer.has("project-owner.json");
+        computer.has("tasks/one");
+        let owner = Arc::new(with_task("one"));
+        assert_eq!(computer.verify("owner", &owner).await, ProjectStanding::Unclaimed);
+        assert_eq!(owner.token().unwrap(), None);
+    }
+
+    /// A link is no folder of the project's, whoever made it.
+    #[tokio::test]
+    async fn a_link_among_the_swept_folders_counts_for_nobody() {
+        let computer = Computer::new();
+        computer.folder.make_folder("elsewhere");
+        let link = "project/.kangentic/tasks/two";
+        make_link(&computer.folder, "elsewhere", link, LinkKind::Junction);
+        let owner = Arc::new(with_task("one"));
+        // Nothing of another's is there, so the folder is free to claim.
+        assert_eq!(computer.verify("owner", &owner).await, computer.owned("project"));
+    }
+
+    #[tokio::test]
+    async fn a_marker_keeps_what_it_does_not_know_when_its_folder_moves() {
+        let (computer, owner) = Computer::claimed().await;
+        let marker = computer.marker("project").unwrap();
+        let marker = marker.replacen('{', "{\n  \"later\": [1],", 1);
+        computer
+            .folder
+            .write("moved/.kangentic/project-owner.json", &marker);
+        computer.folder.make_folder("moved/.kangentic/tasks/one");
+        std::fs::remove_dir_all(computer.folder.at("project")).unwrap();
+        // The token proves it, whether the file can be written or not.
+        computer.fake.app_files.refuse_writes(true);
+        let standing = computer.verify_at("moved", "owner", &owner).await;
+        assert_eq!(standing, computer.owned("moved"));
+        assert_eq!(computer.marker("moved").unwrap(), marker);
+        computer.fake.app_files.refuse_writes(false);
+        let standing = computer.verify_at("moved", "owner", &owner).await;
+        assert_eq!(standing, computer.owned("moved"));
+        let written = computer.marker("moved").unwrap();
+        assert!(written.contains("\"later\"") && !written.contains("project\""));
+    }
+
+    #[tokio::test]
+    async fn two_claims_at_once_leave_one_token() {
+        let computer = Computer::new();
+        computer.has("tasks/one");
+        let owner = Arc::new(with_task("one"));
+        let (first, second) =
+            tokio::join!(computer.verify("owner", &owner), computer.verify("owner", &owner));
+        assert_eq!((&first, &second), (&computer.owned("project"), &first));
+        let token = owner.token().unwrap().unwrap();
+        assert!(computer.marker("project").unwrap().contains(&token));
+        assert_eq!(computer.verify("owner", &owner).await, first);
+    }
+
+    /// `JSON.parse` takes half of a surrogate pair, and no byte order mark.
+    #[test]
+    fn reads_a_marker_as_the_original_does() {
+        let marker = r#"{"token":"a","database":"\ud83d","projectPath":"b"}"#;
+        assert!(parse_json_object(marker).is_some());
+        assert!(parse_json_object(&format!(" \r\n{marker}\t")).is_some());
+        assert!(parse_json_object(&format!("\u{feff}{marker}")).is_none());
+        assert!(parse_json_object(&format!("{marker}\u{a0}")).is_none());
+        assert!(parse_json_object("[]").is_none());
+    }
+
     #[tokio::test]
     async fn a_link_to_the_folder_is_the_same_folder() {
         let (computer, owner) = Computer::claimed().await;
@@ -670,8 +782,21 @@ mod tests {
 
     #[test]
     fn asks_a_real_database() {
-        let connection = kangentic_database::project_in_memory(&SystemStamps).unwrap();
-        let database: Box<dyn OwnerDatabase> = Box::new(Mutex::new(connection));
+        let folder = TempFolder::new();
+        let paths = AppPaths::new(&LaunchEnvironment {
+            arguments: Vec::new(),
+            data_dir: Some(folder.at("data")),
+            app_data: Some(folder.at("settings")),
+            home: folder.path(),
+        })
+        .unwrap();
+        let databases = Databases::new(
+            paths,
+            Arc::new(LocalDisk),
+            Arc::new(SystemStamps),
+            ProjectAccess::Owner,
+        );
+        let database: Box<dyn OwnerDatabase> = Box::new(ProjectDatabase::new(Arc::new(databases), "one"));
         assert_eq!(database.token().unwrap(), None);
         database.set_token("first").unwrap();
         database.set_token("second").unwrap();

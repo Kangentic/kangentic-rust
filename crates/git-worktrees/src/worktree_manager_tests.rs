@@ -216,6 +216,8 @@ async fn says_why_a_task_gets_no_worktree() {
     );
     let reused = EnsureWorktreeResult::Skipped(WorktreeSkip::Reused);
     assert_eq!(ensure(&project.manager, &made, &on).await, reused);
+    // One that is there is used, whatever the settings say now.
+    assert_eq!(ensure(&project.manager, &made, &off).await, reused);
     assert!(
         project
             .fake
@@ -356,7 +358,8 @@ async fn a_fetch_that_fails_leaves_the_start_that_was_checked_before() {
     origin.commit_file("first");
     let clone = origin.clone_here();
     // Only origin has it, as far as this clone knows from before.
-    origin.git(&["branch", "develop"]);
+    origin.git(&["checkout", "-q", "-b", "develop"]);
+    origin.commit_file("on develop");
     clone.git(&["fetch", "-q"]);
     clone.git(&["remote", "set-url", "origin", "gone"]);
     let project = Project::of(clone).await;
@@ -784,8 +787,7 @@ async fn a_script_that_fails_fails_the_setup_and_says_how_it_ended() {
 
     let refused = "echo fatal: 'main' is already used by worktree at 'x' 1>&2 && exit 1";
     let error = run(refused, None).await.unwrap_err();
-    let is_known = is_repository_state_refusal(&error.to_string());
-    assert_eq!(matches!(error, WorktreeError::UserState(_)), is_known, "{error}");
+    assert!(matches!(error, WorktreeError::UserState(_)), "{error}");
 }
 
 /// Its script would write a file, and never gets to.
@@ -842,6 +844,7 @@ async fn an_abort_ends_the_setup_where_it_is() {
 async fn only_a_list_with_a_folder_or_a_pattern_goes_to_the_worker() {
     let project = Project::new().await;
     project.repository.write(".env", "secret");
+    project.repository.write(".claude/commands/deploy.md", "deploy");
     project.repository.write("odd[1].txt", "odd");
     project.repository.write("shared/file.txt", "shared");
     let needs = async |entries: &[&str]| {
@@ -934,12 +937,25 @@ async fn lists_origins_branches_then_the_ones_a_person_made_here() {
         "newest",
         "--date=2099-01-01T00:00:00Z",
     ];
-    origin.git(&later);
+    let committed = std::process::Command::new("git")
+        .args(later)
+        .current_dir(origin.path())
+        .envs([
+            ("GIT_COMMITTER_NAME", "Dev"),
+            ("GIT_COMMITTER_EMAIL", "dev@example.com"),
+            ("GIT_COMMITTER_DATE", "2099-01-01T00:00:00Z"),
+        ])
+        .status();
+    assert!(committed.unwrap().success());
     project.repository.git(&["branch", "mine"]);
     project.repository.git(&["branch", "release-20260102"]);
     project.repository.git(&["branch", BRANCH]);
     project.repository.git(&["tag", "mine"]);
     let mut remote = project.manager.list_remote_branches().await.unwrap();
+    assert_eq!(
+        remote[0], "newest",
+        "the last one somebody worked on is the first"
+    );
     remote.sort();
     assert_eq!(
         remote,
@@ -1026,4 +1042,66 @@ async fn lists_the_worktrees_and_finds_the_one_with_a_branch() {
     std::fs::remove_dir_all(project.tree()).unwrap();
     manager.prune_worktrees().await.unwrap();
     assert_eq!(manager.list_worktrees().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn links_the_folders_of_the_setup_and_copies_none_of_them() {
+    let project = Project::new().await;
+    // Only a folder git ignores is linked.
+    project.repository.write(".git/info/exclude", "datasets\n");
+    project.repository.write("datasets/big.bin", "big");
+    project.repository.write(".env", "secret");
+    let tree = project.create(&task(5)).await.worktree_path;
+    let linked = WorktreeSetup {
+        copy_files: vec![".env".to_owned(), "datasets".to_owned()],
+        link_folders: vec!["datasets".to_owned()],
+        ..WorktreeSetup::default()
+    };
+    project
+        .manager
+        .set_up_worktree(&tree, &linked, CreationOptions::default())
+        .await
+        .unwrap();
+    let folder = std::fs::symlink_metadata(format!("{tree}/datasets")).unwrap();
+    assert!(folder.file_type().is_symlink());
+    assert!(project.repository.exists(&format!("{TREE}/.env")));
+    let copied = project.disk.calls("copyfile");
+    assert!(!copied.iter().any(|path| path.ends_with("big.bin")), "{copied:?}");
+}
+
+#[tokio::test]
+async fn a_setting_without_a_base_means_main() {
+    let project = Project::new().await;
+    let made = project
+        .manager
+        .ensure_worktree(&task(5), &config(true, ""), CreationOptions::default())
+        .await;
+    assert_eq!(created(made.unwrap()).base_branch.as_deref(), Some("main"));
+}
+
+/// The folder of the task's worktree is gone, and git will not forget it.
+#[tokio::test]
+async fn a_prune_that_fails_before_a_worktree_is_made_again_ends_nothing() {
+    let remote = ScriptedRemote::playing(|line| {
+        if line.contains("worktree prune") || line.contains("--get checkout.workers") {
+            Said::Refuses
+        } else {
+            Said::Prints(String::new())
+        }
+    });
+    let fake = fake_worktrees_at_host(&remote);
+    let manager = fake
+        .worktrees
+        .manager(&fake.host_folder("project"))
+        .await
+        .unwrap();
+    let mut again = task(5);
+    again.worktree_path = Some("gone".to_owned());
+    // No folder comes of a git that is played, so what follows the add does not matter here.
+    let _ = manager
+        .create_worktree(&again, "main", None, CreationOptions::default())
+        .await;
+    let asked = remote.asked();
+    let place = |command: &str| asked.iter().position(|line| line.contains(command)).unwrap();
+    assert!(place("worktree prune") < place("worktree add"), "{asked:?}");
 }

@@ -5,12 +5,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_common::telemetry::Telemetry;
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
 use kangentic_diagnostics::project_log::carry_project_log_into;
 use kangentic_git_core::{Git, GitError};
+use kangentic_shared_domain::js;
 use kangentic_shared_types::Task;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::disk::{DiskError, WorktreeDisk};
 use crate::git_queue::GitQueues;
@@ -32,6 +34,17 @@ pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(crate) fn random_hex(length: usize) -> String {
     let digits = uuid::Uuid::new_v4().simple().to_string();
     digits.chars().take(length).collect()
+}
+
+/// `JSON.parse(text)` of an object, and `None` for anything else. Around it JSON allows fewer kinds of space
+/// than [`parse_json_line`] takes off, and no byte order mark.
+pub(crate) fn parse_json_object(text: &str) -> Option<Map<String, Value>> {
+    let trimmed = text.trim_matches([' ', '\t', '\r', '\n']);
+    if js::trim(text) == trimmed {
+        parse_json_line(trimmed)
+    } else {
+        None
+    }
 }
 
 /// `src/main/fs/directory-move.ts`
@@ -87,6 +100,7 @@ struct Inner {
     remote_resolver: RwLock<Option<RemoteWorktreeResolver>>,
     removal_listeners: Mutex<RemovalListeners>,
     removal_reporter: ChokepointReporter,
+    ownership_claim: Mutex<()>,
 }
 
 /// The worktrees of every project. A clone is the same one.
@@ -110,6 +124,7 @@ impl Worktrees {
             remote_resolver: RwLock::default(),
             removal_listeners: Mutex::default(),
             removal_reporter: ChokepointReporter::new("worktree_removal", reports),
+            ownership_claim: Mutex::default(),
         };
         Self {
             inner: Arc::new(inner),
@@ -169,6 +184,11 @@ impl Worktrees {
 
     pub(crate) fn removal_reporter(&self) -> &ChokepointReporter {
         &self.inner.removal_reporter
+    }
+
+    /// Held while a token goes into a database and into its folder.
+    pub(crate) fn ownership_claim(&self) -> MutexGuard<'_, ()> {
+        lock(&self.inner.ownership_claim)
     }
 
     /// `fs.existsSync(path)`

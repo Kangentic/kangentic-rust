@@ -153,7 +153,7 @@ impl WorktreeCopyClient {
     ) -> Result<CopyEntriesResult, WorktreeError> {
         throw_if_aborted(signal)?;
         self.throw_if_disposed()?;
-        if let Some(worker) = self.start_worker() {
+        if let Some(worker) = self.start_worker()? {
             match self.run(worker, &request, signal).await? {
                 Some(WorktreeCopyAnswer::Result { result }) => return Ok(result),
                 Some(WorktreeCopyAnswer::Failed { message, over_limit }) => {
@@ -184,14 +184,21 @@ impl WorktreeCopyClient {
         Ok(())
     }
 
-    fn start_worker(&self) -> Option<StartedWorktreeCopyWorker> {
+    fn start_worker(&self) -> Result<Option<StartedWorktreeCopyWorker>, WorktreeError> {
         if !self.restart_policy.may_spawn() {
-            return None;
+            return Ok(None);
         }
         match (self.start)() {
             Ok(worker) => {
-                lock(&self.state).children.push(Arc::clone(&worker.child));
-                Some(worker)
+                let mut state = lock(&self.state);
+                if state.disposed {
+                    drop(state);
+                    // The quit came while it started, and so did not end this one.
+                    worker.child.kill();
+                    return Err(WorktreeError::plain(STOPPED_FOR_QUIT));
+                }
+                state.children.push(Arc::clone(&worker.child));
+                Ok(Some(worker))
             }
             Err(error) => {
                 tracing::warn!(
@@ -199,7 +206,7 @@ impl WorktreeCopyClient {
                 );
                 let detail = UtilityCrashDetail::new(UtilityCrashCause::ForkFailed);
                 self.restart_policy.record_crash(None, None, Some(detail));
-                None
+                Ok(None)
             }
         }
     }
@@ -222,15 +229,16 @@ impl WorktreeCopyClient {
             is_over: false,
         };
         // It may have been called off while the worker started.
-        if throw_if_aborted(signal).is_ok() {
+        let is_called_off = throw_if_aborted(signal).is_err();
+        if !is_called_off {
             child.post(WorktreeCopyMessage::Copy {
                 request: request.clone(),
             });
         }
+        // What the worker said goes first. It was there before the copy was called off.
         let reason: WorktreeError = tokio::select! {
             biased;
-            () = aborted(signal) => AbortError.into(),
-            event = events.recv() => {
+            event = events.recv(), if !is_called_off => {
                 return Ok(match event {
                     Some(WorktreeCopyEvent::Message(answer)) => {
                         // The work is done, so its end is no crash.
@@ -250,6 +258,7 @@ impl WorktreeCopyClient {
                     }
                 });
             }
+            () = aborted(signal) => AbortError.into(),
             () = tokio::time::sleep(COPY_TIMEOUT) => WorktreeError::plain("The worktree copy timed out"),
         };
         running.end();
@@ -562,5 +571,28 @@ mod tests {
         signal.cancel();
         assert!(matches!(copying.await.unwrap(), Err(WorktreeError::Aborted(_))));
         assert!(!setup.copied_here());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_that_starts_while_the_app_ends_is_ended_too() {
+        let setup = setup();
+        let client = Arc::clone(&setup.client);
+        *setup.on_start.lock().unwrap() = Some(Box::new(move || client.dispose()));
+        let copying = setup.copy(None).await;
+        assert_eq!(message_of(copying.await.unwrap()), STOPPED_FOR_QUIT);
+        assert_eq!(setup.worker().kills(), 1);
+        assert!(setup.worker().posted.lock().unwrap().is_empty() && !setup.copied_here());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_before_the_call_off_counts() {
+        let setup = setup();
+        let signal = CancellationToken::new();
+        let copying = setup.copy(Some(&signal)).await;
+        setup
+            .worker()
+            .answers(WorktreeCopyAnswer::Result { result: RESULT });
+        signal.cancel();
+        assert_eq!(copying.await.unwrap().unwrap(), RESULT);
     }
 }

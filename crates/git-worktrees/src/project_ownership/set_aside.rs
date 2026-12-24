@@ -49,7 +49,8 @@ impl Worktrees {
             .await
             .inspect_err(|error| {
                 let name = self.platform().basename(folder_path);
-                tracing::warn!("[SET_ASIDE] Could not move {name} aside: {error}");
+                let code = error.code();
+                tracing::warn!("[SET_ASIDE] Could not move {name} aside (code={code}): {error}");
             })
             .ok()
     }
@@ -119,7 +120,10 @@ mod tests {
         assert_eq!(purge(SET_ASIDE_RETENTION_MS).await, 0);
         fake.reports.set_shutting_down(false);
         assert_eq!(folder.names_in(".kangentic/set-aside/tasks").len(), 2);
-        assert_eq!(purge(SET_ASIDE_RETENTION_MS).await, 3);
+        // One that will not go is no reason to give up on the others.
+        disk.fail_times("unlink", "work.txt", "ENAMETOOLONG", 1);
+        assert_eq!(purge(SET_ASIDE_RETENTION_MS).await, 2);
+        assert_eq!(purge(SET_ASIDE_RETENTION_MS).await, 1);
         assert_eq!(folder.names_in(".kangentic/set-aside/tasks"), ["by-hand"]);
         assert!(folder.exists("live/kept.txt"));
         // One that is held stays where it is.

@@ -950,4 +950,37 @@ mod tests {
             }
         }
     }
+
+    #[tokio::test]
+    async fn a_computer_that_goes_away_after_the_status_is_an_error() {
+        let host = ScriptedRemote::playing(|line| {
+            if line.starts_with("--no-optional-locks") {
+                Said::Prints("# branch.oid abc\0# branch.head topic\0".to_owned())
+            } else {
+                Said::Down("host is down")
+            }
+        });
+        let fake = fake_worktrees_at_host(&host);
+        let input = GitWorkStateInput {
+            project_path: fake.host_folder("repo"),
+            ..Checkout::new().input()
+        };
+        let read = fake.worktrees.read_git_work_state(&input).await;
+        assert_eq!(read.unwrap_err().to_string(), "host is down");
+    }
+
+    #[tokio::test]
+    async fn the_head_of_a_fork_is_asked_for_only_by_a_whole_id() {
+        let forked = Forked::new();
+        for sha in ["--all", "HEAD"] {
+            let detail = forked.read_with(|head| head.sha = Some(sha.to_owned())).await;
+            // So the commit counts as one nobody has.
+            assert_eq!(commits(&detail).0, 1.0, "{sha}");
+        }
+        // A checkout with no commit yet has no work on the pull request.
+        forked.checkout.git(&["checkout", "-q", "--orphan", "unborn"]);
+        let unborn = forked.read_with(|_| {}).await;
+        assert_eq!(commits(&unborn), (0.0, 0.0));
+        assert_eq!(unborn.state.push_target.as_deref(), Some("contrib"));
+    }
 }
