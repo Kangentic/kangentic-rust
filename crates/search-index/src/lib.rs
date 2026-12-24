@@ -6,17 +6,24 @@
 //! - [`query_text`], [`query_vectors`] and [`fusion`] turn a question into a search, and its answers into one
 //!   list.
 //!
-//! The search worker reads and writes the index. The app only asks it.
+//! - [`memory_search`] and [`related_work`] are the searches themselves.
+//!
+//! The search worker reads and writes the index. The app only asks it, through [`calls`] and
+//! [`retrieval_queries`].
 
 pub mod board_task_facts;
+pub mod calls;
 pub mod connection;
 pub mod corpora;
 pub mod fusion;
 pub mod index_builds;
 pub mod index_counts;
+pub mod memory_search;
 pub mod query_text;
 pub mod query_vectors;
+pub mod related_work;
 pub mod remote_targets;
+pub mod retrieval_queries;
 pub mod store;
 pub mod task_knowledge;
 pub mod timed_slices;

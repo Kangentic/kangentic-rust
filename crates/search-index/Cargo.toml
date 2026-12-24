@@ -14,10 +14,13 @@ sources = [
   "src/main/retrieval/fusion.ts",
   "src/main/retrieval/index-builds.ts",
   "src/main/retrieval/index-counts.ts",
+  "src/main/retrieval/memory-search.ts",
   "src/main/retrieval/prompt-tags.ts",
   "src/main/retrieval/query-vectors.ts",
   "src/main/retrieval/related-query-text.ts",
+  "src/main/retrieval/related-work.ts",
   "src/main/retrieval/remote-targets.ts",
+  "src/main/retrieval/retrieval-queries.ts",
   "src/main/retrieval/retrieval-store.ts",
   "src/main/retrieval/task-knowledge.ts",
   "src/main/retrieval/timed-slices.ts",
@@ -33,8 +36,10 @@ open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "namesCodeIdentifier", from = "src/main/retrieval/code/code-record.ts" },
   { name = "commitSubjectOf", from = "src/main/retrieval/commit/commit-record.ts" },
   { name = "subjectForAgents", from = "src/main/retrieval/commit/commit-record.ts" },
+  { name = "CommitHit", from = "src/main/retrieval/commit/commit-search.ts" },
   { name = "createTaskChangeTextsReader", from = "src/main/retrieval/summary/summary-sources.ts" },
   { name = "rankChangedFiles", from = "src/main/retrieval/summary/summary-sources.ts" },
   { name = "SummaryStore", from = "src/main/retrieval/summary/summary-store.ts" },
@@ -52,6 +57,7 @@ kangentic-database = { path = "../database" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+libm = "0.2"
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

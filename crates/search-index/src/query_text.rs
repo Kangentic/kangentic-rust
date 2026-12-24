@@ -31,8 +31,13 @@ pub fn escape_fts_match_query(query: &str) -> Option<String> {
 }
 
 /// `text.split(/\s+/)`, without the empty parts.
-fn words(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(js::is_space).filter(|word| !word.is_empty())
+}
+
+/// `text.replace(/\s+/g, ' ').trim()`.
+pub(crate) fn collapse_spaces(text: &str) -> String {
+    words(text).collect::<Vec<_>>().join(" ")
 }
 
 /// The key a passage has among those of several projects.

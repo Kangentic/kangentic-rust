@@ -1,9 +1,11 @@
 //! What turns a question into a search, against recordings of the original.
 #![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
 
-use std::sync::{Arc, Mutex};
+mod common;
 
-use kangentic_app_config::outside::Later;
+use std::sync::Mutex;
+
+use common::Model;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_search_index::corpora::{INDEX_CORPORA, index_corpus, is_embedded_corpus, vec_table_name};
 use kangentic_search_index::fusion::reciprocal_rank_fusion;
@@ -15,9 +17,9 @@ use kangentic_search_index::query_vectors::{PrecomputedEmbedder, embed_query_tex
 use kangentic_search_index::remote_targets::{
     RemoteExecutionAgents, RemoteTargets, adopt_remote_targets, collect_remote_targets,
 };
-use kangentic_search_index::types::{EmbedError, EmbedOptions, Embedded, Embedder};
+use kangentic_search_index::types::{EmbedOptions, Embedder};
 use kangentic_shared_types::ResolvedExecutionTarget;
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn cases(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
@@ -82,55 +84,11 @@ fn merges_two_lists_as_the_original() {
     }
 }
 
-/// A model that answers the same whatever it is asked, and notes what that was.
-struct Model {
-    answer: Embedded,
-    asked: Arc<Mutex<Vec<Value>>>,
-}
-
-impl Embedder for Model {
-    fn embed(&self, texts: Vec<String>, options: EmbedOptions) -> Later<Embedded> {
-        let mut noted = json!([texts, { "isQuery": options.is_query }]);
-        if let Some(timeout_ms) = options.timeout_ms {
-            noted[1] = json!({ "timeoutMs": timeout_ms, "isQuery": options.is_query });
-        }
-        self.asked.lock().unwrap().push(noted);
-        Box::pin(std::future::ready(self.answer.clone()))
-    }
-
-    fn dimensions(&self) -> usize {
-        2
-    }
-
-    fn model_tag(&self) -> &'static str {
-        "model@2"
-    }
-
-    fn noise_floor(&self) -> f64 {
-        0.25
-    }
-}
-
-/// `f32` has fewer digits than the numbers a recording was made from, so both go through it.
-fn as_f32(vectors: Vec<Vec<f64>>) -> Vec<Vec<f32>> {
-    #[expect(clippy::cast_possible_truncation, reason = "what Float32Array does")]
-    let narrow = |vector: Vec<f64>| vector.into_iter().map(|value| value as f32).collect();
-    vectors.into_iter().map(narrow).collect()
-}
-
 #[tokio::test]
 async fn sends_the_vectors_the_original_sends() {
     for case in cases("query-vectors") {
         let texts: Vec<String> = case.argument(0);
-        let answer: Value = case.argument(1);
-        let model = Model {
-            answer: match answer {
-                Value::Null => Ok(None),
-                Value::String(_) => Err(EmbedError("timed out".to_owned())),
-                vectors => Ok(Some(as_f32(serde_json::from_value(vectors).unwrap()))),
-            },
-            asked: Arc::default(),
-        };
+        let model = Model::new("model@2", 2, 0.25, case.argument(1));
         let made = embed_query_texts(Some(&model), &texts, case.argument(2))
             .await
             .unwrap();
@@ -154,8 +112,7 @@ async fn sends_the_vectors_the_original_sends() {
                 Err(error) => json!(error.to_string()),
             });
         }
-        let asked = model.asked.lock().unwrap().clone();
-        case.assert_returns(&json!({ "asked": asked, "made": made, "answers": answers }));
+        case.assert_returns(&json!({ "asked": model.asked(), "made": made, "answers": answers }));
     }
     assert!(embed_query_texts(None, &["one".to_owned()], None).await.is_none());
 }

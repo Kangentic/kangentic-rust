@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use kangentic_app_config::databases::{ConnectionClosed, DatabaseHandle};
+use kangentic_app_config::databases::{ConnectionClosed, DatabaseHandle, Databases};
 use rusqlite::Connection;
 use rusqlite::functions::FunctionFlags;
 
@@ -39,6 +39,24 @@ impl IndexDatabase for DatabaseHandle {
     fn with<T>(&self, work: impl FnOnce(&Connection) -> Result<T, IndexError>) -> Result<T, IndexError> {
         let connection = self.connection()?;
         work(&connection)
+    }
+}
+
+/// The databases of the projects.
+pub trait ProjectDatabases: Send + Sync {
+    type Database: IndexDatabase;
+
+    /// The database of this project. None when it cannot be opened, or was closed for good.
+    fn open(&self, project_id: &str) -> Option<Self::Database>;
+}
+
+impl ProjectDatabases for Databases {
+    type Database = DatabaseHandle;
+
+    fn open(&self, project_id: &str) -> Option<DatabaseHandle> {
+        self.project(project_id)
+            .ok()
+            .map(|connection| connection.handle())
     }
 }
 

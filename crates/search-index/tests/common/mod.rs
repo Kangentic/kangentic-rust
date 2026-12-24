@@ -8,6 +8,7 @@ use kangentic_app_config::databases::ConnectionClosed;
 use kangentic_app_config::outside::{Later, SyncWorkTimer};
 use kangentic_database::{Stamps, project_in_memory};
 use kangentic_search_index::connection::{IndexDatabase, IndexError};
+use kangentic_search_index::types::{EmbedError, EmbedOptions, Embedded, Embedder};
 use kangentic_search_index::write_budget::WorkClock;
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
@@ -138,5 +139,65 @@ impl WorkClock for Timeline {
 
     fn yield_turn(&self) -> Later<()> {
         Box::pin(tokio::task::yield_now())
+    }
+}
+
+/// `f32` has fewer digits than the numbers a recording was made from, so both go through it.
+pub fn as_f32(vectors: Vec<Vec<f64>>) -> Vec<Vec<f32>> {
+    #[expect(clippy::cast_possible_truncation, reason = "what Float32Array does")]
+    let narrow = |vector: Vec<f64>| vector.into_iter().map(|value| value as f32).collect();
+    vectors.into_iter().map(narrow).collect()
+}
+
+/// A model that answers the same whatever it is asked, and notes what that was.
+pub struct Model {
+    tag: String,
+    dimensions: usize,
+    noise_floor: f64,
+    answer: Embedded,
+    asked: Mutex<Vec<Value>>,
+}
+
+impl Model {
+    /// `answer` is the vectors, null for none, or a text for a failure.
+    pub fn new(tag: &str, dimensions: usize, noise_floor: f64, answer: Value) -> Self {
+        Self {
+            tag: tag.to_owned(),
+            dimensions,
+            noise_floor,
+            answer: match answer {
+                Value::Null => Ok(None),
+                Value::String(_) => Err(EmbedError("timed out".to_owned())),
+                vectors => Ok(Some(as_f32(serde_json::from_value(vectors).unwrap()))),
+            },
+            asked: Mutex::default(),
+        }
+    }
+
+    pub fn asked(&self) -> Vec<Value> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+impl Embedder for Model {
+    fn embed(&self, texts: Vec<String>, options: EmbedOptions) -> Later<Embedded> {
+        let mut noted = json!([texts, { "isQuery": options.is_query }]);
+        if let Some(timeout_ms) = options.timeout_ms {
+            noted[1] = json!({ "timeoutMs": timeout_ms, "isQuery": options.is_query });
+        }
+        self.asked.lock().unwrap().push(noted);
+        Box::pin(std::future::ready(self.answer.clone()))
+    }
+
+    fn dimensions(&self) -> usize {
+        self.dimensions
+    }
+
+    fn model_tag(&self) -> &str {
+        &self.tag
+    }
+
+    fn noise_floor(&self) -> f64 {
+        self.noise_floor
     }
 }
