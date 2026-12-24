@@ -12,6 +12,8 @@ pub mod board_task_detail_host;
 pub mod completed;
 pub mod description_content;
 pub mod elsewhere;
+pub mod git;
+mod life;
 pub mod open_completed_task;
 pub mod open_task_conversation;
 pub mod open_task_pop_out;

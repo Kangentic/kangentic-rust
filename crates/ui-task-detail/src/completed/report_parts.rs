@@ -1,7 +1,5 @@
 //! What the tabs of a finished task are made of: `report-parts.tsx`.
 
-use std::rc::Rc;
-
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::{Message, msg, t};
@@ -15,10 +13,10 @@ use kangentic_ui_helpers_text::readable_text::{prefers_dark_text, readable_text_
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, WRENCH};
-use kangentic_ui_stores_board::screen::Life;
 
 use crate::app::use_task_detail_app;
 use crate::elsewhere::ToolBreakdown;
+use crate::life::use_life;
 
 /// How long a pill shows that it copied.
 const COPIED_MS: u32 = 1500;
@@ -79,8 +77,7 @@ pub fn SessionPill(conversation_id: String, #[props(default)] isolated: bool) ->
     let app = use_task_detail_app();
     let is_copied = use_hook(Live::<bool>::default);
     let copied = use_live(&is_copied);
-    let life = use_hook(Life::default);
-    use_hook(|| Rc::new(life.clone().end_on_drop()));
+    let life = use_life();
     let label = if isolated {
         t!("Copy isolated conversation ID")
     } else {

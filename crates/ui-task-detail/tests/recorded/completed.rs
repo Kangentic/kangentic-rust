@@ -29,7 +29,7 @@ fn view(props: &Value) -> Element {
 fn step(stage: &Stage, name: &str, values: &[Value]) {
     let app = &stage.fake.app;
     match name {
-        "config" => drop(app.configs.set(|state| {
+        "config" => drop(app.configs.store().set(|state| {
             let mut config = serde_json::to_value(&*state.config).unwrap();
             let settings = config.as_object_mut().unwrap();
             settings.shift_remove("knowledgeGraph");

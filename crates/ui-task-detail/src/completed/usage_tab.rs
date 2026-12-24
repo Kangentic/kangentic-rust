@@ -396,7 +396,7 @@ fn runs_rows(report: &TaskReport) -> Vec<RunsRow> {
 #[component]
 fn RunsCard(report: Shared<TaskReport>) -> Element {
     let app = use_task_detail_app();
-    let agents = use_store(&app.configs, |state| state.agent_list.clone());
+    let agents = use_store(app.configs.store(), |state| state.agent_list.clone());
     let sorts = use_signal(Vec::<SortLevel>::new);
     let rows = runs_rows(&report);
     let shape = RunsShape {

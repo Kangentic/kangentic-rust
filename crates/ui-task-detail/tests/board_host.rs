@@ -139,7 +139,7 @@ fn whatever_lies_over_the_window_takes_its_keys() {
     type Cover = fn(&TaskDetailApp, bool);
     let covers: [Cover; 4] = [
         |app, on| drop(app.board.set(|board| board.board_manager_open = on)),
-        |app, on| drop(app.configs.set(|configs| configs.settings_open = on)),
+        |app, on| drop(app.configs.store().set(|configs| configs.settings_open = on)),
         |app, on| drop(app.replica.set(|sessions| sessions.command_bar_visible = on)),
         |app, on| drop(app.pages.usage.set(|usage| usage.stats_open = on)),
     ];

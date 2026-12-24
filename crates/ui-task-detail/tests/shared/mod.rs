@@ -3,7 +3,7 @@
 //! What a store asks goes to the [`FakeCore`] as the message the real app sends, so `asked()` shows all of it.
 #![allow(dead_code, reason = "each test and the example pages use a part of it")]
 
-mod elsewhere;
+pub mod elsewhere;
 
 use std::cell::{Cell, RefCell};
 use std::future::ready;
@@ -21,8 +21,10 @@ use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_hooks::use_base_ref_kind::BaseRefWindow;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
-use kangentic_ui_hooks::window::HooksWindow;
+use kangentic_ui_hooks::use_git_work_state::GitWorkWindow;
+use kangentic_ui_hooks::window::{HooksWindow, WindowFocus};
 use kangentic_ui_kit::link::{Answer as RawAnswer, Core, CoreLink, FakeCore, Following, RawUpdate};
 use kangentic_ui_stores::backlog::{Backlog, BacklogWindow};
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, Configs};
@@ -184,6 +186,58 @@ impl HooksWindow for FakeWindow {
             zone: jiff::tz::TimeZone::UTC,
             locale: kangentic_i18n::language(),
         }
+    }
+}
+
+/// Nobody leaves this window.
+impl WindowFocus for FakeWindow {
+    fn on_blur(&self, _: Box<dyn Fn()>) -> Subscription {
+        Subscription::new(|| {})
+    }
+
+    fn on_focus(&self, _: Box<dyn Fn()>) -> Subscription {
+        Subscription::new(|| {})
+    }
+}
+
+impl GitWorkWindow for FakeWindow {
+    fn work_state(&self, input: &GitWorkStateInput) -> Answer<GitWorkState> {
+        let asked = self.ask(messages::git::WorkState { input: input.clone() });
+        // The window of `ui-hooks` has no word for a state git could not tell.
+        Box::pin(async { asked.await?.ok_or_else(CaughtError::default) })
+    }
+
+    fn subscribe_diff(&self, folder: &str) {
+        drop(self.ask(messages::git::SubscribeDiff {
+            worktree_path: folder.to_owned(),
+        }));
+    }
+
+    fn unsubscribe_diff(&self, folder: &str) {
+        drop(self.ask(messages::git::UnsubscribeDiff {
+            worktree_path: folder.to_owned(),
+        }));
+    }
+
+    fn on_diff_changed(&self, _: Box<dyn Fn(&str)>) -> Subscription {
+        Subscription::new(|| {})
+    }
+}
+
+impl BaseRefWindow for FakeWindow {
+    fn resolve_ref(
+        &self,
+        reference: &str,
+        project_id: Option<&str>,
+        fetch_tag: bool,
+    ) -> Answer<GitResolveRefResult> {
+        self.ask(messages::git::ResolveRef {
+            r#ref: reference.to_owned(),
+            project_id: owned(project_id),
+            options: fetch_tag.then_some(GitResolveRefOptions {
+                fetch_tag: Some(true),
+            }),
+        })
     }
 }
 
@@ -564,7 +618,7 @@ impl FakeApp {
             board,
             sessions: Sessions::new(replica.store().clone(), window.clone()),
             replica,
-            configs: configs.store().clone(),
+            configs: configs.clone(),
             projects: window.projects.clone(),
             pages: AppPages {
                 usage: Store::default(),
@@ -647,6 +701,21 @@ fn methods() -> Vec<(&'static str, &'static str)> {
         of::<messages::sessions::GetTaskLastMessage>(),
         of::<messages::sessions::Reconcile>(),
         of::<messages::git::TaskChanges>(),
+        of::<messages::git::WorkState>(),
+        of::<messages::git::SubscribeDiff>(),
+        of::<messages::git::UnsubscribeDiff>(),
+        of::<messages::git::ResolveRef>(),
+        of::<messages::git::BranchSummary>(),
+        of::<messages::git::DraftText>(),
+        of::<messages::git::Commit>(),
+        of::<messages::git::Push>(),
+        of::<messages::git::PullPullRequest>(),
+        of::<messages::git::CreatePullRequest>(),
+        of::<messages::git::StageFiles>(),
+        of::<messages::git::FileSnapshot>(),
+        of::<messages::git::DiscardFile>(),
+        of::<messages::config::Set>(),
+        of::<messages::shell::OpenExternal>(),
     ]
 }
 

@@ -6,6 +6,7 @@ mod shared;
 
 mod completed;
 mod drawn;
+mod git;
 mod hooks;
 mod opening;
 mod play;

@@ -81,6 +81,25 @@ pub struct TaskChangesPanel {
     pub completed_changes: Option<Shared<GitTaskChangesResult>>,
 }
 
+/// The properties of a `ToggleSwitch`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToggleSwitch {
+    pub checked: bool,
+    pub onchange: Callback<bool>,
+    pub aria_label: String,
+    pub test_id: &'static str,
+}
+
+/// The properties of a `BranchPicker` in the line under a dialog's title: its variant `subtitle`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubtitleBranchPicker {
+    /// Empty for the default one.
+    pub value: String,
+    pub default_branch: String,
+    pub onchange: Callback<String>,
+    pub project_id: Option<String>,
+}
+
 /// A function that gives an `Element` draws a component of its own. It calls no hook itself, because a window
 /// calls it only while it shows that part.
 pub trait Elsewhere {
@@ -104,6 +123,10 @@ pub trait Elsewhere {
     fn completed_conversation(&self, conversation: CompletedConversation) -> Element;
     /// `ChangesPanel`
     fn changes_panel(&self, panel: TaskChangesPanel) -> Element;
+    /// `ToggleSwitch`
+    fn toggle_switch(&self, switch: ToggleSwitch) -> Element;
+    /// `BranchPicker`
+    fn subtitle_branch_picker(&self, picker: SubtitleBranchPicker) -> Element;
     /// `ChangesPanelSkeleton`
     fn changes_panel_skeleton(&self) -> Element;
 }

@@ -1,4 +1,4 @@
-//! What the components drew, line by line as `fixtures/record/draw.tsx` writes it, and clicks on it.
+//! What the components drew, line by line as `fixtures/record/draw.tsx` writes it, and what a person does to it.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -6,14 +6,16 @@ use std::rc::Rc;
 use dioxus::core::{AttributeValue, DynamicNode, ElementId, TemplateAttribute, TemplateNode, VNode};
 use dioxus::prelude::*;
 use dioxus_html::{
-    PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
+    PlatformEventData, SerializedAnimationData, SerializedFormData, SerializedHtmlEventConverter,
+    SerializedMouseData, set_event_converter,
 };
 use serde_json::{Value, json};
 
-/// An element that can be clicked by its test id or its label.
-struct Clickable {
+/// An element that is found by its test id or its label.
+struct Named {
     names: Vec<String>,
-    click: Option<ElementId>,
+    /// What it listens to, such as `onclick`.
+    listeners: Vec<(&'static str, ElementId)>,
 }
 
 /// The page as lines: a tag with its attributes by name, or a text.
@@ -21,7 +23,9 @@ struct Clickable {
 pub struct Page {
     pub lines: Vec<String>,
     ends_in_text: bool,
-    clickable: Vec<Clickable>,
+    named: Vec<Named>,
+    /// What each portal drew. It comes after everything else.
+    portals: Vec<Page>,
 }
 
 /// An attribute's value as the page has it, or `None` for one that is not there.
@@ -42,7 +46,25 @@ impl Page {
     pub fn of(dom: &VirtualDom) -> Self {
         let mut page = Self::default();
         page.node(dom, dom.base_scope().root_node());
-        page
+        page.with_portals()
+    }
+
+    fn with_portals(mut self) -> Self {
+        for portal in std::mem::take(&mut self.portals) {
+            let mut portal = portal.with_portals();
+            // The element `AtPageEnd` has around a dialog, which has no box of its own.
+            if portal
+                .lines
+                .first()
+                .is_some_and(|line| line == "<div | class=contents")
+            {
+                portal.lines.remove(0);
+                portal.lines.pop();
+            }
+            self.lines.append(&mut portal.lines);
+            self.named.append(&mut portal.named);
+        }
+        self
     }
 
     fn node(&mut self, dom: &VirtualDom, node: &VNode) {
@@ -68,7 +90,13 @@ impl Page {
             TemplateNode::Dynamic { id } => match &node.dynamic_nodes[*id] {
                 DynamicNode::Component(component) => {
                     let scope = component.mounted_scope(*id, node, dom).unwrap();
-                    self.node(dom, scope.root_node());
+                    if component.name.ends_with("::Portal") {
+                        let mut portal = Self::default();
+                        portal.node(dom, scope.root_node());
+                        self.portals.push(portal);
+                    } else {
+                        self.node(dom, scope.root_node());
+                    }
                 }
                 DynamicNode::Text(text) => self.text(&text.value),
                 DynamicNode::Fragment(nodes) => {
@@ -92,7 +120,7 @@ impl Page {
     ) {
         let mut attributes: Vec<(String, String)> = Vec::new();
         let mut styles: Vec<String> = Vec::new();
-        let mut click = None;
+        let mut listeners = Vec::new();
         let mut add = |name: &str, namespace: Option<&str>, value: String| {
             if namespace == Some("style") {
                 styles.push(format!("{name}:{value}"));
@@ -115,10 +143,9 @@ impl Page {
                 } => add(name, *namespace, (*value).to_owned()),
                 TemplateAttribute::Dynamic { id } => {
                     for attribute in &*node.dynamic_attrs[*id] {
-                        if matches!(attribute.value, AttributeValue::Listener(_))
-                            && attribute.name == "onclick"
-                        {
-                            click = node.mounted_dynamic_attribute(*id, dom);
+                        if matches!(attribute.value, AttributeValue::Listener(_)) {
+                            let element = node.mounted_dynamic_attribute(*id, dom);
+                            listeners.extend(element.map(|element| (attribute.name, element)));
                         }
                         if let Some(value) = value_of(attribute.name, &attribute.value) {
                             add(attribute.name, attribute.namespace, value);
@@ -133,9 +160,9 @@ impl Page {
         let names = attributes
             .iter()
             .filter(|(name, _)| name == "data-testid" || name == "aria-label");
-        self.clickable.push(Clickable {
+        self.named.push(Named {
             names: names.map(|(_, value)| value.clone()).collect(),
-            click,
+            listeners,
         });
         let mut written: Vec<String> = attributes
             .iter()
@@ -145,7 +172,8 @@ impl Page {
         written.insert(0, format!("<{tag}"));
         self.lines.push(written.join(" | "));
         self.ends_in_text = false;
-        if tag != "svg" {
+        // What is in a field is its `value`.
+        if !["svg", "input", "textarea"].contains(&tag) {
             for child in children {
                 self.template(dom, node, child);
             }
@@ -155,29 +183,48 @@ impl Page {
     }
 }
 
-/// Clicks an element with this test id or label. `options` says which of several, and what keys are held.
+/// Sends an event to an element with this test id or label. `at` says which of several.
+fn tell<Data: Any>(dom: &VirtualDom, event: &str, (name, at): (&str, u64), data: Data) {
+    let page = Page::of(dom);
+    let mut named = page
+        .named
+        .iter()
+        .filter(|one| one.names.iter().any(|known| known == name));
+    let listeners = named.nth(usize::try_from(at).unwrap()).map(|one| &one.listeners);
+    let mut listeners = listeners.into_iter().flatten();
+    let element = listeners.find(|(listens, _)| listens.strip_prefix("on") == Some(event));
+    let (_, element) = element
+        .ok_or_else(|| format!("nothing with a {event} is called {name}"))
+        .unwrap();
+    set_event_converter(Box::new(SerializedHtmlEventConverter));
+    let data = PlatformEventData::new(Box::new(data));
+    let data = Event::new(Rc::new(data) as Rc<dyn Any>, true);
+    dom.runtime().handle_event(event, data, *element);
+}
+
+/// Leaves a field with this text.
+pub fn type_text(dom: &VirtualDom, name: &str, text: &str) {
+    let data = SerializedFormData::new(text.to_owned(), Vec::new());
+    tell(dom, "input", (name, 0), data);
+}
+
+/// Ends the animation of an element.
+pub fn end_animation(dom: &VirtualDom, name: &str) {
+    let data = json!({ "animation_name": "", "pseudo_element": "", "elapsed_time": 0.0 });
+    let data: SerializedAnimationData = serde_json::from_value(data).unwrap();
+    tell(dom, "animationend", (name, 0), data);
+}
+
+/// Clicks an element. `options` says which of several, and what keys are held.
 pub fn click(dom: &VirtualDom, name: &str, options: Option<&Value>) {
     let option = |key: &str| options.and_then(|options| options.get(key));
     let at = option("at").and_then(Value::as_u64).unwrap_or_default();
-    let page = Page::of(dom);
-    let mut named = page
-        .clickable
-        .iter()
-        .filter(|one| one.names.iter().any(|known| known == name));
-    let element = named.nth(usize::try_from(at).unwrap()).map(|one| one.click);
-    let element = element
-        .flatten()
-        .ok_or_else(|| format!("nothing to click is called {name}"))
-        .unwrap();
     let mut data = serde_json::to_value(SerializedMouseData::default()).unwrap();
     for (held, key) in [("shift_key", "shiftKey"), ("ctrl_key", "ctrlKey")] {
         data[held] = json!(option(key).is_some_and(|held| held == true));
     }
     let data: SerializedMouseData = serde_json::from_value(data).unwrap();
-    set_event_converter(Box::new(SerializedHtmlEventConverter));
-    let data = PlatformEventData::new(Box::new(data));
-    let event = Event::new(Rc::new(data) as Rc<dyn Any>, true);
-    dom.runtime().handle_event("click", event, element);
+    tell(dom, "click", (name, at), data);
 }
 
 /// The page after a step, from the page before it and the recorder's line about what changed.

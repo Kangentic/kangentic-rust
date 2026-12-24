@@ -8,6 +8,8 @@ import { createElement } from 'react';
 let note: (...line: unknown[]) => void = () => undefined;
 /** What the stand-ins of a scene write down. */
 export const listen = (listener: typeof note): void => { note = listener; };
+/** Writes a line of the scene that plays. */
+export const write = (...line: unknown[]): void => note(...line);
 
 /** With sorted keys, and without what has no value. */
 function plain(value: unknown): unknown {
@@ -16,7 +18,7 @@ function plain(value: unknown): unknown {
   const members = Object.entries(value).filter(([, member]) => member !== undefined && member !== null && typeof member !== 'function');
   return Object.fromEntries(members.sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, member]) => [key, plain(member)]));
 }
-const part = (of: string, given: object, onClick?: () => void) => createElement('other-part', { 'data-testid': of, given: JSON.stringify(plain(given)), onClick });
+export const part = (of: string, given: object, onClick?: () => void) => createElement('other-part', { 'data-testid': of, given: JSON.stringify(plain(given)), onClick });
 
 /** `ui-hooks` has recordings of the real one. This gives back what it was asked with. */
 export const useBranchSettings = (asked: object) => ({ asked, reset: (next: object) => next });
@@ -37,6 +39,11 @@ export const ToolBreakdownPopover = ({ rows, onClose, testId }: { rows: object[]
 type WithArtifacts = { id: string; artifacts?: object[] };
 export const taskArtifactCount = ({ artifacts }: WithArtifacts) => artifacts?.length ?? 0;
 export const ArtifactsChip = ({ task, testId }: { task: WithArtifacts; testId: string }) => part('ArtifactsChip', { task: task.id, testId });
+
+interface Switch { checked: boolean; onChange: (checked: boolean) => void; ariaLabel: string; testId: string }
+export const ToggleSwitch = ({ checked, onChange, ariaLabel, testId }: Switch) => part('ToggleSwitch', { checked, ariaLabel, testId }, () => onChange(!checked));
+interface Picker { value: string; defaultBranch: string; onChange: (branch: string) => void; variant: string; projectId: string | null }
+export const BranchPicker = ({ value, defaultBranch, onChange, variant, projectId }: Picker) => part('BranchPicker', { value, defaultBranch, variant, projectId }, () => onChange('develop'));
 
 export const useConversationState = (asked: object) => asked;
 export const ConversationBody = ({ state, isFocused }: { state: object; isFocused: boolean }) => part('ConversationBody', { ...state, isFocused });

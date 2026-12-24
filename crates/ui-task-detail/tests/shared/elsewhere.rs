@@ -9,8 +9,8 @@ use kangentic_shared_types::{GitDiffStatus, Task};
 use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, MINUS, PENCIL, PLUS};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_task_detail::elsewhere::{
-    CompletedConversation, Elsewhere, FileStatusLook, OpenWindow, SourceRequirementsInput, TaskChangesPanel,
-    ToolBreakdown,
+    CompletedConversation, Elsewhere, FileStatusLook, OpenWindow, SourceRequirementsInput,
+    SubtitleBranchPicker, TaskChangesPanel, ToggleSwitch, ToolBreakdown,
 };
 use serde_json::{Value, json};
 
@@ -40,7 +40,7 @@ fn given(value: Value) -> Value {
 }
 
 /// An `other-part` with its name and what it was given.
-fn part(of: &'static str, with: Value, onclick: Option<Callback<()>>) -> Element {
+pub fn part(of: &'static str, with: Value, onclick: Option<Callback<()>>) -> Element {
     let with = sorted(given(with)).to_string();
     rsx! {
         Part { of, with, onclick }
@@ -160,6 +160,26 @@ impl Elsewhere for FakeElsewhere {
             "popOutParams": panel.pop_out_params,
         });
         part("ChangesPanel", with, None)
+    }
+
+    fn toggle_switch(&self, switch: ToggleSwitch) -> Element {
+        let ToggleSwitch {
+            checked, onchange, ..
+        } = switch;
+        let with = json!({ "checked": checked, "ariaLabel": switch.aria_label, "testId": switch.test_id });
+        let click = Callback::new(move |()| onchange.call(!checked));
+        part("ToggleSwitch", with, Some(click))
+    }
+
+    fn subtitle_branch_picker(&self, picker: SubtitleBranchPicker) -> Element {
+        let with = json!({
+            "value": picker.value,
+            "defaultBranch": picker.default_branch,
+            "projectId": picker.project_id,
+            "variant": "subtitle",
+        });
+        let click = Callback::new(move |()| picker.onchange.call("develop".to_owned()));
+        part("BranchPicker", with, Some(click))
     }
 
     fn changes_panel_skeleton(&self) -> Element {

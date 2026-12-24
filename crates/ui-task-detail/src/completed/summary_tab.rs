@@ -72,7 +72,7 @@ pub fn SummaryTab(
 /// What the settings still need before a summary is written.
 fn use_summary_requirement() -> Option<String> {
     let app = use_task_detail_app();
-    let (knowledge_graph, agents) = use_store(&app.configs, |state| {
+    let (knowledge_graph, agents) = use_store(app.configs.store(), |state| {
         (state.config.knowledge_graph.clone(), state.agent_list.clone())
     });
     let choice = agent_job_choice(knowledge_graph.as_ref(), AgentJob::Summary);

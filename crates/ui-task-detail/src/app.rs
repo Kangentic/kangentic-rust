@@ -7,17 +7,20 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::GitActionStep;
 use kangentic_ui_common::page;
 use kangentic_ui_helpers_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_hooks::reactive::Live;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::backlog::Backlog;
-use kangentic_ui_stores::config::ConfigState;
+use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::sessions::SessionReplica;
 use kangentic_ui_stores::{Board, Running, Store, Subscription, start};
@@ -37,7 +40,7 @@ pub struct TaskDetailParts {
     pub sessions: Sessions,
     /// The sessions themselves. It has the same store as [`Self::sessions`].
     pub replica: SessionReplica,
-    pub configs: Store<ConfigState>,
+    pub configs: Configs,
     pub projects: Store<ProjectsState>,
     pub pages: AppPages,
     /// The terminals this window shows, for whoever copies what one of them has on screen.
@@ -51,7 +54,13 @@ pub struct TaskDetailParts {
 
 /// The app, as a task's window sees it. A clone is the same one.
 #[derive(Clone)]
-pub struct TaskDetailApp(Rc<TaskDetailParts>);
+pub struct TaskDetailApp(Rc<Inner>);
+
+struct Inner {
+    parts: TaskDetailParts,
+    /// The git action that runs in each checkout, by its folder. Every place that shows the checkout reads it.
+    git_busy: Live<IndexMap<String, GitActionStep>>,
+}
 
 impl PartialEq for TaskDetailApp {
     fn eq(&self, other: &Self) -> bool {
@@ -63,7 +72,7 @@ impl Deref for TaskDetailApp {
     type Target = TaskDetailParts;
 
     fn deref(&self) -> &TaskDetailParts {
-        &self.0
+        &self.0.parts
     }
 }
 
@@ -80,7 +89,14 @@ pub fn use_task_detail_app() -> TaskDetailApp {
 impl TaskDetailApp {
     #[must_use]
     pub fn new(parts: TaskDetailParts) -> Self {
-        Self(Rc::new(parts))
+        Self(Rc::new(Inner {
+            parts,
+            git_busy: Live::default(),
+        }))
+    }
+
+    pub(crate) fn git_busy(&self) -> &Live<IndexMap<String, GitActionStep>> {
+        &self.0.git_busy
     }
 
     /// Runs work up to its first wait at once, and the rest whether or not anybody waits for it. It goes on when

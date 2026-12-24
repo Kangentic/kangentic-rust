@@ -4,7 +4,10 @@
  * A step's answer is what was asked in it, and then how the page changed: `['html', from, gone, lines]` says that
  * `gone` lines after the first `from` are now `lines`. A line is a tag or a text. Every scene knows these steps besides
  * those of `play`: `['show', props]` draws, `['gone']` takes it away, and `['click', name, options]` clicks what has this
- * test id or label. `options` can hold `at`, for one of several, and the keys that are held.
+ * test id or label. `options` can hold `at`, for one of several, and the keys that are held. `['type', name, text]`
+ * leaves a field with this text, and `['ended', name]` ends an element's own animation.
+ *
+ * What a portal draws comes after everything else.
  */
 import { elements } from './first';
 import { endings, page, play, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
@@ -28,6 +31,9 @@ const NOW = Date.parse('2026-10-20T18:00:00.000Z');
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
+/** What React gave an element. */
+const given = (element: PageElement) => (element as unknown as Record<string, Record<string, unknown>>)[Object.keys(element).find((member) => member.startsWith('__reactProps')) as string];
+
 /** The page as lines, with the attributes of a tag by name. An icon is known by its class, so its lines are left out. */
 function lines(node: PageElement, found: string[] = []): string[] {
   let endsInText = false;
@@ -41,17 +47,27 @@ function lines(node: PageElement, found: string[] = []): string[] {
     }
     endsInText = false;
     const attributes = [...child.attributes].map(([name, value]) => [name.toLowerCase(), value]);
-    const { cssText, ...styles } = child.style as Record<string, unknown>;
+    // React sets these on the element itself. The height of a text is measured, and nothing has a size here.
+    const isField = child.tagName === 'input' || child.tagName === 'textarea';
+    if (isField) attributes.push(...['type', 'value'].filter((name) => given(child)[name] !== undefined).map((name) => [name, String(given(child)[name])]));
+    const { cssText, ...styles } = (isField ? {} : child.style) as Record<string, unknown>;
     const style = [cssText, ...Object.entries(styles).filter(([, value]) => typeof value === 'string' && value !== '').map(([name, value]) => `${kebab(name)}:${String(value)}`)].filter(Boolean).join(';');
     if (style) attributes.push(['style', style]);
     const written = attributes
       .map(([name, value]) => `${name}=${name === 'class' ? value.split(/\s+/).filter(Boolean).join(' ') : value}`)
       .sort((left, right) => (left < right ? -1 : 1));
     found.push([`<${child.tagName}`, ...written].join(' | '));
-    if (child.tagName !== 'svg') lines(child, found);
+    if (child.tagName !== 'svg' && !isField) lines(child, found);
     found.push(`</${child.tagName}`);
   }
   return found;
+}
+
+/** Calls what React gave the element with this test id or label. */
+function tell(handler: string, name: string, event: object, at = 0): void {
+  const named = all(body).filter(({ attributes }) => attributes.get('data-testid') === name || attributes.get('aria-label') === name)[at];
+  if (!named) throw new Error(`nothing is called ${name}`);
+  (given(named)[handler] as (event: object) => void)({ target: named, currentTarget: named, stopPropagation: () => undefined, preventDefault: () => undefined, ...event });
 }
 
 const all = (element: PageElement): PageElement[] => element.elements.flatMap((child) => [child, ...all(child)]);
@@ -102,7 +118,8 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
         },
         gone: leave,
         look: () => {
-          const now = lines(body).slice(1, -1);
+          const beside = body.childNodes.filter((child) => child !== container);
+          const now = lines({ childNodes: beside } as unknown as PageElement, lines(container));
           if (now.join('\n') === shown.join('\n')) return;
           let from = 0;
           while (from < now.length && now[from] === shown[from]) from += 1;
@@ -112,11 +129,13 @@ export function playDrawn<Props>({ view, steps }: Drawn<Props>): (played: Step[]
           shown = now;
         },
         click: (name: string, { at = 0, ...keys }: { at?: number } = {}) => {
-          const named = all(body).filter(({ attributes }) => attributes.get('data-testid') === name || attributes.get('aria-label') === name);
-          if (!named[at]) throw new Error(`nothing to click is called ${name}`);
-          const key = Object.keys(named[at]).find((member) => member.startsWith('__reactProps')) as string;
-          const { onClick } = (named[at] as unknown as Record<string, { onClick: (event: object) => void }>)[key];
-          onClick({ shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys, target: named[at], currentTarget: named[at], stopPropagation: () => undefined, preventDefault: () => undefined });
+          tell('onClick', name, { shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys }, at);
+        },
+        type: (name: string, value: string) => {
+          tell('onChange', name, { target: { value } });
+        },
+        ended: (name: string) => {
+          tell('onAnimationEnd', name, {});
         },
         popOuts: (keys: string[]) => usePopOutStore.setState({ openInstanceKeys: Object.fromEntries(keys.map((key) => [key, true])) } as never),
         ...steps?.(scene),

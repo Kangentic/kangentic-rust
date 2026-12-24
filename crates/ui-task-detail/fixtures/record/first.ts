@@ -3,7 +3,7 @@
  *
  * React's own work and its timers run on the clock of `play`, so a step sees all that it leads to.
  */
-import { body } from '../../../ui-stores-board/fixtures/record/pop-out-page';
+import { body, PageElement } from '../../../ui-stores-board/fixtures/record/pop-out-page';
 
 // Its build for users. The other one checks more, and says so in the console.
 process.env.NODE_ENV = 'production';
@@ -26,5 +26,15 @@ Object.assign(globalThis, {
   ResizeObserver: StillObserver,
 });
 
+/** What a dialog asks of an element. Nobody has the keyboard here, and nothing has a size. */
+Object.assign(PageElement.prototype, {
+  contains(this: PageElement, other: unknown): boolean { return other === this || this.elements.some((child) => (child as unknown as Node).contains(other as Node)); },
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  focus: () => undefined,
+  offsetHeight: 0,
+  scrollHeight: 0,
+});
+
 /** What React finds in the page when it loads. A scene has the same. */
-export const elements = { ...document, body, nodeType: 9 };
+export const elements = { ...document, body, nodeType: 9, contains: () => true };

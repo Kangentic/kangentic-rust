@@ -21,6 +21,8 @@ use kangentic_ui_helpers_board::open::{self, TimedToastInput};
 use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
+use kangentic_ui_hooks::use_git_work_state::GitWorkStates;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
@@ -347,6 +349,9 @@ fn root(given: RootProps) -> Element {
     let scene = Rc::clone(&given.stage.scene);
     use_outside_provider(|| Rc::new(SceneOutside(fake.toasts.clone(), scene)));
     use_core_provider(|| fake.app.core.clone());
+    use_context_provider(|| GitWorkStates::new(fake.window.clone(), given.stage.scene.clone()));
+    use_context_provider(|| BaseRefs::new(fake.window.clone()));
+    use_context_provider(|| given.stage.scene.clone());
     let host = use_signal(|| host(&given.stage.scene));
     let props = use_signal(|| None::<Value>);
     given.signals.set(Some(Signals { props, host }));
@@ -508,6 +513,11 @@ impl Stand {
                     .in_scope(ScopeId::ROOT, || act(values[0].as_str().unwrap(), &values[1..]));
             }
             "click" => drawn::click(&self.dom, values[0].as_str().unwrap(), values.get(1)),
+            "type" => {
+                let (name, text) = (values[0].as_str().unwrap(), values[1].as_str().unwrap());
+                drawn::type_text(&self.dom, name, text);
+            }
+            "ended" => drawn::end_animation(&self.dom, values[0].as_str().unwrap()),
             other => match self.subject {
                 Subject::Hook(played) => (played.step)(&self.stage, other, values),
                 Subject::Component(shown) => (shown.step)(&self.stage, other, values),
@@ -549,6 +559,18 @@ struct Recorded {
     output: Vec<Vec<Vec<Value>>>,
 }
 
+/// A call without the arguments at its end that have no value.
+fn without_missing(mut line: Vec<Value>) -> Vec<Value> {
+    let missing = json!({ "$js": "undefined" });
+    while line
+        .last()
+        .is_some_and(|value| value.is_null() || *value == missing)
+    {
+        line.pop();
+    }
+    line
+}
+
 /// Plays every scene of a component, and compares what it asked and what it shows after each step.
 pub fn check_drawn(fixture: &str, shown: Shown) {
     let file = format!("{}/fixtures/{fixture}.json", env!("CARGO_MANIFEST_DIR"));
@@ -582,6 +604,7 @@ pub fn check_drawn(fixture: &str, shown: Shown) {
                         Some("html") => drawn::changed(&mut original, &line),
                         // React says so itself, beside what the app does with an error.
                         Some("error") => {}
+                        Some("call") => called.push(without_missing(line).into()),
                         _ => called.push(Value::Array(line)),
                     }
                 }

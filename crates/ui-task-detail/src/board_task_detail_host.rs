@@ -110,7 +110,7 @@ pub fn BoardTaskDetailHost(children: Element) -> Element {
         )
     });
     let command_terminal_open = use_shown(&SESSIONS, (), |sessions, ()| sessions.command_bar_visible);
-    let (config, settings_open) = use_store(&app.configs, |configs| {
+    let (config, settings_open) = use_store(app.configs.store(), |configs| {
         let config = &configs.config;
         let config = TaskDetailBundleConfig {
             label_colors: config.backlog.label_colors.clone(),

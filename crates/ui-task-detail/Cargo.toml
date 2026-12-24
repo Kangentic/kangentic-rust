@@ -19,9 +19,18 @@ open = [
     { name = "taskArtifactCount", from = "src/renderer/components/artifacts/ArtifactsChip.tsx" },
     { name = "ConversationBody", from = "src/renderer/components/conversation/ConversationBody.tsx" },
     { name = "useConversationState", from = "src/renderer/components/conversation/use-conversation-state.ts" },
+    { name = "ToggleSwitch", from = "src/renderer/components/settings/shared.tsx" },
+    { name = "BranchPicker", from = "src/renderer/components/dialogs/BranchPicker.tsx" },
     { name = "useWindowStore", from = "src/renderer/window-manager/store/window-store.ts" },
 ]
 sources = [
+    "src/renderer/components/dialogs/git/CommitDialog.tsx",
+    "src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx",
+    "src/renderer/components/dialogs/git/DraftTextField.tsx",
+    "src/renderer/components/dialogs/git/GitMenuItems.tsx",
+    "src/renderer/components/dialogs/git/git-badge.tsx",
+    "src/renderer/components/dialogs/git/useGitActions.tsx",
+    "src/renderer/components/dialogs/git/useStagingActions.tsx",
     "src/renderer/components/dialogs/task-detail/BoardTaskDetailHost.tsx",
     "src/renderer/components/dialogs/task-detail/adjacent-swimlane.ts",
     "src/renderer/components/dialogs/task-detail/completed/CompletedChangesEmpty.tsx",
