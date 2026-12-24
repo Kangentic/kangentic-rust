@@ -31,6 +31,16 @@ impl Platform {
             Self::Linux
         }
     }
+
+    /// Its name in Node's `process.platform`.
+    #[must_use]
+    pub const fn node_name(self) -> &'static str {
+        match self {
+            Self::Windows => "win32",
+            Self::MacOs => "darwin",
+            Self::Linux => "linux",
+        }
+    }
 }
 
 /// The time, in milliseconds since 1970.

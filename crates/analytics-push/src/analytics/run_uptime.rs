@@ -118,7 +118,9 @@ impl RunUptime {
     /// A record that cannot be written makes the next start say this run ended abruptly, or not at all.
     fn write(&self, path: &Path, record: &Value) {
         if (self.atomic_write_json)(path, record).is_err() {
-            let _ = self.files.write(path, &format!("{}\n", js::pretty_json(record)));
+            let _ = self
+                .files
+                .write(path, &format!("{}\n", js::stringify_pretty(record)));
         }
     }
 

@@ -32,6 +32,10 @@ sources = [
     "src/main/mobile-bridge/transport/relay-client.ts",
     "src/main/mobile-bridge/transport/relay-websocket.ts",
     "src/main/mobile-bridge/transport/transport-factory.ts",
+    "src/main/mobile-bridge/uploads/paste-uploads.ts",
+    "src/main/mobile-bridge/uploads/resolve-uploads.ts",
+    "src/main/mobile-bridge/uploads/upload-store.ts",
+    "src/main/mobile-bridge/uploads/upload-sweep.ts",
 ]
 open = [
     { name = "atomicWriteJson", from = "src/main/config/board-config/atomic-write.ts" },
@@ -45,7 +49,17 @@ open = [
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
     { name = "onSpawnProgressTransition", from = "src/main/transition-engine/spawn-progress.ts" },
-    { name = "isWorkflowAgentSession", from = "src/shared/sessions/session-owner.ts" },
+    { name = "sanitizeAttachmentFilename", from = "src/main/db/attachment-filename.ts" },
+    { name = "mediaTypeForFilename", from = "src/main/db/repositories/attachment-utils.ts" },
+    { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
+    { name = "copyAttachmentsToHost", from = "src/main/remote/host-attachments.ts" },
+    { name = "placeFromStored", from = "src/main/agent/shared/cli-target.ts" },
+    { name = "cliPathForTarget", from = "src/main/agent/shared/cli-target.ts" },
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+    { name = "TerminalSubmit", from = "src/main/pty/terminal-submit.ts" },
+    { name = "VerifiedOwnership", from = "src/main/project-ownership/project-ownership.ts" },
+    { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
+    { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
     # The notifier is handed the events of these two. The task that joins them subscribes it.
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "BoardEventBus", from = "src/main/mobile-bridge/board-event-bus.ts" },
@@ -67,6 +81,8 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true
 rustls-platform-verifier = "0.7"
@@ -89,4 +105,5 @@ windows-version = "0.101"
 [dev-dependencies]
 base64.workspace = true
 kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -54,6 +54,13 @@ pub fn system_code(error: &io::Error) -> Option<&'static str> {
             _ => {}
         }
     }
+    // The process, or the computer, has too many files open. They have no kind of their own.
+    match error.raw_os_error() {
+        Some(4) if cfg!(windows) => return Some("EMFILE"),
+        Some(24) if cfg!(unix) => return Some("EMFILE"),
+        Some(23) if cfg!(unix) => return Some("ENFILE"),
+        _ => {}
+    }
     Some(match error.kind() {
         io::ErrorKind::NotFound => "ENOENT",
         io::ErrorKind::NotADirectory => "ENOTDIR",

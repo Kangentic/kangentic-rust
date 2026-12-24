@@ -95,7 +95,7 @@ impl UsageFlags {
         } else {
             (version, domains)
         };
-        js::pretty_json(&js::object([
+        js::stringify_pretty(&js::object([
             ("milestones", Some(Value::Object(self.milestones.clone()))),
             (
                 "featureFirstUse",
