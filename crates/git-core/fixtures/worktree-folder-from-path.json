@@ -1,0 +1,18 @@
+{
+  "sources": ["src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/git/git-client.ts","src/main/git/git-command-error.ts","src/main/git/git-detector.ts","src/main/git/git-quoted-path.ts","src/main/git/git-version.ts","src/main/git/kangentic-worktree-path.ts","src/main/git/push-command.ts","src/main/git/remote-git.ts","src/main/git/task-worktree-folder.ts","src/main/git/windows-path-budget.ts","src/main/git/worktree-errors.ts","src/main/git/worktree-folder.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/shared/child-env.ts","src/main/utility-process/off-main-exec.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/git/git-minimum-version.ts","src/shared/utils/slugify.ts"],
+  "cases": [
+    {"input":[null],"output":null},
+    {"input":[{"$js":"undefined"}],"output":null},
+    {"input":[""],"output":null},
+    {"input":["/"],"output":null},
+    {"input":["a"],"output":"a"},
+    {"input":["C:\\Users\\dev\\proj\\.kangentic\\worktrees\\24"],"output":"24"},
+    {"input":["C:\\Users\\dev\\proj\\.kangentic\\worktrees\\24\\"],"output":"24"},
+    {"input":["/home/dev/proj/.kangentic/worktrees/é😀"],"output":"é😀"},
+    {"input":["/home/dev/proj/.kangentic/worktrees"],"output":"worktrees"},
+    {"input":[".kangentic/worktrees/x"],"output":"x"},
+    {"input":["/home/dev/proj/.kangentic/worktrees/x/src"],"output":"src"},
+    {"input":["//wsl.localhost/Ubuntu/p/.kangentic//worktrees//x"],"output":"x"},
+    {"input":["/p/.Kangentic/worktrees/x"],"output":"x"}
+  ]
+}

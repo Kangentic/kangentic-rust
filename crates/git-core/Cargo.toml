@@ -1,0 +1,38 @@
+[package]
+name = "kangentic-git-core"
+description = "Running git, and what the app reads with it: status, diffs, blame, history, branches and line counts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/git/git-command-error.ts",
+    "src/main/git/git-quoted-path.ts",
+    "src/main/git/kangentic-worktree-path.ts",
+    "src/main/git/push-command.ts",
+    "src/main/git/task-worktree-folder.ts",
+    "src/main/git/windows-path-budget.ts",
+    "src/main/git/worktree-errors.ts",
+    "src/main/git/worktree-folder.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-database = { path = "../database" }
+kangentic-port-fixtures.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true

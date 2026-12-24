@@ -2657,6 +2657,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-git-core"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-i18n"
 version = "0.74.0"
 dependencies = [
