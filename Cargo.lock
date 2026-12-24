@@ -3988,6 +3988,7 @@ dependencies = [
  "kangentic-db-repositories",
  "kangentic-git-core",
  "kangentic-port-fixtures",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "libc",

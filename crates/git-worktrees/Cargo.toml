@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/git/git-fetch-scheduler.ts",
     "src/main/git/git-remotes.ts",
     "src/main/git/link-check.ts",
     "src/main/git/local-only-commits.ts",
@@ -15,31 +16,39 @@ sources = [
     "src/main/git/original-fs.ts",
     "src/main/git/remote-git-probe.ts",
     "src/main/git/remote-presence.ts",
+    "src/main/git/remote-worktree.ts",
     "src/main/git/remove-folder-within-budget.ts",
     "src/main/git/removed-worktrees.ts",
     "src/main/git/rm-with-retry.ts",
     "src/main/git/run-init-script.ts",
     "src/main/git/sparse-exclusion.ts",
+    "src/main/git/worktree-add.ts",
     "src/main/git/worktree-copy/copy-entries.ts",
     "src/main/git/worktree-copy/entry-path.ts",
     "src/main/git/worktree-copy/worktree-copy-client.ts",
     "src/main/git/worktree-copy/worktree-copy-worker.ts",
     "src/main/git/worktree-creation-registry.ts",
     "src/main/git/worktree-links.ts",
+    "src/main/git/worktree-list.ts",
+    "src/main/git/worktree-manager.ts",
     "src/main/git/worktree-porcelain.ts",
     "src/main/git/worktree-task-mark.ts",
     "src/main/project-ownership/project-ownership.ts",
     "src/main/project-ownership/set-aside.ts",
 ]
 open = [
+    { name = "runWithProjectLogContext", from = "src/main/diagnostics/project-log-context.ts" },
     { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
     { name = "TRANSIENT_HANDLE_CODES", from = "src/main/fs/directory-move.ts" },
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
     { name = "worktreeFoldersOf", from = "src/main/ipc/helpers/spare-worktrees.ts" },
     { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
     { name = "readFileTracked", from = "src/main/open-reads.ts" },
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "resolvePRByNumber", from = "src/main/pr/pr-registry.ts" },
     { name = "pullRequestIsForeignTo", from = "src/main/pr/pr-registry.ts" },
+    { name = "AgentPaths", from = "src/main/remote/host-paths.ts" },
+    { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
 ]
 
 [lints]
@@ -56,6 +65,7 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 rusqlite.workspace = true

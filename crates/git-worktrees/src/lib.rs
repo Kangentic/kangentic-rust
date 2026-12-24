@@ -9,6 +9,8 @@
 
 pub mod disk;
 pub mod error;
+pub mod git_fetch_scheduler;
+pub mod git_queue;
 pub mod git_remotes;
 mod link_check;
 pub mod local_only_commits;
@@ -16,15 +18,20 @@ mod node_modules_link;
 pub mod project_ownership;
 pub mod remote_git_probe;
 pub mod remote_presence;
+pub mod remote_worktree;
 mod remove_folder_within_budget;
 pub mod removed_worktrees;
 pub mod rm_with_retry;
 pub mod run_init_script;
 pub mod spare_worktree;
 pub mod sparse_exclusion;
+pub mod worktree_add;
 pub mod worktree_creation_registry;
 mod worktree_links;
+pub mod worktree_list;
+pub mod worktree_manager;
 pub mod worktree_porcelain;
+pub mod worktree_removal;
 pub mod worktree_task_mark;
 pub mod worktrees;
 

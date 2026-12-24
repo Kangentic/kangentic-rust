@@ -411,7 +411,11 @@ impl dyn WorktreeDisk + '_ {
             .map_err(|error| DiskError::new(&error, "utime", path))
     }
 
-    pub(crate) fn rename_path(&self, from: &str, to: &str) -> DiskResult<()> {
+    /// `fs.renameSync(from, to)`
+    ///
+    /// # Errors
+    /// With the system's reason.
+    pub fn rename_path(&self, from: &str, to: &str) -> DiskResult<()> {
         self.rename(from, to)
             .map_err(|error| DiskError::between(&error, "rename", from, Some(to)))
     }

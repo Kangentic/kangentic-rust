@@ -1,20 +1,26 @@
 //! What the whole app has one of.
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::telemetry::Telemetry;
+use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
 use kangentic_git_core::{Git, GitError};
 use kangentic_shared_types::Task;
 use serde_json::Value;
 
 use crate::disk::{DiskError, WorktreeDisk};
+use crate::git_queue::GitQueues;
 use crate::git_remotes::RemotesCache;
 use crate::local_only_commits::PullRequests;
+use crate::remote_worktree::RemoteWorktreeResolver;
 use crate::removed_worktrees::Drains;
 use crate::run_init_script::RunningScripts;
+use crate::worktree_copy::worktree_copy_client::WorktreeCopyClient;
 use crate::worktree_creation_registry::CreationRegistry;
+use crate::worktree_removal::{RemovalListeners, WorktreeProcesses};
 
 /// The value behind a lock. A panic elsewhere leaves it whole, because nothing here panics halfway a change.
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -60,6 +66,12 @@ pub struct WorktreesParts {
     pub directory_moves: Arc<dyn DirectoryMoves>,
     /// How the app reads and writes its small files.
     pub app_files: Arc<dyn AppFiles>,
+    /// How the programs in a worktree are found, and ended.
+    pub processes: Arc<dyn WorktreeProcesses>,
+    /// Where what goes wrong is counted.
+    pub telemetry: Arc<dyn Telemetry>,
+    /// What copies a folder.
+    pub copy_client: Arc<WorktreeCopyClient>,
     /// `worktreeFoldersOf(rows)`: every worktree folder these tasks name.
     pub worktree_folders_of: fn(&[Task]) -> HashSet<String>,
 }
@@ -70,6 +82,10 @@ struct Inner {
     creations: CreationRegistry,
     running_scripts: RunningScripts,
     drains: Drains,
+    git_queues: GitQueues,
+    remote_resolver: RwLock<Option<RemoteWorktreeResolver>>,
+    removal_listeners: Mutex<RemovalListeners>,
+    removal_reporter: ChokepointReporter,
 }
 
 /// The worktrees of every project. A clone is the same one.
@@ -82,12 +98,17 @@ impl Worktrees {
     /// One for the whole app.
     #[must_use]
     pub fn new(parts: WorktreesParts) -> Self {
+        let reports = Arc::clone(&parts.git.parts().reports);
         let inner = Inner {
             parts,
             remotes: RemotesCache::default(),
             creations: CreationRegistry::default(),
             running_scripts: RunningScripts::default(),
             drains: Drains::default(),
+            git_queues: GitQueues::default(),
+            remote_resolver: RwLock::default(),
+            removal_listeners: Mutex::default(),
+            removal_reporter: ChokepointReporter::new("worktree_removal", reports),
         };
         Self {
             inner: Arc::new(inner),
@@ -131,6 +152,28 @@ impl Worktrees {
 
     pub(crate) fn remotes_cache(&self) -> &RemotesCache {
         &self.inner.remotes
+    }
+
+    pub(crate) fn git_queues(&self) -> &GitQueues {
+        &self.inner.git_queues
+    }
+
+    pub(crate) fn remote_resolver(&self) -> &RwLock<Option<RemoteWorktreeResolver>> {
+        &self.inner.remote_resolver
+    }
+
+    pub(crate) fn removal_listeners(&self) -> &Mutex<RemovalListeners> {
+        &self.inner.removal_listeners
+    }
+
+    pub(crate) fn removal_reporter(&self) -> &ChokepointReporter {
+        &self.inner.removal_reporter
+    }
+
+    /// `fs.existsSync(path)`
+    pub(crate) async fn exists(&self, path: &str) -> bool {
+        let path = path.to_owned();
+        self.on_disk(move |disk| disk.stat_path(&path).is_ok()).await
     }
 
     /// `gitAt(directory).raw(args)`

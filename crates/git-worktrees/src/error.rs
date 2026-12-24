@@ -1,6 +1,8 @@
 //! What can go wrong with a worktree.
 
 use std::error::Error;
+use std::fmt;
+use std::sync::Arc;
 
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_analytics_push::analytics::caught::Caught;
@@ -8,14 +10,17 @@ use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ReportLevel,
 };
 use kangentic_git_core::GitError;
-use kangentic_git_core::error::{GitDirectoryMissingError, PlainError};
+use kangentic_git_core::error::{Cause, GitDirectoryMissingError, PlainError};
 use kangentic_git_core::git_worktree_report;
 use kangentic_git_core::worktree_errors::{
     GitUserStateError, ProjectFolderMissingError, StaleWorktreeDirectoryError, WorktreeCopyLimitError,
     WorktreeSetupScriptError,
 };
+use tokio_util::sync::CancellationToken;
 
 use crate::disk::DiskError;
+use crate::git_queue::GitQueueClearedError;
+use crate::remote_worktree::WorktreeNotOursError;
 use crate::rm_with_retry::WorktreeRemovalTimeoutError;
 
 /// Any failure of this crate.
@@ -48,9 +53,53 @@ pub enum WorktreeError {
     /// There is too much to copy.
     #[error(transparent)]
     CopyLimit(#[from] WorktreeCopyLimitError),
+    /// The project closed while the work waited.
+    #[error(transparent)]
+    QueueCleared(#[from] GitQueueClearedError),
+    /// The task's folder is not provably the task's.
+    #[error(transparent)]
+    NotOurs(#[from] WorktreeNotOursError),
+    /// The work was called off while the Post-Worktree Script ran.
+    #[error(transparent)]
+    ScriptAborted(#[from] ScriptAbortedError),
+    /// Anything else that another error caused.
+    #[error(transparent)]
+    Caused(#[from] CausedError),
     /// Anything else.
     #[error(transparent)]
     Plain(#[from] PlainError),
+}
+
+/// The end of a creation that was called off while its script ran. The original gives it the name of an abort.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("Worktree creation was aborted during the post-worktree script")]
+pub struct ScriptAbortedError;
+
+/// `new Error(message, { cause })`
+#[derive(Debug, Clone)]
+pub struct CausedError {
+    message: String,
+    cause: Cause,
+}
+
+impl fmt::Display for CausedError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl Error for CausedError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(&*self.cause)
+    }
+}
+
+/// `throwIfAborted(signal)`
+pub(crate) fn throw_if_aborted(signal: Option<&CancellationToken>) -> Result<(), AbortError> {
+    match signal {
+        Some(signal) if signal.is_cancelled() => Err(AbortError),
+        _ => Ok(()),
+    }
 }
 
 impl From<GitDirectoryMissingError> for WorktreeError {
@@ -63,6 +112,23 @@ impl WorktreeError {
     /// `new Error(message)`
     pub(crate) fn plain(message: impl Into<String>) -> Self {
         Self::Plain(PlainError::new(message))
+    }
+
+    /// `new Error(message, { cause })`
+    pub(crate) fn caused_by(message: impl Into<String>, cause: Self) -> Self {
+        Self::Caused(CausedError {
+            message: message.into(),
+            cause: Arc::new(cause),
+        })
+    }
+
+    /// Whether the work was called off, and so nothing went wrong.
+    #[must_use]
+    pub const fn is_abort(&self) -> bool {
+        matches!(
+            self,
+            Self::Aborted(_) | Self::ScriptAborted(_) | Self::Git(GitError::Aborted(_))
+        )
     }
 
     /// The error itself, which is what the original throws.
@@ -78,6 +144,10 @@ impl WorktreeError {
             Self::UserState(error) => error,
             Self::ProjectFolderMissing(error) => error,
             Self::CopyLimit(error) => error,
+            Self::QueueCleared(error) => error,
+            Self::NotOurs(error) => error,
+            Self::ScriptAborted(error) => error,
+            Self::Caused(error) => error,
             Self::Plain(error) => error,
         }
     }
@@ -94,12 +164,16 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
         facts.error.syscall = Some(error.syscall.to_owned());
         return Caught::new(facts, None);
     }
-    if let Some(timeout) = error.downcast_ref::<WorktreeRemovalTimeoutError>() {
-        let mut facts = git_worktree_report::caught(timeout).facts().clone();
+    let mut facts = git_worktree_report::caught(error).facts().clone();
+    if error.is::<WorktreeRemovalTimeoutError>() {
         facts.error.name = Some(WorktreeRemovalTimeoutError::NAME.to_owned());
-        return Caught::new(facts, timeout.cause.as_ref().map(|cause| caught(cause)));
+    } else if error.is::<ScriptAbortedError>() {
+        facts.error.name = Some("AbortError".to_owned());
+    } else if error.is::<WorktreeNotOursError>() {
+        facts.error.name = Some(WorktreeNotOursError::NAME.to_owned());
+        facts.is_user_configuration = true;
     }
-    git_worktree_report::caught(error)
+    Caught::new(facts, error.source().map(caught))
 }
 
 /// Reports an error with tags of fixed words, never a path or a title. Whether it was a new failure.

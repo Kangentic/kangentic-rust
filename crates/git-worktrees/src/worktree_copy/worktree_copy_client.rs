@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 use super::copy_entries::{COPY_LIMITS, CopyEntriesRequest, CopyEntriesResult, copy_entries};
 use super::worktree_copy_worker::{WorktreeCopyAnswer, WorktreeCopyMessage};
 use crate::disk::WorktreeDisk;
-use crate::error::WorktreeError;
+use crate::error::{WorktreeError, throw_if_aborted};
 use crate::worktrees::{blocking, lock};
 
 /// `SERVICE_NAME`
@@ -113,13 +113,6 @@ impl Drop for Running<'_> {
         if !self.is_over {
             self.child.kill();
         }
-    }
-}
-
-fn throw_if_aborted(signal: Option<&CancellationToken>) -> Result<(), AbortError> {
-    match signal {
-        Some(signal) if signal.is_cancelled() => Err(AbortError),
-        _ => Ok(()),
     }
 }
 

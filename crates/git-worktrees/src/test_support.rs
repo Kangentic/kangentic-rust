@@ -30,12 +30,15 @@ use kangentic_git_core::remote_git::{
     RemoteWorkingFile,
 };
 use kangentic_git_core::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_shared_types::{PRState, Task};
 use serde_json::Value;
 
 use crate::disk::{DiskError, LinkKind, WorktreeDisk};
 use crate::local_only_commits::PullRequests;
+use crate::worktree_copy::worktree_copy_client::{WorktreeCopyClient, worktree_copy_policy_options};
+use crate::worktree_removal::WorktreeProcesses;
 use crate::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 
 /// A temp folder by its real path, which goes with it.
@@ -443,6 +446,78 @@ impl ErrorReports for Reports {
     }
 }
 
+/// Notes the values of each event as one line.
+#[derive(Default)]
+pub(crate) struct Counted(Mutex<Vec<String>>);
+
+impl Counted {
+    pub fn all(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl Telemetry for Counted {
+    fn track_event(&self, name: &str, properties: serde_json::Map<String, Value>) {
+        let values = properties
+            .iter()
+            .map(|(name, value)| format!("{name}={}", value.as_str().unwrap()));
+        let line: Vec<String> = std::iter::once(name.to_owned()).chain(values).collect();
+        self.0.lock().unwrap().push(line.join(" "));
+    }
+
+    fn report_handled_error(&self, _report: HandledError) {}
+
+    fn redact_event_text(&self, text: &str) -> String {
+        text.to_owned()
+    }
+}
+
+/// The programs in a worktree, as a test plays them. None is looked for and none is ended.
+#[derive(Default)]
+pub(crate) struct FakeProcesses {
+    calls: Mutex<Vec<String>>,
+    reaped: Mutex<Vec<ReapedProcess>>,
+    holders: Mutex<Vec<WorktreeHolder>>,
+    on_reap: Mutex<Option<Hook>>,
+}
+
+impl FakeProcesses {
+    /// The next reap ends these, after `hook`.
+    pub fn reaps(&self, reaped: Vec<ReapedProcess>, hook: impl FnOnce() + Send + 'static) {
+        *self.reaped.lock().unwrap() = reaped;
+        *self.on_reap.lock().unwrap() = Some(Box::new(hook));
+    }
+
+    pub fn hold(&self, holders: Vec<WorktreeHolder>) {
+        *self.holders.lock().unwrap() = holders;
+    }
+
+    /// `reap` and `holders`, each with the milliseconds it had.
+    pub fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl WorktreeProcesses for FakeProcesses {
+    fn reap<'a>(&'a self, _path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<ReapedProcess>> {
+        let call = format!("reap {}", timeout.as_millis());
+        self.calls.lock().unwrap().push(call);
+        let hook = self.on_reap.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook();
+        }
+        let reaped = std::mem::take(&mut *self.reaped.lock().unwrap());
+        Box::pin(async move { reaped })
+    }
+
+    fn holders<'a>(&'a self, _path: &'a str, timeout: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
+        let call = format!("holders {}", timeout.as_millis());
+        self.calls.lock().unwrap().push(call);
+        let holders = self.holders.lock().unwrap().clone();
+        Box::pin(async move { holders })
+    }
+}
+
 /// Usage analytics nobody reads.
 pub(crate) struct NoTelemetry;
 
@@ -558,6 +633,8 @@ pub(crate) struct FakeWorktrees {
     pub pull_requests: Arc<FakePullRequests>,
     pub reports: Arc<Reports>,
     pub app_files: Arc<FakeAppFiles>,
+    pub processes: Arc<FakeProcesses>,
+    pub counted: Arc<Counted>,
     /// The folders here that stand for the ones of the other computer.
     host: TempFolder,
 }
@@ -585,6 +662,7 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
         files: files.clone(),
         platform,
         environment: Arc::new(process_environment),
+        current_directory: Arc::new(|| Some(std::env::current_dir().ok()?.to_str()?.to_owned())),
         look_up: look_up_on_path(files, Arc::new(process_environment), platform),
         clock: Arc::clone(&clock) as _,
         reports: Arc::clone(&reports) as _,
@@ -598,8 +676,20 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
     });
     let pull_requests = Arc::new(FakePullRequests::default());
     let app_files = Arc::new(FakeAppFiles::default());
+    let processes = Arc::new(FakeProcesses::default());
+    let counted = Arc::new(Counted::default());
+    let policy = UtilityRestartPolicy::new(
+        worktree_copy_policy_options(),
+        Arc::new(NoTelemetry),
+        Arc::default(),
+    );
+    let copy_disk: Arc<dyn WorktreeDisk> = Arc::new(disk.clone());
+    let no_worker = Arc::new(|| Err(PlainError::new("the test has no worker")));
     let worktrees = Worktrees::new(WorktreesParts {
         git,
+        processes: Arc::clone(&processes) as _,
+        telemetry: Arc::clone(&counted) as _,
+        copy_client: Arc::new(WorktreeCopyClient::new(no_worker, policy, copy_disk, platform)),
         directory_moves: Arc::new(OneMove(disk.clone())),
         disk: Arc::new(disk),
         pull_requests: Arc::clone(&pull_requests) as _,
@@ -612,6 +702,8 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
         pull_requests,
         reports,
         app_files,
+        processes,
+        counted,
         host: TempFolder::new(),
     }
 }
@@ -623,7 +715,12 @@ pub(crate) fn real_worktrees() -> Worktrees {
 
 /// [`fake_worktrees`] where this git answers for every [`FakeWorktrees::host_folder`].
 pub(crate) fn fake_worktrees_at_host(host: &Arc<ScriptedRemote>) -> FakeWorktrees {
-    let fake = fake_worktrees(FaultyDisk::default());
+    fake_worktrees_at_host_on(host, FaultyDisk::default())
+}
+
+/// The same, where this disk has the folders.
+pub(crate) fn fake_worktrees_at_host_on(host: &Arc<ScriptedRemote>, disk: FaultyDisk) -> FakeWorktrees {
+    let fake = fake_worktrees(disk);
     let root = fake.host.path();
     let host = Arc::clone(host);
     fake.worktrees
