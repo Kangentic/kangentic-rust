@@ -17,8 +17,10 @@ sources = [
     "src/main/agent/adapters/aider/session-history-parser.ts",
     "src/main/agent/adapters/aider/transcript-cleanup.ts",
     "src/main/agent/adapters/aider/transcript-parser.ts",
+    "src/main/agent/adapters/codex/accounts.ts",
     "src/main/agent/adapters/codex/app-server-rpc.ts",
     "src/main/agent/adapters/codex/capability-discovery.ts",
+    "src/main/agent/adapters/codex/codex-adapter.ts",
     "src/main/agent/adapters/codex/command-builder.ts",
     "src/main/agent/adapters/codex/command-injection-verifier.ts",
     "src/main/agent/adapters/codex/config-toml.ts",
@@ -26,6 +28,7 @@ sources = [
     "src/main/agent/adapters/codex/help-features.ts",
     "src/main/agent/adapters/codex/hook-manager.ts",
     "src/main/agent/adapters/codex/hook-trust.ts",
+    "src/main/agent/adapters/codex/index.ts",
     "src/main/agent/adapters/codex/model-catalog.ts",
     "src/main/agent/adapters/codex/model-command.ts",
     "src/main/agent/adapters/codex/permissions.ts",
@@ -33,6 +36,7 @@ sources = [
     "src/main/agent/adapters/codex/project-relocation.ts",
     "src/main/agent/adapters/codex/rate-limits.ts",
     "src/main/agent/adapters/codex/startup-failure.ts",
+    "src/main/agent/adapters/codex/status-parser.ts",
     "src/main/agent/adapters/codex/session-history-parser.ts",
     "src/main/agent/adapters/codex/subagent-usage.ts",
     "src/main/agent/adapters/codex/transcript-cleanup.ts",
@@ -50,11 +54,11 @@ open = [
     { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
     { name = "SettingsChangeSpec", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
+    { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
     { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
     { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
     { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
     { name = "SESSION_ID_CAPTURE_CEILING_MS", from = "src/main/pty/lifecycle/session-id-manager.ts" },
-    { name = "hostCommandReplyOf", from = "src/main/remote/protocol/messages.ts" },
     { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
     { name = "cleanDroidTranscript", from = "src/main/agent/adapters/droid/transcript-cleanup.ts" },
     { name = "cleanClaudeTranscript", from = "src/main/agent/adapters/claude/transcript-cleanup.ts" },
@@ -76,10 +80,12 @@ kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true

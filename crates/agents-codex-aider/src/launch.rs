@@ -2,7 +2,9 @@
 //! Aider and Codex read them.
 
 use indexmap::IndexMap;
+use kangentic_agent_common::agent::cli_print::CliPrintError;
 use kangentic_agent_common::agent::cli_target::CliTarget;
+use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_shared_types::{
     Activity, AgentCallUsage, PermissionMode, SessionEvent, SessionUsagePatch, TranscriptEntry,
 };
@@ -80,6 +82,15 @@ pub struct HistoryParse {
     pub usage: Option<SessionUsagePatch>,
     pub events: Vec<SessionEvent>,
     pub activity: Option<Activity>,
+}
+
+/// Why a run gave no title or answer.
+#[derive(Debug, thiserror::Error)]
+pub enum AnswerError {
+    #[error(transparent)]
+    Distro(#[from] WslFactsError),
+    #[error(transparent)]
+    Run(#[from] CliPrintError),
 }
 
 /// Takes what one run cost.

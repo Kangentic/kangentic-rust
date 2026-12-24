@@ -3,6 +3,7 @@
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
 mod aider;
+mod codex_adapter;
 mod codex_catalog;
 mod codex_conversations;
 mod codex_hook_trust;

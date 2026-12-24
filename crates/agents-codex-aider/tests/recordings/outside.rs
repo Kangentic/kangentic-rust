@@ -170,7 +170,14 @@ impl ChildHandle for AppServerRun {
     }
 
     fn write_stdin(&self, chunk: &[u8]) {
-        let message: Value = serde_json::from_slice(chunk).unwrap();
+        let Ok(message) = serde_json::from_slice::<Value>(chunk) else {
+            // The prompt of a run that prints its answer.
+            self.messages
+                .lock()
+                .unwrap()
+                .push(json!(String::from_utf8_lossy(chunk)));
+            return;
+        };
         let replies = (self.reply)(message["method"].as_str().unwrap(), &message["params"]);
         for mut reply in replies {
             // A notification has a method of its own, and an answer the id of what it answers.

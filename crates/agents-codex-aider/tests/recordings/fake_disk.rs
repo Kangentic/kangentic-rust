@@ -1,7 +1,5 @@
 //! Files in memory, with `/` between folders. Another way to write a path finds the same file.
 
-#![expect(dead_code, reason = "the modules that are still to be ported use the rest")]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind};
 use std::sync::{Mutex, MutexGuard};
@@ -25,7 +23,6 @@ struct State {
     files: BTreeMap<String, FakeFile>,
     /// Folders that stay when they are empty.
     folders: BTreeSet<String>,
-    links: BTreeMap<String, String>,
     /// What a call about a path fails with.
     failing: BTreeMap<(&'static str, String), ErrorKind>,
     calls: Vec<String>,
@@ -51,24 +48,10 @@ fn error<Answer>(kind: ErrorKind) -> io::Result<Answer> {
 }
 
 impl State {
-    /// The path with the link it starts with followed.
-    fn resolved(&self, path: &str) -> String {
-        let path = key(path);
-        for (link, target) in &self.links {
-            if path == *link || path.starts_with(&format!("{link}/")) {
-                return self.resolved(&path.replacen(link, target, 1));
-            }
-        }
-        path
-    }
-
     fn has_folder(&self, path: &str) -> bool {
         let inside = format!("{}/", path.trim_end_matches('/'));
         let is_inside = |entry: &String| entry.starts_with(&inside);
-        self.folders.contains(path)
-            || self.files.keys().any(is_inside)
-            || self.folders.iter().any(is_inside)
-            || self.links.keys().any(is_inside)
+        self.folders.contains(path) || self.files.keys().any(is_inside) || self.folders.iter().any(is_inside)
     }
 
     fn has(&self, path: &str) -> bool {
@@ -115,10 +98,6 @@ impl FakeDisk {
 
     pub fn put_folder(&self, path: &str) {
         self.state.lock().unwrap().folders.insert(key(path));
-    }
-
-    pub fn put_link(&self, path: &str, target: &str) {
-        self.state.lock().unwrap().links.insert(key(path), key(target));
     }
 
     pub fn remove(&self, path: &str) {
@@ -184,7 +163,7 @@ fn stat_of(kind: EntryKind, file: Option<&FakeFile>) -> FileStat {
 impl Files for FakeDisk {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
         let state = self.call("stat", path)?;
-        let path = state.resolved(path);
+        let path = key(path);
         if let Some(file) = state.files.get(&path) {
             return Ok(stat_of(EntryKind::File, Some(file)));
         }
@@ -195,15 +174,12 @@ impl Files for FakeDisk {
     }
 
     fn link_stat(&self, path: &str) -> io::Result<FileStat> {
-        if self.state.lock().unwrap().links.contains_key(&key(path)) {
-            return Ok(stat_of(EntryKind::Link, None));
-        }
         self.stat(path)
     }
 
     fn real_path(&self, path: &str) -> io::Result<String> {
         self.stat(path)?;
-        Ok(self.state.lock().unwrap().resolved(path))
+        Ok(key(path))
     }
 
     fn identity(&self, path: &str) -> io::Result<FileIdentity> {
@@ -223,7 +199,7 @@ impl Files for FakeDisk {
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let state = self.call("read", path)?;
-        let path = state.resolved(path);
+        let path = key(path);
         match state.files.get(&path) {
             Some(file) => Ok(file.bytes.clone()),
             None if state.has_folder(&path) => error(ErrorKind::IsADirectory),
@@ -244,7 +220,7 @@ impl Files for FakeDisk {
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
         let mut state = self.call("write", path)?;
-        let path = state.resolved(path);
+        let path = key(path);
         state.may_hold(&path)?;
         let file = FakeFile {
             bytes: contents.to_vec(),
@@ -262,7 +238,7 @@ impl Files for FakeDisk {
 
     fn rename(&self, from: &str, to: &str) -> io::Result<()> {
         let mut state = self.call("rename", from)?;
-        let (from, to) = (state.resolved(from), key(to));
+        let (from, to) = (key(from), key(to));
         state.may_hold(&to)?;
         if !state.has(&from) {
             return error(ErrorKind::NotFound);
@@ -286,7 +262,7 @@ impl Files for FakeDisk {
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
         let mut state = self.call("remove", path)?;
-        let path = state.resolved(path);
+        let path = key(path);
         let removed = state.files.remove(&path);
         state.folders.insert(State::parent_of(&path).to_owned());
         removed.map_or_else(|| error(ErrorKind::NotFound), |_| Ok(()))
@@ -314,7 +290,7 @@ impl Files for FakeDisk {
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
         let mut state = self.call("write", path)?;
-        let path = state.resolved(path);
+        let path = key(path);
         state.folders.insert(path);
         Ok(())
     }
@@ -345,7 +321,7 @@ impl Files for FakeDisk {
 impl Disk for FakeDisk {
     fn open(&self, path: &str) -> io::Result<Box<dyn OpenFile>> {
         let state = self.call("read", path)?;
-        match state.files.get(&state.resolved(path)) {
+        match state.files.get(&key(path)) {
             Some(file) => Ok(Box::new(file.clone())),
             None => error(ErrorKind::NotFound),
         }
@@ -353,7 +329,7 @@ impl Disk for FakeDisk {
 
     fn entries_in(&self, folder: &str) -> io::Result<Vec<(String, EntryKind)>> {
         let state = self.call("list", folder)?;
-        let folder = state.resolved(folder);
+        let folder = key(folder);
         if !state.has_folder(&folder) {
             return error(ErrorKind::NotFound);
         }
@@ -361,8 +337,7 @@ impl Disk for FakeDisk {
         let mut entries = BTreeMap::new();
         let files = state.files.keys().map(|path| (path, EntryKind::File));
         let folders = state.folders.iter().map(|path| (path, EntryKind::Directory));
-        let links = state.links.keys().map(|path| (path, EntryKind::Link));
-        for (path, kind) in files.chain(folders).chain(links) {
+        for (path, kind) in files.chain(folders) {
             let Some(rest) = path.strip_prefix(&start).filter(|rest| !rest.is_empty()) else {
                 continue;
             };

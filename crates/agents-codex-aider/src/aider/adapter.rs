@@ -7,9 +7,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions, DetectionServices,
 };
-use kangentic_agent_common::agent::cli_print::{
-    CliPrintError, CliRuns, CliStart, PromptVia, RunCliPrintOptions,
-};
+use kangentic_agent_common::agent::cli_print::{CliRuns, CliStart, PromptVia, RunCliPrintOptions};
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, cli_path_for_target};
 use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript};
 use kangentic_agent_common::agent::wsl_hook_transport::{prepare_wsl_hook_transport, wsl_hook_event_command};
@@ -39,7 +37,8 @@ use super::session_history_parser::{locate_aider_history, parse_aider_history};
 use super::transcript_parser::{aider_transcript_usage, parse_aider_transcript};
 use crate::Machine;
 use crate::launch::{
-    AnswerOptions, ConfiguredModel, HistoryParse, ParsedTranscript, SettingsChangeSpec, SpawnCommandOptions,
+    AnswerError, AnswerOptions, ConfiguredModel, HistoryParse, ParsedTranscript, SettingsChangeSpec,
+    SpawnCommandOptions,
 };
 use crate::shared::{filled, js_regex, lines_of};
 
@@ -412,22 +411,13 @@ impl AiderAdapter {
         cwd: &str,
         model: Option<&str>,
         options: AnswerOptions,
-    ) -> Result<String, AiderAnswerError> {
+    ) -> Result<String, AnswerError> {
         let targets = &self.services.detection.targets;
         let target = targets.resolve_cli_target(Some(cli_path), true).await?;
         let platform = self.services.machine.platform;
         let run = answer_run(prompt, cli_path, cwd, model, options, target, platform);
         Ok(run_cli_print_answer(&self.services.runs, run).await?)
     }
-}
-
-/// Why Aider gave no answer.
-#[derive(Debug, thiserror::Error)]
-pub enum AiderAnswerError {
-    #[error(transparent)]
-    Distro(#[from] kangentic_agent_common::agent::wsl_distro::WslFactsError),
-    #[error(transparent)]
-    Run(#[from] CliPrintError),
 }
 
 /// The run that answers one question, with no change to the project and no history kept there.

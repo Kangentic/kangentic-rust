@@ -23,7 +23,7 @@ const BOUND: Duration = Duration::from_secs(60);
 const FIVE_MINUTES: i64 = 5 * 60_000;
 
 /// What Codex lists for the hooks in its arguments.
-fn listing_for(args: &[String]) -> Value {
+pub fn listing_for(args: &[String]) -> Value {
     let hooks: Vec<Value> = args
         .iter()
         .filter(|arg| arg.starts_with("hooks."))
@@ -64,11 +64,6 @@ struct Checked {
     servers: AppServers,
 }
 
-fn reply_of(line: &str, id: u32) -> Option<serde_json::Map<String, Value>> {
-    let message: Value = serde_json::from_str(line).ok()?;
-    (message["id"] == id).then(|| message.as_object().unwrap().clone())
-}
-
 fn checked_on(platform: Platform, says: impl Fn(bool) -> Says + Send + Sync + 'static) -> Checked {
     let computer = Computer::with(FakeDisk::default(), platform);
     computer.disk.put(CODEX, "codex 1");
@@ -99,7 +94,7 @@ fn checked_on(platform: Platform, says: impl Fn(bool) -> Says + Send + Sync + 's
     *servers.lock().unwrap() = Some(played.clone());
     let targets = Arc::clone(&detection_of(&computer, Arc::clone(&off_main)).targets);
     let runs = CliRuns::new(off_main, targets, Arc::clone(&computer.disk) as _, platform);
-    let check = CodexHookTrustCheck::new(computer.machine.clone(), Arc::new(runs), Arc::new(reply_of));
+    let check = CodexHookTrustCheck::new(computer.machine.clone(), Arc::new(runs));
     Checked {
         computer,
         check,
@@ -130,7 +125,7 @@ impl Checked {
 }
 
 /// Lets work nobody waits for go on.
-async fn others_go_on() {
+pub async fn others_go_on() {
     tokio::time::sleep(Duration::from_millis(1)).await;
     for _ in 0..50 {
         tokio::task::yield_now().await;

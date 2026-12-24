@@ -19,8 +19,9 @@ use kangentic_agent_common::process::{ChildEvent, ExitStatus, NodeError};
 use kangentic_agent_common::utility_process::off_main_cli::OffMainChild;
 use kangentic_agent_launch::bounded::bounded_wait;
 use kangentic_agent_launch::launch::shim_family_key;
+use kangentic_remote_link::protocol::messages::host_command_reply_of;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::SpawnHookTrust;
+use kangentic_shared_types::{Number, SpawnHookTrust};
 use serde_json::{Value, json};
 
 use super::app_server_rpc::{
@@ -53,9 +54,6 @@ const MAKE_SCRATCH_SCRIPT: &str = r#"case "${TMPDIR:-/tmp}" in [!/]*|*[!A-Za-z0-
 scratch=$(mktemp -d "$base/kangentic-codex-hooks-XXXXXX") || exit 1
 mkdir "$scratch/home" "$scratch/folder" || { rm -rf "$scratch"; exit 1; }
 printf %s "$scratch""#;
-
-/// `hostCommandReplyOf(line, id)`: the answer to a request in what a host's program printed.
-pub type HostReplyOf = Arc<dyn Fn(&str, u32) -> Option<Record> + Send + Sync>;
 
 /// Why a read gave no answer.
 #[derive(Debug, thiserror::Error)]
@@ -147,9 +145,10 @@ pub fn trust_entries_of(
 ///
 /// # Errors
 /// When Codex answered with an error, or not at all.
-pub fn hooks_list_result_of(output: &str, reply_of: &HostReplyOf) -> Result<Value, HookTrustError> {
+pub fn hooks_list_result_of(output: &str) -> Result<Value, HookTrustError> {
     let mut lines = output.split('\n');
-    let answer = lines.find_map(|line| reply_of(line, HOOKS_LIST_REQUEST_ID));
+    let answer =
+        lines.find_map(|line| host_command_reply_of(line, Number::new(f64::from(HOOKS_LIST_REQUEST_ID))));
     Ok(result_of(answer.ok_or(HookTrustError::NoAnswer)?)?)
 }
 
@@ -188,7 +187,6 @@ type Entries = Option<Vec<CodexHookTrustEntry>>;
 struct TrustReader {
     machine: Machine,
     runs: Arc<CliRuns>,
-    reply_of: HostReplyOf,
 }
 
 /// The Codex a read asks.
@@ -337,7 +335,7 @@ impl TrustReader {
         if let Some(error) = filled(result.error.as_deref()) {
             return Err(HookTrustError::NotRun(error.to_owned()));
         }
-        let listed = hooks_list_result_of(&result.stdout, &self.reply_of)?;
+        let listed = hooks_list_result_of(&result.stdout)?;
         let entries = trust_entries_of(&listed, definitions);
         if entries.is_none() {
             if result.timed_out {
@@ -462,12 +460,8 @@ fn host_read_key(host_id: &str) -> String {
 
 impl CodexHookTrustCheck {
     #[must_use]
-    pub fn new(machine: Machine, runs: Arc<CliRuns>, reply_of: HostReplyOf) -> Self {
-        let reader = TrustReader {
-            machine,
-            runs,
-            reply_of,
-        };
+    pub fn new(machine: Machine, runs: Arc<CliRuns>) -> Self {
+        let reader = TrustReader { machine, runs };
         Self {
             reader,
             reads: Arc::default(),
