@@ -417,6 +417,10 @@ const starts: Story[] = [
     { agent: hooks, answers: { listProcesses: [SHELL_ONLY] }, steps: [spawn(ONE, kind), upAndRunning(ONE), wait(500), host(stream(ONE, [{ type: 'session_end' }])), call('retireAgentlessSession', ONE), wait(100), look(), wait(10_000), look()] },
     { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...kind }), upAndRunning(ONE), wait(500), host(stream(ONE, [{ type: 'session_end' }])), wait(10_000), look()] },
   ]),
+  // A Command Terminal on a host is closed by hand after that goodbye, and its exit is slow to come.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), upAndRunning(ONE), wait(500), host(stream(ONE, [{ type: 'session_end' }])), wait(1_000), call('kill', ONE), look(), wait(12_000), look(), exit(ONE, 1), wait(100), look()] },
+  // A hidden session of no task stays when another session of no task starts.
+  { agent: hooks, steps: [spawn(ONE, { taskId: '', hiddenUntilAdopted: true }), wait(100), spawn(TWO, { taskId: '' }), wait(3_000), look(ONE, TWO)] },
   // A silent agent on a host is told of once: later when its line ran late, never when it was stopped.
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(100_000), host(line(ONE)), wait(50_000), look(), wait(20_000), look()] },
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE)), wait(1_000), call('kill', ONE), wait(3_000), exit(ONE, 1), wait(200_000), look()] },
