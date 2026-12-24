@@ -32,6 +32,13 @@ open = [
     { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
     { name = "isBootSettled", from = "src/main/boot-settle.ts" },
     { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
+    { name = "applyTaskSettingsToLiveSession", from = "src/main/ipc/handlers/task-runtime-override.ts" },
+    { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
+    { name = "propagateBoardProfileChange", from = "src/main/ipc/handlers/strategy-propagation.ts" },
+    { name = "propagateStrategyToLiveSessions", from = "src/main/ipc/handlers/strategy-propagation.ts" },
+    { name = "buildColumnStrategyChanges", from = "src/main/ipc/handlers/strategy-propagation.ts" },
+    { name = "readTaskChanges", from = "src/main/ipc/handlers/git-diff.ts" },
+    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "ArchivedConversation", from = "src/main/retrieval/archive/transcript-archive.ts" },
     { name = "archiveRowLineStart", from = "src/main/retrieval/archive/transcript-archive.ts" },
@@ -54,16 +61,22 @@ kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" 
 kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-artifact-store = { path = "../artifact-store" }
+kangentic-automations = { path = "../automations" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-mcp-server = { path = "../mcp-server" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
@@ -94,8 +107,6 @@ url.workspace = true
 [dev-dependencies]
 # What the tools of the server's tests are given.
 kangentic-activity-tracking = { path = "../activity-tracking" }
-kangentic-app-config = { path = "../app-config" }
-kangentic-automations = { path = "../automations" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 # The adapters' own disks and network, for a computer in a test.
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
