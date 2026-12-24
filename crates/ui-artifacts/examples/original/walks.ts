@@ -1,8 +1,11 @@
 // What is played in both pages with `scripts/port-walk.ts`. `fixtures/record/markup.ts` records the first drawing of
-// each. Most cases are those of `tests/ui/task-artifacts.spec.ts` and `tests/ui/artifacts-view.spec.ts`.
+// each. Most cases are those of `tests/ui/task-artifacts.spec.ts`, `tests/ui/artifacts-view.spec.ts`,
+// `tests/ui/onboarding-walkthrough.spec.ts` and `tests/ui/display-language.spec.ts`.
 import type { Step, Walk } from '../../../../scripts/port-walk';
-import type { LocalArtifact, LocalArtifactSummary, TaskArtifact } from '../../../../src/shared/types';
-import { artifact, link, original } from '../../fixtures/record/samples';
+import type { LocalArtifact, LocalArtifactSummary, Swimlane, TaskArtifact } from '../../../../src/shared/types';
+import { artifact, executing, link, original, planning, project, toDo } from '../../fixtures/record/samples';
+import './guest';
+import { walksOfViews } from './walks-of-views';
 
 const day = (number: number) => `2026-12-0${number}T09:00:00.000Z`;
 const figma = 'https://www.figma.com/design/k1/Login-flow';
@@ -71,17 +74,17 @@ const card = (name: string, props: Record<string, unknown>, more: Partial<Walk> 
 const drawn = { state: { stills: { 'p1:t1:art-1': PICTURE } } };
 const file = (kind: string, name: string, more: Record<string, unknown> = {}) => page([], { original: original({ kind: kind as never, file: name, bytes: 2_345_678, ...more }) });
 const cards: Walk[] = [
-  card('version', { artifact: page([1, 2]) }, { steps: [{ click: 'card' }, { menu: 'card' }] }),
+  card('version', { artifact: page([1, 2]) }, { steps: [{ click: 'card' }, { rightClick: 'card' }] }),
   card('link', { url: figma, platformId: 'figma' }),
   card('unknown link', { url: other, age: null, name: long }),
   card('account', { url: claude, account: { name: 'Work', time: 'Dec 1, 10:00 AM' } }),
   card('busy', { artifact: page([1]), busy: true }),
   card('published', { artifact: page([1, 2], { published }) }, { steps: [{ hover: 'artifact-card-published' }, { wait: 700 }, { click: 'artifact-card-published' }] }),
   card('published from an account', { artifact: page([1, 2], { published: { ...published, accountId: 'a' } }), account: { name: 'Work', time: 'Dec 1' } }, { state: names, steps: [{ hover: 'artifact-card-published' }, { wait: 700 }] }),
-  card('picture', { artifact: page([1, 2]) }, { ...drawn, answers: { 'localArtifacts.copyPicture': { ok: true } }, steps: [{ menu: 'card' }, { click: 'artifact-picture-menu-copy' }] }),
-  card('picture not drawn', { artifact: page([1, 2]) }, { ...drawn, answers: { 'localArtifacts.copyPicture': { ok: false } }, steps: [{ menu: 'card' }, { click: 'artifact-picture-menu-copy' }] }),
-  card('picture failed', { artifact: page([]) }, { ...drawn, answers: { 'localArtifacts.copyPicture': { error: 'the disk is full' } }, steps: [{ menu: 'card' }, { click: 'artifact-picture-menu-copy' }] }),
-  card('picture menu closed', { artifact: page([1]) }, { ...drawn, steps: [{ menu: 'card' }, { key: 'Escape' }, { menu: 'card' }, { press: 'page' }] }),
+  card('picture', { artifact: page([1, 2]) }, { ...drawn, answers: { 'localArtifacts.copyPicture': { ok: true } }, steps: [{ rightClick: 'card' }, { click: 'artifact-picture-menu-copy' }] }),
+  card('picture not drawn', { artifact: page([1, 2]) }, { ...drawn, answers: { 'localArtifacts.copyPicture': { ok: false } }, steps: [{ rightClick: 'card' }, { click: 'artifact-picture-menu-copy' }] }),
+  card('picture failed', { artifact: page([]) }, { ...drawn, answers: { 'localArtifacts.copyPicture': { error: 'the disk is full' } }, steps: [{ rightClick: 'card' }, { click: 'artifact-picture-menu-copy' }] }),
+  card('picture menu closed', { artifact: page([1]) }, { ...drawn, steps: [{ rightClick: 'card' }, { key: 'Escape' }, { rightClick: 'card' }, { press: 'page' }] }),
   card('video', { artifact: file('video', 'clip.mp4') }, drawn),
   ...([
     ['image', 'a.png'], ['video', 'a.mp4'], ['audio', 'a.mp3'], ['text', 'a.txt'], ['pdf', 'a.pdf'], ['document', 'a.docx'], ['document', 'a.xlsx'], ['document', 'a.pptx'], ['file', 'a.zip'], ['web', undefined], ['figma', undefined],
@@ -129,8 +132,83 @@ const note = (name: string, marks: object[], steps: Step[] = [], more: Record<st
   props: { number: 1, places: { width: 1200, height: 800, marks }, clear: { top: 52, bottom: 60 }, focusKey: 1, ...more }, steps,
 });
 
+const mascots: Walk[] = [
+  { name: 'mascot at rest', draw: 'mascot', props: { scale: 2 } },
+  { name: 'mascot blinks', draw: 'mascot', props: { scale: 3, sequence: 'blink-loop', className: 'mx-auto' } },
+  { name: 'mascot waves first', draw: 'mascot', props: { scale: 8, sequence: 'blink-loop', intro: 'wave-once' }, steps: [{ wait: 100 }] },
+];
+
+const prompt = (name: string, locale: string, wordsIn: string, steps: Step[] = []): Walk => ({ name: `restart ${name}`, draw: 'language-restart', props: { locale, wordsIn }, steps });
+const offered = (locale: string | null) => ({ 'language.getInfo': { ok: { locale: 'en', shippedLocales: ['en', 'de', 'ja'], suggestion: locale } } });
+const suggestion = (name: string, locale: string | null, steps: Step[] = [], more: Partial<Walk> = {}): Walk => ({
+  name: `suggestion ${name}`, draw: 'language-suggestion', answers: offered(locale), steps: [{ wait: 400 }, ...steps], ...more,
+});
+const confirm = 'language-suggestion-confirm-confirm';
+const languages: Walk[] = [
+  prompt('to German', 'de', 'en', [{ click: 'language-restart-confirm-cancel' }]),
+  prompt('in German', 'de', 'de', [{ wait: 400 }, { click: 'language-restart-confirm-confirm' }]),
+  prompt('in Japanese', 'ja', 'ja', [{ wait: 400 }, { key: 'Escape' }, { wait: 300 }]),
+  prompt('confirmed by Enter', 'de', 'en', [{ key: 'Enter' }]),
+  suggestion('none', null),
+  suggestion('closed', 'ja', [{ click: 'toast-close' }]),
+  suggestion('asks and is canceled', 'de', [{ click: 'toast-action' }, { click: 'language-suggestion-confirm-cancel' }, { wait: 300 }]),
+  suggestion('restarts', 'de', [{ answers: { 'language.setLanguageAndRestart': { ok: null } } }, { click: 'toast-action' }, { click: confirm }, { wait: 300 }]),
+  suggestion('fails to restart', 'de', [{ answers: { 'language.setLanguageAndRestart': { error: 'the file is read only', after: 100 } } }, { click: 'toast-action' }, { click: confirm }, { wait: 300 }]),
+  suggestion('confirmed twice', 'de', [{ click: 'toast-action' }, { click: confirm }, { click: confirm }]),
+  suggestion('leaves with its screen', 'de', [{ click: 'leave' }, { click: 'leave' }, { wait: 400 }]),
+  suggestion('leaves before it is there', 'de', [], { answers: { 'language.getInfo': { ...offered('de')['language.getInfo'], after: 200 } }, steps: [{ click: 'leave' }, { wait: 500 }] }),
+];
+
+const lanes = [toDo, planning, executing];
+/** What `buildSwimlaneSignature` makes of columns with nothing but a name, a color and a start in them. */
+const signature = (columns: Swimlane[]) => columns.map((column) => [column.id, column.name, column.color, '', '', column.auto_spawn ? '1' : '0', '', column.permission_mode ?? '', '', '', ''].join('\u001f')).join('\u001e');
+const untouched = { p1: { defaultAgent: 'claude', defaultModel: null, defaultEffort: null, permissionMode: 'acceptEdits', swimlaneSignature: signature(lanes) } };
+const steps = ['defaultsChosen', 'boardShaped', 'taskCreated', 'draggedToAutoSpawnLane', 'taskDetailOpened'];
+const fresh = { project: project('p1'), swimlanes: lanes, tasks: [], permissionMode: 'acceptEdits' };
+const card1 = { id: 'one', title: 'First task', swimlane_id: toDo.id };
+const card2 = { id: 'two', title: 'Second task', swimlane_id: planning.id };
+
+const welcome = (name: string, state: Record<string, unknown>, played: Step[] = []): Walk => ({
+  name: `welcome ${name}`, draw: 'welcome', state: { ...fresh, onboardingBaseline: untouched, onboardingChecklistOpen: true, ...state }, steps: played,
+});
+const welcomes: Walk[] = [
+  welcome('of a new project', { onboardingBaseline: undefined }, [{ wait: 300 }, { click: 'onboarding-primary' }, { wait: 400 }]),
+  welcome('with no columns yet', { swimlanes: [], onboardingBaseline: undefined }, [{ set: { swimlanes: lanes } }]),
+  welcome('without a project', { project: null }),
+  ...steps.map((key) => welcome(`to ${key}`, {}, [{ click: `onboarding-step-${key}` }, { wait: 400 }, { set: { onboardingChecklistOpen: true } }])),
+  welcome('skipped', { walkthroughStep: 'boardShaped' }, [{ click: 'onboarding-skip' }, { wait: 400 }]),
+  welcome('left by Escape', {}, [{ key: 'Escape' }, { wait: 400 }]),
+  welcome('goes on', { tasks: [card1], permissionMode: 'plan' }, [{ click: 'onboarding-primary' }, { wait: 400 }]),
+  welcome('with another column name', { swimlanes: [toDo, { ...planning, name: 'Design first' }, executing], tasks: [card2] }),
+  welcome('with no column that starts an agent', { swimlanes: [toDo] }, [{ click: 'onboarding-step-boardShaped' }, { wait: 400 }]),
+  welcome('all done', { onboardingStepsCompleted: { p1: steps } }, [{ click: 'onboarding-primary' }, { wait: 400 }]),
+];
+
+const guide = (name: string, step: string | null, played: Step[] = [], state: Record<string, unknown> = {}): Walk => ({
+  name: `guide ${name}`, draw: 'walkthrough', width: 700, state: { ...fresh, onboardingBaseline: untouched, walkthroughStep: step, ...state }, steps: [{ wait: 200 }, ...played],
+});
+const nextStep: Step[] = [{ click: 'walkthrough-next-step' }, { wait: 300 }];
+const guides: Walk[] = [
+  guide('settings', 'defaultsChosen', [{ set: { permissionMode: 'plan' } }, { wait: 200 }, { set: { settingsOpen: false } }, { wait: 200 }], { settingsOpen: true }),
+  guide('settings that are not open yet', 'defaultsChosen', [{ set: { settingsOpen: true } }, { wait: 200 }]),
+  guide('board manager', 'boardShaped', [{ key: 'Escape' }, { wait: 200 }, { set: { swimlanes: [toDo, { ...planning, name: 'Design' }, executing] } }, { wait: 200 }], { boardManagerOpen: true }),
+  guide('new task', 'taskCreated', [], { boardManagerOpen: true }),
+  guide('drag', 'draggedToAutoSpawnLane', [{ click: 'drag' }, { wait: 200 }, { click: 'drag' }, { wait: 200 }, { set: { tasks: [card2] } }, { wait: 200 }], { tasks: [card1] }),
+  guide('drag to another column name', 'draggedToAutoSpawnLane', [], { swimlanes: [toDo, { ...planning, name: 'Design first' }] }),
+  guide('drag with no column that starts an agent', 'draggedToAutoSpawnLane', [], { swimlanes: [toDo] }),
+  guide('task', 'taskDetailOpened', [{ set: { tasks: [] } }, { wait: 200 }], { tasks: [card1, card2] }),
+  guide('task that is nowhere', 'taskDetailOpened', [{ set: { tasks: [card2] } }, { wait: 200 }]),
+  guide('all the way', 'defaultsChosen', Array.from({ length: 4 }, () => nextStep).flat(), { settingsOpen: true, tasks: [card1] }),
+  guide('back to one that was left out', 'taskDetailOpened', nextStep, { tasks: [card2] }),
+  guide('stopped', 'draggedToAutoSpawnLane', [{ click: 'walkthrough-skip' }, { wait: 200 }]),
+  guide('stopped by Escape', 'draggedToAutoSpawnLane', [{ key: 'Escape' }, { wait: 200 }]),
+  guide('under the checklist', 'draggedToAutoSpawnLane', [{ set: { onboardingChecklistOpen: false } }, { wait: 200 }], { onboardingChecklistOpen: true }),
+  guide('of another project', 'draggedToAutoSpawnLane', [{ set: { project: project('p2') } }, { wait: 200 }]),
+  guide('none', null),
+];
+
 export const walks: Walk[] = [
-  ...chips, ...menus, ...fields, ...cards, ...agents, ...buttons,
+  ...chips, ...menus, ...fields, ...cards, ...agents, ...buttons, ...mascots, ...languages, ...welcomes, ...guides, ...walksOfViews,
   { name: 'floating', draw: 'floating', props: { hasRight: true }, steps: [{ hover: 'artifacts-view-back' }, { wait: 700 }, { click: 'artifacts-view-back' }] },
   { name: 'floating alone', draw: 'floating' },
   zoom('unknown', { zoom: null, fit: null }),

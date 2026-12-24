@@ -13,7 +13,7 @@ use crate::app::ArtifactsApp;
 use crate::messages::ArtifactUrls;
 
 /// `url.searchParams.set(name, value)`
-fn set_parameter(url: &mut Url, name: &str, value: &str) {
+pub(super) fn set_parameter(url: &mut Url, name: &str, value: &str) {
     let mut is_set = false;
     let mut parameters: Vec<(String, String)> = Vec::new();
     for (key, before) in url.query_pairs() {

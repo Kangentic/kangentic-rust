@@ -43,7 +43,7 @@ pub fn drag_holds_image(transfer: Option<&DataTransfer>) -> bool {
 }
 
 /// What a browser call threw, for error reporting.
-fn thrown(error: &JsValue) -> CaughtError {
+pub(super) fn thrown(error: &JsValue) -> CaughtError {
     let error = error.dyn_ref::<js_sys::Error>();
     CaughtError {
         name: error.map(|error| String::from(error.name())),

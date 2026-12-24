@@ -6,8 +6,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ActivityReason, ActivityState};
-use kangentic_ui_common::marks::ActivityMarkName;
+use kangentic_shared_types::Swimlane;
+use kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets;
 use kangentic_ui_helpers_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -21,14 +21,16 @@ use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::SessionReplica;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores::{Running, Store, start};
-use kangentic_ui_stores_board::Sessions;
+use kangentic_ui_stores::{Running, Shared, Store, start};
 use kangentic_ui_stores_board::pop_out::page::PopOutPage;
-use kangentic_ui_stores_board::screen::ask;
+use kangentic_ui_stores_board::screen::{Life, ask};
 use kangentic_ui_stores_board::sessions::SessionWindow;
+use kangentic_ui_stores_board::{BoardState, Sessions};
 
 use crate::artifacts::artifacts_first_save::{PendingOpens, TypingPage};
 use crate::artifacts::publish_toasts::ShownPublishButtons;
+use crate::guest::GuestPage;
+use crate::onboarding::walkthrough_steps::OnboardingProgress;
 
 /// The page's `localStorage`. One that cannot be read or written answers nothing.
 pub trait Storage {
@@ -43,31 +45,59 @@ pub trait Elsewhere {
         LocalTime::now()
     }
 
-    /// Whether the agent waits for a person: `agentWaitKind(activity, reason) !== null`.
-    fn agent_waits(&self, activity: Option<ActivityState>, reason: Option<&ActivityReason>) -> bool;
-
     /// `focus_is_in_typing_surface` of `ui-helpers-board`, on the window's one page.
     fn focus_is_in_typing_surface(&self) -> bool;
 
-    /// The mark of what an agent does: `agentActivityMark`.
-    fn agent_mark(
-        &self,
-        activity: Option<ActivityState>,
-        reason: Option<&ActivityReason>,
-    ) -> ActivityMarkName;
+    /// Whether an Escape is for something else that is open: `escapeOwnedElsewhere`.
+    fn escape_owned_elsewhere(&self, event: &web_sys::Event) -> bool;
 
-    /// Where a menu of this size goes for a press at `pointer`: `placeContextMenu`.
-    fn place_context_menu(&self, pointer: (f64, f64), menu: (f64, f64), window: (f64, f64)) -> MenuPlacement;
+    /// Whether a key is for something else that is open: `escapeOwnedElsewhere(event) || isAnyOverlayOpen()`.
+    fn is_key_taken(&self, event: &web_sys::Event) -> bool;
+
+    /// Where a dropped or pasted file is on this computer, or `None` for one that is on no disk: `getPathForFile`.
+    fn path_for_file(&self, file: &web_sys::File) -> Option<String>;
+
+    /// `motionReduced`
+    fn motion_reduced(&self) -> bool;
+
+    /// Draws a page of another site.
+    fn guest_page(&self, page: GuestPage) -> Element;
+
+    /// The terminal of the agent in the drawer. It fills the element it stands in, with `FileDropOverlay` before it and
+    /// `TerminalFindBar` after it.
+    fn agent_terminal(&self, terminal: AgentTerminal) -> Element;
+
+    /// How long ago this was, counting up by itself: `ElapsedTime`.
+    fn elapsed_time(&self, started_at: String) -> Element;
+
+    /// `pill` of the context bar.
+    fn pill_class(&self) -> &'static str;
+
+    /// `resolveTerminalBackground` with the colors in the settings.
+    fn terminal_background(&self) -> String;
+
+    /// Whether the terminal of this session was asked to take the keyboard: `isArrivalClaimed`.
+    fn is_arrival_claimed(&self, session_id: &str) -> bool;
 
     /// Makes a text area as high as its text: `fitTextarea`.
     fn fit_textarea(&self, area: &web_sys::HtmlTextAreaElement);
+
+    /// Which first steps are done, kept up to date: `useOnboardingProgress`. It is a hook.
+    fn use_onboarding_progress(&self) -> OnboardingProgress;
+
+    /// The column a first task is dragged to: `resolveAutoSpawnLane`.
+    fn auto_spawn_lane(&self, swimlanes: &[Shared<Swimlane>]) -> Option<Shared<Swimlane>>;
+
+    /// How the board is set up, in one text: `buildSwimlaneSignature`.
+    fn swimlane_signature(&self, swimlanes: &[Shared<Swimlane>]) -> String;
 }
 
-/// The top left corner of a menu, in pixels of the window.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct MenuPlacement {
-    pub left: f64,
-    pub top: f64,
+/// The terminal in the agent drawer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentTerminal {
+    pub session_id: String,
+    pub shell: String,
+    pub agent_name: Option<String>,
 }
 
 /// The parts of an [`ArtifactsApp`].
@@ -76,6 +106,7 @@ pub struct ArtifactsParts {
     pub configs: Configs,
     pub projects: Projects,
     pub sessions: Sessions,
+    pub board: Store<BoardState>,
     /// The same sessions, for what opens a task's window.
     pub replica: SessionReplica,
     pub session_window: Rc<dyn SessionWindow>,
@@ -90,6 +121,8 @@ pub struct ArtifactsParts {
     pub typing_page: Rc<dyn TypingPage>,
     pub terminal_typing: Rc<TerminalTyping>,
     pub last_terminal: Rc<LastFocusedTerminal>,
+    /// Whose Back and Forward the mouse and the keys press.
+    pub navigation_targets: Rc<BrowserNavigationTargets>,
     pub elsewhere: Rc<dyn Elsewhere>,
 }
 
@@ -154,6 +187,16 @@ impl ArtifactsApp {
             ..NewToast::timed(variant, title, fields.message)
         });
     }
+}
+
+/// How long this component is there. Work that it started asks before it shows anything.
+pub(crate) fn use_life() -> Life {
+    let life = use_hook(Life::default);
+    use_drop({
+        let life = life.clone();
+        move || drop(life.end_on_drop())
+    });
+    life
 }
 
 /// Hands the app over to every component below.

@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
-use draws::{Drawing, Drawn, Told, fill};
+use draws::{Drawing, Drawn, Told, WithSetKeys, fill};
 use kangentic_port_fixtures::load;
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_kit::link::use_core_provider;
@@ -30,11 +30,16 @@ mod shared;
 
 #[component]
 fn Shows(drawing: Drawing) -> Element {
-    use_outside_provider(|| Rc::new(Example::default()));
     let app = use_hook(|| {
         let app = Queue::default().app();
         fill(&app, &drawing.state);
         app
+    });
+    use_outside_provider(|| {
+        Rc::new(WithSetKeys {
+            example: Example::default(),
+            config: app.app.configs.store().clone(),
+        })
     });
     use_core_provider(|| app.app.core.clone());
     app.provide();
@@ -43,6 +48,15 @@ fn Shows(drawing: Drawing) -> Element {
     rsx! {
         Drawn { draw: drawing.draw, props: drawing.props }
     }
+}
+
+/// A recording has no address for a picture of the mascot, and here it is a path of this computer.
+fn without_mascot_address(piece: String) -> String {
+    if !piece.contains("overseer-frame") {
+        return piece;
+    }
+    let parts = piece.split(" | ").filter(|part| !part.starts_with("src="));
+    parts.collect::<Vec<_>>().join(" | ")
 }
 
 #[test]
@@ -55,7 +69,10 @@ fn a_component_draws_what_the_original_draws() {
         // A panic of a component is caught and drawn as nothing, and some come only with a second drawing.
         page.mark_all_dirty();
         page.render_immediate(&mut NoOpMutations);
-        let drawn = drawn::drawn(&dioxus_ssr::render(&page));
+        let drawn: Vec<String> = drawn::drawn(&dioxus_ssr::render(&page))
+            .into_iter()
+            .map(without_mascot_address)
+            .collect();
         // Every case that differs is printed, not just the first.
         let is_same = std::panic::catch_unwind(AssertUnwindSafe(|| case.assert_returns(&drawn)));
         different += usize::from(is_same.is_err());

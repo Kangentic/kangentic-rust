@@ -12,7 +12,7 @@ use kangentic_ui_kit::icon::{LOADER_CIRCLE, SHARE_2};
 use kangentic_ui_stores::accounts::artifact_account_name_for;
 use kangentic_ui_stores::local_artifacts::artifact_send_key;
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::screen::use_effect_after_children;
 
 use super::publish_button_state::{PublishButtonState, publish_button_state};
 use crate::app::{ArtifactsApp, use_artifacts_app};
@@ -130,7 +130,8 @@ pub fn ArtifactPublishButton(
         artifact.id.clone(),
         shown_version,
     );
-    use_effect_on(button, {
+    // The original gathers the buttons of the moment and reports them after the effects of the whole view.
+    use_effect_after_children(button, {
         let app = app.clone();
         move |(project_id, task_id, artifact_id, version)| {
             version.map(|version| show_publish_button(&app, project_id, task_id, artifact_id, version))

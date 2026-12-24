@@ -6,6 +6,9 @@ import { DRAWS, NOW, fill, startOver } from '../../examples/original/draws';
 import { walks } from '../../examples/original/walks';
 import { pieces } from './pieces';
 
+/** A prompt in another language draws nothing before that language has loaded. The port has it at once. */
+const hasWords = ({ draw, props }: Walk) => draw !== 'language-restart' || props?.wordsIn === 'en';
+
 type Drawing = Pick<Walk, 'draw' | 'props' | 'state'>;
 
 export const markup = {
@@ -15,7 +18,7 @@ export const markup = {
       fill(state);
       return pieces(drawn(createElement(DRAWS[draw], { props })));
     },
-    inputs: walks.map(({ draw, props, state }): [Drawing] => [{ draw, ...(props ? { props } : {}), ...(state ? { state } : {}) }]),
+    inputs: walks.filter(hasWords).map(({ draw, props, state }): [Drawing] => [{ draw, ...(props ? { props } : {}), ...(state ? { state } : {}) }]),
     now: NOW,
   },
 };

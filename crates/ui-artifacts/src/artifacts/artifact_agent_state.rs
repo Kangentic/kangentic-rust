@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::{ActivityState, Session, SessionStatus};
+use kangentic_ui_board::agent_wait::agent_wait_kind;
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_stores::local_artifacts::{ArtifactBuilding, local_artifacts_key};
@@ -134,7 +135,7 @@ pub fn use_artifact_agent_session(
         takes_messages.map(|session| session.id.as_str()),
     );
     let waits_on_person = session.as_ref().is_some_and(|session| {
-        app.elsewhere.agent_waits(activity, None) || session.start_stalled == Some(true)
+        agent_wait_kind(activity, None).is_some() || session.start_stalled == Some(true)
     });
     ArtifactAgentSession {
         session,

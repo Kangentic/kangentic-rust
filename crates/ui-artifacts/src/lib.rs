@@ -5,4 +5,7 @@
 
 pub mod app;
 pub mod artifacts;
+pub mod guest;
+pub mod language;
 pub mod messages;
+pub mod onboarding;

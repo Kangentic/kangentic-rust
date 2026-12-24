@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
 use kangentic_shared_types::SessionStatus;
+use kangentic_ui_board::agent_wait::agent_activity_mark;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_hooks::reactive::use_store;
@@ -33,7 +34,7 @@ pub fn AgentBackButton(task_id: String, onshowagent: EventHandler<()>) -> Elemen
     } else {
         ("idle", t!("Idle"))
     };
-    let mark = app.elsewhere.agent_mark(activity, reason.as_deref());
+    let mark = agent_activity_mark(activity, reason.as_deref());
     rsx! {
         Tooltip {
             label,

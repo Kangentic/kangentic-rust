@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_ui_board::context_menu_placement::{MenuSize, Pointer, place_context_menu};
 use kangentic_ui_common::page::{self, Listener, use_element_ref};
 use kangentic_ui_common::portal::Portal;
 use kangentic_ui_kit::Icon;
@@ -11,7 +12,6 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use wasm_bindgen::JsCast;
 
 use super::use_artifact_picture_menu::ArtifactPictureMenuState;
-use crate::app::{MenuPlacement, use_artifacts_app};
 
 /// The menu of a right click on a picture: Copy image.
 #[component]
@@ -20,25 +20,24 @@ pub fn ArtifactPictureMenu(
     oncopy: EventHandler<()>,
     onclose: EventHandler<()>,
 ) -> Element {
-    let app = use_artifacts_app();
     let element = use_element_ref();
-    let pointer = (menu.x, menu.y);
-    let mut placement = use_signal(|| MenuPlacement {
-        left: pointer.0,
-        top: pointer.1,
-    });
+    let pointer = Pointer { x: menu.x, y: menu.y };
+    let mut corner = use_signal(|| (pointer.x, pointer.y));
     let place = use_callback({
         let element = element.clone();
-        move |pointer: (f64, f64)| {
+        move |pointer: Pointer| {
             let menu = element
                 .get()
                 .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok());
             if let Some(menu) = menu {
-                let size = (f64::from(menu.offset_width()), f64::from(menu.offset_height()));
-                placement.set(
-                    app.elsewhere
-                        .place_context_menu(pointer, size, page::window_size()),
-                );
+                let size = MenuSize {
+                    width: menu.offset_width().into(),
+                    height: menu.offset_height().into(),
+                };
+                let (width, height) = page::window_size();
+                // The original leaves out the height a menu taller than the window would get.
+                let placement = place_context_menu(pointer, size, MenuSize { width, height });
+                corner.set((placement.left, placement.top));
             }
         }
     });
@@ -58,7 +57,7 @@ pub fn ArtifactPictureMenu(
         *blurred.borrow_mut() =
             window.map(|window| Listener::bubble(&window, "blur", move |_| onclose.call(())));
     });
-    let MenuPlacement { left, top } = placement();
+    let (left, top) = corner();
     rsx! {
         Portal {
             onplaced: move |placed| {

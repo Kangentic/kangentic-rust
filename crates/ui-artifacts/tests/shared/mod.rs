@@ -7,22 +7,29 @@ use std::future::{pending, poll_fn};
 use std::rc::Rc;
 use std::task::Poll;
 
+use dioxus::prelude::Element;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::app::{
-    ArtifactsApp, ArtifactsParts, Elsewhere, MenuPlacement, Storage, use_artifacts_app_provider,
+    AgentTerminal, ArtifactsApp, ArtifactsParts, Elsewhere, Storage, use_artifacts_app_provider,
 };
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::{TypingField, TypingPage};
 use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::read_notes_draft;
-use kangentic_ui_common::marks::ActivityMarkName;
+use kangentic_ui_artifacts::guest::GuestPage;
+use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
+use kangentic_ui_common::page;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
+use kangentic_ui_helpers_board::format_session::format_duration;
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::Core;
 use kangentic_ui_kit::link::{Answer as CoreAnswer, CoreLink, Following, RawUpdate};
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, Configs};
@@ -37,9 +44,12 @@ use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::pop_out::page::{HearKey, PopOutPage};
 use kangentic_ui_stores_board::sessions::SessionWindow;
-use kangentic_ui_stores_board::{SessionState, Sessions};
+use kangentic_ui_stores_board::{BoardState, SessionState, Sessions};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use wasm_bindgen::JsCast;
+
+pub mod drawn;
 
 /// Runs work that nobody waits for.
 pub type SpawnWork = Box<dyn Fn(LocalBoxFuture<'static, ()>)>;
@@ -53,7 +63,7 @@ type Hears = Rc<RefCell<Box<dyn FnMut(RawUpdate)>>>;
 /// `answers` never gets one.
 pub struct FakeWindow {
     spawn_work: SpawnWork,
-    projects: Store<ProjectsState>,
+    pub projects: Store<ProjectsState>,
     sessions: Store<SessionState>,
     toasts: RefCell<Option<Toasts>>,
     next_id: Cell<u32>,
@@ -67,6 +77,11 @@ pub struct FakeWindow {
     pub asked: RefCell<Vec<(&'static str, Value)>>,
     /// The tasks with a window of their own.
     pub popped_out: RefCell<Vec<String>>,
+    /// The sessions whose terminal was asked to take the keyboard.
+    pub claimed: RefCell<Vec<String>>,
+    /// Where each file is on the disk, by its name.
+    pub paths: RefCell<HashMap<String, String>>,
+    pub overlays: RefCell<OverlayGate>,
     followers: RefCell<Vec<(&'static str, Hears)>>,
 }
 
@@ -124,6 +139,7 @@ impl FakeWindow {
 /// The method in `window.electronAPI` that sends a message.
 fn method_of(channel: &str) -> &'static str {
     match channel {
+        ipc::BROWSER_JAR_ENSURE => "browser.ensureJar",
         ipc::ARTIFACTS_URLS => "localArtifacts.urls",
         ipc::ARTIFACTS_COPY_PICTURE => "localArtifacts.copyPicture",
         ipc::ARTIFACTS_WARM_AGENT => "localArtifacts.warmAgent",
@@ -533,6 +549,41 @@ const MOST_TEXT_HEIGHT: i32 = 110;
 pub struct FakeElsewhere {
     typing: Rc<FakeTyping>,
     window: Rc<FakeWindow>,
+    configs: Configs,
+    board: Store<BoardState>,
+}
+
+/// The columns the first steps speak of, from the left: neither the ghost of one nor an archived one.
+fn shown_lanes(swimlanes: &[Shared<Swimlane>]) -> Vec<&Shared<Swimlane>> {
+    let mut lanes: Vec<_> = swimlanes
+        .iter()
+        .filter(|lane| !lane.is_ghost && !lane.is_archived)
+        .collect();
+    lanes.sort_by(|one, other| one.position.get().total_cmp(&other.position.get()));
+    lanes
+}
+
+/// `buildSwimlaneSignature`.
+fn signature(swimlanes: &[Shared<Swimlane>]) -> String {
+    let or_empty = |value: &Option<String>| value.clone().unwrap_or_default();
+    let lanes = shown_lanes(swimlanes).into_iter().map(|lane| {
+        let permission_mode = lane.permission_mode.as_ref().map(|mode| mode.as_str().to_owned());
+        [
+            lane.id.clone(),
+            lane.name.clone(),
+            lane.color.clone(),
+            or_empty(&lane.icon),
+            or_empty(&lane.description),
+            u8::from(lane.auto_spawn).to_string(),
+            or_empty(&lane.auto_command),
+            permission_mode.unwrap_or_default(),
+            or_empty(&lane.agent_override),
+            or_empty(&lane.model_override),
+            or_empty(&lane.effort_override),
+        ]
+        .join("\u{1f}")
+    });
+    lanes.collect::<Vec<_>>().join("\u{1e}")
 }
 
 impl Elsewhere for FakeElsewhere {
@@ -543,46 +594,82 @@ impl Elsewhere for FakeElsewhere {
         }
     }
 
-    /// As `agentWaitKind`: only a permission wait is one. An agent that is idle has finished its turn.
-    fn agent_waits(&self, activity: Option<ActivityState>, _: Option<&ActivityReason>) -> bool {
-        activity == Some(ActivityState::Permission)
-    }
-
     fn focus_is_in_typing_surface(&self) -> bool {
         self.typing.typing_in.borrow().is_some()
     }
 
-    fn agent_mark(
-        &self,
-        activity: Option<ActivityState>,
-        reason: Option<&ActivityReason>,
-    ) -> ActivityMarkName {
-        if is_active(activity) {
-            return ActivityMarkName::AgentWorking;
-        }
-        if self.agent_waits(activity, reason) {
-            return match reason {
-                Some(ActivityReason::Permission {
-                    wait_kind: Some(kind),
-                    ..
-                }) if kind.known() == Some(PermissionWaitKind::Approval) => ActivityMarkName::AgentApproval,
-                _ => ActivityMarkName::AgentQuestion,
-            };
-        }
-        match reason {
-            Some(ActivityReason::Idle {
-                stopped: Some(true), ..
-            }) => ActivityMarkName::AgentStopped,
-            _ => ActivityMarkName::AgentIdle,
-        }
+    /// `escapeOwnedElsewhere`
+    fn escape_owned_elsewhere(&self, event: &web_sys::Event) -> bool {
+        let is_typing = page::focused().is_some_and(|focused| {
+            let is_editable = focused
+                .dyn_ref::<web_sys::HtmlElement>()
+                .is_some_and(web_sys::HtmlElement::is_content_editable);
+            is_editable || matches!(focused.tag_name().as_str(), "INPUT" | "TEXTAREA")
+        });
+        let is_layer_open = page::document().is_some_and(|document| {
+            let layer = document.query_selector("[data-dismissable-layer]");
+            layer.is_ok_and(|layer| layer.is_some())
+        });
+        let target = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+        let is_in_own_view = target.is_some_and(|target| {
+            let view = target.closest(".xterm, .find-widget");
+            view.is_ok_and(|view| view.is_some())
+        });
+        event.default_prevented() || is_typing || is_layer_open || is_in_own_view
     }
 
-    fn place_context_menu(&self, pointer: (f64, f64), menu: (f64, f64), window: (f64, f64)) -> MenuPlacement {
-        let height = menu.1.min(window.1 - 16.0);
-        MenuPlacement {
-            left: pointer.0.min(window.0 - menu.0 - 8.0).max(8.0),
-            top: pointer.1.min(window.1 - height - 8.0).max(8.0),
-        }
+    fn is_key_taken(&self, event: &web_sys::Event) -> bool {
+        self.escape_owned_elsewhere(event) || self.window.overlays.borrow().is_any_overlay_open()
+    }
+
+    fn path_for_file(&self, file: &web_sys::File) -> Option<String> {
+        self.window.paths.borrow().get(&file.name()).cloned()
+    }
+
+    fn motion_reduced(&self) -> bool {
+        let root = page::document().and_then(|document| document.document_element());
+        let asks = || {
+            let query = page::window()?.match_media("(prefers-reduced-motion: reduce)");
+            Some(query.ok()??.matches())
+        };
+        root.is_none_or(|root| root.class_list().contains("no-motion")) || asks().unwrap_or_default()
+    }
+
+    fn guest_page(&self, page: GuestPage) -> Element {
+        drawn::guest_page(page)
+    }
+
+    /// Without what the terminal's own crate puts in it.
+    fn agent_terminal(&self, _: AgentTerminal) -> Element {
+        drawn::agent_terminal()
+    }
+
+    /// `ElapsedTime`, by a clock that stands still.
+    fn elapsed_time(&self, started_at: String) -> Element {
+        let started_at = started_at.parse::<jiff::Timestamp>().ok();
+        let elapsed = started_at.map_or(0, |started_at| {
+            self.window.now.get() - started_at.as_millisecond()
+        });
+        drawn::elapsed_time(format_duration(elapsed.max(0) as f64))
+    }
+
+    fn pill_class(&self) -> &'static str {
+        "px-2 py-0.5 rounded border border-transparent bg-surface-raised whitespace-nowrap select-none"
+    }
+
+    fn terminal_background(&self) -> String {
+        let configs = self.configs.get();
+        let colors = &configs.config.terminal.colors;
+        let background = colors.background.clone();
+        background
+            .filter(|background| !background.is_empty())
+            .unwrap_or_else(|| "#0c0c0c".to_owned())
+    }
+
+    fn is_arrival_claimed(&self, session_id: &str) -> bool {
+        self.window.claimed.borrow().iter().any(|id| id == session_id)
     }
 
     fn fit_textarea(&self, area: &web_sys::HtmlTextAreaElement) {
@@ -600,6 +687,56 @@ impl Elsewhere for FakeElsewhere {
                 "hidden"
             },
         );
+    }
+
+    fn use_onboarding_progress(&self) -> OnboardingProgress {
+        let (swimlanes, tasks) = use_store(&self.board, |board| {
+            (board.swimlanes.clone(), board.tasks.clone())
+        });
+        let project = use_store(&self.window.projects, |projects| projects.current_project.clone());
+        let (config, completed) = use_store(self.configs.store(), |configs| {
+            (configs.config.clone(), configs.onboarding_steps_completed.clone())
+        });
+        let recorded = project.as_ref().and_then(|project| completed.get(&project.id));
+        let baseline = project.as_ref().and_then(|project| {
+            let baseline = config.onboarding_baseline.as_ref()?.get(&project.id)?;
+            Some((project, baseline))
+        });
+        OnboardingProgress::of(|key| {
+            let is_seen = match key {
+                OnboardingStepKey::DefaultsChosen => baseline.is_some_and(|(project, baseline)| {
+                    project.default_agent != baseline.default_agent
+                        || project.default_model != baseline.default_model
+                        || project.default_effort != baseline.default_effort
+                        || config.agent.permission_mode != baseline.permission_mode
+                }),
+                OnboardingStepKey::BoardShaped => baseline.is_some_and(|(_, baseline)| {
+                    !swimlanes.is_empty() && signature(&swimlanes) != baseline.swimlane_signature
+                }),
+                OnboardingStepKey::TaskCreated => !tasks.is_empty(),
+                OnboardingStepKey::DraggedToAutoSpawnLane => tasks.iter().any(|task| {
+                    let mut lanes = swimlanes.iter();
+                    lanes.any(|lane| lane.auto_spawn && lane.id == task.swimlane_id)
+                }),
+                OnboardingStepKey::TaskDetailOpened => false,
+            };
+            is_seen || recorded.is_some_and(|recorded| recorded.contains(&key))
+        })
+    }
+
+    fn auto_spawn_lane(&self, swimlanes: &[Shared<Swimlane>]) -> Option<Shared<Swimlane>> {
+        let lanes = shown_lanes(swimlanes);
+        let starts: Vec<_> = lanes.into_iter().filter(|lane| lane.auto_spawn).collect();
+        let plans = |lane: &&&Shared<Swimlane>| {
+            let mode = lane.permission_mode.as_ref().and_then(|mode| mode.known());
+            mode == Some(PermissionMode::Plan)
+        };
+        let lane = starts.iter().find(plans).or(starts.first());
+        lane.map(|lane| (*lane).clone())
+    }
+
+    fn swimlane_signature(&self, swimlanes: &[Shared<Swimlane>]) -> String {
+        signature(swimlanes)
     }
 }
 
@@ -628,6 +765,9 @@ impl FakeApp {
             waits: RefCell::default(),
             asked: RefCell::default(),
             popped_out: RefCell::default(),
+            claimed: RefCell::default(),
+            paths: RefCell::default(),
+            overlays: RefCell::default(),
             followers: RefCell::default(),
         });
         let configs = Configs::new(Store::new(ConfigState::default()), window.clone());
@@ -640,11 +780,19 @@ impl FakeApp {
         };
         let typing = Rc::new(FakeTyping::default());
         let (storage, pop_out) = (Rc::new(FakeStorage::default()), Rc::new(FakePopOut::default()));
+        let board: Store<BoardState> = Store::default();
+        let elsewhere = Rc::new(FakeElsewhere {
+            typing: typing.clone(),
+            window: window.clone(),
+            configs: configs.clone(),
+            board: board.clone(),
+        });
         let app = ArtifactsApp::new(ArtifactsParts {
             core: Core::new(LinkTo(window.clone())),
             projects: Projects::new(projects, window.clone(), configs.clone()),
             configs,
             sessions: Sessions::new(sessions.clone(), window.clone()),
+            board,
             replica: SessionReplica::new(sessions, window.clone(), neighbors),
             session_window: window.clone(),
             local_artifacts: LocalArtifacts::new(Store::default(), window.clone()),
@@ -656,10 +804,8 @@ impl FakeApp {
             typing_page: typing.clone(),
             terminal_typing: Rc::default(),
             last_terminal: Rc::default(),
-            elsewhere: Rc::new(FakeElsewhere {
-                typing: typing.clone(),
-                window: window.clone(),
-            }),
+            navigation_targets: Rc::default(),
+            elsewhere,
         });
         Self {
             window,
@@ -673,6 +819,12 @@ impl FakeApp {
     /// Gives the app to what is drawn in the component that calls it.
     pub fn provide(&self) {
         use_artifacts_app_provider(|| self.app.clone());
+        dioxus::prelude::use_context_provider(|| Shortcuts {
+            config: self.app.configs.store().clone(),
+            rebind: Rc::default(),
+            page: Rc::new(BrowserInput),
+            is_mac: false,
+        });
     }
 
     /// The titles, tags and bodies of the toasts, by variant.

@@ -17,7 +17,7 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::outside::Example;
-use draws::{Drawing, Drawn, Told, fill};
+use draws::{Drawing, Drawn, Told, WithSetKeys, fill};
 use shared::FakeApp;
 
 #[expect(
@@ -106,6 +106,7 @@ fn show(walk: Option<Walk>) {
         SHOWN.write().take();
         return;
     };
+    shared::drawn::guest_stage("startOver", None);
     let screens = Screens::here();
     let app = FakeApp::new(Box::new(move |work| screens.spawn(work)));
     app.window.zone.replace(TimeZone::system());
@@ -134,11 +135,33 @@ fn heard() -> String {
         sessions.detail_task_id,
         request.map(|request| &request.task_id),
     ]);
+    let board = app.app.board.get();
+    let first_steps = json!([
+        configs.walkthrough_step,
+        configs.onboarding_checklist_open,
+        *configs.onboarding_steps_completed,
+        configs.config.onboarded_project_ids,
+        configs.project_settings_path,
+        configs.project_settings_initial_tab,
+        board.board_manager_open,
+        board.board_manager_initial_id,
+        board.new_task_request_nonce,
+        board.new_task_dismiss_nonce,
+    ]);
+    let guest = shared::drawn::guest_stage("heard", None).and_then(|heard| serde_json::from_str(&heard).ok());
+    // The terminal is another crate's, and so is what is asked of a session. The original's stage leaves it out too.
+    let mut asked = app.asked();
+    asked.retain(|question| {
+        let name = question.get(0).and_then(Value::as_str);
+        !name.is_some_and(|name| name.starts_with("sessions."))
+    });
     json!({
-        "asked": app.asked(),
+        "asked": asked,
+        "guest": guest.unwrap_or_else(|| json!([])),
         "toasts": app.shown_toasts(),
         "settings": [configs.settings_open, configs.last_settings_tab],
         "opened": opened,
+        "firstSteps": first_steps,
     })
     .to_string()
 }
@@ -212,7 +235,14 @@ pub fn Walks() -> Element {
 #[component]
 fn OneWalk(shown: Shown) -> Element {
     let Shown { walk, app, .. } = shown;
-    use_outside_provider(|| Rc::new(Example::default()));
+    use_outside_provider(|| {
+        let example = Example::default();
+        app.window.overlays.replace(example.gate.clone());
+        Rc::new(WithSetKeys {
+            example,
+            config: app.app.configs.store().clone(),
+        })
+    });
     use_core_provider(|| app.app.core.clone());
     app.provide();
     let window = app.window.clone();

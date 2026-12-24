@@ -10,6 +10,7 @@ use kangentic_shared_types::{
     LocalArtifact, LocalArtifactOriginalKind, LocalArtifactVersion, Number, TaskArtifact, TaskArtifactSource,
     ViewerVersionRef, ViewerVersionRefOriginal,
 };
+use kangentic_ui_stores::local_artifacts::ArtifactBuilding;
 use serde::Serialize;
 
 /// The Original, as a version to show.
@@ -26,6 +27,25 @@ pub fn versions_newest_first(artifact: &LocalArtifact) -> Vec<LocalArtifactVersi
     let mut versions = artifact.versions.clone();
     versions.sort_by(|left, right| rising(right.number, left.number));
     versions
+}
+
+/// What the agent builds now, for the views.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Building {
+    pub session_id: String,
+    pub artifact_id: String,
+    /// The newest version when the notes went.
+    pub latest_at_send: Option<Number>,
+}
+
+impl From<&ArtifactBuilding> for Building {
+    fn from(building: &ArtifactBuilding) -> Self {
+        Self {
+            session_id: building.session_id.clone(),
+            artifact_id: building.artifact_id.clone(),
+            latest_at_send: building.latest_at_send,
+        }
+    }
 }
 
 /// The version on screen: the picked one while it exists, else the newest, else the Original.

@@ -76,6 +76,19 @@ impl Request for MarkLiveLinkGuest {
     type Answer = ();
 }
 
+/// `browser.ensureJar`: the task's sign-ins are in place before its first page loads.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnsureJar {
+    pub task_id: String,
+    pub project_id: String,
+}
+
+impl Request for EnsureJar {
+    const NAME: &'static str = ipc::BROWSER_JAR_ENSURE;
+    type Answer = ();
+}
+
 /// `localArtifacts.pickElement`: the element at a point of a board, or with a size what the box holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
