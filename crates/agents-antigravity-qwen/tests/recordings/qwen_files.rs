@@ -430,7 +430,7 @@ fn starts_nothing_without_the_program_its_hooks_start() {
 }
 
 /// The app's type writes the members of an entry in one order, and each of the original's parsers in its own.
-/// Nobody reads the order.
+/// The app compares two entries as JSON (`sameEntry`), but both are always of this one type.
 fn in_qwens_order(mut read: Value) -> Value {
     const FIRST: [&str; 8] = [
         "kind",

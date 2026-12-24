@@ -2409,12 +2409,14 @@ dependencies = [
 name = "kangentic-agents-antigravity-qwen"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-util",
  "indexmap",
  "jiff",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
  "kangentic-agent-launch",
+ "kangentic-analytics-push",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",

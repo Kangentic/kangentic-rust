@@ -44,6 +44,10 @@ sources = [
     "src/main/agent/adapters/qwen-code/transcript-metrics.ts",
     "src/main/agent/adapters/qwen-code/transcript-parser.ts",
     "src/main/agent/adapters/qwen-code/trust-manager.ts",
+    "src/main/pop-out/cascade.ts",
+    "src/main/pop-out/placement.ts",
+    "src/main/pop-out/pop-out-window-manager.ts",
+    "src/main/pop-out/window-broadcast.ts",
 ]
 open = [
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
@@ -59,6 +63,18 @@ open = [
     { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
     { name = "identifyRejectedHomeSettings", from = "src/main/agent/adapters/gemini/startup-failure.ts" },
     { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
+    { name = "readDisplayServer", from = "src/main/browser/display-server.ts" },
+    { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
+    { name = "recordPush", from = "src/main/diagnostics/ipc-recorder.ts" },
+    { name = "mirrorRendererConsole", from = "src/main/diagnostics/log-mirror.ts" },
+    { name = "showMinimizedInactive", from = "src/main/platform/show-minimized-inactive.ts" },
+    { name = "showTextContextMenu", from = "src/main/text-context-menu.ts" },
+    { name = "applyDevTaskbarIdentity", from = "src/main/window-utils.ts" },
+    { name = "resolveBackgroundColor", from = "src/main/window-utils.ts" },
+    { name = "resolveIconPath", from = "src/main/window-utils.ts" },
+    { name = "resolvePopOutBounds", from = "src/main/window-utils.ts" },
+    { name = "resolveRendererIndexPath", from = "src/main/window-utils.ts" },
+    { name = "savePopOutBounds", from = "src/main/window-utils.ts" },
 ]
 
 [lints]
@@ -68,11 +84,13 @@ workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true

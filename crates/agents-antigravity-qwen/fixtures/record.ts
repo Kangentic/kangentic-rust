@@ -4,6 +4,7 @@ import antigravity from './record/antigravity';
 import antigravityFiles from './record/antigravity-files';
 import qwen from './record/qwen';
 import qwenFiles from './record/qwen-files';
+import popOut from './record/pop-out';
 import '../../agent-launch/fixtures/record/loading-ends';
 
 export default {
@@ -11,4 +12,5 @@ export default {
   ...antigravityFiles,
   ...qwen,
   ...qwenFiles,
+  ...popOut,
 };
