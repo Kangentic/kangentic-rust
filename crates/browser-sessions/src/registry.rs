@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_shared_domain::browser::{
-    BrowserOwnerKind, browser_owner_kind, parse_command_terminal_browser_owner,
+    BrowserOwnerKind, browser_owner_kind, browser_partition_for_owner, parse_command_terminal_browser_owner,
 };
 use kangentic_shared_domain::js;
 use kangentic_shared_types::BrowserPaneVisibility;
@@ -18,7 +18,7 @@ use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::guest_stores::{GuestId, ThrottleOwners, ViewportOverrides, ViewportSize};
-use crate::guests::{Guest, Guests};
+use crate::guests::{Guest, GuestKind, Guests};
 use crate::outside::Reports;
 use crate::surface_reach::surface_is_listed_for;
 use crate::sync::{guarded, lock};
@@ -653,6 +653,17 @@ impl PaneRegistry {
         };
         self.wait_until(timeout, || still_there().is_empty()).await;
         still_there()
+    }
+
+    /// Whether an owner's pane has a page that did not register yet, because it is still loading.
+    ///
+    /// Likely, not certain. The Command Terminals of a project share a jar, so it can be another one's page.
+    #[must_use]
+    pub fn has_unregistered_guest(&self, project: &str, owner: &str) -> bool {
+        let jar = browser_partition_for_owner(Some(project), Some(owner));
+        self.guests.all_live().iter().any(|guest| {
+            guest.kind == GuestKind::Pane && guest.jar == jar && self.by_guest(guest.id).is_none()
+        })
     }
 
     /// The app is closing: lets go of every page.
