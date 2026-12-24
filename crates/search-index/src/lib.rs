@@ -11,6 +11,8 @@
 //! The search worker reads and writes the index. The app only asks it, through [`calls`] and
 //! [`retrieval_queries`].
 
+pub mod answer_prompt;
+pub mod answer_tasks;
 pub mod board_task_facts;
 pub mod calls;
 pub mod connection;

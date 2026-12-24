@@ -1,6 +1,7 @@
 //! What the board knows of each task: what it cost, how long it ran, how it ended (`board-task-facts.ts`).
 
 use jiff::tz::TimeZone;
+use kangentic_shared_content::retrieval::task_fields::KnowledgeGraphTaskFacts;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphNodeOutcome, Number};
 use rusqlite::{Connection, Row};
@@ -95,6 +96,30 @@ pub struct BoardTaskFacts {
     pub lines_removed: Option<Number>,
     pub pr_number: Option<Number>,
     pub pr_state: Option<String>,
+}
+
+impl BoardTaskFacts {
+    /// The same as the columns of a table. The board knows no region of the map.
+    #[must_use]
+    pub fn facts(&self) -> KnowledgeGraphTaskFacts {
+        KnowledgeGraphTaskFacts {
+            display_id: self.display_id,
+            sessions: Some(self.sessions),
+            cost_usd: self.cost_usd,
+            duration_ms: self.duration_ms,
+            tokens: self.tokens,
+            outcome: Some(self.outcome),
+            last_activity_ms: self.last_activity_ms,
+            region: None,
+            agent: self.agent.clone(),
+            model: self.model.clone(),
+            files_changed: self.files_changed,
+            lines_added: self.lines_added,
+            lines_removed: self.lines_removed,
+            pr_number: self.pr_number,
+            pr_state: self.pr_state.clone(),
+        }
+    }
 }
 
 /// Every task of the project (`boardTaskFacts` of the store, and `toBoardTaskFacts`). `zone` reads a stored

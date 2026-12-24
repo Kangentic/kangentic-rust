@@ -35,6 +35,22 @@ pub(crate) fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(js::is_space).filter(|word| !word.is_empty())
 }
 
+/// `text.replace(/\s+/g, ' ')`, which keeps one space at each end.
+pub(crate) fn single_spaced(text: &str) -> String {
+    let mut spaced = String::with_capacity(text.len());
+    let mut after_space = false;
+    for character in text.chars() {
+        let space = js::is_space(character);
+        if !space {
+            spaced.push(character);
+        } else if !after_space {
+            spaced.push(' ');
+        }
+        after_space = space;
+    }
+    spaced
+}
+
 /// `text.replace(/\s+/g, ' ').trim()`.
 pub(crate) fn collapse_spaces(text: &str) -> String {
     words(text).collect::<Vec<_>>().join(" ")

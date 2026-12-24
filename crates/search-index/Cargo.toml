@@ -8,6 +8,8 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/retrieval/answer-prompt.ts",
+  "src/main/retrieval/answer-tasks.ts",
   "src/main/retrieval/board-task-facts.ts",
   "src/main/retrieval/corpora.ts",
   "src/main/retrieval/fts-query.ts",
@@ -35,6 +37,7 @@ sources = [
 open = [
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "ANSWER_SEARCH_BUDGET", from = "src/main/agent/mcp-http/answer-search-trace.ts" },
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "namesCodeIdentifier", from = "src/main/retrieval/code/code-record.ts" },
   { name = "commitSubjectOf", from = "src/main/retrieval/commit/commit-record.ts" },
