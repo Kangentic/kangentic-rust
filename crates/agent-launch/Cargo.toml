@@ -1,0 +1,69 @@
+[package]
+name = "kangentic-agent-launch"
+description = "What every agent adapter shares around a launch: prompts, transcripts, launch options and plan approval"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/accounts/byte-order-mark.ts",
+    "src/main/agent/shared/bounded-lru.ts",
+    "src/main/agent/shared/bounded-wait.ts",
+    "src/main/agent/shared/cli-version-tag.ts",
+    "src/main/agent/shared/conversation-tail.ts",
+    "src/main/agent/shared/css-pieces.ts",
+    "src/main/agent/shared/execution-target.ts",
+    "src/main/agent/shared/expired-conversation-recap.ts",
+    "src/main/agent/shared/first-message-scan.ts",
+    "src/main/agent/shared/launch-options.ts",
+    "src/main/agent/shared/message-preview.ts",
+    "src/main/agent/shared/plain-record.ts",
+    "src/main/agent/shared/program-status-parser.ts",
+    "src/main/agent/shared/prompt-budget.ts",
+    "src/main/agent/shared/prompt-xml.ts",
+    "src/main/agent/shared/remote-files.ts",
+    "src/main/agent/shared/server-probe-messages.ts",
+    "src/main/agent/shared/session-start-hook.ts",
+    "src/main/agent/shared/slice-keeping-pairs.ts",
+    "src/main/agent/shared/startup-screen.ts",
+    "src/main/agent/shared/summarize-rate-limit.ts",
+    "src/main/agent/shared/template-utils.ts",
+    "src/main/agent/shared/transcript-anchor.ts",
+    "src/main/agent/shared/transcript-reader-capability.ts",
+    "src/main/agent/shared/transcript-truncation.ts",
+    "src/main/agent/shared/tui-status-bar.ts",
+    "src/main/agent/shared/user-setup-failure.ts",
+    "src/main/agent/shared/workflow-agent-capability.ts",
+]
+open = [
+    { name = "SESSION_ID_CAPTURE_CEILING_MS", from = "src/main/pty/lifecycle/session-id-manager.ts" },
+    { name = "WORKFLOW_NEEDS_OWNER_LINE", from = "src/main/workflows/workflow-needs-owner.ts" },
+    { name = "WORKFLOW_NO_CHANGES_LINE", from = "src/main/workflows/workflow-no-changes.ts" },
+    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+
+indexmap.workspace = true
+regex.workspace = true
+# JavaScript's own regular expressions, so the original's patterns stand here as they were written.
+regress = { version = "0.12", features = ["utf16"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

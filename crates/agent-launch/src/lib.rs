@@ -1,0 +1,23 @@
+//! What every agent adapter shares around a launch: the prompts, the conversation files, the launch options
+//! and the owner's approval of a plan.
+//!
+//! - [`prompt`] writes what an agent is told: the task, its workflow, a handoff, a recap of a lost conversation.
+//! - [`conversation`] reads what an agent wrote: the message trail, the tail of a transcript, a page of it.
+//! - [`terminal`] reads what an agent shows: its status records, its status bar, its first screens and last lines.
+//! - [`launch`] settles how an agent starts.
+//!
+//! A fact of one agent comes in as a small struct or a closure, never as the adapter itself, which a later
+//! crate owns. Where the original keeps a value for the whole app, such as [`launch::SummarizeSlots`], the app
+//! makes one and hands it to every caller.
+//!
+//! `isPlainRecord` of `plain-record.ts` is `serde_json::Value::as_object` here.
+
+mod js;
+
+pub mod bounded;
+pub mod conversation;
+pub mod css;
+pub mod launch;
+pub mod prompt;
+pub mod terminal;
+pub mod text;
