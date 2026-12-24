@@ -7,6 +7,9 @@ mod fake_disk;
 mod gemini_files;
 mod gemini_folders;
 mod gemini_texts;
+mod grok_files;
+mod grok_folders;
+mod grok_texts;
 mod inputs;
 mod outside;
 

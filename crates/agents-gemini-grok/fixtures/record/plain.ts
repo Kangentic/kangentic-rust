@@ -1,4 +1,4 @@
-import type { AgentCapabilities, SessionEvent, SessionHistoryParseResult, TranscriptEntry } from '../../../../src/shared/types';
+import type { AgentCapabilities, SessionEvent, SessionHistoryParseResult, SessionUsagePatch, TranscriptEntry } from '../../../../src/shared/types';
 
 /** The value without the members that are `undefined`, which JSON does not have. */
 export const withoutUndefined = <Value extends object>(value: Value): Partial<Value> => Object.fromEntries(Object.entries(value).filter(([, member]) => member !== undefined)) as Partial<Value>;
@@ -19,12 +19,15 @@ const EVENT = ['ts', 'type', 'tool', 'detail', 'toolId', 'subagentId', 'planMode
 /** What a session did. */
 export const inEventOrder = (event: SessionEvent): SessionEvent => ordered(event, EVENT);
 
-/** What a session did and used, in a part of its history. */
-export const inReadingOrder = (result: SessionHistoryParseResult): SessionHistoryParseResult => {
-  const usage = result.usage && ordered(result.usage, ['cost', 'toolCallCount', 'model', 'contextWindow']);
-  if (usage?.contextWindow) usage.contextWindow = ordered(usage.contextWindow, ['usedPercentage', 'usedTokens', 'cacheTokens', 'totalInputTokens', 'totalOutputTokens', 'contextWindowSize']);
-  return { ...result, usage, events: result.events.map(inEventOrder) };
+/** What a session used. */
+export const inUsageOrder = (patch: SessionUsagePatch): SessionUsagePatch => {
+  const usage = ordered(patch, ['cost', 'toolCallCount', 'model', 'contextWindow']);
+  if (usage.contextWindow) usage.contextWindow = ordered(usage.contextWindow, ['usedPercentage', 'usedTokens', 'cacheTokens', 'totalInputTokens', 'totalOutputTokens', 'contextWindowSize']);
+  return usage;
 };
+
+/** What a session did and used, in a part of its history. */
+export const inReadingOrder = (result: SessionHistoryParseResult): SessionHistoryParseResult => ({ ...result, usage: result.usage && inUsageOrder(result.usage), events: result.events.map(inEventOrder) });
 
 /** The port has `null` for the input of a call that names none, where the original has no input. */
 export const withToolInput = (entry: TranscriptEntry): TranscriptEntry => (entry.kind === 'assistant' ? { ...entry, blocks: entry.blocks.map((block) => (block.type === 'tool_use' ? { ...block, input: block.input ?? null } : block)) } : entry);

@@ -2486,6 +2486,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agents-codex-aider",
  "kangentic-agents-copilot-kimi-cursor",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

@@ -10,18 +10,9 @@ use serde_json::{Map, Value, json};
 
 use crate::computer::{Computer, HOOK_PROGRAM, LINUX, WINDOWS, place_of, stored_place_of};
 use crate::fake_disk::FakeDisk;
-use crate::inputs::without_programs;
+use crate::inputs::{identity_json, machine_with, without_programs};
 use crate::outside::logged;
 use crate::{assert_constant, each_case, finish, value_argument};
-
-/// The computer of a case whose first argument is a variable, or `null`.
-fn machine_with(platform: Platform, name: &str, case: &Case) -> Machine {
-    let computer = Computer::new(platform, FakeDisk::default());
-    match case.argument::<Option<String>>(0) {
-        Some(value) => computer.with_variable(name, &value).machine,
-        None => computer.machine,
-    }
-}
 
 fn plain_machine(platform: Platform) -> Machine {
     Computer::new(platform, FakeDisk::default()).machine
@@ -218,13 +209,7 @@ fn shares_the_users_home_with_an_account() {
     each_case("gemini-identity", |case| {
         let computer = Computer::of(LINUX, case);
         let identity = identify_gemini_home(&computer.machine, "/h", case.argument(0));
-        assert_eq!(identity.org_id, None);
-        case.assert_returns(&json!({
-            "signedIn": identity.signed_in,
-            "email": identity.email,
-            "plan": identity.plan,
-            "hasSubscription": identity.has_subscription,
-        }));
+        case.assert_returns(&identity_json(&identity));
     });
     for (fixture, platform) in [
         ("gemini-account-facts-linux", LINUX),

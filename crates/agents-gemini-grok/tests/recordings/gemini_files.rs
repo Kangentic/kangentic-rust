@@ -6,18 +6,21 @@ use std::sync::{Arc, Mutex};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_agent_launch::conversation::CallWindow;
 use kangentic_agents_gemini_grok::gemini::*;
 use kangentic_agents_gemini_grok::{AnswerOptions, SessionIdSearch, SpawnCommandOptions, TranscriptSource};
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::{PermissionMode, TranscriptPageDirection};
+use kangentic_shared_types::PermissionMode;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use crate::computer::{Computer, LIMITS, LINUX, Printed, Started, WINDOWS, place_of, stored_place_of};
+use crate::computer::{Computer, LIMITS, LINUX, Printed, WINDOWS, place_of, stored_place_of};
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
-use crate::inputs::{Launch, files_without_programs, pages_of, without_programs};
+use crate::inputs::{
+    Launch, files_without_programs, first_page, page_summary, pages_of, session_of, waits_since,
+    with_recorded_session, without_programs,
+};
 use crate::outside::{answered, logged};
 use crate::{each_case, finish, finish_paused};
 
@@ -84,24 +87,6 @@ fn adds_up_what_a_chat_used() {
     });
 }
 
-fn first_page() -> TranscriptPageReadRequest {
-    TranscriptPageReadRequest {
-        direction: TranscriptPageDirection::After,
-        cursor: Some("j:0".to_owned()),
-        position: None,
-        until_position: None,
-        max_bytes: 65_536,
-        source_token: None,
-        probe: false,
-    }
-}
-
-/// How often the work slept for half a second.
-fn waits_since(started: Instant) -> Vec<u32> {
-    let halves = started.elapsed().as_millis() / 500;
-    vec![500; usize::try_from(halves).unwrap()]
-}
-
 fn check_reads(case: &Case, platform: Platform) {
     let adapter = GeminiAdapter::new(Computer::of(platform, case).services());
     let [id, cwd]: [String; 2] = [0, 1].map(|index| case.argument(index));
@@ -117,11 +102,7 @@ fn check_reads(case: &Case, platform: Platform) {
 
     let parsed = adapter.parse_transcript(&id, &cwd, place, reported);
     let window = adapter.parse_transcript_window(&id, &cwd, 0, 1500, place, reported);
-    let page = match adapter.read_transcript_page(&id, &cwd, &first_page(), place, reported) {
-        TranscriptPageRead::Page(page) => json!(page.of_conversation(id.clone()).entries.len()),
-        TranscriptPageRead::Unavailable(reason) => json!({ "status": "unavailable", "reason": reason }),
-        TranscriptPageRead::Reset => json!({ "status": "reset" }),
-    };
+    let page = page_summary(adapter.read_transcript_page(&id, &cwd, &first_page(), place, reported));
     let source = TranscriptSource {
         transcript_path: reported,
         agent_session_id: Some(&id),
@@ -415,27 +396,6 @@ struct Asked {
     in_distro: bool,
 }
 
-fn session_of(arguments: &[String]) -> &str {
-    let flag = arguments.iter().position(|argument| argument == "--session-id");
-    &arguments[flag.unwrap() + 1]
-}
-
-/// What was started, with the id the recorder gives every session.
-fn with_recorded_session(started: &Started) -> Vec<Value> {
-    let mut runs = started.noted();
-    for run in &mut runs {
-        let arguments: Vec<String> = serde_json::from_value(run["args"].take()).unwrap();
-        let id = session_of(&arguments);
-        assert_eq!(id.len(), 36);
-        let recorded = "00000000-0000-4000-8000-000000000001";
-        run["args"] = arguments
-            .iter()
-            .map(|argument| if argument == id { recorded } else { argument })
-            .collect();
-    }
-    runs
-}
-
 /// Asks as the recording does, and compares all there is to see. The chat of the run has to be gone after it.
 fn check_answer(case: &Case) {
     let asked: Asked = case.argument(0);
@@ -448,7 +408,7 @@ fn check_answer(case: &Case) {
     let computer = Computer::of(platform, case);
     let disk = Arc::clone(&computer.disk);
     let at_start = move |arguments: &[String], _own| {
-        let id = &session_of(arguments)[..8];
+        let id = &session_of(arguments, "--session-id")[..8];
         disk.put(
             &format!("{home}/.gemini/tmp/Shop/chats/session-x-{id}.jsonl"),
             "x",
@@ -473,7 +433,7 @@ fn check_answer(case: &Case) {
         Ok(answer) => json!({ "answer": answer, "events": events }),
         Err(error) => json!({ "failed": error.to_string(), "events": events }),
     };
-    let mut seen = json!({ "result": result, "started": with_recorded_session(&started) });
+    let mut seen = json!({ "result": result, "started": with_recorded_session(&started, "--session-id") });
     if asked.in_distro {
         seen["relays"] = json!(computer.relays.noted());
     }
@@ -503,7 +463,9 @@ fn names_a_task() {
             Ok(title) => json!({ "title": title }),
             Err(error) => json!({ "failed": error.to_string() }),
         };
-        case.assert_returns(&json!({ "result": result, "started": with_recorded_session(&started) }));
+        case.assert_returns(
+            &json!({ "result": result, "started": with_recorded_session(&started, "--session-id") }),
+        );
     });
 }
 

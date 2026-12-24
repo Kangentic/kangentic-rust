@@ -1,6 +1,8 @@
 //! What the originals ask of a disk, beside what `kangentic-agent-launch` has.
 
 use std::io;
+use std::thread;
+use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileStat, Files};
@@ -32,6 +34,17 @@ pub(crate) fn folders_and_links_in(
         names.sort_unstable();
     }
     Ok(names)
+}
+
+/// `fs.rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })`, whose failure nobody reads.
+pub(crate) fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
+    for wait_ms in [100, 200, 300] {
+        if files.remove_tree(path).is_ok() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(wait_ms));
+    }
+    let _ = files.remove_tree(path);
 }
 
 /// `stat.mtimeMs`, worked out as Node does.

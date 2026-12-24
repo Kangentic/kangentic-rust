@@ -146,6 +146,11 @@ impl FakeDisk {
         self.state.lock().unwrap().folders.insert(key(path));
     }
 
+    pub fn put_link(&self, path: &str, target: &str) {
+        let mut state = self.state.lock().unwrap();
+        state.links.insert(key(path), key(target));
+    }
+
     /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`.
     pub fn fail(&self, call: &'static str, path: &str, kind: ErrorKind) {
         self.fail_times(call, path, kind, None);
@@ -235,7 +240,13 @@ impl Files for FakeDisk {
 
     fn real_path(&self, path: &str) -> io::Result<String> {
         self.stat(path)?;
-        Ok(self.state.lock().unwrap().resolved(path))
+        let resolved = self.state.lock().unwrap().resolved(path);
+        // With no link in it, the path is written as it was given.
+        Ok(if resolved == key(path) {
+            path.to_owned()
+        } else {
+            resolved
+        })
     }
 
     fn identity(&self, path: &str) -> io::Result<FileIdentity> {

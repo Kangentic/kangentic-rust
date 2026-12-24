@@ -36,14 +36,21 @@ const openInMemory = (file: string) => {
 };
 /** `readSync` and `closeSync` of such a file. */
 const readInMemory = (file: { bytes: Buffer }, buffer: Buffer, offset: number, length: number, position: number) => file.bytes.copy(buffer, offset, position, position + length);
+/** `mkdtemp`, whose six random characters are always the same. */
+const folderInMemory = async (prefix: string) => {
+  const folder = `${prefix}000001`;
+  memory().folders.add(folder.replaceAll('\\', '/'));
+  return folder;
+};
 /** With the number a `stat` has for a file. */
-const diskCalls = { open: openInMemory, read: readInMemory, close: () => undefined, ino: 1 };
+const diskCalls = { open: openInMemory, read: readInMemory, close: () => undefined, mkdtemp: folderInMemory, ino: 1 };
 
 export const homeOf = (platform: string) => (platform === 'win32' ? 'C:\\Users\\dev' : '/home/dev');
+const tempOf = (platform: string) => (platform === 'win32' ? 'C:\\Users\\dev\\Temp' : '/tmp');
 
 /** Runs the call on such a computer, and takes everything back after it. */
 export const on = <Values extends unknown[], Result>(call: (...values: Values) => Result | Promise<Result>, { env = {}, fileTime }: Computer = {}) => async (...values: Values): Promise<Result> => {
-  const { homedir } = os;
+  const { homedir, tmpdir } = os;
   const utc = Date.UTC;
   const variables = Object.keys(env);
   // A recording without files refuses even a look at the disk.
@@ -52,6 +59,7 @@ export const on = <Values extends unknown[], Result>(call: (...values: Values) =
   calls += 1;
   const time = fileTime ?? JANUARY + calls;
   os.homedir = () => homeOf(process.platform);
+  os.tmpdir = () => tempOf(process.platform);
   Object.assign(process.env, env);
   // The recorder's disk asks for this day when it wants the time of a file.
   Date.UTC = (...parts: Parameters<typeof utc>) => (parts.join() === '2026,0,1' ? time : utc(...parts));
@@ -64,7 +72,7 @@ export const on = <Values extends unknown[], Result>(call: (...values: Values) =
     realpath.native = native;
     Date.UTC = utc;
     for (const name of variables) delete process.env[name];
-    os.homedir = homedir;
+    Object.assign(os, { homedir, tmpdir });
   }
 };
 

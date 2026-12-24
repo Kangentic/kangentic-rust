@@ -13,6 +13,7 @@ mod adapter;
 mod cli;
 mod disk;
 pub mod gemini;
+pub mod grok;
 mod json;
 mod text;
 

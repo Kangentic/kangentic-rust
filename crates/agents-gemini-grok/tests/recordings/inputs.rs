@@ -4,14 +4,17 @@ use std::collections::BTreeMap;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript, HookShell};
+use kangentic_agent_launch::accounts::AccountIdentity;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_agents_gemini_grok::SpawnCommandOptions;
+use kangentic_agents_gemini_grok::{Machine, SpawnCommandOptions};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{PermissionMode, TranscriptPageDirection};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::time::Instant;
 
-use crate::computer::{Computer, HOOK_PROGRAM};
+use crate::computer::{Computer, HOOK_PROGRAM, Started};
+use crate::fake_disk::FakeDisk;
 
 /// `Partial<SpawnCommandOptions>`
 #[derive(Deserialize)]
@@ -140,6 +143,77 @@ fn page_json(read: TranscriptPageRead) -> Value {
             json!({ "status": "ok", "page": page })
         }
     }
+}
+
+/// The start of a conversation.
+pub fn first_page() -> TranscriptPageReadRequest {
+    TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::After,
+        cursor: Some("j:0".to_owned()),
+        position: None,
+        until_position: None,
+        max_bytes: 65_536,
+        source_token: None,
+        probe: false,
+    }
+}
+
+/// How often the work slept for half a second.
+pub fn waits_since(started: Instant) -> Vec<u32> {
+    let halves = started.elapsed().as_millis() / 500;
+    vec![500; usize::try_from(halves).unwrap()]
+}
+
+/// The session a run is told to be, after `flag`.
+pub fn session_of<'a>(arguments: &'a [String], flag: &str) -> &'a str {
+    let flag = arguments.iter().position(|argument| argument == flag);
+    &arguments[flag.unwrap() + 1]
+}
+
+/// What was started, with the id the recorder gives every session.
+pub fn with_recorded_session(started: &Started, flag: &str) -> Vec<Value> {
+    let mut runs = started.noted();
+    for run in &mut runs {
+        let arguments: Vec<String> = serde_json::from_value(run["args"].take()).unwrap();
+        let id = session_of(&arguments, flag);
+        assert_eq!(id.len(), 36);
+        let recorded = "00000000-0000-4000-8000-000000000001";
+        run["args"] = arguments
+            .iter()
+            .map(|argument| if argument == id { recorded } else { argument })
+            .collect();
+    }
+    runs
+}
+
+/// The computer of a case whose first argument is a variable, or `null`.
+pub fn machine_with(platform: Platform, name: &str, case: &Case) -> Machine {
+    let computer = Computer::new(platform, FakeDisk::default());
+    match case.argument::<Option<String>>(0) {
+        Some(value) => computer.with_variable(name, &value).machine,
+        None => computer.machine,
+    }
+}
+
+/// How many entries a page has, or why there is none.
+pub fn page_summary(read: TranscriptPageRead) -> Value {
+    match page_json(read) {
+        Value::Object(answer) if answer["status"] == "ok" => {
+            json!(answer["page"]["entries"].as_array().unwrap().len())
+        }
+        answer => answer,
+    }
+}
+
+/// Who is signed in to a home.
+pub fn identity_json(identity: &AccountIdentity) -> Value {
+    assert_eq!(identity.org_id, None);
+    json!({
+        "signedIn": identity.signed_in,
+        "email": identity.email,
+        "plan": identity.plan,
+        "hasSubscription": identity.has_subscription,
+    })
 }
 
 /// A text as `hooked` of `record/hook-programs.ts` leaves it: `<script>` where a hook starts the app's program.

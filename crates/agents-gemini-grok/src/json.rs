@@ -47,6 +47,17 @@ pub(crate) fn list<'record>(record: &'record Record, key: &str) -> Option<&'reco
     record.get(key)?.as_array()
 }
 
+/// Whether `value` passes as a condition of JavaScript.
+pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(value)) => *value,
+        Some(Value::Number(value)) => value.as_f64() != Some(0.0),
+        Some(Value::String(value)) => !value.is_empty(),
+        Some(Value::Array(_) | Value::Object(_)) => true,
+    }
+}
+
 /// The value with its keys as JavaScript holds them: those that look like an index first.
 pub(crate) fn as_javascript_holds_it(value: &Value) -> Value {
     match value {
