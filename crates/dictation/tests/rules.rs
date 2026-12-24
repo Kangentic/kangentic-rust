@@ -208,21 +208,11 @@ async fn a_cloud_failure_says_what_the_original_says() {
     let (silent, posted) = ask_cloud(endpoint(), &[], Ok((200, "{}"))).await;
     assert_eq!((silent.unwrap().as_str(), posted.len()), ("", 0));
 
-    for (answer, expected) in [
-        (Ok((401, "")), Err("Cloud transcription failed (401).")),
-        (
-            Ok((500, r#"{"text":"no"}"#)),
-            Err("Cloud transcription failed (500)."),
-        ),
-        (Err("fetch failed"), Err("fetch failed")),
-        (Ok((200, "{}")), Ok("")),
-        (Ok((200, r#"{"text":null}"#)), Ok("")),
-        (
-            Ok((200, "null")),
-            Err("Cannot read properties of null (reading 'text')"),
-        ),
-    ] {
-        let (text, _) = ask_cloud(endpoint(), &frames, answer).await;
-        assert_eq!(text.as_deref().map_err(String::as_str), expected);
+    let (failed, _) = ask_cloud(endpoint(), &frames, Err("fetch failed")).await;
+    assert_eq!(failed.unwrap_err(), "fetch failed");
+    for case in cases("cloud-answer") {
+        let body: String = case.argument(1);
+        let (text, _) = ask_cloud(endpoint(), &frames, Ok((case.argument(0), &body))).await;
+        case.assert_result(&text);
     }
 }

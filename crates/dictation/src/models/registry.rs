@@ -4,6 +4,9 @@
 
 use std::fmt;
 
+use kangentic_shared_domain::dictation::preset_models::{
+    NEMOTRON_ENGLISH, NEMOTRON_MULTILINGUAL, PARAKEET_V3, WHISPER_BASE_MULTI, WHISPER_SMALL_MULTI, ZIPFORMER,
+};
 use kangentic_shared_domain::dictation::{
     COHERE_TRANSCRIBE_LANGUAGE_CODES, MULTILINGUAL_LANGUAGE_CODES, PARAKEET_V3_LANGUAGE_CODES,
 };
@@ -264,7 +267,7 @@ pub const MODELS: &[ModelDef] = &[
     )
     .speaks(&COHERE_TRANSCRIBE_LANGUAGE_CODES),
     model(
-        "parakeet-tdt-0.6b-v3",
+        PARAKEET_V3,
         OfflineNemoTransducer,
         "Parakeet v3 (multilingual)",
         CcBy40,
@@ -278,7 +281,7 @@ TRANSDUCER,
     .live()
     .speaks(&PARAKEET_V3_LANGUAGE_CODES),
     model(
-        "nemotron-streaming-0.6b-en",
+        NEMOTRON_ENGLISH,
         OnlineTransducer,
         "Nemotron streaming",
         NvidiaOpenModelLicense,
@@ -317,7 +320,7 @@ TRANSDUCER,
     )
     .live(),
     model(
-        "nemotron-3.5-streaming-0.6b",
+        NEMOTRON_MULTILINGUAL,
         OnlineTransducer,
         "Nemotron 3.5 (multilingual)",
         OpenMdw11,
@@ -432,7 +435,7 @@ whisper_files!("distil-medium.en"),
 ),
     ),
     model(
-        "whisper-base-multi",
+        WHISPER_BASE_MULTI,
         OfflineWhisper,
         "Whisper base (multilingual)",
         Mit,
@@ -446,7 +449,7 @@ whisper_files!("base"),
     .live()
     .speaks(&MULTILINGUAL_LANGUAGE_CODES),
     model(
-        "whisper-small-multi",
+        WHISPER_SMALL_MULTI,
         OfflineWhisper,
         "Whisper small (multilingual)",
         Mit,
@@ -461,7 +464,7 @@ whisper_files!("small"),
     ModelDef {
         writes_all_caps: true,
         ..model(
-            "streaming-zipformer-en",
+            ZIPFORMER,
             OnlineTransducer,
             "Streaming Zipformer",
             Apache20,

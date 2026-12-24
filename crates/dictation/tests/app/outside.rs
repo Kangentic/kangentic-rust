@@ -124,6 +124,7 @@ impl FakeHost {
         let error = NodeError {
             name: "Error",
             code,
+            syscall: None,
             message: message.to_owned(),
         };
         *self.failing.lock().unwrap() = Some((id, error));

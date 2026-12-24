@@ -6,8 +6,8 @@ mod late;
 mod parts;
 mod process;
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::Duration;
 
 use tokio::runtime::Handle;
@@ -23,6 +23,7 @@ pub use parts::{
 pub use process::WorkerProgram;
 
 use crate::engines::FinalizeStep;
+use crate::locks::lock;
 use crate::messages::{EnsureEngine, WorkerReply, WorkerRequest};
 
 /// A model of 2.7 GB takes long to load from a slow disk.
@@ -124,19 +125,8 @@ struct Settled {
 
 struct Pending {
     settle: oneshot::Sender<Settled>,
-    /// The session this request finalizes, and how far the worker said it is.
+    /// The session this request finalizes.
     finalizing: Option<String>,
-    step: Option<FinalizeStep>,
-}
-
-impl Pending {
-    fn settle(self, answer: Result<Option<String>, DictationError>) {
-        // Nobody waits for a request whose caller gave up.
-        let _ = self.settle.send(Settled {
-            answer,
-            step: self.step,
-        });
-    }
 }
 
 /// The worker that runs now. Dropping it forgets all that is only true of this one.
@@ -189,7 +179,11 @@ enum IdleStep {
 #[derive(Default)]
 struct State {
     worker: Option<Worker>,
-    pending: HashMap<u64, Pending>,
+    /// By id, so in the order they were sent.
+    pending: BTreeMap<u64, Pending>,
+    /// How far the worker said it is with each session that is being finalized. As in the original, a
+    /// session has one step however many finalizes it got, and a new finalize sets it back.
+    finalize_steps: HashMap<String, Option<FinalizeStep>>,
     /// Counts workers, requests and timers.
     counter: u64,
     shut_down: bool,
@@ -215,9 +209,20 @@ impl State {
         }
     }
 
+    /// Forgets the step of a session and gives it.
+    fn take_step(&mut self, dictation_session_id: &str) -> Option<FinalizeStep> {
+        self.finalize_steps.remove(dictation_session_id).flatten()
+    }
+
+    fn settle(&mut self, pending: Pending, answer: Result<Option<String>, DictationError>) {
+        let step = pending.finalizing.and_then(|session| self.take_step(&session));
+        // Nobody waits for a request whose caller gave up.
+        let _ = pending.settle.send(Settled { answer, step });
+    }
+
     fn fail_all(&mut self, error: &DictationError) {
-        for (_, pending) in self.pending.drain() {
-            pending.settle(Err(error.clone()));
+        for pending in std::mem::take(&mut self.pending).into_values() {
+            self.settle(pending, Err(error.clone()));
         }
     }
 
@@ -399,14 +404,10 @@ impl State {
         let id = self.next_number();
         let worker = self.worker.as_ref().ok_or(DictationError::WorkerExited)?;
         let (settle, answer) = oneshot::channel();
-        self.pending.insert(
-            id,
-            Pending {
-                settle,
-                finalizing,
-                step: None,
-            },
-        );
+        if let Some(session) = &finalizing {
+            self.finalize_steps.insert(session.clone(), None);
+        }
+        self.pending.insert(id, Pending { settle, finalizing });
         worker.process.send(request(id));
         Ok((id, answer))
     }
@@ -419,7 +420,7 @@ fn answer_of(settled: Result<Settled, oneshot::error::RecvError>) -> Result<Opti
 
 impl Inner {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.state)
     }
 
     fn emit(&self, event: ClientEvent) {
@@ -441,6 +442,8 @@ impl Inner {
             if state.shut_down || !self.parts.policy.may_start() {
                 return Err(self.unavailable());
             }
+            // A launcher starts tasks, and this can run on a thread outside the runtime.
+            let _runtime = self.runtime.enter();
             let started = self.parts.launcher.launch().map_err(|error| {
                 tracing::warn!("[transcription] dictation worker fork failed: {error}");
                 self.parts.policy.start_failed();
@@ -523,20 +526,17 @@ impl Inner {
                 dictation_session_id,
                 step,
             } => {
-                let mut state = self.lock();
-                let mut pending = state.pending.values_mut();
-                if let Some(pending) =
-                    pending.find(|pending| pending.finalizing.as_ref() == Some(&dictation_session_id))
-                {
-                    pending.step = Some(step);
+                if let Some(current) = self.lock().finalize_steps.get_mut(&dictation_session_id) {
+                    *current = Some(step);
                 }
                 return;
             }
             WorkerReply::Result { id, text } => (id, Ok(text)),
             WorkerReply::Error { id, message } => (id, Err(DictationError::Worker(message))),
         };
-        if let Some(pending) = self.lock().pending.remove(&id) {
-            pending.settle(answer);
+        let mut state = self.lock();
+        if let Some(pending) = state.pending.remove(&id) {
+            state.settle(pending, answer);
         }
     }
 

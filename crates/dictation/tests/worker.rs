@@ -12,7 +12,7 @@ use kangentic_dictation::engines::{
 use kangentic_dictation::messages::{EnsureEngine, WorkerReply, WorkerRequest};
 use kangentic_dictation::selection::{EngineSelection, engine_info};
 use kangentic_dictation::worker::{BuildEngine, serve};
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo, DictationModelEngineKind};
+use kangentic_shared_types::{DictationEngineId, DictationModelEngineKind};
 use serde_json::json;
 use tokio::sync::{mpsc, watch};
 
@@ -54,10 +54,6 @@ fn note(calls: &Calls, call: String) {
 }
 
 impl TranscriptionEngine for FakeEngine {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::Stub)
-    }
-
     fn load(&self, _models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         note(&self.calls, format!("load {}", self.name));
         let (gate, refuse) = (
@@ -364,7 +360,9 @@ async fn a_failure_at_each_stage_is_an_error() {
     assert_eq!(worker.replies(), [failed(9, restarted)]);
 
     *worker.gates.refuse_load.lock().unwrap() = true;
+    worker.gates.load.send_replace(false);
     worker.send([create(1, "d1", "a"), prewarm(2, "a")]).await;
+    worker.open(&worker.gates.load).await;
     assert_eq!(
         worker.replies(),
         [failed(1, "load blew up"), failed(2, "load blew up")]
@@ -384,6 +382,37 @@ async fn a_failure_at_each_stage_is_an_error() {
     let step = step("d1", FinalizeStep::Decode);
     assert_eq!(worker.replies(), [result(4), step, failed(5, "decode blew up")]);
     assert_eq!(worker.calls(), ["session a2", "end session"]);
+}
+
+/// A streaming engine loads and finalizes without a wait. In the original both have ended before the
+/// next message is read.
+#[tokio::test(start_paused = true)]
+async fn what_waits_for_nothing_ends_before_the_next_request() {
+    let worker = start();
+    worker.send([create(1, "d1", "a"), cancel("d1")]).await;
+    assert_eq!(worker.calls(), ["load a1", "session a1", "end session"]);
+
+    let push = WorkerRequest::Push {
+        dictation_session_id: "d2".to_owned(),
+        pcm: vec![1],
+    };
+    worker.replies();
+    worker.send([create(2, "d2", "a"), finalize(3, "d2"), push]).await;
+    assert_eq!(worker.calls(), ["session a1", "end session"]);
+    let step = step("d2", FinalizeStep::Decode);
+    assert_eq!(worker.replies(), [result(2), step, text(3, "words of a1")]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_engine_that_is_not_kept_is_let_go_of_once() {
+    let worker = start();
+    *worker.gates.refuse_session.lock().unwrap() = true;
+    worker.gates.load.send_replace(false);
+    worker
+        .send([create(1, "d1", "a"), WorkerRequest::DisposeWarm])
+        .await;
+    worker.open(&worker.gates.load).await;
+    assert_eq!(worker.calls(), ["load a1", "dispose a1"]);
 }
 
 #[tokio::test(start_paused = true)]

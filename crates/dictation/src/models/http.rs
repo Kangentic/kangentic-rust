@@ -5,13 +5,14 @@ use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 
 use crate::engines::BoxFuture;
+use crate::locks::lock;
 use crate::node_error::{NodeError, network_code};
 
 /// How long a server may say nothing. It limits each silence, not the whole download.
@@ -129,27 +130,36 @@ struct Lookup {
     addresses: Arc<Mutex<Vec<SocketAddr>>>,
 }
 
-async fn found_addresses(host: &str) -> Option<Vec<SocketAddr>> {
-    Some(tokio::net::lookup_host((host, 0)).await.ok()?.collect())
+#[derive(Debug, thiserror::Error)]
+#[error("getaddrinfo {code} {host}")]
+struct HostNotFound {
+    code: &'static str,
+    host: String,
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("getaddrinfo ENOTFOUND {0}")]
-struct HostNotFound(String);
+/// Node's code for a failed lookup. Unix gives the reason only as text.
+fn lookup_code(error: &io::Error) -> &'static str {
+    const WINDOWS_TRY_AGAIN: i32 = 11002;
+    let text = error.to_string().to_lowercase();
+    let is_temporary = (cfg!(windows) && error.raw_os_error() == Some(WINDOWS_TRY_AGAIN))
+        || text.contains("temporary failure in name resolution")
+        || text.ends_with("try again");
+    if is_temporary { "EAI_AGAIN" } else { "ENOTFOUND" }
+}
 
 impl Resolve for Lookup {
     fn resolve(&self, name: Name) -> Resolving {
         let found = Arc::clone(&self.addresses);
         Box::pin(async move {
             let host = name.as_str().to_owned();
-            let addresses: Vec<SocketAddr> = match found_addresses(&host).await {
-                Some(addresses) => addresses,
-                None => return Err(HostNotFound(host).into()),
-            };
-            found
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone_from(&addresses);
+            let looked_up = tokio::net::lookup_host((host.as_str(), 0))
+                .await
+                .map(Iterator::collect::<Vec<SocketAddr>>);
+            let addresses = looked_up.map_err(|error| HostNotFound {
+                code: lookup_code(&error),
+                host,
+            })?;
+            lock(&found).clone_from(&addresses);
             Ok(Box::new(addresses.into_iter()) as Addrs)
         })
     }
@@ -165,16 +175,17 @@ struct Place {
 impl Place {
     /// What Node says. `cut_off` is its text for a server that closed the connection early.
     fn failure(&self, error: &reqwest::Error, cut_off: &str) -> NodeError {
-        if error.is_timeout() {
-            return NodeError::unavailable(format!("Timed out downloading {}", self.text));
-        }
         let causes: Vec<&(dyn Error + 'static)> =
             std::iter::successors(error.source(), |cause| (*cause).source()).collect();
+        // The system can give up on a connection before our limit does. That one has a number.
+        if error.is_timeout() && !has_system_number(&causes) {
+            return NodeError::unavailable(format!("Timed out downloading {}", self.text));
+        }
         if let Some(missing) = causes
             .iter()
             .find_map(|cause| cause.downcast_ref::<HostNotFound>())
         {
-            return NodeError::coded("ENOTFOUND", missing.to_string());
+            return NodeError::system(missing.code, "getaddrinfo", missing.to_string());
         }
         let texts: Vec<String> = causes.iter().map(ToString::to_string).collect();
         if let Some(refused) = certificate_failure(&texts) {
@@ -186,10 +197,10 @@ impl Place {
             .find_map(network_code);
         match code {
             Some(code) if error.is_connect() => self.not_connected(code),
-            Some(code) => NodeError::coded(code, format!("read {code}")),
+            Some(code) => NodeError::system(code, "read", format!("read {code}")),
             None if error.is_connect() => {
                 let cause = texts.last().map_or("", String::as_str);
-                NodeError::coded("EPROTO", format!("write EPROTO {cause}"))
+                NodeError::system("EPROTO", "write", format!("write EPROTO {cause}"))
             }
             None if texts.iter().any(|text| text.starts_with("invalid HTTP")) => NodeError::coded(
                 "HPE_INVALID_CONSTANT",
@@ -200,7 +211,7 @@ impl Place {
     }
 
     fn not_connected(&self, code: &'static str) -> NodeError {
-        let addresses = self.addresses.lock().unwrap_or_else(PoisonError::into_inner);
+        let addresses = lock(&self.addresses);
         let port = self.url.port_or_known_default().unwrap_or_default();
         let host = match addresses.as_slice() {
             [] => self.url.host_str().unwrap_or_default().to_owned(),
@@ -213,8 +224,15 @@ impl Place {
                 };
             }
         };
-        NodeError::coded(code, format!("connect {code} {host}:{port}"))
+        NodeError::system(code, "connect", format!("connect {code} {host}:{port}"))
     }
+}
+
+fn has_system_number(causes: &[&(dyn Error + 'static)]) -> bool {
+    let mut system = causes
+        .iter()
+        .filter_map(|cause| cause.downcast_ref::<io::Error>());
+    system.any(|error| error.raw_os_error().is_some())
 }
 
 /// Node's error for a certificate it does not accept. The TLS library only gives its reason as text.
@@ -224,7 +242,7 @@ fn certificate_failure(causes: &[String]) -> Option<NodeError> {
         .find(|text| text.contains("invalid peer certificate"))?;
     Some(if reason.contains("xpired") {
         NodeError::coded("CERT_HAS_EXPIRED", "certificate has expired")
-    } else if reason.contains("not valid for") {
+    } else if reason.contains("not valid for") || reason.contains("NotValidForName") {
         NodeError::coded(
             "ERR_TLS_CERT_ALTNAME_INVALID",
             "Hostname/IP does not match certificate's altnames",
@@ -235,4 +253,46 @@ fn certificate_failure(causes: &[String]) -> Option<NodeError> {
             "unable to verify the first certificate",
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_systems_own_timeout_has_a_number() {
+        let system = io::Error::from_raw_os_error(if cfg!(windows) { 10060 } else { 110 });
+        let ours = io::Error::from(io::ErrorKind::TimedOut);
+        assert!(has_system_number(&[&ours, &system]));
+        assert!(!has_system_number(&[&ours]));
+    }
+
+    #[test]
+    fn a_lookup_that_can_be_tried_again_is_not_a_missing_host() {
+        let glibc = "failed to lookup address information: Temporary failure in name resolution";
+        assert_eq!(lookup_code(&io::Error::other(glibc)), "EAI_AGAIN");
+        let missing = "failed to lookup address information: Name or service not known";
+        assert_eq!(lookup_code(&io::Error::other(missing)), "ENOTFOUND");
+    }
+
+    /// The texts are those of rustls: with the names it checked, and as the Windows verifier gives them.
+    #[test]
+    fn a_refused_certificate_has_nodes_code() {
+        for (reason, code) in [
+            ("Expired", "CERT_HAS_EXPIRED"),
+            (
+                "certificate expired: verification time 2 (UNIX), but certificate is not valid after 1",
+                "CERT_HAS_EXPIRED",
+            ),
+            ("NotValidForName", "ERR_TLS_CERT_ALTNAME_INVALID"),
+            (
+                "certificate not valid for name \"a.example\"",
+                "ERR_TLS_CERT_ALTNAME_INVALID",
+            ),
+            ("UnknownIssuer", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"),
+        ] {
+            let failure = certificate_failure(&[format!("invalid peer certificate: {reason}")]);
+            assert_eq!(failure.and_then(|failure| failure.code), Some(code), "{reason}");
+        }
+    }
 }

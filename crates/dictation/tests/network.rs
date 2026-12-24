@@ -114,6 +114,8 @@ async fn answer(mut stream: TcpStream, seen: Arc<Mutex<Vec<Vec<u8>>>>, mut held:
         "/bad-location" => redirect("http://[bad"),
         "/ftp-location" => redirect("ftp://example.invalid/x"),
         "/drop-mid" => half.to_owned(),
+        "/drop-mid-401" => half.replace("200", "401"),
+        "/moved" => redirect("/transcribe").replace("302", "307"),
         "/chunked-drop" => "HTTP/1.1 200 X\r\ntransfer-encoding: chunked\r\n\r\n4\r\nsome\r\n".to_owned(),
         "/reset-mid" | "/silent-mid" => {
             stream.write_all(half.as_bytes()).await.unwrap();
@@ -189,7 +191,16 @@ fn error(name: &'static str, code: Option<&'static str>, message: impl Into<Stri
     NodeError {
         name,
         code,
+        syscall: None,
         message: message.into(),
+    }
+}
+
+/// An error of the system, with the call that met it.
+fn system_error(code: &'static str, syscall: &'static str, message: impl Into<String>) -> NodeError {
+    NodeError {
+        syscall: Some(syscall),
+        ..error("Error", Some(code), message)
     }
 }
 
@@ -223,17 +234,17 @@ async fn each_failure_reads_as_in_the_original() {
         ),
         (
             format!("http://{closed_address}/"),
-            error(
-                "Error",
-                Some("ECONNREFUSED"),
+            system_error(
+                "ECONNREFUSED",
+                "connect",
                 format!("connect ECONNREFUSED {closed_address}"),
             ),
         ),
         (
             "http://nowhere.invalid/x".to_owned(),
-            error(
-                "Error",
-                Some("ENOTFOUND"),
+            system_error(
+                "ENOTFOUND",
+                "getaddrinfo",
                 "getaddrinfo ENOTFOUND nowhere.invalid",
             ),
         ),
@@ -247,7 +258,7 @@ async fn each_failure_reads_as_in_the_original() {
         ),
         (
             format!("{base}/reset-before"),
-            error("Error", Some("ECONNRESET"), "read ECONNRESET"),
+            system_error("ECONNRESET", "read", "read ECONNRESET"),
         ),
         (
             format!("{base}/drop-mid"),
@@ -259,7 +270,7 @@ async fn each_failure_reads_as_in_the_original() {
         ),
         (
             format!("{base}/reset-mid"),
-            error("Error", Some("ECONNRESET"), "read ECONNRESET"),
+            system_error("ECONNRESET", "read", "read ECONNRESET"),
         ),
         (
             format!("{base}/loop"),
@@ -303,7 +314,7 @@ async fn each_failure_reads_as_in_the_original() {
 
     // The TLS library's own words follow the code.
     let failure = failure_of(&base.replace("http:", "https:")).await;
-    assert_eq!(failure.code, Some("EPROTO"));
+    assert_eq!((failure.code, failure.syscall), (Some("EPROTO"), Some("write")));
     assert!(failure.message.starts_with("write EPROTO "), "{failure}");
 }
 
@@ -475,7 +486,7 @@ async fn a_failed_rename_leaves_no_part_behind() {
         "EBUSY: resource busy or locked, rename '{0}.part' -> '{0}'",
         target.display()
     );
-    assert_eq!(failure, error("Error", Some("EBUSY"), expected));
+    assert_eq!(failure, system_error("EBUSY", "rename", expected));
     assert_eq!(names_in(folder.path()), Vec::<String>::new());
 
     downloader.download(&model, folder.path(), &|_| {}).await.unwrap();
@@ -492,7 +503,27 @@ async fn a_folder_that_cannot_be_made_reads_as_in_the_original() {
         .await
         .unwrap_err();
     let expected = format!("EEXIST: file already exists, mkdir '{}'", file.display());
-    assert_eq!(failure, error("Error", Some("EEXIST"), expected));
+    assert_eq!(failure, system_error("EEXIST", "mkdir", expected));
+}
+
+#[tokio::test]
+async fn an_old_part_goes_only_when_the_request_itself_fails() {
+    let server = Server::start().await;
+    for (url, stays) in [
+        (format!("{}/drop-before", server.base), false),
+        ("http://nowhere.invalid/x".to_owned(), false),
+        (format!("{}/status/404", server.base), true),
+        (format!("{}/loop", server.base), true),
+        ("ftp://127.0.0.1/x".to_owned(), true),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("model.bin.part"), "old").unwrap();
+        let failed = downloader()
+            .download(&one_file(&url), folder.path(), &|_| {})
+            .await;
+        assert!(failed.is_err());
+        assert_eq!(!names_in(folder.path()).is_empty(), stays, "{url}");
+    }
 }
 
 fn cloud_request(url: String) -> CloudRequest {
@@ -537,12 +568,47 @@ async fn a_cloud_that_does_not_answer_reads_as_nodes_fetch() {
         (format!("{}/drop-before", server.base), "fetch failed"),
         ("http://nowhere.invalid/".to_owned(), "fetch failed"),
         ("nonsense".to_owned(), "Failed to parse URL from nonsense"),
+        (
+            "http://user:pass@127.0.0.1/".to_owned(),
+            "Request cannot be constructed from a URL that includes credentials: http://user:pass@127.0.0.1/",
+        ),
+        (format!("{}/drop-mid", server.base), "terminated"),
     ] {
         assert_eq!(HttpCloud.post(cloud_request(url)).await.unwrap_err(), expected);
     }
-    let answer = HttpCloud
-        .post(cloud_request(format!("{}/status/401", server.base)))
-        .await
-        .unwrap();
-    assert_eq!(answer.status, 401);
+    // The body of a failure is not read, so one that breaks off changes nothing.
+    for (path, status) in [("status/401", 401), ("drop-mid-401", 401), ("moved", 307)] {
+        let url = format!("{}/{path}", server.base);
+        let answer = HttpCloud.post(cloud_request(url)).await.unwrap();
+        assert_eq!((answer.status, answer.body.as_str()), (status, ""), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn a_cloud_key_is_sent_as_nodes_fetch_sends_it() {
+    let server = Server::start().await;
+    let post = async |key: &str| {
+        let mut request = cloud_request(format!("{}/transcribe", server.base));
+        request.api_key = Some(key.to_owned());
+        HttpCloud.post(request).await?;
+        let sent = server.requests.lock().unwrap().pop().unwrap();
+        let sent = String::from_utf8(sent).unwrap();
+        let key = sent.lines().find_map(|line| line.strip_prefix("authorization: "));
+        Ok::<_, String>(key.unwrap().trim_end().to_owned())
+    };
+    assert_eq!(post("sk-x\r\n").await.unwrap(), "Bearer sk-x");
+    assert_eq!(post("  ").await.unwrap(), "Bearer");
+    for (key, expected) in [
+        (
+            "sk\nx",
+            "Headers.append: \"Bearer sk\nx\" is an invalid header value.",
+        ),
+        (
+            "sk\u{2026}x",
+            "Cannot convert argument to a ByteString because the character at index 9 has a value of 8230 which is greater than 255.",
+        ),
+        ("sk\u{1}x", "fetch failed"),
+    ] {
+        assert_eq!(post(key).await.unwrap_err(), expected);
+    }
 }

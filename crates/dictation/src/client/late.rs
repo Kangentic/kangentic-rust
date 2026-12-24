@@ -103,8 +103,9 @@ impl DictationClient {
                 Ok(Ok(settled)) => (outcome_of(&settled.answer), settled.step),
                 Ok(Err(_)) => (LateOutcome::TurnedOff, None),
                 Err(_) => {
-                    let pending = client.0.lock().pending.remove(&id);
-                    (LateOutcome::NoAnswer, pending.and_then(|pending| pending.step))
+                    let mut state = client.0.lock();
+                    state.pending.remove(&id);
+                    (LateOutcome::NoAnswer, state.take_step(&dictation_session_id))
                 }
             };
             let answered = matches!(outcome, LateOutcome::LateAnswer | LateOutcome::LateError);

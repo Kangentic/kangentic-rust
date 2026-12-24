@@ -4,13 +4,13 @@
 use std::sync::{Arc, Mutex};
 
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo, DictationRemoteEndpoint};
+use kangentic_shared_types::DictationRemoteEndpoint;
+use reqwest::header::{AUTHORIZATION, HeaderValue};
 use serde_json::Value;
 
 use super::{
     BoxFuture, EngineError, EngineSession, ResolvedModel, SessionOptions, TranscriptionEngine, lock,
 };
-use crate::selection::engine_info;
 
 /// One form to post.
 #[derive(Clone, PartialEq, Eq)]
@@ -27,7 +27,12 @@ pub struct CloudRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloudAnswer {
     pub status: u16,
+    /// Empty when the status is not a success. The original does not read that one.
     pub body: String,
+}
+
+fn is_success(status: u16) -> bool {
+    (200..300).contains(&status)
 }
 
 /// Posts a form. An error is the text Node's `fetch` gives.
@@ -47,10 +52,6 @@ impl CloudEngine {
 }
 
 impl TranscriptionEngine for CloudEngine {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::RemoteOpenai)
-    }
-
     fn load(&self, _models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         Box::pin(async { Ok(()) })
     }
@@ -104,7 +105,7 @@ impl EngineSession for CloudSession {
         });
         Box::pin(async move {
             let answer = answer.await.map_err(EngineError::Cloud)?;
-            if !(200..300).contains(&answer.status) {
+            if !is_success(answer.status) {
                 return Err(EngineError::CloudStatus(answer.status));
             }
             answer_text(&answer.body)
@@ -118,7 +119,10 @@ impl EngineSession for CloudSession {
 
 /// Reads `text`. An answer without one is no text, as in the original.
 fn answer_text(body: &str) -> Result<String, EngineError> {
-    let answer: Value = serde_json::from_str(body).map_err(|error| EngineError::Cloud(error.to_string()))?;
+    // Node drops a byte order mark before it reads an answer as JSON.
+    let body = body.strip_prefix('\u{feff}').unwrap_or(body);
+    let answer: Value = serde_json::from_str(body)
+        .map_err(|error| EngineError::Cloud(not_json(body).unwrap_or_else(|| error.to_string())))?;
     if answer.is_null() {
         let message = "Cannot read properties of null (reading 'text')";
         return Err(EngineError::Cloud(message.to_owned()));
@@ -130,6 +134,48 @@ fn answer_text(body: &str) -> Result<String, EngineError> {
             "(data.text ?? \"\").trim is not a function".to_owned(),
         )),
     }
+}
+
+/// What `JSON.parse` says about an answer that is empty, or is no JSON from its first word on, such as
+/// a web page. `None` for JSON that goes wrong further on.
+fn not_json(body: &str) -> Option<String> {
+    /// A long answer is cut to this many characters on each side.
+    const AROUND: usize = 10;
+    if matches!(body, "NaN" | "Infinity" | "undefined") {
+        return Some(format!("\"{body}\" is not valid JSON"));
+    }
+    let units: Vec<u16> = body.encode_utf16().collect();
+    let is_space = |unit: &u16| [0x20, 0x09, 0x0a, 0x0d].contains(unit);
+    let start = units.iter().take_while(|unit| is_space(unit)).count();
+    let word = match units.get(start).copied().and_then(|unit| u8::try_from(unit).ok()) {
+        Some(b'{' | b'[' | b'"' | b'-' | b'0'..=b'9') => return None,
+        Some(b't') => "true",
+        Some(b'f') => "false",
+        Some(b'n') => "null",
+        _ => "",
+    };
+    let pairs = word.encode_utf16().zip(&units[start..]);
+    let same = pairs.take_while(|(expected, unit)| expected == *unit).count();
+    if !word.is_empty() && same == word.len() {
+        return None;
+    }
+    let Some(token) = units.get(start + same) else {
+        return Some("Unexpected end of JSON input".to_owned());
+    };
+    let at = start + same;
+    let is_long = units.len() > AROUND * 2;
+    let shown = if is_long {
+        at.saturating_sub(AROUND)..units.len().min(at + AROUND)
+    } else {
+        0..units.len()
+    };
+    Some(format!(
+        "Unexpected token '{}', {}\"{}\"{} is not valid JSON",
+        String::from_utf16_lossy(&[*token]),
+        if is_long && at >= AROUND { "..." } else { "" },
+        String::from_utf16_lossy(&units[shown.clone()]),
+        if shown.end < units.len() { "..." } else { "" },
+    ))
 }
 
 /// Writes frames as a 16 kHz mono 16-bit WAV.
@@ -164,31 +210,71 @@ impl CloudHttp for HttpCloud {
         Box::pin(async move {
             let url = reqwest::Url::parse(&request.url)
                 .map_err(|_| format!("Failed to parse URL from {}", request.url))?;
-            send(url, request).await.map_err(|_| "fetch failed".to_owned())
+            if !url.username().is_empty() || url.password().is_some() {
+                return Err(format!(
+                    "Request cannot be constructed from a URL that includes credentials: {}",
+                    request.url
+                ));
+            }
+            let authorization = request.api_key.as_deref().map(authorization).transpose()?;
+            let answer = send(url, authorization, request.wav, request.model)
+                .await
+                .map_err(|_| FETCH_FAILED.to_owned())?;
+            let status = answer.status().as_u16();
+            let body = if is_success(status) {
+                answer.text().await.map_err(|_| "terminated".to_owned())?
+            } else {
+                String::new()
+            };
+            Ok(CloudAnswer { status, body })
         })
     }
 }
 
-async fn send(url: reqwest::Url, request: CloudRequest) -> Result<CloudAnswer, reqwest::Error> {
+const FETCH_FAILED: &str = "fetch failed";
+
+/// The header for a key. Like Node's, it loses the spaces and line breaks at its end.
+fn authorization(key: &str) -> Result<HeaderValue, String> {
+    let value = format!("Bearer {key}");
+    let mut bytes = Vec::with_capacity(value.len());
+    for (index, unit) in value.encode_utf16().enumerate() {
+        bytes.push(u8::try_from(unit).map_err(|_| {
+            format!(
+                "Cannot convert argument to a ByteString because the character at index {index} has a value of {unit} which is greater than 255."
+            )
+        })?);
+    }
+    let end = bytes.iter().rposition(|byte| !b" \t\r\n".contains(byte));
+    let trimmed = &bytes[..end.map_or(0, |end| end + 1)];
+    if trimmed.iter().any(|byte| b"\r\n\0".contains(byte)) {
+        return Err(format!("Headers.append: \"{value}\" is an invalid header value."));
+    }
+    HeaderValue::from_bytes(trimmed).map_err(|_| FETCH_FAILED.to_owned())
+}
+
+/// Posts the form. It is not sent again after a 307 or 308, so that status is the answer. The call
+/// fails there in the original too: Node sends the form with another boundary than its header names.
+async fn send(
+    url: reqwest::Url,
+    authorization: Option<HeaderValue>,
+    wav: Vec<u8>,
+    model: String,
+) -> Result<reqwest::Response, reqwest::Error> {
     // Node's fetch reads no proxy settings, and follows 20 redirects.
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::limited(20))
         .user_agent("node")
         .build()?;
-    let wav = reqwest::multipart::Part::bytes(request.wav)
+    let wav = reqwest::multipart::Part::bytes(wav)
         .file_name("audio.wav")
         .mime_str("audio/wav")?;
     let form = reqwest::multipart::Form::new()
         .part("file", wav)
-        .text("model", request.model);
+        .text("model", model);
     let mut post = client.post(url).multipart(form);
-    if let Some(key) = request.api_key {
-        post = post.bearer_auth(key);
+    if let Some(authorization) = authorization {
+        post = post.header(AUTHORIZATION, authorization);
     }
-    let response = post.send().await?;
-    Ok(CloudAnswer {
-        status: response.status().as_u16(),
-        body: response.text().await?,
-    })
+    post.send().await
 }

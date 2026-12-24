@@ -52,6 +52,7 @@ workspace = true
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+indexmap.workspace = true
 libloading = "0.9"
 reqwest = { workspace = true, features = ["multipart"] }
 serde.workspace = true

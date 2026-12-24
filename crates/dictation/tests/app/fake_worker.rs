@@ -153,6 +153,8 @@ impl WorkerLauncher for World {
         if self.cannot_launch.load(Ordering::SeqCst) {
             return Err(io::ErrorKind::NotFound.into());
         }
+        // The real one starts tasks, which panics outside a runtime.
+        let _ = tokio::runtime::Handle::current();
         let (events, received) = mpsc::unbounded_channel();
         let worker = Arc::new(FakeWorker {
             sent: Mutex::default(),

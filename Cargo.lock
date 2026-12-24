@@ -2427,6 +2427,7 @@ dependencies = [
 name = "kangentic-dictation"
 version = "0.74.0"
 dependencies = [
+ "indexmap",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

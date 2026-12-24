@@ -4,7 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use kangentic_dictation::owners::{
     DictationSessions, DictationWindow, OTHER_WINDOW_HOLD_LIMIT, SessionOwners,
@@ -119,7 +119,7 @@ fn refused() -> Value {
     json!({"refused": "other-window"})
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn the_text_goes_to_the_window_that_started_the_session() {
     let (sessions, owners) = setup();
     let (main, pop_out) = (FakeWindow::default(), FakeWindow::default());
@@ -135,7 +135,7 @@ async fn the_text_goes_to_the_window_that_started_the_session() {
     assert_eq!(pop_out.sent(), ["hello"]);
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn another_window_is_refused_until_the_session_ends() {
     let (sessions, owners) = setup();
     let (first, second) = (FakeWindow::default(), FakeWindow::default());
@@ -160,7 +160,7 @@ async fn another_window_is_refused_until_the_session_ends() {
     );
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_start_that_waits_for_the_engine_keeps_other_windows_out() {
     let (sessions, owners) = setup();
     let (first, second) = (FakeWindow::default(), FakeWindow::default());
@@ -181,7 +181,7 @@ async fn a_start_that_waits_for_the_engine_keeps_other_windows_out() {
     assert!(!owners.held_by_another_window(&second));
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_window_that_goes_away_ends_its_sessions() {
     let (sessions, owners) = setup();
     let (pop_out, other) = (FakeWindow::default(), FakeWindow::default());
@@ -202,14 +202,20 @@ async fn a_window_that_goes_away_ends_its_sessions() {
     assert_eq!(sessions.cancelled(), ["d1", "d2", "d3"]);
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_stuck_session_stops_blocking_other_windows() {
-    let (sessions, owners) = setup();
+    let sessions = Arc::new(FakeSessions::default());
+    let clock = Arc::new(Mutex::new(SystemTime::UNIX_EPOCH));
+    let now = Arc::clone(&clock);
+    let owners = SessionOwners::with_clock(Arc::<FakeSessions>::clone(&sessions), move || {
+        *now.lock().unwrap()
+    });
+    let pass = |time: Duration| *clock.lock().unwrap() += time;
     let (stuck, other) = (FakeWindow::default(), FakeWindow::default());
     start(&owners, &sessions, &stuck, "d1").await;
-    tokio::time::advance(OTHER_WINDOW_HOLD_LIMIT).await;
+    pass(OTHER_WINDOW_HOLD_LIMIT);
     assert!(owners.held_by_another_window(&other));
-    tokio::time::advance(Duration::from_millis(1)).await;
+    pass(Duration::from_millis(1));
     assert!(!owners.held_by_another_window(&other));
     owners.send_to_owner("d1", "late");
     assert_eq!(stuck.sent(), ["late"]);

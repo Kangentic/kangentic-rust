@@ -9,7 +9,7 @@ use serde::Deserialize;
 use super::ffi::{self, Functions};
 use super::{
     OfflineConfig, OfflineModel, OfflineRecognizer, OnlineConfig, OnlineRecognizer, OnlineStream,
-    RecognizerError, SAMPLE_RATE, SpeechLibrary, SpeechLibraryError, TransducerFiles,
+    RecognizerError, SAMPLE_RATE, SpeechLibrary, SpeechLibraryError, TransducerFiles, UnreadableResult,
 };
 
 /// The library's file name on this system.
@@ -179,17 +179,17 @@ struct ResultText {
     text: String,
 }
 
-/// Reads a result's text. A null pointer, or a result that is not JSON, reads as no text.
+/// Reads a result's text. A null pointer reads as no text.
 ///
 /// # Safety
 /// `pointer` is null or a text that ends in a zero byte.
-unsafe fn result_text(pointer: *const c_char) -> String {
+unsafe fn result_text(pointer: *const c_char) -> Result<String, UnreadableResult> {
     if pointer.is_null() {
-        return String::new();
+        return Ok(String::new());
     }
     // SAFETY: the caller promises a text that ends in a zero byte.
     let json = unsafe { CStr::from_ptr(pointer) }.to_string_lossy();
-    serde_json::from_str::<ResultText>(&json).map_or_else(|_| String::new(), |result| result.text)
+    Ok(serde_json::from_str::<ResultText>(&json)?.text)
 }
 
 fn sample_count(samples: &[f32]) -> i32 {
@@ -261,7 +261,7 @@ impl OnlineStream for SherpaOnlineStream {
         }
     }
 
-    fn text(&self) -> String {
+    fn text(&self) -> Result<String, UnreadableResult> {
         let functions = self.recognizer.functions;
         // SAFETY: the stream belongs to this recognizer, and both are alive.
         let json = unsafe { (functions.online_result)(self.recognizer.handle, self.handle) };
@@ -293,7 +293,7 @@ unsafe impl Send for SherpaOfflineRecognizer {}
 unsafe impl Sync for SherpaOfflineRecognizer {}
 
 impl OfflineRecognizer for SherpaOfflineRecognizer {
-    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> String {
+    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> Result<String, UnreadableResult> {
         let functions = self.functions;
         // SAFETY: the recognizer is alive.
         let stream = unsafe { (functions.create_offline_stream)(self.handle) };
@@ -326,5 +326,21 @@ impl Drop for SherpaOfflineRecognizer {
     fn drop(&mut self) {
         // SAFETY: this is the only owner of the handle, and a decode borrows `self`.
         unsafe { (self.functions.destroy_offline_recognizer)(self.handle) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_result_that_is_not_json_is_an_error_and_not_an_empty_text() {
+        let read = |json: &CStr| {
+            // SAFETY: a `CStr` ends in a zero byte, and it lives past this call.
+            unsafe { result_text(json.as_ptr()) }.ok()
+        };
+        assert_eq!(read(c"{\"text\":\" hi\",\"tokens\":[]}").as_deref(), Some(" hi"));
+        assert_eq!(read(c"{\"text\":\"cut"), None);
+        assert_eq!(read(c""), None);
     }
 }

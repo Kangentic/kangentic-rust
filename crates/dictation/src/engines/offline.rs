@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo, DictationModelEngineKind};
+use kangentic_shared_types::DictationModelEngineKind;
 
 use super::{
     BoxFuture, EngineError, EngineSession, ResolvedModel, RunningDecode, SessionOptions, TranscriptionEngine,
@@ -13,7 +13,6 @@ use super::{
 };
 use crate::models::registry::is_offline_kind;
 use crate::pcm::concat_int16_to_float32;
-use crate::selection::engine_info;
 use crate::speech::{
     FEATURES, OfflineConfig, OfflineModel, OfflineModelConfig, OfflineRecognizer, SpeechLibrary,
     TransducerFiles,
@@ -109,10 +108,6 @@ pub fn build_offline_config(model: &ResolvedModel, language: &str) -> OfflineCon
 }
 
 impl TranscriptionEngine for OfflineEngine {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::WhisperCpp)
-    }
-
     fn load(&self, models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         load_offline(
             Arc::clone(&self.library),

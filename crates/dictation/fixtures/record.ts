@@ -4,7 +4,7 @@ import { buildDictationInfo, primaryModel } from '../../../src/main/transcriptio
 import * as infos from '../../../src/main/transcription/engines/engine-infos';
 import { computeEngineKey, finalNeedsSentenceCase, listEngineInfos, selectEngine } from '../../../src/main/transcription/engines/engine-selection';
 // @ts-expect-error The recorder exposes the names an original keeps to itself.
-import { encodeWav } from '../../../src/main/transcription/engines/remote-openai-engine';
+import { RemoteOpenAiEngine, encodeWav } from '../../../src/main/transcription/engines/remote-openai-engine';
 import { buildOfflineConfig } from '../../../src/main/transcription/engines/sherpa-whisper-engine';
 // @ts-expect-error The recorder exposes the names an original keeps to itself.
 import { cleanGlRenderer, detectCpuModel, windowsGpuName } from '../../../src/main/transcription/hardware/detect-hardware';
@@ -97,7 +97,25 @@ const processorNames = ['AMD Ryzen 9 9950X3D 16-Core Processor          ', 'Inte
 const samples = [[], [0], [1, -1, 32767, -32768, 12345, -12345]];
 const frames = [[], [[]], [[1, 2, 3], [], [-32768, 32767]]];
 
+// What a cloud endpoint can answer. JSON that goes wrong after its start is left out: Node names a position
+// there, and the port has the words of its own JSON library.
+const cloudBodies = [
+  '{"text":"  Hello.  "}', '\uFEFF{"text":"marked"}', ' {"text":"spaced"}\n', '{}', '{"text":null}', '{"text":5}', '{"text":"a","text":"b"}', 'null', '[]', '5', '"words"', 'true',
+  '', ' \r\n\t', '\uFEFF', '<html>', '<!DOCTYPE html><html><head><title>Sign in</title></head></html>', '\n  <!DOCTYPE html><html></html>', 'Not Found', 'Internal Server Error, try again later',
+  'not json', 'no', 'tru', 'truth is told in many words', 'fals', '\u00a0{}', '\u00e9t\u00e9', 'undefined', 'NaN', 'Infinity', 'undefined ', '}',
+  'x'.repeat(20), 'x'.repeat(21), `${' '.repeat(12)}x${' '.repeat(12)}`, `${' '.repeat(10)}x${' '.repeat(10)}`,
+];
+
 export default {
+  'cloud-answer': {
+    call: async (status: number, body: string) => {
+      globalThis.fetch = async () => new Response(body, { status });
+      const session = new RemoteOpenAiEngine({ url: 'https://speech.example/v1' }).createSession({ language: 'en' } as never);
+      session.push(new Int16Array(16));
+      return session.finalize();
+    },
+    inputs: [...cloudBodies.map((body) => [200, body]), [201, '{"text":"made"}'], [299, '{}'], [300, '{"text":"no"}'], [401, ''], [500, '{"text":"no"}']],
+  },
   'int16-to-float32': { call: (pcm: number[]) => Array.from(int16ToFloat32(Int16Array.from(pcm))), inputs: samples.map((pcm) => [pcm]) },
   'concat-int16-to-float32': { call: (chunks: number[][]) => Array.from(concatInt16ToFloat32(chunks.map((chunk) => Int16Array.from(chunk)))), inputs: frames.map((chunks) => [chunks]) },
   'encode-wav': { call: (chunks: number[][]) => [...(encodeWav(chunks.map((chunk) => Int16Array.from(chunk))) as Buffer)], inputs: frames.map((chunks) => [chunks]) },

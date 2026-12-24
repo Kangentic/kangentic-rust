@@ -13,12 +13,12 @@ use kangentic_dictation::engines::{
     EngineSession, FinalizeStep, HybridEngine, HybridSlot, OfflineEngine, OnlineEngine, ResolvedModel,
     SessionOptions, StubEngine, TranscriptionEngine, build_engine,
 };
-use kangentic_dictation::selection::{engine_info, select_engine};
+use kangentic_dictation::selection::select_engine;
 use kangentic_dictation::speech::{
     OfflineConfig, OfflineRecognizer, OnlineConfig, OnlineRecognizer, OnlineStream, RecognizerError,
-    SpeechLibrary,
+    SpeechLibrary, UnreadableResult,
 };
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo, DictationModelEngineKind};
+use kangentic_shared_types::DictationModelEngineKind;
 use serde_json::json;
 
 const SECOND: usize = 16_000;
@@ -121,13 +121,21 @@ impl SpeechLibrary for FakeLibrary {
     }
 }
 
+/// A result the library cannot be read from, when the test asks for one.
+fn readable(text: String) -> Result<String, UnreadableResult> {
+    if text == "unreadable" {
+        serde_json::from_str::<String>("{")?;
+    }
+    Ok(text)
+}
+
 struct FakeOffline {
     asked: Arc<Mutex<Asked>>,
     texts: Arc<Mutex<Receiver<String>>>,
 }
 
 impl OfflineRecognizer for FakeOffline {
-    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> String {
+    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> Result<String, UnreadableResult> {
         {
             let mut asked = self.asked.lock().unwrap();
             asked.calls.push(format!("decode {options:?}"));
@@ -140,7 +148,7 @@ impl OfflineRecognizer for FakeOffline {
         // The test drops the sender, or sends this, for a decode that fails.
         let text = text.unwrap_or_default();
         assert_ne!(text, "crash", "a decode that fails on purpose");
-        text
+        readable(text)
     }
 }
 
@@ -180,8 +188,8 @@ impl OnlineStream for FakeOnline {
         self.note("decode".to_owned());
     }
 
-    fn text(&self) -> String {
-        self.texts.lock().unwrap().pop_front().unwrap_or_default()
+    fn text(&self) -> Result<String, UnreadableResult> {
+        readable(self.texts.lock().unwrap().pop_front().unwrap_or_default())
     }
 }
 
@@ -269,11 +277,6 @@ async fn the_last_decode_waits_for_the_pass_before_it() {
         pass(5000).await;
         assert_eq!(library.decodes().len(), 1, "it decoded beside the running pass");
         texts.send(first.to_owned()).unwrap();
-        if first == "crash" {
-            // The fake's receiver is poisoned by the panic, so the library ends here.
-            until(|| library.decodes().len() == 2).await;
-            continue;
-        }
         until(|| library.decodes().len() == 2).await;
         texts.send("the kept text".to_owned()).unwrap();
         assert_eq!(text.await.unwrap().unwrap(), "the kept text");
@@ -363,12 +366,56 @@ async fn the_streaming_engine_pads_the_sound_and_shows_each_new_text() {
     for _ in 0..4 {
         session.push(&[0; 320]);
     }
-    assert_eq!(session.finalize().await.unwrap(), "Hallo. Du da.");
+    // Sound that comes after the end goes nowhere.
+    let text = session.finalize();
+    library
+        .online_texts
+        .lock()
+        .unwrap()
+        .push_back("too late".to_owned());
+    session.push(&[0; 320]);
+    assert_eq!(text.await.unwrap(), "Hallo. Du da.");
     assert_eq!(*heard.lock().unwrap(), ["Hallo", "Hallo. Du da "]);
     let mut expected = vec!["stream", "language=de", "samples 9600", "decode"];
     expected.extend(["samples 320", "decode"].repeat(4));
     expected.extend(["samples 8000", "finished", "decode"]);
     assert_eq!(library.asked.lock().unwrap().calls, expected);
+}
+
+#[tokio::test]
+async fn the_streaming_engine_loads_before_its_caller_goes_on() {
+    let (library, _texts) = fake_library();
+    let engine = OnlineEngine::new(library, "en");
+    let mut load = engine.load(vec![model(
+        "nemotron",
+        DictationModelEngineKind::OnlineTransducer,
+    )]);
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(load.as_mut().poll(&mut context).is_ready());
+}
+
+#[tokio::test]
+async fn a_result_that_cannot_be_read_is_an_error() {
+    let (library, texts) = fake_library();
+    let kind = DictationModelEngineKind::OnlineTransducer;
+    let online = OnlineEngine::new(library.clone(), "en");
+    online.load(vec![model("nemotron", kind)]).await.unwrap();
+    let (options, heard) = listening();
+    let session = online.create_session(options).unwrap();
+    let results = ["unreadable", "Hello", "unreadable"].map(str::to_owned);
+    library.online_texts.lock().unwrap().extend(results);
+    session.push(&[0; 320]);
+    session.push(&[0; 320]);
+    assert_eq!(*heard.lock().unwrap(), ["Hello"]);
+    assert!(matches!(session.finalize().await, Err(EngineError::Library(_))));
+
+    let offline = OfflineEngine::new(library, "en");
+    let kind = DictationModelEngineKind::OfflineWhisper;
+    offline.load(vec![model("whisper", kind)]).await.unwrap();
+    let session = offline.create_session(listening().0).unwrap();
+    session.push(&[0; 320]);
+    texts.send("unreadable".to_owned()).unwrap();
+    assert!(matches!(session.finalize().await, Err(EngineError::Library(_))));
 }
 
 #[tokio::test]
@@ -464,10 +511,6 @@ impl FakeEngine {
 struct Shared(Arc<FakeEngine>);
 
 impl TranscriptionEngine for Shared {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::Stub)
-    }
-
     fn load(&self, models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         let ids: Vec<_> = models.iter().map(|model| model.id.as_str()).collect();
         self.0.note(&format!("load {}", ids.join(",")));

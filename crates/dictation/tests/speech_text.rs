@@ -7,6 +7,7 @@
 #![expect(clippy::unwrap_used, clippy::panic, reason = "a test fails by panicking")]
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -65,6 +66,11 @@ struct Refusal {
     message: String,
 }
 
+/// Cargo hides what a passing test prints with `eprintln!`, so this writes past it.
+fn say(line: &str) {
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
+
 fn recording() -> Recording {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/speech-text.json");
     serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap()
@@ -96,7 +102,7 @@ fn library() -> Option<Arc<dyn SpeechLibrary>> {
     )
     .unwrap();
     if !SherpaOnnx::is_in(&folder) {
-        eprintln!("SKIPPED: no speech library in {}", folder.display());
+        say(&format!("SKIPPED: no speech library in {}", folder.display()));
         return None;
     }
     Some(Arc::new(SherpaOnnx::new(folder)))
@@ -132,9 +138,28 @@ impl Model {
         let folder = cache().join(&self.folder);
         let here = self.files.values().all(|file| folder.join(file).is_file());
         if !here {
-            eprintln!("SKIPPED: {} is not in {}", self.folder, cache().display());
+            say(&format!(
+                "SKIPPED: {} is not in {}",
+                self.folder,
+                cache().display()
+            ));
         }
         here
+    }
+}
+
+impl Run {
+    /// Whether the model and every clip are on this computer.
+    fn is_here(&self) -> bool {
+        let mut missing = self
+            .clips
+            .iter()
+            .filter(|clip| !cache().join(&clip.clip).is_file());
+        if let Some(clip) = missing.next() {
+            say(&format!("SKIPPED: {} is not in {}", clip.clip, cache().display()));
+            return false;
+        }
+        self.model.is_here()
     }
 }
 
@@ -231,7 +256,7 @@ fn the_same_clip_gives_the_same_text_as_the_app() {
     let Some(library) = library() else { return };
     let recording = recording();
     assert_eq!(recording.library, "2.0.4");
-    let waiting = Mutex::new(recording.runs.iter().filter(|run| run.model.is_here()));
+    let waiting = Mutex::new(recording.runs.iter().filter(|run| run.is_here()));
     let different = Mutex::new(Vec::new());
     let clips = Mutex::new(0);
     std::thread::scope(|scope| {
@@ -248,7 +273,7 @@ fn the_same_clip_gives_the_same_text_as_the_app() {
             });
         }
     });
-    eprintln!("compared {} clips", clips.into_inner().unwrap());
+    say(&format!("compared {} clips", clips.into_inner().unwrap()));
     let different = different.into_inner().unwrap();
     assert!(different.is_empty(), "{}", different.join("\n"));
 }

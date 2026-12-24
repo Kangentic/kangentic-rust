@@ -23,7 +23,7 @@ const LIST_CARDS: [&str; 4] = [
 ];
 const LIST_CARDS_LIMIT: Duration = Duration::from_secs(5);
 
-/// The computer. The first five calls may block.
+/// The computer. The first six calls may block.
 pub trait Computer: Send + Sync {
     /// Node's name for the system: `win32`, `darwin` or `linux`.
     fn platform(&self) -> String;

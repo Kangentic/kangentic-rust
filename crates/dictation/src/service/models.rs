@@ -4,7 +4,7 @@
 //! for last. A download the user left behind goes on without showing.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use kangentic_shared_types::{DictationConfig, DictationModelProgress, DictationModelProgressStatus, Number};
@@ -14,6 +14,7 @@ use tokio::time::Instant;
 use super::{PrepareFailure, State, TranscriptionService};
 use crate::client::DictationError;
 use crate::engines::ResolvedModel;
+use crate::locks::lock;
 use crate::models::registry::{ModelDef, get_model};
 use crate::models::{DownloadProgress, mebibytes};
 use crate::node_error::NodeError;
@@ -102,39 +103,32 @@ impl TranscriptionService {
         selected: &EngineSelection,
         engine_key: &str,
     ) -> Result<PreparedModels, PrepareFailure> {
-        self.0.lock().models.shown_engine_key = Some(engine_key.to_owned());
-        let preparation = loop {
-            match self.join_or_start(selected, engine_key) {
-                Ok(preparation) => break preparation,
-                Err(replacements) => {
-                    for replacement in replacements {
-                        outcome_of(replacement).await;
-                    }
-                }
-            }
+        let replacements: Vec<_> = {
+            let mut state = self.0.lock();
+            state.models.shown_engine_key = Some(engine_key.to_owned());
+            let models = selected.models.iter();
+            models
+                .filter_map(|model| state.models.replacing.get(model.id).cloned())
+                .collect()
         };
-        match outcome_of(preparation).await {
+        // Kept from the original: a replacement that starts during this wait is not waited for.
+        for replacement in replacements {
+            outcome_of(replacement).await;
+        }
+        match outcome_of(self.join_or_start(selected, engine_key)).await {
             Some(prepared) => Ok(prepared?),
             None => Err(DictationError::ShutDown.into()),
         }
     }
 
-    /// Gives the replacements to wait for when a model is being replaced.
     fn join_or_start(
         &self,
         selected: &EngineSelection,
         engine_key: &str,
-    ) -> Result<Outcome<Result<PreparedModels, ModelDownloadError>>, Vec<Outcome<()>>> {
+    ) -> Outcome<Result<PreparedModels, ModelDownloadError>> {
         let mut state = self.0.lock();
-        let models = selected.models.iter();
-        let replacements: Vec<_> = models
-            .filter_map(|model| state.models.replacing.get(model.id).cloned())
-            .collect();
-        if !replacements.is_empty() {
-            return Err(replacements);
-        }
         if let Some(preparation) = state.models.preparing.get(engine_key) {
-            return Ok(preparation.clone());
+            return preparation.clone();
         }
         let (finish, preparation) = watch::channel(None);
         state
@@ -147,7 +141,7 @@ impl TranscriptionService {
             service.0.lock().models.preparing.remove(&engine_key);
             finish.send_replace(Some(outcome));
         });
-        Ok(preparation)
+        preparation
     }
 
     async fn download_and_resolve(
@@ -204,7 +198,7 @@ impl TranscriptionService {
                     if preparing.is_some_and(|engine_key| !state.models.shows(engine_key)) {
                         return;
                     }
-                    let mut last_shown = last_shown.lock().unwrap_or_else(PoisonError::into_inner);
+                    let mut last_shown = lock(&last_shown);
                     // The last byte always shows, so the bar gets to its end.
                     if last_shown.is_some_and(|shown| shown.elapsed() < PROGRESS_INTERVAL)
                         && downloaded_bytes < total_bytes

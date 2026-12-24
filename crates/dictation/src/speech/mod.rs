@@ -40,6 +40,11 @@ impl RecognizerError {
     }
 }
 
+/// The library's result was not the JSON it should be.
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+pub struct UnreadableResult(#[from] pub serde_json::Error);
+
 /// Loads models.
 pub trait SpeechLibrary: Send + Sync {
     fn online_recognizer(&self, config: &OnlineConfig) -> Result<Box<dyn OnlineRecognizer>, RecognizerError>;
@@ -61,13 +66,13 @@ pub trait OnlineStream: Send {
     fn input_finished(&self);
     /// Decodes all the audio that is ready.
     fn decode_ready(&self);
-    fn text(&self) -> String;
+    fn text(&self) -> Result<String, UnreadableResult>;
 }
 
 /// A loaded model that reads a whole clip.
 pub trait OfflineRecognizer: Send + Sync {
     /// Decodes one clip. `options` are set on its stream first. Blocks until the text is there.
-    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> String;
+    fn decode(&self, options: &[(&str, &str)], samples: &[f32]) -> Result<String, UnreadableResult>;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

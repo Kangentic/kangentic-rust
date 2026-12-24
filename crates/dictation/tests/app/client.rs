@@ -217,6 +217,15 @@ async fn with_no_worker_only_a_load_starts_one() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_thread_outside_the_runtime_can_start_the_worker() {
+    let setup = Setup::new();
+    let client = setup.client.clone();
+    let warm = std::thread::spawn(move || client.ensure_warm(engine("en")));
+    assert_eq!(warm.join().unwrap().await, Ok(()));
+    assert_eq!(setup.world.started(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_load_is_waited_for_two_minutes() {
     let setup = Setup::answering_by_hand();
     let warm = setup.warming("en").await;
@@ -535,6 +544,36 @@ async fn a_late_finalize_says_how_it_ended() {
         late.outcome().await,
         Some(ended(LateOutcome::TurnedOff, None, None))
     );
+}
+
+/// The original keeps one step for each session. A second finalize sets it back, and the first answer
+/// takes it.
+#[tokio::test(start_paused = true)]
+async fn two_finalizes_of_a_session_share_one_step() {
+    let setup = Setup::new();
+    let worker = setup.create().await;
+    let reached = |step| WorkerReply::FinalizeStep {
+        dictation_session_id: SESSION.to_owned(),
+        step,
+    };
+    let mut late = Vec::new();
+    let first = setup.finalizing().await;
+    worker.says(reached(FinalizeStep::Decode)).await;
+    let second = setup.finalizing().await;
+    pass(FINALIZE).await;
+    for finalize in [first, second] {
+        match finalize.await.unwrap() {
+            Err(FinalizeError::Late(timeout)) => late.push(timeout),
+            other => unreachable!("{other:?}"),
+        }
+    }
+    worker.says(reached(FinalizeStep::FinalDecode)).await;
+    setup.client.release();
+    let mut steps = Vec::new();
+    for timeout in late {
+        steps.push(timeout.outcome().await.unwrap().step);
+    }
+    assert_eq!(steps, [Some(FinalizeStep::FinalDecode), None]);
 }
 
 #[tokio::test(start_paused = true)]

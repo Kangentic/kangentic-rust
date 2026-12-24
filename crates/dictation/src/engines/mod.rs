@@ -14,9 +14,9 @@ mod stub;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
-use kangentic_shared_types::{DictationEngineInfo, DictationModelEngineKind};
+use kangentic_shared_types::DictationModelEngineKind;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
@@ -28,6 +28,7 @@ pub use offline::{OfflineEngine, build_offline_config};
 pub use online::OnlineEngine;
 pub use stub::StubEngine;
 
+use crate::locks::lock;
 use crate::speech::{OfflineRecognizer, RecognizerError};
 
 pub type BoxFuture<Output> = Pin<Box<dyn Future<Output = Output> + Send>>;
@@ -134,8 +135,8 @@ impl SessionOptions {
 pub trait EngineSession: Send + Sync {
     /// Takes one frame of 16 kHz mono sound.
     fn push(&self, pcm: &[i16]);
-    /// Ends the utterance and returns its text. The call itself stops the live work and takes the
-    /// frames; awaiting the answer runs the last decode.
+    /// Ends the utterance and returns its text. An answer that waits for nothing is there at the first
+    /// poll, so poll it before the session gets anything else.
     fn finalize(&self) -> BoxFuture<Result<String, EngineError>>;
     /// Ends the utterance with no text.
     fn cancel(&self);
@@ -147,16 +148,10 @@ pub trait EngineSession: Send + Sync {
 
 /// An engine. It loads its models once and then serves any number of sessions.
 pub trait TranscriptionEngine: Send + Sync {
-    fn info(&self) -> DictationEngineInfo;
     fn load(&self, models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>>;
     fn create_session(&self, options: SessionOptions) -> Result<Arc<dyn EngineSession>, EngineError>;
     /// Lets go of the models. A decode that still runs keeps its model until it ends.
     fn dispose(&self) -> BoxFuture<()>;
-}
-
-/// Locks state that no caller holds across a panic or an `.await`.
-fn lock<State>(state: &Mutex<State>) -> MutexGuard<'_, State> {
-    state.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The decode a session has running, so another call can wait for its end.
@@ -186,10 +181,11 @@ impl RunningDecode {
             recognizer.decode(&options, &samples)
         });
         Box::pin(async move {
-            decode
+            let text = decode
                 .await
-                .map(|text| kangentic_shared_domain::js::trim(&text).to_owned())
-                .map_err(|error| EngineError::Library(error.to_string()))
+                .map_err(|error| EngineError::Library(error.to_string()))?
+                .map_err(|error| EngineError::Library(error.to_string()))?;
+            Ok(kangentic_shared_domain::js::trim(&text).to_owned())
         })
     }
 

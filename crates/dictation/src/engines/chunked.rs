@@ -6,7 +6,6 @@
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -16,7 +15,6 @@ use super::{
     lock,
 };
 use crate::pcm::concat_int16_to_float32;
-use crate::selection::engine_info;
 use crate::speech::{OfflineRecognizer, SpeechLibrary};
 
 const MIN_DECODE_GAP: Duration = Duration::from_millis(350);
@@ -42,10 +40,6 @@ impl ChunkedOfflineEngine {
 }
 
 impl TranscriptionEngine for ChunkedOfflineEngine {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::ChunkedOffline)
-    }
-
     fn load(&self, models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         load_offline(
             Arc::clone(&self.library),
@@ -129,11 +123,15 @@ async fn run_live_passes(session: Arc<ChunkedSession>, options: SessionOptions) 
         let Some(pass) = session.start_pass() else { return };
         // A failed pass shows nothing. The live text is only a preview.
         let text = pass.await.unwrap_or_default();
-        if *stopped.borrow() {
-            return;
-        }
-        if !text.is_empty() {
-            (options.on_partial)(text);
+        {
+            // `stop` takes this lock too, so no text comes after it.
+            let _frames = lock(&session.frames);
+            if *stopped.borrow() {
+                return;
+            }
+            if !text.is_empty() {
+                (options.on_partial)(text);
+            }
         }
         gap = started.elapsed().max(MIN_DECODE_GAP);
     }

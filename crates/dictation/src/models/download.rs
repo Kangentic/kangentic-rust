@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use reqwest::Url;
 use tokio::sync::watch;
@@ -11,6 +11,7 @@ use tokio::sync::watch;
 use super::disk::{ModelDisk, blocking};
 use super::http::{DownloadHttp, HttpAnswer};
 use super::registry::ModelDef;
+use crate::locks::lock;
 use crate::node_error::NodeError;
 
 const MAX_REDIRECTS: u32 = 5;
@@ -153,7 +154,7 @@ impl Downloader {
     }
 
     fn start_or_join(&self, url: &str, target: PathBuf) -> watch::Receiver<FileState> {
-        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut running = lock(&self.running);
         if let Some(state) = running.get(&target) {
             return state.clone();
         }
@@ -163,11 +164,7 @@ impl Downloader {
         tokio::spawn(async move {
             let outcome = downloader.fetch(url, &target, &sender).await;
             // The entry goes first, so a caller that sees the failure can start a new download.
-            downloader
-                .running
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&target);
+            lock(&downloader.running).remove(&target);
             sender.send_modify(|state| state.outcome = Some(outcome));
         });
         receiver
@@ -187,7 +184,17 @@ impl Downloader {
         }
         let mut redirects_left = MAX_REDIRECTS;
         loop {
-            let answer = self.http.get(&url).await?;
+            let answer = match self.http.get(&url).await {
+                Ok(answer) => answer,
+                Err(failure) => {
+                    // The original clears an older download's part here, but not for an address it
+                    // cannot use.
+                    if !matches!(failure.code, Some("ERR_INVALID_URL" | "ERR_INVALID_PROTOCOL")) {
+                        self.remove_part(target).await?;
+                    }
+                    return Err(failure);
+                }
+            };
             match answer {
                 HttpAnswer {
                     status: 300..400,
@@ -207,11 +214,9 @@ impl Downloader {
                 HttpAnswer {
                     status: 200, body, ..
                 } => {
-                    let part = part_of(target);
-                    let received = self.receive(body, &part, target, state).await;
+                    let received = self.receive(body, &part_of(target), target, state).await;
                     if received.is_err() {
-                        let disk = Arc::clone(&self.disk);
-                        blocking(move || disk.remove_file(&part)).await?.ok();
+                        self.remove_part(target).await?;
                     }
                     return received;
                 }
@@ -225,6 +230,12 @@ impl Downloader {
                 }
             }
         }
+    }
+
+    async fn remove_part(&self, target: &Path) -> Result<(), NodeError> {
+        let (disk, part) = (Arc::clone(&self.disk), part_of(target));
+        blocking(move || disk.remove_file(&part)).await?.ok();
+        Ok(())
     }
 
     /// Writes the body beside `target` and moves it there once it is whole.

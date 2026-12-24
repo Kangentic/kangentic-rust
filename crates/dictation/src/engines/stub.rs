@@ -4,11 +4,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo};
 use tokio::sync::watch;
 
 use super::{BoxFuture, EngineError, EngineSession, ResolvedModel, SessionOptions, TranscriptionEngine};
-use crate::selection::engine_info;
 
 const PARTIALS: [&str; 5] = [
     "this",
@@ -23,10 +21,6 @@ const PARTIAL_INTERVAL: Duration = Duration::from_millis(300);
 pub struct StubEngine;
 
 impl TranscriptionEngine for StubEngine {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::Stub)
-    }
-
     fn load(&self, _models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         Box::pin(async { Ok(()) })
     }

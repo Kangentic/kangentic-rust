@@ -269,6 +269,43 @@ async fn a_finished_press_gives_its_text_and_counts_once() {
     );
 }
 
+/// The app forgets a session's window as soon as it has the answer. Here a download on another thread is
+/// in the middle of an event.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_answer_comes_after_the_final_event() {
+    const LONG_ENOUGH: Duration = Duration::from_millis(100);
+    let app = app(&[ZIPFORMER]);
+    let session = app.press().await;
+    let (let_go, held) = std::sync::mpsc::channel::<()>();
+    let events = Arc::clone(&app.events);
+    // The listener waits for this lock.
+    let holding = std::thread::spawn(move || {
+        let _events = events.lock().unwrap();
+        let _ = held.recv();
+    });
+    tokio::time::sleep(LONG_ENOUGH).await;
+    app.host.hold(PARAKEET);
+    let warm = tokio::spawn(app.service.prewarm(Some(config(DictationMode::Balanced))));
+    tokio::time::sleep(LONG_ENOUGH).await;
+
+    let stop = app.stop(&session, None);
+    tokio::time::sleep(LONG_ENOUGH).await;
+    app.world.worker().answers(Some("hello")).await;
+    tokio::time::sleep(LONG_ENOUGH).await;
+    assert!(!stop.is_finished());
+
+    let_go.send(()).unwrap();
+    assert_eq!(stop.await.unwrap().unwrap(), "hello");
+    let last = ServiceEvent::Final {
+        dictation_session_id: session,
+        text: "hello".to_owned(),
+    };
+    assert!(app.heard().contains(&last));
+    holding.join().unwrap();
+    app.host.let_go();
+    warm.await.unwrap();
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_text_waits_for_the_last_frames_but_not_for_long() {
     let app = app(&[ZIPFORMER]);
@@ -397,6 +434,25 @@ async fn turning_dictation_off_ends_the_sessions_and_the_worker() {
     assert!(app.was_cancelled(&session));
     assert_eq!(app.world.worker().kills(), 1);
     assert_eq!(app.service.finalize(&session, None).await.unwrap(), "");
+}
+
+#[tokio::test(start_paused = true)]
+async fn sessions_end_in_the_order_they_started() {
+    let app = app(&[ZIPFORMER]);
+    let mut sessions = Vec::new();
+    for _ in 0..11 {
+        sessions.push(app.press().await);
+    }
+    app.service.prewarm(None).await;
+    let cancelled: Vec<String> = app
+        .sent()
+        .into_iter()
+        .filter_map(|request| match request {
+            WorkerRequest::Cancel { dictation_session_id } => Some(dictation_session_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cancelled, sessions);
 }
 
 #[tokio::test(start_paused = true)]

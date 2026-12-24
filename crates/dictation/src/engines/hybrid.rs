@@ -8,14 +8,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{DictationEngineId, DictationEngineInfo};
 use tokio::sync::watch;
 
 use super::{
     BoxFuture, EngineError, EngineSession, FinalizeStep, ResolvedModel, SessionOptions, TranscriptionEngine,
     lock,
 };
-use crate::selection::engine_info;
 
 /// How long a release waits for the final model before it keeps the live text. It leaves room for
 /// the decode inside the app's 30 s limit on a finalize.
@@ -133,10 +131,6 @@ async fn final_ready(final_load: &Mutex<FinalLoad>) -> Result<(), EngineError> {
 }
 
 impl TranscriptionEngine for HybridEngine {
-    fn info(&self) -> DictationEngineInfo {
-        engine_info(DictationEngineId::Hybrid)
-    }
-
     fn load(&self, models: Vec<ResolvedModel>) -> BoxFuture<Result<(), EngineError>> {
         let live_load = self
             .live

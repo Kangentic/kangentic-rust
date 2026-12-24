@@ -5,15 +5,17 @@
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::io::{BufRead, Write};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use crate::engines::{
-    EngineError, EngineParts, EngineSession, SessionOptions, TranscriptionEngine, build_engine,
+    BoxFuture, EngineError, EngineParts, EngineSession, SessionOptions, TranscriptionEngine, build_engine,
 };
+use crate::locks::lock;
 use crate::messages::{EnsureEngine, WorkerReply, WorkerRequest};
 
 /// Nothing else ends a session whose finalize got lost, and one that stays open keeps its engine.
@@ -195,16 +197,7 @@ impl Worker {
                 id,
                 dictation_session_id,
                 outcome,
-            } => {
-                (self.post)(match outcome {
-                    Ok(text) => WorkerReply::Result { id, text: Some(text) },
-                    Err(error) => WorkerReply::Error {
-                        id,
-                        message: error.to_string(),
-                    },
-                });
-                self.close(&dictation_session_id);
-            }
+            } => self.on_finalized(id, &dictation_session_id, outcome),
             Event::Expired { dictation_session_id } => {
                 if self.active.contains_key(&dictation_session_id) {
                     self.expired.insert(dictation_session_id.clone());
@@ -256,13 +249,20 @@ impl Worker {
                 waiting: vec![waiting],
             },
         );
-        let (events, models) = (self.events.clone(), request.models.clone());
-        tokio::spawn(async move {
+        let models = request.models.clone();
+        let mut loading: BoxFuture<Result<Engine, EngineError>> = Box::pin(async move {
             let outcome = engine.load(models).await;
             if outcome.is_err() {
                 engine.dispose().await;
             }
-            let outcome = outcome.map(|()| engine);
+            outcome.map(|()| engine)
+        });
+        if let Some(outcome) = at_once(&mut loading) {
+            return self.on_loaded(load, outcome);
+        }
+        let events = self.events.clone();
+        tokio::spawn(async move {
+            let outcome = loading.await;
             let _ = events.send(Event::Loaded { load, outcome });
         });
     }
@@ -284,8 +284,11 @@ impl Worker {
             }
         };
         if load.waiting.first().map(|first| first.generation) == Some(self.generation) {
-            self.warm.retain(|(key, _)| *key != load.engine_key);
-            self.warm.push((load.engine_key, Arc::clone(&engine)));
+            // One that is there already is replaced where it stands, as a `Map` does.
+            match self.warm.iter_mut().find(|(key, _)| *key == load.engine_key) {
+                Some((_, warm)) => *warm = Arc::clone(&engine),
+                None => self.warm.push((load.engine_key, Arc::clone(&engine))),
+            }
             while self.warm.len() > load.warm_cap {
                 let (_, oldest) = self.warm.remove(0);
                 self.dispose_unused(&oldest);
@@ -294,7 +297,7 @@ impl Worker {
         for waiting in load.waiting {
             self.answer(waiting, &engine);
         }
-        // The engines were let go of during the load, and no session has taken this one.
+        // Lets go of it when it was not kept and no session has taken it.
         self.dispose_unused(&engine);
     }
 
@@ -307,10 +310,7 @@ impl Worker {
         };
         let session = match engine.create_session(self.session_options(&dictation_session_id)) {
             Ok(session) => session,
-            Err(error) => {
-                self.dispose_unused(engine);
-                return self.refuse(id, &error);
-            }
+            Err(error) => return self.refuse(id, &error),
         };
         let (events, expiring) = (self.events.clone(), dictation_session_id.clone());
         let expiry = tokio::spawn(async move {
@@ -381,7 +381,10 @@ impl Worker {
             dictation_session_id: dictation_session_id.clone(),
             step: crate::engines::FinalizeStep::Decode,
         });
-        let text = entry.session.finalize();
+        let mut text = entry.session.finalize();
+        if let Some(outcome) = at_once(&mut text) {
+            return self.on_finalized(id, &dictation_session_id, outcome);
+        }
         let events = self.events.clone();
         tokio::spawn(async move {
             let _ = events.send(Event::Finalized {
@@ -390,6 +393,14 @@ impl Worker {
                 outcome: text.await,
             });
         });
+    }
+
+    fn on_finalized(&mut self, id: u64, dictation_session_id: &str, outcome: Result<String, EngineError>) {
+        match outcome {
+            Ok(text) => (self.post)(WorkerReply::Result { id, text: Some(text) }),
+            Err(error) => self.refuse(id, &error),
+        }
+        self.close(dictation_session_id);
     }
 
     /// Ends a session. Its engine is let go of once no decode of the session runs.
@@ -426,6 +437,11 @@ impl Worker {
     }
 }
 
-fn lock(open: &Mutex<HashSet<String>>) -> MutexGuard<'_, HashSet<String>> {
-    open.lock().unwrap_or_else(PoisonError::into_inner)
+/// The answer, when it waits for nothing. In the original such an answer is there before the next
+/// message is, so the worker takes it before the next request.
+fn at_once<Answer>(answer: &mut BoxFuture<Answer>) -> Option<Answer> {
+    match answer.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => Some(answer),
+        Poll::Pending => None,
+    }
 }

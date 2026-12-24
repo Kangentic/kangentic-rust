@@ -6,10 +6,11 @@
 mod models;
 mod report;
 
-use std::collections::{BTreeMap, VecDeque};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::Duration;
 
+use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     DictationConfig, DictationEngineTier, DictationHardwareProfile, DictationInfo, DictationModelProgress,
@@ -25,6 +26,7 @@ pub use report::{FailureReport, ServiceReports, Tags, held_for_bucket, late_by_b
 use crate::client::{ClientEvent, DictationClient, DictationError, FinalizeError};
 use crate::hardware::{HardwareDetector, select_tier};
 use crate::info::{build_dictation_info, primary_model};
+use crate::locks::lock;
 use crate::messages::EnsureEngine;
 use crate::models::ModelStore;
 use crate::owners::DictationSessions;
@@ -95,7 +97,8 @@ struct ActiveSession {
 
 #[derive(Default)]
 struct State {
-    active: BTreeMap<String, Arc<ActiveSession>>,
+    /// In the order they started.
+    active: IndexMap<String, Arc<ActiveSession>>,
     counter: u64,
     /// The settings of the last warm. `None` while dictation is off, so nothing starts a worker by itself.
     warm_config: Option<DictationConfig>,
@@ -131,6 +134,8 @@ struct Inner {
     runtime: Handle,
     listener: OnceLock<Listener>,
     state: Mutex<State>,
+    /// How many events went out.
+    delivered: watch::Sender<u64>,
 }
 
 /// Clones share the service. Await a call to its end, as with [`DictationClient`].
@@ -148,6 +153,7 @@ impl TranscriptionService {
             runtime: Handle::current(),
             listener: OnceLock::new(),
             state: Mutex::default(),
+            delivered: watch::Sender::new(0),
         }));
         let inner = Arc::downgrade(&service.0);
         service
@@ -198,7 +204,7 @@ impl TranscriptionService {
             (dictation_session_id, created)
         };
         if let Err(error) = created.await {
-            self.0.lock().active.remove(&dictation_session_id);
+            self.0.lock().active.shift_remove(&dictation_session_id);
             // The worker may still be creating the session, and then nobody would end it.
             self.0.client.cancel(&dictation_session_id);
             return Err(self.prepare_failed(&error.into(), is_remote));
@@ -334,17 +340,20 @@ impl TranscriptionService {
                 }
             }
         };
-        {
+        let last_event = {
             let mut state = self.0.lock();
-            state.active.remove(dictation_session_id);
+            state.active.shift_remove(dictation_session_id);
             if let Ok(text) = &text {
                 state.events.push_back(ServiceEvent::Final {
                     dictation_session_id: dictation_session_id.to_owned(),
                     text: text.clone(),
                 });
             }
-        }
-        self.0.deliver();
+            let under_way = state.events.len() + usize::from(state.is_delivering);
+            *self.0.delivered.borrow() + under_way as u64
+        };
+        // The caller forgets the session's window once it has the answer, so the event goes first.
+        self.0.deliver_up_to(last_event).await;
         if text.is_ok() {
             self.0.reports.dictation_used();
         }
@@ -358,7 +367,7 @@ impl TranscriptionService {
 
     /// Drops a session without a text.
     pub fn cancel(&self, dictation_session_id: &str) {
-        if self.0.lock().active.remove(dictation_session_id).is_some() {
+        if self.0.lock().active.shift_remove(dictation_session_id).is_some() {
             self.0.client.cancel(dictation_session_id);
         }
     }
@@ -460,16 +469,34 @@ impl Inner {
                 state.is_delivering = true;
                 event
             };
+            let _delivering = Delivering(self);
             if let Some(listener) = self.listener.get() {
                 listener(event);
             }
-            self.lock().is_delivering = false;
+        }
+    }
+
+    /// Sends the events that wait, and returns once `count` have gone out in the service's life.
+    async fn deliver_up_to(&self, count: u64) {
+        let mut delivered = self.delivered.subscribe();
+        loop {
+            self.deliver();
+            if *delivered.borrow_and_update() >= count || delivered.changed().await.is_err() {
+                return;
+            }
         }
     }
 }
 
-fn lock<Value>(mutex: &Mutex<Value>) -> MutexGuard<'_, Value> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+/// One event is with the listener until this is dropped, a listener that panics included.
+struct Delivering<'inner>(&'inner Inner);
+
+impl Drop for Delivering<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.lock();
+        state.is_delivering = false;
+        self.0.delivered.send_modify(|count| *count += 1);
+    }
 }
 
 /// Kept from the original: a press never passes on the settings of a remote engine.
