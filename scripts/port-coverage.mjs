@@ -3,12 +3,14 @@
 //   node scripts/port-coverage.mjs                    totals per folder
 //   node scripts/port-coverage.mjs --left src/main/git   the files under a folder no crate covers
 //   node scripts/port-coverage.mjs --check            fail on a wrong path or a file claimed twice
+//   node scripts/port-coverage.mjs --open             what crates still take from a task that had not landed
 //
 // A crate declares its originals in its own Cargo.toml, so no two tasks edit the same list:
 //
 //   [package.metadata.port]
 //   sources = ["src/main/git/git-quoted-path.ts"]
 //   partial = [{ path = "src/main/git/base-ref.ts", left = "resolveBaseRef starts git" }]
+//   open = [{ name = "removeWorktree", from = "src/main/git/worktree-manager.ts" }]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,15 +23,20 @@ const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--f
 
 const done = new Map();
 const partial = new Map();
+const open = [];
 const problems = [];
 for (const { name, metadata: packageMetadata } of metadata.packages) {
   const port = packageMetadata?.port;
   if (!port) continue;
-  for (const key of Object.keys(port)) if (key !== 'sources' && key !== 'partial') problems.push(`${name}: unknown key "${key}" under [package.metadata.port]`);
+  for (const key of Object.keys(port)) if (!['sources', 'partial', 'open'].includes(key)) problems.push(`${name}: unknown key "${key}" under [package.metadata.port]`);
   for (const source of port.sources ?? []) {
     if (!originals.has(source)) problems.push(`${name}: ${source} is not an original`);
     else if (done.has(source)) problems.push(`${source} is claimed by both ${done.get(source)} and ${name}`);
     else done.set(source, name);
+  }
+  for (const entry of port.open ?? []) {
+    if (!entry.name || !originals.has(entry.from)) problems.push(`${name}: an open entry needs a name and the original it comes from (${entry.name ?? 'no name'}, ${entry.from ?? 'no file'})`);
+    else open.push({ ...entry, crate: name });
   }
   for (const entry of port.partial ?? []) {
     if (!originals.has(entry.path)) problems.push(`${name}: ${entry.path} is not an original`);
@@ -40,7 +47,10 @@ for (const { name, metadata: packageMetadata } of metadata.packages) {
 for (const source of partial.keys()) if (done.has(source)) problems.push(`${source} is both finished in ${done.get(source)} and partial in ${partial.get(source).join(', ')}`);
 
 const leftIndex = process.argv.indexOf('--left');
-if (leftIndex !== -1) {
+if (process.argv.includes('--open')) {
+  for (const { crate, name, from } of open) console.log(`${crate} needs ${name} from ${from}${done.has(from) ? `, now in ${done.get(from)}` : ', not on main yet'}`);
+  console.log(`${open.length} open`);
+} else if (leftIndex !== -1) {
   const folder = (process.argv[leftIndex + 1] ?? 'src').replaceAll('\\', '/').replace(/\/$/, '');
   for (const file of originals) {
     if (done.has(file) || !(file === folder || file.startsWith(`${folder}/`))) continue;
