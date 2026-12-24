@@ -21,6 +21,9 @@ sources = [
     "src/renderer/components/stats/charts/KngDonut.tsx",
     "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
     "src/renderer/components/stats/charts/KngSparkline.tsx",
+    "src/renderer/components/stats/background-display.ts",
+    "src/renderer/components/stats/period-options.ts",
+    "src/renderer/components/stats/useStatsData.ts",
 ]
 
 [lints]

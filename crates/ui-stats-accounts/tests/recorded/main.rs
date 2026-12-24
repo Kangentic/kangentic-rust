@@ -7,6 +7,7 @@
 
 mod charts;
 mod settings;
+mod stats;
 
 use kangentic_port_fixtures::Case;
 

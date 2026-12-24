@@ -1,12 +1,11 @@
 // What the originals answer. tests/recorded/ asks the port the same.
-import { i18n } from '@lingui/core';
+import '../../../scripts/port-record-page';
 import { charts } from './record/charts';
 import { settings } from './record/settings';
-
-// English, as the source has it.
-i18n.loadAndActivate({ locale: 'en', messages: {} });
+import { stats } from './record/stats';
 
 export default {
   ...charts,
   ...settings,
+  ...stats,
 };

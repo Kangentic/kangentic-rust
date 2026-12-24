@@ -8,7 +8,8 @@ use kangentic_ui_hooks::datetime::LocalTime;
 /// The furthest a JavaScript `Date` goes from 1970, either way.
 const LAST_DATE_MS: f64 = 8.64e15;
 
-/// The moment on the reader's own clock.
+/// The moment on the reader's own clock. `jiff` ends with the year 9999, and a `Date` with 275760: between them this
+/// says there is none, and the original still writes one.
 pub(crate) fn clock(milliseconds: f64, local: &LocalTime) -> Option<DateTime> {
     if milliseconds.is_nan() || milliseconds.abs() > LAST_DATE_MS {
         return None;
