@@ -4375,6 +4375,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-transitions"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-db-repositories",
+ "kangentic-port-fixtures",
+ "kangentic-remote-link",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-ui-common"
 version = "0.74.0"
 dependencies = [

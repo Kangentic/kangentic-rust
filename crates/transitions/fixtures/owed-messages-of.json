@@ -1,0 +1,20 @@
+{
+  "sources": ["src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/handled-report.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/automations/row-guards.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/pty/session-manager-report.ts","src/main/pty/session-queue.ts","src/main/quit-cause.ts","src/main/shared/abort-utils.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/transition-engine/agent-cwd.ts","src/main/transition-engine/agent-resolver.ts","src/main/transition-engine/column-capacity.ts","src/main/transition-engine/column-strategy.ts","src/main/transition-engine/early-agent.ts","src/main/transition-engine/held-pause.ts","src/main/transition-engine/owed-messages.ts","src/main/transition-engine/owed-queued-prompt.ts","src/main/transition-engine/session-isolation.ts","src/main/transition-engine/session-paths.ts","src/main/transition-engine/spawn-preamble.ts","src/main/utility-process/stderr-tail.ts","src/shared/activity-engine/activity-state.ts","src/shared/agent/agent-accounts.ts","src/shared/automations/automation-filter.ts","src/shared/automations/automation-manifest.ts","src/shared/automations/final-line-match.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/sessions/session-liveness.ts","src/shared/sessions/session-owner.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":[{\"message\":\"/review\",\"mode\":\"immediate\"},{\"message\":\"then café 🚀\",\"mode\":\"deferred\",\"runId\":\"run-1\"}]}","lane-1"],"output":[{"message":"/review","mode":"immediate"},{"message":"then café 🚀","mode":"deferred","runId":"run-1"}]},
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":[{\"message\":\"/review\",\"mode\":\"immediate\"},{\"message\":\"then café 🚀\",\"mode\":\"deferred\",\"runId\":\"run-1\"}]}","lane-2"],"output":[]},
+    {"input":[null,"lane-1"],"output":[]},
+    {"input":["","lane-1"],"output":[]},
+    {"input":["not json","lane-1"],"output":[]},
+    {"input":["[]","lane-1"],"output":[]},
+    {"input":["null","lane-1"],"output":[]},
+    {"input":["4","lane-1"],"output":[]},
+    {"input":["{\"swimlaneId\":\"lane-1\"}","lane-1"],"output":[]},
+    {"input":["{\"swimlaneId\":4,\"messages\":[]}","lane-1"],"output":[]},
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":{}}","lane-1"],"output":[]},
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":[{\"message\":\"\"},{\"mode\":\"immediate\"},4,null,[],\"x\"]}","lane-1"],"output":[]},
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":[{\"message\":\" \\ufeff\\u00a0\",\"mode\":\"immediate\"},{\"message\":\" kept \",\"mode\":\"deferred\"}]}","lane-1"],"output":[{"message":" kept ","mode":"deferred"}]},
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":[{\"message\":\"a\",\"mode\":\"later\"},{\"message\":\"b\",\"mode\":\"immediate\",\"runId\":null},{\"message\":\"c\",\"mode\":\"immediate\",\"runId\":\"\"}]}","lane-1"],"output":[{"message":"c","mode":"immediate","runId":""}]},
+    {"input":["{\"swimlaneId\":\"lane-1\",\"messages\":[{\"message\":\"cut \\ud83d\",\"mode\":\"immediate\"}]}","lane-1"],"output":[{"message":{"$js":"utf16","value":[99,117,116,32,55357]},"mode":"immediate"}]}
+  ]
+}
