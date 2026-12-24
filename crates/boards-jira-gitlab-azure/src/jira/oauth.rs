@@ -4,7 +4,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_boards_github_linear::error::BoardError;
+use kangentic_analytics_push::analytics::caught::{Caught, Facts};
+use kangentic_analytics_push::analytics::handled_report;
+use kangentic_boards_github_linear::error::{BoardError, NetworkFailure};
 use kangentic_boards_github_linear::outside::{Browser, Http, HttpRequest, fetch};
 use kangentic_boards_github_linear::shared::loopback_sign_in::{
     LoopbackAnswer, LoopbackMessages, LoopbackPages, LoopbackPorts, LoopbackProvider, LoopbackSignInOptions,
@@ -13,6 +15,7 @@ use kangentic_boards_github_linear::shared::sealed_token::{
     JIRA_SEAL_INFO, SealedCallback, SealedSignInKeys, read_sealed_callback,
 };
 use kangentic_i18n::{t, text};
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{JiraConnectMethod, JiraDeployment};
 use url::Url;
@@ -33,8 +36,26 @@ const SCOPES: &str = "read:jira-work read:jira-user offline_access read:board-sc
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// `isNetworkFailure` of the error reports: whether nobody answered.
-pub type IsNetworkFailure = fn(&BoardError) -> bool;
+/// `isNetworkFailure` of the error reports, which knows an error by its name, its code and its cause.
+fn is_network_failure(error: &BoardError) -> bool {
+    let cause = match error {
+        BoardError::Network(NetworkFailure::Failed { code }) => Some(CaughtError {
+            name: Some("Error".to_owned()),
+            code: code.clone().map(ErrorCode::Text),
+            ..CaughtError::default()
+        }),
+        _ => None,
+    };
+    let caught = |error: CaughtError, cause: Option<Caught>| {
+        let facts = Facts {
+            error,
+            ..Facts::default()
+        };
+        Caught::new(facts, cause)
+    };
+    let cause = cause.map(|cause| caught(cause, None));
+    handled_report::is_network_failure(&caught(error.caught(), cause))
+}
 
 fn atlassian_unavailable() -> String {
     t!("Atlassian didn't answer the sign-in.", context: "Jira connect error")
@@ -169,7 +190,6 @@ pub(super) async fn finish(
     accounts: &JiraAccounts,
     site: &str,
     tokens: JiraTokens,
-    is_network_failure: IsNetworkFailure,
 ) -> Result<JiraCredential, BoardError> {
     let checked = check_sign_in(accounts, site, tokens).await;
     checked.map_err(|error| match as_http_error(&error).map(|error| error.status) {
@@ -187,7 +207,6 @@ pub(super) fn sign_in_options(
     accounts: JiraAccounts,
     site: String,
     browser: Arc<dyn Browser>,
-    is_network_failure: IsNetworkFailure,
 ) -> Result<LoopbackSignInOptions<JiraTokens, JiraCredential>, BoardError> {
     const LOG_PREFIX: &str = "[jira/oauth]";
     let keys = Arc::new(SealedSignInKeys::create()?);
@@ -201,9 +220,7 @@ pub(super) fn sign_in_options(
             let callback = read_sealed_callback(query, &opening, JIRA_SEAL_INFO, LOG_PREFIX);
             answer_of(callback, clock.now_ms())
         }),
-        finish: Box::new(move |tokens| {
-            Box::pin(async move { finish(&accounts, &site, tokens, is_network_failure).await })
-        }),
+        finish: Box::new(move |tokens| Box::pin(async move { finish(&accounts, &site, tokens).await })),
         pages: LoopbackPages {
             done: t!(
                 "You can close this tab and return to Kangentic.",

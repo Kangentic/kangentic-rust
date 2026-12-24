@@ -18,7 +18,7 @@ use serde_json::Value;
 use super::accounts::{JiraAccounts, JiraCredential};
 use super::adapter::auth_status;
 use super::client::{JiraClient, as_http_error, fetch_cloud_id};
-use super::oauth::{IsNetworkFailure, sign_in_options};
+use super::oauth::sign_in_options;
 use super::site;
 use crate::answer::{field, filled};
 use crate::js::to_iso_string;
@@ -29,7 +29,6 @@ pub struct JiraConnection {
     accounts: JiraAccounts,
     sign_ins: LoopbackSignIns,
     browser: Arc<dyn Browser>,
-    is_network_failure: IsNetworkFailure,
 }
 
 const fn failed(
@@ -48,17 +47,11 @@ const fn failed(
 impl JiraConnection {
     /// A connection over the app's sign-ins and its one list of those that wait for a browser.
     #[must_use]
-    pub const fn new(
-        accounts: JiraAccounts,
-        sign_ins: LoopbackSignIns,
-        browser: Arc<dyn Browser>,
-        is_network_failure: IsNetworkFailure,
-    ) -> Self {
+    pub const fn new(accounts: JiraAccounts, sign_ins: LoopbackSignIns, browser: Arc<dyn Browser>) -> Self {
         Self {
             accounts,
             sign_ins,
             browser,
-            is_network_failure,
         }
     }
 
@@ -207,12 +200,7 @@ impl JiraConnection {
     /// When it is not an address, or the sign-in cannot be saved.
     pub async fn sign_in(&self, input: &JiraSignInInput) -> Result<JiraSignInResult, BoardError> {
         let site = site::normalize(&input.site)?;
-        let options = sign_in_options(
-            self.accounts.clone(),
-            site,
-            self.browser.clone(),
-            self.is_network_failure,
-        )?;
+        let options = sign_in_options(self.accounts.clone(), site, self.browser.clone())?;
         self.finish(self.sign_ins.run(options).await?).await
     }
 

@@ -65,7 +65,6 @@ sources = [
 open = [
     { name = "PATHS", from = "src/main/config/paths.ts" },
     { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
-    { name = "isNetworkFailure", from = "src/main/analytics/handled-report.ts" },
     { name = "prReporter", from = "src/main/pr/pr-report.ts" },
 ]
 
@@ -79,8 +78,10 @@ getrandom = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 regex.workspace = true

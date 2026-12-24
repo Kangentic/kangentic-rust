@@ -15,5 +15,4 @@ mod tests;
 pub use accounts::{JiraAccounts, JiraCredential};
 pub use adapter::JiraAdapter;
 pub use connection::JiraConnection;
-pub use oauth::IsNetworkFailure;
 pub use source::URL_PARSER;
