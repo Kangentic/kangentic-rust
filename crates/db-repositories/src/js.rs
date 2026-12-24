@@ -6,7 +6,8 @@ use serde::de::DeserializeOwned;
 
 /// `JSON.parse(text)`. The original stores text that was cut in the middle of an emoji as `"\ud83d"` and reads it
 /// back, and `serde_json` refuses the whole document. Such a half is read as U+FFFD, because Rust text cannot
-/// hold it.
+/// hold it. A row that is then written again, as when one of its labels is renamed, keeps U+FFFD. The original
+/// writes the half back.
 pub(crate) fn parse_json<T: DeserializeOwned>(text: &str) -> serde_json::Result<T> {
     serde_json::from_str(text).or_else(|error| match without_lone_halves(text) {
         Some(whole) => serde_json::from_str(&whole),

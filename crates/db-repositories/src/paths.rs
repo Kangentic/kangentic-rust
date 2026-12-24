@@ -92,7 +92,8 @@ pub(crate) fn base_name(path: &str, windows: bool) -> &str {
     path.rsplit(separator).next().unwrap_or(path)
 }
 
-/// `path.dirname(path)`, for a path below some folder.
+/// `path.dirname(path)`, where the answer is no drive or share by itself. A stored path has five parts below the
+/// project's folder, and this is asked for the last two.
 pub(crate) fn folder_of(path: &str, windows: bool) -> &str {
     let separator = |character| is_separator(character, windows);
     let path = path.trim_end_matches(separator);
