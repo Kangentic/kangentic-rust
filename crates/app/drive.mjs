@@ -33,6 +33,28 @@ const say = (text) => console.log(text);
 /** The window that is open. */
 let app = null;
 
+/**
+ * Runs in the page from its first moment, and writes down where each press lands and when "Add task" is another
+ * element. The first press after a first start was lost twice, so far with no cause.
+ */
+function watchPresses() {
+  if (window.pressLog) return;
+  const log = window.pressLog = [];
+  const note = (text) => {
+    log.push(`${Math.round(performance.now())} ms ${text}`);
+    if (log.length > 40) log.shift();
+  };
+  for (const type of ['pointerdown', 'pointerup', 'click']) {
+    document.addEventListener(type, ({ target }) => note(`${type} on ${target.closest?.('[data-testid]')?.dataset.testid ?? target.nodeName}`), true);
+  }
+  let button = null;
+  new MutationObserver(() => {
+    const now = document.querySelector('[data-testid="swimlane-add-task"]');
+    if (now !== button) note(`"Add task" is ${!now ? 'gone' : button ? 'another element' : 'there'}`);
+    button = now;
+  }).observe(document, { subtree: true, childList: true });
+}
+
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open() {
   const port = await freePort();
@@ -59,6 +81,10 @@ async function open() {
     }
   });
   await page.send('Runtime.enable');
+  // The page that is there now can still be the empty one before the app's.
+  await page.send('Page.enable');
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchPresses})()` });
+  await page.evaluate(watchPresses);
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   say(`the board is there ${Math.round(performance.now() - started)} ms after the start`);
   return app;
@@ -338,6 +364,7 @@ try {
       size: [innerWidth, innerHeight],
       keyboard: document.activeElement?.outerHTML.slice(0, 200),
       text: document.body.innerText.slice(0, 1000),
+      presses: window.pressLog,
     })).catch(() => 'the page is gone');
     say(`the page when it failed: ${JSON.stringify(seen)}`);
     await close(app).catch(() => app.window.kill());
