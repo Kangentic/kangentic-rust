@@ -314,6 +314,8 @@ const posix: Story[] = [
   { input: remote, agent: 'full', starts: [refusedLive], rows: [older, farRow, paused], settled: { outcome: 'still_live', ranForMs: 5_100, liveSessionIds: ['session-0000'] }, held: ['session-000c'] },
   { input: remote, agent: 'full', starts: [refusedLive], rows: [older], settled: { outcome: 'could_not_ask', ranForMs: 10 } },
   { input: remote, agent: 'full', starts: [refusedLive], rows: [older], cancelledFrom: 4, settled: { outcome: 'cleared', ranForMs: 10 } },
+  // A launcher that cannot be written, because a file is where its folder should be.
+  { input: { command: LONG, statusOutputPath: '/project/file/status.json' }, agent: 'full', steps: ended },
 ];
 
 const SHIM = 'C:\\tools\\claude.cmd';
@@ -336,6 +338,10 @@ const windows: Story[] = [
     { input: { cwd: 'C:\\project', ...windowsOutputs, env: settings, command: '"C:\\tools\\setting.cmd" a&b' }, agent: 'full', shell, steps: ended },
     { input: { cwd: 'C:\\project', command: '"C:\\tools\\setting.cmd" a&b' }, agent: 'plain', shell },
   ]),
+  // A launcher that is written, and one that cannot be because a file is where its folder should be.
+  ...[WINDOWS_SESSION, 'C:\\project\\file'].map((folder): Story => ({
+    input: { cwd: 'C:\\project', statusOutputPath: `${folder}\\status.json`, env: settings, command: '"C:\\tools\\setting.cmd" -- <x*7900>' }, agent: 'full', shell: 'cmd.exe', steps: ended,
+  })),
   // A folder the shell cannot be started in.
   { input: { cwd: 'C:\\[x]' }, shell: 'pwsh', steps: [['advance', 100], ['advance', 199], ['advance', 1]] },
   { input: { cwd: 'C:\\[x]' }, shell: 'pwsh', steps: [['advance', 100], ['loosePty', 'session-0001'], ['advance', 200]] },

@@ -151,7 +151,14 @@ impl Files for MemoryDisk {
         if let Some(kind) = entries.broken.get(&key(path)) {
             return Err((*kind).into());
         }
-        entries.files.insert(key(path), contents.to_vec());
+        let path = key(path);
+        if path
+            .rsplit_once('/')
+            .is_some_and(|(folder, _)| entries.files.contains_key(folder))
+        {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        entries.files.insert(path, contents.to_vec());
         Ok(())
     }
 
@@ -193,6 +200,9 @@ impl Files for MemoryDisk {
         let mut entries = self.0.lock().unwrap();
         if let Some(kind) = entries.broken.get(&key(path)) {
             return Err((*kind).into());
+        }
+        if entries.files.contains_key(&key(path)) {
+            return Err(io::ErrorKind::AlreadyExists.into());
         }
         entries.folders.insert(key(path));
         Ok(())

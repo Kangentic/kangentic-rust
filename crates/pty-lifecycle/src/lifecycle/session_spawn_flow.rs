@@ -132,7 +132,10 @@ struct Start {
     id: String,
     shell: String,
     shell_exe: String,
+    /// Typed whole when its launcher cannot be written.
     typed_launch: Option<TypedLaunch>,
+    /// What the terminal runs in. It keeps what the first `typed_launch` sets when that is replaced.
+    env: Environment,
     remote: Option<Remote>,
     siblings: Vec<Rc<dyn SessionRow>>,
     cwd: SpawnCwdResolution,
@@ -359,6 +362,22 @@ impl SpawnFlow {
             true => self.hook_node.wait(HOOK_NODE_WAIT).await,
             false => HookNodeState::Unknown,
         };
+        let env = match &remote {
+            Some(remote) => remote.plan.env.clone(),
+            None => local_environment(&LocalEnvironment {
+                inherited: &(self.environment)(),
+                own: own_env.as_ref(),
+                shim: typed_launch
+                    .as_ref()
+                    .and_then(|launch| launch.environment.as_ref()),
+                shim_unset: typed_launch.as_ref().and_then(|launch| launch.unset.as_deref()),
+                events_path: events_path(input),
+                process_tag: input.process_tag.as_deref().unwrap_or(&input.task_id),
+                is_wsl_shell,
+                is_cli_in_distro: cli_target(input).is_some(),
+                platform: self.platform(),
+            }),
+        };
         let cwd = match &remote {
             Some(remote) => SpawnCwdResolution {
                 effective_cwd: remote.plan.cwd.clone(),
@@ -395,6 +414,7 @@ impl SpawnFlow {
             shell,
             shell_exe,
             typed_launch,
+            env,
             remote,
             siblings,
             cwd,
@@ -710,26 +730,12 @@ impl SpawnFlow {
 
     fn spawn_params(&self, request: &SpawnRequest, start: &Start) -> SpawnParams {
         let input = &request.input;
-        let (invocation, env) = match &start.remote {
-            Some(Remote { plan, .. }) => {
-                let (exe, args) = (plan.file.to_owned(), plan.args.clone());
-                (ShellInvocation { exe, args }, plan.env.clone())
-            }
-            None => {
-                let typed_launch = start.typed_launch.as_ref();
-                let env = local_environment(&LocalEnvironment {
-                    inherited: &(self.environment)(),
-                    own: own_environment(input).as_ref(),
-                    shim: typed_launch.and_then(|launch| launch.environment.as_ref()),
-                    shim_unset: typed_launch.and_then(|launch| launch.unset.as_deref()),
-                    events_path: events_path(input),
-                    process_tag: input.process_tag.as_deref().unwrap_or(&input.task_id),
-                    is_wsl_shell: start.is_wsl_shell,
-                    is_cli_in_distro: cli_target(input).is_some(),
-                    platform: self.platform(),
-                });
-                (resolve_shell_args(&start.shell), env)
-            }
+        let invocation = match &start.remote {
+            Some(Remote { plan, .. }) => ShellInvocation {
+                exe: plan.file.to_owned(),
+                args: plan.args.clone(),
+            },
+            None => resolve_shell_args(&start.shell),
         };
         let source = carryover_source(&start.siblings, &start.id);
         SpawnParams {
@@ -740,7 +746,7 @@ impl SpawnFlow {
             file: invocation.exe,
             args: invocation.args,
             cwd: start.cwd.effective_cwd.clone(),
-            env,
+            env: start.env.clone(),
             grid: start.grid,
             carryover_from_session_id: source.map(|source| source.id()),
             agent_session_id_known: agent_session_id(input).is_some(),
