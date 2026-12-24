@@ -1,0 +1,29 @@
+[package]
+name = "kangentic-ui-helpers-text"
+description = "What the screens share for markdown, terminal links, terminal fonts, tooltips and layout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/utils/markdown-alert-kinds.ts",
+    "src/renderer/utils/markdown-document-pipeline.ts",
+    "src/renderer/utils/markdown-document-plugins.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+html5ever = "0.40"
+indexmap.workspace = true
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true

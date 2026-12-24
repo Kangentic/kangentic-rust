@@ -1,0 +1,13 @@
+{
+  "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts"],
+  "cases": [
+    {"input":["note"],"output":true},
+    {"input":["tip"],"output":true},
+    {"input":["important"],"output":true},
+    {"input":["warning"],"output":true},
+    {"input":["caution"],"output":true},
+    {"input":["NOTE"],"output":false},
+    {"input":[""],"output":false},
+    {"input":["other"],"output":false}
+  ]
+}
