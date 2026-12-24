@@ -11,8 +11,10 @@ mod git;
 mod i18n;
 mod js;
 mod links;
+mod sessions;
 mod terminal;
 mod windows;
+mod workflows;
 
 use kangentic_port_fixtures::Case;
 use serde::Serialize;

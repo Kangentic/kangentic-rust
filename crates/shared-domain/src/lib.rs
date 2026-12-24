@@ -29,6 +29,8 @@ pub mod pop_out;
 pub mod pty;
 pub mod release;
 pub mod remote;
+pub mod sessions;
 pub mod templates;
 pub mod terminal;
 pub mod utils;
+pub mod workflows;
