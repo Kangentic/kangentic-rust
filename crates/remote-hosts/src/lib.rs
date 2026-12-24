@@ -17,6 +17,7 @@ pub mod error;
 pub mod host_agent_probe;
 pub mod host_assets;
 pub mod host_attachments;
+pub mod host_git;
 pub mod host_paths;
 pub mod host_router;
 pub mod host_routes;
@@ -30,7 +31,9 @@ pub mod program_update_scripts;
 pub mod record_host;
 pub mod remote_board_config;
 pub mod remote_host_service;
+pub mod remote_worktrees;
 pub mod report;
+mod script_answer;
 pub mod ssh_client;
 pub mod ssh_config_hosts;
 #[cfg(test)]

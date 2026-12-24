@@ -191,7 +191,11 @@ impl Files for MemoryDisk {
     }
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
-        lock(&self.entries).directories.insert(key(path));
+        let mut entries = lock(&self.entries);
+        if entries.files.contains_key(&key(path)) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        entries.directories.insert(key(path));
         Ok(())
     }
 

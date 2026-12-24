@@ -18,7 +18,7 @@ import { RefusalError } from '../../../src/shared/error-reporting/refusal';
 import type { ProjectRemote, SshHost } from '../../../src/shared/types';
 
 const sum = (bytes: Uint8Array): number => bytes.reduce((total, byte) => (total * 31 + byte) % 1_000_000_007, 0);
-const sumOf = (text: string): number => sum(Buffer.from(text, 'utf8'));
+export const sumOf = (text: string): number => sum(Buffer.from(text, 'utf8'));
 export const settle = async (): Promise<void> => {
   for (let round = 0; round < 6; round += 1) await new Promise((resolve) => { setImmediate(resolve); });
 };
@@ -26,7 +26,7 @@ export const describeError = (error: unknown): unknown => {
   const { name, message, code, cause } = error as Error & { code?: string; cause?: Error };
   return { name, message, ...(code ? { code } : {}), ...(error instanceof RefusalError ? { refusal: true } : {}), ...(cause ? { cause: { name: cause.name, message: cause.message } } : {}) };
 };
-const outcomeOf = async (work: Promise<unknown>): Promise<unknown> => work.then((returned) => ({ returned: returned ?? null }), (error: unknown) => ({ threw: describeError(error) }));
+export const outcomeOf = async (work: Promise<unknown>): Promise<unknown> => work.then((returned) => ({ returned: returned ?? null }), (error: unknown) => ({ threw: describeError(error) }));
 
 // ---- The host service, one step after the other, with every install and every request held until a step ends it.
 
@@ -233,20 +233,22 @@ const serviceScripts: Array<[ServiceSetting, ServiceStep[]]> = [
 
 // ---- Commands on a host, against answers written out here.
 
-type Reply = Partial<HostCommandResult> & {
+export type Reply = Partial<HostCommandResult> & {
   throws?: string;
   /** The host holds a file of this size and answers a read with the part it is asked for. */
   holds?: number;
   /** Fewer bytes than it was asked for. */
   atMost?: number;
+  /** Git printed this many bytes, and the answer to a run ends with the first of them. */
+  prints?: number;
 };
 const byteAt = (index: number): number => (index * 31 + (index >> 8)) % 256;
 
-const TRANSFER = 'kangentic-transfer';
+const SUMMED_SCRIPTS = ['kangentic-transfer', 'kangentic-git', 'kangentic-worktree'];
 /** A request with its script and what it sends summed up, and with a transfer's random name as `ID<n>`. */
 function summary(request: HostCommandRequest, ids: string[]): unknown {
   const args = request.args.map((arg, index) => {
-    if (index === 1 && request.args[2] === TRANSFER) return `script ${sumOf(arg)}`;
+    if (index === 1 && SUMMED_SCRIPTS.includes(request.args[2])) return `script ${sumOf(arg)}`;
     if (!/^(?=.*[a-z])[0-9a-z]{10,}$/.test(arg)) return arg;
     if (!ids.includes(arg)) ids.push(arg);
     return `ID${ids.indexOf(arg) + 1}`;
@@ -256,7 +258,7 @@ function summary(request: HostCommandRequest, ids: string[]): unknown {
   return { file, args, ...others, ...(stdin === undefined ? {} : { stdin: `${stdin.length}:${sumOf(stdin)}` }), timeoutMs };
 }
 
-function fakeHost(replies: Reply[]): { access: HostAccess; asked: unknown[]; onAsked: { call?: (count: number) => void } } {
+export function fakeHost(replies: Reply[]): { access: HostAccess; asked: unknown[]; onAsked: { call?: (count: number) => void } } {
   const asked: unknown[] = [];
   const ids: string[] = [];
   const onAsked: { call?: (count: number) => void } = {};
@@ -268,6 +270,10 @@ function fakeHost(replies: Reply[]): { access: HostAccess; asked: unknown[]; onA
       onAsked.call?.(asked.length);
       if (reply.throws !== undefined) throw new Error(reply.throws);
       let stdout = reply.stdout ?? 'KG:ok\n';
+      if (reply.prints !== undefined) {
+        const count = Math.min(reply.prints, Number(request.args[3]), reply.atMost ?? reply.prints);
+        stdout = `${reply.stdout ?? 'KG:code:0\n'}KG:size:${reply.prints}\nKG:id:git-12-1700000000\nKG:out:${Buffer.from(Array.from({ length: count }, (_, index) => byteAt(index))).toString('base64')}\n`;
+      }
       if (reply.holds !== undefined) {
         const [offset, length] = [Number(request.args[4]), Number(request.args[5])];
         const count = Math.max(0, Math.min(length, reply.atMost ?? length, reply.holds - offset));
@@ -279,7 +285,7 @@ function fakeHost(replies: Reply[]): { access: HostAccess; asked: unknown[]; onA
   return { access, asked, onAsked };
 }
 
-const summed = (bytes: Uint8Array): string => `${bytes.length}:${sum(bytes)}`;
+export const summed = (bytes: Uint8Array): string => `${bytes.length}:${sum(bytes)}`;
 
 type Transfer =
   | { do: 'read'; path: string; max: number; within?: string }

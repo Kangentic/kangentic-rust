@@ -68,6 +68,8 @@ pub struct Reply {
     pub throws: Option<String>,
     pub holds: Option<u64>,
     pub at_most: Option<u64>,
+    /// Git printed this many bytes, and the answer to a run ends with the first of them.
+    pub prints: Option<u64>,
     /// Missing is 0, and `null` is no code.
     #[serde(deserialize_with = "present")]
     pub code: Option<Option<i64>>,
@@ -107,6 +109,8 @@ fn is_transfer_id(arg: &str) -> bool {
     arg.len() >= 10 && arg.bytes().all(is_plain) && arg.bytes().any(|byte| byte.is_ascii_lowercase())
 }
 
+const SUMMED_SCRIPTS: [&str; 3] = ["kangentic-transfer", "kangentic-git", "kangentic-worktree"];
+
 type OnAsked = Box<dyn Fn(usize) + Send + Sync>;
 
 /// A host that gives one answer after the other, and the last one again and again.
@@ -138,12 +142,12 @@ impl FakeHost {
     fn summary(&self, request: &HostCommandRequest) -> Value {
         let mut ids = lock(&self.ids);
         let mut request = request.clone();
-        let is_transfer = request
+        let is_summed = request
             .args
             .get(2)
-            .is_some_and(|name| name == "kangentic-transfer");
+            .is_some_and(|name| SUMMED_SCRIPTS.contains(&name.as_str()));
         for (index, arg) in request.args.iter_mut().enumerate() {
-            if index == 1 && is_transfer {
+            if index == 1 && is_summed {
                 *arg = format!("script {}", sum(arg.as_bytes()));
             } else if is_transfer_id(arg) {
                 if !ids.contains(arg) {
@@ -171,10 +175,18 @@ impl FakeHost {
         if let Some(on_asked) = &self.on_asked {
             on_asked(count);
         }
+        let number = |index: usize| request.args[index].parse::<u64>().unwrap();
+        if let Some(size) = reply.prints {
+            let count = size.min(number(3)).min(reply.at_most.unwrap_or(size));
+            let bytes: Vec<u8> = (0..count).map(byte_at).collect();
+            let before = reply.stdout.as_deref().unwrap_or("KG:code:0\n");
+            let bytes = STANDARD.encode(bytes);
+            let stdout = format!("{before}KG:size:{size}\nKG:id:git-12-1700000000\nKG:out:{bytes}\n");
+            return reply.result(stdout);
+        }
         let stdout = match reply.holds {
             None => reply.stdout.clone().unwrap_or_else(|| "KG:ok\n".to_owned()),
             Some(size) => {
-                let number = |index: usize| request.args[index].parse::<u64>().unwrap();
                 let (offset, length) = (number(4), number(5));
                 let count = length
                     .min(reply.at_most.unwrap_or(length))

@@ -12,6 +12,7 @@ sources = [
   "src/main/remote/host-agent-probe.ts",
   "src/main/remote/host-assets.ts",
   "src/main/remote/host-attachments.ts",
+  "src/main/remote/host-git.ts",
   "src/main/remote/host-paths.ts",
   "src/main/remote/host-router.ts",
   "src/main/remote/host-routes.ts",
@@ -26,6 +27,7 @@ sources = [
   "src/main/remote/remote-board-config.ts",
   "src/main/remote/remote-host-service.ts",
   "src/main/remote/remote-report.ts",
+  "src/main/remote/remote-worktrees.ts",
   "src/main/remote/ssh-client.ts",
   "src/main/remote/ssh-config-hosts.ts",
   "src/main/workflows/engine/workflow-engine-core.ts",
@@ -33,6 +35,18 @@ sources = [
 open = [
   { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
   { name = "TEAM_FILE", from = "src/main/config/board-config/config-helpers.ts" },
+  { name = "isSafeBranchName", from = "src/main/git/push-command.ts" },
+  { name = "RemoteGitRunner", from = "src/main/git/remote-git.ts" },
+  { name = "setRemoteGitResolver", from = "src/main/git/remote-git.ts" },
+  { name = "RemoteWorktreeBackend", from = "src/main/git/remote-worktree.ts" },
+  { name = "setRemoteWorktreeResolver", from = "src/main/git/remote-worktree.ts" },
+  { name = "numberTakenFolderFor", from = "src/main/git/task-worktree-folder.ts" },
+  { name = "taskWorktreeFolderFor", from = "src/main/git/task-worktree-folder.ts" },
+  { name = "taskWorktreePathFor", from = "src/main/git/task-worktree-folder.ts" },
+  { name = "worktreesRootFor", from = "src/main/git/task-worktree-folder.ts" },
+  { name = "HOOK_OUTPUT_LOG_CHARS", from = "src/main/git/worktree-add.ts" },
+  { name = "EnsureWorktreeResult", from = "src/main/git/worktree-manager.ts" },
+  { name = "TASK_MARK_FILE", from = "src/main/git/worktree-task-mark.ts" },
   { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
   { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
 ]
@@ -51,6 +65,7 @@ kangentic-remote-link = { path = "../remote-link" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

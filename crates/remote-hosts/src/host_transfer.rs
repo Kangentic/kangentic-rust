@@ -3,9 +3,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use base64::alphabet;
-use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STANDARD};
-use base64::engine::{DecodePaddingMode, Engine};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use futures_util::future::try_join_all;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
@@ -13,19 +12,18 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
 use kangentic_remote_link::{Later, connection::system_clock};
-use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::Number;
 
 use crate::disk::{Disk, DiskFile};
 use crate::error::{ErrorKind, HostError, Result};
 use crate::host_paths::{AgentPaths, RemoteProjectLookup};
 use crate::remote_host_service::RemoteHostService;
+use crate::script_answer::{ScriptFailure, from_base64, line_value, read_answer, says, whole_number};
 use crate::{blocking, lock};
 
 /// Three bytes make four of base64, so this many fit in one message to the host.
 const CHUNK_BYTES: u64 = 144 * 1024;
 const CHUNK_TIMEOUT_MS: f64 = 30_000.0;
-const LINE_PREFIX: &str = "KG:";
 
 pub const HOST_NOT_AVAILABLE: &str = "this project's host is not available";
 pub const HOST_TRANSFER_ERROR_NAME: &str = "HostTransferError";
@@ -72,6 +70,9 @@ impl HostAccess for ServiceAccess {
         self.service.listening_ports(&self.host_id)
     }
 }
+
+/// The way to a host, set up or not. A request to one that is not set up fails.
+pub type CommandAccessOf = Arc<dyn Fn(&str) -> Arc<dyn HostCommandAccess> + Send + Sync>;
 
 /// `None` for a host that is not set up.
 pub type HostAccessLookup = Arc<dyn Fn(&str) -> Option<Arc<dyn HostAccess>> + Send + Sync>;
@@ -282,38 +283,18 @@ async fn ask(access: &dyn HostCommandAccess, request: HostCommandRequest, what: 
     let result = access.run_command(request).await.map_err(|error| {
         transfer_error(format!("The host could not be reached to {what}: {error}")).with_cause(error)
     })?;
-    if let Some(error) = result.error.filter(|error| !error.is_empty()) {
-        return Err(transfer_error(format!("The host could not {what}: {error}")));
-    }
-    if result.timed_out {
-        return Err(transfer_error(format!("The host took too long to {what}.")));
-    }
-    let lines: Vec<String> = result
-        .stdout
-        .split('\n')
-        .filter_map(|line| trim(line).strip_prefix(LINE_PREFIX))
-        .map(str::to_owned)
-        .collect();
-    if let Some(failure) = lines.iter().find_map(|line| line.strip_prefix("error:")) {
-        return Err(transfer_error(format!("The host could not {what}: {failure}.")));
-    }
-    if result.code != Some(0) {
-        let said = trim(&result.stderr);
-        if !said.is_empty() {
-            return Err(transfer_error(said));
+    let answer = read_answer(result);
+    let message = match answer.failure {
+        None => return Ok(answer.lines),
+        Some(ScriptFailure::NotRun(error)) => format!("The host could not {what}: {error}"),
+        Some(ScriptFailure::TimedOut) => format!("The host took too long to {what}."),
+        Some(ScriptFailure::Said(failure)) => format!("The host could not {what}: {failure}."),
+        Some(ScriptFailure::Exited { stderr, .. }) if !stderr.is_empty() => stderr,
+        Some(ScriptFailure::Exited { code, .. }) => {
+            format!("The host could not {what}: its shell exited with {code}.")
         }
-        let code = result
-            .code
-            .map_or_else(|| "null".to_owned(), |code| code.to_string());
-        return Err(transfer_error(format!(
-            "The host could not {what}: its shell exited with {code}."
-        )));
-    }
-    Ok(lines)
-}
-
-fn says(lines: &[String], word: &str) -> bool {
-    lines.iter().any(|line| line == word)
+    };
+    Err(transfer_error(message))
 }
 
 fn refuse_if_refused(lines: &[String], host_path: &str, within: Option<&str>) -> Result<()> {
@@ -330,21 +311,9 @@ fn refuse_if_refused(lines: &[String], host_path: &str, within: Option<&str>) ->
     }))
 }
 
-fn line_value<'a>(lines: &'a [String], key: &str) -> Option<&'a str> {
-    lines
-        .iter()
-        .find_map(|line| line.strip_prefix(key)?.strip_prefix(':'))
-}
-
-/// `/^\d+$/`. A number past `u64` is no size a file has.
-fn size_of(text: &str) -> Option<u64> {
-    let is_number = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    is_number.then(|| text.parse().unwrap_or(u64::MAX))
-}
-
 fn size_line(lines: &[String], host_path: &str) -> Result<u64> {
     line_value(lines, "size")
-        .and_then(size_of)
+        .and_then(whole_number)
         .ok_or_else(|| transfer_error(format!("The host did not say how large {host_path} is.")))
 }
 
@@ -354,31 +323,6 @@ fn changed_while_read(host_path: &str) -> HostError {
 
 fn sent_too_little(host_path: &str) -> HostError {
     transfer_error(format!("The host sent less of {host_path} than it said it held."))
-}
-
-/// `Buffer.from(text, 'base64')`, which passes over what is no base64 and ends at the first `=`.
-fn from_base64(text: &str) -> Vec<u8> {
-    const LENIENT: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::RequireNone),
-    );
-    let mut characters: Vec<u8> = text
-        .bytes()
-        .take_while(|byte| *byte != b'=')
-        .filter_map(|byte| match byte {
-            b'-' => Some(b'+'),
-            b'_' => Some(b'/'),
-            b'+' | b'/' => Some(byte),
-            _ => byte.is_ascii_alphanumeric().then_some(byte),
-        })
-        .collect();
-    if characters.len() % 4 == 1 {
-        // Six bits, which make no byte.
-        characters.pop();
-    }
-    LENIENT.decode(characters).unwrap_or_default()
 }
 
 fn sent_bytes(lines: &[String]) -> Vec<u8> {
@@ -451,7 +395,7 @@ pub async fn host_file_sizes(
     let sizes: Vec<_> = lines
         .iter()
         .filter_map(|line| line.strip_prefix("size:"))
-        .map(|answer| answer.split(':').nth(1).and_then(size_of))
+        .map(|answer| answer.split(':').nth(1).and_then(whole_number))
         .collect();
     if sizes.len() != host_paths.len() {
         return Err(transfer_error(
@@ -549,7 +493,7 @@ pub async fn copy_host_file(
         return Err(transfer_error(format!("{source_path} is not on the host.")));
     }
     let size = line_value(&lines, "size")
-        .and_then(size_of)
+        .and_then(whole_number)
         .filter(|_| says(&lines, "ok"));
     size.ok_or_else(|| transfer_error(format!("The host did not finish when asked to {what}.")))
 }
