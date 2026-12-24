@@ -4,6 +4,7 @@ import { recordings as historyRecordings } from './recordings/history';
 import { recordings as nameRecordings } from './recordings/names';
 import { recordings as outputRecordings } from './recordings/output';
 import { recordings as reaperRecordings } from './recordings/reaper';
+import { recordings as serveRecordings } from './recordings/serve';
 
 export default {
   ...diffRecordings,
@@ -12,4 +13,5 @@ export default {
   ...nameRecordings,
   ...outputRecordings,
   ...reaperRecordings,
+  ...serveRecordings,
 };

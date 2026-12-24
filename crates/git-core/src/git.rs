@@ -146,7 +146,12 @@ pub(crate) async fn on_disk<T: Send + 'static>(
     work: impl FnOnce(&dyn Files) -> T + Send + 'static,
 ) -> T {
     let files = Arc::clone(files);
-    match tokio::task::spawn_blocking(move || work(&*files)).await {
+    blocking(move || work(&*files)).await
+}
+
+/// Work that blocks, off the threads that must not wait for it.
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    match tokio::task::spawn_blocking(work).await {
         Ok(value) => value,
         Err(error) => match error.try_into_panic() {
             Ok(panic) => std::panic::resume_unwind(panic),

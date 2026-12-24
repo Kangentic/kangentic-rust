@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/design-serve/design-serve.ts",
     "src/main/git/base-branch.ts",
     "src/main/git/base-ref.ts",
     "src/main/git/blame.ts",
@@ -44,6 +45,16 @@ sources = [
     "src/main/git/zombie-reaper.ts",
 ]
 open = [
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    { name = "getProjectRepos", from = "src/main/ipc/helpers/project-repos.ts" },
+    { name = "resolveProjectContext", from = "src/main/ipc/helpers/project-repos.ts" },
+    { name = "closeDesignBrowserOnServer", from = "src/main/browser/design-browser.ts" },
+    { name = "getDevPortsForTask", from = "src/main/dev-ports/dev-port-allocator.ts" },
+    { name = "releaseDevPortForTask", from = "src/main/dev-ports/dev-port-allocator.ts" },
+    { name = "reserveDevPorts", from = "src/main/dev-ports/dev-port-allocator.ts" },
+    { name = "hostAccessFor", from = "src/main/remote/host-transfer.ts" },
+    { name = "getPortForwardPlan", from = "src/main/remote/port-forward-plan.ts" },
+    { name = "resolveShellRemote", from = "src/main/remote/remote-launch.ts" },
     { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
 ]
 
@@ -55,6 +66,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -63,10 +75,12 @@ kangentic-shared-types = { path = "../shared-types" }
 notify = "9.0.1"
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = "0.7"
 tracing.workspace = true
+uuid.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
