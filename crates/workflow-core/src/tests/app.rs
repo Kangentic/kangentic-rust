@@ -392,6 +392,16 @@ impl FakeApp {
     }
 }
 
+impl kangentic_pty_lifecycle::turn_settled::SessionTurns for FakeApp {
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        self.activity.borrow().get(session_id).copied()
+    }
+
+    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
+        self.turns.lists("held", session_id)
+    }
+}
+
 impl Sessions for FakeApp {
     fn free_agent_slots(&self) -> f64 {
         self.slots()
@@ -403,10 +413,6 @@ impl Sessions for FakeApp {
 
     fn list(&self) -> Vec<Session> {
         self.sessions.borrow().clone()
-    }
-
-    fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        self.activity.borrow().get(session_id).copied()
     }
 
     fn current_work_serial(&self, session_id: &str) -> Option<f64> {
@@ -526,10 +532,6 @@ impl Sessions for FakeApp {
 
     fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
         Sessions::current_work_serial(self, session_id) == Some(work_serial)
-    }
-
-    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
-        self.turns.lists("held", session_id)
     }
 
     fn open_work(&self, session_id: &str) -> OpenWork {

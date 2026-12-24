@@ -1,12 +1,11 @@
 //! Who may move a task of a workflow now: `workflow-lock-check.ts`.
 
+use kangentic_pty_lifecycle::turn_settled;
 use kangentic_shared_content::board::task_move_origin::is_move_by_a_person;
 use kangentic_shared_domain::workflows::{
     WorkflowMoveCheck, WorkflowMoveOrigin, refusals, workflow_move_refusal,
 };
-use kangentic_shared_types::{
-    ActivityState, SessionStatus, Swimlane, SwimlaneRole, Task, Workflow, WorkflowState,
-};
+use kangentic_shared_types::{SessionStatus, Swimlane, SwimlaneRole, Task, Workflow, WorkflowState};
 
 use crate::error::Result;
 use crate::home::{given, is_archived};
@@ -215,11 +214,7 @@ impl Workflows {
             || deliveries.is_starting(task_id)
     }
 
-    /// `isTurnSettled` of `src/main/pty/turn-settled.ts`. With `accept_held`, a turn that only its background
-    /// work holds is settled too.
     pub(crate) fn is_turn_settled(&self, session_id: &str, accept_held: bool) -> bool {
-        let sessions = &self.app.sessions;
-        sessions.activity(session_id) == Some(ActivityState::Idle)
-            || (accept_held && sessions.is_turn_held_by_background_work(session_id))
+        turn_settled::is_turn_settled(&*self.app.sessions, session_id, accept_held)
     }
 }

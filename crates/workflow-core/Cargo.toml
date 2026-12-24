@@ -64,7 +64,6 @@ open = [
   { name = "hasTurnEndGroup", from = "src/main/automations/turn-end/turn-end-passes.ts" },
   { name = "hasMoveFollowUp", from = "src/main/automations/turn-end/turn-end-passes.ts" },
   { name = "hasPendingMessageDelivery", from = "src/main/automations/turn-end/turn-end-passes.ts" },
-  { name = "isTurnSettled", from = "src/main/pty/turn-settled.ts" },
   { name = "SessionResumedPayload", from = "src/main/pty/session-manager.ts" },
   { name = "resolveTargetAgent", from = "src/main/transition-engine/agent-resolver.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
@@ -148,6 +147,7 @@ kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

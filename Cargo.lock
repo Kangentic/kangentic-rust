@@ -4317,6 +4317,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-pty-lifecycle",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",

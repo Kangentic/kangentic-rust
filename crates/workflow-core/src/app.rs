@@ -12,11 +12,11 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{AutomationRunRepository, FailureLog};
+use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::workflows::Route;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, BoardProfile, ColumnAutomation, Project, Session, SpawnSessionInput,
-    StoredCliTarget, Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent,
-    WorkflowStepPlan,
+    ActivityReason, BoardProfile, ColumnAutomation, Project, Session, SpawnSessionInput, StoredCliTarget,
+    Swimlane, WorkflowCompletedEvent, WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan,
 };
 use rusqlite::Connection;
 
@@ -201,12 +201,9 @@ pub trait Databases {
 
 /// `sessionManager`, as far as workflows ask it. Whoever has it tells the workflows what the sessions of their
 /// agents do: [`Workflows::agent_activity`](crate::Workflows::agent_activity) and the methods beside it.
-pub trait Sessions {
+pub trait Sessions: SessionTurns {
     /// `listSessions`
     fn list(&self) -> Vec<Session>;
-
-    /// `getActivityCache()[sessionId]`
-    fn activity(&self, session_id: &str) -> Option<ActivityState>;
 
     /// `currentWorkSerial`
     fn current_work_serial(&self, session_id: &str) -> Option<f64>;
@@ -258,9 +255,6 @@ pub trait Sessions {
 
     /// `isLatestTurn`: no turn of the session began after this one.
     fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool;
-
-    /// `isTurnHeldByBackgroundWork`: the turn is over, and only what it left running keeps the session busy.
-    fn is_turn_held_by_background_work(&self, session_id: &str) -> bool;
 
     /// `getOpenWork`
     fn open_work(&self, session_id: &str) -> OpenWork;
