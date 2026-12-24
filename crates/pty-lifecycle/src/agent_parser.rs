@@ -1,12 +1,26 @@
 //! What a terminal's start and end ask of the agent that runs in it.
 
+use std::rc::Rc;
+
 use crate::Platform;
 use crate::lifecycle::session_id_manager::SessionIdStrategy;
+use crate::readers::session_history_reader::SessionHistoryHook;
+use crate::readers::status_file_reader::StatusFileHook;
 
 /// The part of an agent's adapter this crate reads. No code here asks which agent it is.
 pub trait AgentParser {
     /// `runtime.sessionId`: how the agent's own session id is found. `None` when it has none to find.
     fn session_id(&self) -> Option<&dyn SessionIdStrategy> {
+        None
+    }
+
+    /// `runtime.statusFile`: how the files its hooks write are read. `None` when it has no such hooks.
+    fn status_file(&self) -> Option<Rc<dyn StatusFileHook>> {
+        None
+    }
+
+    /// `runtime.sessionHistory`: how its own history file is read. `None` when that is not read.
+    fn session_history(&self) -> Option<Rc<dyn SessionHistoryHook>> {
         None
     }
 

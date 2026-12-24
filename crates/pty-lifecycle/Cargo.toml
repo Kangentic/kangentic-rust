@@ -13,7 +13,12 @@ sources = [
   "src/main/pty/lifecycle/first-output-tracker.ts",
   "src/main/pty/lifecycle/pty-kill.ts",
   "src/main/pty/lifecycle/resize-manager.ts",
+  "src/main/pty/lifecycle/session-file-manager.ts",
   "src/main/pty/lifecycle/session-id-manager.ts",
+  "src/main/pty/readers/file-watcher.ts",
+  "src/main/pty/readers/session-history-reader.ts",
+  "src/main/pty/readers/wsl-mcp-relay.ts",
+  "src/main/pty/readers/wsl-transport-report.ts",
   "src/main/pty/spawn/account-home-env.ts",
   "src/main/pty/spawn/agent-start-refused.ts",
   "src/main/pty/spawn/conpty-console-list.ts",
@@ -32,6 +37,7 @@ sources = [
   "src/main/pty/write-queue.ts",
 ]
 partial = [
+  { path = "src/main/pty/readers/status-file-reader.ts", left = "the WSL hook inbox, which comes with wsl-hook-inbox" },
   { path = "src/main/pty/spawn/pty-spawn.ts", left = "diagnoseSpawnFailure and recordSpawnFailure, which come with the spawn flow" },
 ]
 open = [
@@ -40,6 +46,8 @@ open = [
   { name = "PtyHandle", from = "src/main/pty/host/pty-host-client.ts" },
   { name = "PtyDisposable", from = "src/main/pty/host/pty-host-client.ts" },
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
+  { name = "sessionManagerReporter", from = "src/main/pty/session-manager-report.ts" },
   { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
 ]
 
@@ -50,21 +58,27 @@ workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+notify = "9"
 regex.workspace = true
+reqwest.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }

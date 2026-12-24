@@ -4,6 +4,8 @@
 //! - [`write_queue`] and [`terminal_input_content`] are what goes into a running one.
 //! - [`lifecycle`] is what is kept for a session while its terminal runs, and [`turn_settled`] whether its
 //!   agent is done.
+//! - [`readers`] reads what the agent writes to its files.
+//! - [`main_thread`] is what the parts with timers and files run on.
 //! - [`pty_handle`] is a running terminal, which the terminal host provides.
 //! - [`virtual_screen`] reads what a program drew.
 //! - [`agent_parser`] is what this crate asks of an agent's adapter.
@@ -13,7 +15,9 @@
 
 pub mod agent_parser;
 pub mod lifecycle;
+pub mod main_thread;
 pub mod pty_handle;
+pub mod readers;
 pub mod spawn;
 pub mod terminal_input_content;
 #[cfg(test)]

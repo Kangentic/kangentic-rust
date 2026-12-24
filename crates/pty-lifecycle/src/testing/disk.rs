@@ -6,14 +6,23 @@ use std::sync::Mutex;
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 
+use crate::main_thread::SessionFiles;
+
 #[derive(Default)]
 struct Entries {
     files: BTreeMap<String, Vec<u8>>,
     folders: BTreeSet<String>,
+    /// Set by a test. Any other entry was written in 1970.
+    modified_ns: BTreeMap<String, i128>,
+    /// Every call on these paths fails with this.
+    broken: BTreeMap<String, io::ErrorKind>,
 }
 
 impl Entries {
     fn kind(&self, path: &str) -> io::Result<EntryKind> {
+        if let Some(kind) = self.broken.get(path) {
+            return Err((*kind).into());
+        }
         let below = format!("{path}/");
         if self.files.contains_key(path) {
             Ok(EntryKind::File)
@@ -39,8 +48,41 @@ impl MemoryDisk {
             .map(|(path, text)| (key(path), text.clone().into_bytes()));
         Self(Mutex::new(Entries {
             files: files.collect(),
-            folders: BTreeSet::new(),
+            ..Entries::default()
         }))
+    }
+
+    pub fn set_modified_ms(&self, path: &str, milliseconds: f64) {
+        #[expect(clippy::cast_possible_truncation, reason = "a time is a whole number here")]
+        let modified_ns = milliseconds as i128 * 1_000_000;
+        self.0.lock().unwrap().modified_ns.insert(key(path), modified_ns);
+    }
+
+    /// Makes every call on `path` fail, or work again.
+    pub fn set_broken(&self, path: &str, kind: Option<io::ErrorKind>) {
+        let mut entries = self.0.lock().unwrap();
+        match kind {
+            Some(kind) => entries.broken.insert(key(path), kind),
+            None => entries.broken.remove(&key(path)),
+        };
+    }
+
+    pub fn append(&self, path: &str, text: &str) {
+        let mut entries = self.0.lock().unwrap();
+        entries
+            .files
+            .entry(key(path))
+            .or_default()
+            .extend(text.as_bytes());
+    }
+
+    /// Every file, as text.
+    pub fn texts(&self) -> BTreeMap<String, String> {
+        let entries = self.0.lock().unwrap();
+        let files = entries.files.iter();
+        files
+            .map(|(path, contents)| (path.clone(), String::from_utf8_lossy(contents).into_owned()))
+            .collect()
     }
 }
 
@@ -57,7 +99,7 @@ impl Files for MemoryDisk {
                 .files
                 .get(&path)
                 .map_or(0, |contents| contents.len() as u64),
-            modified_ns: 0,
+            modified_ns: entries.modified_ns.get(&path).copied().unwrap_or_default(),
             inode: 0,
             owner: None,
             mode: None,
@@ -82,6 +124,7 @@ impl Files for MemoryDisk {
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let entries = self.0.lock().unwrap();
+        entries.kind(&key(path))?;
         entries
             .files
             .get(&key(path))
@@ -109,7 +152,11 @@ impl Files for MemoryDisk {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        self.0.lock().unwrap().files.insert(key(path), contents.to_vec());
+        let mut entries = self.0.lock().unwrap();
+        if let Some(kind) = entries.broken.get(&key(path)) {
+            return Err((*kind).into());
+        }
+        entries.files.insert(key(path), contents.to_vec());
         Ok(())
     }
 
@@ -144,7 +191,11 @@ impl Files for MemoryDisk {
     }
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
-        self.0.lock().unwrap().folders.insert(key(path));
+        let mut entries = self.0.lock().unwrap();
+        if let Some(kind) = entries.broken.get(&key(path)) {
+            return Err((*kind).into());
+        }
+        entries.folders.insert(key(path));
         Ok(())
     }
 
@@ -158,5 +209,15 @@ impl Files for MemoryDisk {
 
     fn create_temp_directory(&self, _prefix: &str) -> io::Result<String> {
         not_faked()
+    }
+}
+
+impl SessionFiles for MemoryDisk {
+    fn read_at(&self, path: &str, from: u64, length: u64) -> io::Result<Vec<u8>> {
+        let contents = self.read(path)?;
+        let (from, length) = (usize::try_from(from).unwrap(), usize::try_from(length).unwrap());
+        let mut read: Vec<u8> = contents.into_iter().skip(from).take(length).collect();
+        read.resize(length, 0);
+        Ok(read)
     }
 }

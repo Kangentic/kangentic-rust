@@ -9,12 +9,14 @@ use kangentic_activity_tracking::{Clock, Timers};
 /// It starts at 1970, as the recorder's does.
 #[derive(Default)]
 pub struct ManualClock {
+    start_ms: u64,
     elapsed: Cell<Duration>,
 }
 
 impl Clock for ManualClock {
     fn now_ms(&self) -> f64 {
-        f64::from(u32::try_from(self.milliseconds()).unwrap())
+        let start = Duration::from_millis(self.start_ms);
+        ((start + self.elapsed.get()).as_secs_f64() * 1000.0).round()
     }
 
     fn elapsed(&self) -> Duration {
@@ -25,7 +27,15 @@ impl Clock for ManualClock {
 impl ManualClock {
     /// The timers and the clock they run by.
     pub fn with_timers() -> (Rc<Self>, Rc<Timers>) {
-        let clock = Rc::new(Self::default());
+        Self::with_timers_from(0)
+    }
+
+    /// The same, for a clock that starts this long after 1970.
+    pub fn with_timers_from(start_ms: u64) -> (Rc<Self>, Rc<Timers>) {
+        let clock = Rc::new(Self {
+            start_ms,
+            ..Self::default()
+        });
         let timers = Rc::new(Timers::new(clock.clone()));
         (clock, timers)
     }

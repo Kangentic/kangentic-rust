@@ -9,7 +9,9 @@ use crate::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
 pub mod clock;
 pub mod disk;
 pub mod log;
+pub mod main_thread;
 pub mod pty;
+pub mod reports;
 pub mod text;
 
 /// A refusal as the recordings write it.
