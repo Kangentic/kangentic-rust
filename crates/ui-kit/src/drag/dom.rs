@@ -103,6 +103,9 @@ pub(crate) fn resting_rect(element: &Element) -> Rect {
     let Some((x, y, scale_x, scale_y)) = transform_of(&style) else {
         return rect;
     };
+    if (scale_x, scale_y) == (1.0, 1.0) {
+        return rect.moved(Point::new(-x, -y));
+    }
     let origin = value(&style, "transform-origin");
     let mut origin = origin
         .split(' ')

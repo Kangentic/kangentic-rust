@@ -69,20 +69,14 @@ pub fn use_drag_item(options: DragItemOptions) -> DragItem {
         drag.as_ref()
             .map_or(0, |drag| drag.engine.borrow_mut().next_key())
     });
-    // Memos, so an item is drawn again only when its own answer changes.
-    let is = |signal: Option<Signal<Option<DragId>>>| {
-        let id = options.id.clone();
-        use_memo(use_reactive!(
-            |(id,)| signal.is_some_and(|signal| signal.read().as_ref() == Some(&id))
-        ))
-    };
-    let is_dragging = is(drag.as_ref().map(|drag| drag.active));
-    let is_over = is(drag.as_ref().map(|drag| drag.over));
-
+    // The engine draws an item again when its own answer changes. A signal would ask every item.
+    let redraw = use_hook(dioxus::core::schedule_update);
+    let (mut is_dragging, mut is_over) = (false, false);
     if let Some(drag) = &drag {
-        drag.engine
-            .borrow_mut()
-            .register(&options.id, Item::new(key, &options, list));
+        let mut engine = drag.engine.borrow_mut();
+        engine.register(&options.id, Item::new(key, &options, list, redraw));
+        is_dragging = engine.holds(&options.id);
+        is_over = engine.is_over(&options.id);
     }
     use_drop({
         let drag = drag.clone();
@@ -95,8 +89,8 @@ pub fn use_drag_item(options: DragItemOptions) -> DragItem {
     DragItem {
         drag,
         key,
-        is_dragging: is_dragging(),
-        is_over: is_over(),
+        is_dragging,
+        is_over,
         options,
     }
 }

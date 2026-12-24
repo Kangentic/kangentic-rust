@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 use wasm_bindgen::JsCast;
@@ -21,6 +22,12 @@ use super::{DragEvent, DragItemOptions, Held, ModifierInput, Over, Place};
 /// How a list item slides to a new place.
 const SLIDE: &str = "transform 200ms ease";
 
+/// How many items get their transition in one frame. A board of 100 cards would take a third of a frame.
+const TRANSITIONS_A_FRAME: usize = 12;
+
+/// Draws one component again.
+pub(crate) type Redraw = Arc<dyn Fn() + Send + Sync>;
+
 /// A drag source, a drop target, or both.
 pub(crate) struct Item {
     /// The component that registered it. A card that changes columns is a new component with an old id.
@@ -34,10 +41,14 @@ pub(crate) struct Item {
     pub move_style: MoveStyle,
     /// The transform the engine wrote last. `None` when the element has the one it was drawn with.
     written: Option<String>,
+    /// Whether it has to slide to a new place, and whether its element says so yet.
+    slides: bool,
+    slides_written: bool,
+    redraw: Redraw,
 }
 
 impl Item {
-    pub fn new(key: usize, options: &DragItemOptions, list: Option<usize>) -> Self {
+    pub fn new(key: usize, options: &DragItemOptions, list: Option<usize>, redraw: Redraw) -> Self {
         Self {
             key,
             kind: options.kind,
@@ -48,7 +59,19 @@ impl Item {
             list,
             move_style: options.move_style,
             written: None,
+            slides: false,
+            slides_written: false,
+            redraw,
         }
+    }
+}
+
+impl Item {
+    fn write_transition(&mut self) {
+        if let (true, Some(node)) = (self.slides != self.slides_written, &self.node) {
+            dom::set_style(node, "transition", self.slides.then_some(SLIDE));
+        }
+        self.slides_written = self.slides;
     }
 }
 
@@ -172,8 +195,18 @@ impl Engine {
                 known.move_style = item.move_style;
             }
             _ => {
-                let (node, handle) = before.map_or((None, None), |before| (before.node, before.handle));
-                self.items.insert(id.clone(), Item { node, handle, ..item });
+                let item = match before {
+                    Some(before) => Item {
+                        node: before.node,
+                        handle: before.handle,
+                        written: before.written,
+                        slides: before.slides,
+                        slides_written: before.slides_written,
+                        ..item
+                    },
+                    None => item,
+                };
+                self.items.insert(id.clone(), item);
             }
         }
     }
@@ -186,7 +219,26 @@ impl Engine {
         self.items.values_mut().find(|item| item.key == key)
     }
 
-    /// Picks `id` up. `None` when its element is gone.
+    pub fn holds(&self, id: &DragId) -> bool {
+        self.run.as_ref().is_some_and(|run| run.id == *id)
+    }
+
+    pub fn is_over(&self, id: &DragId) -> bool {
+        self.run.as_ref().is_some_and(|run| run.over.as_ref() == Some(id))
+    }
+
+    /// Draws the items again whose own answer to [`Self::holds`] or [`Self::is_over`] changed.
+    pub fn redraw(&self, ids: [Option<&DragId>; 2]) {
+        for item in ids.into_iter().flatten().filter_map(|id| self.items.get(id)) {
+            (item.redraw)();
+        }
+    }
+
+    pub fn is_measured(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| !run.measured.is_empty())
+    }
+
+    /// Picks `id` up. The targets are measured once the screen is drawn for the drag. `None` when its element is gone.
     pub fn begin(&mut self, id: &DragId, start: Point, keyboard: bool) -> Option<()> {
         let item = self.items.get(id)?;
         let node = item.node.clone()?;
@@ -218,8 +270,8 @@ impl Engine {
             edge: None,
         });
         self.ended = None;
-        self.measure();
-        self.write_transitions();
+        self.plan_transitions();
+        self.redraw([Some(id), None]);
         Some(())
     }
 
@@ -311,7 +363,8 @@ impl Engine {
         let over = if over_now == over_before {
             None
         } else {
-            self.run.as_mut()?.over = over_now;
+            self.run.as_mut()?.over.clone_from(&over_now);
+            self.redraw([over_before.as_ref(), over_now.as_ref()]);
             self.event()
         };
         Some(News {
@@ -374,7 +427,7 @@ impl Engine {
         }
         self.overlay = Some(overlay);
         // The held item stays in its list now, and slides like the others.
-        self.write_transitions();
+        self.plan_transitions();
     }
 
     /// Writes where the overlay and every list item are drawn now.
@@ -436,6 +489,7 @@ impl Engine {
         if item.written == text {
             return;
         }
+        item.write_transition();
         if let Some(node) = &item.node {
             let resting = item.move_style.at_rest();
             dom::set_style(node, "transform", text.as_deref().or(resting.as_deref()));
@@ -444,16 +498,29 @@ impl Engine {
     }
 
     /// While something is held, every list item slides to a new place, but not the held one itself.
-    pub fn write_transitions(&self) {
+    ///
+    /// An item that moves gets its transition with its transform. The others get theirs a few in each
+    /// frame, from [`Self::write_some_transitions`].
+    fn plan_transitions(&mut self) {
         let Some(run) = &self.run else {
             return;
         };
-        for (id, item) in &self.items {
-            if let (Some(_), Some(node)) = (item.list, &item.node) {
-                let follows_pointer = *id == run.id && !run.keyboard && self.overlay.is_none();
-                dom::set_style(node, "transition", (!follows_pointer).then_some(SLIDE));
-            }
+        for (id, item) in &mut self.items {
+            let follows_pointer = *id == run.id && !run.keyboard && self.overlay.is_none();
+            item.slides = item.list.is_some() && !follows_pointer;
         }
+    }
+
+    /// True while there are more.
+    pub fn write_some_transitions(&mut self) -> bool {
+        let mut due = self
+            .items
+            .values_mut()
+            .filter(|item| item.slides != item.slides_written);
+        due.by_ref()
+            .take(TRANSITIONS_A_FRAME)
+            .for_each(Item::write_transition);
+        due.next().is_some()
     }
 
     /// Scrolls the list whose edge the pointer is at, outermost first.
@@ -551,7 +618,7 @@ impl Engine {
         let places = self.sliding_to(list, before);
         self.measure();
         self.slide_from(list, &places, &rects);
-        self.write_transitions();
+        self.plan_transitions();
         self.draw();
     }
 
@@ -591,8 +658,10 @@ impl Engine {
             let now = dom::resting_rect(&node);
             let by = Point::new(before.left - now.left, before.top - now.top);
             if by != Point::default() {
-                dom::set_style(&node, "transition", None);
-                let text = self.items.get(id).map(|item| item.move_style.text(by));
+                let text = self.items.get_mut(id).map(|item| {
+                    item.slides = false;
+                    item.move_style.text(by)
+                });
                 self.write_transform(id, text);
                 last = Some(node);
             }
@@ -646,29 +715,18 @@ impl Engine {
         }
         let ids: Vec<DragId> = self.items.keys().cloned().collect();
         for id in ids {
-            let Some(item) = self.items.get(&id).filter(|item| item.list.is_some()) else {
-                continue;
-            };
-            if let Some(node) = &item.node {
-                dom::set_style(node, "transition", sliding.contains(&id).then_some(SLIDE));
+            if let Some(item) = self.items.get_mut(&id).filter(|item| item.list.is_some()) {
+                item.slides = sliding.contains(&id);
+                self.write_transform(&id, None);
             }
-            self.write_transform(&id, None);
         }
         Some(ended)
     }
 
     /// Once the slides of [`Engine::settle`] are over.
-    pub fn clear_transitions(&self) {
-        if self.run.is_some() {
-            return;
-        }
-        for node in self
-            .items
-            .values()
-            .filter(|item| item.list.is_some())
-            .filter_map(|item| item.node.as_ref())
-        {
-            dom::set_style(node, "transition", None);
+    pub fn end_slides(&mut self) {
+        if self.run.is_none() {
+            self.items.values_mut().for_each(|item| item.slides = false);
         }
     }
 

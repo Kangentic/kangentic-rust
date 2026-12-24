@@ -42,13 +42,13 @@ pub(crate) struct Drag {
     pub help: Option<Rc<dyn DragHelp>>,
     rules: Rc<RefCell<Rules>>,
     pub active: Signal<Option<DragId>>,
-    pub over: Signal<Option<DragId>>,
     /// The item the overlay shows. It outlives the drag by the drop motion.
     shown: Signal<Option<Shown>>,
     dropped: Signal<Option<DragId>>,
     announcement: Signal<String>,
     motion: Rc<RefCell<Option<Motion>>>,
     refresh_planned: Rc<Cell<bool>>,
+    transitions_planned: Rc<Cell<bool>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,12 +98,12 @@ impl Drag {
             help: try_consume_context(),
             rules: Rc::new(RefCell::new(rules)),
             active: Signal::new(None),
-            over: Signal::new(None),
             shown: Signal::new(None),
             dropped: Signal::new(None),
             announcement: Signal::new(String::new()),
             motion: Rc::default(),
             refresh_planned: Rc::default(),
+            transitions_planned: Rc::default(),
         }
     }
 
@@ -329,7 +329,6 @@ impl Drag {
             run.sizes = self.size_watch();
             run.dragged
         };
-        self.watch_sizes();
         let event = self.engine.borrow().event();
         if let (Some(event), Some(on_start)) = (event, self.rules().on_start) {
             on_start.call(event);
@@ -343,7 +342,24 @@ impl Drag {
             place,
             keyboard: by_key.is_some(),
         }));
-        self.refresh();
+        // The rest comes once the screen is drawn. This frame has enough to do.
+        let drag = self.clone();
+        dom::next_frame(move || drag.watch_sizes());
+        self.plan_transitions();
+    }
+
+    /// Writes the transitions of the items, a few in each frame.
+    fn plan_transitions(&self) {
+        if !self.transitions_planned.replace(true) {
+            let drag = self.clone();
+            dom::next_frame(move || {
+                drag.transitions_planned.set(false);
+                let more = drag.engine.borrow_mut().write_some_transitions();
+                if more {
+                    drag.plan_transitions();
+                }
+            });
+        }
     }
 
     fn size_watch(&self) -> Option<SizeWatch> {
@@ -399,8 +415,6 @@ impl Drag {
             on_move.call(event);
         }
         if let Some(event) = news.over {
-            let mut over = self.over;
-            over.set(event.over.as_ref().map(|over| over.id.clone()));
             self.announce(&DragNews::Over(event.over.clone()));
             if let Some(on_over) = rules.on_over {
                 on_over.call(event);
@@ -444,6 +458,7 @@ impl Drag {
         let (Some(event), Some(run)) = (event, ended) else {
             return;
         };
+        let event_over = event.over.as_ref().map(|over| over.id.clone());
         // The click that follows the drop still has to be stopped.
         let listeners = run.listeners;
         dom::after(50, move || drop(listeners));
@@ -457,8 +472,8 @@ impl Drag {
         if let Some(handler) = handler {
             handler.call(event);
         }
-        let (mut active, mut over, mut dropped) = (self.active, self.over, self.dropped);
-        over.set(None);
+        self.engine.borrow().redraw([Some(&run.id), event_over.as_ref()]);
+        let (mut active, mut dropped) = (self.active, self.dropped);
         active.set(None);
         dropped.set(Some(run.id));
     }
@@ -469,8 +484,12 @@ impl Drag {
         let Some(ended) = ended else {
             return;
         };
+        self.plan_transitions();
         let drag = self.clone();
-        dom::after(200, move || drag.engine.borrow().clear_transitions());
+        dom::after(200, move || {
+            drag.engine.borrow_mut().end_slides();
+            drag.plan_transitions();
+        });
         if let Some(focused) = &ended.focused
             && !dom::has_focus(focused)
         {
@@ -670,6 +689,7 @@ pub fn SortableList(items: Vec<DragId>, direction: Direction, children: Element)
             let held = drag.engine.borrow().run.is_some();
             if held {
                 drag.engine.borrow_mut().list_changed(number, &before);
+                drag.plan_transitions();
                 drag.watch_sizes();
                 drag.refresh();
             }
@@ -715,7 +735,11 @@ pub fn DragOverlay(content: Callback<DragId, Element>) -> Element {
                     move |event: MountedEvent| {
                         if let Some(element) = event.downcast::<WebElement>() {
                             drag.engine.borrow_mut().show_overlay(element.clone());
-                            drag.refresh();
+                            // Otherwise the area measures and refreshes in a moment.
+                            let measured = drag.engine.borrow().is_measured();
+                            if measured {
+                                drag.refresh();
+                            }
                         }
                     }
                 },
