@@ -4,6 +4,12 @@ use dioxus::prelude::*;
 use kangentic_ui_common::swimlane_icons::{ColumnIcon, RegistryIcon, use_registry_icon};
 use kangentic_ui_helpers_text::swimlane_icons::{COLUMN_ICON_STROKE_WIDTH, role_icon_name};
 
+/// The color as a style takes it. It comes from settings a team shares, and one with a second property in it is no
+/// color.
+pub fn one_color(color: &str) -> &str {
+    if color.contains(';') { "" } else { color }
+}
+
 /// The icon of the column, else that of its role, else a dot.
 #[component]
 pub fn ColumnMark(
@@ -24,8 +30,7 @@ pub fn ColumnMark(
         .filter(|_| !hides_role)
         .map(|role| role_icon_name(role).to_owned());
     let name = own.filter(|_| is_known).or(role);
-    // It comes from settings a team shares. One with a second property in it is no color.
-    let color = if color.contains(';') { String::new() } else { color };
+    let color = one_color(&color);
     match name {
         Some(name) => rsx! {
             RegistryIcon {

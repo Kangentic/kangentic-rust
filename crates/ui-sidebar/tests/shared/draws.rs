@@ -26,6 +26,7 @@ use kangentic_ui_sidebar::board_manager::automation_icons::{AutomationIcon, Auto
 use kangentic_ui_sidebar::board_manager::automations_pane::{
     AutomationMove, AutomationsPane, FirstMessageRowState,
 };
+use kangentic_ui_sidebar::board_manager::board_manager_dialog::BoardManagerDialog;
 use kangentic_ui_sidebar::board_manager::column_rail::{ALL_COLUMNS_ID, ColumnRail, RailRow};
 use kangentic_ui_sidebar::board_manager::columns_overview::{
     ColumnsOverview, OverviewFlag, OverviewRow, OverviewValue,
@@ -104,6 +105,36 @@ pub fn fill(app: &FakeApp, state: &Value) {
                 config["backlog"][name] = value.clone();
             }
             configs.config = Shared::new(serde_json::from_value(config).unwrap());
+        }
+        if has("agents") {
+            configs.agent_list = Shared::new(given(state, "agents"));
+        }
+        if has("models") {
+            let mut config = (*configs.config).clone();
+            config.discovered_models_by_agent = given(state, "models");
+            configs.config = Shared::new(config);
+        }
+        if has("permissionMode") {
+            let mut config = (*configs.config).clone();
+            config.agent.permission_mode = needed(state, "permissionMode");
+            configs.config = Shared::new(config);
+        }
+    });
+    stores.board.set(|board| {
+        if has("swimlanes") {
+            board.swimlanes = rows(state, "swimlanes");
+        }
+        if has("tasks") {
+            let tasks: Vec<Value> = given(state, "tasks");
+            board.tasks = Shared::new(tasks.iter().map(super::dialogs::task).collect());
+        }
+        if has("automations") {
+            board.automations = Shared::new(given(state, "automations"));
+            board.automations_loaded = true;
+        }
+        if has("profiles") {
+            board.board_profiles = Shared::new(given(state, "profiles"));
+            board.board_profiles_loaded = true;
         }
     });
     stores.hosts.set(|ssh| {
@@ -581,6 +612,12 @@ pub fn Draw(name: String, props: Rc<Value>, tell: Tell) -> Element {
         },
         "automations" => rsx! {
             Automations { props, tell }
+        },
+        "boardManager" => rsx! {
+            BoardManagerDialog {
+                initial_column_id: given::<Option<String>>(&props, "initialColumnId"),
+                onclose: move |()| tell.call(("close", Value::Null)),
+            }
         },
         "columnRail" => rsx! {
             Rail { props, tell }

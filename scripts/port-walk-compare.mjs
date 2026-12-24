@@ -9,8 +9,11 @@ if (!portFile) {
   process.exit(2);
 }
 
+/** A random id, such as that of a new profile, is another one in each page. */
+const RANDOM_ID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
+
 const read = (file) => {
-  let value = readFileSync(file, 'utf8');
+  let value = readFileSync(file, 'utf8').replace(RANDOM_ID, 'a-random-id');
   while (typeof value === 'string') value = JSON.parse(value);
   if (!Array.isArray(value?.walks)) throw new Error(`${file} is no recording of port-walk.ts`);
   return value;
@@ -29,7 +32,8 @@ const evenAttribute = (attribute) => {
   if (YES_OR_NO.test(attribute)) return attribute.slice(0, -4);
   return attribute.startsWith('style=') ? `style=${attribute.slice(6).split('; ').sort().join('; ')}` : attribute;
 };
-const evenMarkup = (piece) => (piece?.startsWith('<') ? piece.split(' | ').map(evenAttribute).join(' | ') : piece);
+/** React leaves an empty `style` where it took the last one away. */
+const evenMarkup = (piece) => (piece?.startsWith('<') ? piece.split(' | ').filter((attribute) => attribute !== 'style=').map(evenAttribute).join(' | ') : piece);
 /** A place or a size that is a tenth of a pixel off comes from rounding, and differs from run to run too. */
 const evenBox = (piece, other) => {
   if (!piece || !other) return piece;

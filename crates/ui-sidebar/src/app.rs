@@ -5,16 +5,17 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_stores::Store;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::toasts::Toasts;
+use kangentic_ui_stores::{Board, Store};
 use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 
 /// The parts of a [`SidebarApp`].
 pub struct SidebarParts {
+    pub board: Board,
     pub projects: Projects,
     pub configs: Configs,
     pub hosts: SshHosts,

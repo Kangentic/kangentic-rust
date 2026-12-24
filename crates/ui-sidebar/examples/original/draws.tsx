@@ -4,6 +4,7 @@
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Zap } from 'lucide-react';
+import { BoardManagerDialog } from '../../../../src/renderer/components/dialogs/BoardManagerDialog';
 import { AddAutomationPicker } from '../../../../src/renderer/components/dialogs/board-manager/AddAutomationPicker';
 import { moveRow, replaceRow, setEnabled, type AutomationDraft } from '../../../../src/renderer/components/dialogs/board-manager/automation-drafts';
 import { AutomationsPane } from '../../../../src/renderer/components/dialogs/board-manager/AutomationsPane';
@@ -37,6 +38,13 @@ export function fill(state: State) {
   if (has('activity')) useSessionStore.setState({ sessionActivity: state.activity as never });
   if (has('backlog')) useConfigStore.setState(({ config }) => ({ config: { ...config, backlog: { ...config.backlog, ...state.backlog as object } } }));
   if (has('hosts')) useSshStore.setState({ hosts: state.hosts as never });
+  if (has('agents')) useConfigStore.setState({ agentList: state.agents as never });
+  if (has('models')) useConfigStore.setState(({ config }) => ({ config: { ...config, discoveredModelsByAgent: state.models as never } }));
+  if (has('permissionMode')) useConfigStore.setState(({ config }) => ({ config: { ...config, agent: { ...config.agent, permissionMode: state.permissionMode as never } } }));
+  if (has('swimlanes')) useBoardStore.setState({ swimlanes: state.swimlanes as never });
+  if (has('tasks')) useBoardStore.setState({ tasks: state.tasks as never });
+  if (has('automations')) useBoardStore.setState({ automations: state.automations as never, automationsLoaded: true });
+  if (has('profiles')) useBoardStore.setState({ boardProfiles: state.profiles as never, boardProfilesLoaded: true });
 }
 
 export function startOver() {
@@ -227,6 +235,7 @@ function Overview({ props, tell }: { props: Props; tell: Tell }) {
 export const DRAWS: Record<string, (given: { props: Props; tell: Tell }) => ReactNode> = {
   addAutomation: AddAutomation,
   automations: Automations,
+  boardManager: ({ props, tell }) => <BoardManagerDialog initialColumnId={props.initialColumnId as string | null} onClose={() => tell('close')()} />,
   columnRail: Rail,
   columnsOverview: Overview,
   editAutomation: EditAutomation,

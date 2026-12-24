@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/dialogs/BoardManagerDialog.tsx",
     "src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx",
     "src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx",
     "src/renderer/components/dialogs/board-manager/AutomationsPane.tsx",
@@ -54,13 +55,16 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+jiff = { workspace = true, features = ["js"] }
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-dialogs = { path = "../ui-dialogs" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
@@ -79,8 +83,6 @@ web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Doc
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-jiff.workspace = true
 js-sys.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-ui-dialogs = { path = "../ui-dialogs" }
 wasm-bindgen-futures.workspace = true

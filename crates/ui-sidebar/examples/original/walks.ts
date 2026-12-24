@@ -431,4 +431,160 @@ const overviews: Walk[] = [
   overview('no columns', []),
 ];
 
-export const walks: Walk[] = [...rails, ...overviews, ...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];
+const permissions = [
+  { mode: 'plan', label: 'Plan (Read-Only)' }, { mode: 'dontAsk', label: "Don't Ask (Deny Unless Allowed)" }, { mode: 'default', label: 'Default (Allowlist)' },
+  { mode: 'acceptEdits', label: 'Accept Edits' }, { mode: 'auto', label: 'Auto (Classifier)' }, { mode: 'bypassPermissions', label: 'Bypass (Unsafe)' },
+];
+const agents = [
+  {
+    name: 'claude', displayName: 'Claude Code', found: true, path: '/usr/bin/claude', version: '2.1.72', permissions, defaultPermission: 'acceptEdits',
+    reportsTurnEnd: true, reportsUserMessages: true, supportsPlanAutoApproval: true,
+    capabilities: { effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'], supportsModelOverride: true, models: ['opus', 'sonnet', 'haiku'] },
+  },
+  {
+    name: 'codex', displayName: 'Codex CLI', found: true, path: '/usr/bin/codex', version: '1.0.0',
+    permissions: [{ mode: 'plan', label: 'Read Only' }, { mode: 'default', label: 'Ask for approval' }, { mode: 'acceptEdits', label: 'Workspace Write, Never Ask' }, { mode: 'bypassPermissions', label: 'Full Access' }],
+    defaultPermission: 'default', reportsTurnEnd: true, reportsUserMessages: false,
+  },
+  { name: 'gemini', displayName: 'Gemini CLI', found: false, path: null, version: null, permissions: [], defaultPermission: 'acceptEdits' },
+];
+const inBoard = (column: string, position: number, given: object) => ({ ...given, swimlane_id: column, position, created_at: '2026-11-02T09:00:00.000Z', updated_at: '2026-11-02T09:00:00.000Z' });
+const automations = [
+  inBoard('executing', 0, row('Tell me', 'notify', 'enter', { title: 'Ready' })), inBoard('executing', 1, row('Install', 'run_script', 'enter', { script: 'npm ci' }, { enabled: false })),
+  inBoard('executing', 0, row('Go on', 'move_to_column', 'turn_end', { targetColumn: 'Testing' }, { final_line: '*green*', max_runs: 1 })), inBoard('testing', 0, row('Ping', 'webhook', 'exit', { url: 'https://example.com' })),
+];
+const planning = lane('Planning', 1, { permission_mode: 'plan', plan_exit_target_id: 'executing', color: '#8b5cf6', icon: 'map' });
+const review = lane('Code Review', 3, { color: '#f59e0b', icon: 'code', session_target: 'isolated', session_spawn_strategy: 'always_spawn_new', effort_override: 'high' });
+const columns = [
+  todo, planning, executing, review, lane('Testing', 4, { color: '#123abc', description: 'Runs the tests' }), lane('Merge', 5, { agent_override: 'codex', max_agents: 1, handoff_context: true }),
+  lane('Done', 6, { role: 'done', auto_spawn: false, color: '#10b981' }),
+];
+const boardProfiles = [
+  { id: 'simple', name: 'Simple', columns: { planning: { modelOverride: 'sonnet', planExitTarget: 'Testing' }, 'code review': { autoSpawn: false }, merge: { agentOverride: null, handoffContext: false } } },
+  { id: 'empty', name: 'Empty', columns: {} },
+];
+const board: State = {
+  projects: [project('one', 'Website', 0)], open: 'one', swimlanes: columns, automations, profiles: boardProfiles, agents, tasks: [], backlog: backlog.backlog,
+};
+const { profiles: _, ...unloaded } = board;
+const taken: Answers = {
+  'swimlanes.update': ok(executing), 'swimlanes.create': ok(lane('Made', 6)), 'swimlanes.delete': ok(null), 'swimlanes.reorder': ok(null), 'swimlanes.list': ok(columns), 'tasks.list': ok([]),
+  'automations.list': ok(automations), 'automations.replaceForColumn': ok(null), 'boardConfig.getBoardProfiles': ok(boardProfiles), 'boardConfig.setBoardProfiles': ok(null), 'agents.list': ok(agents),
+};
+const manage = (name: string, initialColumnId: string | null, steps: Step[] = [], state: State = {}, answers: Answers = {}, more: Partial<Walk> = {}): Walk =>
+  small('boardManager', name, { initialColumnId }, steps, { state: { ...board, ...state }, answers: { ...taken, ...answers }, ...more });
+const to = (index: number): Step => ({ click: `board-manager-tab@${index}` });
+const overviewTab: Step = { click: 'board-manager-tab-all' };
+const save: Step[] = [{ click: 'board-manager-save' }, { wait: 300 }];
+const cancel: Step[] = [{ click: 'board-manager-cancel' }, { wait: 300 }];
+const nameField = 'board-manager-name';
+const named = (length: number, name: string): Step[] => [{ focus: nameField }, { select: [0, length] }, { type: name }];
+const removal: Step[] = [{ click: 'board-manager-delete' }, { wait: 300 }, { click: 'text:Remove' }, { wait: 300 }];
+const pickOption = (field: string, option: string): Step[] => [{ click: field }, { wait: 200 }, { click: `${field}-option-${option}` }, { wait: 200 }];
+const agentSwitch = 'css:[role="switch"][aria-label="Start an agent here"]';
+const newColumn: Step = { click: 'board-manager-add-column' };
+const profile = (action: string): Step => ({ click: `board-manager-profile-${action}` });
+const useProfile = (id: string): Step => ({ choose: ['board-manager-profile-select', id] });
+const nameProfile = (name: string): Step[] => [{ wait: 200 }, { type: name }, { click: 'profile-name-confirm' }, { wait: 300 }];
+
+const managed: Walk[] = [
+  manage('the overview', null, [
+    { moveOn: 'board-manager-overview-row@4' }, { click: 'board-manager-overview-row@3' }, overviewTab, { key: 'Mod+PageDown' }, { key: 'Mod+PageDown' }, { key: 'Mod+PageUp' }, { key: 'Mod+PageUp' }, { key: 'Mod+PageUp' }, { key: 'Mod+PageDown' }, ...cancel,
+  ]),
+  manage('a column that is gone', 'gone'),
+  manage('a plan column', 'planning', [{ moveOn: 'css:[aria-label="About Plan approval"]' }, { wait: 500 }, { moveOn: 'css:[aria-label="About After Plan Mode"]' }, { wait: 500 }, { moveOn: 'board-manager-delete' }, { wait: 500 }]),
+  manage('every column', 'to do', [to(1), to(2), to(3), to(4), to(5), to(6)]),
+  manage('nothing is loaded', 'executing', [{ wait: 50 }, overviewTab], { agents: [], automations: [], profiles: [], projects: [], open: 'none' }, { 'agents.list': late(50, agents) }),
+  manage('nothing ever loads', 'planning', [overviewTab, to(5)], {}, { 'agents.list': refused('agent:list', 'It is gone.'), 'boardConfig.getBoardProfiles': refused('boardConfig:getBoardProfiles', 'It is gone.') }, { state: { ...unloaded, agents: [] } }),
+  manage('a role from another version', 'gate', [to(1), to(0), overviewTab], { swimlanes: [...columns, lane('Gate', 7, { role: 'gate' })] }),
+  manage('general', 'executing', [
+    { focus: nameField }, { select: [9, 9] }, { type: ' now' }, { focus: 'board-manager-description' }, { type: 'What happens here, in a text that is so long that one row is not enough for it at any width of the dialog, nor are two of them, so it scrolls' },
+    { click: 'css:[aria-label="Color #ef4444"]' }, { click: 'css:[aria-label="Custom color"]' }, { focus: 'css:[aria-label="Hex color value"]' }, { select: [0, 7] }, { type: '#12ab' }, { focus: nameField }, { focus: 'css:[aria-label="Hex color value"]' },
+    { select: [0, 7] }, { type: '#12ABef' }, { focus: nameField }, { click: 'css:[aria-label="Color #10b981"]' }, to(3), to(2), overviewTab, ...save,
+  ], {}, { 'swimlanes.update': ok({ ...executing, name: 'Executing now', color: '#10b981' }) }),
+  manage('a color of its own', 'testing', [{ click: 'css:[aria-label="Custom color"]' }, to(2), to(4)]),
+  manage('a blank description', 'testing', [{ focus: 'board-manager-description' }, { select: [0, 14] }, { type: '  ' }, ...save], {}, { 'swimlanes.update': ok({ ...columns[4], description: null }) }),
+  manage('a blank name', 'executing', [
+    ...named(9, ' '), to(3), ...save, { key: 'Escape' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 }, { type: 'Doing' }, { key: 'Mod+s' }, { wait: 300 },
+  ]),
+  manage('an icon', 'executing', [
+    { click: 'board-manager-icon' }, { wait: 400 }, { key: 'Mod+PageDown' }, { key: 'Escape' }, { wait: 300 }, { click: 'board-manager-icon' }, { wait: 400 }, { focus: 'css:input[placeholder="Search icons..."]' }, { type: 'rocket' }, { wait: 300 },
+  ]),
+  manage('the agent', 'executing', [
+    ...pickOption('column-agent-override', 'claude'), { click: 'text:Reset' }, ...pickOption('column-permission-mode', 'bypassPermissions'), ...pickOption('column-agent-override', 'codex'), ...pickOption('column-permission-mode', 'default'),
+    { click: 'text:Reset' }, { click: 'text:Reset' }, ...pickOption('column-effort-override', 'xhigh'), { focus: 'column-model-override' }, { wait: 200 }, { type: 'sonnet' }, { key: 'Enter' }, { wait: 200 }, { moveOn: 'text:Reset' }, { wait: 500 }, { click: 'text:Reset' }, { click: 'text:Reset' },
+    ...save,
+  ]),
+  manage('defaults of the project', 'executing', [overviewTab], {
+    projects: [project('one', 'Website', 0, { default_agent: 'claude', default_model: 'opus', default_effort: 'medium' })], permissionMode: 'plan', models: { claude: ['opus', 'claude-opus-5-5', 'claude-opus-4-1'] },
+  }),
+  manage('an agent that is gone', 'executing', [overviewTab], { swimlanes: [todo, lane('Executing', 1, { agent_override: 'other', permission_mode: 'plan', model_override: 'claude-opus-4-1' }), columns[6]], projects: [project('one', 'Website', 0, { default_agent: 'gone' })] }),
+  manage('plan approval', 'planning', [
+    { click: 'column-plan-approval-automatic' }, { click: 'plan-exit-target' }, { wait: 200 }, { click: 'plan-exit-target-option' }, { wait: 200 }, { click: 'plan-exit-target' }, { wait: 200 }, { click: 'plan-exit-target-option@3' }, { wait: 200 }, ...save,
+  ], {}, { 'swimlanes.update': ok({ ...planning, plan_approval: 'automatic', plan_exit_target_id: 'testing' }) }),
+  manage('an agent that cannot approve plans', 'planning', [{ moveOn: 'column-plan-approval-automatic' }, { wait: 500 }, { click: 'column-plan-approval-automatic' }, ...pickOption('column-agent-override', 'claude')], {
+    swimlanes: [todo, lane('Planning', 1, { permission_mode: 'plan', agent_override: 'codex', plan_approval: 'automatic' }), executing, columns[6]],
+  }),
+  manage('no agent starts', 'executing', [{ click: agentSwitch }, overviewTab, to(2), { click: agentSwitch }, ...cancel]),
+  manage('sessions', 'executing', [
+    { moveOn: 'css:[aria-label="About Which conversation this column uses"]' }, { wait: 500 }, { key: 'Escape' }, { click: 'column-session-target-isolated' }, { click: 'css:[role="switch"][aria-label="Hand off context when the agent changes"]' }, { click: 'column-one-at-a-time' }, overviewTab, to(2),
+    { click: 'column-one-at-a-time' }, ...save,
+  ], {}, { 'swimlanes.update': ok({ ...executing, session_target: 'isolated', session_spawn_strategy: 'always_spawn_new', handoff_context: true }) }),
+  manage('adds a column', 'planning', [newColumn, { wait: 50 }, { type: 'Made' }, { click: 'column-automation-add' }, { wait: 200 }, { click: 'column-automation-picker-type' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 }, ...save, overviewTab], {}, {
+    'swimlanes.list': ok([...columns, lane('Made', 6)]),
+  }),
+  manage('adds two and takes one back', 'planning', [newColumn, { wait: 50 }, newColumn, { wait: 50 }, { type: ' ' }, overviewTab, ...save, { click: 'board-manager-delete' }, ...cancel, { click: 'text:Discard' }]),
+  manage('adds with no Done', null, [newColumn, { wait: 50 }, ...save], { swimlanes: columns.slice(0, 3) }),
+  manage('removes a column', 'planning', [
+    { click: 'board-manager-delete' }, { wait: 300 }, { key: 'Mod+PageDown' }, { key: 'Escape' }, { wait: 300 }, ...removal, { key: 'Escape' }, { wait: 300 }, { click: 'text:Keep editing' }, { wait: 300 }, ...save,
+  ]),
+  manage('removes the last one', 'other', [...removal, ...cancel], { swimlanes: [...columns, lane('Other', 7)] }),
+  manage('removes a column a profile names', 'planning', [...removal, useProfile('simple'), to(1), ...pickOption('column-effort-override', 'low'), ...save]),
+  manage('refuses to remove', 'planning', [{ click: 'board-manager-delete' }, to(2), { click: 'board-manager-delete' }], { tasks: [{ id: 'a', swimlane_id: 'planning' }, { id: 'b', swimlane_id: 'planning' }, { id: 'c', swimlane_id: 'executing' }] }),
+  manage('refuses once a task came', 'planning', [{ click: 'board-manager-delete' }, { wait: 300 }, { set: { tasks: [{ id: 'a', swimlane_id: 'planning' }] } }, { click: 'text:Remove' }, { wait: 300 }]),
+  manage('removes one with no name', 'planning', [...named(8, ' '), { moveOn: 'board-manager-delete' }, { wait: 500 }, ...removal, ...cancel]),
+  manage('asks before it closes', 'planning', [
+    ...named(8, 'Plans'), to(2), ...named(9, 'Doing'), { click: 'column-automation-enabled@2' }, to(3), ...named(11, ' '), to(4), { click: 'column-automation-delete' }, { click: 'css:[data-base-dialog]' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 }, ...cancel, { click: 'text:Discard' },
+  ]),
+  manage('closes at once', 'planning', [{ click: 'css:[data-base-dialog]' }, { key: 'Escape' }, { click: 'css:[aria-label="Close"]' }]),
+  manage('fills the window', 'planning', [{ click: 'dialog-maximize' }, { wait: 300 }, to(2), { key: 'Mod+Shift+M' }, { wait: 300 }, { doubleClick: 'css:[data-testid="board-manager-dialog"] h3' }, { wait: 300 }]),
+  manage('moves a column', 'planning', [...carry(1, [0, 60], [0, 90]), { up: true }, { wait: 300 }, overviewTab, ...cancel, { click: 'text:Keep editing' }, { wait: 300 }, ...save]),
+  manage('moving is refused', 'planning', [...carry(1, [0, 60], [0, 90]), { up: true }, { wait: 300 }, ...save], {}, { 'swimlanes.reorder': refused('swimlane:reorder', 'The disk is full.') }),
+  manage('the store changes meanwhile', 'executing', [
+    ...named(9, 'Doing'), { set: { swimlanes: [...columns.slice(0, 5), lane('Merge', 5, { color: '#ef4444' }), lane('Fresh', 6), lane('Done', 7, { role: 'done', auto_spawn: false })] } }, { set: { automations: automations.slice(1) } }, { set: { profiles: [boardProfiles[1]] } },
+    { set: { swimlanes: columns.filter(({ id }) => id !== 'planning') } }, to(1), ...removal, { set: { swimlanes: columns } }, { set: { swimlanes: columns.filter(({ id }) => id !== 'code review') } },
+  ]),
+  manage('the column that shows goes', 'planning', [{ set: { swimlanes: columns.filter(({ id }) => id !== 'planning') } }]),
+  manage('a profile', 'planning', [
+    useProfile('simple'), { moveOn: 'board-manager-active-profile-pill' }, { wait: 500 }, overviewTab, to(3), { click: agentSwitch }, to(1), { click: 'text:Reset' }, ...pickOption('column-effort-override', 'low'), to(2), { click: 'column-session-target-isolated' }, overviewTab, useProfile(''),
+    useProfile('simple'), ...cancel, { click: 'text:Keep editing' }, { wait: 300 }, ...save,
+  ]),
+  manage('a new profile', 'executing', [
+    profile('new'), { wait: 200 }, { key: 'Escape' }, { wait: 300 }, profile('new'), ...nameProfile('simple'), { focus: 'profile-name-input' }, { type: ' two' }, { click: 'profile-name-confirm' }, { wait: 300 }, ...pickOption('column-effort-override', 'low'), profile('duplicate'), { wait: 200 }, { click: 'profile-name-confirm' }, { wait: 300 },
+    profile('rename'), { wait: 200 }, { select: [0, 15] }, { type: 'Third' }, { click: 'profile-name-confirm' }, { wait: 300 }, ...save,
+  ]),
+  manage('a profile goes', 'executing', [useProfile('empty'), profile('delete'), ...cancel, { click: 'text:Keep editing' }, { wait: 300 }, ...save]),
+  manage('profiles are refused', 'executing', [...named(9, 'Doing'), useProfile('simple'), profile('delete'), ...save], {}, { 'boardConfig.setBoardProfiles': refused('boardConfig:setBoardProfiles', 'The file is locked') }),
+  manage('automations', 'executing', [
+    { click: 'column-automation-enabled@2' }, { click: 'column-automation-edit' }, { wait: 300 }, { key: 'Mod+PageDown' }, { key: 'Escape' }, { wait: 300 }, { click: 'column-automation-edit' }, { wait: 300 }, { focus: 'edit-automation-name' }, { select: [0, 7] }, { type: 'Tell us' }, done, { wait: 300 },
+    { click: 'column-automation-delete@1' }, { click: 'column-automation-add@1' }, { wait: 200 }, { click: 'column-automation-picker-copy' }, { wait: 200 }, { click: 'column-automation-add' }, { wait: 200 }, { click: 'column-automation-picker-type@1' }, { wait: 300 }, done, { wait: 300 }, overviewTab, ...cancel, { click: 'text:Keep editing' }, { wait: 300 },
+  ]),
+  manage('saves automations', 'executing', [{ click: 'column-automation-enabled@2' }, to(4), ...named(7, 'Tests'), { click: 'column-automation-delete' }, ...save], {}, { 'swimlanes.update': ok({ ...columns[4], name: 'Tests' }) }),
+  manage('automations are refused', 'executing', [...named(9, 'Doing'), { click: 'column-automation-delete@1' }, ...save], {}, { 'automations.replaceForColumn': refused('automation:replaceForColumn', 'The column is gone.') }),
+  manage('the first message', 'executing', [
+    { click: 'column-first-message-enabled' }, { click: 'column-first-message-enabled' }, { click: 'column-first-message-edit' }, { wait: 300 }, { key: 'Mod+PageDown' }, { key: 'Mod+PageUp' }, { key: 'Escape' }, { wait: 300 },
+  ]),
+  manage('the first message over changes', 'executing', [...named(9, 'Doing'), { click: 'column-first-message-edit' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 }, { click: 'text:Keep editing' }, { wait: 300 }]),
+  manage('a first message of its own', 'executing', [{ click: 'column-first-message-reset' }, { click: 'column-first-message-edit' }, { wait: 300 }, { click: 'first-message-done' }, { wait: 300 }, ...save], {
+    swimlanes: [todo, { ...executing, position: 1, first_message: 'Go {{title}}', first_message_condition: 'Clean' }, columns[6]],
+  }),
+  manage('saving takes a while', 'executing', [...named(9, 'Doing'), { click: 'board-manager-save' }, { click: 'board-manager-cancel' }, { key: 'Escape' }, { key: 'Mod+s' }, { wait: 400 }], {}, { 'swimlanes.update': late(300, { ...executing, name: 'Doing' }) }),
+  manage('an update is refused', 'executing', [...named(9, 'Doing'), newColumn, { wait: 50 }, ...save, { answers: { 'swimlanes.update': ok({ ...executing, name: 'Doing' }) } }, ...save], {}, { 'swimlanes.update': refused('swimlane:update', 'The name is taken.') }),
+  manage('a removal is refused', 'planning', [...removal, ...named(9, 'Doing'), ...save], {}, { 'swimlanes.delete': refused('swimlane:delete', 'It has tasks.') }),
+  manage('a new column is refused', 'planning', [newColumn, { wait: 50 }, newColumn, { wait: 50 }, ...save], {}, { 'swimlanes.create': { error: '' } }),
+  manage('all at once', 'planning', [
+    ...removal, ...named(9, 'Doing'), { click: 'column-automation-delete@1' }, newColumn, { wait: 50 }, { type: 'Made' }, ...carry(1, [0, 60], [0, 90]), { up: true }, { wait: 300 }, useProfile('empty'), profile('delete'), ...cancel, { click: 'text:Keep editing' }, { wait: 300 }, ...save,
+  ]),
+];
+
+export const walks: Walk[] = [...managed, ...rails, ...overviews, ...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];

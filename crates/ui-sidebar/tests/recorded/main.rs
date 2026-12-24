@@ -10,6 +10,7 @@ mod column_drafts;
 mod conditions;
 #[path = "../../../ui-dialogs/tests/drawn/mod.rs"]
 mod drawn;
+mod manager;
 mod markup;
 #[path = "../shared/mod.rs"]
 mod shared;

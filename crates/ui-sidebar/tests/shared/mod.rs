@@ -8,7 +8,10 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
+use kangentic_ui_helpers_text::rebind_state::RebindCapture;
 use kangentic_ui_helpers_text::tooltip::tip_label;
+use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, INFO};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
@@ -229,6 +232,7 @@ impl FakeApp {
             Ok(())
         });
         let app = SidebarApp::new(SidebarParts {
+            board: dialogs.app.board.clone(),
             projects: dialogs.app.projects.clone(),
             configs: dialogs.app.configs.clone(),
             hosts: dialogs.app.hosts.clone(),
@@ -244,6 +248,12 @@ impl FakeApp {
         self.dialogs.provide();
         use_core_provider(|| Core::new(self.core.clone()));
         use_sidebar_app_provider(|| self.app.clone());
+        use_context_provider(|| Shortcuts {
+            config: self.app.configs.store().clone(),
+            rebind: Rc::new(RebindCapture::default()),
+            page: Rc::new(BrowserInput),
+            is_mac: false,
+        });
     }
 
     /// The titles and bodies of the toasts, by variant.
