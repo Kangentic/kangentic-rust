@@ -1,0 +1,15 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts"],
+  "cases": [
+    {"input":[null],"output":false},
+    {"input":[{"destroyed":true,"focused":[1],"mainFrame":1}],"output":false},
+    {"input":[{"focused":null,"mainFrame":1}],"output":false},
+    {"input":[{"focused":[1],"mainFrame":1}],"output":true},
+    {"input":[{"focused":[7,4,1],"mainFrame":1}],"output":true},
+    {"input":[{"focused":[9],"mainFrame":1}],"output":false},
+    {"input":[{"focused":[12,9],"mainFrame":1}],"output":false},
+    {"input":[{"focused":[1,9],"mainFrame":1}],"output":false},
+    {"input":[{"focused":[1],"mainFrame":1,"throws":true}],"output":true},
+    {"input":[{"destroyed":true,"mainFrame":1,"throws":true}],"output":false}
+  ]
+}

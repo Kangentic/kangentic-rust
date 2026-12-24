@@ -1,0 +1,19 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts"],
+  "cases": [
+    {"input":["answer",0,"read",0],"output":{"value":"read","atMs":0}},
+    {"input":["answer",4000,"read",0],"output":{"value":"read","atMs":4000}},
+    {"input":["answer",4999,"read",0],"output":{"value":"read","atMs":4999}},
+    {"input":["answer",5001,"read",0],"output":{"error":"The page did not answer within 5s, so its own code is probably still running and no screenshot was taken. Use kangentic_browser_wait for an element the finished page shows, then take the screenshot again.","atMs":5000}},
+    {"input":["answer",null,"read",0],"output":{"error":"The page did not answer within 5s, so its own code is probably still running and no screenshot was taken. Use kangentic_browser_wait for an element the finished page shows, then take the screenshot again.","atMs":5000}},
+    {"input":["answer",20,"refused",0],"output":{"error":"refused","atMs":20}},
+    {"input":["answer",null,"read",4000],"output":{"error":"The page did not answer within 5s, so its own code is probably still running and no screenshot was taken. Use kangentic_browser_wait for an element the finished page shows, then take the screenshot again.","atMs":5000}},
+    {"input":["answer",900,"read",4000],"output":{"value":"read","atMs":4900}},
+    {"input":["answer",null,"read",5500],"output":{"error":"The page did not answer within 5s, so its own code is probably still running and no screenshot was taken. Use kangentic_browser_wait for an element the finished page shows, then take the screenshot again.","atMs":5501}},
+    {"input":["answer",0,"read",5500],"output":{"value":"read","atMs":5500}},
+    {"input":["answer-or-null",0,"read",0],"output":{"value":"read","atMs":0}},
+    {"input":["answer-or-null",null,"read",0],"output":{"value":null,"atMs":5000}},
+    {"input":["answer-or-null",20,"refused",0],"output":{"error":"refused","atMs":20}},
+    {"input":["answer-or-null",null,"read",5500],"output":{"value":null,"atMs":5501}}
+  ]
+}

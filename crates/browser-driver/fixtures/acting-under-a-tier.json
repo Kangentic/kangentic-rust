@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts"],
+  "cases": [
+    {"input":[null,"typeText"],"output":"allowed"},
+    {"input":["observe","typeText"],"threw":"typeText was called from an observe-tier browser tool. Observe tools leave the pane to the user and must not act on the page."},
+    {"input":["observe","scrollNodeIntoView"],"threw":"scrollNodeIntoView was called from an observe-tier browser tool. Observe tools leave the pane to the user and must not act on the page."},
+    {"input":["interact","typeText"],"output":"allowed"},
+    {"input":["navigate","typeText"],"output":"allowed"},
+    {"input":["eval","typeText"],"output":"allowed"}
+  ]
+}

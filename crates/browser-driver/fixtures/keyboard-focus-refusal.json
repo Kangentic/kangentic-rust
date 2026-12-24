@@ -1,0 +1,6 @@
+{
+  "sources": ["src/main/browser/cdp/ambiguous-selector.ts","src/main/browser/cdp/capture-bounds.ts","src/main/browser/cdp/drive-tier-context.ts","src/main/browser/cdp/key-combo.ts","src/main/browser/cdp/keyboard-focus.ts","src/main/browser/cdp/page-read.ts"],
+  "cases": [
+    {"input":[],"output":"Keyboard focus is outside the Browser pane, so the key was not sent."}
+  ]
+}

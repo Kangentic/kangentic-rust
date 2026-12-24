@@ -1,0 +1,40 @@
+[package]
+name = "kangentic-browser-driver"
+description = "Drives a page over the DevTools protocol for the browser tools agents use"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/browser/cdp/ambiguous-selector.ts",
+    "src/main/browser/cdp/capture-bounds.ts",
+    "src/main/browser/cdp/drive-tier-context.ts",
+    "src/main/browser/cdp/key-combo.ts",
+    "src/main/browser/cdp/keyboard-focus.ts",
+    "src/main/browser/cdp/page-read.ts",
+    "src/main/browser/cdp/types.ts",
+]
+open = [
+    { name = "cpuSpeedLimitBucket", from = "src/main/browser/cpu-speed-limit.ts" },
+    { name = "hostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+jiff.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
