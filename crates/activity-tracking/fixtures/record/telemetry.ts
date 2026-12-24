@@ -455,6 +455,12 @@ const SCENES: Step[][] = [
     ['set', 'during', { call: 'suspend', step: ['removeSession', 'two'] }], ['advance', 60_000], ['set', 'open', []], ['set', 'exempt', ['one']],
     ['advance', 60_000], ['advance', 60_000], ['advance', 60_000], ['setIdleTimeout', 0], ['advance', 120_000], LOOK,
   ],
+  // The pause of one session starts another, whose task the user looks at. The same sweep sees that.
+  [
+    ['advance', 1000], ['initSession', 'one', PARSER, false], ['setIdleTimeout', 1], ['set', 'open', ['two']],
+    ['set', 'during', { call: 'suspend', step: ['initSession', 'two', PARSER, false] }], ['advance', 60_000], ['advance', 60_000],
+    ['set', 'open', []], ['set', 'exempt', ['one']], ['advance', 60_000], ['advance', 60_000], ['advance', 60_000], ['advance', 60_000],
+  ],
   // Work with a time limit of its own, whose end nobody reports.
   [
     ['advance', 1000], ['set', 'roots', { one: 100 }], ['set', 'processes', [{ pid: 100, ppid: 1, comm: 'pwsh' }, { pid: 101, ppid: 100, comm: 'claude' }]],

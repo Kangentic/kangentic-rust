@@ -358,9 +358,15 @@ impl SessionTelemetry {
         }
         let timeout_ms = minutes * 60_000.0;
         let now = self.timers.now_ms();
-        // Pausing one session can remove others, so each one's state is read when its turn comes. The
-        // original also visits a session that is added meanwhile, which is not idle for long enough yet.
-        for session_id in self.engine.session_ids() {
+        // Pausing one session can remove others and add new ones. The sweep passes over the first kind and
+        // visits the second.
+        let mut visited = HashSet::new();
+        while let Some(session_id) = self
+            .engine
+            .session_ids()
+            .into_iter()
+            .find(|session_id| visited.insert(session_id.clone()))
+        {
             let Some(state) = self.engine.state(&session_id) else {
                 continue;
             };
