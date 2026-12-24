@@ -10,6 +10,7 @@ mod fake_disk;
 mod files;
 mod session_files;
 mod small;
+mod terminals;
 mod world;
 
 use kangentic_port_fixtures::Case;

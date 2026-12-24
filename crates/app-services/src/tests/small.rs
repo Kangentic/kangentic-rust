@@ -113,6 +113,16 @@ impl PopOutWindows for FakeApp {
     fn open_keys(&self) -> Vec<String> {
         self.quiet("pop-outs", "").unwrap_or_default()
     }
+
+    fn has_browser(&self, project_id: &str, owner_key: &str) -> bool {
+        self.tell::<Option<bool>>("has-pop-out", json!(["browser", project_id, owner_key]))
+            .unwrap_or_default()
+    }
+
+    fn close_browser(&self, project_id: &str, owner_key: &str) -> Result<(), Failure> {
+        self.ask("close-pop-out", json!(["browser", project_id, owner_key]))
+            .map(drop)
+    }
 }
 
 impl TaskBrowsers for FakeApp {
@@ -189,7 +199,9 @@ impl FailureWindow for FakeApp {
 impl Settings for FakeApp {
     fn effective(&self, project_path: &str) -> Rc<AppConfig> {
         self.tell::<()>("effective-config", json!([project_path]));
-        Rc::default()
+        let mut config = AppConfig::default();
+        config.agent.cli_paths = self.quiet("cli-paths", "").unwrap_or_default();
+        Rc::new(config)
     }
 
     fn global(&self) -> Rc<AppConfig> {

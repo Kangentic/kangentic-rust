@@ -24,6 +24,15 @@ pub trait PopOutWindows {
 
     /// `listOpenKeys`
     fn open_keys(&self) -> Vec<String>;
+
+    /// `has('browser', owner)`: whether the owner's browser is in a window of its own.
+    fn has_browser(&self, project_id: &str, owner_key: &str) -> bool;
+
+    /// `close('browser', owner)`
+    ///
+    /// # Errors
+    /// When the window does not close.
+    fn close_browser(&self, project_id: &str, owner_key: &str) -> Result<(), Failure>;
 }
 
 /// The browsers that agents of a task drive.

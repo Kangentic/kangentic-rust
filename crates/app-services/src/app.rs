@@ -2,10 +2,16 @@
 //!
 //! What `kangentic-automations` and `kangentic-workflow-core` already ask of the same parts is taken from there.
 
+use std::rc::Rc;
+
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_types::{LeftoverProcessReport, Session, StoredCliTarget};
+use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_shared_types::{LeftoverProcessReport, Session, SessionEvent, SessionUsage, StoredCliTarget};
+use kangentic_transitions::agent::Asked;
+use kangentic_transitions::transition_engine::LaunchAgent;
 
 pub use kangentic_automations::app::{AppState, Failure, FixedTags, Reports};
+pub use kangentic_transitions::main_thread::Listening;
 
 /// The source of `handlerStepReporter`: a step of a handler that failed and did not stop it.
 pub const HANDLER_STEP: &str = "handler_step";
@@ -41,6 +47,12 @@ pub trait MainWindow {
     /// # Errors
     /// When the page is gone.
     fn leftover_processes(&self, report: &LeftoverProcessReport) -> Result<(), Failure>;
+
+    /// Broadcasts `IPC.BROWSER_PANE_CLOSE_REQUEST`, which reaches the detached windows too.
+    ///
+    /// # Errors
+    /// When a page is gone.
+    fn close_browser_panes(&self, project_id: &str, owner_keys: &[String]) -> Result<(), Failure>;
 }
 
 /// `getSessionPathContext`: where the paths that a session prints are.
@@ -67,6 +79,9 @@ pub trait Sessions {
     /// `getSessionCliTarget`
     fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget>;
 
+    /// `getSessionHomeAccountId`: the login its terminal was started with.
+    fn home_account_id(&self, session_id: &str) -> Option<String>;
+
     /// `getSessionPathContext`
     fn path_context(&self, session_id: &str) -> Option<SessionPathContext>;
 
@@ -75,4 +90,58 @@ pub trait Sessions {
 
     /// `endShellPane`
     fn end_shell_pane(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+}
+
+/// Told a session, with what it was when the app still knows.
+pub type SessionListener = Rc<dyn Fn(&str, Option<&Session>)>;
+
+/// Told a session and what its agent did.
+pub type EventListener = Rc<dyn Fn(&str, &SessionEvent)>;
+
+/// Told a session and what it has used.
+pub type UsageListener = Rc<dyn Fn(&str, &SessionUsage)>;
+
+/// The conversation that a session's agent opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AgentSessionReport<'a> {
+    pub session_id: &'a str,
+    pub task_id: &'a str,
+    pub project_id: &'a str,
+    pub agent_session_id: &'a str,
+}
+
+/// What `sessionManager` tells. Each listens until its answer is dropped.
+pub trait SessionEvents {
+    /// `session-removed`
+    fn on_removed(&self, listener: SessionListener) -> Listening;
+
+    /// `session-changed`
+    fn on_changed(&self, listener: SessionListener) -> Listening;
+
+    /// `agent-session-id`
+    fn on_agent_session_id(&self, listener: Rc<dyn Fn(AgentSessionReport<'_>)>) -> Listening;
+
+    /// `event`
+    fn on_event(&self, listener: EventListener) -> Listening;
+
+    /// `usage`
+    fn on_usage(&self, listener: UsageListener) -> Listening;
+}
+
+/// An agent's adapter, as far as this crate asks it.
+pub trait ServiceAgent: LaunchAgent {
+    /// `backgroundSessionOf`: the background session a conversation went on in. `None` for an agent without it.
+    fn background_session_of<'a>(
+        &'a self,
+        _agent_session_id: &'a str,
+        _cwd: &'a str,
+        _place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>> {
+        None
+    }
+}
+
+/// `agentRegistry`
+pub trait Agents {
+    fn get(&self, name: &str) -> Option<Rc<dyn ServiceAgent>>;
 }

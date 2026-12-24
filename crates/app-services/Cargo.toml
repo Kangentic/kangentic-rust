@@ -13,6 +13,10 @@ sources = [
   "src/main/ipc/helpers/automation-failures.ts",
   "src/main/ipc/helpers/background-call-sink.ts",
   "src/main/ipc/helpers/clipboard-image.ts",
+  "src/main/ipc/helpers/command-terminal-background-session.ts",
+  "src/main/ipc/helpers/command-terminal-browser.ts",
+  "src/main/ipc/helpers/command-terminal-history.ts",
+  "src/main/ipc/helpers/command-terminal-leftovers.ts",
   "src/main/ipc/helpers/default-base-branch.ts",
   "src/main/ipc/helpers/exit-message-carry.ts",
   "src/main/ipc/helpers/exit-message-delivery.ts",
@@ -42,6 +46,14 @@ sources = [
   "src/main/ipc/helpers/worktree-setup-error.ts",
 ]
 open = [
+  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
+  { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
+  { name = "stopBackgroundSessionOnAccount", from = "src/main/accounts/account-background-stop.ts" },
+  { name = "translateText", from = "src/main/i18n/main-i18n.ts" },
+  { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
+  { name = "TaskReapReportHold", from = "src/main/pty/task-reap-failure-report.ts" },
+  { name = "holdOutcomeAfterReap", from = "src/main/pty/task-reap-failure-report.ts" },
+  { name = "LaterReapOutcome", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
   { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
@@ -78,10 +90,12 @@ kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

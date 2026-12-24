@@ -145,6 +145,11 @@ impl FakeApp {
         serde_json::from_value(self.answer(name, &json!(first))).unwrap()
     }
 
+    /// From here on the app answers this.
+    pub(super) fn now_answers(&self, name: &str, answer: Value) {
+        self.answers.borrow_mut().insert(name.to_owned(), answer);
+    }
+
     pub(super) fn later(&self, name: &str, values: Value) -> LocalBoxFuture<'static, Result<Value, Failure>> {
         let first = self.note(name, values);
         let answer = self.answer(name, &first);
@@ -276,6 +281,11 @@ impl MainWindow for FakeApp {
         }
         Ok(())
     }
+
+    fn close_browser_panes(&self, project_id: &str, owner_keys: &[String]) -> Result<(), Failure> {
+        let asked = json!(["browser:paneCloseRequest", project_id, owner_keys]);
+        self.ask("broadcast", asked).map(drop)
+    }
 }
 
 impl Sessions for FakeApp {
@@ -294,6 +304,10 @@ impl Sessions for FakeApp {
 
     fn cli_target(&self, session_id: &str) -> Option<StoredCliTarget> {
         self.quiet("cli-target", session_id)
+    }
+
+    fn home_account_id(&self, session_id: &str) -> Option<String> {
+        self.quiet("home-account", session_id)
     }
 
     fn path_context(&self, session_id: &str) -> Option<SessionPathContext> {
