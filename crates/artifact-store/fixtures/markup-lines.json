@@ -1,0 +1,30 @@
+{
+  "sources": ["src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/handled-report.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/artifacts/drawing-folder.ts","src/main/artifacts/local/artifact-fs.ts","src/main/artifacts/local/blank-canvas.ts","src/main/artifacts/local/canvas-manifest-file.ts","src/main/artifacts/local/file-originals-shared.ts","src/main/artifacts/local/file-originals.ts","src/main/artifacts/local/host-artifact-fs.ts","src/main/artifacts/local/kit-folders.ts","src/main/artifacts/local/local-artifact-store.ts","src/main/artifacts/local/markup-lines.ts","src/main/artifacts/local/office-originals.ts","src/main/artifacts/local/picture-size.ts","src/main/artifacts/local/picture/picture-formats.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/fs/directory-move.ts","src/main/git/git-worktree-report.ts","src/main/git/link-check.ts","src/main/git/original-fs.ts","src/main/git/removed-worktrees.ts","src/main/git/run-init-script.ts","src/main/git/spawn-with-abort.ts","src/main/pty/spawn/shell-launch.ts","src/main/pty/spawn/spawn-helper-permissions.ts","src/main/quit-cause.ts","src/main/remote/host-transfer.ts","src/main/shared/abort-utils.ts","src/main/shared/child-env.ts","src/main/shared/child-tree-stop.ts","src/main/shared/escape-html.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/off-main-cli.ts","src/main/utility-process/stderr-tail.ts","src/shared/artifacts/artifact-viewer-protocol.ts","src/shared/artifacts/canvas-manifest.ts","src/shared/artifacts/local-artifacts.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/git/git-utils.ts"],
+  "cases": [
+    {"input":[""],"output":""},
+    {"input":["plain"],"output":"plain"},
+    {"input":["<p>one</p>"],"output":"<p\n>one</p\n>"},
+    {"input":["<p class=\"a>b\">x</p>"],"output":"<p class=\"a>b\"\n>x</p\n>"},
+    {"input":["<p class='a>b'>x</p>"],"output":"<p class='a\n>b'>x</p\n>"},
+    {"input":["<br/><img src=\"x\" />"],"output":"<br\n/><img src=\"x\" \n/>"},
+    {"input":["<!doctype html><html><!-- a > b --><body>"],"output":"<!doctype html><html\n><!-- a > b --><body\n>"},
+    {"input":["<!-- open"],"output":"<!-- open"},
+    {"input":["a < b <3 c"],"output":"a < b <3 c"},
+    {"input":["<"],"output":"<"},
+    {"input":["<p"],"output":"<p"},
+    {"input":["x<p class=\"open"],"output":"x<p class=\"open"},
+    {"input":["<script>if (a < b) { \"</p>\" }</script><b>x</b>"],"output":"<script\n>if (a < b) { \"</p>\" }</script\n><b\n>x</b\n>"},
+    {"input":["<SCRIPT>a<b</Script ><i>"],"output":"<SCRIPT\n>a<b</Script \n><i\n>"},
+    {"input":["<style>a>b{}</style"],"output":"<style\n>a>b{}</style"},
+    {"input":["<style>a</style >b<b>"],"output":"<style\n>a</style \n>b<b\n>"},
+    {"input":["<title>a<b</title/>"],"output":"<title\n>a<b</title\n/>"},
+    {"input":["<textarea><b></textarea\n><b>"],"output":"<textarea\n><b></textarea\n\n><b\n>"},
+    {"input":["<plaintext><b></b>"],"output":"<plaintext\n><b></b>"},
+    {"input":["<script src=\"x\"/><b>"],"output":"<script src=\"x\"\n/><b\n>"},
+    {"input":["<?xml version=\"1\"?><x:y-z a=\"1\">"],"output":"<?xml version=\"1\"?><x:y-z a=\"1\"\n>"},
+    {"input":["</p ><//>"],"output":"</p \n></\n/>"},
+    {"input":["é<b>🎨</b>\r\n<i\n>"],"output":"é<b\n>🎨</b\n>\r\n<i\n\n>"},
+    {"input":["<noscript><img></noscript><script"],"output":"<noscript\n><img></noscript\n><script"},
+    {"input":["<a/b>x</a/b>"],"output":"<a/b\n>x</a/b\n>"}
+  ]
+}

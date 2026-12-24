@@ -1,0 +1,51 @@
+[package]
+name = "kangentic-artifact-store"
+description = "The pages agents make: their versions, the local server that shows them, and their pictures"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/artifacts/local/artifact-fs.ts",
+    "src/main/artifacts/local/blank-canvas.ts",
+    "src/main/artifacts/local/canvas-manifest-file.ts",
+    "src/main/artifacts/local/host-artifact-fs.ts",
+    "src/main/artifacts/local/kit-folders.ts",
+    "src/main/artifacts/local/local-artifact-service.ts",
+    "src/main/artifacts/local/local-artifact-store.ts",
+    "src/main/artifacts/local/markup-lines.ts",
+    "src/main/artifacts/local/picture-size.ts",
+]
+open = [
+    { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
+    { name = "retryTransient", from = "src/main/git/removed-worktrees.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-remote-link = { path = "../remote-link" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

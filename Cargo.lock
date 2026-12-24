@@ -3873,6 +3873,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-artifact-store"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-diagnostics",
+ "kangentic-mobile-protocol",
+ "kangentic-port-fixtures",
+ "kangentic-remote-hosts",
+ "kangentic-remote-link",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-artifact-viewer"
 version = "0.74.0"
 dependencies = [
