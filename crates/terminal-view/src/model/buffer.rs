@@ -67,11 +67,6 @@ impl Buffer {
         buffer
     }
 
-    #[must_use]
-    pub const fn max_len(&self) -> usize {
-        self.max_len
-    }
-
     /// Where a row of the screen is in `lines`. The second screen can end up with rows past its last
     /// line, when it was made smaller while a program was not using it. xterm's ring starts over there.
     fn index_of(&self, row: i32) -> Option<usize> {

@@ -59,10 +59,6 @@ fn without(text: &[u16], wanted: &[u16]) -> Vec<u16> {
 }
 
 impl Composition {
-    pub(crate) const fn is_composing(&self) -> bool {
-        self.is_composing
-    }
-
     pub(crate) fn begin(&mut self, text_box: &TextBox) {
         self.is_composing = true;
         self.start = text_box.start.min(text_box.end);

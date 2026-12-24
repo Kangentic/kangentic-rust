@@ -1,6 +1,6 @@
 // Runs the original's WebGL drawing on the stand-in page. Its graphics card does nothing, and its 2D
 // canvas writes down what was drawn, so the port can be held against each line, box and letter.
-import { type PageElement, clearPage, clock, contexts, page, wait } from './page';
+import { type PageElement, clearPage, clock, contexts, dispatch, page, wait } from './page';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
@@ -261,6 +261,7 @@ export type ScreenStep =
   | { scroll: number }
   | { select: [column: number, row: number, length: number] }
   | { call: 'selectAll' | 'clearSelection' }
+  | { box: [x1: number, y1: number, x2: number, y2: number] }
   | { find: string };
 export type ScreenCase = [look: Look, size: [number, number], cursor: [style: 'block' | 'underline' | 'bar', unfocused: 'block' | 'underline' | 'bar' | 'outline' | 'none'], steps: ScreenStep[]];
 
@@ -323,7 +324,14 @@ export async function screens(look: Look, size: [number, number], [cursorStyle, 
     else if ('scroll' in step) terminal.scrollLines(step.scroll);
     else if ('select' in step) terminal.select(...step.select);
     else if ('call' in step) terminal[step.call]();
-    else search.findNext(step.find, { decorations: FIND_COLORS });
+    else if ('box' in step) {
+      const { screenElement } = (terminal as unknown as { _core: { screenElement: PageElement } })._core;
+      const [x1, y1, x2, y2] = step.box;
+      const mouse = { button: 0, detail: 1, altKey: true, shiftKey: false, ctrlKey: false, metaKey: false };
+      dispatch(screenElement, 'mousedown', { ...mouse, clientX: x1, clientY: y1, buttons: 1, timeStamp: 0 });
+      dispatch(screenElement, 'mousemove', { ...mouse, clientX: x2, clientY: y2, buttons: 1, timeStamp: 100 });
+      dispatch(screenElement, 'mouseup', { ...mouse, clientX: x2, clientY: y2, buttons: 0, timeStamp: 900 });
+    } else search.findNext(step.find, { decorations: FIND_COLORS });
     await pass(400);
     const now = rows();
     const changed: Record<string, string> = {};
@@ -342,6 +350,23 @@ export const LOOKS: Look[] = [
   { letter: [8.4, 17], size: 14, ratio: 1, lineHeight: 1, spacing: 0 },
   { letter: [8.4, 17], size: 14, ratio: 1.25, lineHeight: 1.2, spacing: 3 },
   { letter: [7.7, 15], size: 13, ratio: 2, lineHeight: 1, spacing: -1 },
+];
+
+const FRAME_ON = '\x1b[?2026h';
+const FRAME_OFF = '\x1b[?2026l';
+/** What random screens do not reach. */
+export const SCREEN_HABITS: ScreenCase[] = [
+  // A search that left marks of an earlier one behind.
+  [LOOKS[0], [12, 3], ['block', 'outline'], [{ write: 'Word one\r\nword two' }, { find: 'word' }, { find: 'one' }, { find: 'word' }, { write: '\r\nword\r\nx' }]],
+  // A box, forwards and backwards.
+  [LOOKS[0], [12, 4], ['block', 'outline'], [{ write: 'hello world\r\nsecond row\r\n\x1b[41mthird\x1b[0m' }, { box: [14, 5, 50, 45] }, { box: [60, 40, 20, 5] }, { call: 'clearSelection' }]],
+  // A frame the program holds back, and one that begins as another ends.
+  [LOOKS[0], [8, 3], ['block', 'outline'], [{ focus: true }, { write: 'one' }, { write: `${FRAME_ON}\r\ntwo` }, { focus: false }, { write: FRAME_OFF }, { write: `${FRAME_ON}\r\nx` }, { write: `y${FRAME_OFF}z${FRAME_ON}` }, { write: 'late' }, { write: '' }, { write: '' }]],
+  // The second screen shows the cursor before the terminal has the keyboard once.
+  [LOOKS[0], [8, 3], ['block', 'outline'], [{ write: 'ab' }, { write: '\x1b[?1049h' }, { write: 'cd' }]],
+  [LOOKS[0], [8, 3], ['bar', 'block'], [{ write: 'ab' }, { write: '\x1b[?1049l' }]],
+  // The keyboard comes back while the selection is drawn where it was before a resize.
+  [LOOKS[0], [8, 4], ['block', 'outline'], [{ write: 'abcdefghijkl\r\nmno\r\npqr\r\nstu\r\nvw' }, { focus: true }, { select: [1, 2, 4] }, { focus: false }, { size: [5, 4] }, { focus: true }]],
 ];
 
 export function randomScreen(seed: number, length: number): ScreenCase {

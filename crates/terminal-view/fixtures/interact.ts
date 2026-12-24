@@ -19,7 +19,10 @@ export type Act =
   | { compose: 'compositionstart' | 'compositionupdate' | 'compositionend'; text: string }
   | { box: [text: string, start: number, end: number] }
   | { mouse: 'mousedown' | 'mousemove' | 'mouseup'; at: [number, number]; button: number; buttons: number; clicks: number; held: Held; time: number; outside: boolean }
-  | { wheel: number; mode: number; at: [number, number]; held: Held }
+  | { wheel: number; mode: number; at: [number, number]; held: Held; sideways?: number }
+  | { beside: [number, number] }
+  | { hidden: boolean }
+  | { history: number }
   | { menu: [number, number] }
   | { over: boolean }
   | { bar: 'pointerdown' | 'pointermove' | 'pointerup'; at: [number, number]; button: number }
@@ -27,6 +30,7 @@ export type Act =
   | { paste: string }
   | { focus: boolean }
   | { call: 'selectAll' | 'clearSelection' | 'scrollToBottom' | 'reset' }
+  | { closeFind: true }
   | { scroll: number }
   | { select: [column: number, row: number, length: number] }
   | { find: string; older: boolean }
@@ -38,6 +42,7 @@ interface OriginalCore {
   textarea: PageElement;
   _compositionView: PageElement;
   _selectionService: { selectionStart?: [number, number]; selectionEnd?: [number, number]; _activeSelectionMode: number };
+  _renderService: { _handleIntersectionChange(entry: { isIntersecting: boolean }): void };
   _decorationService: { decorations: Iterable<{ marker: { line: number }; options: { x: number; width: number; layer: string } }> };
   _viewport: { _scrollableElement: { _verticalScrollbar: { slider: { domNode: PageElement; getTop?(): number }; domNode: { domNode: PageElement } } } };
 }
@@ -118,13 +123,17 @@ export function interact(size: [number, number], scrollback: number, acts: Act[]
       return outcome(dispatch(step.outside ? page : core.screenElement, step.mouse, { clientX, clientY, button: step.button, buttons: step.buttons, detail: step.clicks, timeStamp: step.time, ...held(step.held) }));
     } else if ('wheel' in step) {
       const [clientX, clientY] = step.at;
-      return outcome(dispatch(core.screenElement, 'wheel', { clientX, clientY, deltaX: 0, deltaY: step.wheel, deltaMode: step.mode, wheelDeltaX: 0, wheelDeltaY: step.wheel * -1.2, DOM_DELTA_LINE: 1, ...held(step.held) }));
-    } else if ('menu' in step) return outcome(dispatch(core.screenElement, 'contextmenu', { clientX: step.menu[0], clientY: step.menu[1], button: 2 }));
+      const deltaX = step.sideways ?? 0;
+      return outcome(dispatch(core.screenElement, 'wheel', { clientX, clientY, deltaX, deltaY: step.wheel, deltaMode: step.mode, wheelDeltaX: deltaX * -1.2, wheelDeltaY: step.wheel * -1.2, DOM_DELTA_LINE: 1, ...held(step.held) }));
+    } else if ('beside' in step) return outcome(dispatch(core.element, 'mousemove', { clientX: step.beside[0], clientY: step.beside[1], button: 0, buttons: 0, ...held('') }));
+    else if ('hidden' in step) core._renderService._handleIntersectionChange({ isIntersecting: !step.hidden });
+    else if ('history' in step) terminal.options.scrollback = step.history;
+    else if ('closeFind' in step) search.clearDecorations(); else if ('menu' in step) return outcome(dispatch(core.screenElement, 'contextmenu', { clientX: step.menu[0], clientY: step.menu[1], button: 2 }));
     else if ('over' in step) dispatch(core.screenElement, step.over ? 'mouseover' : 'mouseleave', { pageX: 0, pageY: 0 });
     else if ('bar' in step) {
       const [pageX, pageY] = step.at;
       const [top, height] = [slider.domNode.style.top, slider.domNode.style.height].map((side) => Number.parseInt(String(side), 10));
-      const target = step.bar !== 'pointerdown' ? page : pageY >= top && pageY <= top + height ? slider.domNode : track.domNode;
+      const target = step.bar !== 'pointerdown' ? page : pageY >= top && pageY < top + height ? slider.domNode : track.domNode;
       return outcome(dispatch(target, step.bar, { pageX, pageY, offsetX: pageX, offsetY: pageY, button: step.button, buttons: 1, pointerId: 1 }));
     } else if ('fingers' in step) {
       const target = step.outside ? outside : core.screenElement;

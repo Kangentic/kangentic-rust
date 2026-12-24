@@ -8,6 +8,7 @@ use super::atlas::{Glyph, Glyphs, Text};
 use super::cells::{Cover, Look, Paint, resolve};
 use super::color::{Color, Colors};
 use super::size::CellSize;
+use crate::find::Mark;
 use crate::model::line::{Line, bg_flag, color, content, fg_flag};
 use crate::model::{CursorStyle, Dirty};
 use crate::select::Range;
@@ -176,15 +177,15 @@ fn selected(range: Option<&Range>, line: i32, columns: i32) -> (i32, i32) {
     )
 }
 
-/// The search's matches on the lines that are drawn.
+/// The search's matches on a line that is drawn.
 struct Found {
-    marks: Vec<crate::find::Mark>,
+    marks: Vec<Mark>,
 }
 
 impl Found {
-    fn cover(&self, cover: &mut Cover, column: i32, line: i32, find: &FindColors) {
+    fn cover(&self, cover: &mut Cover, column: i32, find: &FindColors) {
         for mark in &self.marks {
-            if mark.line == line && (mark.column..mark.column + mark.width).contains(&column) {
+            if (mark.column..mark.column + mark.width).contains(&column) {
                 if mark.is_active {
                     cover.current = Some(find.current);
                 } else {
@@ -199,12 +200,6 @@ impl Scene {
     /// Forgets what was drawn, so the next update draws everything.
     pub fn clear(&mut self) {
         self.shown.clear();
-    }
-
-    /// Whether the next update has to be given every row.
-    #[must_use]
-    pub fn is_cleared(&self) -> bool {
-        self.shown.is_empty()
     }
 
     fn resize(&mut self, columns: usize, rows: usize, size: &CellSize) {
@@ -287,12 +282,10 @@ impl Scene {
         };
         let range = self.selection;
         let columns = self.columns;
-        let found = Found {
-            marks: setting.find.map_or_else(Vec::new, |_| {
-                let lines = buffer.display_top + rows.first..=buffer.display_top + rows.last;
-                view.marks().filter(|mark| lines.contains(&mark.line)).collect()
-            }),
-        };
+        let marks: Vec<Mark> = setting.find.map_or_else(Vec::new, |_| {
+            let lines = buffer.display_top + rows.first..=buffer.display_top + rows.last;
+            view.marks().filter(|mark| lines.contains(&mark.line)).collect()
+        });
 
         let (style, _) = content.cursor();
         let shape = if view.is_focused() {
@@ -316,6 +309,10 @@ impl Scene {
                 self.stretched.clear();
                 continue;
             };
+            let on_line = marks.iter().copied().filter(|mark| mark.line == line_number);
+            let found = Found {
+                marks: on_line.collect(),
+            };
             let picked = selected(range.as_ref(), row, columns as i32);
             let is_cursor_row = is_cursor_there && line_number == cursor_line;
             let mut cursor_end = 0;
@@ -335,7 +332,7 @@ impl Scene {
                 if let Some(find) = &setting.find
                     && !found.marks.is_empty()
                 {
-                    found.cover(&mut cover, column as i32, line_number, find);
+                    found.cover(&mut cover, column as i32, find);
                 }
                 let place = (column as u32, line_number as u32);
                 let mut paint = resolve(cell, ext, code, place, &cover, &look);

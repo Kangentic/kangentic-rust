@@ -96,9 +96,13 @@ impl FlatCanvas {
     }
 
     fn fill_rects(&self, rects: &[u8]) {
+        // The browser reads a color's text each time, so it is set only when it changes.
+        let mut last = None;
         for bytes in rects.as_chunks().0 {
             let (place, color) = read_rect(bytes);
-            self.context.set_fill_style_str(&color.to_string());
+            if last.replace(color) != Some(color) {
+                self.context.set_fill_style_str(&color.to_string());
+            }
             self.context.fill_rect(place[0], place[1], place[2], place[3]);
         }
     }

@@ -1,9 +1,10 @@
 //! Splits output into characters and escape codes with `vte`, and hands them to the content.
 //!
-//! `vte` and xterm read a few rare inputs differently. This layer settles four of them the way xterm
-//! does: 8 bit control codes, a code cut off by CAN or SUB, DEL in plain text, and a control sequence
-//! with too many intermediate bytes.
+//! `vte` and xterm read a few rare inputs differently. This layer settles six of them the way xterm
+//! does: 8 bit control codes, a code cut off by CAN or SUB, DEL in plain text, a control sequence
+//! with too many intermediate bytes, a string that is too long, and byte order marks.
 
+use std::borrow::Cow;
 use std::mem;
 
 use vte::{Params, Perform};
@@ -16,6 +17,9 @@ const DELETE: char = '\u{7f}';
 /// The first byte, in UTF-8, of every code from U+0080 to U+00BF.
 const UPPER_CONTROL_LEAD: u8 = 0xC2;
 const MAX_INTERMEDIATES: usize = 2;
+const BYTE_ORDER_MARK: &str = "\u{feff}";
+/// xterm drops a string that is longer than this, in UTF-16 units.
+const LONGEST_STRING: usize = 10_000_000;
 
 pub(super) struct Parser {
     machine: vte::Parser,
@@ -35,6 +39,13 @@ impl Parser {
     }
 
     pub(super) fn advance(&mut self, content: &mut Content, text: &str) {
+        // xterm takes these out before it reads anything, wherever they are.
+        let has_mark = memchr::memmem::find(text.as_bytes(), BYTE_ORDER_MARK.as_bytes()).is_some();
+        let text = if has_mark {
+            Cow::Owned(text.replace(BYTE_ORDER_MARK, ""))
+        } else {
+            Cow::Borrowed(text)
+        };
         let bytes = text.as_bytes();
         let mut start = 0;
         for index in memchr::memchr3_iter(CANCEL, SUBSTITUTE, UPPER_CONTROL_LEAD, bytes) {
@@ -55,7 +66,16 @@ impl Parser {
     fn upper_control(&mut self, content: &mut Content, code: u8) {
         match code {
             // Index, next line, tab set, the start of a string or a sequence, and the end of one.
-            0x84 | 0x85 | 0x88 | 0x90 | 0x98 | 0x9B..=0x9F => self.feed(content, &[0x1B, code - 0x40], false),
+            0x84 | 0x85 | 0x88 | 0x90 | 0x98 | 0x9B | 0x9D..=0x9F => {
+                // They drop a string they land in. `vte` would take its ESC for the end of the string.
+                self.feed(content, &[0x1B], true);
+                self.feed(content, &[code - 0x40], false);
+            }
+            // The end of a string does nothing else, not even outside of one.
+            0x9C => {
+                self.feed(content, &[0x1B], false);
+                self.feed(content, b"\\", true);
+            }
             // xterm drops the others, and whatever code they land in.
             _ => self.feed(content, &[CANCEL], true),
         }
@@ -122,19 +142,27 @@ impl Perform for Handler<'_> {
 
     fn esc_dispatch(&mut self, intermediates: &[u8], _ignore: bool, last: u8) {
         self.flush();
+        if self.cancelled {
+            return;
+        }
         self.content.escape_sequence(intermediates, last);
         self.content.end_sequence();
     }
 
     fn osc_dispatch(&mut self, params: &[&[u8]], _bell_terminated: bool) {
         self.flush();
-        if !self.cancelled
-            && let [number, data @ ..] = params
+        if self.cancelled {
+            return;
+        }
+        if let [number, data @ ..] = params
             && number.iter().all(u8::is_ascii_digit)
             && let Some(number) = str::from_utf8(number).ok().and_then(|number| number.parse().ok())
         {
-            self.content
-                .system_command(number, &String::from_utf8_lossy(&data.join(&b';')));
+            let data = data.join(&b';');
+            let data = String::from_utf8_lossy(&data);
+            if data.len() <= LONGEST_STRING || data.encode_utf16().count() <= LONGEST_STRING {
+                self.content.system_command(number, &data);
+            }
         }
         self.content.end_sequence();
     }
@@ -147,13 +175,18 @@ impl Perform for Handler<'_> {
     fn put(&mut self, byte: u8) {
         if let Some(request) = &mut self.status_request {
             request.push(char::from(byte));
+            if request.len() > LONGEST_STRING {
+                self.status_request = None;
+            }
         }
     }
 
     fn unhook(&mut self) {
-        if let Some(request) = self.status_request.take()
-            && !self.cancelled
-        {
+        let request = self.status_request.take();
+        if self.cancelled {
+            return;
+        }
+        if let Some(request) = request {
             self.content.request_status(&request);
         }
         self.content.end_sequence();

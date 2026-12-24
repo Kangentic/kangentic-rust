@@ -1,4 +1,7 @@
 //! Keys, an input method, pasted text and focus.
+//!
+//! Follows `browser/CoreBrowserTerminal.ts` of xterm.js.
+//! Copyright (c) 2014 The xterm.js authors. MIT License.
 
 use super::{Effect, Outcome, Timer, View};
 use crate::input::compose::{KeyInText, Later, TextBox};
@@ -163,7 +166,7 @@ impl View {
             }
             if self.is_cursor_started {
                 // Only the colors change, so a link is not looked up again.
-                self.redraw_marks();
+                self.redraw_style();
                 return;
             }
             self.start_cursor();
@@ -197,11 +200,5 @@ impl View {
             self.is_cursor_started = true;
             self.refresh_cursor();
         }
-    }
-
-    /// Whether an input method has text it has not finished.
-    #[must_use]
-    pub const fn is_composing(&self) -> bool {
-        self.composition.is_composing()
     }
 }

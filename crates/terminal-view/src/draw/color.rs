@@ -6,7 +6,7 @@
 use std::fmt;
 
 use crate::model::color_code::{ColorRequest, Rgb, report, slot};
-use crate::scroll::round;
+use kangentic_shared_domain::js::round;
 
 /// `0xRRGGBBAA`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

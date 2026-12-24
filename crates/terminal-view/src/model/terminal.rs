@@ -10,6 +10,7 @@ use std::mem;
 
 use kangentic_shared_domain::terminal::wcwidth_v11;
 
+use super::CursorStyle;
 use super::buffer::Buffer;
 use super::charset::Charsets;
 use super::color_code::{self, ColorRequest, slot};
@@ -89,13 +90,6 @@ pub enum MouseEncoding {
     Default,
     Sgr,
     SgrPixels,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CursorStyle {
-    Block,
-    Underline,
-    Bar,
 }
 
 /// What a program switched on or off.
@@ -179,8 +173,14 @@ pub enum Event {
 pub struct Activity {
     /// The line at the top of the view after the last scroll, and the last one before it that differs.
     pub tops: [Option<i32>; 2],
+    /// The first of them, but only counting scrolls while no frame was held back.
+    pub open_top: Option<i32>,
     pub line_feed: bool,
     pub history_cleared: bool,
+    /// The program ended a frame it held back. It can have begun the next one since.
+    pub frame_ended: bool,
+    /// The program asked for the other screen or the usual one, and xterm shows the cursor from then on.
+    pub cursor_started: bool,
 }
 
 /// Rows of the screen that changed, first and last.
@@ -316,15 +316,8 @@ impl Terminal {
     }
 
     /// What the writes since the last call did.
-    pub const fn take_activity(&mut self) -> Activity {
-        mem::replace(
-            &mut self.content.activity,
-            Activity {
-                tops: [None; 2],
-                line_feed: false,
-                history_cleared: false,
-            },
-        )
+    pub fn take_activity(&mut self) -> Activity {
+        mem::take(&mut self.content.activity)
     }
 
     /// Ends a frame the program holds back, when it takes too long to end it itself.
@@ -519,7 +512,6 @@ impl Content {
         self.mouse_protocol = MouseProtocol::None;
         self.mouse_encoding = MouseEncoding::Default;
         self.user_scrolling = false;
-        self.preceding = Preceding::NONE;
         self.dirty = None;
         self.mark_all();
         self.events.extend([
@@ -572,6 +564,9 @@ impl Content {
         let top = Some(buffer.display_top);
         if self.activity.tops[0] != top {
             self.activity.tops = [top, self.activity.tops[0]];
+        }
+        if !self.modes.synchronized_output {
+            self.activity.open_top = top;
         }
         self.mark_margins();
     }
@@ -1133,7 +1128,16 @@ impl Content {
             line.push_text(column, &mut text);
         }
         let characters: Vec<char> = text.chars().collect();
-        self.print(&characters.repeat(count as usize));
+        // xterm throws when there is no room for that many. One program must not end the page with it.
+        let mut repeated = Vec::new();
+        let length = characters.len().checked_mul(count as usize);
+        if length.is_none_or(|length| repeated.try_reserve_exact(length).is_err()) {
+            return;
+        }
+        for _ in 0..count {
+            repeated.extend_from_slice(&characters);
+        }
+        self.print(&repeated);
     }
 
     fn set_mode(&mut self, mode: u32) {
@@ -1160,6 +1164,7 @@ impl Content {
             1016 => self.mouse_encoding = MouseEncoding::SgrPixels,
             1048 => self.save_cursor(),
             47 | 1047 | 1049 => {
+                self.activity.cursor_started = true;
                 if mode == 1049 {
                     self.save_cursor();
                 }
@@ -1187,6 +1192,7 @@ impl Content {
             1006 | 1016 => self.mouse_encoding = MouseEncoding::Default,
             1048 => self.restore_cursor(),
             47 | 1047 | 1049 => {
+                self.activity.cursor_started = true;
                 self.use_normal();
                 if mode == 1049 {
                     self.restore_cursor();
@@ -1195,6 +1201,7 @@ impl Content {
             2004 => self.modes.bracketed_paste = false,
             2026 => {
                 self.modes.synchronized_output = false;
+                self.activity.frame_ended = true;
                 self.mark_all();
             }
             _ => {}

@@ -12,7 +12,7 @@ use super::custom;
 use super::pen::{Font, Pen};
 use super::size::CellSize;
 use crate::model::line::{bg_flag, color, fg_flag};
-use crate::scroll::round;
+use kangentic_shared_domain::js::round;
 
 /// Room around a glyph for the parts that leave its cell.
 const PADDING: u32 = 4;

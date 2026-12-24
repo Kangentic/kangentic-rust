@@ -14,7 +14,7 @@ use std::sync::LazyLock;
 use super::color::Color;
 use super::glyph::Style;
 use super::pen::{Pattern, Pen};
-use crate::scroll::round;
+use kangentic_shared_domain::js::round;
 
 /// Sorted by code point.
 static GLYPHS: LazyLock<Vec<(u32, &str)>> = LazyLock::new(|| {

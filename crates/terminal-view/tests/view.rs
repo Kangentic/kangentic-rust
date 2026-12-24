@@ -229,6 +229,7 @@ impl Page {
                 | Effect::Title(_)
                 | Effect::Clipboard(_)
                 | Effect::Colors(_)
+                | Effect::Cleared
                 | Effect::ScreenChanged
                 | Effect::Scrolled
                 | Effect::PlaceTextBox { .. } => {}
@@ -314,9 +315,28 @@ impl Page {
                         WheelUnit::Lines
                     },
                     notches: delta * -1.2,
+                    sideways: step.get("sideways").map_or(0.0, number) * -1.2,
                 };
                 return self.view.wheel(&wheel, x, y, held(&step["held"]));
             }
+            "beside" => {
+                let (x, y) = place(value);
+                let event = MouseEvent {
+                    x,
+                    y,
+                    button: 0,
+                    buttons: 0,
+                    clicks: 0,
+                    held: Held::default(),
+                    time: 0.0,
+                };
+                let outcome = self.view.mouse_move(&event, false);
+                self.view.mouse_move_beside(&event);
+                return outcome;
+            }
+            "hidden" => self.view.set_hidden(value.as_bool().unwrap()),
+            "history" => self.view.set_scrollback(usize::try_from(whole(value)).unwrap()),
+            "closeFind" => self.view.close_find(),
             "menu" => {
                 let (x, y) = place(value);
                 self.view.open_menu(&MouseEvent {

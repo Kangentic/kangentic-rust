@@ -2602,6 +2602,7 @@ dependencies = [
  "js-sys",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
+ "kangentic-shared-types",
  "memchr",
  "serde",
  "serde_json",

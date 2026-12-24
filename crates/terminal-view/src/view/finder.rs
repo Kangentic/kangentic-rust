@@ -91,6 +91,7 @@ impl View {
     /// Ends the search. The match stays selected.
     pub fn close_find(&mut self) {
         self.finder.marks.follow(self.terminal.content());
+        let had_marks = !self.finder.marks.is_empty();
         self.finder.drop_results();
         self.finder.marks.settle();
         self.finder.term = None;
@@ -98,7 +99,9 @@ impl View {
         self.finder.lines.forget();
         self.effects
             .extend([Effect::Stop(Timer::FindAgain), Effect::Stop(Timer::ForgetLines)]);
-        self.redraw_marks();
+        if had_marks {
+            self.refresh_all();
+        }
     }
 
     fn find_and_select(&mut self, term: &str, is_older: bool, scrolls: bool) {

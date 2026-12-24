@@ -81,8 +81,48 @@ fn is_blank(text: &[u16]) -> bool {
         .all(|code| code.is_ok_and(|code| (code.is_whitespace() && code != '\u{85}') || code == '\u{feff}'))
 }
 
+/// Whether a word that reaches the end of the line above a row goes on in the row.
+fn goes_on(content: &Content, row: i32) -> bool {
+    let buffer = content.buffer();
+    let last_column = content.columns() - 1;
+    buffer
+        .line_at(row)
+        .is_some_and(|line| line.is_wrapped && !line.is_space(0))
+        && buffer
+            .line_at(row - 1)
+            .is_some_and(|above| !above.is_space(last_column))
+}
+
 /// The word at a cell. It can start before column 0 or run past the last one, when its line is wrapped.
-fn word_at(content: &Content, at: Point, allows_blank: bool, above: bool, below: bool) -> Option<Word> {
+fn word_at(content: &Content, at: Point, allows_blank: bool) -> Option<Word> {
+    let columns = content.columns() as i32;
+    let mut word = word_on_line(content, at, allows_blank)?;
+    let (mut start, mut end) = (word.start, word.start + word.length);
+
+    let (x, mut y) = (columns - 1, at.y);
+    while start == 0
+        && goes_on(content, y)
+        && let Some(part) = word_on_line(content, Point { x, y: y - 1 }, false)
+    {
+        word.start -= columns - part.start;
+        word.length += columns - part.start;
+        start = part.start;
+        y -= 1;
+    }
+    let (x, mut y) = (0, at.y);
+    while end == columns
+        && goes_on(content, y + 1)
+        && let Some(part) = word_on_line(content, Point { x, y: y + 1 }, false)
+    {
+        word.length += part.length;
+        end = part.start + part.length;
+        y += 1;
+    }
+    Some(word)
+}
+
+/// The part of a word that is on one line.
+fn word_on_line(content: &Content, at: Point, allows_blank: bool) -> Option<Word> {
     const SPACE: Option<&u16> = Some(&0x20);
     let columns = content.columns() as i32;
     if at.x >= columns {
@@ -154,44 +194,14 @@ fn word_at(content: &Content, at: Point, allows_blank: bool, above: bool, below:
     }
     end += 1;
 
-    let mut word = Word {
-        start: start + offset - wide_before + long_before,
-        length: columns.min(end - start + wide_before + wide_after - long_before - long_after),
-    };
     let slice = |index: i32| (index.max(0) as usize).min(text.len());
     if !allows_blank && is_blank(text.get(slice(start)..slice(end)).unwrap_or_default()) {
         return None;
     }
-    let last_column = columns - 1;
-    if above
-        && word.start == 0
-        && !line.is_space(0)
-        && line.is_wrapped
-        && let Some(previous) = buffer.line_at(at.y - 1)
-        && !previous.is_space(last_column as usize)
-    {
-        let before = Point {
-            x: last_column,
-            y: at.y - 1,
-        };
-        if let Some(part) = word_at(content, before, false, true, false) {
-            word.start -= columns - part.start;
-            word.length += columns - part.start;
-        }
-    }
-    if below
-        && word.start + word.length == columns
-        && !line.is_space(last_column as usize)
-        && let Some(next) = buffer.line_at(at.y + 1)
-        && next.is_wrapped
-        && !next.is_space(0)
-    {
-        let after = Point { x: 0, y: at.y + 1 };
-        if let Some(part) = word_at(content, after, false, false, true) {
-            word.length += part.length;
-        }
-    }
-    Some(word)
+    Some(Word {
+        start: start + offset - wide_before + long_before,
+        length: columns.min(end - start + wide_before + wide_after - long_before - long_after),
+    })
 }
 
 impl Selection {
@@ -228,7 +238,7 @@ impl Selection {
             return Some(place(columns, content.buffer().base + content.rows() as i32 - 1));
         }
         let start = self.start.as_ref()?.get();
-        let reach = start.x + self.length;
+        let reach = start.x.saturating_add(self.length);
         let Some(end) = self.end.as_ref().filter(|_| !self.is_reversed()) else {
             if reach <= columns {
                 return Some(place(reach, start.y));
@@ -388,7 +398,7 @@ impl Selection {
     }
 
     pub(crate) fn select_word(&mut self, content: &Content, at: Point, allows_blank: bool, by_word: bool) {
-        if let Some(mut word) = word_at(content, at, allows_blank, true, true) {
+        if let Some(mut word) = word_at(content, at, allows_blank) {
             let mut row = at.y;
             while word.start < 0 {
                 word.start += content.columns() as i32;
@@ -436,7 +446,7 @@ impl Selection {
         if self.unit == Unit::Line {
             end.x = if at.y < start.y { 0 } else { columns };
         } else if self.unit == Unit::Word
-            && let Some(mut word) = word_at(content, at, true, true, true)
+            && let Some(mut word) = word_at(content, at, true)
         {
             while word.start < 0 {
                 word.start += columns;

@@ -4,12 +4,9 @@
 //! xterm.js, which come from Visual Studio Code.
 //! Copyright (c) Microsoft Corporation. MIT License.
 
-const SMALLEST_SLIDER: f64 = 20.0;
+use kangentic_shared_domain::js::round;
 
-/// JavaScript's `Math.round`, which rounds a half up.
-pub(crate) fn round(value: f64) -> f64 {
-    (value + 0.5).floor()
-}
+const SMALLEST_SLIDER: f64 = 20.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Position {
@@ -180,7 +177,8 @@ impl Bar {
     /// scroll to.
     pub(crate) fn jump_to(&self, y: f64) -> Option<f64> {
         let (start, size) = (self.slider.offset(), self.slider.size());
-        if (start..=start + size).contains(&y) {
+        // The slider's own element gets the press, and its lower edge is not on it.
+        if (start..start + size).contains(&y) {
             return None;
         }
         Some(if self.slider.is_needed() {

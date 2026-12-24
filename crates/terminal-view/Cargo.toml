@@ -6,17 +6,22 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# No original in `src/` is ported here. What this follows is xterm.js, and each file names its part.
+[package.metadata.port]
+sources = []
+
 [lints]
 workspace = true
 
 [features]
 default = ["page"]
-# The drawing in a page. Without it the crate is a terminal's content only.
+# The code that needs a page. Without it the crate is the content, the view and the drawing's plan.
 page = ["dep:js-sys", "dep:thiserror", "dep:wasm-bindgen", "dep:web-sys"]
 
 [dependencies]
 js-sys = { version = "0.3", optional = true }
 kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
 memchr = "2"
 thiserror = { workspace = true, optional = true }
 vte = "0.15"
@@ -39,7 +44,6 @@ features = [
   "DomTokenList",
   "Element",
   "Event",
-  "EventListenerOptions",
   "EventTarget",
   "FocusOptions",
   "HtmlCanvasElement",

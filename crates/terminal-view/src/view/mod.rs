@@ -27,9 +27,10 @@ use crate::input::touch::Touches;
 use crate::links::{Ask, Hover, Link};
 use crate::model::color_code::ColorRequest;
 use crate::model::{Content, CursorStyle, Dirty, Event, MouseProtocol, Terminal};
-use crate::scroll::{Bar, Position, Reveal, Scrollbar, round};
+use crate::scroll::{Bar, Position, Reveal, Scrollbar};
 use crate::select::{Range, Selection};
 use finder::Finder;
+use kangentic_shared_domain::js::round;
 
 /// Something the page waits for on behalf of the view.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,6 +67,8 @@ pub enum Effect {
     /// page must not answer a question, or any program could read the clipboard.
     Clipboard(String),
     Colors(Vec<ColorRequest>),
+    /// Nothing on the screen is what it was, so a blinking cursor starts over.
+    Cleared,
     ScreenChanged,
     /// The view moved over the content, or new lines moved the content under it.
     Scrolled,
@@ -133,6 +136,8 @@ struct Redraw {
     is_waiting: bool,
     /// The selection or the search changed, which changes no row's content.
     is_marked: bool,
+    /// Something else that is no row's content changed. The selection stays as it is drawn now.
+    is_restyled: bool,
     is_asked: bool,
     is_hidden: bool,
 }
@@ -361,19 +366,22 @@ impl View {
         self.follow_trim();
 
         let activity = self.terminal.take_activity();
-        if activity.tops[0].is_some() {
-            if self.is_held_back() {
-                self.needs_sync = true;
-            } else {
-                self.measure();
-                let place = activity
-                    .tops
-                    .into_iter()
-                    .flatten()
-                    .find(|top| Some(*top) != self.latest);
-                if let Some(top) = place {
-                    self.set_position(self.position.moved(f64::from(top) * self.cell_height));
-                }
+        self.is_cursor_started |= activity.cursor_started;
+        if activity.frame_ended && self.is_held_back() {
+            // The next frame began already, and it gets the full time.
+            self.redraw.is_waiting = false;
+        }
+        let tops = if self.is_held_back() {
+            self.needs_sync |= activity.tops[0].is_some();
+            [activity.open_top, None]
+        } else {
+            activity.tops
+        };
+        if tops[0].is_some() {
+            self.measure();
+            let place = tops.into_iter().flatten().find(|top| Some(*top) != self.latest);
+            if let Some(top) = place {
+                self.set_position(self.position.moved(f64::from(top) * self.cell_height));
             }
         }
         if activity.tops[0].is_some() || activity.history_cleared {
@@ -452,7 +460,7 @@ impl View {
                         self.finder.drop_alternate_marks(self.terminal.content());
                     }
                     self.refresh_all();
-                    self.effects.push(Effect::ScreenChanged);
+                    self.effects.extend([Effect::Cleared, Effect::ScreenChanged]);
                 }
                 Event::MouseWanted(protocol) => self.want_mouse(protocol),
                 Event::Reset => {
@@ -461,6 +469,7 @@ impl View {
                     self.touch = 0.0;
                     self.clear_selection();
                     self.finder.drop_marks();
+                    self.effects.push(Effect::Cleared);
                     // The original draws at once here. The next frame is soon enough, but it does not count
                     // as new content, so a link is not looked up a second time.
                     self.redraw.rows = asked;
@@ -513,7 +522,9 @@ impl View {
 
     // Drawing
 
-    const fn is_held_back(&self) -> bool {
+    /// The program holds its frame back, so nothing is drawn.
+    #[must_use]
+    pub const fn is_held_back(&self) -> bool {
         self.content().modes().synchronized_output
     }
 
@@ -529,6 +540,11 @@ impl View {
         self.ask_frame();
     }
 
+    fn redraw_style(&mut self) {
+        self.redraw.is_restyled = true;
+        self.ask_frame();
+    }
+
     fn hold(&mut self, rows: Dirty) {
         join(&mut self.redraw.held, rows);
         if !self.redraw.is_waiting {
@@ -538,6 +554,12 @@ impl View {
     }
 
     fn refresh(&mut self, rows: Dirty) {
+        if self.redraw.is_hidden {
+            // Everything is drawn once it can be seen again.
+            let last = self.last_row();
+            join(&mut self.redraw.rows, Dirty { first: 0, last });
+            return;
+        }
         if self.is_held_back() {
             self.hold(rows);
             return;
@@ -563,6 +585,9 @@ impl View {
     pub fn set_hidden(&mut self, is_hidden: bool) {
         self.redraw.is_hidden = is_hidden;
         if !is_hidden {
+            if self.redraw.rows.take().is_some() {
+                self.refresh_all();
+            }
             self.ask_frame();
         }
     }
@@ -588,14 +613,19 @@ impl View {
         if mem::take(&mut self.is_sync_queued) {
             self.sync(self.latest.unwrap_or(self.content().buffer().display_top));
         }
-        if self.redraw.is_marked && !self.redraw.is_hidden && !self.is_held_back() {
-            self.redraw.is_marked = false;
+        if self.redraw.is_hidden || self.is_held_back() {
+            return drawn;
+        }
+        let is_marked = mem::take(&mut self.redraw.is_marked);
+        if is_marked {
             let top = self.content().buffer().display_top;
             self.shown_selection = self.selection().map(|mut range| {
                 range.start.y -= top;
                 range.end.y -= top;
                 range
             });
+        }
+        if mem::take(&mut self.redraw.is_restyled) || is_marked {
             drawn = Some(Dirty {
                 first: 0,
                 last: self.last_row(),

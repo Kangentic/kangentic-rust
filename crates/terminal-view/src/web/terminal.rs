@@ -34,7 +34,7 @@ use crate::model::{self, Content, CursorStyle};
 use crate::scroll::Scrollbar;
 use crate::view::{Effect, Hit, Timer, View};
 
-/// xterm's own limit on output that waits, in bytes.
+/// xterm's own limit on output that waits, in UTF-16 units.
 const MOST_WAITING: usize = 50_000_000;
 /// How much is taken in before the clock is looked at.
 const PIECE: usize = 16 * 1024;
@@ -45,7 +45,7 @@ pub(super) const RESTORE_WAIT: i32 = 3000;
 pub type Weight = String;
 
 /// How a terminal looks and works. Any of it can change later through [`Terminal::configure`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub font_family: String,
     /// In CSS pixels.
@@ -230,11 +230,14 @@ pub(super) struct Inner {
     pub options: RefCell<Options>,
     pub painter: RefCell<Painter>,
     pub blink: RefCell<Blink>,
-    pub does_blink: Cell<bool>,
+    /// Whether the program and the settings want a blinking cursor, as last asked.
+    wants_blink: Cell<bool>,
+    does_blink: Cell<bool>,
     handler: Handler,
     pub allows_key: RefCell<Option<KeyFilter>>,
     waiting: RefCell<VecDeque<Output>>,
-    waiting_bytes: Cell<usize>,
+    /// How long the waiting output is, in UTF-16 units.
+    waiting_length: Cell<usize>,
     /// The terminal has its place in the page's queue.
     is_queued: Cell<bool>,
     /// The next output is likely the echo of a key, so it is taken in at once.
@@ -242,7 +245,8 @@ pub(super) struct Inner {
     is_writing: Cell<bool>,
     pub mouse: RefCell<Option<web_sys::MouseEvent>>,
     pub clocks: RefCell<Vec<Running>>,
-    pub is_frame_asked: Cell<bool>,
+    /// The frame the browser was asked for.
+    pub asked_frame: Cell<Option<i32>>,
     pub draws_cursor: Cell<bool>,
     pub glides: Cell<bool>,
     pub moves_text_box: Cell<bool>,
@@ -251,16 +255,25 @@ pub(super) struct Inner {
     /// While a mouse button is held, also outside the terminal.
     pub drag_listeners: RefCell<Vec<Listener>>,
     pub gl_listeners: RefCell<Vec<Listener>>,
-    pub ratio_listener: RefCell<Option<Listener>>,
+    pub ratio_listeners: RefCell<Vec<Listener>>,
     pub watch: RefCell<Option<Watch>>,
     pub shown: Cell<Shown>,
     /// Nothing of the terminal can be seen.
     pub is_hidden: Cell<bool>,
     pub shows_drag: Cell<bool>,
+    /// The mouse buttons that were held when the scrollbar was pressed.
+    pub bar_buttons: Cell<u16>,
     pub is_closed: Cell<bool>,
 }
 
-/// A terminal on a page. It is a handle: a clone is the same terminal. It stays until [`Terminal::close`].
+impl Drop for Inner {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+/// A terminal on a page. It is a handle: a clone is the same terminal. It stays until [`Terminal::close`],
+/// or until the last handle is gone.
 #[derive(Clone)]
 pub struct Terminal(pub(super) Rc<Inner>);
 
@@ -327,17 +340,18 @@ impl Terminal {
                 character,
             }),
             blink: RefCell::default(),
+            wants_blink: Cell::new(false),
             does_blink: Cell::new(false),
             handler,
             allows_key: RefCell::default(),
             waiting: RefCell::default(),
-            waiting_bytes: Cell::new(0),
+            waiting_length: Cell::new(0),
             is_queued: Cell::new(false),
             did_send: Cell::new(false),
             is_writing: Cell::new(false),
             mouse: RefCell::default(),
             clocks: RefCell::default(),
-            is_frame_asked: Cell::new(false),
+            asked_frame: Cell::new(None),
             draws_cursor: Cell::new(false),
             glides: Cell::new(false),
             moves_text_box: Cell::new(true),
@@ -346,10 +360,11 @@ impl Terminal {
             drag_listeners: RefCell::default(),
             shown: Cell::default(),
             gl_listeners: RefCell::default(),
-            ratio_listener: RefCell::default(),
+            ratio_listeners: RefCell::default(),
             watch: RefCell::default(),
             is_hidden: Cell::new(false),
             shows_drag: Cell::new(false),
+            bar_buttons: Cell::new(0),
             is_closed: Cell::new(false),
         }));
         let inner = &terminal.0;
@@ -365,6 +380,7 @@ impl Terminal {
         inner.follow_ratio()?;
         inner.watch()?;
         inner.follow_effects();
+        inner.renew_blink();
         Ok(terminal)
     }
 
@@ -375,10 +391,12 @@ impl Terminal {
         if inner.is_closed.get() {
             return Ok(());
         }
-        if inner.waiting_bytes.get() > MOST_WAITING {
+        if inner.waiting_length.get() > MOST_WAITING {
             return Err(Error::Behind);
         }
-        inner.waiting_bytes.set(inner.waiting_bytes.get() + text.len());
+        inner
+            .waiting_length
+            .set(inner.waiting_length.get() + length_of(&text));
         inner
             .waiting
             .borrow_mut()
@@ -400,9 +418,13 @@ impl Terminal {
         self.0.moves_text_box.set(true);
     }
 
+    /// Output that still waits is taken in first, at the size it was written for.
     pub fn resize(&self, columns: usize, rows: usize) {
         let inner = &self.0;
         let before = inner.cells();
+        if before != (columns, rows) && !inner.is_writing.get() {
+            while inner.take_next() {}
+        }
         inner.act(|view| view.resize(columns, rows));
         let (columns, rows) = inner.cells();
         if before != (columns, rows) {
@@ -412,7 +434,7 @@ impl Terminal {
         }
     }
 
-    /// Changes how the terminal looks or works.
+    /// Changes how the terminal looks or works. `change` must not call the terminal.
     pub fn configure(&self, change: impl FnOnce(&mut Options)) -> Result<(), Error> {
         let inner = &self.0;
         let (old, new) = {
@@ -426,17 +448,26 @@ impl Terminal {
         }
         if (old.cursor_style, old.cursor_blink) != (new.cursor_style, new.cursor_blink) {
             inner.act(|view| view.set_cursor(new.cursor_style, new.cursor_blink));
-            inner.follow_blink();
         }
         if old.theme != new.theme {
-            let colors = Colors::from(&new.theme);
-            inner.elements.set_colors(&colors);
-            inner.painter.borrow_mut().colors = colors;
+            inner.show_theme();
         }
         if (&old.font_family, old.font_size) != (&new.font_family, new.font_size) {
             inner.measure();
         }
+        if old != new {
+            inner.renew_blink();
+        }
         inner.restyle()
+    }
+
+    /// Takes a theme in, and drops the colors a program set. As when xterm gets a new theme object, that
+    /// also happens when the theme equals the last one.
+    pub fn set_theme(&self, theme: Theme) -> Result<(), Error> {
+        self.0.options.borrow_mut().theme = theme;
+        self.0.show_theme();
+        self.0.renew_blink();
+        self.0.restyle()
     }
 
     /// Measures the font again and draws every glyph again. Call it when a font has loaded.
@@ -469,7 +500,7 @@ impl Terminal {
         size.is_known().then(|| size.cell_on_page())
     }
 
-    /// Reads the content.
+    /// Reads the content. `read` must not call a function of the terminal that changes something.
     pub fn read<R>(&self, read: impl FnOnce(&Content) -> R) -> R {
         read(self.0.view.borrow().content())
     }
@@ -494,7 +525,7 @@ impl Terminal {
     }
 
     /// Asked for every key before the terminal takes it. The terminal leaves a key alone when the answer
-    /// is false.
+    /// is false. `allows` may call the terminal, but not set another filter.
     pub fn set_key_filter(&self, allows: impl Fn(&KeyboardEvent) -> bool + 'static) {
         *self.0.allows_key.borrow_mut() = Some(Box::new(allows));
     }
@@ -604,11 +635,24 @@ pub(super) fn style(options: &Options, cell: CellSize, colors: &Colors) -> Style
     }
 }
 
+fn length_of(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
 impl Waiting for Inner {
     fn take_piece(&self) -> bool {
+        self.take_next();
+        let has_more = !self.waiting.borrow().is_empty();
+        self.is_queued.set(has_more);
+        has_more
+    }
+}
+
+impl Inner {
+    /// Takes the next piece of the waiting output in. False when there is none.
+    fn take_next(&self) -> bool {
         let mut waiting = self.waiting.borrow_mut();
         let Some(mut output) = waiting.pop_front() else {
-            self.is_queued.set(false);
             return false;
         };
         let end = output
@@ -629,19 +673,23 @@ impl Waiting for Inner {
             output.done
         };
         drop(waiting);
-        self.waiting_bytes
-            .set(self.waiting_bytes.get().saturating_sub(piece.len()));
+        self.waiting_length
+            .set(self.waiting_length.get().saturating_sub(length_of(&piece)));
         self.take_in(&piece);
-        if let Some(done) = done {
+        if let Some(done) = done
+            && !self.is_closed.get()
+        {
             done();
         }
-        let has_more = !self.waiting.borrow().is_empty();
-        self.is_queued.set(has_more);
-        has_more
+        true
     }
-}
 
-impl Inner {
+    /// Drops the output that still waits.
+    pub(super) fn drop_waiting(&self) {
+        let _dropped = self.waiting.take();
+        self.waiting_length.set(0);
+    }
+
     pub(super) fn cells(&self) -> (usize, usize) {
         let view = self.view.borrow();
         (view.content().columns(), view.content().rows())
@@ -669,7 +717,6 @@ impl Inner {
             self.moves_text_box.set(true);
             self.restart_blink();
         }
-        self.follow_blink();
     }
 
     /// Runs `act` on the view, then does what the view asks for.
@@ -702,6 +749,7 @@ impl Inner {
             Effect::Title(title) => self.tell(Event::Title(title)),
             Effect::Clipboard(data) => self.tell(Event::Clipboard(data)),
             Effect::Colors(requests) => self.change_colors(&requests),
+            Effect::Cleared => self.renew_blink(),
             Effect::ScreenChanged => self.tell(Event::ScreenChanged),
             Effect::Scrolled => self.tell(Event::Scrolled),
             Effect::SelectionChanged => self.tell(Event::SelectionChanged),
@@ -753,13 +801,17 @@ impl Inner {
         }
     }
 
+    /// The view asks for the frame that draws the line under the link.
     fn show_link(&self, is_on: bool) {
         let classes = self.elements.screen.class_list();
         // Only a bad class name makes it fail.
         classes.toggle_with_force("xterm-cursor-pointer", is_on).ok();
-        // The line under the link is drawn with everything else.
-        self.view.borrow_mut().redraw();
-        self.ask_frame();
+    }
+
+    fn show_theme(&self) {
+        let colors = Colors::from(&self.options.borrow().theme);
+        self.elements.set_colors(&colors);
+        self.painter.borrow_mut().colors = colors;
     }
 
     pub(super) fn focus(&self) {
@@ -772,6 +824,9 @@ impl Inner {
     // Timers
 
     pub(super) fn start(&self, clock: Clock, milliseconds: i32, repeats: bool) {
+        if self.is_closed.get() {
+            return;
+        }
         if !matches!(clock, Clock::View(Timer::TextBox(_))) {
             self.stop(&clock);
         }
@@ -876,12 +931,22 @@ impl Inner {
         }
     }
 
-    /// Starts or ends the blinking when the program or the settings changed it, or the keyboard moved.
+    /// Asks again whether the cursor should blink, and starts the blinking over.
+    ///
+    /// xterm asks only when it starts to draw, an option changes or the screen is cleared. A program that
+    /// changes the blinking is not heard before that.
+    pub(super) fn renew_blink(&self) {
+        let wants_blink = self.view.borrow().content().cursor().1;
+        self.wants_blink.set(wants_blink);
+        if wants_blink {
+            self.does_blink.set(false);
+        }
+        self.follow_blink();
+    }
+
+    /// Starts or ends the blinking when the keyboard moved.
     pub(super) fn follow_blink(&self) {
-        let does_blink = {
-            let view = self.view.borrow();
-            view.is_focused() && view.content().cursor().1
-        };
+        let does_blink = self.wants_blink.get() && self.view.borrow().is_focused();
         if self.does_blink.replace(does_blink) == does_blink {
             return;
         }

@@ -3,7 +3,7 @@
 //! Follows `_updateDimensions` in `WebglRenderer.ts` of xterm.js's WebGL addon.
 //! Copyright (c) 2018 The xterm.js authors. MIT License.
 
-use crate::scroll::round;
+use kangentic_shared_domain::js::round;
 
 /// Sizes in the pixels of the screen. A cell is a whole number of them, so glyphs stay sharp.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

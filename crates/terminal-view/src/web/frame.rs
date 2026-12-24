@@ -28,18 +28,18 @@ use crate::model::color_code::ColorRequest;
 
 impl Inner {
     pub(super) fn ask_frame(&self) {
-        if self.is_closed.get() || self.is_frame_asked.replace(true) {
+        if self.is_closed.get() || self.asked_frame.get().is_some() {
             return;
         }
         let asked = window_of(&self.document)
             .ok()
             .zip(self.on_frame.get())
             .and_then(|(window, run)| window.request_animation_frame(run.as_ref().unchecked_ref()).ok());
-        self.is_frame_asked.set(asked.is_some());
+        self.asked_frame.set(asked);
     }
 
     pub(super) fn frame(&self) {
-        self.is_frame_asked.set(false);
+        self.asked_frame.set(None);
         if self.is_closed.get() {
             return;
         }
@@ -48,7 +48,8 @@ impl Inner {
         }
         let mut rows = self.view.borrow_mut().frame();
         self.follow_effects();
-        if !self.is_hidden.get() && self.draws_cursor.take() {
+        let is_held_back = self.view.borrow().is_held_back();
+        if !self.is_hidden.get() && !is_held_back && self.draws_cursor.take() {
             let y = self.cursor().1;
             let rows = rows.get_or_insert(Dirty { first: y, last: y });
             rows.first = rows.first.min(y);
@@ -185,6 +186,9 @@ impl Inner {
     // The graphics card
 
     pub(super) fn use_webgl(&self, is_wanted: bool) -> Result<(), Error> {
+        if self.is_closed.get() {
+            return Ok(());
+        }
         let canvas = new_canvas(&self.document, 1, 1)?;
         let surface = if is_wanted {
             Surface::Gl(GlCanvas::new(canvas)?)
@@ -226,6 +230,7 @@ impl Inner {
         old.remove();
         self.show_size();
         self.follow_canvas();
+        self.renew_blink();
         self.act(crate::view::View::redraw);
         Ok(())
     }
@@ -254,21 +259,47 @@ impl Inner {
     /// Notices when the window moves to a screen with other pixels, or the page is zoomed.
     pub(super) fn follow_ratio(&self) -> Result<(), Error> {
         let window = window_of(&self.document)?;
-        let query = format!("screen and (resolution: {}dppx)", window.device_pixel_ratio());
-        let Some(list) = window.match_media(&query)? else {
-            return Ok(());
-        };
+        let ratio = window.device_pixel_ratio();
+        let mut listeners = Vec::new();
+        let query = format!("screen and (resolution: {ratio}dppx)");
+        if let Some(list) = window.match_media(&query)? {
+            let inner = self.itself.clone();
+            listeners.push(Listener::new(
+                &list,
+                "change",
+                Order::Usual,
+                move |_: &web_sys::Event| {
+                    if let Some(inner) = inner.upgrade() {
+                        inner.take_ratio();
+                    }
+                },
+            )?);
+        }
+        // Not every change of the ratio reaches the query, but each one resizes the window.
         let inner = self.itself.clone();
-        let listener = Listener::new(&list, "change", Order::Usual, move |_: &web_sys::Event| {
-            if let Some(inner) = inner.upgrade() {
-                inner.measure();
-                // Both fail only without a window.
-                inner.restyle().ok();
-                inner.follow_ratio().ok();
-            }
-        })?;
-        *self.ratio_listener.borrow_mut() = Some(listener);
+        listeners.push(Listener::new(
+            &window,
+            "resize",
+            Order::Usual,
+            move |_: &web_sys::Event| {
+                if let Some(inner) = inner.upgrade()
+                    && window_of(&inner.document)
+                        .is_ok_and(|window| window.device_pixel_ratio().to_bits() != ratio.to_bits())
+                {
+                    inner.take_ratio();
+                }
+            },
+        )?);
+        // The old ones go last, because one of them can be running now.
+        let _old = self.ratio_listeners.replace(listeners);
         Ok(())
+    }
+
+    fn take_ratio(&self) {
+        self.measure();
+        // Both fail only without a window.
+        self.restyle().ok();
+        self.follow_ratio().ok();
     }
 
     pub(super) fn watch(&self) -> Result<(), Error> {
@@ -340,8 +371,13 @@ impl Inner {
             canvas.set_width(width);
             canvas.set_height(height);
         }
-        // The canvas is empty now, and the browser shows it right after this.
-        self.draw_all();
+        // The canvas is empty now, and the browser shows it right after this. As in xterm, it stays empty
+        // until the program lets its frame go.
+        if self.view.borrow().is_held_back() {
+            self.act(crate::view::View::redraw);
+        } else {
+            self.draw_all();
+        }
     }
 
     fn set_hidden(&self, is_hidden: bool) {
@@ -489,12 +525,17 @@ impl Inner {
         self.listeners.borrow_mut().clear();
         self.drag_listeners.borrow_mut().clear();
         self.gl_listeners.borrow_mut().clear();
-        self.ratio_listener.borrow_mut().take();
+        self.ratio_listeners.borrow_mut().clear();
         if let Some(watch) = self.watch.borrow_mut().take() {
             watch.seen.disconnect();
             watch.sized.disconnect();
         }
         self.stop_all();
+        if let (Some(asked), Ok(window)) = (self.asked_frame.take(), window_of(&self.document)) {
+            // It fails only for a frame that ran already.
+            window.cancel_animation_frame(asked).ok();
+        }
+        self.drop_waiting();
         self.elements.root.remove();
         // A 2D canvas of one pixel takes the place, so the graphics card's memory is free at once.
         if let Ok(flat) = FlatCanvas::new(&self.document) {

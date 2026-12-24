@@ -148,4 +148,12 @@ export const HABITS: Record<string, GridCase> = {
   'second screen with rows past its lines': [[25, 2], 1, [{ size: [14, 9] }, { size: [19, 4] }, `${CSI}9B${CSI}?1047h${ESC}D${CSI}9Ac`, { size: [8, 9] }, `${CSI}J`]],
   'a wrap onto a row that is not there': [[2, 8], 3, [{ size: [3, 4] }, `✅x${CSI}?1047hword word wwo\f\x0b${CSI}?1049h${ESC}#8`, { size: [11, 7] }, `${CSI}u本`, { size: [2, 10] }, '🎉']],
   'one column wide letters': [[2, 3], 10, ['日a日', { size: [3, 3] }]],
+  'byte order marks': [[8, 3], 10, ['\ufeffab\ufeffc', `${CSI}\ufeff31mx`, 'e\ufeff\u0301']],
+  'a string cut off by an 8 bit code': [[12, 3], 10, [`${OSC}0;one\x9b31mx`, `${OSC}0;two\x84y`, `${OSC}0;three\x9cz`, `${ESC}P$qm\x9b1mq`, `${ESC}P$qm\x9cr`, `${OSC}0;four\x99s`]],
+  'an 8 bit code and the letter to repeat': [[12, 5], 10, ['a\x9b3b', '\r\nb\x9c', `${CSI}2b`, `\r\nc\x99${CSI}2b`, `\r\nd${ESC}\\${CSI}2b`]],
+  'other letter sets': [[14, 15], 10, [[...'A4C5RQKYE6ZH7='].map((set) => `${ESC}(${set}#@[\\]^_\`{|}~`).join('\r\n')]],
+  'letter sets on each level': [[14, 4], 10, [`${ESC}*0${ESC}nq${ESC}+A${ESC}o#${ESC}-A\x0e#\x0f${ESC}.A${ESC}n#`, `${ESC}%@#${ESC}%G#`, `${ESC}(0q${CSI}?2hq`]],
+  'rare styles': [[12, 3], 10, [`${CSI}1;2ma${CSI}221mb${CSI}1;2mc${CSI}222md${CSI}0m`, `${CSI}38:5:200me${CSI}48:5:17mf${CSI}4;58:5:9mg`]],
+  'rare codes': [[12, 5], 10, [`${CSI}2;3fx`, `\r\n1\r\n2\r\n3${CSI}2^y`, `${CSI}2"qa${CSI}1"qb${CSI}2"qc${CSI}?2J`]],
+  'rare modes': [[12, 3], 10, [`${CSI}?1006h${CSI}?1005h${CSI}?1015h${CSI}?1005$p${CSI}?1006$p${CSI}?1015$p`, `${CSI}?67h${CSI}?67$p${CSI}?67l`]],
 };

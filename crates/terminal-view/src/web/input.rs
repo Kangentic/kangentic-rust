@@ -131,7 +131,12 @@ impl Inner {
                     number: event.key_code(),
                     held: held_with_key(event),
                 };
+                let was_composing = inner.view.borrow().composing().is_some();
                 let outcome = inner.act(|view| view.key_down(&key, &text, is_allowed));
+                // A key can end what an input method had not finished.
+                if was_composing && inner.view.borrow().composing().is_none() {
+                    inner.show_composition();
+                }
                 apply(event, outcome);
             },
         )?;
@@ -411,10 +416,16 @@ impl Inner {
         if scrolls && !is_inside(&self.elements.scrollable, event) {
             return;
         }
-        let notches = Reflect::get(event, &"wheelDeltaY".into())
-            .ok()
-            .and_then(|value| value.as_f64())
-            .unwrap_or(0.0);
+        // The owner of the page took it.
+        if scrolls && event.default_prevented() {
+            return;
+        }
+        let notches = |name: &str| {
+            Reflect::get(event, &name.into())
+                .ok()
+                .and_then(|value| value.as_f64())
+                .unwrap_or(0.0)
+        };
         let wheel = Wheel {
             delta: event.delta_y(),
             unit: match event.delta_mode() {
@@ -422,7 +433,8 @@ impl Inner {
                 WheelEvent::DOM_DELTA_PAGE => WheelUnit::Pages,
                 _ => WheelUnit::Pixels,
             },
-            notches,
+            notches: notches("wheelDeltaY"),
+            sideways: notches("wheelDeltaX"),
         };
         let (x, y) = place(&self.elements.screen, event);
         let outcome = self.act(|view| view.wheel(&wheel, x, y, held_with_mouse(event)));
@@ -434,6 +446,7 @@ impl Inner {
         let down = self.on(bar, "pointerdown", Order::Usual, |inner, event: &PointerEvent| {
             let (x, y) = place(&inner.elements.bar, event);
             let outcome = inner.act(|view| view.press_bar(x, y, event.button()));
+            inner.bar_buttons.set(event.buttons());
             if outcome.prevent {
                 // Moves outside the bar come here too. It fails only when the button is up already.
                 inner.elements.bar.set_pointer_capture(event.pointer_id()).ok();
@@ -444,7 +457,7 @@ impl Inner {
             if !inner.view.borrow().is_bar_dragged() {
                 return;
             }
-            if event.buttons() & 1 == 0 {
+            if event.buttons() != inner.bar_buttons.get() {
                 inner.act(crate::view::View::release_bar);
                 return;
             }

@@ -77,6 +77,11 @@ impl<T> Sparse<T> {
         self.0.get(index).map(|entry| &entry.1)
     }
 
+    fn get_mut(&mut self, column: usize) -> Option<&mut T> {
+        let index = self.0.binary_search_by_key(&column, |entry| entry.0).ok()?;
+        self.0.get_mut(index).map(|entry| &mut entry.1)
+    }
+
     fn set(&mut self, column: usize, value: T) {
         match self.0.binary_search_by_key(&column, |entry| entry.0) {
             Ok(index) => self.0[index].1 = value,
@@ -215,9 +220,10 @@ impl Line {
             return;
         };
         if cell.content & content::IS_COMBINED != 0 {
-            let mut text = self.combined.get(column).cloned().unwrap_or_default();
-            text.push(code);
-            self.combined.set(column, text);
+            // In place, because a program can join any number of them to one cell.
+            if let Some(text) = self.combined.get_mut(column) {
+                text.push(code);
+            }
         } else if let Some(first) =
             char::from_u32(cell.content & content::CODEPOINT_MASK).filter(|first| *first != '\0')
         {

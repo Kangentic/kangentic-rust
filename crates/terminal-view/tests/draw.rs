@@ -21,10 +21,10 @@ use kangentic_terminal_view::draw::scene::{
     CursorShape, FindColors, Rect, Scene, Setting, read_quad, read_rect,
 };
 use kangentic_terminal_view::draw::size::CellSize;
-use kangentic_terminal_view::input::Platform;
 use kangentic_terminal_view::input::compose::TextBox;
+use kangentic_terminal_view::input::{Held, Platform};
 use kangentic_terminal_view::model::{CursorStyle, Dirty, Options, Terminal};
-use kangentic_terminal_view::view::{Effect, Timer, View};
+use kangentic_terminal_view::view::{Effect, MouseEvent, Timer, View};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -523,7 +523,12 @@ impl Page {
     }
 
     fn follow(&mut self) {
-        for effect in self.view.take_effects() {
+        let effects = self.view.take_effects();
+        self.follow_all(effects);
+    }
+
+    fn follow_all(&mut self, effects: Vec<Effect>) {
+        for effect in effects {
             match effect {
                 Effect::Draw => self.jobs.push((self.now + 16, Job::Frame)),
                 Effect::Start {
@@ -564,6 +569,15 @@ impl Page {
         self.now = end;
     }
 
+    /// A press asks for the keyboard, and the browser gives it at once.
+    fn focus_if_asked(&mut self) {
+        let effects = self.view.take_effects();
+        if !self.view.is_focused() && effects.iter().any(|effect| matches!(effect, Effect::Focus)) {
+            self.view.set_focus(true);
+        }
+        self.follow_all(effects);
+    }
+
     fn act(&mut self, step: &Value) {
         let whole = |value: &Value| i32::try_from(value.as_i64().unwrap()).unwrap();
         let (name, value) = step.as_object().unwrap().iter().next().unwrap();
@@ -582,6 +596,25 @@ impl Page {
             "select" => view.select(whole(&value[0]), whole(&value[1]), whole(&value[2])),
             "call" if value == "selectAll" => view.select_all(),
             "call" => view.clear_selection(),
+            "box" => {
+                let [x1, y1, x2, y2]: [f64; 4] = serde_json::from_value(value.clone()).unwrap();
+                let event = |x, y, buttons, time| MouseEvent {
+                    x,
+                    y,
+                    button: 0,
+                    buttons,
+                    clicks: 1,
+                    held: Held {
+                        alt: true,
+                        ..Held::default()
+                    },
+                    time,
+                };
+                let _ = view.mouse_down(&event(x1, y1, 1, 0.0));
+                self.focus_if_asked();
+                let _ = self.view.mouse_move(&event(x2, y2, 1, 100.0), true);
+                self.view.mouse_up(&event(x2, y2, 0, 900.0), true);
+            }
             "find" => view.find(value.as_str().unwrap(), false),
             other => panic!("no such step: {other}"),
         }

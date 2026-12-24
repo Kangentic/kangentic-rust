@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::{mem, ops};
 
 use crate::model::Content;
 use crate::select::{Point, Range};
@@ -222,14 +223,28 @@ impl<'a> Search<'a> {
         })
     }
 
-    fn in_rows(&mut self, mut rows: impl Iterator<Item = i32>) -> Option<Match> {
-        rows.find_map(|y| self.in_line(&mut Point { x: 0, y }, false))
+    /// `is_searched` says that the row before the first one was searched from its first column, or one
+    /// further on, and had no match.
+    fn in_rows(&mut self, mut rows: ops::Range<i32>, mut is_searched: bool) -> Option<Match> {
+        rows.find_map(|y| {
+            // The search of the row above went on into the ones that continue it.
+            if mem::replace(&mut is_searched, true) && self.continues(y) {
+                return None;
+            }
+            self.in_line(&mut Point { x: 0, y }, false)
+        })
+    }
+
+    fn continues(&self, row: i32) -> bool {
+        let buffer = self.content.buffer();
+        buffer.line_at(row).is_some_and(|line| line.is_wrapped) && buffer.line_at(row - 1).is_some()
     }
 
     fn from(&mut self, mut start: Point) -> Option<Match> {
         let first = start.y + 1;
+        let is_on_line = start.x <= self.content.columns() as i32;
         self.in_line(&mut start, false)
-            .or_else(|| self.in_rows(first..self.end()))
+            .or_else(|| self.in_rows(first..self.end(), is_on_line))
     }
 
     /// Every match from the top, up to `most`.
@@ -256,10 +271,13 @@ impl<'a> Search<'a> {
         let start = selected.map_or(Point::default(), |range| {
             if is_same_term { range.end } else { range.start }
         });
-        self.from(start).or_else(|| self.in_rows(0..start.y)).or_else(|| {
-            let y = selected?.start.y;
-            self.in_line(&mut Point { x: 0, y }, false)
-        })
+        let above = 0..start.y;
+        self.from(start)
+            .or_else(|| self.in_rows(above, false))
+            .or_else(|| {
+                let y = selected?.start.y;
+                self.in_line(&mut Point { x: 0, y }, false)
+            })
     }
 
     /// The next match towards the top, from the one that is selected or from the end.

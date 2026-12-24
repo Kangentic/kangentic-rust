@@ -195,6 +195,8 @@ pub struct Wheel {
     pub unit: WheelUnit,
     /// `wheelDeltaY`, which every browser the app runs in has. Up is positive, and 120 is one notch.
     pub notches: f64,
+    /// `wheelDeltaX`, in the same measure.
+    pub sideways: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

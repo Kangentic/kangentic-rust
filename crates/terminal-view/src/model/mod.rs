@@ -10,7 +10,6 @@ mod reflow;
 mod style;
 mod terminal;
 
+pub use kangentic_shared_types::TerminalCursorStyle as CursorStyle;
 pub use links::Link;
-pub use terminal::{
-    Activity, Content, CursorStyle, Dirty, Event, Modes, MouseEncoding, MouseProtocol, Options, Terminal,
-};
+pub use terminal::{Activity, Content, Dirty, Event, Modes, MouseEncoding, MouseProtocol, Options, Terminal};

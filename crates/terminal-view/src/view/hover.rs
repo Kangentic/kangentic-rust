@@ -1,4 +1,7 @@
 //! The link under the mouse.
+//!
+//! Follows `Linkifier.ts` of xterm.js.
+//! Copyright (c) 2019 The xterm.js authors. MIT License.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -92,7 +95,7 @@ impl View {
             && found.covers(self.link_cell_at(x, y), self.columns())
         {
             self.hover.current = Some(found.clone());
-            self.redraw_marks();
+            self.redraw_style();
             self.effects.push(Effect::Enter(hit(found)));
         }
         true
@@ -109,7 +112,7 @@ impl View {
             })
         });
         if is_among && let Some(found) = self.hover.current.take() {
-            self.redraw_marks();
+            self.redraw_style();
             self.effects.push(Effect::Leave(hit(found)));
         }
     }

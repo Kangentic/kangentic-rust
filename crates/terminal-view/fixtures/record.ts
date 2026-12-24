@@ -9,7 +9,7 @@ import shell from '../../../tests/captures/fixtures/demo/terminal-proj-contoso-w
 import { KEYS, VIEW_HABITS, randomView } from './acts';
 import { HABITS, randomCase } from './cases';
 import { drive, type Step } from './drive';
-import { type Look, LOOKS, type Packed, blinking, glyphs, randomGlyphs, randomScreen, screens, sizes } from './draw';
+import { type Look, LOOKS, type Packed, SCREEN_HABITS, blinking, glyphs, randomGlyphs, randomScreen, screens, sizes } from './draw';
 import { interact } from './interact';
 
 const SESSIONS: Record<string, { cols: number; rows: number; stream: { data: string }[] }> = {
@@ -66,7 +66,7 @@ export default {
   'cell-sizes': { call: sizes, inputs: [...LOOKS, ODD].flatMap((look) => [[look, [80, 24]], [look, [33, 7]]]) },
   'own-glyphs': { call: glyphs, inputs: [...ownGlyphs(LOOKS[0], 300, 0), ...LOOKS.slice(1).flatMap((look, index) => ownGlyphs(look, 0, index + 1)), ...ownGlyphs(ODD, 0, 3)] },
   'styled-glyphs': { call: glyphs, inputs: Array.from({ length: 48 }, (_, seed) => randomGlyphs(seed + 1, 12)) },
-  'screens': { call: screens, inputs: Array.from({ length: 60 }, (_, seed) => randomScreen(seed + 1, 14)) },
+  'screens': { call: screens, inputs: [...Array.from({ length: 60 }, (_, seed) => randomScreen(seed + 1, 14)), ...SCREEN_HABITS] },
   'cursor-blink': {
     call: blinking,
     inputs: [

@@ -1,11 +1,15 @@
 //! The mouse, the wheel, touch and the scrollbar.
+//!
+//! Follows `browser/services/MouseService.ts`, `browser/services/SelectionService.ts` and
+//! `browser/Viewport.ts` of xterm.js.
+//! Copyright (c) 2017, 2019, 2024 The xterm.js authors. MIT License.
 
 use super::{Effect, Outcome, Timer, View};
 use crate::input::mouse::{Button, Encoded, FAST_SCROLL, MouseAction, Report, Wheel};
 use crate::input::touch::Touch;
 use crate::input::{Held, Platform, move_cursor};
-use crate::scroll::round;
 use crate::select::Point;
+use kangentic_shared_domain::js::round;
 
 /// A mouse event. `x` and `y` are CSS pixels from the top left cell. The rest is as in the browser's own.
 #[derive(Clone, Copy, Debug)]
@@ -360,7 +364,9 @@ impl View {
     }
 
     fn scroll_with_wheel(&mut self, wheel: &Wheel, held: Held) -> bool {
-        let is_sideways = held.shift && self.platform != Platform::Mac;
+        // Only the larger of the two directions counts, and there is nothing to scroll sideways.
+        let is_sideways =
+            (held.shift && self.platform != Platform::Mac) || wheel.sideways.abs() > wheel.notches.abs();
         if is_sideways || wheel.notches == 0.0 {
             return false;
         }
