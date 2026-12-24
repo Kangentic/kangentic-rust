@@ -52,6 +52,12 @@ const made = [
   'This version of C:\\x.exe is not compatible with the version of Windows you\'re running. Check', 'The process cannot access the file because it is being used by another process.', 'Program \'x.exe\' failed to run: The specified executable is not a valid application for this OS platform.',
   'ResourceUnavailable: Program \'x.exe\' failed to run: a: The process cannot access the file because it is being used by another process', 'The system cannot find the path specified.', `The system cannot find the path specified.\r\nC:\\dev>cls & claude\r\n${clear}hi`, `The system cannot find the path specified.\r\nC:\\dev>cls & claude\r\n${clear}The system cannot find the file specified.`,
   `'starship' is not recognized as an internal or external command,\r\nC:\\dev>cls & claude\r\n${clear}hi`, `sh: claude: not found\r\n${'line\r\n'.repeat(12)}`, `sh: claude: not found\r\n${'line\r\n'.repeat(11)}`, `sh: claude: not found\r\n${'sh: ls: not found\r\n'.repeat(12)}`,
+  // An error of a script that lacks one of its rows.
+  `x.ps1: C:\\dev\\x.ps1:12\r\nnothing\r\n  12 |  claude\r\n     | The term 'claude' is not recognized as a name of a cmdlet\r\n     | , function\r\nPS C:\\dev>`, `x.ps1: C:\\dev\\x.ps1:12\r\nLine |\r\nnothing\r\n     | The term 'claude' is not recognized as a name of a cmdlet\r\n     | , function\r\nPS C:\\dev>`,
+  // The last line before the screen was cleared, and the first after it.
+  `C:\\dev>cls & claude\r\nThe system cannot find the path specified.\r\n${clear}hi`, `C:\\dev>cls & claude\r\n${clear}The system cannot find the path specified.\r\nhi`, `sh: claude: not found\r\n${clear}hi`, `sh: claude: not found\r\n${clear}hi\r\n`,
+  // A prompt of two characters.
+  `~$ clear; claude\r\n${clear}~$ `, `~$ clear; claude\r\n${clear}hi\r\n~$ `,
   // Only the last 20,000 characters are read.
   `sh: claude: not found\r\n${' '.repeat(19_990)}`, `sh: claude: not found\r\n${' '.repeat(20_000)}`, `dev@host:~$ clear; claude\r\n${clear}dev@host:~$ \r\n${' '.repeat(20_000)}`, `dev@host:~$ clear; claude\r\n${clear}x${'\u{1F600}'.repeat(10_000)}\r\ndev@host:~$ `,
 ];

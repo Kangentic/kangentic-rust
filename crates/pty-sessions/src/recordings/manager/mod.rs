@@ -6,7 +6,7 @@ mod events;
 mod looks;
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -36,7 +36,7 @@ use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelay, RelayAnswer, RelayHttp, RelayPost};
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_pty_output::process_tag::tag::WslShellSpec;
-use kangentic_pty_output::process_tag::wsl::{WslReap, WslReapTask};
+use kangentic_pty_output::process_tag::wsl::{Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::task::LocalSet;
@@ -61,7 +61,7 @@ use crate::testing::engine_replay::ReplayedEngine;
 use crate::testing::host::{PlayedAnswers, PlayedHost};
 use crate::testing::outside::{FakeOutside, Step};
 use crate::testing::shutdown::FakeShutdown;
-use crate::testing::{FakeMain, ManualClock, rest};
+use crate::testing::{FakeMain, ManualClock, StoryLog, rest};
 
 /// `Story` of the recorder.
 #[derive(Deserialize)]
@@ -130,14 +130,43 @@ impl RelayHttp for Unused {
     }
 }
 
-impl DistroReaper for Unused {
+/// What `wsl.exe` answers in turn. The reap itself is the one of the app.
+#[derive(Clone)]
+struct PlayedWsl {
+    log: StoryLog,
+    answers: Rc<RefCell<VecDeque<WslAnswer>>>,
+}
+
+#[derive(Deserialize)]
+struct WslAnswer {
+    prints: Option<String>,
+    fails: Option<String>,
+}
+
+impl Wsl for PlayedWsl {
+    fn run(&self, arguments: &[&str], timeout_ms: i64) -> Result<String, String> {
+        // The original adds its own margin for the way to the host and back.
+        self.log
+            .note(json!(["wsl", arguments, timeout_ms, timeout_ms + 5_000]));
+        let answer = self.answers.borrow_mut().pop_front().unwrap();
+        answer.fails.map_or(Ok(answer.prints.unwrap_or_default()), Err)
+    }
+
+    fn now_ms(&self) -> i64 {
+        i64::try_from(self.log.clock.milliseconds()).unwrap()
+    }
+}
+
+impl DistroReaper for PlayedWsl {
     fn reap(
         &self,
-        _: WslShellSpec,
-        _: Vec<WslReapTask>,
-        _: Rc<dyn Fn(&str) -> bool>,
+        spec: WslShellSpec,
+        tasks: Vec<WslReapTask>,
+        keep_task: Rc<dyn Fn(&str) -> bool>,
     ) -> futures_util::future::LocalBoxFuture<'static, WslReap> {
-        panic!("no distro is looked at here")
+        let wsl = self.clone();
+        async move { reap_tagged_processes_in_wsl(&spec, &tasks, &wsl, |task_id| keep_task(task_id)) }
+            .boxed_local()
     }
 }
 
@@ -198,6 +227,7 @@ struct Player {
     outside: FakeOutside,
     host: Arc<PlayedHost>,
     processes: Arc<PlayedProcesses>,
+    wsl: PlayedWsl,
     manager: Rc<SessionManager>,
     engine: Rc<ReplayedEngine>,
     agent: Option<FakeAgent>,
@@ -256,6 +286,10 @@ impl Player {
             atomic_write_json: Box::new(|_, _| panic!("no heartbeat is open at a quit here")),
             files: disk.clone(),
         });
+        let wsl = PlayedWsl {
+            log: fake.log.clone(),
+            answers: Rc::default(),
+        };
         let parts = ManagerParts {
             host: client,
             host_gap: outside.gap(),
@@ -307,7 +341,7 @@ impl Player {
                 },
                 read_tracked: Rc::new(|_| panic!("no hook runs here")),
             },
-            distros: Rc::new(Unused),
+            distros: Rc::new(wsl.clone()),
             task_folders: Arc::new(TaskFoldersOnDisk(disk)),
             holds: Rc::new(CommandHolds {
                 plan_approvals: Arc::default(),
@@ -357,6 +391,7 @@ impl Player {
             outside,
             host,
             processes,
+            wsl,
             manager,
             looks: Looks::default(),
             held: RefCell::default(),
@@ -470,6 +505,12 @@ impl Player {
                     .iter()
                     .map(|pid| u32::try_from(pid.as_u64().unwrap()).unwrap());
                 self.processes.0.lock().unwrap().extend(gone);
+            }
+            "wsl" => {
+                let answers = step.values().iter().cloned();
+                *self.wsl.answers.borrow_mut() = answers
+                    .map(|answer| serde_json::from_value(answer).unwrap())
+                    .collect();
             }
             "down" => self.host.go_down(),
             "up" => self.host.come_up(step.get(1)),
@@ -784,6 +825,11 @@ fn the_programs_of_a_task_are_found_and_ended() {
 #[test]
 fn a_session_on_a_host_runs_there() {
     assert_all_play("manager-remote", Platform::Linux);
+}
+
+#[test]
+fn sessions_on_windows_and_inside_wsl_go_as_in_the_original() {
+    assert_all_play("manager-windows", Platform::Windows);
 }
 
 #[test]

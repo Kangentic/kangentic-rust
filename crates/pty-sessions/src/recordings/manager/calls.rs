@@ -138,6 +138,7 @@ pub fn call(
         "resetTerminal" => nothing(manager.reset_terminal(text(1))),
         "setMaxConcurrent" => nothing(manager.set_max_concurrent(get(step, at + 1))),
         "setIdleTimeout" => nothing(manager.set_idle_timeout(get(step, at + 1))),
+        "setShell" => nothing(manager.set_shell(get(step, at + 1))),
         "hydrateDiscoveredContextWindows" => {
             let windows: Vec<Value> = get(step, at + 1);
             let windows = windows.iter().map(|window| {

@@ -267,7 +267,9 @@ impl Player {
 
     fn reader_of(&self, read: Option<Read>) -> Option<OutputReader> {
         let (read, timers) = (read?, self.fake.timers.clone());
+        let log: StoryLog = self.fake.log.clone();
         Some(Rc::new(move || {
+            log.note(json!(["reads the output"]));
             after(&timers, read.after, read.text.clone().ok_or(OutputUnreadable))
         }))
     }

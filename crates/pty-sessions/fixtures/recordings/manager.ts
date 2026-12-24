@@ -15,6 +15,7 @@ import { hostFailureReporter, resetPtyHostReports } from '../../../../src/main/p
 import { sessionManagerReporter } from '../../../../src/main/pty/session-manager-report';
 import { resetTaskReapFailureReports } from '../../../../src/main/pty/task-reap-failure-report';
 import { resetNetworkState } from '../../../../src/main/pty/launch-network-state';
+import { setOffMainExecutor } from '../../../../src/main/utility-process/off-main-exec';
 import { SessionManager } from '../../../../src/main/pty/session-manager';
 import { toSession } from '../../../../src/main/pty/session-registry';
 import { START, aroundSteps, rest, scene } from './app';
@@ -241,6 +242,16 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
           const ptyId = host.terminals.get(sessionId);
           if (ptyId !== undefined) host.hear({ type: 'exit', sessionId, ptyId, exitCode, signal } as never);
         },
+        // What wsl.exe prints from now on, or how it fails. No other program is started.
+        wsl: (...answers: Array<{ prints?: string; fails?: string }>) => {
+          setOffMainExecutor(async (request, budget) => {
+            if (request.kind !== 'execFile' || request.file !== 'wsl.exe') throw new Error('another program was started');
+            log('wsl', request.args, request.options.timeout, budget);
+            const answer = answers.shift()!;
+            if (answer.fails === undefined) return { ok: true, stdout: answer.prints!, stderr: '' };
+            return { ok: false, error: { message: answer.fails, exitCode: 1, killed: false, signal: null, stdout: '', stderr: '' } as never };
+          });
+        },
         gone: (...pids: number[]) => { for (const pid of pids) ended.add(pid); },
         down: () => { host.lifecycle!.onHostDown(); },
         up: (restarted: boolean) => { host.lifecycle!.onHostUp(restarted); },
@@ -308,6 +319,7 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
     });
     return JSON.parse(withNumberedIds(JSON.stringify({ calls, engine })));
   } finally {
+    setOffMainExecutor(null);
     process.kill = kill;
     Object.defineProperty(globalThis, 'portRecordRefused', { configurable: true, writable: true, value: refused });
     Object.defineProperty(process, 'pid', { configurable: true, value: realPid });
@@ -359,5 +371,6 @@ export const recordings = {
   'manager-programs': told(STORIES.programs),
   'manager-late': told(STORIES.late),
   'manager-remote': told(STORIES.remote),
+  'manager-windows': { ...told(STORIES.windows), platform: 'win32' as const },
   'manager-lists': told(Array.from({ length: 40 }, (_, seed) => listOf(seed + 1, 60))),
 };

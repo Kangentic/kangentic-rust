@@ -177,6 +177,13 @@ const launches: Story[] = [
   // A Design agent.
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), call('noteDesignAgentStalledAtStart', ONE, true), wait(100), call('noteDesignAgentExitedAtStart', ONE, true), wait(100), exit(ONE, 1, 1), call('noteDesignAgentExitedAtStart', ONE, false), call('noteDesignAgentExitedAtStart', TWO, false), wait(5_000), look()] },
   { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1', openingPrompt: 'none' }), exit(ONE, 1, 1), call('noteDesignAgentExitedAtStart', ONE, false), wait(5_000), look()] },
+  // One that was paused, and one that went with its host.
+  { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), call('suspend', ONE, {}), wait(5_000), call('noteDesignAgentExitedAtStart', ONE, true), wait(5_000), look()] },
+  { agent: hooks, steps: [spawn(ONE, { designAgentFor: '00000001-0000-0000-0000-000000000000', taskId: 'design-1' }), host(seen(ONE)), ['down'], wait(100), call('noteDesignAgentExitedAtStart', ONE, true), wait(5_000), look()] },
+  // The line ran and the agent said nothing: hooks that need a node that is missing, a node that is there, and one that ended late.
+  ...[{ hooksRunNode: true }, { hooksRunNode: true, nodeOnPathAtSpawn: 'yes' }, { hooksRunNode: true, nodeOnPathAtSpawn: 'no' }, {}].flatMap((extra): Story[] => [1_000, 300_000].map((after) => ({ agent: hooks, steps: [spawn(ONE, extra), host(seen(ONE), line(ONE)), wait(after), exit(ONE, 1, 1), wait(5_000), look()] }))),
+  // A Command Terminal that just started is no candidate, whoever asks.
+  { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE, terminal), host(seen(ONE)), wait(1_000), call('retireAgentlessSession', ONE), call('hasAgentLeft', ONE), wait(10_000), look()] },
   // The agent's program is gone while its shell stays.
   { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), wait(120_000), look(), call('hasAgentLeft', ONE), call('retireAgentlessSession', ONE), wait(5_000), look()] },
   { agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [spawn(ONE, terminal), upAndRunning(ONE), wait(60_000), call('hasAgentLeft', ONE), look(), host(stream(ONE, [{ type: 'session_end' }])), ['answers', 'listProcesses', [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }]], wait(20_000), look(), call('retireAgentlessSession', ONE), look()] },
@@ -431,6 +438,31 @@ const programs: Story[] = [
   },
 ];
 
+const UBUNTU = 'wsl.exe -d Ubuntu';
+const reap = (tasks: number[], options: Fields = {}): Step => ['reap', '/project', tasks.map((index) => ({ id: TASKS[index], worktreePath: null })), { stop: true, caller: 'done_move', ...options }];
+const RUNNING = { prints: 'Ubuntu\r\nDebian\r\n' };
+
+/** What is only so on Windows: shells inside a WSL distro, and what tasks leave running there. */
+const windows: Story[] = [
+  // The shell's distro and those of the tasks' agents, each once.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: { ...REAPED, killedPids: [9] } }] }, steps: [call('setShell', UBUNTU), ['wsl', RUNNING, { prints: '12 13 \n' }, RUNNING, { prints: '\n' }], reap([0, 1], { wslDistros: ['ubuntu', 'Debian', ''] }), wait(100)] },
+  // A shell that names no distro is in the one that is marked.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [call('setShell', 'wsl.exe'), ['wsl', RUNNING, { prints: '  NAME STATE VERSION\n* Debian Running 2\n' }, { prints: '7' }], reap([0]), wait(100), ['wsl', { prints: '' }], reap([0]), wait(100)] },
+  // Nothing is ended, so no distro is looked at. The same with a shell of Windows.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [call('setShell', UBUNTU), reap([0], { stop: false }), wait(100), call('setShell', 'powershell.exe'), reap([0]), wait(100)] },
+  // The distro does not answer.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }, { fails: 'timeout' }] }, steps: [call('setShell', UBUNTU), ['wsl', { fails: 'no distro' }, RUNNING, { fails: 'exit 3' }], reap([0], { wslDistros: ['Debian'] }), wait(100), ['wsl', { fails: 'no distro' }], reap([0]), wait(100)] },
+  // A task whose session runs is left out.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [call('setShell', UBUNTU), spawn(ONE), upAndRunning(ONE), ['wsl', RUNNING, { prints: '5' }], reap([0, 1]), wait(100), reap([0]), wait(100), call('kill', ONE), wait(2_000), exit(ONE, 1), wait(100), look()] },
+  // An agent in a distro is typed into when it ends, and only the clock can tell that it did not start.
+  ...[UBUNTU, 'powershell.exe', 'cmd.exe'].flatMap((shell): Story[] => [
+    { agent: { ...hooks, graceful: true, endKeys: '/exit' }, steps: [call('setShell', shell), spawn(ONE), look(), wait(50), host(seen(ONE), drawn(ONE)), wait(35_000), look(), wait(300_000), look(), call('kill', ONE), wait(3_000), exit(ONE, 1), wait(5_000), look()] },
+    { agent: { ...hooks, graceful: true }, steps: [call('setShell', shell), spawn(ONE), upAndRunning(ONE), wait(5_000), call('suspend', ONE, {}), wait(3_000), exit(ONE, 1), wait(5_000), look(), spawn(ONE), upAndRunning(ONE), call('hasAgentLeft', ONE), wait(5_000), call('kill', ONE), wait(5_000), look()] },
+    { agent: { ...hooks, graceful: true }, steps: [call('setShell', shell), spawn(ONE, terminal), upAndRunning(ONE), look(), host(stream(ONE, [{ type: 'session_end' }])), wait(3_000), host(stream(ONE, [{ type: 'session_end' }])), wait(6_000), exit(ONE, 1), wait(1_000), look()] },
+    { agent: hooks, steps: [call('setShell', shell), spawn(ONE), upAndRunning(ONE), call('write', ONE, 'hello'), call('resize', ONE, 100, 40), ['down'], wait(100), ['up', true], wait(1_000), look()] },
+  ]),
+];
+
 /** The host's answers, and ends of terminals, that come after nobody waits any more. */
 const late: Story[] = [
   { agent: hooks, answers: { reapTaggedProcesses: [{ fails: 'timeout' }, { value: { ...REAPED, killedPids: [12], entries: [ENTRY] } }] }, steps: [['reap', '/project', [{ id: '00000001-0000-0000-0000-000000000000', worktreePath: null }], { stop: true, caller: 'done_move' }], wait(100), ['late', { ...REAPED, killedPids: [9], entries: [ENTRY], failureReason: 'slow', failureCode: 'process_list', failurePass: 'first', failureCause: 'timeout' }], wait(1_000)] },
@@ -438,4 +470,4 @@ const late: Story[] = [
   { agent: hooks, answers: { stopReportedProcess: [{ fails: 'timeout' }] }, steps: [['stops', 9, 'k'], wait(10), ['late', { ...STOPPED, outcome: 'ended' }], wait(10), call('stopProcessByCreationTime', 9, 5), wait(10), ['late', STOPPED], wait(10)] },
 ];
 
-export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote };
+export const STORIES = { hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, windows };

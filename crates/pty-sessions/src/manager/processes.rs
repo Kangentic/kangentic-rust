@@ -415,7 +415,7 @@ impl SessionManager {
             let reap = self.parts.distros.reap(spec, reapable, keep_task).await;
             killed_pids = reap.killed_pids;
             if let Some(error) = reap.failure {
-                tracing::warn!("[TASK-REAP] WSL reap failed (non-fatal): {error}");
+                tracing::warn!("[TASK-REAP] WSL reap failed (non-fatal): Error: {error}");
                 let report = TaskReapReport {
                     stage: TaskReapStage::Reap,
                     code: TaskReapFailure::WslError,
