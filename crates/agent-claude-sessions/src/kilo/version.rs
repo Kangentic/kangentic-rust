@@ -4,8 +4,6 @@ use kangentic_shared_domain::js;
 
 use crate::{adapter::filled, pattern};
 
-/// The release this adapter was measured with.
-pub const KILO_MEASURED_VERSION: &str = "7.8.40";
 /// The first release whose `--auto` was measured.
 const AUTO_APPROVE_FLOOR: [f64; 3] = [7.0, 8.0, 40.0];
 

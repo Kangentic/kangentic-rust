@@ -50,11 +50,14 @@ pub fn is_external_key_rejection(error: &impl Display) -> bool {
 ///
 /// # Errors
 /// What the last run failed with.
-pub async fn run_with_subscription_fallback<Answer, Failure: Display>(
+pub async fn run_with_subscription_fallback<Answer, Failure: Display, Run>(
     environment: &Environment,
-    run: impl AsyncFn(Vec<String>) -> Result<Answer, Failure>,
+    run: impl Fn(Vec<String>) -> Run,
     may_run_again: impl Fn() -> bool,
-) -> Result<Answer, Failure> {
+) -> Result<Answer, Failure>
+where
+    Run: Future<Output = Result<Answer, Failure>>,
+{
     let answer = run(Vec::new()).await;
     let Err(error) = &answer else { return answer };
     let runs_again = inherits(environment, API_KEY_NAME)

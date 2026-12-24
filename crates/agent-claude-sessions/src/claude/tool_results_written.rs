@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_launch::conversation::{JsonlWindowOptions, read_jsonl_window};
 use kangentic_agent_launch::disk::Disk;
 use serde_json::Value;
@@ -21,7 +20,7 @@ pub fn tool_results_written_in<'line>(
     let mut results = HashSet::new();
     let mut message_of_call = None;
     let of_a_tool = |line: &&str| line.contains("\"tool_use\"") || line.contains("\"tool_result\"");
-    for entry in lines.into_iter().filter(of_a_tool).filter_map(parse_json_line) {
+    for entry in lines.into_iter().filter(of_a_tool).filter_map(crate::json_object) {
         let entry_type = entry.get("type").and_then(Value::as_str);
         let Some(message) = entry.get("message").and_then(Value::as_object) else {
             continue;

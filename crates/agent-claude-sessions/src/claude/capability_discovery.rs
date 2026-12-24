@@ -1,11 +1,11 @@
 //! `capability-discovery.ts`: what a Claude can do. Its help names the efforts it takes, and its models come from Claude
 //! itself and from the conversations on the disk. No list of models is kept here, because it would grow old.
 
-use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use indexmap::IndexSet;
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::cli_run::ClaudeCli;
 use kangentic_agent_claude::claude::model_display_name::build_model_capability_fields;
@@ -38,7 +38,7 @@ pub fn discover_historical_models(machine: &Machine, home: &str) -> Option<Vec<S
         MAX_PROJECT_DIRS_TO_SCAN,
         MostRecentDirs::default(),
     );
-    let mut models = HashSet::new();
+    let mut models = IndexSet::new();
     for project in projects {
         let is_session = |name: &str| name.ends_with(".jsonl");
         let folder = &project.full_path;
@@ -60,7 +60,8 @@ pub fn discover_historical_models(machine: &Machine, home: &str) -> Option<Vec<S
     (!models.is_empty()).then(|| in_order(models))
 }
 
-fn in_order(models: HashSet<String>) -> Vec<String> {
+/// Names that only differ in how a letter is encoded stay as they came.
+fn in_order(models: IndexSet<String>) -> Vec<String> {
     let mut models: Vec<_> = models.into_iter().collect();
     models.sort_by(|first, second| compare_text(first, second));
     models
@@ -156,6 +157,16 @@ impl ClaudeCapabilities {
     /// `discoverClaudeCapabilities(cliPath, forceRefresh)`
     pub async fn discover(&self, cli_path: &str, force_refresh: bool) -> AgentCapabilities {
         let known = self.discover_static(cli_path).await;
+        self.with_models(known, cli_path, force_refresh).await
+    }
+
+    /// What the help said, with the models when one can be named.
+    pub(super) async fn with_models(
+        &self,
+        known: AgentCapabilities,
+        cli_path: &str,
+        force_refresh: bool,
+    ) -> AgentCapabilities {
         if known.supports_model_override != Some(true) {
             return known;
         }

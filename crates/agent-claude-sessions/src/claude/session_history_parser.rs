@@ -4,9 +4,10 @@ use std::time::Duration;
 
 use kangentic_agent_claude::claude::model_display_name::humanize_claude_model_id;
 use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
-use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_shared_types::{Number, SessionUsageModel, SessionUsagePatch, SessionUsagePatchContextWindow};
 use serde_json::{Map, Value};
+
+use crate::{blocking, json_object};
 
 const LOCATE_ATTEMPTS: usize = 120;
 const LOCATE_INTERVAL: Duration = Duration::from_millis(500);
@@ -19,9 +20,9 @@ pub async fn locate_claude_session_history(
 ) -> Option<String> {
     for _ in 0..LOCATE_ATTEMPTS {
         let (locator, query) = (locator.clone(), query.clone());
-        let found = tokio::task::spawn_blocking(move || locator.find(&query)).await;
-        if let Ok(Some(path)) = found {
-            return Some(path);
+        let found = blocking(move || locator.find(&query)).await;
+        if found.is_some() {
+            return found;
         }
         tokio::time::sleep(LOCATE_INTERVAL).await;
     }
@@ -35,7 +36,7 @@ fn number_or_zero(record: &Map<String, Value>, key: &str) -> f64 {
 
 /// What an answer of the main conversation says it used.
 fn usage_of(line: &str) -> Option<SessionUsagePatch> {
-    let record = parse_json_line(line)?;
+    let record = json_object(line)?;
     let is_side_chain = record.get("isSidechain") == Some(&Value::Bool(true));
     if record.get("type")?.as_str() != Some("assistant") || is_side_chain {
         return None;

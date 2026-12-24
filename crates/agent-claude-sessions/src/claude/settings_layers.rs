@@ -4,17 +4,13 @@
 
 use serde_json::{Map, Value};
 
+use crate::is_truthy;
+
 pub(crate) type Record = Map<String, Value>;
 
 /// The value, unless JavaScript counts it as false.
 pub(super) fn truthy(value: Option<&Value>) -> Option<&Value> {
-    value.filter(|value| match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    })
+    value.filter(|value| is_truthy(value))
 }
 
 /// `{ ...value }`
@@ -40,9 +36,15 @@ pub(super) fn items_of(value: &Value) -> Option<Vec<Value>> {
 
 /// `[...new Set([...base, ...overlay])]`. Two lists or objects are never the same one.
 fn union(base: &[Value], overlay: &[Value]) -> Value {
+    let is_same = |one: &Value, other: &Value| match (one, other) {
+        // JavaScript has one kind of number, so `1` and `1.0` are the same.
+        (Value::Number(one), Value::Number(other)) => one.as_f64() == other.as_f64(),
+        (Value::Array(_) | Value::Object(_), _) => false,
+        _ => one == other,
+    };
     let mut all: Vec<Value> = Vec::new();
     for value in base.iter().chain(overlay) {
-        if value.is_array() || value.is_object() || !all.contains(value) {
+        if !all.iter().any(|known| is_same(known, value)) {
             all.push(value.clone());
         }
     }

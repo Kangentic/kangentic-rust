@@ -16,7 +16,7 @@ use kangentic_agents_codex_aider::handoff::{filter_noise_lines, finalize_transcr
 use kangentic_agents_opencode_goose::handoff::HandoffText;
 use kangentic_agents_opencode_goose::opencode::clean_open_code_transcript;
 
-pub use adapter::{ExitStep, KiloAdapter, kilo_answer_args, kilo_answer_env};
+pub use adapter::{KiloAdapter, kilo_answer_args, kilo_answer_env};
 pub use command::{
     KILO_DEFAULT_SERVER_USERNAME, KILO_REMOTE_SESSION_NOT_CREATED, KiloCommandError, KiloEnvironment,
     build_kilo_command, build_kilo_env, kilo_agent_for, kilo_server_username,
@@ -30,7 +30,7 @@ pub use remote::{
 };
 pub use session_id::is_kilo_session_id;
 pub use startup_failure::{describe_kilo_startup_failure, kilo_names_missing_conversation};
-pub use version::{KILO_MEASURED_VERSION, kilo_supports_auto_approve, kilo_version_parts};
+pub use version::{kilo_supports_auto_approve, kilo_version_parts};
 
 /// The two functions that every agent's cleanup shares, for the one of OpenCode.
 struct SharedCleanup;

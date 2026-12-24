@@ -9,10 +9,6 @@ pub const CLAUDE_HISTORY_WRITE_OUT_KEYS: &str = "[";
 
 const FOOTER: &str = "Showing detailed transcript";
 
-fn is_space(character: char) -> bool {
-    js::trim(character.encode_utf8(&mut [0; 4])).is_empty()
-}
-
 /// `/^(?:[^·]{1,40}\s·\s)?Showing detailed transcript/`: the footer, which has the state of a running turn before it.
 /// JavaScript counts an emoji as two of the 40.
 fn is_footer(row: &str) -> bool {
@@ -22,9 +18,9 @@ fn is_footer(row: &str) -> bool {
     let Some((state, rest)) = row.split_once('·') else {
         return false;
     };
-    let state = state.strip_suffix(is_space);
+    let state = state.strip_suffix(js::is_space);
     let is_state = state.is_some_and(|state| (1..=40).contains(&js::length(state)));
-    let rest = rest.strip_prefix(is_space);
+    let rest = rest.strip_prefix(js::is_space);
     is_state && rest.is_some_and(|rest| rest.starts_with(FOOTER))
 }
 

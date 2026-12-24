@@ -8,7 +8,6 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_claude::Machine;
-use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_launch::conversation::TranscriptTailCache;
 use kangentic_pty_lifecycle::terminal_submit::InjectionVerifyMode;
 use kangentic_shared_domain::js;
@@ -194,6 +193,9 @@ impl SlashCommandVerifier {
         if mode != InjectionVerifyMode::CommandMatch {
             return look().await;
         }
+        if SlashCommand::parse(command).is_none() {
+            return true;
+        }
         let deadline = tokio::time::Instant::now() + wait.timeout;
         while tokio::time::Instant::now() < deadline {
             if look().await {
@@ -211,7 +213,7 @@ impl SlashCommandVerifier {
         let mut stop = "unreadable".to_owned();
         if let Some(lines) = self.tails.read_lines(&*self.machine.disk, path) {
             "exhausted".clone_into(&mut stop);
-            for entry in lines.iter().rev().filter_map(|line| parse_json_line(line)) {
+            for entry in lines.iter().rev().filter_map(|line| crate::json_object(line)) {
                 scanned += 1;
                 let time = text_in(&entry, "timestamp");
                 let time_ms = time.and_then(|time| js::parse_date(time, &self.machine.zone));

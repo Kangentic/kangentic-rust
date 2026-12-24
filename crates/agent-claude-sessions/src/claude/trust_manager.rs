@@ -23,11 +23,10 @@ use kangentic_agent_launch::folders::{
     folder_exists, gone_kangentic_made_folders, is_kangentic_made_folder, preview_project_root, still_gone,
 };
 use kangentic_shared_domain::js;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use crate::{blocking, held};
-
-type Record = Map<String, Value>;
+use super::settings_layers::{Record, spread, truthy};
+use crate::{blocking, going_on, held, is_truthy};
 
 const LOG_TAG: &str = "[CLAUDE_TRUST]";
 const TRUSTED: &str = "hasTrustDialogAccepted";
@@ -111,9 +110,7 @@ fn apply_folder_trust(data: &mut Record, folder: &str) -> bool {
     entry.insert("allowedTools".to_owned(), json!([]));
     entry.insert(ENABLED_SERVERS.to_owned(), approved.unwrap_or_else(|| json!([])));
     entry.insert("disabledMcpjsonServers".to_owned(), json!([]));
-    if let Some(Value::Object(known)) = projects.get(folder) {
-        entry.extend(known.clone());
-    }
+    entry.extend(spread(truthy(projects.get(folder))));
     entry.insert(TRUSTED.to_owned(), Value::Bool(true));
     projects.insert(folder.to_owned(), Value::Object(entry));
     true
@@ -125,8 +122,15 @@ fn apply_mcp_server_trust(data: &mut Record, folder: &str) -> bool {
         return true;
     };
     let entry = projects.entry(folder).or_insert(Value::Null);
-    if !entry.is_object() {
+    if !is_truthy(entry) {
         *entry = json!({});
+    }
+    match entry {
+        Value::Object(_) => {}
+        // The original puts the servers on the list, which is then written without them.
+        Value::Array(_) => return true,
+        // The original throws on it, and writes nothing.
+        _ => return false,
     }
     let mut enabled = match entry.get(ENABLED_SERVERS) {
         Some(Value::Array(servers)) => servers.clone(),
@@ -150,7 +154,7 @@ fn apply_external_imports_declined(data: &mut Record, folder: &str) -> bool {
         return false;
     }
     let is_approved = is_true(known, IMPORTS_APPROVED);
-    let mut entry = known.and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut entry = spread(known);
     entry.insert(IMPORTS_APPROVED.to_owned(), Value::Bool(is_approved));
     entry.insert(IMPORTS_ANSWERED.to_owned(), Value::Bool(true));
     projects.insert(folder.to_owned(), Value::Object(entry));
@@ -186,8 +190,8 @@ fn parse_object(raw: &str) -> Option<Record> {
 }
 
 /// What `.claude.json` holds, to change it. A missing file holds nothing. `None` leaves the file as it is: it cannot be
-/// read, or Claude is in the middle of writing it. So does JSON that Rust cannot hold, such as half an emoji, because
-/// written back it would be another text.
+/// read, or Claude is in the middle of writing it. So does JSON that Rust cannot hold, such as half an emoji or a number
+/// past the largest one, because written back it would be another text.
 fn read_for_write(machine: &Machine, path: &str) -> Option<Record> {
     let raw = match machine.disk.read_text(path) {
         Ok(raw) => raw,
@@ -235,9 +239,8 @@ fn rename_retrying_while_held(machine: &Machine, from: &str, to: &str) -> io::Re
     Ok(false)
 }
 
-/// The changes the app makes to `.claude.json`. The app has one of these, and a clone of it is the same one.
-///
-/// Wait for the end of each. Dropped before, it gives the lock back while the write still runs.
+/// The changes the app makes to `.claude.json`. The app has one of these, and a clone of it is the same one. A change
+/// goes on under the lock when its caller stops waiting.
 #[derive(Clone)]
 pub struct ClaudeTrust {
     machine: Machine,
@@ -418,7 +421,9 @@ impl ClaudeTrust {
                 Ok(())
             }
         };
-        match self.lock.with_lock(place, blocking(update)).await {
+        let (lock, at) = (self.lock.clone(), place.cloned());
+        let updated = going_on(async move { lock.with_lock(at.as_ref(), blocking(update)).await });
+        match updated.await {
             Ok(written) => written,
             Err(error) if error.is_timeout() => {
                 tracing::warn!("{LOG_TAG} Skipping the {purpose} write; {error}");

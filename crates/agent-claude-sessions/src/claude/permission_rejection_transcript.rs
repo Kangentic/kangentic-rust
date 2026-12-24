@@ -8,7 +8,6 @@ use indexmap::IndexSet;
 use kangentic_agent_claude::Machine;
 use kangentic_agent_claude::claude::subagent_usage_parser::locate_claude_subagent_dir;
 use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
-use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_shared_domain::js;
 use serde_json::Value;
 
@@ -34,8 +33,13 @@ fn read_tail(machine: &Machine, path: &str) -> io::Result<String> {
 
 /// The conversations of the agents this one started, those written to since then.
 fn subagent_transcripts_written_since(machine: &Machine, directory: &str, since_ms: i64) -> Vec<String> {
-    let names = machine.disk.names_in(directory).unwrap_or_default().into_iter();
+    let mut names = machine.disk.names_in(directory).unwrap_or_default();
+    if !machine.platform.is_windows() {
+        // As Node lists a folder. Windows gives them in its own order in both.
+        names.sort_unstable();
+    }
     let transcripts = names
+        .into_iter()
         .filter(|name| name.ends_with(".jsonl"))
         .map(|name| machine.platform.join(&[directory, &name]));
     let since_ns = i128::from(since_ms) * NANOSECONDS_IN_A_MILLISECOND;
@@ -70,7 +74,7 @@ pub fn report_rejected_prompt_tools(
             if !tracked.iter().any(|tool_id| line.contains(tool_id)) {
                 continue;
             }
-            let Some(record) = parse_json_line(line) else {
+            let Some(record) = crate::json_object(line) else {
                 continue;
             };
             let text_of = |key: &str| record.get(key).and_then(Value::as_str);

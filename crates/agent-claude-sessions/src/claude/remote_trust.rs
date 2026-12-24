@@ -5,7 +5,7 @@
 
 use std::io;
 
-use futures_util::future::{join, join_all};
+use futures_util::future::{try_join, try_join_all};
 use kangentic_agent_claude::Machine;
 use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace, cli_path_for_target};
 use kangentic_agent_common::agent::host_files::{JsonPatchOp, JsonPatchRequest, PlaceFiles};
@@ -13,7 +13,7 @@ use kangentic_agent_common::files::is_not_found;
 use kangentic_agent_common::process::NodeError;
 use serde_json::{Value, json};
 
-use crate::blocking;
+use crate::{blocking, going_on};
 
 const LOG_TAG: &str = "[CLAUDE_REMOTE_TRUST]";
 
@@ -118,13 +118,15 @@ pub async fn ensure_remote_claude_spawn_config(
     if !pulls.iter().any(|(_, local_path)| *local_path == worktree_local) {
         pulls.push((on_host(&worktree_local), worktree_local));
     }
-    let pulls = pulls
-        .into_iter()
-        .map(|(host_path, local_path)| pull_file(machine, files, host_path, local_path));
-    // A patch that fails does not keep the settings from coming here.
-    let (result, pulled) = join(files.0.json_patch(patch), join_all(pulls)).await;
-    let result = result?;
-    pulled.into_iter().collect::<Result<(), _>>()?;
+    // The first failure is the answer, and the others go on. A patch that fails does not keep the settings from coming
+    // here.
+    let host = files.clone();
+    let patched = going_on(async move { host.0.json_patch(patch).await.map_err(RemoteTrustError::from) });
+    let pulls = pulls.into_iter().map(|(host_path, local_path)| {
+        going_on(pull_file(machine.clone(), files.clone(), host_path, local_path))
+    });
+    let pulls: Vec<_> = pulls.collect();
+    let (result, _) = try_join(patched, try_join_all(pulls)).await?;
     if result.applied {
         return Ok(());
     }
@@ -142,14 +144,13 @@ pub async fn ensure_remote_claude_spawn_config(
 
 /// Copies a file of the host here, or removes the copy when the host has none.
 async fn pull_file(
-    machine: &Machine,
-    files: &PlaceFiles,
+    machine: Machine,
+    files: PlaceFiles,
     host_path: String,
     local_path: String,
 ) -> Result<(), RemoteTrustError> {
     let answer = files.0.read_file(&host_path).await?;
     let content = answer.content.filter(|_| answer.exists);
-    let machine = machine.clone();
     let keep = move || {
         let disk = &machine.disk;
         let Some(content) = content else {

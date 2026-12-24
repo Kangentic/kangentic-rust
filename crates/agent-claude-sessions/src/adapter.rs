@@ -2,6 +2,9 @@
 //!
 //! These are types of that file, with the fields the adapters of this crate read.
 
+use std::time::Duration;
+
+pub use kangentic_agent_claude::claude::model_display_name::ConfiguredModel;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_shared_types::{OrUnknown, PermissionMode, ResolvedExecutionTarget};
 use serde::Deserialize;
@@ -162,10 +165,9 @@ impl SettingsChangeSpec {
     }
 }
 
-/// The model a command names, and what to call it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfiguredModel {
-    pub id: String,
-    pub display_name: String,
+/// One step of ending an agent by its keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExitStep {
+    Keys(&'static str),
+    Wait(Duration),
 }

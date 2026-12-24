@@ -40,9 +40,7 @@ use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
 use kangentic_agent_claude::claude::claude_json_lock::{ClaudeJsonLock, ClaudeJsonLockError};
 use kangentic_agent_claude::claude::cli_run::ClaudeCli;
 use kangentic_agent_claude::claude::hook_manager::remove_hooks;
-use kangentic_agent_claude::claude::model_display_name::{
-    build_model_capability_fields, to_claude_model_argument,
-};
+use kangentic_agent_claude::claude::model_display_name::to_claude_model_argument;
 use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude::claude::subagent_usage_parser::*;
 use kangentic_agent_claude::claude::transcript_locator::{ClaudeTranscriptLocator, ClaudeTranscriptQuery};
@@ -78,15 +76,8 @@ use super::remote_trust::{RemoteTrustError, ensure_remote_claude_spawn_config};
 use super::slash_command_verifier::SlashCommandVerifier;
 use super::tool_results_written::read_tool_results_written;
 use super::trust_manager::{ClaudeTrust, ClaudeTrustError, WriteWithMode};
-use crate::adapter::{SettingsChangeSpec, SpawnCommandOptions, filled};
+use crate::adapter::{ExitStep, SettingsChangeSpec, SpawnCommandOptions, filled};
 use crate::{blocking, held};
-
-/// One step of ending an agent by its keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExitStep {
-    Keys(&'static str),
-    Wait(Duration),
-}
 
 /// `ParsedTranscript`: a conversation, and the file it is from.
 #[derive(Debug, Clone, PartialEq)]
@@ -401,18 +392,9 @@ impl ClaudeAdapter {
                 capabilities
             }
         };
-        if known.supports_model_override != Some(true) {
-            return known;
-        }
-        let Some(list) = self.capabilities.rescan_models(cli_path, force_refresh).await else {
-            return known;
-        };
-        let names = list.display_names.unwrap_or_default();
-        AgentCapabilities {
-            effort_levels: known.effort_levels,
-            supports_model_override: known.supports_model_override,
-            ..build_model_capability_fields(list.models, list.aliases, &names)
-        }
+        self.capabilities
+            .with_models(known, cli_path, force_refresh)
+            .await
     }
 
     /// `onCapabilitiesChanged(listener)`. There is one at a time.

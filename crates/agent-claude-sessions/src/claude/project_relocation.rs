@@ -18,7 +18,7 @@ use kangentic_agent_launch::folders::{
 use kangentic_shared_domain::js;
 use serde_json::{Map, Value};
 
-use crate::blocking;
+use crate::{blocking, going_on};
 
 const LOG_TAG: &str = "[CLAUDE_RELOCATE]";
 
@@ -26,7 +26,7 @@ const LOG_TAG: &str = "[CLAUDE_RELOCATE]";
 /// of `.claude.json` over this one later. Then Claude asks once more whether it may trust the project. A lock that stays
 /// held leaves all of it out.
 ///
-/// Wait for its end. Dropped before, it gives the lock back while the write still runs.
+/// It goes on when its caller stops waiting.
 ///
 /// # Errors
 /// When the lock cannot be made at all.
@@ -62,7 +62,9 @@ pub async fn migrate_claude_project_data(
         }
         rewrite_claude_json(&machine, &moves);
     };
-    match lock.with_lock(None, blocking(migrate)).await {
+    let lock = lock.clone();
+    let migrated = going_on(async move { lock.with_lock(None, blocking(migrate)).await });
+    match migrated.await {
         Err(error) if error.is_timeout() => {
             tracing::warn!("{LOG_TAG} Skipping the ~/.claude.json migration; {error}");
             Ok(())

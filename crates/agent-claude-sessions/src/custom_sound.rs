@@ -1,17 +1,18 @@
 //! `src/main/notifications/custom-sound.ts`: a sound file of the user's own, copied into the app's data folder.
 //!
-//! Everything here blocks on the disk, but for the wait for the user in [`CustomSounds::pick`].
+//! Everything here blocks on the disk, but for [`CustomSounds::pick`].
 
 use std::io;
-use std::path::PathBuf;
+use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
-use kangentic_app_config::disk::{DiskError, Syscall};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::notifications::{CUSTOM_SOUND_EXTENSIONS, CUSTOM_SOUND_MAX_BYTES};
 use kangentic_shared_types::{CustomSoundPick, NotificationEventKey, OrUnknown};
+
+use crate::{blocking, node_message};
 
 /// Why a sound was not read or taken.
 #[derive(Debug, thiserror::Error)]
@@ -30,37 +31,23 @@ pub struct SoundDialog {
     pub extensions: [&'static str; 4],
 }
 
-/// The error's text as Node writes it, which the user sees. `call` is Node's name for what was asked of the disk, with
-/// its paths.
-fn node_message(source: io::Error, call: &str) -> String {
-    let error = DiskError {
-        syscall: Syscall::Write,
-        path: PathBuf::new(),
-        target: None,
-        source,
-    };
-    let text = error.to_string();
-    let reason = text.strip_suffix("write").unwrap_or(&text);
-    format!("{reason}{call}")
-}
-
 fn known(event: &OrUnknown<NotificationEventKey>) -> Result<NotificationEventKey, CustomSoundError> {
     event.known().ok_or(CustomSoundError::UnknownEvent)
 }
 
 /// The folder of the user's sounds.
-#[derive(Clone, Copy)]
-pub struct CustomSounds<'a> {
-    pub files: &'a dyn Files,
+#[derive(Clone)]
+pub struct CustomSounds {
+    pub files: Arc<dyn Files>,
     pub platform: Platform,
     /// The app's data folder.
-    pub config_directory: &'a str,
+    pub config_directory: String,
 }
 
-impl CustomSounds<'_> {
+impl CustomSounds {
     fn folder(&self) -> String {
         self.platform
-            .join(&[self.config_directory, "notification-sounds"])
+            .join(&[&self.config_directory, "notification-sounds"])
     }
 
     fn path(&self, event: NotificationEventKey, extension: &str) -> String {
@@ -173,7 +160,10 @@ impl CustomSounds<'_> {
             extensions: CUSTOM_SOUND_EXTENSIONS,
         };
         match ask(dialog).await.filter(|path| !path.is_empty()) {
-            Some(source_path) => self.import(event, &source_path),
+            Some(source_path) => {
+                let (sounds, event) = (self.clone(), event.clone());
+                blocking(move || sounds.import(&event, &source_path)).await
+            }
             None => Ok(CustomSoundPick::Cancelled),
         }
     }

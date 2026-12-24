@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 use super::command::{kilo_agent_for, kilo_server_username};
 use crate::adapter::filled;
+use crate::is_truthy;
 
 const AUTH_FAILED: &str =
     "The Kilo CLI server refused the username or password. Check them with Test connection.";
@@ -53,22 +54,8 @@ pub fn kilo_server_target(target: &ResolvedExecutionTarget) -> ResolvedExecution
     }
 }
 
-/// `response.json()`, or `None` where it throws.
-fn json_of(answer: &Fetched) -> Option<Value> {
-    serde_json::from_slice(answer.body.as_ref().ok()?).ok()
-}
-
 const fn is_refused(answer: &Fetched) -> bool {
     matches!(answer.status, 401 | 403)
-}
-
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Bool(false) => false,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        _ => true,
-    }
 }
 
 /// `probeKiloServer(server)`: what the connection test says.
@@ -90,7 +77,7 @@ pub async fn probe_kilo_server(http: &dyn Http, server: &AgentExecutionServer) -
     if !answer.is_ok() {
         return server_http_error_status(answer.status);
     }
-    let Some(body) = json_of(&answer) else {
+    let Ok(body) = answer.json() else {
         return RemoteServerStatus::NotReachable {
             reachable: Is,
             reason: t!("The server did not answer as a Kilo CLI server"),
@@ -195,7 +182,7 @@ pub async fn create_kilo_server_session(
         ));
     }
     let body = match &created.body {
-        Ok(body) => serde_json::from_slice::<Value>(body).map_err(|error| error.to_string()),
+        Ok(_) => created.json().map_err(|error| error.to_string()),
         Err(failure) => Err(failure.to_string()),
     };
     let body = body.map_err(unreached)?;

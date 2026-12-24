@@ -4,7 +4,6 @@
 use jiff::tz::TimeZone;
 use kangentic_agent_claude::claude::pasted_content::unwrap_pasted_content;
 use kangentic_agent_common::agent::agent_reply::is_task_notification_text;
-use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_launch::conversation::{JsonlWindowOptions, read_jsonl_window};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_shared_domain::js;
@@ -67,7 +66,7 @@ pub fn read_claude_queued_user_messages(
     tracing::trace_span!("transcript:parse-queued").in_scope(|| {
         let lines = window.text.split('\n');
         let queued = lines.filter(|line| line.contains("queued_command"));
-        let messages = queued.filter_map(|line| queued_human_message_of(&parse_json_line(line)?, zone));
+        let messages = queued.filter_map(|line| queued_human_message_of(&crate::json_object(line)?, zone));
         Some(messages.collect())
     })
 }

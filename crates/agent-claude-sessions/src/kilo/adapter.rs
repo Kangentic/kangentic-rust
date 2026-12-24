@@ -3,14 +3,17 @@
 //! What the original answers with nothing is not here: Kilo asks for no trust, leaves no hooks to remove, checks no
 //! submission and takes no change of settings while it runs. What it says of a terminal that ended is in
 //! [`describe_kilo_startup_failure`] and [`kilo_names_missing_conversation`], and what a status file holds in
-//! `parse_open_code_status`.
+//! `parse_open_code_status`. The lines of its events are read by [`parse_kilo_event`] and [`parse_kilo_session_start`],
+//! and `interpolateTemplate` is `kangentic_agent_launch::prompt::interpolate_template`.
 //!
+//! [`parse_kilo_event`]: super::parse_kilo_event
+//! [`parse_kilo_session_start`]: super::parse_kilo_session_start
 //! [`describe_kilo_startup_failure`]: super::describe_kilo_startup_failure
 //! [`kilo_names_missing_conversation`]: super::kilo_names_missing_conversation
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -33,8 +36,8 @@ use kangentic_agents_opencode_goose::spawn::{
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentExecutionServer, AgentLiveTelemetryUnsupported, AgentPermissionEntry,
-    AgentRemoteExecutionInfo, AgentRemoteExecutionInfoAuthKind,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer, AgentLiveTelemetryUnsupported,
+    AgentPermissionEntry, AgentRemoteExecutionInfo, AgentRemoteExecutionInfoAuthKind,
     AgentRemoteExecutionInfoWorkingDirectoryScope, AnswerCapabilities, Number, PermissionMode,
     RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation, SessionIdHookLoadEvidence,
     SessionIdStoreEvidence, TranscriptPageUnavailableReason, TranscriptToolCounts, TranscriptUsage,
@@ -52,17 +55,10 @@ use super::remote::{
     abandon_kilo_server_session, create_kilo_server_session, kilo_server_target, probe_kilo_server,
 };
 use super::session_id::is_kilo_session_id;
-use crate::adapter::{ConfiguredModel, SpawnCommandOptions, filled};
-use crate::held;
+use crate::adapter::{ConfiguredModel, ExitStep, SpawnCommandOptions, filled};
+use crate::{going_on, held, json_object};
 
 const REMOTE_MODE_CAVEAT: &str = "The server is the authority for providers, models, and MCP tools in remote mode. The Kangentic MCP server and the activity-tracking plugin are not available for remote Kilo CLI sessions, since the server read its config when it started. Leave the username empty to use the server default, kilo.";
-
-/// One step of ending an agent by its keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExitStep {
-    Keys(&'static str),
-    Wait(Duration),
-}
 
 /// `kiloAnswerArgs(model)`
 #[must_use]
@@ -114,7 +110,7 @@ impl KiloAdapter {
     pub const SUPPORTS_CALLER_SESSION_ID: bool = false;
     pub const RESUME_PROMPT_DELIVERY: &'static str = "typed";
     pub const CAPTURES_INTERACTIVE_SESSION_ID: bool = true;
-    pub const KANGENTIC_MCP: &'static str = "per-session";
+    pub const KANGENTIC_MCP: AgentDetectionInfoKangenticMcp = AgentDetectionInfoKangenticMcp::PerSession;
     pub const DEFAULT_PERMISSION: PermissionMode = PermissionMode::AcceptEdits;
     pub const RESTORES_PERMISSION_MODE_ON_RESUME: bool = true;
     pub const STATED_PERMISSION_MODE_WINS_ON_RESUME: bool = true;
@@ -212,7 +208,7 @@ impl KiloAdapter {
     /// `runtime.sessionId.fromHook(hookContext)`
     #[must_use]
     pub fn session_id_from_hook(hook_context: &str) -> Option<String> {
-        let context: Value = serde_json::from_str(hook_context).ok()?;
+        let context = json_object(hook_context)?;
         let named = ["sessionID", "session_id"]
             .into_iter()
             .find_map(|name| context.get(name).filter(|id| !id.is_null()))?;
@@ -676,7 +672,7 @@ impl KiloAdapter {
         let mut lines = StreamLines::default();
         let on_chunk = move |chunk: &str| {
             lines.push(chunk, |line| {
-                let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut seen = held(&seen);
                 if seen.is_none() {
                     *seen = open_code_session_id(line);
                 }
@@ -694,19 +690,24 @@ impl KiloAdapter {
             on_chunk: Some(Box::new(on_chunk)),
             ..RunCliPrintOptions::default()
         };
-        let answer = run_cli_print_answer(&self.services.runs, run).await;
-        drop(relay);
-        let session_id = held(&session_id).take().filter(|id| is_kilo_session_id(id));
-        if let Some(session_id) = session_id {
-            let delete = CliStart {
-                args: vec!["session".to_owned(), "delete".to_owned(), session_id],
-                env: variables(kilo_environment(Map::new())),
-                ..start
-            };
-            // The answer counts, also when its session stays.
-            let _ = self.services.runs.start_cli_cleanup(&delete);
-        }
-        Ok(answer?)
+        let runs = Arc::clone(&self.services.runs);
+        // Kilo goes on when the caller stops waiting, and what follows it does too.
+        let answer = going_on(async move {
+            let answer = run_cli_print_answer(&runs, run).await;
+            drop(relay);
+            let session_id = held(&session_id).take().filter(|id| is_kilo_session_id(id));
+            if let Some(session_id) = session_id {
+                let delete = CliStart {
+                    args: vec!["session".to_owned(), "delete".to_owned(), session_id],
+                    env: variables(kilo_environment(Map::new())),
+                    ..start
+                };
+                // The answer counts, also when its session stays.
+                let _ = runs.start_cli_cleanup(&delete);
+            }
+            answer
+        });
+        Ok(answer.await?)
     }
 
     /// `onProjectRelocated(oldPath, newPath)`

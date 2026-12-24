@@ -6,26 +6,21 @@
 use kangentic_shared_types::{
     AgentTool, EventType, IdleReason, PermissionWaitKind, SessionEvent, SessionStartReport,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::session_id::is_kilo_session_id;
+use crate::json_object;
 
 pub const KILO_PLAN_FOLLOWUP_QUESTION_KEY: &str = "plan.followup.question";
 /// The answers that start the work.
 const PLAN_IMPLEMENT_ANSWER_KEYS: [&str; 2] =
     ["plan.followup.answer.continue", "plan.followup.answer.newSession"];
 
-fn read_record(text: &str) -> Option<Map<String, Value>> {
-    match serde_json::from_str(text).ok()? {
-        Value::Object(record) => Some(record),
-        _ => None,
-    }
-}
-
-/// `parseKiloEvent(line)`
+/// `parseKiloEvent(line)`. The plugin cuts long texts, so a line can hold half an emoji, which becomes U+FFFD. The
+/// original hands any object on. Here a line without a time or a kind is no event, and a key the app does not know goes.
 #[must_use]
 pub fn parse_kilo_event(line: &str) -> Option<SessionEvent> {
-    let mut record = read_record(line)?;
+    let mut record = json_object(line)?;
     let mut take = |name: &str| match record.shift_remove(name) {
         Some(Value::String(text)) => Some(text),
         _ => None,
@@ -66,7 +61,7 @@ pub fn parse_kilo_event(line: &str) -> Option<SessionEvent> {
 /// `parseKiloSessionStart(hookContext)`
 #[must_use]
 pub fn parse_kilo_session_start(hook_context: &str) -> Option<SessionStartReport> {
-    let payload = read_record(hook_context)?;
+    let payload = json_object(hook_context)?;
     let session_id = payload.get("sessionID")?.as_str()?;
     is_kilo_session_id(session_id).then(|| SessionStartReport {
         agent_session_id: session_id.to_owned(),

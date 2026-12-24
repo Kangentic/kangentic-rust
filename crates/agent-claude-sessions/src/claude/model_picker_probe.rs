@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Display};
+use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -33,9 +34,10 @@ use kangentic_shared_types::{ModelAliasOption, Number};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
+use super::command_builder::CLASSIC_RENDERER;
 use super::model_list_handshake::{ClaudeModelList, ModelListError, read_claude_model_list};
 use super::trust_manager::ClaudeTrust;
-use crate::{blocking, held, pattern};
+use crate::{blocking, held, node_message, pattern};
 
 const PROBE_COLS: u16 = 200;
 const PROBE_ROWS: u16 = 50;
@@ -48,10 +50,8 @@ const PICKER_TITLE: &str = "Select model";
 
 /// Where the last list is kept, in the folder of the app's settings.
 pub const LAST_SCAN_FILE_NAME: &str = "model-picker-last-scan.json";
-/// Has Claude draw on the classic renderer.
-pub const PROBE_CLASSIC_RENDERER_ENV_KEY: &str = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN";
 /// The terminal's name. With another one Claude on Windows draws its marks in other characters.
-pub const PROBE_TERM: &str = "xterm-256color";
+const PROBE_TERM: &str = "xterm-256color";
 
 const LOG_TAG: &str = "[model-picker-probe]";
 const SCREEN_TAIL_LINE_COUNT: usize = 6;
@@ -273,10 +273,11 @@ struct KnownModels {
 impl KnownModels {
     /// Whether it is too early to search again.
     fn holds_at(&self, now_ms: i64) -> bool {
-        match (&self.list, self.failed_at_ms) {
-            (Some(_), None) => now_ms - self.fetched_at_ms < SUCCESS_TTL_MS,
-            (_, failed_at_ms) => now_ms - failed_at_ms.unwrap_or(self.fetched_at_ms) < FAILURE_TTL_MS,
-        }
+        let (since_ms, holds_for_ms) = match (&self.list, self.failed_at_ms) {
+            (Some(_), None) => (self.fetched_at_ms, SUCCESS_TTL_MS),
+            (_, failed_at_ms) => (failed_at_ms.unwrap_or(self.fetched_at_ms), FAILURE_TTL_MS),
+        };
+        now_ms.saturating_sub(since_ms) < holds_for_ms
     }
 
     /// The file of the last list. `None` when anything in it is not what the app writes there.
@@ -288,7 +289,11 @@ impl KnownModels {
                 .map(str::to_owned)
         };
         let record: Value = serde_json::from_str(text).ok()?;
-        let fetched_at_ms = record.get("fetchedAtMs")?.as_i64()?;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "no clock comes near the largest number"
+        )]
+        let fetched_at_ms = record.get("fetchedAtMs")?.as_f64()?.ceil() as i64;
         let scan = record.get("scan")?;
         let models: Option<Vec<_>> = scan.get("models")?.as_array()?.iter().map(model_id).collect();
         let aliases = scan.get("aliases")?.as_array()?.iter().map(|alias| {
@@ -436,10 +441,15 @@ impl ClaudeModels {
 
     /// The list there is, and the search that runs.
     fn cached_or_running(self: &Arc<Self>, cli_path: &str) -> (Option<ClaudeModelList>, Option<Search>) {
-        let running = self.start(cli_path, false).err();
+        // A failure that still holds starts none, and yet one can run that the user asked for.
+        let _ = self.start(cli_path, false);
         let state = held(&self.state);
         let known = state.known.as_ref().filter(|known| known.cli_path == cli_path);
-        (known.and_then(|known| known.list.clone()), running)
+        let running = state.running.as_ref().filter(|(path, _)| path == cli_path);
+        (
+            known.and_then(|known| known.list.clone()),
+            running.map(|(_, search)| search.clone()),
+        )
     }
 
     /// `awaitModelPickerModels(cliPath)`: the same, but the first list is waited for.
@@ -495,15 +505,11 @@ impl ClaudeModels {
         }
         let (models, path) = (Arc::clone(self), cli_path.to_owned());
         let search = tokio::spawn(async move {
-            let outcome = models.discover(&path).await;
-            models.keep(&path, outcome)
+            // A search that breaks off is one that failed. Without this it would count as running for good.
+            let outcome = AssertUnwindSafe(models.discover(&path)).catch_unwind().await;
+            models.keep(&path, outcome.unwrap_or_default())
         });
-        let search = search.map(|ended| match ended {
-            Ok(list) => list,
-            Err(failure) if failure.is_panic() => std::panic::resume_unwind(failure.into_panic()),
-            Err(_) => None,
-        });
-        let search = search.boxed().shared();
+        let search = search.map(Result::unwrap_or_default).boxed().shared();
         state.running = Some((cli_path.to_owned(), search.clone()));
         Err(search)
     }
@@ -550,7 +556,11 @@ impl ClaudeModels {
         let folder = self.scratch_directory();
         let (disk, path) = (Arc::clone(&self.machine.disk), folder.clone());
         let made = blocking(move || disk.create_directories(&path)).await;
-        made.map_err(|error| describe_error(&error))?;
+        made.map_err(|error| {
+            let text = node_message(error, &format!("mkdir '{folder}'"));
+            let code = text.split(':').next().unwrap_or_default();
+            describe_named(&format!("Error({code})"), &text)
+        })?;
         Ok((target, folder))
     }
 
@@ -646,7 +656,7 @@ impl ClaudeModels {
         target: Option<&CliTarget>,
         folder: String,
     ) -> Result<OffMainPty, String> {
-        let own = [(PROBE_CLASSIC_RENDERER_ENV_KEY, "1"), ("TERM", PROBE_TERM)];
+        let own = [(CLASSIC_RENDERER, "1"), ("TERM", PROBE_TERM)];
         let mut environment = (self.machine.environment)();
         for (name, value) in own {
             environment.insert(name.to_owned(), value.to_owned());
@@ -742,12 +752,18 @@ impl PickerRun {
         let end = tokio::time::sleep(duration);
         tokio::pin!(end);
         loop {
+            // The time comes first, or a terminal that never pauses would hold it back.
             let event = tokio::select! {
                 biased;
+                () = &mut end => break,
                 event = self.terminal.events.recv(), if !self.is_closed => event,
-                () = &mut end => return,
             };
             self.take(event);
+        }
+        for _ in 0..self.terminal.events.len() {
+            if let Ok(event) = self.terminal.events.try_recv() {
+                self.take(Some(event));
+            }
         }
     }
 
@@ -878,13 +894,14 @@ impl PickerRun {
             self.write("/exit\r");
             let grace = self.timings.exit_grace;
             let exited = async {
-                while self.exit_code.is_none() && !self.is_closed {
-                    let event = self.terminal.events.recv().await;
-                    self.take(event);
+                while self.exit_code.is_none() {
+                    match self.terminal.events.recv().await {
+                        None => std::future::pending().await,
+                        event => self.take(event),
+                    }
                 }
             };
-            let in_time = tokio::time::timeout(grace, exited).await.is_ok();
-            if !in_time || self.exit_code.is_none() {
+            if tokio::time::timeout(grace, exited).await.is_err() {
                 self.terminal.handle.kill();
             }
         });

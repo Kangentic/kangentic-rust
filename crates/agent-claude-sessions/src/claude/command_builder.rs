@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::fmt;
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_claude::claude::auto_memory_folder::account_auto_memory_directory;
@@ -41,13 +41,15 @@ use serde_json::{Value, json};
 
 use super::settings_layers::*;
 use crate::adapter::{SpawnCommandOptions, filled};
+use crate::held;
 
 /// Claude runs the status line only after events, so an idle session would not tell its model and its context for a
 /// long time. It also runs it each this many seconds.
 const STATUS_LINE_REFRESH_INTERVAL_SECONDS: u32 = 10;
 
 const NO_FLICKER: &str = "CLAUDE_CODE_NO_FLICKER";
-const CLASSIC_RENDERER: &str = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN";
+/// Has Claude draw on the classic renderer.
+pub(super) const CLASSIC_RENDERER: &str = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN";
 const NO_ACCOUNT_DIALOG: &str = "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG";
 /// `HYPERLINK_ENV_KEY`
 const FORCE_HYPERLINK: &str = "FORCE_HYPERLINK";
@@ -96,6 +98,23 @@ pub fn claude_mcp_server_entry(server: &KangenticMcpServer) -> Value {
             "env": { token_env.as_str(): token },
         }),
     }
+}
+
+/// The settings with the app's own tools allowed.
+fn with_kangentic_allowed(mut settings: Record) -> Result<Record, ClaudeCommandError> {
+    for (section, standard, rule) in [
+        ("permissions", &[][..], KANGENTIC_MCP_ALLOW_RULE),
+        ("autoMode", &["$defaults"], KANGENTIC_AUTO_MODE_ALLOW_RULE),
+    ] {
+        let known = settings.get(section);
+        let allowed = known.and_then(|known| known.get("allow"));
+        if let Some(allowed) = with_rule(&format!("{section}.allow"), allowed, standard, rule)? {
+            let mut known = spread(known);
+            known.insert("allow".to_owned(), allowed);
+            settings.insert(section.to_owned(), Value::Object(known));
+        }
+    }
+    Ok(settings)
 }
 
 /// The variables of a start, by name.
@@ -166,6 +185,9 @@ pub struct ClaudeCommandParts {
 pub struct ClaudeCommandLines {
     machine: Machine,
     parts: ClaudeCommandParts,
+    /// The `mcp.json` of a session whose command failed after that file was written. As in the original, the next
+    /// command names it when it has none of its own.
+    left_over_mcp_config: Arc<Mutex<Option<String>>>,
 }
 
 impl fmt::Debug for ClaudeCommandLines {
@@ -216,8 +238,12 @@ impl HookWriter<'_> {
 
 impl ClaudeCommandLines {
     #[must_use]
-    pub const fn new(machine: Machine, parts: ClaudeCommandParts) -> Self {
-        Self { machine, parts }
+    pub fn new(machine: Machine, parts: ClaudeCommandParts) -> Self {
+        Self {
+            machine,
+            parts,
+            left_over_mcp_config: Arc::default(),
+        }
     }
 
     fn join(&self, parts: &[&str]) -> String {
@@ -370,12 +396,13 @@ impl ClaudeCommandLines {
         if options.bypass_available && !is_bypass {
             add(&["--allow-dangerously-skip-permissions"]);
         }
+        let named = |path: &str| quoted(&cli_path_for_target(path, place, platform));
         if let Some(files) = &files {
-            let named = |path: &str| quoted(&cli_path_for_target(path, place, platform));
             add(&["--settings", &named(&files.settings_path)]);
-            if let Some(path) = &files.mcp_config_path {
-                add(&["--mcp-config", &named(path)]);
-            }
+        }
+        let left_over = held(&self.left_over_mcp_config).take();
+        if let Some(path) = files.and_then(|files| files.mcp_config_path).or(left_over) {
+            add(&["--mcp-config", &named(&path)]);
         }
         if options.read_only {
             add(&[
@@ -507,42 +534,42 @@ impl ClaudeCommandLines {
             set("skipDangerousModePermissionPrompt", true.into());
         }
 
-        let mut mcp_config_path = None;
-        if let Some((url, token)) = options.mcp_server_unless_off() {
-            let directory = &folder;
-            let input = McpServerInput {
-                url,
-                token,
-                place,
-                directory,
-            };
-            let server = kangentic_mcp_server(disk, platform, input)?;
-            let config = json!({ "mcpServers": { "kangentic": claude_mcp_server_entry(&server) } });
-            let path = self.join(&[&folder, "mcp.json"]);
-            disk.write(&path, js::stringify_pretty(&config).as_bytes())?;
-            mcp_config_path = Some(path);
-            for (section, standard, rule) in [
-                ("permissions", &[][..], KANGENTIC_MCP_ALLOW_RULE),
-                ("autoMode", &["$defaults"], KANGENTIC_AUTO_MODE_ALLOW_RULE),
-            ] {
-                let known = merged.get(section);
-                let allowed = known.and_then(|known| known.get("allow"));
-                if let Some(allowed) = with_rule(&format!("{section}.allow"), allowed, standard, rule)? {
-                    let mut known = spread(known);
-                    known.insert("allow".to_owned(), allowed);
-                    merged.insert(section.to_owned(), Value::Object(known));
-                }
+        let Some((url, token)) = options.mcp_server_unless_off() else {
+            let settings_path = self.write_settings(&folder, merged)?;
+            return Ok(SessionFiles {
+                settings_path,
+                mcp_config_path: None,
+            });
+        };
+        let directory = &folder;
+        let input = McpServerInput {
+            url,
+            token,
+            place,
+            directory,
+        };
+        let server = kangentic_mcp_server(disk, platform, input)?;
+        let config = json!({ "mcpServers": { "kangentic": claude_mcp_server_entry(&server) } });
+        let mcp_config_path = self.join(&[&folder, "mcp.json"]);
+        disk.write(&mcp_config_path, js::stringify_pretty(&config).as_bytes())?;
+        let written = with_kangentic_allowed(merged).and_then(|merged| self.write_settings(&folder, merged));
+        match written {
+            Ok(settings_path) => Ok(SessionFiles {
+                settings_path,
+                mcp_config_path: Some(mcp_config_path),
+            }),
+            Err(error) => {
+                *held(&self.left_over_mcp_config) = Some(mcp_config_path);
+                Err(error)
             }
         }
-        let settings_path = self.join(&[&folder, "settings.json"]);
-        disk.write(
-            &settings_path,
-            js::stringify_pretty(&Value::Object(merged)).as_bytes(),
-        )?;
-        Ok(SessionFiles {
-            settings_path,
-            mcp_config_path,
-        })
+    }
+
+    fn write_settings(&self, folder: &str, settings: Record) -> Result<String, ClaudeCommandError> {
+        let path = self.join(&[folder, "settings.json"]);
+        let text = js::stringify_pretty(&Value::Object(settings));
+        self.machine.disk.write(&path, text.as_bytes())?;
+        Ok(path)
     }
 
     /// The hooks of the settings, with the app's own after them.
