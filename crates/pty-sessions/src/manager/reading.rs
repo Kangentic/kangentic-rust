@@ -364,15 +364,15 @@ impl SessionManager {
         find_live_command_terminal_session(&sessions, project_id, slot).cloned()
     }
 
-    /// `getCommandTerminalName(projectId, slot)`
+    /// `getCommandTerminalName(projectId, slot)`. In English, because an agent reads it.
     #[must_use]
-    pub fn command_terminal_name(&self, project_id: &str, slot: &str, locale: Locale) -> Option<String> {
+    pub fn command_terminal_name(&self, project_id: &str, slot: &str) -> Option<String> {
         let session = self.live_command_terminal(project_id, slot)?;
         let label = session.command_terminal_label.flatten();
         Some(command_terminal_display_name(
             label.as_deref(),
             Some(slot),
-            locale,
+            Locale::En,
         ))
     }
 

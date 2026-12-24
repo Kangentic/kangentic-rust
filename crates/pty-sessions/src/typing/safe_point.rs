@@ -1,7 +1,6 @@
 //! Whether an agent is at a point where it can be stopped or restarted without losing work.
 
-use std::collections::HashMap;
-
+use indexmap::IndexMap;
 use kangentic_activity_tracking::OpenWork;
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
 use kangentic_shared_domain::js;
@@ -55,10 +54,11 @@ pub fn quick_safe_point(sessions: &dyn SafePointReader, session_id: &str) -> Opt
     }
 }
 
-/// Whether any of the sessions, each with its id, runs an agent that works.
+/// Whether any of the sessions, each with its id, runs an agent that works. `activity` is what
+/// `SessionManager::activity_cache` gives, which leaves hidden agents out.
 pub fn any_agent_working<'a>(
     sessions: impl IntoIterator<Item = (&'a str, SessionStatus)>,
-    activity: &HashMap<String, ActivityState>,
+    activity: &IndexMap<String, ActivityState>,
 ) -> bool {
     sessions
         .into_iter()

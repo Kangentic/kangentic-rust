@@ -29,6 +29,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_activity_tracking::background_shell::{BgShellWatcherOptions, OutputFiles};
 use kangentic_activity_tracking::{
     ActivityEngine, ActivityEngineHost, CommandReader, DebugSnapshots, SessionTelemetry, ShellWatch,
@@ -91,7 +92,7 @@ pub use self::outside::{
 pub use self::processes::{ReapOptions, TaskOfReap};
 pub use self::reading::{SessionPathContext, SessionPipelineStats, SessionTerminalDimensions, TaskStop};
 pub use self::removal::{CommandTerminalEnd, EndCommandTerminal};
-pub use self::spawning::{CommandSettings, RebuildCommand, RemoteAdoption, RunSoFar, StartError, StartInput};
+pub use self::spawning::{CommandSettings, RebuildCommand, RemoteAdoption, StartError, StartInput};
 
 /// How long a terminal nobody shows keeps its size.
 pub const RESTING_GRID_DELAY: Duration = Duration::from_millis(1000);
@@ -268,7 +269,7 @@ impl SessionManager {
                 let rows = transport.list_processes(None);
                 Box::pin(async move {
                     let rows = rows.await.ok()?;
-                    Some(rows.into_iter().map(processes::process_info).collect())
+                    Some(rows.iter().map(ProcessInfo::from).collect())
                 })
             };
             let telemetry = SessionTelemetry::new(

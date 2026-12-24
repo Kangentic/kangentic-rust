@@ -4652,7 +4652,6 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-transitions",
- "proptest",
  "regex",
  "serde",
  "serde_json",

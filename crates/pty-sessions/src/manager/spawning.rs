@@ -21,10 +21,11 @@ use kangentic_pty_lifecycle::session_host::{PtyExit, SpawnSessions};
 use kangentic_pty_lifecycle::session_row::{Grid, SessionRow};
 use kangentic_pty_lifecycle::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
+use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
 use kangentic_shared_domain::sessions::{is_shell_pane_session, takes_no_agent_slot};
 use kangentic_shared_types::{
-    Number, PerToolStat, PtyResizeOrigin, Session, SessionResumer, SessionStatus, SessionUsageModel,
-    SpawnSessionInput, StartBlockedReason,
+    Number, PtyResizeOrigin, Session, SessionResumer, SessionStatus, SessionUsageModel, SpawnSessionInput,
+    StartBlockedReason,
 };
 use kangentic_transitions::column_capacity::ColumnHolder;
 use serde_json::json;
@@ -79,13 +80,6 @@ impl From<SpawnSessionInput> for StartInput {
 pub(super) struct QueuedStart {
     agent: Option<Rc<dyn SessionAgent>>,
     rebuild_command: Option<RebuildCommand>,
-}
-
-/// What the runs of a session had used by the time this app lost sight of it.
-#[derive(Debug, Clone)]
-pub struct RunSoFar {
-    pub tool_breakdown: Vec<PerToolStat>,
-    pub compaction_count: Number,
 }
 
 /// `RemoteSessionAdoption`: a session that a host kept running. Its input names the session and the host.

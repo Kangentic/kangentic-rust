@@ -197,11 +197,12 @@ const refusals = (steps: Array<['ask' | 'forget' | 'reason', string, (string | n
   }
 };
 
-const drafts = (writes: Array<[string, 'user' | 'system'] | 'clear'>) => {
+/** Each write is of the session `one`, or of the one it names. */
+const drafts = (writes: Array<[string, 'user' | 'system', string?] | 'clear'>) => {
   const ledger = new PromptDraftLedger();
   return writes.map((write) => {
     if (write === 'clear') ledger.clear('one');
-    else ledger.record('one', write[0], write[1]);
+    else ledger.record(write[2] ?? 'one', write[0], write[1]);
     return [ledger.get('one'), ledger.get('two')];
   });
 };
@@ -257,6 +258,8 @@ const submits: Array<[string, SubmitOptions, Script]> = [
   // The agent has a prompt open.
   ['go', {}, { onWrite: [...drawn, [enter, 1, 30, tap(modeOff)]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 30, tap(`${modeOn}x${modeOff}`)]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 30, tap(`${modeOff}x${modeOn}`)], [enter, 2, 30, thinking]] }],
   ['go', {}, { onWrite: [...drawn, [enter, 1, 30, tap(modeOff)], [enter, 1, 60, tap(modeOn)], [enter, 2, 30, thinking]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 30, tap(modeOff, 'other')], [enter, 2, 30, thinking]] }], ['go', { retryEnter: false }, { onWrite: [...drawn, [enter, 1, 30, tap(modeOff)]] }],
+  // It opened one while the text was still drawn, which says nothing of the Enter. One Enter with a frame of 20 characters is no proof of a turn.
+  ['go', {}, { onWrite: [...drawn, ['any', 1, 40, tap(modeOff)]] }], ['go', { retryEnter: false }, { onWrite: [...drawn, [enter, 1, 30, tap('\u2500'.repeat(20))]] }],
   // The session ends.
   ['go', {}, { onWrite: [['any', 1, 0, ['exit']]] }], ['go', {}, { onWrite: [...drawn, ['any', 1, 600, ['exit']]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 40, ['exit']]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 0, ['exit']]] }],
   ['go', {}, { onWrite: [...drawn, [enter, 1, 3, ['exit']]], drainMs: 9 }], ['go', {}, { onWrite: [...drawn, [enter, 1, 40, ['exit', 'other']], [enter, 1, 60, thinking]] }], ['go', { retryEnter: false }, { onWrite: [...drawn, [enter, 1, 40, ['exit']]] }],
@@ -264,7 +267,7 @@ const submits: Array<[string, SubmitOptions, Script]> = [
   // Given up, or too slow.
   ['go', {}, { at: [[0, ['abort']]], onWrite: taken }], ['go', {}, { at: [[3, ['abort']]], drainMs: 9 }], ['go', { leadingPackets: ['one'] }, { onWrite: [['any', 1, 0, ['abort']]] }], ['x'.repeat(3_000), {}, { onWrite: [['any', 2, 0, ['abort']]] }],
   ['go', {}, { onWrite: [['any', 1, 0, ['abort']]] }], ['go', {}, { onWrite: [...drawn, ['any', 1, 100, ['abort']]] }], ['go', {}, { onWrite: [...drawn, ['any', 1, 500, ['abort']]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 100, ['abort']]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 0, ['abort']]] }],
-  ['go', { timeoutMs: 500 }, { onWrite: drawn }], ['go', { timeoutMs: 100, source: 'slow' }, { onWrite: drawn }], ['go', { timeoutMs: 500 }, { onWrite: [...drawn, ['any', 1, 400, ['abort']]] }], ['go', { timeoutMs: 1_500 }, { onWrite: drawn }], ['go', { timeoutMs: 100 }, { drainMs: 300 }],
+  ['go', { timeoutMs: 500 }, { onWrite: drawn }], ['go', { timeoutMs: 100, source: 'slow' }, { onWrite: drawn }], ['go', { timeoutMs: 500 }, { onWrite: [...drawn, ['any', 1, 400, ['abort']]] }], ['go', { timeoutMs: 1_500 }, { onWrite: drawn }], ['go', { timeoutMs: 100 }, { drainMs: 300 }], ['go', { timeoutMs: 100 }, { drainMs: 300, at: [[200, ['abort']]] }],
   ['x'.repeat(9_000), {}, { drainMs: 20_000 }], ['go', {}, { drainMs: 16_000 }],
   // The agent's own check.
   ['go', {}, { verifier: [[true, 40]], onWrite: drawn }], ['go', {}, { verifier: [[false, 0]], onWrite: taken }], ['go', {}, { verifier: [['no such file', 40]], onWrite: drawn }], ['go', {}, { verifier: [['no such file', 400]], onWrite: taken }], ['go', {}, { verifier: [[true, 400]], onWrite: taken }],
@@ -326,9 +329,11 @@ export const recordings = {
       [[['hel', 'user'], ['lo', 'user'], ['\r', 'user'], ['a\nb', 'user'], ['\x03', 'user']]], [[['abc', 'user'], ['\x7f', 'user'], ['\b\b\b\b', 'user'], ['x', 'user'], 'clear']], [[['typed', 'user'], ['by the app', 'system'], ['\x7f', 'system'], ['\r', 'system']]],
       [[['a\x1b[Ab\x1b[1;5Cc\x1bOPd\x1bxe', 'user'], ['\x1b[200~pasted\x1b[201~', 'user'], ['\x1b[12', 'user'], ['\x1bO', 'user'], ['\x1b', 'user'], ['\x1b[', 'user'], ['~', 'user']]], [[['a\tb\x00c\x15', 'user'], ['\u{1F600}', 'user'], ['\x7f', 'user'], ['\x7f', 'user'], ['caf\u00e9', 'user']]],
       [[['x'.repeat(4_095), 'user'], ['\u{1F600}yz', 'user'], ['\x7f\x7fq', 'user']]], [[['', 'user'], ['\x1b\x5bZ\x1b[\u00e9~', 'user']]],
+      // Two sessions, and the first one is forgotten.
+      [[['ab', 'user'], ['cd', 'user', 'two'], ['e', 'user'], ['\x1b[20', 'user', 'two'], ['f', 'user'], ['0~\r', 'user', 'two'], 'clear', ['g', 'user', 'two']]],
     ] as Array<Parameters<typeof drafts>>,
   },
-  'slash-command': { call: isSlashCommand, inputs: ['/usage', '  \n/model opus', '/a:b.c-d_e\tx', '/usr/bin', '/', '/1', 'x /usage', '', '/caf\u00e9', '/go\u00a0now', '\ufeff/go', '/go\u0085', '/go\n'].map((text): [string] => [text]) },
+  'slash-command': { call: isSlashCommand, inputs: ['/usage', '  \n/model opus', '/a:b.c-d_e\tx', '/usr/bin', '/', '/1', 'x /usage', '', '/caf\u00e9', '/go\u00a0now', '\ufeff/go', '/go\u0085', '/go\n', '/Review', '/e2e'].map((text): [string] => [text]) },
   'quick-safe-point': {
     call: safePoint,
     inputs: ([

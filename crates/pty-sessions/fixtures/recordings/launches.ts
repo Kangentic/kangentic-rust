@@ -27,14 +27,21 @@ type Step = [string, ...unknown[]];
 
 /** What a read of the output gives, and after how long. A read without a text fails. */
 type Read = { text?: string; after?: number } | null;
+/** One read for every time the output is asked for, or a read for each time in turn. The last one stays. */
+type Reads = Read | Read[];
 
 const pause = (milliseconds: number | undefined) => (milliseconds ? new Promise<void>((resolve) => { setTimeout(resolve, milliseconds); }) : Promise.resolve());
-const readerOf = (read: Read | undefined, asked: () => void): LaunchOutputReader => (!read ? null : async () => {
-  asked();
-  await pause(read.after);
-  if (read.text === undefined) throw new Error('no output');
-  return read.text;
-});
+const readerOf = (reads: Reads | undefined, asked: () => void): LaunchOutputReader => {
+  if (!reads) return null;
+  const left = Array.isArray(reads) ? [...reads] : [reads];
+  return async () => {
+    asked();
+    const read = left.length > 1 ? left.shift()! : left[0];
+    await pause(read?.after);
+    if (read?.text === undefined) throw new Error('no output');
+    return read.text;
+  };
+};
 
 /** The answers a check gives in turn, each after its time. The last one stays, and `fails` is a failure. */
 type Answers = Array<[string, number?]>;
@@ -51,7 +58,7 @@ const checkOf = <T extends string>(answers: Answers | undefined, asked: (phase?:
   };
 };
 
-interface Checks { store?: Answers; login?: Answers; hookLoad?: Answers; atFirstPrompt?: boolean; read?: Read }
+interface Checks { store?: Answers; login?: Answers; hookLoad?: Answers; atFirstPrompt?: boolean; read?: Reads }
 
 export interface Thrown {
   kind?: 'abort' | 'cwd' | 'too_long' | 'shim' | 'user' | 'script' | 'git' | 'unanswered' | 'timeout' | 'exited';
@@ -161,13 +168,24 @@ const launchStory = (rows: Record<string, Row>, steps: Step[], _files: Record<st
         checkOf<SessionIdHookLoadEvidence>(checks.hookLoad, (phase) => log('asks the hooks', phase)), { conversationStartsAtFirstPrompt: checks.atFirstPrompt, readOutput: readerOf(checks.read, reads) },
       );
     },
-    settled: (id: string, outcome: SessionIdCaptureOutcome, status: string | null, read?: Read) => { reportSessionIdCaptureOutcome(id, outcome, status, () => readerOf(read, reads)); },
+    settled: (id: string, outcome: SessionIdCaptureOutcome, status: string | null, read?: Reads) => { reportSessionIdCaptureOutcome(id, outcome, status, () => readerOf(read, reads)); },
     line: (id: string) => { noteTypedLineRan(session[id]); },
     usual: (id: string) => stoppedBeforeShellsUsualLine(session[id]),
     stopped: (id: string, endedBy: LaunchEndedBy) => { countStopBeforeShellsUsualLine(session[id], endedBy); },
     history: (id: string) => { reportUnrecognizedHistoryView(session[id]); },
     record: (launches: Array<Record<string, string>>) => { recordAbandonedLaunches('/config/abandoned.json', launches); },
-    abandoned: () => { reportAbandonedLaunches('/config/abandoned.json'); },
+    abandoned: () => {
+      try {
+        reportAbandonedLaunches('/config/abandoned.json');
+      } catch {
+        log('was not deleted');
+      }
+    },
+    // From now on no file can be deleted.
+    locked: () => {
+      const { files } = (globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer> } }).portRecordFiles;
+      files.delete = () => { throw Object.assign(new Error('EBUSY: resource busy or locked, unlink'), { code: 'EBUSY' }); };
+    },
     asks: (name: string) => { void networkStateNow().then((state) => log('network', name, state)); },
     known: () => networkStateIfKnown(),
     wait: (milliseconds: number) => time.advanceAsync(milliseconds),
@@ -383,6 +401,8 @@ const madeStories: Story[] = [
   [{}, [['record', []], ['abandoned'], ['record', Array.from({ length: 10 }, (_, index) => ({ agent: `agent-${index}`, output_class: ['command_not_found', 'login_required', 'nonsense', 'unreadable'][index % 4] }))], ['abandoned'], ['abandoned']], {}],
   ...['nonsense', '{}', '[1, null, "x", [], {}]', '[{"agent":"claude","attempt":2}]', '[{"Agent":"claude"}]', '[{"agent":"C:\\\\x"}, {"agent":""}, {"agent":"ok","output_class":"exec_format","attempt":"2"}]', `[{"agent":"${'x'.repeat(65)}"},{"agent":"${'x'.repeat(64)}"}]`]
     .map((text): Story => [{}, [['abandoned']], { '/config/abandoned.json': text }]),
+  // A file that stays is not reported, or every start would tell of it again.
+  [{}, [['locked'], ['abandoned'], ['abandoned']], { '/config/abandoned.json': '[{"agent":"claude"}]' }],
   // What an agent may be called.
   [Object.fromEntries(['qwen-code', 'agent2', 'a'.repeat(32), 'a'.repeat(33), '-x', 'Agent'].map((agentName, index) => [`r${index}`, { ...claude, agentName }])), Array.from({ length: 6 }, (_, index): Step => ['tags', `r${index}`]), {}],
   // A second try that worked is told of once.
@@ -395,6 +415,29 @@ const madeStories: Story[] = [
     const read = checks?.read ?? { text: texts.neverTyped };
     return [{ a: { ...claude, ...row } }, [['opened', 'a'], ['wait', 30_000], ['window', 'a', { ...everyRead, ...checks, read }], ['wait', 20_000], ['set', 'a', evidence], ['wait', 70_000], ['settled', 'a', never(120_000), status, read]], {}];
   }),
+  // After the one report of the agent, another session of it dies at its start, never ran, or is only missing its id.
+  ...([
+    [{ status: 'exited', exitCode: 1, exitedAt: at(125_000) }, 'exited', texts.notFound], [{ status: 'exited', exitCode: 1, exitedAt: at(125_000) }, 'exited', texts.answered], [{}, 'running', texts.backAtPrompt], [{}, 'running', texts.neverTyped], [{ agentOutputAt: at(121_000) }, 'running', texts.answered],
+  ] as Array<[Row, string, string]>).map(([evidence, status, text]): Story => [{ a: claude, b: claude }, [
+    ['opened', 'a'], ['wait', 30_000], ['window', 'a', everyRead], ['set', 'a', { agentOutputAt: at(1_000), agentRanAt: at(2_000), promptObservedAt: at(3_000) }], ['wait', 90_000], ['settled', 'a', never(120_000), 'running', { text: texts.answered }], ['wait', 5_000],
+    ['window', 'b', { ...everyRead, read: { text } }], ['set', 'b', evidence], ['wait', 5_000], ['settled', 'b', never(130_000), status, { text }],
+  ], {}]),
+  // What it had printed by the window, after its line and at the end is not the same, or cannot be read any more.
+  ...([
+    [[{ text: texts.answered }, { text: texts.notFound }], { text: texts.notFound }], [[{ text: texts.notFound }, { text: texts.answered }], { text: texts.answered }], [[{ text: texts.answered }, {}], {}], [[{ text: texts.notFound }, {}], {}], [[{ text: texts.notFound }, null], null], [[{}, { text: texts.answered }], { text: texts.backAtPrompt }],
+  ] as Array<[Read[], Read]>).flatMap(([read, last]) => [false, true].map((isLineSeen): Story => [{ a: claude }, [
+    ['wait', 30_000], ['window', 'a', { ...everyRead, read }], ['wait', 10_000], ...(isLineSeen ? [['set', 'a', { agentOutputAt: at(40_000) }], ['line', 'a'], ['wait', 31_000]] as Step[] : []), ['settled', 'a', never(120_000), 'running', [last]],
+  ], {}])),
+  // It ends after the wait for its id was over, and it was removed before or after that.
+  ...([[110_000, 'ceiling'], [130_000, 'ceiling'], [110_000, 'removed'], [130_000, 'removed']] as Array<[number, string]>).map(([exited, settledBy]): Story => [{ a: claude }, [
+    ['wait', 30_000], ['window', 'a', everyRead], ['wait', 90_000], ['set', 'a', { status: 'exited', exitCode: 0, agentOutputAt: at(5_000), agentRanAt: at(100_000), promptObservedAt: at(101_000), exitedAt: at(exited) }], ['settled', 'a', never(120_000, { settledBy }), settledBy === 'removed' ? null : 'exited', { text: texts.answered }],
+  ], {}]),
+  // Two sessions of an agent behind a screen their user answers, on a computer that did not run the host, and stalled on one screen.
+  [{ a: { ...claude, openingPrompt: 'typed', agentParser: { screen: 'sign_in', waits: true } }, b: { ...claude, openingPrompt: 'typed', agentParser: { screen: 'sign_in', waits: true } }, c: { ...claude, openingPrompt: 'typed', agentParser: { screen: 'trust_prompt', waits: true } } }, ['a', 'b', 'c'].flatMap((id): Step[] => [
+    ['window', id, { ...everyRead, read: { text: 'Trust this folder?' } }], ['settled', id, never(120_000), 'running', { text: 'Trust this folder?' }], ['wait', 5_000],
+  ]), {}],
+  [{ a: claude, b: claude, c: { ...claude, agentName: 'codex' } }, [['gap', 'yes'], ...['a', 'b', 'c'].flatMap((id): Step[] => [['opened', id], ['window', id, everyRead], ['settled', id, captured(100_000), 'running'], ['wait', 5_000]])], {}],
+  [{ a: { ...claude, agentParser: { screen: 'sign_in' } }, b: { ...claude, agentParser: { screen: 'sign_in' } }, c: { ...claude, agentParser: { screen: 'trust_prompt' } } }, ['a', 'b', 'c'].flatMap((id): Step[] => [['stalled', id, { text: 'Trust this folder?' }, false], ['wait', 100]]), {}],
   // An id just inside and just outside of the time it has after the first prompt.
   ...[30_000, 30_001].map((after): Story => [{ a: { ...claude, openingPrompt: 'none' } }, [['wait', 30_000], ['window', 'a', everyRead], ['wait', 70_000], ['set', 'a', { promptObservedAt: at(100_000 - after) }], ['settled', 'a', captured(100_000), 'running']], {}]),
   // An agent that ended just inside and just outside of its first minute.

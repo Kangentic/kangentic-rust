@@ -16,9 +16,11 @@ use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use indexmap::IndexSet;
 use kangentic_activity_tracking::background_shell::{OutputFileSample, OutputFiles};
-use kangentic_activity_tracking::{ActivityEngine, CommandReader, TraceFiles, TraceRecorder};
+use kangentic_activity_tracking::{ActivityEngine, CommandReader, Timers, TraceFiles, TraceRecorder};
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
+use kangentic_agent_common::agent::which::which_all;
 use kangentic_agent_common::clock::Clock;
+use kangentic_agent_common::files::Files;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -30,6 +32,7 @@ use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::report::{PtyHostReports, ReportParts};
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
+use kangentic_pty_lifecycle::main_thread::SessionFiles;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
     HookBridges, HookEvent, PlanApproval, PlanApprovalQuestion, WslHooks,
 };
@@ -37,6 +40,7 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelay, RelayAnswer, Rel
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use kangentic_pty_output::process_tag::tag::WslShellSpec;
 use kangentic_pty_output::process_tag::wsl::{Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl};
+use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::task::LocalSet;
@@ -49,17 +53,17 @@ use crate::agent::SessionAgent;
 use crate::events::Subscription;
 use crate::manager::{
     AccountHome, CommandSettings, DataTapHold, DistroReaper, ManagerParts, RESTING_GRID_DELAY, ReapOptions,
-    RebuildCommand, RemoteAdoption, RunSoFar, SessionManager, StartInput, TaskFoldersOnDisk,
+    RebuildCommand, RemoteAdoption, SessionManager, StartInput, TaskFoldersOnDisk,
 };
 use crate::reports::history_view::HistoryViewReports;
 use crate::reports::launch::{LaunchParts, LaunchReporter, LaunchRetryOutcome, describe_timeout};
-use crate::reports::task_reap::{TaskReapCaller, TaskReapReporter};
+use crate::reports::task_reap::{LaterReapOutcome, TaskReapCaller, TaskReapReportHold, TaskReapReporter};
 use crate::terminal_trace::TerminalTrace;
 use crate::testing::agent::FakeAgent;
 use crate::testing::disk::MemoryDisk;
 use crate::testing::engine_replay::ReplayedEngine;
 use crate::testing::host::{PlayedAnswers, PlayedHost};
-use crate::testing::outside::{FakeOutside, Step};
+use crate::testing::outside::{FakeOutside, Step, after};
 use crate::testing::shutdown::FakeShutdown;
 use crate::testing::{FakeMain, ManualClock, StoryLog, rest};
 
@@ -135,12 +139,15 @@ impl RelayHttp for Unused {
 struct PlayedWsl {
     log: StoryLog,
     answers: Rc<RefCell<VecDeque<WslAnswer>>>,
+    timers: Rc<Timers>,
 }
 
 #[derive(Deserialize)]
 struct WslAnswer {
     prints: Option<String>,
     fails: Option<String>,
+    /// How long the first program of a reap takes to begin.
+    after: Option<u64>,
 }
 
 impl Wsl for PlayedWsl {
@@ -165,8 +172,12 @@ impl DistroReaper for PlayedWsl {
         keep_task: Rc<dyn Fn(&str) -> bool>,
     ) -> futures_util::future::LocalBoxFuture<'static, WslReap> {
         let wsl = self.clone();
-        async move { reap_tagged_processes_in_wsl(&spec, &tasks, &wsl, |task_id| keep_task(task_id)) }
-            .boxed_local()
+        let delay = wsl.answers.borrow().front().and_then(|answer| answer.after);
+        async move {
+            after(&wsl.timers, delay.unwrap_or_default(), ()).await;
+            reap_tagged_processes_in_wsl(&spec, &tasks, &wsl, |task_id| keep_task(task_id))
+        }
+        .boxed_local()
     }
 }
 
@@ -191,9 +202,16 @@ impl CommandReader for Unused {
     }
 }
 
-impl OutputFiles for Unused {
-    fn sample(&self, _: &std::path::Path) -> Option<OutputFileSample> {
-        None
+/// The files a command in the background writes to.
+struct ShellOutput(Arc<MemoryDisk>);
+
+impl OutputFiles for ShellOutput {
+    fn sample(&self, file: &std::path::Path) -> Option<OutputFileSample> {
+        let stat = self.0.stat(file.to_str().unwrap()).ok()?;
+        Some(OutputFileSample {
+            size_bytes: stat.size,
+            mtime_ms: (stat.modified_ns / 1_000_000) as f64,
+        })
     }
 }
 
@@ -228,6 +246,9 @@ struct Player {
     host: Arc<PlayedHost>,
     processes: Arc<PlayedProcesses>,
     wsl: PlayedWsl,
+    disk: Arc<MemoryDisk>,
+    reaps: Rc<TaskReapReporter>,
+    reap_holds: RefCell<HashMap<String, Rc<TaskReapReportHold>>>,
     manager: Rc<SessionManager>,
     engine: Rc<ReplayedEngine>,
     agent: Option<FakeAgent>,
@@ -264,10 +285,14 @@ impl Player {
         );
         let processes = Arc::<PlayedProcesses>::default();
         let off_main = Arc::new(OffMain::new(processes.clone(), platform, None));
+        let on_disk = disk.clone();
         let hook_node = Arc::new(HookNode::new(
             off_main.clone(),
             disk.clone(),
-            Arc::new(|_| no_program()),
+            Arc::new(move |name| {
+                let found = which_all(&*on_disk, &name, Some("/usr/bin"), None, "/", platform);
+                std::future::ready(found).boxed()
+            }),
             Arc::new(environment),
             platform,
         ));
@@ -289,7 +314,15 @@ impl Player {
         let wsl = PlayedWsl {
             log: fake.log.clone(),
             answers: Rc::default(),
+            timers: fake.timers.clone(),
         };
+        let reaps = TaskReapReporter::new(
+            main.clone(),
+            outside.errors(),
+            outside.usage(),
+            outside.gap(),
+            platform,
+        );
         let parts = ManagerParts {
             host: client,
             host_gap: outside.gap(),
@@ -308,13 +341,7 @@ impl Player {
                 host_gap: outside.gap(),
                 platform,
             }),
-            reaps: TaskReapReporter::new(
-                main.clone(),
-                outside.errors(),
-                outside.usage(),
-                outside.gap(),
-                platform,
-            ),
+            reaps: reaps.clone(),
             history_views: HistoryViewReports::new(outside.errors()),
             keys: Rc::default(),
             trace: Rc::new(TerminalTrace::new(false)),
@@ -342,7 +369,7 @@ impl Player {
                 read_tracked: Rc::new(|_| panic!("no hook runs here")),
             },
             distros: Rc::new(wsl.clone()),
-            task_folders: Arc::new(TaskFoldersOnDisk(disk)),
+            task_folders: Arc::new(TaskFoldersOnDisk(disk.clone())),
             holds: Rc::new(CommandHolds {
                 plan_approvals: Arc::default(),
                 reporter: reporter.clone(),
@@ -355,7 +382,7 @@ impl Player {
             }),
             commands: Rc::new(Unused),
             processes: processes.clone(),
-            shell_output_files: Rc::new(Unused),
+            shell_output_files: Rc::new(ShellOutput(disk.clone())),
             debug_snapshots: None,
             platform,
             arch: "x64",
@@ -385,13 +412,16 @@ impl Player {
         });
         let listening = listening.collect();
         Self {
-            agent: story.agent.clone().map(|agent| agent.with_log(&fake.log)),
+            agent: story.agent.clone().map(|agent| agent.in_story(&fake, &disk)),
             engine: engine.take().unwrap(),
             fake,
             outside,
             host,
             processes,
             wsl,
+            disk,
+            reaps,
+            reap_holds: RefCell::default(),
             manager,
             looks: Looks::default(),
             held: RefCell::default(),
@@ -460,6 +490,12 @@ impl Player {
         let project_path: Option<String> = step.get(1);
         let options: Value = step.get(3);
         let distros: Option<Vec<String>> = serde_json::from_value(options["wslDistros"].clone()).unwrap();
+        let hold = options["hold"].as_str().map(|name| {
+            let mut holds = self.reap_holds.borrow_mut();
+            let hold = holds.entry(name.to_owned());
+            hold.or_insert_with(|| TaskReapReportHold::new(self.reaps.clone()))
+                .clone()
+        });
         let (late, incomplete) = (self.fake.log.clone(), self.fake.log.clone());
         let reaped = self.manager.reap_task_processes(
             project_path.as_deref(),
@@ -472,7 +508,7 @@ impl Player {
                 on_incomplete: Some(Box::new(move || incomplete.note(json!(["incomplete"])))),
                 wsl_distros: distros.unwrap_or_default(),
                 caller: TaskReapCaller::from_text(options["caller"].as_str().unwrap()).unwrap(),
-                report_hold: None,
+                report_hold: hold,
             },
         );
         self.answered("reap", calls::later(reaped));
@@ -534,6 +570,16 @@ impl Player {
             }
             "adopt" => self.adopt(step.get(1)),
             "reap" => self.reap(step),
+            "settle" => {
+                let outcome = LaterReapOutcome::from_text(step.text(2)).unwrap();
+                self.reap_holds.borrow()[step.text(1)].settle(outcome);
+            }
+            "write" => Files::write(&*self.disk, step.text(1), step.text(2).as_bytes()).unwrap(),
+            "append" => self.disk.append(step.text(1), step.text(2).as_bytes()).unwrap(),
+            "files" => self
+                .fake
+                .log
+                .note(json!(["files", self.disk.files_below(step.text(1))])),
             "stops" => {
                 let log = self.fake.log.clone();
                 let hear = Box::new(move |outcome| log.note(json!(["late outcome", outcome])));
@@ -785,6 +831,16 @@ fn what_the_terminal_host_tells_reaches_the_app() {
 #[test]
 fn an_agent_is_waited_for_and_stays_hidden_until_its_task_takes_it() {
     assert_all_play("manager-readiness", Platform::Linux);
+}
+
+#[test]
+fn an_agent_is_followed_through_its_own_files() {
+    assert_all_play("manager-files", Platform::Linux);
+}
+
+#[test]
+fn a_session_id_that_is_late_or_never_comes_is_looked_into() {
+    assert_all_play("manager-late-ids", Platform::Linux);
 }
 
 #[test]

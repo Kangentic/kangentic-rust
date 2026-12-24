@@ -51,6 +51,14 @@ struct Read {
     after: u64,
 }
 
+/// One read for every look, or one for each in turn, of which the last stays.
+#[derive(Clone, Deserialize)]
+#[serde(untagged)]
+enum Reads {
+    InTurn(Vec<Option<Read>>),
+    Each(Read),
+}
+
 /// `Checks` of the recordings.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -59,7 +67,7 @@ struct Checks {
     login: Option<Answers>,
     hook_load: Option<Answers>,
     at_first_prompt: bool,
-    read: Option<Read>,
+    read: Option<Reads>,
 }
 
 type Answers = Vec<Vec<Value>>;
@@ -265,12 +273,18 @@ impl Player {
         self.rows[step.text(1)].clone()
     }
 
-    fn reader_of(&self, read: Option<Read>) -> Option<OutputReader> {
-        let (read, timers) = (read?, self.fake.timers.clone());
+    fn reader_of(&self, reads: Option<Reads>) -> Option<OutputReader> {
+        let reads = match reads? {
+            Reads::InTurn(reads) => reads,
+            Reads::Each(read) => vec![Some(read)],
+        };
+        let (count, timers) = (Cell::new(0), self.fake.timers.clone());
         let log: StoryLog = self.fake.log.clone();
         Some(Rc::new(move || {
             log.note(json!(["reads the output"]));
-            after(&timers, read.after, read.text.clone().ok_or(OutputUnreadable))
+            let read = &reads[count.replace(count.get() + 1).min(reads.len() - 1)];
+            let read = read.clone().unwrap_or_default();
+            after(&timers, read.after, read.text.ok_or(OutputUnreadable))
         }))
     }
 
@@ -443,7 +457,12 @@ impl Player {
                 let launches: Vec<_> = step.get(1);
                 record_abandoned_launches(&*self.disk, Path::new(ABANDONED), &launches).unwrap();
             }
-            "abandoned" => report_abandoned_launches(&*self.disk, ABANDONED, &reporter).unwrap(),
+            "abandoned" => {
+                if report_abandoned_launches(&*self.disk, ABANDONED, &reporter).is_err() {
+                    self.fake.log.note(json!(["was not deleted"]));
+                }
+            }
+            "locked" => self.disk.lock(),
             "asks" => {
                 let (state, name) = (self.outside.network_check.state_now(), step.text(1).to_owned());
                 self.note_when(async move { json!(["network", name, state.await]) });

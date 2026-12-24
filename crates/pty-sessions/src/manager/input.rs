@@ -6,14 +6,15 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_activity_tracking::ActivitySource;
 use kangentic_activity_tracking::local_time::{iso_text, parse_date};
+use kangentic_activity_tracking::{ActivitySource, OpenWork};
 use kangentic_agent_common::agent::cli_target::{host_path_for_target, place_from_stored};
 use kangentic_pty_host::protocol::{HostCommand, WriteOrigin};
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
-    ActivityState, Number, SessionStatus, SessionUsage, StartBlockedReason, StoredCliTarget,
+    ActivityState, ActivityStatsSnapshot, Number, SessionStatus, SessionUsage, StartBlockedReason,
+    StoredCliTarget,
 };
 use regex::Regex;
 
@@ -22,6 +23,7 @@ use crate::events::{Events, ManagerEvent};
 use crate::registry::ManagedSession;
 use crate::reports::launch::facts::launch_never_started;
 use crate::typing::TypingSessions;
+use crate::typing::safe_point::SafePointReader;
 
 const CLAIMED_AGENT_SESSION_ID_LIMIT: usize = 512;
 
@@ -422,6 +424,28 @@ impl SessionManager {
     #[must_use]
     pub fn bracketed_paste_mode(&self, session_id: &str) -> Option<bool> {
         self.bracketed_paste.borrow().get(session_id).copied()
+    }
+}
+
+impl SafePointReader for SessionManager {
+    fn automated_keys_blocker(&self, session_id: &str) -> Option<String> {
+        self.automated_keys_blocker(session_id)
+    }
+
+    fn open_work(&self, session_id: &str) -> OpenWork {
+        self.telemetry.open_work(session_id)
+    }
+
+    fn activity_stats_snapshot(&self, session_id: &str) -> Option<ActivityStatsSnapshot> {
+        self.telemetry.activity_stats_snapshot(session_id)
+    }
+
+    fn pending_draft(&self, session_id: &str) -> Option<String> {
+        self.pending_draft(session_id)
+    }
+
+    fn activity(&self, session_id: &str) -> Option<ActivityState> {
+        self.activity_cache().get(session_id).copied()
     }
 }
 

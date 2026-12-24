@@ -64,12 +64,13 @@ impl MobileTerminals for PlayedPhone {
     }
 }
 
-/// Every session's conversation was read this far.
+/// The conversation of every session, or of the one it names, was read this far.
 #[derive(Deserialize)]
 pub struct PlayedTrail {
     anchor: Option<PlayedAnchor>,
     pending: bool,
     reading: bool,
+    of: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -80,8 +81,9 @@ struct PlayedAnchor {
 }
 
 impl TranscriptPositionSource for PlayedTrail {
-    fn transcript_position(&self, _: &str) -> Option<TranscriptAnchor> {
-        let anchor = self.anchor.as_ref()?;
+    fn transcript_position(&self, session_id: &str) -> Option<TranscriptAnchor> {
+        let is_of_it = self.of.as_deref().is_none_or(|of| of == session_id);
+        let anchor = self.anchor.as_ref().filter(|_| is_of_it)?;
         Some(TranscriptAnchor {
             agent_session_id: anchor.agent_session_id.clone(),
             byte_offset: anchor.byte_offset,

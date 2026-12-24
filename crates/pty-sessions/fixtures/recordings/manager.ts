@@ -1,5 +1,6 @@
 // The original's session manager over a terminal host that a story plays.
-import type { AgentParser, Session, SessionUsage, SpawnSessionInput } from '../../../../src/shared/types';
+import fs from 'node:fs';
+import type { AgentParser, Session, SessionStartReport, SessionUsage, SpawnSessionInput } from '../../../../src/shared/types';
 import { traceEngine, type TraceEntry } from '../../../activity-tracking/fixtures/record/engine-trace';
 import { resetHookNodeForTests } from '../../../../src/main/agent/shared/hook-node';
 import { resetDetectedCliIdentities } from '../../../../src/main/agent/shared/cli-identity';
@@ -13,7 +14,7 @@ import { resetAutomatedKeysGuardForTests } from '../../../../src/main/pty/automa
 // @ts-expect-error The recorder exports what a module keeps to itself.
 import { hostFailureReporter, resetPtyHostReports } from '../../../../src/main/pty/host/pty-host-report';
 import { sessionManagerReporter } from '../../../../src/main/pty/session-manager-report';
-import { resetTaskReapFailureReports } from '../../../../src/main/pty/task-reap-failure-report';
+import { TaskReapReportHold, resetTaskReapFailureReports } from '../../../../src/main/pty/task-reap-failure-report';
 import { resetNetworkState } from '../../../../src/main/pty/launch-network-state';
 import { setOffMainExecutor } from '../../../../src/main/utility-process/off-main-exec';
 import { SessionManager } from '../../../../src/main/pty/session-manager';
@@ -42,7 +43,17 @@ export interface Agent extends OutputAgent {
   shellFile?: string;
   ended?: string[];
   rejected?: string[];
-  moves?: boolean;
+  /** It reads the files its hooks write. Each line and each status is the JSON of what it says. */
+  reads?: boolean;
+  /** Its hooks tell when the conversation moves. These answer in turn whether one to the background is real. */
+  moves?: boolean[];
+  /** Where its history file is, once it is there. Each piece of it is the JSON of what it says. */
+  history?: string;
+  /** Its history file says only a part of what it does. */
+  historyIsPart?: boolean;
+  /** What tells its session id. */
+  givesId?: 'hook' | 'output';
+  idAtFirstPrompt?: boolean;
   store?: string;
   login?: string;
   hookLoad?: string;
@@ -60,6 +71,8 @@ export interface Story {
   /** Events that somebody listens to with an interest in their answer. */
   hears?: string[];
   hostPid?: number;
+  /** Files that are there beside the usual ones. */
+  files?: Record<string, string>;
   steps: Step[];
 }
 
@@ -77,6 +90,47 @@ const DEFAULTS: Record<string, unknown> = {
 
 type Log = (...entry: unknown[]) => void;
 
+const isThere = (file: string): boolean => (globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer> } }).portRecordFiles.files.has(file);
+const inMilliseconds = (values: { spawnedAt?: Date }) => ({ ...values, spawnedAt: values.spawnedAt?.getTime() ?? null });
+
+/** How the agent's own files are read. */
+function filesOf(agent: Agent, log: Log): object {
+  const moves = [...(agent.moves ?? [])];
+  return {
+    ...(agent.reads ? { statusFile: {
+      parseStatus: (raw: string) => (raw === '' ? null : JSON.parse(raw)),
+      parseEvent: (line: string) => { const { hookContext: _hookContext, ...event } = JSON.parse(line); return event; },
+      isFullRewrite: true,
+      ...(agent.moves ? {
+        parseSessionStart: (hookContext: string): SessionStartReport => JSON.parse(hookContext),
+        confirmsBackgroundMove: async (values: unknown) => { log('agent', 'moved', values); return moves.length > 1 ? moves.shift()! : moves[0]; },
+      } : {}),
+    } } : {}),
+    ...(agent.history === undefined ? {} : { sessionHistory: {
+      // It looks on the disk, which takes a while.
+      locate: async (values: unknown) => {
+        log('agent', 'locates', values);
+        const found = isThere(agent.history!) ? agent.history! : null;
+        await new Promise<void>((resolve) => { setTimeout(resolve, 5); });
+        return found;
+      },
+      createParse: (session: unknown) => {
+        log('agent', 'reads history', session);
+        return (content: string, mode: string) => {
+          log('agent', 'history', mode);
+          try {
+            return JSON.parse(content);
+          } catch {
+            throw new SyntaxError('no JSON');
+          }
+        };
+      },
+      isFullRewrite: false,
+      ...(agent.historyIsPart ? { suppressesPtyFallback: false } : {}),
+    } }),
+  };
+}
+
 function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undefined {
   if (!agent) return undefined;
   const base = outputAgentOf(agent)!;
@@ -89,7 +143,7 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
     ...(isSet('releases') ? { removeHooks: (folder: string, sessionId: string) => log('agent', 'removeHooks', folder, sessionId) } : {}),
     ...(isSet('hooksRunNode') ? { hooksRunNode: agent.hooksRunNode } : {}),
     ...(isSet('graceful') ? { consoleCloseIsGraceful: () => agent.graceful } : {}),
-    ...(isSet('pauseLoses') ? { pauseLosesConversation: () => agent.pauseLoses } : {}),
+    ...(isSet('pauseLoses') ? { resumePromptDelivery: agent.pauseLoses ? 'no-resume' : 'typed' } : {}),
     ...(isSet('usage') ? { usageFromOutput: () => agent.usage } : {}),
     ...(isSet('shellFile') ? { backgroundCommands: { source: 'hooks', launchHint: true } } : {}),
     ...(isSet('endKeys') ? { promptEndKeys: agent.endKeys } : {}),
@@ -97,6 +151,7 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
     ...(isSet('approves') ? { mayApprovePlanTool: (tool: string) => tool === agent.approves } : {}),
     runtime: {
       ...base.runtime,
+      ...filesOf(agent, log),
       ...(agent.activity ? { activity: { kind: agent.activity } } : {}),
       pasteQueuesMidTurn: agent.queues === true,
       ...(agent.longPaste ? { longPasteShownAs: { overCharacters: agent.longPaste[0], pattern: new RegExp(agent.longPaste[1]) } } : {}),
@@ -106,9 +161,12 @@ function managerAgentOf(agent: Agent | undefined, log: Log): AgentParser | undef
       } } : {}),
       ...(isSet('rejected') ? { permissionPrompts: { reportRejectedPromptTools: asked('rejected', agent.rejected) } } : {}),
       sessionId: {
-        ...(isSet('store') ? { storeEvidence: async (values: unknown) => { log('agent', 'store'); void values; return agent.store; } } : {}),
+        ...(agent.givesId === 'hook' ? { fromHook: (hookContext: string) => JSON.parse(hookContext).agentSessionId ?? null } : {}),
+        ...(agent.givesId === 'output' ? { fromOutput: (text: string) => /session id: (\S+)/.exec(text)?.[1] ?? null } : {}),
+        ...(agent.idAtFirstPrompt ? { conversationStartsAtFirstPrompt: true } : {}),
+        ...(isSet('store') ? { storeEvidence: async (values: { spawnedAt?: Date; claimedSessionIds: ReadonlySet<string> }) => { log('agent', 'store', { ...inMilliseconds(values), claimedSessionIds: [...values.claimedSessionIds].sort() }); return agent.store; } } : {}),
         ...(isSet('login') ? { loginEvidence: async (values: unknown) => { log('agent', 'login', values); return agent.login; } } : {}),
-        ...(isSet('hookLoad') ? { hookLoadEvidence: async () => { log('agent', 'hookLoad'); return agent.hookLoad; } } : {}),
+        ...(isSet('hookLoad') ? { hookLoadEvidence: async (values: { spawnedAt?: Date }) => { log('agent', 'hookLoad', inMilliseconds(values)); return agent.hookLoad; } } : {}),
       },
     },
   } as unknown as AgentParser;
@@ -174,16 +232,22 @@ function withNumberedIds(text: string): string {
   return ids.reduce((left, id, index) => left.replaceAll(id, `random-${index}`).replaceAll(id.slice(0, 8), `random-${index}`), text);
 }
 
-export const managerStory = async (story: Story, _files: Record<string, string>): Promise<unknown> => {
+export const managerStory = async (story: Story, files: Record<string, string>): Promise<unknown> => {
   let engine: TraceEntry[] = [];
   const realEnvironment = { ...process.env };
-  const { kill, pid: realPid } = process;
+  const { kill, pid: realPid, getuid, getgid } = process;
   // The recorder's disk cannot be watched. The original looks at its files every second then, which is played here.
   // Any other refusal still ends the recording.
   let refused: string | undefined;
   Object.defineProperty(globalThis, 'portRecordRefused', {
     configurable: true, get: () => refused, set: (what: string) => { if (what !== 'fs.watch()') refused = what; },
   });
+
+  // The recorder's files have no mode, by which a program is known.
+  if ('/usr/bin/node' in files) {
+    Object.defineProperty(Object.prototype, 'mode', { configurable: true, value: 0o755 });
+    Object.assign(process, { getuid: () => 0, getgid: () => 0 });
+  }
 
   try {
     const calls = await scene(async ({ time, log }) => {
@@ -221,6 +285,7 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
       const undo: Record<string, (...values: unknown[]) => void> = {};
       const looks = new Looks();
       const aborts: Record<string, AbortController> = {};
+      const holds: Record<string, TaskReapReportHold> = {};
       const answered = (name: string, answer: unknown): void => {
         if (!(answer instanceof Promise)) {
           if (answer !== undefined) log('answer', name, plain(answer));
@@ -247,11 +312,13 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
           if (ptyId !== undefined) host.hear({ type: 'exit', sessionId, ptyId, exitCode, signal } as never);
         },
         // What wsl.exe prints from now on, or how it fails. No other program is started.
-        wsl: (...answers: Array<{ prints?: string; fails?: string }>) => {
+        wsl: (...answers: Array<{ prints?: string; fails?: string; after?: number }>) => {
           setOffMainExecutor(async (request, budget) => {
             if (request.kind !== 'execFile' || request.file !== 'wsl.exe') throw new Error('another program was started');
-            log('wsl', request.args, request.options.timeout, budget);
             const answer = answers.shift()!;
+            const { after } = answer;
+            if (after !== undefined) await new Promise<void>((resolve) => { setTimeout(resolve, after); });
+            log('wsl', request.args, request.options.timeout, budget);
             if (answer.fails === undefined) return { ok: true, stdout: answer.prints!, stderr: '' };
             return { ok: false, error: { message: answer.fails, exitCode: 1, killed: false, signal: null, stdout: '', stderr: '' } as never };
           });
@@ -263,11 +330,17 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
         answers: (method: string, given: Answer[]) => { answers[method] = [...given]; },
         call: (name: string, ...values: unknown[]) => { answered(name, (target[name] as (...all: unknown[]) => unknown)(...values)); },
         look: (sessionIds: string[], taskIds: string[] = []) => { log('look', looks.changes(manager, sessionIds, taskIds)); },
-        reap: (projectPath: string | null, tasks: never[], options: Record<string, unknown>) => {
+        // A hold keeps the report of a failure until the clean-up after this one is over.
+        reap: (projectPath: string | null, tasks: never[], { hold, ...options }: Record<string, unknown>) => {
+          if (typeof hold === 'string') holds[hold] ??= new TaskReapReportHold();
           answered('reap', manager.reapTaskProcesses(projectPath, tasks, {
-            ...options, onLateEntries: (entries: unknown) => log('late entries', entries), onIncomplete: () => log('incomplete'),
+            ...options, ...(typeof hold === 'string' ? { reportHold: holds[hold] } : {}), onLateEntries: (entries: unknown) => log('late entries', entries), onIncomplete: () => log('incomplete'),
           } as never));
         },
+        settle: (hold: string, outcome: 'failed' | 'done' | 'skipped' | 'none_due') => { holds[hold].settle(outcome); },
+        write: (file: string, text: string) => { fs.writeFileSync(file, text); },
+        append: (file: string, text: string) => { fs.appendFileSync(file, text); },
+        files: (folder: string) => { log('files', [...(globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer> } }).portRecordFiles.files.keys()].filter((file) => file.startsWith(folder)).sort()); },
         stops: (pid: number, startKey: string) => { answered('stops', manager.stopReportedProcess(pid, startKey, (outcome) => log('late outcome', outcome))); },
         connect: (rendererId: number) => { manager.attachRendererPort(rendererId, {} as never); },
         // A call whose answer takes the call back.
@@ -304,8 +377,9 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
         found: (sessionId: string, agentSessionId: string) => { found(sessionId, agentSessionId); },
         settler: (settlement: unknown) => { manager.setLiveSpawnRefusalSettler({ settle: async (asked) => { log('settle', asked); return settlement as never; } }); },
         phone: (held: string[], streaming: string[]) => { manager.setMobileTerminalProbe({ isSizeHeld: (id) => held.includes(id), hasStreamSubscriber: (id) => streaming.includes(id) }); },
-        trail: (position: { anchor: unknown; pending: boolean; reading: boolean }) => {
-          manager.setTranscriptPositionSource({ transcriptPosition: () => position.anchor as never, hasPendingRead: () => position.pending, hasReadInFlight: () => position.reading });
+        // Of every session, or of the one it names.
+        trail: (position: { anchor: unknown; pending: boolean; reading: boolean; of?: string }) => {
+          manager.setTranscriptPositionSource({ transcriptPosition: (sessionId: string) => (position.of === undefined || position.of === sessionId ? position.anchor : null) as never, hasPendingRead: () => position.pending, hasReadInFlight: () => position.reading });
         },
         earlier: (totals: unknown) => {
           manager.setEarlierRunsSource({ readToolTotals: (session: Session) => { log('earlier', session.id); if (totals === null) throw new Error('no rows'); return totals as never; }, fillMissingResultTokens: async (session: Session) => { log('fills', session.id); return true; } });
@@ -325,6 +399,8 @@ export const managerStory = async (story: Story, _files: Record<string, string>)
   } finally {
     setOffMainExecutor(null);
     process.kill = kill;
+    Reflect.deleteProperty(Object.prototype, 'mode');
+    Object.assign(process, { getuid, getgid });
     Object.defineProperty(globalThis, 'portRecordRefused', { configurable: true, writable: true, value: refused });
     Object.defineProperty(process, 'pid', { configurable: true, value: realPid });
     for (const name of Object.keys(process.env)) delete process.env[name];
@@ -360,7 +436,10 @@ const first: Story[] = [{
 
 const files = { '/project/file': '', '/project/.kangentic/sessions/a/settings.json': '{}', '/bin/bash': '', '/home/dev/file': '' };
 
-const told = (stories: Story[]) => ({ call: managerStory, platform: 'linux' as const, files, inputs: stories.map((story): [Story, Record<string, string>] => [story, files]) });
+const told = (stories: Story[]) => ({
+  call: managerStory, platform: 'linux' as const, files: (_story: Story, disk: Record<string, string>) => disk,
+  inputs: stories.map(({ files: more, ...story }): [Story, Record<string, string>] => [story, { ...files, ...more }]),
+});
 
 export const recordings = {
   'manager-first': told(first),
@@ -374,6 +453,8 @@ export const recordings = {
   'manager-endings': told(STORIES.endings),
   'manager-programs': told(STORIES.programs),
   'manager-late': told(STORIES.late),
+  'manager-files': told(STORIES.files),
+  'manager-late-ids': told(STORIES.lateIds),
   'manager-remote': told(STORIES.remote),
   'manager-slow-starts': told(STORIES.slowStarts),
   'manager-limits': told(STORIES.limits),

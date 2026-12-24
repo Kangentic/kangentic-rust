@@ -901,9 +901,12 @@ impl PasteEngine {
         }
         let (answer, answered) = oneshot::channel();
         let answer = Rc::new(Cell::new(Some(answer)));
+        // Nothing is counted once there is an answer, though the wait takes notice of it only at its next turn.
+        let is_over = Rc::new(Cell::new(false));
         let finish = {
-            let signal = signal.clone();
+            let (signal, is_over) = (signal.clone(), is_over.clone());
             move |evidence| {
+                is_over.set(true);
                 if !signal.is_cancelled()
                     && let Some(answer) = answer.take()
                 {
@@ -916,9 +919,10 @@ impl PasteEngine {
             let (finish, id, timers) = (finish.clone(), session_id.to_owned(), self.main.timers.clone());
             let (output, takes_data, entered_at) =
                 (window.output.clone(), window.takes_data, window.entered_at);
+            let is_over = is_over.clone();
             self.sessions.events().on(kind, move |event| match event {
                 ManagerEvent::DataTap { session_id, data, .. } if *session_id == id => {
-                    if timers.now_ms() < entered_at || draws_nothing(data) {
+                    if is_over.get() || timers.now_ms() < entered_at || draws_nothing(data) {
                         return;
                     }
                     output.set(output.get() + js::length(data));

@@ -13,6 +13,8 @@
     {"input":["/go now"],"output":true},
     {"input":["﻿/go"],"output":true},
     {"input":["/go"],"output":false},
-    {"input":["/go\n"],"output":true}
+    {"input":["/go\n"],"output":true},
+    {"input":["/Review"],"output":true},
+    {"input":["/e2e"],"output":true}
   ]
 }

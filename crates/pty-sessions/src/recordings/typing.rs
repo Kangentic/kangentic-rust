@@ -2,12 +2,13 @@
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_activity_tracking::{OpenBackgroundShell, OpenSubagent, OpenWork};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_port_fixtures::Case;
@@ -602,7 +603,8 @@ fn a_draft_is_what_was_typed_and_not_sent() {
                         } else {
                             WriteOrigin::System
                         };
-                        ledger.record("one", write[0].as_str().unwrap(), origin);
+                        let session = write.get(2).map_or("one", |session| session.as_str().unwrap());
+                        ledger.record(session, write[0].as_str().unwrap(), origin);
                     }
                     None => ledger.clear("one"),
                 }
@@ -694,7 +696,7 @@ fn an_agent_is_stopped_only_where_nothing_is_lost() {
     });
     let is_working = |case: &Case| {
         let sessions: Vec<(String, SessionStatus)> = case.argument(0);
-        let activity: HashMap<String, ActivityState> = case.argument(1);
+        let activity: IndexMap<String, ActivityState> = case.argument(1);
         any_agent_working(
             sessions.iter().map(|(id, status)| (id.as_str(), *status)),
             &activity,

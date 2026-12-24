@@ -1,28 +1,46 @@
 //! An agent that finds in its output what the recording says it does.
 
+use std::cell::RefCell;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use kangentic_activity_tracking::{ActivitySource, SessionParser};
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
+use kangentic_activity_tracking::{ActivitySource, SessionParser, Timers};
+use kangentic_agent_common::files::Files;
+use kangentic_agent_launch::conversation::session_start_of_line;
 use kangentic_agent_launch::hooks::HookNodeState;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdStrategy;
+use kangentic_pty_lifecycle::readers::session_history_reader::{
+    HistoryLookup, HistoryParser, HistoryRead, SessionHistoryHook,
+};
+use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHook;
 use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
 use kangentic_shared_content::error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 use kangentic_shared_types::{
-    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence, SessionIdStoreEvidence,
-    SessionStartReport, SessionUsagePatch, StartupScreenFacts, StoredCliTarget,
+    AgentStartupScreen, Number, SessionEvent, SessionIdHookLoadEvidence, SessionIdLoginEvidence,
+    SessionIdStoreEvidence, SessionStartReport, SessionUsage, SessionUsagePatch, StartupScreenFacts,
+    StoredCliTarget,
 };
 use regex::Regex;
 use serde::{Deserialize, Deserializer};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::StoryLog;
+use super::disk::MemoryDisk;
+use super::outside::after;
+use super::{FakeMain, StoryLog};
 use crate::agent::{
-    Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen, SessionAgent, StoreQuery,
+    BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen, SessionAgent,
+    StoreQuery,
 };
+
+/// Answers that every clone of an agent takes from.
+type SharedAnswers = Rc<RefCell<VecDeque<bool>>>;
 
 /// `Agent` of the recordings.
 #[derive(Clone, Default, Deserialize)]
@@ -49,17 +67,32 @@ pub struct FakeAgent {
     shell_file: Option<String>,
     ended: Vec<String>,
     rejected: Vec<String>,
+    reads: bool,
+    /// The clone of each start takes the next answer.
+    #[serde(deserialize_with = "shared")]
+    moves: Option<SharedAnswers>,
+    history: Option<String>,
+    history_is_part: bool,
+    gives_id: Option<String>,
+    id_at_first_prompt: bool,
     store: Option<SessionIdStoreEvidence>,
     login: Option<SessionIdLoginEvidence>,
     hook_load: Option<SessionIdHookLoadEvidence>,
     /// Where a story of the manager notes what the agent is asked.
     #[serde(skip)]
     log: Option<StoryLog>,
+    /// Where its own files are.
+    #[serde(skip)]
+    disk: Arc<MemoryDisk>,
+    #[serde(skip)]
+    timers: Option<Rc<Timers>>,
 }
 
 impl FakeAgent {
-    pub fn with_log(mut self, log: &StoryLog) -> Self {
-        self.log = Some(log.clone());
+    pub fn in_story(mut self, main: &FakeMain, disk: &Arc<MemoryDisk>) -> Self {
+        self.log = Some(main.log.clone());
+        self.timers = Some(main.timers.clone());
+        self.disk = disk.clone();
         self
     }
 
@@ -70,12 +103,67 @@ impl FakeAgent {
     }
 }
 
-/// How the agent's activity is read.
-struct FakeParser(Option<ActivitySource>);
+fn shared<'de, D: Deserializer<'de>>(value: D) -> Result<Option<SharedAnswers>, D::Error> {
+    let answers = Option::<VecDeque<bool>>::deserialize(value)?;
+    Ok(answers.map(|answers| Rc::new(RefCell::new(answers))))
+}
+
+/// How long the agent looks for its history file.
+const LOOK_ON_DISK_MS: u64 = 5;
+
+/// How the agent's activity and its hooks are read.
+struct FakeParser(Option<ActivitySource>, FakeAgent);
+
+/// What stands for a text of the agent: the JSON of what it says.
+fn read_as<T: serde::de::DeserializeOwned>(text: &str) -> T {
+    serde_json::from_str(text).unwrap()
+}
+
+impl StatusFileHook for FakeAgent {
+    fn parse_status(&self, raw: &str) -> Result<Option<SessionUsage>, Caught> {
+        Ok((!raw.is_empty()).then(|| read_as(raw)))
+    }
+
+    fn parse_event(&self, line: &str) -> Result<Option<SessionEvent>, Caught> {
+        let mut event: serde_json::Map<String, Value> = read_as(line);
+        event.shift_remove("hookContext");
+        Ok(Some(serde_json::from_value(Value::Object(event)).unwrap()))
+    }
+}
+
+impl SessionHistoryHook for FakeAgent {
+    fn locate(&self, lookup: HistoryLookup) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+        self.note(json!(["agent", "locates", {
+            "agentSessionId": lookup.agent_session_id, "cwd": lookup.cwd, "cliTarget": lookup.cli_target,
+        }]));
+        let there = self.history.clone().filter(|file| self.disk.stat(file).is_ok());
+        after(self.timers.as_ref().unwrap(), LOOK_ON_DISK_MS, Ok(there))
+    }
+
+    fn parser(&self, reports_background_commands: bool) -> HistoryParser {
+        self.note(
+            json!(["agent", "reads history", { "reportsBackgroundCommands": reports_background_commands }]),
+        );
+        let this = self.clone();
+        Box::new(move |content, read| {
+            let mode = match read {
+                HistoryRead::Full => "full",
+                HistoryRead::Append => "append",
+            };
+            this.note(json!(["agent", "history", mode]));
+            serde_json::from_str(content).map_err(|_| Caught::named("SyntaxError", "no JSON"))
+        })
+    }
+
+    fn is_full_rewrite(&self) -> bool {
+        false
+    }
+}
 
 impl SessionParser for FakeParser {
-    fn session_id_from_hook(&self, _hook_context: &str) -> Option<String> {
-        None
+    fn session_id_from_hook(&self, hook_context: &str) -> Option<String> {
+        let id = &read_as::<Value>(hook_context)["agentSessionId"];
+        id.as_str().filter(|_| self.1.reads_hook()).map(str::to_owned)
     }
 
     fn follows_session_start_moves(&self) -> bool {
@@ -83,15 +171,15 @@ impl SessionParser for FakeParser {
     }
 
     fn reads_session_start_hooks(&self) -> bool {
-        false
+        self.1.reads && self.1.moves.is_some()
     }
 
-    fn session_start_of_line(&self, _line: &str) -> Option<SessionStartReport> {
-        None
+    fn session_start_of_line(&self, line: &str) -> Option<SessionStartReport> {
+        session_start_of_line(line, |context| Some(read_as(context)))
     }
 
     fn confirms_background_moves(&self) -> bool {
-        false
+        self.reads_session_start_hooks()
     }
 
     fn activity_source(&self) -> Option<ActivitySource> {
@@ -103,8 +191,24 @@ impl SessionParser for FakeParser {
     }
 }
 
-/// It gives no id in any way.
-impl SessionIdStrategy for FakeAgent {}
+impl SessionIdStrategy for FakeAgent {
+    fn reads_hook(&self) -> bool {
+        self.gives_id.as_deref() == Some("hook")
+    }
+
+    fn reads_output(&self) -> bool {
+        self.gives_id.as_deref() == Some("output")
+    }
+
+    fn find_in_output(&self, text: &str) -> Option<String> {
+        let found = Regex::new(r"session id: (\S+)").unwrap().captures(text)?;
+        Some(found[1].to_owned())
+    }
+
+    fn conversation_starts_at_first_prompt(&self) -> bool {
+        self.id_at_first_prompt
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 struct RecordedSetup {
@@ -123,7 +227,15 @@ impl AgentParser for FakeAgent {
             "pty" => ActivitySource::Pty,
             _ => ActivitySource::HooksAndPty,
         });
-        Some(Rc::new(FakeParser(source)))
+        Some(Rc::new(FakeParser(source, self.clone())))
+    }
+
+    fn status_file(&self) -> Option<Rc<dyn StatusFileHook>> {
+        self.reads.then(|| Rc::new(self.clone()) as _)
+    }
+
+    fn session_history(&self) -> Option<Rc<dyn SessionHistoryHook>> {
+        self.history.as_ref().map(|_| Rc::new(self.clone()) as _)
     }
 
     fn session_id(&self) -> Option<&dyn SessionIdStrategy> {
@@ -192,8 +304,12 @@ impl SessionAgent for FakeAgent {
 
     fn session_id_store(&self) -> Option<Look<StoreQuery, SessionIdStoreEvidence>> {
         let (evidence, this) = (self.store?, self.clone());
-        Some(Rc::new(move |_| {
-            this.note(json!(["agent", "store"]));
+        Some(Rc::new(move |query| {
+            let claimed: BTreeSet<_> = query.claimed_session_ids.iter().collect();
+            this.note(json!(["agent", "store", {
+                "cwd": query.cwd, "cliTarget": query.cli_target, "spawnedAt": query.spawned_at.map(Number::new),
+                "claimedSessionIds": claimed,
+            }]));
             Box::pin(std::future::ready(evidence))
         }))
     }
@@ -210,10 +326,35 @@ impl SessionAgent for FakeAgent {
 
     fn session_id_hook_load(&self) -> Option<Look<HookLoadQuery, SessionIdHookLoadEvidence>> {
         let (evidence, this) = (self.hook_load?, self.clone());
-        Some(Rc::new(move |_| {
-            this.note(json!(["agent", "hookLoad"]));
+        Some(Rc::new(move |query| {
+            this.note(json!(["agent", "hookLoad", {
+                "cwd": query.cwd, "eventsOutputPath": query.events_output_path, "cliTarget": query.cli_target,
+                "spawnedAt": query.spawned_at.map(Number::new), "phase": query.phase,
+            }]));
             Box::pin(std::future::ready(evidence))
         }))
+    }
+
+    fn history_suppresses_output_guess(&self) -> bool {
+        !self.history_is_part
+    }
+
+    fn confirm_background_move(&self, moved: BackgroundMove) -> Option<LocalBoxFuture<'static, bool>> {
+        let answers = self.moves.as_ref().filter(|_| self.reads)?;
+        self.note(json!(["agent", "moved", {
+            "cwd": moved.cwd,
+            "fromAgentSessionId": moved.from_agent_session_id,
+            "toAgentSessionId": moved.to_agent_session_id,
+            "cliTarget": moved.cli_target,
+            "transcriptPath": moved.transcript_path,
+        }]));
+        let mut answers = answers.borrow_mut();
+        let answer = if answers.len() > 1 {
+            answers.pop_front()
+        } else {
+            answers.front().copied()
+        };
+        Some(std::future::ready(answer.unwrap()).boxed_local())
     }
 
     fn background_shell_output_file(

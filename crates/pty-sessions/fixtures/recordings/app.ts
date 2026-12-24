@@ -27,7 +27,8 @@ const HANDLES = {
   open: (file: string) => {
     const bytes = (globalThis as unknown as { portRecordFiles: { files: Map<string, Buffer> } }).portRecordFiles.files.get(file.replaceAll('\\', '/'));
     if (!bytes) throw Object.assign(new Error('ENOENT: no such file or directory, open'), { code: 'ENOENT' });
-    return { bytes };
+    // `fs.promises` reads through the handle itself.
+    return { bytes, read: (buffer: Buffer, offset: number, length: number, position: number) => bytes.copy(buffer, offset, position, position + length) };
   },
   read: (file: { bytes: Buffer }, buffer: Buffer, offset: number, length: number, position: number) => file.bytes.copy(buffer, offset, position, position + length),
   close: () => undefined,

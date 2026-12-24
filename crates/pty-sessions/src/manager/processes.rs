@@ -8,7 +8,6 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexSet;
-use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_pty_host::protocol::{HostProcessInfo, ProcessIdentity};
 use kangentic_pty_host::scheduling_gap::GapMark;
 use kangentic_pty_lifecycle::lifecycle::deferred_kill::KILL_GRACE_MS;
@@ -72,14 +71,6 @@ struct HostReap {
     killed_pids: Vec<u32>,
     entries: Vec<LeftoverEntry>,
     failed: bool,
-}
-
-pub(super) fn process_info(row: HostProcessInfo) -> ProcessInfo {
-    ProcessInfo {
-        pid: row.pid,
-        ppid: row.ppid,
-        comm: row.comm,
-    }
 }
 
 fn joined(pids: &[u32]) -> String {

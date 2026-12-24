@@ -96,6 +96,13 @@ pub fn call(
         "getSession" => some(sessions.session(text(1))),
         "listSessions" => now(manager.list_sessions()),
         "getActivityCache" => now(manager.activity_cache()),
+        "getUsageCacheForProject" => now(manager.of_project(manager.usage_cache(), text(1))),
+        "getActivityCacheForProject" => now(manager.of_project(manager.activity_cache(), text(1))),
+        "getActivityReasonsCacheForProject" => {
+            now(manager.of_project(manager.activity_reasons_cache(), text(1)))
+        }
+        "getEventsCacheForProject" => now(manager.of_project(manager.events_cache(), text(1))),
+        "getAgentReportedTranscriptPath" => now(manager.agent_reported_transcript_path(text(1))),
         "getActivityReason" => now(manager.activity_reason(text(1))),
         "currentWorkSerial" => some(telemetry.work_serial(text(1))),
         "isLatestTurn" => now(manager.is_latest_turn(text(1), get(step, at + 2))),
@@ -110,7 +117,7 @@ pub fn call(
             let owner: ShellPaneOwner = get(step, at + 2);
             some(manager.live_shell_pane(text(1), &owner))
         }
-        "getCommandTerminalName" => some(manager.command_terminal_name(text(1), text(2), Locale::En)),
+        "getCommandTerminalName" => some(manager.command_terminal_name(text(1), text(2))),
         "findLiveCommandTerminalSession" => some(manager.live_command_terminal(text(1), text(2))),
         "getShell" => later(manager.shell()),
 
@@ -155,7 +162,9 @@ pub fn call(
         "detachRendererPort" => nothing(manager.detach_renderer(number(1))),
         "resize" => {
             let origin: Option<_> = get(step, at + 4);
-            let (cols, rows) = (get(step, at + 2), get(step, at + 3));
+            // JSON has no word for a number that is none.
+            let side = |index| get::<Option<f64>>(step, index).unwrap_or(f64::NAN);
+            let (cols, rows) = (side(at + 2), side(at + 3));
             now(manager.resize(text(1), cols, rows, origin.unwrap_or(PtyResizeOrigin::Desktop)))
         }
 

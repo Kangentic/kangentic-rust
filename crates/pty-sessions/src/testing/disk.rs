@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
@@ -14,7 +15,11 @@ use kangentic_pty_lifecycle::main_thread::SessionFiles;
 const MODIFIED_NS: i128 = 1_767_225_600_000_000_000;
 
 #[derive(Default)]
-pub struct MemoryDisk(Mutex<BTreeMap<String, Vec<u8>>>, Mutex<BTreeSet<String>>);
+pub struct MemoryDisk(
+    Mutex<BTreeMap<String, Vec<u8>>>,
+    Mutex<BTreeSet<String>>,
+    AtomicBool,
+);
 
 fn key(path: &str) -> String {
     path.replace('\\', "/")
@@ -29,7 +34,26 @@ impl MemoryDisk {
         let files = files
             .into_iter()
             .map(|(path, text)| (key(&path), text.into_bytes()));
-        Self(Mutex::new(files.collect()), Mutex::default())
+        Self(
+            Mutex::new(files.collect()),
+            Mutex::default(),
+            AtomicBool::default(),
+        )
+    }
+
+    /// From now on no file can be deleted.
+    pub fn lock(&self) {
+        self.2.store(true, Ordering::Relaxed);
+    }
+
+    /// The files whose paths begin with this, in order.
+    pub fn files_below(&self, folder: &str) -> Vec<String> {
+        let files = self.0.lock().unwrap();
+        files
+            .keys()
+            .filter(|file| file.starts_with(folder))
+            .cloned()
+            .collect()
     }
 
     /// A file is not written into a folder that is not there.
@@ -145,6 +169,9 @@ impl Files for MemoryDisk {
     }
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
+        if self.2.load(Ordering::Relaxed) {
+            return Err(io::ErrorKind::ResourceBusy.into());
+        }
         let removed = self.0.lock().unwrap().remove(&key(path));
         removed.map(drop).ok_or(io::ErrorKind::NotFound.into())
     }

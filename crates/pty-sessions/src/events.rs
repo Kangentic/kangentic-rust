@@ -202,7 +202,8 @@ pub enum ManagerEvent {
     PullRequestCandidate { session_id: String, scrollback: String },
     /// `branch-pushed`
     BranchPushed { session_id: String, branch: String },
-    /// `artifact-links`: the agent published an artifact.
+    /// `artifact-links`: the agent published an artifact. The original's payload also says `source: 'publish'`,
+    /// which is always so here. Whoever links the artifact goes by it to note the session's account.
     ArtifactLinks {
         session_id: String,
         urls: Vec<String>,
