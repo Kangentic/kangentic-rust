@@ -1,0 +1,6 @@
+{
+  "sources": ["src/main/pty/buffer/backpressure-controller.ts","src/main/pty/buffer/output-peek.ts","src/main/pty/buffer/spawn-handoff.ts","src/main/pty/buffer/terminal-mode-reset.ts"],
+  "cases": [
+    {"input":[],"output":[1048576,262144,4194304,262144,10000,1000,8388608]}
+  ]
+}

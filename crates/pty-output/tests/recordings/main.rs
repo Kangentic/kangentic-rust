@@ -1,0 +1,12 @@
+//! Compares the crate with what the original returned: `fixtures/record.ts`.
+
+mod buffer;
+
+use kangentic_port_fixtures::Case;
+
+/// Runs `check` on every recorded case.
+fn each_case(fixture: &str, check: impl Fn(&Case)) {
+    kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture)
+        .iter()
+        .for_each(check);
+}

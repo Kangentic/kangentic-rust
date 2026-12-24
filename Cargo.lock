@@ -2210,6 +2210,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pty-output"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-port-fixtures",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-run-guard"
 version = "0.74.0"
 dependencies = [
