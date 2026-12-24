@@ -72,6 +72,8 @@ const setupScenes: Step[][] = [
   [show, status(false), ['key', 'linear-setup-key-input', 'Enter'], ['type', 'linear-setup-key-input', '   '], ['key', 'linear-setup-key-input', 'Enter'], ['gone']],
   [...choice, click('api-key-btn'), ['type', 'linear-setup-key-input', 'lin_api_1'], click('save-btn'), click('back-btn'), ['answer', KEY, { ok: false, error: 'That key does not work.' }], click('api-key-btn'), ['gone']],
   [show, status(false), click('open-settings-btn'), ['answer', LINK, undefined], click('open-settings-btn'), ['fail', LINK, 'no browser'], ['gone']],
+  // The answer about the key comes after the dialog went.
+  ...([['answer', KEY, { ok: true }], ['answer', KEY, { ok: false, error: 'too late' }], ['fail', KEY, 'too late']] as Step[]).map((late): Step[] => [...keyed, click('save-btn'), ['gone'], late]),
 ];
 
 const team = (key: string, name: string) => ({ id: `team-${key}`, key, name, url: `https://linear.app/acme/team/${key}/all` });

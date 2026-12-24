@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::ImportSource;
+use kangentic_ui_backlog::asking::{Host, use_lasting_callback};
 use kangentic_ui_backlog::import_providers::PROVIDERS;
+use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_task_detail::linear::{LinearSetupDialog, LinearTeamPicker};
 use serde_json::{Value, json};
 
@@ -22,11 +24,14 @@ fn use_scene() -> Rc<Scene> {
 fn Setup(with: Value) -> Element {
     let scene = use_scene();
     let hears = Rc::clone(&scene);
+    // The screen that opened the dialog stays, and hears of a key that is saved after the dialog went.
+    use_context_provider(|| Host(Life::default()));
+    let onsaved = use_lasting_callback(move |()| scene.note(json!(["saved"])));
     let initial_error: Option<String> = read(&with["initialError"]);
     rsx! {
         LinearSetupDialog {
             onclose: move |()| hears.note(json!(["closed"])),
-            onsaved: move |()| scene.note(json!(["saved"])),
+            onsaved,
             initial_error,
             prefill: None,
             notice: None,

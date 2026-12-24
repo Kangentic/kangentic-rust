@@ -155,12 +155,13 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
         }
     });
 
-    // The dialog may be gone when the answer comes. The original then still tells who opened it.
-    let saved = use_callback(move |()| {
+    // The dialog may be gone when the answer comes. The original then still tells who opened it. No callback, because
+    // one goes with the dialog.
+    let saved = move || {
         if !life.is_over() || host.as_ref().is_some_and(|Host(host)| !host.is_over()) {
             onsaved.call(());
         }
-    });
+    };
     let close = use_callback({
         let browser = browser.clone();
         move |()| {
@@ -169,16 +170,16 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
         }
     });
     let sign_in = use_callback({
-        let (browser, core) = (browser.clone(), core.clone());
+        let (browser, core, saved) = (browser.clone(), core.clone(), saved.clone());
         move |()| {
             error.set(None);
             view.set(View::Waiting);
-            let core = core.clone();
+            let (core, saved) = (core.clone(), saved.clone());
             let outcome =
                 browser.run(async move { ask(&core, SignIn {}).await.map(BrowserSignInAnswer::from) });
             drop(go_on(async move {
                 match outcome.await {
-                    BrowserSignInOutcome::Saved => saved.call(()),
+                    BrowserSignInOutcome::Saved => saved(),
                     BrowserSignInOutcome::Stale => {}
                     BrowserSignInOutcome::Cancelled => view.show(View::Choice),
                     BrowserSignInOutcome::Failed(reason) => {
@@ -200,11 +201,11 @@ pub fn LinearSetupDialog(props: ProviderSetupDialogProps) -> Element {
             }
             submitting.show(true);
             error.set(None);
-            let (core, outside) = (core.clone(), outside.clone());
+            let (core, outside, saved) = (core.clone(), outside.clone(), saved.clone());
             drop(go_on(async move {
                 let input = LinearSetApiKeyInput { api_key: key.into() };
                 match ask(&core, SetApiKey { input }).await {
-                    Ok(result) if result.ok => saved.call(()),
+                    Ok(result) if result.ok => saved(),
                     Ok(result) => {
                         error.show(Some(result.error.unwrap_or_else(|| t!("Couldn't save the key."))));
                     }
