@@ -6,10 +6,11 @@ use std::rc::Rc;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     AttachmentFiles, AttachmentRepository, AutomationRepository, AutomationRunRepository,
-    BackgroundCallRepository, FailureLog, SwimlaneRepository, TaskLinkRepository, TaskMoveRepository,
-    TaskRepository, WorkflowRepository,
+    BackgroundCallRepository, FailureLog, RepositoryError, SessionRepository, SwimlaneRepository,
+    TaskLinkRepository, TaskMoveRepository, TaskRepository, WorkflowRepository,
 };
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_workflow_core::app::{Database, Databases, Projects};
 use rusqlite::Connection;
 
@@ -60,6 +61,23 @@ impl ProjectRepos {
         })
     }
 
+    /// The tables of a project whose database is open: `getOpenProjectDb`.
+    pub(crate) fn when_open(&self, project_id: &str) -> Option<Repos<'_>> {
+        Some(Repos {
+            database: self.databases.open(project_id)?,
+            parts: self,
+        })
+    }
+
+    /// The rows of a project, for `kangentic-transitions`.
+    #[must_use]
+    pub fn rows(&self, project_id: &str) -> Rc<dyn ProjectRows> {
+        Rc::new(RowsOf {
+            repos: self.clone(),
+            project_id: project_id.to_owned(),
+        })
+    }
+
     /// `resolveProjectContext`
     ///
     /// # Errors
@@ -80,6 +98,22 @@ impl ProjectRepos {
     }
 }
 
+struct RowsOf {
+    repos: ProjectRepos,
+    project_id: String,
+}
+
+impl ProjectRows for RowsOf {
+    fn with(
+        &self,
+        work: &mut dyn FnMut(&Connection, &dyn Stamps) -> Result<(), RepositoryError>,
+    ) -> Result<(), RepositoryError> {
+        let database = self.repos.databases.get(&self.project_id);
+        let database = database.map_err(|error| RepositoryError::Failed(error.to_string()))?;
+        work(&database, &*self.repos.stamps)
+    }
+}
+
 impl Repos<'_> {
     /// For the tables that `getProjectRepos` has no repository for.
     pub(crate) fn database(&self) -> &Connection {
@@ -94,6 +128,12 @@ impl Repos<'_> {
     #[must_use]
     pub fn swimlanes(&self) -> SwimlaneRepository<'_> {
         SwimlaneRepository::new(&self.database, &*self.parts.stamps)
+    }
+
+    /// `new SessionRepository(getProjectDb(projectId))`
+    #[must_use]
+    pub fn sessions(&self) -> SessionRepository<'_> {
+        SessionRepository::new(&self.database, &*self.parts.stamps)
     }
 
     #[must_use]

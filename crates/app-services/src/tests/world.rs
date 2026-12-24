@@ -11,7 +11,9 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_database::project_in_memory;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog, SoftAccess};
-use kangentic_shared_types::{LeftoverProcessReport, Project, Session, StoredCliTarget};
+use kangentic_shared_types::{
+    AutoCommandResultNotice, LeftoverProcessReport, Project, Session, StoredCliTarget,
+};
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases, Projects};
 use rusqlite::Connection;
@@ -285,6 +287,11 @@ impl MainWindow for FakeApp {
         Ok(())
     }
 
+    fn auto_command_result(&self, notice: &AutoCommandResultNotice) -> Result<(), Failure> {
+        self.ask("send", json!(["task:autoCommandResult", notice]))
+            .map(drop)
+    }
+
     fn close_browser_panes(&self, project_id: &str, owner_keys: &[String]) -> Result<(), Failure> {
         let asked = json!(["browser:paneCloseRequest", project_id, owner_keys]);
         self.ask("broadcast", asked).map(drop)
@@ -322,6 +329,10 @@ impl Sessions for FakeApp {
             shell: text("shell"),
             cli_target: None,
         })
+    }
+
+    fn reported_plan_mode(&self, session_id: &str) -> Option<bool> {
+        self.quiet("plan-mode", session_id)
     }
 
     fn end_command_terminal(&self, session_id: &str) {

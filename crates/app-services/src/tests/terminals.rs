@@ -113,13 +113,14 @@ impl SessionEvents for Events {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(default)]
-#[derive(Default)]
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
 struct AgentFacts {
     background: bool,
     stops: bool,
     resumes: bool,
+    stated_permission_mode_wins_on_resume: bool,
+    resume_keeps_session_model: bool,
 }
 
 struct FakeAgent {
@@ -148,7 +149,15 @@ fn asked<'a, Answer: DeserializeOwned>(
 
 impl Agent for FakeAgent {
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
-        unreachable!()
+        ResumePromptDelivery::CommandLine
+    }
+
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        self.facts.stated_permission_mode_wins_on_resume
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        self.facts.resume_keeps_session_model
     }
 
     fn stops_background_sessions(&self) -> bool {

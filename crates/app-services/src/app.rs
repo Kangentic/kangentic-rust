@@ -2,12 +2,16 @@
 //!
 //! What `kangentic-automations` and `kangentic-workflow-core` already ask of the same parts is taken from there.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_shared_types::{LeftoverProcessReport, Session, SessionEvent, SessionUsage, StoredCliTarget};
+use kangentic_shared_types::{
+    AutoCommandResultNotice, LeftoverProcessReport, Session, SessionEvent, SessionUsage, StoredCliTarget,
+};
 use kangentic_transitions::agent::Asked;
+use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::transition_engine::LaunchAgent;
 
 pub use kangentic_automations::app::{AppState, Failure, FixedTags, Reports};
@@ -49,6 +53,12 @@ pub trait MainWindow {
     /// When the page is gone.
     fn leftover_processes(&self, report: &LeftoverProcessReport) -> Result<(), Failure>;
 
+    /// Sends `IPC.TASK_AUTO_COMMAND_RESULT`.
+    ///
+    /// # Errors
+    /// When the page is gone.
+    fn auto_command_result(&self, notice: &AutoCommandResultNotice) -> Result<(), Failure>;
+
     /// Broadcasts `IPC.BROWSER_PANE_CLOSE_REQUEST`, which reaches the detached windows too.
     ///
     /// # Errors
@@ -86,11 +96,40 @@ pub trait Sessions {
     /// `getSessionPathContext`
     fn path_context(&self, session_id: &str) -> Option<SessionPathContext>;
 
+    /// `reportedPlanMode`: whether the agent last said that it plans. `None` when it has said nothing.
+    fn reported_plan_mode(&self, session_id: &str) -> Option<bool>;
+
     /// `endCommandTerminal`
     fn end_command_terminal(&self, session_id: &str);
 
     /// `endShellPane`
     fn end_shell_pane(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+}
+
+/// A session in the queue: `QueuedInput`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedStart {
+    /// The session's.
+    pub id: String,
+    pub project_id: String,
+    pub task_id: String,
+    /// `isColumnExempt`: a Command Terminal, a workflow's own agent and a shell pane belong to no column.
+    pub column_exempt: bool,
+}
+
+/// `sessionManager`, for the agent limit of a column.
+pub trait ColumnSlots {
+    /// `columnBlocks`: the column holds the task back, whatever room the app has.
+    fn blocks(&self, project_id: &str, task_id: &str) -> bool;
+
+    /// `listColumnHolders`
+    fn holders(&self) -> Vec<ColumnHolder>;
+
+    /// `listColumnClaims`: the tasks of a project that hold a slot or wait for one.
+    fn claims(&self, project_id: &str) -> HashSet<String>;
+
+    /// `listQueuedInputs`, first in line first.
+    fn queued(&self) -> Vec<QueuedStart>;
 }
 
 /// Told a session, with what it was when the app still knows.
