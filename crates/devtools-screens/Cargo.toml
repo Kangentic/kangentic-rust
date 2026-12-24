@@ -1,0 +1,46 @@
+[package]
+name = "kangentic-devtools-screens"
+description = "The developer tools' own screens, and the tools an agent inspects a preview with"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/devtools/mcp/preview-tools.ts",
+    "src/devtools/mcp/register.ts",
+    "src/devtools/shared/types.ts",
+]
+
+[lints]
+workspace = true
+
+# One package for two programs. The app's own program has the tools and the start of the inspection server.
+# Its page has the screens, and what the server reads in it.
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-devtools = { path = "../devtools" }
+kangentic-mcp-server = { path = "../mcp-server" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-server = { path = "../tool-server" }
+reqwest.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
