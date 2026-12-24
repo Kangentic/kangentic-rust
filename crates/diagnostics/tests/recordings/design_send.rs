@@ -54,7 +54,6 @@ struct FakeDeliveries {
     order: Arc<Mutex<Order>>,
     kit: Option<&'static str>,
     served: Option<&'static str>,
-    kit_fails: bool,
     /// `None` cannot be read.
     boards: Option<Vec<WireframeBoard>>,
     log: Arc<Mutex<Vec<String>>>,
@@ -89,18 +88,15 @@ impl DesignDeliveries for FakeDeliveries {
         })
     }
 
-    async fn kit_line(&self, project_path: &str) -> Result<Option<String>, ArtifactError> {
+    async fn kit_line(&self, project_path: &str) -> Option<String> {
         assert_eq!(project_path, ROOT);
-        if self.kit_fails {
-            return Err(Caught::named("Error", "EACCES").into());
-        }
-        Ok(self.kit.map(str::to_owned))
+        self.kit.map(str::to_owned)
     }
 
-    async fn serve_line(&self, project_path: &str, task_id: &str) -> Result<Option<String>, ArtifactError> {
+    async fn serve_line(&self, project_path: &str, task_id: &str) -> Option<String> {
         assert_eq!(project_path, ROOT);
         self.log.lock().unwrap().push(format!("serve line {task_id}"));
-        Ok(self.served.map(str::to_owned))
+        self.served.map(str::to_owned)
     }
 
     async fn newest_wireframe_boards(
@@ -160,7 +156,7 @@ async fn a_message_takes_its_place_at_the_call() {
     let task = rig.databases.add_task();
     let (gateway, deliveries) = gateway(&rig, FakeDeliveries::default());
     let note = deliveries.take_turn(PROJECT, &task).await;
-    let brief = gateway.deliver(send_to(&task, "Draw the settings page."), takes);
+    let brief = tokio::spawn(gateway.deliver(send_to(&task, "Draw the settings page."), takes));
     // Asked for after the brief, though the brief is not polled yet.
     let later = deliveries.take_turn(PROJECT, &task);
     let after = {
@@ -174,8 +170,9 @@ async fn a_message_takes_its_place_at_the_call() {
     assert!(deliveries.log.lock().unwrap().is_empty());
     assert!(rig.spawned().is_empty());
     drop(note);
-    let (text, ()) = tokio::join!(brief, async { after.await.unwrap() });
-    assert!(text.unwrap().ends_with("\n\nDraw the settings page."));
+    let text = brief.await.unwrap().unwrap();
+    after.await.unwrap();
+    assert!(text.ends_with("\n\nDraw the settings page."));
     let expected = [
         format!("serve line {task}"),
         format!("close {PROJECT} {task}"),
@@ -245,22 +242,18 @@ async fn names_the_kit_the_served_build_and_the_wireframes() {
 }
 
 #[tokio::test]
-async fn sends_nothing_when_the_choice_or_the_kit_is_gone() {
+async fn pastes_nothing_without_an_agent_and_lets_the_next_message_go() {
     let rig = Rig::new();
     let task = rig.databases.add_task();
-    let deliveries = FakeDeliveries {
-        kit_fails: true,
-        ..FakeDeliveries::default()
-    };
-    let (gateway, deliveries) = gateway(&rig, deliveries);
+    let (gateway, deliveries) = gateway(&rig, FakeDeliveries::default());
+    rig.designer
+        .change(|facts| facts.trust = Err("trust file is read-only"));
     let failed = gateway.deliver(send_to(&task, "Draw it."), takes).await;
-    assert_eq!(failed.unwrap_err().to_string(), "EACCES");
+    assert_eq!(failed.unwrap_err().to_string(), "trust file is read-only");
     rig.choose_none();
     let refused = gateway.deliver(send_to(&task, "Draw it."), takes).await;
     assert_eq!(refusal(refused), DesignSendRefusal::NoneSet.to_string());
-    let closed = |line: &String| line.starts_with("close");
-    assert!(!deliveries.log.lock().unwrap().iter().any(closed));
-    // A failed delivery lets the next one go.
+    assert!(deliveries.log.lock().unwrap().is_empty());
     assert!(!gateway.arriving(PROJECT, &task));
 }
 

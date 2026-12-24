@@ -38,6 +38,7 @@ impl DesignAgentDelivery {
 }
 
 /// How the rest of the app reaches the Design agents: `designAgentGateway(context)`.
+#[derive(Clone)]
 pub struct DesignAgentGateway {
     agents: Arc<DesignAgents>,
     deliveries: Arc<dyn DesignDeliveries>,
@@ -100,28 +101,32 @@ impl DesignAgentGateway {
 
     /// `deliver`: starts the Design agent when none runs, and has `paste` paste the message. Its place among
     /// the deliveries to the task is taken at the call, before the future is polled. The original's cannot be
-    /// called off, so a caller that may go away runs this in a task of its own.
+    /// called off, so a caller that may go away spawns the future.
     ///
     /// # Errors
     ///
     /// When the agent does not start, the message cannot be written, or `paste` fails.
-    pub fn deliver<T, Failure, Pasting>(
+    pub fn deliver<T, Failure, Pasting, Paste>(
         &self,
         send: DesignSend,
-        paste: impl FnOnce(DesignAgentDelivery) -> Pasting + Send,
-    ) -> impl Future<Output = Result<T, Failure>> + Send
+        paste: Paste,
+    ) -> impl Future<Output = Result<T, Failure>> + Send + use<T, Failure, Pasting, Paste>
     where
+        Paste: FnOnce(DesignAgentDelivery) -> Pasting + Send,
         T: Send,
         Failure: From<ArtifactError> + Send,
         Pasting: Future<Output = Result<T, Failure>> + Send,
     {
+        let gateway = self.clone();
         let turn = self.deliveries.take_turn(&send.project_id, &send.task_id);
         async move {
             // Held until the paste has ended.
             let _place = turn.await;
-            let delivery = self.write(&send).await?;
+            let delivery = gateway.write(&send).await?;
             // Before the paste, because the agent may save its answer before the paste is confirmed.
-            self.deliveries.close_task_builds(&send.project_id, &send.task_id);
+            gateway
+                .deliveries
+                .close_task_builds(&send.project_id, &send.task_id);
             paste(delivery).await
         }
     }
@@ -153,13 +158,13 @@ impl DesignAgentGateway {
                 let boards = async {
                     // The guide has the rule for wireframes too. The line about them only reminds of it.
                     let boards = self.deliveries.newest_wireframe_boards(project, task_id).await;
-                    Ok(boards.unwrap_or_default())
+                    boards.unwrap_or_default()
                 };
-                tokio::try_join!(
+                tokio::join!(
                     self.deliveries.kit_line(&project.path),
                     self.deliveries.serve_line(&project.path, task_id),
                     boards,
-                )?
+                )
             }
             None => (None, None, Vec::new()),
         };

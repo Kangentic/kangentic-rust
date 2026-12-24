@@ -598,19 +598,11 @@ pub trait DesignDeliveries: Send + Sync {
     /// flight, from this call on and not from the first poll. Its turn lasts until the answer is dropped.
     fn take_turn(&self, project_id: &str, task_id: &str) -> BoxFuture<'static, Box<dyn Send>>;
 
-    /// `designKitLineFor(projectPath)`
-    ///
-    /// # Errors
-    ///
-    /// When the kit cannot be read.
-    async fn kit_line(&self, project_path: &str) -> Result<Option<String>, ArtifactError>;
+    /// `designKitLineFor(projectPath)`. `None` also stands for a kit that cannot be read, so it stops no message.
+    async fn kit_line(&self, project_path: &str) -> Option<String>;
 
-    /// `designServeLineFor(projectPath, taskId)`
-    ///
-    /// # Errors
-    ///
-    /// When the served build cannot be asked about.
-    async fn serve_line(&self, project_path: &str, task_id: &str) -> Result<Option<String>, ArtifactError>;
+    /// `designServeLineFor(projectPath, taskId)`. The original reports what goes wrong itself.
+    async fn serve_line(&self, project_path: &str, task_id: &str) -> Option<String>;
 
     /// `wireframeBoardsOf(await newestCanvasBoards(store, taskId))`
     ///
