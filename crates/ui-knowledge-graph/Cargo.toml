@@ -88,6 +88,8 @@ dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # What the header of a page asks for a window of its own.
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
+# What the window of a conversation shows.
+kangentic-ui-conversation = { path = "../ui-conversation" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true

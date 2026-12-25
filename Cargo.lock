@@ -5778,6 +5778,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-ui-common",
+ "kangentic-ui-conversation",
  "kangentic-ui-helpers-board",
  "kangentic-ui-helpers-text",
  "kangentic-ui-hooks",

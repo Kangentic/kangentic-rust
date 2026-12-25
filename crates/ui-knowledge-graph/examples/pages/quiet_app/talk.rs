@@ -9,6 +9,7 @@ use std::task::{Poll, Waker};
 use kangentic_artifact_viewer::bridge::messages::pop_out;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::ipc;
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_kit::link::{Answer as RawAnswer, CoreLink, Following, RawUpdate};
 use kangentic_ui_knowledge_graph::messages::TaskSummary;
@@ -140,7 +141,8 @@ impl Talk {
     }
 }
 
-/// The core, which the page asks for the summary of a task, and the header for a window of its own.
+/// The core, which the page asks for the summary of a task, the header for a window of its own, and the window of a
+/// conversation for what was said.
 pub struct TalkingCore(pub Rc<Talk>);
 
 impl CoreLink for TalkingCore {
@@ -155,6 +157,13 @@ impl CoreLink for TalkingCore {
             ("popOut.focus", json!([window["kind"], window["params"]]))
         } else if name == pop_out::Open::NAME {
             ("popOut.open", json!([window["kind"], window["params"]]))
+        } else if name == ipc::TRANSCRIPT_GET {
+            ("transcripts.get", json!([params["input"]]))
+        } else if name == ipc::SESSION_GET_TASK_ROUTE {
+            (
+                "sessions.getTaskRoute",
+                json!([params["projectId"], params["taskId"]]),
+            )
         } else {
             tracing::error!(name, "nothing answers this");
             return Box::pin(pending());

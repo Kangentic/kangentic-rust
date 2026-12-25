@@ -1,5 +1,5 @@
-//! The graph's page over the board, with what it needs of the app around it. No conversation is ever read here, so its
-//! window shows that it waits, as the original's stage has it.
+//! The graph's page over the board, with what it needs of the app around it. The window of a conversation has the real
+//! one, which waits for good where a walk gives no answer for it.
 
 use std::rc::Rc;
 
@@ -8,6 +8,10 @@ use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_common::page;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
+use kangentic_ui_conversation::conversation::use_conversation_state::{
+    ConversationStateOptions, use_conversation_state,
+};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
@@ -15,8 +19,6 @@ use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::LOADER_CIRCLE;
 use kangentic_ui_knowledge_graph::knowledge_graph_page::KnowledgeGraphPage;
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
@@ -34,18 +36,40 @@ use crate::window_app;
 struct Views;
 
 impl WindowViews for Views {
-    fn use_conversation(&self, _: ConversationInput) -> ConversationView {
+    fn use_conversation(&self, of: ConversationInput) -> ConversationView {
+        let (scrolled, anchored) = (of.on_scroll_consumed, of.on_tui_anchor_consumed);
+        let state = use_conversation_state(ConversationStateOptions {
+            project_id: of.project_id,
+            anchor_session_id: of.anchor_session_id,
+            request_key: of.request_key,
+            tab_request: of.tab_request.map(Shared::new),
+            scroll_target: of.scroll_target,
+            on_scroll_consumed: Some(Rc::new(move || scrolled.call(()))),
+            tui_anchor: of.tui_anchor,
+            on_tui_anchor_consumed: Some(Rc::new(move || anchored.call(()))),
+            is_task_live: Some(of.is_task_live),
+        });
+        let copied = state.clone();
+        let copy_markdown = use_callback(move |()| copied.copy_markdown());
+        let pager = state.paging.pager.clone();
+        let jump_to_start = use_callback(move |()| pager.jump_to_start());
+        let title = state
+            .response
+            .as_ref()
+            .map(|response| response.about.task_title.clone());
         ConversationView {
-            has_response: false,
-            task_id: None,
-            task_title: String::new(),
-            copied: false,
-            copy_markdown: use_callback(|()| {}),
-            jump_to_start: None,
-            body: Draw::from(|_: ConversationBodyLook| {
+            has_response: state.response.is_some(),
+            task_id: state.task_id.clone(),
+            task_title: title.unwrap_or_default(),
+            copied: state.copied,
+            copy_markdown,
+            jump_to_start: state.paging.enabled.then_some(jump_to_start),
+            body: Draw::from(move |look: ConversationBodyLook| {
                 rsx! {
-                    div { class: "flex-1 min-h-0 flex items-center justify-center",
-                        Icon { icon: LOADER_CIRCLE, size: 20.0, class: "animate-spin text-fg-muted" }
+                    ConversationBody {
+                        state: state.clone(),
+                        is_focused: look.is_focused,
+                        auto_follow_new_messages: look.auto_follow_new_messages,
                     }
                 }
             }),

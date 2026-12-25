@@ -50,6 +50,7 @@ function holdMain() {
   for (const [area, method] of [
     ['knowledgeGraph', 'taskSummary'], ['knowledgeGraph', 'graphSnapshot'], ['knowledgeGraph', 'refreshGraph'], ['knowledgeGraph', 'graphProjects'],
     ['knowledgeGraph', 'answerFromGraph'], ['projects', 'open'], ['popOut', 'open'], ['popOut', 'focus'],
+    ['transcripts', 'get'], ['sessions', 'getTaskRoute'],
   ]) {
     const name = `${area}.${method}`;
     api[area][method] = async (...asked: unknown[]) => {
@@ -68,8 +69,6 @@ function holdMain() {
   hearsIn('knowledgeGraph', 'onAnswerStream', 'answerStream');
   hearsIn('knowledgeGraph', 'onGraphBuildProgress', 'graphBuildProgress');
   hearsIn('knowledgeGraph', 'onGraphChanged', 'graphChanged');
-  // A conversation is never read here, so its window shows that it waits.
-  api.transcripts.get = () => new Promise(() => {});
   // The port's page has it in a window of its own too, and the header offers to go there.
   usePopOutStore.setState({ openInstanceKeys: { 'knowledge-graph': true } });
   useSessionStore.subscribe((now, before) => {

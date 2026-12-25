@@ -6,6 +6,7 @@ import { progress, snapshot } from '../../fixtures/record/graph-data';
 import { agent, fullIndex, projects } from '../../fixtures/record/panel-cases';
 
 const MAP = 'css:canvas';
+const KEBAB = 'css:[data-testid="conversation-titlebar"] [aria-label="Actions"]';
 const TIP: Step = { wait: 500 };
 const REST: Step = { wait: 600 };
 const tip = (on: string): Step[] => [{ moveOn: on }, TIP];
@@ -42,6 +43,21 @@ const FIRST = {
   last_opened: '2026-06-01T09:00:00.000Z', created_at: '2026-06-01T09:00:00.000Z',
 };
 const reads: Answers = { 'knowledgeGraph.graphSnapshot': { ok: known(map) }, 'knowledgeGraph.graphProjects': { ok: projects } };
+
+/** The conversation of the fourth one on the map, for its window. Without this the window waits. */
+const said: Answers = {
+  'transcripts.get': { ok: {
+    sessionId: 'session-3', taskId: 'task-3', taskTitle: 'Conversation 3', agentName: 'Agent claude', startedAt: '2026-06-01T09:00:00.000Z', sessionStatus: 'exited',
+    source: 'live', sourcePath: '/mock/three.jsonl', degraded: false, revision: 1, archivedAgentName: null,
+    sessions: [{ sessionId: 'session-3', agentName: 'Agent claude', startedAt: '2026-06-01T09:00:00.000Z', exitedAt: '2026-06-01T09:10:00.000Z', isolatedSwimlaneId: null, status: 'exited' }],
+    entries: [
+      { kind: 'user', uuid: 'u-1', ts: Date.UTC(2026, 5, 1, 9, 1), text: 'What fixed it?' },
+      { kind: 'assistant', uuid: 'u-3', ts: Date.UTC(2026, 5, 1, 9, 2), blocks: [{ type: 'text', text: 'The relay pairs again.' }] },
+    ],
+  } },
+  'sessions.getTaskRoute': { ok: [] },
+};
+const oneRow = (): Data => opened(map, { thread: [turn('t1', { text: 'It was #103.', rows: [rows[3]], related: [rows[3]] })] });
 
 const chat = (name: string, props: Record<string, unknown>, steps: Step[]): Walk => ({ name: `chat ${name}`, draw: 'chat', width: 404, moves: true, props, steps });
 /** `state.graph.graphOpen` stays away where the walk opens it, because only that hears main. */
@@ -127,6 +143,10 @@ export const chatWalks: Walk[] = [
   ]),
   page('a conversation of the map', opened(map), [...selectAt(132, 8), ...click('open-conversation'), REST, ...click('open-conversation'), { key: 'Escape' }, REST, { key: 'Escape' }]),
   page('beside a conversation', opened(map, { thread: [turn('t1', { text: 'It was #103.', rows: [rows[3]], related: [rows[3]] })] }), [...click('chat-row'), REST, { press: MAP }, { click: MAP }, REST]),
+  page('the task of a conversation', oneRow(), [...click('chat-row'), REST, ...tip('conversation-open-task-button'), { click: 'conversation-open-task-button' }, REST], { answers: said }),
+  page('the task of a conversation, from its menu', oneRow(), [
+    ...click('chat-row'), REST, { click: KEBAB }, TIP, { click: 'conversation-open-task' }, REST, does(['open', 'p1']), REST,
+  ], { answers: { ...reads, ...said } }),
   page('to the board', opened(map, { thread: [turn('t1', { text: 'Old.', rows: [boardOnly] })] }, { project: FIRST }), click('chat-row')),
   page('to the board of another project', opened(map, { thread: [turn('t1', { text: 'Old.', rows: [{ ...boardOnly, projectId: 'p9' }] })] }, { project: FIRST }), click('chat-row')),
   page('to a project that does not open', opened(map, { thread: [turn('t1', { text: 'Old.', rows: [{ ...boardOnly, projectId: 'p9' }] })] }, { project: FIRST }), [
