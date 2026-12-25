@@ -116,6 +116,7 @@ export const chatWalks: Walk[] = [
   body('a small one', opened(map), [
     ...selectAt(204, -48), { scroll: ['knowledge-graph-controls', 400] }, ...click('index-toggle'), { scroll: ['knowledge-graph-controls', 200] }, { scroll: ['knowledge-graph-controls', 0] },
   ], { width: 900, props: { has: [], height: 491 } }),
+  body('a small first build', opened(null, { snapshot: known(null, { building: true, buildProgress: progress(1, 41) }) }), [], { width: 900, props: { has: ['settings'], height: 491 } }),
 
   page('opens and closes', toOpen(), [
     ...tip('knowledge-graph-camera-toggle'), { key: 'Escape' }, { key: 'Escape' }, REST, does(['open', 'p1']), REST, { set: { settingsOpen: true } }, { key: 'Escape' }, { set: { settingsOpen: false } },
