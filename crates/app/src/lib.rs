@@ -19,5 +19,7 @@ pub use root::Root;
 /// The stores that [`Root`] made. Call it in a component that is drawn after the root.
 pub fn use_page_stores() -> BoardPage {
     // It gives back the app that is there. Only a page without a root would make one with this core.
-    screen::the_app(|| Rc::new(FakeCore::default())).board.clone()
+    screen::app::the_app(|| Rc::new(FakeCore::default()))
+        .board
+        .clone()
 }
