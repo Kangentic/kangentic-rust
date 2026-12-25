@@ -12,6 +12,8 @@ use crate::error::LinkError;
 use crate::message::{Failure, JoinFrom, RunId, TerminalId};
 
 const HEADER_BYTES: usize = 5;
+/// The room a message starts with.
+const SMALL_FRAME_BYTES: usize = 256;
 /// Above any answer the app gives. It bounds what a broken peer can make this side allocate.
 pub(crate) const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 const READ_BYTES: usize = 64 * 1024;
@@ -67,13 +69,7 @@ impl Frame {
 /// One frame, ready to write. `parts` are written one after another as its body.
 pub(crate) fn encode(kind: Kind, parts: &[&[u8]]) -> Result<Vec<u8>, LinkError> {
     let bytes: usize = parts.iter().map(|part| part.len()).sum();
-    let length = u32::try_from(bytes)
-        .ok()
-        .filter(|_| bytes <= MAX_BODY_BYTES)
-        .ok_or(LinkError::TooLarge {
-            bytes,
-            limit: MAX_BODY_BYTES,
-        })?;
+    let length = body_length(bytes)?;
     let mut frame = Vec::with_capacity(HEADER_BYTES + bytes);
     frame.push(kind as u8);
     frame.extend_from_slice(&length.to_be_bytes());
@@ -83,8 +79,26 @@ pub(crate) fn encode(kind: Kind, parts: &[&[u8]]) -> Result<Vec<u8>, LinkError> 
     Ok(frame)
 }
 
+/// Written behind the place of its header, so that a large message is not copied once more.
 pub(crate) fn encode_json(kind: Kind, message: &impl Serialize) -> Result<Vec<u8>, LinkError> {
-    encode(kind, &[&serde_json::to_vec(message)?])
+    // Most messages are small, and fit without growing.
+    let mut frame = Vec::with_capacity(SMALL_FRAME_BYTES);
+    frame.resize(HEADER_BYTES, 0);
+    serde_json::to_writer(&mut frame, message)?;
+    let length = body_length(frame.len() - HEADER_BYTES)?;
+    frame[0] = kind as u8;
+    frame[1..HEADER_BYTES].copy_from_slice(&length.to_be_bytes());
+    Ok(frame)
+}
+
+fn body_length(bytes: usize) -> Result<u32, LinkError> {
+    u32::try_from(bytes)
+        .ok()
+        .filter(|_| bytes <= MAX_BODY_BYTES)
+        .ok_or(LinkError::TooLarge {
+            bytes,
+            limit: MAX_BODY_BYTES,
+        })
 }
 
 /// Cuts frames out of a byte stream. Dropping an unfinished [`FrameReader::next`] loses nothing.
@@ -93,6 +107,13 @@ pub(crate) struct FrameReader<R> {
     buffer: Vec<u8>,
     /// How much of `buffer` was already handed out.
     taken: usize,
+    /// A frame whose body has not all come. It is read straight into its own place.
+    unfinished: Option<Unfinished>,
+}
+
+struct Unfinished {
+    frame: Frame,
+    length: usize,
 }
 
 impl<R: AsyncRead + Unpin> FrameReader<R> {
@@ -101,6 +122,7 @@ impl<R: AsyncRead + Unpin> FrameReader<R> {
             reader,
             buffer: Vec::new(),
             taken: 0,
+            unfinished: None,
         }
     }
 
@@ -110,17 +132,29 @@ impl<R: AsyncRead + Unpin> FrameReader<R> {
             if let Some(frame) = self.take()? {
                 return Ok(Some(frame));
             }
-            self.buffer.drain(..self.taken);
-            self.taken = 0;
-            self.buffer.reserve(READ_BYTES);
+            let read = if let Some(Unfinished { frame, length }) = &mut self.unfinished {
+                let missing = (*length - frame.body.len()) as u64;
+                (&mut self.reader).take(missing).read_buf(&mut frame.body).await
+            } else {
+                self.buffer.drain(..self.taken);
+                self.taken = 0;
+                self.buffer.reserve(READ_BYTES);
+                self.reader.read_buf(&mut self.buffer).await
+            };
             // A peer can go in the middle of a frame. On a local pipe an error means that it went, too.
-            if let Ok(0) | Err(_) = self.reader.read_buf(&mut self.buffer).await {
+            if let Ok(0) | Err(_) = read {
                 return Ok(None);
             }
         }
     }
 
     fn take(&mut self) -> Result<Option<Frame>, LinkError> {
+        if self.unfinished.is_some() {
+            let whole = self
+                .unfinished
+                .take_if(|unfinished| unfinished.frame.body.len() == unfinished.length);
+            return Ok(whole.map(|unfinished| unfinished.frame));
+        }
         let waiting = &self.buffer[self.taken..];
         let Some((&[kind, length @ ..], rest)) = waiting.split_first_chunk::<HEADER_BYTES>() else {
             return Ok(None);
@@ -133,12 +167,19 @@ impl<R: AsyncRead + Unpin> FrameReader<R> {
                 limit: MAX_BODY_BYTES,
             });
         }
-        let Some(body) = rest.get(..length) else {
-            return Ok(None);
-        };
-        let body = body.to_vec();
-        self.taken += HEADER_BYTES + length;
-        Ok(Some(Frame { kind, body }))
+        if let Some(body) = rest.get(..length) {
+            let body = body.to_vec();
+            self.taken += HEADER_BYTES + length;
+            return Ok(Some(Frame { kind, body }));
+        }
+        let mut body = Vec::with_capacity(length);
+        body.extend_from_slice(rest);
+        self.taken = self.buffer.len();
+        self.unfinished = Some(Unfinished {
+            frame: Frame { kind, body },
+            length,
+        });
+        Ok(None)
     }
 }
 
@@ -229,6 +270,22 @@ pub(crate) enum ToWindow {
         id: u64,
         revision: u64,
         change: Box<RawValue>,
+    },
+}
+
+/// The [`ToWindow`] messages that can be large, as the sending end writes them: from the value itself, with no
+/// text of it made first and no copy for each window.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum FromCore<'value, Value: ?Sized> {
+    Answer {
+        id: u64,
+        value: &'value Value,
+    },
+    Change {
+        id: u64,
+        revision: u64,
+        change: &'value Value,
     },
 }
 

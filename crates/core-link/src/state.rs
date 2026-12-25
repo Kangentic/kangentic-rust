@@ -1,6 +1,6 @@
 //! A state the core owns and every window copies.
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::value::{RawValue, to_raw_value};
 use tokio::sync::broadcast;
@@ -26,7 +26,7 @@ struct Current<T: Topic> {
 pub(crate) enum Published {
     Change {
         revision: u64,
-        change: Box<RawValue>,
+        change: Arc<RawValue>,
     },
     /// A change that could not be written as JSON, or an edit that panicked halfway. The windows get the
     /// whole state instead.
@@ -55,16 +55,21 @@ impl<T: Topic> SharedState<T> {
         let mut current = self.lock();
         let _unfinished = Unfinished(&self.changes);
         let (changes, result) = edit(&mut current.state);
+        // A window that joins needs the lock, so none can come before this has ended.
+        let is_followed = self.is_followed();
         for change in changes {
             current.revision += 1;
+            if !is_followed {
+                continue;
+            }
             let published = match to_raw_value(&change) {
                 Ok(change) => Published::Change {
                     revision: current.revision,
-                    change,
+                    change: change.into(),
                 },
                 Err(_) => Published::Unwritable,
             };
-            // It fails when no window follows, which is fine.
+            // It fails when the last window has gone since, which is fine.
             let _ = self.changes.send(published);
         }
         result

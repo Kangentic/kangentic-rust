@@ -10,7 +10,8 @@ use std::task::Poll;
 use std::time::Duration;
 
 use kangentic_run_guard::RunGuard;
-use serde_json::value::{RawValue, to_raw_value};
+use serde::Serialize;
+use serde_json::value::RawValue;
 use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{mpsc, oneshot};
@@ -20,7 +21,8 @@ use uuid::Uuid;
 use crate::endpoint::{self, Listener, Lock, ServerStream};
 use crate::error::LinkError;
 use crate::frame::{
-    AnyVersion, FrameReader, Hello, Kind, Outcome, Purpose, ToCore, ToWindow, Welcome, encode, encode_json,
+    AnyVersion, FrameReader, FromCore, Hello, Kind, Outcome, Purpose, ToCore, ToWindow, Welcome, encode,
+    encode_json,
 };
 use crate::message::{Failure, JoinFrom, PROTOCOL_VERSION, Request, Role, RunId, TerminalId, Topic};
 use crate::output::{Chunk, OutputLimits, OutputReader, TerminalOutput};
@@ -41,8 +43,9 @@ const QUEUED_INPUT: usize = 256;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowId(u64);
 
-type Answering = Pin<Box<dyn Future<Output = Result<Box<RawValue>, Failure>> + Send>>;
-type Handler = Box<dyn Fn(WindowId, &RawValue) -> Answering + Send + Sync>;
+/// The answer as the frame that carries it.
+type Answering = Pin<Box<dyn Future<Output = Result<Vec<u8>, Failure>> + Send>>;
+type Handler = Box<dyn Fn(WindowId, u64, &RawValue) -> Answering + Send + Sync>;
 
 /// Everything a process answers to.
 #[derive(Default)]
@@ -77,11 +80,15 @@ impl Services {
         let Entry::Vacant(free) = self.requests.entry(R::NAME) else {
             return Err(LinkError::DuplicateName { name: R::NAME });
         };
-        free.insert(Box::new(move |window, params| {
+        free.insert(Box::new(move |window, id, params| {
             let answering = serde_json::from_str(params.get()).map(|request| handler(window, request));
-            Box::pin(
-                async move { to_raw_value(&answering.map_err(json_failure)?.await?).map_err(json_failure) },
-            )
+            Box::pin(async move {
+                let value = &answering.map_err(json_failure)?.await?;
+                encode_json(Kind::Message, &FromCore::Answer { id, value }).map_err(|error| match error {
+                    LinkError::Json(error) => json_failure(error),
+                    error => too_large(&error),
+                })
+            })
         }));
         Ok(())
     }
@@ -106,6 +113,10 @@ impl Services {
 
 fn json_failure(error: serde_json::Error) -> Failure {
     Failure::new("LinkJsonError", error.to_string())
+}
+
+fn too_large(error: &LinkError) -> Failure {
+    Failure::new("LinkTooLargeError", error.to_string())
 }
 
 /// The terminals a process owns.
@@ -372,7 +383,7 @@ impl Shared {
         let shared = Arc::clone(self);
         let answering = tokio::spawn(async move {
             let handler = shared.services.requests.get(name.as_str())?;
-            let mut answering = handler(window, &params);
+            let mut answering = handler(window, id, &params);
             let first = poll_fn(|context| Poll::Ready(answering.as_mut().poll(context))).await;
             drop(starting);
             Some(match first {
@@ -384,7 +395,11 @@ impl Shared {
         let _ = started.await;
         tokio::spawn(async move {
             let message = match answering.await {
-                Ok(Some(Ok(value))) => ToWindow::Answer { id, value },
+                Ok(Some(Ok(frame))) => {
+                    // Fails only when the window has gone.
+                    let _ = queue.send(frame).await;
+                    return;
+                }
                 Ok(Some(Err(failure))) => ToWindow::Failed { id, failure },
                 Ok(None) => ToWindow::UnknownName { id },
                 Err(_) => ToWindow::Failed {
@@ -424,11 +439,11 @@ impl Drop for Following {
 
 /// Queue a message about `id`. One too large becomes a failure. False when the message itself did not
 /// go: because of that, or because the window has gone.
-async fn send(queue: &mpsc::Sender<Vec<u8>>, id: u64, message: &ToWindow) -> bool {
+async fn send(queue: &mpsc::Sender<Vec<u8>>, id: u64, message: &impl Serialize) -> bool {
     match encode_json(Kind::Message, message) {
         Ok(frame) => queue.send(frame).await.is_ok(),
         Err(error) => {
-            let failure = Failure::new("LinkTooLargeError", error.to_string());
+            let failure = too_large(&error);
             if let Ok(frame) = encode_json(Kind::Message, &ToWindow::Failed { id, failure }) {
                 let _ = queue.send(frame).await;
             }
@@ -457,7 +472,8 @@ async fn follow(id: u64, state: Arc<dyn AnyState>, queue: mpsc::Sender<Vec<u8>>)
         loop {
             match changes.recv().await {
                 Ok(Published::Change { revision, change }) => {
-                    if !send(&queue, id, &ToWindow::Change { id, revision, change }).await {
+                    let change = change.as_ref();
+                    if !send(&queue, id, &FromCore::Change { id, revision, change }).await {
                         return;
                     }
                 }

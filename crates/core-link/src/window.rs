@@ -549,7 +549,7 @@ impl TerminalView {
         if self.ended {
             return Ok(TerminalEvent::Ended);
         }
-        let frame = self.reader.next().await?.ok_or(LinkError::ConnectionLost)?;
+        let mut frame = self.reader.next().await?.ok_or(LinkError::ConnectionLost)?;
         let (at, rest) = frame.offset()?;
         if at != self.position {
             return Err(LinkError::Malformed(
@@ -558,10 +558,12 @@ impl TerminalView {
         }
         match frame.kind {
             Kind::Output => {
+                let offset_bytes = frame.body.len() - rest.len();
                 self.position += rest.len() as u64;
+                frame.body.drain(..offset_bytes);
                 Ok(TerminalEvent::Output {
                     at,
-                    bytes: rest.to_vec(),
+                    bytes: frame.body,
                 })
             }
             Kind::Gap => {
