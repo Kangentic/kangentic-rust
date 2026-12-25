@@ -209,7 +209,7 @@ pub(super) struct Mouse {
     hovering: Option<Timer>,
 }
 
-fn target_of(event: &PageEvent) -> Option<Element> {
+pub(super) fn target_of(event: &PageEvent) -> Option<Element> {
     event.target()?.dyn_into().ok()
 }
 
@@ -329,7 +329,11 @@ impl State {
                     if is_in(&view.guard) && !is_in(&view.widgets) && !is_in(&view.overlay) {
                         event.prevent_default();
                     }
-                    state.hover(side, event)
+                    let view = &state.sides[at(side)];
+                    let pointer = view.pointer(event);
+                    let target = view.target(&pointer, target_of(event).as_ref());
+                    state.seek_link(side, event, &target);
+                    state.hover(side, event, (&pointer, &target))
                 },
             )?;
             self.listen(
@@ -338,6 +342,7 @@ impl State {
                 Order::Usual,
                 move |state, event: &MouseEvent| {
                     state.hover_pressed(side, event, false)?;
+                    state.release_link(side, event)?;
                     state.mouse_up(side, event)
                 },
             )?;
@@ -376,6 +381,7 @@ impl State {
         let pointer = view.pointer(event);
         let target = view.target(&pointer, target_of(event).as_ref());
         let spot = self.spot(side, &pointer, &target);
+        self.press_link(side, event);
         self.take_press(side, event, &pointer, &target)?;
         self.hover_pressed(side, event, true)?;
         self.events.push(Event::Pressed {

@@ -13,6 +13,7 @@ use super::find::{FindMemory, Finding};
 use super::folds::{Barred, Folding};
 use super::font::{FontStyle, Platform};
 use super::hover::Hovering;
+use super::links::Linking;
 use super::listen::{Listener, Order};
 use super::marks::Marking;
 use super::mouse::Mouse;
@@ -24,6 +25,7 @@ use super::side::{Maker, SideView, ViewZone};
 use super::styles::{self, Colors};
 use super::timer::{Frame, Timer};
 use super::tip::Tip;
+use super::unusual::Boxing;
 use super::{Error, document, now};
 use crate::compare::{Algorithm, CompareOptions, compare_texts, normalized};
 use crate::ranges::{Change, LinesDiff, Position, Range};
@@ -121,6 +123,8 @@ pub enum Event {
     },
     /// All lines of a text have their colors.
     Colored(Side),
+    /// A link was clicked that leads out of the app.
+    Followed(String),
     /// It could not be drawn.
     Failed(Error),
 }
@@ -174,6 +178,9 @@ pub(super) struct State {
     pub folding: Option<Folding>,
     pub marking: [Marking; 2],
     pub hovering: [Hovering; 2],
+    pub linking: [Linking; 2],
+    pub linking_soon: Option<Timer>,
+    pub boxing: Boxing,
     pub finding: [Finding; 2],
     pub memory: FindMemory,
     /// The hint of a button of a find widget.
@@ -328,6 +335,9 @@ impl DiffEditor {
                 folding: None,
                 marking: Default::default(),
                 hovering: Default::default(),
+                linking: Default::default(),
+                linking_soon: None,
+                boxing: Boxing::default(),
                 finding: BOTH.map(|_| Finding::new(memory)),
                 memory: memory.clone(),
                 tip: None,
@@ -532,6 +542,8 @@ impl State {
         self.lay_out_again()?;
         self.compare();
         self.find_swatches()?;
+        self.find_links()?;
+        self.find_unusual()?;
         self.ask_for_frame()
     }
 
@@ -648,6 +660,7 @@ impl State {
             self.side(side).pane.set_sticky_lines(sticky_lines);
             self.turn_sticky(side, sticky_lines > 0)?;
         }
+        self.see_sides_for_unusual();
         Ok(())
     }
 
@@ -778,6 +791,7 @@ impl State {
         for side in BOTH {
             self.stop_hovering(side)?;
             self.hovering[at(side)] = Hovering::default();
+            self.linking[at(side)] = Linking::default();
             self.side(side).sticky.forget();
             self.find_blocks(side)?;
         }
@@ -796,7 +810,9 @@ impl State {
         self.lay_out_again()?;
         self.aligns_first = false;
         self.compare();
-        self.find_swatches()
+        self.find_swatches()?;
+        self.find_links()?;
+        self.find_unusual()
     }
 
     // Comparing
@@ -1059,6 +1075,7 @@ impl State {
             if is_seen || !is_more {
                 pane.touch();
                 self.wants_frame = true;
+                self.mark_unusual(side);
             }
             if is_more {
                 self.keeps_deleted &= side == Side::Modified;
@@ -1090,6 +1107,7 @@ impl State {
         while pane.color_next() {}
         pane.touch();
         self.wants_frame = true;
+        self.mark_unusual(side);
         self.note_colored(side)
     }
 
@@ -1232,12 +1250,14 @@ impl State {
                 is_moving = true;
                 self.events.push(Event::Scrolled(side));
                 self.stop_hovering(side)?;
+                self.forget_link(side);
                 self.show_bars(side)?;
                 let other = &mut self.sides[at(side.other())].pane;
                 if before.0 != position.0 && other.scroll_across(position.0) {
                     self.seen[at(side.other())].0 = other.across().position();
                     self.events.push(Event::Scrolled(side.other()));
                     self.stop_hovering(side.other())?;
+                    self.forget_link(side.other());
                     self.show_bars(side.other())?;
                 }
                 let other = &mut self.sides[at(side.other())].pane;

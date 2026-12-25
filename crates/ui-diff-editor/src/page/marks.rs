@@ -31,7 +31,7 @@ pub(super) struct Marking {
     leaving: Option<Timer>,
 }
 
-fn marks(ranges: Vec<Range>, look: Look) -> Vec<Decoration> {
+pub(super) fn marks(ranges: Vec<Range>, look: Look) -> Vec<Decoration> {
     let look = Rc::new(look);
     let mark = |range| Decoration {
         range,

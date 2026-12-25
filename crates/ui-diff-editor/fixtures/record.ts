@@ -4,6 +4,7 @@ import find from './find';
 import history from './history';
 import keys from './keys';
 import layout from './layout';
+import links from './links';
 import lines from './lines';
 import overlays from './overlays';
 import ruler from './ruler';
@@ -11,6 +12,7 @@ import scroll from './scroll';
 import styles from './styles';
 import swatches from './swatches';
 import tokens from './tokens';
+import unusual from './unusual';
 import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
 import { DefaultLinesDiffComputer } from '../../../node_modules/monaco-editor/esm/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
@@ -102,11 +104,13 @@ export default {
   ...history,
   ...keys,
   ...lines,
+  ...links,
   ...layout,
   ...overlays,
   ...ruler,
   ...scroll,
   ...styles,
   ...swatches,
+  ...unusual,
   'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
 };

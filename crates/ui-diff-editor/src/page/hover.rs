@@ -1,4 +1,5 @@
-//! What is told about the place the pointer rests on: who wrote a line, and what the sign of a fold does. A port of what
+//! What is told about the place the pointer rests on: who wrote a line, where a link leads, why a character has a box,
+//! and what the sign of a fold does. A port of what
 //! `contentHoverController.js`, `contentHoverWidget.js`, `glyphHoverController.js` and `contentWidgets.js` do for these.
 //!
 //! The original keeps its box while the pointer comes closer to it, but never gets there: it looks at a place the box
@@ -7,19 +8,22 @@
 use std::rc::Weak;
 
 use wasm_bindgen::JsCast;
-use web_sys::{Element, KeyboardEvent, MouseEvent};
+use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
 use super::diff::{FONT_SIZE, Side, State, act, at};
+use super::font::Platform;
 use super::listen::{Listener, Order};
+use super::marks::marks;
 use super::node::Node;
 use super::side::SideView;
 use super::target::{Pointer, Target};
 use super::timer::Timer;
 use super::{Error, document, window};
 use crate::ranges::{Position, Range};
-use crate::view::overlays::Measure;
-use crate::view::pane::ROW_HEIGHT;
+use crate::view::overlays::{Look, Measure};
+use crate::view::pane::{Owner, ROW_HEIGHT};
 use crate::view::scroll::float;
+use crate::view::told::{Message, Word};
 use crate::view::wrap::{Side as BreakSide, as_float};
 
 /// Until it is told, and until the box goes once the pointer is elsewhere, in milliseconds.
@@ -42,6 +46,19 @@ pub struct Hint {
     pub text: String,
 }
 
+impl Hint {
+    /// It is told of the text before a line, and of the first character after that.
+    pub(super) fn at_start_of(self, line: usize) -> Message {
+        let place = Position::new(line, 1);
+        Message {
+            range: Range::new(place, place),
+            words: vec![Word::Code(self.code), Word::Plain(format!(" {}", self.text))],
+            copied: None,
+            is_wider: true,
+        }
+    }
+}
+
 /// What the pointer rests on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Anchor {
@@ -59,18 +76,21 @@ struct Card {
     sized: Vec<Node>,
     content: web_sys::HtmlElement,
     anchor: Anchor,
+    /// What it tells, by row, and all that was found for the anchor.
+    told: Vec<Message>,
+    found: Vec<Message>,
     _listeners: Vec<Listener>,
 }
 
 #[derive(Default)]
 pub(super) struct Hovering {
-    /// What there is to tell, by line.
-    pub hints: Vec<(usize, Hint)>,
+    /// What the app has to tell.
+    pub hints: Vec<Message>,
     asked: Option<Anchor>,
     waiting: Option<Timer>,
     reacting: Option<Timer>,
-    /// The last move of the pointer.
-    moved: Option<MouseEvent>,
+    /// Where the pointer moved to last. Drawing takes elements away, so the event would not say it later.
+    moved: Option<Option<Anchor>>,
     card: Option<Card>,
     is_down: bool,
 }
@@ -132,17 +152,30 @@ impl SideView {
         marks.iter().any(|mark| mark.look.glyph_class.is_some())
     }
 
-    /// Where the box of a text goes, for its size with the border.
+    /// Where the box of a text goes, for its size with the border. It starts at `first` when that is near enough.
     fn place_above(
         &self,
-        anchor: Position,
+        (anchor, first): (Position, usize),
         (width, height): (f64, f64),
     ) -> Result<Option<(f64, f64)>, Error> {
         let pane = &self.pane;
-        let place = pane.rows().to_rows(pane.text(), anchor, BreakSide::Either);
-        let measured = self.reader().pieces(place.line, place.column, place.column);
-        let Some(left) = measured.and_then(|measured| Some(measured.pieces.first()?.left)) else {
+        let (rows, text) = (pane.rows(), pane.text());
+        let place = rows.to_rows(text, anchor, BreakSide::Either);
+        let row_start = rows.to_text(text, Position::new(place.line, rows.first_column(place.line)));
+        let first = Position::new(anchor.line, first.max(row_start.column));
+        let left = |place: Position| {
+            let place = rows.to_rows(text, place, BreakSide::Either);
+            let measured = self.reader().pieces(place.line, place.column, place.column)?;
+            Some(measured.pieces.first()?.left.round())
+        };
+        let (Some(own), Some(first)) = (left(anchor), left(first)) else {
             return Ok(None);
+        };
+        let room = width - pane.font().full;
+        let left = if first < own {
+            first.max(own - room)
+        } else {
+            first.min(own + room)
         };
         let rect = self.editor.element.get_bounding_client_rect();
         let (window_width, window_height) = window_size()?;
@@ -174,17 +207,23 @@ impl SideView {
 
 impl State {
     /// Hears that the pointer moved over a text.
-    pub(super) fn hover(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
+    pub(super) fn hover(
+        &mut self,
+        side: Side,
+        event: &MouseEvent,
+        (pointer, target): (&Pointer, &Target),
+    ) -> Result<(), Error> {
         if self.is_selecting() {
             return Ok(());
         }
+        let anchor = self.sides[at(side)].anchor(pointer, target);
         let hovering = &mut self.hovering[at(side)];
         let card = hovering.card.as_ref();
         let is_on_card = card.is_some_and(|card| card.is_on(event));
         if hovering.is_down && !is_on_card {
             return self.stop_hovering(side);
         }
-        hovering.moved = Some(event.clone());
+        hovering.moved = Some(anchor);
         if is_on_card || card.is_some_and(Card::has_focus) {
             hovering.reacting = None;
             return Ok(());
@@ -207,32 +246,61 @@ impl State {
     }
 
     fn react(&mut self, side: Side) -> Result<(), Error> {
-        let Some(event) = self.hovering[at(side)].moved.clone() else {
+        let Some(anchor) = self.hovering[at(side)].moved else {
             return Ok(());
         };
-        let view = &self.sides[at(side)];
-        let pointer = view.pointer(&event);
-        let element = event.target().and_then(|target| target.dyn_into().ok());
-        let target = view.target(&pointer, element.as_ref());
-        let Some(anchor) = view.anchor(&pointer, &target) else {
+        let Some(anchor) = anchor else {
             return self.stop_hovering(side);
         };
+        let is_sign = |anchor: &Anchor| matches!(anchor, Anchor::Sign(_));
+        let hovering = &self.hovering[at(side)];
+        let old = hovering.card.as_ref().map(|card| card.anchor);
+        match (old, anchor) {
+            (Some(Anchor::Text(old)), Anchor::Text(range)) => {
+                if old == range {
+                    return Ok(());
+                }
+                if old.start.line == range.start.line {
+                    self.keep_told(side, range)?;
+                } else {
+                    self.hide_card(side)?;
+                }
+            }
+            _ if hovering.asked != Some(anchor) => {
+                if is_sign(&anchor) || old.as_ref().is_some_and(is_sign) {
+                    self.stop_hovering(side)?;
+                }
+            }
+            _ => {}
+        }
+        let itself = Weak::clone(&self.itself);
         let hovering = &mut self.hovering[at(side)];
         if hovering.asked == Some(anchor) {
             return Ok(());
         }
-        let is_sign = |anchor: &Anchor| matches!(anchor, Anchor::Sign(_));
-        let old = hovering.card.as_ref().map(|card| card.anchor);
-        if is_sign(&anchor) || old.as_ref().is_some_and(is_sign) {
-            self.stop_hovering(side)?;
-        }
-        let itself = Weak::clone(&self.itself);
-        let hovering = &mut self.hovering[at(side)];
         hovering.asked = Some(anchor);
         hovering.waiting = Some(Timer::after(REST, move || {
             act(&itself, move |state| state.tell(side, anchor));
         })?);
         Ok(())
+    }
+
+    /// Until more is known, a box that is there tells what fits the new place too.
+    fn keep_told(&mut self, side: Side, place: Range) -> Result<(), Error> {
+        let Some(card) = &self.hovering[at(side)].card else {
+            return Ok(());
+        };
+        let found = card.found.clone();
+        let kept = found.iter().filter(|message| message.stays_for(place));
+        let kept: Vec<Message> = kept.cloned().collect();
+        if kept.is_empty() {
+            self.hide_card(side)
+        } else if kept == card.told {
+            Ok(())
+        } else {
+            let anchor = card.anchor;
+            self.show_messages(side, anchor, kept, found)
+        }
     }
 
     /// Hears that the pointer left a text.
@@ -270,11 +338,18 @@ impl State {
         let hovering = &mut self.hovering[at(side)];
         hovering.asked = None;
         hovering.waiting = None;
-        let Some(card) = hovering.card.take() else {
+        self.hide_card(side)
+    }
+
+    /// Takes the box away. What was asked for stays known.
+    fn hide_card(&mut self, side: Side) -> Result<(), Error> {
+        let Some(card) = self.hovering[at(side)].card.take() else {
             return Ok(());
         };
         let had_focus = card.has_focus();
         card.outer.element.remove();
+        self.side(side).pane.mark(Owner::Hovered, Vec::new());
+        self.wants_frame = true;
         if had_focus {
             self.focus(side)?;
         }
@@ -282,61 +357,75 @@ impl State {
     }
 
     fn tell(&mut self, side: Side, anchor: Anchor) -> Result<(), Error> {
-        let view = &self.sides[at(side)];
-        let hovering = &self.hovering[at(side)];
-        let row = Node::new("div", "")?;
         match anchor {
-            Anchor::Sign(line) if view.has_sign(line) => {
-                row.element.set_class_name("hover-row markdown-hover");
-                row.add(&hover_contents(None, FOLDS_AGAIN)?)?;
+            Anchor::Sign(row) if self.sides[at(side)].has_sign(row) => {
+                let node = Node::new("div", "hover-row markdown-hover")?;
+                node.add(&hover_contents(&[Word::Plain(FOLDS_AGAIN.to_owned())])?)?;
+                self.show_card(side, anchor, &[node])
             }
+            Anchor::Sign(_) => self.hide_card(side),
             Anchor::Text(range) => {
-                // A text before a line counts for its first character too.
-                let is_at_start = range.end.column <= 2;
-                let hints = hovering.hints.iter();
-                let mut hints = hints.filter(|(line, _)| is_at_start && *line == range.start.line);
-                let Some((_, hint)) = hints.next() else {
-                    return self.forget_card(side);
-                };
-                row.element.set_class_name("hover-row hover-row-with-copy");
-                row.attribute("tabindex", "0")?;
-                let contents = Node::new("div", "hover-row-contents")?;
-                let words = Node::new("div", "markdown-hover")?;
-                words.add(&hover_contents(Some(&hint.code), &hint.text)?)?;
-                contents.add(&words)?;
-                row.add(&contents)?;
-                let copy = Node::new("div", "")?;
-                for (name, value) in [
-                    ("tabindex", "0"),
-                    ("class", "button hover-copy-button codicon codicon-copy"),
-                    ("role", "button"),
-                    ("aria-label", "Copy"),
-                ] {
-                    copy.attribute(name, value)?;
+                let messages = self.messages(side, range);
+                if messages.is_empty() {
+                    return self.hide_card(side);
                 }
-                row.add(&copy)?;
+                self.show_messages(side, anchor, messages.clone(), messages)
             }
-            Anchor::Sign(_) => return self.forget_card(side),
         }
-        self.show_card(side, anchor, &row)
     }
 
-    /// Takes the box away when the new place has nothing to tell. What was asked for stays known.
-    fn forget_card(&mut self, side: Side) -> Result<(), Error> {
-        let asked = self.hovering[at(side)].asked;
-        self.stop_hovering(side)?;
-        self.hovering[at(side)].asked = asked;
-        Ok(())
+    /// All there is to tell of a place, in the order of the text, and last why characters have a box.
+    fn messages(&self, side: Side, place: Range) -> Vec<Message> {
+        let is_mac = self.platform == Platform::Mac;
+        let hints = self.hovering[at(side)].hints.iter();
+        let hints = hints.filter(|message| message.is_about(place)).cloned();
+        let links = self.linking[at(side)].links.iter();
+        let links = links.filter(|link| link.range.start.line == place.start.line);
+        let links = links.map(|link| link.message(is_mac));
+        let mut messages: Vec<Message> = hints.chain(links.filter(|link| link.is_about(place))).collect();
+        messages.sort_by_key(|message| (message.range.start, message.range.end));
+        messages.extend(self.unusual_messages(side, place));
+        messages
     }
 
-    fn show_card(&mut self, side: Side, anchor: Anchor, row: &Node) -> Result<(), Error> {
-        let mut card = match self.hovering[at(side)].card.take() {
-            Some(card) => card,
-            None => self.new_card(side, anchor)?,
+    fn show_messages(
+        &mut self,
+        side: Side,
+        anchor: Anchor,
+        told: Vec<Message>,
+        found: Vec<Message>,
+    ) -> Result<(), Error> {
+        let rows: Vec<Node> = told.iter().map(message_row).collect::<Result<_, _>>()?;
+        let ranges = told.iter().map(|message| message.range);
+        let all = ranges.reduce(|one, other| Range::new(one.start.min(other.start), one.end.max(other.end)));
+        let look = Look {
+            class: Some("hoverHighlight".into()),
+            ..Look::default()
         };
+        let pane = &mut self.side(side).pane;
+        pane.mark(Owner::Hovered, marks(all.into_iter().collect(), look));
+        self.wants_frame = true;
+        let mut card = self.card_for(side, anchor)?;
+        (card.told, card.found) = (told, found);
+        self.hovering[at(side)].card = Some(card);
+        self.show_card(side, anchor, &rows)
+    }
+
+    /// The box that is there, or a new one.
+    fn card_for(&mut self, side: Side, anchor: Anchor) -> Result<Card, Error> {
+        match self.hovering[at(side)].card.take() {
+            Some(card) => Ok(card),
+            None => self.new_card(side, anchor),
+        }
+    }
+
+    fn show_card(&mut self, side: Side, anchor: Anchor, rows: &[Node]) -> Result<(), Error> {
+        let mut card = self.card_for(side, anchor)?;
         card.anchor = anchor;
         card.content.set_text_content(None);
-        card.content.append_child(&row.element)?;
+        for row in rows {
+            card.content.append_child(&row.element)?;
+        }
         let view = &self.sides[at(side)];
         let place = match anchor {
             Anchor::Sign(row) => {
@@ -346,7 +435,9 @@ impl State {
             Anchor::Text(range) => {
                 let sizes = view.pane.sizes();
                 let size = card.fit(float(sizes.width), float(sizes.height));
-                view.place_above(range.start, size)?
+                let starts = card.told.iter().map(|message| message.range.start.column);
+                let first = starts.fold(range.start.column, usize::min);
+                view.place_above((range.start, first), size)?
             }
         };
         if let Some((left, top)) = place {
@@ -387,13 +478,9 @@ impl State {
             content.style("line-height", &height.to_string());
         }
         self.sides[at(side)].editor.add(&outer)?;
-        let (left, pressed, copied) = (
-            Weak::clone(&self.itself),
-            Weak::clone(&self.itself),
-            Weak::clone(&self.itself),
-        );
+        let (left, pressed) = (Weak::clone(&self.itself), Weak::clone(&self.itself));
         let element = &outer.element;
-        let listeners = vec![
+        let mut listeners = vec![
             Listener::new(element, "mouseleave", Order::Usual, move |event: &MouseEvent| {
                 let (across, down) = (f64::from(event.client_x()), f64::from(event.client_y()));
                 act(&left, move |state| {
@@ -405,57 +492,160 @@ impl State {
                 });
             })?,
             Listener::new(element, "keydown", Order::Usual, move |event: &KeyboardEvent| {
-                let is_copy = is_copy_button(event.target());
                 if event.key() == "Escape" {
                     act(&pressed, move |state| state.stop_hovering(side));
-                } else if is_copy && matches!(event.key().as_str(), "Enter" | " ") {
+                } else if matches!(event.key().as_str(), "Enter" | " ")
+                    && let Some(button) = Button::of(event)
+                {
                     event.prevent_default();
-                    act(&pressed, move |state| state.copy_hint(side));
-                }
-            })?,
-            Listener::new(element, "click", Order::Usual, move |event: &MouseEvent| {
-                if is_copy_button(event.target()) {
-                    act(&copied, move |state| state.copy_hint(side));
+                    act(&pressed, move |state| state.press_in_card(side, button));
                 }
             })?,
         ];
+        // The middle button follows a link too.
+        for name in ["click", "auxclick"] {
+            let clicked = Weak::clone(&self.itself);
+            let clicks = move |event: &MouseEvent| {
+                let button = Button::of(event).filter(|button| match button {
+                    Button::Copy(_) => event.button() == 0,
+                    Button::Link(_) => event.button() <= 1,
+                });
+                if let Some(button) = button {
+                    event.prevent_default();
+                    act(&clicked, move |state| state.press_in_card(side, button));
+                }
+            };
+            listeners.push(Listener::new(element, name, Order::Usual, clicks)?);
+        }
         Ok(Card {
             outer,
             content: content.element.clone(),
             sized: inner.into_iter().chain([area, content]).collect(),
             anchor,
+            told: Vec::new(),
+            found: Vec::new(),
             _listeners: listeners,
         })
     }
 
-    fn copy_hint(&mut self, side: Side) -> Result<(), Error> {
-        if let Some(card) = &self.hovering[at(side)].card {
-            let text = card.content.text_content().unwrap_or_default();
+    fn press_in_card(&mut self, side: Side, button: Button) -> Result<(), Error> {
+        let index = match button {
+            Button::Link(url) => return self.follow_link(side, &url),
+            Button::Copy(index) => index,
+        };
+        let card = self.hovering[at(side)].card.as_ref();
+        let Some((card, message)) = card.and_then(|card| Some((card, card.told.get(index)?))) else {
+            return Ok(());
+        };
+        let text = message.copied.clone().or_else(|| {
+            let row = card.content.children().item(u32::try_from(index).ok()?)?;
+            Some(on_one_line(&row.dyn_into::<HtmlElement>().ok()?.inner_text()))
+        });
+        if let Some(text) = text.filter(|text| !text.is_empty()) {
             // The browser tells of a clipboard it may not use, and the original does not either.
-            let _ = window()?.navigator().clipboard().write_text(text.trim());
+            let _ = window()?.navigator().clipboard().write_text(&text);
         }
         Ok(())
     }
 }
 
-fn is_copy_button(target: Option<web_sys::EventTarget>) -> bool {
-    let element = target.and_then(|target| target.dyn_into::<Element>().ok());
-    element.is_some_and(|element| element.class_list().contains("hover-copy-button"))
+/// What can be pressed in a box.
+enum Button {
+    /// Copies the row with this number.
+    Copy(usize),
+    Link(String),
+}
+
+impl Button {
+    fn of(event: &web_sys::Event) -> Option<Self> {
+        let element = event.target()?.dyn_into::<Element>().ok()?;
+        if let Some(url) = element.get_attribute("data-href") {
+            return Some(Self::Link(url));
+        }
+        if !element.class_list().contains("hover-copy-button") {
+            return None;
+        }
+        let mut before = element.parent_element()?.previous_element_sibling();
+        let mut index = 0;
+        while let Some(row) = before {
+            index += 1;
+            before = row.previous_element_sibling();
+        }
+        Some(Self::Copy(index))
+    }
+}
+
+/// Every run of blanks as one, which leaves the ends of lines: `getAccessibleContent`.
+fn on_one_line(text: &str) -> String {
+    let mut line = String::with_capacity(text.len());
+    for letter in text.chars() {
+        let is_blank = letter.is_whitespace() && !matches!(letter, '\n' | '\r');
+        if !is_blank {
+            line.push(letter);
+        } else if !line.ends_with(' ') {
+            line.push(' ');
+        }
+    }
+    line
+}
+
+fn message_row(message: &Message) -> Result<Node, Error> {
+    let row = Node::new("div", "hover-row hover-row-with-copy")?;
+    row.attribute("tabindex", "0")?;
+    let contents = Node::new("div", "hover-row-contents")?;
+    let words = Node::new("div", "markdown-hover")?;
+    words.add(&hover_contents(&message.words)?)?;
+    contents.add(&words)?;
+    row.add(&contents)?;
+    let copy = Node::new("div", "")?;
+    for (name, value) in [
+        ("tabindex", "0"),
+        ("class", "button hover-copy-button codicon codicon-copy"),
+        ("role", "button"),
+        ("aria-label", "Copy"),
+    ] {
+        copy.attribute(name, value)?;
+    }
+    row.add(&copy)?;
+    Ok(row)
 }
 
 /// A paragraph, as the original's Markdown draws it.
-fn hover_contents(code: Option<&str>, text: &str) -> Result<Node, Error> {
+fn hover_contents(told: &[Word]) -> Result<Node, Error> {
     let contents = Node::new("div", "hover-contents")?;
     let drawn = Node::new("div", "rendered-markdown")?;
     let words = Node::new("p", "")?;
     let page = document()?;
-    if let Some(code) = code {
-        let own = Node::new("code", "")?;
-        own.element.set_text_content(Some(code));
-        words.add(&own)?;
-        words.element.append_child(&page.create_text_node(" "))?;
+    for word in told {
+        match word {
+            Word::Plain(text) => {
+                words.element.append_child(&page.create_text_node(text))?;
+            }
+            Word::Code(code) => {
+                let own = Node::new("code", "")?;
+                own.element.set_text_content(Some(code));
+                words.add(&own)?;
+            }
+            Word::Link {
+                text,
+                title,
+                url,
+                href,
+            } => {
+                let own = Node::new("a", "")?;
+                for (name, value) in [
+                    ("href", href.as_str()),
+                    ("title", title),
+                    ("draggable", "false"),
+                    ("data-href", url),
+                ] {
+                    own.attribute(name, value)?;
+                }
+                own.element.set_text_content(Some(text));
+                words.add(&own)?;
+            }
+        }
     }
-    words.element.append_child(&page.create_text_node(text))?;
     words.element.normalize();
     drawn.add(&words)?;
     contents.add(&drawn)?;

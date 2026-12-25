@@ -8,6 +8,7 @@ use std::rc::{Rc, Weak};
 use dioxus::core::{Runtime, current_scope_id};
 use dioxus::prelude::*;
 use kangentic_shared_types::GitBlameLine;
+use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::page::{ElementRef, Frame, Listener, Timeout};
 use kangentic_ui_diff_editor::page::{DiffEditor, Event, FindMemory, Hint, Note, Options, Side};
 use kangentic_ui_diff_editor::ranges::{LineRange, Position};
@@ -319,6 +320,8 @@ impl Viewing {
                 }
             }
             Event::Colored(_) => {}
+            // The original opens a window, which the app never lets happen: it hands the address to the browser.
+            Event::Followed(url) => drop(self.app.ask(OpenExternal { url })),
             Event::Failed(error) => self.fail(&error),
         }
     }

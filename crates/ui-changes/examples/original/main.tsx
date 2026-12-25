@@ -75,6 +75,8 @@ function holdMain() {
       };
     }
   }
+  // Main never lets this open a window. It hands the address to the browser of the system.
+  window.open = (url) => { note('shell.openExternal', String(url)); return null; };
   // A window that is no pop-out. The port asks nobody about that.
   api.popOut.getDescriptor = () => null;
   api.git.onDiffChanged = (listener: (folder: string) => void) => {

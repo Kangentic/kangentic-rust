@@ -249,7 +249,7 @@ impl DiffEditor {
             let mut injections = Injections::new();
             let mut hints = Vec::new();
             for note in notes {
-                hints.extend(note.hint.map(|hint| (note.line, hint)));
+                hints.extend(note.hint.map(|hint| hint.at_start_of(note.line)));
                 injections.entry(note.line).or_default().push(Injected {
                     offset: 0,
                     text: note.text.encode_utf16().collect(),

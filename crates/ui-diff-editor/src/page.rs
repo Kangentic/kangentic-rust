@@ -10,6 +10,7 @@ mod font;
 mod hover;
 mod keys;
 mod layer;
+mod links;
 mod listen;
 mod marks;
 mod measure;
@@ -25,6 +26,7 @@ mod styles;
 mod target;
 mod timer;
 mod tip;
+mod unusual;
 
 pub use app::{LinePlace, Note, SavedView, Spot};
 pub use diff::{DiffEditor, Event, Options, Side};

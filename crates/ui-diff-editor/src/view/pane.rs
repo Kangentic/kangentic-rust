@@ -85,7 +85,10 @@ pub enum Owner {
     SameText,
     Found,
     Swatches,
+    Links,
+    Unusual,
     App,
+    Hovered,
 }
 
 /// Texts that are not in the file, by the line they are in.

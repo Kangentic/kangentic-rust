@@ -7,6 +7,12 @@ pub(crate) fn is_blank(unit: u16) -> bool {
     unit == SPACE || unit == TAB
 }
 
+/// `\s`
+pub(crate) fn is_space(unit: u16) -> bool {
+    let is_white = |letter: char| letter.is_whitespace() && unit != 0x85;
+    unit == 0xFEFF || char::from_u32(u32::from(unit)).is_some_and(is_white)
+}
+
 /// `firstNonWhitespaceIndex`, which knows spaces and tabs only.
 pub(crate) fn first_not_blank(text: &[u16]) -> Option<usize> {
     text.iter().position(|unit| !is_blank(*unit))

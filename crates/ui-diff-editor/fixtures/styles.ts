@@ -55,6 +55,10 @@ import hoverBox from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui
 // @ts-expect-error the same
 import editorHover from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/hover/browser/hover.css?raw';
 // @ts-expect-error the same
+import links from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/links/browser/links.css?raw';
+// @ts-expect-error the same
+import unusualCharacters from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/unicodeHighlighter/browser/unicodeHighlighter.css?raw';
+// @ts-expect-error the same
 import stickyLines from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/stickyScroll/browser/stickyScroll.css?raw';
 // @ts-expect-error the same
 import inputBox from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/inputbox/inputBox.css?raw';
@@ -79,10 +83,10 @@ import { IStandaloneThemeService } from '../../../node_modules/monaco-editor/esm
 
 /** Parts and looks this viewer does not have: high contrast, checks of the code, moved blocks, buttons in the middle,
  * and of the find widget and the hints what neither ever shows. */
-const LEFT_OUT = /monaco-(?:menu|aria)|verbosity-|\.marker\b|status-bar|\.action|code-link|tokenized-source|monaco-hover (?:h\d|ul|ol|li|hr|\.code|button|\.monaco|\[role)|hoverHighlight|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|(?<!workbench-hover\.)compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|sticky-widget(?:\.peek| \.sticky-line-number \.codicon)|ime-text-area|edit-context-composition|highlight-[01]\b|monaco-findInput-highlight|custom-toggle\.monaco-checkbox|checkbox-|action-bar|\[popover\]|context-view\.fixed|button\.wide|\.locked\b|workbench-hover (?:a|hr|code)\b|managed-hover|hover-pointer\.(?:left|right)|reduce-motion|ibwrapper > input\b|monaco-editor\.(?:findM|currentF|findS)/;
+const LEFT_OUT = /monaco-(?:menu|aria)|verbosity-|\.marker\b|status-bar|\.action|code-link|tokenized-source|monaco-hover (?:h\d|ul|ol|li|hr|\.code|button|\.monaco|\[role)|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|(?<!workbench-hover\.)compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|sticky-widget(?:\.peek| \.sticky-line-number \.codicon)|ime-text-area|edit-context-composition|highlight-[01]\b|monaco-findInput-highlight|custom-toggle\.monaco-checkbox|checkbox-|action-bar|\[popover\]|context-view\.fixed|button\.wide|\.locked\b|workbench-hover (?:a|hr|code)\b|managed-hover|hover-pointer\.(?:left|right)|reduce-motion|ibwrapper > input\b|monaco-editor\.(?:findM|currentF|findS)/;
 /** What a theme's own rules have beyond that: guides between brackets, quick fixes, hovers, and the colors of text,
  * which `Theme::style_sheet` has. */
-const LEFT_OUT_OF_THEME = /bracket-indent-guide|\.monaco-editor \.(vertical|horizontal-)|^:root|quickfix|\bhr\b|monaco-hover|\.mtk|inlineSuggest|ghost-text|parameter-hints|suggest|rename|peekview|reference-zone|action-widget|codelens/i;
+const LEFT_OUT_OF_THEME = /bracket-indent-guide|\.monaco-editor \.(vertical|horizontal-)|^:root|quickfix|\bhr\b|monaco-hover(?! \.hover-row)|workbench-hover|\.mtk|inlineSuggest|ghost-text|parameter-hints|suggest|rename|peekview|reference-zone|action-widget|codelens/i;
 /** The colors that are drawn on a canvas or into an image. */
 const DRAWN = [
   'editorWhitespace.foreground', 'editorOverviewRuler.border',
@@ -123,7 +127,7 @@ function kept(rule: string): string[] {
   return selectors.length > 0 ? [`${selectors.join(', ')} ${rule.slice(at)}`] : [];
 }
 
-const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets, wordMarks, bracketBoxes, hoverBox, editorHover, stickyLines, inputBox, findInput, toggle, contextView, hints, findWidget, findOptions];
+const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets, wordMarks, bracketBoxes, hoverBox, editorHover, links, unusualCharacters, stickyLines, inputBox, findInput, toggle, contextView, hints, findWidget, findOptions];
 
 function shared(): string[] {
   const own = FILES.flatMap(rulesOf).flatMap(kept);

@@ -49,12 +49,22 @@ impl State {
                 Order::Usual,
                 move |state, event: &KeyboardEvent| {
                     let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
+                    state.link_key_down(side, event);
                     state.key_down(side, event)?;
                     if is_held {
                         Ok(())
                     } else {
                         state.stop_hovering(side)
                     }
+                },
+            )?;
+            self.listen(
+                &input,
+                "keyup",
+                Order::Usual,
+                move |state, event: &KeyboardEvent| {
+                    state.link_key_up(side, event);
+                    Ok(())
                 },
             )?;
         }

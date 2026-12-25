@@ -495,6 +495,10 @@ impl State {
                 if old.selection() != cursor.selection() {
                     self.mark_for_cursor(side)?;
                     self.see_selection(side)?;
+                    let Range { start, end } = cursor.selection().range();
+                    if start.column != end.column {
+                        self.forget_link(side);
+                    }
                 }
                 let before = self.folds.clone();
                 let range = cursor.selection().range();
