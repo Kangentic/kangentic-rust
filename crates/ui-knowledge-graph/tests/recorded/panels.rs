@@ -13,13 +13,13 @@ use kangentic_ui_kit::icon::BRAIN;
 use kangentic_ui_knowledge_graph::index_panel_lines::{
     IndexSourceLinesInput, build_progress_row, index_map_lines, index_source_lines,
 };
-use kangentic_ui_knowledge_graph::index_sources::SourceRequirements;
 use kangentic_ui_knowledge_graph::knowledge_graph_no_map::{KnowledgeGraphNoMap, NoMapMode};
 use kangentic_ui_knowledge_graph::knowledge_graph_reading_notice::{
     CenteredNotice, KnowledgeGraphReadingNotice,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_source_rows::KnowledgeGraphSourceRows;
 use kangentic_ui_knowledge_graph::use_index_source_lines::use_index_source_lines;
+use kangentic_ui_settings::index_sources::SourceRequirements;
 use kangentic_ui_stats_accounts::settings::settings_card::{CardSource, CardSourceTone};
 use kangentic_ui_stores::Shared;
 use serde::Deserialize;

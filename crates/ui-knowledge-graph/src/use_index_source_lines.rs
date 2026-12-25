@@ -1,12 +1,12 @@
 //! The lines of the index's sources, for the Index panel and for the card of the first build:
 //! `use-index-source-lines.ts`.
 
-use crate::index_sources::{SourceRequirementInput, source_requirements};
 use kangentic_shared_content::retrieval::answer_agent::{
     AgentJob, agent_job_choice, answer_setup_gap, task_summaries_on,
 };
 use kangentic_shared_types::KnowledgeGraphIndexSummary;
 use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_settings::index_sources::{SourceRequirementInput, source_requirements};
 use kangentic_ui_stats_accounts::settings::settings_card::CardSource;
 
 use crate::app::use_knowledge_graph_app;

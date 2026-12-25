@@ -3,10 +3,6 @@
 //! It reads as the Settings Index card without its switches, from the same functions. The figures are the graph's own,
 //! of the projects on the map, and have no rate, so a source that is still read shows no time left.
 
-use crate::index_sources::{
-    SourceLineState, SourceRequirements, always_on_line, code_info, code_line, not_yet_indexed,
-    summaries_info, summaries_line,
-};
 use kangentic_i18n::{Locale, Message, format_number, msg, t};
 use kangentic_shared_content::retrieval::index_summary::{NO_SOURCE, source_status_of, summary_status_of};
 use kangentic_shared_types::{
@@ -15,6 +11,10 @@ use kangentic_shared_types::{
     KnowledgeGraphIndexCorpusSummary, KnowledgeGraphIndexCounts, KnowledgeGraphIndexSummary, Number,
 };
 use kangentic_ui_hooks::format_bytes::format_bytes;
+use kangentic_ui_settings::index_sources::{
+    SourceLineState, SourceRequirements, always_on_line, code_info, code_line, not_yet_indexed,
+    summaries_info, summaries_line,
+};
 use kangentic_ui_stats_accounts::setting_props;
 use kangentic_ui_stats_accounts::settings::settings_card::{CardSource, CardSourceTone};
 

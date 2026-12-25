@@ -27,11 +27,13 @@ sources = [
     "src/renderer/components/knowledge-graph/answer-focus.ts",
     "src/renderer/components/knowledge-graph/color-mode-availability.ts",
     "src/renderer/components/knowledge-graph/compose-islands.ts",
+    "src/renderer/components/knowledge-graph/index-panel-lines.ts",
     "src/renderer/components/knowledge-graph/knowledge-graph-scene.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-settings.ts",
     "src/renderer/components/knowledge-graph/panel-card.tsx",
     "src/renderer/components/knowledge-graph/use-graph-view.ts",
+    "src/renderer/components/knowledge-graph/use-index-source-lines.ts",
     "src/renderer/components/knowledge-graph/useChromeInsets.ts",
     "src/renderer/components/knowledge-graph/useKnowledgeGraphScene.ts",
 ]
@@ -53,6 +55,7 @@ kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-settings = { path = "../ui-settings" }
 kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }

@@ -6,7 +6,6 @@ pub mod app;
 pub mod color_mode_availability;
 pub mod compose_islands;
 pub mod index_panel_lines;
-pub mod index_sources;
 pub mod knowledge_graph_body;
 pub mod knowledge_graph_canvas;
 pub mod knowledge_graph_chat;
