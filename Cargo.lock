@@ -3647,7 +3647,6 @@ dependencies = [
  "kangentic-pty-lifecycle",
  "kangentic-pty-sessions",
  "kangentic-shared-content",
- "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-transitions",
  "serde_json",

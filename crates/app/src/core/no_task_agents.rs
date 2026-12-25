@@ -1,8 +1,8 @@
-//! What the agents' tools ask about the agents of tasks, in a core that runs none.
+//! What the agents' tools ask about the agents of tasks. The parts that need no session are the same in every core.
 //!
 //! A tool changes the board for real here. What it would say to a running agent waits for the task's next one, and what
-//! would start an agent gives the task its worktree and its branch. `join-agents` gives the real parts of
-//! `kangentic-agent-core` (`AppMessages`, `AppApprovals`, `AppTaskServices`), which all need the sessions.
+//! would start an agent gives the task its worktree and its branch, where no agent can run. In the test container the
+//! sessions come from `live.rs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;

@@ -1,7 +1,6 @@
 //! What is true of a core that runs no session and no agent, for the parts that ask about sessions.
 //!
-//! `no_task_agents.rs`, `no_workflow_agents.rs` and `no_design_agent.rs` have the rest. The task that connects the sessions
-//! and the agents replaces the four.
+//! `agent_parts.rs` names each part. In the test container `live.rs` answers for most of them.
 
 use indexmap::IndexMap;
 use kangentic_accounts::startup::FirstAgent;

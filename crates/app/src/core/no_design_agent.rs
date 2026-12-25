@@ -1,6 +1,6 @@
 //! What is true of a core with no Design agent, no agent's terminal and no page of its own, for the artifacts.
 //!
-//! `join-agents` replaces [`NoDesignAgent`]. `join-all` has the browser, and replaces the rest.
+//! `join-all` replaces all of it.
 
 use std::rc::Rc;
 use std::sync::Arc;

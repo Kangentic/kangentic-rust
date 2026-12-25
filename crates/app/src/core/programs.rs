@@ -15,7 +15,7 @@
 //! Nothing is ended either. The original ends a Git that takes too long. Here its caller hears that it was ended, and
 //! Git runs on to its own end.
 //!
-//! `join-agents` lets more start, and only in the test container, which `port/tasks/test-box.md` makes.
+//! Agents and their terminals do not come here. `session_side.rs` starts those, and only in the test container.
 
 use std::env;
 use std::ffi::OsStr;

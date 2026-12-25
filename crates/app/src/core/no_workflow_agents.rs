@@ -1,5 +1,5 @@
-//! What a workflow asks of the agents of its tasks, and of the one that plans it, in a core that runs none. The task
-//! that connects the agents replaces this file, as it does `no_agents.rs`.
+//! What a workflow asks of the agents of its tasks, and of the one that plans it, in a core that runs none.
+//! `join-all` replaces this file.
 
 use std::collections::HashSet;
 

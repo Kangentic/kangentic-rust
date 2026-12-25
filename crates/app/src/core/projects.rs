@@ -1,8 +1,8 @@
 //! The projects in the sidebar: how one is made, opened, moved to another folder and deleted, and which of their tasks
 //! are paused.
 //!
-//! An opened project brings its own things in order as in the original. What would start or bring back an agent is in
-//! `no_agents.rs`. Every folder is one of the test projects: [`AppProjects`] gives out no other, and none is written.
+//! An opened project brings its own things in order as in the original. What starts or brings back an agent
+//! is one of `AgentParts`. Every folder is one of the test projects: [`AppProjects`] gives out no other, and none is written.
 
 use std::rc::Rc;
 use std::sync::Arc;

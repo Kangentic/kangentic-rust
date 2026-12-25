@@ -29,7 +29,6 @@ kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-shared-content = { path = "../shared-content" }
-kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-transitions = { path = "../transitions" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

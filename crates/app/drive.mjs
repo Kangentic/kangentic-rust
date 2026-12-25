@@ -1,6 +1,7 @@
 /**
  * Drives the app's real window: ten tasks, one through every column, the backlog, seven pages of the rail, a change
- * of project, and two restarts. It does not open Find and Terminal. `join-agents` adds the terminal of a real session.
+ * of project, and two restarts. It does not open Find and Terminal. A terminal needs a session, and those run only in
+ * the test container: `node scripts/port-box.mjs specs check-agents` draws one there and types into it.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
