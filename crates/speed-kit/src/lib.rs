@@ -19,16 +19,21 @@
 
 mod clock;
 
-use std::alloc::{GlobalAlloc, Layout, System};
+#[cfg(not(feature = "mimalloc"))]
+use std::alloc::System as Allocator;
+use std::alloc::{GlobalAlloc, Layout};
 use std::hint::black_box;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "mimalloc")]
+use mimalloc::MiMalloc as Allocator;
+
 static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 static ALLOCATED: AtomicU64 = AtomicU64::new(0);
 
-/// The system's allocator, with a count of what it is asked for.
+/// The system's allocator, or mimalloc with the feature of that name, with a count of what it is asked for.
 pub struct Counted;
 
 fn count(bytes: usize) {
@@ -36,29 +41,29 @@ fn count(bytes: usize) {
     ALLOCATED.fetch_add(bytes as u64, Ordering::Relaxed);
 }
 
-// SAFETY: every call goes to the system's allocator as it came. The counting allocates nothing.
+// SAFETY: every call goes to the allocator as it came. The counting allocates nothing.
 unsafe impl GlobalAlloc for Counted {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count(layout.size());
         // SAFETY: the caller keeps the promises of `alloc`.
-        unsafe { System.alloc(layout) }
+        unsafe { Allocator.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         count(layout.size());
         // SAFETY: the caller keeps the promises of `alloc_zeroed`.
-        unsafe { System.alloc_zeroed(layout) }
+        unsafe { Allocator.alloc_zeroed(layout) }
     }
 
     unsafe fn dealloc(&self, place: *mut u8, layout: Layout) {
         // SAFETY: the caller keeps the promises of `dealloc`.
-        unsafe { System.dealloc(place, layout) }
+        unsafe { Allocator.dealloc(place, layout) }
     }
 
     unsafe fn realloc(&self, place: *mut u8, layout: Layout, size: usize) -> *mut u8 {
         count(size);
         // SAFETY: the caller keeps the promises of `realloc`.
-        unsafe { System.realloc(place, layout, size) }
+        unsafe { Allocator.realloc(place, layout, size) }
     }
 }
 

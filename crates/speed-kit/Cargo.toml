@@ -13,7 +13,12 @@ sources = []
 [lints]
 workspace = true
 
+# Measures with this allocator in place of the system's: `node scripts/port-speed.mjs --mimalloc`.
+[features]
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+mimalloc = { version = "3", optional = true }
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]

@@ -87,6 +87,7 @@ uuid.workspace = true
 kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
 kangentic-speed-kit = { path = "../speed-kit" }
+proptest.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -5,6 +5,7 @@
 //   node scripts/port-speed.mjs pty-output --only strip   its cases with that word in the name
 //   --runs 5       runs of each program after a warm-up (5)
 //   --port-only    the port alone, while you work on it
+//   --mimalloc     the port with that allocator in place of the system's
 //   --save <file>  the numbers as JSON, too
 //
 // A part is crates/<part>/examples/speed-<part>.rs, scripts/port-speed/parts/<part>.ts, and what both of them read, from
@@ -41,6 +42,7 @@ const runs = Number(option('--runs', '5'));
 const only = option('--only', '');
 const saveTo = option('--save', '');
 const portOnly = flag('--port-only');
+const mimalloc = flag('--mimalloc');
 const known = fs.readdirSync(partsFolder).filter((file) => file.endsWith('.ts')).map((file) => file.slice(0, -3));
 const parts = words.length > 0 ? words : known;
 for (const part of parts) if (!known.includes(part)) { console.error(`port-speed: no part ${part}. There are: ${known.join(', ')}`); process.exit(2); }
@@ -77,6 +79,7 @@ async function buildOriginal(part) {
 function buildPort(names) {
   memoryGate()();
   const packages = names.flatMap((part) => ['-p', `kangentic-${part}`, '--example', `speed-${part}`]);
+  if (mimalloc) packages.push('-p', 'kangentic-speed-kit', '--features', 'kangentic-speed-kit/mimalloc');
   const { status, stdout, stderr } = spawnSync('cargo', ['build', '--release', ...packages, '--message-format', 'json-render-diagnostics'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (status !== 0) { console.error(stderr); process.exit(1); }
   const built = stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((line) => line.executable && line.target?.name.startsWith('speed-'));
