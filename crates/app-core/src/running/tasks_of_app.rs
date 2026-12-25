@@ -255,6 +255,9 @@ mod tests {
             input: ResumeForAgent<'a>,
         ) -> LocalBoxFuture<'a, Result<ResumeForAgentOutcome, StepError>> {
             Box::pin(async move {
+                if self.is_broken.get() && input.hold_message.is_none() {
+                    return Err("the board is closed".into());
+                }
                 let display_id = Number::from(7);
                 let held = input.hold_message.is_some();
                 if let Some(HoldOutcome::Refused { error }) = input.hold_message.map(|hold| hold()) {
@@ -365,6 +368,21 @@ mod tests {
         let world = world();
         world.board.is_broken.set(true);
         let failed = world.resume(|reach| Box::new(move || reach.hold(message("go on"), &|| None)));
+        assert_eq!(failed.unwrap_err().to_string(), "the board is closed");
+    }
+
+    #[test]
+    fn a_resume_that_fails_says_why() {
+        let world = world();
+        world.board.is_broken.set(true);
+        let mut resumed = world.reach.resume(ResumeRequest {
+            project_id: "p".to_owned(),
+            task_id: "t".to_owned(),
+            caller_session_id: None,
+            hold_message: None,
+        });
+        world.tasks.run();
+        let failed = resumed.as_mut().now_or_never().unwrap();
         assert_eq!(failed.unwrap_err().to_string(), "the board is closed");
     }
 

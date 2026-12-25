@@ -20,8 +20,8 @@ pub use guest::{
     agent_input_sender, guest_key, pane_start_address, viewport_override_sender,
 };
 pub use menu::{
-    ImageMenuAction, ImageMenuEntry, NativeMenus, OpenMenu, TextMenuAction, TextMenuEntry, TextMenuPage,
-    image_menu, text_menu,
+    ApplicationSubmenu, ImageMenuAction, ImageMenuEntry, NativeMenus, OpenMenu, TextMenuAction,
+    TextMenuEntry, TextMenuPage, application_menu, image_menu, text_menu,
 };
 pub use message_box::{MessageBox, MessageKind};
 pub use open_policy::{

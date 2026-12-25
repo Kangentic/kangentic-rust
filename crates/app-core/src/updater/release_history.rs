@@ -241,14 +241,21 @@ mod tests {
         }
         assert_eq!(server.fetches.get(), 2);
 
-        let newer = history.get(Some("0.75.0"));
+        // The list stays when it cannot be fetched anew.
+        let failed = history.get(Some("0.75.0"));
+        server.answers(Err(Caught::named("Error", "no network")));
+        assert_eq!(json!(failed.now_or_never().unwrap()), json!({ "ok": false }));
+        assert_eq!(json!(history.get(None).now_or_never().unwrap()), releases);
         assert_eq!(server.fetches.get(), 3);
+
+        let newer = history.get(Some("0.75.0"));
+        assert_eq!(server.fetches.get(), 4);
         server.answers(Ok(json!([])));
         newer.now_or_never().unwrap();
         // A list with nothing in it is asked for again only when a version is known.
         history.get(None).now_or_never().unwrap();
-        assert_eq!(server.fetches.get(), 3);
-        drop(history.get(Some("0.1.0")));
         assert_eq!(server.fetches.get(), 4);
+        drop(history.get(Some("0.1.0")));
+        assert_eq!(server.fetches.get(), 5);
     }
 }

@@ -33,13 +33,14 @@ impl MirroredSessions for SessionManager {
 }
 
 type Listener = Arc<dyn Fn(SessionEvent<'_>) + Send + Sync>;
+type Listeners = Mutex<Vec<(u64, Listener)>>;
 
 #[derive(Default)]
 struct Shared {
     sessions: Mutex<Vec<Session>>,
     /// None until the mirror is attached.
     counts: Mutex<Option<SessionCounts>>,
-    listeners: Mutex<Vec<(u64, Listener)>>,
+    listeners: Arc<Listeners>,
     listened: Mutex<u64>,
 }
 
@@ -50,13 +51,13 @@ pub struct SessionMirror(Arc<Shared>);
 /// Ends the listening when it is dropped.
 struct Listening {
     number: u64,
-    shared: Weak<Shared>,
+    listeners: Weak<Listeners>,
 }
 
 impl Drop for Listening {
     fn drop(&mut self) {
-        if let Some(shared) = self.shared.upgrade() {
-            let mut listeners = lock(&shared.listeners);
+        if let Some(listeners) = self.listeners.upgrade() {
+            let mut listeners = lock(&listeners);
             let index = listeners.iter().position(|(number, _)| *number == self.number);
             let removed = index.map(|index| listeners.remove(index));
             drop(listeners);
@@ -136,23 +137,30 @@ impl SessionMirror {
     pub fn counts(&self) -> Option<SessionCounts> {
         *lock(&self.0.counts)
     }
+
+    /// The list and its events. It is the same one each time and lives as long as the mirror, because a part may keep
+    /// it only weakly, as `attach_stay_awake` does.
+    #[must_use]
+    pub fn events(&self) -> Arc<dyn SessionEvents> {
+        self.0.clone()
+    }
 }
 
-impl SessionEvents for SessionMirror {
+impl SessionEvents for Shared {
     fn list_sessions(&self) -> Vec<Session> {
-        lock(&self.0.sessions).clone()
+        lock(&self.sessions).clone()
     }
 
     fn listen(&self, listener: Box<dyn Fn(SessionEvent<'_>) + Send + Sync>) -> Box<dyn Send + Sync> {
         let number = {
-            let mut listened = lock(&self.0.listened);
+            let mut listened = lock(&self.listened);
             *listened += 1;
             *listened
         };
-        lock(&self.0.listeners).push((number, listener.into()));
+        lock(&self.listeners).push((number, listener.into()));
         Box::new(Listening {
             number,
-            shared: Arc::downgrade(&self.0),
+            listeners: Arc::downgrade(&self.listeners),
         })
     }
 }
@@ -160,9 +168,13 @@ impl SessionEvents for SessionMirror {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kangentic_app_config::platform::{
+        StayAwake, StayAwakeBlocker, StayAwakeBlockerState, StayAwakeHolder,
+    };
     use kangentic_shared_types::ActivityState;
     use serde_json::json;
     use std::cell::RefCell;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     #[derive(Default)]
     struct Sessions {
@@ -207,8 +219,8 @@ mod tests {
         assert_eq!(mirror.counts().unwrap().active, 0);
 
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let listening = mirror.listen(Box::new({
-            let (mirror, seen) = (mirror.clone(), seen.clone());
+        let listening = mirror.events().listen(Box::new({
+            let (mirror, seen) = (mirror.events(), seen.clone());
             move |event| {
                 let name = match event {
                     SessionEvent::Activity { .. } => "activity",
@@ -263,5 +275,43 @@ mod tests {
         assert_eq!(lock(&seen).len(), expected.len());
         drop(attached);
         assert_eq!(sessions.events.listener_count(), 0);
+    }
+
+    /// Whether the computer is kept awake.
+    #[derive(Clone, Default)]
+    struct Blocker(Arc<AtomicBool>);
+
+    impl StayAwakeBlocker for Blocker {
+        fn hold(&self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+
+        fn release(&self) {
+            self.0.store(false, Ordering::SeqCst);
+        }
+
+        fn state(&self) -> StayAwakeBlockerState {
+            StayAwakeBlockerState::None
+        }
+    }
+
+    #[test]
+    fn the_computer_may_sleep_again_once_the_last_session_is_over() {
+        let sessions = Rc::new(Sessions::default());
+        sessions.list.borrow_mut().push(session("one"));
+        let mirror = SessionMirror::default();
+        let _attached = mirror.attach(&sessions);
+        let (blocker, stay_awake) = (Blocker::default(), StayAwake::default());
+        // Nobody but the mirror keeps the list that is handed over here.
+        stay_awake.start_once(&mirror.events(), || {
+            StayAwakeHolder::new(Box::new(blocker.clone()), true, Box::new(|_| {}))
+        });
+        assert!(blocker.0.load(Ordering::SeqCst));
+        let gone = sessions.list.borrow_mut().remove(0);
+        sessions.events.emit(&ManagerEvent::SessionRemoved {
+            session_id: gone.id.clone(),
+            session: Box::new(gone),
+        });
+        assert!(!blocker.0.load(Ordering::SeqCst));
     }
 }

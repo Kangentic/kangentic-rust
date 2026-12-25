@@ -1,5 +1,6 @@
 //! Ends the app by force when a quit takes too long (`startHardShutdownFailsafe` of `shutdown.ts`).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -89,7 +90,8 @@ pub fn start_hard_failsafe(
 ) {
     timers.after(HARD_SHUTDOWN_DEADLINE, move || {
         tracing::error!("[SHUTDOWN] hard-failsafe:fired");
-        on_fired();
+        // The original catches what this throws: the end comes whatever happens here.
+        let _ = catch_unwind(AssertUnwindSafe(on_fired));
         if platform.is_windows() {
             if process.kill_tree() {
                 tracing::error!("[SHUTDOWN] taskkill:done");
@@ -161,6 +163,19 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "failsafe-linux") {
             case.assert_returns(&run(case.argument(0), Platform::Linux, case.argument(1)));
         }
+    }
+
+    // runs-here: its process only takes notes, and `run` shares its name with a function the scan suspects
+    #[test]
+    fn a_record_that_breaks_does_not_stop_the_end() {
+        let clock = ManualClock::at(0);
+        let timers = Timers::new(clock.clone());
+        let process = Rc::new(Noted::default());
+        start_hard_failsafe(&timers, process.clone(), Platform::Windows, || {
+            panic!("no record")
+        });
+        clock.pass(&timers, 6000);
+        assert_eq!(process.done.take(), ["tree", "exit 1"]);
     }
 
     // The recorder refuses `child_process`, so this is read from the original.

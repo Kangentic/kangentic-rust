@@ -24,7 +24,7 @@ use kangentic_app_config::outside::{self as app_config, HandledReport, ReportTag
 use kangentic_app_messages_sessions::system::windows::AppWindow;
 use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids};
 use kangentic_database::{DatabaseKind, OpenFailure};
-use kangentic_db_repositories::{ProjectRoots, RepositoryError};
+use kangentic_db_repositories::RepositoryError;
 use kangentic_devtools::app_data::AppData;
 use kangentic_diagnostics::gpu_health::FeatureStatus;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
@@ -38,7 +38,7 @@ use crate::quit::app_parts::OpenProject;
 use crate::quit::clean_up::StepError;
 use crate::relaunch::RelaunchApp;
 use crate::updater::Updater;
-use crate::windows::{ImageMenuEntry, MessageBox, OpenMenu, TextMenuEntry, TextMenuPage};
+use crate::windows::{ApplicationSubmenu, ImageMenuEntry, MessageBox, OpenMenu, TextMenuEntry, TextMenuPage};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -152,6 +152,9 @@ pub trait Desktop {
     fn set_browser_data_folder(&self, folder: &str);
     fn request_single_instance_lock(&self) -> bool;
     fn set_app_id(&self, id: &str);
+
+    /// `Menu.setApplicationMenu(menu)`. None takes the menu of the window library away.
+    fn set_application_menu(&self, menu: Option<[ApplicationSubmenu; 3]>);
 
     /// Both `setPermissionRequestHandler` and `setPermissionCheckHandler` take a rule like this one.
     fn set_permission_request_handler(&self, is_allowed: fn(&str) -> bool);
@@ -483,15 +486,6 @@ impl JarOwners for DatabaseJarOwners {
 
     fn task_ids(&self, project: &str) -> Option<Vec<String>> {
         read_task_ids(&self.0.databases.paths().project_database(project))
-    }
-}
-
-/// The list of project folders that the shells and agents share.
-pub struct KnownRoots(pub kangentic_agent_common::shared::project_roots::ProjectRoots);
-
-impl ProjectRoots for KnownRoots {
-    fn remember(&self, paths: &[&str]) {
-        self.0.remember_project_roots(paths);
     }
 }
 

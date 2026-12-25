@@ -79,6 +79,7 @@ impl Program {
             return Ok(Prepared::RunsAlready);
         }
         self.run(Step::SkipConsoleListHelper)?;
+        self.run(Step::SetApplicationMenu)?;
         Ok(Prepared::GoOn)
     }
 

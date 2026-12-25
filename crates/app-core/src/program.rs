@@ -385,8 +385,12 @@ impl Program {
 
     // What the app's parts tell.
 
-    /// The memory of the computer was measured.
+    /// The memory of the computer was measured. The sampler has a thread of its own, so its last word can arrive after
+    /// the quit has stopped it.
     pub fn memory_sampled(&self, sample: &HostMemorySample) {
+        if self.shutdown.is_set() {
+            return;
+        }
         self.app.keep_memory_context(sample);
         if self.app.is_registered()
             && let Err(error) = self.run(Step::TickHeldOffStops)
@@ -400,6 +404,9 @@ impl Program {
 
     /// A time of little memory begins.
     pub fn memory_is_low(&self) {
+        if self.shutdown.is_set() {
+            return;
+        }
         self.begin_unwatched(Work::TakeMemoryCensus);
     }
 

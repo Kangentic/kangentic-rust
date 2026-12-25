@@ -435,8 +435,13 @@ impl Program {
                 let was_main = main.take_if(|main| Rc::ptr_eq(main, open));
                 drop(main);
                 drop(was_main);
-                self.run_in_event(Step::DestroyLanes);
-                self.run_in_event(Step::DestroyPopOuts);
+                // One listener of the original does both, so a failure of the first skips the second.
+                let destroyed = self
+                    .run(Step::DestroyLanes)
+                    .and_then(|()| self.run(Step::DestroyPopOuts));
+                if let Err(error) = destroyed {
+                    self.uncaught.report(UncaughtSource::Exception, &*error, false);
+                }
             }
             WindowEvent::Blurred => {
                 if let Some(window) = self.main_window() {

@@ -227,6 +227,16 @@ mod tests {
     }
 
     #[test]
+    fn a_path_is_the_same_in_capitals_on_windows_only() {
+        let world = world(&[("aaaaaaaa-001", "Adopted a spare", Some(1), Some("Spare_One"))]);
+        assert_eq!(world.find("Spare_One"), found(1, "Adopted a spare"));
+        let in_small_letters = (Platform::current() == Platform::Windows)
+            .then(|| found(1, "Adopted a spare"))
+            .flatten();
+        assert_eq!(world.find("spare_one"), in_small_letters);
+    }
+
+    #[test]
     fn a_task_without_a_title_is_no_answer() {
         let world = world(&[
             ("aaaaaaaa-042", "", Some(42), None),

@@ -12,6 +12,7 @@ pub mod outside;
 pub mod sessions;
 pub mod tasks_of_app;
 pub mod tool_server;
+pub mod updates;
 
 use std::cell::{OnceCell, RefCell};
 use std::path::PathBuf;
@@ -39,7 +40,7 @@ use kangentic_analytics_push::analytics::handled_report::{
 };
 use kangentic_analytics_push::analytics::machine_id::read_hashed_machine_id;
 use kangentic_analytics_push::analytics::os_props::{ThisSystem, read_operating_system_props};
-use kangentic_analytics_push::analytics::run_state::{self, RunState};
+use kangentic_analytics_push::analytics::run_state::RunState;
 use kangentic_analytics_push::analytics::run_uptime::{PreviousRun, RecordedExit, RunUptime};
 use kangentic_analytics_push::analytics::settings_snapshot::track_settings_snapshot;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
@@ -123,9 +124,9 @@ use crate::shell_env::{ShellEnv, restore_shell_env};
 use crate::start::{BackgroundPreview, DeveloperFlagKey};
 use crate::updater::{AutoUpdateSetting, CheckReason, Updater};
 use crate::windows::{
-    DEV_PROCESS_APP_ID, ImageMenuEntry, MessageBox, NativeMenus, TextMenuEntry, TextMenuPage, image_menu,
-    is_first_party_permission_allowed, needs_dev_taskbar_identity, saved_window_bounds, text_menu,
-    window_background_color,
+    DEV_PROCESS_APP_ID, ImageMenuEntry, MessageBox, NativeMenus, TextMenuEntry, TextMenuPage,
+    application_menu, image_menu, is_first_party_permission_allowed, needs_dev_taskbar_identity,
+    saved_window_bounds, text_menu, window_background_color,
 };
 use crate::worktree_task::find_task_by_worktree_path;
 use hops::{Hops, Landing, hops};
@@ -443,7 +444,7 @@ impl RunningApp {
         let app_nap = self.parts.awake.app_nap.clone();
         reporting
             .run_state
-            .set_app_nap_source(Some(Arc::new(move || Ok(app_nap_word(app_nap.state())))));
+            .set_app_nap_source(Some(Arc::new(move || Ok(app_nap.state()))));
         reporting.run_state.register_thermal_source(
             Arc::new(move || desktop.thermal_state()),
             analytics_outside::Platform::current(),
@@ -457,16 +458,11 @@ impl RunningApp {
     /// The sessions as any thread may read them.
     #[must_use]
     pub fn session_events(&self) -> Arc<dyn SessionEvents> {
-        Arc::new(self.mirror.clone())
+        self.mirror.events()
     }
 
-    /// The main window for the parts on other threads.
-    #[must_use]
-    pub const fn window_slot(&self) -> &WindowSlot {
-        &self.windows
-    }
-
-    /// What the diagnostics are made of, once their step ran.
+    /// What the diagnostics are made of, once their step ran. The window library tells its `crashes` of a page or a
+    /// graphics process that ended.
     #[must_use]
     pub fn diagnostics(&self) -> Option<&Arc<Diagnostics>> {
         self.diagnostics.get()
@@ -606,7 +602,7 @@ impl RunningApp {
             reporter: awake.app_nap_reporter.clone(),
         };
         let holder = AppNapHolder::new(Box::new(mirrored), TAIL, self.parts.runtime.clone());
-        self.running.borrow_mut().app_nap = Some(attach_app_nap(Arc::new(holder), &self.mirror));
+        self.running.borrow_mut().app_nap = Some(attach_app_nap(Arc::new(holder), &*self.session_events()));
     }
 
     fn start_stay_awake(&self) {
@@ -693,13 +689,6 @@ fn host_error(error: &HostRequestError) -> CaughtError {
     }
 }
 
-/// The crates of the reports and of App Nap each have their own word for the same four states.
-fn app_nap_word(
-    state: kangentic_app_config::platform::AppNapActivityState,
-) -> run_state::AppNapActivityState {
-    state
-}
-
 impl ProgramApp for RunningApp {
     #[expect(clippy::too_many_lines, reason = "one arm for each step")]
     fn run(&self, program: &Rc<Program>, step: Step) -> Result<(), StepError> {
@@ -734,6 +723,7 @@ impl ProgramApp for RunningApp {
             }
             Step::InitAnalytics => reporting.analytics.init(),
             Step::DisableGraphicsCard => desktop.disable_graphics_card(),
+            Step::SetApplicationMenu => desktop.set_application_menu(application_menu(facts.platform)),
             Step::SetAppId => desktop.set_app_id(if facts.is_packaged { APP_ID } else { DEV_PROCESS_APP_ID }),
             Step::InitLanguage => {
                 init_language(&app_config(&self.settings()));
@@ -979,13 +969,12 @@ impl ProgramApp for RunningApp {
     }
 
     fn init_error_reporting(&self, previous_run: Option<&PreviousRun>) {
-        let environment = lock(&self.parts.machine.environment);
-        let variable = |name: &str| environment.get(name).map(String::as_str);
-        self.parts.reporting.errors.init(
-            previous_run.cloned(),
-            variable("KANGENTIC_TELEMETRY"),
-            variable("KANGENTIC_ERROR_REPORTING"),
-        );
+        let [telemetry, reporting] = {
+            let environment = lock(&self.parts.machine.environment);
+            ["KANGENTIC_TELEMETRY", "KANGENTIC_ERROR_REPORTING"].map(|name| environment.get(name).cloned())
+        };
+        let errors = &self.parts.reporting.errors;
+        errors.init(previous_run.cloned(), telemetry.as_deref(), reporting.as_deref());
     }
 
     fn append_switch(&self, name: &str) {

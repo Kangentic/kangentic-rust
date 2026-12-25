@@ -23,14 +23,17 @@ async function announcements(settings: { url?: string; isTest?: boolean }, steps
   let answer: () => unknown = () => { throw new Error('no network'); };
   let asked: string[] = [];
   let sent: unknown[] = [];
-  let destroyed = false;
   globalThis.fetch = (async (url: string) => { asked.push(url); return answer(); }) as never;
   AbortSignal.timeout = (() => undefined) as never;
   if (settings.url !== undefined) process.env.KANGENTIC_ANNOUNCEMENTS_URL = settings.url;
   const realMode = process.env.NODE_ENV;
   if (settings.isTest) process.env.NODE_ENV = 'test';
   else delete process.env.NODE_ENV;
-  const window = { isDestroyed: () => destroyed, webContents: { send: (channel: string, ...values: unknown[]) => { sent.push([channel, values]); } } } as never;
+  const newWindow = (name: string): { destroyed: boolean } => {
+    const made = { destroyed: false, isDestroyed: () => made.destroyed, webContents: { send: (channel: string, ...values: unknown[]) => { sent.push([name, channel, values]); } } };
+    return made;
+  };
+  let window = newWindow('first');
   const settle = async (): Promise<void> => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); };
   const seen: unknown[] = [];
   // The original keeps the last feed for as long as it runs. This one has nothing for this app, so each story starts anew.
@@ -39,7 +42,7 @@ async function announcements(settings: { url?: string; isTest?: boolean }, steps
       if (action === 'reset') {
         if (settings.isTest) continue;
         answer = () => ({ ok: true, json: async () => ({ announcements: [] }) });
-        initAnnouncements(window);
+        initAnnouncements(window as never);
         mock.timers.tick(10_000);
         await settle();
         stopAnnouncementTimers();
@@ -50,9 +53,9 @@ async function announcements(settings: { url?: string; isTest?: boolean }, steps
         sent = [];
         continue;
       }
-      if (action === 'init') initAnnouncements(window);
-      if (action === 'window') updateAnnouncementsWindow(window);
-      if (action === 'destroy') destroyed = true;
+      if (action === 'init') initAnnouncements(window as never);
+      if (action === 'window') { window = newWindow('second'); updateAnnouncementsWindow(window as never); }
+      if (action === 'destroy') window.destroyed = true;
       if (action === 'stop') stopAnnouncementTimers();
       if (action === 'read') handlers.get('announcements:markRead')?.({}, value);
       if (action === 'file') {
@@ -110,7 +113,7 @@ export default {
       [{ url: 'http://127.0.0.1:9/feed.json' }, [
         ['init', null], feed(item('mac', { platforms: ['darwin'] }), item('win', { platforms: ['win32'] }), item('later', { publishedAt: '2030-01-01T00:00:00Z' }),
           item('over', { expiresAt: '2026-01-01T00:00:00Z' }), item('newer', { minVersion: '0.75.0' }), { id: 'broken' }),
-        ['destroy', null], ['pass', 10_000], ['window', null],
+        ['destroy', null], ['pass', 10_000], ['window', null], feed(item('b')), ['pass', HOURS],
       ]],
       [{ url: '' }, [['init', null], ['stop', null], ['pass', HOURS], ['init', null], ['pass', 10_000]]],
       [{ isTest: true }, [feed(item('a')), ['init', null], ['pass', HOURS], ['file', JSON.stringify([entry('a')])], ['read', 'a']]],

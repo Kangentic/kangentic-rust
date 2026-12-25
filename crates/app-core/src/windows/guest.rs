@@ -143,17 +143,32 @@ impl Shortcuts for AppShortcuts {
     }
 }
 
-/// A key of a WebView2 page, in the words of the original. The page tells of shortcuts only, and a key that none of
-/// the rules knows has no name here.
+/// A key of a WebView2 page, in the words of the original. WebView2 tells of keys that write no character and
+/// of those with Ctrl or Alt held. One that none of the rules knows has no name here.
 #[must_use]
 pub fn guest_key(press: &KeyPress) -> GuestKeyInput {
     let letter = u8::try_from(press.virtual_key)
         .ok()
         .filter(u8::is_ascii_uppercase)
         .map(char::from);
+    let same = |name: &str| (name.to_owned(), name.to_owned());
     let (key, code) = match (press.virtual_key, letter) {
-        (0x1B, _) => ("Escape".to_owned(), "Escape".to_owned()),
-        (0x74, _) => ("F5".to_owned(), "F5".to_owned()),
+        // With Ctrl or Alt held.
+        (0x08, _) => same("Backspace"),
+        (0x09, _) => same("Tab"),
+        (0x0D, _) => same("Enter"),
+        (0x1B, _) => same("Escape"),
+        // A terminal knows these, and WebView2 tells of them because they write no character.
+        (0x21, _) => same("PageUp"),
+        (0x22, _) => same("PageDown"),
+        (0x23, _) => same("End"),
+        (0x24, _) => same("Home"),
+        (0x25, _) => same("ArrowLeft"),
+        (0x26, _) => same("ArrowUp"),
+        (0x27, _) => same("ArrowRight"),
+        (0x28, _) => same("ArrowDown"),
+        (0x2E, _) => same("Delete"),
+        (0x74, _) => same("F5"),
         (_, Some(letter)) if press.shift => (letter.to_string(), format!("Key{letter}")),
         (_, Some(letter)) => (letter.to_ascii_lowercase().to_string(), format!("Key{letter}")),
         _ => (String::new(), String::new()),

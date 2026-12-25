@@ -1,12 +1,30 @@
-//! The menus of the system that a right click opens (`native-context-menu.ts`, `text-context-menu.ts`).
+//! The menus of the system that a right click opens (`native-context-menu.ts`, `text-context-menu.ts`), and the menu of
+//! the app itself.
 
 use std::sync::{Arc, Mutex};
 
+use kangentic_agent_common::Platform;
 use kangentic_devtools::server::app::{NativeMenu, NativeMenuKind};
 use kangentic_i18n::t;
 use kangentic_shared_types::Number;
 
 use crate::lock;
+
+/// A menu in the bar at the top of the screen, with the entries the system gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApplicationSubmenu {
+    App,
+    /// It makes Cmd+C, Cmd+V and Cmd+A work in a page.
+    Edit,
+    Window,
+}
+
+/// What `Menu.setApplicationMenu` of `index.ts` is given. Only macOS has a menu: the app draws its own title bar.
+#[must_use]
+pub fn application_menu(platform: Platform) -> Option<[ApplicationSubmenu; 3]> {
+    use ApplicationSubmenu::{App, Edit, Window};
+    (platform == Platform::MacOs).then_some([App, Edit, Window])
+}
 
 /// A menu the window library built.
 pub trait OpenMenu: Send + Sync {
@@ -270,6 +288,14 @@ mod tests {
             let closed = self.closed.lock().unwrap().take();
             closed.unwrap()();
         }
+    }
+
+    #[test]
+    fn only_macos_has_a_menu_of_the_app() {
+        use ApplicationSubmenu::{App, Edit, Window};
+        assert_eq!(application_menu(Platform::MacOs), Some([App, Edit, Window]));
+        assert_eq!(application_menu(Platform::Windows), None);
+        assert_eq!(application_menu(Platform::Linux), None);
     }
 
     /// The words and scripts of `createWindow` in `index.ts`.

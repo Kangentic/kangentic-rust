@@ -1,4 +1,5 @@
 // The updater: what its errors mean, and what it does over a run of the app.
+import fs from 'fs';
 import { mock } from 'node:test';
 import { quitByNoted, resetQuitBy } from '../../../../src/main/quit-cause';
 import {
@@ -61,7 +62,7 @@ function logLine(message: string): string {
   return line;
 }
 
-interface Settings { version?: string; unpackaged?: boolean; noDeps?: boolean; autoUpdate?: boolean; files?: Record<string, string> }
+interface Settings { version?: string; unpackaged?: boolean; noDeps?: boolean; autoUpdate?: boolean; files?: Record<string, string>; /** The user may not write the folder the app is in. */ locked?: boolean }
 type Step = [action: string, value?: unknown];
 type Settling = { resolve: (value?: unknown) => void; reject: (error: Error) => void };
 
@@ -122,6 +123,8 @@ async function updater(settings: Settings, steps: Step[]): Promise<unknown[]> {
   Object.defineProperty(process, 'resourcesPath', { value: isWindows ? 'C:\\App\\resources' : process.platform === 'darwin' ? '/Applications/App.app/Contents/Resources' : '/opt/App/resources', configurable: true });
   process.execPath = isWindows ? 'C:\\App\\App.exe' : process.platform === 'darwin' ? '/Applications/App.app/Contents/MacOS/App' : '/opt/App/app';
   const immediates = holdImmediates();
+  const { access } = fs.promises;
+  if (settings.locked) fs.promises.access = async () => { throw new Error('EACCES'); };
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse(NOW) });
   const settle = async (): Promise<void> => { for (let turn = 0; turn < 40; turn += 1) await Promise.resolve(); };
   resetUpdaterStateForTests();
@@ -191,6 +194,7 @@ async function updater(settings: Settings, steps: Step[]): Promise<unknown[]> {
     resetUpdaterStateForTests();
     setAutoUpdateSettingListener(null);
     resetQuitBy();
+    fs.promises.access = access;
     immediates.restore();
     mock.timers.reset();
     restore();
@@ -274,6 +278,10 @@ const STORIES: Array<[Settings, Step[]]> = [
   // Nothing to update.
   [{ unpackaged: true }, [['init'], ['ask'], ['install'], ['cancel'], ['pending'], ['wake'], ['web', { json: releases }], ['history'], ['pass', HOUR]]],
   [{ files: {} }, [['init'], ['ask'], ['install'], ['cancel'], ['setting', false], ['setting', true], ['pass', HOUR]]],
+  // The app quits before the second try of a check.
+  [{}, [['init'], ['ask'], ['check-ends', fails()], ['stop'], ['pass', 60_000], ['check-ends']]],
+  // The versions were known, and the next look for a newer one fails.
+  [{}, [['init'], ['web', { json: releases }], ['history'], ...READY.slice(1), ['web', { status: 403 }], ['history'], ['history']]],
 ];
 
 const MAC_ONLY: Array<[Settings, Step[]]> = [
@@ -283,6 +291,7 @@ const MAC_ONLY: Array<[Settings, Step[]]> = [
   [{}, [['init'], error(SIGNATURE), ['program-ends', { stdout: '', stderr: 'TeamIdentifier=AF8KY83RAF\n' }]]],
   [{}, [['init'], error(SIGNATURE), ['program-ends', fails('Command failed', { stderr: 'code object is not signed at all', code: 1 })]]],
   [{ files: { ...manifest('darwin'), '/elsewhere': '' } }, [['init'], ['idle', 5000]]],
+  [{ locked: true }, [...READY, ['unpacked'], ['idle', 5000], ['pass', 60_000], ['install']]],
 ];
 
 const sudo = (code: number | string | null, more: Record<string, unknown> = {}): Step => ['program-ends', fails('Command failed: sudo -n true', { code, killed: false, ...more })];

@@ -138,10 +138,9 @@ pub fn popup_bounds_from_features(features: &str, parent: Option<Rect>) -> Popup
     static HEIGHT: LazyLock<Option<Regex>> = LazyLock::new(|| feature("height"));
 
     fn feature(name: &str) -> Option<Regex> {
-        Regex::new(&format!(
-            r"(?i)(?:^|,)[\s\u{{FEFF}}]*{name}[\s\u{{FEFF}}]*=[\s\u{{FEFF}}]*([0-9]+)"
-        ))
-        .ok()
+        // JavaScript's `\s`, which has U+FEFF and not U+0085.
+        const SPACES: &str = r"[\s\u{FEFF}--\u{85}]*";
+        Regex::new(&format!("(?i)(?:^|,){SPACES}{name}{SPACES}={SPACES}([0-9]+)")).ok()
     }
     let read = |pattern: &Option<Regex>| {
         let digits = pattern.as_ref()?.captures(features)?.get(1)?;

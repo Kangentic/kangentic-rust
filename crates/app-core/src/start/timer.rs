@@ -22,30 +22,27 @@ struct State {
     marks: Vec<Mark>,
     /// The steps under way, and when each began.
     phases: Vec<(String, f64)>,
-    process_start: f64,
     sink: Option<StartupTimelineSink>,
 }
 
 /// Does nothing in a packaged app.
 pub struct StartupTimer {
     is_packaged: bool,
+    started_at: f64,
     now: NowMs,
     state: Mutex<State>,
 }
 
 impl StartupTimer {
+    /// `initStartupTimer(startTime)`: the program began at `started_at` of the clock `now`.
     #[must_use]
-    pub fn new(is_packaged: bool, now: NowMs) -> Self {
+    pub fn new(is_packaged: bool, started_at: f64, now: NowMs) -> Self {
         Self {
             is_packaged,
+            started_at,
             now,
             state: Mutex::default(),
         }
-    }
-
-    /// `initStartupTimer(startTime)`
-    pub fn init(&self, start_time: f64) {
-        lock(&self.state).process_start = start_time;
     }
 
     /// `mark(label)`
@@ -54,9 +51,8 @@ impl StartupTimer {
             return;
         }
         let now = (self.now)();
-        let mut state = lock(&self.state);
-        let elapsed = now - state.process_start;
-        state.marks.push(Mark {
+        let elapsed = now - self.started_at;
+        lock(&self.state).marks.push(Mark {
             label: label.to_owned(),
             elapsed,
         });
@@ -84,7 +80,7 @@ impl StartupTimer {
             return;
         };
         let (_, start) = state.phases.remove(place);
-        let elapsed = now - state.process_start;
+        let elapsed = now - self.started_at;
         state.marks.push(Mark {
             label: format!("{label} ({}ms)", js::to_fixed(now - start, 0)),
             elapsed,
@@ -147,13 +143,16 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "startup-timer") {
             let now = Arc::new(Mutex::new(0.0));
             let clock = now.clone();
-            let timer = StartupTimer::new(case.argument(0), Box::new(move || *clock.lock().unwrap()));
+            let mut steps = case.argument::<Vec<(f64, String, String)>>(1).into_iter();
+            let (started_at, first, _) = steps.next().unwrap();
+            assert_eq!(first, "init");
+            let clock = Box::new(move || *clock.lock().unwrap());
+            let timer = StartupTimer::new(case.argument(0), started_at, clock);
             let told = Arc::new(Mutex::new(Vec::<Value>::new()));
             let mut logged = Vec::new();
-            for (time, action, label) in case.argument::<Vec<(f64, String, String)>>(1) {
+            for (time, action, label) in steps {
                 *now.lock().unwrap() = time;
                 match action.as_str() {
-                    "init" => timer.init(time),
                     "mark" => timer.mark(&label),
                     "phase" => timer.phase(&label),
                     "end" => timer.end_phase(&label),

@@ -276,10 +276,10 @@ mod tests {
         }
     }
 
-    #[derive(Default)]
     struct Window {
+        name: &'static str,
         destroyed: Cell<bool>,
-        sent: RefCell<Vec<Value>>,
+        sent: Rc<RefCell<Vec<Value>>>,
     }
 
     impl MessageTarget for Window {
@@ -288,7 +288,7 @@ mod tests {
         }
 
         fn send(&self, channel: &str, values: &[Value]) {
-            self.sent.borrow_mut().push(json!([channel, values]));
+            self.sent.borrow_mut().push(json!([self.name, channel, values]));
         }
     }
 
@@ -319,12 +319,24 @@ mod tests {
                 timers.clone(),
                 Rc::new(NowTasks),
             );
-            let window = Rc::new(Window::default());
+            let sent = Rc::new(RefCell::default());
+            let new_window = |name| {
+                let (destroyed, sent) = (Cell::default(), Rc::clone(&sent));
+                Rc::new(Window {
+                    name,
+                    destroyed,
+                    sent,
+                })
+            };
+            let mut window = new_window("first");
             let mut seen = Vec::new();
             for (action, value) in case.argument::<Vec<(String, Value)>>(1) {
                 match action.as_str() {
                     "init" => announcements.init(window.clone()),
-                    "window" => announcements.update_window(window.clone()),
+                    "window" => {
+                        window = new_window("second");
+                        announcements.update_window(window.clone());
+                    }
                     "destroy" => window.destroyed.set(true),
                     "stop" => announcements.stop_timers(),
                     "read" => announcements.mark_read(value.as_str().unwrap()),
@@ -347,7 +359,7 @@ mod tests {
                 }
                 seen.push(json!({
                     "asked": outside.asked.take(),
-                    "sent": window.sent.take(),
+                    "sent": sent.take(),
                     "history": announcements.history(),
                     "file": std::fs::read_to_string(&archive_file).ok(),
                 }));

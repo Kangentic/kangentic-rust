@@ -32,6 +32,12 @@ interface World {
   /** The app draws without the graphics card because of the last run. */
   engaged?: boolean;
   refusesSave?: boolean;
+  /** How many terminals the clean-up ends. */
+  kills?: number;
+  /** The app runs in a test. */
+  test?: boolean;
+  /** The graphics card never tells what it is. */
+  gpuInfoHangs?: boolean;
 }
 
 /** A page in a window. */
@@ -116,7 +122,7 @@ const app = Object.assign(new EventEmitter(), {
   commandLine: { appendSwitch: notedWith('appendSwitch') },
   disableHardwareAcceleration: noted('disableHardwareAcceleration'),
   getGPUFeatureStatus: () => ({ webgl: 'enabled' }),
-  getGPUInfo: async () => { note('getGPUInfo'); return { gpuDevice: [] }; },
+  getGPUInfo: async () => { note('getGPUInfo'); return state.world.gpuInfoHangs ? new Promise(() => {}) : { gpuDevice: [] }; },
   getAppMetrics: () => [{ pid: 7 }],
   getPreferredSystemLanguages: () => ['en-US'],
   getVersion: () => '0.74.0',
@@ -144,7 +150,7 @@ const electron = {
   ipcMain: { handle: (channel: string, listener: Listener) => { messages.set(channel, listener); } },
   session: { defaultSession, fromPartition: () => viewerSession },
   nativeImage: { createFromPath: () => ({}), createFromDataURL: () => ({}) },
-  Menu: { setApplicationMenu: () => {}, buildFromTemplate: (template: Array<{ label?: string }>) => template },
+  Menu: { setApplicationMenu: noted('setApplicationMenu'), buildFromTemplate: (template: Array<{ label?: string }>) => template },
   dialog: { showMessageBox: async (...values: unknown[]) => { note('showMessageBox', values.at(-1)); return { response: 0 }; } },
   shell: { openExternal: async (url: string) => { note('openExternal', url); } },
   clipboard: {}, ClipboardItem: class {}, powerSaveBlocker: {},
@@ -279,8 +285,7 @@ const functions: Record<string, unknown> = {
   reportPtyHostStallFromLastRun: noted('reportPtyHostStallFromLastRun'),
   readPendingGpuEscalation: () => { note('readPendingGpuEscalation'); return state.world.gpu ?? null; },
   clearGpuEscalation: (_file: string, options: object) => { note('clearGpuEscalation', options); },
-  reportHandledError: (error: Error, tags: object, _contexts: unknown, fingerprint: string[]) => { note('reportHandledError', error.message, tags, fingerprint); },
-  buildGpuProcessContext: () => ({}),
+  reportHandledError: (error: Error, tags: object, contexts: unknown, fingerprint: string[]) => { note('reportHandledError', error.message, tags, contexts ?? null, fingerprint); },
   readOperatingSystemProps: async () => ({ os: 'test' }),
   trackSettingsSnapshot: noted('trackSettingsSnapshot'),
   warmGitLabCredentialCache: async () => { note('warmGitLabCredentialCache'); },
@@ -295,7 +300,7 @@ const functions: Record<string, unknown> = {
     note('syncShutdownCleanup', { allowGrace: given.allowGrace, isEphemeral: given.isEphemeral });
     (given.flushProjectSettings as () => void)();
     (given.clearPendingTimers as () => void)();
-    return { pids: [], killedCount: 0, deferredCount: 0 };
+    return { pids: [], killedCount: state.world.kills ?? 0, deferredCount: 0 };
   },
   disposeBootSettle: noted('disposeBootSettle'),
   closeArtifactServer: noted('closeArtifactServer'),
@@ -397,13 +402,15 @@ async function inWorld<T>(world: World, work: () => Promise<T>): Promise<T> {
   let reloads = 1;
   const { log, warn, error, info } = console;
   const { exit } = process;
+  const mode = process.env.NODE_ENV;
   const restore = replaceFunctions({
     ...functions, ...objects, ...KEPT, rendererReloadGate: { tryReload: () => (reloads -= 1) >= 0 },
     graphicsMode: { software: world.engaged === true, engagedNow: world.engaged === true }, PREVIOUS_RUN: world.previousRun ?? null,
-    configFileExistedAtLaunch: world.firstRun !== true,
+    configFileExistedAtLaunch: world.firstRun !== true, isE2ETest: world.test === true,
   });
   Object.assign(console, { log: () => {}, warn: () => {}, error: () => {}, info: () => {} });
   process.exit = ((code: number) => { note('process.exit', code); }) as never;
+  if (world.test) process.env.NODE_ENV = 'test';
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   try {
     return await work();
@@ -411,6 +418,8 @@ async function inWorld<T>(world: World, work: () => Promise<T>): Promise<T> {
     mock.timers.reset();
     Object.assign(console, { log, warn, error, info });
     process.exit = exit;
+    if (mode === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = mode;
     restore();
   }
 }
@@ -425,7 +434,11 @@ const run = (world: World, actions: Action[]): Promise<unknown> => inWorld(world
   for (const [on, ...values] of actions) {
     const [name, ...rest] = values as [string, ...unknown[]];
     window = FakeWindow.all.at(-1) ?? window;
-    if (on === 'start') await handlers.start!().catch((failure) => { handlers.startFailed!(failure); });
+    if (on === 'start') {
+      const start = handlers.start!().catch((failure) => { handlers.startFailed!(failure); });
+      if (world.gpuInfoHangs) await settle();
+      else await start;
+    }
     if (on === 'pass') mock.timers.tick(values[0] as number);
     if (on === 'app') { try { app.emit(name, event, ...rest); } catch (error) { note('threw', (error as Error).message); } }
     if (on === 'power') powerMonitor.emit(name, ...(name === 'shutdown' ? [event] : rest));
@@ -441,7 +454,7 @@ const run = (world: World, actions: Action[]): Promise<unknown> => inWorld(world
     if (on === 'ask') {
       const [from, ...given] = rest;
       try {
-        note('answer', await messages.get(name)!({ sender: from === 'window' ? window!.webContents : {} } as never, ...given as never[]) ?? null);
+        note('answer', await messages.get(name)!({ sender: (from === 'window' ? window?.webContents : undefined) ?? {} } as never, ...given as never[]) ?? null);
       } catch (error) {
         note('refused', (error as Error).message);
       }
@@ -501,6 +514,9 @@ const key = (values: object): Action => ['page', 'before-input-event', { type: '
 const gone = (reason: string): Action => ['page', 'render-process-gone', { reason, exitCode: 9 }];
 
 const runs: Array<[World, Action[]]> = [
+  // The system ends the app and its terminals, and the quit that follows waits only where it may. This is the first run,
+  // because the original's handler of a quit remembers for as long as the process runs that one is over.
+  [{ kills: 1 }, [START, ['window', 'session-end'], ['app', 'before-quit'], ['app', 'before-quit']]],
   [{}, [START, ['window', 'ready-to-show'], LOADED, ['pass', 4999], ['pass', 1], LOADED, ['pass', 60_000]]],
   // A project was open, and opens again. Its page can load after the window is gone.
   [{ lastOpened: project, config: { displayLanguage: 'de', mcpServer: { bindAddress: '0.0.0.0', callbackHost: 'host' } }, uptime: { lastRunExit: 'clean' }, firstRun: true }, [START, LOADED]],
@@ -557,6 +573,10 @@ const runs: Array<[World, Action[]]> = [
     ['ask', 'gpuHealth:setAccelerationAndRestart', 'window', 'no'], ['ask', 'gpuHealth:setAccelerationAndRestart', 'window', false], START, ['ask', 'gpuHealth:setAccelerationAndRestart', 'window', true], ['ask', 'crashNotice:take', 'window'], ['ask', 'crashNotice:take', 'other'],
   ]],
   [{ refusesSave: true }, [START, ['ask', 'gpuHealth:setAccelerationAndRestart', 'window', true]]],
+  [{ throws: ['initMainI18n'] }, [START]],
+  [{ test: true }, [START, ['window', 'ready-to-show'], gone('crashed'), gone('crashed'), ['ask', 'gpuHealth:setAccelerationAndRestart', 'window', true]]],
+  // The graphics card does not say what it is, and the start goes on after two seconds.
+  [{ gpu: escalation(), uptime: { lastRunExit: 'abrupt' }, gpuInfoHangs: true }, [START, ['pass', 1999], ['pass', 1]]],
 ];
 
 const press = (name: string, type: string, button?: string): Action => ['page', 'input-event', { type: name || type, ...(button ? { button } : {}) }];

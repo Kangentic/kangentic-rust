@@ -40,6 +40,8 @@ steps! {
     /// The identity in the taskbar. The port has its own: see [`DEV_PROCESS_APP_ID`](crate::windows::DEV_PROCESS_APP_ID).
     SetAppId = "setAppUserModelId",
     SkipConsoleListHelper = "skipConsoleListHelper",
+    /// [`application_menu`](crate::windows::application_menu)
+    SetApplicationMenu = "setApplicationMenu",
     // The start.
     InitLanguage = "initMainI18n",
     AttachCheckpointDriver = "attachCheckpointDriver",

@@ -49,6 +49,8 @@ type Listener = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 /// The engine, the computer and the agents.
 struct World {
     files: BTreeMap<String, String>,
+    /// The user may not write the folder the app is in.
+    is_locked: bool,
     calls: RefCell<Vec<Value>>,
     checks: Settling<Result<(), String>>,
     downloads: Settling<Result<(), String>>,
@@ -158,7 +160,9 @@ impl UpdaterOutside for World {
     }
 
     fn can_write(&self, folder: &str) -> LocalBoxFuture<'static, bool> {
-        Box::pin(std::future::ready(self.folder_entries(folder).is_some()))
+        Box::pin(std::future::ready(
+            !self.is_locked && self.folder_entries(folder).is_some(),
+        ))
     }
 
     fn idle_seconds(&self) -> f64 {
@@ -248,6 +252,7 @@ struct Settings {
     unpackaged: bool,
     no_deps: bool,
     auto_update: bool,
+    locked: bool,
 }
 
 impl Default for Settings {
@@ -257,6 +262,7 @@ impl Default for Settings {
             unpackaged: false,
             no_deps: false,
             auto_update: true,
+            locked: false,
         }
     }
 }
@@ -419,6 +425,7 @@ fn play(platform: Platform, recording: &str) {
         let settings: Settings = case.argument(0);
         let world = Rc::new(World {
             files: case.files().clone(),
+            is_locked: settings.locked,
             calls: RefCell::default(),
             checks: RefCell::default(),
             downloads: RefCell::default(),

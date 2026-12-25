@@ -378,6 +378,38 @@ fn press(virtual_key: u32, control: bool, shift: bool) -> GuestKeyInput {
     })
 }
 
+/// The names a terminal knows, which `encode_terminal_key` turns into what the key writes there.
+#[test]
+fn names_the_keys_of_a_terminal() {
+    let keys = [
+        (0x08, "Backspace", "\u{7f}"),
+        (0x09, "Tab", "\t"),
+        (0x0D, "Enter", "\r"),
+        (0x1B, "Escape", "\u{1b}"),
+        (0x21, "PageUp", "\u{1b}[5~"),
+        (0x22, "PageDown", "\u{1b}[6~"),
+        (0x23, "End", "\u{1b}[F"),
+        (0x24, "Home", "\u{1b}[H"),
+        (0x25, "ArrowLeft", "\u{1b}[D"),
+        (0x26, "ArrowUp", "\u{1b}[A"),
+        (0x27, "ArrowRight", "\u{1b}[C"),
+        (0x28, "ArrowDown", "\u{1b}[B"),
+        (0x2E, "Delete", "\u{1b}[3~"),
+    ];
+    for (virtual_key, name, written) in keys {
+        let key = press(virtual_key, false, false).key;
+        assert_eq!(key, name);
+        let (control, alt, meta) = (false, false, false);
+        let sequence = encode_terminal_key(&TerminalKey {
+            key,
+            control,
+            alt,
+            meta,
+        });
+        assert_eq!(sequence.as_deref(), Some(written), "{name}");
+    }
+}
+
 #[test]
 fn knows_the_shortcuts_of_a_windows_page() {
     let log = Log::default();
