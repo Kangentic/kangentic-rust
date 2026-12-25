@@ -4,6 +4,7 @@
     {"input":[""],"output":{"lines":[],"headers":[],"text":""}},
     {"input":["X-Token: abc\nAccept:  text/html  "],"output":{"lines":["X-Token: abc","Accept:  text/html"],"headers":[["X-Token","abc"],["Accept","text/html"]],"text":"X-Token: abc\nAccept: text/html"}},
     {"input":[" A:1\r\n\n  : none\nnone\nB:\nA:2:3 "],"output":{"lines":["A:1",": none","none","B:","A:2:3"],"headers":[["A","2:3"],["B",""]],"text":"A: 2:3\nB: "}},
-    {"input":[" Name : Value"],"output":{"lines":["Name : Value"],"headers":[["Name","Value"]],"text":"Name: Value"}}
+    {"input":[" Name : Value"],"output":{"lines":["Name : Value"],"headers":[["Name","Value"]],"text":"Name: Value"}},
+    {"input":["B: 1\n10: ten\n2: two\n__proto__: x\n01: one\n4294967295: past the last index\n10: again"],"output":{"lines":["B: 1","10: ten","2: two","__proto__: x","01: one","4294967295: past the last index","10: again"],"headers":[["2","two"],["10","again"],["B","1"],["01","one"],["4294967295","past the last index"]],"text":"2: two\n10: again\nB: 1\n01: one\n4294967295: past the last index"}}
   ]
 }

@@ -270,13 +270,9 @@ pub fn use_sidebar_drag_drop(
         let (grouping, containers) = lists.peek().clone();
         let writes = drag.write().end(&spot, &grouping, &containers);
         show();
-        let Some(writes) = writes else {
-            return;
-        };
-        if let Some(change) = &writes.group_change {
-            set_group(&spot.active_id, change.group_id.as_deref());
+        if let Some(writes) = writes {
+            writes.save(&spot.active_id, &set_group, &reorder);
         }
-        reorder(writes.order);
     });
     let on_cancel = use_callback(move |()| {
         drag.write().cancel();

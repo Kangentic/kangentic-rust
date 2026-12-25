@@ -26,6 +26,7 @@ pub fn ProfileBar(
     let reason = t!("Profiles haven't loaded yet");
     let off_label = tip_label(disabled, Some(&reason), None).to_owned();
     let has_active = active_profile_id.is_some();
+    // The original's bug: a profile that is gone marks no option, not even "Default".
     let chosen = active_profile_id.unwrap_or_default();
     let mut options = vec![SelectOption::new("", t!("Default", context: "board profile"))];
     options.extend(

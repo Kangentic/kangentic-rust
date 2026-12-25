@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::sessions::snap_spawn_strategy_to_target;
-use kangentic_shared_types::{Number, OrUnknown, SessionSpawnStrategy, SessionTarget, Swimlane};
+use kangentic_shared_types::{Number, OrUnknown, SessionTarget, Swimlane};
 use kangentic_ui_common::choice_card::ChoiceCard;
 use kangentic_ui_common::isolated_badge::IsolatedIcon;
 use kangentic_ui_common::segmented_control::SegmentedControlOption;
@@ -46,16 +46,17 @@ fn session_target_options() -> Vec<SegmentedControlOption<OrUnknown<SessionTarge
     ]
 }
 
-/// The strategy goes with the target. Without that, an isolated column would go on with its last conversation.
+/// The strategy goes with the target. Without that, an isolated column would go on with its last conversation. One
+/// this version does not know stays, as in the original.
 fn pick_target(column: &mut Swimlane, target: OrUnknown<SessionTarget>) {
-    if let Some(next) = target.known().filter(|next| column.session_target != *next) {
+    if let Some(next) = target.known().filter(|next| column.session_target != *next)
+        && let Some(strategy) = column.session_spawn_strategy.known()
+    {
         let other = match next {
             SessionTarget::Main => SessionTarget::Isolated,
             SessionTarget::Isolated => SessionTarget::Main,
         };
-        // For another target, the strategy before does not count.
-        let strategy = snap_spawn_strategy_to_target(other, next, SessionSpawnStrategy::CreateOrResume);
-        column.session_spawn_strategy = strategy.into();
+        column.session_spawn_strategy = snap_spawn_strategy_to_target(other, next, strategy).into();
     }
     column.session_target = target;
 }
@@ -125,6 +126,42 @@ pub fn SessionsFields(
                     test_id: "column-one-at-a-time",
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::{SessionTarget, Swimlane};
+    use serde_json::json;
+
+    use super::pick_target;
+    use crate::board_manager::column_drafts::make_new_draft;
+
+    fn column(target: &str, strategy: &str) -> Swimlane {
+        let mut row = json!(make_new_draft(String::new()));
+        row["session_target"] = json!(target);
+        row["session_spawn_strategy"] = json!(strategy);
+        serde_json::from_value(row).unwrap()
+    }
+
+    /// The cases of `snapSpawnStrategyToTarget`, and a strategy of a newer version.
+    #[test]
+    fn the_strategy_goes_with_the_target() {
+        use SessionTarget::{Isolated, Main};
+        for (target, strategy, next, expected) in [
+            ("main", "create_or_resume", Isolated, "always_spawn_new"),
+            ("main", "always_spawn_new", Isolated, "always_spawn_new"),
+            ("isolated", "always_spawn_new", Main, "create_or_resume"),
+            ("isolated", "create_or_resume", Main, "create_or_resume"),
+            ("isolated", "create_or_resume", Isolated, "create_or_resume"),
+            ("main", "from_a_newer_version", Isolated, "from_a_newer_version"),
+        ] {
+            let mut column = column(target, strategy);
+            pick_target(&mut column, next.into());
+            let saved = json!(column);
+            assert_eq!(saved["session_spawn_strategy"], expected, "{target} {strategy}");
+            assert_eq!(saved["session_target"], json!(next));
         }
     }
 }

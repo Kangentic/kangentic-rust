@@ -588,7 +588,8 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                 GroupContextMenu {
                     position,
                     is_first: drag.grouping.sorted_groups.first().is_some_and(|first| first.id == group.id),
-                    is_last: drag.grouping.sorted_groups.last().is_some_and(|last| last.id == group.id),
+                    // As in the original, also when the group is gone and was the only one.
+                    is_last: drag.grouping.sorted_groups.last().is_none_or(|last| last.id == group.id),
                     group,
                     onrename: move |group: Shared<ProjectGroup>| renaming_group_id.set(Some(group.id.clone())),
                     onmoveup: move |group: Shared<ProjectGroup>| move_group.call((group.id.clone(), true)),

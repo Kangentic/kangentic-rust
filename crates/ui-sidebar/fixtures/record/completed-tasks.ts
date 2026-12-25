@@ -19,7 +19,7 @@ export default {
     inputs: [
       summary(7), summary(3), summary(1), summary(0, tool('Read', 2), tool('Bash', 5, 1), tool('Edit', 3)), summary(0, tool('Write', 1), tool('Bash', 1, 3)),
       summary(0, ...[10, 9, 8, 7, 6, 5, 4].map((calls, index) => tool(`Tool${index + 1}`, calls))), summary(0, tool('Bash', 3), tool('Read', 2), tool('Edit', 2), tool('Write', 1), tool('Glob', 1)),
-      summary(0, tool('Bash', 12, 2)), summary(0, tool('Read', 1), tool('Bash', 5)),
+      summary(0, tool('Bash', 12, 2)), summary(0, tool('Read', 1), tool('Bash', 5)), summary(1234567), summary(0, tool('Bash', 1234, 1000), tool('Read', 1000)),
     ].map((given): [SessionSummary] => [given]),
   },
   // Each side of a day and of a week, and a time that cannot be read.

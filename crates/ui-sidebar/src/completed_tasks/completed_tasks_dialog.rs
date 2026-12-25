@@ -1,5 +1,7 @@
 //! The list of every finished task, to look for one, put it back on the board or delete it.
 
+use std::collections::HashSet;
+
 use dioxus::prelude::*;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_artifact_viewer::bridge::messages::sessions::ListSummaries;
@@ -292,7 +294,9 @@ pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
             // A selected task can have left the archive by itself.
             let ids: Vec<String> = {
                 let (state, selected) = (board.get(), selected_ids.peek());
-                let is_archived = |id: &&String| state.archived_tasks.iter().any(|task| task.id == **id);
+                let archived = state.archived_tasks.iter().map(|task| task.id.as_str());
+                let archived: HashSet<&str> = archived.collect();
+                let is_archived = |id: &&String| archived.contains(id.as_str());
                 selected.iter().filter(is_archived).cloned().collect()
             };
             if ids.is_empty() {

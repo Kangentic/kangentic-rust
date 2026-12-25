@@ -12,7 +12,7 @@ use kangentic_shared_types::{
 
 use crate::board_manager::automation_drafts::{
     AutomationDraft, AutomationDraftsByColumn, describe_automation_changes, dirty_column_ids,
-    drafts_by_column, find_empty_name,
+    drafts_by_column, find_empty_name, unreadable_columns,
 };
 use crate::board_manager::column_drafts::{
     Columns, carry_unmapped_entry_keys, diff_strategy_against_base, fold_profile_over_draft, is_dirty,
@@ -56,6 +56,8 @@ pub struct ManagerState {
     pub automation_originals: AutomationDraftsByColumn,
     pub automation_drafts: AutomationDraftsByColumn,
     pub automations_touched: bool,
+    /// Columns with an automation this version cannot show. A save sends no list for them.
+    pub unreadable_automations: IndexSet<String>,
 }
 
 fn columns_of<Lane: Deref<Target = Swimlane>>(swimlanes: &[Lane]) -> Columns {
@@ -96,6 +98,7 @@ impl ManagerState {
             automation_originals: automation_drafts.clone(),
             automation_drafts,
             automations_touched: false,
+            unreadable_automations: unreadable_columns(automations),
         }
     }
 
@@ -137,6 +140,7 @@ impl ManagerState {
     /// Takes in the automations of the store. The user's stay from the first change on.
     pub fn follow_automations(&mut self, automations: &[ColumnAutomation]) {
         self.automation_originals = drafts_by_column(automations);
+        self.unreadable_automations = unreadable_columns(automations);
         if !self.automations_touched {
             self.automation_drafts = self.automation_originals.clone();
         }

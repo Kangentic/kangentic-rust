@@ -1,5 +1,7 @@
 //! Where a dragged project lands, and the whole drag.
 
+use std::cell::RefCell;
+
 use indexmap::IndexMap;
 use kangentic_shared_types::{Project, ProjectGroup};
 use kangentic_ui_kit::drag::collision::Target;
@@ -198,10 +200,13 @@ fn play(drag: &mut SidebarDrag, step: &Value, lists: &(SidebarGrouping, SidebarC
             if name == "move" {
                 drag.move_to(&spot, containers);
             } else if let Some(writes) = drag.end(&spot, grouping, containers) {
-                if let Some(change) = &writes.group_change {
-                    lines.push(json!(["group", spot.active_id, change.group_id]));
-                }
-                lines.push(json!(["order", writes.order]));
+                let saved = RefCell::new(Vec::new());
+                writes.save(
+                    &spot.active_id,
+                    |id, group_id| saved.borrow_mut().push(json!(["group", id, group_id])),
+                    |order| saved.borrow_mut().push(json!(["order", order])),
+                );
+                lines.append(&mut saved.into_inner());
             }
         }
     }

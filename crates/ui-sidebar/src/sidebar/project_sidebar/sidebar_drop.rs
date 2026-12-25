@@ -269,6 +269,21 @@ pub struct SidebarDropWrites {
     pub order: Vec<String>,
 }
 
+impl SidebarDropWrites {
+    /// Saves the new group before the order.
+    pub fn save(
+        self,
+        project_id: &str,
+        set_group: impl FnOnce(&str, Option<&str>),
+        reorder: impl FnOnce(Vec<String>),
+    ) {
+        if let Some(change) = &self.group_change {
+            set_group(project_id, change.group_id.as_deref());
+        }
+        reorder(self.order);
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupChange {

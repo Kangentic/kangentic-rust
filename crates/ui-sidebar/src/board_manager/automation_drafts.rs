@@ -5,7 +5,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::{Locale, language, t};
 use kangentic_shared_content::automations::describe::describe_automation;
 use kangentic_shared_content::automations::filter::normalize_task_filter;
@@ -72,7 +72,7 @@ pub fn is_unsaved(draft: &AutomationDraft) -> bool {
 
 /// The row as a draft, or `None` for a type or a trigger this version does not know. The core sends no
 /// unknown trigger. The original's dialog stops with an error at an unknown type, which only a newer version
-/// writes.
+/// writes, so it never saves the list of such a column. [`unreadable_columns`] keeps a save here from it too.
 #[must_use]
 pub fn to_draft(automation: &ColumnAutomation) -> Option<AutomationDraft> {
     Some(AutomationDraft {
@@ -106,6 +106,18 @@ pub fn drafts_by_column(automations: &[ColumnAutomation]) -> AutomationDraftsByC
         drafts.sort_by_key(|draft| TRIGGERS.iter().position(|trigger| *trigger == draft.trigger));
     }
     by_column
+}
+
+/// The columns with an automation that is no draft. A save sends the whole list of a column, and without that row
+/// it would delete it.
+#[must_use]
+pub fn unreadable_columns(automations: &[ColumnAutomation]) -> IndexSet<String> {
+    let unreadable = automations
+        .iter()
+        .filter(|automation| to_draft(automation).is_none());
+    unreadable
+        .map(|automation| automation.swimlane_id.clone())
+        .collect()
 }
 
 #[must_use]
@@ -703,17 +715,21 @@ pub fn parse_line_list(value: &str) -> impl Iterator<Item = &str> {
     value.split('\n').map(js::trim).filter(|line| !line.is_empty())
 }
 
-/// `Name: Value`, one a line.
+/// `Name: Value`, one a line. In the order of a JavaScript object, where names that are whole numbers come first, and
+/// without `__proto__`, which is no key of one.
 #[must_use]
 pub fn parse_header_lines(value: &str) -> IndexMap<String, Secret> {
-    let mut headers = IndexMap::new();
+    let mut headers = Map::new();
     for (name, value) in parse_line_list(value).filter_map(|line| line.split_once(':')) {
         let name = js::trim(name);
-        if !name.is_empty() {
-            headers.insert(name.to_owned(), Secret(js::trim(value).to_owned()));
+        if !name.is_empty() && name != "__proto__" {
+            headers.insert(name.to_owned(), js::trim(value).into());
         }
     }
-    headers
+    let ordered = js::in_property_order(&headers).into_iter();
+    ordered
+        .filter_map(|(name, value)| Some((name.clone(), Secret(value.as_str()?.to_owned()))))
+        .collect()
 }
 
 #[must_use]

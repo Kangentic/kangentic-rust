@@ -63,7 +63,6 @@ dioxus.workspace = true
 indexmap.workspace = true
 jiff = { workspace = true, features = ["js"] }
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
-kangentic-core-link.workspace = true
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
@@ -81,7 +80,6 @@ kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
@@ -92,5 +90,7 @@ dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] 
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 js-sys.workspace = true
+kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true
+tracing.workspace = true
 wasm-bindgen-futures.workspace = true

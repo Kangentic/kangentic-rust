@@ -4,10 +4,10 @@ use dioxus::prelude::*;
 use kangentic_ui_common::swimlane_icons::{ColumnIcon, RegistryIcon, use_registry_icon};
 use kangentic_ui_helpers_text::swimlane_icons::{COLUMN_ICON_STROKE_WIDTH, role_icon_name};
 
-/// The color as a style takes it. It comes from settings a team shares, and one with a second property in it is no
-/// color.
+/// The color as a style takes it. It comes from settings a team shares. One with a second property in it is no
+/// color, and React draws none that is `!important`.
 pub fn one_color(color: &str) -> &str {
-    if color.contains(';') { "" } else { color }
+    if color.contains([';', '!']) { "" } else { color }
 }
 
 /// The icon of the column, else that of its role, else a dot.
@@ -44,5 +44,19 @@ pub fn ColumnMark(
         None => rsx! {
             span { class: dot_class, style: "background-color:{color}" }
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::one_color;
+
+    /// A browser takes the text as one value of `style.color`, which these two are not.
+    #[test]
+    fn a_color_is_one_value() {
+        assert_eq!(one_color("#ff0000"), "#ff0000");
+        assert_eq!(one_color("rgb(1 2 3 / 50%)"), "rgb(1 2 3 / 50%)");
+        assert_eq!(one_color("#ff0000; display: none"), "");
+        assert_eq!(one_color("#ff0000 !important"), "");
     }
 }

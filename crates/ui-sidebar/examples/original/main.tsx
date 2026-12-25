@@ -1,6 +1,6 @@
 /**
  * The original's sidebar and board dialogs, on the stage that `scripts/port-walk.ts` plays on. `../pages/stage.rs` is
- * the port's. TypeScript, because the original is. `npx vite --port <free port> --strictPort` serves it at
+ * the port's. TypeScript, because the original is. `node scripts/port-walk-serve.mjs <free port>` serves it at
  * `/crates/ui-sidebar/examples/original/index.html`, and `?theme=light` shows another theme.
  */
 import { useState } from 'react';

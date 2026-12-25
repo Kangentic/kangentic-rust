@@ -15,10 +15,12 @@ fn ids<'drafts>(drafts: impl IntoIterator<Item = &'drafts AutomationDraft>) -> V
     drafts.into_iter().map(|draft| draft.id.as_str()).collect()
 }
 
-/// The row with its config's keys sorted, as in the recording.
+/// The row with its config's keys sorted, for the types where the recording has them sorted.
 fn sorted(row: impl serde::Serialize) -> Value {
     let mut row = serde_json::to_value(row).unwrap();
-    row["config"].as_object_mut().unwrap().sort_keys();
+    if ["webhook", "notify", "move_to_column"].contains(&row["type"].as_str().unwrap()) {
+        row["config"].as_object_mut().unwrap().sort_keys();
+    }
     row
 }
 

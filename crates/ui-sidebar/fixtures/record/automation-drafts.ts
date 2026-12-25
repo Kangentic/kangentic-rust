@@ -58,8 +58,8 @@ const automation = (overrides: Partial<ColumnAutomation> = {}): ColumnAutomation
   ...draft(), swimlane_id: 'lane-1', position: 0, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', ...overrides,
 });
 const answerOf = (runnable: AutomationRunnability) => (runnable.ok ? null : englishText(runnable.reason));
-/** The config's keys sorted: the port's shared type has an order of its own. */
-const sorted = <Row extends { config: object }>(row: Row): Row => ({ ...row, config: Object.fromEntries(Object.entries(row.config).sort(([left], [right]) => (left < right ? -1 : 1))) });
+/** The config's keys sorted where the port's shared type has another order than the original. */
+const sorted = <Row extends { type: string; config: object }>(row: Row): Row => (!['webhook', 'notify', 'move_to_column'].includes(row.type) ? row : { ...row, config: Object.fromEntries(Object.entries(row.config).sort(([left], [right]) => (left < right ? -1 : 1))) });
 const ids = (rows: AutomationDraft[]) => rows.map((row) => row.id);
 
 const five = [
@@ -239,6 +239,8 @@ export default {
   },
   'header-lines': {
     call: (value: string) => ({ lines: parseLineList(value), headers: Object.entries(parseHeaderLines(value)), text: formatHeaderLines(parseHeaderLines(value)) }),
-    inputs: [[''], ['X-Token: abc\nAccept:  text/html  '], [' A:1\r\n\n  : none\nnone\nB:\nA:2:3 '], ['\u00a0Name\u00a0:\u00a0Value']],
+    inputs: [[''], ['X-Token: abc\nAccept:  text/html  '], [' A:1\r\n\n  : none\nnone\nB:\nA:2:3 '], ['\u00a0Name\u00a0:\u00a0Value'],
+      // An object has its whole numbers first, and `__proto__` is no key of it.
+      ['B: 1\n10: ten\n2: two\n__proto__: x\n01: one\n4294967295: past the last index\n10: again']],
   },
 };

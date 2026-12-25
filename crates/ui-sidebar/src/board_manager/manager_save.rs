@@ -298,6 +298,21 @@ impl BoardSave {
 
         for entry in plan_automation_save(&start.automation_originals, &drafts) {
             let id = entry.column_id;
+            let column_name = || {
+                let name = start.drafts.get(&id).map(|column| column.name.clone());
+                name.unwrap_or_else(|| t!("column", context: "column name fallback"))
+            };
+            // The list replaces all the column has, and it lacks a row this version cannot show. A deleted column
+            // has nothing left to lose.
+            if start.unreadable_automations.contains(&id) && !start.pending_delete_ids.contains(&id) {
+                first_error.get_or_insert_with(|| {
+                    error_saying(t!(
+                        "Couldn't save automations on \"{columnName}\"",
+                        columnName = column_name()
+                    ))
+                });
+                continue;
+            }
             let sent = self
                 .board
                 .replace_automations_for_column(&id, entry.automations, self.project());
@@ -311,8 +326,7 @@ impl BoardSave {
                 }
                 Err(error) => {
                     first_error.get_or_insert_with(|| {
-                        let name = start.drafts.get(&id).map(|column| column.name.clone());
-                        let name = name.unwrap_or_else(|| t!("column", context: "column name fallback"));
+                        let name = column_name();
                         error_saying(if error.name.is_some() {
                             t!(
                                 "Couldn't save automations on \"{columnName}\": {reasonText}",

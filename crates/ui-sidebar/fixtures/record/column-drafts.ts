@@ -99,6 +99,10 @@ export default {
     call: (order: string[], lanes: Swimlane[], ids: string[]) => [[...getReorderedColumnIds(order, byId(lanes), new Set(ids))], isOrderChanged(order, byId(lanes), new Set(ids))],
     inputs: [...orders, ['todo', 'work', 'plan', 'done']].flatMap((order) => stores.slice(0, 5).flatMap((lanes) => staged.map((ids): [string[], Swimlane[], string[]] => [order, lanes, ids]))),
   },
-  'column-update': { call: (draft: Swimlane, original: Swimlane) => byName(buildUpdateInput(draft, original)), inputs: drafts.map((draft): [Swimlane, Swimlane] => [draft, draft]) },
+  'column-update': { call: (draft: Swimlane, original: Swimlane) => byName(buildUpdateInput(draft, original)), inputs: [
+    ...drafts.map((draft): [Swimlane, Swimlane] => [draft, draft]),
+    // The role of the original decides what is sent.
+    [written, { ...written, role: 'todo' }], [{ ...written, role: 'todo' }, written], [{ ...written, role: 'done' }, written], [plan, { ...plan, role: 'done' }],
+  ] as [Swimlane, Swimlane][] },
   'column-create': { call: buildCreateInput, inputs: drafts.map((draft): [Swimlane] => [draft]) },
 };

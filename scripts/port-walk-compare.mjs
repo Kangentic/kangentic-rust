@@ -9,11 +9,18 @@ if (!portFile) {
   process.exit(2);
 }
 
-/** A random id, such as that of a new profile, is another one in each page. */
 const RANDOM_ID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
+/** A random id, such as that of a new profile, is another one in each page. So each gets a number, in the order they come up in one walk. */
+const numberIds = () => {
+  const known = [];
+  return (text) => text?.replace(RANDOM_ID, (id) => {
+    if (!known.includes(id)) known.push(id);
+    return `random-id-${known.indexOf(id) + 1}`;
+  });
+};
 
 const read = (file) => {
-  let value = readFileSync(file, 'utf8').replace(RANDOM_ID, 'a-random-id');
+  let value = readFileSync(file, 'utf8');
   while (typeof value === 'string') value = JSON.parse(value);
   if (!Array.isArray(value?.walks)) throw new Error(`${file} is no recording of port-walk.ts`);
   return value;
@@ -52,16 +59,19 @@ const evenHeard = (value) => {
 };
 
 /** Where two lists of places part, in words. */
-const parts = (what, one, other) => {
-  const theirs = (other ?? []).map((at) => evenMarkup(port.pieces[at]));
-  const mine = (one ?? []).map((at, index) => (what === 'box' ? evenBox(original.pieces[at], theirs[index]) : evenMarkup(original.pieces[at])));
+const parts = (what, one, other, [ours, their]) => {
+  const theirs = (other ?? []).map((at) => their(evenMarkup(port.pieces[at])));
+  const mine = (one ?? []).map((at, index) => (what === 'box' ? evenBox(ours(original.pieces[at]), theirs[index]) : ours(evenMarkup(original.pieces[at]))));
   const at = mine.findIndex((piece, index) => piece !== theirs[index]);
   if (at < 0 && mine.length === theirs.length) return [];
   const place = at < 0 ? mine.length : at;
   const count = mine.filter((piece, index) => piece !== theirs[index]).length + Math.max(0, theirs.length - mine.length);
   return [`${what} ${place} of ${mine.length} and ${theirs.length}, ${count} differ\n      original: ${mine[place] ?? 'nothing'}\n      port:     ${theirs[place] ?? 'nothing'}`];
 };
-const same = (what, one, other) => (JSON.stringify(one) === JSON.stringify(other) ? [] : [`${what}\n      original: ${JSON.stringify(one)}\n      port:     ${JSON.stringify(other)}`]);
+const same = (what, one, other, [ours, their]) => {
+  const [mine, theirs] = [ours(JSON.stringify(one)), their(JSON.stringify(other))];
+  return mine === theirs ? [] : [`${what}\n      original: ${mine}\n      port:     ${theirs}`];
+};
 
 let looks = 0;
 let different = 0;
@@ -70,12 +80,13 @@ for (const walk of original.walks) {
   const other = portWalks.get(walk.name);
   portWalks.delete(walk.name);
   const found = [];
+  const ids = [numberIds(), numberIds()];
   for (let index = 0; index < Math.max(walk.steps.length, other?.steps.length ?? 0); index += 1) {
     looks += 1;
     const [one, two] = [walk.steps[index] ?? {}, other?.steps[index] ?? {}];
     const says = [
-      ...same('failed', one.failed, two.failed), ...same('heard', evenHeard(one.heard), evenHeard(two.heard)), ...same('focus', one.focus, two.focus),
-      ...parts('markup', one.markup, two.markup), ...parts('box', one.boxes, two.boxes),
+      ...same('failed', one.failed, two.failed, ids), ...same('heard', evenHeard(one.heard), evenHeard(two.heard), ids), ...same('focus', one.focus, two.focus, ids),
+      ...parts('markup', one.markup, two.markup, ids), ...parts('box', one.boxes, two.boxes, ids),
     ];
     if (says.length === 0) continue;
     different += 1;
