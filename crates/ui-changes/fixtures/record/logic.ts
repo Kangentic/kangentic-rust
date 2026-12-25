@@ -7,6 +7,10 @@ import {
   type DiffContent, type DiffContentScope, type DiffImageContent, type DiffImageSide, type ImageCompareMode,
 } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-content';
 import { monacoThemeForTheme, selectDiffAlgorithmOptions } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-render-options';
+import { snapshotDiffViewer, type DiffViewerSnapshotState, type SnapshotDiffEditor } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-viewer-snapshot';
+// The original keeps these two to itself.
+// @ts-expect-error -- see above
+import { deletedLineAt, pickBetween } from '../../../../src/renderer/components/dialogs/task-detail/changes/line-pick';
 import { FILE_STATUS_CONFIG } from '../../../../src/renderer/components/dialogs/task-detail/changes/file-status';
 import { openChangesFileWindow } from '../../../../src/renderer/components/dialogs/task-detail/changes/open-file-window';
 import { CHANGES_FILE_SEED_MAX_CHARS, type PopOutChangesFileParams, type PopOutChangesFileSeed } from '../../../../src/shared/pop-out/pop-out';
@@ -25,6 +29,31 @@ const pairs: [string, string, PickLineChange[]][] = [
   ['a\n\nb', 'a\n\nb', []], ['old\na\nb', 'a\nb', [line(1, 1, 0, 0)]], [original, modified, [...changes].reverse()], ['a', 'b', [line(1, 3, 1, 4)]], ['a\r\r\nb\n\n', 'a\r\nb\n\n', [line(1, 1, 1, 1)]],
 ];
 const picks: LinePick[] = (['modified', 'original'] as const).flatMap((side) => [[1, 1], [2, 3], [4, 5], [6, 6], [1, 9], [40, 41]].map(([start, end]) => ({ side, start, end })));
+
+/** One text of a viewer: its lines, how far down it is, and what is in view. A text in place of the last is what fails, and `!` is for something thrown that is no error. */
+type ViewerSide = [lines: number | null, top: number, visible: [number, number][] | string];
+type ViewerState = [split: boolean, language: string, ...flags: boolean[]];
+
+function viewer(changed: number | null, folded: number | null, sides: ViewerSide[]): SnapshotDiffEditor {
+  const [first, second] = sides.map(([lines, top, visible]) => ({
+    getModel: () => (lines === null ? null : { getLineCount: () => lines }),
+    getScrollTop: () => top,
+    getScrollHeight: () => 27000,
+    getLayoutInfo: () => ({ height: 528 }),
+    getVisibleRanges: () => {
+      if (typeof visible === 'string') throw visible === '!' ? visible : Object.assign(new Error('Illegal value for lineNumber'), { name: visible });
+      return visible.map(([startLineNumber, endLineNumber]) => ({ startLineNumber, endLineNumber }));
+    },
+    getDomNode: () => ({ closest: () => (folded === null ? null : { querySelectorAll: () => ({ length: folded }) }) }),
+  }));
+  return { getOriginalEditor: () => first, getModifiedEditor: () => second, getLineChanges: () => (changed === null ? null : Array.from({ length: changed }, () => ({}))) } as unknown as SnapshotDiffEditor;
+}
+
+/** Stands for an element beside removed lines, whose top is at 100. */
+class StandInElement {
+  closest(selector: string) { return selector.includes('lightbulb') ? null : this; }
+  getBoundingClientRect() { return { top: 100 }; }
+}
 
 const image = (dataUrl: string, size = dataUrl.length, width = 10, height = 20): DiffImageSide => ({ kind: 'image', size, dataUrl, width, height });
 const sides: (DiffImageSide | null)[] = [null, image('data:a'), image('data:b'), image('data:a', 9), image('data:a', 6, 1, 1), { kind: 'too-large', size: 1 }, { kind: 'too-large', size: 2 }, { kind: 'lfs-pointer', size: 1 }, { kind: 'undecodable', size: 1 }, { kind: 'unreadable' }];
@@ -109,6 +138,34 @@ export default {
   'align-diff-lines': { call: alignDiffLines, inputs: pairs },
   'build-pick-diff': { call: buildPickDiff, inputs: pairs.flatMap((pair) => picks.map((pick) => [...pair, pick] as const)) },
   'pick-label': { call: pickLabel, inputs: picks.map((pick) => [pick]) },
+  'deleted-line': {
+    call: (lines: PickLineChange[], after: number, down: number) => {
+      Object.assign(globalThis, { HTMLElement: StandInElement });
+      const hit = deletedLineAt({ getLineChanges: () => lines }, 18, after, new StandInElement(), down) as { line: number; zoneFirstLine: number } | null;
+      return hit && [hit.line, hit.zoneFirstLine];
+    },
+    // The viewer says 1 for removed lines above the first one, which belong to a change after line 0.
+    inputs: [
+      ...[1, 2, 3, 4, 5, 6].map((after) => [changes, after, 100]), [[line(1, 2, 0, 0)], 1, 100], [[line(1, 2, 1, 1)], 1, 100], [[line(1, 2, 1, 1), line(5, 6, 2, 3)], 1, 120],
+      ...[0, 99.5, 100, 117.99, 118, 135, 136, 500].map((down) => [[line(7, 8, 10, 0)], 10, down]),
+    ] as [PickLineChange[], number, number][],
+  },
+  'pick-between': {
+    call: (anchor: number, hit: number) => { const { start, end, anchor: kept } = pickBetween(anchor, { side: 'modified', line: hit, zoneMargin: null, zoneFirstLine: null }) as LinePick & { anchor: number }; return [start, end, kept]; },
+    inputs: [[3, 3], [3, 7], [7, 3]],
+  },
+  'viewer-snapshot': {
+    call: (changed: number | null, folded: number | null, first: ViewerSide, second: ViewerSide, [split, language, ...flags]: ViewerState) => {
+      const [hideUnchangedRegions, foldReenablePending, foldReenableInProgress, contentMatches] = flags;
+      return snapshotDiffViewer(viewer(changed, folded, [first, second]), { viewMode: split ? 'split' : 'inline', language, hideUnchangedRegions, foldReenablePending, foldReenableInProgress, contentMatches } as DiffViewerSnapshotState);
+    },
+    inputs: [
+      [2, 2, [1500, 100, [[1, 10]]], [3000, 200, [[1, 5], [2900, 2930]]], [true, 'typescript', true, false, true, true]],
+      [2, 0, [1500, 26982, 'Error'], [3000, 26982, [[1480, 1509]]], [false, 'typescript', false, true, false, false]],
+      [2, 0, [1500, 0, '!'], [3000, 0, 'not a name'], [true, 'plaintext', true, false, true, true]],
+      [null, null, [null, 0, []], [null, 0, 'BugIndicatingError'], [true, 'typescript', true, false, true, true]],
+    ] as [number | null, number | null, ViewerSide, ViewerSide, ViewerState][],
+  },
   'to-live-scope': { call: toLiveScope, inputs: [['staged'], ['working'], ['branch'], [undefined]] },
   'scope-for-group': { call: scopeForGroup, inputs: (['working', 'branch'] as const).flatMap((scope) => (['staged', 'changes'] as const).map((group) => [scope, group] as const)) },
   'staging-paths': {

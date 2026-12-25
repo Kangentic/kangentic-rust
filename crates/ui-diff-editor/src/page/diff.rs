@@ -525,6 +525,11 @@ impl State {
         Ok(())
     }
 
+    pub(super) fn fit(&mut self) -> Result<(), Error> {
+        let rect = self.root.element.get_bounding_client_rect();
+        self.resize((rect.width(), rect.height()))
+    }
+
     fn resize(&mut self, size: (f64, f64)) -> Result<(), Error> {
         if self.size != size {
             self.see_width(self.size.0, size.0)?;

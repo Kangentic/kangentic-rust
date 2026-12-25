@@ -4,8 +4,10 @@
 
 use std::rc::Rc;
 
+use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join, try_join};
 use indexmap::IndexMap;
+use js_sys::Promise;
 use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -26,11 +28,44 @@ use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent, DiffImageSi
 use kangentic_ui_stores_board::pop_out::app::DiffContentScope;
 use kangentic_ui_stores_board::screen::caught;
 use serde_json::{Value, json};
+use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::JsFuture;
+use web_sys::HtmlImageElement;
 
 /// Finds out how large a picture is. The browser does it, by reading the picture.
 pub trait ImageDecoder {
     /// `loadImage`: the width and the height, or nothing for what is no picture.
     fn size_of(&self, data_url: &str) -> LocalBoxFuture<'static, Option<(u32, u32)>>;
+}
+
+/// `loadImage`: a picture that the browser has read.
+///
+/// # Errors
+/// When it is no picture.
+pub async fn load_image(data_url: &str) -> Result<HtmlImageElement, JsValue> {
+    let image = HtmlImageElement::new()?;
+    let read = Promise::new(&mut |resolve, reject| {
+        image.set_onload(Some(&resolve));
+        image.set_onerror(Some(&reject));
+        image.set_src(data_url);
+    });
+    JsFuture::from(read).await?;
+    Ok(image)
+}
+
+/// The browser this page runs in.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BrowserImages;
+
+impl ImageDecoder for BrowserImages {
+    fn size_of(&self, data_url: &str) -> LocalBoxFuture<'static, Option<(u32, u32)>> {
+        let data_url = data_url.to_owned();
+        async move {
+            let image = load_image(&data_url).await.ok()?;
+            Some((image.natural_width(), image.natural_height()))
+        }
+        .boxed_local()
+    }
 }
 
 /// What a read of a file's sides needs.

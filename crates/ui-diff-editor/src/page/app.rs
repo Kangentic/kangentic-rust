@@ -149,6 +149,12 @@ impl DiffEditor {
         })
     }
 
+    /// The lines that are seen whole.
+    #[must_use]
+    pub fn visible_lines(&self, side: Side) -> Vec<LineRange> {
+        self.with(|state| state.pane(side).visible_lines())
+    }
+
     /// Where a line is now: `getScrolledVisiblePosition`.
     #[must_use]
     pub fn line_place(&self, side: Side, line: usize) -> LinePlace {
@@ -289,6 +295,11 @@ impl DiffEditor {
     /// Makes the lines between the lines anew, such as deleted ones that have their colors only now.
     pub fn align_again(&self) {
         self.act(State::align);
+    }
+
+    /// Takes the size of its element now, instead of once the browser tells of it: `layout`.
+    pub fn fit(&self) {
+        self.act(State::fit);
     }
 
     /// Lets both texts be side by side again after the viewer was made wider by hand.

@@ -9,6 +9,7 @@ use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::{git, pop_out};
 use kangentic_core_link::Failure;
 use kangentic_port_fixtures::{Case, load};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::{CHANGES_FILE_SEED_MAX_CHARS, PopOutChangesFileSeed};
 use kangentic_shared_types::{
     ChangesFileGroup, GitDiffFileEntry, GitDiffRange, GitDiffScope, GitDiffStatus, GitFileContentInput,
@@ -25,11 +26,16 @@ use kangentic_ui_changes::diff_content::{
     fetch_document_image, image_compare_state, is_same_diff_content, trim_image_cache,
 };
 use kangentic_ui_changes::diff_render_options::{select_diff_algorithm_options, viewer_theme};
+use kangentic_ui_changes::diff_viewer_snapshot::{
+    DiffViewerSnapshotState, SideReads, ViewerReads, snapshot_diff_viewer,
+};
 use kangentic_ui_changes::file_status::file_status_config;
+use kangentic_ui_changes::line_pick::{LINE_HEIGHT, change_of_zone, line_in_zone, pick_between};
 use kangentic_ui_changes::markdown_preview_highlight::language_for_fence;
 use kangentic_ui_changes::open_file_window::open_changes_file_window;
 use kangentic_ui_diff_editor::compare::Algorithm;
 use kangentic_ui_diff_editor::page::Side;
+use kangentic_ui_diff_editor::ranges::LineRange;
 use kangentic_ui_diff_editor::tokens::{Language, Theme};
 use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, IconData, MINUS, PENCIL, PLUS};
 use kangentic_ui_kit::link::{Core, FakeCore};
@@ -87,6 +93,77 @@ fn lays_two_texts_out_as_one_and_copies_a_pick() {
     }
     for case in cases("pick-label") {
         case.assert_returns(&pick_label(case.argument::<RecordedPick>(0).into()));
+    }
+}
+
+#[test]
+fn finds_the_removed_line_beside_the_pointer() {
+    for case in cases("deleted-line") {
+        let changes: Vec<PickLineChange> = case.argument(0);
+        let from_top = case.argument::<f64>(2) - 100.0;
+        let hit = change_of_zone(&changes, case.argument(1)).map(|change| {
+            (
+                line_in_zone(change, from_top, LINE_HEIGHT),
+                change.original_start_line_number,
+            )
+        });
+        case.assert_returns(&hit);
+    }
+    for case in cases("pick-between") {
+        let pick = pick_between(case.argument(0), Side::Modified, case.argument(1));
+        case.assert_returns(&(pick.lines.start, pick.lines.end, pick.anchor));
+    }
+}
+
+type RecordedSide = (Option<usize>, i64, Value);
+type RecordedState = (bool, String, bool, bool, bool, bool);
+
+fn side_reads((line_count, scroll_top, visible): RecordedSide) -> SideReads {
+    let visible_ranges = match visible {
+        Value::String(name) => Err(CaughtError {
+            name: (name != "!").then_some(name),
+            message: "Illegal value for lineNumber".to_owned(),
+            code: None,
+            errno: None,
+            syscall: None,
+            stack: None,
+        }),
+        visible => {
+            let ranges: Vec<(usize, usize)> = serde_json::from_value(visible).unwrap_or_default();
+            Ok(ranges
+                .iter()
+                .map(|(start, end)| LineRange::new(*start, end + 1))
+                .collect())
+        }
+    };
+    SideReads {
+        line_count: Ok(line_count),
+        scroll_top: Ok(scroll_top),
+        scroll_height: Ok(27000),
+        viewport_height: Ok(528),
+        visible_ranges,
+    }
+}
+
+#[test]
+fn says_what_a_viewer_shows_when_it_fails() {
+    for case in cases("viewer-snapshot") {
+        let reads = ViewerReads {
+            line_change_count: Ok(case.argument(0)),
+            folded_region_count: Ok(case.argument(1)),
+            original: side_reads(case.argument(2)),
+            modified: side_reads(case.argument(3)),
+        };
+        let (is_split, language, hides, pending, in_progress, matches) = case.argument::<RecordedState>(4);
+        let state = DiffViewerSnapshotState {
+            view_mode: if is_split { "split" } else { "inline" }.to_owned(),
+            language,
+            hide_unchanged_regions: hides,
+            fold_reenable_pending: pending,
+            fold_reenable_in_progress: in_progress,
+            content_matches: matches,
+        };
+        case.assert_returns(&snapshot_diff_viewer(&reads, &state));
     }
 }
 

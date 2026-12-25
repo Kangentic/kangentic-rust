@@ -662,6 +662,34 @@ impl Pane {
         self.layout.rows_between(top, top + height)
     }
 
+    /// The lines that are seen whole, without the hidden ones: `getVisibleRanges`.
+    #[must_use]
+    pub fn visible_lines(&self) -> Vec<LineRange> {
+        let VisibleRows {
+            first_whole,
+            last_whole,
+            ..
+        } = self.visible();
+        let (rows, text) = (&self.rows, &self.text);
+        let place = |row, column| rows.to_text(text, Position::new(row, column));
+        let end = place(last_whole, rows.last_column(text, last_whole));
+        let mut start = place(first_whole, rows.first_column(first_whole));
+        let mut visible = Vec::new();
+        for hidden in rows.hidden() {
+            if hidden.end <= start.line || hidden.start > end.line {
+                continue;
+            }
+            if start.line < hidden.start {
+                visible.push(LineRange::new(start.line, hidden.start));
+            }
+            start = Position::new(hidden.end, 1);
+        }
+        if start < end || rows.hidden().is_empty() {
+            visible.push(LineRange::new(start.line, end.line + 1));
+        }
+        visible
+    }
+
     /// The marks that are seen between two rows.
     #[must_use]
     pub fn marks_between(&self, first: usize, last: usize) -> Vec<Decoration> {
