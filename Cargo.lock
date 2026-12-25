@@ -4038,6 +4038,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-app-core"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-analytics-push",
+ "kangentic-app-config",
+ "kangentic-devtools",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-app-messages"
 version = "0.74.0"
 dependencies = [

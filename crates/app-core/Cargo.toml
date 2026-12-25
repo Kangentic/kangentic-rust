@@ -1,0 +1,48 @@
+[package]
+name = "kangentic-app-core"
+description = "How the app starts, updates itself and shuts down"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/background-launch.ts",
+  "src/main/background-preview.ts",
+  "src/main/boot-settle.ts",
+  "src/main/developer-flag-defaults.ts",
+  "src/main/open-reads.ts",
+  "src/main/quit-cause.ts",
+  "src/main/safe-write.ts",
+  "src/main/shutdown-deadline.ts",
+  "src/main/shutdown-state.ts",
+  "src/main/startup-gate.ts",
+  "src/main/startup-timer.ts",
+  "src/main/worktree-task-lookup.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-devtools = { path = "../devtools" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }
