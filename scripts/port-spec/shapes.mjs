@@ -39,6 +39,16 @@ const MISSING_WORDS = {
   session_spawn_strategy: 'create_or_resume',
 };
 
+/**
+ * The switches the original compares with `false`, so that a missing one reads as on. A test looks for them in
+ * `src/renderer`. `hasTimestamps` and `authenticated` are not here: other places read a missing one as off.
+ */
+export const MISSING_IS_ON = new Set([
+  'autoUpdate', 'closeIdleBrowsers', 'first_message_enabled', 'maxConcurrentSessionsEnabled', 'modelReported',
+  'showTaskArtifacts', 'showTaskIssues', 'showTaskLabels', 'showTaskPriority', 'showTaskPullRequests', 'sidebarVisible',
+  'statusBarVisible', 'stayAwake', 'stopLeftoverProcesses', 'terminalPanelVisible', 'webglAvailable',
+]);
+
 function makeReader(ts, checker) {
   const types = [];
   const numbers = new Map();
@@ -67,11 +77,16 @@ function makeReader(ts, checker) {
     if (!has(type, ts.TypeFlags.Object)) return null;
     const members = [];
     for (const member of checker.getPropertiesOfType(type)) {
-      const empty = emptyOf(checker.getTypeOfSymbol(member), depth + 1);
+      const empty = emptyMember(member, depth + 1);
       if (empty === null) return null;
       if (empty !== undefined) members.push(`${JSON.stringify(member.name)}:${empty}`);
     }
     return `{${members.join(',')}}`;
+  }
+
+  function emptyMember(member, depth = 0) {
+    const empty = emptyOf(checker.getTypeOfSymbol(member), depth);
+    return empty === 'false' && MISSING_IS_ON.has(member.name) ? 'true' : empty;
   }
 
   function shapeOf(type) {
@@ -116,7 +131,7 @@ function makeReader(ts, checker) {
       types[number] = checker.getPropertiesOfType(type).map((member) => {
         const memberType = checker.getTypeOfSymbol(member);
         const isOptional = (member.flags & ts.SymbolFlags.Optional) !== 0;
-        let empty = isOptional ? undefined : emptyOf(memberType);
+        let empty = isOptional ? undefined : emptyMember(member);
         const word = MISSING_WORDS[member.name];
         if (empty === null && word && parts(memberType).some((one) => one.value === word)) empty = JSON.stringify(word);
         const literals = parts(memberType).filter((one) => !has(one, EMPTY));
@@ -157,7 +172,7 @@ function storesLiteral(ts, source) {
   return found;
 }
 
-function build(root, table) {
+export function buildShapes(root, table) {
   const ts = createRequire(path.join(root, 'package.json'))('typescript');
   const { config } = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
   const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, root);
@@ -216,7 +231,7 @@ export function readShapes(root, table) {
   hash.update(JSON.stringify(table));
   const kept = path.join(root, 'dist', 'port-spec', `shapes-${hash.digest('hex').slice(0, 16)}.json`);
   if (fs.existsSync(kept)) return JSON.parse(fs.readFileSync(kept, 'utf8'));
-  const shapes = build(root, table);
+  const shapes = buildShapes(root, table);
   fs.mkdirSync(path.dirname(kept), { recursive: true });
   // Two runs can come here at once.
   const written = `${kept}.${process.pid}`;
