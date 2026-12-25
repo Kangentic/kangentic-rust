@@ -14,7 +14,7 @@ use kangentic_transitions::session_lifecycle::{QueuedFreshStartFate, SessionRows
 use super::commit::Moved;
 use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
-use crate::app::Failure;
+use crate::app::{Failure, KeptRepos};
 
 const OWN_MOVE_CALL: &str = "moved its own task";
 
@@ -121,7 +121,7 @@ impl Move {
         changes: TaskUpdateInput,
     ) -> Result<(), Failure> {
         self.parts.sessions.suspend(session_id, None).await?;
-        let repos = self.parts.repos.of(Some(&moved.project.id))?;
+        let repos = self.parts.repos.kept(&moved.project.id)?;
         repos.tasks().update(TaskUpdateInput {
             session_id: Some(None),
             ..changes
@@ -201,7 +201,7 @@ impl Move {
         let updated = self
             .parts
             .repos
-            .of(Some(&moved.project.id))?
+            .kept(&moved.project.id)?
             .tasks()
             .get_by_id(&task.id)?;
         let short_id = short(&task.id);
@@ -269,7 +269,7 @@ impl Move {
             self.delete_worktree(moved, reap_left_running).await?;
         }
         {
-            let repos = parts.repos.of(Some(project_id))?;
+            let repos = parts.repos.kept(project_id)?;
             let tasks = repos.tasks();
             if tasks.get_by_id(&task.id)?.is_some() {
                 tasks.set_worktree_skip_reason(&task.id, None)?;

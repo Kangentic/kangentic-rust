@@ -20,7 +20,7 @@ use kangentic_shared_types::{
 use super::commit::{Live, Moved};
 use super::outside::ColumnGroup;
 use super::{Move, TaskMover, short};
-use crate::app::Failure;
+use crate::app::{Failure, KeptRepos, ProjectRepos, Repos};
 use crate::launches::TaskProject;
 
 /// The messages of the old column that go to the agent when it is back.
@@ -43,6 +43,17 @@ pub(super) fn mode_of(mode: &OrUnknown<AutoCommandMode>) -> AutoCommandMode {
     mode.known().unwrap_or(AutoCommandMode::Immediate)
 }
 
+/// How the tables are reached when a message has arrived.
+type ReachRepos = for<'repos> fn(&'repos ProjectRepos, &str) -> Result<Repos<'repos>, Failure>;
+
+/// They are taken only then, and the project is opened for it.
+pub(super) fn opened<'repos>(
+    repos: &'repos ProjectRepos,
+    project_id: &str,
+) -> Result<Repos<'repos>, Failure> {
+    repos.of(Some(project_id))
+}
+
 impl TaskMover {
     fn shows_notification(&self) -> Rc<dyn Fn(NotificationInput) -> Result<(), Failure>> {
         let notices = self.notices.clone();
@@ -54,11 +65,12 @@ impl TaskMover {
         &self,
         project_id: &str,
         run_id: Option<String>,
+        reach: ReachRepos,
         on_outcome: OnMessageOutcome,
     ) -> OnMessageOutcome {
         let (repos, project_id) = (self.repos.clone(), project_id.to_owned());
         let with_runs: WithRuns = Box::new(move |work| {
-            work(&repos.of(Some(&project_id))?.automation_runs());
+            work(&reach(&repos, &project_id)?.automation_runs());
             Ok(())
         });
         let revise = self.sent_runs.revising(with_runs, run_id, Box::new(|_| {}));
@@ -81,7 +93,7 @@ impl TaskMover {
         task: &Task,
         delivery: MessageDelivery,
     ) -> Result<Option<String>, Failure> {
-        let current = self.repos.of(Some(project_id))?.tasks().get_by_id(&task.id)?;
+        let current = self.repos.kept(project_id)?.tasks().get_by_id(&task.id)?;
         let Some(session_id) = current
             .and_then(|task| task.session_id)
             .filter(|id| !id.is_empty())
@@ -99,7 +111,8 @@ impl TaskMover {
             freshly_spawned: false,
         };
         let to_card = self.reports_outcome(project_id, task);
-        let on_outcome = self.revising_sent_run(project_id, Some(delivery.run_id), to_card);
+        let on_outcome =
+            self.revising_sent_run(project_id, Some(delivery.run_id), ProjectRepos::kept, to_card);
         self.in_background.send(message, on_outcome);
         Ok(None)
     }

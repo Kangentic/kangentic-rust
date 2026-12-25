@@ -52,7 +52,7 @@ use kangentic_workflow_core::turn_app as workflow_app;
 use kangentic_workflow_core::{ReopenRecord, WorkflowError, WorkflowMove};
 
 use crate::app::{
-    AppState, Background, Failure, ProjectRepos, Reports, SenderPage, Settings, TaskBoardChange,
+    AppState, Background, Failure, KeptRepos, ProjectRepos, Reports, SenderPage, Settings, TaskBoardChange,
     TaskSessions, TaskWriteAnnouncer, Timers,
 };
 use crate::launches::{AgentLaunches, TokenOf, detach};
@@ -159,14 +159,13 @@ pub struct MoveParts {
 }
 
 impl MoveParts {
-    /// Reads or writes a project's sessions.
+    /// Reads or writes the sessions of the project whose tables the move has taken.
     fn with_sessions<Answer>(
         &self,
         project_id: &str,
         work: impl FnOnce(&SessionRepository<'_>) -> Result<Answer, RepositoryError>,
     ) -> Result<Answer, Failure> {
-        let database = self.repos.databases.get(project_id)?;
-        Ok(work(&SessionRepository::new(&database, &*self.repos.stamps))?)
+        Ok(work(&self.repos.kept(project_id)?.sessions())?)
     }
 
     fn report(&self, stage: &'static str, error: &(dyn Error + 'static)) {

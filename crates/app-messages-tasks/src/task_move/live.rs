@@ -26,11 +26,11 @@ use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transitions::spawn_progress::SpawnPhase;
 use kangentic_transitions::terminal_submit_scheduler::ScheduleKeystrokesOptions;
 
-use super::columns::{Carried, EnterGroup, mode_of};
+use super::columns::{Carried, EnterGroup, mode_of, opened};
 use super::commit::{Live, Moved};
 use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
-use crate::app::Failure;
+use crate::app::{Failure, KeptRepos};
 
 /// `row-guards.ts`, as the column's message is read.
 struct Guards;
@@ -204,7 +204,7 @@ impl Move {
             has_template = true;
             let project_path = moved.project.path.as_deref();
             let attachment_paths = {
-                let repos = self.parts.repos.of(Some(&moved.project.id))?;
+                let repos = self.parts.repos.kept(&moved.project.id)?;
                 repos.attachments().get_paths_for_task(&task.id)?
             };
             let task_move = TemplateMove {
@@ -298,7 +298,7 @@ impl Move {
         let to_card = self.parts.reports_outcome(&moved.project.id, task);
         let to_row = self
             .parts
-            .revising_sent_run(&moved.project.id, run_id, to_card.clone());
+            .revising_sent_run(&moved.project.id, run_id, opened, to_card.clone());
         if let Some(plan) = plan {
             // The message is reported by its paste.
             let on_outcome = if is_pasted { to_card } else { to_row.clone() };

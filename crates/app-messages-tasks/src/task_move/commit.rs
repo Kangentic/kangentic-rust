@@ -19,7 +19,7 @@ use super::columns::EnterGroup;
 use super::start::StartPlan;
 use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
-use crate::app::Failure;
+use crate::app::{Failure, KeptRepos};
 use crate::launches::TaskProject;
 
 /// A move into another column that is on the board.
@@ -403,7 +403,7 @@ impl Move {
         if source == target {
             return Ok(task.clone());
         }
-        let repos = self.parts.repos.of(Some(&moved.project.id))?;
+        let repos = self.parts.repos.kept(&moved.project.id)?;
         let tasks = repos.tasks();
         tasks.update(TaskUpdateInput {
             model_override: Some(None),

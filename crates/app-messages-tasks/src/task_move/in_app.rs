@@ -79,6 +79,8 @@ impl MoveStarts for AppLaunches {
                 project_id: Some(project.id.clone()),
                 init_script,
             };
+            // The original takes the tables here, which opens a project that was closed since the move.
+            drop(git.repos.of(Some(&project.id))?);
             let rows = git.repos.rows(&project.id);
             let making = git.ensure_worktree(&task, &rows, project.path.as_deref(), options);
             Ok(making.await?)

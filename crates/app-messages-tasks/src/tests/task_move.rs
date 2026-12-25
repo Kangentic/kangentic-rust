@@ -1040,6 +1040,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "now" => app.fake.now_answers(&values.text(0), values.get(1)),
         "execute" => app.fake.execute(&values.text(0), &values.text(1)),
+        "close" => app.fake.close(&values.text(0)),
         "rows" => return now(app.fake.rows(&values.text(0), &values.text(1))),
         "move" => {
             let moving = app.mover.move_task(request(app, values));

@@ -23,7 +23,7 @@ import { __resetSpawnProgressForTest } from '../../../../src/main/transition-eng
 import { workflowOfTask } from '../../../../src/main/workflows/workflow-home';
 import { isUnderWorkflowRecovery } from '../../../../src/main/workflows/workflow-recovery-state';
 import type { ColumnAutomation, LaunchStartPath, Project, Session, Swimlane, Task } from '../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../app-services/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../app-services/fixtures/record/world';
 import { scenarios, textOf, type Call, type Log } from '../../../automations/fixtures/record/steps';
 import { DONE, EXECUTING, PLANNING, row, session as record, task, TO_DO } from '../../../db-repositories/fixtures/record/harness';
 import { live, rowsOf, Signals, taskSessions } from './sessions';
@@ -142,6 +142,7 @@ function app(world: World, log: Log) {
     },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     execute: (project: string, statement: string) => { projectDbs.get(project)!.exec(statement); },
+    close: (project: string) => { closeDatabase(project); },
     rows: rowsOf,
     refusal: (projectId: string, taskId: string) => resumes.resumeRefusalBeforeLock(context, projectId, taskId),
     entered: () => {
@@ -280,6 +281,8 @@ const ENTRIES: Array<[World, Call[]]> = [
   [world([card(), paused(), moved(PLANNING), lane('auto_spawn = 0')]), [RESUME]],
   // No agent came of it.
   [world([card(), paused(), moved(PLANNING)], { enter: null }), [RESUME, ['resume', 't']]],
+  // The project is removed meanwhile.
+  [world([card(), paused(), moved(PLANNING)], { enter: { $after: 50 } }), [RESUME, ['close', 'p'], ['tick', 50]]],
   [world([card(), paused(), moved(PLANNING)], { enter: { $after: 50 } }), [RESUME, ['call-off', 't'], ['tick', 50], RESUME, ['execute', 'p', 'DELETE FROM sessions; DELETE FROM tasks'], ['tick', 50]]],
   [world([card(), paused(), moved(PLANNING)], { enter: { $throws: 'No CLI' } }), [RESUME]],
 ];
@@ -341,6 +344,8 @@ const STARTS: Array<[World, Call[]]> = [
 const ASKED = { owner: true, sessions: [waiting()] };
 const AGENTS: Array<[World, Call[]]> = [
   [world([card(), paused()], ASKED), [['agent', 't', 'caller', 'Look again'], HELD, ['agent', 'nobody', 'caller']]],
+  // The project is removed meanwhile.
+  [world([card(), paused()], { owner: { $after: 50, $value: true } }), [['agent', 't'], ['close', 'p'], ['tick', 50]]],
   [world([card(), paused()], { owner: { $each: [false, { $after: 50, $value: true }] }, sessions: [waiting()] }), [['agent', 't', 'caller', 'Look again'], HELD, ['agent', 't'], ['execute', 'p', 'DELETE FROM sessions; DELETE FROM tasks'], ['tick', 50]]],
   [world([card({ swimlane_id: DONE }), paused()], ASKED), [['agent', 't', 'caller']]],
   [world([card(), paused()], { ...ASKED, sessions: [live('a')], writable: true }), [['agent', 't', 'caller', 'Look again'], HELD]],

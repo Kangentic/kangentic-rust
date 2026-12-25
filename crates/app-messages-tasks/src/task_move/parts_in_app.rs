@@ -26,7 +26,7 @@ use kangentic_shared_types::Task;
 use tokio_util::sync::CancellationToken;
 
 use super::outside::{MoveAnalytics, MoveVariables, TaskBelongings, Work};
-use crate::app::{Failure, ProjectRepos};
+use crate::app::{Failure, KeptRepos, ProjectRepos};
 use crate::launches::TaskProject;
 
 /// The real [`MoveVariables`]. `Host` says what the variables stand for, as it does for the starts of agents.
@@ -176,7 +176,7 @@ impl TaskBelongings for AppBelongings {
     }
 
     fn forget_pr_link(&self, project_id: &str, snapshot: &Task) -> Result<(), Failure> {
-        let repos = self.repos.of(Some(project_id))?;
+        let repos = self.repos.kept(project_id)?;
         self.links
             .forget_pr_link_on_todo_reset(&repos.tasks(), snapshot, project_id)?;
         Ok(())

@@ -61,7 +61,7 @@ import { readWorkflowPromptFacts } from '../../../../src/main/workflows/workflow
 import { isUnderWorkflowRecovery } from '../../../../src/main/workflows/workflow-recovery-state';
 import { pauseForReopen, undoReopen } from '../../../../src/main/workflows/workflow-reopen';
 import type { ConversationExpiredNotice, Project, Session, Swimlane, Task } from '../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../app-services/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../app-services/fixtures/record/world';
 import { scenarios, textOf, type Call, type Log, type Methods } from '../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, DONE, EXECUTING, PLANNING, row, session as record, task, TO_DO } from '../../../db-repositories/fixtures/record/harness';
 import { Messages } from './messages';
@@ -336,6 +336,7 @@ function app(world: World, log: Log): Methods {
     },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     execute: (project: string, statement: string) => { projectDbs.get(project)!.exec(statement); },
+    close: (project: string) => { closeDatabase(project); },
     rows: rowsOf,
     move: (taskId: string, to: string, asked: Asked = {}) => taskMove.handleTaskMove(
       context, { taskId, targetSwimlaneId: to, targetPosition: asked.position } as Parameters<typeof taskMove.handleTaskMove>[1], asked.origin ?? 'renderer',
@@ -374,6 +375,7 @@ const fails = (why: string) => ({ $throws: why });
 const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const execute = (statement: string): Call => ['execute', 'p', statement];
 const tick = (milliseconds: number): Call => ['tick', milliseconds];
+const CLOSE: Call = ['close', 'p'];
 
 const card = (changes: object = {}) => task('t', { display_id: 7, title: 'One', swimlane_id: PLANNING, ...changes });
 const working = (changes: object = {}) => card({ session_id: 's', agent: 'claude', ...changes });
@@ -454,6 +456,8 @@ const RESETS: Array<[World, Call[]]> = [
   [busy({ 'kill-by-task': fails('The host is gone') }), [move(TO_DO), PLACE]],
   [busy({ 'clean-up': after(50) }), [move(TO_DO), TO_WORK, tick(50), PLACE]],
   [busy({ 'clean-up': after(50) }), [move(TO_DO), now('shutting-down', true), tick(50)]],
+  // The project is removed meanwhile.
+  [busy({ 'clean-up': after(50) }), [move(TO_DO), CLOSE, tick(50)]],
 ];
 
 const USED = { model_id: 'claude-opus-4-1[1m]', permission_mode: 'plan', total_cost_usd: 1.234567, total_input_tokens: 10, total_output_tokens: 20, tool_call_count: 3, exited_at: '2026-12-01T00:01:00.400Z' };
@@ -475,6 +479,10 @@ const COMPLETIONS: Array<[World, Call[]]> = [
   [busy({ activity: { s: 'idle' } }), [move(DONE, { origin: 'agent', mover: 's' }), ['in-own-call', 's'], execute("UPDATE sessions SET status = 'exited'"), tick(1500), ['in-own-call', 's'], RECORDS]],
   [busy({ activity: { s: 'thinking' }, group: { $by: { exit: { $each: [null, after(50)] } } } }), [move(DONE, { origin: 'agent', mover: 's' }), TO_WORK, ['in-own-call', 's'], tick(30_000), PLACE]],
   [busy({ activity: { s: 'thinking' } }), [move(DONE, { origin: 'agent', mover: 'other' }), ['in-own-call', 's'], ['in-own-call', 'other']]],
+  // The project is removed meanwhile.
+  [busy({ suspend: after(50) }), [move(DONE), CLOSE, tick(50)]],
+  [busy({ 'delete-worktree': after(50) }, { card: { worktree_path: '/w/t' } }), [move(DONE), CLOSE, tick(50)]],
+  [busy({ 'end-shell-panes': after(50) }), [move(DONE), CLOSE, tick(50)]],
   // What fails.
   [busy({ suspend: fails('The host is gone') }), [move(DONE, { origin: 'agent' }), PLACE, RECORDS]],
   [busy({ capture: fails('The cache is gone') }), [move(DONE), PLACE, RECORDS]],

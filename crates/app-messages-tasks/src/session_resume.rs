@@ -34,7 +34,7 @@ use kangentic_transitions::resume_prompt_delivery::text_left_to_type;
 use kangentic_transitions::spawn_progress::{SpawnProgress, SpawnProgressClaim};
 use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
 
-use crate::app::{Failure, HANDLER_STEP, Held, ProjectRepos, Reports, TaskSessions};
+use crate::app::{Failure, HANDLER_STEP, Held, KeptRepos, ProjectRepos, Reports, TaskSessions};
 use crate::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject, is_abort, thrown,
 };
@@ -300,13 +300,13 @@ impl Resume {
 
     /// The task as it is now.
     fn task(&self) -> Result<Option<Task>, Failure> {
-        let repos = self.parts.repos.of(Some(&self.project.id))?;
+        let repos = self.parts.repos.kept(&self.project.id)?;
         Ok(repos.tasks().get_by_id(&self.task_id)?)
     }
 
     /// The task's column. A refusal when it has no Resume.
     fn lane_of(&self, task: &Task) -> Result<Option<Swimlane>, Failure> {
-        let repos = self.parts.repos.of(Some(&self.project.id))?;
+        let repos = self.parts.repos.kept(&self.project.id)?;
         let lane = repos.swimlanes().get_by_id(&task.swimlane_id)?;
         match refusal_of(task, lane.as_ref()) {
             Some(refusal) => Err(RefusalError::new(refusal).into()),
@@ -458,7 +458,7 @@ impl Resume {
     async fn enter(&self, task: &Task, row: &Swimlane, entered: EnteredWhilePaused) -> Result<bool, Failure> {
         let is_from_done = match entered.from_swimlane_id.as_deref() {
             Some(from) => {
-                let columns = self.parts.repos.of(Some(&self.project.id))?.swimlanes().list()?;
+                let columns = self.parts.repos.kept(&self.project.id)?.swimlanes().list()?;
                 done_column(&columns).is_some_and(|done| done.id == from)
             }
             None => false,

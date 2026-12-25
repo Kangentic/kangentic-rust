@@ -14,7 +14,7 @@ use kangentic_shared_domain::sessions::{ResumeBlockReason, is_task_paused, resum
 use kangentic_shared_types::{LaunchStartPath, Number, Session, SessionStatus, Task};
 use serde::Serialize;
 
-use crate::app::{AppState, Failure, Sessions, Timers};
+use crate::app::{AppState, Failure, KeptRepos, Sessions, Timers};
 use crate::session_resume::{ResumeOptions, SessionResumes};
 
 /// `START_SETTLE_POLL_MS`
@@ -127,7 +127,7 @@ impl ResumesForAgents {
     }
 
     fn task(&self, input: &ResumeForAgent<'_>) -> Result<Task, Failure> {
-        let repos = self.parts.resumes.repos.of(Some(input.project_id))?;
+        let repos = self.parts.resumes.repos.kept(input.project_id)?;
         let task = repos.tasks().get_by_id(input.task_id)?;
         let missing = || NoSuchTask {
             task: input.task_id.to_owned(),
@@ -145,6 +145,7 @@ impl ResumesForAgents {
         input: ResumeForAgent<'_>,
     ) -> Result<ResumeForAgentOutcome, Failure> {
         let parts = &self.parts;
+        drop(parts.resumes.repos.of(Some(input.project_id))?);
         let display_id = self.task(&input)?.display_id;
         let refused = |refusal| Ok(ResumeForAgentOutcome::Refused { display_id, refusal });
         if !parts.owners.is_owners_call(input.caller_session_id).await {
@@ -161,7 +162,7 @@ impl ResumesForAgents {
             });
         }
         let lane = {
-            let repos = parts.resumes.repos.of(Some(input.project_id))?;
+            let repos = parts.resumes.repos.kept(input.project_id)?;
             repos.swimlanes().get_by_id(&task.swimlane_id)?
         };
         let role = lane.as_ref().and_then(|lane| lane.role.as_ref()?.known());

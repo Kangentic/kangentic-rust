@@ -896,7 +896,11 @@ impl ProjectFolders for Desk {
         Box::pin(deleted.map(|answer| answer.unwrap().unwrap_or_default()))
     }
 
-    fn clear_links<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, bool> {
+    fn clear_links<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        _: &'a RemoveWithRetryOptions,
+    ) -> LocalBoxFuture<'a, bool> {
         let cleared = self.later::<bool>("clear-links", json!([worktree_path]));
         Box::pin(cleared.map(|answer| answer.unwrap().unwrap_or(true)))
     }
