@@ -42,6 +42,7 @@ use crate::app::{Failure, RestartedSessions, Sessions};
 use crate::auto_spawn_reconcile::{
     AutoSpawnReconcile, PlannedSpawn, TaskStarts, TypedMessages, plan_auto_spawn_reconcile,
 };
+use crate::board::typed_profiles;
 use crate::git_stats_capture::GitStatsCapture;
 use crate::send_to_renderer::Renderer;
 use crate::session_metrics::SessionMetrics;
@@ -93,7 +94,9 @@ impl RestartedSessions for FakeApp {
 impl BoardProfileList for FakeApp {
     fn list(&self, project_path: Option<&str>) -> Result<Vec<BoardProfile>, Failure> {
         let profiles = self.ask("profiles", json!([project_path]))?;
-        Ok(serde_json::from_value::<Option<_>>(profiles)?.unwrap_or_default())
+        Ok(typed_profiles(
+            &serde_json::from_value::<Option<Vec<_>>>(profiles)?.unwrap_or_default(),
+        ))
     }
 }
 
@@ -480,6 +483,7 @@ pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
         "sql" => fake.execute("p", &values.text(0)),
+        "close" => fake.close(&values.text(0)),
         "rows" => return Answer::Now(Ok(fake.rows("p", &values.text(0)))),
         "lock" => {
             let place = kangentic_app_services::app::TaskLocks::lock(&*app.locks, &values.text(0));

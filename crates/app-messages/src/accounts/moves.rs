@@ -12,15 +12,15 @@ use kangentic_accounts::task_switch::SessionToRestart;
 use kangentic_app_services::idle_restart::SettingsRestart;
 use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
 use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
-use kangentic_search_index::calls::{CallTimeout, RetrievalRequest, call};
+use kangentic_search_index::calls::{CallTimeout, call};
+use kangentic_search_worker::worker::requests::{ReadToolResultsWritten, RunTranscriptRef};
 use kangentic_shared_domain::agent::account_display_name;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::{
     is_command_terminal_session, is_design_agent_session, is_workflow_agent_session,
 };
-use kangentic_shared_types::{EventType, Session, SessionEvent, SessionStatus, StoredCliTarget, ipc};
+use kangentic_shared_types::{EventType, Session, SessionEvent, SessionStatus, ipc};
 use kangentic_transitions::spawn_progress::SpawnPhase;
-use serde::Serialize;
 use serde_json::json;
 
 use super::AccountMessages;
@@ -36,25 +36,6 @@ const TOOL_RESULTS_READ_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) struct ToolEnd {
     tool_use_id: String,
     ended_at: i64,
-}
-
-/// `transcript.toolResultsWritten`: whether the transcript has every result of the message that made the call.
-/// `null` when nobody can say.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ToolResultsWritten {
-    agent_name: String,
-    /// The worker finds the transcript by the id of the conversation.
-    transcript_path: Option<String>,
-    agent_session_id: Option<String>,
-    cwd: String,
-    cli_target: Option<StoredCliTarget>,
-    tool_use_id: String,
-}
-
-impl RetrievalRequest for ToolResultsWritten {
-    const METHOD: &'static str = "transcript.toolResultsWritten";
-    type Answer = Option<bool>;
 }
 
 fn short(id: &str) -> &str {
@@ -308,12 +289,15 @@ impl AccountMessages {
         if !self.outside.agents.get(&agent_name)?.tells_written_results {
             return None;
         }
-        let request = ToolResultsWritten {
-            agent_name,
-            transcript_path: None,
-            agent_session_id: session.agent_session_id,
-            cwd: session.cwd,
-            cli_target: sessions.cli_target(session_id),
+        let request = ReadToolResultsWritten {
+            run: RunTranscriptRef {
+                agent_name,
+                // The worker finds the transcript by the id of the conversation.
+                transcript_path: None,
+                agent_session_id: session.agent_session_id,
+                cwd: Some(session.cwd),
+                cli_target: sessions.cli_target(session_id),
+            },
             tool_use_id: tool_use_id.clone(),
         };
         let timeout = CallTimeout::After(TOOL_RESULTS_READ_TIMEOUT);

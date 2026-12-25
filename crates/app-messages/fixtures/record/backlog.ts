@@ -141,6 +141,8 @@ function app(world: World, log: Log) {
     files,
     drop: (file: string) => { disk().files.delete(file); },
     put: (file: string, text: string) => { disk().files.set(file, Buffer.from(text)); },
+    /** A file of so many characters in base64. */
+    large: (length: number) => handlers['backlogAttachment:add'](null, { backlog_task_id: 'i', filename: 'large.bin', data: 'A'.repeat(length), media_type: 'image/png' }),
     do: (channel: string, page: number | null, ...values: unknown[]) => {
       const answer = handlers[channel](page && { sender: { id: page, isDestroyed: () => false } }, ...values);
       if (!channel.startsWith('backlog:importSources')) return answer;
@@ -195,7 +197,7 @@ const ATTACHMENTS: Array<[World, Call[]]> = [
   [two([item('i')]), [
     say('backlogAttachment:list', 'i'), attach(), attach({ filename: 'notes.md', data: 'IyBO' }), attach({ backlog_task_id: 'gone' }), ['files'], say('backlogAttachment:list', 'i'), say('backlogAttachment:getDataUrl', id(15)), say('backlogAttachment:getDataUrl', 'gone'),
     say('backlogAttachment:open', id(15)), now('open-attachment', 'No app opens it'), say('backlogAttachment:open', id(16)), say('backlogAttachment:open', 'gone'), ['drop', attached], say('backlogAttachment:getDataUrl', id(15)),
-    say('backlogAttachment:remove', id(15)), say('backlogAttachment:remove', 'gone'), ['files'], ITEMS, attach({ data: 'A'.repeat(13_981_016) }),
+    say('backlogAttachment:remove', id(15)), say('backlogAttachment:remove', 'gone'), ['files'], ITEMS, ['large', 13_981_016],
   ]],
   [two([item('i')], { 'board-changed': { $throws: 'A listener failed' } }), [attach(), ['files']]],
 ];
@@ -227,6 +229,8 @@ const PROMOTES: Array<[World, Call[]]> = [
   // One that is called off, by itself and because the task goes back. Each runs out, because the original's locks are one for all cases.
   ...['worktree', 'checkout', 'spawn'].map((name): [World, Call[]] => [two([item('i'), item('j')], { ...SLOW, [name]: { $by: { [id(15)]: after(10, { $throws: 'aborted' }) } } }), [promote(['i', 'j'], EXECUTING), ...ticks(6), TASKS]]),
   [two([item('i')], { ...SLOW, spawn: after(10, { $throws: 'aborted' }) }), [promote(['i'], EXECUTING), ...ticks(2), ['sql', 'DELETE FROM tasks'], ...ticks(1)]],
+  // Its project was removed meanwhile.
+  [two([item('i')], { ...SLOW, spawn: after(10, { $throws: 'aborted' }) }), [promote(['i'], EXECUTING), ...ticks(2), ['close', 'p'], ...ticks(1)]],
   [two([item('i')], SLOW), [promote(['i'], EXECUTING), say('backlog:demote', { taskId: id(15) }), ...ticks(1), TASKS, ITEMS]],
   [two([item('i')], SLOW), [promote(['i'], EXECUTING), ...ticks(3), say('backlog:demote', { taskId: id(15) }), ITEMS]],
 ];
@@ -243,6 +247,9 @@ const DEMOTES: Array<[World, Call[]]> = [
   [two([card()], { workflow: 'Release' }), [demote(), TASKS, now('workflow', ''), demote()]],
   [two([card()]), [['lock', 't', 10], demote(), now('workflow', 'Release'), ['tick', 10], TASKS]],
   [two([card()]), [['lock', 't', 10], demote(), ['sql', 'DELETE FROM tasks'], ['tick', 10]]],
+  // Its project is removed meanwhile.
+  [two([card()]), [['lock', 't', 10], demote(), ['close', 'p'], ['tick', 10]]],
+  [two([card()], { 'clean-up': after(10) }), [demote(), ['close', 'p'], ['tick', 10]]],
   // What can go wrong.
   [two([card()], { 'clean-up': after(10, { $throws: 'It holds on' }) }), [demote(), ['tick', 10], TASKS, ITEMS]],
   [two([card(), taskFile('f'), linkOf({ task_id: 't' })]), [['put', '/p/f.txt', 'hi'], ['put', `/p/.kangentic/backlog/${id(15)}/attachments`, 'x'], demote(), TASKS, ITEMS, LINKS, ['files']]],
@@ -279,6 +286,9 @@ const FETCHES: Array<[World, Call[]]> = [
   [two([cached('1', RECENT), cached('2', RECENT)], { ...boards({ lists: true }), fetch: page([]), 'list-ids': { $each: [['2', '9'], [], { $throws: 'No answer' }] } }), [['tick', 1], reconcile({ projectId: 'p' }), reconcile(), reconcile(), CACHE]],
   // Of another project, and of one that is gone.
   [two([], { ...boards({ lists: true }), fetch: page([issue('1')], { finds: ['1'] }), 'list-ids': ['1'] }, { sql: { p: [], q: [], lost: [] } }), [reconcile({ projectId: 'q' }), CACHE, say('backlog:importGetCached', { ...GITHUB, projectId: 'q' }), reconcile({ projectId: 'lost' })]],
+  // Its project is removed while the service is asked.
+  ...[{ finds: ['1'] }, {}].map((more): [World, Call[]] => [two([], { ...boards(), fetch: after(10, page([issue('1')], more)) }), [reconcile(), ['close', 'p'], ['tick', 10]]]),
+  [two([cached('1', RECENT)], { ...boards({ lists: true }), fetch: page([]), 'list-ids': after(10, ['1']) }), [['tick', 1], reconcile(), ['close', 'p'], ['tick', 10]]],
   // Two for one source wait for each other, also when the first fails. Others do not.
   [two([], { ...boards(), fetch: { $each: [after(10, page([issue('1')])), after(10, page([issue('2')])), after(10, { $throws: 'No answer' }), after(10, page([issue('3')]))] } }), [reconcile(), reconcile({ mode: 'full' }), reconcile({ repository: 'other' }), ...ticks(2), reconcile(), ...ticks(1), CACHE]],
   [two([], { ...boards(), fetch: { $each: [after(10, { $throws: 'No answer' }), after(10, page([issue('3')]))] } }), [reconcile(), reconcile(), ...ticks(2), CACHE]],
@@ -302,6 +312,8 @@ const IMPORTS: Array<[World, Call[]]> = [
   // Pictures and files.
   [two([], { ...boards({ files: true }), images: { $by: { 'Body 1': { attachments: [file('a.png'), file('b.png')], skippedCount: 1 } } }, files: { attachments: [file('x.png')], skippedCount: 2 } }), [take([picked('1', { fileAttachments: attachedFiles }), picked('2', { fileAttachments: [] }), picked('3', { fileAttachments: attachedFiles })]), ['files']]],
   [two([], { ...boards({ files: true }), images: { $by: { 'Body 2': { $throws: 'It broke' } } }, files: { $throws: 'No answer' } }), [take([picked('1'), picked('2'), picked('3')]), ITEMS, take([picked('4', { fileAttachments: attachedFiles })])]],
+  // The project is removed meanwhile.
+  [two([], { ...boards(), images: after(10, { attachments: [], skippedCount: 0 }) }), [take([picked('1')]), ['close', 'p'], ['tick', 10]]],
   // The label of the dialog, or else of the source.
   [two([], { ...boards(), ...withSources(saved('s', { taskLabel: 'Mine' }), saved('plain', { repository: 'o/x' }), saved('own', { taskLabel: 'A' })) }), [
     take([picked('1')], { taskLabel: ' Dialog ', sourceId: 's' }), take([picked('2')], { taskLabel: ' ', sourceId: 's' }), take([picked('3')], { sourceId: 'plain' }), take([picked('4')], { sourceId: 'gone' }), take([picked('5')], { sourceId: 'own' }), take([picked('6')], { sourceId: '' }), ITEMS,

@@ -81,6 +81,7 @@ kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-search-index = { path = "../search-index" }
+kangentic-search-worker = { path = "../search-worker" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

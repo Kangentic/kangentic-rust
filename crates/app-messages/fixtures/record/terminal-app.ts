@@ -37,7 +37,8 @@ import { releaseCommandHold } from '../../../../src/main/pty/lifecycle/adapter-l
 import { AgentBatchShimUnresolvedError, AgentCommandTooLongError } from '../../../../src/main/pty/spawn/agent-start-refused';
 import { TaskReapReportHold } from '../../../../src/main/pty/task-reap-failure-report';
 import { pullHostFilesFor, pushHostFilesForSpawn } from '../../../../src/main/remote/host-file-sync';
-import { resolveRemoteLaunch, resolveSpawnCli } from '../../../../src/main/remote/remote-launch';
+import { HostProgramTooOldError } from '../../../../src/main/remote/remote-host-service';
+import { RemoteAgentMissingError, resolveRemoteLaunch, resolveSpawnCli } from '../../../../src/main/remote/remote-launch';
 import { remoteHostReporter } from '../../../../src/main/remote/remote-report';
 import { endCommandTerminalShellPane } from '../../../../src/main/shell-pane/shell-pane-service';
 import { isShuttingDown } from '../../../../src/main/shutdown-state';
@@ -49,6 +50,13 @@ import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from '
 import type { Log } from '../../../automations/fixtures/record/steps';
 import { setPaths } from './churn';
 import { provideElectron } from './electron';
+
+/** A host that says no throws an error of its own class. */
+const ofHost = <Values extends unknown[], Answer>(work: (...values: Values) => Promise<Answer>) => (...values: Values): Promise<Answer> => work(...values).catch((error: Error) => {
+  if (error.message === 'old program') throw Object.assign(new HostProgramTooOldError('box', 'files.pull' as never, '1'), { message: error.message });
+  if (error.message === 'no agent there') throw Object.assign(new RemoteAgentMissingError('claude', 'Claude', 'claude', 'box'), { message: error.message });
+  throw error;
+});
 
 /** What the recordings say about an agent's adapter. */
 export interface AgentFacts {
@@ -256,13 +264,13 @@ export function app(world: TerminalWorld, all: Log) {
     isShuttingDown: () => fake.quiet('shutting-down') ?? false,
     stopBackgroundSessionOnAccount: (adapter: { name: string }, stop: { agentSessionId: string; cliPath: string }, accountId?: string | null) =>
       fake.later('stop-background', adapter.name, stop.agentSessionId, stop.cliPath, accountId ?? null),
-    resolveSpawnCli: async ({ projectPath, cwd, adapter, cliPathOverride, requireRemote }: { projectPath: string; cwd: string; adapter: { displayName: string }; cliPathOverride: string | null; requireRemote: boolean }) => {
+    resolveSpawnCli: ofHost(async ({ projectPath, cwd, adapter, cliPathOverride, requireRemote }: { projectPath: string; cwd: string; adapter: { displayName: string }; cliPathOverride: string | null; requireRemote: boolean }) => {
       const found = ((await fake.later('find-cli', projectPath, cwd, adapter.displayName, cliPathOverride, requireRemote)) ?? {}) as { cliPath?: string; target?: StoredCliTarget; remote?: object; version?: string; missing?: boolean };
       if (found.missing) return null;
       // A host's CLI is a bare name, which `targetOfPlace` takes for no path.
       const cliTarget = found.target?.kind === 'ssh' ? placeFromStored(found.target) : targetOfPlace(placeFromStored(found.target));
       return { cliPath: found.cliPath ?? '/usr/bin/claude', cliTarget, remoteLaunch: found.remote ? { place: cliTarget, remote: found.remote } : null, version: found.version ?? null };
-    },
+    }),
     gitAt: () => ({
       revparse: async () => (await fake.later('head')) ?? 'main\n',
       status: async () => (await fake.later('status')) ?? { files: [] },
@@ -282,7 +290,7 @@ export function app(world: TerminalWorld, all: Log) {
       (await fake.later('fresh-id', input.cliPath, input.workingDirectory, input.permissionMode, input.prompt ?? null, placeName(input.place))) ?? { agentSessionId: null, sessionIdCreation: 'not_asked' },
     resolveSavedPromptMessage: (_context: unknown, projectPath: string, promptId: string) => fake.ask('saved-prompt', projectPath, promptId),
     sendBoardPromptToCommandTerminal: (_context: unknown, sessionId: unknown, promptId: unknown) => fake.later('send-prompt', sessionId, promptId),
-    pullHostFilesFor: async (_adapter: unknown, root: string, place: { kind: string } | null) => ((await fake.later('pull-files', root, placeName(place))) ? { abandon: () => { fake.ask('abandon-files'); } } : null),
+    pullHostFilesFor: ofHost(async (_adapter: unknown, root: string, place: { kind: string } | null) => ((await fake.later('pull-files', root, placeName(place))) ? { abandon: () => { fake.ask('abandon-files'); } } : null)),
     pushHostFilesForSpawn: async (files: object | null, sessionId: string, onFailure: () => void) => {
       if (!files) return;
       try {

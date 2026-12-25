@@ -30,7 +30,7 @@ use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides, Sta
 use kangentic_workflow_core::agent_app::Settings;
 use tokio_util::sync::CancellationToken;
 
-use crate::app::{Failure, HANDLER_STEP, Reports, RestartedSessions};
+use crate::app::{Failure, HANDLER_STEP, KeptRepos as _, Reports, RestartedSessions};
 use crate::git_stats_capture::{GitStatsCapture, resolve_default_base_branch};
 use crate::session_metrics::SessionMetrics;
 use crate::task_update::no_change;
@@ -314,7 +314,7 @@ impl SessionReconcile {
         request: &RestartRequest,
     ) -> Result<Option<ResumeRequest>, Failure> {
         let parts = &*self.parts;
-        let repos = parts.repos.of(Some(project_id))?;
+        let repos = parts.repos.kept(project_id)?;
         let Some(task) = repos.tasks().get_by_id(task_id)? else {
             return Ok(None);
         };
@@ -352,7 +352,7 @@ impl SessionReconcile {
         outcome: &SpawnOutcome,
     ) -> Result<(), Failure> {
         let parts = &*self.parts;
-        let task = parts.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?;
+        let task = parts.repos.kept(project_id)?.tasks().get_by_id(task_id)?;
         let Some(session_id) = task.as_ref().and_then(session_of) else {
             return Ok(());
         };

@@ -137,9 +137,15 @@ impl AccountSettings for ConfigManager {
     fn accounts(&self) -> AgentAccountsConfig {
         let settings = self.load();
         let accounts = settings.get("agent").and_then(|agent| agent.get("accounts"));
-        accounts
-            .and_then(|accounts| serde_json::from_value(accounts.clone()).ok())
-            .unwrap_or_default()
+        // Each by itself, so one that somebody broke in the file leaves the other as it is.
+        let own = |name| accounts.and_then(|accounts| accounts.get(name));
+        let usual = AgentAccountsConfig::default();
+        let order_mode = own("orderMode").and_then(|mode| serde_json::from_value(mode.clone()).ok());
+        let switches = own("autoSwitchAtLimit").and_then(Value::as_bool);
+        AgentAccountsConfig {
+            order_mode: order_mode.unwrap_or(usual.order_mode),
+            auto_switch_at_limit: switches.unwrap_or(usual.auto_switch_at_limit),
+        }
     }
 
     fn save_accounts(&self, next: &AgentAccountsConfig) {

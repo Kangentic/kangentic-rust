@@ -154,6 +154,8 @@ const hosts: Array<[TerminalWorld, Call[]]> = [
   [onHost({ spawn: throws('no link'), snapshot: [alive()] }), [start(), ['remotes'], start()]],
   [onHost({ spawn: throws('no link'), 'host-state': 'reconnecting' }), [start(), ['remotes']]],
   [onHost({ spawn: { status: 'exited' } }), [start(), ['remotes']]],
+  // A host that says no is no failure to report. One without the agent is.
+  ...['old program', 'no agent there'].flatMap((why) => ['find-cli', 'pull-files'].map((name): [TerminalWorld, Call[]] => [onHost({ [name]: throws(why) }), [start()]])),
   [onHost({ 'saved-prompt': 'say "it"\nand more' }), [prompt()]],
   [world({ 'find-cli': { target: HOST, version: '2.1.0' } }), [start()]],
   // What waits for a host's terminals.
@@ -166,6 +168,9 @@ const hosts: Array<[TerminalWorld, Call[]]> = [
   ]],
   [onHost({ 'host-state': 'connecting' }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['link', 'host', 'connecting'], ['link', 'host', 'reconnecting'], ['link', 'host', 'connected']]],
   [onHost({ 'host-state': 'unreachable' }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p']]],
+  ...['stopped', 'reconnecting'].map((state): [TerminalWorld, Call[]] => [onHost({ 'host-state': state }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], now('host-state', 'connected'), ['link', 'host', 'connected'], ['remotes']]]),
+  [onHost({ 'host-state': 'connecting' }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['link', 'host', 'stopped'], ['tick', 10_000]]],
+  [onHost({ snapshot: throws('no answer') }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['remotes']]],
   [onHost({ 'host-state': 'connecting' }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['tick', 10_000], now('host-state', 'connected'), ['link', 'host', 'connected']]],
   [onHost({ 'host-state': 'connecting' }), [start(), ['start-restore', 'p'], ['wait', 'p']]],
   [onHost({ 'host-state': 'connecting' }), [['skip-restore', 'p'], ['wait', 'p']]],

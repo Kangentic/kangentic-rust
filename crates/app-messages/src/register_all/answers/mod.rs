@@ -12,7 +12,6 @@ use std::sync::Arc;
 use kangentic_agents_opencode_goose::task_detail::is_task_left_open_in_background;
 use kangentic_app_config::config::Values;
 use kangentic_app_services::task_windows::PopOutWindows;
-use kangentic_remote_hosts::remote_hosting::RemoteHosting;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::ipc;
 use kangentic_workflow_core::app::Projects;
@@ -38,8 +37,15 @@ pub fn priority_levels(
     let path = project_path.filter(|path| !path.is_empty())?;
     let settings = effective(Path::new(path));
     let levels = settings.get("backlog")?.get("priorities")?.as_array()?;
-    let label = |level: &Value| level.get("label").and_then(Value::as_str).map(str::to_owned);
-    Some(levels.iter().filter_map(label).collect())
+    // A level is known by its place, so one without a name keeps it. No name of the file is an empty one.
+    let label = |level: &Value| {
+        level
+            .get("label")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    Some(levels.iter().map(label).collect())
 }
 
 /// The folder of the project whose Automation agent names a Command Terminal (`resolveNamingAgent`).
@@ -121,9 +127,4 @@ pub async fn connect_hosts<Fault: Into<Failure>>(
         reports.report(HANDLER_STEP, &*error, &tags, &[]);
         tracing::warn!("[remote] connecting the hosts failed: {error}");
     }
-}
-
-/// [`connect_hosts`] with the hosts of the app.
-pub async fn connect_all(hosting: &RemoteHosting, reports: &dyn Reports) {
-    connect_hosts(hosting.connect_all(), reports).await;
 }

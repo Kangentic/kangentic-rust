@@ -189,7 +189,7 @@ function app(world: World, log: Log) {
     isRunningWorkflowStepTask: (projectId: string, taskId: string) => fake.ask('is-step', projectId, taskId),
     showDesktopNotification: (_: unknown, input: unknown) => { log(['show-notice', input]); },
     createAppBadgeDisplay: () => ({ show: () => {} }),
-    setBoardPriorityLevelLookup: (lookup: Listener) => { step('priority-levels'); given.priorities = { lookup: (id) => (lookup(id) as Array<{ label: string }> | null)?.map((level) => level.label) ?? null }; },
+    setBoardPriorityLevelLookup: (lookup: Listener) => { step('priority-levels'); given.priorities = { lookup: (id) => (lookup(id) as Array<{ label?: string }> | null)?.map((level) => level.label ?? '') ?? null }; },
     automationAgentDeps: (_: unknown, projectPath: string | null) => ({ projectPath }),
     resolveAutomationAgent: async (deps: { projectPath: string | null }, purpose: string) => fake.ask('automation-agent', deps.projectPath, purpose),
     reapTaskLeftovers: async (_: unknown, projectPath: string, tasks: unknown, options: { onIncomplete: () => void; reportHold: unknown }) => {
@@ -368,7 +368,7 @@ const NAMES: Array<[World, Call[]]> = [
     ['ask', NAMER, 'resolveNamingAgent', 'broken'], ['ask', NAMER, 'readRateLimit']]],
   [{ answers: { config: { autoNameRateLimitPerHour: 0 } } }, [START, ['ask', NAMER, 'readRateLimit']]],
   [{ answers: { config: { autoNameRateLimitPerHour: null } } }, [START, ['ask', NAMER, 'readRateLimit']]],
-  [{ ...PROJECTS, answers: { config: { backlog: { priorities: [{ label: 'Low', color: '#111' }, { label: 'High', color: '#222' }] } } } }, [START,
+  [{ ...PROJECTS, answers: { config: { backlog: { priorities: [{ label: 'Low', color: '#111' }, { color: '#333' }, { label: 'High', color: '#222' }] } } } }, [START,
     ['ask', 'priorities', 'lookup', 'p'], ['ask', 'priorities', 'lookup', 'none']]],
   [{ ...PROJECTS, answers: { config: { backlog: null } } }, [START, ['ask', 'priorities', 'lookup', 'p']]],
   [{ ...PROJECTS, answers: { config: { backlog: {} } } }, [START, ['ask', 'priorities', 'lookup', 'p']]],

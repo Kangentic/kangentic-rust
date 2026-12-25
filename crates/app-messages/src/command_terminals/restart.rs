@@ -19,6 +19,7 @@ use super::slots::{SlotReservation, slot_of};
 use super::{CommandTerminalRestoreStart, CommandTerminals, StartCommandTerminalInput, code_or};
 use crate::accounts::AgentMove;
 use crate::app::Failure;
+use crate::register_all::messages::link_failure;
 
 /// `endCommandTerminalForRestart`'s answer.
 #[derive(Debug, Clone)]
@@ -116,7 +117,7 @@ impl Ended {
             tracing::warn!(
                 "[COMMAND_TERMINAL] {} did not start again: {}",
                 js::first_units(&self.agent_session_id, 8),
-                code_or(&*error, || "Error".to_owned())
+                code_or(&*error, || link_failure(&*error).name)
             );
             // A start that ran gave both back itself. One that did not leaves them held.
             self.is_settled.set(false);

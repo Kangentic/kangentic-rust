@@ -33,6 +33,7 @@ use kangentic_shared_types::{
     BacklogAttachment, BacklogAttachmentsAddInput, BacklogTask, BacklogTaskCreateInput,
     BacklogTaskUpdateInput, Number,
 };
+use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::agent_app::Settings;
 use kangentic_workflow_core::app::Database;
 use rusqlite::Connection;
@@ -192,6 +193,15 @@ impl BacklogMessages {
     fn backlog_of(&self, project_id: &str) -> Result<BacklogRepos<'_>, Failure> {
         Ok(BacklogRepos {
             database: self.repos.databases.get(project_id)?,
+            parts: &self.repos,
+        })
+    }
+
+    /// The tables from before a wait. See [`KeptRepos`].
+    fn kept_backlog(&self, project_id: &str) -> Result<BacklogRepos<'_>, Failure> {
+        let database = self.repos.databases.open(project_id);
+        Ok(BacklogRepos {
+            database: database.ok_or(WorkflowError::DatabaseClosed)?,
             parts: &self.repos,
         })
     }

@@ -15,7 +15,6 @@ use kangentic_shared_types::{Project, Session, SessionStatus};
 use kangentic_workflow_core::app::Projects;
 
 use crate::app::{Background, Failure, HANDLER_STEP, Reports, Sessions};
-use crate::command_terminals::LostCommandTerminal;
 
 /// How the start of the app comes to rest (`boot-settle.ts`).
 pub trait BootSettle {
@@ -239,9 +238,6 @@ pub trait HostRecovery {
     /// `recoverSessionsAfterPtyHostLoss`, which begins with this call.
     fn recover(&self, lost: LostToHost<Self::Terminal>);
 }
-
-/// What the app recovers after its terminal host was lost.
-pub type LostTerminals = LostToHost<LostCommandTerminal>;
 
 /// Notes what the terminal host took down, and brings it back once there is a new one.
 #[derive(Debug, Clone, Copy)]

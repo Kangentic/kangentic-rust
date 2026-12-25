@@ -71,6 +71,7 @@ use crate::command_terminals::{
     CliSearch, CommandTerminalSessions, CommandTerminals, LinkListener, LostTerminalReaps, OpeningPrompts,
     SavedPrompts, StartCheckout, StartGit, TerminalAgent, TerminalAgents, TerminalClis,
 };
+use crate::register_all::messages::caught;
 
 type Later<Done> = LocalBoxFuture<'static, Result<Done, Failure>>;
 
@@ -187,10 +188,20 @@ pub(super) fn place_name(place: Option<&CliPlace>) -> Value {
     }
 }
 
+/// `ofHost` of the recording.
+fn of_host(message: &str) -> Caught {
+    let error = match message {
+        "old program" => HostError::refusal_named("HostProgramTooOldError", message),
+        "no agent there" => HostError::user_configuration_named("RemoteAgentMissingError", message),
+        _ => HostError::new(message),
+    };
+    caught(&error)
+}
+
 fn asked<'a, Answer: DeserializeOwned>(answer: Later<Value>) -> Asked<'a, Answer> {
     Box::pin(async {
         let answer = answer.await;
-        let answer = answer.map_err(|error| Caught::named("Error", &error.to_string()))?;
+        let answer = answer.map_err(|error| of_host(&error.to_string()))?;
         Ok(serde_json::from_value(answer).unwrap())
     })
 }
@@ -855,7 +866,8 @@ impl TerminalClis for FakeApp {
         let question = json!([project_path, cwd, agent.display_name(), chosen, require_remote]);
         let finding = self.later("find-cli", question);
         Box::pin(async {
-            let found: Option<Found> = serde_json::from_value(finding.await?).unwrap();
+            let found = finding.await.map_err(|error| of_host(&error.to_string()))?;
+            let found: Option<Found> = serde_json::from_value(found).unwrap();
             let found = found.unwrap_or_default();
             Ok((!found.missing).then(|| StartCli {
                 cli_path: found.cli_path.unwrap_or_else(|| "/usr/bin/claude".to_owned()),

@@ -254,7 +254,7 @@ impl BacklogMessages {
         let fetched_ids: Vec<String> = issues.keys().cloned().collect();
         let issues: Vec<ExternalIssue> = issues.into_values().collect();
         let counts = {
-            let backlog = self.backlog_of(&project_id)?;
+            let backlog = self.kept_backlog(&project_id)?;
             let cache = RemoteItemCacheRepository::new(backlog.connection());
             cache.upsert_many(source, repository, &issues, &self.repos.stamps.now())?
         };
@@ -279,7 +279,7 @@ impl BacklogMessages {
             0
         });
 
-        let backlog = self.backlog_of(&project_id)?;
+        let backlog = self.kept_backlog(&project_id)?;
         let all = RemoteItemCacheRepository::new(backlog.connection()).get_for_source(source, repository)?;
         Ok(ReconciledIssues {
             issues: stamp_already_imported(&backlog, source, all, repository)?,
@@ -300,7 +300,7 @@ impl BacklogMessages {
         if keep.is_empty() {
             return Ok(0);
         }
-        let backlog = self.backlog_of(project_id)?;
+        let backlog = self.kept_backlog(project_id)?;
         let cache = RemoteItemCacheRepository::new(backlog.connection());
         Ok(cache.prune_missing(source, repository, keep)?)
     }
@@ -449,7 +449,7 @@ impl BacklogMessages {
             downloads.skipped_count += files.skipped_count;
         }
         let input = import.item_of(issue, &downloads.attachments);
-        let backlog = self.backlog_of(&import.project.id)?;
+        let backlog = self.kept_backlog(&import.project.id)?;
         let item = backlog.items().create(input, &import.servers)?;
         if !downloads.attachments.is_empty() {
             let files = downloads.attachments.iter().map(|file| NewAttachment {

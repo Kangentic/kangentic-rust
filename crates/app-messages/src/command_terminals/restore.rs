@@ -110,11 +110,15 @@ impl RemoteWait {
         }))
     }
 
+    fn report(&self, error: &Failure) {
+        let tags = report_tags("restore_remote_wait");
+        let reports = &self.terminals.parts.reports;
+        reports.report(HANDLER_STEP, &**error, &tags, &[]);
+    }
+
     async fn reconcile(&self) {
         if let Err(error) = self.take_back().await {
-            let tags = report_tags("restore_remote_wait");
-            let reports = &self.terminals.parts.reports;
-            reports.report(HANDLER_STEP, &*error, &tags, &[]);
+            self.report(&error);
             self.finish(false);
         }
     }
@@ -148,8 +152,11 @@ impl RemoteWait {
                 });
             }
             RemoteLinkState::Reconnecting | RemoteLinkState::Stopped => {
-                if self.has_pending().unwrap_or_default() {
-                    self.finish(false);
+                // In the original this ends in the listener, as an error nobody caught, and the wait goes on.
+                match self.has_pending() {
+                    Ok(true) => self.finish(false),
+                    Ok(false) => {}
+                    Err(error) => self.report(&error),
                 }
             }
             RemoteLinkState::Connecting => {}

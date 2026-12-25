@@ -28,7 +28,7 @@ use kangentic_pty_lifecycle::spawn::agent_start_refused::StartRefusal;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;
 use kangentic_pty_sessions::manager::StartError;
-use kangentic_shared_content::error_reporting::refusal::{RefusalError, is_refusal};
+use kangentic_shared_content::error_reporting::refusal::{RefusalError, SignInRefusedError};
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::is_unix_like_shell;
@@ -51,6 +51,7 @@ use super::slots::SlotReservation;
 use super::{CliSearch, CommandTerminalError, CommandTerminalStartError, CommandTerminals, TerminalAgent};
 use crate::app::Failure;
 use crate::detached::detach;
+use crate::register_all::messages::link_failure;
 
 /// A start that a window or a phone asks for.
 #[derive(Debug, Clone)]
@@ -166,12 +167,27 @@ fn start_path(
     }
 }
 
+/// The original's `RefusalError` and the classes made from it. A host's refusal gets here as the failure of another
+/// part, which has only the name.
+const REFUSALS: [&str; 9] = [
+    RefusalError::NAME,
+    SignInRefusedError::NAME,
+    "BoardConfigUnreadableError",
+    "HostProgramTooOldError",
+    "InvalidSshDestinationError",
+    "LocalArtifactRefusal",
+    "RemoteAgentUnsupportedError",
+    "ResumeFailedError",
+    "WorktreeNotOursError",
+];
+
 /// Whether the start says no in words of its own, which is no failure to report. A shim that the launcher cannot
 /// read is a gap of the launcher's.
 fn is_expected(error: &Failure) -> bool {
     let refused = error.downcast_ref::<StartError>().and_then(StartError::refusal);
+    let name = link_failure(&**error).name;
     error.is::<CommandTerminalStartError>()
-        || is_refusal(&**error)
+        || REFUSALS.contains(&&*name)
         || refused.is_some_and(|refused| !matches!(refused.refusal, StartRefusal::BatchShimUnresolved { .. }))
 }
 

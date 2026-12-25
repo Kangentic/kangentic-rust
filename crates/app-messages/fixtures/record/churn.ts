@@ -91,6 +91,8 @@ const REFUSED = { $throws: 'fatal: cannot open: Permission denied' };
 const COUNTS: Array<[World, Call[]]> = [
   // The last count stays on one record, and a count of nothing changes nothing.
   [world({ $each: [lines(10, 2, 3), lines(12, 0, 4), lines(0, 0, 0), lines(0, 5, 0)] }), [capture(WORKTREE, 'a', '/p'), ['rows'], b, ['rows'], b, ['rows'], b, ['rows'], capture(WORKTREE, 'nobody', '/p'), ['rows']]],
+  // A file without lines, such as a picture, counts too.
+  [world({ $each: [lines(10, 2, 3), lines(0, 0, 4)] }), [b, ['rows'], b, ['rows']]],
   // What it is counted from.
   [world(lines(1, 1, 1)), [
     capture({ ...WORKTREE, base_branch: 'dev' }, 'b', '/p', 'trunk'), capture({ ...WORKTREE, base_branch: '' }, 'b', '/p', 'trunk'), capture(WORKTREE, 'b', '/p', ''), capture({}, 'b', '/p', 'trunk'),

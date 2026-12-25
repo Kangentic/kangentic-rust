@@ -35,6 +35,7 @@ use kangentic_shared_types::{
     ExternalSource, FileAttachmentRef, ImportCheckCliResult, ImportExecuteInputIssue, ImportFetchInput,
     ImportFetchResult, OrUnknown, Task, ipc,
 };
+use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::Databases;
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -270,7 +271,8 @@ impl ImportedIds for OfThisThread {
         repository: &str,
     ) -> Result<HashSet<String>, BoardError> {
         let fake = fake();
-        let database = Databases::get(&*fake, project_id).unwrap();
+        let closed = || BoardError::Other(WorkflowError::DatabaseClosed.to_string());
+        let database = Databases::open(&*fake, project_id).ok_or_else(closed)?;
         let backlog = BacklogRepository::new(&database, &*fake.bench);
         let found = backlog.find_by_external_ids(source.as_str(), ids, Some(repository));
         Ok(found.unwrap().into_iter().collect())
@@ -570,6 +572,15 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "files" => return Answer::Now(Ok(app.disk.contents())),
         "drop" => files().remove(&values.text(0)),
         "put" => files().insert(values.text(0), values.text(1).into_bytes()),
+        "large" => {
+            let input = json!({
+                "backlog_task_id": "i", "filename": "large.bin", "data": "A".repeat(values.get(0)), "media_type": "image/png",
+            });
+            return said(
+                app.messages
+                    .add_attachment(&serde_json::from_value(input).unwrap()),
+            );
+        }
         _ => return settings_call(&app.settings, method, values),
     };
     Answer::Nothing

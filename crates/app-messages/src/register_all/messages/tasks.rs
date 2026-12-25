@@ -417,9 +417,16 @@ fn artifact_views(to: &mut impl Answers, part: &impl Has<LocalArtifactMessages>)
     });
 }
 
-/// The id of a page that a screen names.
+/// The id of a page that a screen names. No page has a whole number that is none of these.
 fn page_id(asked: Number) -> Result<u32, RefusalError> {
-    retyped(asked).map_err(|_| RefusalError::new("That is not a page."))
+    let is_whole = asked.get().fract() == 0.0;
+    retyped(asked).map_err(|_| {
+        RefusalError::new(if is_whole {
+            "That page is not in this window."
+        } else {
+            "That is not a page."
+        })
+    })
 }
 
 /// The message of `registerLocalArtifactHandlers` that goes to the guide itself. `clock` is `new Date()`.
@@ -555,4 +562,19 @@ pub fn phone_settings(to: &mut impl Answers, part: &impl Has<MobileBridgeMessage
     now(to, part, |part, _, _: GetTerminalStreams| {
         Ok(part.service.streamed_terminals())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `IPC.ARTIFACTS_LIVE_LINK_GUEST` takes any whole number, and then finds no such page.
+    #[test]
+    fn a_page_has_a_whole_number() {
+        let refused = |number| page_id(Number::new(number)).unwrap_err().to_string();
+        assert_eq!(page_id(Number::new(3.0)).unwrap(), 3);
+        assert_eq!(refused(-1.0), "That page is not in this window.");
+        assert_eq!(refused(4_294_967_296.0), "That page is not in this window.");
+        assert_eq!(refused(1.5), "That is not a page.");
+    }
 }

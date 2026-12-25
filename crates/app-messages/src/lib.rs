@@ -3,8 +3,8 @@
 //! **A message is a method,** as in `kangentic-app-messages-tasks`: each file of the original has a struct here, and
 //! the comment of a method gives the message's name in `IPC`.
 //!
-//! **One thread.** Nothing here is `Send`, except the locks of the tasks. The original relies on nothing coming
-//! between two lines unless there is an `await` between them.
+//! **One thread.** The messages run on one, and most of what is here is not `Send`. The original relies on nothing
+//! coming between two lines unless there is an `await` between them.
 //!
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 

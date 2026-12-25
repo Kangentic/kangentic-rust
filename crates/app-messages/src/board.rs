@@ -23,9 +23,9 @@ use kangentic_shared_content::board::prompts::is_board_prompt_change;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     AttachmentsAddInput, AutomationRun, AutomationRunAgainResult, AutomationWriteInput,
-    BoardConfigSetShortcutsTarget, BoardProfile, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles,
-    BoardPromptScope, ColumnAutomation, Is, Project, ShortcutConfig, Swimlane, SwimlaneCreateInput,
-    SwimlaneUpdateInput, TaskAttachment, ipc,
+    BoardConfigSetShortcutsTarget, BoardProfile, BoardProfileEntry, BoardPromptChangeResult,
+    BoardPromptEntry, BoardPromptFiles, BoardPromptScope, ColumnAutomation, Is, Project, ShortcutConfig,
+    Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput, TaskAttachment, ipc,
 };
 use serde::Deserialize as _;
 use serde_json::{Value, json};
@@ -220,10 +220,37 @@ impl fmt::Debug for ProfilesOfBoardFiles {
     }
 }
 
-/// One that somebody broke in the file is left out. No task has it, because a task names it by its id.
-fn typed_profiles(profiles: &[Values]) -> Vec<BoardProfile> {
-    let typed = profiles.iter().map(BoardProfile::deserialize);
-    typed.filter_map(Result::ok).collect()
+/// A task finds its profile by the id, so one that somebody broke in the file still counts, without what cannot be
+/// read of it.
+pub(crate) fn typed_profiles(profiles: &[Values]) -> Vec<BoardProfile> {
+    let typed = |profile: &Values| {
+        let text = |name| profile.get(name).and_then(Value::as_str).map(str::to_owned);
+        let columns = profile.get("columns").and_then(Value::as_object);
+        let columns = columns.into_iter().flatten();
+        Some(BoardProfile {
+            id: text("id")?,
+            name: text("name").unwrap_or_default(),
+            columns: columns
+                .filter_map(|(id, entry)| Some((id.clone(), typed_entry(entry)?)))
+                .collect(),
+            description: text("description"),
+        })
+    };
+    profiles.iter().filter_map(typed).collect()
+}
+
+/// What a profile changes of a column, without the settings that are none.
+fn typed_entry(entry: &Value) -> Option<BoardProfileEntry> {
+    let mut settings = entry.as_object()?.clone();
+    // The original asks these two whether they are `true`.
+    for name in ["autoSpawn", "handoffContext"] {
+        if let Some(setting) = settings.get_mut(name) {
+            *setting = json!(*setting == json!(true));
+        }
+    }
+    settings
+        .retain(|name, setting| BoardProfileEntry::deserialize(json!({ name.as_str(): setting })).is_ok());
+    BoardProfileEntry::deserialize(Value::Object(settings)).ok()
 }
 
 /// `refreshPlanApprovals`

@@ -8,12 +8,33 @@ pub use kangentic_app_services::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, OpenProject, Reports, SessionPathContext,
     Sessions,
 };
+use kangentic_app_services::project_repos::{ProjectRepos, Repos};
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::CommandSettings;
 use kangentic_shared_types::{ActivityReason, ActivityState, Session, SuspendedBy};
 use kangentic_transitions::injection_plan::EffortReports;
+use kangentic_workflow_core::WorkflowError;
 pub use kangentic_workflow_core::agent_app::Background;
 use serde_json::Value;
+
+/// The tables that the original keeps from before a wait.
+pub(crate) trait KeptRepos {
+    /// A project that was removed meanwhile has no tables any more. [`ProjectRepos::of`] would make it a new
+    /// database.
+    ///
+    /// # Errors
+    /// When the project's database was closed since.
+    fn kept(&self, project_id: &str) -> Result<Repos<'_>, Failure>;
+}
+
+impl KeptRepos for ProjectRepos {
+    fn kept(&self, project_id: &str) -> Result<Repos<'_>, Failure> {
+        if self.databases.open(project_id).is_none() {
+            return Err(WorkflowError::DatabaseClosed.into());
+        }
+        self.of(Some(project_id))
+    }
+}
 
 /// `sessionManager`, for what tells the user that an agent waits.
 pub trait WatchedSessions: Sessions {

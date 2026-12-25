@@ -1,9 +1,11 @@
 //! `fixtures/record/names.ts`
 
+use std::cell::Cell;
 use std::error::Error;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
 use jiff::Timestamp;
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
@@ -160,7 +162,10 @@ fn a_failure_of_a_start_keeps_the_name_the_original_gives_it() {
     );
 }
 
-struct OneClient;
+#[derive(Default)]
+struct OneClient {
+    asked: Cell<u32>,
+}
 
 impl UsageCounts for OneClient {
     fn track_event(&self, _: &str, _: UmamiProps) {
@@ -172,13 +177,14 @@ impl UsageCounts for OneClient {
     }
 
     fn client_id(&self) -> Option<String> {
+        self.asked.set(self.asked.get() + 1);
         Some("client".to_owned())
     }
 }
 
-/// Asks every handler that takes no parameter.
+/// Asks every handler that takes no parameter, and waits for none.
 #[derive(Default)]
-struct AskAll(Vec<(&'static str, Value)>);
+struct AskAll(Vec<(&'static str, LocalBoxFuture<'static, Value>)>);
 
 impl Answers for AskAll {
     fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static) {
@@ -189,16 +195,21 @@ impl Answers for AskAll {
             id: 1,
             is_destroyed: false,
         };
-        // The original has the answer of a handler without an `await` as soon as it is called.
-        let answer = handler(page, asked).now_or_never().unwrap();
-        self.0.push((R::NAME, json!(answer.unwrap())));
+        let answer = handler(page, asked);
+        self.0
+            .push((R::NAME, Box::pin(async { json!(answer.await.unwrap()) })));
     }
 }
 
 #[test]
-fn a_handler_without_a_wait_has_answered_at_once() {
-    let counts: Rc<dyn UsageCounts> = Rc::new(OneClient);
+fn a_handler_without_a_wait_has_done_its_work_before_anybody_waits() {
+    let client = Rc::new(OneClient::default());
+    let counts: Rc<dyn UsageCounts> = client.clone();
     let mut asked = AskAll::default();
     messages::analytics(&mut asked, &counts);
-    assert_eq!(asked.0, [(analytics::GetClientId::NAME, json!("client"))]);
+    let [(name, answer)] = &mut *asked.0 else {
+        panic!("one message has no parameter");
+    };
+    assert_eq!((*name, client.asked.get()), (analytics::GetClientId::NAME, 1));
+    assert_eq!(answer.as_mut().now_or_never(), Some(json!("client")));
 }

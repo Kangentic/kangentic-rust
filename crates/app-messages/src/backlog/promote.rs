@@ -15,7 +15,7 @@ use serde_json::json;
 
 use super::outside::PromotedStart;
 use super::{BacklogMessages, Copied, ProjectOf};
-use crate::app::Failure;
+use crate::app::{Failure, KeptRepos as _};
 use crate::called_off::is_abort;
 use crate::detached::detach;
 use crate::send_to_renderer::send_to_renderer;
@@ -217,7 +217,7 @@ impl BacklogMessages {
             session_id: Some(None),
             ..no_change(task_id)
         };
-        self.repos.of(Some(&project.id))?.tasks().update(change)?;
+        self.repos.kept(&project.id)?.tasks().update(change)?;
         Ok(())
     }
 

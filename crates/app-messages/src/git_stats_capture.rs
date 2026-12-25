@@ -423,6 +423,7 @@ fn code_of(error: &GitError) -> Option<&str> {
     match error {
         GitError::Run(error) => error.code(),
         GitError::Spawn(error) => error.code.as_deref(),
+        GitError::NotOnPath(_) => Some(GitNotOnPathError::CODE),
         _ => None,
     }
 }

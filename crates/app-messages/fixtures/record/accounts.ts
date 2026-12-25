@@ -344,6 +344,9 @@ const LOGINS: Array<[World, Call[]]> = [
     ['start-login', { agent: 'claude' }], ['printed', 1, 'Open https://example.com/é'], ['backlog', 'login-1'], ['input', 'login-1', 'code\r'], ['resize', 'login-1', 80, 30], ['resize', 'login-1', 10, 30],
     ['exited', 1], STORED, ['backlog', 'login-1'], ['input', 'login-1', 'x'],
   ]],
+  [{ answers: { identify: OUT } }, [['start-login', { accountId: 7, agent: 'claude' }], ['cancel', 'login-1'], STORED]],
+  // The same for an agent nobody could try.
+  ...['new', 'two'].map((email): [World, Call[]] => [{ answers: { 'account-rows': list(['one', { ...OWN, agent: 'codex' }], ['two', { agent: 'codex' }]), identify: signedIn(email) } }, [['start-login', { agent: 'codex' }], ['exited', 1], STORED]]),
   // The login that comes back is one the list has.
   [{ answers: { 'account-rows': PAIR, identify: signedIn('two') } }, [['start-login', { agent: 'claude' }], ['exited', 1], STORED]],
   // Cancelled, by the user and by the clock. The row that was made goes.
@@ -405,6 +408,8 @@ const SWITCHES: Array<[World, Call[]]> = [
   ]]),
   [{ ...onOne(), projects: [] }, [['switch-to', 'two']]],
   [onOne({}, []), [['switch-to', 'two']]],
+  // A session of another agent stays where it is.
+  [onOne({ sessions: [running('s', 't', { accountId: 'one', agentSessionId: 'c' }), running('c', 'u', { accountId: 'one' })], 'agent-name': by({ s: 'claude', c: 'codex' }) }), [['switch-to', 'two']]],
   // Only what runs, and never a Design agent.
   [onOne({
     sessions: [
@@ -420,7 +425,7 @@ const SWITCHES: Array<[World, Call[]]> = [
   [onOne({ 'account-rows': list(['one', { ...OWN, agent: 'codex' }], ['two', { agent: 'codex' }]), 'agent-name': 'codex' }), [['switch-to', 'two']]],
   [onOne({ 'account-rows': list(['one', { ...OWN, agent: 'bare' }], ['two', { agent: 'bare' }]), 'agent-name': 'bare' }), [['switch-to', 'two']]],
   // Something is on.
-  ...[{ blocker: 'permission' }, { 'open-work': { toolCalls: [], backgroundShells: [{ id: 'b', command: null, since: 1 }], backgroundSubagents: [] } }, { 'open-work': { toolCalls: [], backgroundShells: [], backgroundSubagents: [{ id: 'a', type: null, since: 1 }] } }, { subagents: 1 }, { draft: 'typed' }, { 'read-draft': ' typed ' }]
+  ...[{ blocker: 'permission' }, { 'open-work': { toolCalls: [], backgroundShells: [{ id: 'b', command: null, since: 1 }], backgroundSubagents: [] } }, { 'open-work': { toolCalls: [], backgroundShells: [], backgroundSubagents: [{ id: 'a', type: null, since: 1 }] } }, { subagents: 1 }, { draft: 'typed' }, { 'read-draft': ' typed ' }, { 'read-draft': '  ' }]
     .map((answers): [World, Call[]] => [onOne(answers), [['switch-to', 'two'], ...Object.keys(answers).map((name) => now(name, null)), ['activity', 's', 'idle'], ['activity', 's', 'idle']]]),
   // A working session goes when its turn ends, or at the next event that finds it idle.
   ...[['turn-ended', 's'], ['activity', 's', 'idle'], event('idle')].map((ends): [World, Call[]] => [onOne({ activity: 'thinking' }), [['switch-to', 'two'], now('activity', 'idle'), ends as Call]]),
@@ -449,6 +454,8 @@ const BETWEEN: Array<[World, Call[]]> = [
   // Ends that say nothing: without an id, of a subagent, or with something after it.
   [working(), [['switch-to', 'two'], event('tool_end', { tool: 'Bash' }), event('tool_end', { tool: 'Bash', toolId: 'call', subagentId: 'a' })]],
   ...['tool_start', 'prompt', 'idle'].map((type): [World, Call[]] => [working(), [tool(), event(type), ['switch-to', 'two']]]),
+  [working({ 'cli-target': null }), [tool(), event('tool_end', { tool: 'Bash' }), ['switch-to', 'two']]],
+  ...['tool_start', 'prompt', 'idle'].map((type): [World, Call[]] => [working({ 'cli-target': null }), [tool(), event(type, { subagentId: 'a' }), ['switch-to', 'two']]]),
   [working({ 'agent-name': 'bare', 'account-rows': list(['one', { ...OWN, agent: 'bare' }], ['two', { agent: 'bare' }]) }), [['switch-to', 'two'], tool(), now('activity', 'idle'), ['turn-ended', 's']]],
 ];
 
@@ -458,6 +465,7 @@ const resuming = { sessions: [running('s', 't', { accountId: 'one', resuming: tr
 const LIMITS: Array<[World, Call[]]> = [
   [limited(), [event('turn_failed', { detail: 'limit reached' }), STORED]],
   [limited(), [event('turn_retrying', { detail: 'limit reached' })]],
+  [limited(), [event('turn_failed', { detail: 'limit reached' }), event('turn_retrying', { detail: 'limit reached' }, 's2')]],
   [limited({ usage: [week(20)] }), [event('turn_failed', { detail: 'limit reached' })]],
   [limited({ 'account-settings': { ...MANUAL, autoSwitchAtLimit: false } }), [event('turn_failed', { detail: 'limit reached' })]],
   ...[{ transient: true }, { status: 'suspended' as const }, { accountId: null }].map((more): [World, Call[]] => [limited({ sessions: [running('s', 't', { accountId: 'one', ...more })] }), [event('turn_failed', { detail: 'limit reached' }), event('turn_failed')]]),

@@ -81,7 +81,10 @@ const ATTACHMENTS: Array<[World, Call[]]> = [
     ['drop', first], say('attachment:getDataUrl', id(15)), ['do', 'attachment:remove', 2, id(15)], ['do', 'attachment:remove', 1, id(16)], say('attachment:remove', 'gone'), ['files'], say('attachment:list', 't'),
   ]],
   // How large it may be.
-  [two([card()]), [['large', 13_981_014, ''], ['large', 13_981_015, ''], ['large', 13_981_016, ''], ['large', 13_981_014, '=='], ['large', 13_981_016, '='], ['large', 20_000_000, ''], ['files']]],
+  [two([card()]), [['large', 13_981_014, ''], ['large', 13_981_015, ''], ['large', 13_981_016, ''], ['large', 13_981_014, '=='], ['large', 13_981_016, '='], ['large', 20_000_000, ''], ['files'],
+    // Or the recording has all of them.
+    ...[15, 16].map((number): Call => ['drop', `/p/.kangentic/tasks/t/attachments/${id(number)}_large.bin`]),
+  ]],
   // A listener that fails is reported, and the file is there.
   [two([card()], { 'board-changed': { $throws: 'A listener failed' } }), [add(1), ['files']]],
   [two([card()], {}, NONE), [say('attachment:list', 't'), add(1), say('attachment:remove', 'x'), say('attachment:getDataUrl', 'x'), say('attachment:open', 'x')]],
@@ -138,6 +141,11 @@ const FILES: Array<[World, Call[]]> = [
     say('boardConfig:getBoardProfiles'), say('boardConfig:getBoardProfiles', 'q'), say('boardConfig:getBoardProfiles', 'p'), say('boardConfig:getBoardProfiles', ''), say('boardConfig:getBoardProfiles', 'gone'),
     say('boardConfig:setBoardProfiles', [profile({ [EXECUTING]: { modelOverride: 'haiku' } })], 'q'), say('boardConfig:setBoardProfiles', [], 'gone'), say('boardConfig:setBoardProfiles', [profile({ [EXECUTING]: { modelOverride: 'haiku' } }, { more: 1 })], 'p'), ['tick', 10], say('boardConfig:setBoardProfiles', []),
   ]],
+  // Somebody broke a part of the file. A task still finds its profile by the id.
+  ...[
+    { id: 'fast', columns: { [EXECUTING]: { modelOverride: 'haiku' }, [TESTS]: 'broken' } }, { id: 'fast', name: 'Fast' },
+    profile({ [EXECUTING]: { modelOverride: 'haiku', autoSpawn: 'yes' } }, { description: 7 }),
+  ].map((broken): [World, Call[]] => [two([profiled, recordOf()], { profiles: [broken] }), [say('boardConfig:setBoardProfiles', [profile({ [EXECUTING]: { modelOverride: 'sonnet' } })]), ['tick', 10], say('boardConfig:setBoardProfiles', [broken]), ['tick', 10]]]),
   [two([profiled], { 'set-profiles': { $throws: 'The board file cannot be read' } }), [say('boardConfig:setBoardProfiles', [], 'q'), say('boardConfig:setBoardProfiles', [])]],
   [two([], {}, { projects: [{ ...OTHER, path: '' }] }), [say('boardConfig:getBoardProfiles', 'q'), say('boardConfig:setBoardProfiles', [], 'q')]],
   [two([], {}, NONE), [say('boardConfig:getBoardProfiles'), say('boardConfig:setBoardProfiles', [], 'p'), say('boardConfig:setBoardProfiles', [])]],

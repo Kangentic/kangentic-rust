@@ -4081,6 +4081,7 @@ dependencies = [
  "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-search-index",
+ "kangentic-search-worker",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",

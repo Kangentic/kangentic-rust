@@ -1,8 +1,10 @@
 //! The messages of this crate.
 
 use kangentic_agents_opencode_goose::task_detail::OwnedDetail;
+use kangentic_app_config::config::Values;
 use kangentic_artifact_viewer::bridge::messages;
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{BoardProfile, Number};
+use serde::de::DeserializeOwned;
 use serde_json::json;
 
 use super::{Answers, Has, later, now, retyped};
@@ -187,6 +189,15 @@ pub fn board(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     board_file(to, part);
 }
 
+fn read<Entry: DeserializeOwned>(entry: &Values) -> Option<Entry> {
+    retyped(entry).ok()
+}
+
+/// The entries of a board's file that a window can read. The original hands on what somebody broke in the file too.
+fn readable<Entry: DeserializeOwned>(entries: Vec<Values>) -> Vec<Entry> {
+    entries.iter().filter_map(read).collect()
+}
+
 /// The messages of `registerBoardHandlers` about `kangentic.json`.
 fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     use messages::board_config::*;
@@ -203,12 +214,20 @@ fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
         Ok(part.last_warnings(&asked.project_id))
     });
     now(to, part, |part, _, asked: GetBoardProfiles| {
-        retyped(part.board_profiles(asked.project_id.as_deref())?)
+        Ok(readable(part.board_profiles(asked.project_id.as_deref())?))
     });
     now(to, part, |part, _, asked: SetBoardProfiles| {
-        part.set_board_profiles(retyped(asked.profiles)?, asked.project_id.as_deref())
+        let project_id = asked.project_id.as_deref();
+        let mut profiles: Vec<Values> = retyped(asked.profiles)?;
+        // The window never saw these, so it did not delete them.
+        let mut there = part.board_profiles(project_id)?;
+        there.retain(|entry| read::<BoardProfile>(entry).is_none());
+        profiles.append(&mut there);
+        part.set_board_profiles(profiles, project_id)
     });
-    now(to, part, |part, _, _: GetShortcuts| retyped(part.shortcuts()));
+    now(to, part, |part, _, _: GetShortcuts| {
+        Ok(readable(part.shortcuts()))
+    });
     now(to, part, |part, _, asked: SetShortcuts| {
         part.set_shortcuts(&asked.actions, asked.target)
     });

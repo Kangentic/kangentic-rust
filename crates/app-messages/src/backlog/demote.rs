@@ -1,5 +1,6 @@
 //! `IPC.BACKLOG_DEMOTE`: a task goes back to the backlog.
 
+use kangentic_app_services::project_repos::Repos;
 use kangentic_app_services::task_write_announce::{SenderPage, TaskBoardChange};
 use kangentic_db_repositories::{ExternalOrigin, NewAttachment};
 use kangentic_mobile_protocol::events::event::BoardChange;
@@ -8,7 +9,7 @@ use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{BacklogDemoteInput, BacklogTask, Task};
 
 use super::{BacklogMessages, Copied, ProjectOf, no_project};
-use crate::app::Failure;
+use crate::app::{Failure, KeptRepos as _};
 use crate::detached::detach;
 
 impl BacklogMessages {
@@ -29,7 +30,7 @@ impl BacklogMessages {
         let project = ProjectOf { id, path };
         // Refused before anyone is told that the task is gone. One that joins a workflow while this waits is refused
         // below, and that is still told.
-        self.demotable(&project, &input.task_id)?;
+        self.demotable(&self.repos.of(Some(&project.id))?, &project, &input.task_id)?;
         self.promotions.abort(&input.task_id);
         let demoted = {
             let _lock = self.locks.lock(&input.task_id).await;
@@ -45,8 +46,8 @@ impl BacklogMessages {
     }
 
     /// The task, unless it is in a workflow, which it would drop out of.
-    fn demotable(&self, project: &ProjectOf, task_id: &str) -> Result<Task, Failure> {
-        let task = self.repos.of(Some(&project.id))?.tasks().get_by_id(task_id)?;
+    fn demotable(&self, repos: &Repos<'_>, project: &ProjectOf, task_id: &str) -> Result<Task, Failure> {
+        let task = repos.tasks().get_by_id(task_id)?;
         let task = task.ok_or_else(|| RefusalError::new(format!("Task {task_id} not found")))?;
         if let Some(title) = self.workflows.title(&task, &project.id) {
             let refusal = refusals::remove_first(&format!("#{}", task.display_id), &title);
@@ -60,13 +61,13 @@ impl BacklogMessages {
         project: &ProjectOf,
         input: &BacklogDemoteInput,
     ) -> Result<BacklogTask, Failure> {
-        let task = self.demotable(project, &input.task_id)?;
+        let task = self.demotable(&self.repos.kept(&project.id)?, project, &input.task_id)?;
         self.typed_messages.cancel(&input.task_id);
         self.deliveries.supersede(&input.task_id);
         self.ends.clean_up(&task, &project.id, &project.path).await?;
 
-        let backlog = self.backlog_of(&project.id)?;
-        let repos = self.repos.of(Some(&project.id))?;
+        let backlog = self.kept_backlog(&project.id)?;
+        let repos = self.repos.kept(&project.id)?;
         let task_id = &*task.id;
         let origin = ExternalOrigin {
             external_id: task.external_id,

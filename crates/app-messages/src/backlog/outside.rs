@@ -25,8 +25,8 @@ use kangentic_pull_requests::linking::{LinkPrOptions, PrLinks};
 use kangentic_pull_requests::shared::connector::PrLookupCaller;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{ExternalSource, LaunchStartPath, Task};
-use kangentic_workflow_core::Workflows;
 use kangentic_workflow_core::service_app::TaskRemovals;
+use kangentic_workflow_core::{WorkflowError, Workflows};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
@@ -292,9 +292,10 @@ impl ImportedIds for Databases {
         ids: &[String],
         repository: &str,
     ) -> Result<HashSet<String>, BoardError> {
+        // Closed with its project, which was removed while the service was asked.
         let database = self
-            .project(project_id)
-            .map_err(|error| BoardError::Other(error.to_string()))?;
+            .open_project(project_id)
+            .ok_or_else(|| BoardError::Other(WorkflowError::DatabaseClosed.to_string()))?;
         let backlog = BacklogRepository::new(&database, &SystemStamps);
         let found = backlog
             .find_by_external_ids(source.as_str(), ids, Some(repository))

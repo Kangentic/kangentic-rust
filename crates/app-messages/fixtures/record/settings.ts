@@ -12,7 +12,7 @@ import * as override from '../../../../src/main/ipc/handlers/task-runtime-overri
 import type { SpawnPhase } from '../../../../src/main/transition-engine/spawn-progress';
 import type { BoardProfile, Session, Swimlane, Task } from '../../../../src/shared/types';
 import { session } from '../../../app-services/fixtures/record/small';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../app-services/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../app-services/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, DONE, EXECUTING, PLANNING, session as sessionRow, task as taskRow, TO_DO } from '../../../db-repositories/fixtures/record/harness';
 import { lane, task } from '../../../transitions/fixtures/recordings/rows';
@@ -84,6 +84,7 @@ export function appWith(world: World, log: Log, more: (fake: Fake) => { board?: 
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     sql: (statement: string) => { db.exec(statement); },
     rows: (query: string) => db.prepare(query).all(),
+    close: (projectId: string) => { closeDatabase(projectId); },
     lock: (taskId: string, milliseconds: number) => { void withTaskLock(taskId, () => new Promise<void>((resolve) => { setTimeout(resolve, milliseconds); })); },
     recap: (id: string) => { markRecapSession(id, 'return'); },
     'recap-of': (id: string) => recapKindOf(id),
@@ -166,6 +167,9 @@ const RESTARTS: Array<[World, Call[]]> = [
   [given([card(), recordOf()], { suspend: after(10, null) }), [restart(), ['sql', 'DELETE FROM sessions; DELETE FROM tasks'], ['tick', 10]]],
   [given([card(), recordOf()], { suspend: after(10, null) }), [restart(), ['sql', `UPDATE tasks SET swimlane_id = '${CODE_REVIEW}'`], ['tick', 10], TASKS]],
   [given([card(), recordOf()], { suspend: after(10, null) }), [restart(), ['sql', 'ALTER TABLE tasks RENAME TO lost'], ['tick', 10]]],
+  // The project is removed meanwhile.
+  [given([card(), recordOf()], { suspend: after(10, null) }), [restart(), ['close', 'p'], ['tick', 10]]],
+  [given([card(), recordOf()], { resume: after(10, { session: 's2' }) }), [restart(), ['close', 'p'], ['tick', 10]]],
   [given([card(), recordOf()], { resume: { $throws: 'No such agent' } }), [restart(), TASKS, RECORDS]],
   [given([card(), recordOf()], { resume: { $throws: 'aborted' } }), [restart(), TASKS, RECORDS]],
 ];
@@ -233,6 +237,8 @@ const EDITS: Array<[World, Call[]]> = [
   ], { sessions: [running('b', 'busy'), running('e', 'ended', { status: 'exited' }), running('o', 'elsewhere', { projectId: 'q' })], 'auto-spawn': { $by: { t: { $throws: 'No worktree' } } } }), [edit(OFF, ON), edit(ON, ON), edit(null, ON), edit(OFF, ON, TO_DO)]],
   [given([card({ session_id: null }), card({ session_id: null }, 'u')], { sessions: [], 'auto-spawn': after(10, null) }), [edit(OFF, ON), ['tick', 10], ['tick', 10]]],
   [given([card({ session_id: null })], { sessions: [] }, { windowGone: true }), [edit(OFF, ON)]],
+  // One that waits or is paused already has the task.
+  ...(['queued', 'suspended'] as const).map((status): [World, Call[]] => [given([card({ session_id: null })], { sessions: [running('x', 't', { status })] }), [edit(OFF, ON), TASKS]]),
   // It stops doing so.
   [given([card(), recordOf(), card({ session_id: 'e' }, 'ended'), card({ session_id: 'x' }, 'relinked'), recordOf({}, 'r', 'relinked')], { sessions: [running(), running('e', 'ended', { status: 'exited' }), running('r', 'relinked')] }), [edit(ON, OFF), TASKS, RECORDS]],
   [given([card(), recordOf(), card({ session_id: 's3' }, 'u'), recordOf({}, 's3', 'u'), card({ session_id: 's4' }, 'v')], { sessions: [running(), running('s3', 'u'), running('s4', 'v')], suspend: after(10, null) }), [
@@ -272,6 +278,7 @@ const PROFILES: Array<[World, Call[]]> = [
     ['profiles', [inColumn({})], [inColumn({ modelOverride: 'haiku' })], 'p'], TASKS, ['profiles', [], [], null], ['profiles', [], [], ''], again, ['profiles', [inColumn({ autoSpawn: true })], [inColumn({ autoSpawn: false })], 'p'], TASKS,
   ]],
   [given([card({ profile_id: 'fast' }), recordOf({ applied_model: 'haiku' }), `UPDATE swimlanes SET model_override = 'opus' WHERE id = '${EXECUTING}'`]), [['profiles', [inColumn({ modelOverride: 'haiku' })], [], 'p'], TASKS]],
+  [given([card({ profile_id: '' }), recordOf()], { profiles: [inColumn({ modelOverride: 'haiku' })] }), [['profiles', [], [inColumn({ modelOverride: 'haiku' })], 'p'], edit(model('opus'), model('sonnet')), TASKS]],
   // What the edit of a column is for each of its tasks.
   [given([card({ profile_id: 'fast' }), card({ profile_id: 'other' }, 'u'), card({}, 'v'), card({ swimlane_id: DONE }, 'far')], { profiles: [inColumn({ modelOverride: 'haiku', autoSpawn: false })] }), [
     ['changes', 'p', lane({ id: EXECUTING, model_override: 'opus' }), lane({ id: EXECUTING, model_override: 'sonnet', name: 'New' })], ['changes', 'p', null, lane({ id: EXECUTING })], ['changes', null, null, lane({ id: EXECUTING })], ['changes', '', null, lane({ id: EXECUTING })],

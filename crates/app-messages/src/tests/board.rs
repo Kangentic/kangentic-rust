@@ -2,11 +2,13 @@
 
 use std::rc::Rc;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::board_prompts::RawPromptEntries;
 use kangentic_app_config::config::Values as FileValues;
 use kangentic_app_services::attachment_open::OpenableAttachment;
 use kangentic_app_services::task_write_announce::{SenderPage, TaskWriteAnnouncer};
+use kangentic_core_link::Request;
 use kangentic_shared_types::{
     AttachmentsAddInput, AutomationRunAgainResult, BoardConfigSetShortcutsTarget, BoardPromptEntry,
     BoardPromptScope, ShortcutConfig, ipc,
@@ -21,6 +23,7 @@ use super::world::{FakeApp, World};
 use crate::app::{Failure, Windows};
 use crate::attachments::AttachmentOpener;
 use crate::board::{AutomationReruns, BoardFiles, BoardMessages, PlanApprovals};
+use crate::register_all::messages::{self, Answering, Answers};
 
 impl BoardFiles for FakeApp {
     fn exists(&self) -> bool {
@@ -291,6 +294,60 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         )),
         _ => settings_call(&app.settings, method, values),
     }
+}
+
+/// Asks one message, as a window does.
+struct AskOne {
+    name: &'static str,
+    asked: Value,
+    answer: Option<Value>,
+}
+
+impl Answers for AskOne {
+    fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static) {
+        if R::NAME == self.name {
+            let page = sender(Some(1)).unwrap();
+            let asked = serde_json::from_value(self.asked.clone()).unwrap();
+            let answer = handler(page, asked).now_or_never().unwrap();
+            self.answer = Some(json!(answer.unwrap()));
+        }
+    }
+}
+
+/// The window's types have no place for what somebody broke in the file. A save replaces the whole list, so it must
+/// not delete what the window never got.
+#[test]
+fn a_window_gets_and_saves_profiles_beside_a_broken_one() {
+    let whole = json!({ "id": "a", "name": "A", "columns": {} });
+    let broken = json!({ "id": "b", "columns": {} });
+    let world = json!({
+        "open": { "id": "p", "path": "/p" }, "sql": { "p": [] },
+        "answers": { "profiles": [whole, broken], "shortcuts": [{ "label": "Open", "source": "team" }, { "label": "Go", "command": "go", "source": "team" }] },
+    });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let part = Rc::new(app.messages.clone());
+    let ask = |name, asked| {
+        let mut one = AskOne {
+            name,
+            asked,
+            answer: None,
+        };
+        messages::board(&mut one, &part);
+        one.answer.unwrap()
+    };
+    assert_eq!(
+        ask(ipc::BOARD_CONFIG_GET_BOARD_PROFILES, json!({})),
+        json!([whole])
+    );
+    assert_eq!(
+        ask(ipc::BOARD_CONFIG_GET_SHORTCUTS, json!({})),
+        json!([{ "label": "Go", "command": "go", "source": "team" }])
+    );
+    ask(ipc::BOARD_CONFIG_SET_BOARD_PROFILES, json!({ "profiles": [] }));
+    let saved = json!(["set-profiles", null, [broken]]);
+    let events = bench.events();
+    assert!(events.contains(&saved), "{events:?}");
 }
 
 #[test]
