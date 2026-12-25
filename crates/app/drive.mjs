@@ -47,8 +47,8 @@ const say = (text) => console.log(text);
 let app = null;
 
 /**
- * Runs in the page from its first moment, and writes down where each press lands and when "Add task" is another
- * element. The first press after a first start was lost three times, before the script waited for the first paint.
+ * Runs in the page from its first moment, and writes down where each press lands, what each toast says and when
+ * "Add task" is another element. The first press after a first start was lost three times, before the script waited for the first paint.
  */
 function watchPresses() {
   if (window.pressLog) return;
@@ -58,10 +58,14 @@ function watchPresses() {
     if (log.length > 40) log.shift();
   };
   for (const type of ['pointerdown', 'pointerup', 'click']) {
-    document.addEventListener(type, ({ target }) => note(`${type} on ${target.closest?.('[data-testid]')?.dataset.testid ?? target.nodeName}`), true);
+    document.addEventListener(type, ({ target }) => note(`${type} on ${target.nodeName} "${target.closest?.('button')?.innerText ?? ''}" of ${target.closest?.('[data-testid]')?.dataset.testid}`), true);
   }
   let button = null;
+  let toasts = '';
   new MutationObserver(() => {
+    const shown = [...document.querySelectorAll('[data-testid="toast"]')].map((toast) => toast.innerText.replaceAll('\n', ' | ')).join(' + ');
+    if (shown !== toasts) note(`toasts: ${shown || 'none'}`);
+    toasts = shown;
     const now = document.querySelector('[data-testid="swimlane-add-task"]');
     if (now !== button) note(`"Add task" is ${!now ? 'gone' : button ? 'another element' : 'there'}`);
     button = now;
