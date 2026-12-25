@@ -31,7 +31,6 @@ use kangentic_ui_windows::dnd::gesture_page::Pointer;
 use kangentic_ui_windows::store::geometry::{ContainerSize, PixelRect};
 use kangentic_ui_windows::terminal::browser::PageElement;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGesture;
-use serde::Deserialize;
 use serde_json::json;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
@@ -55,7 +54,7 @@ const NO_FLOOR: ContainerSize = ContainerSize {
 
 /// The panel around one terminal of the released size, in the middle.
 #[must_use]
-pub fn default_panel_geometry(area: ContainerSize, chrome: ContainerSize) -> CommandTerminalPanelGeometry {
+fn default_panel_geometry(area: ContainerSize, chrome: ContainerSize) -> CommandTerminalPanelGeometry {
     let place = |x: f64, y: f64, w: f64, h: f64| CommandTerminalPanelGeometry {
         x: x.into(),
         y: y.into(),
@@ -73,9 +72,8 @@ pub fn default_panel_geometry(area: ContainerSize, chrome: ContainerSize) -> Com
 }
 
 /// An edge or a corner of the panel that the person can pull.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ResizeEdge {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResizeEdge {
     N,
     S,
     E,
@@ -154,7 +152,7 @@ fn to_whole_pixels(rect: PixelRect, size: ContainerSize) -> PixelRect {
 
 /// Where a saved place is in an area of this size. It is never smaller than `min_size` where the area has room.
 #[must_use]
-pub fn to_pixels(
+fn to_pixels(
     geometry: &CommandTerminalPanelGeometry,
     size: ContainerSize,
     min_size: ContainerSize,
@@ -184,7 +182,7 @@ pub fn to_pixels(
 
 /// The place to save for a panel that stands here.
 #[must_use]
-pub fn to_geometry(rect: PixelRect, size: ContainerSize) -> CommandTerminalPanelGeometry {
+fn to_geometry(rect: PixelRect, size: ContainerSize) -> CommandTerminalPanelGeometry {
     let whole = |length: f64| if length == 0.0 { 1.0 } else { length };
     let (width, height) = (whole(size.width), whole(size.height));
     CommandTerminalPanelGeometry {
@@ -198,7 +196,7 @@ pub fn to_geometry(rect: PixelRect, size: ContainerSize) -> CommandTerminalPanel
 
 /// `start` with one edge pulled this far. The edge across from it stays.
 #[must_use]
-pub fn resize_rect(
+fn resize_rect(
     start: PixelRect,
     edge: ResizeEdge,
     (delta_x, delta_y): (f64, f64),
@@ -658,11 +656,6 @@ fn use_area_size(area: &ElementRef) -> (ContainerSize, Callback<MountedEvent>) {
     (size(), place)
 }
 
-/// Runs after each drawing, once the page has it: a `useLayoutEffect` with no list.
-fn use_after_each_drawing(run: impl FnOnce() + 'static) {
-    dioxus::core::queue_effect(run);
-}
-
 const fn area_size(size: ContainerSize) -> PanelAreaSize {
     PanelAreaSize {
         width: size.width,
@@ -734,7 +727,8 @@ pub fn CommandTerminalPanel(
         })
     });
     let shown = use_hook(|| Rc::new(RefCell::new(None::<ShownPlace>)));
-    use_after_each_drawing({
+    // After each drawing, once the page has it: a `useLayoutEffect` with no list.
+    dioxus::core::queue_effect({
         let panel = Rc::clone(&panel);
         move || {
             let previous = panel.drawn.replace(Some(drawn));

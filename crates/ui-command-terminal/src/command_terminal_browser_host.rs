@@ -25,6 +25,7 @@ use crate::command_terminal_browser::{
     COMMAND_TERMINAL_BROWSER_SLOT_ATTRIBUTE, COMMAND_TERMINAL_BROWSER_SLOT_EVENT,
     is_command_terminal_panel_detached, use_command_terminal_browser_bridge,
 };
+use crate::command_terminal_layer::find;
 use crate::command_terminal_page::{CommandTerminalPage, use_command_terminal_page};
 use crate::elsewhere::CommandTerminalBrowserPane;
 use crate::swap_drag::SWAP_FLOAT_TEST_ID;
@@ -208,11 +209,6 @@ fn write(element: &HtmlElement, name: &str, value: &str) {
     }
 }
 
-fn find(selector: &str) -> Option<HtmlElement> {
-    let found = page::document()?.query_selector(selector).ok()??;
-    found.dyn_into().ok()
-}
-
 /// Lays one pane over its place in a window, on each frame while there is one.
 struct Placement {
     page: CommandTerminalPage,
@@ -231,14 +227,14 @@ impl Placement {
     fn tick(self: &Rc<Self>) {
         let frame = self.frame.take();
         drop(frame);
-        let place = find(&self.selector);
+        let place = find(&self.selector).and_then(|place| place.dyn_into::<HtmlElement>().ok());
         let shown_area = place.as_ref().and_then(area_to_show);
         let is_showing = shown_area.is_some();
-        if let Some(area) = shown_area {
-            self.area.set(area);
-        }
         let pane = self.pane.get();
         if let Some(pane) = pane.and_then(|pane| pane.dyn_into::<HtmlElement>().ok()) {
+            if let Some(area) = shown_area {
+                self.area.set(area);
+            }
             let area = self.area.get();
             write(&pane, "left", &pixels(area.left));
             write(&pane, "top", &pixels(area.top));

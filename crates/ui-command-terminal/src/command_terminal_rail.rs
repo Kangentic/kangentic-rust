@@ -37,13 +37,14 @@ use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{CommandTerminalWindowAction, transient_key};
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Rows, Shared, Subscription};
-use kangentic_ui_windows::dnd::gesture_page::Pointer;
 use web_sys::HtmlElement;
 
 use crate::command_terminal_browser::use_command_terminal_browser_crash;
 use crate::command_terminal_context_menu::CommandTerminalContextMenu;
 use crate::command_terminal_name_field::CommandTerminalNameField;
-use crate::command_terminal_page::{CommandTerminalPage, error_text, use_command_terminal_page};
+use crate::command_terminal_page::{
+    CommandTerminalPage, error_text, failure_toast, use_command_terminal_page,
+};
 use crate::command_terminal_row_menu::CommandTerminalRowMenu;
 use crate::earlier_rows::{RowKind, use_earlier_rows};
 use crate::earlier_search::{EarlierMatch, MatchedRange};
@@ -126,11 +127,10 @@ fn tick(
 /// The place of the pointer, as a menu takes it.
 fn menu_position(event: &MouseEvent) -> MenuPosition {
     event.prevent_default();
-    let pointer = event.web().and_then(|event| Pointer::of(&event));
-    let place = pointer.map_or((0.0, 0.0), |pointer| (pointer.x, pointer.y));
+    let place = event.client_coordinates();
     MenuPosition {
-        x: place.0,
-        y: place.1,
+        x: place.x,
+        y: place.y,
     }
 }
 
@@ -509,7 +509,8 @@ fn EarlierRow(
     let measure_cut = {
         let name_element = name_element.clone();
         move || {
-            if let Some(name) = name_element.get() {
+            // While the row is renamed its name is not on the page, and `cut` stays as it was.
+            if let Some(name) = name_element.get().filter(|name| name.is_connected()) {
                 let is_cut = name.scroll_width() > name.client_width();
                 if *cut.peek() != is_cut {
                     cut.set(is_cut);
@@ -538,12 +539,7 @@ fn EarlierRow(
                     pending.set(|Whole(pending)| *pending = None);
                 }
                 if let Err(error) = outcome {
-                    let fields = ipc_failure_toast_fields_or(&error, Some(&error_text(&error)), None);
-                    let title = t!("Couldn't rename conversation");
-                    toasts.add_toast(NewToast {
-                        reported: fields.reported,
-                        ..NewToast::timed(ToastVariant::Error, title, fields.message)
-                    });
+                    toasts.add_toast(failure_toast(t!("Couldn't rename conversation"), &error));
                 }
             }));
         }

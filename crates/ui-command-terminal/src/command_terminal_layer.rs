@@ -38,8 +38,7 @@ use kangentic_ui_windows::terminal::browser::PageElement;
 use kangentic_ui_windows::tiling::host_arrangement::{is_host_arranged, window_ids_in_reading_order};
 use kangentic_ui_windows::tiling::resolve_layout::{TILE_GAP_PX, held_split_sizes};
 use kangentic_ui_windows::{ManagedWindow, WindowContentKind};
-use wasm_bindgen::JsCast;
-use web_sys::{Element as WebElement, HtmlElement};
+use web_sys::Element as WebElement;
 
 use crate::command_terminal_context::{
     CommandTerminalLayerContext, NextSlotOutcome, RefusedCommandTerminalStart,
@@ -51,7 +50,7 @@ use crate::command_terminal_page::{CommandTerminalPage, use_command_terminal_pag
 use crate::command_terminal_panel::{COMMAND_PANEL_HEADER_HEIGHT_PX, CommandTerminalPanel};
 use crate::command_terminal_rail::CommandTerminalRail;
 use crate::command_window_reconcile::{CommandWindowSlotRef, plan_command_window_reconciliation};
-use crate::panel_edge_push::{PanelWidth, PanelWidthRef};
+use crate::panel_edge_push::PanelWidthRef;
 use crate::placed_in::PlacedIn;
 use crate::reopen_panel::{clear_panel_enter_skip, is_panel_enter_skipped};
 use crate::start_conversation_target::StartConversationTarget;
@@ -685,10 +684,8 @@ impl LayerActions {
             if page.project_id() != project_id {
                 return;
             }
-            let field = find(&selector).and_then(|field| field.dyn_into::<HtmlElement>().ok());
-            if let Some(field) = field {
-                // Fails only for an element that is not in a page.
-                let _ = field.focus();
+            if let Some(field) = find(&selector) {
+                page::focus(&field);
             }
         });
     }
@@ -854,7 +851,7 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
         }
     };
     let panel_width = use_hook(PanelWidthRef::default);
-    use_context_provider(|| PanelWidth(Rc::new(panel_width.clone())));
+    use_context_provider(|| panel_width.clone());
     let new_terminal = use_callback({
         let actions = actions.clone();
         move |()| {
@@ -955,6 +952,29 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
     let starting_reason = terminals_starting.then(|| t!("Wait for the terminals to start."));
     let is_empty = is_ready && terminal_count == 0 && !is_prompt_waiting;
     rsx! {
+        // Before the panel they show in. Dioxus takes these away in this order, and the panel moves on the page as it
+        // goes. A name field with the focus would lose it there and save what was typed so far.
+        if let Some(area) = shown_area {
+            WindowManagerLayer {
+                manager,
+                layer: command_layer_options(),
+                portal_host_id: COMMAND_LAYER_ROOT_ID,
+                portal_host: area.clone(),
+                overlay_test_id: "command-window-overlay",
+                overlay_class_name: "absolute inset-0 pointer-events-none",
+                bridges: rsx! {
+                    CommandBridges { onhide, onready: ready, onemptied: emptied }
+                },
+            }
+            if is_empty {
+                PlacedIn {
+                    host: area,
+                    draw: move |placed: Vec<Attribute>| rsx! {
+                        StartConversationTarget { onstart: new_terminal, placed }
+                    },
+                }
+            }
+        }
         if host == CommandTerminalHost::Window {
             div {
                 class: "flex flex-1 min-h-0",
@@ -996,27 +1016,6 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
                         }
                     }
                 },
-            }
-        }
-        if let Some(area) = shown_area {
-            WindowManagerLayer {
-                manager,
-                layer: command_layer_options(),
-                portal_host_id: COMMAND_LAYER_ROOT_ID,
-                portal_host: area.clone(),
-                overlay_test_id: "command-window-overlay",
-                overlay_class_name: "absolute inset-0 pointer-events-none",
-                bridges: rsx! {
-                    CommandBridges { onhide, onready: ready, onemptied: emptied }
-                },
-            }
-            if is_empty {
-                PlacedIn {
-                    host: area,
-                    draw: move |placed: Vec<Attribute>| rsx! {
-                        StartConversationTarget { onstart: new_terminal, placed }
-                    },
-                }
             }
         }
     }

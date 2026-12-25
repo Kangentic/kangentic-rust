@@ -53,11 +53,7 @@ fn hooks(name: &str, values: &[Value], given: &Given) {
             let uses = move |action: &str, values: &[Value]| {
                 let _screen = screens.enter();
                 match action {
-                    "changeBranch" => {
-                        let branch = Some(read::<String>(values, 0)).filter(|branch| !branch.is_empty());
-                        let base = || page.configs.get().config.git.default_base_branch.clone();
-                        terminal.change_branch(branch.unwrap_or_else(base));
-                    }
+                    "changeBranch" => terminal.change_branch(read(values, 0)),
                     "terminate" => terminal.terminate(),
                     action => panic!("no {action}"),
                 }

@@ -33,11 +33,13 @@ export function change(world: World): void {
   ids('browserHeldTasks', world.held);
   set('browserGuestTasks', world.guests && new Map(world.guests.map((id) => [id, 1])));
   ids('browserOffscreenTasks', world.offscreen);
+  ids('browserOffscreenDrivenTasks', world.driven);
   set('browserCrashedTasks', world.crashed && new Map(world.crashed));
   ids('changesOpenTasks', world.changes);
   ids('shellOpenEntities', world.shell);
   set('dividerRatio', world.ratio);
   set('commandBarVisible', world.isVisible);
+  set('commandBarOpening', world.opening);
   set('sessionActivity', world.activity);
   set('sessionFirstOutput', world.firstOutput && Object.fromEntries(world.firstOutput.map((id) => [id, true])));
   set('commandTerminalReveal', world.reveal && { projectId: 'p', sessionId: world.reveal });

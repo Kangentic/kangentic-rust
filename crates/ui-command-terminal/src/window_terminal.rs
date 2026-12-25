@@ -13,7 +13,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::command_terminal::COMMAND_TERMINAL_SLOT_TAKEN_ERROR_NAME;
 use kangentic_shared_domain::sessions::is_live_session_status;
-use kangentic_shared_types::{Session, SessionStatus, SpawnTransientSessionResult};
+use kangentic_shared_types::{AppConfig, Session, SessionStatus, SpawnTransientSessionResult};
 use kangentic_ui_helpers_board::board_prompt_start::{
     start_board_prompt_in_background, toast_board_prompt_failed, toast_board_prompt_start_warnings,
 };
@@ -42,6 +42,16 @@ use crate::stop_command_terminal::kill_command_terminal_in_slot;
 
 /// How long a window waits for the terminal that takes the place of one that went.
 const RESPAWN_ADOPT_TIMEOUT_MS: f64 = 60_000.0;
+
+/// The branch a terminal is on when nobody picked another one.
+pub(crate) fn default_branch_of(config: &AppConfig) -> String {
+    let branch = &config.git.default_base_branch;
+    if branch.is_empty() {
+        "main".to_owned()
+    } else {
+        branch.clone()
+    }
+}
 
 /// The session a window finds in its slot when it opens.
 #[derive(Clone)]
@@ -387,10 +397,15 @@ impl WindowTerminal {
         self.shown.set(|shown| shown.0.is_resuming = is_resuming);
     }
 
-    /// Starts the terminal again on another branch.
+    /// Starts the terminal again on another branch. An empty name is the default one.
     pub fn change_branch(self: &Rc<Self>, branch: String) {
         let Some(project_id) = self.page.project_id() else {
             return;
+        };
+        let branch = if branch.is_empty() {
+            default_branch_of(&self.page.configs.get().config)
+        } else {
+            branch
         };
         let grid = self.grid.now();
         self.live_session_id.replace(None);

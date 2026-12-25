@@ -192,6 +192,7 @@ export const windowRecordings = {
       window(runs(), branch('dev'), ['state', { project: null }], ['answer', KILL, null]),
       window(runs(), ['state', { project: null }], branch('dev')),
       window({ ...runs(), config: { git: { ...DEFAULT_CONFIG.git, defaultBaseBranch: 'trunk' } } }, branch(''), ['answer', KILL, null], started(next(), { branch: 'trunk' })),
+      window({ ...runs(), config: { git: { ...DEFAULT_CONFIG.git, defaultBaseBranch: '' } } }, branch(''), ['answer', KILL, null], started(next())),
       // An ended conversation, in place of a terminal nobody typed into.
       window(runs(), call('askResume', 'slot-1', 'c1'), ['answer', KILL, null], started(next({ resuming: true }))),
       window(runs(), call('askResume', 'slot-1', 'c1'), ['fail', KILL, 'it will not go'], ['fail', SPAWN, REFUSED], started(next())),
@@ -204,6 +205,8 @@ export const windowRecordings = {
       window(runs(), ['state', { sessions: [next({ resuming: true })] }], ['push', 'sessions.onExit', 'n1', 0, 'p', false]),
       window(runs(), ['state', { sessions: [] }], ['wait', 59_999], ['state', { sessions: [next()] }], ['wait', 60_000]),
       window(runs(), ['state', { sessions: [] }], ['wait', 60_000]),
+      // The minute counts from when it went, whatever else changes meanwhile.
+      window(runs(), ['state', { sessions: [] }], ['wait', 30_000], ['state', { sessions: [terminal(2)] }], ['wait', 30_000]),
       window(runs(), ['state', { sessions: [] }], ['wait', 30_000], ['state', { sessions: [terminal(1)] }], ['wait', 60_000]),
       window(runs(), ['state', { sessions: [] }], ['unmount', 'window'], ['wait', 60_000]),
       window(runs(), ['state', { sessions: [], project: 'q' }], ['wait', 60_000]),

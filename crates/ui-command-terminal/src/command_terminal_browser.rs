@@ -1,7 +1,6 @@
 //! The Browser pane beside a Command Terminal, and its place beside the Changes and the Shell pane.
 
 use std::cell::RefCell;
-use std::rc::Rc;
 
 use indexmap::IndexSet;
 use kangentic_artifact_viewer::bridge::messages::browser::{
@@ -204,7 +203,7 @@ fn subscribe_command_terminal_browser_saves(page: &CommandTerminalPage) -> Subsc
     let previous = RefCell::new(page.sessions.get());
     let saves = page.clone();
     page.sessions.store().subscribe(move |state, changed| {
-        let previous = previous.replace(Rc::new(state.clone()));
+        let previous = previous.replace(saves.sessions.get());
         let is_about_panes = |field: &SessionField| {
             matches!(field, SessionField::BrowserOpenTasks | SessionField::DividerRatio)
         };

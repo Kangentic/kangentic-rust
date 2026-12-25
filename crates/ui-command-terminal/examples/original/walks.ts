@@ -55,6 +55,23 @@ const SHORTCUTS = [
   { id: 'two', label: 'Run Tests', icon: 'play', command: 'npm test {{branchName}}', display: 'menu', source: 'local' },
 ];
 
+const OWNER = 'command-terminal::p::slot-1';
+const PICTURE = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const TAKEN = 'CommandTerminalSlotTakenError: That terminal slot is taken';
+const LINKED: State = { open: [OWNER], guests: [OWNER] };
+/** One terminal, with the panel here. */
+const placed = (x: number, y: number, w: number, h: number, more: object = {}): State => ({ config: { commandTerminalPanelByShape: { one: { x, y, w, h, maximized: false } }, ...more } });
+const swapTo = (slot: number): Step[] => [{ down: 'command-bar-header' }, { moveTo: [12, 4] }, { moveInto: `command-bar-header@${slot - 1}` }];
+const SHELL: Answers = { 'sessions.startShell': { ok: terminal(1, { id: 'shell-1', transient: false, commandTerminalSlot: undefined, commandTerminalBranch: undefined, shellFor: { kind: 'command-terminal', slot: 'slot-1' } }) } };
+/** Two of them, the second one first, and neither has half. */
+const LAYOUT = {
+  version: 1, focusedTaskId: 'slot-2', tileTreeRect: { x: 0, y: 0, w: 1, h: 1 },
+  tileTree: { kind: 'split', direction: 'horizontal', sizes: [0.4, 0.6], children: [{ kind: 'leaf', taskId: 'slot-2' }, { kind: 'leaf', taskId: 'slot-1' }] },
+  windows: ['slot-2', 'slot-1'].map((taskId, index) => ({
+    taskId, kind: 'command-terminal', title: '', geometry: { x: index * 0.4, y: 0, w: 0.4 + index * 0.2, h: 1 }, restoreGeometry: null, state: 'tiled',
+  })),
+};
+
 const empty: Walk[] = [
   panel('empty: the target takes the focus', {}),
   panel('empty: with earlier ones', {}, [], WITH_HISTORY),
@@ -284,6 +301,64 @@ const windows: Walk[] = [
   panel('drop: a file', runs(1), [{ click: 'FileDropOverlay' }]),
 ];
 
+/** What the first walks left out. */
+const more: Walk[] = [
+  panel('more: the keys of the browser and the shell', runs(2), [{ key: 'Mod+Shift+B' }, { wait: 400 }, { key: 'Mod+Shift+T' }, { wait: 400 }, { press: frame(2) }, { key: 'Mod+Shift+B' }, { wait: 400 }], SHELL),
+  panel('more: a browser in a window of its own', runs(1, { ...LINKED, poppedOut: [`browser:p:${OWNER}`] }), [{ click: 'terminal-link' }, { moveOn: 'command-bar-browser-toggle' }, { wait: 500 }, { click: 'command-bar-changes-toggle' }]),
+  panel('more: a shell in a window of its own', runs(1), [{ click: 'command-bar-shell-toggle' }, { wait: 200 }, { set: { poppedOut: ['shell:p:command-terminal.slot-1'] } }, { wait: 200 }], SHELL),
+  panel('more: a link with the browser off', runs(1, { config: { browser: { enabled: false } } }), [{ click: 'terminal-link' }, { wait: 200 }]),
+  ...['commands', 'switch-branch', 'toggle-shell', 'toggle-browser', 'open-folder', 'open-editor', 'stop'].map((item) => panel(
+    `more: a row's menu, ${item}`, runs(3, { shortcuts: SHORTCUTS }), [{ click: 'command-bar-expand' }, { rightClick: 'command-terminal-running-row@1' }, { click: `command-terminal-row-menu-${item}` }, { wait: 400 }],
+    { ...BRANCHES, 'shell.openPath': { ok: '' }, 'shell.exec': { ok: {} } },
+  )),
+  panel('more: a row closes its browser', runs(2, LINKED), [{ wait: 400 }, { rightClick: 'command-terminal-running-row' }, { click: 'command-terminal-row-menu-close-browser' }, { wait: 200 }]),
+  panel('more: the header closes its browser', runs(1, LINKED), [{ wait: 400 }, { click: KEBAB }, { click: 'command-bar-kebab-close-browser' }, { wait: 200 }]),
+  panel('more: rename from a folded rail', runs(2, railed(300, true)), [{ rightClick: 'command-terminal-running-chip@1' }, { click: 'command-terminal-row-menu-rename' }, { type: 'Second' }, { key: 'Enter' }], { 'sessions.renameTransient': { ok: true } }),
+  panel('more: a menu with no room under it', { ...runs(1), ...placed(0.2, 0.62, 0.5, 0.38) }, [{ rightClick: 'command-terminal-running-row' }]),
+  panel('more: a menu with no room beside it', { ...runs(1), ...placed(0.86, 0.62, 0.5, 0.38, { commandTerminalRail: { width: 300, collapsed: true } }) }, [{ rightClick: 'command-terminal-running-chip' }]),
+  panel('more: a cut name after its field', { ...runs(1), sessions: [terminal(1, { commandTerminalLabel: 'A name that is far too long for a row of the rail beside the terminals' })] }, [
+    { hover: 'command-terminal-running-row' }, { moveOn: 'command-terminal-running-expand' }, { wait: 500 }, { rightClick: 'command-terminal-running-row' }, { click: 'command-terminal-row-menu-rename' }, { key: 'Escape' },
+    { hover: 'command-terminal-running-row' }, { moveOn: 'command-terminal-running-expand' }, { wait: 500 },
+  ]),
+  panel('more: an earlier name after its field', runs(1), [
+    { hover: 'css:div:has(> [data-agent-session-id="a2"])' }, { rightClick: 'command-terminal-earlier-row@1' }, { click: 'command-terminal-earlier-menu-rename' }, { key: 'Escape' },
+    { hover: 'css:div:has(> [data-agent-session-id="a2"])' }, { moveOn: 'command-terminal-earlier-row@1' }, { wait: 500 },
+  ], WITH_HISTORY),
+  panel('more: a picture that comes in time', runs(2), [...swapTo(2), { wait: 300 }, { up: true }, { wait: 400 }], { 'window.captureRegion': { ok: PICTURE, after: 150 } }),
+  panel('more: a picture that comes too late', runs(2), [...swapTo(2), { up: true }, { wait: 900 }], { 'window.captureRegion': { ok: PICTURE, after: 600 } }),
+  panel('more: a picture that fails', runs(2), [...swapTo(2), { wait: 200 }, { up: true }, { wait: 400 }], { 'window.captureRegion': { error: FAIL } }),
+  panel('more: a press on a header that hardly moves', runs(2), [{ down: 'command-bar-header' }, { moveTo: [3, 0] }, { key: 'Escape' }, { up: true }, { wait: 200 }]),
+  panel('more: a swap with a browser open', runs(2, LINKED), [{ wait: 400 }, ...swapTo(2), { wait: 400 }, { up: true }, { wait: 400 }]),
+  panel('more: a panel moved and sized with a browser open', runs(1, LINKED), [{ wait: 400 }, ...drag('command-terminal-panel-header', [60, 40]), { wait: 400 }, { up: true }, ...drag(edge('w'), [-60, 0]), { wait: 400 }, { up: true }, { wait: 400 }]),
+  ...['blur', 'pointercancel'].flatMap((gives) => [
+    panel(`more: a move ended by ${gives}`, runs(2), [...drag('command-terminal-panel-header', [60, 40]), { set: { gives } }, { moveTo: [90, 60] }, { up: true }]),
+    panel(`more: a size ended by ${gives}`, runs(1), [...drag(edge('w'), [-60, 0]), { set: { gives } }, { moveTo: [-90, 0] }, { up: true }]),
+    panel(`more: the rail's edge ended by ${gives}`, runs(1), [...drag('command-terminal-rail-edge', [40, 0]), { set: { gives } }, { moveTo: [70, 0] }, { up: true }]),
+    panel(`more: a swap ended by ${gives}`, runs(2), [...swapTo(2), { set: { gives } }, { wait: 400 }, { up: true }, { wait: 400 }]),
+  ]),
+  panel('more: hidden while the rail is dragged', runs(1), [...drag('command-terminal-rail-edge', [40, 0]), { key: 'Mod+Shift+W' }, { moveTo: [70, 0] }, { up: true }, { set: { isVisible: true } }]),
+  panel('more: the rail opens at the right edge', { ...runs(1), ...placed(0.5, 0.2, 0.5, 0.5, { commandTerminalRail: { width: 300, collapsed: true } }) }, [{ click: 'command-terminal-rail-toggle' }, { wait: 200 }, { click: 'command-terminal-rail-toggle' }, { wait: 200 }]),
+  panel('more: a saved layout', runs(2, { config: { commandTerminalWorkspace: LAYOUT } })),
+  panel('more: a refused slot keeps its prompt', { launches: ['prompt-1'] }, [{ answers: started(2) }, { wait: 800 }], { 'sessions.spawnTransient': { error: TAKEN, after: 600 } }),
+  panel('more: a refused slot keeps its conversation', {}, [{ click: 'command-terminal-earlier-row' }, { answers: started(2) }, { wait: 800 }], { ...WITH_HISTORY, 'sessions.spawnTransient': { error: TAKEN, after: 600 } }),
+  panel('more: a start that lands beside others', runs(2), [
+    { click: 'command-terminal-new' }, { click: 'command-terminal-panel-hide' }, { set: { reconciles: true } }, { set: { isVisible: true } }, { wait: 2000 },
+  ], { 'sessions.spawnTransient': { ...started(3)['sessions.spawnTransient'], after: 1800 } }),
+  panel('more: a start that lands behind one that fills the panel', runs(2), [
+    { click: 'command-terminal-new' }, { click: 'command-terminal-panel-hide' }, { set: { reconciles: true } }, { set: { isVisible: true } }, { click: 'command-bar-expand' }, { wait: 2500 },
+  ], { 'sessions.spawnTransient': { ...started(3)['sessions.spawnTransient'], after: 2200 } }),
+  panel('more: a page that ran out of memory', runs(1, { ...LINKED, crashed: [[OWNER, 'out-of-memory']] }), [{ moveOn: 'command-bar-browser-toggle' }, { wait: 500 }]),
+  panel('more: an agent works in a page out of sight', runs(1, { offscreen: [OWNER], driven: [OWNER] }), [{ wait: 400 }, { moveOn: 'command-bar-browser-toggle' }, { wait: 500 }, { set: { open: [OWNER], guests: [OWNER], offscreen: [] } }, { wait: 400 }]),
+  panel('more: other fonts, colors and pictures', runs(1, {
+    config: { terminal: { shell: null, fontFamily: 'Courier New', fontSize: 18, showPreview: false, panelHeight: 250, panelCollapsed: false, cursorStyle: 'bar', lineHeight: 1.2, colors: { foreground: '#ffeedd' } } },
+    agents: [{ name: 'claude', displayName: 'Claude Code', found: true, path: '/bin/claude', version: '1.0.0', permissions: [], defaultPermission: 'default', pastedImageNativeExtensions: ['png'], pastedImageReferenceTemplate: '@{path}' }],
+  })),
+  panel('more: a name field open as the panel hides', runs(1), [{ click: 'command-bar-rename' }, { type: 'Half a name' }, { key: 'Mod+Shift+W' }, { wait: 200 }, { set: { isVisible: true } }], { 'sessions.renameTransient': { ok: true } }),
+  panel('more: a name field open as the project changes', runs(1), [{ click: 'command-bar-rename' }, { type: 'Half a name' }, { set: { project: 'q' } }, { wait: 200 }], { 'sessions.renameTransient': { ok: true } }),
+  panel('more: a name field open as its window closes', runs(2), [{ click: 'command-bar-rename@1' }, { type: 'Half a name' }, removed(2), { set: { sessions: [terminal(1)] } }], { 'sessions.renameTransient': { ok: true } }),
+  drawn('Control', 'more: the button while terminals come back', runs(2, { isVisible: false, opening: true })),
+];
+
 const elsewhere: Walk[] = [
   drawn('Detached', 'detached: two run', runs(2)),
   drawn('Detached', 'detached: none runs', {}, [{ click: 'command-terminal-start-new' }], WITH_HISTORY),
@@ -301,4 +376,4 @@ const elsewhere: Walk[] = [
   drawn('Detached', 'detached: the last one stops', runs(1), [{ click: 'command-bar-terminate-button' }, { set: { sessions: [] } }]),
 ];
 
-export const walks: Walk[] = [...empty, ...held, ...shapes, ...panels, ...tiles, ...history, ...rail, ...names, ...windows, ...elsewhere];
+export const walks: Walk[] = [...empty, ...held, ...shapes, ...panels, ...tiles, ...history, ...rail, ...names, ...windows, ...more, ...elsewhere];

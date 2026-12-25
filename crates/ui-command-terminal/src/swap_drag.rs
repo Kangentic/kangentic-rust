@@ -17,6 +17,7 @@ use kangentic_ui_windows::terminal::browser::PageElement;
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlElement, HtmlImageElement};
 
+use crate::command_terminal_layer::find;
 use crate::command_terminal_page::CommandTerminalPage;
 
 /// How far the pointer goes before a press is a drag.
@@ -103,8 +104,7 @@ impl Tile {
 }
 
 fn frame_of(window_id: &str) -> Option<HtmlElement> {
-    let selector = format!("[data-testid=\"window-frame-{window_id}\"]");
-    let frame = page::document()?.query_selector(&selector).ok()??;
+    let frame = find(&format!("[data-testid=\"window-frame-{window_id}\"]"))?;
     frame.dyn_into().ok()
 }
 

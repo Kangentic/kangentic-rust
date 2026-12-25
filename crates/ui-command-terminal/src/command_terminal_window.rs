@@ -73,7 +73,9 @@ use crate::elsewhere::{
 use crate::stop_button_icon::StopButtonIcon;
 use crate::swap_drag::{SwapDragOptions, start_command_terminal_swap_drag};
 use crate::use_command_terminal_rename::{CommandTerminalRename, use_command_terminal_rename};
-use crate::window_terminal::{ShownTerminal, WindowTerminal, use_shown_terminal, use_window_terminal};
+use crate::window_terminal::{
+    ShownTerminal, WindowTerminal, default_branch_of, use_shown_terminal, use_window_terminal,
+};
 
 /// What a press on the header is for, when it is on one of these and not for a swap.
 const HEADER_CONTROLS: &str = "button, a, input, [role=\"button\"], [role=\"menu\"], [role=\"menuitem\"]";
@@ -731,14 +733,7 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
     };
     let project_path =
         has_something(raw_project_path.as_ref()).map(|path| resolve_project_root(path).to_owned());
-    let default_branch = use_store(page.configs.store(), |state| {
-        let branch = &state.config.git.default_base_branch;
-        if branch.is_empty() {
-            "main".to_owned()
-        } else {
-            branch.clone()
-        }
-    });
+    let default_branch = use_store(page.configs.store(), |state| default_branch_of(&state.config));
     let shortcuts = use_store(&page.windows.board, |state| runnable_shortcuts(&state.shortcuts));
     let panes = use_side_panes(
         &page,
@@ -817,15 +812,8 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
             }
         }),
         change_branch: use_callback({
-            let (terminal, default_branch) = (Rc::clone(&terminal), default_branch.clone());
-            move |branch: String| {
-                let is_default = branch.is_empty();
-                terminal.change_branch(if is_default {
-                    default_branch.clone()
-                } else {
-                    branch
-                });
-            }
+            let terminal = Rc::clone(&terminal);
+            move |branch: String| terminal.change_branch(branch)
         }),
         run_shortcut: use_callback({
             let (page, project_path, branch) = (page.clone(), project_path.clone(), branch.clone());
@@ -993,28 +981,31 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
         stopping: is_stopping,
         onstop: calls.stop,
     };
+    // Made in every drawing, though what they are for shows only now and then: each is one hook.
+    let run_command = use_callback({
+        let (page, session_id) = (page.clone(), session_id.clone());
+        move |command: AgentCommand| {
+            shows_palette.set(false);
+            if let Some(session_id) = &session_id {
+                let line = format!("{}\n", command.display_name);
+                page.others.write_to_session(session_id, &line);
+            }
+        }
+    });
+    let close_palette = use_callback(move |()| shows_palette.set(false));
     let palette = shows_palette().then(|| {
         page.others.command_palette(CommandPalette {
             trigger: kebab.clone(),
             cwd: project_path.clone(),
-            onselect: Callback::new({
-                let (page, session_id) = (page.clone(), session_id.clone());
-                move |command: AgentCommand| {
-                    shows_palette.set(false);
-                    if let Some(session_id) = &session_id {
-                        let line = format!("{}\n", command.display_name);
-                        page.others.write_to_session(session_id, &line);
-                    }
-                }
-            }),
-            onclose: Callback::new(move |()| shows_palette.set(false)),
+            onselect: run_command,
+            onclose: close_palette,
         })
     });
 
     let set_shell_mode = |mode: PaneViewMode| {
         let (page, terminal, slot) = (page.clone(), Rc::clone(&terminal), slot.clone());
         let project_id = project_id.clone();
-        Callback::new(move |()| {
+        move |()| {
             terminal.change_layout(|| {
                 if let Some(project_id) = &project_id {
                     let owner = ShellPaneOwner::CommandTerminal { slot: slot.clone() };
@@ -1023,8 +1014,10 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
                         .set(|state| state.set_shell_view_mode(&entity_id, mode));
                 }
             });
-        })
+        }
     };
+    let expand_shell = use_callback(set_shell_mode(PaneViewMode::Expanded));
+    let collapse_shell = use_callback(set_shell_mode(PaneViewMode::Split));
     let is_shell_expanded = panes.is_shell_expanded();
     let shell = panes.shown_shell().cloned().map(|session_id| {
         page.others.shell_pane(CommandTerminalShell {
@@ -1034,8 +1027,8 @@ pub fn CommandTerminalWindow(managed_window: Shared<ManagedWindow>, is_maximized
             } else {
                 PaneViewMode::Split
             },
-            onexpand: set_shell_mode(PaneViewMode::Expanded),
-            oncollapse: set_shell_mode(PaneViewMode::Split),
+            onexpand: expand_shell,
+            oncollapse: collapse_shell,
             pop_out_params: project_id.is_some().then(|| panes.shell_params.clone()),
         })
     });

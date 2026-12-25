@@ -10,7 +10,7 @@ import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import '../../../../src/renderer/index.css';
 import { CommandTerminalBrowserBridge, CommandTerminalBrowserHost } from '../../../../src/renderer/components/command-bar/CommandTerminalBrowserHost';
-import { CommandTerminalLayer, useCloseCommandWindowOnRemoval } from '../../../../src/renderer/components/command-bar/CommandTerminalLayer';
+import { CommandTerminalLayer, reconcileCommandTerminalWindows, useCloseCommandWindowOnRemoval } from '../../../../src/renderer/components/command-bar/CommandTerminalLayer';
 import { CommandTerminalControlMark, useCommandTerminalControl } from '../../../../src/renderer/components/command-bar/useCommandTerminalControl';
 import { activateLocale } from '../../../../src/renderer/i18n';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
@@ -83,14 +83,25 @@ function holdMain() {
   }
 }
 
-/** What a walk changes: a `World`, the buttons a header has no room for, and what main says by itself. */
-function fill({ hidePills: hidden, push, ...world }: State) {
+/** The browser takes the pointer away from a drag, in one of two ways. */
+function give(what: string) {
+  if (what === 'blur') window.dispatchEvent(new Event('blur'));
+  else document.body.dispatchEvent(new PointerEvent(what, { pointerId: 1, bubbles: true }));
+}
+
+/**
+ * What a walk changes: a `World`, the buttons a header has no room for, and what main says by itself. `reconciles` is
+ * what the app does before it shows the panel again, and `gives` what the browser says in the middle of a drag.
+ */
+function fill({ hidePills: hidden, push, reconciles, gives, ...world }: State) {
   if (hidden) hidePills(hidden as string[]);
   change(world as World);
   if (world.sessions) {
     const { sessions } = useSessionStore.getState();
     useSessionStore.setState({ _sessionByTaskId: new Map(sessions.map((session) => [session.taskId, session])) } as never);
   }
+  if (reconciles) reconcileCommandTerminalWindows({ skipWhenEmpty: true });
+  if (gives) queueMicrotask(() => give(gives as string));
   if (push) {
     const [name, ...values] = push as [string, ...unknown[]];
     for (const listener of [...(pushes.get(name) ?? [])]) listener(...values);
@@ -109,11 +120,12 @@ function startOver() {
 const browsers = () => [...document.querySelectorAll<HTMLElement>('[data-testid="command-terminal-browser-pane"]')].map((pane) => {
   const { left, top, width, height, opacity, pointerEvents } = pane.style;
   const round = (side: string) => Math.round(parseFloat(side) * 10) / 10;
-  const attributes = [...pane.attributes].filter(({ name }) => name.startsWith('data-') || name === 'class' || name === 'inert').map(({ name, value }) => [name, value]);
+  const attributes = [...pane.attributes].filter(({ name }) => name.startsWith('data-') || name === 'class' || name === 'inert' || name === 'aria-hidden').map(({ name, value }) => [name, value]);
   return [
     Object.fromEntries(attributes.sort(([one], [other]) => (one < other ? -1 : 1))),
     [round(left), round(top), round(width), round(height)], opacity, pointerEvents,
     pane.querySelector('other-part')?.getAttribute('given') ?? null,
+    [pane.parentElement?.className ?? null, pane.parentElement?.dataset.testid ?? null],
   ];
 });
 

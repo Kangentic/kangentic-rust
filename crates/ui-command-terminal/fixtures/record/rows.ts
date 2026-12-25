@@ -16,11 +16,15 @@ export interface World {
   held?: string[];
   guests?: string[];
   offscreen?: string[];
+  /** The pages out of sight that an agent works in. */
+  driven?: string[];
   crashed?: [string, string][];
   changes?: string[];
   shell?: string[];
   ratio?: Record<string, number>;
   isVisible?: boolean;
+  /** The panel waits for terminals that come back. */
+  opening?: boolean;
   poppedOut?: string[];
   config?: object;
   updates?: { launchChecked?: boolean; landing?: boolean; pageOpen?: boolean };

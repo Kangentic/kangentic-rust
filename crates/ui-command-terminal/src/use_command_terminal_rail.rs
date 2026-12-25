@@ -383,7 +383,7 @@ pub fn use_command_terminal_rail(
             } else {
                 MAX
             };
-            let panel = panel_width.as_ref().and_then(|panel| panel.0.begin(false));
+            let panel = panel_width.as_ref().and_then(|panel| panel.begin(false));
             let start = DraggedRail { collapsed, width };
             let gesture = RailGesture {
                 pointer_id: pointer.id,
@@ -419,7 +419,7 @@ pub fn use_command_terminal_rail(
             } else {
                 next.width.get()
             };
-            let panel = panel_width.as_ref().and_then(|panel| panel.0.begin(true));
+            let panel = panel_width.as_ref().and_then(|panel| panel.begin(true));
             let drag = Rc::clone(&drag);
             change_layout(Box::new(move || {
                 if let Some(panel) = panel {

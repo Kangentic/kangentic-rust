@@ -71,11 +71,15 @@ pub struct World {
     held: Option<Vec<String>>,
     guests: Option<Vec<String>>,
     offscreen: Option<Vec<String>>,
+    /// The pages out of sight that an agent works in.
+    driven: Option<Vec<String>>,
     crashed: Option<Vec<(String, BrowserCrashKind)>>,
     changes: Option<Vec<String>>,
     shell: Option<Vec<String>>,
     ratio: Option<IndexMap<String, Number>>,
     is_visible: Option<bool>,
+    /// The panel waits for terminals that come back.
+    opening: Option<bool>,
     popped_out: Option<Vec<String>>,
     config: Option<Value>,
     updates: Option<Updates>,
@@ -159,6 +163,7 @@ pub fn change(page: &CommandTerminalPage, world: World) {
         put(&mut state.browser_open_tasks, world.open);
         put(&mut state.browser_held_tasks, world.held);
         put(&mut state.browser_offscreen_tasks, world.offscreen);
+        put(&mut state.browser_offscreen_driven_tasks, world.driven);
         put(&mut state.changes_open_tasks, world.changes);
         put(&mut state.shell_open_entities, world.shell);
         if let Some(guests) = world.guests {
@@ -172,6 +177,9 @@ pub fn change(page: &CommandTerminalPage, world: World) {
         }
         if let Some(is_visible) = world.is_visible {
             state.command_bar_visible = is_visible;
+        }
+        if let Some(opening) = world.opening {
+            state.command_bar_opening = opening;
         }
         if let Some(activity) = world.activity {
             state.session_activity = Shared::new(activity);

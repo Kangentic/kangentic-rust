@@ -6,12 +6,12 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use js_sys::{Object, Reflect};
-use kangentic_artifact_viewer::bridge::messages::{Push, sessions::OnRemoved};
 use kangentic_ui_command_terminal::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
 use kangentic_ui_command_terminal::command_terminal_layer::{
-    CommandTerminalHost, CommandTerminalLayer, use_close_command_window_on_removal,
+    CommandTerminalHost, CommandTerminalLayer, reconcile_command_terminal_windows,
+    use_close_command_window_on_removal,
 };
 use kangentic_ui_command_terminal::use_command_terminal_control::{
     CommandTerminalControlMark, use_command_terminal_control,
@@ -23,7 +23,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::HtmlElement;
+use web_sys::{Event, EventTarget, HtmlElement, PointerEvent, PointerEventInit};
 
 use crate::app::{App, use_app};
 use crate::main_process::{Answers, MainProcess};
@@ -82,19 +82,44 @@ fn shown_app() -> Option<App> {
     SHOWN.peek().as_ref()?.app.borrow().clone()
 }
 
-/// What a walk changes: a `World`, the buttons a header has no room for, and what main says by itself.
+/// The browser takes the pointer away from a drag, in one of two ways.
+fn give(what: &str) {
+    let window = page::window().unwrap();
+    if what == "blur" {
+        let window: &EventTarget = window.unchecked_ref();
+        window.dispatch_event(&Event::new(what).unwrap()).unwrap();
+        return;
+    }
+    let init = PointerEventInit::new();
+    init.set_pointer_id(1);
+    init.set_bubbles(true);
+    let event = PointerEvent::new_with_event_init_dict(what, &init).unwrap();
+    let body = page::document().unwrap().body().unwrap();
+    body.dispatch_event(&event).unwrap();
+}
+
+/// What a walk changes: a `World`, the buttons a header has no room for, and what main says by itself. `reconciles` is
+/// what the app does before it shows the panel again, and `gives` what the browser says in the middle of a drag.
 fn fill(app: &App, state: &Value) {
     let mut world = state.as_object().cloned().unwrap_or_default();
     if let Some(hidden) = world.remove("hidePills") {
         app.overflow.replace(serde_json::from_value(hidden).unwrap());
     }
     let push = world.remove("push");
+    let reconciles = world.remove("reconciles").is_some();
+    let gives = world.remove("gives");
     change(&app.page, serde_json::from_value(world.into()).unwrap());
     show_open(&app.page);
+    if reconciles {
+        reconcile_command_terminal_windows(&app.page, true);
+    }
+    if let Some(Value::String(what)) = gives {
+        // Later, as the listeners enter the screens by themselves.
+        wasm_bindgen_futures::spawn_local(async move { give(&what) });
+    }
     if let Some([method, values @ ..]) = push.as_ref().and_then(Value::as_array).map(Vec::as_slice) {
         let method = method.as_str().unwrap();
         let (channel, message) = push_of(method, values).unwrap();
-        debug_assert!(method != OnRemoved::METHOD || channel == OnRemoved::CHANNEL);
         app.main.push(channel, &message);
     }
 }
@@ -122,7 +147,8 @@ fn browsers() -> Vec<Value> {
         };
         let names = pane.get_attribute_names().into_iter();
         let names = names.filter_map(|name| name.as_string()).filter(|name| {
-            let is_ours = name.starts_with("data-") || name == "class" || name == "inert";
+            let is_ours =
+                name.starts_with("data-") || matches!(name.as_str(), "class" | "inert" | "aria-hidden");
             is_ours && name != "data-dioxus-id"
         });
         let attributes: BTreeMap<String, Option<String>> = names
@@ -132,12 +158,17 @@ fn browsers() -> Vec<Value> {
             })
             .collect();
         let part = pane.query_selector("other-part").unwrap();
+        let host = pane.parent_element();
         json!([
             attributes,
             [round("left"), round("top"), round("width"), round("height")],
             text("opacity"),
             text("pointer-events"),
             part.and_then(|part| part.get_attribute("given")),
+            [
+                host.as_ref().map(|host| host.class_name()),
+                host.and_then(|host| host.get_attribute("data-testid")),
+            ],
         ])
     });
     shown.collect()

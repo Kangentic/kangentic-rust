@@ -69,7 +69,6 @@ workspace = true
 dioxus.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indexmap.workspace = true
-js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
 kangentic-i18n = { path = "../i18n" }
@@ -105,10 +104,7 @@ features = [
     "HtmlElement",
     "HtmlImageElement",
     "HtmlInputElement",
-    "KeyboardEvent",
-    "MouseEvent",
     "Node",
-    "PointerEvent",
     "ScrollToOptions",
     "Window",
 ]
@@ -116,9 +112,8 @@ features = [
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-dioxus-ssr.workspace = true
 jiff.workspace = true
+js-sys.workspace = true
 kangentic-port-fixtures.workspace = true
-tracing.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["FileList", "Location", "NodeList"] }
+web-sys = { workspace = true, features = ["Location", "NodeList", "PointerEvent", "PointerEventInit"] }
