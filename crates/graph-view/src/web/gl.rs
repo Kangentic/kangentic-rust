@@ -79,7 +79,7 @@ pub struct GlSurface {
 
 impl GlSurface {
     /// # Errors
-    /// When the browser gives no WebGL2 for this canvas, or a shader does not build.
+    /// When the browser gives no WebGL2 for this canvas, or only one that is lost already.
     pub fn new(canvas: &HtmlCanvasElement, layers: &[Layer<'_>]) -> Result<Self, Error> {
         let options = WebGlContextAttributes::new();
         options.set_alpha(true);
@@ -95,6 +95,10 @@ impl GlSurface {
             .flatten()
             .and_then(|context| context.dyn_into().ok())
             .ok_or_else(|| Error::Unavailable("Error creating WebGL context.".to_owned()))?;
+        // A canvas keeps the one it had. three.js cannot start on a lost one either.
+        if gl.is_context_lost() {
+            return Err(missing());
+        }
         let layers = layers.iter().map(Kept::new).collect();
         let inner = Rc::new(RefCell::new(Inner { gl, layers }));
         inner.borrow_mut().build()?;
@@ -112,7 +116,7 @@ impl GlSurface {
             }),
             Listener::new(canvas, "webglcontextrestored", true, move |_: Event| {
                 if let Some(inner) = restored.upgrade() {
-                    // The same shaders built before, so a refusal means that it is lost again.
+                    // A refusal means that it is lost again.
                     inner.borrow_mut().build().ok();
                 }
             }),
@@ -223,7 +227,7 @@ impl Inner {
         gl.enable(Gl::BLEND);
         gl.clear_color(0.0, 0.0, 0.0, 0.0);
         for layer in &mut self.layers {
-            layer.built = Some(Built::new(gl, layer)?);
+            layer.built = Built::new(gl, layer)?;
         }
         Ok(())
     }
@@ -259,8 +263,11 @@ impl Kept {
 }
 
 impl Built {
-    fn new(gl: &Gl, layer: &Kept) -> Result<Self, Error> {
-        let program = program(gl, layer.vertex_shader, layer.fragment_shader)?;
+    /// `None` when the shaders do not fit together. As in three.js that is only logged, and the layer is not drawn.
+    fn new(gl: &Gl, layer: &Kept) -> Result<Option<Self>, Error> {
+        let Some(program) = program(gl, layer.vertex_shader, layer.fragment_shader)? else {
+            return Ok(None);
+        };
         let array = gl.create_vertex_array().ok_or_else(missing)?;
         gl.bind_vertex_array(Some(&array));
         let mut buffers = Vec::with_capacity(layer.numbers.len());
@@ -276,14 +283,14 @@ impl Built {
             buffers.push(buffer);
         }
         gl.bind_vertex_array(None);
-        Ok(Self {
+        Ok(Some(Self {
             view: gl.get_uniform_location(&program, "modelViewMatrix"),
             projection: gl.get_uniform_location(&program, "projectionMatrix"),
             uniforms: Vec::new(),
             program,
             array,
             buffers,
-        })
+        }))
     }
 
     /// Looked up once.
@@ -305,7 +312,7 @@ fn missing() -> Error {
     Error::Unavailable("Error creating WebGL context.".to_owned())
 }
 
-fn program(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error> {
+fn program(gl: &Gl, vertex: &str, fragment: &str) -> Result<Option<WebGlProgram>, Error> {
     let program = gl.create_program().ok_or_else(missing)?;
     for (kind, head, source) in [
         (Gl::VERTEX_SHADER, VERTEX_HEAD, vertex),
@@ -324,10 +331,11 @@ fn program(gl: &Gl, vertex: &str, fragment: &str) -> Result<WebGlProgram, Error>
         .as_bool()
         .unwrap_or(false)
     {
-        Ok(program)
+        Ok(Some(program))
     } else {
-        Err(Error::Program(
-            gl.get_program_info_log(&program).unwrap_or_default(),
-        ))
+        let log = gl.get_program_info_log(&program).unwrap_or_default();
+        tracing::error!("[knowledge-graph] a shader does not build: {log}");
+        gl.delete_program(Some(&program));
+        Ok(None)
     }
 }

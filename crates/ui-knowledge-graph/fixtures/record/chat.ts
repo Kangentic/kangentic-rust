@@ -21,6 +21,8 @@ import type { Turn } from './chat-cases';
 import { empty, fill, type Data } from './fill';
 import { clustering, scattered, snapshot } from './graph-data';
 import { related } from './panel-cases';
+import { knowledgeGraphWindowManager } from '../../../../src/renderer/window-manager';
+import { useKnowledgeGraphStore } from '../../../../src/renderer/stores/knowledge-graph-store';
 import { Drawn } from './page';
 
 const nothing = () => {};
@@ -37,7 +39,9 @@ const changed = (change: (parent: AnswerTreeNode) => void) => (children: AnswerT
 
 export type MapStep =
   | { select: number | null } | { neighbor: number } | { back: true } | { explore: true } | { unexplore: true } | { granularity: string } | { color: string }
-  | { facets: { hidden: number[]; since: string; outcome: string } } | { set: Data };
+  | { facets: { hidden: number[]; since: string; outcome: string } } | { set: Data }
+  /** Opens so many of the tasks that `opens` lists, and asks a question again. */
+  | { open: number } | { retry: string };
 
 function find(drawing: unknown, wanted: (element: ReactElement<Record<string, unknown>>) => boolean): Record<string, unknown> | null {
   if (Array.isArray(drawing)) {
@@ -54,7 +58,13 @@ const list = (all: Iterable<number> | null | undefined): number[] | null => (all
 function play(data: Data, steps: MapStep[]): unknown[] {
   empty();
   fill(data);
-  const body = new Drawn(KnowledgeGraphBody as (given: object) => ReactElement, { onRevealTask: data.reveals ? nothing : undefined });
+  const layer = () => knowledgeGraphWindowManager.store.getState();
+  for (const id of Object.keys(layer().windows)) layer().closeWindow(id);
+  let told: unknown = null;
+  const { retryTurn } = useKnowledgeGraphStore.getState();
+  useKnowledgeGraphStore.setState({ retryTurn: (async (id, options) => { told = { retries: id, granularity: options?.granularity ?? null, scopeDocKeys: options?.scopeDocKeys ?? null }; }) as typeof retryTurn });
+  const reveal = (taskId: string, projectId?: string) => { told = { reveals: taskId, projectId: projectId ?? null }; };
+  const body = new Drawn(KnowledgeGraphBody as (given: object) => ReactElement, { onRevealTask: data.reveals ? reveal : undefined });
   const of = <Props>(type: unknown): Props | null => find(body.result, (drawn) => drawn.type === type) as Props | null;
   const look = () => {
     body.render();
@@ -78,6 +88,15 @@ function play(data: Data, steps: MapStep[]): unknown[] {
   };
   const seen: unknown[] = [look()];
   for (const step of steps) {
+    if ('open' in step || 'retry' in step) {
+      const shownChat = of<{ thread: Turn[]; onOpenTask: (task: KnowledgeGraphRelatedTask) => void; onRetry: (id: string) => void }>(KnowledgeGraphChat);
+      told = null;
+      if ('retry' in step) shownChat?.onRetry(step.retry);
+      else shownChat?.onOpenTask(shownChat.thread.flatMap(({ related: all, rows }) => [...(all ?? []), ...rows])[step.open]);
+      const windows = Object.values(layer().windows).map(({ sessionId, scrollToTurnUuid, projectId }) => [sessionId, scrollToTurnUuid ?? null, projectId ?? null]);
+      seen.push({ told, windows });
+      continue;
+    }
     const canvas = of<KnowledgeGraphCanvasProps>(KnowledgeGraphCanvas);
     const controls = of<KnowledgeGraphControlsProps>(KnowledgeGraphControls);
     const detail = of<KnowledgeGraphNodeDetailProps>(KnowledgeGraphNodeDetail);
@@ -93,6 +112,7 @@ function play(data: Data, steps: MapStep[]): unknown[] {
     seen.push(look());
   }
   body.end();
+  useKnowledgeGraphStore.setState({ retryTurn });
   return seen;
 }
 
@@ -109,6 +129,14 @@ const asked = (thread: Turn[], graph: Data = {}, given: Data = {}): Data => open
 const facets = (hidden: number[] = [], since = 'any', outcome = 'any'): MapStep => ({ facets: { hidden, since, outcome } });
 const shown = (next: Turn[]): MapStep => ({ set: { graph: { thread: next } } });
 const noNode = related('nowhere', { docKeys: ['gone'] });
+const nowhere = (at: number) => taskOf(at, { projectId: undefined, projectName: undefined });
+const moments = conversations(6, {}, (at) => ({ lastActivityMs: [5, 5, null, 9, null, 7][at], ...(at === 5 && { sessionId: null }) }));
+const passage = (sessionId: string, turnUuid: string | null) => ({ sessionId, turnUuid }) as KnowledgeGraphRelatedTask['passage'];
+const leads = [
+  ...[['doc-0', 'doc-3'], ['doc-3', 'doc-0'], ['doc-1', 'doc-0'], ['doc-2', 'doc-4'], ['doc-5', 'doc-0'], ['gone', 'doc-2'], ['doc-5']].map((docKeys) => taskOf(0, { docKeys })),
+  taskOf(0, { passage: passage('session-0', 'turn-0') }), taskOf(0, { passage: passage('', 'turn-1') }), taskOf(0, { passage: passage('elsewhere', null) }),
+  taskOf(0, { docKeys: [], projectId: undefined }), taskOf(0, { docKeys: [], taskId: null }),
+];
 const wide = opened(map, {
   scopeProjectIds: ['p1', 'p2', 'p3'], scopeSnapshots: { p1: snapshot('p1', map), p2: snapshot('p2', scattered(5, 2)), p3: snapshot('p3', null, { building: true }) },
 });
@@ -136,7 +164,7 @@ export const chat = (markup: (element: ReactElement) => string) => {
           'See [#3](https://example.com/issues/3).', 'Read https://example.com/docs/#12 first.', '#659 was reviewing PR #417.', 'see pull request #12', '#413/#503/#494 (relay config)',
           '**#377, #378, and #381** form the core.', '**#377** and **the relay** matter.', 'Color a#12 and &#12; and ##3.', '', '#1234567 and #123456', '#12a #12_ #12-b #12é é#12', 'a lone ` before #3 `#4` #5',
           '` #3', 'Pull  Request #1, pr#2, PRs #3, spr #4, PR: #5', '**#1 & #2** **#1/#2** **#1** ** #1** **#1 or #2 or #3**', '  ```\n#1\n  ```\n#2', '#1#2', '(#1)[#2]<#3>', '#1/2 1/#2 #1//#2',
-          '**mobile#3**', '*#3* __#4__ ***#5***',
+          '**mobile#3**', '*#3* __#4__ ***#5***', 'PR\u{1F680}#12', 'PR\u{e9}#12', 'PR \u{1F680}#12', 'Pull request #7 and Pull Request #8',
         ].map((line) => [line, []] as [string, string[]]),
         ['Mostly Mobile-App#88, mobile#3 and #88; not web#4.', ['mobile-app', 'mobile']], ['**mobile#3 and #4** matter.', ['mobile-app', 'mobile']],
         ['and kangentic#383/kangentic#440/mobile#49 round it out', ['kangentic', 'mobile']], ['#383/mobile#49 and mobile#45/#12', ['kangentic', 'mobile']], ['see docs/kangentic#12 there', ['kangentic', 'mobile']],
@@ -185,6 +213,18 @@ export const chat = (markup: (element: ReactElement) => string) => {
         [[turn('both', { text: 'mobile#88, first#88 and #88, #5', related: [elsewhere, taskOf(0, { displayId: 88, ref: 'first#88' }), related('old', { displayId: 5 })], rows: [related('new', { displayId: 5, title: 'The row counts' })] })], null, [], 'p1', ''],
       ] as [Turn[], string | null, string[], string | null, string][]),
     },
+    body: {
+      call: (data: Data) => {
+        empty();
+        fill(data);
+        return drawn(createElement(KnowledgeGraphBody, { onChooseAnswerAgent: nothing, onRevealTask: nothing, onOpenSettings: nothing }));
+      },
+      inputs: [
+        [{ graph: { graphOpen: true } }], [{ graph: { graphOpen: true, loaded: true } }],
+        // A map is there, and is not shown: on a computer that makes none, and with the graph switched off.
+        [opened(map, {}, { computer: { platform: 'darwin', arch: 'x64' } })], [opened(map, { snapshot: snapshot('p1', map, { semanticAvailable: false }) })],
+      ] as [Data][],
+    },
     'body-map': {
       now: '2026-01-01T00:00:00.000Z',
       call: play,
@@ -214,6 +254,17 @@ export const chat = (markup: (element: ReactElement) => string) => {
         // Where a task leads: its passage, a node with a session, or the board where there is one.
         [asked([turn('n', { related: [noNode, taskOf(6), taskOf(1), { ...noNode, passage: { sessionId: 's', turnUuid: null } }, { ...noNode, taskId: null }] })]), []],
         [asked([turn('n', { related: [noNode, taskOf(6), { ...noNode, taskId: null }] })], {}, { reveals: true }), []],
+        // Another question and another map in one moment, while a neighborhood is explored.
+        [asked([finding]), [{ select: 3 }, { explore: true }, { set: { graph: { thread: [finding, reading], snapshot: snapshot('p1', rebuilt) } } }, shown([finding, reading, searching])]],
+        [asked([finding]), [{ select: 8 }, { explore: true }, { set: { graph: { thread: [finding, reading], snapshot: snapshot('p1', rebuilt) } } }]],
+        // A map that is not cut in all three ways.
+        [opened(conversations(6, { clusterings: [clustering('coarse', 1), clustering('fine', 3)] })), [{ granularity: 'fine' }, { granularity: 'coarse' }]], [opened(conversations(6, { clusterings: [] })), [{ select: 1 }]],
+        // Of several conversations the newest, and the first of two that are as new. Then a passage, and tasks with none.
+        ...[true, false].map((reveals): [Data, MapStep[]] => [opened(moments, { thread: [turn('n', { related: leads })] }, { reveals }), leads.map((_, open) => ({ open }))]),
+        // A session that two projects have, for tasks that name no project.
+        [opened(map, { scopeProjectIds: ['p1', 'p2'], scopeSnapshots: { p1: snapshot('p1', map), p2: snapshot('p2', conversations(3, { signature: 'twin' })) }, thread: [turn('n', { related: [nowhere(1), nowhere(7), taskOf(1)] })] }), [{ open: 0 }, { open: 1 }, { open: 2 }]],
+        // Asked again with the filters of now.
+        [asked([failed]), [{ retry: 't2' }, facets([0]), { retry: 't2' }, { granularity: 'coarse' }, { retry: 't2' }, facets([0], '90d', 'done'), { granularity: 'fine' }, { retry: 't2' }]],
         [wide, [{ select: 0 }, { select: 13 }, { granularity: 'fine' }, facets([0, 4]), { set: { graph: { scopeProjectIds: ['p2'] } } }, { set: { graph: { scopeProjectIds: null } } }]],
       ] as [Data, MapStep[]][],
     },

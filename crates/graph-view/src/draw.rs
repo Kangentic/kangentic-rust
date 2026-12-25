@@ -6,8 +6,6 @@ pub enum Error {
     /// The computer's own reason, such as WebGL being off or too many canvases that use it.
     #[error("{0}")]
     Unavailable(String),
-    #[error("a shader does not build: {0}")]
-    Program(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

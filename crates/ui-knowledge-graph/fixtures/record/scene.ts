@@ -32,7 +32,7 @@ export type Step =
   | { do: 'resize'; width: number; height: number }
   | { do: 'down' | 'move' | 'up'; pointer: PointerInput }
   | { do: 'wheel'; deltaY: number; x: number; y: number }
-  | { do: 'keydown'; key: string; ctrl?: boolean } | { do: 'keyup'; key: string } | { do: 'blur' }
+  | { do: 'keydown'; key: string; ctrl?: boolean; meta?: boolean; alt?: boolean } | { do: 'keyup'; key: string } | { do: 'blur' }
   | { do: 'reset' } | { do: 'anchor'; index: number | null } | { do: 'fly'; indices: number[] }
   | { do: 'styles'; styles: SceneNodeStyle[]; animate: boolean }
   | { do: 'opacity'; opacity: number } | { do: 'pick'; at: [number, number] }
@@ -131,7 +131,7 @@ function play(setting: Setting, steps: Step[]): unknown[] {
         break;
       case 'keydown':
         answer = false;
-        canvas.tell('keydown', { key: step.key, ctrlKey: step.ctrl === true, metaKey: false, altKey: false, preventDefault: () => { answer = true; } });
+        canvas.tell('keydown', { key: step.key, ctrlKey: step.ctrl === true, metaKey: step.meta === true, altKey: step.alt === true, preventDefault: () => { answer = true; } });
         break;
       case 'keyup': canvas.tell('keyup', { key: step.key }); break;
       case 'blur': canvas.tell('blur', {}); break;
@@ -187,6 +187,8 @@ const MAPS: Map[] = [
   // Its last link ends at a node that is not there.
   { ...cloud('small', 5), edges: [{ source: 0, target: 3, similarity: 0.9 }, { source: 1, target: 2, similarity: 0.8 }, { source: 4, target: 1, similarity: 0.95 }, { source: 2, target: 9, similarity: 0.7 }] },
 ];
+/** All at one place, so each is before the others. */
+const STACK: Map = { signature: 'stack', nodes: [0, 1, 2].map((at) => node(`stack-${at}`, { x: 0.5, y: 0.5, z: 0.5 })), edges: [] };
 const PANELS: ViewportInsets = { left: 232, right: 12, top: 64, bottom: 0 };
 const GIVEN: Given = { map: 'a', insets: PANELS, framing: null, extent: 1, key: 'p1', edgeColor: '#8b949e' };
 const setting = (given: Partial<Given> = {}, other: Partial<Setting> = {}): Setting =>
@@ -272,6 +274,12 @@ export const scene = {
         ...OPEN, { do: 'pick', at: [0.18, -0.09] }, { do: 'pick', at: [0.5, 0.5] }, { do: 'pick', at: [0, 0] },
         { do: 'styles', animate: true, styles: [style(1)] }, { do: 'styles', animate: true, styles: [style(1, { alpha: 0 })] }, frames(1), { do: 'pick', at: [0.18, -0.09] }, frames(40), { do: 'fly', indices: [0] }, frames(90),
       ]],
+      // The first one is hidden, then the second too, then all.
+      [setting({ map: 'stack', insets: NONE }, { maps: [STACK] }), [
+        ...OPEN, { do: 'pick', at: [0, 0] }, ...[1, 2, 3].flatMap((hidden): Step[] => [
+          { do: 'styles', animate: false, styles: [1, 2, 3].map((at) => style(at, { alpha: at > hidden ? 1 : 0 })) }, { do: 'pick', at: [0, 0] },
+        ]),
+      ]],
     ],
   },
   'scene-camera': {
@@ -288,7 +296,7 @@ export const scene = {
       // Keys, one as a shortcut, a large one, and what a lost keyboard does.
       [setting(), [
         ...OPEN, { do: 'keydown', key: 'w' }, frames(5), { do: 'keydown', key: 'D' }, frames(5), { do: 'keyup', key: 'w' }, frames(3), { do: 'keyup', key: 'd' }, frames(3),
-        { do: 'keydown', key: 's', ctrl: true }, { do: 'keydown', key: 'Shift' }, { do: 'keydown', key: 'x' }, { do: 'keydown', key: 's' }, { do: 'keydown', key: 'a' }, { do: 'keydown', key: 'q' }, frames(4, 400),
+        { do: 'keydown', key: 's', ctrl: true }, { do: 'keydown', key: 's', meta: true }, { do: 'keydown', key: 's', alt: true }, { do: 'keydown', key: 'Shift' }, { do: 'keydown', key: 'x' }, { do: 'keydown', key: 's' }, { do: 'keydown', key: 'a' }, { do: 'keydown', key: 'q' }, frames(4, 400),
         { do: 'blur' }, frames(3), { do: 'keydown', key: 'e' }, frames(3), { do: 'keyup', key: 'E' }, frames(3),
       ]],
       // A node to turn around: at rest, given back, while the view flies, and dropped by a fly and by a reset.

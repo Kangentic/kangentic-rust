@@ -5,11 +5,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_graph_view::draw::Error;
 use kangentic_graph_view::web::{GlSurface, InputListener, SizeListener, is_mac};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection};
-use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener};
 use kangentic_ui_helpers_text::registration::Registration;
 use kangentic_ui_stores::Shared;
@@ -20,7 +17,7 @@ use web_sys::{Element as WebElement, HtmlCanvasElement, KeyboardEvent};
 use crate::active_clustering::region_at;
 use crate::app::use_knowledge_graph_app;
 use crate::knowledge_graph_scene::{KnowledgeGraphScene, SceneOptions};
-use crate::scene_host::{Pane, RememberedCamera, SceneHost, ViewInputs};
+use crate::scene_host::{Modifiers, Pane, RememberedCamera, SceneHost, ViewInputs};
 
 /// Where the camera was when the last map went, kept by something that outlives the canvas.
 pub type CameraMemory = Rc<RefCell<Option<RememberedCamera>>>;
@@ -46,6 +43,8 @@ struct SceneOnPage {
     host: RefCell<SceneHost>,
     on_frame: RefCell<OnFrame>,
     frame: RefCell<Option<Frame>>,
+    /// Which of the maps the host has, by the count of the handle.
+    shown: Cell<Option<usize>>,
     container: ElementRef,
     screens: Screens,
 }
@@ -119,10 +118,17 @@ impl PartialEq for KnowledgeGraphSceneHandle {
 }
 
 impl KnowledgeGraphSceneHandle {
-    /// Changes the scene and draws it again. Nothing happens when there is none.
+    /// The canvas has a new map before the component is drawn with it. Until then the handle is of the last one, and
+    /// what was worked out for that one does not go into the new one.
+    fn is_shown(&self) -> bool {
+        self.scene.is_some() && self.page.shown.get() == self.scene
+    }
+
+    /// Changes the scene and draws it again. Nothing changes when there is none.
     pub fn change_scene(&self, change: impl FnOnce(&mut KnowledgeGraphScene)) {
+        let is_shown = self.is_shown();
         self.page.change(|host, _, now| {
-            if let Some(scene) = host.scene_mut() {
+            if let Some(scene) = host.scene_mut().filter(|_| is_shown) {
                 change(scene);
             }
             host.request_render(now);
@@ -131,7 +137,12 @@ impl KnowledgeGraphSceneHandle {
 
     /// Reads the scene as it is now.
     pub fn read_scene<Answer>(&self, read: impl FnOnce(&KnowledgeGraphScene) -> Answer) -> Option<Answer> {
-        self.page.host.borrow().scene().map(read)
+        self.page
+            .host
+            .borrow()
+            .scene()
+            .filter(|_| self.is_shown())
+            .map(read)
     }
 
     pub fn request_render(&self) {
@@ -175,7 +186,6 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
         camera_memory,
     } = options;
     let app = use_knowledge_graph_app();
-    let outside = use_outside();
     let world_extent = inputs.world_extent;
     let insets = inputs.insets;
     let here = use_hook(|| {
@@ -183,6 +193,7 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
             host: RefCell::new(SceneHost::new(inputs.clone())),
             on_frame: RefCell::new(Rc::clone(&on_frame)),
             frame: RefCell::default(),
+            shown: Cell::new(None),
             container: container.clone(),
             screens: Screens::here(),
         })
@@ -226,15 +237,7 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
                 Ok(scene) => scene,
                 Err(error) => {
                     drop(place);
-                    // No WebGL is the computer's, and no mistake of ours.
-                    if matches!(error, Error::Program(_)) {
-                        let caught = CaughtError {
-                            name: Some("Error".to_owned()),
-                            message: error.to_string(),
-                            ..CaughtError::default()
-                        };
-                        outside.report_renderer_failure("knowledge_graph", "scene_build", &caught);
-                    }
+                    // No WebGL is the computer's, and no mistake of ours, so nothing is reported.
                     tracing::warn!(
                         "[knowledge-graph] WebGL unavailable; the map cannot be drawn here: {error}"
                     );
@@ -245,6 +248,7 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
                 let remembered = camera_memory.as_ref().and_then(|memory| memory.borrow().clone());
                 host.arrive(scene, signature, remembered.as_ref(), pane, is_mac(), now);
             });
+            here.shown.set(Some(count));
             Some(OnCanvas {
                 _input: listen_to_input(&here, &canvas),
                 _restored: {
@@ -314,6 +318,7 @@ impl Drop for OnCanvas {
         let frame = self.here.frame.take();
         drop(frame);
         let left = self.here.host.borrow_mut().leave();
+        self.here.shown.set(None);
         if let Some((scene, remembered)) = left {
             if let Some(memory) = &self.camera_memory {
                 memory.replace(Some(remembered));
@@ -367,11 +372,12 @@ fn listen_to_keys(here: &Rc<SceneOnPage>, canvas: &WebElement) -> FlyKeys {
                 let Some(event) = event.dyn_ref::<KeyboardEvent>() else {
                     return;
                 };
-                // A shortcut. On a Mac a letter that goes up while Cmd is held is not even told.
-                if event.ctrl_key() || event.meta_key() || event.alt_key() {
-                    return;
-                }
-                if down.change(|host, _, now| host.key_down(&event.key(), now)) {
+                let held = Modifiers {
+                    ctrl: event.ctrl_key(),
+                    meta: event.meta_key(),
+                    alt: event.alt_key(),
+                };
+                if down.change(|host, _, now| host.key_down(&event.key(), held, now)) {
                     event.prevent_default();
                 }
             }),

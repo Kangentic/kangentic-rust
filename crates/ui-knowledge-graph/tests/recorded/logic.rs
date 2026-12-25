@@ -1,5 +1,7 @@
 //! The parts with no screen.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use indexmap::IndexSet;
 use kangentic_port_fixtures::Case;
@@ -16,6 +18,7 @@ use kangentic_ui_knowledge_graph::compose_islands::{IslandSource, compose_island
 use kangentic_ui_knowledge_graph::open_knowledge_graph_conversation::{
     Conversation, close_knowledge_graph_conversations_for_other_project, open_knowledge_graph_conversation,
 };
+use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
 use kangentic_ui_knowledge_graph::use_graph_view::{
     GraphViewParts, LastComposition, least_build_progress, sum_coverage,
 };
@@ -27,6 +30,7 @@ use serde::de::DeserializeOwned;
 use serde_json::json;
 
 use crate::load;
+use crate::quiet_app::QuietApp;
 
 /// All arguments, for a function that takes any number of them.
 fn arguments<T: DeserializeOwned>(case: &Case) -> Vec<T> {
@@ -48,6 +52,19 @@ fn held(snapshot: KnowledgeGraphSnapshot) -> Shared<GraphSnapshot> {
         semantic_available: snapshot.semantic_available,
         projection_key: snapshot.projection_key,
     })
+}
+
+#[test]
+fn the_settings_open_at_the_graph() {
+    VirtualDom::new(|| rsx! {}).in_scope(ScopeId::ROOT, || {
+        let quiet = QuietApp::new(&json!({}), Rc::default());
+        open_knowledge_graph_settings(&quiet.app.configs);
+        let state = quiet.app.configs.get();
+        load("open-settings")[0].assert_returns(&json!({
+            "settingsOpen": state.settings_open,
+            "lastSettingsTab": state.last_settings_tab,
+        }));
+    });
 }
 
 #[test]

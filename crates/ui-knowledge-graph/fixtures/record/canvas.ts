@@ -79,7 +79,9 @@ interface Given {
 function shownAt({ style, textContent }: Box): unknown {
   if (!style.opacity || style.opacity === '0') return null;
   const [, x, y] = /^translate3d\((\S+)px, (\S+)px, 0\)/.exec(style.transform) as RegExpExecArray;
-  return { ...(textContent !== '' && { text: textContent }), x: round(Number(x)), y: round(Number(y)), opacity: round(Number(style.opacity)) };
+  // A page shows half an emoji as U+FFFD, and a recording cannot hold it as it is.
+  const text = (textContent as string & { toWellFormed(): string }).toWellFormed();
+  return { ...(text !== '' && { text }), x: round(Number(x)), y: round(Number(y)), opacity: round(Number(style.opacity)) };
 }
 
 function drawMap({ projection: map, width, height, eye, accent, hovered, places, look }: Given): unknown {
@@ -97,6 +99,7 @@ function drawMap({ projection: map, width, height, eye, accent, hovered, places,
   const elements = new Map<string, Box | Canvas>();
   const make = (kind: string): Box | Canvas => (kind === 'canvas' ? new Canvas({ clientWidth: width, clientHeight: height }) : new Box(kind, width, height));
   let styles: readonly SceneNodeStyle[] = [];
+  const eases: (boolean | undefined)[] = [];
   let scene: KnowledgeGraphScene | undefined;
   const { highlighted, ringed, strengths, ...plain } = look;
   const props: KnowledgeGraphCanvasProps = {
@@ -113,7 +116,7 @@ function drawMap({ projection: map, width, height, eye, accent, hovered, places,
       const built = component.values().find((value) => (value as { scene?: object } | null)?.scene) as { scene: KnowledgeGraphScene } | undefined;
       if (!built || built.scene === scene) return;
       scene = built.scene;
-      scene.setNodeStyles = (given) => { styles = given; };
+      scene.setNodeStyles = (given, options) => { styles = given; eases.push(options?.animate); };
     },
   );
   component.render();
@@ -137,7 +140,7 @@ function drawMap({ projection: map, width, height, eye, accent, hovered, places,
   onFrame.current({ camera, positions: drawn.positions });
   const all = [...elements.values()].filter((element) => element instanceof Box);
   const names = (kind: (name: string) => boolean): unknown[] => all.filter((element) => kind(element.kind)).map(shownAt);
-  return {
+  const seen = {
     drawnCount: component.result?.props['data-drawn-count'],
     styles: given.map(({ color, scale, alpha, ring }) => [...color, scale, alpha, ring ?? 0].map(round)),
     islands: names((kind) => kind === 'knowledge-graph-island-label'),
@@ -145,6 +148,9 @@ function drawMap({ projection: map, width, height, eye, accent, hovered, places,
     titles: names((kind) => kind === 'knowledge-graph-node-title').filter(Boolean),
     pointed: places.map(([x, y]) => { point(x, y, null); return pointed(); }),
   };
+  // Another look with the pointer where it was.
+  component.render({ ...props, colorMode: look.colorMode === 'size' ? 'cost' : 'size' });
+  return { ...seen, eases };
 }
 
 // ---- what is played ------------------------------------------------------------------------------------------------
@@ -164,6 +170,11 @@ const grid: [number, number][] = Array.from({ length: 180 }, (_, at) => [40 + (a
 const big = map(70, 5);
 const story = (look: Given['look'] = {}, given: Partial<Given> = {}): [Given] =>
   [{ projection: big, width: 1200, height: 700, eye: FAR, accent: '#4ade80', hovered: null, places: grid, look, ...given }];
+/** Two that stand apart. The cut goes through the emoji of the first, and right after that of the second. */
+const emoji: KnowledgeGraphProjection = {
+  ...map(2, 1, 0),
+  nodes: [32, 31].map((letters, at) => node(`emoji-${at}`, { title: `${'a'.repeat(letters)}\u{1F680} and more`, x: 0.5, y: 0.35 + at * 0.3, z: 0.5 })),
+};
 const every = (step: number): number[] => Array.from({ length: Math.ceil(70 / step) }, (_, at) => at * step);
 const ISLANDS = [{ name: 'Alpha', start: 0, end: 30 }, { name: 'Another project', start: 30, end: 70 }, { name: 'None yet', start: 70, end: 70 }, { name: 'Past', start: 68, end: 90 }, { name: 'Far', start: 3, end: 4 }].map((island) => ({ projectId: island.name, ...island }));
 
@@ -251,7 +262,7 @@ export const canvas = (markup: Markup) => {
       story({ islands: ISLANDS }), story({ islands: ISLANDS }, { eye: INSIDE }), story({ islands: [] }),
       story({}, { projection: map(1, 1, 0) }), story({ colorMode: 'recency' }, { projection: map(1, 1) }), story({ colorMode: 'cost' }, { projection: map(1, 1, 0) }), story({}, { projection: map(0, 0) }),
       story({ colorMode: 'duration' }, { projection: map(3, 3, 0), hovered: 1 }), story({}, { projection: map(140, 3), eye: eye([20, 10, 95]) }),
-      story({}, { width: 300, height: 260, places: grid.slice(0, 60) }),
+      story({}, { width: 300, height: 260, places: grid.slice(0, 60) }), story({}, { projection: emoji, eye: eye([0, 0, 90]) }),
       story({}, { projection: map(200, 4), width: 9000, height: 5600, eye: eye([10, 10, 95]) }),
     ],
   },

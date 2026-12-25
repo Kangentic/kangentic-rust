@@ -9,6 +9,7 @@ use kangentic_shared_types::{
     KnowledgeGraphProjection, Number,
 };
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores::Shared;
 
 use super::facts::{format_cost_with_tokens, format_duration};
@@ -109,13 +110,17 @@ pub fn RegionHoverCard(
     granularity: KnowledgeGraphGranularity,
     pointer: PointerPlace,
 ) -> Element {
-    let Some(cluster) = cluster else {
+    // The card follows the pointer, and its region stays.
+    let region = cluster.as_ref().map(|cluster| cluster.id);
+    let summary = use_memo_with(
+        (projection, granularity, region),
+        |(projection, granularity, region)| {
+            region.map(|region| RegionSummary::of(&projection.nodes, *granularity, region))
+        },
+    );
+    let Some((cluster, summary)) = cluster.zip(summary.filter(|summary| summary.count > 0)) else {
         return rsx! {};
     };
-    let summary = RegionSummary::of(&projection.nodes, granularity, cluster.id);
-    if summary.count == 0 {
-        return rsx! {};
-    }
     let time = LocalTime::now();
     // A bug of the original, kept: with only times before 1970 there is no range, since its latest starts at 0.
     let active = summary.active.filter(|(_, latest)| *latest > 0.0);

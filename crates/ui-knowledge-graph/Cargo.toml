@@ -44,7 +44,6 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
-js-sys.workspace = true
 kangentic-core-link = { path = "../core-link" }
 kangentic-graph-view = { path = "../graph-view" }
 kangentic-i18n = { path = "../i18n" }
@@ -89,6 +88,7 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+js-sys.workspace = true
 # What the header of a page asks for a window of its own.
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 # What the window of a conversation shows.

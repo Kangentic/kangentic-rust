@@ -1,5 +1,6 @@
 //! How each node looks, and which of them give a label.
 
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -31,6 +32,24 @@ const SELECTED_SCALE: f64 = 2.2;
 const HOVERED_SCALE: f64 = 1.7;
 /// With one node left, a region's name would stand on a node that has a title already.
 const MIN_REGION_LABEL_NODES: usize = 2;
+
+/// How many nodes are on the map. The others are not drawn at all.
+#[must_use]
+pub fn drawn_count(styles: &[SceneNodeStyle]) -> usize {
+    styles.iter().filter(|style| style.alpha > 0.0).count()
+}
+
+/// What the pointer was on and what was selected when the nodes got their last look.
+#[derive(Debug, Default)]
+pub struct LastPointed(Cell<(Option<usize>, Option<usize>)>);
+
+impl LastPointed {
+    /// Whether the next look comes slowly. What the pointer does shows at once. What a filter, a question or a color
+    /// changes comes slowly.
+    pub fn eases(&self, hovered: Option<usize>, selected: Option<usize>) -> bool {
+        self.0.replace((hovered, selected)) == (hovered, selected)
+    }
+}
 
 /// Where each node stands among the others. Ranks and no values: a few very large ones would take most of the scale
 /// and leave all others the same.

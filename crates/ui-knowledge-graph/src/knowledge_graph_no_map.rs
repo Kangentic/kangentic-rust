@@ -29,8 +29,8 @@ pub enum NoMapMode {
 
 /// The projects, in a card of their own.
 #[component]
-fn PendingScope(projects_picker: Element) -> Element {
-    let mut collapsed = use_signal(|| false);
+fn PendingScope(projects_picker: Element, collapsed: Signal<bool>) -> Element {
+    let mut collapsed = collapsed;
     rsx! {
         div {
             "data-graph-chrome": "left",
@@ -73,12 +73,14 @@ pub fn KnowledgeGraphNoMap(
     projects_picker: Option<Element>,
     onopensettings: Option<EventHandler<()>>,
 ) -> Element {
+    // Kept while another mode has no projects to show.
+    let filter_collapsed = use_signal(|| false);
     let picker = projects_picker.filter(|_| mode == NoMapMode::Pending);
     let has_picker = picker.is_some();
     rsx! {
         div { class: "relative flex-1 min-h-0", "data-testid": "knowledge-graph-body",
             if let Some(projects_picker) = picker {
-                PendingScope { projects_picker }
+                PendingScope { projects_picker, collapsed: filter_collapsed }
             }
             div { class: "absolute inset-0 overflow-y-auto",
                 div { class: "flex min-h-full items-center py-3",

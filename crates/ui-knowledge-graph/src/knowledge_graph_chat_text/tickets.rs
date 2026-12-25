@@ -220,7 +220,13 @@ fn bare_ticket(text: &str, at: usize) -> Option<Linked> {
 /// "PR #417" is a pull request, and not the task of that number. One character stands between the two.
 fn names_pull_request(before: &str) -> bool {
     let mut characters = before.chars();
-    characters.next_back();
+    // An emoji is two for the original, so none stands between them alone.
+    if characters
+        .next_back()
+        .is_some_and(|between| between.len_utf16() == 2)
+    {
+        return false;
+    }
     let before = characters.as_str();
     ["PR", "pr", "Pull request", "pull request"].iter().any(|name| {
         before

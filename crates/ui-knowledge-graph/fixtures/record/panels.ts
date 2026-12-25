@@ -14,6 +14,7 @@ import type { KnowledgeGraphNodeDetailProps } from '../../../../src/renderer/com
 import { KnowledgeGraphProjectsPicker } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker';
 import { CenteredNotice, KnowledgeGraphReadingNotice } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice';
 import { KnowledgeGraphSourceRows } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows';
+import { SPINNER_WAIT_MS, beginSpinnerWait, endSpinnerWait } from '../../../../src/renderer/utils/spinner-wait';
 import { useIndexSourceLines } from '../../../../src/renderer/components/knowledge-graph/use-index-source-lines';
 import type { CardSourceLineProps } from '../../../../src/renderer/components/settings/settings-card';
 import type { KnowledgeGraphProjectSummary, KnowledgeGraphRelatedTask, KnowledgeGraphSummaryCounts } from '../../../../src/shared/types';
@@ -141,8 +142,15 @@ export const panels = (markup: (element: ReactElement) => string) => {
       ] as [Partial<NoMapCase>, Data][]).map(([given, data]): [NoMapCase, Data] => [noMap(given), data]),
     },
     notices: {
-      call: (name: string) => drawn(name === 'reading' ? createElement(KnowledgeGraphReadingNotice) : createElement(CenteredNotice, { icon: createElement(Brain, { size: 22 }), title: 'A <title>', body: 'Its text.' })),
-      inputs: [['reading'], ['centered']],
+      call: (name: string) => {
+        if (name === 'centered') return drawn(createElement(CenteredNotice, { icon: createElement(Brain, { size: 22 }), title: 'A <title>', body: 'Its text.' }));
+        // Another spinner of the same wait began this long ago.
+        if (name === 'reading after a wait') beginSpinnerWait(performance.now() - SPINNER_WAIT_MS);
+        const notice = drawn(createElement(KnowledgeGraphReadingNotice));
+        if (name === 'reading after a wait') endSpinnerWait(0);
+        return notice;
+      },
+      inputs: [['reading'], ['centered'], ['reading after a wait']],
     },
   };
 };

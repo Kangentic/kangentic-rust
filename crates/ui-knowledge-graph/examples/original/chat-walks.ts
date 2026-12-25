@@ -108,6 +108,8 @@ export const chatWalks: Walk[] = [
     { set: { agentList: [agent('claude', { found: false })] } }, { key: 'Enter' }, { set: { agentList: [agent('claude')] } }, { key: 'Enter' }, REST,
   ]),
   body('no agent and no settings', opened(map, {}, { config: { knowledgeGraph: { agent: null, model: null } } }), [...asks('Kept'), { type: '!' }, { key: 'Enter' }, { set: { config: { knowledgeGraph: { agent: 'claude', model: 'claude-opus-5-5' } } } }], { props: {} }),
+  body('asked from elsewhere, and no agent is chosen', opened(map, { queuedQuestion: 'What of this?' }, { config: { knowledgeGraph: { agent: null, model: null } } }), [REST]),
+  body('asked from elsewhere, with no agent and no settings', opened(map, { queuedQuestion: 'What of this?' }, { config: { knowledgeGraph: { agent: null, model: null } } }), [REST], { props: {} }),
   body('a conversation and its trail', opened(map), [
     ...selectAt(132, 4), { click: 'knowledge-graph-neighbor' }, { wait: 400 }, { click: 'knowledge-graph-neighbor@2' }, { wait: 400 }, ...click('detail-back', 'detail-back'), { wait: 400 },
     ...click('explore-from'), REST, ...click('explore-clear'), REST, ...click('explore-from'), REST, { set: { graph: { snapshot: known(rebuilt) } } }, REST, ...click('open-conversation', 'reset-view'), REST,

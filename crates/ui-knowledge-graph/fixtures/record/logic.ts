@@ -11,6 +11,9 @@ import type { IslandSource } from '../../../../src/renderer/components/knowledge
 import {
   closeKnowledgeGraphConversationsForOtherProject, openKnowledgeGraphConversation,
 } from '../../../../src/renderer/components/knowledge-graph/open-knowledge-graph-conversation';
+import { openKnowledgeGraphSettings } from '../../../../src/renderer/components/knowledge-graph/open-knowledge-graph-settings';
+import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { empty } from './fill';
 import { leastBuildProgress, sumCoverage, useGraphView } from '../../../../src/renderer/components/knowledge-graph/use-graph-view';
 import type { GraphView } from '../../../../src/renderer/components/knowledge-graph/use-graph-view';
 import { useKnowledgeGraphStore } from '../../../../src/renderer/stores/knowledge-graph-store';
@@ -150,7 +153,7 @@ export const logic = (drawn: (element: ReactElement) => string) => ({
   'least-build-progress': {
     call: (...snapshots: KnowledgeGraphSnapshot[]) => leastBuildProgress(snapshots),
     inputs: [
-      [], [building('p1', 3), building('p2', 2), building('p3', 5)], [building('p1', 2), building('p2', null)], [building('p1', 2), snapshot('p2', null)],
+      [], [building('p1', 3), building('p2', 2), building('p3', 5)], [building('p1', 2), building('p2', null)], [building('p1', 3), building('p2', 3)], [building('p1', 2), snapshot('p2', null)],
       [snapshot('p1', projection('a', 1, 1), { building: true, buildProgress: progress(1, 1) }), building('p2', 4)],
       [snapshot('p1', null, { building: true, buildProgress: progress(7, 20) }), building('p2', 2)],
     ],
@@ -169,6 +172,15 @@ export const logic = (drawn: (element: ReactElement) => string) => ({
       parts({ scope: ['p2', 'p3', 'gone', 'p1'], scopeSnapshots: { p1: OPEN, p2: snapshot('p2', projection('b', 5, 3), { stale: true }), p3: snapshot('p3', projection('c', 9, 2), { building: true }), gone: snapshot('gone', projection('d', 5, 1), { semanticAvailable: false }) } }),
       parts({ openProjectId: null, scope: ['p2', 'p1', 'p3'], scopeSnapshots: { p1: OPEN, p2: snapshot('p2', projection('b', 4, 3)), p3: null } }),
     ],
+  },
+  'open-settings': {
+    call: () => {
+      empty();
+      openKnowledgeGraphSettings();
+      const { settingsOpen, lastSettingsTab } = useConfigStore.getState();
+      return { settingsOpen, lastSettingsTab };
+    },
+    inputs: [[]],
   },
   'conversation-windows': {
     call: (steps: WindowStep[]) => steps.map((step) => {

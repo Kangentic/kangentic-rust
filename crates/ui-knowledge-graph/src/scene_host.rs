@@ -44,6 +44,14 @@ pub struct Pane {
     pub device_pixel_ratio: f64,
 }
 
+/// What is held down beside a key.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    pub ctrl: bool,
+    pub meta: bool,
+    pub alt: bool,
+}
+
 /// What the component gives the camera with each drawing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewInputs {
@@ -273,8 +281,12 @@ impl SceneHost {
         !self.held_keys.is_empty()
     }
 
-    /// Whether the key flies. `key` is the event's, and a key with Ctrl, Cmd or Alt is a shortcut and not for here.
-    pub fn key_down(&mut self, key: &str, now: f64) -> bool {
+    /// Whether the key flies. `key` is the event's.
+    pub fn key_down(&mut self, key: &str, held: Modifiers, now: f64) -> bool {
+        // A shortcut. On a Mac a letter that goes up while Cmd is held is not even told.
+        if held != Modifiers::default() {
+            return false;
+        }
         let Some(key) = fly_key(key) else {
             return false;
         };

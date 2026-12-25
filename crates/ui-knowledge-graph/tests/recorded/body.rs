@@ -4,19 +4,23 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::KnowledgeGraphRelatedTask;
+use indexmap::IndexSet;
+use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphRelatedTask};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_knowledge_graph::active_clustering::resolve_clustering;
 use kangentic_ui_knowledge_graph::knowledge_graph_body::{
-    Lights, MapChoices, MapOffers, ShownMap, back_target, neighbors_of, region_entries, use_lights,
+    KnowledgeGraphBody, Lights, MapChoices, MapOffers, Opening, ShownMap, ask_options, back_target,
+    neighbors_of, opening_of, region_entries, use_lights,
 };
 use kangentic_ui_knowledge_graph::knowledge_graph_controls::KnowledgeGraphFacets;
 use kangentic_ui_knowledge_graph::knowledge_graph_node_detail::KnowledgeGraphDetailBackTarget;
+use kangentic_ui_knowledge_graph::open_knowledge_graph_conversation::open_knowledge_graph_conversation;
 use kangentic_ui_knowledge_graph::use_graph_view::{GraphView, use_graph_view};
 use kangentic_ui_stores::Shared;
 use serde_json::{Value, json};
 
 use crate::load;
+use crate::markup::assert_drawn_with;
 use crate::quiet_app::QuietApp;
 
 /// The first of January of 2026, which the recording was told it is.
@@ -41,17 +45,63 @@ fn Play(PlayProps { data, steps, seen }: PlayProps) -> Element {
     let quiet = use_hook(|| QuietApp::new(&data, Rc::default()));
     let has_board = data["reveals"] == json!(true);
     let mut choices = None;
-    let first = look(&quiet, &mut choices, has_board);
+    let mut now = None;
+    let first = look(&quiet, &mut choices, &mut now, has_board);
     let mut all = vec![first];
     for step in steps.iter() {
+        if step.get("open").or_else(|| step.get("retry")).is_some() {
+            all.push(told(&quiet, now.as_ref().unwrap(), step, has_board));
+            continue;
+        }
         if let Some(choices) = &mut choices {
             choose(choices, step);
         }
         quiet.fill(&step["set"]);
-        all.push(look(&quiet, &mut choices, has_board));
+        all.push(look(&quiet, &mut choices, &mut now, has_board));
     }
     seen.replace(all);
     rsx! {}
+}
+
+/// What a click has to go by.
+struct Now {
+    map: ShownMap,
+    view: GraphView,
+    left: Option<Shared<IndexSet<usize>>>,
+    granularity: KnowledgeGraphGranularity,
+}
+
+/// What a click on a task, or on asking again, tells the app, and the windows after it.
+fn told(quiet: &QuietApp, now: &Now, step: &Value, has_board: bool) -> Value {
+    let graph = quiet.app.graph.get();
+    let mut told = Value::Null;
+    if let Some(turn_id) = step.get("retry") {
+        let options = ask_options(&now.map, now.left.as_deref(), now.granularity);
+        told = json!({
+            "retries": turn_id,
+            "granularity": options.granularity,
+            "scopeDocKeys": options.scope_doc_keys,
+        });
+    } else {
+        let mut tasks = graph
+            .thread
+            .iter()
+            .flat_map(|turn| turn.related.iter().flatten().chain(&turn.rows));
+        let task = tasks.nth(place(&step["open"]).unwrap()).unwrap().clone();
+        match opening_of(&now.map, &now.view, graph.project_id.clone(), task) {
+            Some(Opening::Conversation(conversation)) => {
+                open_knowledge_graph_conversation(&quiet.app.windows, conversation);
+            }
+            Some(Opening::Board(task)) if has_board => {
+                told = json!({ "reveals": task.task_id, "projectId": task.project_id });
+            }
+            _ => {}
+        }
+    }
+    let windows = quiet.app.windows.get();
+    let windows = windows.windows.values();
+    let windows = windows.map(|shown| json!([shown.session_id, shown.scroll_to_turn_uuid, shown.project_id]));
+    json!({ "told": told, "windows": windows.collect::<Vec<_>>() })
 }
 
 fn place(value: &Value) -> Option<usize> {
@@ -63,9 +113,8 @@ fn choose(choices: &mut MapChoices, step: &Value) {
     match name.as_str() {
         "select" => choices.select(place(value)),
         "neighbor" => choices.follow_neighbor(place(value).unwrap()),
-        "back" if choices.detail_trail.is_empty() => choices.select(None),
         "back" => choices.go_back(),
-        "explore" => choices.explore_from = choices.selected,
+        "explore" => choices.explore(),
         "unexplore" => choices.explore_from = None,
         "granularity" => choices.granularity = serde_json::from_value(value.clone()).unwrap(),
         "color" => choices.color_mode = serde_json::from_value(value.clone()).unwrap(),
@@ -81,7 +130,7 @@ fn choose(choices: &mut MapChoices, step: &Value) {
     }
 }
 
-fn look(quiet: &QuietApp, known: &mut Option<MapChoices>, has_board: bool) -> Value {
+fn look(quiet: &QuietApp, known: &mut Option<MapChoices>, now: &mut Option<Now>, has_board: bool) -> Value {
     let graph = &quiet.app.graph;
     let view = use_graph_view(graph);
     let (thread, focused) = use_store(graph.store(), |state| {
@@ -103,6 +152,12 @@ fn look(quiet: &QuietApp, known: &mut Option<MapChoices>, has_board: bool) -> Va
         now_ms: NOW,
     };
     let lights = use_lights(&map, choices, turn);
+    *now = Some(Now {
+        map: map.clone(),
+        view: view.clone(),
+        left: lights.left.clone(),
+        granularity: choices.granularity,
+    });
     if projection.is_none() {
         return Value::Null;
     }
@@ -193,6 +248,17 @@ fn shown(
         "detail": detail,
         "opens": opens,
     })
+}
+
+#[test]
+fn without_a_map_to_show() {
+    for case in load("body") {
+        assert_drawn_with(&case, case.argument(0), || {
+            rsx! {
+                KnowledgeGraphBody { onchooseansweragent: |()| {}, onrevealtask: |_| {}, onopensettings: |()| {} }
+            }
+        });
+    }
 }
 
 #[test]

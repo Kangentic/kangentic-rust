@@ -17,7 +17,7 @@ use kangentic_i18n::t;
 use kangentic_shared_content::retrieval::answer_agent::{
     AgentJob, agent_job_choice, answer_setup_gap, code_index_on, resolve_answer_agent,
 };
-use kangentic_shared_types::KnowledgeGraphRelatedTask;
+use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphRelatedTask};
 use kangentic_ui_common::page::{after_this, use_element_ref};
 use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -36,7 +36,7 @@ pub use shown_map::{Lights, ShownMap, back_target, neighbors_of, use_lights};
 use crate::active_clustering::resolve_clustering;
 use crate::app::{KnowledgeGraphApp, use_knowledge_graph_app};
 use crate::knowledge_graph_canvas::KnowledgeGraphCanvas;
-use crate::knowledge_graph_chat::KnowledgeGraphChat;
+use crate::knowledge_graph_chat::{CanOpenTask, KnowledgeGraphChat};
 use crate::knowledge_graph_controls::{DisplayProps, KnowledgeGraphControls};
 use crate::knowledge_graph_no_map::{KnowledgeGraphNoMap, NoMapMode};
 use crate::knowledge_graph_node_detail::{KnowledgeGraphNodeDetail, open_conversation_for_node};
@@ -201,25 +201,27 @@ pub fn KnowledgeGraphBody(
     let reveals = onrevealtask.is_some();
     let can_open_task = use_memo_with((map.clone(), reveals), |(map, reveals)| {
         let (map, reveals) = (map.clone(), *reveals);
-        Callback::new(move |task| map.can_open(&task, reveals))
+        CanOpenTask::from(move |task: &KnowledgeGraphRelatedTask| map.can_open(task, reveals))
     });
     let open_task = {
         let (app, map, view, project_id) = (app.clone(), map.clone(), view.clone(), project_id.clone());
         use_callback(move |task: KnowledgeGraphRelatedTask| {
-            open_task(&app, &map, &view, project_id.clone(), task, onrevealtask);
+            match opening_of(&map, &view, project_id.clone(), task) {
+                Some(Opening::Conversation(conversation)) => {
+                    open_knowledge_graph_conversation(&app.windows, conversation);
+                }
+                Some(Opening::Board(task)) => {
+                    if let Some(reveal) = onrevealtask {
+                        reveal.call(task);
+                    }
+                }
+                None => {}
+            }
         })
     };
     let options = {
         let (map, left, granularity) = (map.clone(), lights.left.clone(), choices.granularity);
-        move || AskOptions {
-            granularity: Some(granularity.to_string()),
-            scope_doc_keys: left.as_ref().map(|left| {
-                let keys = left.iter().filter_map(|index| map.nodes().get(*index));
-                keys.map(|node| node.doc_key.clone())
-                    .filter(|key| !key.is_empty())
-                    .collect()
-            }),
-        }
+        move || ask_options(&map, left.as_deref(), granularity)
     };
     let has_gap = answering.has_gap;
     let ask = {
@@ -252,6 +254,29 @@ pub fn KnowledgeGraphBody(
     };
     use_queued_question(&app, ask);
     let picker = projects_picker(&app, &view);
+    // The hooks end here, because not every drawing goes on from here.
+    let project_names = view.region_project_names.as_ref();
+    let project_names = project_names
+        .and_then(|names| names.get(&choices.granularity))
+        .cloned();
+    let shown_regions = (projection.clone(), choices.granularity, project_names);
+    let regions = use_memo_with(shown_regions, |(projection, granularity, names)| {
+        projection.as_ref().map_or_else(Vec::new, |projection| {
+            let clustering = resolve_clustering(&projection.clusterings, *granularity);
+            region_entries(clustering, &projection.nodes, names.as_ref())
+        })
+    });
+    let choose_color_mode = {
+        let choosing = choosing.clone();
+        use_callback(move |mode| choosing.change(|choices| choices.color_mode = mode))
+    };
+    let choose_labels = use_callback(move |shows| show_labels.set(shows));
+    let choose_titles = use_callback(move |shows| show_titles.set(shows));
+    let choose_edges = use_callback(move |shows| show_edges.set(shows));
+    let go_back = {
+        let choosing = choosing.clone();
+        use_callback(move |()| choosing.change(MapChoices::go_back))
+    };
 
     if !loaded {
         return rsx! {
@@ -295,13 +320,11 @@ pub fn KnowledgeGraphBody(
     };
 
     let clustering = resolve_clustering(&projection.clusterings, choices.granularity);
-    let project_names = view.region_project_names.as_ref();
-    let project_names = project_names.and_then(|names| names.get(&choices.granularity));
-    let regions = region_entries(clustering, &projection.nodes, project_names);
     let explored = choices.explore_from.and_then(|index| projection.nodes.get(index));
     let selected = choices
         .selected
         .and_then(|index| Some((index, projection.nodes.get(index)?.clone())));
+    let has_detail = selected.is_some();
     let node_project_ids = view.node_project_ids.clone();
     let project_of = move |index: usize| {
         node_project_ids
@@ -380,19 +403,14 @@ pub fn KnowledgeGraphBody(
                 KnowledgeGraphControls {
                     display: DisplayProps {
                         color_mode: choices.color_mode,
-                        oncolormodechange: {
-                            let choosing = choosing.clone();
-                            EventHandler::new(move |mode| {
-                                choosing.change(|choices| choices.color_mode = mode);
-                            })
-                        },
+                        oncolormodechange: choose_color_mode,
                         available_color_modes: offers.color_modes.clone(),
                         show_labels: show_labels(),
-                        onshowlabelschange: EventHandler::new(move |shows| show_labels.set(shows)),
+                        onshowlabelschange: choose_labels,
                         show_titles: show_titles(),
-                        onshowtitleschange: EventHandler::new(move |shows| show_titles.set(shows)),
+                        onshowtitleschange: choose_titles,
                         show_edges: show_edges(),
-                        onshowedgeschange: EventHandler::new(move |shows| show_edges.set(shows)),
+                        onshowedgeschange: choose_edges,
                     },
                     facets: choices.facets.clone(),
                     onfacetschange: {
@@ -415,10 +433,12 @@ pub fn KnowledgeGraphBody(
                     onopensettings,
                 }
             }
-            if let Some((index, node)) = selected {
+            // One element for both, so it comes in once and not again when the one takes the place of the other.
+            if has_detail || is_chat_open {
                 div {
                     "data-graph-chrome": "right",
-                    class: "overlay-inspector-in absolute bottom-3 right-3 top-3 z-10 w-[26rem]",
+                    class: if has_detail { "overlay-inspector-in absolute bottom-3 right-3 top-3 z-10 w-[26rem]" } else { "overlay-inspector-in absolute bottom-3 right-3 top-3 z-10 w-[25.25rem]" },
+                    if let Some((index, node)) = selected {
                     div { class: "h-full overflow-hidden rounded-lg border border-edge bg-surface-raised/85 shadow-xl backdrop-blur-md",
                         KnowledgeGraphNodeDetail {
                             region: clustering
@@ -433,32 +453,15 @@ pub fn KnowledgeGraphBody(
                                 move |index| choosing.change(|choices| choices.follow_neighbor(index))
                             },
                             onexplorefrom: {
-                                let explore = on(|choices, index| choices.explore_from = index);
-                                move |()| explore(Some(index))
+                                let choosing = choosing.clone();
+                                move |()| choosing.change(MapChoices::explore)
                             },
-                            onback: (!choices.detail_trail.is_empty() || is_chat_open)
-                                .then(|| {
-                                    let choosing = choosing.clone();
-                                    EventHandler::new(move |()| {
-                                        choosing
-                                            .change(|choices| {
-                                                if choices.detail_trail.is_empty() {
-                                                    choices.select(None);
-                                                } else {
-                                                    choices.go_back();
-                                                }
-                                            });
-                                    })
-                                }),
+                            onback: (!choices.detail_trail.is_empty() || is_chat_open).then_some(go_back),
                             back_target: back_target(&choices, &projection.nodes, is_chat_open),
                             node_project_id: project_of(index),
                         }
                     }
-                }
-            } else if is_chat_open {
-                div {
-                    "data-graph-chrome": "right",
-                    class: "overlay-inspector-in absolute bottom-3 right-3 top-3 z-10 w-[25.25rem]",
+                    } else {
                     KnowledgeGraphChat {
                         thread: thread.to_vec(),
                         agent_name: answering.agent_name,
@@ -476,6 +479,7 @@ pub fn KnowledgeGraphBody(
                         ondraftchange: move |text| {
                             drop(graph.set(|state| state.follow_up_draft = text));
                         },
+                    }
                     }
                 }
             }
@@ -498,25 +502,46 @@ fn use_ringed(ringed: Option<Shared<IndexSet<usize>>>) -> Option<Shared<HashSet<
     })
 }
 
-/// Opens the conversation of a task that a row or a mark names, at the passage the answer used. A task with none opens
-/// on the board.
-fn open_task(
-    app: &KnowledgeGraphApp,
+/// How the map is filtered, for a question. `left` is what the filters leave.
+#[must_use]
+pub fn ask_options(
+    map: &ShownMap,
+    left: Option<&IndexSet<usize>>,
+    granularity: KnowledgeGraphGranularity,
+) -> AskOptions {
+    AskOptions {
+        granularity: Some(granularity.to_string()),
+        scope_doc_keys: left.map(|left| {
+            let keys = left.iter().filter_map(|index| map.nodes().get(*index));
+            keys.map(|node| node.doc_key.clone())
+                .filter(|key| !key.is_empty())
+                .collect()
+        }),
+    }
+}
+
+/// What a row or a mark opens.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Opening {
+    Conversation(Conversation),
+    /// In a window that has a board.
+    Board(RevealTask),
+}
+
+/// The conversation of a task, at the passage the answer used. A task with none opens on the board.
+#[must_use]
+pub fn opening_of(
     map: &ShownMap,
     view: &GraphView,
     project_id: Option<String>,
     task: KnowledgeGraphRelatedTask,
-    onrevealtask: Option<EventHandler<RevealTask>>,
-) {
+) -> Option<Opening> {
     let Some(session_id) = map.conversation_for(&task) else {
-        let task_id = task.task_id.filter(|id| !id.is_empty());
-        if let Some((task_id, reveal)) = task_id.zip(onrevealtask) {
-            reveal.call(RevealTask {
-                task_id,
-                project_id: task.project_id,
-            });
-        }
-        return;
+        let task_id = task.task_id.filter(|id| !id.is_empty())?;
+        return Some(Opening::Board(RevealTask {
+            task_id,
+            project_id: task.project_id,
+        }));
     };
     // The project of a conversation, when the map is of several. The last node of a session counts.
     let owner = || {
@@ -528,13 +553,12 @@ fn open_task(
         owners.get(place).cloned()
     };
     let passage = task.passage.filter(|passage| passage.session_id == session_id);
-    let conversation = Conversation {
+    Some(Opening::Conversation(Conversation {
         project_id,
         turn_uuid: passage.and_then(|passage| passage.turn_uuid),
         conversation_project_id: task.project_id.or_else(owner),
         session_id,
-    };
-    open_knowledge_graph_conversation(&app.windows, conversation);
+    }))
 }
 
 /// The projects of the map, once they are read. One alone shows too: it says what the map is of.

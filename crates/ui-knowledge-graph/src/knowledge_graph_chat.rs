@@ -84,6 +84,25 @@ pub fn tasks_by_ticket(
     named
 }
 
+/// Whether a task can be opened in this window: a conversation, or the board.
+///
+/// Two are equal when they are the same one, so the caller makes another one only when the answers change. Then the
+/// turns that stay as they are are not drawn again.
+#[derive(Clone)]
+pub struct CanOpenTask(Rc<dyn Fn(&KnowledgeGraphRelatedTask) -> bool>);
+
+impl PartialEq for CanOpenTask {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<Answer: Fn(&KnowledgeGraphRelatedTask) -> bool + 'static> From<Answer> for CanOpenTask {
+    fn from(answer: Answer) -> Self {
+        Self(Rc::new(answer))
+    }
+}
+
 /// The answer to one question. The turns above the one that grows stay as they are.
 #[component]
 fn AgentTurn(
@@ -92,7 +111,7 @@ fn AgentTurn(
     agent_name: Option<String>,
     onretry: EventHandler<String>,
     onopentask: EventHandler<KnowledgeGraphRelatedTask>,
-    can_open_task: Callback<KnowledgeGraphRelatedTask, bool>,
+    can_open_task: CanOpenTask,
     onfocusturn: EventHandler<String>,
     home_project_id: Option<String>,
 ) -> Element {
@@ -128,7 +147,7 @@ fn AgentTurn(
     }
     let is_in_flight = matches!(turn.status, ChatTurnStatus::Finding | ChatTurnStatus::Answering);
     let tasks: TasksByTicket = Rc::new(tasks_by_ticket(&turn, home_project_id.as_deref()));
-    let can_open = move |task: KnowledgeGraphRelatedTask| can_open_task.call(task);
+    let can_open = move |task: KnowledgeGraphRelatedTask| can_open_task.0(&task);
     rsx! {
         div {
             class: "flex items-start gap-2.5",
@@ -142,7 +161,7 @@ fn AgentTurn(
                         text: prose,
                         tasks_by_ticket: tasks,
                         onopentask,
-                        can_open_task: can_open,
+                        can_open_task: can_open.clone(),
                         home_project_id,
                     }
                 }
@@ -220,8 +239,7 @@ pub fn KnowledgeGraphChat(
     onretry: EventHandler<String>,
     onend: EventHandler<()>,
     onopentask: EventHandler<KnowledgeGraphRelatedTask>,
-    /// Whether a task can be opened in this window: a conversation, or the board.
-    can_open_task: Callback<KnowledgeGraphRelatedTask, bool>,
+    #[props(into)] can_open_task: CanOpenTask,
     /// Shows a turn's tasks on the map.
     onfocusturn: EventHandler<String>,
     home_project_id: Option<String>,
@@ -278,7 +296,7 @@ pub fn KnowledgeGraphChat(
                             agent_name: agent_name.clone(),
                             onretry,
                             onopentask,
-                            can_open_task,
+                            can_open_task: can_open_task.clone(),
                             onfocusturn,
                             home_project_id: home_project_id.clone(),
                         }

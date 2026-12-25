@@ -1,12 +1,13 @@
 //! The chat and the text of its answers.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::KnowledgeGraphRelatedTask;
 use kangentic_ui_helpers_text::markdown_document_pipeline::Node;
-use kangentic_ui_knowledge_graph::knowledge_graph_chat::KnowledgeGraphChat;
+use kangentic_ui_knowledge_graph::knowledge_graph_chat::{CanOpenTask, KnowledgeGraphChat};
 use kangentic_ui_knowledge_graph::knowledge_graph_chat_text::{
     KnowledgeGraphChatText, TasksByTicket, break_paths_at_slashes, keep_marks_with_punctuation,
     linkify_tickets, strip_protocol_line, ticket_ref,
@@ -14,7 +15,7 @@ use kangentic_ui_knowledge_graph::knowledge_graph_chat_text::{
 use serde_json::Value;
 
 use crate::load;
-use crate::markup::assert_drawn;
+use crate::markup::{assert_drawn, assert_drawn_after};
 use crate::quiet_app::turn;
 
 #[test]
@@ -86,8 +87,16 @@ fn chats() {
         let thread: Vec<_> = thread.iter().map(|given| turn(given).unwrap()).collect();
         let (agent_name, closed): (Option<String>, Vec<String>) = (case.argument(1), case.argument(2));
         let (home_project_id, draft): (Option<String>, String) = (case.argument(3), case.argument(4));
-        assert_drawn(&case, move || {
-            let closed = closed.clone();
+        // Until the map is there nothing opens. The same turns then show what does.
+        let can_open = Rc::new(RefCell::new(CanOpenTask::from(
+            |_: &KnowledgeGraphRelatedTask| false,
+        )));
+        let shown = Rc::clone(&can_open);
+        let map_arrives = move || {
+            let opens = move |task: &KnowledgeGraphRelatedTask| !closed.contains(&task.key);
+            can_open.replace(CanOpenTask::from(opens));
+        };
+        assert_drawn_after(&case, map_arrives, move || {
             rsx! {
                 KnowledgeGraphChat {
                     thread: thread.clone(),
@@ -96,7 +105,7 @@ fn chats() {
                     onretry: |_| {},
                     onend: |()| {},
                     onopentask: |_| {},
-                    can_open_task: move |task: KnowledgeGraphRelatedTask| !closed.contains(&task.key),
+                    can_open_task: shown.borrow().clone(),
                     onfocusturn: |_| {},
                     home_project_id: home_project_id.clone(),
                     draft: draft.clone(),

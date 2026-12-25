@@ -41,7 +41,7 @@ use self::facts::node_set_key;
 use self::labels::{NODE_LABEL_POOL, Names, island_anchors, with_label_room};
 use self::legend::CameraLegend;
 use self::overlay::{Overlay, Press};
-use self::styles::{Look, Ranks};
+use self::styles::{LastPointed, Look, Ranks, drawn_count};
 use crate::active_clustering::{DEFAULT_GRANULARITY, resolve_clustering};
 use crate::app::use_knowledge_graph_app;
 use crate::color_mode_availability::KnowledgeGraphColorMode;
@@ -134,10 +134,18 @@ impl StyleInputs {
 
 /// What the pointer is on.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct Hover {
-    node: Option<usize>,
+pub struct Hover {
+    pub node: Option<usize>,
     /// The region whose name it is on, when it is on no node.
-    region: Option<Number>,
+    pub region: Option<Number>,
+}
+
+impl Hover {
+    /// A region's name hides what is behind it, so nobody means that.
+    pub fn at(region: Option<Number>, node: impl FnOnce() -> Option<usize>) -> Self {
+        let node = if region.is_some() { None } else { node() };
+        Self { node, region }
+    }
 }
 
 /// Finds what is at a place of the window.
@@ -406,7 +414,7 @@ pub fn KnowledgeGraphCanvas(
         selected: selected_index,
         hovered: hovered.node,
     };
-    let styles = {
+    let (styles, drawn_count) = {
         let (ranks, parser) = (Rc::clone(&ranks), Rc::clone(&parser));
         use_memo_with(style_inputs.clone(), move |inputs| {
             // Few colors for many nodes, and each one is a question to the browser.
@@ -419,20 +427,19 @@ pub fn KnowledgeGraphCanvas(
                 known.borrow_mut().insert(css.to_owned(), color);
                 color
             };
-            Rc::new(inputs.look(&ranks).styles(linear))
+            let styles = inputs.look(&ranks).styles(linear);
+            let count = drawn_count(&styles);
+            (Rc::new(styles), count)
         })
     };
-    let drawn_count = styles.iter().filter(|style| style.alpha > 0.0).count();
-    let last_pointed = use_hook(|| Rc::new(Cell::new((None, None))));
+    let last_pointed = use_hook(|| Rc::new(LastPointed::default()));
     {
         let (graph, overlay) = (graph.clone(), Rc::clone(&overlay));
         use_effect_on((style_inputs, graph.scene), move |(inputs, _)| {
             overlay.labelled.replace(inputs.look(&ranks).labelled(&styles));
-            // What the pointer does shows at once. What a filter, a question or a color changes comes slowly.
-            let pointed = (inputs.hovered, inputs.selected);
-            let is_pointer = last_pointed.replace(pointed) != pointed;
+            let eases = last_pointed.eases(inputs.hovered, inputs.selected);
             graph.change_scene(|scene| {
-                scene.set_node_styles(&styles, !is_pointer, is_motion_reduced(), page::now());
+                scene.set_node_styles(&styles, eases, is_motion_reduced(), page::now());
             });
         });
     }
@@ -547,15 +554,13 @@ pub fn KnowledgeGraphCanvas(
                 }
                 return;
             }
-            // A region's name hides what is behind it, so nobody means that.
-            let region = finder.region(x, y);
-            let node = if region.is_some() { None } else { finder.node(x, y) };
-            if (region.is_some() || node.is_some())
+            let hover = Hover::at(finder.region(x, y), || finder.node(x, y));
+            if hover != Hover::default()
                 && let Some(place) = finder.pointer(x, y).filter(|place| *pointer.peek() != *place)
             {
                 pointer.set(place);
             }
-            set_hover(Hover { node, region });
+            set_hover(hover);
         }
     };
     let release = {

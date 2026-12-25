@@ -16,7 +16,7 @@ use kangentic_ui_knowledge_graph::knowledge_graph_scene::{
     KnowledgeGraphScene, SceneNodeStyle, SceneOptions, ViewportInsets, apply_viewport, build_edge_strengths,
     cluster_hue, describe_viewport, fit_default_view,
 };
-use kangentic_ui_knowledge_graph::scene_host::{Pane, RememberedCamera, SceneHost, ViewInputs};
+use kangentic_ui_knowledge_graph::scene_host::{Modifiers, Pane, RememberedCamera, SceneHost, ViewInputs};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -121,6 +121,8 @@ struct Card {
     names: Vec<String>,
     drawn: Vec<&'static str>,
     uniforms: BTreeMap<&'static str, Value>,
+    /// The view and the projection of the step's last frame.
+    matrices: Option<([f32; 16], [f32; 16])>,
 }
 
 const LAYERS: [&str; 2] = ["links", "nodes"];
@@ -164,8 +166,9 @@ impl Surface for Noted {
         (card.size, card.view) = (canvas, view);
     }
 
-    fn draw(&mut self, _: &[f32; 16], _: &[f32; 16], passes: &[Pass<'_>]) {
+    fn draw(&mut self, view: &[f32; 16], projection: &[f32; 16], passes: &[Pass<'_>]) {
         let mut card = self.0.borrow_mut();
+        card.matrices = Some((*view, *projection));
         for pass in passes {
             card.drawn.push(["lines", "points"][pass.layer]);
             let uniforms: Map<String, Value> = pass
@@ -287,6 +290,10 @@ enum Step {
         key: String,
         #[serde(default)]
         ctrl: bool,
+        #[serde(default)]
+        meta: bool,
+        #[serde(default)]
+        alt: bool,
     },
     Keyup {
         key: String,
@@ -459,7 +466,9 @@ impl Page<'_> {
                         self.pane.height = (height + 0.5).floor();
                         host.resized(width, height, self.pane, now);
                     }
-                    Step::Keydown { key, ctrl } => answer = json!(!ctrl && host.key_down(&key, now)),
+                    Step::Keydown { key, ctrl, meta, alt } => {
+                        answer = json!(host.key_down(&key, Modifiers { ctrl, meta, alt }, now));
+                    }
                     Step::Keyup { key } => host.key_up(&key),
                     Step::Blur => host.let_keys_go(),
                     Step::Reset => host.reset_view(pane, now),
@@ -488,6 +497,11 @@ impl Page<'_> {
             return Value::Null;
         };
         let card = self.card.borrow();
+        // The recording has the camera's own numbers, so the card has to be handed those.
+        if let Some(matrices) = card.matrices {
+            let camera = &scene.camera;
+            assert_eq!(matrices, (camera.view.to_f32(), camera.projection.to_f32()));
+        }
         let mut shown = Map::new();
         shown.insert("camera".into(), json!(triple(scene.camera.position)));
         shown.insert("projection".into(), json!(rounded(&scene.camera.projection.0)));
@@ -535,6 +549,7 @@ fn play(setting: &Setting, raw_given: Map<String, Value>, steps: Vec<Step>) -> V
                 let mut card = page.card.borrow_mut();
                 card.drawn.clear();
                 card.uniforms.clear();
+                card.matrices = None;
             }
             let (answer, framed) = page.play(step);
             let shown = page.shown();

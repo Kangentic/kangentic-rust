@@ -240,7 +240,7 @@ pub fn ShownChat(
             onretry: move |id: String| ontell.call(("retry", json!(id))),
             onend: move |()| ontell.call(("end", Value::Null)),
             onopentask: move |task: KnowledgeGraphRelatedTask| ontell.call(("open", json!(task.key))),
-            can_open_task: move |task: KnowledgeGraphRelatedTask| !closed.contains(&task.key),
+            can_open_task: move |task: &KnowledgeGraphRelatedTask| !closed.contains(&task.key),
             onfocusturn: move |id: String| ontell.call(("focus", json!(id))),
             home_project_id: "p1",
             draft: draft(),

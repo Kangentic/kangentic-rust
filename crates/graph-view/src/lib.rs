@@ -10,5 +10,4 @@ pub mod controls;
 pub mod draw;
 pub mod math;
 pub mod pick;
-#[cfg(feature = "page")]
 pub mod web;

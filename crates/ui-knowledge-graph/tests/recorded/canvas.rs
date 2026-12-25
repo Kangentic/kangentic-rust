@@ -8,7 +8,6 @@ use kangentic_shared_types::{
     KnowledgeGraphCluster, KnowledgeGraphGranularity, KnowledgeGraphNode, KnowledgeGraphProjection, Number,
 };
 use kangentic_ui_knowledge_graph::active_clustering::resolve_clustering;
-use kangentic_ui_knowledge_graph::knowledge_graph_canvas::KnowledgeGraphCanvas;
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::cards::{HoverCard, PointerPlace, RegionHoverCard};
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::facts::{
     format_compact_count, format_cost, format_cost_with_tokens, format_duration, node_set_key,
@@ -16,7 +15,8 @@ use kangentic_ui_knowledge_graph::knowledge_graph_canvas::facts::{
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::labels::{
     Names, Placed, island_anchors, with_label_room,
 };
-use kangentic_ui_knowledge_graph::knowledge_graph_canvas::styles::{Look, Ranks};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::styles::{LastPointed, Look, Ranks, drawn_count};
+use kangentic_ui_knowledge_graph::knowledge_graph_canvas::{Hover, KnowledgeGraphCanvas};
 use kangentic_ui_knowledge_graph::knowledge_graph_scene::{ViewportInsets, WORLD_SIZE};
 use kangentic_ui_knowledge_graph::use_chrome_insets::{Bounds, covered};
 use kangentic_ui_stores::Shared;
@@ -188,12 +188,26 @@ fn frames() {
         }
         .place(&camera, story.width, story.height);
 
-        let pointed = story.places.iter().map(|&(x, y)| {
-            let (x, y) = (x - CORNER.0, y - CORNER.1);
-            let region = placement.region_at(x, y);
-            let node = placement.title_at(x, y).filter(|_| region.is_none());
-            json!({ "node": node, "region": region })
-        });
+        let pointed: Vec<Hover> = story
+            .places
+            .iter()
+            .map(|&(x, y)| {
+                let (x, y) = (x - CORNER.0, y - CORNER.1);
+                Hover::at(placement.region_at(x, y), || placement.title_at(x, y))
+            })
+            .collect();
+        // Drawn once with no scene, and once with it. After that each other node gives another look.
+        let last_pointed = LastPointed::default();
+        last_pointed.eases(None, look.selected_index);
+        let mut hovered = vec![None];
+        hovered.extend(story.hovered.map(Some));
+        hovered.extend(pointed.iter().map(|hover| hover.node));
+        hovered.dedup();
+        // And the last one comes from other colors.
+        hovered.extend(hovered.last().copied());
+        let eases = hovered
+            .iter()
+            .map(|node| last_pointed.eases(*node, look.selected_index));
         let shown_styles = styles.iter().map(|style| {
             let [red, green, blue] = style.color;
             let numbers = [red, green, blue, style.scale, style.alpha, style.ring];
@@ -204,12 +218,13 @@ fn frames() {
         let titles = placement.titles.iter();
         let titles = titles.map(|title| shown_at(Some(title.at), Some(&title.text)));
         case.assert_returns(&json!({
-            "drawnCount": styles.iter().filter(|style| style.alpha > 0.0).count(),
+            "drawnCount": drawn_count(&styles),
             "styles": shown_styles.collect::<Vec<_>>(),
             "islands": unnamed(&placement.islands),
             "regions": unnamed(&placement.regions),
             "titles": titles.collect::<Vec<_>>(),
-            "pointed": pointed.collect::<Vec<_>>(),
+            "pointed": pointed.iter().map(|hover| json!({ "node": hover.node, "region": hover.region })).collect::<Vec<_>>(),
+            "eases": eases.collect::<Vec<_>>(),
         }));
     }
 }

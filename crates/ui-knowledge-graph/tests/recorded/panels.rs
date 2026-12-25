@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 
 use crate::cases::{ShownControls, ShownDetail, ShownPicker};
 use crate::load;
-use crate::markup::{assert_drawn, assert_drawn_with, draw_with};
+use crate::markup::{assert_drawn, assert_drawn_after_a_wait, assert_drawn_with, draw_with};
 
 fn plain(lines: &[CardSource]) -> Value {
     let plain = |line: &CardSource| {
@@ -235,6 +235,14 @@ fn without_a_map() {
 fn notices() {
     for case in load("notices") {
         let name: String = case.argument(0);
+        if name == "reading after a wait" {
+            assert_drawn_after_a_wait(&case, || {
+                rsx! {
+                    KnowledgeGraphReadingNotice {}
+                }
+            });
+            continue;
+        }
         assert_drawn(&case, move || match name.as_str() {
             "reading" => rsx! {
                 KnowledgeGraphReadingNotice {}

@@ -14,19 +14,14 @@ sources = []
 [lints]
 workspace = true
 
-[features]
-default = ["page"]
-# The code that needs a page. Without it the crate is the math, the camera, the controls and the picking.
-page = ["dep:js-sys", "dep:wasm-bindgen", "dep:web-sys"]
-
 [dependencies]
-js-sys = { workspace = true, optional = true }
+js-sys.workspace = true
 thiserror.workspace = true
-wasm-bindgen = { workspace = true, optional = true }
+tracing.workspace = true
+wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-optional = true
 features = [
   "AddEventListenerOptions",
   "CssStyleDeclaration",

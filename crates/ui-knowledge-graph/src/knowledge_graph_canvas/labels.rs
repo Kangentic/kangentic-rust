@@ -327,7 +327,15 @@ impl Names<'_> {
                 break;
             }
             let text = if js::length(title) > NODE_LABEL_MAX_CHARS {
-                format!("{}\u{2026}", js::first_units(title, NODE_LABEL_MAX_CHARS - 1))
+                let kept = js::first_units(title, NODE_LABEL_MAX_CHARS - 1);
+                // The original keeps the first half of an emoji that the cut goes through, and the page shows that as
+                // this character.
+                let half = if js::length(kept) < NODE_LABEL_MAX_CHARS - 1 {
+                    "\u{fffd}"
+                } else {
+                    ""
+                };
+                format!("{kept}{half}\u{2026}")
             } else {
                 title.to_owned()
             };

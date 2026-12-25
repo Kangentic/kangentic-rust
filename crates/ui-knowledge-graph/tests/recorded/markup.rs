@@ -14,18 +14,19 @@ use crate::quiet_app::QuietApp;
 #[path = "../../../ui-dialogs/tests/drawn/mod.rs"]
 mod drawn;
 
-/// A wait has just begun, as in the recordings, so no spinner shows yet.
-struct Early;
+/// Whether a wait has gone on for so long that its spinner shows.
+struct Wait(bool);
 
-impl Outside for Early {
+impl Outside for Wait {
     fn use_spinner_wait(&self) -> bool {
-        false
+        self.0
     }
 }
 
 #[derive(Clone, Props)]
 struct RootProps {
     data: Rc<Value>,
+    waited: bool,
     show: Rc<dyn Fn() -> Element>,
 }
 
@@ -36,9 +37,9 @@ impl PartialEq for RootProps {
 }
 
 #[expect(non_snake_case, reason = "a component")]
-fn Root(RootProps { data, show }: RootProps) -> Element {
+fn Root(RootProps { data, waited, show }: RootProps) -> Element {
     let quiet = use_hook(|| QuietApp::new(&data, Rc::default()));
-    use_outside_provider(|| Rc::new(Early));
+    use_outside_provider(|| Rc::new(Wait(waited)));
     use_core_provider(|| quiet.core.clone());
     use_knowledge_graph_app_provider(|| quiet.app.clone());
     show()
@@ -53,13 +54,32 @@ pub fn assert_drawn_with(case: &Case, data: Value, show: impl Fn() -> Element + 
     case.assert_returns(&drawn::drawn(&draw_with(data, show)));
 }
 
-/// The markup, with this in the stores.
-pub fn draw_with(data: Value, show: impl Fn() -> Element + 'static) -> String {
+/// Once its wait has gone on for long.
+pub fn assert_drawn_after_a_wait(case: &Case, show: impl Fn() -> Element + 'static) {
+    case.assert_returns(&drawn::drawn(&dioxus_ssr::render(&page(json!({}), true, show))));
+}
+
+/// The second drawing, with this between the two.
+pub fn assert_drawn_after(case: &Case, between: impl FnOnce(), show: impl Fn() -> Element + 'static) {
+    let mut page = page(json!({}), false, show);
+    between();
+    page.mark_dirty(ScopeId::APP);
+    page.render_immediate(&mut dioxus::core::NoOpMutations);
+    case.assert_returns(&drawn::drawn(&dioxus_ssr::render(&page)));
+}
+
+fn page(data: Value, waited: bool, show: impl Fn() -> Element + 'static) -> VirtualDom {
     let props = RootProps {
         data: Rc::new(data),
+        waited,
         show: Rc::new(show),
     };
     let mut page = VirtualDom::new_with_props(Root, props);
     page.rebuild_in_place();
-    dioxus_ssr::render(&page)
+    page
+}
+
+/// The markup, with this in the stores.
+pub fn draw_with(data: Value, show: impl Fn() -> Element + 'static) -> String {
+    dioxus_ssr::render(&page(data, false, show))
 }

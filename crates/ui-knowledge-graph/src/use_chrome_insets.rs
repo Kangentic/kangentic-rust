@@ -95,7 +95,9 @@ pub fn use_chrome_insets(root: &ElementRef, revision: String) -> ViewportInsets 
     }
     {
         let (root, measure) = (root.clone(), Rc::clone(&measure));
-        use_effect_on((), move |()| {
+        // After the map watches its own size. A browser tells them in that order, and the map takes its first view with
+        // the panels as they were.
+        use_effect_after_children((), move |()| {
             let watch = SizeWatch::new(move || measure())?;
             watch.watch(&root.get()?);
             Some(watch)

@@ -71,11 +71,6 @@ impl Camera {
         self.update_projection();
     }
 
-    #[must_use]
-    pub const fn view_offset(&self) -> Option<ViewOffset> {
-        self.offset
-    }
-
     /// The angle that `zoom` leaves of `fov`, in degrees.
     #[must_use]
     pub fn effective_fov(&self) -> f64 {

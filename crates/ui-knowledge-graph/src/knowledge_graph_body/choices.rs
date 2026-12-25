@@ -123,21 +123,29 @@ impl MapChoices {
         self.selected = Some(index);
     }
 
+    /// To the conversation this one was reached from. At the start of the way it closes the detail, and a chat that is
+    /// open is behind it.
     pub fn go_back(&mut self) {
-        if let Some(before) = self.detail_trail.pop() {
-            self.selected = Some(before);
-        }
+        self.selected = self.detail_trail.pop();
+    }
+
+    /// Shows the selected conversation and what it links to alone.
+    pub const fn explore(&mut self) {
+        self.explore_from = self.selected;
     }
 
     /// Lets go of what means nothing with this question and this map. It runs before each drawing, so what is dead is
     /// never drawn.
     pub fn heal(&mut self, turn: Option<&str>, map: &Map, offers: &MapOffers) {
         // A new question takes the place of the neighborhood that was explored.
+        let explored = self.explore_from;
         if self.seen_turn.as_deref() != turn {
             self.seen_turn = turn.map(str::to_owned);
             self.explore_from = None;
         }
         if self.seen_map != *map {
+            // A bug of the original, kept: with another map in the same moment the neighborhood stays.
+            self.explore_from = explored;
             self.find_again(offers);
             // Another signature has other regions, and none of them is the one that was switched off.
             let signature = |map: &Map| map.as_ref().map(|map| map.signature.clone());
