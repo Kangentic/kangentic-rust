@@ -101,16 +101,7 @@ pub fn mover(
             churn: Rc::clone(&board.churn),
         }),
         own_calls: agents.own_calls.clone(),
-        own_turns: OwnTurns {
-            main: MainThread {
-                timers: Rc::clone(&desk.timers),
-                spawn: Rc::new(|work| {
-                    tokio::task::spawn_local(work);
-                }),
-            },
-            sessions: Rc::clone(&agents.sessions),
-            turns: Rc::clone(&agents.turns),
-        },
+        own_turns: own_turns(desk, shared),
         progress: Rc::clone(&starts.git.progress),
         launches: begin.launches,
         starts: begin.starts,
@@ -175,6 +166,20 @@ pub fn mover(
 
         expired: Rc::clone(&shared.expired),
     })
+}
+
+/// What waits for the turn of an agent that asked for something itself.
+pub fn own_turns(desk: &Desk, shared: &Shared) -> OwnTurns {
+    OwnTurns {
+        main: MainThread {
+            timers: Rc::clone(&desk.timers),
+            spawn: Rc::new(|work| {
+                tokio::task::spawn_local(work);
+            }),
+        },
+        sessions: Rc::clone(&shared.agents.sessions),
+        turns: Rc::clone(&shared.agents.turns),
+    }
 }
 
 /// What starts something for a move.

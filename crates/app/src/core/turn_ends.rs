@@ -119,6 +119,7 @@ impl TurnEndSide {
             failure_log: Rc::new(Log),
         });
         connect_workflows(&workflows.workflows, &runner);
+        workflows.after.turn_ends_are_made(&moves);
         let for_rows = Rc::clone(&moves);
         let again = AutomationsAgain {
             engines: spawns.engines.clone(),

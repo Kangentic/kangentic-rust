@@ -38,7 +38,7 @@ use crate::registry::AgentRegistry;
 mod entry;
 mod host;
 
-pub use entry::name_learned_models;
+pub use entry::{name_learned_models, workflow_agent_facts};
 pub use host::HostProbe;
 
 /// How many agents one build reads at a time.

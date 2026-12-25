@@ -12,8 +12,10 @@ use super::CliRead;
 use crate::adapter::{AgentAdapter, AgentFacts, Feature, PromptDelivery};
 use crate::registry::AgentRegistry;
 
-fn can_run_workflows(facts: &AgentFacts) -> bool {
-    can_be_workflow_agent(WorkflowAgentFacts {
+/// What decides whether the agent can plan a workflow.
+#[must_use]
+pub fn workflow_agent_facts(facts: &AgentFacts) -> WorkflowAgentFacts {
+    WorkflowAgentFacts {
         has_mcp_per_session: facts.kangentic_mcp == Some(AgentDetectionInfoKangenticMcp::PerSession),
         mcp_misses_first_turn: facts.has(Feature::KangenticMcpMissesFirstTurn),
         types_fresh_prompt: facts.fresh_prompt_delivery == Some(PromptDelivery::Typed),
@@ -22,7 +24,7 @@ fn can_run_workflows(facts: &AgentFacts) -> bool {
             captures_interactive_session_id: facts.has(Feature::CapturesInteractiveSessionId),
             creates_session_id: facts.has(Feature::CreatesSessionId),
         },
-    })
+    }
 }
 
 fn reads_user_messages(facts: &AgentFacts) -> bool {
@@ -73,7 +75,7 @@ pub(super) fn declared(adapter: &dyn AgentAdapter) -> AgentDetectionInfo {
         kangentic_mcp: facts.kangentic_mcp,
         design_model: facts.design_model.map(str::to_owned),
         design_effort: facts.design_effort.map(str::to_owned),
-        supports_workflow_agent: Some(can_run_workflows(facts)),
+        supports_workflow_agent: Some(can_be_workflow_agent(workflow_agent_facts(facts))),
         supports_plan_auto_approval: Some(facts.has(Feature::SupportsPlanAutoApproval)),
         publishes_artifacts: Some(facts.has(Feature::ArtifactPublishing)),
         capabilities: None,

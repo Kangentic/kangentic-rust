@@ -15,6 +15,7 @@ use kangentic_app_config::config::apply_runtime_config;
 use kangentic_app_messages::browser_payload::CaptureRules;
 use kangentic_app_messages::register_all::answers::{ClosedProjects, RecordsInApp};
 use kangentic_app_messages::register_all::messages::SessionMessages;
+use kangentic_app_messages::session_reconcile::SessionReconcile;
 use kangentic_app_messages::sessions_in_app::{AppRunMetrics, AppTaskSessions};
 use kangentic_app_messages_sessions::app_thread::app_thread;
 use kangentic_app_messages_sessions::sessions::in_app::{
@@ -61,7 +62,7 @@ use super::no_agents::NoPanes;
 use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{MainPage, OnTheDesk, Shared};
-use super::spawns::{LiveStarts, not_on_a_host};
+use super::spawns::{LiveStarts, StartSide, not_on_a_host};
 use super::workflows::WorkflowsLater;
 
 /// What [`SessionMessagesSide::new`] is made of.
@@ -190,11 +191,8 @@ fn session_parts(
     let terminals = Rc::new(live.sessions.terminals.clone());
     let (repos, settings) = (shared.repos(), Rc::new(shared.settings.clone()));
     let (locks, running) = (Rc::new(shared.locks.clone()), Rc::new(shared.running.clone()));
-    let tasks = Rc::new(AppTaskSessions {
-        locks: shared.locks.clone(),
-        reconcile: sides.board.settings.reconcile.clone(),
-    });
-    let resumes = resumes(shared, from, tasks.clone());
+    let tasks = task_sessions(shared, &sides.board.settings.reconcile);
+    let resumes = resumes(shared, sides.starts, from.started, tasks.clone());
     let history = Rc::clone(from.history);
     SessionParts {
         sessions: terminals.clone(),
@@ -202,13 +200,7 @@ fn session_parts(
         windows: Rc::new(shared.window.clone()),
         ports: Rc::new(OwnLines),
         locks: locks.clone(),
-        pauses: Rc::new(SessionPauses {
-            open: Rc::new(shared.projects.open.clone()),
-            sessions: terminals.clone(),
-            tasks: tasks.clone(),
-            resumes: shared.resumes.clone(),
-            reports: shared.reports.clone(),
-        }),
+        pauses: Rc::new(pauses(shared, live, tasks.clone())),
         resumes: Rc::new(AppTaskResumes {
             on_open: ResumesOnOpen::new(resumes.clone(), Rc::new(shared.workflows.clone())),
             resumes,
@@ -294,12 +286,37 @@ fn session_parts(
     }
 }
 
-fn resumes(shared: &Shared, from: &SessionsFrom<'_>, tasks: Rc<AppTaskSessions>) -> SessionResumes {
-    let (git, spawns) = (&from.sides.starts.git, &from.started.spawns);
+/// Which session a task has.
+pub fn task_sessions(shared: &Shared, reconcile: &SessionReconcile) -> Rc<AppTaskSessions> {
+    Rc::new(AppTaskSessions {
+        locks: shared.locks.clone(),
+        reconcile: reconcile.clone(),
+    })
+}
+
+/// Pauses the agent of a task.
+pub fn pauses(shared: &Shared, live: &LiveAgents, tasks: Rc<AppTaskSessions>) -> SessionPauses {
+    SessionPauses {
+        open: Rc::new(shared.projects.open.clone()),
+        sessions: Rc::new(live.sessions.terminals.clone()),
+        tasks,
+        resumes: shared.resumes.clone(),
+        reports: shared.reports.clone(),
+    }
+}
+
+/// Brings the agent of a task back.
+pub fn resumes(
+    shared: &Shared,
+    starts: &StartSide,
+    started: &LiveStarts,
+    tasks: Rc<AppTaskSessions>,
+) -> SessionResumes {
+    let (git, spawns) = (&starts.git, &started.spawns);
     let launches = Rc::new(AppLaunches {
         spawns: spawns.clone(),
         git: git.clone(),
-        autos: from.started.autos.clone(),
+        autos: started.autos.clone(),
     });
     SessionResumes {
         repos: shared.repos(),

@@ -1,7 +1,8 @@
 //! The linked tasks: their plans, their links and what the Workflows page asks about them.
 //!
-//! What a workflow asks of a running agent is in `no_workflow_agents.rs`. So a plan can be made and changed here, and
-//! nothing starts it: the messages that do, and the engine, come with the agents.
+//! What a workflow asks of a running agent is in `workflow_agents.rs`. In a core without agents
+//! `no_workflow_agents.rs` answers instead. There a plan can be made and changed, and nothing starts it: the messages
+//! that do, and the engine, come with the agents.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -19,9 +20,12 @@ use kangentic_agent_launch::plan_approval::AgentChoice;
 use kangentic_analytics_push::analytics::handled_report::is_expected_failure;
 use kangentic_app_messages::board::ProfilesOfBoardFiles;
 use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_sessions::workflows::WorkflowMessages;
+use kangentic_app_messages_sessions::workflows::{
+    WorkflowAgentNews, WorkflowMessages, follow_workflow_agents,
+};
 use kangentic_app_services::app::Failure;
 use kangentic_app_services::idle_pause_lift::WorkflowHolds;
+use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_app_services::task_delete::{TaskDeletion, WorkflowNews};
 use kangentic_app_services::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_app_services::task_write_announce::{BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer};
@@ -31,9 +35,11 @@ use kangentic_automations::workflows::RowRules;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{CappedColumnTask, TaskLinkRepository, TaskRepository};
 use kangentic_mobile_protocol::events::event::BoardChange;
+use kangentic_pty_sessions::events::{EventKind, Subscription};
+use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_remote_hosts::workflow_engine_core::would_create_cycle;
 use kangentic_shared_types::{
-    BoardProfile, OrUnknown, SessionTarget, Swimlane, Task, WorkflowCompletedEvent,
+    BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task, WorkflowCompletedEvent,
     WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,
 };
 use kangentic_tool_commands::{find_profile, resolve_task};
@@ -49,18 +55,19 @@ use kangentic_workflow_core::engine_app::{
 };
 use kangentic_workflow_core::service_app::{PlannedAgents, PlannedOverrides, Selectors};
 use kangentic_workflow_core::turn_app::{PhoneTaskNotice, TaskNotice};
-use kangentic_workflow_core::{WorkflowError, Workflows};
+use kangentic_workflow_core::{ChangedWindow, WorkflowError, Workflows};
 use serde_json::json;
 
 use super::agents::AgentSide;
 use super::board::BoardSide;
 use super::desk::Desk;
 use super::git::GitSide;
-use super::no_agents::NO_SESSION;
 use super::no_workflow_agents::{NoTurns, NoWorkflowAgents};
 use super::outside::Log;
 use super::pushes::Pushes;
 use super::shared::{BoardBus, OnTheDesk, Shared};
+use super::workflow_agents::{AfterWorkflows, WorkflowAgentsFrom, WorkflowParts, workflow_parts};
+use super::workflow_plan::plan_pass;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 
@@ -108,19 +115,113 @@ impl kangentic_app_messages::backlog::outside::WorkflowOfTask for WorkflowsLater
     }
 }
 
+/// What [`WorkflowSide::new`] is made of.
+pub struct WorkflowsFrom<'a> {
+    pub git: &'a GitSide,
+    pub known: &'a AgentSide,
+    pub board: &'a BoardSide,
+    pub launches: &'a Rc<dyn LaunchReports>,
+    /// Only in the test container.
+    pub agents: Option<WorkflowAgentsFrom<'a>>,
+}
+
 /// The workflows of every project, made once for the whole app.
 pub struct WorkflowSide {
     pub workflows: Rc<Workflows>,
     pub messages: Rc<WorkflowMessages>,
+    /// Takes what is made of the workflows.
+    pub after: AfterWorkflows,
+    /// Only with agents, so only in the test container.
+    pub running: Option<RunningWorkflows>,
+}
+
+/// What starts the tasks of the workflows, and hears their agents.
+pub struct RunningWorkflows {
+    workflows: Rc<Workflows>,
+    manager: Rc<SessionManager>,
+    changed: ChangedWindow,
+    heard: Rc<RefCell<Vec<Subscription>>>,
+}
+
+impl RunningWorkflows {
+    /// `startWorkflowHangCheck` and `registerWorkflowEngine`. The original starts them before the window is there. Here
+    /// they wait until the board can be used.
+    pub fn start(&self) -> impl FnOnce() + use<> {
+        let workflows = Rc::clone(&self.workflows);
+        let (changed, heard) = (Rc::clone(&self.changed), Rc::clone(&self.heard));
+        let freed = slots_freed(&self.manager, &workflows);
+        heard.borrow_mut().extend(freed);
+        move || {
+            workflows.start_hang_check();
+            workflows.register_engine(changed);
+        }
+    }
+
+    /// `registerWorkflowAgentLifecycle`
+    pub fn hear_agents(&self) {
+        let news: Rc<dyn WorkflowAgentNews> = Rc::new(Rc::clone(&self.workflows));
+        let heard = follow_workflow_agents(self.manager.events(), &news);
+        self.heard.borrow_mut().extend(heard);
+    }
+
+    /// Starts nothing more, and hears no agent.
+    pub fn ending(&self) -> impl FnOnce() + use<> {
+        let (workflows, heard) = (Rc::clone(&self.workflows), Rc::clone(&self.heard));
+        move || {
+            drop(heard.take());
+            workflows.stop_hang_check();
+            if let Some(engine) = workflows.engine() {
+                engine.dispose();
+            }
+        }
+    }
+}
+
+/// An agent that ended left a place free, so the engine looks again.
+fn slots_freed(manager: &SessionManager, workflows: &Rc<Workflows>) -> [Subscription; 2] {
+    [EventKind::SessionRemoved, EventKind::Exit].map(|kind| {
+        let workflows = Rc::downgrade(workflows);
+        manager.events().on(kind, move |_| {
+            if let Some(workflows) = workflows.upgrade() {
+                workflows.wake_engine(None);
+            }
+        })
+    })
+}
+
+/// The parts of a core that runs no agent.
+fn without_agents(shared: &Shared, board: &BoardSide) -> WorkflowParts {
+    let turns = Rc::new(NoTurns);
+    let starts = Rc::new(NoWorkflowAgents {
+        reconcile: board.settings.reconcile.clone(),
+        locks: shared.locks.clone(),
+    });
+    WorkflowParts {
+        deliveries: turns.clone(),
+        judge: turns.clone(),
+        moves: turns.clone(),
+        replies: turns.clone(),
+        nudges: turns,
+        mcp_server: starts.clone(),
+        adapters: starts.clone(),
+        accounts: starts.clone(),
+        hosts: starts.clone(),
+        launch_rules: starts.clone(),
+        spending: starts.clone(),
+        messages: starts.clone(),
+        task_agents: starts.clone(),
+        task_starts: starts,
+    }
 }
 
 impl WorkflowSide {
-    pub fn new(desk: &Desk, shared: &Shared, git: &GitSide, agents: &AgentSide, board: &BoardSide) -> Self {
-        let turns = Rc::new(NoTurns);
-        let starts = Rc::new(NoWorkflowAgents {
-            reconcile: board.settings.reconcile.clone(),
-            locks: shared.locks.clone(),
-        });
+    pub fn new(desk: &Desk, shared: &Shared, from: &WorkflowsFrom<'_>) -> Self {
+        let (git, agents, board) = (from.git, from.known, from.board);
+        let after = AfterWorkflows::default();
+        let parts = match &from.agents {
+            Some(agents) => workflow_parts(desk, shared, agents, &after),
+            None => without_agents(shared, board),
+        };
         let known = Rc::new(KnownAgents {
             registry: agents.registry.clone(),
             list: agents.list.clone(),
@@ -135,11 +236,14 @@ impl WorkflowSide {
             timers: Rc::clone(&desk.timers),
             stamps: Rc::new(SystemStamps),
             failure_log: Rc::new(Log),
-            reports: Rc::new(EngineReports(Rc::clone(&shared.reports))),
+            reports: Rc::new(EngineReports {
+                reports: Rc::clone(&shared.reports),
+                launches: Rc::clone(from.launches),
+            }),
             projects: Rc::new(shared.projects.clone()),
             databases: Rc::new(shared.projects.clone()),
             sessions: Rc::clone(&shared.agents.of_workflows),
-            deliveries: turns.clone(),
+            deliveries: parts.deliveries,
             notices: Rc::new(NoticesToWindows {
                 pushes: desk.pushes.clone(),
                 board: shared.board.clone(),
@@ -152,34 +256,35 @@ impl WorkflowSide {
             background: Rc::new(OnTheDesk),
             settings: Rc::new(shared.settings.clone()),
             folders: Rc::new(SystemFiles),
-            mcp_server: starts.clone(),
-            adapters: starts.clone(),
-            accounts: starts.clone(),
-            hosts: starts.clone(),
-            launch_rules: starts.clone(),
-            spending: starts.clone(),
-            messages: starts.clone(),
-            judge: turns.clone(),
-            moves: turns.clone(),
+            mcp_server: parts.mcp_server,
+            adapters: parts.adapters,
+            accounts: parts.accounts,
+            hosts: parts.hosts,
+            launch_rules: parts.launch_rules,
+            spending: parts.spending,
+            messages: parts.messages,
+            judge: parts.judge,
+            moves: parts.moves,
             branches: worktrees.clone(),
-            replies: turns.clone(),
-            nudges: turns,
+            replies: parts.replies,
+            nudges: parts.nudges,
             engine_core: rules.clone(),
             selectors: rules.clone(),
             planned_agents: known,
-            task_agents: starts.clone(),
+            task_agents: parts.task_agents,
             task_removals: deletion,
             column_limits: rules.clone(),
             fetches: worktrees,
-            task_starts: starts,
+            task_starts: parts.task_starts,
             event_loop: rules,
         });
         let pushes = desk.pushes.clone();
-        workflows.set_changed_window(Some(Rc::new(move |event| {
+        let changed: ChangedWindow = Rc::new(move |event| {
             pushes.send_on(ipc::WORKFLOW_CHANGED, &[json!(event)]);
-        })));
+        });
+        workflows.set_changed_window(Some(Rc::clone(&changed)));
         workflows.set_ready(true);
-        // The two things that `registerWorkflowEngine` does without its engine.
+        // The two things that `registerWorkflowEngine` does for a core without its engine too.
         let databases = Arc::clone(&shared.projects.databases);
         desk.home_links.set_remover(move |task| {
             let Some(home) = &task.workflow_project_id else {
@@ -202,26 +307,42 @@ impl WorkflowSide {
             messages: Rc::new(WorkflowMessages {
                 workflows: Rc::new(Rc::clone(&workflows)),
             }),
+            running: from.agents.as_ref().map(|agents| RunningWorkflows {
+                workflows: Rc::clone(&workflows),
+                manager: Rc::clone(&agents.live.side.manager),
+                changed,
+                heard: Rc::default(),
+            }),
             workflows,
+            after,
         }
     }
 }
 
 /// `workflowEngineReporter`
-struct EngineReports(Rc<ChokepointReports>);
+struct EngineReports {
+    reports: Rc<ChokepointReports>,
+    launches: Rc<dyn LaunchReports>,
+}
 
 impl Reports for EngineReports {
     fn report(&self, error: &WorkflowError, stage: &'static str) {
-        self.0.report("workflow_engine", error, &[("stage", stage)], &[]);
+        self.reports
+            .report("workflow_engine", error, &[("stage", stage)], &[]);
     }
 
     fn is_expected(&self, error: &WorkflowError) -> bool {
         is_expected_failure(&caught(error), false)
     }
 
-    /// No agent starts, so none fails to.
     fn report_preflight_failure(&self, error: &WorkflowError) {
-        tracing::error!("[workflow] {error}");
+        self.launches.preflight(PreflightFailure {
+            cause: "workflow_agent",
+            error,
+            agent: None,
+            start_path: LaunchStartPath::Workflow,
+            already_counted: false,
+        });
     }
 }
 
@@ -384,9 +505,8 @@ impl EngineCore for Rules {
         would_create_cycle(links.iter().copied(), blocker_id, blocked_id)
     }
 
-    /// The engine starts agents, so nothing runs it here.
-    fn plan_pass(&self, _: PassInput<'_>, _: &mut ColumnRoom<'_>) -> Result<Vec<CoreIntent>> {
-        Err(WorkflowError::App(NO_SESSION.into()))
+    fn plan_pass(&self, input: PassInput<'_>, room: &mut ColumnRoom<'_>) -> Result<Vec<CoreIntent>> {
+        plan_pass(input, room)
     }
 }
 

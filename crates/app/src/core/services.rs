@@ -25,6 +25,8 @@ pub const OPEN_PROJECT: &str = "the open project";
 /// Which servers are GitLab's or Bitbucket's.
 pub const SIGN_INS: &str = "the sign-ins";
 pub const SEARCH_INDEX: &str = "the search index";
+/// Starts the tasks of the workflows, and looks for turns that hang. Only the test container has agents to start.
+pub const WORKFLOWS: &str = "the workflows";
 /// The server that agents ask.
 pub const TOOL_SERVER: &str = "the tool server";
 
@@ -40,6 +42,10 @@ pub const SERVICES: &[Service] = &[
     Service {
         name: OPEN_PROJECT,
         start: |desk| desk.start_service(OPEN_PROJECT),
+    },
+    Service {
+        name: WORKFLOWS,
+        start: |desk| desk.start_service(WORKFLOWS),
     },
     Service {
         name: SIGN_INS,

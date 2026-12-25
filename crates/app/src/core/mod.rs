@@ -60,6 +60,8 @@ mod tools;
 mod tools_here;
 mod turn_ends;
 mod upkeep;
+mod workflow_agents;
+mod workflow_plan;
 mod workflows;
 
 use std::process::ExitCode;

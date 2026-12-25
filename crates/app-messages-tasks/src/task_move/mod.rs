@@ -555,8 +555,9 @@ impl TaskMover {
     }
 }
 
-/// A failed move, as workflows hear it.
-fn of_workflow(error: Failure) -> WorkflowError {
+/// What failed in the app, as workflows hear it.
+#[must_use]
+pub fn workflow_error_of(error: Failure) -> WorkflowError {
     match error.downcast::<WorkflowError>() {
         Ok(error) => *error,
         Err(error) if error.is::<RefusalError>() => WorkflowError::Refused(error.to_string()),
@@ -588,7 +589,7 @@ impl workflow_app::TaskMoves for TaskMover {
                 },
             },
         );
-        Box::pin(async move { moving.await.map_err(of_workflow) })
+        Box::pin(async move { moving.await.map_err(workflow_error_of) })
     }
 }
 
