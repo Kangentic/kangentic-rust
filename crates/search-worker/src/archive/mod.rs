@@ -18,11 +18,10 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{OrUnknown, TranscriptEntry, TranscriptSystemSubtype};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
-use sha1::{Digest, Sha1};
 
 use crate::agents::{Conversation, ParsedTranscriptWindow, WindowRequest, WorkerAgents};
 use crate::error::{WorkerDatabases, WorkerError};
-use crate::json;
+use crate::{json, sha1_hex};
 
 mod read;
 
@@ -697,8 +696,7 @@ impl<Databases: WorkerDatabases> TranscriptArchive<Databases> {
             bytes.resize(length, 0);
             Ok::<_, io::Error>(bytes)
         });
-        let digest = Sha1::digest(read.await??);
-        Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+        Ok(sha1_hex([read.await??]))
     }
 
     /// The project's database, when it has an archive.

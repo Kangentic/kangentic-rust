@@ -34,6 +34,31 @@ const WORK_MS: f64 = 7.0;
 const NOW_MS: f64 = 1_798_103_287_654.0;
 
 type Trace = Arc<Mutex<Vec<Value>>>;
+
+/// Another step, right after the `left`th piece of work with this label.
+struct During {
+    left: u64,
+    label: String,
+    step: Box<dyn FnOnce()>,
+}
+
+thread_local! {
+    static DURING: RefCell<Option<During>> = const { RefCell::new(None) };
+}
+
+fn worked(label: &str) {
+    let due = DURING.with_borrow_mut(|during| {
+        during.take_if(|during| {
+            if during.label == label {
+                during.left -= 1;
+            }
+            during.left == 0
+        })
+    });
+    if let Some(during) = due {
+        (during.step)();
+    }
+}
 type BeforeSleep = Box<dyn Fn(u32) + Send + Sync>;
 
 /// The clock of the recording: it notes every sleep.
@@ -54,6 +79,7 @@ impl Recorded {
         let own = self.clone();
         Arc::new(move |label, _| {
             own.note(json!(["work", label]));
+            worked(label);
             own.timeline.advance(WORK_MS);
         })
     }
@@ -173,6 +199,25 @@ impl World {
         answer.take().unwrap()
     }
 
+    /// `during` of the recording.
+    fn put_off(&self, arguments: &[Value]) {
+        let (graph, database) = (self.graph.clone(), self.database.clone());
+        let step: Vec<Value> = serde_json::from_value(arguments[2].clone()).unwrap();
+        let run = move || match step[0].as_str().unwrap() {
+            "requestNames" => graph.request_region_names("p", step[1].as_bool().unwrap()),
+            "forget" => graph.forget("p"),
+            "sql" => database
+                .on(|connection| connection.execute_batch(step[1].as_str().unwrap()))
+                .unwrap(),
+            other => unreachable!("no step {other}"),
+        };
+        DURING.set(Some(During {
+            left: arguments[0].as_u64().unwrap(),
+            label: arguments[1].as_str().unwrap().to_owned(),
+            step: Box::new(run),
+        }));
+    }
+
     async fn step(&self, name: &str, arguments: &[Value]) -> Value {
         let text = |index: usize| arguments[index].as_str().unwrap();
         let answered =
@@ -229,6 +274,7 @@ impl World {
                 .graph
                 .request_region_names("p", arguments[0].as_bool().unwrap()),
             "forget" => self.graph.forget("p"),
+            "during" => self.put_off(arguments),
             other => unreachable!("no step {other}"),
         }
         Value::Null

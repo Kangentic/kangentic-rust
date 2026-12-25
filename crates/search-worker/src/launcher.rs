@@ -2,8 +2,10 @@
 //! comes out.
 
 use std::ffi::OsString;
+use std::future::poll_fn;
 use std::io;
 use std::path::PathBuf;
+use std::pin::pin;
 use std::process::{ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -13,13 +15,15 @@ use kangentic_search_index::retrieval_client::{
 };
 use kangentic_search_index::worker_messages::ToWorkerMessage;
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWriteExt as _, BufReader};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::process::{Child, ChildStdin, Command};
+use tokio::runtime::Handle;
 use tokio::sync::mpsc;
+use tokio::time::timeout;
 
 use crate::lock;
 
-/// How often a worker that closed its output is asked whether it ended.
-const EXIT_CHECK: Duration = Duration::from_millis(20);
+/// How long a worker that ended may still be read, when something it started holds its output open.
+const LAST_LINES: Duration = Duration::from_millis(250);
 
 /// The program that calls [`run_search_worker`](crate::worker::process::run_search_worker). It has to find the same
 /// data folder as the app, or it refuses to start.
@@ -27,10 +31,13 @@ const EXIT_CHECK: Duration = Duration::from_millis(20);
 pub struct SearchWorkerProgram {
     pub program: PathBuf,
     pub arguments: Vec<OsString>,
+    /// What passes the messages on. The app starts a worker again from any thread.
+    pub runtime: Handle,
 }
 
 impl RetrievalWorkerLauncher for SearchWorkerProgram {
     fn launch(&self) -> io::Result<StartedRetrievalWorker> {
+        let _entered = self.runtime.enter();
         let mut command = Command::new(&self.program);
         command
             .args(&self.arguments)
@@ -62,7 +69,7 @@ impl RetrievalWorkerLauncher for SearchWorkerProgram {
             messages,
         });
         tokio::spawn(write_messages(input, waiting));
-        tokio::spawn(read_messages(output, events, Arc::clone(&process)));
+        tokio::spawn(read_messages(output, end_of(Arc::clone(&process)), events));
         Ok(StartedRetrievalWorker {
             process,
             events: received,
@@ -99,25 +106,43 @@ async fn write_messages(mut input: ChildStdin, mut messages: mpsc::UnboundedRece
     }
 }
 
+/// Waits until the process ended, and answers its code. The lock is held only while it is asked, so a kill never waits.
+async fn end_of(process: Arc<RealProcess>) -> Option<i64> {
+    let status = poll_fn(|context| {
+        let mut child = lock(&process.child);
+        let mut waiting = pin!(child.wait());
+        waiting.as_mut().poll(context)
+    });
+    status.await.ok().and_then(exit_code)
+}
+
+/// Passes on what the worker writes, and at last that it ended.
 async fn read_messages(
-    output: ChildStdout,
+    output: impl AsyncRead + Unpin,
+    end: impl Future<Output = Option<i64>>,
     events: mpsc::UnboundedSender<RetrievalWorkerEvent>,
-    process: Arc<RealProcess>,
 ) {
     let mut lines = BufReader::new(output).split(b'\n');
-    while let Ok(Some(line)) = lines.next_segment().await {
+    let mut end = pin!(end);
+    let pass_on = |line: &[u8]| {
         // A line that is no message is dropped, as in the original.
-        if let Ok(message) = serde_json::from_slice(&line) {
+        if let Ok(message) = serde_json::from_slice(line) {
             let _ = events.send(RetrievalWorkerEvent::Message(message));
         }
-    }
+    };
     let exit_code = loop {
-        // The lock goes before the wait, so a kill never waits for it.
-        let status = lock(&process.child).try_wait();
-        match status {
-            Ok(Some(status)) => break exit_code(status),
-            Ok(None) => tokio::time::sleep(EXIT_CHECK).await,
-            Err(_) => break None,
+        tokio::select! {
+            biased;
+            line = lines.next_segment() => match line {
+                Ok(Some(line)) => pass_on(&line),
+                _ => break end.await,
+            },
+            exit_code = &mut end => {
+                while let Ok(Ok(Some(line))) = timeout(LAST_LINES, lines.next_segment()).await {
+                    pass_on(&line);
+                }
+                break exit_code;
+            }
         }
     };
     let _ = events.send(RetrievalWorkerEvent::Exited(exit_code));
@@ -133,4 +158,37 @@ fn exit_code(status: ExitStatus) -> Option<i64> {
 fn exit_code(status: ExitStatus) -> Option<i64> {
     use std::os::unix::process::ExitStatusExt;
     status.code().or_else(|| status.signal()).map(Into::into)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::ready;
+
+    use kangentic_search_index::worker_messages::FromWorkerMessage;
+
+    use super::*;
+
+    /// On Windows a program the worker started can hold its output open.
+    #[tokio::test(start_paused = true)]
+    async fn an_output_that_stays_open_does_not_hide_the_end() {
+        let (output, mut worker) = tokio::io::duplex(1024);
+        worker
+            .write_all(b"{\"type\":\"ready\"}\nno message\n")
+            .await
+            .unwrap();
+        let (events, mut received) = mpsc::unbounded_channel();
+        read_messages(output, ready(Some(3)), events).await;
+        let told = [
+            received.recv().await,
+            received.recv().await,
+            received.recv().await,
+        ];
+        let expected = [
+            Some(RetrievalWorkerEvent::Message(FromWorkerMessage::Ready)),
+            Some(RetrievalWorkerEvent::Exited(Some(3))),
+            None,
+        ];
+        assert_eq!(told, expected);
+        drop(worker);
+    }
 }

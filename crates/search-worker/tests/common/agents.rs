@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
@@ -12,8 +13,8 @@ use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{
     AgentAdapter, AgentFacts, Asked, Conversation, Feature, ParsedSubagentUsage, ParsedTranscript,
-    ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage, RunTranscript, SpawnCommandOptions,
-    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, WindowRequest,
+    ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage, RemoteExecution, RunTranscript,
+    SpawnCommandOptions, SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, WindowRequest,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::conversation::{
@@ -24,7 +25,8 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_search_worker::agents::{Places, WorkerAgents};
 use kangentic_search_worker::archive::{ArchiveFiles, SourceStat};
 use kangentic_shared_types::{
-    AgentCapabilities, Number, PermissionMode, TranscriptPageUnavailableReason, TranscriptToolCounts,
+    AgentCapabilities, AgentExecutionServer, AgentRemoteExecutionInfo, Number, PermissionMode,
+    RemoteServerStatus, ResolvedExecutionTarget, TranscriptPageUnavailableReason, TranscriptToolCounts,
     TranscriptUsage,
 };
 use serde::Deserialize;
@@ -213,6 +215,7 @@ impl World {
             registry.register(Arc::new(ScriptedAgent {
                 facts,
                 world: self.clone(),
+                servers: AtomicUsize::new(0),
             }));
         }
         WorkerAgents {
@@ -300,6 +303,28 @@ fn agent_facts() -> [AgentFacts; 3] {
 struct ScriptedAgent {
     facts: AgentFacts,
     world: World,
+    servers: AtomicUsize,
+}
+
+/// It says so when it knows servers, and when it knows none any more.
+impl RemoteExecution for ScriptedAgent {
+    fn adopt_targets(&self, targets: Vec<(String, ResolvedExecutionTarget)>) {
+        if self.servers.swap(targets.len(), Ordering::Relaxed) + targets.len() > 0 {
+            self.world.ask(json!(["servers", targets]));
+        }
+    }
+
+    fn info(&self) -> AgentRemoteExecutionInfo {
+        unreachable!("no setting is shown")
+    }
+
+    fn probe_server(&self, _server: AgentExecutionServer) -> Asked<RemoteServerStatus> {
+        unreachable!("no server is asked")
+    }
+
+    fn known_targets(&self) -> Vec<(String, ResolvedExecutionTarget)> {
+        unreachable!("the app knows them")
+    }
 }
 
 #[derive(Deserialize)]
@@ -391,6 +416,10 @@ impl AgentAdapter for ScriptedAgent {
         &self.facts
     }
 
+    fn remote_execution(&self) -> Option<&dyn RemoteExecution> {
+        (self.facts.name == "whole").then_some(self)
+    }
+
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>> {
         let Conversation {
             agent_session_id: id,
@@ -404,6 +433,7 @@ impl AgentAdapter for ScriptedAgent {
         let located = match id.as_str() {
             "broken" => Err(Caught::named("Error", "no home")),
             "blank" => Ok(Some(String::new())),
+            "moved" => Ok(Some("/t/moved-from.jsonl".to_owned())),
             _ => Ok(Some(path_of(&conversation)).filter(|_| is_there || reported_path.is_some())),
         };
         Box::pin(std::future::ready(located))

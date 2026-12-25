@@ -86,6 +86,12 @@ const cases: [Step[], number][] = [
   ], 300],
   [[session('s1', 'c1'), ['file', C, turns(6), 1], ['archive', 's1'], ['rows'], ['state'], ['read', 'c1', ALL]], 1000000],
   [[session('s1', 'c1'), ['file', C, turns(40), 1], ['archive', 's1'], ['count'], ['file', C, turns(41, 100), 2], ['archive', 's1'], ['count'], ['sql', 'DELETE FROM sessions'], ['sweep', 1], ['count'], ['sweep', 2], ['count'], ['sweep', 3], ['count'], ['state'], ['sweep', 99], ['count'], ['state'], ['read', 'c1', ALL]], 10],
+  // Far into a file, and one that is let go of and archived again under the revision it had.
+  [[session('s1', 'c1'), ['file', C, turns(40), 1], ['archive', 's1'], ['state'], ['append', C, turns(2, 40), 2], ['archive', 's1'], ['state'], ['rows'], ['read', 'c1', 900]], 2000],
+  [[
+    session('s1', 'c1'), ['file', C, turns(2), 1], ['archive', 's1'], ['read', 'c1', ALL], ['sql', 'DELETE FROM sessions'], ['sweep', 99], ['state'], ['read', 'c1', ALL],
+    session('s1', 'c1'), ['file', C, turns(2, 7), 2], ['archive', 's1'], ['state'], ['read', 'c1', ALL], ['read', 'c1', ALL],
+  ], 300],
   // Nothing to archive.
   [[
     session('s1', 'c1'), ['file', C, '', 1], ['archive', 's1'], ['state'], ['read', 'c1', ALL], ['file', C, `${note('truncated')}\n`, 2], ['archive', 's1'], ['state'], ['rows'],

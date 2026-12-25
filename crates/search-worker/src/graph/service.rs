@@ -26,7 +26,6 @@ use kangentic_shared_types::{
     KnowledgeGraphSnapshotWire, Number,
 };
 use rusqlite::Connection;
-use sha1::{Digest, Sha1};
 use tokio::task::AbortHandle;
 
 use super::coverage::aggregate_coverage;
@@ -40,6 +39,7 @@ use super::region_names::{
     parse_stored_region_names, region_names_current, usable_region_names,
 };
 use crate::error::{WorkerDatabases, WorkerError};
+use crate::sha1_hex;
 
 /// The share of the time the first build of a map may work. Somebody waits for that one.
 const FIRST_BUILD_DUTY_CYCLE: f64 = 0.45;
@@ -378,12 +378,7 @@ where
             self.schedule_region_names(project_id, !usable);
         }
         let shown_names = raw_names.as_deref().filter(|_| usable).unwrap_or_default();
-        let digest = Sha1::new()
-            .chain_update(&projection.signature)
-            .chain_update("\0")
-            .chain_update(shown_names)
-            .finalize();
-        let key = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = sha1_hex([projection.signature.as_str(), "\0", shown_names]);
         lay_region_names(&mut projection, stored, &summaries);
         Ok(Some((projection, key)))
     }

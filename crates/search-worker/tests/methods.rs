@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use common::agents::{Files as AgentFiles, World, happened, on_asked};
 use common::{Projects, RecordedStamps, Shared, Timeline, query};
 use futures_util::FutureExt;
+use futures_util::future::join_all;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::EventLogs;
@@ -323,17 +324,29 @@ fn without_times(mut answer: Value) -> Value {
     answer
 }
 
+/// The members by their names. JavaScript puts names that are whole numbers first, in the order of the numbers.
+fn sorted(value: Value) -> Value {
+    match value {
+        Value::Object(members) => {
+            let mut members: Vec<(String, Value)> = members.into_iter().collect();
+            members.sort_by_cached_key(|(name, _)| {
+                let number = name.parse::<u32>().ok();
+                (number.is_none(), number, name.clone())
+            });
+            let members = members.into_iter().map(|(name, value)| (name, sorted(value)));
+            Value::Object(members.collect())
+        }
+        Value::Array(values) => values.into_iter().map(sorted).collect(),
+        other => other,
+    }
+}
+
 /// The app parses what it is sent, a conversation as text of its own. The order of the members is nobody's to compare:
 /// the original puts the name of the agent last in an entry.
-fn parsed(mut answer: Value) -> Value {
-    answer.sort_all_objects();
+fn parsed(answer: Value) -> Value {
     match answer.as_str().filter(|text| text.starts_with('{')) {
-        Some(text) => {
-            let mut text: Value = serde_json::from_str(text).unwrap();
-            text.sort_all_objects();
-            json!({ "text": text })
-        }
-        None => answer,
+        Some(text) => json!({ "text": sorted(serde_json::from_str(text).unwrap()) }),
+        None => sorted(answer),
     }
 }
 
@@ -508,6 +521,14 @@ impl Asking {
                 });
                 self.timeline.run(|| answer.borrow().is_some()).await;
                 answer.take().unwrap()
+            }
+            // Several at once, each with its own answer.
+            "together" => {
+                let asks: Vec<(String, Value)> = serde_json::from_value(step[1].clone()).unwrap();
+                let answers = asks
+                    .iter()
+                    .map(|(method, params)| async { told(self.worker.handle(method, params.clone()).await) });
+                json!(join_all(answers).await)
             }
             "settle" => {
                 self.timeline.run(|| false).await;

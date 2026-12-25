@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection, Number};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::Serialize;
+use serde_json::{Value, json};
 
 use super::labels::{
     ClusterAssignment, LABELLER_VERSION, SUMMARY_FILLER, SUMMARY_LABEL_WEIGHT, SecondaryLabelSources,
@@ -21,12 +21,11 @@ pub const SUMMARIES_OFF: &str = "off";
 /// The names of one map, by the number of the region.
 pub type RegionNames = BTreeMap<i64, String>;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredRegionNames {
     /// The map they were made for.
     pub signature: String,
-    #[serde(default)]
     pub labeller_version: Number,
     /// What the summaries were then, or [`SUMMARIES_OFF`].
     pub summaries: String,
@@ -135,9 +134,34 @@ pub fn lay_region_names(
     }
 }
 
-/// Reads the names back. None when there are none, or they are not in the shape they are written in.
+/// Reads the names back. None when there are none, or it cannot be told what they were made for. A part of them that is
+/// something else is left out, as the original looks only at what it lays over the map.
 #[must_use]
 pub fn parse_stored_region_names(raw: Option<&str>) -> Option<StoredRegionNames> {
     let parsed: Value = serde_json::from_str(raw?).ok()?;
-    serde_json::from_value(parsed).ok()
+    let text = |name: &str| parsed.get(name)?.as_str().map(str::to_owned);
+    let names_of = |names: &Value| -> Option<RegionNames> {
+        let names = names.as_object()?.iter();
+        let named = names.filter_map(|(id, name)| Some((id.parse().ok()?, name.as_str()?.to_owned())));
+        Some(named.collect())
+    };
+    let names = match parsed.get("names")? {
+        Value::Object(names) => names
+            .iter()
+            .filter_map(|(granularity, names)| {
+                let granularity = serde_json::from_value(json!(granularity)).ok()?;
+                Some((granularity, names_of(names)?))
+            })
+            .collect(),
+        // It is an object in JavaScript, which has no names.
+        Value::Array(_) => IndexMap::new(),
+        _ => return None,
+    };
+    let version = parsed.get("labellerVersion").and_then(Value::as_f64);
+    Some(StoredRegionNames {
+        signature: text("signature")?,
+        labeller_version: version.map_or(Number::ZERO, Number::new),
+        summaries: text("summaries")?,
+        names,
+    })
 }

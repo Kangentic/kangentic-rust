@@ -22,6 +22,13 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::task::{LocalSet, spawn_local};
 
+const SESSION: &str = "
+    INSERT INTO swimlanes (id, name, position, created_at) VALUES ('w', 'Work', 0, '2026-01-01T00:00:00.000Z');
+    INSERT INTO tasks (id, title, description, swimlane_id, position, created_at, updated_at)
+        VALUES ('t', 'T', 'd', 'w', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    INSERT INTO sessions (id, task_id, session_type, agent_session_id, command, cwd, started_at)
+        VALUES ('s', 't', 'claude_agent', 'c', 'c', '/w', '2026-01-01T00:00:00.000Z');";
+
 #[tokio::test]
 async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
     let folder = tempfile::tempdir().unwrap();
@@ -79,9 +86,14 @@ async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
         assert_eq!(first["walFrames"], first["checkpointed"]);
         assert_eq!(copied["result"][1], Value::Null);
 
-        // A request that panics fails alone.
-        let window = json!({ "projectId": "p", "remoteTargets": [], "request": {} });
-        assert_eq!(ask("transcript.window", window).await["ok"], json!(false));
+        // A request that panics fails alone, and under the name of any exception. No phone is paired here.
+        app.project("p").unwrap().execute_batch(SESSION).unwrap();
+        let window = json!({ "projectId": "p", "sessionId": "s", "remoteTargets": [] });
+        let panicked = json!({
+            "type": null, "ok": false, "errorName": "Error",
+            "error": "internal error: entered unreachable code: no phone is paired",
+        });
+        assert_eq!(ask("transcript.window", window).await, panicked);
 
         assert_eq!(
             ask("project.close", json!({ "projectId": "p" })).await["ok"],
@@ -199,6 +211,7 @@ fn launch_real_worker(folder: &Path) -> StartedRetrievalWorker {
         program: std::env::current_exe().unwrap(),
         // The test program takes it for the name of one more test.
         arguments: arguments.into_iter().chain([folder.into()]).collect(),
+        runtime: tokio::runtime::Handle::current(),
     };
     program.launch().unwrap()
 }
@@ -238,11 +251,20 @@ async fn a_real_worker_answers_and_ends() {
             break;
         }
     }
+    // What it answered last still comes.
+    worker.process.post(request(8, "no.such", json!({})));
     worker.process.post(ToWorkerMessage::Shutdown);
-    assert_eq!(
-        next_event(&mut worker).await,
-        RetrievalWorkerEvent::Exited(Some(0))
-    );
+    let mut replies = Vec::new();
+    loop {
+        match next_event(&mut worker).await {
+            RetrievalWorkerEvent::Message(FromWorkerMessage::Reply(reply)) => replies.push(reply.id),
+            RetrievalWorkerEvent::Exited(code) => {
+                assert_eq!((replies, code), (vec![8], Some(0)));
+                break;
+            }
+            _ => {}
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

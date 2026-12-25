@@ -61,6 +61,7 @@ export function agentsWorld() {
     asked.push(['locate', id, cwd, place?.kind ?? null, reported]);
     if (id === 'broken') throw new Error('no home');
     if (id === 'blank') return '';
+    if (id === 'moved') return '/t/moved-from.jsonl';
     if (reported) return reported;
     return files.has(`/t/${id}.jsonl`) || id === 'vanished' ? `/t/${id}.jsonl` : null;
   };
@@ -111,6 +112,9 @@ export function agentsWorld() {
     if (agentSessionId === 'broken') throw new Error('no home');
     return agentSessionId === 'used' ? answer : null;
   };
+  // The servers of one agent. It says so when it knows some, and when it knows none any more.
+  let servers = 0;
+  const remoteExecution = { adoptTargets: (targets: Json[]) => { if (targets.length + servers > 0) asked.push(['servers', targets]); servers = targets.length; } };
   const adapters = [
     {
       name: 'claude', sessionType: 'claude_agent', displayName: 'Claude Code', subagentSpawnToolName: ['Task', 'Agent'],
@@ -122,7 +126,7 @@ export function agentsWorld() {
       transcriptToolResultTokens: ofRun('tokens', { Read: 12.5 }),
       transcriptToolResultsWritten: ofRun('written', true),
     },
-    { name: 'whole', sessionType: 'whole_agent', displayName: 'The whole', locateSessionHistoryFile, parseTranscript, readTranscriptPage },
+    { name: 'whole', sessionType: 'whole_agent', displayName: 'The whole', locateSessionHistoryFile, parseTranscript, readTranscriptPage, remoteExecution },
     { name: 'aider', sessionType: 'aider', displayName: 'Aider', locateSessionHistoryFile },
   ];
   return {

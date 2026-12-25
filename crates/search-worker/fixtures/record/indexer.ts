@@ -95,7 +95,12 @@ const cases: [Step[], number][] = [
     // One the source did not change since.
     [['sql', "UPDATE memory_index_state SET status = 'error'"]], [['sql', "UPDATE memory_index_state SET status = 'unsupported'"], grown], [['sql', 'UPDATE memory_index_state SET source_size = 7']],
     [['sql', "UPDATE memory_index_state SET source_path = NULL"]],
+    // Only its time is another one.
+    [['file', C, turns(6), 2000]],
   ] as Step[][]).map((change): [Step[], number] => [resumed(...change), 300]),
+  // Far into a file, and one that is parsed from another path than it was found at.
+  [[session('s1', 'c1'), ['file', C, turns(40), 1], ['session', 's1'], STATE, ['append', C, turns(2, 40), 2], ['session', 's1'], STATE, CHUNKS], 2000],
+  [[session('s1', 'moved'), ['file', '/t/moved-from.jsonl', turns(1), 1], ['file', '/t/moved.jsonl', turns(3), 2], ['session', 's1'], STATE, ['append', '/t/moved.jsonl', turns(1, 3), 3], ['session', 's1'], STATE, ['append', '/t/moved-from.jsonl', turns(1, 3), 4], ['session', 's1'], STATE, CHUNKS], 300],
   // A window that does not go on, and one that fails.
   [[session('s1', 'stuck'), ['file', '/t/stuck.jsonl', turns(3), 1], ['session', 's1'], STATE, ['append', '/t/stuck.jsonl', turns(1, 3), 2], ['session', 's1'], STATE, CHUNKS], 300],
   [[session('s1', 'c1'), ['file', C, `${turns(3)}THROW\n`, 1], ['session', 's1'], ...all, ['session', 's1'], ['file', C, turns(3), 2], ['session', 's1'], STATE], 300],
@@ -150,6 +155,8 @@ const cases: [Step[], number][] = [
     ['terminals', allowed], ['query', 'SELECT corpus, doc_id, status FROM memory_index_state ORDER BY doc_id'], COUNTS,
   ], 5000]),
   [[...several(30, (index) => terminal(`c${index}`, { ended_at: at(index) })), ['terminals', 999], ['terminals', 999], COUNTS, ['terminals', 999, 'elsewhere'], ['sql', 'DROP TABLE command_terminal_history'], ['terminals', 999]], 5000],
+  // More of them gone than one page holds.
+  ...[1, 22, 999].map((allowed): [Step[], number] => [[...several(23, (index): Step => ['sql', insert('memory_index_state', { corpus: 'command_terminal', doc_id: `d${String(index).padStart(2, '0')}`, session_id: `d${index}`, status: 'ok', indexed_at: NOW })]), ['terminals', allowed], COUNTS], 5000]),
   // Sessions that are gone.
   ...[0, 1, 2, 3, 4, 5, 6, 99].flatMap((allowed) => [true, false].map((fromChunks): [Step[], number] => [[
     ...['s1', 's2', 's3', 's4'].flatMap((id): Step[] => [session(id, `c-${id}`), ['file', `/t/c-${id}.jsonl`, turns(1), 1], ['session', id]]), ['sql', "DELETE FROM sessions WHERE id <> 's1'; DELETE FROM memory_index_state WHERE doc_id = 'c-s4'"],
@@ -167,6 +174,11 @@ const cases: [Step[], number][] = [
     ['sql', insert('memory_chunks', { corpus: 'task', doc_id: 't', seq: 0, role: 'user', text: 'kept', content_hash: 'h', token_estimate: 1, created_at: NOW })],
     ['sweep', allowed], ['query', "SELECT * FROM memory_meta WHERE key = 'chunker_version'"], ['query', 'SELECT corpus, doc_id FROM memory_index_state ORDER BY corpus'], ['query', 'SELECT corpus, doc_id, seq FROM memory_chunks ORDER BY corpus, seq'], ['sweep', 99], COUNTS,
   ], 5000]),
+  [[
+    session('s1', 'c1'), ['file', C, turns(1), 1], ['session', 's1'], ['sql', insert('memory_meta', { key: 'chunker_version', value: '1' })],
+    ['sql', insert('memory_chunks', { corpus: 'change', doc_id: 'c1', seq: 0, session_id: 's1', task_id: 't', role: 'user', text: 'src/a.ts', content_hash: 'h', token_estimate: 1, created_at: NOW })], ['sql', insert('memory_index_state', { corpus: 'change', doc_id: 'c1', session_id: 's1', status: 'ok', indexed_at: NOW })],
+    ['sweep', 99], ['query', 'SELECT corpus, doc_id, status FROM memory_index_state ORDER BY corpus'], ['query', 'SELECT corpus, doc_id, seq FROM memory_chunks ORDER BY corpus, seq'],
+  ], 5000],
   // More sessions than one sweep reads, and more subagents.
   [[...several(130, (index) => session(`s${index}`, `c${index}`, { started_at: at(index) })), ['sweep', 999], COUNTS, ['sweep', 999], COUNTS, ['sweep', 999, 'elsewhere']], 5000],
   [[session('s1', 'c1'), ['file', C, turns(1), 1], ['sql', 'DROP TABLE memory_index_state'], ['session', 's1'], ['subagents', 's1'], ['sweep', 99], ['close'], ['session', 's1'], ['subagents', 's1'], ['sweep', 99], ['terminals', 99]], 5000],

@@ -152,7 +152,9 @@ export default {
     },
     inputs: [
       ...[stored(), stored({ summaries: 'off' }), stored({ signature: 'm:2:2' }), stored({ labellerVersion: 2 }), stored({ names: {} }), { ...stored(), labellerVersion: undefined }].flatMap((names) => ['2:x', '3:y', 'off'].map((summaries) => [JSON.stringify(names), projection(1), summaries])),
-      ...[null, '', '{', 'null', '7', '[]', '{}', JSON.stringify(stored({ names: null })), JSON.stringify(stored({ names: undefined })), JSON.stringify(stored({ signature: 5 })), JSON.stringify(stored({ summaries: null })), JSON.stringify(stored({ names: 'x' }))].map((raw) => [raw, projection(1), '2:x']),
+      ...[null, '', '{', 'null', '7', '[]', '{}', JSON.stringify(stored({ names: null })), JSON.stringify(stored({ names: undefined })), JSON.stringify(stored({ signature: 5 })), JSON.stringify(stored({ summaries: null })), JSON.stringify(stored({ names: 'x' })),
+        // What no version wrote, read as far as it goes.
+        ...[{ names: ['a', 'b'] }, { names: { coarse: null, fine: { 2: 'two' } } }, { names: { odd: { 0: 'x' }, coarse: { 0: 'phone' } } }, { names: { coarse: { 0: null, 1: 'board', x: 'no id' } } }, { labellerVersion: '3' }, { labellerVersion: null }].map((more) => JSON.stringify(stored(more)))].map((raw) => [raw, projection(1), '2:x']),
     ],
   },
   coverage: {

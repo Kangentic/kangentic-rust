@@ -7,6 +7,9 @@
     {"input":[[[0,"r0",null,100],[1,"r1",null,100],[2,"r2",null,100],[3,"r3",null,100],[4,"r4",null,100],[5,"r5",null,100],[6,"r6",null,100],[7,"r7",null,100],[8,"r8",null,100],[9,"r9",null,100],[150,"late",null,10]],{"maxDepth":8,"maxWaitMs":5000,"maxTotalMs":10000}],"output":[[0,"r0","began"],[8,"r8","busy"],[9,"r9","busy"],[100,"r0","read"],[100,"r1","began"],[200,"r1","read"],[200,"r2","began"],[300,"r2","read"],[300,"r3","began"],[400,"r3","read"],[400,"r4","began"],[500,"r4","read"],[500,"r5","began"],[600,"r5","read"],[600,"r6","began"],[700,"r6","read"],[700,"r7","began"],[800,"late","began"],[800,"r7","read"],[810,"late","read"]]},
     {"input":[[[0,"a",null,5020],[10,"b",null,5],[30,"c",null,5]],{"maxDepth":8,"maxWaitMs":5000,"maxTotalMs":10000}],"output":[[0,"a","began"],[5020,"a","read"],[5020,"b","busy"],[5020,"c","began"],[5025,"c","read"]]},
     {"input":[[[0,"a",null,12000],[10,"b",null,5],[6000,"c","x",5],[8000,"d",null,5],[11000,"e","x",5]],{"maxDepth":8,"maxWaitMs":5000,"maxTotalMs":10000}],"output":[[0,"a","began"],[10000,"a","busy"],[10010,"b","busy"],[12000,"c","superseded"],[12000,"d","began"],[12005,"d","read"],[12005,"e","began"],[12010,"e","read"]]},
-    {"input":[[[0,"a",null,50],[1,"b",null,50],[2,"c",null,50]],{"maxDepth":2,"maxWaitMs":10,"maxTotalMs":1000}],"output":[[0,"a","began"],[2,"c","busy"],[50,"a","read"],[50,"b","busy"]]}
+    {"input":[[[0,"a",null,50],[1,"b",null,50],[2,"c",null,50]],{"maxDepth":2,"maxWaitMs":10,"maxTotalMs":1000}],"output":[[0,"a","began"],[2,"c","busy"],[50,"a","read"],[50,"b","busy"]]},
+    {"input":[[[0,"a","x",50],[1,"b","x",50],[2,"c","x",50]],{"maxDepth":2,"maxWaitMs":100,"maxTotalMs":1000}],"output":[[0,"a","began"],[2,"c","busy"],[50,"a","read"],[50,"b","began"],[100,"b","read"]]},
+    {"input":[[[0,"a",null,110],[10,"b",null,5]],{"maxDepth":8,"maxWaitMs":100,"maxTotalMs":1000}],"output":[[0,"a","began"],[110,"a","read"],[110,"b","began"],[115,"b","read"]]},
+    {"input":[[[0,"a",null,111],[10,"b",null,5]],{"maxDepth":8,"maxWaitMs":100,"maxTotalMs":1000}],"output":[[0,"a","began"],[111,"a","read"],[111,"b","busy"]]}
   ]
 }

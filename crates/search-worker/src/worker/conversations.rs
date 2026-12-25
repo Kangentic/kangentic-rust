@@ -96,14 +96,15 @@ impl<Database: IndexDatabase> ConversationStore for Store<Database> {
 }
 
 /// What a tool's read of a conversation asks.
-struct ToolReads<Database> {
+struct ToolReads<'a, Host> {
     agents: WorkerAgents,
     transcripts: Arc<Transcripts>,
-    /// None without a project, or when its database does not open.
-    store: Option<Store<Database>>,
+    archive: ArchiveReader,
+    host: &'a Host,
+    project_id: Option<String>,
 }
 
-impl<Database: IndexDatabase + Clone + 'static> ConversationReader for ToolReads<Database> {
+impl<Host: WorkerHost> ConversationReader for ToolReads<'_, Host> {
     fn agent(&self, session_type: &str) -> Option<HistoryAgent> {
         let adapter = self.agents.of_session(session_type)?;
         Some(HistoryAgent {
@@ -145,7 +146,13 @@ impl<Database: IndexDatabase + Clone + 'static> ConversationReader for ToolReads
     }
 
     fn saved(&self, agent_session_id: &str) -> Later<Result<Option<SavedConversation>, ReadError>> {
-        let (transcripts, store) = (Arc::clone(&self.transcripts), self.store.clone());
+        // Opened only now, because most reads find the conversation where the agent keeps it.
+        let opened = self.project_id.as_ref().and_then(|id| self.host.open(id));
+        let store = opened.map(|database| Store {
+            database,
+            archive: self.archive.clone(),
+        });
+        let transcripts = Arc::clone(&self.transcripts);
         let agent_session_id = agent_session_id.to_owned();
         Box::pin(async move {
             let Some(store) = store else {
@@ -627,11 +634,12 @@ impl Conversations {
         }
         answer(params, async |request: StructuredTranscript| {
             self.adopt(request.remote_targets);
-            let project_id = request.project_id.filter(|id| !id.is_empty());
             let reads = ToolReads {
                 agents: self.agents.clone(),
                 transcripts: Arc::clone(&self.transcripts),
-                store: project_id.and_then(|project_id| self.store(host, &project_id)),
+                archive: self.archive.clone(),
+                host,
+                project_id: request.project_id.filter(|id| !id.is_empty()),
             };
             render_structured_transcript(&request.request, &reads, self.platform)
                 .await

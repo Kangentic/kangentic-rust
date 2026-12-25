@@ -100,6 +100,27 @@ enum Request {
 /// Who waits for the copy of a database that is under way.
 type Waiting = Arc<Mutex<HashMap<FileKey, Vec<oneshot::Sender<Copied>>>>>;
 
+/// What the thread has. When the thread ends, whoever still waits hears that no copy comes, and copies by itself.
+///
+/// The members go in this order: nobody can ask any more once the list is cleared.
+struct Asked {
+    requests: mpsc::Receiver<Request>,
+    owed: Owed,
+}
+
+struct Owed(Waiting);
+
+impl Drop for Owed {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            tracing::warn!(
+                "[retrieval-worker] checkpoint thread unavailable, checkpointing on the worker loop: it panicked"
+            );
+        }
+        lock(&self.0).clear();
+    }
+}
+
 /// The thread that copies, and the way to ask it.
 pub struct CheckpointRunner {
     /// None when the thread did not start.
@@ -113,10 +134,13 @@ impl CheckpointRunner {
     pub fn start() -> Self {
         let (requests, received) = mpsc::channel();
         let waiting = Waiting::default();
-        let answered = Arc::clone(&waiting);
+        let asked = Asked {
+            requests: received,
+            owed: Owed(Arc::clone(&waiting)),
+        };
         let started = thread::Builder::new()
             .name("retrieval-checkpoints".to_owned())
-            .spawn(move || copy_on_request(&received, &answered));
+            .spawn(move || copy_on_request(&asked));
         let requests = match started {
             Ok(_) => Some(requests),
             Err(error) => {
@@ -169,13 +193,13 @@ impl CheckpointRunner {
 }
 
 /// The thread: `checkpoint-thread-entry.ts`.
-fn copy_on_request(requests: &mpsc::Receiver<Request>, waiting: &Waiting) {
+fn copy_on_request(asked: &Asked) {
     let mut connections = HashMap::new();
-    for request in requests {
+    for request in &asked.requests {
         match request {
             Request::Copy(key, path) => {
                 let copied = copy_at(&mut connections, &key, &path);
-                for answer in lock(waiting).remove(&key).unwrap_or_default() {
+                for answer in lock(&asked.owed.0).remove(&key).unwrap_or_default() {
                     // Nobody waits for a copy after a write.
                     let _ = answer.send(copied.clone());
                 }
@@ -300,6 +324,27 @@ mod tests {
             answer.send(Ok(row)).unwrap();
         }
         assert_eq!(shared.blocking_recv().unwrap(), Ok(row));
+    }
+
+    #[test]
+    fn a_thread_that_ends_leaves_nobody_waiting() {
+        let (requests, received) = mpsc::channel();
+        let waiting = Waiting::default();
+        let thread = Asked {
+            requests: received,
+            owed: Owed(Arc::clone(&waiting)),
+        };
+        let runner = CheckpointRunner {
+            requests: Some(requests),
+            waiting,
+        };
+        let path = Path::new("a.db");
+        let asked = [runner.copy(path).unwrap(), runner.copy(path).unwrap()];
+        drop(thread);
+        for answer in asked {
+            assert!(answer.blocking_recv().is_err());
+        }
+        assert!(runner.copy(path).is_none());
     }
 
     #[test]

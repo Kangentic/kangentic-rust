@@ -88,6 +88,22 @@ async function run(steps: Step[]): Promise<Json> {
       onChanged: (projectId) => trace.push(['changed', projectId]),
       onBuildProgress: (projectId, progress) => trace.push(['progress', projectId, progress]),
     });
+    // Another step, right after the `left`th piece of work with this label.
+    let during: { left: number; label: string; step: Step } | null = null;
+    const noted = trace.push.bind(trace);
+    trace.push = (entry: Json) => {
+      const count = noted(entry);
+      const [kind, label] = entry as string[];
+      if (during && kind === 'work' && label === during.label) {
+        during.left -= 1;
+        if (during.left === 0) {
+          const [name, ...values] = during.step;
+          during = null;
+          named[name](...(values as never[]));
+        }
+      }
+      return count;
+    };
     let namesOn = false;
     graph.setSummaryNamesOn(() => namesOn);
     let lastKey: string | null = null;
@@ -132,6 +148,7 @@ async function run(steps: Step[]): Promise<Json> {
       projection: () => graph.getProjection('p'),
       requestNames: (urgent: boolean) => { graph.requestRegionNames('p', urgent); return null; },
       forget: () => { graph.forget('p'); return null; },
+      during: (left: number, label: string, step: Step) => { during = { left, label, step }; return null; },
     };
     const made: Json[] = [];
     for (const [name, ...values] of steps) {
@@ -186,6 +203,8 @@ const passes: Step[][] = [
   // Written to while it is read.
   [...small, ['pass', { sqlAt: [1, [chunk(0, 5), embed(0, 5), indexed(0, 6, LATER)].join(';')] }], SUMS, PASS, SUMS],
   [...small, PASS, sql(chunk(0, 5), embed(0, 5), indexed(0, 6, LATER)), ['pass', { sqlAt: [2, `${drop(0, 1)}`] }], SUMS, PASS, SUMS],
+  // A second pass over conversations without vectors, and over more kept sums than one page.
+  [VECTORS, conversations(2, 3, 0), PASS, PASS, SUMS], [VECTORS, conversations(130, 1), PASS, sql(chunk(120, 1), embed(120, 1), indexed(120, 2, LATER)), PASS, SUMS],
 ];
 
 const REFRESH: Step = ['refresh', TAG, WIDTH];
@@ -194,6 +213,9 @@ const SNAPSHOT: Step = ['snapshot', TAG, null];
 const AGAIN: Step = ['snapshot', TAG, 'last'];
 const NAMES: Step = ['query', "SELECT value FROM memory_meta WHERE key = 'graph_region_names'"];
 const ready = [...twelve, width(WIDTH)];
+const NAMED = [...ready, summaries(6), ['namesOn', true], REFRESH, SETTLE] as Step[];
+const LAST = '2026-12-03T00:00:00.000Z';
+const REBUILT = sql("UPDATE memory_meta SET value = replace(value, '\"signature\":\"m@8:', '\"signature\":\"m@8:9') WHERE key = 'graph_projection_v11'");
 const services: Step[][] = [
   // The first build, what is said of it meanwhile, and what is there after it.
   [...ready, SNAPSHOT, REFRESH, SNAPSHOT, REFRESH, SETTLE, SNAPSHOT, AGAIN, SNAPSHOT, ['snapshot', TAG, 'other'], NAMES, ['projection']],
@@ -213,6 +235,14 @@ const services: Step[][] = [
   [VECTORS, REFRESH, SETTLE, SNAPSHOT, AGAIN], [...ready, ['refresh', 'asked@4', 4], SETTLE, ['snapshot', 'asked@4', null]], [...twelve, ['refresh', 'asked@8', WIDTH], SETTLE, ['snapshot', 'asked@8', null]],
   // Forgotten while it is built, and asked for again at once.
   [...ready, REFRESH, ['forget'], SNAPSHOT, SETTLE, SNAPSHOT], [...ready, REFRESH, ['forget'], REFRESH, SETTLE, SNAPSHOT], [...ready, REFRESH, SETTLE, ['requestNames', true], ['forget'], SETTLE],
+  // Names that can wait are made five minutes after the last ones, unless somebody cannot wait meanwhile.
+  [...NAMED, summaries(7, 'Capped it.', LATER), ['requestNames', true], SETTLE, summaries(8, 'Reworked the schema.', LAST), ['requestNames', false], ['advance', 100_000], ['requestNames', false], SETTLE, NAMES],
+  [...NAMED, summaries(7, 'Capped it.', LATER), ['requestNames', true], SETTLE, summaries(8, 'Reworked the schema.', LAST), ['advance', 100_000], ['requestNames', false], ['requestNames', true], SETTLE, NAMES, ['advance', 400_000], ['requestNames', false], SETTLE],
+  // While they are made: asked for again, forgotten, written about, and the map built anew.
+  ...([['requestNames', false], ['requestNames', true], ['forget'], summaries(8, 'Reworked the schema.', LAST), REBUILT] as Step[]).flatMap((step) => [1, 3].map((left): Step[] => [
+    ...NAMED, summaries(7, 'Capped it.', LATER), ['during', left, 'graph:region-names', step], ['requestNames', true], SETTLE, NAMES, AGAIN, SETTLE, NAMES,
+  ])),
+  [...ready, ['during', 2, 'graph:region-names', ['forget']], REFRESH, SETTLE, SNAPSHOT], [...ready, ['during', 2, 'graph:region-names', REBUILT], REFRESH, SETTLE, NAMES],
   // Another project's work in the index.
   [...ready, sql(insert('memory_chunks', { corpus: 'task', doc_id: 't0', seq: 0, task_id: 't0', role: 'task', text: 'Wörter', content_hash: 'h', token_estimate: 2, embedded_model: TAG, created_at: T }), insert('memory_chunks', { corpus: 'code', doc_id: 'src/a.ts', seq: 0, role: 'code', text: 'let a;', content_hash: 'h', token_estimate: 2, created_at: T })), SNAPSHOT, REFRESH, SETTLE, SNAPSHOT],
 ];

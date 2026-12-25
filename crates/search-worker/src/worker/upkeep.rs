@@ -395,7 +395,7 @@ pub fn after_of(index: &BuiltIndex) -> &'static str {
     }
 }
 
-/// `index.buildWhenQuiet`: builds the missing indexes of large tables once nobody writes. The answer is null for a
+/// `index.buildWhenQuiet`: builds the missing indexes of large tables once nobody writes. Nothing is built for a
 /// project that does not open.
 ///
 /// # Errors

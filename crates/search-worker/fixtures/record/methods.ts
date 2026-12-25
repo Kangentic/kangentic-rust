@@ -133,6 +133,8 @@ async function asking(steps: Step[]): Promise<Json[]> {
         for (let round = 0; round < 1000 && !ended; round += 1) await timeline.run(() => ended);
         return answer;
       },
+      // Several at once, each with its own answer.
+      together: (asks: [string, Record<string, Json>][]) => Promise.all(asks.map(([method, params]) => caught(() => ask(method, params)))),
       settle: async () => { await timeline.run(); return null; },
       advance: async (ms: number) => { timeline.advance(ms); return null; },
       labels: async () => timeline.trace.splice(0).flatMap((entry) => ((entry as string[])[0] === 'work' ? [(entry as string[])[1]] : [])),
@@ -192,6 +194,10 @@ const maps: Step[][] = [
     call('graph.requestRegionNames', { ...P, urgent: true, summaryNamesOn: true }), ['settle'], call('graph.snapshot', { ...GONE, modelTag: TAG, summaryNamesOn: false, knownProjectionKey: null }), call('graph.refresh', { ...REFRESH, ...GONE }), ['settle'],
     call('project.close'), call('answer.prepare', answerOf('terminal')), call('graph.snapshot', { ...P, modelTag: TAG, summaryNamesOn: false, knownProjectionKey: null }), call('project.close', GONE), call('project.close'),
   ],
+  // Named after the summaries, whoever asks first.
+  ...[
+    call('graph.snapshot', { ...P, modelTag: TAG, summaryNamesOn: true, knownProjectionKey: 'other' }), call('graph.refresh', { ...REFRESH, summaryNamesOn: true }), call('answer.prepare', answerOf('terminal', { summaryNamesOn: true })),
+  ].map((asked): Step[] => [...mapped, on('p', summaries(4)), call('graph.refresh', REFRESH), ['settle'], asked, ['settle'], query("SELECT value FROM memory_meta WHERE key = 'graph_region_names'")]),
   // Closed while it is built.
   [...mapped, call('graph.refresh', REFRESH), call('project.close'), ['settle']],
 ];
@@ -279,7 +285,7 @@ const indexing: Step[][] = [
     ...seeded, ['branch', main('a', commit('a', 'Fix the terminal scroll repaint (#1)'), commit('b', 'Unrelated work on labels'))], sweep(EVERYTHING), DOCUMENTS, sweep(EVERYTHING), sweep({}), sweep({ purge: 'chunks' }),
     LABELS, search('terminal repaint'), LABELS, search('terminal repaint', { k: 1, taskId: 't1' }), search('answer', { k: 2 }), search('answer', { queryVectors: vectorsOf('answer') }), search(''), call('search.commandTerminalConversations', { ...P, query: 'question' }), call('search.commandTerminalConversations', { ...GONE, query: 'question' }),
     call('search.commits', { projects: projectsOf('gone', 'p', 'q'), query: 'terminal scroll' }), call('search.commits', { projects: projectsOf('p'), query: 'work', taskId: 't0' }), call('search.commits', { projects: projectsOf('p'), query: 'terminal', taskId: 't0' }),
-    call('task.knowledge', { ...P, taskIds: ['t0', 't1', 'nobody'] }), call('task.knowledge', { ...P, taskIds: ['t0'], limits: { commits: 0, files: 1 } }), call('task.knowledge', { ...GONE, taskIds: [] }), call('projects.summaries', { projectIds: ['p', 'gone', 'q'] }),
+    call('task.knowledge', { ...P, taskIds: ['t0', 't1', 'nobody'] }), call('task.knowledge', { ...P, taskIds: ['t0'], limits: { commits: 0, files: 1 } }), call('task.knowledge', { ...P, taskIds: ['t0'], limits: { commits: null, files: null } }), call('task.knowledge', { ...GONE, taskIds: [] }), call('projects.summaries', { projectIds: ['p', 'gone', 'q'] }),
     related('terminal scroll repaint'), sql(insert('memory_task_summaries', { task_id: 't0', summary: 'Repainted.', input_hash: 'h', agent: 'claude', created_at: NOW })), related('terminal scroll repaint', { withExtras: true }), related('fix the café', { withExtras: true, rows: 1 }), related('fix the café', { excludeTaskId: 't0', keywordText: 'answer', withExtras: true }),
     related('answer', { queryVectors: vectorsOf('answer') }), related('answer', GONE), LABELS,
     // The status of all of it.
@@ -294,6 +300,8 @@ const indexing: Step[][] = [
     ...seeded, call('job.cancel', { jobId: 'job' }), ['branch', main('a', commit('a', 'Fix the terminal scroll repaint'))], ['at', 1, asked, step as Step], sweep(EVERYTHING), ...(step[1] === 'project.close' ? [] : [DOCUMENTS, sweep({ tasks: true }), DOCUMENTS]),
   ])),
   [...seeded, sweep({ conversations: true, tasks: true }, { jobId: undefined }), DOCUMENTS],
+  // More related tasks than get their extras.
+  [on('p', board(20)), on('p', conversations(20, 1, 0)), related('chunk café', { withExtras: true })],
   // The archive.
   [
     ...seeded, call('archive.session', { ...NOBODY, sessionId: 's0' }), call('archive.session', { ...NOBODY, sessionId: 's0' }), call('archive.session', { ...NOBODY, sessionId: 'nobody' }), call('archive.session', { ...NOBODY, ...GONE, sessionId: 's0' }),
@@ -327,6 +335,8 @@ const upkeep: Step[][] = [
   [sql(legacy('a', long), insert('session_transcript_chunks', { session_id: 'a', seq: 0, chars: 3, bytes: 3, created_at: NOW, text: 'new' })), ['at', 1, 'turn', ['sql', 'p', insert('session_transcript_chunks', { session_id: 'a', seq: 1, chars: 5, bytes: 5, created_at: NOW, text: 'newer' })]], call('transcripts.convertLegacy', CONVERT), ...after()],
   // Stopped after a piece, and gone on with.
   ...[1, 2, 3].map((left): Step[] => [sql(legacy('a', 'x'.repeat(PIECE * 2 + 1)), legacy('b', 'short')), ['at', left, 'turn', cancel('c')], call('transcripts.convertLegacy', CONVERT), ...after(), call('transcripts.convertLegacy', CONVERT), ...after()]),
+  // Two jobs of one name: a cancel stops both, and the first one's end lets go of the name.
+  [sql(legacy('a', 'x'.repeat(PIECE * 2 + 1))), ['sql', 'q', legacy('b', 'x'.repeat(PIECE * 4 + 1))], ['at', 2, 'turn', cancel('c')], ['together', [['transcripts.convertLegacy', CONVERT], ['transcripts.convertLegacy', { ...CONVERT, projectId: 'q', otherProjectIds: ['p'] }]]], ...after(), ...after('q')],
   // The project it moves to closes, or its own.
   [sql(legacy('b', long)), ['sql', 'q', session('b', 'y')], ['at', 1, 'turn', ['ask', 'project.close', { projectId: 'q' }]], call('transcripts.convertLegacy', CONVERT), query(LEFT)],
   [sql(legacy('b', long)), ['at', 1, 'turn', ['ask', 'project.close', P]], call('transcripts.convertLegacy', CONVERT)],
@@ -351,11 +361,43 @@ const page = (request: object, more: object = {}) => call('transcript.page', { .
 const RUN = { agentName: 'claude', transcriptPath: '/told', agentSessionId: 'used', cwd: '/w' };
 const structured = (record: object = {}, more: object = {}) => ({ projectId: 'p', remoteTargets: [], request: { record: { id: 's0', sessionType: 'claude_agent', agentSessionId: 'c0', cwd: '/w', ...record }, view: 'full', charBudget: 4000, contextTurns: 2, ...more } });
 const STRUCTURED = 'transcript.structured';
+const SYNC = { ...READ, syncId: 'one', mode: 'diff' };
+const pageOf = (requestKey: string) => ({ ...NOBODY, request: { conversationId: 'w', direction: 'around', position: 0, requestKey } });
+/** Of an agent that runs on servers, of one that does not, and of one nobody has. */
+const serversOf = (index: number) => {
+  const target = (url: string, more: object = {}) => ({ url, auth: { kind: 'none' }, workingDirectory: null, ...more });
+  return [{ adapter: 'aider', targets: [['/w', target('http://aider')]] }, { adapter: 'whole', targets: [['/w', target(`http://whole/${index}`)], ['/x', target('http://x', { auth: { kind: 'bearerEnv', envVarName: 'TOKEN' }, workingDirectory: '/srv' })]] }, { adapter: 'nobody', targets: [] }];
+};
 const reads: Step[][] = [
   // The viewer's whole conversation, then only what changed.
   [
     ...seeded, call('transcript.task', READ), call('transcript.task', { ...READ, knownRevision: 1 }), ['append', '/t/c0.jsonl', turns(1, 30)], call('transcript.task', { ...READ, knownRevision: 1 }), call('transcript.task', { ...READ, knownRevision: 7 }), call('transcript.task', { ...READ, taskId: 't0', knownRevision: 2 }),
     ['append', '/t/c0.jsonl', turns(9, 40)], call('transcript.task', { ...READ, knownRevision: 2 }), ['file', '/t/c0.jsonl', turns(1, 60)], call('transcript.task', { ...READ, knownRevision: 3 }), call('transcript.task', { ...READ, sessionId: 'nobody "x"' }), call('transcript.task', { ...READ, ...GONE }), call('transcript.task', { ...READ, sessionId: 'c2' }),
+  ],
+  // Exactly half of it is new, then it is cut to its start, and it is asked for by the task alone.
+  [
+    ...seeded, call('transcript.task', { ...READ, sessionId: 's1' }), ['append', '/t/c1.jsonl', turns(2, 30)], call('transcript.task', { ...READ, sessionId: 's1', knownRevision: 1 }), ['file', '/t/c1.jsonl', turns(1, 10)], call('transcript.task', { ...READ, sessionId: 's1', knownRevision: 2 }),
+    ...['transcript.task', 'transcript.window'].flatMap((method) => ['t0', 't1', 'nobody'].map((taskId) => call(method, { ...READ, sessionId: 'nobody', taskId }))), ...['t0', 'nobody'].map((taskId) => call('transcript.mobileSync', { ...READ, sessionId: 'nobody', taskId, syncId: 'one', mode: 'seed' })),
+  ],
+  // A task with two sessions.
+  [...seeded, sql(session('s2', 'c3', { started_at: '2026-12-02T00:00:00.000Z' })), ['file', '/t/c3.jsonl', turns(2, 50)], call('transcript.task', READ), call('transcript.task', { ...READ, sessionId: 's2' }), ['append', '/t/c0.jsonl', turns(1, 30)], call('transcript.task', { ...READ, sessionId: 's2', knownRevision: 1 })],
+  // Reads of the history that overlap: of one view, of several, and more than may wait.
+  [
+    ...seeded, sql(session('w', 'w0', { session_type: 'whole_agent' })), ['file', '/t/w0.jsonl', turns(3, 5)],
+    ['together', [['transcript.page', pageOf('view')], ['transcript.page', pageOf('view')], ['transcript.page', pageOf('other')], ['transcript.locate', { ...NOBODY, request: { sessionId: 'w', turnUuid: 'a6', turnTs: 6, requestKey: 'other' } }], ['transcript.timeline', { ...NOBODY, request: { conversationId: 'w', requestKey: 'view' } }]]],
+    ['together', [...several(9, (index): Json => ['transcript.page', pageOf(`view ${index}`)]), ['transcript.locate', { ...NOBODY, request: { sessionId: 'w', turnUuid: 'a6', turnTs: 6 } }], ['transcript.timeline', { ...NOBODY, request: { conversationId: 'w' } }]]], call('transcript.page', pageOf('view')),
+  ],
+  // A phone that goes away while two of its reads run.
+  [...seeded, ['together', [['transcript.mobileSync', SYNC], ['transcript.mobileSync', SYNC], ['transcript.mobileRelease', { syncId: 'one' }]]], call('transcript.mobileSync', SYNC), call('transcript.mobileSync', SYNC)],
+  // The servers the app's agents know, with every method that can read from one. The last one names none.
+  [
+    ...seeded, sql(session('w', 'w0', { session_type: 'whole_agent' })), ['file', '/t/w0.jsonl', turns(1, 5)],
+    ...([
+      ['transcript.task', READ], ['transcript.page', pageOf('view')], ['transcript.locate', { ...NOBODY, request: { sessionId: 'w', turnUuid: 'a5' } }], ['transcript.timeline', { ...NOBODY, request: { conversationId: 'w' } }], ['transcript.window', READ], ['transcript.mobileSync', SYNC], [STRUCTURED, structured()],
+      ['transcript.trailRead', { facts: FACTS, cursor: null }], ['transcript.finalReply', { facts: FACTS }], ['transcript.turnUserMessages', { facts: FACTS, since: null }], ['transcript.ownerReplies', { facts: FACTS, marker: 'Fix' }], ['transcript.latestTurnMessages', { facts: FACTS }],
+      ['index.session', { ...NOBODY, sessionId: 'w', subagents: true, changes: null }], ['index.offTaskAgentTurns', { ...NOBODY, sessionId: 'run', agentSessionId: 'w0', sessionType: 'whole_agent', cwd: '/w' }], ['index.commandTerminalConversation', { ...NOBODY, agentSessionId: 'c2' }], ['index.sweep', { ...NOBODY, jobId: 'job', ...NO_STEPS }],
+      ['archive.session', { ...NOBODY, sessionId: 'w' }], ['archive.sweep', { ...NOBODY, jobId: 'a' }],
+    ] as [string, object][]).map(([method, params], index) => call(method, { ...params, remoteTargets: serversOf(index) })), call('transcript.task', READ), call('transcript.task', READ),
   ],
   // Gone from the disk: from the archive, else the index.
   [

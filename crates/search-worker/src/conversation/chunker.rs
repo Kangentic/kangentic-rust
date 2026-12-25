@@ -13,7 +13,8 @@ use kangentic_shared_domain::terminal::strip_ansi_escapes;
 use kangentic_shared_types::{Number, TranscriptBlock, TranscriptEntry};
 use regex::Regex;
 use serde_json::Value;
-use sha1::{Digest, Sha1};
+
+use crate::sha1_hex;
 
 /// Goes up when the same transcript would give other pieces, so that the stored ones are made again.
 pub const CHUNKER_VERSION: u32 = 1;
@@ -32,13 +33,6 @@ struct Fragment<'entry> {
     role: &'static str,
     at: Number,
     uuid: &'entry str,
-}
-
-fn sha1_hex(text: &str) -> String {
-    Sha1::digest(text)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// `text.slice(0, units)`
@@ -249,7 +243,7 @@ fn close(open: &OpenChunk<'_>, seq: usize) -> Option<ChunkInput> {
     let text = texts.join("\n");
     Some(ChunkInput {
         seq: as_count(seq),
-        content_hash: sha1_hex(&text),
+        content_hash: sha1_hex([&text]),
         token_estimate: as_count(estimate_tokens(&text)),
         role: dominant_role(&roles),
         ts_start: Some(first.at),
@@ -309,7 +303,7 @@ fn join_short_end(chunks: &mut Vec<ChunkInput>) {
     }
     previous.text.push('\n');
     previous.text.push_str(&last.text);
-    previous.content_hash = sha1_hex(&previous.text);
+    previous.content_hash = sha1_hex([&previous.text]);
     previous.token_estimate = as_count(estimate_tokens(&previous.text));
     previous.role = dominant_role(&[&previous.role, &last.role]);
     previous.ts_end = last.ts_end;

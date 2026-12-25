@@ -29,10 +29,11 @@ pub trait PhoneTranscripts: Send + Sync {
 
 /// What one phone has of a conversation (`TranscriptSync`).
 pub trait PhoneSync {
-    /// The phone reads the conversation itself, so it is only noted.
+    /// The phone reads the conversation itself, so it is only noted. Nothing happens once one was noted, here or by
+    /// [`diff`](Self::diff).
     fn seed(&mut self, conversation: &ResolvedTaskTranscript);
 
-    /// What changed since the last call.
+    /// What changed since the last call. Nothing when the revision is the same.
     fn diff(&mut self, conversation: &ResolvedTaskTranscript) -> Vec<Value>;
 }
 
@@ -56,6 +57,42 @@ impl Known {
             self.released_mid_read.remove(sync_id);
         }
         released
+    }
+}
+
+/// Counts a read of a phone's conversation out, however it ends.
+struct ReadInFlight<'a> {
+    known: &'a RefCell<Known>,
+    sync_id: &'a str,
+    ended: bool,
+}
+
+impl<'a> ReadInFlight<'a> {
+    fn begin(known: &'a RefCell<Known>, sync_id: &'a str) -> Self {
+        *known
+            .borrow_mut()
+            .reads_in_flight
+            .entry(sync_id.to_owned())
+            .or_default() += 1;
+        Self {
+            known,
+            sync_id,
+            ended: false,
+        }
+    }
+
+    /// Whether the phone went away meanwhile.
+    fn end(mut self) -> bool {
+        self.ended = true;
+        self.known.borrow_mut().end_read(self.sync_id)
+    }
+}
+
+impl Drop for ReadInFlight<'_> {
+    fn drop(&mut self) {
+        if !self.ended {
+            self.known.borrow_mut().end_read(self.sync_id);
+        }
     }
 }
 
@@ -91,13 +128,10 @@ impl Phones {
         mode: MobileSyncMode,
         read: impl Future<Output = Result<Option<ResolvedTaskTranscript>, WorkerError>>,
     ) -> Result<MobileSynced, WorkerError> {
-        {
-            let mut known = self.known.borrow_mut();
-            *known.reads_in_flight.entry(sync_id.to_owned()).or_default() += 1;
-        }
+        let in_flight = ReadInFlight::begin(&self.known, sync_id);
         let read = read.await;
+        let released = in_flight.end();
         let mut known = self.known.borrow_mut();
-        let released = known.end_read(sync_id);
         let Some(conversation) = read?.filter(|_| !released) else {
             return Ok(MobileSynced::default());
         };

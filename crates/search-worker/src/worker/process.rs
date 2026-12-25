@@ -14,6 +14,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, mpsc};
 use std::task::Poll;
 use std::thread;
+use std::time::Duration;
 
 use futures_util::FutureExt as _;
 use jiff::tz::TimeZone;
@@ -41,7 +42,7 @@ use kangentic_search_index::worker_messages::{
 use kangentic_search_index::write_budget::{SystemWorkClock, WorkClock as _, install_write_budget};
 use kangentic_shared_domain::js;
 use rusqlite::Connection;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::task::{LocalSet, spawn_local};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -58,6 +59,9 @@ use super::phones::PhoneTranscripts;
 use crate::agents::WorkerAgents;
 use crate::error::WorkerError;
 use crate::lock;
+
+/// How long the process waits, at its end, for the app to take what it was sent last.
+const LAST_MESSAGES: Duration = Duration::from_secs(1);
 
 /// What the program gives the worker.
 pub struct WorkerSetup {
@@ -246,7 +250,10 @@ impl Running {
 
     /// `dispatch(message)`
     async fn reply(self: Rc<Self>, id: u64, method: String, params: Value) {
-        let asked = params.clone();
+        // All a failure is judged by. The rest can be long.
+        let asked = params
+            .get("projectId")
+            .map_or(Value::Null, |project_id| json!({ "projectId": project_id }));
         let handled = async {
             let mut handling = pin!(self.handle(&method, params));
             let label = format!("method:{method}");
@@ -327,9 +334,10 @@ pub fn run_search_worker(make: impl FnOnce() -> WorkerSetup) -> ! {
     let (outgoing, to_write) = mpsc::channel();
     // Its own thread, so that an app that is slow to read holds up no request.
     thread::spawn(move || write_messages(&to_write));
+    let last = outgoing.clone();
     let post: Post = Arc::new(move |message| {
         // It fails only once the writer is gone, and then so is the app.
-        let _ = outgoing.send(message);
+        let _ = outgoing.send(Outgoing::Message(message));
     });
     let subscriber = tracing_subscriber::registry()
         .with(SpanTimingLayer::new(Arc::clone(LagMonitor::global())))
@@ -361,11 +369,29 @@ pub fn run_search_worker(make: impl FnOnce() -> WorkerSetup) -> ! {
         // With stderr gone nobody is there to read it.
         let _ = writeln!(std::io::stderr(), "[retrieval-worker] {error}");
     }
+    let (written, is_written) = mpsc::channel();
+    if last.send(Outgoing::Last(written)).is_ok() {
+        // An app that reads nothing any more does not hold the process.
+        let _ = is_written.recv_timeout(LAST_MESSAGES);
+    }
     std::process::exit(i32::from(ended.is_err()))
 }
 
-fn write_messages(messages: &mpsc::Receiver<FromWorkerMessage>) {
+enum Outgoing {
+    Message(FromWorkerMessage),
+    /// Everything before it is written. Nothing follows.
+    Last(mpsc::Sender<()>),
+}
+
+fn write_messages(messages: &mpsc::Receiver<Outgoing>) {
     for message in messages {
+        let message = match message {
+            Outgoing::Message(message) => message,
+            Outgoing::Last(written) => {
+                let _ = written.send(());
+                return;
+            }
+        };
         let Ok(mut line) = serde_json::to_vec(&message) else {
             continue;
         };

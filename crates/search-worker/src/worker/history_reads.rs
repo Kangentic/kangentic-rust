@@ -5,10 +5,12 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, resume_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures_util::FutureExt as _;
 use tokio::sync::{Mutex, oneshot};
 use tokio::time::Instant;
 
@@ -111,6 +113,9 @@ impl HistoryReadQueue {
     ///
     /// # Errors
     /// Why it was not read.
+    ///
+    /// # Panics
+    /// When the read does.
     pub async fn run<Answer: 'static>(
         &self,
         key: Option<&str>,
@@ -162,15 +167,16 @@ impl HistoryReadQueue {
             };
             let outcome = match refused {
                 Some(why) => Err(why),
-                None => Ok(read.await),
+                None => Ok(AssertUnwindSafe(read).catch_unwind().await),
             };
             drop(place);
             // The one who asked may have given up.
             let _ = answer.send(outcome);
         });
         match tokio::time::timeout(max_total, answered).await {
-            Ok(Ok(outcome)) => outcome,
-            // Its time is up, or the read panicked.
+            // A panic of the read is one of whoever asked.
+            Ok(Ok(outcome)) => outcome.map(|read| read.unwrap_or_else(|panic| resume_unwind(panic))),
+            // Its time is up.
             _ => Err(NotRead::Busy),
         }
     }

@@ -4,12 +4,14 @@
 mod common;
 
 use std::cell::RefCell;
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{Projects, Timeline};
+use futures_util::FutureExt as _;
 use kangentic_app_config::databases::ConnectionClosed;
 use kangentic_app_config::outside::Later;
 use kangentic_port_fixtures::{Case, load};
@@ -152,6 +154,19 @@ async fn one_read_of_the_history_runs_at_a_time() {
         happened.sort();
         case.assert_returns(&happened);
     }
+}
+
+/// The original hands on what a read threw.
+#[tokio::test]
+async fn a_read_of_the_history_that_panics_fails_whoever_asked() {
+    let work = async {
+        let reads = HistoryReadQueue::default();
+        let broken = reads.run(None, async { unreachable!("it broke") });
+        let broken: Result<Result<(), _>, _> = AssertUnwindSafe(broken).catch_unwind().await;
+        assert!(broken.is_err());
+        assert_eq!(reads.run(None, async { 5 }).await, Ok(5));
+    };
+    LocalSet::new().run_until(work).await;
 }
 
 #[test]

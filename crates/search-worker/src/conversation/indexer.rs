@@ -22,7 +22,6 @@ use kangentic_search_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow
 use kangentic_search_index::write_budget::{WorkClock, await_write_turn};
 use kangentic_shared_types::{Number, SessionRecord, StoredCliTarget, TranscriptEntry};
 use serde::{Deserialize, Serialize};
-use sha1::{Digest, Sha1};
 
 use super::chunker::{CHUNKER_VERSION, chunk_transcript};
 use super::usage::{
@@ -32,6 +31,7 @@ use super::usage::{
 use crate::agents::WorkerAgents;
 use crate::archive::{ArchiveFiles, blocking, is_truncation_note};
 use crate::error::{WorkerDatabases, WorkerError, on};
+use crate::sha1_hex;
 
 const CORPUS: IndexCorpus = IndexCorpus::Conversation;
 const CHUNKER_VERSION_KEY: &str = "chunker_version";
@@ -137,20 +137,16 @@ impl Walked {
         self.from_seq + i64::try_from(self.chunks.len()).unwrap_or(i64::MAX)
     }
 
-    fn collect(&mut self, entries: &[TranscriptEntry], spawn_tool_names: &[&str]) {
-        let indexable: Vec<TranscriptEntry> = entries
-            .iter()
-            .filter(|entry| !is_truncation_note(entry))
-            .cloned()
-            .collect();
-        self.entry_count += i64::try_from(indexable.len()).unwrap_or(i64::MAX);
-        for chunk in chunk_transcript(&indexable) {
+    fn collect(&mut self, mut entries: Vec<TranscriptEntry>, spawn_tool_names: &[&str]) {
+        entries.retain(|entry| !is_truncation_note(entry));
+        self.entry_count += i64::try_from(entries.len()).unwrap_or(i64::MAX);
+        for chunk in chunk_transcript(&entries) {
             let seq = self.chunk_count();
             self.chunks.push(ChunkInput { seq, ..chunk });
         }
-        self.usage_records.extend(turn_usage_records(&indexable));
+        self.usage_records.extend(turn_usage_records(&entries));
         self.spawn_links
-            .extend(turn_spawn_links(&indexable, spawn_tool_names));
+            .extend(turn_spawn_links(&entries, spawn_tool_names));
     }
 }
 
@@ -241,12 +237,7 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         let (files, path) = (Arc::clone(&self.files), path.to_owned());
         let read = blocking(move || files.read_at(&path, start, length)).await;
         let read = read.and_then(|read| read).ok()?;
-        (read.len() == length).then(|| {
-            Sha1::digest(&read)
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect()
-        })
+        (read.len() == length).then(|| sha1_hex([&read]))
     }
 
     /// The row that says how a document was read.
@@ -806,7 +797,7 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
                     entries, source_path, ..
                 } = parsed.await?;
                 walked.source_path = source_path;
-                walked.collect(&entries, spawn_tool_names);
+                walked.collect(Arc::unwrap_or_clone(entries), spawn_tool_names);
             }
             return Ok(walked);
         }
@@ -833,7 +824,7 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             let window = window.await?;
             walked.source_path = window.source_path.or(walked.source_path);
             time_sync_work(&self.timer, "index:chunk-window", || {
-                walked.collect(&window.entries, spawn_tool_names);
+                walked.collect(window.entries, spawn_tool_names);
             });
             if window.next_byte_offset <= next.offset {
                 break;

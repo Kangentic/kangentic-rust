@@ -116,7 +116,9 @@ const failure = (kind: string, method: string, params: Json) => (closedProjectFa
 
 export default {
   'index-status': { now: NOW, call: status, inputs: statuses },
-  'history-queue': { now: NOW, call: queue, inputs: [...stories.map((story) => [story, LIMITS]), [[[0, 'a', null, 50], [1, 'b', null, 50], [2, 'c', null, 50]], { maxDepth: 2, maxWaitMs: 10, maxTotalMs: 1_000 }]] },
+  'history-queue': { now: NOW, call: queue, inputs: [...stories.map((story) => [story, LIMITS]), [[[0, 'a', null, 50], [1, 'b', null, 50], [2, 'c', null, 50]], { maxDepth: 2, maxWaitMs: 10, maxTotalMs: 1_000 }],
+    // One that is refused takes nobody's place, and one that waited exactly as long as it may is read.
+    [[[0, 'a', 'x', 50], [1, 'b', 'x', 50], [2, 'c', 'x', 50]], { maxDepth: 2, maxWaitMs: 100, maxTotalMs: 1_000 }], [[[0, 'a', null, 110], [10, 'b', null, 5]], { maxDepth: 8, maxWaitMs: 100, maxTotalMs: 1_000 }], [[[0, 'a', null, 111], [10, 'b', null, 5]], { maxDepth: 8, maxWaitMs: 100, maxTotalMs: 1_000 }]] },
   'checkpoint-pacing': { call: pacing, inputs: [[[[0, 'a'], [1, 'a'], [999, 'a'], [999, 'b'], [1000, 'a'], [1500, 'a'], [1999, 'b'], [2000, 'a']]], [[]]] },
   'checkpoint-line': { call: isCheckpointHoldLine, inputs: ['', 'held 900 ms in db:checkpoint-tick', 'held 900 ms in db:checkpoint-after-write\r\n', 'held in db:checkpoint-tick again', 'db:checkpoint-tick', 'held in db:checkpoint', 'held in method:db.checkpoint'].map((line) => [line]) },
   'totals-kept': { call: totalsKeptMs, inputs: ['', 'a', 'p', '00000000-0000-4000-8000-000000000001', '3f2a7c11-9d0e-4b52-8a6f-1c5d7e9b0a42', 'projekt-ä😀', 'x'.repeat(300)].map((id) => [id]) },
