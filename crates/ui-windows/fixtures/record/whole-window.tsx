@@ -205,6 +205,12 @@ const leaving: Step[][] = [
   [sessions(paused), show(), click('header-toggle-session-btn'), running, ['answer', RESUME, live], ['answer', REFRESH]],
   [running, show(), close, sessions(paused), ['wait', 1000], running],
   [running, ['opens', 'browser'], ['guest', true], show(), close, sessions(paused), show({ parked: true }), show()],
+  // The window is gone before the answer comes.
+  ...[['answer', UPDATE, fixing] as Step, ['fail', UPDATE, 'database is locked'] as Step].map((ends): Step[] => [running, show({ initialEdit: true }), typeTitle('Fix the sign-in'), save, escape, click('task-detail-unsaved-discard'), ['gone'], ends, ['toasts']]),
+  [running, show(), click('header-toggle-session-btn'), ['gone'], ['answer', SUSPEND], ['answer', REFRESH], ['wait', 5000], ['toasts']],
+  [sessions(paused), show(), click('header-toggle-session-btn'), ['gone'], ['fail', RESUME, 'no such session'], ['toasts']],
+  [running, show(), ['hits', 'ArrowRight', 'Alt Shift'], ['gone'], ['fail', MOVE, 'no such column'], ['toasts']],
+  [show({ task: planned }), ['skipDeleteConfirm', true], click('"Delete'), ['gone'], ['answer', DELETE], ['toasts']],
 ];
 
 const panels: Step[][] = [
