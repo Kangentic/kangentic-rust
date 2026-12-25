@@ -6,7 +6,7 @@ use kangentic_shared_types::{Is, Number};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::js::{self, Pattern};
+use crate::js;
 use crate::text_enum::text_enum;
 
 /// The file that makes a folder a canvas.
@@ -92,18 +92,38 @@ pub fn option_code(board_index: usize, option_index: usize) -> String {
     format!("{}{}", board_letter(board_index), option_index + 1)
 }
 
+/// `/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i`, by hand as `js::is_json_number` is.
+fn is_windows_device_name(segment: &str) -> bool {
+    let (name, extension) = segment.split_once('.').unwrap_or((segment, ""));
+    let is_device = match name.as_bytes() {
+        [_, _, _] => ["con", "prn", "aux", "nul"]
+            .iter()
+            .any(|device| name.eq_ignore_ascii_case(device)),
+        [port @ .., b'0'..=b'9'] => port.eq_ignore_ascii_case(b"com") || port.eq_ignore_ascii_case(b"lpt"),
+        _ => false,
+    };
+    is_device && !extension.contains(['\n', '\r', '\u{2028}', '\u{2029}'])
+}
+
+/// `/\.html?$/i`
+fn is_html_file(file: &str) -> bool {
+    let ends_with = |end: &str| {
+        let start = file.len().checked_sub(end.len());
+        start.is_some_and(|start| file.as_bytes()[start..].eq_ignore_ascii_case(end.as_bytes()))
+    };
+    ends_with(".htm") || ends_with(".html")
+}
+
 /// Whether a path stays inside its folder and can be written on every system.
 #[must_use]
 pub fn is_safe_relative_file(file: &str) -> bool {
-    static WINDOWS_DEVICE_NAME: Pattern =
-        Pattern::with_flags(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$", "i");
     let is_unsafe = |character: char| r#"\:<>"|?*"#.contains(character) || character.is_control();
     if file.is_empty() || js::length(file) > 240 || file.contains(is_unsafe) {
         return false;
     }
     // A path that starts with a slash has an empty first part.
     file.split('/').all(|segment| {
-        !segment.is_empty() && !segment.ends_with(['.', ' ']) && !WINDOWS_DEVICE_NAME.matches(segment)
+        !segment.is_empty() && !segment.ends_with(['.', ' ']) && !is_windows_device_name(segment)
     })
 }
 
@@ -168,14 +188,13 @@ fn read_board(
     place: &str,
     seen_files: &mut HashSet<String>,
 ) -> Result<CanvasBoard, CanvasManifestError> {
-    static HTML_FILE: Pattern = Pattern::with_flags(r"\.html?$", "i");
     let Some(candidate) = candidate.as_object() else {
         return refuse(format!(
             "{place} must be an object with \"file\", \"title\" and \"width\"."
         ));
     };
     let text = |key: &str| candidate.get(key).and_then(Value::as_str);
-    let is_page = |file: &&str| is_safe_relative_file(file) && HTML_FILE.matches(file);
+    let is_page = |file: &&str| is_safe_relative_file(file) && is_html_file(file);
     let Some(file) = text("file").filter(is_page) else {
         return refuse(format!(
             "{place}.file must be a relative path to an .html file inside the canvas folder."
@@ -259,10 +278,31 @@ pub fn parse_canvas_manifest(text: &str) -> Result<CanvasManifest, CanvasManifes
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::js::Pattern;
     use kangentic_port_fixtures::load;
+    use proptest::prelude::*;
     use serde_json::json;
 
     const CRATE: &str = env!("CARGO_MANIFEST_DIR");
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(5_000))]
+
+        #[test]
+        fn knows_a_device_name_as_the_pattern_does(
+            segment in "(con|PRN|Aux|nUl|com|LPT|Com|c)[0-9é]{0,2}[.]{0,2}[a.\n\u{2028}]{0,2}",
+        ) {
+            static DEVICE_NAME: Pattern =
+                Pattern::with_flags(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$", "i");
+            prop_assert_eq!(is_windows_device_name(&segment), DEVICE_NAME.matches(&segment));
+        }
+
+        #[test]
+        fn knows_a_page_as_the_pattern_does(file in "[aé]?[.]?[hH]?[tT]?[mM]?[lL]?[\nL.]?") {
+            static HTML_FILE: Pattern = Pattern::with_flags(r"\.html?$", "i");
+            prop_assert_eq!(is_html_file(&file), HTML_FILE.matches(&file));
+        }
+    }
 
     #[test]
     fn has_the_same_constants() {

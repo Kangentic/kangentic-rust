@@ -58,8 +58,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .remove_producers_section(true)
         .generate_output()?;
     let bytes = output.wasm_mut().emit_wasm();
+    // The browser's own decoder takes a tenth of the time. A web view from before it has it calls `atob`.
     let script = format!(
-        "(() => {{\n{}\nconst bytes = Uint8Array.from(atob(\"{}\"), (letter) => letter.charCodeAt(0));\n\
+        "(() => {{\n{}\nconst text = \"{}\";\n\
+         const bytes = Uint8Array.fromBase64?.(text) ?? Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));\n\
          wasm_bindgen.initSync({{ module: bytes }});\n}})();\n",
         output.js(),
         BASE64_STANDARD.encode(&bytes)

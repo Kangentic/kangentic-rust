@@ -173,7 +173,6 @@ pub(crate) fn parse_json(text: &str) -> Option<Value> {
 
 /// The text with each number that is too large for a double written as the largest one.
 fn without_huge_numbers(text: &str) -> String {
-    static JSON_NUMBER: Pattern = Pattern::new(r"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$");
     let bytes = text.as_bytes();
     let mut fixed = String::with_capacity(text.len());
     let mut copied = 0;
@@ -189,7 +188,7 @@ fn without_huge_numbers(text: &str) -> String {
                 }
                 let written = &text[start..at];
                 let is_huge = written.parse::<f64>().is_ok_and(f64::is_infinite);
-                if is_huge && JSON_NUMBER.matches(written) {
+                if is_huge && is_json_number(written) {
                     fixed.push_str(&text[copied..start]);
                     fixed.push_str(if *byte == b'-' { "-" } else { "" });
                     fixed.push_str("1.7976931348623157e308");
@@ -201,6 +200,31 @@ fn without_huge_numbers(text: &str) -> String {
     }
     fixed.push_str(&text[copied..]);
     fixed
+}
+
+/// Whether JSON allows a number to be written like this. By hand, as is every pattern the artifact viewer needs: its
+/// page is read on each open, and a regular expression would bring 80 KB of engine along.
+fn is_json_number(written: &str) -> bool {
+    /// What follows the digits at the start, or `None` when there are none.
+    fn past_digits(text: &str) -> Option<&str> {
+        let rest = text.trim_start_matches(|digit: char| digit.is_ascii_digit());
+        (rest.len() < text.len()).then_some(rest)
+    }
+    let whole = || {
+        let number = written.strip_prefix('-').unwrap_or(written);
+        let mut rest = match number.strip_prefix('0') {
+            Some(rest) => rest,
+            None => past_digits(number)?,
+        };
+        if let Some(fraction) = rest.strip_prefix('.') {
+            rest = past_digits(fraction)?;
+        }
+        if let Some(exponent) = rest.strip_prefix(['e', 'E']) {
+            rest = past_digits(exponent.strip_prefix(['+', '-']).unwrap_or(exponent))?;
+        }
+        Some(rest.is_empty())
+    };
+    whole().unwrap_or(false)
 }
 
 /// The place after the JSON string that starts at `start`.
@@ -363,6 +387,15 @@ mod tests {
     }
 
     proptest! {
+        #![proptest_config(ProptestConfig::with_cases(5_000))]
+
+        #[test]
+        fn knows_a_number_as_the_pattern_does(written in "-?[0-9]{0,3}[.]?[0-9]{0,2}[eE]?[+-]?[0-9]{0,2}[-+.eE]?") {
+            static JSON_NUMBER: Pattern =
+                Pattern::new(r"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$");
+            prop_assert_eq!(is_json_number(&written), JSON_NUMBER.matches(&written));
+        }
+
         #[test]
         fn leaves_whole_json_alone(text in ".*") {
             let written = serde_json::to_string(&text).unwrap();
