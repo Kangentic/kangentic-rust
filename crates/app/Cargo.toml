@@ -24,6 +24,10 @@ open = [
 [lints]
 workspace = true
 
+[features]
+# Lets `crates/spec-page` draw the root, for the original's tests. Never on in a build of the app.
+spec-page = []
+
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
 indexmap.workspace = true

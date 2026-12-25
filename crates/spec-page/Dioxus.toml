@@ -1,0 +1,5 @@
+[application]
+name = "kangentic-spec-page"
+
+[web.app]
+title = "Kangentic Port"

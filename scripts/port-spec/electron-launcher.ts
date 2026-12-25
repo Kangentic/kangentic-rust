@@ -1,0 +1,270 @@
+/**
+ * What an end to end spec gets for `_electron.launch`: the original's Electron or the port's window, on a home of its
+ * own.
+ *
+ * Whichever it is, it starts only for a file `end-to-end.mjs` allows, never on the daily app's data, and with the
+ * short environment of `scripts/port-bench/programs.mjs`: no login, no `KANGENTIC_*` of this session, and a `PATH`
+ * with Windows, Git and Node, so no real agent program is found.
+ */
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { _electron, chromium, type ElectronApplication, type Page } from 'playwright/test';
+import { attachToPage, freePort } from '../port-bench/cdp.mjs';
+import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
+import { sendWindowsToBack } from '../port-bench/system.mjs';
+import { isVirtualMachine, refuseOutsideVm } from './end-to-end.mjs';
+import { bridgeScript } from './page-bridge.mjs';
+import { readTable } from './table.mjs';
+
+export type LaunchOptions = NonNullable<Parameters<typeof _electron.launch>[0]>;
+
+const root = path.resolve(__dirname, '..', '..');
+const PAGE_TIMEOUT_MS = 30_000;
+/** Less than the 25 seconds after which `closeApp` of the specs ends a whole tree of processes. */
+const CLOSE_TIMEOUT_MS = 12_000;
+
+/** A covered window keeps drawing. */
+const KEEP_DRAWING = [
+  '--disable-features=CalculateNativeWinOcclusion',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+];
+
+/** What the spec itself put in the environment, beside what it copied from this process. */
+function givenBySpec(environment: LaunchOptions['env']): Record<string, string> {
+  return Object.fromEntries(Object.entries(environment ?? {})
+    .filter((entry): entry is [string, string] => entry[1] !== undefined && process.env[entry[0]] !== entry[1]));
+}
+
+interface Home {
+  folder: string;
+  data: string;
+  environment: Record<string, string>;
+}
+
+function makeHome(options: LaunchOptions): Home {
+  const given = givenBySpec(options.env);
+  const data = given.KANGENTIC_DATA_DIR;
+  if (!data) throw new Error('The spec named no data folder');
+  refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-spec-'));
+  const folders = homeFolders(folder);
+  for (const one of [folders.user, folders.temporary]) fs.mkdirSync(one, { recursive: true });
+  return { folder, data, environment: buildEnvironment(folder, given) };
+}
+
+function removeHome({ folder }: Home): void {
+  try {
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    // The browser can hold a file a moment longer. It is in the temporary folder.
+  }
+}
+
+interface Running {
+  close(): Promise<void>;
+  /** For the end of this process, when nothing can be waited for. */
+  end(): void;
+}
+
+/** A launch that failed later on is given up by the spec without a close, so it is closed here. */
+const running = new Set<Running>();
+process.once('exit', () => {
+  for (const one of running) one.end();
+});
+
+async function closeEarlier(): Promise<void> {
+  for (const one of [...running]) await one.close();
+}
+
+export async function launchProgram(options: LaunchOptions, spec: string): Promise<ElectronApplication> {
+  refuseOutsideVm(root, spec);
+  const isVm = isVirtualMachine(root);
+  await closeEarlier();
+  const executable = process.env.PORT_SPEC_EXECUTABLE;
+  if (!executable) throw new Error('PORT_SPEC_EXECUTABLE is missing. Start this through scripts/port-spec.mjs.');
+  return process.env.PORT_SPEC_PROGRAM === 'original'
+    ? launchOriginal(options, executable, isVm)
+    : launchPort(options, executable, isVm);
+}
+
+async function launchOriginal(options: LaunchOptions, executablePath: string, isVm: boolean): Promise<ElectronApplication> {
+  const home = makeHome(options);
+  const quiet = isVm ? [] : ['-r', path.join(root, 'scripts', 'port-bench', 'electron-quiet-window.cjs')];
+  const app = await _electron.launch({
+    ...options,
+    executablePath,
+    args: [...KEEP_DRAWING, ...quiet, ...(options.args ?? []), `--user-data-dir=${path.join(home.folder, 'user-data')}`],
+    env: home.environment,
+  });
+  const child = app.process();
+  const closeWindow = app.close.bind(app);
+  const one: Running = {
+    async close() {
+      running.delete(one);
+      await withinTime(closeWindow(), child);
+      removeHome(home);
+    },
+    end: () => { child.kill(); },
+  };
+  running.add(one);
+  app.close = () => one.close();
+  if (!isVm) hideProcess(app);
+  return app;
+}
+
+/** Waits for a close, and ends the one process this started when it hangs. */
+async function withinTime(closing: Promise<unknown>, child: ChildProcess): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), CLOSE_TIMEOUT_MS);
+  });
+  if (await Promise.race([closing.catch(() => undefined), late]) === 'late') child.kill();
+  clearTimeout(timer);
+}
+
+/**
+ * Outside the VM no spec gets the number of a process. `killAppProcess` of the specs ends a whole tree by it, and
+ * without one it leaves the closing to this file.
+ */
+function hideProcess(app: ElectronApplication): void {
+  app.process = () => null as unknown as ChildProcess;
+}
+
+async function launchPort(options: LaunchOptions, executable: string, isVm: boolean): Promise<ElectronApplication> {
+  const home = makeHome(options);
+  const port = await freePort();
+  const environment = {
+    ...home.environment,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [...KEEP_DRAWING, `--remote-debugging-port=${port}`].join(' '),
+  };
+  const folder = path.dirname(executable);
+  // The window opens without taking the keyboard, because its data folder is named.
+  const child = spawn(executable, [], { cwd: folder, env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
+  const ended = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
+  let said = '';
+  for (const stream of [child.stdout, child.stderr]) {
+    stream?.on('data', (bytes: Buffer) => { said = (said + bytes.toString()).slice(-4000); });
+  }
+  // The core outlives the window, and only this command ends the one of this data folder.
+  const stopCore = (): void => {
+    spawnSync(executable, ['stop'], { env: environment, timeout: 10_000, windowsHide: true, stdio: 'ignore' });
+  };
+  let page: Page | undefined;
+  let closeBrowser = async (): Promise<void> => {};
+  const one: Running = {
+    async close() {
+      if (!running.delete(one)) return;
+      // As its cross does. The page goes before the answer comes. With no page there is nothing to ask.
+      if (page) page.evaluate(() => { window.close(); }).catch(() => undefined);
+      else child.kill();
+      await withinTime(ended, child);
+      await closeBrowser();
+      stopCore();
+      removeHome(home);
+    },
+    end() {
+      child.kill();
+      stopCore();
+    },
+  };
+  running.add(one);
+  child.once('error', (error) => { said += error.message; });
+
+  try {
+    // Wait with the small client first: Playwright gives up on a port nobody listens on yet.
+    const first = await attachToPage(port, { timeoutMs: PAGE_TIMEOUT_MS, isAlive: () => child.exitCode === null });
+    first.close();
+    if (child.pid && !isVm) sendWindowsToBack([child.pid]);
+    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    closeBrowser = () => browser.close();
+    const [context] = browser.contexts();
+    page = context.pages()[0] ?? await context.waitForEvent('page');
+    const bridge = bridgeScript({ ...readTable(root), platform: process.platform });
+    await context.exposeBinding('__portSpecProject', (_source, folderPath: string) => putInsideTestProjects(folderPath, home.data));
+    for (const script of [bridge, `(${moveProjectsFirst.toString()})();`]) {
+      await context.addInitScript(script);
+      await page.evaluate(script);
+    }
+    return standIn({ page, context, child, isVm, close: () => one.close() });
+  } catch (error) {
+    await one.close();
+    throw new Error(`The port's window did not open: ${String(error)}\n${said}`);
+  }
+}
+
+/**
+ * The port opens only a project inside `test-projects` of its data folder (`crates/run-guard`), and the specs make
+ * theirs in `tests/.tmp`. So the folder moves in there, and a link stays where it was: the spec still finds its files.
+ * Only a folder of the specs is ever moved.
+ */
+export function putInsideTestProjects(folder: string, data: string): string {
+  const madeBySpecs = fs.realpathSync(path.join(root, 'tests', '.tmp'));
+  const about = fs.lstatSync(folder, { throwIfNoEntry: false });
+  if (!about?.isDirectory() || about.isSymbolicLink()) return folder;
+  const real = fs.realpathSync(folder);
+  if (!real.startsWith(madeBySpecs + path.sep)) return folder;
+  const inside = path.join(data, 'test-projects', path.basename(real));
+  fs.mkdirSync(path.dirname(inside), { recursive: true });
+  fs.rmSync(inside, { recursive: true, force: true });
+  fs.renameSync(real, inside);
+  fs.symlinkSync(inside, folder, 'junction');
+  return folder;
+}
+
+/** Runs in the page, around the methods that open a project by its folder. */
+function moveProjectsFirst(): void {
+  type Method = (...values: unknown[]) => unknown;
+  const page = window as unknown as {
+    electronAPI?: { projects?: Record<string, Method> };
+    __portSpecProject(folder: string): Promise<string>;
+  };
+  const projects = page.electronAPI?.projects;
+  if (!projects) return;
+  const openByPath = projects.openByPath;
+  projects.openByPath = async (folder, ...more) => {
+    await page.__portSpecProject(String(folder));
+    return openByPath(folder, ...more);
+  };
+  const create = projects.create;
+  projects.create = async (input, ...more) => {
+    const folder = (input as { path?: string } | undefined)?.path;
+    if (folder) await page.__portSpecProject(folder);
+    return create(input, ...more);
+  };
+}
+
+interface Parts {
+  page: Page;
+  context: ReturnType<Page['context']>;
+  child: ChildProcess;
+  isVm: boolean;
+  close(): Promise<void>;
+}
+
+/** The members of Playwright's `ElectronApplication` the specs use, for a program that is not Electron. */
+function standIn({ page, context, child, isVm, close }: Parts): ElectronApplication {
+  const members = {
+    close,
+    firstWindow: async () => page,
+    windows: () => context.pages(),
+    context: () => context,
+    process: () => (isVm ? child : null),
+    waitForEvent: (_event: 'window') => context.waitForEvent('page'),
+    // Electron's own main process has a console. The port's has none a spec reads.
+    on: () => members,
+    async evaluate(inMain: unknown): Promise<unknown> {
+      const code = String(inMain);
+      // `launchApp` makes the window large, and puts it out of sight. It is behind the others already.
+      if (code.includes('setPosition(-2000, -2000)')) return page.setViewportSize({ width: 1920, height: 1080 });
+      // `watchProcessDeaths` of the helpers only prints why Electron's processes died.
+      if (code.includes('render-process-gone')) return undefined;
+      // The Linux display Electron was started for.
+      if (code.includes('ozone-platform')) return '';
+      throw new Error('rig: this case runs code in Electron\'s main process, and the port has none');
+    },
+  };
+  return members as unknown as ElectronApplication;
+}

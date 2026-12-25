@@ -1,0 +1,328 @@
+/**
+ * The core of a page the original's screen specs play in: `tests/ui/mock-electron-api.js`, behind the two things
+ * the port's page knows of its window (`invoke` and `Channel` of `window.__TAURI__.core`, which
+ * `crates/ui-kit/src/link/window.rs` calls).
+ *
+ * JavaScript, because the mock it answers from is, and because it stands where Tauri's own script stands.
+ * The page loads it as text, so `installCore` uses nothing from outside itself.
+ */
+
+/** The text of the script a page runs before its own. */
+export function coreScript(table, shapes) {
+  return `(${installCore.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)});`;
+}
+
+/* global window, document, console, setTimeout, btoa, atob, TextEncoder, MutationObserver */
+export function installCore(table, shapes) {
+  // A spec that needs no core, or a page that is not the app's.
+  if (window.__TAURI__) return;
+
+  const NOTE = '[port-rig] ';
+  /** Heard by `playwright-shim.ts`, which puts it with the test that runs. */
+  function note(kind, about) {
+    console.debug(NOTE + JSON.stringify({ kind, about: String(about).slice(0, 400) }));
+  }
+
+  // Every `data-testid` the page draws, told once each. `causes.mjs` tells by them whether a screen is in the app.
+  const drawn = new Set();
+  let untold = [];
+  function look(element) {
+    const id = element.getAttribute('data-testid');
+    if (!id || drawn.has(id)) return;
+    drawn.add(id);
+    if (untold.length === 0) {
+      setTimeout(() => {
+        console.debug(`[port-rig-drawn] ${JSON.stringify(untold)}`);
+        untold = [];
+      }, 100);
+    }
+    untold.push(id);
+  }
+  new MutationObserver((changes) => {
+    for (const { type, target, addedNodes } of changes) {
+      if (type === 'attributes') look(target);
+      for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue;
+        look(node);
+        for (const inner of node.querySelectorAll('[data-testid]')) look(inner);
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-testid'] });
+
+  /** A spec replaces methods while it runs, so each is looked up when it is called. */
+  function groupAndMethod(method) {
+    const path = method.split('.');
+    const name = path.pop();
+    const api = path.reduce((group, part) => group && group[part], window.electronAPI);
+    return { api, name, there: Boolean(api) && typeof api[name] === 'function' };
+  }
+
+  // The members a spec left out of a row. `shapes.mjs` says where they come from and why.
+
+  const isObject = (value) => value !== null && typeof value === 'object';
+
+  /** The one shape of a union a value can have, by the members that tell them apart. */
+  function shapeInUnion(any, value) {
+    if (Array.isArray(value)) return any.find((shape) => shape.list) ?? 0;
+    const objects = any.filter((shape) => shape.object !== undefined);
+    const fitting = objects.filter(({ object }) => shapes.types[object].every(([name, , , words]) => (
+      !words || !(name in value) || words.includes(value[name])
+    )));
+    // With two that fit, what is missing in one can be right in the other.
+    return fitting.length === 1 ? fitting[0] : 0;
+  }
+
+  /** Puts the missing members in, and gives the same value back when there are none. A spec's own stays as it is. */
+  function filled(value, shape) {
+    if (!shape || !isObject(value)) return value;
+    if (shape.any) return filled(value, shapeInUnion(shape.any, value));
+    if (shape.list) return each(value, shape.list);
+    if (shape.values) return Array.isArray(value) ? value : each(value, shape.values);
+    if (Array.isArray(value) || value instanceof Map || value instanceof Set) return value;
+    let made = null;
+    for (const [name, inner, empty] of shapes.types[shape.object]) {
+      const before = value[name];
+      let after = before;
+      if (before === undefined) {
+        if (empty === null) note('no-empty-value', name);
+        else if (typeof empty === 'string') after = JSON.parse(empty);
+      } else {
+        after = filled(before, inner);
+      }
+      if (after !== before) {
+        made = made ?? { ...value };
+        made[name] = after;
+      }
+    }
+    return made ?? value;
+  }
+
+  function each(value, shape) {
+    if (value instanceof Map) {
+      const entries = [...value].map(([name, one]) => [name, filled(one, shape)]);
+      return entries.some(([name, one]) => one !== value.get(name)) ? new Map(entries) : value;
+    }
+    if (value instanceof Set) return value;
+    const names = Object.keys(value);
+    if (names.every((name) => filled(value[name], shape) === value[name])) return value;
+    if (Array.isArray(value)) return value.map((one) => filled(one, shape));
+    return Object.fromEntries(names.map((name) => [name, filled(value[name], shape)]));
+  }
+
+  /** For what a spec writes into a store, or gives one of its actions. `crates/spec-page` asks for it. */
+  window.__portSpecFill = {
+    field: (store, name, value) => filled(value, shapes.stores[store]?.fields[name]),
+    argument: (store, action, place, value) => filled(value, shapes.stores[store]?.actions[action]?.[place]),
+  };
+
+  function failureText(error) {
+    const isError = error !== null && typeof error === 'object';
+    const failure = {
+      name: isError && typeof error.name === 'string' ? error.name : 'Error',
+      message: isError && 'message' in error ? String(error.message) : String(error),
+    };
+    if (isError && typeof error.code === 'string') failure.code = error.code;
+    return JSON.stringify(failure);
+  }
+
+  function toBase64(bytes) {
+    let text = '';
+    for (const byte of new Uint8Array(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength)) {
+      text += String.fromCharCode(byte);
+    }
+    return btoa(text);
+  }
+
+  function fromBase64(text) {
+    return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+  }
+
+  /** The port's messages are JSON, with bytes as base64. A Map or a Set would be empty there, and none is sent. */
+  function answerText(answer) {
+    if (answer instanceof ArrayBuffer || ArrayBuffer.isView(answer)) return JSON.stringify(toBase64(answer));
+    return JSON.stringify(answer === undefined ? null : answer);
+  }
+
+  function argumentsOf(call, params) {
+    const given = call.descriptor ? { ...params, ...params.descriptor } : params;
+    const values = call.takes.map(({ name, optional, bytes }) => {
+      const value = given[name];
+      // The port writes a missing value as null.
+      if (value === null && optional) return undefined;
+      return bytes && typeof value === 'string' ? fromBase64(value) : value;
+    });
+    // A caller of the original leaves them out, and a spec can compare the list it was given.
+    while (values.length > 0 && values[values.length - 1] === undefined) values.pop();
+    return values;
+  }
+
+  async function answer(name, params) {
+    if (OWN_REQUESTS[name]) return JSON.stringify(await OWN_REQUESTS[name](params));
+    const call = table.calls[name];
+    if (!call) {
+      note('no-message', name);
+      throw new Error(`rig: the original has no message ${name}`);
+    }
+    const { api, name: method, there } = groupAndMethod(call.method);
+    if (!there) {
+      note('no-mock', call.method);
+      throw new Error(`rig: the mock has no ${call.method}`);
+    }
+    const answered = api[method](...argumentsOf(call, params ?? {}));
+    if (!call.waits) return 'null';
+    return answerText(filled(await answered, shapes.answers[call.method]));
+  }
+
+  // The terminals. The core of the port numbers them, and the mock knows them by their session.
+
+  const terminalSessions = [];
+
+  function terminalOf(sessionId) {
+    const known = terminalSessions.indexOf(sessionId);
+    return known >= 0 ? known : terminalSessions.push(sessionId) - 1;
+  }
+
+  /** What only the port asks for. `crates/app/src/messages.rs` has them. */
+  const OWN_REQUESTS = {
+    'firstApp.build': () => 'spec-page',
+    'firstApp.stop': () => null,
+    'firstApp.openTerminal': async ({ taskId }) => {
+      const sessions = await window.electronAPI.sessions.list();
+      const session = sessions.filter((one) => one.taskId === taskId).pop();
+      if (!session) throw new Error('No terminal');
+      return { terminal: terminalOf(session.id), columns: 80, rows: 24 };
+    },
+  };
+
+  let lastNumber = 0;
+  const followers = new Map();
+  const joined = new Map();
+  const encoder = new TextEncoder();
+  const hears = { pushes: false, data: false };
+
+  function sendTo(channel, message) {
+    if (typeof channel.onmessage === 'function') channel.onmessage(message);
+  }
+
+  /** The original's window subscribes to each push once, and so does this. */
+  function hearPushes() {
+    if (hears.pushes) return;
+    hears.pushes = true;
+    for (const [method, names] of Object.entries(table.pushes)) {
+      if (method === 'sessions.onData') continue;
+      const { api, name, there } = groupAndMethod(method);
+      if (!there) continue;
+      api[name]((...values) => {
+        const params = {};
+        names.forEach((parameter, index) => {
+          const value = filled(values[index], shapes.pushes[method]?.[index]);
+          params[parameter] = value === undefined ? null : value;
+        });
+        for (const follower of [...followers.values()]) {
+          follower.revision += 1;
+          sendTo(follower.channel, JSON.stringify({
+            change: { revision: follower.revision, change: { method, params } },
+          }));
+        }
+      });
+    }
+  }
+
+  function follow(topic, channel) {
+    if (topic !== 'app.push') {
+      note('no-topic', topic);
+      throw new Error(`rig: the core has no topic ${topic}`);
+    }
+    hearPushes();
+    lastNumber += 1;
+    const number = lastNumber;
+    followers.set(number, { channel, revision: 0 });
+    setTimeout(() => {
+      if (followers.has(number)) {
+        sendTo(channel, JSON.stringify({ whole: { revision: 0, state: { trouble: null } } }));
+      }
+    }, 0);
+    return number;
+  }
+
+  function sendOutput(terminal, text) {
+    if (text === '') return;
+    // The page waits for a buffer of its own, not for a view of a larger one.
+    if (terminal.isReady) sendTo(terminal.channel, encoder.encode(text).buffer);
+    else terminal.waiting.push(text);
+  }
+
+  function hearData() {
+    if (hears.data) return;
+    hears.data = true;
+    window.electronAPI.sessions.onData((sessionId, data) => {
+      for (const terminal of [...joined.values()]) {
+        if (terminal.sessionId === sessionId) sendOutput(terminal, data);
+      }
+    });
+  }
+
+  async function join(terminal, channel) {
+    const sessionId = terminalSessions[terminal];
+    if (sessionId === undefined) throw new Error('No such terminal');
+    hearData();
+    lastNumber += 1;
+    const number = lastNumber;
+    const joining = { sessionId, channel, isReady: false, waiting: [] };
+    joined.set(number, joining);
+    const earlier = async () => {
+      const reply = await window.electronAPI.sessions.getScrollback(sessionId);
+      const text = typeof reply === 'string' ? reply : '';
+      joining.isReady = true;
+      for (const output of [text, ...joining.waiting.splice(0)]) sendOutput(joining, output);
+    };
+    earlier().catch((error) => {
+      note('scrollback', error);
+      sendTo(channel, 'lost');
+    });
+    return number;
+  }
+
+  const COMMANDS = {
+    core_request: ({ name, params }) => answer(name, JSON.parse(params)),
+    core_follow: ({ topic, updates }) => follow(topic, updates),
+    core_unfollow: ({ number }) => {
+      followers.delete(number);
+      return null;
+    },
+    terminal_join: ({ terminal, updates }) => join(terminal, updates),
+    terminal_drawn: () => null,
+    terminal_type: async ({ number, text }) => {
+      const terminal = joined.get(number);
+      if (terminal) await window.electronAPI.sessions.write(terminal.sessionId, text);
+      return null;
+    },
+    terminal_leave: ({ number }) => {
+      joined.delete(number);
+      return null;
+    },
+    window_close: () => {
+      window.electronAPI.window.close();
+      return null;
+    },
+  };
+
+  class Channel {
+    onmessage = null;
+  }
+
+  async function invoke(command, members) {
+    const run = COMMANDS[command];
+    if (!run) {
+      note('no-command', command);
+      throw failureText(new Error(`rig: the window has no command ${command}`));
+    }
+    try {
+      return await run(members ?? {});
+    } catch (error) {
+      throw failureText(error);
+    }
+  }
+
+  window.__TAURI__ = { core: { invoke, Channel } };
+}

@@ -1,0 +1,18 @@
+//! The root of the screens, for the one other page that draws it: `crates/spec-page`, where the original's tests
+//! run. It is empty in every build of the app, because the feature is off there.
+#![cfg(all(target_family = "wasm", feature = "spec-page"))]
+
+mod messages;
+mod root;
+mod screen;
+
+use kangentic_ui_board::board_page::BoardPage;
+use kangentic_ui_kit::link::{Core, FakeCore};
+
+pub use root::Root;
+
+/// The stores that [`Root`] made. Call it in a component that is drawn after the root.
+pub fn use_page_stores() -> BoardPage {
+    // It gives back the app that is there. Only a page without a root would make one with this core.
+    screen::use_app_provider(|| Core::new(FakeCore::default())).page
+}

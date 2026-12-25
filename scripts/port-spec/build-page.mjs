@@ -1,0 +1,73 @@
+/**
+ * Builds the pages the screen specs play against: `crates/spec-page` for the port, and the original's own bundle.
+ *
+ * The tools are the ones of `crates/app/src/live.rs`, at the same place and in the same versions.
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const TAILWIND = 'tailwindcss-4.3.5';
+const PACKAGE = 'kangentic-spec-page';
+
+/** The folder of the port's tools: `Place::tools_dir` in `crates/app/src/place.rs`. */
+function toolsFolder() {
+  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA, 'kangentic-port', 'tools');
+  const local = process.platform === 'darwin' ? ['Library', 'Application Support'] : ['.local', 'share'];
+  return path.join(os.homedir(), ...local, 'kangentic-port', 'tools');
+}
+
+function run(program, args, root) {
+  const { status, error } = spawnSync(program, args, {
+    cwd: root,
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env: { ...process.env, DX_TELEMETRY_ENABLED: 'false' },
+    windowsHide: true,
+  });
+  if (error) throw new Error(`${path.basename(program)} did not start: ${error.message}`);
+  if (status !== 0) throw new Error(`${path.basename(program)} ended with ${status}`);
+}
+
+/** True when nothing the page is made of changed after it was built. */
+function isFresh(root, page) {
+  if (!fs.existsSync(page)) return false;
+  const built = fs.statSync(page).mtimeMs;
+  const isOlder = (file) => fs.statSync(file).mtimeMs < built;
+  return isOlder(path.join(root, 'Cargo.lock')) && isOlder(path.join(root, 'Cargo.toml'))
+    && fs.readdirSync(path.join(root, 'crates'), { withFileTypes: true, recursive: true })
+      // Tailwind writes this one at each build.
+      .filter((entry) => entry.isFile() && entry.name !== 'built.css')
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      // The app's own built screens, and the recordings of the tests.
+      .filter((file) => !/[\\/](app[\\/]screens|fixtures|tests|examples)[\\/]/.test(file))
+      .every(isOlder);
+}
+
+/** Builds the port's page when it is not up to date, and gives back its folder. */
+export function buildPortPage(root, targetFolder) {
+  const built = path.join(targetFolder, 'dx', PACKAGE, 'release', 'web', 'public');
+  if (isFresh(root, path.join(built, 'index.html'))) return built;
+  const end = process.platform === 'win32' ? '.exe' : '';
+  const tools = toolsFolder();
+  const dx = path.join(tools, 'bin', `dx${end}`);
+  const tailwind = path.join(tools, TAILWIND, `tailwindcss${end}`);
+  for (const tool of [dx, tailwind]) {
+    if (!fs.existsSync(tool)) throw new Error(`${tool} is missing. \`cargo run -p kangentic-app -- screens\` says how to get it.`);
+  }
+  const styles = path.join('crates', 'ui-kit', 'styles');
+  run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
+  // `dx` leaves the files of earlier builds there.
+  fs.rmSync(built, { recursive: true, force: true });
+  run(dx, ['build', '--web', '--package', PACKAGE, '--release', '--profile', 'wasm-release'], root);
+  if (!fs.existsSync(path.join(built, 'index.html'))) throw new Error(`dx left no page in ${built}`);
+  return built;
+}
+
+/** Builds the original's page once, because `src/` never changes, and gives back its folder. */
+export function buildOriginalPage(root) {
+  const built = path.join(root, 'dist', 'ui-bundle');
+  if (fs.existsSync(path.join(built, 'index.html'))) return built;
+  run(process.execPath, [path.join('scripts', 'build-ui-bundle.mjs')], root);
+  return built;
+}

@@ -1,0 +1,105 @@
+/**
+ * Serves the page the screen specs load, on this computer only.
+ *
+ * Usage: node scripts/port-spec/serve.mjs --port <port> --folder <built page> [--core] [--before <script>]...
+ *
+ * `--core` puts the core of `page-core.mjs` in the page, ahead of its own scripts. A spec adds its mock with
+ * `addInitScript`, which runs before both. To look at a page by hand, `--before` puts a script there instead,
+ * such as `tests/ui/mock-electron-api.js` and then one that seeds it.
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { coreScript } from './page-core.mjs';
+import { readShapes } from './shapes.mjs';
+import { readTable } from './table.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
+  '.wav': 'audio/wav',
+};
+
+/** The page with scripts ahead of all of its own. */
+export function withScripts(html, scripts) {
+  // A `</script>` inside the text would end it early.
+  const elements = scripts.map((script) => `<script>${script.replaceAll('</script', '<\\/script')}</script>`).join('');
+  const placed = html.replace(/<head[^>]*>/, (head) => `${head}${elements}`);
+  if (placed === html) throw new Error('The page has no <head>');
+  return placed;
+}
+
+export function startServer({ folder, port = 0, core = false, before = [], host = 'localhost' }) {
+  const root = path.resolve(folder);
+  if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error(`There is no page in ${root}`);
+  const scripts = before.map((file) => fs.readFileSync(file, 'utf8'));
+  if (core) {
+    const table = readTable(ROOT);
+    scripts.push(coreScript(table, readShapes(ROOT, table)));
+  }
+  // Read once: a full run asks for the same few files thousands of times.
+  const files = new Map();
+  function read(name) {
+    if (!files.has(name)) {
+      const file = path.join(root, name);
+      const isInside = file.startsWith(root + path.sep);
+      let body = isInside && fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file) : null;
+      if (body && scripts.length > 0 && name === 'index.html') {
+        body = Buffer.from(withScripts(body.toString('utf8'), scripts));
+      }
+      files.set(name, body);
+    }
+    return files.get(name);
+  }
+  const server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+    const name = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+    const body = read(name);
+    if (!body) {
+      response.writeHead(404, { 'content-type': 'text/plain' });
+      response.end('Not found');
+      return;
+    }
+    response.writeHead(200, {
+      'content-type': TYPES[path.extname(name).toLowerCase()] ?? 'application/octet-stream',
+      'content-length': body.length,
+      'cache-control': 'no-store',
+    });
+    response.end(body);
+  });
+  return new Promise((resolve, reject) => {
+    server.on('error', reject);
+    server.listen(port, host, () => resolve({
+      port: server.address().port,
+      close: () => new Promise((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      }),
+    }));
+  });
+}
+
+function options(name) {
+  return process.argv.filter((_, place) => process.argv[place - 1] === name);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = await startServer({
+    folder: options('--folder')[0],
+    port: Number(options('--port')[0]),
+    core: process.argv.includes('--core'),
+    before: options('--before'),
+  });
+  console.log(`Serving at http://localhost:${server.port}/`);
+}

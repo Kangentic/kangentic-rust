@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "baseUrl": "../..",
+    "paths": {
+      "@playwright/test": ["scripts/port-spec/playwright-shim.ts"],
+      "@shared/*": ["src/shared/*"],
+      "@kangentic/protocol": ["packages/protocol/src/index.ts"],
+      "@kangentic/protocol/*": ["packages/protocol/src/*"]
+    }
+  },
+  "include": ["*.ts"]
+}
