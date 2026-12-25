@@ -235,20 +235,26 @@ fn check_libraries(files: &Path, without_runtime: bool) -> Result<(), AppError> 
         if !without_runtime {
             libraries::add_runtime(&folder)?;
         }
-        let missing = libraries::missing_in(&folder)?;
-        if !missing.others.is_empty() {
-            return Err(AppError::NotWhole(missing.others.join(", ")));
-        }
-        if !missing.runtime.is_empty() {
-            let names: Vec<&str> = missing.runtime.iter().map(String::as_str).collect();
-            println!(
-                "NOT FOR OTHER COMPUTERS: {} needs {} of Microsoft's C++ runtime {}.{}, and the package has none.",
-                folder.display(),
-                names.join(", "),
-                missing.at_least.0,
-                missing.at_least.1
-            );
-        }
+        tell_missing(&folder)?;
+    }
+    Ok(())
+}
+
+/// Refuses a folder whose programs ask for a library that nobody has, and says when only the runtime is missing.
+fn tell_missing(folder: &Path) -> Result<(), AppError> {
+    let missing = libraries::missing_in(folder)?;
+    if !missing.others.is_empty() {
+        return Err(AppError::NotWhole(missing.others.join(", ")));
+    }
+    if !missing.runtime.is_empty() {
+        let names: Vec<&str> = missing.runtime.iter().map(String::as_str).collect();
+        println!(
+            "NOT FOR OTHER COMPUTERS: {} needs {} of Microsoft's C++ runtime {}.{}, and the package has none.",
+            folder.display(),
+            names.join(", "),
+            missing.at_least.0,
+            missing.at_least.1
+        );
     }
     Ok(())
 }
@@ -317,6 +323,8 @@ fn check_installer(
     if !faults.is_empty() {
         return Err(AppError::NotWhole(faults.join(", ")));
     }
+    // The app's own program is made by the bundler, so nothing before this has looked at what it asks for.
+    tell_missing(opened)?;
     println!(
         "It has all {} files of the list, unchanged, and the program. Opened, it is at {}",
         expected.len(),
