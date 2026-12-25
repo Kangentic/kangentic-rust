@@ -46,7 +46,11 @@ impl Column for bool {
 
 impl<T: StringEnum> Column for OrUnknown<T> {
     fn read(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        String::read(value).map(|text| Self::from_text(&text))
+        match value {
+            // Known values are most of them, and need no text of their own.
+            ValueRef::Text(text) => Ok(Self::from_text(&String::from_utf8_lossy(text))),
+            value => String::read(value).map(|text| Self::from_text(&text)),
+        }
     }
 }
 
