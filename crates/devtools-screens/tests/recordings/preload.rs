@@ -250,6 +250,19 @@ fn a_component_that_goes_leaves_the_tree_with_all_below_it() {
 }
 
 #[test]
+fn a_component_drawn_through_a_pointer_has_no_name() {
+    fn page() -> Element {
+        #[expect(non_snake_case, reason = "a component")]
+        let Show: fn() -> Element = Header;
+        rsx! { Show {} }
+    }
+    let (walker, _listening) = listening();
+    VirtualDom::new(page).rebuild_in_place();
+    let last = walker.recent_renders(1);
+    assert_eq!(last[0].fiber_name, "?");
+}
+
+#[test]
 fn a_generic_component_keeps_its_types() {
     let (walker, _listening) = listening();
     let mut page = VirtualDom::new(|| rsx! { Generic { value: 1_u8 } });

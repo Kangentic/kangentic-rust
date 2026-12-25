@@ -117,8 +117,12 @@ fn lock(components: &Mutex<Components>) -> MutexGuard<'_, Components> {
     components.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `Card` of `kangentic_ui_board::card::Card`
+/// `Card` of `kangentic_ui_board::card::Card`. A component drawn through a pointer to its function has no name, and is
+/// `?` as in the original.
 fn without_path(name: &str) -> &str {
+    if name.starts_with("fn(") {
+        return "?";
+    }
     let path = name.split_once('<').map_or(name, |(path, _)| path);
     path.rfind("::").map_or(name, |end| &name[end + 2..])
 }

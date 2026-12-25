@@ -15,12 +15,26 @@ sources = [
     "src/devtools/preload/install-globals.ts",
     "src/devtools/preload/mutation-observer.ts",
     "src/devtools/preload/react-fiber-walker.ts",
+    "src/devtools/renderer/DevToolsSections.tsx",
+    "src/devtools/renderer/TestHarness.tsx",
     "src/devtools/renderer/install.tsx",
     "src/devtools/renderer/lag-recorder.ts",
     "src/devtools/renderer/state-mirror.ts",
     "src/devtools/renderer/store-state.ts",
     "src/devtools/shared/types.ts",
     "src/devtools/worker/dev-index-methods.ts",
+]
+open = [
+    { name = "addTerminalTraceListener", from = "src/main/pty/terminal-trace.ts" },
+    { name = "ConversationUsageStore", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
+    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
+    { name = "openArtifactsView", from = "src/renderer/components/artifacts/artifacts-focus.ts" },
+    { name = "recordTerminalTrace", from = "src/main/pty/terminal-trace.ts" },
+    { name = "runProjectionPass", from = "src/main/retrieval/graph/projection-engine.ts" },
+    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
+    { name = "TurnUsageInput", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
+    { name = "WorkerContext", from = "src/main/retrieval/worker/methods.ts" },
+    { name = "writeProjectionCache", from = "src/main/retrieval/graph/projection-engine.ts" },
 ]
 
 [lints]
@@ -30,14 +44,20 @@ workspace = true
 # Its page has the screens, and what the server reads in it.
 [dependencies]
 dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
+kangentic-core-link = { path = "../core-link" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 serde.workspace = true
@@ -49,10 +69,15 @@ wasm-bindgen.workspace = true
 [dependencies.web-sys]
 workspace = true
 features = [
+    "CanvasRenderingContext2d",
     "Document",
+    "DomRect",
     "Element",
+    "Event",
     "EventTarget",
+    "HtmlCanvasElement",
     "HtmlElement",
+    "MouseEvent",
     "MutationObserver",
     "MutationObserverInit",
     "MutationRecord",
@@ -62,13 +87,14 @@ features = [
     "PerformanceObserver",
     "PerformanceObserverEntryList",
     "PerformanceObserverInit",
+    "PointerEvent",
+    "Storage",
     "Window",
     "console",
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 async-trait = "0.1"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-database = { path = "../database" }
@@ -85,7 +111,15 @@ tokio.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has clicks that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+
+[dev-dependencies.web-sys]
+workspace = true
+features = ["DomTokenList", "Location"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 kangentic-analytics-push = { path = "../analytics-push" }
