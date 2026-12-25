@@ -4,6 +4,7 @@ import { plainTabs } from './record/plain-tabs';
 import { agentTab } from './record/agent-tab';
 import { configTabs } from './record/config-tabs';
 import { lookTabs } from './record/look-tabs';
+import { noticeTabs } from './record/notice-tabs';
 import { permissionLabels } from './record/permission-labels';
 import type { TabState } from './record/state';
 import { filledTab } from './record/tab';
@@ -13,10 +14,14 @@ const tabs = (inputs: [string, TabState][]) => ({ call: (tab: string, state: Tab
 // The original paints the theme on the page, and the page of the recorder has no list of classes to go through.
 Object.assign(document.documentElement.classList, { forEach: () => {} });
 
+// The age of a change is told from now. The tests take the same moment.
+Date.now = () => Date.parse('2026-11-02T09:05:00.000Z');
+
 export default {
   'plain-tabs': tabs(plainTabs),
   'config-tabs': tabs(configTabs),
   'agent-tab': tabs(agentTab),
   'look-tabs': tabs(lookTabs),
+  'notice-tabs': tabs(noticeTabs),
   'permission-labels': permissionLabels,
 };

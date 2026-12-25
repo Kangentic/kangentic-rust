@@ -7,7 +7,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
     Call, agents, analytics, board_config, browser, config, gpu_health, keybindings, language, mcp_server,
-    shell,
+    notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_i18n::Locale;
@@ -76,6 +76,7 @@ methods![
     keybindings::ProbeGlobal,
     language::GetInfo,
     mcp_server::CheckConnection,
+    notifications::PickSound,
     shell::OpenExternal,
 ];
 
@@ -223,6 +224,16 @@ impl ShownTabs {
             computer: Computer {
                 platform: said(state, "platform").unwrap_or_else(|| "win32".to_owned()),
                 arch: said(state, "arch").unwrap_or_else(|| "x64".to_owned()),
+            },
+            preview_event_sound: {
+                let main = main.clone();
+                Rc::new(move |event, sound| match sound {
+                    // The player asks for the user's own file, and plays the app's.
+                    NotificationSound::Custom => {
+                        drop(main.ask("notifications.readSound", json!([event])));
+                    }
+                    sound => main.tell("play", json!([sound])),
+                })
             },
             is_dev: said(state, "isDev").unwrap_or_default(),
             is_ephemeral_preview: said(state, "isEphemeralPreview").unwrap_or_default(),

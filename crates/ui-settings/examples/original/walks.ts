@@ -7,6 +7,7 @@ import { AGENTS, CLAUDE, CODEX, OPENCODE } from '../../fixtures/record/agents';
 import { agentTab, starting } from '../../fixtures/record/agent-tab';
 import { configTabs } from '../../fixtures/record/config-tabs';
 import { FONTS, lookTabs } from '../../fixtures/record/look-tabs';
+import { DROPPED, LEARNED, REWORDED, noticeTabs } from '../../fixtures/record/notice-tabs';
 import { plainTabs } from '../../fixtures/record/plain-tabs';
 import { OPEN, PROJECTS, project, type TabState } from '../../fixtures/record/state';
 
@@ -342,4 +343,84 @@ const look: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...plain, ...config, ...agent, ...look];
+const GUIDE = given({ agents: AGENTS, global: { artifacts: { designGuideChanges: [REWORDED, LEARNED] } } });
+const notice: Walk[] = [
+  {
+    name: 'the menu of sounds by pointer',
+    draw: 'notifications',
+    steps: [
+      { click: 'notify-sound-onAgentIdle' }, { wait: 200 }, { click: 'notify-sound-play-tick' }, { wait: 50 }, { click: 'notify-sound-option-rise' }, { wait: 200 },
+      { click: 'notify-sound-onAgentIdle' }, { wait: 200 }, { press: 'page' }, { wait: 200 },
+      { click: 'notify-sound-onSpawnStalled' }, { wait: 200 }, { click: 'notify-sound-onSpawnStalled' }, { wait: 200 },
+      { click: 'notify-sound-onSpawnStalled' }, { wait: 200 }, { click: 'notify-sound-option-system' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'the menu of sounds by keys',
+    draw: 'notifications',
+    state: given({ global: { notifications: { sounds: { onAgentIdle: 'custom' }, customSounds: { onAgentIdle: 'doorbell.wav' } } } }),
+    steps: [
+      { moveOn: 'notify-sound-onAgentIdle' }, { wait: 600 }, { click: 'notify-sound-onAgentIdle' }, { wait: 200 },
+      { key: 'ArrowDown' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 50 }, { key: 'ArrowUp' }, { wait: 50 }, { key: 'ArrowUp' }, { wait: 50 }, { key: 'ArrowUp' }, { wait: 50 },
+      { key: 'Escape' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'a sound of your own',
+    draw: 'notifications',
+    answers: { 'notifications.pickSound': { ok: { status: 'refused', reason: 'Larger than 2 MB' } }, 'notifications.readSound': { ok: null } },
+    steps: [
+      { click: 'notify-sound-onAgentIdle' }, { wait: 200 }, { click: 'notify-sound-option-custom' }, { wait: 200 },
+      { answers: { 'notifications.pickSound': { error: 'The disk is gone' } } }, { click: 'notify-sound-onAgentIdle' }, { wait: 200 }, { click: 'notify-sound-option-custom' }, { wait: 200 },
+      { answers: { 'notifications.pickSound': { ok: { status: 'cancelled' } } } }, { click: 'notify-sound-onAgentIdle' }, { wait: 200 }, { click: 'notify-sound-option-custom' }, { wait: 200 },
+      { answers: { 'notifications.pickSound': { ok: { status: 'picked', fileName: 'doorbell.wav' } } } }, { click: 'notify-sound-onAgentIdle' }, { wait: 200 }, { click: 'notify-sound-option-custom' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'the switches of notifications',
+    draw: 'notifications',
+    steps: [
+      { click: 'setting-row-notifications.muted' }, { wait: 50 }, { click: 'setting-row-notifications.appBadge' }, { wait: 50 },
+      { click: 'notify-channel-onAgentIdle-toast' }, { wait: 50 }, { click: 'notify-channel-onAgentIdle-desktop' }, { wait: 50 }, { moveOn: 'notify-sound-onAgentIdle' }, { wait: 600 },
+    ],
+  },
+  {
+    name: 'the agent that designs',
+    draw: 'artifacts',
+    state: given({ agents: [CLAUDE, { ...CODEX, kangenticMcp: 'per-session' }], global: { artifacts: { designAgent: { agent: 'claude', permissionMode: 'plan' } } } }),
+    steps: [
+      { click: 'design-agent-setting-permission' }, { wait: 200 }, { click: 'design-agent-setting-permission-option-acceptEdits' }, { wait: 200 },
+      { click: 'design-agent-setting-agent' }, { wait: 200 }, { click: 'design-agent-setting-agent-option-codex' }, { wait: 200 },
+      { click: 'css:button[aria-label="Clear"]' }, { wait: 200 }, { press: 'page' }, { wait: 200 }, { moveOn: 'text:Delete' }, { wait: 600 }, { click: 'text:Delete' }, { wait: 50 },
+    ],
+  },
+  {
+    name: 'the changes of the design guide',
+    draw: 'artifacts',
+    state: GUIDE,
+    steps: [
+      { click: 'design-guide-expand' }, { wait: 300 }, { moveOn: 'design-guide-undo' }, { wait: 600 }, { click: 'design-guide-undo' }, { wait: 100 },
+      { key: 'Escape' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 }, { click: 'design-guide-dialog-save' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'the text of the design guide',
+    draw: 'artifacts',
+    state: given({ global: { artifacts: { designGuideChanges: [DROPPED] } } }),
+    steps: [
+      { click: 'design-guide-expand' }, { wait: 300 }, { click: 'design-guide-view-text' }, { wait: 100 }, { click: 'design-guide-dialog-field' }, { type: 'One rule.\n\nAnother one.' }, { wait: 100 },
+      { click: 'design-guide-view-changes' }, { wait: 100 }, { click: 'design-guide-dialog-save' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'the design guide as it came',
+    draw: 'artifacts',
+    state: GUIDE,
+    steps: [
+      { click: 'design-guide-reset' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 }, { click: 'design-guide-reset' }, { wait: 300 },
+      { click: 'design-guide-reset-confirm-confirm' }, { wait: 300 }, { click: 'design-guide-expand' }, { wait: 300 }, { click: 'design-guide-dialog-cancel' }, { wait: 300 },
+    ],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...plain, ...config, ...agent, ...look, ...notice];

@@ -31,9 +31,12 @@ fn load(recording: &str) -> impl Iterator<Item = (Case, String)> {
         .zip(drawn)
 }
 
+/// The time of the recordings: 2026-11-02T09:05:00Z.
+const NOW: i64 = 1_793_610_300_000;
+
 #[component]
 fn Root(tab: String, state: Value) -> Element {
-    let shown = use_hook(|| ShownTabs::new(&state, Answers::default(), Rc::new(|| 0)));
+    let shown = use_hook(|| ShownTabs::new(&state, Answers::default(), Rc::new(|| NOW)));
     shown.provide();
     rsx! {
         OneTab { tab, state }
@@ -132,6 +135,11 @@ fn the_tabs_that_ask_for_something_are_drawn_the_same() {
 #[test]
 fn the_tabs_about_looks_and_keys_are_drawn_the_same() {
     assert_drawn_alike("look-tabs");
+}
+
+#[test]
+fn the_tabs_about_notifications_and_artifacts_are_drawn_the_same() {
+    assert_drawn_alike("notice-tabs");
 }
 
 #[test]

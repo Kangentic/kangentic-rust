@@ -5,6 +5,7 @@ use kangentic_ui_stats_accounts::settings::app_settings_panel::SettingsTabContex
 use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
 
 use crate::agent_tab::AgentTab;
+use crate::artifacts_tab::ArtifactsTab;
 use crate::behavior_tab::BehaviorTab;
 use crate::board_tab::BoardTab;
 use crate::browser_automation_tab::BrowserAutomationTab;
@@ -16,6 +17,7 @@ use crate::git_tab::GitTab;
 use crate::hotkeys_tab::HotkeysTab;
 use crate::language_tab::LanguageTab;
 use crate::mcp_server_tab::McpServerTab;
+use crate::notifications_tab::NotificationsTab;
 use crate::performance_tab::PerformanceTab;
 use crate::privacy_tab::PrivacyTab;
 use crate::task_tab::TaskTab;
@@ -31,6 +33,7 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         agent_list,
         shells,
         fonts,
+        save_design_guide,
         ..
     } = settings;
     match tab {
@@ -88,13 +91,17 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         SettingsTab::Hotkeys => rsx! {
             HotkeysTab { global_config }
         },
+        SettingsTab::Notifications => rsx! {
+            NotificationsTab { global_config }
+        },
+        SettingsTab::Artifacts => rsx! {
+            ArtifactsTab { global_config, onsave_design_guide: save_design_guide }
+        },
         SettingsTab::Shortcuts
         | SettingsTab::BoardPrompts
         | SettingsTab::Accounts
         | SettingsTab::Dictation
         | SettingsTab::KnowledgeGraph
-        | SettingsTab::Artifacts
-        | SettingsTab::Notifications
         | SettingsTab::Mobile
         | SettingsTab::Ssh => VNode::empty(),
     }

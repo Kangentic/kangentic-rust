@@ -25,6 +25,13 @@ const PAGE_CLASS = `theme-${new URLSearchParams(location.search).get('theme') ??
 /** The time in both pages. */
 const NOW = Date.parse('2026-11-02T09:05:00.000Z');
 Date.now = () => NOW;
+/** A sound is written down and not heard. */
+class SilentAudio extends EventTarget {
+  constructor(private readonly url: string) { super(); }
+  play() { heard.push(['play', [/(\w+)\.wav/.exec(this.url)?.[1] ?? this.url]]); return Promise.resolve(); }
+  pause() {}
+}
+window.Audio = SilentAudio as unknown as typeof Audio;
 
 type Plain = Record<string, unknown>;
 let heard: unknown[] = [];
@@ -42,6 +49,7 @@ const merged = (base: Plain, over: Plain) => deepMergeConfig(base as never, over
 /** The settings, which main remembers. A walk can still say how writing them goes. */
 const KEPT: Record<string, (...given: never[]) => unknown> = {
   'config.set': (patch: Plain) => { global = deepMerge(global, patch, { replaceFlatMaps: false, dictionaryPaths: REPLACED_WHOLE }); return { persisted: true }; },
+  'localArtifacts.saveDesignGuide': ({ changes }: Plain) => { global = deepMerge(global, { artifacts: { designGuideChanges: changes } }); return { persisted: true }; },
   'config.setProjectOverridesByPath': (path: string, own: Plain) => { overrides.set(path, own); return { persisted: true }; },
 };
 const READ: Record<string, (...given: never[]) => unknown> = {

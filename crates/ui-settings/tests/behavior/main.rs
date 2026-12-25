@@ -16,6 +16,7 @@ mod desk;
 mod dialogs;
 mod driver;
 mod look_tabs;
+mod notice_tabs;
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
 mod plain_tabs;

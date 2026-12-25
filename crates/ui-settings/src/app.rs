@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::Locale;
-use kangentic_shared_types::{AppConfig, GitDiffScope, OrUnknown, Project};
+use kangentic_shared_types::{
+    AppConfig, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
+};
 use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_stores::{Running, Shared};
@@ -21,6 +23,8 @@ pub struct SettingsTabsParts {
     pub is_dev: bool,
     /// `dev.isEphemeralPreview`
     pub is_ephemeral_preview: bool,
+    /// `preview_event_sound` of the one player the window has, which plays the notifications too.
+    pub preview_event_sound: Rc<dyn Fn(NotificationEventKey, NotificationSound)>,
     pub open: Rc<dyn OpenTabParts>,
 }
 

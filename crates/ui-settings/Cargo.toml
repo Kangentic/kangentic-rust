@@ -17,17 +17,22 @@ open = [
 ]
 sources = [
     "src/renderer/components/settings/tabs/AgentTab.tsx",
+    "src/renderer/components/settings/tabs/ArtifactsTab.tsx",
     "src/renderer/components/settings/tabs/BehaviorTab.tsx",
     "src/renderer/components/settings/tabs/BoardTab.tsx",
     "src/renderer/components/settings/tabs/BrowserAutomationTab.tsx",
     "src/renderer/components/settings/tabs/BrowserTab.tsx",
     "src/renderer/components/settings/tabs/ChangesTab.tsx",
+    "src/renderer/components/settings/tabs/DesignGuideCard.tsx",
+    "src/renderer/components/settings/tabs/DesignGuideDialog.tsx",
     "src/renderer/components/settings/tabs/DeveloperTab.tsx",
     "src/renderer/components/settings/tabs/GeneralTab.tsx",
     "src/renderer/components/settings/tabs/GitTab.tsx",
     "src/renderer/components/settings/tabs/HotkeysTab.tsx",
     "src/renderer/components/settings/tabs/LanguageTab.tsx",
     "src/renderer/components/settings/tabs/McpServerTab.tsx",
+    "src/renderer/components/settings/tabs/NotificationSoundPicker.tsx",
+    "src/renderer/components/settings/tabs/NotificationsTab.tsx",
     "src/renderer/components/settings/tabs/PerformanceTab.tsx",
     "src/renderer/components/settings/tabs/PrivacyTab.tsx",
     "src/renderer/components/settings/tabs/PromptSettingField.tsx",
@@ -47,6 +52,7 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+jiff.workspace = true
 # What these screens ask the main process: its messages stand there, one type for each method.
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link = { path = "../core-link" }
@@ -79,6 +85,5 @@ dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] 
 dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
-jiff.workspace = true
 js-sys.workspace = true
 kangentic-port-fixtures.workspace = true

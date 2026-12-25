@@ -371,6 +371,16 @@ impl ConfigWindow for Desk {
         })
     }
 
+    fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult> {
+        self.main
+            .save("localArtifacts.saveDesignGuide", json!([edit]), |main| {
+                let mut next = main.global.borrow().clone();
+                let artifacts = next.artifacts.get_or_insert_default();
+                artifacts.design_guide_changes = Some(edit.changes.clone());
+                main.global.replace(next);
+            })
+    }
+
     fn project_overrides(&self, path: &str) -> Answer<Option<ConfigPatch>> {
         Box::pin(ready(Ok(self.main.overrides.borrow().get(path).cloned())))
     }
@@ -384,7 +394,6 @@ impl ConfigWindow for Desk {
     }
 
     asks! {
-        fn save_design_guide(edit: &DesignGuideEdit) -> ConfigSetResult = "localArtifacts.saveDesignGuide";
         fn app_version() -> String = "app.getVersion";
         fn detect_git(force_refresh: Option<bool>) -> GitDetectResult = "git.detect";
         fn agents(force_refresh: Option<bool>) -> Vec<AgentDetectionInfo> = "agents.list";
