@@ -18,6 +18,7 @@ use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
 use crate::marks::mark;
 use crate::place::{folder_in, named_data_dir};
+use crate::unpacked::unpack_early;
 
 const MAIN: &str = "main";
 
@@ -122,7 +123,10 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 
 /// Opens the window and stays until it is closed. The core goes on after that.
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    if matches!(shows, Shows::Inside) {
+        unpack_early(&mut context);
+    }
     let core = match shows {
         Shows::Pages(_) | Shows::Nothing => None,
         Shows::Inside | Shows::Server(_) => {

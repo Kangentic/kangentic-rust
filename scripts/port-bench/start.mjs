@@ -48,6 +48,26 @@ export const START_STEPS = [
   { id: 'click', name: 'A first click has opened a window' },
 ];
 
+/**
+ * How long each part takes inside one start. The load of the computer moves a whole start by hundreds of
+ * milliseconds, and moves these much less, so two builds are compared by them.
+ */
+export const START_PARTS = [
+  { name: 'The core opens', from: 'core-runs', to: 'core-databases-open' },
+  { name: 'The web view starts', from: 'window-runs', to: 'page' },
+  { name: 'The page\'s program loads', from: 'page', to: 'loaded' },
+  { name: 'It compiles and starts', from: 'loaded', to: 'program' },
+  { name: 'The board\'s data arrives', from: 'program', to: 'board-read' },
+  { name: 'The board is drawn', from: 'board-read', to: 'board' },
+  { name: 'All after the web view', from: 'page', to: 'board' },
+  { name: 'A click is answered', from: 'board', to: 'click' },
+];
+
+/** The time of one part in one start, or undefined when the program does not have both steps. */
+export function partOfStart(steps, { from, to }) {
+  return steps[from] === undefined || steps[to] === undefined ? undefined : steps[to] - steps[from];
+}
+
 /** What is measured: each program in each of its cases, and an empty page in the port's window as the floor. */
 export function startEntries(programs, caseIds) {
   const cases = START_CASES.filter((one) => !caseIds || caseIds.includes(one.id));

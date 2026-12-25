@@ -46,6 +46,8 @@ mod marks;
 #[cfg(not(target_family = "wasm"))]
 mod place;
 #[cfg(not(target_family = "wasm"))]
+mod unpacked;
+#[cfg(not(target_family = "wasm"))]
 mod window;
 
 #[cfg(not(target_family = "wasm"))]
