@@ -238,6 +238,28 @@ async fn another_project_is_answered_from_its_own_board() {
 }
 
 #[tokio::test]
+async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
+    let desktop = start();
+    let other = desktop.other_project().await;
+    let databases = desktop.guard.data_dir().join("projects");
+    std::fs::write(
+        databases.join(format!("{}.db", other.id)),
+        "no database ".repeat(400),
+    )
+    .unwrap();
+    desktop
+        .ask(projects::open, json!({ "id": other.id }))
+        .await
+        .unwrap();
+    let current = desktop.ask(projects::current, json!({})).await.unwrap();
+    assert_eq!(current.unwrap().id, other.id);
+    let lanes = desktop.ask(columns::list, json!({ "projectId": null })).await;
+    assert!(lanes.unwrap_err().message.contains("not a database"));
+    let listed = desktop.ask(projects::list, json!({})).await.unwrap();
+    assert_eq!(listed.len(), 2, "the desk goes on");
+}
+
+#[tokio::test]
 async fn an_empty_project_id_is_the_open_project_but_for_its_automations() {
     let desktop = start();
     let empty = json!({ "projectId": "" });
@@ -304,7 +326,12 @@ async fn a_change_of_the_boards_file_is_told_to_the_windows() {
     let file = desktop.team_file().await;
     let mut team: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     team["columns"][1]["name"] = json!("Thinking");
-    let edit = async { std::fs::write(&file, team.to_string()).unwrap() };
+    let edit = async {
+        // The first start wrote the file, and a change in the second after its own write is not told, as in the
+        // original (`isWritingBack`).
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        std::fs::write(&file, team.to_string()).unwrap();
+    };
     let is_told = |push: &SentPush| push.read::<board_config::OnChanged>().is_some();
     let heard = desktop.heard(edit, is_told).await;
     let told: board_config::OnChanged = heard.last().unwrap().read().unwrap();

@@ -3971,6 +3971,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-i18n",
+ "kangentic-remote-hosts",
  "kangentic-run-guard",
  "kangentic-shared-content",
  "kangentic-shared-domain",

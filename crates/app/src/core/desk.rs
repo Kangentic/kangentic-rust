@@ -27,6 +27,7 @@ use kangentic_db_repositories::{
     LocalAttachmentFiles, ProjectGroupRepository, ProjectRepository, RepositoryError, SwimlaneRepository,
     TaskRepository, WorkflowHomeLinks,
 };
+use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput, ipc};
 use tokio::runtime::Handle;
@@ -200,7 +201,7 @@ impl Desk {
                 let taken: Vec<&str> = taken.iter().map(String::as_str).collect();
                 unique_name(base, &taken, now_ms)
             }),
-            host_name: named(&["COMPUTERNAME", "HOSTNAME"]).unwrap_or_default(),
+            host_name: system_host_name().unwrap_or_default(),
             user_name: named(&["USERNAME", "USER"]).unwrap_or_else(|| "unknown".to_owned()),
             is_ephemeral: false,
             runtime: runtime.clone(),
@@ -309,8 +310,6 @@ impl Desk {
             let refusal = format!("{}{}", ipc::PROJECT_PATH_MISSING_PREFIX, project.path);
             return Err(DeskError::Refusal(refusal));
         }
-        // Before anything else changes, so a database that does not open leaves the project that is open.
-        self.databases.project(id)?;
         self.projects(|projects| projects.update_last_opened(id))?;
         *self.current.borrow_mut() = Some(project.id.clone());
         self.board_files

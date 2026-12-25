@@ -107,6 +107,7 @@ kangentic-app-config = { path = "../app-config" }
 kangentic-automations = { path = "../automations" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-run-guard.workspace = true
 sha2.workspace = true
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
