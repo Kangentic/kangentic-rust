@@ -53,11 +53,11 @@ fn address_of(viewer_url: &str, artifact: &LocalArtifact, shown: &ViewerVersionR
     Some(url)
 }
 
-/// What `new URL(text)` throws.
-fn invalid_url() -> CaughtError {
+/// What `new URL(text)` throws in the page. Node says only the end of it.
+pub(super) fn invalid_url() -> CaughtError {
     CaughtError {
         name: Some("TypeError".to_owned()),
-        message: "Invalid URL".to_owned(),
+        message: "Failed to construct 'URL': Invalid URL".to_owned(),
         ..CaughtError::default()
     }
 }

@@ -1,6 +1,3 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_board::context_menu_placement::{MenuSize, Pointer, place_context_menu};
@@ -51,11 +48,8 @@ pub fn ArtifactPictureMenu(
         event.stop_immediate_propagation();
         onclose.call(());
     });
-    let blurred = use_hook(|| Rc::new(RefCell::new(None::<Listener>)));
-    use_effect(move || {
-        let window = page::window();
-        *blurred.borrow_mut() =
-            window.map(|window| Listener::bubble(&window, "blur", move |_| onclose.call(())));
+    use_effect_on((), move |()| {
+        page::window().map(|window| Listener::bubble(&window, "blur", move |_| onclose.call(())))
     });
     let (left, top) = corner();
     rsx! {

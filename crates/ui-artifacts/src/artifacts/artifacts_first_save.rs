@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use kangentic_shared_content::artifacts::design_agent_choice::design_agent_choice;
 use kangentic_shared_types::{LocalArtifactsChangedEvent, LocalArtifactsChangedEventShows};
+use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::page::{self, Listener};
+use kangentic_ui_helpers_board::terminal_arrival_focus::focus_is_in_typing_surface;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::ArtifactsVersion;
 use wasm_bindgen::JsCast;
@@ -32,7 +34,7 @@ pub enum TypingField {
 pub trait TypingPage {
     /// Milliseconds since the page opened: `performance.now()`.
     fn now(&self) -> f64;
-    /// What has the keyboard, when that is in the window of this task.
+    /// The field or terminal that has the keyboard, when that is in the window of this task.
     fn focused_in(&self, task_id: &str) -> Option<TypingField>;
     /// `setInterval`
     fn every(&self, milliseconds: i32, call: Box<dyn Fn()>) -> Subscription;
@@ -50,7 +52,7 @@ impl TypingPage for BrowserTypingPage {
     }
 
     fn focused_in(&self, task_id: &str) -> Option<TypingField> {
-        let active = page::focused()?;
+        let active = page::focused().filter(|_| focus_is_in_typing_surface(&BrowserPage))?;
         let window = active.closest("[data-detail-task-id]").ok().flatten()?;
         if window.get_attribute("data-detail-task-id").as_deref() != Some(task_id) {
             return None;
@@ -106,13 +108,6 @@ impl PendingOpens {
     fn keep(&self, task_id: &str, wait: Wait) {
         self.0.borrow_mut().insert(task_id.to_owned(), wait);
     }
-}
-
-fn focused_field_in(app: &ArtifactsApp, task_id: &str) -> Option<TypingField> {
-    if !app.elsewhere.focus_is_in_typing_surface() {
-        return None;
-    }
-    app.typing_page.focused_in(task_id)
 }
 
 /// Whether the task's view is open with nothing picked and no link on its way.
@@ -214,7 +209,7 @@ pub fn open_artifacts_for_agent(app: &ArtifactsApp, event: &LocalArtifactsChange
     let open_once_paused = {
         let (app, last_field_key_at) = (app.clone(), last_field_key_at.clone());
         move || {
-            let field = focused_field_in(&app, &opens.task_id);
+            let field = app.typing_page.focused_in(&opens.task_id);
             if let Some(field) = field {
                 let now = app.typing_page.now();
                 let quiet_for = match field {

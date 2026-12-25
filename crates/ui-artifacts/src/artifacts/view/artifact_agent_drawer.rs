@@ -25,7 +25,9 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
 use crate::app::{AgentTerminal, use_artifacts_app, use_life};
-use crate::artifacts::artifact_agent_state::{select_artifact_agent_session, use_artifact_agent_session};
+use crate::artifacts::artifact_agent_state::{
+    is_design_session, select_artifact_agent_session, use_artifact_agent_session,
+};
 
 /// Until the person drags its top edge.
 pub const AGENT_DRAWER_DEFAULT_HEIGHT: f64 = 280.0;
@@ -79,11 +81,6 @@ impl Phase {
             Self::Closing => "closing",
         }
     }
-}
-
-fn is_design_session(session: &Session) -> bool {
-    let task_id = session.design_agent_for.as_ref().and_then(Option::as_ref);
-    task_id.is_some_and(|task_id| !task_id.is_empty())
 }
 
 /// A label without what stands in parentheses at its end.

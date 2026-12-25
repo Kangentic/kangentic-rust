@@ -26,7 +26,8 @@ use super::overview_layout::{
     held_overview, room_under, shift_into_view,
 };
 use super::zoom_control::ZoomControl;
-use crate::app::{ArtifactsApp, use_artifacts_app};
+use crate::app::use_artifacts_app;
+use crate::page_state::{is_key_taken, motion_reduced};
 
 #[wasm_bindgen]
 extern "C" {
@@ -60,7 +61,6 @@ struct Drag {
 
 /// The cards and where they are. It writes their place to the page itself, so a drag draws no component.
 struct Canvas {
-    app: ArtifactsApp,
     surface: ElementRef,
     layer: ElementRef,
     place: Cell<ViewerViewState>,
@@ -199,7 +199,7 @@ impl Canvas {
     /// Runs `change`, and shows each card on its way from where it was.
     fn glide(&self, change: impl FnOnce(&Self)) {
         let elements = html(&self.surface).zip(html(&self.layer));
-        let Some((surface, layer)) = elements.filter(|_| !self.app.elsewhere.motion_reduced()) else {
+        let Some((surface, layer)) = elements.filter(|_| !motion_reduced()) else {
             change(self);
             return;
         };
@@ -422,7 +422,6 @@ pub fn OverviewCanvas(
     });
     let canvas = use_hook(|| {
         Rc::new(Canvas {
-            app: app.clone(),
             surface: surface.clone(),
             layer: layer.clone(),
             place: Cell::new(place_at(OVERVIEW_EDGE, OVERVIEW_EDGE, 1.0)),
@@ -479,7 +478,7 @@ pub fn OverviewCanvas(
             let pressed = event
                 .page_event()
                 .filter(|event| event.is_instance_of::<web_sys::KeyboardEvent>());
-            pressed.is_some_and(|event| !app.elsewhere.is_key_taken(event))
+            pressed.is_some_and(|event| !is_key_taken(&*app.elsewhere, event))
         })
     };
     let held = KeybindingOptions {

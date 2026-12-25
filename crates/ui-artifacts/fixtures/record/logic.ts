@@ -43,7 +43,9 @@ const take = (draft: ArtifactNotesDraft, [name, ...values]: Step): ArtifactNotes
   }
 };
 
-const readings = (draft: ArtifactNotesDraft) => ({
+// `same` says whether the step gave the draft it was given, which decides what is saved and told again.
+const readings = (draft: ArtifactNotesDraft, same: boolean) => ({
+  same,
   draft,
   empty: isNotesDraftEmpty(draft),
   can: ['', ' ', 'x'].map((text) => [canAddNote(draft, text), canSend(draft, text)]),
@@ -83,6 +85,11 @@ const noteScenes: Step[][] = [
   [pick(box(300, 300, 20, 20), 0, 1), stroke([[9, 9]], 0, size), note('two', 1, 'b'), pick(button, 0, 1), stroke([[7, 7]]), pick(box(0, 0, 500, 500), 0, 1)],
   [pick(button, 0, 1), note('a', 1, 'a'), stroke([[7, 7]]), pick(box(20, 25, 10, 10), 0, 1)],
   [...steps(12, (index) => pick({ selector: `p${index}`, text: '', rect: rect(index * 100, 0, 50, 50) }, 0, 1)), note('full', 1, 'a'), pick({ selector: 'in', text: '', rect: rect(10, 10, 5, 5) }, 0, 1), ...steps(3, (index) => pick({ selector: `q${index}`, text: '', rect: rect(5000 + index * 100, 0, 50, 50) }, 0, 1)), note('more', 1, 'b'), pick(box(0, -1, 9000, 80), 0, 1)],
+  // Two marks that join are cut at the most picks and strokes one can have.
+  [pick(heading, 0, 1), pick(box(5000, 0, 50, 50), 0, 1), note('two', 1, 'a'), ...steps(12, (index) => pick(box(100 + index * 200, 0, 50, 50), 0, 1)), pick(box(-5, -5, 200, 100), 0, 1)],
+  [pick(heading, 0, 1), ...steps(30, (index) => stroke([[index, 1]])), note('drawn', 1, 'a'), pick(box(100, 0, 50, 50), 0, 1), ...steps(30, (index) => stroke([[index, 2]])), pick(box(-5, -5, 200, 100), 0, 1)],
+  // A full draft takes no picture, and the text a note had already makes a new draft.
+  [...steps(50, (index) => note(`n${index}`, 1, `id-${index}`)), ['image', image('late'), 1, 'late'], ['update', 'id-3', 'n3'], ['without', ['gone']]],
 ];
 
 const wholeNote = { id: 'a', text: 'Hi', version: 2, mark: { board: 1, boardTitle: 'B', picks: [{ rect: button.rect, selector: 'b', elementText: 'x', more: 1 }], strokes: [[{ x: 1, y: 2, z: 3 }]], boardSize: size } };
@@ -133,7 +140,11 @@ export const logic = {
   'notes-scenes': {
     call: (scene: Step[]) => {
       let draft = EMPTY_NOTES_DRAFT;
-      return sorted([readings(draft), ...scene.map((step) => { draft = take(draft, step); return readings(draft); }).slice(-6)]);
+      return sorted([readings(draft, true), ...scene.map((step) => {
+        const before = draft;
+        draft = take(before, step);
+        return readings(draft, draft === before);
+      }).slice(-6)]);
     },
     inputs: noteScenes.map((scene): [Step[]] => [scene]),
   },
@@ -209,6 +220,6 @@ export const logic = {
   'draft-preview': { call: previewArtifacts, inputs: changes.flatMap((change) => saved.map((onTask): [TaskArtifact[], TaskArtifactChanges] => [onTask, change])) },
   'links-to-add': {
     call: linksToAdd,
-    inputs: ['', '  ', claude, ` ${claude}#part `, `see ${claude} and ${figma}, ok`, 'no link here', 'example.com', 'https://example.com/a\nhttps://example.com/b', 'https://example.com/ü'].map((text): [string] => [text]),
+    inputs: ['', '  ', claude, ` ${claude}#part `, `see ${claude} and ${figma}, ok`, 'no link here', 'example.com', 'https://example.com/a\nhttps://example.com/b', 'https://example.com/ü', 'https://example.com/a,', '(https://example.com/a).'].map((text): [string] => [text]),
   },
 };

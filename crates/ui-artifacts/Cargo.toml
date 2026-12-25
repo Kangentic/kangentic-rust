@@ -138,6 +138,7 @@ features = [
     "HtmlTextAreaElement",
     "ImageBitmap",
     "KeyboardEvent",
+    "MediaQueryList",
     "MouseEvent",
     "Node",
     "NodeList",

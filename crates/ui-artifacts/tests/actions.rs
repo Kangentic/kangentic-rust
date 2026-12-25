@@ -304,6 +304,15 @@ fn a_page_that_landed_out_of_sight_has_a_toast_that_opens_it() {
 
     let (shown, _) = toast(json!({}), false, Some("Storefront"));
     assert_eq!(shown.unwrap().message, "\"Redesign the checkout\" in Storefront");
+    let without_task = |project_name| {
+        let (shown, _) = toast(json!({ "taskTitle": null }), false, project_name);
+        shown.unwrap().message
+    };
+    assert_eq!(without_task(None), "Its task was deleted.");
+    assert_eq!(
+        without_task(Some("Storefront")),
+        "In Storefront. Its task was deleted."
+    );
     assert!(toast(json!({}), true, None).0.is_none());
     assert!(toast(json!({ "url": "none" }), false, None).0.is_none());
 }
@@ -344,6 +353,23 @@ fn a_publish_that_failed_always_has_a_toast_with_the_reason_and_retry() {
             "The Designer finished without a link.",
         ]
     );
+}
+
+#[test]
+fn a_page_of_the_open_project_names_no_project_and_opens_outside() {
+    let queue = Queue::default();
+    let fake = queue.app();
+    let open = project("p1", "Storefront", "/p1");
+    fake.app.projects.set(|state| {
+        state.current_project = Some(open.clone());
+        state.projects = vec![open].into();
+    });
+    toast_publish_ended(&fake.app, &ended(json!({})));
+    let toasts = fake.app.toasts.get();
+    assert_eq!(toasts.toasts[0].message, "\"Redesign the checkout\"");
+    toasts.toasts[0].on_open.as_ref().unwrap().run();
+    queue.run();
+    assert_eq!(fake.asked(), [json!(["shell.openExternal", [PAGE]])]);
 }
 
 #[test]
@@ -513,6 +539,18 @@ fn eight_pictures_are_drawn_at_once() {
     stills.clear();
     drawn.set(100);
     assert_eq!(started(), Vec::<String>::new());
+
+    // One that waited is asked of its own project, by whichever of the eight is free.
+    drawn.set(0);
+    stills.ask(&fake.app, "p1", &requests(20..28, "one"));
+    assert_eq!(started().len(), 8);
+    stills.ask(&fake.app, "p2", &requests(0..1, "other"));
+    assert_eq!(started(), Vec::<String>::new());
+    drawn.set(1000);
+    queue.run();
+    let asked = fake.asked();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0][1][2], "p2");
 }
 
 #[test]
@@ -555,12 +593,36 @@ fn a_version_opens_in_the_default_browser_at_its_own_address() {
             ["http://127.0.0.1:4100/view/?a=to%2Fken&v=original"]
         ])
     );
+    let file = json!({ "kind": "pdf", "file": "my notes.pdf", "bytes": 10, "savedAt": saved_at });
+    let page = artifact("a1", &json!({ "versions": [], "original": file }));
+    fake.asked();
+    drop(open_in_default_browser(
+        &fake.app,
+        "p1",
+        "t1",
+        &page,
+        String::new(),
+        None,
+    ));
+    queue.run();
+    assert_eq!(
+        fake.asked()[1],
+        json!([
+            "shell.openExternal",
+            ["http://127.0.0.1:4100/view/?a=to%2Fken&v=original&pdf=my+notes.pdf"]
+        ])
+    );
     fake.window
         .answer("localArtifacts.urls", json!({ "viewerUrl": "no address" }));
     opened(None);
     assert_eq!(
         fake.shown_toasts(),
-        [json!(["error", "Couldn't open it", null, "Invalid URL."])]
+        [json!([
+            "error",
+            "Couldn't open it",
+            null,
+            "Failed to construct 'URL': Invalid URL."
+        ])]
     );
 }
 

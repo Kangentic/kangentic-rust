@@ -38,27 +38,18 @@ pub trait Storage {
     fn write(&self, key: &str, value: &str);
 }
 
-/// What other crates own. `open` in `Cargo.toml` names the original behind each.
+/// What other crates own, or what a test answers for them. Where the original has a name of its own, it is here.
 pub trait Elsewhere {
     /// The reader's own clock.
     fn local_time(&self) -> LocalTime {
         LocalTime::now()
     }
 
-    /// `focus_is_in_typing_surface` of `ui-helpers-board`, on the window's one page.
-    fn focus_is_in_typing_surface(&self) -> bool;
-
-    /// Whether an Escape is for something else that is open: `escapeOwnedElsewhere`.
-    fn escape_owned_elsewhere(&self, event: &web_sys::Event) -> bool;
-
-    /// Whether a key is for something else that is open: `escapeOwnedElsewhere(event) || isAnyOverlayOpen()`.
-    fn is_key_taken(&self, event: &web_sys::Event) -> bool;
+    /// Whether a dialog or a menu is open over the page: `isAnyOverlayOpen`.
+    fn is_any_overlay_open(&self) -> bool;
 
     /// Where a dropped or pasted file is on this computer, or `None` for one that is on no disk: `getPathForFile`.
     fn path_for_file(&self, file: &web_sys::File) -> Option<String>;
-
-    /// `motionReduced`
-    fn motion_reduced(&self) -> bool;
 
     /// Draws a page of another site.
     fn guest_page(&self, page: GuestPage) -> Element;

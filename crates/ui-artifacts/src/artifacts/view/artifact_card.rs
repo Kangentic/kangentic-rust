@@ -4,7 +4,6 @@ use kangentic_shared_content::artifacts::local_artifacts::{latest_version, shown
 use kangentic_shared_content::artifacts::platforms::artifact_platform_of;
 use kangentic_shared_types::{LocalArtifact, LocalArtifactOriginalKind, Number, ViewerVersionRef};
 use kangentic_ui_common::brand_mark::BrandMark;
-use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
 use kangentic_ui_hooks::format_bytes::format_bytes;
 use kangentic_ui_hooks::reactive::use_store;
@@ -123,8 +122,6 @@ pub fn ArtifactCard(
     busy: bool,
     busy_test_id: String,
     onclick: EventHandler<MouseEvent>,
-    /// Keeps the card's button.
-    card: Option<ElementRef>,
     #[props(extends = GlobalAttributes, extends = button)] attributes: Vec<Attribute>,
 ) -> Element {
     let app = use_artifacts_app();
@@ -181,11 +178,6 @@ pub fn ArtifactCard(
     rsx! {
         div { class: "grid min-w-0",
             button {
-                onmounted: move |event| {
-                    if let Some(card) = &card {
-                        card.keep(&event);
-                    }
-                },
                 r#type: "button",
                 onclick: move |event| onclick.call(event),
                 oncontextmenu: move |event| {

@@ -26,10 +26,11 @@ use serde_json::Value;
 use url::Url;
 
 use super::live_link_page::{LiveLinkPage, OnLivePageClosed};
-use super::open_in_default_browser::set_parameter;
+use super::open_in_default_browser::{invalid_url, set_parameter};
 use crate::app::{ArtifactsApp, use_artifacts_app};
 use crate::guest::{Guest, GuestEvent, GuestPage};
 use crate::messages::{ArtifactUrls, PickElement};
+use crate::page_state::motion_reduced;
 
 /// What the viewer tells the view around it.
 #[derive(Debug, Clone, PartialEq)]
@@ -209,7 +210,7 @@ impl Viewer {
         let Some(guest) = self.guest() else {
             return;
         };
-        let reduce_motion = script_value(&self.app.elsewhere.motion_reduced());
+        let reduce_motion = script_value(&motion_reduced());
         let moved = command::<ViewerViewState>(&*guest, name, &[reduce_motion]);
         let this = Rc::clone(self);
         drop(self.app.start(async move {
@@ -748,9 +749,9 @@ pub fn ArtifactViewerFrame(
                 if cancelled.is_over() {
                     return;
                 }
-                let url = answer.map(|urls| Url::parse(&urls.viewer_url));
+                let url = answer.and_then(|urls| Url::parse(&urls.viewer_url).map_err(|_| invalid_url()));
                 let detail = match url {
-                    Ok(Ok(mut url)) => {
+                    Ok(mut url) => {
                         set_parameter(&mut url, "theme", shown_theme.get().as_str());
                         let colors = theme_colors();
                         set_parameter(&mut url, "background", &colors.background);
@@ -760,7 +761,6 @@ pub fn ArtifactViewerFrame(
                         viewer_url.set(Some(url.into()));
                         return;
                     }
-                    Ok(Err(_)) => "Invalid URL".to_owned(),
                     Err(error) => describe_ipc_error(&error, None),
                 };
                 failure.set(Some(Failure {
@@ -806,7 +806,7 @@ pub fn ArtifactViewerFrame(
                 revision: some(revision),
                 beside: beside_original.then_some(ViewerVersionRefOriginal::Original),
                 insets: Some(*kept_insets.borrow()),
-                reduce_motion: Some(viewer.app.elsewhere.motion_reduced()),
+                reduce_motion: Some(motion_reduced()),
             };
             let shown = show(Rc::clone(&viewer), guest, request, life.clone(), failure);
             drop(viewer.app.start(shown));

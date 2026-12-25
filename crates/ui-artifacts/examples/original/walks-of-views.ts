@@ -109,6 +109,7 @@ const canvases: Walk[] = [
   view('canvas keys of another', { listed: many }, [{ key: '3' }, { key: 'Mod+=' }, longer], { props: { ownsKeys: false } }),
   view('canvas low', { listed: many }, [longer], { props: { height: 240 } }),
   view('canvas narrow', { listed: three }, [longer], { width: 420 }),
+  view('canvas goes to the card that Tab reaches', { listed: many }, [{ tabTo: 'artifacts-view-card@13' }, longer, { tabTo: 'artifacts-view-card' }, longer], { props: { height: 240 } }),
   view('canvas gets more', { listed: three }, [{ set: { listed: many } }, longer]),
 ];
 
@@ -131,6 +132,7 @@ const frames: Walk[] = [
   detail('open', two, [tells({ type: 'view', x: 12, y: 30, zoom: 0.5, fit: 'width' }), wait, tells({ type: 'moving' }, { type: 'view', x: 4, y: 3, zoom: 1.25 }), wait, tells({ type: 'back' }), wait]),
   detail('open on its place', two, [ready, wait], { with: { artifactsPlace: { t1: { artifactId: 'art-1', x: 5, y: 6, zoom: 0.75, fit: 'view' } } } }),
   view('open with no address', { ...designer, listed: [two], artifactsSelected: { t1: 'art-1' } }, [wait], { answers: { 'localArtifacts.urls': { error: 'no server' } } }),
+  view('open with a wrong address', { ...designer, listed: [two], artifactsSelected: { t1: 'art-1' } }, [wait], { answers: { 'localArtifacts.urls': { ok: { viewerUrl: 'no address', rawBaseUrl: '' } } } }),
   ...(['not_found', 'bad_manifest', 'no_token', 'load_failed'] as const).map((reason) => detail(`open fails with ${reason}`, two, [
     loaded, wait, tells({ type: 'failed', version: 2, reason, detail: null }), wait,
   ], { guest: { show: { ok: false, reason, detail: 'line 3' } } })),
@@ -224,6 +226,8 @@ const notes: Walk[] = [
   detail('mark while another waits', two, [tells(stroke(10)), wait, { type: 'New' }, tells({ type: 'mark', number: 1 }), wait, { type: ' ' }, { key: 'Enter' }, { key: 'Escape' }, wait], { with: draft(marked('n1', 'Bluer', 10)) }),
   detail('mark field moves', two, [tells(stroke(10)), wait, tells({ type: 'moving' }), wait, tells({ type: 'view', x: 3, y: 4, zoom: 1.5 }), wait]),
   detail('tool drops an empty mark', two, [tells(stroke(10)), wait, { click: 'artifact-tool-select' }, wait]),
+  detail('mark changed to the same', two, [tells({ type: 'mark', number: 1 }), wait, { key: 'Enter' }, wait, tells({ type: 'mark', number: 1 }), wait, { key: 'Escape' }, wait], { with: draft(marked('n1', 'Bluer', 10)) }),
+  detail('deleted with its notes', two, [{ click: 'artifacts-view-name' }, wait, { click: 'artifact-delete' }, wait, { click: confirms }, wait], { with: draft(marked('n1', 'Bluer', 10), noted('n2', 'Rounder')), answers: removed }),
   detail('version lands while a note is typed', two, [tells(stroke(10)), wait, { type: 'Half a' }, { set: { listed: [page([1, 2, 3])] } }, wait]),
   detail('notes', two, [
     { click: 'artifact-note-glide' }, wait, { click: 'artifact-note-glide@1' }, wait, { hover: 'css:[data-testid="artifact-note"] span.truncate' }, { wait: 700 }, { click: 'artifact-note-remove' }, wait,
@@ -271,6 +275,8 @@ const timelines: Walk[] = [
   detail('timeline left', history(4), [{ click: TIMELINE }, longer, { key: 'ArrowLeft' }, longer, { key: 'Escape' }, longer]),
   detail('timeline cards', history(4), [{ click: TIMELINE }, longer, { click: 'artifact-timeline-card@1' }, longer, { rightClick: 'artifact-timeline-card@1' }, longer, { click: TIMELINE }, longer], { answers: { 'localArtifacts.still': { ok: PICTURE } } }),
   detail('timeline prompt', history(4), [{ click: TIMELINE }, longer, { click: 'artifact-timeline-card@3' }, longer, { click: 'artifact-timeline-prompt-toggle' }, longer, { click: 'artifact-timeline-card@2' }, longer, { click: 'artifact-timeline-card' }, longer, { click: 'artifact-timeline-prompt-toggle' }, longer]),
+  detail('timeline prompt closed by Escape', history(4), [{ click: TIMELINE }, longer, { click: 'artifact-timeline-card@3' }, longer, { click: 'artifact-timeline-prompt-toggle' }, longer, { key: 'Escape' }, longer, { key: 'Escape' }, longer]),
+  detail('timeline card by Enter', history(4), [{ click: TIMELINE }, longer, { tabTo: 'artifact-timeline-card@1' }, { key: 'Enter' }, longer]),
   detail('timeline slider', history(4), [{ click: TIMELINE }, longer, { down: SLIDER, button: 0 }, wait, { moveTo: [120, 0], on: SLIDER }, wait, { moveTo: [-900, 0], on: SLIDER }, longer, { up: true, on: SLIDER }]),
   detail('timeline of many', history(40), [{ click: TIMELINE }, longer, { key: 'ArrowLeft' }, longer]),
   detail('timeline low', history(4), [{ click: TIMELINE }, longer], { props: { height: 260 } }),

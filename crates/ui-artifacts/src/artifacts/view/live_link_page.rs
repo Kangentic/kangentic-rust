@@ -16,6 +16,7 @@ use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use crate::app::{ArtifactsApp, use_artifacts_app};
 use crate::guest::{Guest, GuestEvent, GuestPage};
 use crate::messages::{EnsureJar, LiveLinkEscape, MarkLiveLinkGuest};
+use crate::page_state::escape_owned_elsewhere;
 
 /// How long the page waits for the task's sign-ins before it loads without them.
 const JAR_SYNC_CAP_MS: i32 = 3000;
@@ -121,7 +122,8 @@ impl BrowserNavigationTarget for LivePage {
     }
 }
 
-/// Lets everything that is on its way now go first: `setTimeout(call, 0)`.
+/// Lets the work that is ready now go first. The original waits with `setTimeout(call, 0)`, which also lets the
+/// browser handle what it has waiting. Here only what this drawing took away has to be gone.
 async fn after_the_rest() {
     let mut has_waited = false;
     poll_fn(|context| {
@@ -234,7 +236,7 @@ pub fn LiveLinkPage(
     page::use_document_capture(true, "keydown", {
         let live = Rc::clone(&live);
         move |event| {
-            if !page::is_key(&event, "Escape") || live.app.elsewhere.escape_owned_elsewhere(&event) {
+            if !page::is_key(&event, "Escape") || escape_owned_elsewhere(&event) {
                 return;
             }
             event.prevent_default();

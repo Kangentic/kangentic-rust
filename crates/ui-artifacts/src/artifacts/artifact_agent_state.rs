@@ -18,7 +18,7 @@ use crate::app::use_artifacts_app;
 const TAKING_UP_MS: i64 = 5_000;
 
 /// Whether the session is a Design agent's.
-fn is_design_session(session: &Session) -> bool {
+pub(crate) fn is_design_session(session: &Session) -> bool {
     session
         .design_agent_for
         .iter()

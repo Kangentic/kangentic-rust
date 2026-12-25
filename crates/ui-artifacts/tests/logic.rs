@@ -33,6 +33,7 @@ use kangentic_ui_artifacts::artifacts::view::publish_button_state::publish_butto
 use kangentic_ui_artifacts::artifacts::view::timeline_model::{
     dot_shows, first_shown_card, stop_at, stops_to_draw, tick_at, timeline_layout, timeline_stops,
 };
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -53,7 +54,7 @@ fn value<T: DeserializeOwned>(step: &[Value], index: usize) -> T {
     serde_json::from_value(value).expect("a step has the values its action takes")
 }
 
-fn take(draft: &ArtifactNotesDraft, step: &[Value]) -> ArtifactNotesDraft {
+fn take(draft: &Shared<ArtifactNotesDraft>, step: &[Value]) -> Shared<ArtifactNotesDraft> {
     let name: String = value(step, 0);
     match name.as_str() {
         "stroke" => add_stroke(
@@ -92,8 +93,10 @@ fn version(number: i32) -> ViewerVersionRef {
     ViewerVersionRef::Number(number.into())
 }
 
-fn readings(draft: &ArtifactNotesDraft) -> Value {
+/// `is_same` says whether the step gave the draft it was given, which decides what is saved and told again.
+fn readings(draft: &ArtifactNotesDraft, is_same: bool) -> Value {
     json!({
+        "same": is_same,
         "draft": draft,
         "empty": draft.is_empty(),
         "can": (["", " ", "x"].map(|text| (can_add_note(draft, text), can_send(draft, text)))),
@@ -109,13 +112,14 @@ fn readings(draft: &ArtifactNotesDraft) -> Value {
 fn notes_go_through_the_same_states() {
     for case in load(CRATE, "notes-scenes") {
         let scene: Vec<Vec<Value>> = case.argument(0);
-        let mut draft = ArtifactNotesDraft::default();
-        let mut states = vec![readings(&draft)];
+        let mut draft = ArtifactNotesDraft::empty();
+        let mut states = vec![readings(&draft, true)];
         let first_shown = scene.len().saturating_sub(6);
         for (index, step) in scene.iter().enumerate() {
-            draft = take(&draft, step);
+            let before = draft;
+            draft = take(&before, step);
             if index >= first_shown {
-                states.push(readings(&draft));
+                states.push(readings(&draft, draft == before));
             }
         }
         case.assert_returns(&sorted(states));

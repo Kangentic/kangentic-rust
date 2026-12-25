@@ -4,8 +4,10 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::centered_spinner::CenteredSpinner;
 use kangentic_ui_common::page::{self, use_element_ref};
+use kangentic_ui_helpers_board::terminal_arrival_focus::focus_is_in_typing_surface;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
@@ -65,9 +67,9 @@ pub fn LinkOpeningView(
     });
     // The live page takes the keyboard only from where it was when the link opened, or from this view.
     let may_take_focus = use_callback({
-        let (app, root) = (app.clone(), root.clone());
+        let root = root.clone();
         move |()| {
-            if app.elsewhere.focus_is_in_typing_surface() {
+            if focus_is_in_typing_surface(&BrowserPage) {
                 return false;
             }
             let Some(focused) = page::focused() else {

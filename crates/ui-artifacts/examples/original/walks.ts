@@ -55,6 +55,9 @@ const fields: Walk[] = [
   field('add nothing', links, [{ click: 'artifact-add' }, { key: 'Enter' }, { press: 'page' }]),
   field('add thrown away', links, [{ click: 'artifact-add' }, { type: other }, { key: 'Escape' }, { click: 'artifact-add' }]),
   field('paste', links, [{ click: 'artifact-add' }, { paste: 'see https://a.example.com/one and https://b.example.com/two' }, { paste: 'no link' }, { type: 'some' }, { paste: 'https://c.example.com' }]),
+  // The first link puts the field in its labeled frame. That makes the input again, and the keyboard is not in it then.
+  field('paste to an empty one', [], [{ click: 'artifact-add' }, { paste: 'https://a.example.com/one' }, { press: 'page' }, { wait: 60 }, { click: 'artifact-add-input' }, { press: 'page' }]),
+  field('add to an empty one', [], [{ click: 'artifact-add' }, { type: 'https://a.example.com/one' }, { key: 'Enter' }, { focus: 'artifact-add-input' }, { type: 'https://b.example.com/two' }, { press: 'page' }]),
   field('paste one again', links, [{ click: 'artifact-add' }, { paste: figma }, { click: 'artifact-remove' }]),
   field('rename', links, [
     { click: 'artifact-rename' }, { type: 'Login ' }, { type: 'Login page' }, { key: 'Enter' }, { click: 'artifact-rename' }, { type: 'Gone' }, { key: 'Escape' },
@@ -96,6 +99,11 @@ const agent = (name: string, status: string, activity?: string, reason?: Record<
   name: `agent ${name}`, draw: 'agent-back', state: { sessions: [session(status)], sessionActivity: activity ? { s: activity } : {}, sessionActivityReason: reason ? { s: reason } : {} },
   steps: [{ hover: 'artifacts-view-agent' }, { wait: 700 }, { click: 'artifacts-view-agent' }],
 });
+const agentWithMessage = (name: string, sessionId: string): Walk => {
+  const idle = agent(name, 'running', 'idle', { kind: 'idle', since: 0 });
+  const building = { 'p1:t1': { sessionId, artifactId: 'art-1', latestAtSend: 1, startedAt: Date.parse('2026-12-05T10:00:00.000Z') - 4500 } };
+  return { ...idle, state: { ...idle.state, building }, steps: [{ wait: 100 }, { wait: 700 }] };
+};
 const agents: Walk[] = [
   { name: 'agent none', draw: 'agent-back' },
   agent('ended', 'exited', 'thinking'),
@@ -105,6 +113,9 @@ const agents: Walk[] = [
   agent('asks', 'running', 'permission', { kind: 'permission', since: 0, waitKind: 'question' }),
   agent('wants a yes', 'running', 'permission', { kind: 'permission', since: 0, waitKind: 'approval' }),
   agent('not known yet', 'running'),
+  // A message it was handed counts as work for five seconds, and only its own.
+  agentWithMessage('has a message', 's'),
+  agentWithMessage('next to one with a message', 'another'),
 ];
 
 const publisher = (publishes: boolean) => ({ artifacts: { designAgent: { agent: 'claude' } }, agentList: [{ name: 'claude', displayName: 'Claude Code', found: true, path: null, version: null, permissions: [], defaultPermission: 'default', publishesArtifacts: publishes }] });
@@ -150,6 +161,7 @@ const languages: Walk[] = [
   prompt('in Japanese', 'ja', 'ja', [{ wait: 400 }, { key: 'Escape' }, { wait: 300 }]),
   prompt('confirmed by Enter', 'de', 'en', [{ key: 'Enter' }]),
   suggestion('none', null),
+  suggestion('that is not known', null, [], { answers: { 'language.getInfo': { error: 'the file is gone' } } }),
   suggestion('closed', 'ja', [{ click: 'toast-close' }]),
   suggestion('asks and is canceled', 'de', [{ click: 'toast-action' }, { click: 'language-suggestion-confirm-cancel' }, { wait: 300 }]),
   suggestion('restarts', 'de', [{ answers: { 'language.setLanguageAndRestart': { ok: null } } }, { click: 'toast-action' }, { click: confirm }, { wait: 300 }]),

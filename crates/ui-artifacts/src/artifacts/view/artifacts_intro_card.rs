@@ -1,11 +1,12 @@
 use dioxus::prelude::*;
 use kangentic_i18n::{format_percent, language, t};
+use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::page::{self, use_element_ref};
+use kangentic_ui_helpers_board::terminal_arrival_focus::focus_is_in_typing_surface;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_RIGHT, ARROW_UP, CHECK, MAXIMIZE, MAXIMIZE_2};
 
 use super::artifact_card::ArtifactSourceIcon;
-use crate::app::use_artifacts_app;
 
 #[component]
 fn FeatureTile(title: String, line: String, children: Element) -> Element {
@@ -57,7 +58,6 @@ fn MiniWindow(terminal: bool) -> Element {
 /// What the Artifacts view is, the first time it opens.
 #[component]
 pub fn ArtifactsIntroCard(ondismiss: EventHandler<()>) -> Element {
-    let app = use_artifacts_app();
     let card = use_element_ref();
     page::use_escape(true, move |event| {
         event.prevent_default();
@@ -164,7 +164,7 @@ pub fn ArtifactsIntroCard(ondismiss: EventHandler<()>) -> Element {
                         onmounted: move |event| {
                             // Somebody who types goes on typing.
                             let button = page::mounted(&event);
-                            if let Some(button) = button.filter(|_| !app.elsewhere.focus_is_in_typing_surface()) {
+                            if let Some(button) = button.filter(|_| !focus_is_in_typing_surface(&BrowserPage)) {
                                 page::focus(&button);
                             }
                         },

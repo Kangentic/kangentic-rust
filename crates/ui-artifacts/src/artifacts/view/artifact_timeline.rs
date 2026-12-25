@@ -24,6 +24,7 @@ use super::use_artifact_picture_menu::{ArtifactPictureTarget, use_artifact_pictu
 use super::use_artifact_stills::{ArtifactStillRequest, use_artifact_stills};
 use super::use_artifact_timeline::ArtifactTimelineState;
 use crate::app::use_artifacts_app;
+use crate::page_state::is_key_taken;
 
 const PROMPT_ROW_PX: f64 = 19.0;
 const PROMPT_PADDING_PX: f64 = 12.0;
@@ -137,7 +138,7 @@ pub fn ArtifactTimeline(
             let Some(key) = view_key(&pressed.key()).filter(|_| !has_modifier) else {
                 return;
             };
-            if app.elsewhere.is_key_taken(&event) {
+            if is_key_taken(&*app.elsewhere, &event) {
                 return;
             }
             let on_button = event
@@ -172,17 +173,6 @@ pub fn ArtifactTimeline(
         },
     );
     use_artifact_stills(&project_id, requests);
-    let still_keys: Vec<String> = stops
-        .iter()
-        .map(|stop| artifact_still_key(&project_id, &artifact, Some(&stop.version)))
-        .collect();
-    let stills = use_store(app.local_artifacts.store(), move |state| {
-        let still = |key: &String| {
-            let url = state.stills.get(key)?.data_url.clone();
-            url.filter(|url| !url.is_empty())
-        };
-        still_keys.iter().map(still).collect::<Vec<_>>()
-    });
 
     let step_to_pointer = {
         let timeline = timeline.clone();
@@ -300,12 +290,12 @@ pub fn ArtifactTimeline(
                         class: "flex gap-2 transition-transform duration-[120ms] motion-reduce:transition-none [.no-motion_&]:transition-none",
                         style: "transform:translateX({shift}px)",
                         if width > 0.0 {
-                            for (stop_index , (stop , still)) in stops.iter().zip(stills).enumerate() {
+                            for (stop_index , stop) in stops.iter().enumerate() {
                                 StopCard {
                                     key: "{version_text(&stop.version)}",
                                     version: stop.version.clone(),
                                     age: clock.format_time_ago_as(stop.saved_at.as_str(), RelativeStyle::Narrow),
-                                    still,
+                                    still_key: artifact_still_key(&project_id, &artifact, Some(&stop.version)),
                                     source_url: source_url.clone(),
                                     width: layout.card_width,
                                     selected: stop_index == index,
@@ -376,7 +366,8 @@ pub fn ArtifactTimeline(
 fn StopCard(
     version: ViewerVersionRef,
     age: String,
-    still: Option<String>,
+    /// Where its picture is in the store. Each card reads its own, so a new one draws that card alone.
+    still_key: String,
     source_url: Option<String>,
     width: f64,
     selected: bool,
@@ -385,6 +376,11 @@ fn StopCard(
     /// Right-clicked, at this point.
     onmenu: EventHandler<(f64, f64)>,
 ) -> Element {
+    let app = use_artifacts_app();
+    let still = use_store(app.local_artifacts.store(), move |state| {
+        let url = state.stills.get(&still_key)?.data_url.clone();
+        url.filter(|url| !url.is_empty())
+    });
     let has_still = still.is_some();
     rsx! {
         button {

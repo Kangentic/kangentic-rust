@@ -30,7 +30,8 @@ pub struct StillQueue(Rc<Stills>);
 
 #[derive(Default)]
 struct Stills {
-    waiting: RefCell<VecDeque<ArtifactStillRequest>>,
+    /// Each with the project it is of. A worker outlives a change of project.
+    waiting: RefCell<VecDeque<(String, ArtifactStillRequest)>>,
     running: Cell<usize>,
     drawing: RefCell<HashSet<String>>,
 }
@@ -39,9 +40,12 @@ impl StillQueue {
     /// Draws these in order. They take the place of those that still wait, and never add to how many are drawn
     /// at once.
     pub fn ask(&self, app: &ArtifactsApp, project_id: &str, requests: &[ArtifactStillRequest]) {
-        self.0.waiting.replace(requests.iter().cloned().collect());
+        let jobs = requests
+            .iter()
+            .map(|request| (project_id.to_owned(), request.clone()));
+        self.0.waiting.replace(jobs.collect());
         while self.0.running.get() < STILLS_AT_ONCE && !self.0.waiting.borrow().is_empty() {
-            drop(app.start(self.clone().draw_waiting(app.clone(), project_id.to_owned())));
+            drop(app.start(self.clone().draw_waiting(app.clone())));
         }
     }
 
@@ -50,12 +54,12 @@ impl StillQueue {
         self.0.waiting.take();
     }
 
-    async fn draw_waiting(self, app: ArtifactsApp, project_id: String) {
+    async fn draw_waiting(self, app: ArtifactsApp) {
         let Self(stills) = self;
         stills.running.set(stills.running.get() + 1);
         loop {
             let next = stills.waiting.borrow_mut().pop_front();
-            let Some(ArtifactStillRequest { artifact, version }) = next else {
+            let Some((project_id, ArtifactStillRequest { artifact, version })) = next else {
                 break;
             };
             let still_key = artifact_still_key(&project_id, &artifact, version.as_ref());

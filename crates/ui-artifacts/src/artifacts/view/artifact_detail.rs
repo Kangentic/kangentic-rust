@@ -80,6 +80,7 @@ use super::use_artifact_picture_menu::{
 use super::use_artifact_timeline::{ArtifactTimelineState, use_artifact_timeline};
 use super::zoom_control::ZoomControl;
 use crate::app::{ArtifactsApp, use_artifacts_app, use_life};
+use crate::page_state::{is_key_taken, motion_reduced};
 
 /// What floats over the canvas, so the page keeps its content clear of it.
 const VIEWER_INSETS: ViewerInsets = insets(38.0, 52.0);
@@ -111,7 +112,7 @@ fn put<T: PartialEq + 'static>(mut signal: Signal<T>, value: T) {
 struct AddedPick {
     board: Number,
     selector: String,
-    before: ArtifactNotesDraft,
+    before: Shared<ArtifactNotesDraft>,
 }
 
 /// The states of the open artifact.
@@ -144,7 +145,7 @@ struct Detail {
     latest: Option<Number>,
     send_key: String,
     /// The notes that are not on their way.
-    draft: ArtifactNotesDraft,
+    draft: Shared<ArtifactNotesDraft>,
     marks: ShownMarks,
     tool: ViewerTool,
     fit: Option<ViewerFit>,
@@ -170,22 +171,22 @@ impl Detail {
         sends.unwrap_or_default()
     }
 
-    fn not_yet_sent(&self, full: &ArtifactNotesDraft) -> ArtifactNotesDraft {
+    fn not_yet_sent(&self, full: &Shared<ArtifactNotesDraft>) -> Shared<ArtifactNotesDraft> {
         without_notes(full, &note_ids_of(&self.sends_now()))
     }
 
-    fn set_draft(&self, next: ArtifactNotesDraft) {
+    fn set_draft(&self, next: Shared<ArtifactNotesDraft>) {
         self.app
             .sessions
-            .set_artifact_notes(&self.task_id, &self.artifact.id, Shared::new(next));
+            .set_artifact_notes(&self.task_id, &self.artifact.id, next);
     }
 
     /// The notes of this moment, those on their way with them.
-    fn current_draft(&self) -> ArtifactNotesDraft {
+    fn current_draft(&self) -> Shared<ArtifactNotesDraft> {
         let state = self.app.sessions.get();
         let of_task = state.artifacts_notes.get(&self.task_id);
         let draft = of_task.and_then(|notes| notes.get(&self.artifact.id));
-        draft.map(|draft| (**draft).clone()).unwrap_or_default()
+        draft.cloned().unwrap_or_else(ArtifactNotesDraft::empty)
     }
 
     fn new_id(&self) -> String {
@@ -238,7 +239,7 @@ impl Detail {
     }
 
     /// The notes with what is typed in the field of a mark.
-    fn draft_with_typed(&self) -> ArtifactNotesDraft {
+    fn draft_with_typed(&self) -> Shared<ArtifactNotesDraft> {
         let mut next = self.current_draft();
         if let Some(editing) = &self.editing {
             next = update_note(&next, &editing.note_id, &editing.text);
@@ -252,7 +253,7 @@ impl Detail {
         next
     }
 
-    fn keep_typed(&self) -> ArtifactNotesDraft {
+    fn keep_typed(&self) -> Shared<ArtifactNotesDraft> {
         let next = self.draft_with_typed();
         put(self.state.editing, None);
         if next.pending.is_none() {
@@ -262,7 +263,7 @@ impl Detail {
     }
 
     /// What a new mark on this board is added to. A mark that waits on another board becomes a note first.
-    fn draft_for_mark(&self, board: Number) -> ArtifactNotesDraft {
+    fn draft_for_mark(&self, board: Number) -> Shared<ArtifactNotesDraft> {
         let now = self.current_draft();
         let waits_elsewhere = now.pending.as_ref().is_some_and(|pending| pending.board != board);
         if self.editing.is_some() || waits_elsewhere {
@@ -294,7 +295,7 @@ impl Detail {
         board: Number,
         title: &str,
         element: &ArtifactPickedElement,
-    ) -> Option<ArtifactNotesDraft> {
+    ) -> Option<Shared<ArtifactNotesDraft>> {
         let shown = self.shown.as_ref()?;
         let base = self.draft_for_mark(board);
         let mut next = place_pick(&base, board, title, note_pick(element), shown);
@@ -379,17 +380,18 @@ impl Detail {
         let next = clear_pending(&self.keep_typed());
         put(self.state.mark_text, String::new());
         self.set_draft(next.clone());
-        let notes = self.not_yet_sent(&next).notes;
-        let note = notes
-            .into_iter()
+        let unsent = self.not_yet_sent(&next);
+        let note = unsent
+            .notes
+            .iter()
             .zip(1_u32..)
             .find(|(_, place)| Number::from(*place) == number);
         if let Some((note, _)) = note {
             put(
                 self.state.editing,
                 Some(EditedNote {
-                    note_id: note.id,
-                    text: note.text,
+                    note_id: note.id.clone(),
+                    text: note.text.clone(),
                 }),
             );
         }
@@ -513,7 +515,7 @@ impl Detail {
             .set(|state| state.end_send(&self.send_key, send_id));
     }
 
-    fn send_notes(self: &Rc<Self>, outgoing: ArtifactNotesDraft, shown_at_send: &ViewerVersionRef) {
+    fn send_notes(self: &Rc<Self>, outgoing: Shared<ArtifactNotesDraft>, shown_at_send: &ViewerVersionRef) {
         let version = notes_version(&outgoing, shown_at_send);
         let kind = if self.latest.is_none() {
             ArtifactSendInputKind::Edit
@@ -529,7 +531,7 @@ impl Detail {
             let send = ArtifactSendOnItsWay {
                 id: send_id.clone(),
                 note_ids: outgoing.notes.iter().map(|note| note.id.clone()).collect(),
-                picturing: is_pictured.then(|| Shared::new(outgoing.clone())),
+                picturing: is_pictured.then(|| outgoing.clone()),
             };
             state.begin_send(&self.send_key, send);
         });
@@ -734,7 +736,7 @@ impl Detail {
             }
             ArtifactDeleteRequest::Artifact => {
                 store.delete_artifact(project_id, task_id, artifact_id).await?;
-                self.set_draft(ArtifactNotesDraft::default());
+                self.set_draft(ArtifactNotesDraft::empty());
                 if !self.life.is_over() {
                     self.clear_typed();
                 }
@@ -782,7 +784,7 @@ impl SendsShown {
 /// The marks of the notes that are pictured now, or else of those that are not on their way. Put together again with
 /// each change of what is saved or shown, and with a send only when it takes notes of the draft along.
 fn use_marks(
-    saved_draft: &ArtifactNotesDraft,
+    saved_draft: &Shared<ArtifactNotesDraft>,
     sends: &SendsShown,
     shown: Option<&ViewerVersionRef>,
 ) -> ShownMarks {
@@ -794,7 +796,7 @@ fn use_marks(
     match &*kept {
         Some((kept_of, marks)) if *kept_of == of => ShownMarks::clone(marks),
         _ => {
-            let marks = shown.map(|shown| viewer_marks(sends.pictured.as_deref().unwrap_or(&draft), shown));
+            let marks = shown.map(|shown| viewer_marks(sends.pictured.as_ref().unwrap_or(&draft), shown));
             let marks = ShownMarks::new(marks.unwrap_or_default());
             *kept = Some((of, marks.clone()));
             marks
@@ -972,7 +974,7 @@ pub(super) fn ArtifactDetail(
             SendsShown::of(sends.map_or(&[], |sends| sends.as_slice()))
         }
     });
-    let saved_draft = saved_draft.map(|draft| (*draft).clone()).unwrap_or_default();
+    let saved_draft = saved_draft.unwrap_or_else(ArtifactNotesDraft::empty);
     let draft = without_notes(&saved_draft, &sends.note_ids);
     let viewer = use_hook(ArtifactViewerHandle::default);
     let marks = use_marks(&saved_draft, &sends, shown.as_ref());
@@ -1056,7 +1058,7 @@ pub(super) fn ArtifactDetail(
         Rc::new(move |event: &dyn InputEvent| {
             !event.is_repeat()
                 && event.page_event().is_some_and(|event| {
-                    event.is_instance_of::<KeyboardEvent>() && !app.elsewhere.is_key_taken(event)
+                    event.is_instance_of::<KeyboardEvent>() && !is_key_taken(&*app.elsewhere, event)
                 })
         })
     };
@@ -1394,7 +1396,6 @@ pub(super) fn ArtifactDetail(
         let images = Rc::clone(&detail);
         let (glides, resets, fits_width, fits_view) =
             (viewer.clone(), viewer.clone(), viewer.clone(), viewer.clone());
-        let elsewhere = Rc::clone(&app.elsewhere);
         rsx! {
             div { class: row_class,
                 if takes_notes && !pdf_showing {
@@ -1428,7 +1429,7 @@ pub(super) fn ArtifactDetail(
                                 removes.set_draft(remove_note(&removes.current_draft(), &note_id));
                                 removes.viewer.focus();
                             },
-                            onglide: move |number| glides.glide_to(number, elsewhere.motion_reduced()),
+                            onglide: move |number| glides.glide_to(number, motion_reduced()),
                             onsend: send_all.clone(),
                         }
                     } else {

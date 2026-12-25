@@ -12,6 +12,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{TaskArtifact, TaskArtifactChanges};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::outside::{LinkOpener, use_outside};
 use kangentic_ui_common::page::{self, WebEvent};
 use kangentic_ui_common::vendor_mark::ArtifactPlatformLogo;
@@ -64,6 +65,9 @@ pub fn ArtifactsField(
     let renaming = use_signal(|| None::<Renaming>);
     // Escape takes the field away, and its blur may not add what was typed.
     let mut add_discarded = use_hook(|| CopyValue::new(false));
+    // The add field is made again when the first link puts it in the labeled frame. It takes the keyboard only when it
+    // was asked for, as in the original.
+    let mut add_wants_focus = use_hook(|| CopyValue::new(false));
     let shown = preview_artifacts(&artifacts, &changes);
     let account_names = use_artifact_account_names(&shown);
     let name_of = account_names.map(|names| move |account_id: &str| names.get(account_id));
@@ -109,11 +113,12 @@ pub fn ArtifactsField(
         add_error.set(None);
     };
     let is_blank = move || js::trim(&add_text.peek()).is_empty();
+    let row_keys = unique_keys(items.iter().map(|item| item.artifact.url.as_str()));
     let list = rsx! {
         div { class: "flex flex-col gap-1",
-            for item in items.iter().cloned() {
+            for (row_key , item) in row_keys.into_iter().zip(items.iter().cloned()) {
                 ArtifactRow {
-                    key: "{item.artifact.url}",
+                    key: "{row_key}",
                     item,
                     opener: opener.clone(),
                     artifacts: artifacts.clone(),
@@ -124,7 +129,12 @@ pub fn ArtifactsField(
             }
             if adding() {
                 input {
-                    onmounted: move |event| focus_new(&event),
+                    onmounted: move |event| {
+                        if add_wants_focus() {
+                            add_wants_focus.set(false);
+                            focus_new(&event);
+                        }
+                    },
                     r#type: "url",
                     value: "{add_text}",
                     placeholder: t!("Paste a link to add an artifact"),
@@ -178,6 +188,7 @@ pub fn ArtifactsField(
                     r#type: "button",
                     onclick: move |_| {
                         add_discarded.set(false);
+                        add_wants_focus.set(true);
                         adding.set(true);
                     },
                     disabled: is_full,

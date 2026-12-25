@@ -1,6 +1,7 @@
 //! The notes a person writes on an artifact before they are sent: what each points at, and what the agent gets.
 //!
-//! Every function gives the next draft. One that changes nothing gives an equal one.
+//! Every function that changes a draft gives the next one. It gives the same draft where the original does, and
+//! whoever saves it or shows its marks looks at that.
 
 use indexmap::IndexMap;
 use kangentic_shared_content::artifacts::local_artifacts::MAX_MESSAGE_IMAGES;
@@ -11,6 +12,7 @@ use kangentic_shared_types::{
     ArtifactBoardSize, ArtifactImageInput, ArtifactNoteInput, ArtifactNoteRect, ArtifactPickedElement,
     Number, ViewerRect, ViewerVersionRef, ViewerVersionRefOriginal,
 };
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::{
     ArtifactNoteImage, ArtifactNoteMark, ArtifactNotePick, ArtifactNotesDraft, ArtifactViewNote,
 };
@@ -29,16 +31,16 @@ const NEST_SLOP_PX: f64 = 2.0;
 /// Adds a drawn line to the waiting mark, or starts a new mark on another board.
 #[must_use]
 pub fn add_stroke(
-    draft: &ArtifactNotesDraft,
+    draft: &Shared<ArtifactNotesDraft>,
     board: Number,
     board_title: &str,
     points: Vec<ViewerPoint>,
     board_size: Option<ArtifactBoardSize>,
-) -> ArtifactNotesDraft {
-    let mut next = draft.clone();
+) -> Shared<ArtifactNotesDraft> {
     if points.is_empty() {
-        return next;
+        return draft.clone();
     }
+    let mut next = ArtifactNotesDraft::clone(draft);
     match &mut next.pending {
         Some(pending) if pending.board == board => {
             let strokes = pending.strokes.get_or_insert_default();
@@ -60,7 +62,7 @@ pub fn add_stroke(
             });
         }
     }
-    next
+    Shared::new(next)
 }
 
 fn holds(outer: &ViewerRect, inner: &ViewerRect) -> bool {
@@ -94,12 +96,12 @@ fn picks_of(mark: &ArtifactNoteMark) -> &[ArtifactNotePick] {
 /// a note already written joins that note.
 #[must_use]
 pub fn place_pick(
-    draft: &ArtifactNotesDraft,
+    draft: &Shared<ArtifactNotesDraft>,
     board: Number,
     board_title: &str,
     pick: ArtifactNotePick,
     shown: &ViewerVersionRef,
-) -> ArtifactNotesDraft {
+) -> Shared<ArtifactNotesDraft> {
     let nested_in = |mark: Option<&ArtifactNoteMark>| {
         mark.is_some_and(|mark| {
             mark.board == board && picks_of(mark).iter().any(|entry| nests(&entry.rect, &pick.rect))
@@ -149,10 +151,10 @@ pub fn place_pick(
                 board_size: None,
             },
         };
-        return ArtifactNotesDraft {
+        return Shared::new(ArtifactNotesDraft {
             notes: draft.notes.clone(),
             pending: Some(pending),
-        };
+        });
     };
     let Some(target_mark) = &target.mark else {
         return draft.clone();
@@ -214,10 +216,10 @@ pub fn place_pick(
             }
         })
         .collect();
-    ArtifactNotesDraft {
+    Shared::new(ArtifactNotesDraft {
         notes,
         pending: if hit_pending { None } else { draft.pending.clone() },
-    }
+    })
 }
 
 /// A clicked element as a note points at it.
@@ -232,11 +234,14 @@ pub fn note_pick(element: &ArtifactPickedElement) -> ArtifactNotePick {
 
 /// Drops the waiting mark.
 #[must_use]
-pub fn clear_pending(draft: &ArtifactNotesDraft) -> ArtifactNotesDraft {
-    ArtifactNotesDraft {
+pub fn clear_pending(draft: &Shared<ArtifactNotesDraft>) -> Shared<ArtifactNotesDraft> {
+    if draft.pending.is_none() {
+        return draft.clone();
+    }
+    Shared::new(ArtifactNotesDraft {
         notes: draft.notes.clone(),
         pending: None,
-    }
+    })
 }
 
 /// Whether this text can become a note.
@@ -248,11 +253,11 @@ pub fn can_add_note(draft: &ArtifactNotesDraft, text: &str) -> bool {
 /// Turns the typed text into a note, which takes the waiting mark.
 #[must_use]
 pub fn add_note(
-    draft: &ArtifactNotesDraft,
+    draft: &Shared<ArtifactNotesDraft>,
     text: &str,
     version: &ViewerVersionRef,
     id: &str,
-) -> ArtifactNotesDraft {
+) -> Shared<ArtifactNotesDraft> {
     if !can_add_note(draft, text) {
         return draft.clone();
     }
@@ -264,20 +269,22 @@ pub fn add_note(
         version: version.clone(),
         mark: draft.pending.clone(),
     });
-    ArtifactNotesDraft { notes, pending: None }
+    Shared::new(ArtifactNotesDraft { notes, pending: None })
 }
 
 /// Adds a picture as a note of its own.
 #[must_use]
 pub fn add_image_note(
-    draft: &ArtifactNotesDraft,
+    draft: &Shared<ArtifactNotesDraft>,
     image: ArtifactNoteImage,
     version: &ViewerVersionRef,
     id: &str,
-) -> ArtifactNotesDraft {
-    let mut next = draft.clone();
+) -> Shared<ArtifactNotesDraft> {
     let images = draft.notes.iter().filter(|note| note.image.is_some()).count();
-    if draft.notes.len() < MAX_VIEW_NOTES && images < MAX_VIEW_IMAGES {
+    if draft.notes.len() >= MAX_VIEW_NOTES || images >= MAX_VIEW_IMAGES {
+        return draft.clone();
+    }
+    draft.with(|next| {
         next.notes.push(ArtifactViewNote {
             id: id.to_owned(),
             text: String::new(),
@@ -285,8 +292,7 @@ pub fn add_image_note(
             version: version.clone(),
             mark: None,
         });
-    }
-    next
+    })
 }
 
 /// The number each picture has in the message, by its note's id.
@@ -300,33 +306,44 @@ pub fn image_numbers(notes: &[ArtifactViewNote]) -> IndexMap<String, usize> {
         .collect()
 }
 
-/// Rewrites a note. A blank text leaves it as it was.
+/// Rewrites a note. A blank text leaves the draft as it was. The text it had already makes a new draft.
 #[must_use]
-pub fn update_note(draft: &ArtifactNotesDraft, note_id: &str, text: &str) -> ArtifactNotesDraft {
+pub fn update_note(
+    draft: &Shared<ArtifactNotesDraft>,
+    note_id: &str,
+    text: &str,
+) -> Shared<ArtifactNotesDraft> {
     let trimmed = js::trim(text);
-    let mut next = draft.clone();
-    if !trimmed.is_empty() {
+    if trimmed.is_empty() {
+        return draft.clone();
+    }
+    draft.with(|next| {
         for note in next.notes.iter_mut().filter(|note| note.id == note_id) {
             trimmed.clone_into(&mut note.text);
         }
+    })
+}
+
+fn kept(
+    draft: &Shared<ArtifactNotesDraft>,
+    stays: impl Fn(&ArtifactViewNote) -> bool,
+) -> Shared<ArtifactNotesDraft> {
+    if draft.notes.iter().all(&stays) {
+        return draft.clone();
     }
-    next
+    draft.with(|next| next.notes.retain(stays))
 }
 
 /// Takes a note out.
 #[must_use]
-pub fn remove_note(draft: &ArtifactNotesDraft, note_id: &str) -> ArtifactNotesDraft {
-    let mut next = draft.clone();
-    next.notes.retain(|note| note.id != note_id);
-    next
+pub fn remove_note(draft: &Shared<ArtifactNotesDraft>, note_id: &str) -> Shared<ArtifactNotesDraft> {
+    kept(draft, |note| note.id != note_id)
 }
 
 /// The draft without the notes that are on their way.
 #[must_use]
-pub fn without_notes(draft: &ArtifactNotesDraft, note_ids: &[String]) -> ArtifactNotesDraft {
-    let mut next = draft.clone();
-    next.notes.retain(|note| !note_ids.contains(&note.id));
-    next
+pub fn without_notes(draft: &Shared<ArtifactNotesDraft>, note_ids: &[String]) -> Shared<ArtifactNotesDraft> {
+    kept(draft, |note| !note_ids.contains(&note.id))
 }
 
 /// Whether there is something to send: a note, or text that would become one.

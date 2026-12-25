@@ -186,22 +186,17 @@ pub fn ArtifactsCardChip(task: Shared<Task>, #[props(into)] test_id: String) -> 
     let mut menu_open = use_signal(|| false);
     let anchor = use_element_ref();
     let account_names = use_artifact_account_names(&task.artifacts);
-    let of = (
-        task.id.clone(),
-        task.artifacts.clone(),
-        task.local_artifacts.clone(),
-        account_names,
-    );
-    // The ages are those of the last change to the task, as in the original.
-    let (names, lone_link_url, menu_items) = use_memo_with(of, {
+    // The ages are those of the last time the board sent the task, as in the original.
+    let (names, lone_link_url, menu_items) = use_memo_with((task.clone(), account_names), {
         let app = app.clone();
-        move |(task_id, links, local, account_names)| {
+        move |(task, account_names)| {
+            let (task_id, links) = (&task.id, &task.artifacts);
             let clock = app.elsewhere.local_time();
             let name_of = account_names
                 .as_ref()
                 .map(|names| move |account_id: &str| names.get(account_id));
             let link_items = list_artifacts(links, name_of.as_ref().map(|name_of| name_of as _));
-            let pairs = paired(links, local.as_deref().unwrap_or_default());
+            let pairs = paired(links, local_of(task));
             let own = pairs.own_cards.iter().map(|artifact| {
                 let (app, task_id, artifact_id) = (app.clone(), task_id.clone(), artifact.id.clone());
                 MenuRow {

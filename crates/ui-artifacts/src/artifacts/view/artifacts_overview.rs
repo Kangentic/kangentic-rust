@@ -9,6 +9,7 @@ use kangentic_shared_content::artifacts::task_artifacts::{ArtifactListItem, list
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ArtifactImportFileInput, LocalArtifact, Task};
 use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
@@ -536,7 +537,9 @@ pub fn ArtifactsOverview(
             .original
             .as_ref()
             .and_then(|original| original.url.clone());
-        let uncopied_url = url.clone().filter(|_| never_copied(artifact));
+        let uncopied_url = url
+            .clone()
+            .filter(|url| !url.is_empty() && never_copied(artifact));
         let copied = uncopied_url.is_none().then(|| (*artifact).clone());
         let age = copied
             .as_ref()
@@ -589,7 +592,8 @@ pub fn ArtifactsOverview(
         id: Some(id.to_owned()),
     });
     let click_rows = click_rows.to_vec();
-    let link_cards = links.iter().map(|item| {
+    let link_keys = unique_keys(links.iter().map(|item| item.artifact.url.as_str()));
+    let link_cards = links.iter().zip(link_keys).map(|(item, link_key)| {
         let url = item.artifact.url.clone();
         let copy = copies.copy_by_link.get(&url).copied();
         let copy = copy.filter(|copy| !never_copied(copy)).cloned();
@@ -609,7 +613,7 @@ pub fn ArtifactsOverview(
         let (bringing, destination) = (bringing.clone(), url.clone());
         rsx! {
             Tooltip {
-                key: "{url}",
+                key: "{link_key}",
                 label: item.tool.clone(),
                 destination,
                 rows: click_rows.clone(),

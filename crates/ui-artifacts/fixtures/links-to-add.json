@@ -9,6 +9,8 @@
     {"input":["no link here"],"output":[]},
     {"input":["example.com"],"output":[]},
     {"input":["https://example.com/a\nhttps://example.com/b"],"output":["https://example.com/a","https://example.com/b"]},
-    {"input":["https://example.com/ü"],"output":["https://example.com/ü"]}
+    {"input":["https://example.com/ü"],"output":["https://example.com/ü"]},
+    {"input":["https://example.com/a,"],"output":["https://example.com/a,"]},
+    {"input":["(https://example.com/a)."],"output":["https://example.com/a"]}
   ]
 }

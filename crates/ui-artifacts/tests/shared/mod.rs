@@ -21,7 +21,6 @@ use kangentic_ui_artifacts::artifacts::artifacts_first_save::{TypingField, Typin
 use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::read_notes_draft;
 use kangentic_ui_artifacts::guest::GuestPage;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
-use kangentic_ui_common::page;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::format_session::format_duration;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
@@ -47,7 +46,6 @@ use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::{BoardState, SessionState, Sessions};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use wasm_bindgen::JsCast;
 
 pub mod drawn;
 
@@ -547,7 +545,6 @@ const MOST_TEXT_HEIGHT: i32 = 110;
 
 /// What other crates give the screens.
 pub struct FakeElsewhere {
-    typing: Rc<FakeTyping>,
     window: Rc<FakeWindow>,
     configs: Configs,
     board: Store<BoardState>,
@@ -594,47 +591,12 @@ impl Elsewhere for FakeElsewhere {
         }
     }
 
-    fn focus_is_in_typing_surface(&self) -> bool {
-        self.typing.typing_in.borrow().is_some()
-    }
-
-    /// `escapeOwnedElsewhere`
-    fn escape_owned_elsewhere(&self, event: &web_sys::Event) -> bool {
-        let is_typing = page::focused().is_some_and(|focused| {
-            let is_editable = focused
-                .dyn_ref::<web_sys::HtmlElement>()
-                .is_some_and(web_sys::HtmlElement::is_content_editable);
-            is_editable || matches!(focused.tag_name().as_str(), "INPUT" | "TEXTAREA")
-        });
-        let is_layer_open = page::document().is_some_and(|document| {
-            let layer = document.query_selector("[data-dismissable-layer]");
-            layer.is_ok_and(|layer| layer.is_some())
-        });
-        let target = event
-            .target()
-            .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
-        let is_in_own_view = target.is_some_and(|target| {
-            let view = target.closest(".xterm, .find-widget");
-            view.is_ok_and(|view| view.is_some())
-        });
-        event.default_prevented() || is_typing || is_layer_open || is_in_own_view
-    }
-
-    fn is_key_taken(&self, event: &web_sys::Event) -> bool {
-        self.escape_owned_elsewhere(event) || self.window.overlays.borrow().is_any_overlay_open()
+    fn is_any_overlay_open(&self) -> bool {
+        self.window.overlays.borrow().is_any_overlay_open()
     }
 
     fn path_for_file(&self, file: &web_sys::File) -> Option<String> {
         self.window.paths.borrow().get(&file.name()).cloned()
-    }
-
-    fn motion_reduced(&self) -> bool {
-        let root = page::document().and_then(|document| document.document_element());
-        let asks = || {
-            let query = page::window()?.match_media("(prefers-reduced-motion: reduce)");
-            Some(query.ok()??.matches())
-        };
-        root.is_none_or(|root| root.class_list().contains("no-motion")) || asks().unwrap_or_default()
     }
 
     fn guest_page(&self, page: GuestPage) -> Element {
@@ -782,7 +744,6 @@ impl FakeApp {
         let (storage, pop_out) = (Rc::new(FakeStorage::default()), Rc::new(FakePopOut::default()));
         let board: Store<BoardState> = Store::default();
         let elsewhere = Rc::new(FakeElsewhere {
-            typing: typing.clone(),
             window: window.clone(),
             configs: configs.clone(),
             board: board.clone(),
