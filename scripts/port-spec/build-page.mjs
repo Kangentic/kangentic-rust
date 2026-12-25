@@ -66,6 +66,14 @@ export function buildPortPage(root, targetFolder) {
   return built;
 }
 
+/** The files of a built page that hold the stores of the test page. The app's own build must have none. */
+export function filesWithTestStores(folder) {
+  return fs.readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => fs.readFileSync(file).includes('__zustandStores'));
+}
+
 /** Builds the original's page once, because `src/` never changes, and gives back its folder. */
 export function buildOriginalPage(root) {
   const built = path.join(root, 'dist', 'ui-bundle');

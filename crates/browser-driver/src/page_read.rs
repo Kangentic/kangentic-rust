@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use tokio::time::{Instant, timeout_at};
+use tokio::time::{Instant, sleep_until};
 
 use crate::started::Started;
 
@@ -48,7 +48,13 @@ pub async fn answer_or_none_before<Answer: Send + 'static>(
 ) -> Option<Answer> {
     // A deadline already past still gives an answer in hand its chance.
     let at_least = Instant::now() + Duration::from_millis(1);
-    timeout_at(deadline.0.max(at_least), read).await.ok()
+    tokio::select! {
+        // An answer that comes in the same moment as the limit is late: in the recorded screenshot whose page
+        // answers after exactly 5 s, the original gives up. `timeout_at` looks at the answer first.
+        biased;
+        () = sleep_until(deadline.0.max(at_least)) => None,
+        answer = read => Some(answer),
+    }
 }
 
 /// The answer to `read`, or an error at the deadline.
