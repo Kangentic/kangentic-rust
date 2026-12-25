@@ -172,7 +172,8 @@ pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
     let mut archive_load_failed_for = use_signal(|| None::<String>);
     let is_loading = !archived_fully_loaded && archive_load_failed_for() != current_project_id;
     let mut search_query = use_signal(String::new);
-    // In the order they were picked, which is the order they are sent in.
+    // In the order they were picked, which is the order they are sent in. As in the original, a task that a search
+    // hides stays selected, so "Delete" takes it too.
     let mut selected_ids = use_signal(|| Ids::new(IndexSet::new()));
     let mut restore_popover_id = use_signal(|| None::<String>);
     let mut pending_delete_id = use_signal(|| None::<String>);
@@ -304,6 +305,7 @@ pub fn CompletedTasksDialog(onclose: EventHandler<()>) -> Element {
     let mut delete_selected = {
         let board = page.board.clone();
         move || {
+            // Unlike a restore, the original sends a task here that has left the archive by itself.
             let ids = selected_ids.peek().iter().cloned().collect();
             selected_ids.set(Ids::new(IndexSet::new()));
             drop(board.bulk_delete_archived_tasks(ids));

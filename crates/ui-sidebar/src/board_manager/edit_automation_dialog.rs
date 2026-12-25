@@ -24,7 +24,6 @@ use kangentic_ui_common::dialogs::base_dialog::{BaseDialog, DialogFooterActions,
 use kangentic_ui_common::field::FIELD_CONTROL_CLASS;
 use kangentic_ui_common::number_stepper::NumberStepper;
 use kangentic_ui_common::optional_tag::OptionalTag;
-use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
 use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
 use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
@@ -32,6 +31,7 @@ use kangentic_ui_common::template_text_field::{TemplateTextField, TemplateTextFi
 use kangentic_ui_common::template_variable_picker::TemplateVariablePicker;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, FUNNEL, REPEAT, ZAP};
+use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 use kangentic_ui_stats_accounts::settings::shared::{Select, SelectOption, ToggleSwitch};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use serde_json::Value;
@@ -184,7 +184,6 @@ pub fn EditAutomationDialog(
     ondone: EventHandler<AutomationDraft>,
     oncancel: EventHandler<()>,
 ) -> Element {
-    let outside = use_outside();
     // A value outlives its line and its switch, so what is undone before Done is all there again.
     let mut lines = use_signal(|| ConditionLines::of_draft(&draft));
     let mut condition_on = use_signal(|| !lines.peek().entries.is_empty());
@@ -366,13 +365,7 @@ pub fn EditAutomationDialog(
                         div { class: "flex min-w-0 flex-col gap-1.5",
                             span { class: "flex items-center gap-1.5",
                                 span { class: SETTING_LABEL_CLASS, {t!("Type")} }
-                                {
-                                    outside
-                                        .info_tip(
-                                            &t!("Type"),
-                                            &t!("What runs. Each type brings its own fields."),
-                                        )
-                                }
+                                InfoTip { label: t!("Type"), text: t!("What runs. Each type brings its own fields.") }
                             }
                             AutomationTypePicker {
                                 test_id: "edit-automation-type",
@@ -421,14 +414,11 @@ pub fn EditAutomationDialog(
                             class: "flex min-w-0 flex-1 items-center gap-1.5",
                             class: if !is_frequency_on { "opacity-50" },
                             span { class: SETTING_LABEL_CLASS, {t!("Maximum runs")} }
-                            {
-                                outside
-                                    .info_tip(
-                                        &t!("Maximum runs"),
-                                        &t!(
-                                            "Starts over when you move the task or it leaves Done, not when an agent or an automation moves it elsewhere."
-                                        ),
-                                    )
+                            InfoTip {
+                                label: t!("Maximum runs"),
+                                text: t!(
+                                    "Starts over when you move the task or it leaves Done, not when an agent or an automation moves it elsewhere."
+                                ),
                             }
                         }
                         NumberStepper {
@@ -573,13 +563,12 @@ fn RuleCard(
 #[component]
 fn FieldLabel(field: AutomationField) -> Element {
     let label = field.label.show();
-    let info = field
-        .info
-        .map(|info| use_outside().info_tip(&label, &info.show()));
     rsx! {
         span { class: "flex items-center gap-1.5",
-            span { class: SETTING_LABEL_CLASS, {label} }
-            {info}
+            span { class: SETTING_LABEL_CLASS, {label.clone()} }
+            if let Some(info) = field.info {
+                InfoTip { label, text: info.show() }
+            }
             if field.optional {
                 OptionalTag {}
             }
@@ -896,7 +885,6 @@ pub fn FirstMessageDialog(
     ondone: EventHandler<FirstMessageEdit>,
     oncancel: EventHandler<()>,
 ) -> Element {
-    let outside = use_outside();
     let mut draft = use_signal(|| message.unwrap_or_else(|| DEFAULT_SPAWN_PROMPT_TEMPLATE.to_owned()));
     let mut lines = use_signal(|| ConditionLines::of_first_message(filter.as_ref(), condition.as_deref()));
     let mut condition_on = use_signal(|| !lines.peek().entries.is_empty());
@@ -1017,14 +1005,11 @@ pub fn FirstMessageDialog(
                     div { class: "flex min-w-0 flex-col gap-1.5",
                         span { class: "flex items-center gap-1.5",
                             span { class: SETTING_LABEL_CLASS, {t!("Message")} }
-                            {
-                                outside
-                                    .info_tip(
-                                        &t!("Message"),
-                                        &t!(
-                                            "What a task's first agent opens on; a workflow task needs the Workflow variable to run on its own."
-                                        ),
-                                    )
+                            InfoTip {
+                                label: t!("Message"),
+                                text: t!(
+                                    "What a task's first agent opens on; a workflow task needs the Workflow variable to run on its own."
+                                ),
                             }
                             if is_reworded {
                                 button {

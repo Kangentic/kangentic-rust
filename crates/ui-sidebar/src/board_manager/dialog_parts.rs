@@ -5,11 +5,11 @@ use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{OrUnknown, Swimlane, SwimlaneRole};
 use kangentic_ui_common::Tooltip;
-use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::pill::{Pill, PillSize, Trans};
 use kangentic_ui_common::setting_text::{SETTING_DESCRIPTION_CLASS, SETTING_LABEL_CLASS};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ROTATE_CCW;
+use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 
 use crate::board_manager::column_mark::ColumnMark;
 
@@ -41,14 +41,14 @@ pub fn SettingField(
     children: Element,
     #[props(default)] class: &'static str,
 ) -> Element {
-    let outside = use_outside();
-    let info = info.map(|info| outside.info_tip(&label, &info));
     rsx! {
         div { class: "flex flex-col h-full {class}",
             div { class: "flex items-center justify-between gap-2",
                 span { class: "flex min-w-0 items-center gap-1.5",
-                    label { class: SETTING_LABEL_CLASS, {label} }
-                    {info}
+                    label { class: SETTING_LABEL_CLASS, {label.clone()} }
+                    if let Some(info) = info {
+                        InfoTip { label, text: info }
+                    }
                 }
                 {hint}
             }
