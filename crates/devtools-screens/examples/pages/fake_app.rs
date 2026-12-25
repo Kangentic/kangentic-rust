@@ -131,6 +131,10 @@ pub struct Scenario {
     pub lanes: Option<Vec<Value>>,
     pub worktrees: Vec<Option<String>>,
     pub seed: Option<u64>,
+    /// The switch of the low memory was pressed before.
+    pub is_low_memory: bool,
+    /// A page that cannot draw.
+    pub no_canvas: bool,
 }
 
 fn present<'de, D: serde::Deserializer<'de>>(given: D) -> Result<Option<Option<Value>>, D::Error> {

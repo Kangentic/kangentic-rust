@@ -3,6 +3,9 @@
 //! Each asks the inspection server of one preview. The original also has `kangentic_devtools_react_query`, and
 //! a `rootSelector` for `kangentic_devtools_react_tree`. Both go from an element of the page to the component
 //! that drew it, which Dioxus tells nobody, so neither is here.
+//!
+//! The original reaches any preview an agent names. Here one outside the port's test projects is refused, because
+//! it can be the app its owner works in.
 
 mod answers;
 pub mod bridge;
@@ -14,6 +17,7 @@ use futures_util::future::BoxFuture;
 use kangentic_browser_driver::{FileReason, ImageFormat, Screenshot, ScreenshotImage};
 use kangentic_devtools::preview::instances::{Previews, ProjectWorktrees};
 use kangentic_mcp_server::ToolResult;
+use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::js::stringify_pretty;
 use kangentic_tool_server::browser_capture_file::{CapturePrefix, Captures};
 use kangentic_tool_server::{ToolError, Toolbox};
@@ -31,6 +35,8 @@ pub struct PreviewToolParts {
     pub previews: Previews,
     pub servers: Arc<dyn BridgeServers>,
     pub worktrees: FindWorktrees,
+    /// Says which previews an agent may name.
+    pub guard: RunGuard,
     /// The folder of the project in the caller's own address.
     pub project_path: String,
     pub captures: Captures,
@@ -51,6 +57,7 @@ pub fn register_devtools_mcp_tools(tools: &mut Toolbox, parts: PreviewToolParts)
                 let bridge = Bridge {
                     previews: &parts.previews,
                     servers: &*parts.servers,
+                    guard: &parts.guard,
                     project_path: &parts.project_path,
                 };
                 let answered = bridge.call(&request, &call.arguments).await;
@@ -84,6 +91,8 @@ impl PreviewToolParts {
         prefix: CapturePrefix,
     ) -> Result<ToolResult, ToolError> {
         let copy = match &answered.result {
+            // The original looks for the copy first, and stops there for a caller on this computer.
+            Ok(Value::Null) => return Err(answers::null_has_no("mode")),
             Ok(Value::Object(shot)) => self.captures.copy_screenshot(prefix, &picture_of(shot)).await?,
             _ => None,
         };
@@ -93,7 +102,7 @@ impl PreviewToolParts {
             shot.insert("filePath".to_owned(), copy.file_path.as_str().into());
             shot.insert("fileUri".to_owned(), copy.file_uri.as_str().into());
         }
-        Ok(answers::screenshot_tool_result(&answered, copy.as_ref()))
+        answers::screenshot_tool_result(&answered, copy.as_ref())
     }
 }
 

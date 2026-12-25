@@ -206,8 +206,9 @@ pub fn TestHarness() -> Element {
     let toggle_low_memory = use_callback(move |()| {
         let (seeding, next) = (seeding.clone(), !is_low_memory());
         spawn(async move {
-            let is_on = seeding.simulate_low_memory(next).await;
-            is_low_memory.set(is_on);
+            if seeding.simulate_low_memory(next).await {
+                is_low_memory.set(next);
+            }
         });
     });
 

@@ -1,8 +1,8 @@
 //! How the developer tools come up with the app, follow its settings and end with it (`index.ts`,
 //! `install.ts`).
 //!
-//! The app makes one [`Devtools`] in a development build and none in another. It calls [`Devtools::refresh`]
-//! when a project opens or a setting changes, and [`Devtools::quit`] as it ends.
+//! The app has one [`Devtools`], and only a development build calls its [`Devtools::install`]. It calls
+//! [`Devtools::refresh`] when a project opens or a setting changes, and [`Devtools::quit`] as it ends.
 //!
 //! The original also has each process that starts written down, by changing Node's own functions. Nothing can
 //! be changed in here after the fact, so the app wraps what it starts processes with in
@@ -10,7 +10,7 @@
 
 mod system;
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use indexmap::IndexMap;
 use tokio::runtime::Handle;
@@ -94,41 +94,45 @@ struct Installed {
     state: Mutex<State>,
 }
 
-/// The developer tools of the running app.
+/// The developer tools of the running app. They do nothing until they are installed.
+#[derive(Default)]
 pub struct Devtools {
-    installed: Arc<Installed>,
+    installed: OnceLock<Arc<Installed>>,
 }
 
 impl Devtools {
     /// `installDevtools(context)`. The journal starts one turn later, so it does not hold up the start of the
-    /// app.
-    #[must_use]
+    /// app. A second call does nothing.
     pub fn install(
+        &self,
         context: Arc<dyn DevtoolsContext>,
         machinery: Arc<dyn Machinery>,
         runtime: &Handle,
-    ) -> Self {
-        machinery.listen_to_terminals();
+    ) {
         let installed = Arc::new(Installed {
             context,
             machinery,
             state: Mutex::default(),
         });
-        let later = Arc::clone(&installed);
+        if self.installed.set(Arc::clone(&installed)).is_err() {
+            return;
+        }
+        installed.machinery.listen_to_terminals();
         runtime.spawn(async move {
             yield_now().await;
-            let state = later.state();
+            let state = installed.state();
             if !state.has_quit {
-                later.start_journal();
-                later.reconcile_stall_profiler();
+                installed.start_journal();
+                installed.reconcile_stall_profiler();
             }
         });
-        Self { installed }
     }
 
     /// `notifyDevtoolsRefresh()`: starts and stops what the settings and the open project ask for.
     pub fn refresh(&self) {
-        let installed = &*self.installed;
+        let Some(installed) = self.installed.get() else {
+            return;
+        };
         let mut state = installed.state();
         installed.reconcile_stall_profiler();
         let is_enabled = installed.context.is_inspection_server_enabled();
@@ -142,7 +146,9 @@ impl Devtools {
 
     /// The end of the app. It waits for nothing.
     pub fn quit(&self) {
-        let installed = &*self.installed;
+        let Some(installed) = self.installed.get() else {
+            return;
+        };
         let mut state = installed.state();
         state.has_quit = true;
         installed.machinery.stop_sampling();

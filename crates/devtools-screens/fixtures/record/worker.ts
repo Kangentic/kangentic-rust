@@ -116,6 +116,9 @@ const SOURCE = {
     document('task', chunks(1, 'record'), [vector(11)], { corpus: 'task' }),
   ],
 };
+const OLD_LAYOUT = `CREATE VIRTUAL TABLE memory_chunks_vec USING vec0(embedding float[2]);
+INSERT INTO memory_chunks_vec(rowid, embedding) SELECT rowid, embedding FROM memory_vec_conversation;
+DROP TABLE memory_vec_conversation;`;
 const GRAPH = { nodes: [{}, {}, {}], edges: [{}, {}] };
 
 const cases: Array<[World, Step[]]> = [
@@ -131,9 +134,19 @@ const cases: Array<[World, Step[]]> = [
   [{ source: SOURCE }, [mirror([copy('a', 0), copy('b', 0), copy('same', 0)])]],
   [{ source: SOURCE }, [mirror([copy('a', 2), copy('b', 2), copy('same', 2), copy('none', 0), copy('gone', 0), copy('task', 0)])]],
   [{ source: SOURCE }, [mirror([])]],
+  // As many left out as there are, and one more: what went in before the error stays.
+  [{ source: SOURCE }, [mirror([copy('a', 4)])]],
+  [{ source: SOURCE }, [mirror([copy('b', 0), copy('a', 5), copy('same', 0)])]],
+  // Over an index with vectors of another size.
+  [{ source: SOURCE }, [write([document('c', chunks(1, 'third'), [[1, 2, 3]])], { dimensions: 3, modelTag: 'm@3' }), mirror([copy('a', 0)])]],
+  // From an index whose vectors are still in the table of before.
+  [{ source: { ...SOURCE, sql: OLD_LAYOUT } }, [mirror([copy('a', 0)])]],
+  // From a database that is no index.
+  [{ source: { ...SOURCE, sql: 'DROP TABLE memory_chunks' } }, [mirror([copy('a', 0)])]],
   [{ source: { ...SOURCE, sql: 'DELETE FROM memory_vec_conversation WHERE rowid = 2' } }, [mirror([copy('a', 0)])]],
   [{ source: SOURCE, vectors: false }, [mirror([copy('a', 0)])]],
   [{ graph: GRAPH }, [['dev.buildGraphNow', { projectId: 'p1' }]]],
+  [{ vectors: false, graph: GRAPH }, [['dev.buildGraphNow', { projectId: 'p1' }]]],
   [{ graph: GRAPH }, [write([]), ['dev.buildGraphNow', { projectId: 'p1' }]]],
   [{ graph: GRAPH }, [write([three]), ['dev.buildGraphNow', { projectId: 'p1' }]]],
   [{ graph: null }, [write([three]), ['dev.buildGraphNow', { projectId: 'p1' }]]],
@@ -141,6 +154,7 @@ const cases: Array<[World, Step[]]> = [
   [{}, [write([three]), ['dev.purgeCorpora', { projectId: 'p1', corpora: ['commit', 'conversation'] }], ['dev.purgeCorpora', { projectId: 'p1', corpora: [] }]]],
   [{}, [['dev.recordTurns', { projectId: 'p1', sessions: [
     { sessionId: 's1', turns: [{ turnUuid: 'u1', ts: 1767225600000, model: 'claude-opus', usage }, { turnUuid: 'u2', ts: null, model: null, usage }], indexedAt: '2026-01-02T03:04:05.678Z' },
+    { sessionId: 's3', turns: [{ turnUuid: 'u3', ts: 5, model: null, usage, subagentId: 'agent-1', agentType: 'review', spawnDepth: 2, parentToolUseId: 'tool-1' }], indexedAt: '2026-01-02T03:04:05.678Z' },
     { sessionId: 's2', turns: [], indexedAt: '2026-01-03T03:04:05.678Z' },
   ] }], ['dev.recordTurns', { projectId: 'p1', sessions: [] }]]],
   [{}, [['dev.syncWork', {}]]],

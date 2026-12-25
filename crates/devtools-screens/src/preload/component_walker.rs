@@ -61,25 +61,45 @@ struct Mounted {
     place: u64,
 }
 
+struct Drawn {
+    /// `Date.now()`. It becomes a text only for one who asks, because a page draws often.
+    at: f64,
+    name: String,
+    duration_ms: f64,
+}
+
 #[derive(Default)]
 struct Components {
     mounted: HashMap<ScopeId, Mounted>,
     next_place: u64,
-    renders: VecDeque<RenderRecord>,
+    renders: VecDeque<Drawn>,
 }
 
+/// The components in each one.
+type Below = HashMap<ScopeId, Vec<(u64, ScopeId)>>;
+
 impl Components {
-    fn node(&self, id: ScopeId, depth_remaining: i64) -> Option<TreeNode> {
+    fn below(&self) -> Below {
+        let mut below = Below::new();
+        for (id, component) in &self.mounted {
+            if let Some(parent) = component.parent {
+                below.entry(parent).or_default().push((component.place, *id));
+            }
+        }
+        // Dioxus tells no order. It mounts what is inside one element from the last to the first, so this is the
+        // order of the page until something is added.
+        for children in below.values_mut() {
+            children.sort_unstable_by_key(|(place, _)| Reverse(*place));
+        }
+        below
+    }
+
+    fn node(&self, below: &Below, id: ScopeId, depth_remaining: i64) -> Option<TreeNode> {
         let component = self.mounted.get(&id)?;
         let mut children = Vec::new();
         if depth_remaining > 0 {
-            let below = self.mounted.iter().filter(|(_, below)| below.parent == Some(id));
-            let mut below: Vec<_> = below.map(|(id, below)| (below.place, *id)).collect();
-            // Dioxus tells no order. It mounts what is inside one element from the last to the first, so this is the
-            // order of the page until something is added.
-            below.sort_unstable_by_key(|(place, _)| Reverse(*place));
-            let below = below.into_iter();
-            children.extend(below.filter_map(|(_, id)| self.node(id, depth_remaining - 1)));
+            let inside = below.get(&id).into_iter().flatten();
+            children.extend(inside.filter_map(|(_, id)| self.node(below, *id, depth_remaining - 1)));
         }
         Some(TreeNode {
             name: component.name.clone(),
@@ -181,30 +201,28 @@ impl ComponentWalker {
     }
 
     fn note_drawn(&self, name: String, started: f64) {
-        let record = RenderRecord {
-            ts: iso((self.clock.now)()),
-            fiber_name: name,
-            file: None,
+        let drawn = Drawn {
+            at: (self.clock.now)(),
+            name,
             duration_ms: (self.clock.elapsed)() - started,
         };
         let renders = &mut lock(&self.components).renders;
-        renders.push_back(record);
+        renders.push_back(drawn);
         while renders.len() > RENDER_RING_SIZE {
             renders.pop_front();
         }
     }
 
     /// `reactTree`, from the root of the app. `None` before anything was drawn.
+    ///
+    /// Dioxus calls the app `root`. What it puts around it is not in the tree, and takes nothing of the depth.
     #[must_use]
     pub fn tree(&self, max_depth: i64) -> Option<TreeNode> {
         let components = lock(&self.components);
         let mounted = components.mounted.iter();
-        let roots = mounted.filter(|(_, component)| {
-            let parent = component.parent;
-            parent.is_none_or(|parent| !components.mounted.contains_key(&parent))
-        });
+        let roots = mounted.filter(|(_, component)| component.name == "root");
         let (root, _) = roots.min_by_key(|(_, component)| component.place)?;
-        components.node(*root, max_depth)
+        components.node(&components.below(), *root, max_depth)
     }
 
     /// `recentRenders`: `slice(-limit)` of what was drawn, so all of it for `0`.
@@ -217,7 +235,13 @@ impl ComponentWalker {
         } else {
             count
         };
-        renders.iter().skip(skipped).cloned().collect()
+        let record = |drawn: &Drawn| RenderRecord {
+            ts: iso(drawn.at),
+            fiber_name: drawn.name.clone(),
+            file: None,
+            duration_ms: drawn.duration_ms,
+        };
+        renders.iter().skip(skipped).map(record).collect()
     }
 }
 

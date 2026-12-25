@@ -1,12 +1,14 @@
 //! What the server of a preview answered, as text for the agent and as data for its client.
 
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_mcp_server::{Content, ResourceLink, ToolResult};
-use kangentic_shared_domain::js::{self, stringify_pretty, to_fixed};
+use kangentic_shared_domain::js::{stringify_pretty, to_fixed};
 use kangentic_shared_types::ValueLocation;
+use kangentic_tool_server::ToolError;
 use kangentic_tool_server::browser_capture_file::CaptureCopy;
 use serde_json::{Map, Value, json};
 
-use super::bridge::{Answered, BridgeError, Timing};
+use super::bridge::{Answered, BridgeError, Timing, in_words};
 
 const TIMING: &str = "_timing";
 
@@ -66,17 +68,30 @@ const SHOT_FACTS: [&str; 11] = [
     "retries",
 ];
 
+/// The error of the original for an answer of `null`, in the words of V8.
+pub(super) fn null_has_no(member: &str) -> ToolError {
+    let message = format!("Cannot read properties of null (reading '{member}')");
+    ToolError(Caught::named("TypeError", &message))
+}
+
 /// `inline_copy` is the file that has the same picture as an answer with the picture in it.
-pub(super) fn screenshot_tool_result(answered: &Answered, inline_copy: Option<&CaptureCopy>) -> ToolResult {
-    let Ok(Value::Object(shot)) = &answered.result else {
-        return tool_result(answered);
+///
+/// # Errors
+/// For an answer of `null`.
+pub(super) fn screenshot_tool_result(
+    answered: &Answered,
+    inline_copy: Option<&CaptureCopy>,
+) -> Result<ToolResult, ToolError> {
+    let no_facts = Map::new();
+    let shot = match &answered.result {
+        Err(_) => return Ok(tool_result(answered)),
+        Ok(Value::Null) => return Err(null_has_no("format")),
+        Ok(Value::Object(shot)) => shot,
+        // As in the original, a picture without anything in it.
+        Ok(_) => &no_facts,
     };
     let text = |name: &str| shot.get(name).and_then(Value::as_str);
-    let in_words = |name: &str| match shot.get(name) {
-        None => "undefined".to_owned(),
-        Some(Value::String(text)) => text.clone(),
-        Some(value) => js::stringify(value),
-    };
+    let in_words = |name: &str| shot.get(name).map_or_else(|| "undefined".to_owned(), in_words);
     let mime_type = if text("format") == Some("jpeg") {
         "image/jpeg"
     } else {
@@ -96,11 +111,14 @@ pub(super) fn screenshot_tool_result(answered: &Answered, inline_copy: Option<&C
     let first = if text("mode") == Some("file") {
         meta.insert("mode".to_owned(), "file".into());
         copy_facts(&mut meta, &["filePath", "fileUri", "reason"]);
-        let size = shot.get("byteLength").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let size = match shot.get("byteLength") {
+            Some(Value::Null) => "nullB".to_owned(),
+            size => format_bytes(size.and_then(Value::as_f64).unwrap_or(f64::NAN)),
+        };
         let summary = format!(
             "Screenshot persisted to {} ({}, {}x{}, {}). Reason: {}. Use Read to view.",
             in_words("filePath"),
-            format_bytes(size),
+            size,
             in_words("width"),
             in_words("height"),
             in_words("format"),
@@ -127,11 +145,11 @@ pub(super) fn screenshot_tool_result(answered: &Answered, inline_copy: Option<&C
         }
     };
     let facts = stringify_pretty(&Value::Object(meta.clone()));
-    ToolResult {
+    Ok(ToolResult {
         content: vec![first, Content::Text(facts)],
         structured: Some(meta),
         ..ToolResult::default()
-    }
+    })
 }
 
 #[cfg(test)]
@@ -197,7 +215,7 @@ mod tests {
                 file_path: copy["filePath"].as_str().unwrap().to_owned(),
                 file_uri: copy["fileUri"].as_str().unwrap().to_owned(),
             });
-            case.assert_returns(&sent(screenshot_tool_result(&answered(&case), copy.as_ref())));
+            case.assert_result(&screenshot_tool_result(&answered(&case), copy.as_ref()).map(sent));
         }
     }
 

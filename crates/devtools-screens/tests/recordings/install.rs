@@ -27,6 +27,8 @@ use tokio::runtime::Handle;
 use tokio::task::yield_now;
 use tokio::time::sleep;
 
+use super::outputs;
+
 /// The app of the recording. A step changes the parts it names.
 #[derive(Default)]
 struct App {
@@ -212,11 +214,10 @@ async fn the_tools_come_up_follow_the_settings_and_end_in_the_order_of_the_origi
     let [case] = &recording[..] else {
         unreachable!("one long run")
     };
-    let recorded: Vec<Value> = serde_json::from_str(include_str!("../../fixtures/install-and-refresh.json"))
-        .map(|file: Value| file["cases"][0]["output"].as_array().unwrap().clone())
-        .unwrap();
+    let recorded = outputs("install-and-refresh").remove(0);
+    let recorded = recorded.as_array().unwrap().clone();
     let scene = Arc::new(Scene::default());
-    let mut devtools: Option<Devtools> = None;
+    let devtools = Devtools::default();
     for (index, (step, expected)) in case
         .argument::<Vec<Step>>(0)
         .into_iter()
@@ -226,24 +227,22 @@ async fn the_tools_come_up_follow_the_settings_and_end_in_the_order_of_the_origi
         scene.app.lock().unwrap().change(&step.app);
         scene.calls.lock().unwrap().clear();
         match &*step.what {
-            // The app installs them once, and has nothing to refresh before.
-            "install" if devtools.is_none() => {
+            "install" => {
                 let context = Arc::clone(&scene) as Arc<dyn DevtoolsContext>;
                 let machinery = Arc::clone(&scene) as Arc<dyn Machinery>;
-                devtools = Some(Devtools::install(context, machinery, &Handle::current()));
+                devtools.install(context, machinery, &Handle::current());
             }
-            "install" => {}
             "turn" => {
                 for _ in 0..5 {
                     yield_now().await;
                 }
             }
-            "refresh" => devtools.iter().for_each(Devtools::refresh),
+            "refresh" => devtools.refresh(),
             "refresh-twice" => {
-                devtools.iter().for_each(Devtools::refresh);
-                devtools.iter().for_each(Devtools::refresh);
+                devtools.refresh();
+                devtools.refresh();
             }
-            "quit" => devtools.iter().for_each(Devtools::quit),
+            "quit" => devtools.quit(),
             other => unreachable!("no step does {other}"),
         }
         let calls = scene.calls.lock().unwrap().clone();
@@ -256,7 +255,8 @@ async fn an_app_that_quits_at_once_starts_no_journal() {
     let scene = Arc::new(Scene::default());
     let context = Arc::clone(&scene) as Arc<dyn DevtoolsContext>;
     let machinery = Arc::clone(&scene) as Arc<dyn Machinery>;
-    let devtools = Devtools::install(context, machinery, &Handle::current());
+    let devtools = Devtools::default();
+    devtools.install(context, machinery, &Handle::current());
     devtools.quit();
     for _ in 0..5 {
         yield_now().await;

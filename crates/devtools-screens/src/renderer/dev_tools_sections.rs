@@ -252,7 +252,7 @@ pub fn DevToolsSections(global_config: AppConfig) -> Element {
     });
     let current_project = use_store(actions.projects(), |state| state.current_project.clone());
     let has_project = current_project.is_some();
-    // The original takes the time of its dates when the program starts.
+    // The original takes the time of its dates when the program starts, and here it is when the tab opens.
     let update_states = use_hook(|| dev_update_states(now()));
 
     let developer = global_config.developer.unwrap_or_default();
@@ -275,7 +275,10 @@ pub fn DevToolsSections(global_config: AppConfig) -> Element {
         Screens::here().spawn(async move {
             match reset.await {
                 Ok(()) => actions.open_onboarding_checklist(),
-                Err(error) => tracing::warn!("[DEV] Onboarding reset failed: {}", error.message),
+                Err(error) => {
+                    let name = error.name.as_deref().unwrap_or("Error");
+                    tracing::warn!("[DEV] Onboarding reset failed: {name}: {}", error.message);
+                }
             }
         });
     });

@@ -46,6 +46,30 @@ impl MutationRing {
     }
 }
 
+/// What the observer is told to watch: `MutationObserverInit`
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[expect(clippy::struct_excessive_bools, reason = "the browser's own switches")]
+pub struct Watched {
+    pub child_list: bool,
+    pub subtree: bool,
+    pub attributes: bool,
+    pub character_data: bool,
+}
+
+pub const WATCHED: Watched = Watched {
+    child_list: true,
+    subtree: true,
+    attributes: true,
+    character_data: false,
+};
+
+/// How an entry names a node that is no element: `#text` for a text.
+#[must_use]
+pub fn describe_other_node(node_name: &str) -> String {
+    node_name.to_lowercase()
+}
+
 /// How an entry names an element. `tag` is `tagName`.
 #[must_use]
 pub fn describe_element(id: &str, test_id: Option<&str>, tag: &str) -> String {
@@ -63,8 +87,7 @@ fn describe_node(node: &Node) -> String {
         let test_id = element.get_attribute("data-testid");
         return describe_element(&element.id(), test_id.as_deref(), &element.tag_name());
     }
-    // `#text` for a text.
-    node.node_name().to_lowercase()
+    describe_other_node(&node.node_name())
 }
 
 fn read(record: &MutationRecord, ts: f64) -> MutationEntry {
@@ -95,10 +118,10 @@ fn watch(document: &Document, ring: Rc<RefCell<MutationRing>>) {
         return;
     };
     let what = MutationObserverInit::new();
-    what.set_child_list(true);
-    what.set_subtree(true);
-    what.set_attributes(true);
-    what.set_character_data(false);
+    what.set_child_list(WATCHED.child_list);
+    what.set_subtree(WATCHED.subtree);
+    what.set_attributes(WATCHED.attributes);
+    what.set_character_data(WATCHED.character_data);
     // Fails only when it is told to watch nothing.
     let _ = observer.observe_with_options(&body, &what);
     changed.forget();

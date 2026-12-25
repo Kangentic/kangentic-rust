@@ -310,6 +310,14 @@ async fn a_missing_file_and_a_project_the_worker_does_not_know_are_errors() {
     let missing = folder.path().join("missing.db").to_string_lossy().into_owned();
     let error = methods.mirror_index(mirror_from(missing)).await.unwrap_err();
     assert_eq!(error.to_string(), "unable to open database file");
+    // better-sqlite3 looks for the folder itself, which the recorder has no way to miss.
+    let missing = folder.path().join("nowhere").join("missing.db");
+    let missing = mirror_from(missing.to_string_lossy().into_owned());
+    let error = methods.mirror_index(missing).await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Cannot open database because the directory does not exist"
+    );
     let error = methods.build_graph_now("p2").await.unwrap_err();
     assert!(matches!(error, DevIndexError::NoDatabase), "{error:?}");
     assert!(methods.handle("index.sweep", json!({})).await.is_none());

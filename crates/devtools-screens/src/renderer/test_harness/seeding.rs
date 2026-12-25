@@ -47,8 +47,9 @@ pub enum Seed {
 pub trait SeedPage {
     /// `Math.random()`
     fn random(&self) -> f64;
-    /// A card in this hue with a text on it, as the data URL of a PNG. `None` when the page cannot draw.
-    fn draw_card(&self, hue: u32, caption: &str) -> Option<String>;
+    /// A card with a text on it, as the data URL of a PNG. `None` when the page cannot draw, and then nobody
+    /// asks for its `hue`.
+    fn draw_card(&self, hue: &dyn Fn() -> u32, caption: &str) -> Option<String>;
     /// Shows whether a button works.
     fn show_work(&self, seed: Seed, works: bool);
 }
@@ -179,7 +180,7 @@ impl Seeding {
         let count = random_int(&random, 1, 2);
         let attachment = |number| {
             let caption = format!("attachment-{}-{number}", random_int(&random, 1000, 9999));
-            let picture = self.page.draw_card(random_int(&random, 0, 359), &caption)?;
+            let picture = self.page.draw_card(&|| random_int(&random, 0, 359), &caption)?;
             let data = picture.split(',').nth(1).unwrap_or_default().to_owned();
             Some(TaskCreateInputPendingAttachment {
                 filename: format!("{caption}.png"),
@@ -406,18 +407,15 @@ impl Seeding {
         Ok(())
     }
 
-    /// Makes every reading of the memory say it is low, or no longer. Gives back whether that is on after it.
+    /// Makes every reading of the memory say it is low, or no longer. Gives back whether that worked.
     pub async fn simulate_low_memory(&self, on: bool) -> bool {
         let asked = match self.actions.dev() {
             Some(dev) => ask(&dev, SimulateLowMemory { on }).await,
             None => Ok(()),
         };
-        match asked {
-            Ok(()) => on,
-            Err(error) => {
-                self.fail("Couldn't simulate low memory", &error);
-                !on
-            }
+        if let Err(error) = &asked {
+            self.fail("Couldn't simulate low memory", error);
         }
+        asked.is_ok()
     }
 }

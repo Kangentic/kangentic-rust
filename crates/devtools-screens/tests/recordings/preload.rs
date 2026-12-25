@@ -4,7 +4,9 @@ use std::cell::Cell;
 
 use dioxus::prelude::*;
 use kangentic_devtools_screens::preload::component_walker::{Clock, ComponentWalker, TreeNode};
-use kangentic_devtools_screens::preload::mutation_observer::{MutationEntry, MutationRing, describe_element};
+use kangentic_devtools_screens::preload::mutation_observer::{
+    MutationEntry, MutationRing, WATCHED, describe_element, describe_other_node,
+};
 use kangentic_port_fixtures::{Case, load};
 use serde::Deserialize;
 use serde_json::json;
@@ -47,9 +49,7 @@ fn the_changes_of_a_page_are_kept_as_the_original_keeps_them() {
     for case in cases("page-mutations") {
         let steps: Vec<Step> = case.argument(0);
         let mut ring = MutationRing::default();
-        // What the observer is told to watch.
-        let mut said =
-            vec![json!({ "childList": true, "subtree": true, "attributes": true, "characterData": false })];
+        let mut said = vec![json!(WATCHED)];
         for step in steps {
             for _ in 0..step.times.unwrap_or(1) {
                 for changed in &step.records {
@@ -57,7 +57,7 @@ fn the_changes_of_a_page_are_kept_as_the_original_keeps_them() {
                     ring.push(MutationEntry {
                         ts: step.at,
                         target: if changed.text {
-                            "#text".to_owned()
+                            describe_other_node("#text")
                         } else {
                             describe_element(&changed.id, changed.test_id.as_deref(), tag)
                         },
@@ -186,16 +186,6 @@ fn app() -> Element {
     }
 }
 
-/// The part of the tree that starts at the app, and how far below the top that is. Dioxus calls the app `root`, and
-/// puts components of its own around it.
-fn of_the_app(tree: &TreeNode) -> Option<(i64, &TreeNode)> {
-    if tree.name == "root" {
-        return Some((0, tree));
-    }
-    let (depth, found) = tree.children.iter().find_map(of_the_app)?;
-    Some((depth + 1, found))
-}
-
 fn children(tree: &TreeNode) -> Vec<&str> {
     tree.children.iter().map(|child| child.name.as_str()).collect()
 }
@@ -206,19 +196,15 @@ fn the_components_stand_in_the_tree_of_the_original() {
     assert_eq!(walker.tree(20), None);
     let mut page = VirtualDom::new(app);
     page.rebuild_in_place();
-    let whole = walker.tree(20).unwrap();
-    let (above, _) = of_the_app(&whole).unwrap();
     for case in cases("component-tree") {
-        let depth: i64 = case.argument(1);
-        let tree = walker.tree(above + depth.max(0)).unwrap();
-        let (_, tree) = of_the_app(&tree).unwrap();
-        let tree = TreeNode {
+        let tree = walker.tree(case.argument(1)).unwrap();
+        // Dioxus's own name for the app.
+        assert_eq!(tree.name, "root");
+        case.assert_returns(&TreeNode {
             name: "app".to_owned(),
-            ..tree.clone()
-        };
-        case.assert_returns(&tree);
+            ..tree
+        });
     }
-    assert!(walker.tree(-1).unwrap().children.is_empty());
 }
 
 #[test]
@@ -230,8 +216,7 @@ fn a_component_that_goes_leaves_the_tree_with_all_below_it() {
 
     page.in_runtime(|| *HAS_BOARD.write() = false);
     page.render_immediate(&mut dioxus::core::NoOpMutations);
-    let tree = walker.tree(20).unwrap();
-    assert_eq!(children(of_the_app(&tree).unwrap().1), ["Header", "Footer"]);
+    assert_eq!(children(&walker.tree(20).unwrap()), ["Header", "Footer"]);
     // The app drew itself again, and nothing below it did.
     let again = walker.recent_renders(0).split_off(drawn);
     let again: Vec<_> = again.iter().map(|drawn| drawn.fiber_name.as_str()).collect();
@@ -240,9 +225,8 @@ fn a_component_that_goes_leaves_the_tree_with_all_below_it() {
     // What comes back stands before its neighbors, because it is the newest.
     page.in_runtime(|| *HAS_BOARD.write() = true);
     page.render_immediate(&mut dioxus::core::NoOpMutations);
-    let tree = walker.tree(20).unwrap();
-    let app = of_the_app(&tree).unwrap().1;
-    assert_eq!(children(app), ["Board", "Header", "Footer"]);
+    let app = walker.tree(20).unwrap();
+    assert_eq!(children(&app), ["Board", "Header", "Footer"]);
     assert_eq!(children(&app.children[0]), ["Lane", "Lane"]);
 
     drop(page);

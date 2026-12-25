@@ -16,3 +16,12 @@ mod preload;
 mod screens;
 mod tools;
 mod worker;
+
+/// What the original returned in each case of a recording, for a test that looks at a part of it.
+fn outputs(name: &str) -> Vec<serde_json::Value> {
+    let file = format!("{}/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    let recording = std::fs::read_to_string(file).unwrap();
+    let recording: serde_json::Value = serde_json::from_str(&recording).unwrap();
+    let cases = recording["cases"].as_array().unwrap().iter();
+    cases.map(|case| case["output"].clone()).collect()
+}

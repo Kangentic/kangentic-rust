@@ -254,11 +254,12 @@ fn summarize_board(state: &Value) -> Value {
 }
 
 fn summarize_session(state: &Value) -> Value {
+    let dialogs = Some(&state["dialogSessionIds"]).filter(|dialogs| !dialogs.is_null());
     json!({
         "sessionCount": state["sessions"].as_array().map_or(0, Vec::len),
         "activeSessionId": state["activeSessionId"],
         "detailTaskId": state["detailTaskId"],
-        "dialogSessionIds": state["dialogSessionIds"],
+        "dialogSessionIds": dialogs.cloned().unwrap_or_else(|| json!([])),
         "scrollToEventKey": state["scrollToEventKey"],
         "latestRateLimits": state["latestRateLimits"],
     })

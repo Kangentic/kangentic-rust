@@ -82,7 +82,10 @@ const steps: Step[] = [
   { do: 'refresh', app: { projectRoot: null, projectId: null, worktreePath: null, server: false, profiler: true } },
   { do: 'install' },
   { do: 'install' },
-  { do: 'turn' },
+  // A project that opens before the journal has started.
+  { do: 'refresh', app: { ...open, server: true, profiler: false, port: 4100 } },
+  { do: 'turn', app: { profiler: true } },
+  { do: 'refresh', app: { projectRoot: null, projectId: null, worktreePath: null, server: false } },
   { do: 'turn' },
   { do: 'refresh' },
   { do: 'refresh', app: { profiler: false } },
@@ -107,6 +110,10 @@ const steps: Step[] = [
   { do: 'refresh', app: { server: true } },
   { do: 'quit' },
   { do: 'quit', app: { window: false, profiler: false } },
+  // The original has no memory of an end.
+  { do: 'refresh', app: { window: true, profiler: true } },
+  { do: 'refresh', app: { server: false } },
+  { do: 'quit' },
 ];
 
 export default { 'install-and-refresh': { call: play, inputs: [[steps]] } };

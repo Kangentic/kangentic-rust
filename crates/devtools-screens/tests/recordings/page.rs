@@ -129,6 +129,7 @@ fn a_new_store_has_the_fields_of_the_original() {
             )
         };
         let mut fields: IndexMap<_, _> = fields.into_iter().map(field).collect();
+        // Their order is that of the state in `kangentic-ui-stores`, which is not the original's everywhere.
         fields.sort_unstable_keys();
         case.assert_returns(&fields);
     }
@@ -327,39 +328,70 @@ impl InspectedTerminals for NoTerminals {
     }
 }
 
+fn new_page() -> DevtoolsApp {
+    let page = Rc::new(FakePage::default());
+    DevtoolsApp::new(PreviewStores::default(), Rc::new(NoTerminals), page)
+}
+
+#[test]
+fn the_first_snapshot_of_a_page_is_the_original_s() {
+    for case in cases("first-snapshot") {
+        let scroll = PageScroll {
+            active_scroll_y: case.argument(0),
+            page_height: case.argument(1),
+        };
+        let focus = ActiveElement {
+            selector: None,
+            tag: case.argument(2),
+        };
+        let ts = "2026-01-02T03:04:05.678Z".to_owned();
+        let snapshot = new_page().mirror.build_preview_snapshot(ts, scroll, focus);
+        let mut snapshot = serde_json::to_value(snapshot.unwrap()).unwrap();
+        let members = snapshot.as_object_mut().unwrap();
+        // The recording has the order of all of it, and only the kind of these three.
+        let order: Vec<String> = members.keys().cloned().collect();
+        let whole = ["project", "config", "toast"].map(|name| {
+            let is_object = members.shift_remove(name).unwrap().is_object();
+            if is_object { "object" } else { "something else" }
+        });
+        members.insert("order".to_owned(), json!(order));
+        members.insert("whole".to_owned(), json!(whole));
+        case.assert_returns(&snapshot);
+    }
+}
+
 /// A toast is gone from its store after some seconds, and the snapshot still has it.
 #[test]
-fn the_snapshot_keeps_the_newest_fifty_toasts() {
-    let stores = PreviewStores::default();
-    let app = DevtoolsApp::new(stores.clone(), Rc::new(NoTerminals), Rc::new(FakePage::default()));
-    let add = |id: String| {
-        let toast = NewToast::timed(ToastVariant::Info, "Title".to_owned(), format!("Message {id}"));
-        let toast = Toast::resolve(toast, id, 4000.into(), 0.into());
-        stores.toast.set(|state| state.add(toast, 5.into()));
-    };
-    add("before".to_owned());
-    let noted = note_toasts(&app.mirror, || 1_767_323_045_678.0);
-    for index in 0..55 {
-        add(index.to_string());
+fn the_snapshot_keeps_the_toasts_the_original_keeps() {
+    #[derive(Deserialize)]
+    struct Step {
+        add: Option<String>,
+        dismiss: Option<String>,
+        #[serde(default)]
+        end: bool,
     }
-    stores.toast.set(|state| state.dismiss_toast("54"));
-    let snapshot = || {
-        let snapshot = app.mirror.build_preview_snapshot(
-            "now".to_owned(),
-            PageScroll::default(),
-            ActiveElement::default(),
-        );
-        serde_json::to_value(snapshot.unwrap()).unwrap()
-    };
-    let recent = snapshot()["recentToasts"].as_array().unwrap().clone();
-    assert_eq!(recent.len(), 50);
-    assert_eq!(recent[0]["id"], "5");
-    assert_eq!(
-        recent[49],
-        json!({ "ts": "2026-01-02T03:04:05.678Z", "id": "54", "message": "Message 54", "variant": "info" })
-    );
-    drop(noted);
-    add("after".to_owned());
-    assert_eq!(snapshot()["recentToasts"].as_array().unwrap().len(), 50);
-    assert_eq!(snapshot()["toast"]["toasts"][4]["id"], "after");
+    for case in cases("recent-toasts") {
+        let app = new_page();
+        let store = &app.mirror.stores.toast;
+        let add = |id: String| {
+            let toast = NewToast::timed(ToastVariant::Info, "Title".to_owned(), format!("Message {id}"));
+            let toast = Toast::resolve(toast, id, 4000.into(), 0.into());
+            store.set(|state| state.add(toast, 5.into()));
+        };
+        // One that is there already is not new.
+        add("before".to_owned());
+        let mut noted = Some(note_toasts(&app.mirror, || 1_767_323_045_678.0));
+        for step in case.argument::<Vec<Step>>(0) {
+            step.add.into_iter().for_each(add);
+            if let Some(id) = step.dismiss {
+                store.set(|state| state.dismiss_toast(&id));
+            }
+            if step.end {
+                noted.take();
+            }
+        }
+        let (scroll, focus) = (PageScroll::default(), ActiveElement::default());
+        let snapshot = app.mirror.build_preview_snapshot(String::new(), scroll, focus);
+        case.assert_returns(&serde_json::to_value(snapshot.unwrap()).unwrap()["recentToasts"]);
+    }
 }

@@ -1,5 +1,7 @@
 // What the inspection server reads in a page: the stores, the lag recorder and the snapshot.
 import '../../../../scripts/port-record-page';
+import * as react from 'react';
+import { DevtoolsBootstrap } from '../../../../src/devtools/renderer/install';
 import {
   getRendererLagReport,
   startRendererLagRecorder,
@@ -8,6 +10,7 @@ import {
 } from '../../../../src/devtools/renderer/lag-recorder';
 import {
   PREVIEW_STORES,
+  buildPreviewSnapshot,
   describeActiveElement,
   extractTransient,
   readStoreState,
@@ -21,6 +24,7 @@ import {
   readStoreStateFrom,
   sanitizeForSerialization,
 } from '../../../../src/devtools/renderer/store-state';
+import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 
 const nested = {
   tasks: [{ id: 'one', labels: ['a', 'b'] }, { id: 'two', labels: [] }],
@@ -41,6 +45,8 @@ const paths = [
 ];
 
 const many = (count: number) => Array.from({ length: count }, (_, index) => index);
+
+const sixDeep = (value: unknown) => ({ one: { two: { three: { four: { five: value, six: { seven: value } } } } } });
 
 const deep = { one: { two: { three: { four: { five: { six: { seven: 1 } }, text: 'kept', list: [[]] } } } } };
 
@@ -163,6 +169,19 @@ const recorderSteps: Step[] = [
   { do: 'tick', late: 100, times: 250 },
   { do: 'report' },
   { do: 'take' },
+  // Fewer scripts than a frame keeps, one of them too short.
+  { do: 'frames', entries: [{ startTime: 9000, duration: 70, scripts: [script(4.4, 'noise.ts'), script(4.5, 'edge.ts'), script(30, 'first.ts')] }] },
+  { do: 'take' },
+  // A hidden page that is on time.
+  { do: 'hide' },
+  { do: 'tick', late: 10 },
+  { do: 'report' },
+  // The first sample after a new start still knows that the page was hidden before.
+  { do: 'stop' },
+  { do: 'show' },
+  { do: 'start' },
+  { do: 'tick', late: 100 },
+  { do: 'report' },
 ];
 
 const isFunction = (value: unknown) => typeof value === 'function';
@@ -172,6 +191,42 @@ const kindOf = (value: unknown) => {
   if (Array.isArray(value)) return 'list';
   return value !== null && typeof value === 'object' ? 'object' : 'plain';
 };
+
+// The answer of `__kangenticPreviewSnapshot` in a page that just started. Its functions are not sent.
+function firstSnapshot(scrollY: number, pageHeight: number | null, focused: string | null): unknown {
+  const page = globalThis as unknown as { window: Record<string, unknown>; document: Record<string, unknown> };
+  const { body } = page.document;
+  page.window.scrollY = scrollY;
+  Object.assign(page.document, { body: pageHeight === null ? null : { scrollHeight: pageHeight }, activeElement: focused === null ? null : { tagName: focused } });
+  // An element of another window is no `Element` here, so it has a tag and no selector.
+  Object.assign(globalThis, { Element: class {} });
+  const snapshot = buildPreviewSnapshot();
+  Object.assign(page.document, { body, activeElement: null });
+  // Which fields the whole stores have is in `store-fields`.
+  const { project, config, toast, ...rest } = snapshot as unknown as Record<string, object>;
+  return { ...rest, order: Object.keys(snapshot), whole: [project, config, toast].map((state) => typeof state) };
+}
+
+type ToastStep = { add?: string; title?: string; dismiss?: string; end?: boolean };
+
+// What the ring has of the toasts, with the bootstrap mounted as React mounts it.
+function playToasts(steps: ToastStep[]): unknown {
+  const inside = (react as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown } }).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  let end = () => {};
+  const before = inside.H;
+  inside.H = { useEffect: (effect: () => () => void) => { end = effect(); } };
+  DevtoolsBootstrap();
+  inside.H = before;
+  for (const step of steps) {
+    if (step.end) end();
+    const { toasts } = useToastStore.getState();
+    if (step.dismiss) useToastStore.setState({ toasts: toasts.filter(({ id }) => id !== step.dismiss) });
+    if (step.add) useToastStore.setState({ toasts: [...toasts, { id: step.add, title: step.title, message: `Message ${step.add}`, variant: 'info' }] } as never);
+  }
+  end();
+  useToastStore.setState({ toasts: [] });
+  return structuredClone(buildPreviewSnapshot().recentToasts);
+}
 
 // The fields of a store as it starts, without its functions, each with how it is kept.
 function storeFields(name: string): Record<string, unknown> {
@@ -215,6 +270,7 @@ export default {
     inputs: [
       [nested], [deep], [null], ['text'], [1.5], [false], [[]], [{}], [many(100)], [many(101)], [{ list: many(250) }],
       [new Set(many(100))], [new Set(many(103))], [new Map(many(100).map((index) => [`k${index}`, index]))],
+      [sixDeep(new Map([['a', 1]]))], [sixDeep(new Set(['a']))],
       [new Map(many(140).map((index) => [`k${index}`, { index }]))], [Object.fromEntries(many(130).map((index) => [`k${index}`, index]))],
     ],
   },
@@ -225,7 +281,7 @@ export default {
       bad: { getState: () => { throw new Error('boom'); } },
     }, name, path),
     inputs: [
-      ['board'], ['board', null], ['board', ''], ['board', 'tasks[0].id'], ['board', 'nope.more'], ['board', 'nothing'], ['nope'], ['nope', ''], ['nope', 'a.b'],
+      ['board'], ['board', null], ['board', ''], ['board', 'tasks[0].id'], ['board', 'tasks.length'], ['board', 'nope.more'], ['board', 'nothing'], ['nope'], ['nope', ''], ['nope', 'a.b'],
       ['bad'], ['bad', ''], ['bad', 'a'],
     ],
   },
@@ -240,6 +296,7 @@ export default {
     call: summarizeSession,
     inputs: [
       [{ sessions: [1, 2], activeSessionId: 's', detailTaskId: null, dialogSessionIds: ['s'], scrollToEventKey: 'k', latestRateLimits: { a: 1 } }],
+      [{}],
       [{ sessions: [], activeSessionId: null, detailTaskId: 't', dialogSessionIds: [], scrollToEventKey: null, latestRateLimits: null }],
     ],
   },
@@ -253,6 +310,16 @@ export default {
     inputs: [
       [{ tag: 'BUTTON', id: 'save', testId: 'other' }], [{ tag: 'BUTTON', id: '', testId: 'save-button' }], [{ tag: 'TEXTAREA', id: '', testId: '' }],
       [{ tag: 'INPUT', id: '', testId: null }], [{ tag: 'BODY', id: 'page', testId: null, isBody: true }],
+    ],
+  },
+  'first-snapshot': { call: firstSnapshot, now: '2026-01-02T03:04:05.678Z', inputs: [[0, null, null], [120.5, 900, null], [0, 800, 'IFRAME']] },
+  // After every other one, because it starts the page's one lag recorder.
+  'recent-toasts': {
+    call: playToasts,
+    now: '2026-01-02T03:04:05.678Z',
+    inputs: [
+      [[{ add: 'one', title: 'First' }, { add: 'two' }, { dismiss: 'one' }, { add: 'three' }, { end: true }, { add: 'four' }]],
+      [many(55).map((index) => ({ add: `t${index}` }))],
     ],
   },
 };

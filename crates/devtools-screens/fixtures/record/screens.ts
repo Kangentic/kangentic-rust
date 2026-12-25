@@ -1,5 +1,6 @@
 // The two screens: what they draw, and what each of their buttons does in the app.
 import '../../../../scripts/port-record-page';
+import * as react from 'react';
 import { Fragment, createElement as h, isValidElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { drawn } from '../../../../scripts/port-record-page';
@@ -81,6 +82,10 @@ interface Scenario {
   lanes?: { id: string; role: string | null }[];
   worktrees?: (string | null)[];
   seed?: number;
+  /** A page that cannot draw. */
+  noCanvas?: boolean;
+  /** The switch of the low memory was pressed before. */
+  isLowMemory?: boolean;
 }
 
 /** The page's `Math.random`, the same one in the test. */
@@ -128,10 +133,35 @@ function prepare(scenario: Scenario): unknown[][] {
   return said;
 }
 
+// The first states of the panel, in its order: each says whether a button works, or is on.
+const BUTTONS = ['dev-create-task', 'dev-create-project', 'dev-seed-changes', 'dev-seed-large-conversation', 'dev-seed-usage-data', 'dev-seed-artifacts', 'dev-simulate-low-memory', 'dev-seed-knowledge-graph'];
+type UseState = (initial: unknown) => [unknown, (next: unknown) => void];
+const inside = (react as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: { useState: UseState } } }).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+
+/** The panel as it is written. Drawing to text keeps no state, so each change is written down in `works`. */
+function harness(works: [string, unknown][], isLowMemory: boolean): ReactElement {
+  const real = inside.H;
+  let states = 0;
+  inside.H = {
+    ...real,
+    useState: (initial) => {
+      const button = BUTTONS[states];
+      states += 1;
+      const [value, set] = real.useState(button === 'dev-simulate-low-memory' ? isLowMemory : initial);
+      return [value, button ? (next) => void works.push([button, next]) : set];
+    },
+  };
+  try {
+    return TestHarness();
+  } finally {
+    inside.H = real;
+  }
+}
+
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** Lets a button draw a picture, and writes down how. */
-function canvas(drew: string[]): void {
+function canvas(drew: string[], canDraw: boolean): void {
   inDocument.createElement = () => {
     const context = {
       fillStyle: '',
@@ -139,19 +169,20 @@ function canvas(drew: string[]): void {
       fillRect: (...box: number[]) => void drew.push([context.fillStyle, ...box].join(' | ')),
       fillText: (...text: unknown[]) => void drew.push([context.fillStyle, context.font, ...text].join(' | ')),
     };
-    return { width: 0, height: 0, getContext: () => context, toDataURL: (type: string) => `data:${type};base64,cGljdHVyZQ==` };
+    return { width: 0, height: 0, getContext: () => (canDraw ? context : null), toDataURL: (type: string) => `data:${type};base64,cGljdHVyZQ==` };
   };
 }
 
-async function pressHarness(testId: string, scenario: Scenario): Promise<{ said: unknown[][]; drew: string[] }> {
+async function pressHarness(testId: string, scenario: Scenario): Promise<{ said: unknown[][]; drew: string[]; works: [string, unknown][] }> {
   const said = prepare(scenario);
   const drew: string[] = [];
-  canvas(drew);
+  const works: [string, unknown][] = [];
+  canvas(drew, !scenario.noCanvas);
   const [random, info] = [Math.random, console.info];
   console.info = (line: string) => void said.push(['log', line]);
   Math.random = dice(scenario.seed ?? 1);
   try {
-    const button = find(written(() => TestHarness()), testId);
+    const button = find(written(() => harness(works, scenario.isLowMemory ?? false)), testId);
     if (!button) throw new Error(`nothing is called ${testId}`);
     (button.onClick as () => void)();
     await settled();
@@ -159,7 +190,7 @@ async function pressHarness(testId: string, scenario: Scenario): Promise<{ said:
     Object.assign(Math, { random });
     console.info = info;
   }
-  return { said, drew };
+  return { said, drew, works };
 }
 
 type Developer = Record<string, boolean> | null;
@@ -168,7 +199,7 @@ const configOf = (developer: Developer) => ({ ...DEFAULT_CONFIG, developer: deve
 async function pressSections(name: string, value: boolean | null, scenario: Scenario): Promise<unknown[][]> {
   const said = prepare(scenario);
   const warn = console.warn;
-  console.warn = (line: string, error: Error) => void said.push(['warn', `${line} ${error.message}`]);
+  console.warn = (line: string, error: Error) => void said.push(['warn', `${line} ${String(error)}`]);
   const updateSetting = (partial: unknown, scope: string) => void said.push(['setting', partial, scope]);
   const around = (inside: ReactElement) => h(SettingsPanelProvider, { value: { updateSetting } }, inside);
   try {
@@ -214,6 +245,7 @@ export default {
     call: pressHarness,
     inputs: [
       ...[1, 2, 3, 77, 1234, 99999, 20240607, 2147483600].map((seed) => ['dev-create-task', { seed }]),
+      ['dev-create-task', { seed: 3, noCanvas: true }],
       ['dev-create-task', { lanes: [{ id: 'a', role: null }, { id: 'b', role: 'done' }] }],
       ['dev-create-task', { seed: 5, fails: { createTask: REMOTE } }],
       ['dev-create-project', { answers: { createEphemeralProject: added } }],
@@ -241,6 +273,8 @@ export default {
       ['dev-simulate-low-memory', {}],
       ['dev-simulate-low-memory', { noDev: true }],
       ['dev-simulate-low-memory', { fails: { simulateLowMemory: REMOTE } }],
+      ['dev-simulate-low-memory', { isLowMemory: true }],
+      ['dev-simulate-low-memory', { isLowMemory: true, fails: { simulateLowMemory: REMOTE } }],
       ['dev-seed-knowledge-graph', { answers: { seedKnowledgeGraphReal: real(0) } }],
       ['dev-seed-knowledge-graph', { answers: { seedKnowledgeGraphReal: real(64, 'a model nobody knows') } }],
       ['dev-seed-knowledge-graph', { answers: { seedKnowledgeGraphReal: { unavailable: 'no index' }, seedKnowledgeGraph: synthetic(40, 'granite-r2@q8-cls') } }],

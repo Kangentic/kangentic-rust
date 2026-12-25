@@ -2,10 +2,13 @@
 
 use std::error::Error;
 use std::io;
+use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_devtools::preview::instances::Previews;
+use kangentic_mobile_protocol::wire::json_value::parse_json;
+use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use kangentic_tool_server::browser_capture_file::CapturePrefix;
@@ -213,6 +216,7 @@ pub(super) struct Answered {
 pub(super) struct Bridge<'call> {
     pub previews: &'call Previews,
     pub servers: &'call dyn BridgeServers,
+    pub guard: &'call RunGuard,
     pub project_path: &'call str,
 }
 
@@ -286,12 +290,22 @@ impl Bridge<'_> {
     async fn resolve(&self, instance: Option<&str>) -> Result<String, BridgeError> {
         if let Some(instance) = instance.filter(|instance| !instance.is_empty()) {
             let (lockfiles, root) = (self.previews.lockfiles.clone(), instance.to_owned());
+            let guard = self.guard.clone();
             let looked = tokio::task::spawn_blocking(move || {
-                let lockfile = lockfiles.read(&root)?;
-                let is_alive = lockfiles.is_alive(&lockfile);
-                Some((lockfile, is_alive))
+                // Before anything is read there. An agent could click and type in the app its owner works in.
+                guard.check_project(Path::new(&root))?;
+                let found = lockfiles.read(&root).map(|lockfile| {
+                    let is_alive = lockfiles.is_alive(&lockfile);
+                    (lockfile, is_alive)
+                });
+                Ok::<_, RunRefused>(found)
             });
-            return match looked.await.ok().flatten() {
+            let found = match looked.await {
+                Ok(Ok(found)) => found,
+                Ok(Err(refused)) => return Err(BridgeError::new("instance-refused", refused.to_string())),
+                Err(_) => None,
+            };
+            return match found {
                 None => Err(BridgeError::new(
                     "no-lockfile",
                     format!("No preview lockfile found at {instance}/.kangentic/preview.lock."),
@@ -336,7 +350,7 @@ impl Bridge<'_> {
 }
 
 /// `String(value)`
-fn in_words(value: &Value) -> String {
+pub(super) fn in_words(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Object(_) => "[object Object]".to_owned(),
@@ -360,7 +374,7 @@ fn read(reply: &Reply) -> Result<Value, BridgeError> {
     let parsed = if js::trim(&raw).is_empty() {
         Value::Null
     } else {
-        serde_json::from_str(&raw).unwrap_or_else(|_| Value::String(raw.clone().into_owned()))
+        parse_json(&raw).unwrap_or_else(|_| Value::String(raw.clone().into_owned()))
     };
     if reply.status < 400 {
         return Ok(parsed);
@@ -507,6 +521,8 @@ mod tests {
         assert_eq!(read(200, r#"{"a":1}"#), Ok(json!({ "a": 1 })));
         assert_eq!(read(200, " \n"), Ok(Value::Null));
         assert_eq!(read(200, "not json"), Ok(json!("not json")));
+        // A text that was cut inside an emoji.
+        assert_eq!(read(200, r#"{"a":"\ud83d"}"#), Ok(json!({ "a": "\u{FFFD}" })));
         let failed = |kind: &str, detail: &str| Err(BridgeError::new(kind, detail));
         assert_eq!(
             read(403, r#"{"error":{"kind":"unsafe-disabled","detail":"Off."}}"#),

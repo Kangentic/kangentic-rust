@@ -48,14 +48,14 @@ impl SeedPage for HarnessPage {
         Math::random()
     }
 
-    fn draw_card(&self, hue: u32, caption: &str) -> Option<String> {
+    fn draw_card(&self, hue: &dyn Fn() -> u32, caption: &str) -> Option<String> {
         let canvas = page::document()?.create_element("canvas").ok()?;
         let canvas = canvas.dyn_into::<HtmlCanvasElement>().ok()?;
         canvas.set_width(240);
         canvas.set_height(140);
         let context = canvas.get_context("2d").ok()??;
         let context = context.dyn_into::<CanvasRenderingContext2d>().ok()?;
-        context.set_fill_style_str(&format!("hsl({hue}, 55%, 45%)"));
+        context.set_fill_style_str(&format!("hsl({}, 55%, 45%)", hue()));
         context.fill_rect(0.0, 0.0, 240.0, 140.0);
         context.set_fill_style_str("rgba(255, 255, 255, 0.94)");
         context.set_font("bold 20px sans-serif");

@@ -43,6 +43,11 @@ pub enum DevIndexError {
     /// There is no file to copy from, in the words of `better-sqlite3`.
     #[error("unable to open database file")]
     NoSource,
+    #[error("Cannot open database because the directory does not exist")]
+    NoSourceFolder,
+    /// More chunks were to wait than the conversation has, in the words of V8.
+    #[error("Cannot read properties of undefined (reading 'seq')")]
+    TooManyPending,
     /// The file to copy from belongs to the app the owner uses every day.
     #[error(transparent)]
     LiveData(#[from] RunRefused),
@@ -257,14 +262,16 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
                 continue;
             }
             let vectors = database
-                .with(|connection| self.write_mirrored(connection, document, &copied, &mirror, &now))?;
+                .with(|connection| self.write_mirrored(connection, document, &copied, &mirror, &now))?
+                .ok_or(DevIndexError::TooManyPending)?;
             written.chunks += copied.chunks.len();
             written.pending_chunks += copied.chunks.len() - vectors;
         }
         Ok(written)
     }
 
-    /// Answers how many vectors went in.
+    /// Answers how many vectors went in. `None` when more chunks were to wait than there are: the original finds
+    /// out after it wrote the chunks, and they stay.
     fn write_mirrored(
         &self,
         connection: &Connection,
@@ -272,7 +279,7 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
         copied: &SourceDocument,
         mirror: &MirrorIndex,
         now: &str,
-    ) -> Result<usize, IndexError> {
+    ) -> Result<Option<usize>, IndexError> {
         let store = RetrievalStore::new(connection);
         let meta = json!({ "devSeed": "knowledge-graph-real", "sourceProject": mirror.source_name });
         let reference = CorpusDocumentRef {
@@ -284,10 +291,14 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
             meta_json: Some(js::stringify(&meta)),
         };
         store.upsert_document(&reference, &copied.chunks, 0, &*self.parts.stamps)?;
+        let Some(embedded) = copied.embedded else {
+            return Ok(None);
+        };
+        let first_pending_seq = copied.chunks.get(embedded).map(|chunk| chunk.seq);
         let writes: Vec<EmbeddingWrite> = store
             .chunks_for_doc(CONVERSATION, &document.doc_id)?
             .into_iter()
-            .filter(|chunk| copied.first_pending_seq.is_none_or(|first| chunk.seq < first))
+            .filter(|chunk| first_pending_seq.is_none_or(|first| chunk.seq < first))
             .filter_map(|chunk| {
                 let vector = copied.vector_by_hash.get(&chunk.content_hash)?.clone();
                 Some(EmbeddingWrite {
@@ -312,7 +323,7 @@ impl<Projects: ProjectDatabases> DevIndexMethods<Projects> {
             indexed_at: now.to_owned(),
             resume_point: None,
         })?;
-        Ok(writes.len())
+        Ok(Some(writes.len()))
     }
 
     /// Builds the knowledge graph without a rest. None when nothing is embedded yet.
@@ -424,7 +435,11 @@ async fn vec_tables_at(database: &impl IndexDatabase, dimensions: Number) -> Res
 /// The original opens the one of the app its owner uses every day. The port must not, so a file in that app's
 /// data folder is refused before anything looks at it, and once more when a link leads there.
 fn open_source(path: &Path) -> Result<Connection, DevIndexError> {
-    RunGuard::new(path.parent().ok_or(DevIndexError::NoSource)?)?;
+    let folder = path.parent().ok_or(DevIndexError::NoSource)?;
+    RunGuard::new(folder)?;
+    if !folder.exists() {
+        return Err(DevIndexError::NoSourceFolder);
+    }
     let file = path.canonicalize().map_err(|_| DevIndexError::NoSource)?;
     RunGuard::new(file.parent().ok_or(DevIndexError::NoSource)?)?;
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
@@ -441,8 +456,8 @@ const READ_CHUNKS: &str =
 /// One conversation of the index to copy from.
 struct SourceDocument {
     chunks: Vec<ChunkInput>,
-    /// The first of the newest chunks that go in without their vector.
-    first_pending_seq: Option<i64>,
+    /// How many go in with their vector. The newest do not. `None` when more were to wait than there are.
+    embedded: Option<usize>,
     vector_by_hash: HashMap<String, Vec<f32>>,
 }
 
@@ -471,18 +486,18 @@ impl SourceDocument {
         })?;
         let (ids, chunks): (Vec<i64>, Vec<ChunkInput>) =
             rows.collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
-        let embedded = chunks.len().saturating_sub(document.pending);
+        let embedded = chunks.len().checked_sub(document.pending);
         let mut read_vector = source.prepare_cached(read_vector)?;
         let mut vector_by_hash = HashMap::new();
-        for (id, chunk) in ids.iter().zip(&chunks).take(embedded) {
+        for (id, chunk) in ids.iter().zip(&chunks).take(embedded.unwrap_or_default()) {
             let bytes: Option<Vec<u8>> = read_vector.query_row([id], |row| row.get(0)).optional()?;
             if let Some(bytes) = bytes {
                 vector_by_hash.insert(chunk.content_hash.clone(), vector_of(&bytes));
             }
         }
         Ok(Self {
-            first_pending_seq: chunks.get(embedded).map(|chunk| chunk.seq),
             chunks,
+            embedded,
             vector_by_hash,
         })
     }

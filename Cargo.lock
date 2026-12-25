@@ -4457,6 +4457,7 @@ dependencies = [
  "kangentic-devtools",
  "kangentic-diagnostics",
  "kangentic-mcp-server",
+ "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
  "kangentic-remote-hosts",
  "kangentic-run-guard",

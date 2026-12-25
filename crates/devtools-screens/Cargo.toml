@@ -98,11 +98,13 @@ features = [
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 async-trait = "0.1"
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-database = { path = "../database" }
 kangentic-devtools = { path = "../devtools" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-mcp-server = { path = "../mcp-server" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-run-guard.workspace = true
 kangentic-search-index = { path = "../search-index" }
 kangentic-tool-server = { path = "../tool-server" }
@@ -124,7 +126,5 @@ workspace = true
 features = ["DomTokenList", "Location"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["test-util"] }

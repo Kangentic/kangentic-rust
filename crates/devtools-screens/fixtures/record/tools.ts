@@ -8,8 +8,9 @@ import * as previewTools from '../../../../src/devtools/mcp/preview-tools';
 import { registerDevtoolsMcpTools } from '../../../../src/devtools/mcp/register';
 
 /** The recorder exports what a module keeps to itself, too. */
-const { formatBytes, screenshotToolResult, toolResult } = previewTools as unknown as {
+const { formatBytes, resolveInstance, screenshotToolResult, toolResult } = previewTools as unknown as {
   formatBytes: (bytes: number) => string;
+  resolveInstance: (instanceId: string | undefined, projectPath: string) => Promise<unknown>;
   screenshotToolResult: (result: unknown, copy?: unknown) => unknown;
   toolResult: (result: unknown) => unknown;
 };
@@ -46,6 +47,23 @@ function requests(): unknown[] {
   });
 }
 
+/** What the stand-ins find on this computer. */
+interface Previews {
+  previewLockfile?: { pid: number; port: number } | null;
+  previewsResponding?: { projectRoot: string; port: number }[];
+  /** A text is an error. */
+  previewInstances?: unknown[] | string;
+}
+
+/** The answer of `kangentic_devtools_list_instances`. */
+async function listInstances(previewInstances: unknown[] | string): Promise<unknown> {
+  Object.assign(globalThis, { previewInstances });
+  const tools = new Map<string, () => Promise<unknown>>();
+  const server = { registerTool: (name: string, _: unknown, call: () => Promise<unknown>) => void tools.set(name, call) };
+  registerDevtoolsMcpTools(server as never, {} as never, () => null);
+  return tools.get('kangentic_devtools_list_instances')?.();
+}
+
 const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 const timing = { resolveMs: 1.5, bridgeRoundTripMs: 20, parseMs: 0.25, totalMs: 21.75 };
 const shot = {
@@ -72,6 +90,7 @@ export default {
       { ok: true, data: 'plain text' },
       { ok: true, data: '' },
       { ok: true, data: 12.5 },
+      { ok: true, data: true },
       { ok: true, data: false },
       { ok: false, error: { kind: 'no-instance', detail: 'No responding preview.' } },
       { ok: false, error: { kind: 'timeout', detail: 'No response within 5000ms.' } },
@@ -89,7 +108,38 @@ export default {
       [{ ok: true, data: { ...inFile, filePath: '/repo/.kangentic/devtools-shots/', byteLength: 2048 } }, null],
       [{ ok: true, data: { ...inFile, filePath: undefined, fileUri: undefined } }, null],
       [{ ok: false, error: { kind: 'http-500', detail: 'no window' } }, copy],
+      // What a server that is no preview could say.
+      [{ ok: true, data: null }, null],
+      [{ ok: true, data: 'x' }, null],
+      [{ ok: true, data: 'x' }, copy],
+      [{ ok: true, data: 7 }, null],
+      [{ ok: true, data: [1] }, copy],
+      [{ ok: true, data: {} }, null],
+      [{ ok: true, data: { mode: 'file' } }, null],
+      [{ ok: true, data: { mode: 'file', byteLength: null, width: null, height: 5, filePath: '', reason: null } }, null],
     ].map(([result, inlineCopy]) => [{ ...(result as object), _timing: timing }, inlineCopy]),
+  },
+  'preview-of-a-call': {
+    call: async (instanceId: string | null, found: Previews) => {
+      Object.assign(globalThis, { previewLockfile: null, previewsResponding: [] }, found);
+      return resolveInstance(instanceId ?? undefined, '/work/app');
+    },
+    inputs: [
+      [null, {}],
+      ['', {}],
+      [null, { previewsResponding: [{ projectRoot: '/work/app', port: 4100 }] }],
+      [null, { previewsResponding: [{ projectRoot: '/work/app', port: 4100 }, { projectRoot: '/work/app/.kangentic/worktrees/7', port: 4200 }] }],
+      ['/work/app/other', {}],
+      ['/work/app/other', { previewLockfile: { pid: 99, port: 4100 } }],
+      ['/work/app/other', { previewLockfile: { pid: 4711, port: 4100 } }],
+    ],
+  },
+  'preview-instances': {
+    call: listInstances,
+    inputs: [[[]], [[{
+      path: '/work/app', location: 'local', branch: 'main', baseRef: null, dirty: false, commitsAhead: 2, commitsBehind: null, lastCommitTs: null,
+      isMainCheckout: true, projectId: 'project-1', projectName: 'Kangentic', lockfile: null, lockfileStatus: 'absent',
+    }]], ['git is not there']],
   },
   'preview-file-sizes': { call: formatBytes, inputs: [0, 1, 1023, 1024, 1075, 1126, 1_048_575, 1_048_576, 3_670_016, 123_456_789].map((bytes) => [bytes]) },
 };

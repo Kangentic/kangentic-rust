@@ -1,5 +1,7 @@
 //! Reads one store of the page, whole or one part of it by a path, in a form that is safe to send.
 
+use std::borrow::Cow;
+
 use indexmap::IndexMap;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -70,21 +72,22 @@ fn without_brackets(path: &str, open: &str, close: &str, is_key: impl Fn(&str) -
 
 /// `getByPath`: the part at this path, or `None` when there is none.
 #[must_use]
-pub fn get_by_path(value: &StateValue, path: &str) -> Option<StateValue> {
-    let mut current = value.clone();
+pub fn get_by_path<'value>(value: &'value StateValue, path: &str) -> Option<Cow<'value, StateValue>> {
+    let mut current = Cow::Borrowed(value);
     for key in parse_state_path(path) {
         current = match current {
-            StateValue::Object(mut members) | StateValue::Map(mut members) => members.swap_remove(&key)?,
-            StateValue::List(items) if key == "length" => StateValue::Plain(json!(items.len())),
-            StateValue::List(mut items) => {
+            Cow::Borrowed(StateValue::Object(members) | StateValue::Map(members)) => {
+                Cow::Borrowed(members.get(&key)?)
+            }
+            Cow::Borrowed(StateValue::List(items)) if key == "length" => {
+                Cow::Owned(StateValue::Plain(json!(items.len())))
+            }
+            Cow::Borrowed(StateValue::List(items)) => {
                 let place: usize = key.parse().ok()?;
                 // `01` and `+1` name no item.
-                if place >= items.len() || place.to_string() != key {
-                    return None;
-                }
-                items.swap_remove(place)
+                Cow::Borrowed(items.get(place).filter(|_| place.to_string() == key)?)
             }
-            StateValue::Set(_) | StateValue::Plain(_) => return None,
+            Cow::Borrowed(StateValue::Set(_) | StateValue::Plain(_)) | Cow::Owned(_) => return None,
         };
     }
     Some(current)
