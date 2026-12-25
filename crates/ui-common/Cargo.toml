@@ -163,6 +163,7 @@ features = [
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true

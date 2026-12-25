@@ -9,8 +9,13 @@
 mod pieces;
 
 use std::panic::AssertUnwindSafe;
+use std::rc::Rc;
 
+use dioxus::core::{Mutation, Mutations};
 use dioxus::prelude::*;
+use dioxus_html::{
+    PlatformEventData, SerializedHtmlEventConverter, SerializedPointerData, set_event_converter,
+};
 use futures_util::FutureExt;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_common::markdown_nodes::markdown_nodes;
@@ -284,6 +289,36 @@ fn nothing_else_is_an_alert() {
     let forged = document(r#"<div data-alert="note">Pretend</div>"#);
     assert!(!mentions(&forged, "data-alert") && !mentions(&forged, "markdown-alert"));
     assert!(has(&document("> [!DANGER]\n> Text."), "<blockquote"));
+}
+
+/// The case of `tests/ui/task-detail-changes-markdown-links.spec.ts`. It sends a `MouseEvent` made by hand, which
+/// Dioxus does not take for a press. A browser sends a `PointerEvent`.
+#[test]
+fn a_middle_click_on_a_listed_link_opens_nothing() {
+    let content = "[Deutsch](README.de.md) [Elsewhere](https://example.com)".to_owned();
+    let scheme = Some(ColorScheme::Dark);
+    let mut page = VirtualDom::new_with_props(Shows, ShowsProps { content, scheme });
+    let mut drawn = Mutations::default();
+    page.rebuild(&mut drawn);
+    let hears = drawn.edits.iter().filter_map(|edit| match edit {
+        Mutation::NewEventListener { name, id } if name == "auxclick" => Some(*id),
+        _ => None,
+    });
+    let hears: Vec<_> = hears.collect();
+    // The link to a website opens, as in the original.
+    assert_eq!(hears.len(), 1);
+    set_event_converter(Box::new(SerializedHtmlEventConverter));
+    let press = serde_json::json!({
+        "alt_key": false, "ctrl_key": false, "meta_key": false, "shift_key": false, "button": 1, "buttons": 0,
+        "client_x": 0.0, "client_y": 0.0, "offset_x": 0.0, "offset_y": 0.0, "page_x": 0.0, "page_y": 0.0,
+        "screen_x": 0.0, "screen_y": 0.0, "pointer_id": 1, "width": 1.0, "height": 1.0, "pressure": 0.0,
+        "tangential_pressure": 0.0, "tilt_x": 0, "tilt_y": 0, "twist": 0, "pointer_type": "mouse", "is_primary": true,
+    });
+    let press: SerializedPointerData = serde_json::from_value(press).expect("a press");
+    let data = PlatformEventData::new(Box::new(press));
+    let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);
+    page.runtime().handle_event("auxclick", event.clone(), hears[0]);
+    assert!(!event.default_action_enabled());
 }
 
 /// The original draws 1,500 of them. Here a page would end on them, so the innermost are drawn as text.

@@ -2,13 +2,18 @@
 
 use std::rc::Rc;
 
-use dioxus::core::NoOpMutations;
+use dioxus::core::{Mutation, Mutations, NoOpMutations};
 use dioxus::prelude::*;
+use dioxus_html::{
+    PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
+};
 use futures_util::FutureExt;
 use kangentic_ui_common::error_boundary::ErrorBoundary;
+use kangentic_ui_common::messages::{SetFocused, send};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_kit::use_core;
 use serde_json::json;
 
 struct Development;
@@ -105,4 +110,86 @@ fn a_panel_whose_code_did_not_load_offers_to_reload() {
     assert!(html.contains("Failed to load the panel"), "{html}");
     let button = html.split("panel-error-retry").nth(1).expect("a button");
     assert!(button.contains("Reload") && !button.contains("Retry"), "{button}");
+}
+
+static IS_BROKEN: GlobalSignal<bool> = Signal::global(|| false);
+
+/// A terminal of the window. It tells the core what it shows when it is mounted, as the layout does.
+#[component]
+fn Terminal() -> Element {
+    let core = use_core();
+    use_hook(|| {
+        let session_ids = vec!["s1".to_owned()];
+        send(&core, SetFocused { session_ids });
+    });
+    if IS_BROKEN() {
+        Err(std::io::Error::other("no such column"))?;
+    }
+    rsx! {
+        p { "A terminal" }
+    }
+}
+
+/// Draws until nothing is left to do, and gives the elements that began to listen for a click.
+fn settle(dom: &mut VirtualDom) -> Vec<dioxus::core::ElementId> {
+    let mut drawn = Mutations::default();
+    for _ in 0..8 {
+        dom.wait_for_work().now_or_never();
+        dom.render_immediate(&mut drawn);
+    }
+    let listeners = drawn.edits.iter().filter_map(|edit| match edit {
+        Mutation::NewEventListener { name, id } if name == "click" => Some(*id),
+        _ => None,
+    });
+    listeners.collect()
+}
+
+/// The case of `tests/ui/root-boundary-releases-focus.spec.ts`. It breaks the window with a value that the port's
+/// types have not.
+#[test]
+fn try_again_mounts_the_window_anew_and_its_terminals_tell_the_core() {
+    let core = FakeCore::default();
+    let given = core.clone();
+    let mut dom = VirtualDom::new_with_props(
+        move |()| {
+            let core = given.clone();
+            use_core_provider(move || Core::new(core));
+            use_outside_provider(|| Rc::new(Development));
+            rsx! {
+                ErrorBoundary { Terminal {} }
+            }
+        },
+        (),
+    );
+    dom.rebuild_in_place();
+    settle(&mut dom);
+    let focused = || {
+        let asked = core.asked().into_iter();
+        let focused = asked.filter(|(name, _)| *name == "session:setFocused");
+        focused
+            .map(|(_, sent)| sent["sessionIds"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(focused(), [json!(["s1"])]);
+
+    dom.in_scope(ScopeId::ROOT, || *IS_BROKEN.write() = true);
+    let buttons = settle(&mut dom);
+    assert!(dioxus_ssr::render(&dom).contains("Something went wrong"));
+    assert_eq!(focused(), [json!(["s1"]), json!([])]);
+
+    dom.in_scope(ScopeId::ROOT, || *IS_BROKEN.write() = false);
+    let [_reload, try_again, _restart] = buttons[..] else {
+        panic!("three buttons, not {buttons:?}");
+    };
+    set_event_converter(Box::new(SerializedHtmlEventConverter));
+    let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
+    let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);
+    dom.runtime().handle_event("click", event, try_again);
+    settle(&mut dom);
+    let html = dioxus_ssr::render(&dom);
+    assert!(
+        html.contains("A terminal") && !html.contains("Something went wrong"),
+        "{html}"
+    );
+    assert_eq!(focused(), [json!(["s1"]), json!([]), json!(["s1"])]);
 }

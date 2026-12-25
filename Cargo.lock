@@ -5982,6 +5982,7 @@ dependencies = [
  "base64 0.23.1",
  "comrak",
  "dioxus",
+ "dioxus-html",
  "dioxus-ssr",
  "futures-util",
  "indexmap",
