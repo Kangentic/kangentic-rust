@@ -1,5 +1,6 @@
 //! The styles and the font of signs, once for each page.
 
+use std::collections::{BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use js_sys::Uint8Array;
@@ -102,18 +103,34 @@ fn set(document: &Document, id: &str, text: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// The class that has a color behind it. Each color that was ever shown keeps its rule.
-pub(super) fn swatch(color: &str) -> Result<String, Error> {
+/// The class that has a color behind it.
+pub(super) fn swatch_class(color: &str) -> String {
     let digits = color.trim_start_matches("rgba(").trim_end_matches(')');
-    let class = format!("swatch-{}", digits.replace(", ", "-").replace('.', "_"));
+    format!("swatch-{}", digits.replace(", ", "-").replace('.', "_"))
+}
+
+/// Gives these colors their classes. Each color that was ever shown keeps its rule. The browser reads all rules again
+/// after a change, so all new ones go in at once.
+pub(super) fn add_swatches<'color>(colors: impl Iterator<Item = &'color str>) -> Result<(), Error> {
+    let new: BTreeSet<String> = colors
+        .map(|color| {
+            let class = swatch_class(color);
+            format!(".monaco-editor .{class} {{ background-color: {color}; }}")
+        })
+        .collect();
+    if new.is_empty() {
+        return Ok(());
+    }
     let document = document()?;
     let old = document.get_element_by_id(SWATCHES);
-    let old = old.and_then(|style| style.text_content()).unwrap_or_default();
-    let rule = format!(".monaco-editor .{class} {{ background-color: {color}; }}\n");
-    if !old.contains(&rule) {
-        set(&document, SWATCHES, &(old + &rule))?;
+    let mut rules = old.and_then(|style| style.text_content()).unwrap_or_default();
+    let known: HashSet<&str> = rules.lines().collect();
+    let new: Vec<&String> = new.iter().filter(|rule| !known.contains(rule.as_str())).collect();
+    for rule in new {
+        rules.push_str(rule);
+        rules.push('\n');
     }
-    Ok(class)
+    set(&document, SWATCHES, &rules)
 }
 
 /// Puts the styles in the page, where they stay. Monaco has one theme at a time for the whole page.

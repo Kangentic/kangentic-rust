@@ -1,0 +1,6 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["{ \"a\": [1, true] }"],"output":"<span><span class=\"mtk1\">{ \"a\": [1, true] }</span></span><br/>"}
+  ]
+}

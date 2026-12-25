@@ -381,8 +381,12 @@ impl State {
         let pointer = view.pointer(event);
         let target = view.target(&pointer, target_of(event).as_ref());
         let spot = self.spot(side, &pointer, &target);
-        self.press_link(side, event);
+        let link_line = self.line_to_press(side, event, &target);
         self.take_press(side, event, &pointer, &target)?;
+        // The original tells of a press once the cursor is there. What that scrolled or selected forgets an older one.
+        self.follow_cursors()?;
+        self.follow_scrolls()?;
+        self.press_link(side, link_line);
         self.hover_pressed(side, event, true)?;
         self.events.push(Event::Pressed {
             side,
@@ -642,14 +646,9 @@ impl State {
         } else {
             (visible.last, visible.last == view.pane.rows().count())
         };
-        let pane = &view.pane;
-        let covered = if pane.across().content() > pane.across().size() {
-            float(ACROSS_BAR)
-        } else {
-            0.0
-        };
         let text = view.pointer_at(across, 0.0);
-        let pointer = view.pointer_at(across, text.top + text.height - covered - 0.1);
+        // The original keeps free of the lower bar even when there is none.
+        let pointer = view.pointer_at(across, text.top + text.height - float(ACROSS_BAR) - 0.1);
         match view.target(&pointer, None) {
             Target::Text {
                 place, is_injected, ..

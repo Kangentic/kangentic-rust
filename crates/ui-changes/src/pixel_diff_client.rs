@@ -133,9 +133,14 @@ fn compute_pixel_diff(app: &ChangesApp, sides: &Sides, scalable: bool) -> Runnin
         return running.clone();
     }
     drop(running);
+    let (before, after) = sides;
+    let size = |side: &DecodedSide| (side.width, side.height);
+    let Some(canvas) = pixel_diff_canvas(size(before), size(after), scalable) else {
+        return async { PixelDiffOutcome::Failed }.boxed_local().shared();
+    };
     let (of, compared) = (app.clone(), sides.clone());
     let work = app.start(async move {
-        let outcome = run_pixel_diff(&of, &compared, scalable).await;
+        let outcome = run_pixel_diff(&of, &compared, scalable, canvas).await;
         let diffs = of.pixel_diffs();
         diffs.running.borrow_mut().retain(|(sides, _)| *sides != compared);
         if outcome != PixelDiffOutcome::Failed {
@@ -143,20 +148,19 @@ fn compute_pixel_diff(app: &ChangesApp, sides: &Sides, scalable: bool) -> Runnin
         }
         outcome
     });
+    // It waits for a picture first, so it is still running here.
     let running = work.boxed_local().shared();
-    if running.peek().is_none() {
-        let entry = (sides.clone(), running.clone());
-        diffs.running.borrow_mut().push(entry);
-    }
+    let entry = (sides.clone(), running.clone());
+    diffs.running.borrow_mut().push(entry);
     running
 }
 
-async fn run_pixel_diff(app: &ChangesApp, sides: &Sides, scalable: bool) -> PixelDiffOutcome {
-    let (before, after) = sides;
-    let size = |side: &DecodedSide| (side.width, side.height);
-    let Some(canvas) = pixel_diff_canvas(size(before), size(after), scalable) else {
-        return PixelDiffOutcome::Failed;
-    };
+async fn run_pixel_diff(
+    app: &ChangesApp,
+    (before, after): &Sides,
+    scalable: bool,
+    canvas: PixelDiffCanvas,
+) -> PixelDiffOutcome {
     let decoded = if scalable {
         let scale = canvas.scale;
         match join(vector_bitmap(before, scale), vector_bitmap(after, scale)).await {
@@ -271,7 +275,9 @@ async fn compare(
 ) -> Result<PixelDiffOutcome, JsValue> {
     let (width, height) = (whole(canvas.width), whole(canvas.height));
     let before = picture_of(before, width, height)?;
+    give_way().await?;
     let after = picture_of(after, width, height)?;
+    give_way().await?;
     let size = (width as usize, height as usize);
     let comparison = Comparison::new(before, after, size, PIXEL_DIFF_COLOR);
     let mut comparison = comparison.ok_or_else(|| js_sys::Error::new("Image sizes do not match"))?;

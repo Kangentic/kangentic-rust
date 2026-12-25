@@ -1,6 +1,6 @@
 //! Both texts side by side or in one, and what connects them. A port of `diffEditorWidget.js` and its parts.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use wasm_bindgen::JsCast;
@@ -18,7 +18,7 @@ use super::listen::{Listener, Order};
 use super::marks::Marking;
 use super::mouse::Mouse;
 use super::node::Node;
-use super::pace::{PIECE, PagePace, breathe};
+use super::pace::{PIECE, PagePace, breathe, while_wanted};
 use super::resize::Resizing;
 use super::ruler::Canvas;
 use super::side::{Maker, SideView, ViewZone};
@@ -27,9 +27,9 @@ use super::timer::{Frame, Timer};
 use super::tip::Tip;
 use super::unusual::Boxing;
 use super::{Error, document, now};
-use crate::compare::{Algorithm, CompareOptions, compare_texts, normalized};
+use crate::compare::{Algorithm, CompareOptions, compare_texts};
 use crate::ranges::{Change, LinesDiff, Position, Range};
-use crate::tokens::{Known, LanguageId, Theme};
+use crate::tokens::{LanguageId, Theme};
 use crate::view::align::{Filling, LineZone, LineZones, added_heights, align, zones};
 use crate::view::coloring::Coloring;
 use crate::view::cursor::{Cursor, Selection};
@@ -195,7 +195,7 @@ pub(super) struct State {
     /// The deleted lines stay as they are drawn once the original text has its colors.
     keeps_deleted: bool,
     /// Counts the comparisons and the colorings. One that was overtaken is dropped.
-    comparison: u64,
+    comparison: Rc<Cell<u64>>,
     coloring: u64,
     is_colored: [bool; 2],
     pub wants_frame: bool,
@@ -267,13 +267,6 @@ fn room_of(element: &web_sys::Element) -> (f64, f64) {
     (side(element.client_width()), side(element.client_height()))
 }
 
-fn coloring(language: LanguageId, theme: Theme) -> Coloring {
-    let known = Known {
-        json: language.name() == "json",
-    };
-    Coloring::new(known, language, theme)
-}
-
 impl DiffEditor {
     /// Shows two texts in an element, as large as it is. All viewers of an app get the same `memory`.
     pub fn mount(
@@ -291,8 +284,9 @@ impl DiffEditor {
         let platform = Platform::here();
         let font = FontStyle::new(&options.font_family, FONT_SIZE, platform);
         let measured = font.measure(platform)?;
+        let known = memory.open(language);
         let side = |side: Side, text: &str| {
-            let coloring = coloring(language, options.theme);
+            let coloring = Coloring::new(known, language, options.theme);
             let pane = Pane::new(Text::new(text), coloring, measured, PaneOptions::default());
             SideView::new(side, pane, &font, options.theme)
         };
@@ -346,7 +340,7 @@ impl DiffEditor {
                 aligned: None,
                 deleted: Vec::new(),
                 keeps_deleted: false,
-                comparison: 0,
+                comparison: Rc::default(),
                 coloring: 0,
                 is_colored: [false; 2],
                 wants_frame: true,
@@ -430,7 +424,7 @@ impl Drop for DiffEditor {
             state.finding = BOTH.map(|_| Finding::new(&state.memory));
             state.tip = None;
             state.frame = None;
-            state.comparison += 1;
+            state.comparison.set(state.comparison.get() + 1);
             state.coloring += 1;
         }
     }
@@ -783,8 +777,10 @@ impl State {
         for side in &self.sides {
             side.let_go_of_focus();
         }
+        let known = self.memory.open(language);
         for (side, text) in self.sides.iter_mut().zip(texts) {
-            side.pane.replace(text, coloring(language, self.options.theme));
+            let coloring = Coloring::new(known, language, self.options.theme);
+            side.pane.replace(text, coloring);
             side.forget_reveal();
             side.remove_zones(|_| true);
         }
@@ -819,8 +815,9 @@ impl State {
 
     /// Compares the texts in the background.
     fn compare(&mut self) {
-        self.comparison += 1;
-        let run = self.comparison;
+        let run = self.comparison.get() + 1;
+        self.comparison.set(run);
+        let last_run = Rc::clone(&self.comparison);
         let texts = BOTH.map(|side| self.pane(side).text().clone());
         let options = CompareOptions {
             algorithm: self.options.algorithm,
@@ -832,14 +829,16 @@ impl State {
             let [original, modified] = &texts;
             // The rest of the app draws first.
             breathe().await;
-            let mut diff = compare_texts(original, modified, options, &PagePace::new()).await;
-            diff.changes = normalized(diff.changes, original, modified);
-            act(&itself, move |state| state.take_comparison(run, diff));
+            let pace = PagePace::new();
+            let work = compare_texts(original, modified, options, &pace);
+            if let Some(diff) = while_wanted(work, || last_run.get() == run).await {
+                act(&itself, move |state| state.take_comparison(run, diff));
+            }
         });
     }
 
     fn take_comparison(&mut self, run: u64, diff: LinesDiff) -> Result<(), Error> {
-        if run != self.comparison {
+        if run != self.comparison.get() {
             return Ok(());
         }
         let counts = BOTH.map(|side| self.pane(side).text().count());
@@ -1122,12 +1121,13 @@ impl State {
         let mut has_new = false;
         for side in &mut self.sides {
             let found = swatches(side.pane.text(), side.pane.coloring().language().name());
+            styles::add_swatches(found.iter().map(|swatch| swatch.color.as_str()))?;
             let mut injections = Injections::new();
             for Swatch { place, color } in found {
                 injections.entry(place.line).or_default().push(Injected {
                     offset: place.column - 1,
                     text: [0xA0].into(),
-                    class: format!("{} colorpicker-color-decoration", styles::swatch(&color)?).into(),
+                    class: format!("{} colorpicker-color-decoration", styles::swatch_class(&color)).into(),
                     affects_letter_spacing: true,
                     width: Some(SWATCH_WIDTH * f64::from(FONT_SIZE)),
                 });

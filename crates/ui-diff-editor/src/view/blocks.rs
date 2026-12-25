@@ -2,6 +2,7 @@
 //! `bracketPairsImpl.js`, `bracketMatching.js` and `viewController.js`.
 
 use super::characters::has_right_to_left;
+use super::cursor::Selection;
 use crate::ranges::{Position, Range};
 use crate::tokens::{Bracket, Brackets, TokenStyle, TokenType};
 
@@ -70,20 +71,23 @@ pub fn bracket_to_go_to(brackets: &Brackets, place: Position) -> Position {
 
 /// What is between two brackets, for a place right after the first or right before the last.
 #[must_use]
-pub fn between_brackets(brackets: &Brackets, place: Position) -> Option<Range> {
+pub fn between_brackets(brackets: &Brackets, place: Position) -> Option<Selection> {
     let before = place.column.checked_sub(1).filter(|column| *column > 0);
     let opened = before
         .and_then(|column| touching(brackets, Position::new(place.line, column)))
         .filter(|(open, _)| open.end == place);
     let (open, close) =
         opened.or_else(|| touching(brackets, place).filter(|(_, close)| close.start == place))?;
-    Some(Range::new(open.end, close.start))
+    Some(Selection {
+        anchor: open.end,
+        cursor: close.start,
+    })
 }
 
 /// What is between two quotes, for a place right after the first or right before the last. The tokens are given by
 /// where they end.
 #[must_use]
-pub fn between_quotes(line: &[u16], tokens: &[(usize, TokenStyle)], place: Position) -> Option<Range> {
+pub fn between_quotes(line: &[u16], tokens: &[(usize, TokenStyle)], place: Position) -> Option<Selection> {
     let offset = place.column - 1;
     let after = tokens.iter().position(|(end, _)| offset < *end);
     let at = after.or(tokens.len().checked_sub(1))?;
@@ -111,8 +115,8 @@ pub fn between_quotes(line: &[u16], tokens: &[(usize, TokenStyle)], place: Posit
     if has_right_to_left(inside) {
         return None;
     }
-    Some(Range::new(
-        Position::new(place.line, start + 2),
-        Position::new(place.line, end),
-    ))
+    Some(Selection {
+        anchor: Position::new(place.line, start + 2),
+        cursor: Position::new(place.line, end),
+    })
 }

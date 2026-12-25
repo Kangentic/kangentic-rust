@@ -1,4 +1,5 @@
-//! Browser events that stop when their holder goes away.
+//! Browser events that stop when their holder goes away. `ui-common` has the like for components. This crate has no
+//! `dioxus` in it, so it has its own.
 
 use std::cell::RefCell;
 

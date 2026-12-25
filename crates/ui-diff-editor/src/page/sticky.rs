@@ -205,6 +205,12 @@ impl SideView {
         });
         let lines: Vec<usize> = lines.collect();
         let old: Vec<usize> = sticky.rows.iter().map(|row| row.line).collect();
+        let focused_line = sticky.focused.and_then(|index| old.get(index)).copied();
+        let moved_focus = match focused_line {
+            Some(line) if !is_same && !lines.contains(&line) => Some(lines.len().checked_sub(1)),
+            _ => None,
+        };
+        let has_focus = sticky.focused.is_some() && !is_same;
         let first_new = if is_same {
             lines.len()
         } else if is_same_text {
@@ -260,6 +266,10 @@ impl SideView {
         );
         sticky.root.pixels("width", sizes.width - DOWN_BAR);
         sticky.lines.pixels("left", -pane.across().position());
+        if has_focus {
+            sticky.focused = moved_focus.unwrap_or(sticky.focused);
+            sticky.focus_row()?;
+        }
         Ok(())
     }
 }

@@ -7,6 +7,8 @@ use crate::ranges::{Position, Range};
 /// Past either of these monaco colors nothing, wraps nothing and folds nothing.
 const LONGEST: usize = 20 * 1024 * 1024;
 const MOST_LINES: usize = 300_000;
+/// Past this it looks for no links: `_MODEL_SYNC_LIMIT`.
+const LONGEST_WITH_LINKS: usize = 50 * 1024 * 1024;
 
 /// The tab width where a text says nothing about it.
 const TAB_SIZE: usize = 4;
@@ -16,6 +18,7 @@ pub struct Text {
     lines: Vec<Vec<u16>>,
     tab_size: usize,
     is_huge: bool,
+    is_past_links: bool,
     /// Whether most of its lines end in `\r\n` or `\r`.
     has_returns: bool,
 }
@@ -62,14 +65,20 @@ impl Text {
     }
 
     fn with_tab_size(lines: Vec<Vec<u16>>, text: &str, tab_size: usize) -> Self {
-        let is_huge =
-            lines.len() > MOST_LINES || (text.len() > LONGEST && text.encode_utf16().count() > LONGEST);
+        // A unit takes at least one byte, so most texts need no count.
+        let length = if text.len() > LONGEST {
+            text.encode_utf16().count()
+        } else {
+            0
+        };
+        let is_long = lines.len() > MOST_LINES;
         let returns = text.bytes().filter(|byte| *byte == b'\r').count();
         Self {
             has_returns: returns * 2 > lines.len() - 1,
             lines,
             tab_size,
-            is_huge,
+            is_huge: is_long || length > LONGEST,
+            is_past_links: length > LONGEST_WITH_LINKS,
         }
     }
 
@@ -106,6 +115,12 @@ impl Text {
     #[must_use]
     pub fn is_huge(&self) -> bool {
         self.is_huge
+    }
+
+    /// Whether it is too long to look for links in it: `isTooLargeForSyncing`.
+    #[must_use]
+    pub fn is_past_links(&self) -> bool {
+        self.is_past_links
     }
 
     /// The column after the last character of a line.

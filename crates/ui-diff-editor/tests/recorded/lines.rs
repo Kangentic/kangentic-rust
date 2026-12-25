@@ -55,7 +55,7 @@ fn draw(case: &Case) -> DrawnLine {
         start_visible_column: case.argument(5),
         longest: case.argument(6),
         shows_control_characters: case.argument(7),
-        keeps_words: false,
+        keeps_words: case.argument::<Option<bool>>(9).unwrap_or(false),
         space_signs: case.argument::<Option<(u16, bool, bool)>>(8).map(
             |(dot, half_arrow, each_by_itself)| SpaceSigns {
                 dot,
@@ -191,6 +191,15 @@ fn wrapped(case: &Case) -> Option<Value> {
 fn wraps_a_line_where_monaco_does() {
     for case in load(FOLDER, "wrapped-lines") {
         case.assert_returns(&wrapped(&case));
+    }
+}
+
+#[test]
+fn json_outside_an_editor_has_no_colors_before_a_json_file_was_opened() {
+    for case in load(FOLDER, "fence-without-json") {
+        let text: String = case.argument(0);
+        let colored = colorize(Known::default(), Theme::Dark, LanguageId::new("json"), &text);
+        case.assert_returns(&colored.unwrap_or_default());
     }
 }
 

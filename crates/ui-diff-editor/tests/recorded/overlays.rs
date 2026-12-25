@@ -15,11 +15,23 @@ use serde_json::json;
 const WIDTH: f64 = 6.6;
 
 /// Rows as wide as their columns. Every eleventh has its characters in two pieces.
-struct Columns;
+struct Columns {
+    /// How many columns of a long row are drawn, when not all are.
+    drawn_to: Option<usize>,
+}
 
 impl Measure for Columns {
     fn pieces(&mut self, row: usize, from: usize, to: usize) -> Option<Measured> {
         let pixels = |columns: usize| f64::from(u32::try_from(columns).unwrap_or(0)) * WIDTH;
+        if let Some(end) = self.drawn_to.filter(|end| from > *end && to > *end) {
+            return Some(Measured {
+                pieces: vec![Piece {
+                    left: pixels(end),
+                    width: 0.0,
+                }],
+                is_past_end: true,
+            });
+        }
         let (left, width) = (pixels(from - 1), pixels(to - from));
         let pieces = if row.is_multiple_of(11) && to - from > 3 {
             let half = width / 2.0;
@@ -79,7 +91,17 @@ fn look(name: &str, order: i32) -> Look {
 
 #[test]
 fn draws_behind_and_beside_the_rows_as_monaco_does() {
-    for case in load(env!("CARGO_MANIFEST_DIR"), "overlays") {
+    draws_as_recorded("overlays", false);
+}
+
+/// The number of an empty last line is dimmed there.
+#[test]
+fn draws_behind_and_beside_the_rows_as_monaco_does_on_linux() {
+    draws_as_recorded("overlays-on-linux", true);
+}
+
+fn draws_as_recorded(recording: &str, is_linux: bool) {
+    for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let text = Text::new(&case.argument::<String>(0));
         let column: Option<usize> = case.argument(1);
         let widths = CharacterWidths {
@@ -141,9 +163,10 @@ fn draws_behind_and_beside_the_rows_as_monaco_does() {
                     wraps_at: case.argument(1),
                     shows_wrapping: true,
                     spaces: None,
-                    is_linux: false,
+                    is_linux,
                 };
-                let overlays = frame.draw(&mut edges, &mut Columns);
+                let drawn_to = case.argument(6);
+                let overlays = frame.draw(&mut edges, &mut Columns { drawn_to });
                 json!({ "content": overlays.content, "margin": overlays.margin })
             });
         case.assert_returns(&drawn.collect::<Vec<_>>());

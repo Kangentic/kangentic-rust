@@ -52,7 +52,8 @@ pub(super) struct AtZone {
 pub(super) enum Target {
     Unknown,
     Widget,
-    Scrollbar,
+    /// The end of the row beside it.
+    Scrollbar(Position),
     Zone(AtZone),
     Glyphs(Position),
     Numbers(Position),
@@ -70,9 +71,10 @@ pub(super) enum Target {
 impl Target {
     pub(super) fn place(&self) -> Option<Position> {
         match self {
-            Self::Unknown | Self::Widget | Self::Scrollbar => None,
+            Self::Unknown | Self::Widget => None,
             Self::Zone(zone) => Some(zone.place),
-            Self::Glyphs(place)
+            Self::Scrollbar(place)
+            | Self::Glyphs(place)
             | Self::Numbers(place)
             | Self::Signs(place)
             | Self::Empty(place)
@@ -206,10 +208,10 @@ impl SideView {
         let is_scrolled = is_in(&self.scrolled.element);
         let class = element.class_name();
         let mut names = class.split_ascii_whitespace();
-        if is_scrolled && names.any(|name| name == "slider" || name == "scrollbar") {
-            return Some(Target::Scrollbar);
-        }
         let height = self.height_at(pointer);
+        if is_scrolled && names.any(|name| name == "slider" || name == "scrollbar") {
+            return Some(Target::Scrollbar(self.end_of_row(self.row_at(height))));
+        }
         if let Some(zone) = self.zone_at(height) {
             return Some(Target::Zone(zone));
         }
@@ -252,7 +254,7 @@ impl SideView {
         let lines = self.lines_element();
         if !lines.contains(Some(element)) {
             return Some(if is_scrolled {
-                Target::Scrollbar
+                Target::Scrollbar(self.end_of_row(self.row_at(height)))
             } else {
                 Target::Unknown
             });

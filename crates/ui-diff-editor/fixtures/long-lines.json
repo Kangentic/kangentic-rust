@@ -1,0 +1,12 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["typescript","","a",19999],"output":["0:identifier.ts","0:keyword.ts 5: 6:identifier.ts 7: 8:delimiter.ts 9: 10:number.ts 11:delimiter.ts"]},
+    {"input":["typescript","","a",20000],"output":["0:","0:keyword.ts 5: 6:identifier.ts 7: 8:delimiter.ts 9: 10:number.ts 11:delimiter.ts"]},
+    {"input":["typescript","/*","a",19997],"output":["0:comment.ts","0:comment.ts"]},
+    {"input":["typescript","/*","a",19998],"output":["0:","0:keyword.ts 5: 6:identifier.ts 7: 8:delimiter.ts 9: 10:number.ts 11:delimiter.ts"]},
+    {"input":["typescript","/*","é",15000],"output":["0:comment.ts","0:comment.ts"]},
+    {"input":["typescript","let 日","日",19994],"output":["0:keyword.ts 3: 4:invalid.ts","0:keyword.ts 5: 6:identifier.ts 7: 8:delimiter.ts 9: 10:number.ts 11:delimiter.ts"]},
+    {"input":["json","\"","a",25000],"output":["0:string.key.json","0:string.key.json"]}
+  ]
+}

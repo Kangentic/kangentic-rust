@@ -145,13 +145,13 @@ impl DiffEditor {
         self.with(|state| state.pane(side).text().count())
     }
 
-    /// A line of a text without its end, or nothing when there are fewer.
+    /// A whole text, with every line ended in the same way: `getValue`.
     #[must_use]
-    pub fn line(&self, side: Side, line: usize) -> Option<String> {
+    pub fn text(&self, side: Side) -> String {
         self.with(|state| {
             let text = state.pane(side).text();
-            let is_there = (1..=text.count()).contains(&line);
-            is_there.then(|| String::from_utf16_lossy(text.line(line)))
+            let whole = Range::new(Position::new(1, 1), text.end());
+            text.between(whole, text.line_end())
         })
     }
 

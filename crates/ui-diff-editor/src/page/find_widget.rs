@@ -356,7 +356,7 @@ impl FindView {
         let length = u32::try_from(text.encode_utf16().count()).unwrap_or(u32::MAX);
         let is_inside = if is_down {
             let end = self.field.selection_end()?.unwrap_or(0);
-            end > 0 && end < length
+            end < length
         } else {
             self.field.selection_start()?.unwrap_or(0) > 0
         };

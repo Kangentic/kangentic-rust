@@ -38,9 +38,10 @@ impl State {
     pub(super) fn listen_to_keys(&mut self) -> Result<(), Error> {
         for side in BOTH {
             let input = self.side(side).input.element.clone();
-            for name in ["focus", "blur"] {
+            // The one that had the focus still is the active element when the whole window loses it.
+            for (name, is_focused) in [("focus", true), ("blur", false)] {
                 self.listen(&input, name, Order::Usual, move |state, _: &FocusEvent| {
-                    state.see_focus(side)
+                    state.set_focused(side, is_focused)
                 })?;
             }
             self.listen(
@@ -79,16 +80,17 @@ impl State {
     }
 
     pub(super) fn focus(&mut self, side: Side) -> Result<(), Error> {
-        self.side(side).input.element.focus()?;
-        self.see_focus(side)
+        let input = &self.side(side).input.element;
+        input.focus()?;
+        let is_focused = document()?
+            .active_element()
+            .is_some_and(|active| **input == active);
+        self.set_focused(side, is_focused)
     }
 
-    /// The browser is asked, because it also tells of a focus when the window comes back.
-    fn see_focus(&mut self, side: Side) -> Result<(), Error> {
-        let active = document()?.active_element();
+    fn set_focused(&mut self, side: Side, is_focused: bool) -> Result<(), Error> {
         let theme = self.options.theme;
         let view = self.side(side);
-        let is_focused = active.is_some_and(|active| *view.input.element == active);
         if view.is_focused != is_focused {
             view.is_focused = is_focused;
             view.set_theme(theme);

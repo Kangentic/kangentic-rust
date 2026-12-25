@@ -2,6 +2,7 @@
 //! of `vscode-html-languageservice`.
 
 use super::characters::is_space;
+use super::copied::System;
 use super::text::Text;
 use super::told::{Message, Word};
 use crate::ranges::{Position, Range};
@@ -46,9 +47,9 @@ pub fn leads(url: &str, address: &str) -> Leads {
 impl Link {
     /// What is told of it: `getHoverMessage` of `links.js`, as `markdownRenderer.js` draws it.
     #[must_use]
-    pub fn message(&self, is_mac: bool) -> Message {
+    pub fn message(&self, system: System) -> Message {
         let text = "Follow link";
-        let keys = if is_mac {
+        let keys = if system == System::Mac {
             " (cmd + click)"
         } else {
             " (ctrl + click)"
@@ -57,7 +58,10 @@ impl Link {
         let scheme = url.split_once(':').map(|(scheme, _)| scheme.to_ascii_lowercase());
         let link = match scheme.as_deref() {
             Some("http" | "https") => Some((url.clone(), if is_placeholder(&url) { "" } else { &url })),
-            Some("file") => Some((file_path(&url), "")),
+            Some("file") if url.starts_with("file:") => {
+                Some((file_path(&url, system == System::Windows), ""))
+            }
+            Some("file") => Some((url.clone(), "")),
             // The original draws no link of another kind.
             _ => None,
         };
@@ -102,8 +106,8 @@ fn is_placeholder(url: &str) -> bool {
     host.is_some_and(|host| host.len() > 1 && host.starts_with('_') && host.ends_with('_'))
 }
 
-/// `URI.fsPath` on Windows, and the place in the file after it.
-fn file_path(url: &str) -> String {
+/// `URI.fsPath`, and the place in the file after it.
+fn file_path(url: &str, is_windows: bool) -> String {
     let (rest, place) = url
         .split_once('#')
         .map_or((url, None), |(rest, place)| (rest, Some(place)));
@@ -112,7 +116,11 @@ fn file_path(url: &str) -> String {
     let (host, path) = rest.strip_prefix("//").map_or(("", rest), |rest| {
         rest.split_at(rest.find('/').unwrap_or(rest.len()))
     });
-    let path = decoded(path);
+    let path = if path.is_empty() {
+        "/".to_owned()
+    } else {
+        decoded(path)
+    };
     let bytes = path.as_bytes();
     let has_drive = bytes.first() == Some(&b'/')
         && bytes.get(1).is_some_and(u8::is_ascii_alphabetic)
@@ -125,7 +133,8 @@ fn file_path(url: &str) -> String {
         path
     };
     let place = place.map(|place| format!("#{}", decoded(place)));
-    format!("{}{}", path.replace('/', "\\"), place.unwrap_or_default())
+    let path = if is_windows { path.replace('/', "\\") } else { path };
+    format!("{path}{}", place.unwrap_or_default())
 }
 
 /// All links of a text, in its order. `address` is what the original calls the text.

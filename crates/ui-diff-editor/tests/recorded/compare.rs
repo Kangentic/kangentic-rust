@@ -1,8 +1,9 @@
 //! The line comparisons against recordings of monaco's own.
 
 use kangentic_port_fixtures::load;
-use kangentic_ui_diff_editor::compare::{Algorithm, CompareOptions, Pace, compare_lines};
+use kangentic_ui_diff_editor::compare::{Algorithm, CompareOptions, Pace, compare_lines, compare_texts};
 use kangentic_ui_diff_editor::ranges::{LinesDiff, Range};
+use kangentic_ui_diff_editor::view::text::Text;
 use serde_json::{Value, json};
 use std::cell::Cell;
 use std::pin::pin;
@@ -57,6 +58,20 @@ fn plain(diff: &LinesDiff) -> Value {
         ])
     });
     json!({ "hitTimeout": diff.hit_timeout, "changes": changes.collect::<Vec<_>>() })
+}
+
+#[test]
+fn looks_at_no_line_beside_an_empty_text() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "compare-texts") {
+        let text = |index: usize| Text::new(&case.argument::<String>(index));
+        let options = CompareOptions {
+            algorithm: Algorithm::Advanced,
+            ignore_trim_whitespace: false,
+            max_computation_time: 0.0,
+        };
+        let diff = finish(compare_texts(&text(0), &text(1), options, &Ticking::default()));
+        case.assert_returns(&plain(&diff));
+    }
 }
 
 #[test]

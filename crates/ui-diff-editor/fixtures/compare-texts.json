@@ -1,0 +1,12 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["",""],"output":{"hitTimeout":false,"changes":[]}},
+    {"input":["","a"],"output":{"hitTimeout":false,"changes":[[1,2,1,2,[[1,1,1,1,1,1,1,2]]]]}},
+    {"input":["","a\nb"],"output":{"hitTimeout":false,"changes":[[1,2,1,3,[[1,1,1,1,1,1,2,2]]]]}},
+    {"input":["","a\nb\n"],"output":{"hitTimeout":false,"changes":[[1,2,1,4,[[1,1,1,1,1,1,3,1]]]]}},
+    {"input":["","\n"],"output":{"hitTimeout":false,"changes":[[1,2,1,3,[[1,1,1,1,1,1,2,1]]]]}},
+    {"input":["a",""],"output":{"hitTimeout":false,"changes":[[1,2,1,2,[[1,1,1,2,1,1,1,1]]]]}},
+    {"input":["a\nb\n",""],"output":{"hitTimeout":false,"changes":[[1,4,1,2,[[1,1,3,1,1,1,1,1]]]]}}
+  ]
+}

@@ -24,6 +24,8 @@ const BESIDE_MOUSE: f64 = 10.0;
 pub(super) struct Tip {
     target: Element,
     text: String,
+    /// Whether it is one of a button of the widget. After one of those the next comes without fading in.
+    is_of_button: bool,
     view: HtmlElement,
     leaving: Option<Timer>,
     _listeners: Vec<Listener>,
@@ -107,6 +109,9 @@ impl State {
             }
             return Ok(());
         }
+        let is_of_button = across.is_none();
+        let follows_other = self.tip.as_ref().is_some_and(|tip| tip.is_of_button) && is_of_button;
+        let fades = if follows_other { "" } else { " fade-in" };
         self.tip = None;
         let mut view = context_view("top left", "2576")?;
         let mut frame = Node::new("div", "workbench-hover-container")?;
@@ -117,7 +122,7 @@ impl State {
         let with_arrow = if arrow.is_some() { " with-pointer" } else { "" };
         let mut hover = Node::new(
             "div",
-            &format!("monaco-hover fade-in workbench-hover compact{with_arrow}"),
+            &format!("monaco-hover{fades} workbench-hover compact{with_arrow}"),
         )?;
         hover.attribute("tabindex", "0")?;
         hover.attribute("role", "tooltip")?;
@@ -167,7 +172,9 @@ impl State {
         let center = rect.left() + rect.width() / 2.0;
         let mut left = across.map_or(center - width / 2.0, |across| across + BESIDE_MOUSE);
         if across.is_none() && left + width + BORDERS >= page_width {
-            hover.class("monaco-hover fade-in workbench-hover compact with-pointer right-aligned");
+            hover.class(&format!(
+                "monaco-hover{fades} workbench-hover compact with-pointer right-aligned"
+            ));
             left = (page_width - width - BORDERS - 2.0).max(0.0);
         }
         if left < 0.0 {
@@ -204,6 +211,7 @@ impl State {
         self.tip = Some(Tip {
             target: target.clone(),
             text,
+            is_of_button,
             view: view.element,
             leaving: None,
             _listeners: listeners,

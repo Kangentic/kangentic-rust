@@ -115,6 +115,8 @@ pub struct Pane {
     down: Axis,
     /// The widest row drawn so far.
     widest: i64,
+    /// Whether the next width that is read takes its place, wider or not.
+    widest_is_old: bool,
     cursor: Cursor,
     /// The line the cursor was in when it last moved. Lines that are hidden or shown under it do not change this,
     /// which the original only looks at when it hears of the cursor.
@@ -150,6 +152,7 @@ impl Pane {
             across: Axis::default(),
             down: Axis::default(),
             widest: 0,
+            widest_is_old: false,
             cursor: Cursor::default(),
             current_line: 1,
             drawn_from: None,
@@ -228,6 +231,7 @@ impl Pane {
         if (self.sizes.width, self.sizes.height) != (width, height) {
             let kept = self.kept_place();
             (self.sizes.width, self.sizes.height) = (width, height);
+            self.widest_is_old = true;
             self.sticky_version += 1;
             self.measure();
             self.go_back_to(kept);
@@ -277,6 +281,7 @@ impl Pane {
         if (glyphs, numbers_width) != (self.sizes.glyphs, self.sizes.numbers_width) {
             self.sticky_version += 1;
         }
+        self.widest_is_old |= (margin, content) != (self.sizes.margin, self.sizes.content);
         self.sizes = Sizes {
             glyphs,
             numbers_width,
@@ -351,12 +356,18 @@ impl Pane {
 
     /// Hears how wide a drawn row is. Returns whether there is more to scroll now.
     pub fn saw_width(&mut self, width: i64) -> bool {
-        let is_wider = width > self.widest;
-        if is_wider {
+        let is_new = std::mem::take(&mut self.widest_is_old) || width > self.widest;
+        if is_new {
             self.widest = width;
             self.size_scroll();
         }
-        is_wider
+        is_new
+    }
+
+    /// The same for the widest of the rows in view. When they are all rows, it is the widest there is.
+    pub fn saw_rows(&mut self, widest: i64, are_all: bool) {
+        self.widest_is_old |= are_all;
+        self.saw_width(widest);
     }
 
     /// Colors the next line, or finds the brackets after the last one. Returns whether there is more to do.
@@ -377,8 +388,8 @@ impl Pane {
         self.sticky_version += 1;
     }
 
-    /// Shows texts that are not in the file. Returns whether that changed anything. What was the widest row stays it,
-    /// as in the original, even when the text that made it so wide is gone.
+    /// Shows texts that are not in the file. Returns whether that changed anything. What was the widest row stays it until
+    /// all rows are in view, as in the original, even when the text that made it so wide is gone.
     pub fn inject(&mut self, owner: Owner, injections: Injections) -> bool {
         let old = self.injections.insert(owner, injections);
         let is_new = old.unwrap_or_default() != self.injections[&owner];

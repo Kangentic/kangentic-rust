@@ -82,6 +82,20 @@ fn reads_every_language_as_monaco_does() {
     );
 }
 
+/// One of a length is still read, and one character more is not. The line after it goes on where it can.
+#[test]
+fn leaves_a_very_long_line_without_colors() {
+    for case in load(FOLDER, "long-lines") {
+        let language = LanguageId::new(&case.argument::<String>(0));
+        let more = case.argument::<String>(2).repeat(case.argument(3));
+        let line = format!("{}{more}", case.argument::<String>(1));
+        let read = each_line(OPENED, language, [&*line, "const b = 1;"], |tokens| {
+            written(language, &tokens)
+        });
+        case.assert_returns(&read.into_iter().map(|(_, tokens)| tokens).collect::<Vec<_>>());
+    }
+}
+
 #[test]
 fn json_inside_a_text_has_no_colors_before_a_json_file_was_opened() {
     for case in load(FOLDER, "tokens-without-json") {

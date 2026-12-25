@@ -373,6 +373,16 @@ impl Cursor {
         }
     }
 
+    /// Whether it is where another was, whatever the rows are now: `SingleCursorState.equals`. Monaco tells of a move
+    /// only when it is not.
+    #[must_use]
+    pub fn is_same_in_text(&self, other: &Self) -> bool {
+        Self {
+            in_rows: other.in_rows,
+            ..*self
+        } == *other
+    }
+
     #[must_use]
     pub fn selection(&self) -> Selection {
         self.in_text.selection()
@@ -500,7 +510,7 @@ impl Cursor {
         &self,
         page: Page,
         press: Press,
-        block: impl FnOnce(Position) -> Option<Range>,
+        block: impl FnOnce(Position) -> Option<Selection>,
     ) -> (Self, Shown) {
         let mut place = press.place;
         place.column = place.column.max(page.rows.first_column(place.line));
@@ -512,11 +522,7 @@ impl Cursor {
             2 if press.on_injected => (*self, Shown::No),
             2 if press.selects => (self.with_words_to(page, in_text), Shown::DownAndAcross),
             2 => {
-                if let Some(Range { start, end }) = block(in_text) {
-                    let selection = Selection {
-                        anchor: start,
-                        cursor: end,
-                    };
+                if let Some(selection) = block(in_text) {
                     return (Self::new(page, selection), Shown::No);
                 }
                 let first = taken_at(page.text, in_text);

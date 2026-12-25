@@ -23,6 +23,8 @@ import { ExpandLineSelectionAction } from '../../../node_modules/monaco-editor/e
 // @ts-expect-error the same
 import { BracketMatchingController } from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatching.js';
 // @ts-expect-error the same
+import { LeftRightDragScrollingOperation, TopBottomDragScrollingOperation } from '../../../node_modules/monaco-editor/esm/vs/editor/browser/controller/dragScrolling.js';
+// @ts-expect-error the same
 import { EditorOptions } from '../../../node_modules/monaco-editor/esm/vs/editor/common/config/editorOptions.js';
 // @ts-expect-error the same
 import { SelectionHighlighter } from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/multicursor/browser/multicursor.js';
@@ -146,6 +148,30 @@ async function readWords(text: string, language: string, lines: number[]) {
   return { words, marked };
 }
 
+/** The two brackets in a box at each place, and whether the ruler has them too. */
+async function frameBrackets(text: string, language: string, selections: [number, number, number, number][]) {
+  const model = modelOf(text, language);
+  await open(language);
+  const tree = bracketTreeOf(model);
+  Object.assign(model.bracketPairs, { bracketPairsTree: { value: { object: tree } }, updateBracketPairsTree() {} });
+  return selections.map((numbers) => {
+    let framed: [number[], boolean][] = [];
+    const editor = { hasModel: () => true, hasWidgetFocus: () => true, getModel: () => model, getSelections: () => [new Selection(...numbers)] };
+    BracketMatchingController.prototype._updateBrackets.call({
+      _editor: editor, _matchBrackets: 'always', _lastBracketsData: [], _lastVersionId: 0, _recomputeBrackets: BracketMatchingController.prototype._recomputeBrackets,
+      _decorations: { set(decorations: { range: PlainRange; options: { overviewRuler: unknown } }[]) { framed = decorations.map(({ range, options }) => [numbersOf(range), Boolean(options.overviewRuler)]); } },
+    });
+    return framed;
+  });
+}
+
+/** How many rows or characters a held mouse scrolls in a second. All lengths are in pixels. */
+function dragSpeed(isUpright: boolean, unit: number, view: number, outsideDistance: number) {
+  const options: Record<number, unknown> = { 75: unit, 59: { typicalFullwidthCharacterWidth: unit }, 169: { height: view, contentWidth: view } };
+  const operation = isUpright ? TopBottomDragScrollingOperation : LeftRightDragScrollingOperation;
+  return operation.prototype._getScrollSpeed.call({ _context: { configuration: { options: { get: (id: number) => options[id] } } }, _position: { outsideDistance } });
+}
+
 /** Where else a selected text stands, as the find widget compares texts. */
 function markSame(text: string, matchCase: boolean, wholeWord: boolean, selections: [number, number, number, number][]) {
   const model = modelOf(text);
@@ -195,6 +221,8 @@ const moved = Array.from({ length: 90 }, (_, index) => {
 
 // Every place of a text, pressed twice.
 const pressed = [CODE, 'a ("b" \'c\' `d`) \'\' "e\nf" [g] {h} <i> ((j)) "\u05d0" )x( "k\\"l"'].map((text) => [text, 'typescript', null, [], text.split('\n').flatMap((line, index): Step[] => Array.from(`${line} `, (_character, offset) => [['press', index + 1, offset + 1, 1, false, false], ['press', index + 1, offset + 1, 2, false, false], ['select', index + 1, offset + 1, index + 1, offset + 1], ['bracket']] as Step[]).flat())] as const);
+// The quote that ends a text stands alone on its line, so the selection goes from its end to its start.
+pressed.push(['x = `b\n` + 1', 'typescript', null, [], [[1, 5], [1, 6], [2, 1], [2, 2], [2, 3]].flatMap(([row, column]): Step[] => [['press', row, column, 1, false, false], ['press', row, column, 2, false, false], ['key', 'right', true]])]);
 
 const copies = [
   ...(['vs', 'vs-dark'] as const).map((theme) => [CODE, 'typescript', theme, 'ui-monospace, SFMono-Regular, "Courier New", monospace', [[1, 1, 11, 1], [4, 1, 4, 1], [5, 3, 6, 12], [6, 25, 6, 20], [2, 1, 2, 1], [8, 1, 9, 1]]] as const),
@@ -217,10 +245,15 @@ const selected: [number, number, number, number][] = [
   [1, 1, 1, 5], [1, 5, 1, 1], [1, 6, 1, 10], [1, 2, 1, 4], [1, 1, 2, 5], [1, 1, 1, 1], [2, 1, 2, 5], [2, 5, 2, 6], [2, 18, 2, 19], [2, 21, 2, 27], [3, 3, 3, 4], [3, 3, 3, 5], [3, 4, 3, 6], [3, 1, 3, 3], [3, 11, 3, 12], [3, 1, 3, 4], [4, 1, 4, 2], [4, 4, 4, 5], [4, 6, 4, 7], [4, 10, 4, 11], [4, 14, 4, 16],
 ];
 const same = [[false, false], [true, false], [false, true], [true, true]].map(([matchCase, wholeWord]) => [REPEATED, matchCase, wholeWord, selected] as const);
+const everyPlace = (text: string) => text.split('\n').flatMap((line, index) => Array.from({ length: line.length + 1 }, (_, offset) => [index + 1, offset + 1, index + 1, offset + 1] as [number, number, number, number]));
+const NESTED = 'f({ a: [1, (2)] })(x)\n  } "(" {\n[(\n)';
+const speeds = [true, false].flatMap((isUpright) => [[18, 540], [18, 60], [14, 900]].flatMap(([unit, view]) => [0, 10, 1.5 * unit, 1.5 * unit + 1, 3 * unit, 3 * unit + 1, 400].map((distance) => [isUpright, unit, view, distance] as const)));
 const REPEATS = Array.from({ length: 700 }, () => 'ab ab').join('\n');
 
 export default {
   'words': { call: readWords, inputs: words },
+  'framed-brackets': { call: frameBrackets, inputs: [CODE, NESTED].map((text) => [text, 'typescript', [...everyPlace(text), [1, 1, 1, 4], [1, 3, 1, 2]]] as [string, string, [number, number, number, number][]]) },
+  'drag-speeds': { call: dragSpeed, inputs: speeds },
   'same-texts': { call: markSame, inputs: [...same, [REPEATS, false, false, [[1, 1, 1, 3], [600, 4, 600, 6]]] as const, [`${'x'.repeat(201)} ${'x'.repeat(201)}`, false, false, [[1, 1, 1, 201], [1, 1, 1, 202]]] as const] },
   'moved-cursor': { call: moveCursor, inputs: [...moved, ...pressed] },
   'copied': { call: copySelection, inputs: copies },

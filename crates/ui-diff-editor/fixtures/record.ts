@@ -3,7 +3,7 @@ import cursor from './cursor';
 import find from './find';
 import history from './history';
 import keys from './keys';
-import layout from './layout';
+import layout, { modelOf } from './layout';
 import links from './links';
 import lines from './lines';
 import overlays from './overlays';
@@ -17,6 +17,8 @@ import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
 import { DefaultLinesDiffComputer } from '../../../node_modules/monaco-editor/esm/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js';
 // @ts-expect-error the same
+import { WorkerBasedDocumentDiffProvider } from '../../../node_modules/monaco-editor/esm/vs/editor/browser/widget/diffEditor/diffProviderFactoryService.js';
+// @ts-expect-error the same
 import { LegacyLinesDiffComputer } from '../../../node_modules/monaco-editor/esm/vs/editor/common/diff/legacyLinesDiffComputer.js';
 
 interface PlainRange { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
@@ -24,6 +26,11 @@ interface PlainLines { startLineNumber: number; endLineNumberExclusive: number }
 interface PlainChange { original: PlainLines; modified: PlainLines; innerChanges?: { originalRange: PlainRange; modifiedRange: PlainRange }[] }
 
 const numbersOf = (range: PlainRange) => [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn];
+
+const plainChanges = (changes: PlainChange[]) => changes.map((change) => [
+  change.original.startLineNumber, change.original.endLineNumberExclusive, change.modified.startLineNumber, change.modified.endLineNumberExclusive,
+  change.innerChanges?.map((inner) => [...numbersOf(inner.originalRange), ...numbersOf(inner.modifiedRange)]) ?? null,
+]);
 
 /** `limit` counts looks at the clock, which moves on by one millisecond at each. */
 function compare(algorithm: 'advanced' | 'legacy', original: string, modified: string, ignoreTrimWhitespace: boolean, limit: number) {
@@ -35,14 +42,23 @@ function compare(algorithm: 'advanced' | 'legacy', original: string, modified: s
     const result = computer.computeDiff(original.split('\n'), modified.split('\n'), { ignoreTrimWhitespace, maxComputationTimeMs: limit, computeMoves: false });
     return {
       hitTimeout: result.hitTimeout,
-      changes: result.changes.map((change: PlainChange) => [
-        change.original.startLineNumber, change.original.endLineNumberExclusive, change.modified.startLineNumber, change.modified.endLineNumberExclusive,
-        change.innerChanges?.map((inner) => [...numbersOf(inner.originalRange), ...numbersOf(inner.modifiedRange)]) ?? null,
-      ]),
+      changes: plainChanges(result.changes),
     };
   } finally {
     Date.now = realNow;
   }
+}
+
+/** Two texts as the diff viewer compares them: it looks at no line when the first is empty. No worker runs here. */
+async function compareTexts(original: string, modified: string) {
+  const models = [original, modified].map((text) => modelOf(text));
+  const lines = models.map((model) => model.getLinesContent());
+  const provider = Object.assign(Object.create(WorkerBasedDocumentDiffProvider.prototype), {
+    diffAlgorithm: 'advanced', telemetryService: { publicLog2() {} }, _shouldVerify: () => false,
+    editorWorkerService: { computeDiff: async () => new DefaultLinesDiffComputer().computeDiff(lines[0], lines[1], { ignoreTrimWhitespace: false, maxComputationTimeMs: 0, computeMoves: false }) },
+  });
+  const result = await provider.computeDiff(models[0], models[1], {}, { isCancellationRequested: false });
+  return { hitTimeout: false, changes: plainChanges(result.changes) };
 }
 
 const LINES = [
@@ -91,6 +107,11 @@ const both = (['advanced', 'legacy'] as const).flatMap((algorithm) => [false, tr
 // Past 1,700 lines and 500 characters, the comparison takes its other way. The lines repeat, so the file stays small.
 const manyLines = [11, 12].flatMap((seed) => (['advanced', 'legacy'] as const).map((algorithm) => [algorithm, ...edited(seed, 900, 40), false, 0] as const));
 
+// Two lines with little in common, past the 1,447 steps the older comparison keeps apart.
+const longLines = ([[41, 'abcdefgh'], [42, 'efghijkl']] as const).map(([seed, letters]) => {
+  const next = counter(seed);
+  return Array.from({ length: 2500 }, () => letters[next(letters.length)]).join('');
+}) as [string, string];
 const outOfTime = [
   ...[1, 2, 3, 4, 6, 9, 14, 30].flatMap((limit) => [21, 22, 23].map((seed) => ['legacy', ...edited(seed, 60, 40), false, limit] as const)),
   ...[1, 3, 10, 40].map((limit) => ['advanced', ...edited(31, 900, 60), false, limit] as const),
@@ -112,5 +133,6 @@ export default {
   ...styles,
   ...swatches,
   ...unusual,
-  'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime] },
+  'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime, ['legacy', ...longLines, false, 0] as const] },
+  'compare-texts': { call: compareTexts, inputs: [['', ''], ['', 'a'], ['', 'a\nb'], ['', 'a\nb\n'], ['', '\n'], ['a', ''], ['a\nb\n', '']] as [string, string][] },
 };

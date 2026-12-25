@@ -15,7 +15,7 @@ use super::node::Node;
 use super::ruler::Canvas;
 use super::sticky::Sticky;
 use super::styles::Colors;
-use super::{Error, document};
+use super::{Error, document, window};
 use crate::ranges::{Position, Range};
 use crate::tokens::Theme;
 use crate::view::layout::{VisibleRows, Zone};
@@ -438,7 +438,9 @@ impl SideView {
         let version = self.pane.version();
         let is_same = self.version == Some(version);
         self.version = Some(version);
-        let is_monospace = self.pane.font().is_monospace;
+        let font = self.pane.font();
+        // On Linux the original does not trust that all characters are as wide as the first ones.
+        let is_monospace = font.is_monospace && !font.is_linux;
         let mut old = std::mem::take(&mut self.texts);
         let old_first = self.first;
         let mut old: Vec<Option<RowText>> = old.drain(..).map(Some).collect();
@@ -526,7 +528,8 @@ impl SideView {
                 is_whole = false;
             }
         }
-        self.pane.saw_width(widest);
+        let shows_all = self.first == 1 && self.texts.len() == self.pane.rows().count();
+        self.pane.saw_rows(widest, is_whole && shows_all);
         is_whole
     }
 
@@ -642,18 +645,22 @@ impl SideView {
             let left = measured.pieces.first()?.left;
             (!measured.is_past_end).then_some((*top, left))
         });
-        self.cursor_at = measured.map(|(top, left)| (place, left, as_float(top + view.shift)));
+        // Two pixels, or as many whole ones of the screen as fit into them: `computeScreenAwareSize`.
+        let ratio = window().map_or(1.0, |window| window.device_pixel_ratio());
+        let width = (ratio * 2.0).floor().max(1.0) / ratio;
+        // It stands a bit between the characters.
+        let has_padding = width >= 2.0 && measured.is_some_and(|(_, left)| left >= 1.0);
+        let padding = if has_padding { 1.0 } else { 0.0 };
+        self.cursor_at = measured.map(|(top, left)| (place, left - padding, as_float(top + view.shift)));
         let Some((top, left)) = measured else {
             self.cursor.show(false);
             return;
         };
         self.cursor.show(true);
-        // It stands a bit between the characters.
-        let padding = if left >= 1.0 { 1.0 } else { 0.0 };
         self.cursor.pixels("top", top);
         self.cursor.pixels("left", left - padding);
         self.cursor.pixels("padding-left", padding);
-        self.cursor.pixels("width", 2);
+        self.cursor.pixels("width", width);
         self.cursor.pixels("line-height", ROW_HEIGHT);
         self.cursor
             .style("visibility", if self.is_focused { "inherit" } else { "hidden" });

@@ -312,6 +312,7 @@ impl State {
                 for (index, fold) in &folds {
                     let mut zone = ViewZone::new(0, BAR_HEIGHT, Node::new("div", "")?, None);
                     zone.maker = Maker::Folds;
+                    zone.takes_press = false;
                     let zone = view.add_zone(zone)?;
                     let bar = FoldBar::new(&itself, (side, *index, zone), has_label, fold.hidden_count())?;
                     view.overlay.add(&bar.widget)?;
@@ -489,7 +490,7 @@ impl State {
             for side in BOTH {
                 let cursor = *self.pane(side).cursor();
                 let old = std::mem::replace(&mut self.cursors[at(side)], cursor);
-                if old == cursor {
+                if old.is_same_in_text(&cursor) {
                     continue;
                 }
                 if old.selection() != cursor.selection() {

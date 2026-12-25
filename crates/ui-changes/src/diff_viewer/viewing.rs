@@ -27,7 +27,7 @@ use crate::diff_viewer_snapshot::{
 use crate::use_line_comments::{CommentEvents, EditorSlot};
 
 /// How the reader searches, and for what. The original has it in the storage of monaco, for all viewers.
-static FIND_MEMORY: GlobalSignal<FindMemory> = Signal::global(FindMemory::default);
+pub(super) static FIND_MEMORY: GlobalSignal<FindMemory> = Signal::global(FindMemory::default);
 
 /// A longer text gets its colors while it shows, not before.
 const COLORED_FIRST_LINES: usize = 1000;

@@ -7,8 +7,7 @@ import {
 } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-content';
 import { monacoThemeForTheme, selectDiffAlgorithmOptions } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-render-options';
 import { snapshotDiffViewer, type DiffViewerSnapshotState, type SnapshotDiffEditor } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-viewer-snapshot';
-// The original keeps these two to itself.
-// @ts-expect-error -- see above
+// @ts-expect-error the original keeps these two to itself
 import { deletedLineAt, pickBetween } from '../../../../src/renderer/components/dialogs/task-detail/changes/line-pick';
 import { openChangesFileWindow } from '../../../../src/renderer/components/dialogs/task-detail/changes/open-file-window';
 import { CHANGES_FILE_SEED_MAX_CHARS, type PopOutChangesFileParams, type PopOutChangesFileSeed } from '../../../../src/shared/pop-out/pop-out';
@@ -106,11 +105,15 @@ function outside(answers: { fileContent?: GitFileContentResult | string; fileIma
 }
 
 const file = (filePath: string, status: GitDiffStatus = 'M'): GitFileContentInput => ({ projectPath: '/project', baseBranch: 'main', filePath, status, scope: 'working' });
+/** In the order of the type, which the port asks in. */
+const renamed = (filePath: string, oldPath: string, more: Partial<GitFileContentInput> = {}): GitFileContentInput => ({ worktreePath: '/project/tree', projectPath: '/project', baseBranch: 'main', filePath, status: 'R', oldPath, scope: 'working', ...more });
 const bytes = (values: number[], fingerprint: string) => ({ kind: 'bytes' as const, size: values.length, bytes: new Uint8Array(values), fingerprint });
 const held = pictures(image('data:image/png;base64,OLD', 3), image('data:image/png;base64,AQID', 3, 1, 2), { original: 'blob:original', modified: 'file:3:42' });
 type Answers = Parameters<typeof outside>[0];
 const reads: [GitFileContentInput, boolean, DiffContent | null, Answers][] = [
   [file('assets/font.woff2'), true, null, {}],
+  [renamed('shots/new.png', 'shots/old.png', { commitOid: 'abc', range: { base: 'one', head: 'two' } }), true, held, { fileImage: { original: { kind: 'unchanged', fingerprint: 'blob:original' }, modified: bytes([4, 5, 6], 'b') } }],
+  [renamed('icons/new.svg', 'icons/old.svg'), false, null, { fileContent: text, fileImage: { original: { kind: 'unreadable' }, modified: { kind: 'unreadable' } } }],
   [file('src/index.ts'), false, null, { fileContent: text }],
   [file('src/index.ts'), false, null, { fileContent: 'no such file' }],
   [file('icons/logo.svg'), false, null, { fileContent: text, fileImage: { original: { kind: 'unreadable' }, modified: { kind: 'too-large', size: 99, fingerprint: 'blob:m' } } }],

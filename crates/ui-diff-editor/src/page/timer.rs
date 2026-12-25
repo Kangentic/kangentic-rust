@@ -1,4 +1,4 @@
-//! Timers and frames that stop when their holder goes away.
+//! Timers and frames that stop when their holder goes away, apart from those of `ui-common` as in `listen.rs`.
 
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;

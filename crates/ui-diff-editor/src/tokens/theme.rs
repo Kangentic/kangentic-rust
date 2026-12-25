@@ -8,7 +8,8 @@ use serde::Deserialize;
 
 use super::Token;
 
-/// One of monaco's own themes, the only two the app uses.
+/// The two themes of monaco the app asks for. Where the system forces its own colors, monaco takes one of high contrast
+/// in their place, which the port does not have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Theme {
     /// `vs`

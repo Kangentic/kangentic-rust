@@ -1,6 +1,9 @@
 //! Work in pieces, so that the page draws and answers in between.
 
 use std::cell::Cell;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::task::Poll;
 
 use js_sys::Promise;
 use wasm_bindgen::JsCast;
@@ -17,25 +20,51 @@ const FRAME_WAIT: i32 = 50;
 pub(super) const PIECE: f64 = 8.0;
 
 /// Counts from the last time the page could draw.
-pub(super) struct PagePace(Cell<f64>);
+pub(super) struct PagePace {
+    since: Cell<f64>,
+    /// How long it has waited for the page so far.
+    rested: Cell<f64>,
+}
 
 impl PagePace {
     pub(super) fn new() -> Self {
-        Self(Cell::new(now()))
+        Self {
+            since: Cell::new(now()),
+            rested: Cell::new(0.0),
+        }
     }
 }
 
 impl Pace for PagePace {
+    /// The time that was worked. The original has a limit for that alone, because its worker never waits for the page.
     fn now(&self) -> f64 {
-        now()
+        now() - self.rested.get()
     }
 
     async fn breathe(&self) {
-        if now() - self.0.get() >= PIECE {
+        let before = now();
+        if before - self.since.get() >= PIECE {
             breathe().await;
-            self.0.set(now());
+            self.since.set(now());
+            self.rested.set(self.rested.get() + self.since.get() - before);
         }
     }
+}
+
+/// Does work until it is done or nobody waits for it any more, which it finds out after each rest.
+pub(super) async fn while_wanted<T>(
+    work: impl Future<Output = T>,
+    is_wanted: impl Fn() -> bool,
+) -> Option<T> {
+    let mut work = pin!(work);
+    poll_fn(|context| {
+        if is_wanted() {
+            work.as_mut().poll(context).map(Some)
+        } else {
+            Poll::Ready(None)
+        }
+    })
+    .await
 }
 
 /// Comes back after the page had the chance to draw.

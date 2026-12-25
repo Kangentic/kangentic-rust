@@ -3,11 +3,14 @@
 use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_ui_diff_editor::view::blocks::{between_brackets, between_quotes, bracket_to_go_to};
+use kangentic_ui_diff_editor::view::blocks::{
+    around, between_brackets, between_quotes, bracket_to_go_to, touching,
+};
 use kangentic_ui_diff_editor::view::coloring::Coloring;
 use kangentic_ui_diff_editor::view::copied::{System, copy};
 use kangentic_ui_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
 use kangentic_ui_diff_editor::view::occurrences::{Matching, same_texts, same_words, word_at};
+use kangentic_ui_diff_editor::view::press::speed_outside;
 use kangentic_ui_diff_editor::view::rows::Rows;
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected};
@@ -201,6 +204,42 @@ fn finds_the_word_at_a_place_and_its_like_as_monaco_does() {
             .map(|words| words.iter().map(columns).collect())
             .collect();
         case.assert_returns(&json!({ "words": words, "marked": marked }));
+    }
+}
+
+#[test]
+fn frames_the_brackets_around_the_cursor_as_monaco_does() {
+    for case in load(FOLDER, "framed-brackets") {
+        let text = Text::new(&case.argument::<String>(0));
+        let coloring = colored(&text, &case.argument::<String>(1), Theme::Dark);
+        let brackets = coloring.brackets().unwrap();
+        let selections: Vec<[usize; 4]> = case.argument(2);
+        let framed = selections.into_iter().map(|[anchor_line, anchor, line, column]| {
+            let place = Position::new(line, column);
+            // As `Pane::matching_brackets` has it.
+            let pair = (place == Position::new(anchor_line, anchor)).then(|| {
+                let touched = touching(brackets, place);
+                touched
+                    .or_else(|| around(brackets, place))
+                    .map(|pair| (pair, touched.is_some()))
+            });
+            pair.flatten()
+                .map_or_else(Vec::new, |((open, close), is_in_ruler)| {
+                    vec![
+                        json!([ends(open), is_in_ruler]),
+                        json!([ends(close), is_in_ruler]),
+                    ]
+                })
+        });
+        case.assert_returns(&framed.collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn scrolls_as_fast_as_monaco_while_the_mouse_is_held_outside() {
+    for case in load(FOLDER, "drag-speeds") {
+        let (unit, view): (f64, f64) = (case.argument(1), case.argument(2));
+        case.assert_returns(&speed_outside(case.argument::<f64>(3) / unit, view / unit));
     }
 }
 

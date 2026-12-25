@@ -43,7 +43,9 @@ pub(super) fn marks(ranges: Vec<Range>, look: Look) -> Vec<Decoration> {
 impl SideView {
     /// Whether the focus is in the text or in something over it, such as the find widget.
     fn holds_focus(&self) -> bool {
-        self.focused().is_some()
+        // A window behind others has none, and still knows which element had it.
+        let has_window = document().is_ok_and(|page| page.has_focus().unwrap_or(true));
+        has_window && self.focused().is_some()
     }
 
     /// What has the focus in it.

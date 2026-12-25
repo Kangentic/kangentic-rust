@@ -245,8 +245,8 @@ pub fn ImageDiffView(
                     span { {before_label()} }
                     input {
                         r#type: "range",
-                        min: 0,
-                        max: 100,
+                        min: "0",
+                        max: "100",
                         value: "{overlay_opacity}",
                         oninput: move |event| overlay_opacity.set(moved_to(&event)),
                         "aria-label": t!("After image opacity"),
@@ -465,8 +465,8 @@ fn CompositeStage(
                     // The range lies over the whole picture, so that a press anywhere moves it.
                     input {
                         r#type: "range",
-                        min: 0,
-                        max: 100,
+                        min: "0",
+                        max: "100",
                         step: "0.5",
                         value: "{slider_position}",
                         oninput: move |event| onslide.call(moved_to(&event)),

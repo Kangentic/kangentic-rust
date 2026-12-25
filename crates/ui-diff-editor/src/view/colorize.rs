@@ -22,10 +22,7 @@ pub fn by_end(tokens: &[StyledToken], length: usize) -> Vec<(usize, TokenStyle)>
 
 /// `\r\n`, `\r` and `\n` each end a line.
 fn lines_of(text: &str) -> impl Iterator<Item = &str> {
-    text.split('\n').flat_map(|line| {
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        line.split('\r')
-    })
+    text.split("\r\n").flat_map(|piece| piece.split(['\r', '\n']))
 }
 
 /// `monaco.editor.colorize`: the markup of each line, each followed by `<br/>`.

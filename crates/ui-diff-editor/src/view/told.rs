@@ -1,6 +1,10 @@
 //! What is told about a place in a text while the pointer rests on it.
 
+use super::pane::LONGEST_LINE;
 use crate::ranges::Range;
+
+/// `editor.maxTokenizationLineLength`
+const LONGEST_COLORED: usize = 20_000;
 
 /// A piece of a message.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,10 +43,39 @@ impl Message {
             && self.range.start.column <= place.start.column + more
             && place.end.column <= self.range.end.column + more
     }
+}
 
-    /// Whether it stays when the pointer goes on to this: `isValidForHoverAnchor`.
-    #[must_use]
-    pub fn stays_for(&self, place: Range) -> bool {
-        self.range.start.column <= place.start.column && place.end.column <= self.range.end.column
-    }
+/// What is told in a line that is too long to be shown whole or to be colored: `MarkdownHoverParticipant.computeSync`.
+/// Its link changes a setting that the original's own editor never reads.
+#[must_use]
+pub fn long_line_message(length: usize, place: Range) -> Option<Message> {
+    let (what, setting) = if length > LONGEST_LINE && place.start.column >= LONGEST_LINE {
+        ("Rendering paused for long line", "editor.stopRenderingLineAfter")
+    } else if length >= LONGEST_COLORED {
+        (
+            "Tokenization is skipped for long lines",
+            "editor.maxTokenizationLineLength",
+        )
+    } else {
+        return None;
+    };
+    let words = vec![
+        Word::Plain(format!(
+            "{what} for performance reasons. This can be configured via "
+        )),
+        Word::Code(setting.to_owned()),
+        Word::Plain(". ".to_owned()),
+        Word::Link {
+            text: "Don't Show Again",
+            title: String::new(),
+            url: "command:editor.action.hideLongLineWarningHover".to_owned(),
+            href: String::new(),
+        },
+    ];
+    Some(Message {
+        range: place,
+        words,
+        copied: None,
+        is_wider: false,
+    })
 }

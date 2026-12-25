@@ -20,13 +20,17 @@ use super::side::{Maker, ViewZone};
 use super::timer::Timer;
 use super::{Error, window};
 use crate::ranges::Range;
+use crate::tokens::{Known, LanguageId};
 use crate::view::find::{Change, Find, Flags, Seed, Way, selection_of};
 use crate::view::find_history::{History, HistoryPlace};
 use crate::view::keys::{Command, Key, Place, Toggle, command_of};
+use crate::view::overlays::Measure;
 use crate::view::pane::{Owner, Pane};
-use crate::view::scroll::Reveal;
+use crate::view::scroll::{Reveal, float};
 use crate::view::wrap::Side as BreakSide;
 
+/// How high the room above the first line is taken for before there is any.
+const FIRST_HEIGHT: i64 = 33;
 /// Until what is looked for is noted as a search, in milliseconds.
 const NOTE_WAIT: i32 = 500;
 /// Until a pattern is looked at again after the widget opened.
@@ -45,12 +49,15 @@ const UP: u32 = 38;
 const RIGHT_KEY: u32 = 39;
 const DOWN: u32 = 40;
 
-/// What all viewers of an app share about finding: how is searched, and what was looked for before. The app keeps it.
+/// What all viewers of an app share: how is searched, what was looked for before, and which languages were opened. The
+/// app keeps it.
 #[derive(Clone, Default)]
 pub struct FindMemory(Rc<RefCell<Memory>>);
 
 struct Memory {
     flags: Flags,
+    /// Which languages have their colors since a file of theirs was opened.
+    known: Known,
     history: History,
     /// The widest count of matches so far.
     count_width: i64,
@@ -60,9 +67,25 @@ impl Default for Memory {
     fn default() -> Self {
         Self {
             flags: Flags::default(),
+            known: Known::default(),
             history: History::default(),
             count_width: COUNT_WIDTH,
         }
+    }
+}
+
+impl FindMemory {
+    /// What a text in another language, or code outside a viewer, can have colors for by now.
+    #[must_use]
+    pub fn known(&self) -> Known {
+        self.0.borrow().known
+    }
+
+    /// Notes that a file in this language is opened.
+    pub(super) fn open(&self, language: LanguageId) -> Known {
+        let mut memory = self.0.borrow_mut();
+        memory.known.json |= language.name() == "json";
+        memory.known
     }
 }
 
@@ -127,7 +150,8 @@ impl Finding {
                 ..Seen::default()
             },
             zone: None,
-            zone_height: Some(0),
+            // The original has it from the start, before the room itself is there.
+            zone_height: Some(FIRST_HEIGHT),
             place: HistoryPlace::default(),
             appearing: [None, None],
             noting: None,
@@ -386,7 +410,25 @@ impl State {
             return Ok(false);
         }
         if old.flags != now.flags {
-            self.memory.0.borrow_mut().flags = now.flags;
+            // Another viewer may have changed the others since.
+            let flags = &mut self.memory.0.borrow_mut().flags;
+            for (kept, old, now) in [
+                (&mut flags.is_pattern, old.flags.is_pattern, now.flags.is_pattern),
+                (
+                    &mut flags.matching.case,
+                    old.flags.matching.case,
+                    now.flags.matching.case,
+                ),
+                (
+                    &mut flags.matching.whole_words,
+                    old.flags.matching.whole_words,
+                    now.flags.matching.whole_words,
+                ),
+            ] {
+                if old != now {
+                    *kept = now;
+                }
+            }
         }
         if self.finding(side).view.is_none() {
             return Ok(true);
@@ -502,7 +544,6 @@ impl State {
         }
         self.fit_find(side)?;
         let finding = &mut self.finding[at(side)];
-        let has_several_lines = selection.start.line < selection.end.line;
         let is_covered = finding.zone_height.is_some_and(|height| top < height);
         if let Some(view) = &mut finding.view {
             view.enable(&finding.find, has_selection)?;
@@ -511,7 +552,28 @@ impl State {
             style.set_property("right", &format!("{RIGHT}px"))?;
             view.open_tab_stops()?;
         }
-        self.show_find_zone(side, !(is_covered && has_several_lines))
+        let has_several_lines = selection.start.line < selection.end.line;
+        let stays = is_covered && (has_several_lines || self.is_beside_find(side, selection));
+        self.show_find_zone(side, !stays)
+    }
+
+    /// Whether an end of the selection is right of where the widget starts.
+    fn is_beside_find(&self, side: Side, selection: Range) -> bool {
+        let Some(view) = &self.finding[at(side)].view else {
+            return false;
+        };
+        let own = &self.sides[at(side)];
+        let pane = &own.pane;
+        let text = own.editor.element.get_bounding_client_rect().left()
+            + float(pane.sizes().margin - pane.across().position());
+        let widget = view.root.get_bounding_client_rect().left();
+        [selection.start, selection.end].into_iter().any(|place| {
+            let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either);
+            let measured = own.reader().pieces(row.line, row.column, row.column);
+            let left = measured.and_then(|measured| Some(measured.pieces.first()?.left));
+            // The original takes this for a row that is not drawn.
+            text + left.unwrap_or(-1.0) > widget
+        })
     }
 
     fn hide_find(&mut self, side: Side) -> Result<(), Error> {
@@ -553,6 +615,7 @@ impl State {
         let node = Node::new("div", "dock-find-viewzone")?;
         let mut zone = ViewZone::new(0, usize::try_from(height).unwrap_or(0), node, None);
         zone.maker = Maker::Find;
+        zone.takes_press = false;
         let id = self.side(side).add_zone(zone)?;
         let finding = self.finding(side);
         finding.zone = Some(id);

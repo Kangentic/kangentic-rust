@@ -33,10 +33,10 @@ function inAnyText(text: string): Found[] {
   return computeDefaultDocumentColors(model).map(({ color, range }: { color: Found['color']; range: { startLineNumber: number; startColumn: number } }) => ({ color, line: range.startLineNumber, column: range.startColumn }));
 }
 
-/** `updateColorDecorators` */
+/** `updateColorDecorators`, which stops at 500 */
 function swatches(text: string, language: string) {
   const found = language in SERVICES ? inStyles(text, language) : inAnyText(text);
-  return found.sort((first, second) => first.line - second.line || first.column - second.column).map(({ color, line, column }) => {
+  return found.sort((first, second) => first.line - second.line || first.column - second.column).slice(0, 500).map(({ color, line, column }) => {
     const { r, g, b, a } = new RGBA(Math.round(color.red * 255), Math.round(color.green * 255), Math.round(color.blue * 255), color.alpha);
     void Color;
     return [line, column, `rgba(${r}, ${g}, ${b}, ${a})`];
@@ -67,9 +67,17 @@ const LESS = `${STYLES} }
 @a: #123; @b: red; // red
 .mix(@x: red) when (default()) { color: fade(@x, 50%) } .h { .mix(#fff; 1); .mix(red); .other; color: ~"red"; @c: tan; color: @@b; .@{a} { color: linen } }`;
 
+const RULES = `@supports (color: red) and (not (background: #abc)) { .a { color: tan } }
+@supports not(color: rgb(1, 2, 3)) { .b { color: blue } }
+@supports selector(red > a) or (display: grid) { .red { color: linen } }`;
+const MODULES = `@use "red" as tan with ($a: red, $b: #abc, $c: (blue: tan, key: linen)); @forward "blue" as red-* show tan;
+@use 'red'; @forward "x" with ($a: rgb(1, 2, 3) !default);`;
+/** More colors than are shown, some of them with others on their line. */
+const MANY = Array.from({ length: 300 }, (_, index) => `a { color: #${String(index + 100)}; background: ${index % 2 ? 'red' : '#abc'} } /* \u65e5 */`).join('\n');
 const languages = ['css', 'scss', 'less', 'html', 'typescript', 'markdown'];
 const inputs = [
   [PLAIN, 'typescript'], [STYLES, 'css'], [SCSS, 'scss'], [LESS, 'less'], ['', 'css'],
+  [RULES, 'css'], [RULES, 'scss'], [RULES, 'less'], [MODULES, 'scss'], [MANY, 'css'], [MANY.replaceAll('red', '#f00'), 'typescript'], [MANY.replaceAll('\n', ' ').replaceAll('red', '#f00'), 'typescript'], ['\u8272rgb(1, 2, 3) \u8272#fff \u8272 #fff', 'typescript'],
   ...languages.flatMap((id) => samplesFor(id, null).slice(0, 1).map((lines) => [lines.join('\n'), id])),
 ] as [string, string][];
 

@@ -40,7 +40,7 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use wasm_bindgen::{JsCast, JsValue};
 
 pub use self::viewing::{ChangeDirection, ChangeFocus};
-use self::viewing::{Drawn, Texts, Viewing};
+use self::viewing::{Drawn, FIND_MEMORY, Texts, Viewing};
 use crate::app::{ChangesApp, use_changes_app};
 use crate::diff_content::{ImageCompareMode, diff_scope_key, fetch_document_image, image_compare_state};
 use crate::diff_render_options::{DiffAlgorithmOptions, select_diff_algorithm_options, viewer_theme};
@@ -401,7 +401,8 @@ pub fn DiffViewer(
     });
     let highlight = use_memo_with(theme, |&theme| {
         Callback::new(move |(code, fence): (String, String)| {
-            let colored = colorize_fenced_code(&code, &fence, theme);
+            let known = FIND_MEMORY.peek().known();
+            let colored = colorize_fenced_code(known, &code, &fence, theme);
             async move { Ok(colored) }.boxed_local()
         })
     });

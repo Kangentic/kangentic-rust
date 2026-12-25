@@ -589,6 +589,13 @@ impl Frame<'_> {
             if place.index > 0 && classes.is_empty() {
                 continue;
             }
+            let is_last = row == self.rows.count();
+            if self.is_linux
+                && is_last
+                && self.rows.last_column(self.text, row) == self.rows.first_column(row)
+            {
+                classes.push_str(" dimmed-line-number");
+            }
             if place.line == self.current_line {
                 classes.push_str(" active-line-number");
             }

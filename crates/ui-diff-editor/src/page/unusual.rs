@@ -28,6 +28,7 @@ pub(super) struct Boxing {
     found: [Vec<Range>; 2],
     /// The text on the left was in the other one once. The original turns its boxes off for that, and never on again.
     leaves_original: bool,
+    has_started: bool,
 }
 
 /// The language numbers are written in, which is the one of the system.
@@ -87,7 +88,8 @@ impl State {
     /// Hears whether the texts are side by side. The app shows the viewer before it has a width, so one that may be
     /// inline when narrow starts that way.
     pub(super) fn see_sides_for_unusual(&mut self) {
-        let is_inline = !self.is_side_by_side || self.options.is_inline_when_narrow;
+        let is_first = !std::mem::replace(&mut self.boxing.has_started, true);
+        let is_inline = !self.is_side_by_side || (is_first && self.options.is_inline_when_narrow);
         if is_inline && !self.boxing.leaves_original {
             self.boxing.leaves_original = true;
             self.boxing.found[at(Side::Original)].clear();

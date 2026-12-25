@@ -2,8 +2,9 @@
 //! and what the sign of a fold does. A port of what
 //! `contentHoverController.js`, `contentHoverWidget.js`, `glyphHoverController.js` and `contentWidgets.js` do for these.
 //!
-//! The original keeps its box while the pointer comes closer to it, but never gets there: it looks at a place the box
-//! never notes. So the box goes when the pointer has been elsewhere for a while, and stays only under the pointer.
+//! The original means to keep its box while the pointer comes closer to it, and to keep of it what fits the next place.
+//! It does neither, because it looks at a place the box never notes. So the box stays under the pointer, and otherwise
+//! until the pointer is on nothing or there is something else to tell. Kept.
 
 use std::rc::Weak;
 
@@ -11,9 +12,9 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
 use super::diff::{FONT_SIZE, Side, State, act, at};
-use super::font::Platform;
 use super::listen::{Listener, Order};
 use super::marks::marks;
+use super::mouse::target_of;
 use super::node::Node;
 use super::side::SideView;
 use super::target::{Pointer, Target};
@@ -23,7 +24,7 @@ use crate::ranges::{Position, Range};
 use crate::view::overlays::{Look, Measure};
 use crate::view::pane::{Owner, ROW_HEIGHT};
 use crate::view::scroll::float;
-use crate::view::told::{Message, Word};
+use crate::view::told::{Message, Word, long_line_message};
 use crate::view::wrap::{Side as BreakSide, as_float};
 
 /// Until it is told, and until the box goes once the pointer is elsewhere, in milliseconds.
@@ -76,9 +77,8 @@ struct Card {
     sized: Vec<Node>,
     content: web_sys::HtmlElement,
     anchor: Anchor,
-    /// What it tells, by row, and all that was found for the anchor.
+    /// What it tells, by row.
     told: Vec<Message>,
-    found: Vec<Message>,
     _listeners: Vec<Listener>,
 }
 
@@ -219,8 +219,10 @@ impl State {
         let anchor = self.sides[at(side)].anchor(pointer, target);
         let hovering = &mut self.hovering[at(side)];
         let card = hovering.card.as_ref();
-        let is_on_card = card.is_some_and(|card| card.is_on(event));
+        let element = target_of(event);
+        let is_on_card = card.is_some_and(|card| card.holds(element.as_ref()) || card.is_on(event));
         if hovering.is_down && !is_on_card {
+            (hovering.moved, hovering.reacting) = (None, None);
             return self.stop_hovering(side);
         }
         hovering.moved = Some(anchor);
@@ -254,30 +256,15 @@ impl State {
         };
         let is_sign = |anchor: &Anchor| matches!(anchor, Anchor::Sign(_));
         let hovering = &self.hovering[at(side)];
-        let old = hovering.card.as_ref().map(|card| card.anchor);
-        match (old, anchor) {
-            (Some(Anchor::Text(old)), Anchor::Text(range)) => {
-                if old == range {
-                    return Ok(());
-                }
-                if old.start.line == range.start.line {
-                    self.keep_told(side, range)?;
-                } else {
-                    self.hide_card(side)?;
-                }
-            }
-            _ if hovering.asked != Some(anchor) => {
-                if is_sign(&anchor) || old.as_ref().is_some_and(is_sign) {
-                    self.stop_hovering(side)?;
-                }
-            }
-            _ => {}
-        }
-        let itself = Weak::clone(&self.itself);
-        let hovering = &mut self.hovering[at(side)];
         if hovering.asked == Some(anchor) {
             return Ok(());
         }
+        let old = hovering.card.as_ref().map(|card| card.anchor);
+        if is_sign(&anchor) || old.as_ref().is_some_and(is_sign) {
+            self.stop_hovering(side)?;
+        }
+        let itself = Weak::clone(&self.itself);
+        let hovering = &mut self.hovering[at(side)];
         hovering.asked = Some(anchor);
         hovering.waiting = Some(Timer::after(REST, move || {
             act(&itself, move |state| state.tell(side, anchor));
@@ -285,30 +272,14 @@ impl State {
         Ok(())
     }
 
-    /// Until more is known, a box that is there tells what fits the new place too.
-    fn keep_told(&mut self, side: Side, place: Range) -> Result<(), Error> {
-        let Some(card) = &self.hovering[at(side)].card else {
-            return Ok(());
-        };
-        let found = card.found.clone();
-        let kept = found.iter().filter(|message| message.stays_for(place));
-        let kept: Vec<Message> = kept.cloned().collect();
-        if kept.is_empty() {
-            self.hide_card(side)
-        } else if kept == card.told {
-            Ok(())
-        } else {
-            let anchor = card.anchor;
-            self.show_messages(side, anchor, kept, found)
-        }
-    }
-
     /// Hears that the pointer left a text.
     pub(super) fn leave(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
         let hovering = &mut self.hovering[at(side)];
         hovering.moved = None;
         hovering.reacting = None;
-        if hovering.card.as_ref().is_some_and(|card| card.is_on(event)) {
+        let to = event.related_target().and_then(|to| to.dyn_into().ok());
+        let is_on_card = |card: &Card| card.holds(to.as_ref()) || card.is_on(event);
+        if hovering.card.as_ref().is_some_and(is_on_card) {
             return Ok(());
         }
         self.stop_hovering(side)
@@ -323,9 +294,7 @@ impl State {
     ) -> Result<(), Error> {
         let hovering = &mut self.hovering[at(side)];
         hovering.is_down = is_down;
-        let target = event
-            .target()
-            .and_then(|target| target.dyn_into::<Element>().ok());
+        let target = target_of(event);
         let card = hovering.card.as_ref();
         if !is_down || card.is_some_and(|card| card.holds(target.as_ref()) || card.is_on(event)) {
             return Ok(());
@@ -369,32 +338,29 @@ impl State {
                 if messages.is_empty() {
                     return self.hide_card(side);
                 }
-                self.show_messages(side, anchor, messages.clone(), messages)
+                self.show_messages(side, anchor, messages)
             }
         }
     }
 
-    /// All there is to tell of a place, in the order of the text, and last why characters have a box.
+    /// All there is to tell of a place: that its line is too long, the rest in the order of the text, and last why
+    /// characters have a box.
     fn messages(&self, side: Side, place: Range) -> Vec<Message> {
-        let is_mac = self.platform == Platform::Mac;
+        let system = self.platform.system();
         let hints = self.hovering[at(side)].hints.iter();
         let hints = hints.filter(|message| message.is_about(place)).cloned();
         let links = self.linking[at(side)].links.iter();
         let links = links.filter(|link| link.range.start.line == place.start.line);
-        let links = links.map(|link| link.message(is_mac));
+        let links = links.map(|link| link.message(system));
         let mut messages: Vec<Message> = hints.chain(links.filter(|link| link.is_about(place))).collect();
         messages.sort_by_key(|message| (message.range.start, message.range.end));
+        let length = self.pane(side).text().line(place.start.line).len();
+        messages.splice(..0, long_line_message(length, place));
         messages.extend(self.unusual_messages(side, place));
         messages
     }
 
-    fn show_messages(
-        &mut self,
-        side: Side,
-        anchor: Anchor,
-        told: Vec<Message>,
-        found: Vec<Message>,
-    ) -> Result<(), Error> {
+    fn show_messages(&mut self, side: Side, anchor: Anchor, told: Vec<Message>) -> Result<(), Error> {
         let rows: Vec<Node> = told.iter().map(message_row).collect::<Result<_, _>>()?;
         let ranges = told.iter().map(|message| message.range);
         let all = ranges.reduce(|one, other| Range::new(one.start.min(other.start), one.end.max(other.end)));
@@ -406,7 +372,7 @@ impl State {
         pane.mark(Owner::Hovered, marks(all.into_iter().collect(), look));
         self.wants_frame = true;
         let mut card = self.card_for(side, anchor)?;
-        (card.told, card.found) = (told, found);
+        card.told = told;
         self.hovering[at(side)].card = Some(card);
         self.show_card(side, anchor, &rows)
     }
@@ -523,7 +489,6 @@ impl State {
             sized: inner.into_iter().chain([area, content]).collect(),
             anchor,
             told: Vec::new(),
-            found: Vec::new(),
             _listeners: listeners,
         })
     }

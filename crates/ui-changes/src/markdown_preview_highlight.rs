@@ -26,11 +26,10 @@ pub fn language_for_fence<'a>(languages: &'a [Language], fence: &str) -> Option<
 }
 
 /// The block as markup. Nothing for a language nobody knows, and for a text its grammar gives up on, where the
-/// original's promise fails and its caller shows the plain text.
+/// original's promise fails and its caller shows the plain text. `known` is what this window has loaded: a JSON block has
+/// no colors before a JSON file was opened.
 #[must_use]
-pub fn colorize_fenced_code(code: &str, fence: &str, theme: Theme) -> Option<String> {
+pub fn colorize_fenced_code(known: Known, code: &str, fence: &str, theme: Theme) -> Option<String> {
     let language = language_for_fence(languages(), fence)?;
-    // The preview draws after the viewer has started, so a JSON block has its colors.
-    let known = Known { json: true };
     colorize(known, theme, LanguageId::new(language), code).ok()
 }

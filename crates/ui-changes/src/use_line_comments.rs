@@ -278,9 +278,9 @@ fn send_comment(
     life: Life,
     comment: String,
 ) -> LocalBoxFuture<'static, bool> {
-    let (send, pick, content) = {
+    let (send, pick) = {
         let now = picks.now.borrow();
-        (now.send, now.pick.clone(), now.shown.content.clone())
+        (now.send, now.pick.clone())
     };
     let viewer = editor.borrow().clone();
     let (Some(viewer), Some(pick), Some(send)) = (viewer, pick, send) else {
@@ -291,8 +291,8 @@ fn send_comment(
     let picked = PickedLines {
         lines: pick_label(pick.lines),
         diff: build_pick_diff(
-            &content.text.original,
-            &content.text.modified,
+            &viewer.text(Side::Original),
+            &viewer.text(Side::Modified),
             &changes,
             pick.lines,
         ),

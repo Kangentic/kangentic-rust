@@ -41,11 +41,11 @@ const dotWidths = (signs: Signs | null) => {
   return signs[0] === 0xB7 ? [width, 3] : [3, width];
 };
 
-function draw(text: string, tokens: Token[], decorations: Decoration[], indent: number, tabSize: number, startVisibleColumn: number, longest: number | null, showsControlCharacters: boolean, signs: Signs | null = null) {
+function draw(text: string, tokens: Token[], decorations: Decoration[], indent: number, tabSize: number, startVisibleColumn: number, longest: number | null, showsControlCharacters: boolean, signs: Signs | null = null, keepsWords = false) {
   const isAscii = isBasicASCII(text);
   const inline = decorations.map(([start, end, className, kind]) => new LineDecoration(start + 1, end + 1, className, kind));
   const { html, characterMapping, containsForeignElements } = renderViewLine2(new RenderLineInput(
-    true, signs?.[1] ?? true, text, false, isAscii, !isAscii && containsRTL(text), indent, lineTokens(text, tokens), inline, tabSize, startVisibleColumn, 7, ...dotWidths(signs), longest ?? -1, signs ? 'boundary' : 'none', showsControlCharacters, false, null, null, 14,
+    true, signs?.[1] ?? true, text, false, isAscii, !isAscii && containsRTL(text), indent, lineTokens(text, tokens), inline, tabSize, startVisibleColumn, 7, ...dotWidths(signs), longest ?? -1, signs ? 'boundary' : 'none', showsControlCharacters, keepsWords, null, null, 14,
   ));
   const offsets = Array.from({ length: characterMapping.length }, (_, offset) => offset);
   const places = offsets.map((offset) => characterMapping.getDomPosition(offset + 1));
@@ -141,6 +141,9 @@ const drawn = TEXTS.flatMap((text, index) => [
   ...(text.length > 6 ? [[text, tokensFor(index, text), decorationsFor(index, text, 2), 4, 4, 30, 10000, true]] : []),
 ]) as Parameters<typeof draw>[];
 
+// As a line that stays at the top is drawn: only cut after a space.
+drawn.push(...['word '.repeat(24), 'x'.repeat(130), `${'a '.repeat(30)}${'x'.repeat(80)}`, `${'x'.repeat(60)} ${'y'.repeat(70)} z`].map((text) => [text, [[text.length, 3]], [], 0, 4, 0, 500, true, null, true] as Parameters<typeof draw>));
+
 /** A line too long to be drawn whole: `start`, and that many more characters. */
 const drawStart = (start: string, more: number) => draw(start + 'x'.repeat(more), [[start.length + more, 2]], [], 0, 4, 0, start.length, true).html;
 
@@ -162,6 +165,7 @@ function colorize(text: string, id: string): Promise<string> {
 const fences = [
   ['const a = "b"; // c\r\n\tif (a) {\n\n}', 'typescript'], ['{ "a": [1, true] }', 'json'], ['text <b>\n\ttext', 'unknown'], ['\ufeffa: b\n- c # d', 'yaml'], ['', 'css'], ['a\rb', 'plaintext'],
   ['x = "日本 \u{1F600} שלום"', 'python'], [`${'word '.repeat(30)}\n${'x'.repeat(120)}`, 'markdown'], ['{ a', 'clojure'],
+  ['a\r', 'plaintext'], ['a\n', 'plaintext'], ['a\r\r\nb', 'plaintext'], ['a\r\n', 'plaintext'],
 ];
 
 export default {

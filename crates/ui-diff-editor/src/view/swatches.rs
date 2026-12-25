@@ -31,14 +31,12 @@ pub fn swatches(text: &Text, language: &str) -> Vec<Swatch> {
     if text.is_huge() {
         return Vec::new();
     }
-    let mut found = match language {
+    match language {
         "css" | "scss" | "less" => in_styles(text, language != "css"),
         // Its colors come from a schema, and no file has one.
         "json" => Vec::new(),
         _ => in_any_text(text),
-    };
-    found.truncate(MOST);
-    found
+    }
 }
 
 fn swatch(place: Position, [red, green, blue, alpha]: Color) -> Swatch {
@@ -90,7 +88,8 @@ static FORMS: LazyLock<Option<Forms>> = LazyLock::new(|| {
     let long_alpha = format!(r"{LAST}(0[.][0-9]+|[.][0-9]+|[01][.]0*|[01])");
     let end = r"\s*\)$";
     Some(Forms {
-        start: Regex::new(r"\b(rgb|rgba|hsl|hsla)(\([0-9\s,.%/]*\))|#[A-Fa-f0-9]+").ok()?,
+        // A letter that is not ASCII ends no word in the original.
+        start: Regex::new(r"(?-u:\b)(rgb|rgba|hsl|hsla)(\([0-9\s,.%/]*\))|#[A-Fa-f0-9]+").ok()?,
         rgb: Regex::new(&format!("{bytes}{end}")).ok()?,
         rgba: Regex::new(&format!("{bytes}{alpha}{end}")).ok()?,
         hsl: Regex::new(&format!("{angles}{end}")).ok()?,
@@ -112,6 +111,7 @@ fn in_any_text(text: &Text) -> Vec<Swatch> {
             continue;
         }
         let line = String::from_utf16_lossy(units);
+        let (mut read, mut column) = (0, 1);
         for captures in forms.start.captures_iter(&line) {
             let Some(whole) = captures.get(0) else {
                 continue;
@@ -123,12 +123,13 @@ fn in_any_text(text: &Text) -> Vec<Swatch> {
                     .flatten(),
             };
             if let Some(color) = color {
-                let column = line[..whole.start()].encode_utf16().count() + 1;
+                column += line[read..whole.start()].encode_utf16().count();
+                read = whole.start();
                 found.push(swatch(Position::new(index + 1, column), color));
+                if found.len() == MOST {
+                    return found;
+                }
             }
-        }
-        if found.len() >= MOST {
-            break;
         }
     }
     found
@@ -328,21 +329,20 @@ fn in_styles(text: &Text, has_line_comments: bool) -> Vec<Swatch> {
         }
     }
     find_in_statement(&tokens[start..], false, &mut found);
-    let mut starts = Vec::with_capacity(lines.len());
-    let mut at = 0;
-    for line in &lines {
-        starts.push(at);
-        at += line.len() + 1;
-    }
-    let place = |offset: usize| {
-        let line = starts.partition_point(|start| *start <= offset);
-        let column = whole[starts[line - 1]..offset].encode_utf16().count();
-        Position::new(line, column + 1)
-    };
-    found
-        .into_iter()
-        .map(|(offset, color)| swatch(place(offset), color))
-        .collect()
+    // They are in the order of the text, so each place is counted from the one before.
+    let (mut read, mut place) = (0, Position::new(1, 1));
+    let found = found.into_iter().take(MOST).map(|(offset, color)| {
+        let between = &whole[read..offset];
+        read = offset;
+        let last_line = between.rsplit('\n').next().unwrap_or(between);
+        if last_line.len() < between.len() {
+            place.line += between.matches('\n').count();
+            place.column = 1;
+        }
+        place.column += last_line.encode_utf16().count();
+        swatch(place, color)
+    });
+    found.collect()
 }
 
 /// The rules whose words are an expression.
@@ -369,6 +369,14 @@ fn find_in_statement(statement: &[Token<'_>], opens: bool, found: &mut Vec<(usiz
     };
     let colon = statement.iter().position(|token| token.is(b':'));
     let is_rule = first.kind == Kind::Word && first.text.starts_with('@');
+    if first.text == "@supports" {
+        return find_in_conditions(statement, found);
+    }
+    if matches!(first.text, "@use" | "@forward") {
+        // What the variables of the other file are set to.
+        let with = statement.iter().position(|token| token.text == "with");
+        return with.map_or((), |with| find_in_values(&statement[with + 1..], found));
+    }
     let values = match colon {
         _ if is_rule && WITH_VALUES.contains(&first.text) => 1,
         // A variable of Less. The other rules have no colors in them.
@@ -386,6 +394,33 @@ fn find_in_statement(statement: &[Token<'_>], opens: bool, found: &mut Vec<(usiz
         None => return,
     };
     find_in_values(&statement[values..], found);
+}
+
+/// The values in `(name: value)`, and not what a function such as `selector()` gets. The service forgets a condition that
+/// stands in brackets of its own, as in `(not (color: red))`, so that one has no squares.
+fn find_in_conditions(rule: &[Token<'_>], found: &mut Vec<(usize, Color)>) {
+    let mut depth = 0_usize;
+    let mut value = None;
+    for (index, token) in rule.iter().enumerate() {
+        if token.is(b'(') {
+            depth += 1;
+            let is_function = index > 0
+                && rule[index - 1].kind == Kind::Word
+                && !["@supports", "not", "and", "or"].contains(&rule[index - 1].text)
+                && rule[index - 1].end() == token.start;
+            let has_value = rule.get(index + 2).is_some_and(|colon| colon.is(b':'));
+            if depth == 1 && has_value && !is_function {
+                value = Some(index + 3);
+            }
+        } else if token.is(b')') {
+            depth = depth.saturating_sub(1);
+            if depth == 0
+                && let Some(start) = value.take()
+            {
+                find_in_values(&rule[start..index], found);
+            }
+        }
+    }
 }
 
 /// The value an attribute has to have, what is written into a name, and what a mixin of Less takes when it gets nothing.

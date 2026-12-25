@@ -2,8 +2,11 @@
 
 use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::ranges::Position;
+use kangentic_ui_diff_editor::ranges::Range;
+use kangentic_ui_diff_editor::view::copied::System;
 use kangentic_ui_diff_editor::view::links::{Leads, Link, leads, links};
 use kangentic_ui_diff_editor::view::text::Text;
+use kangentic_ui_diff_editor::view::told::Word;
 
 const ADDRESS: &str = "inmemory://model/1";
 
@@ -17,6 +20,55 @@ fn finds_the_links_of_a_text() {
             .map(|Link { range, url }| (range.start.line, range.start.column, range.end.column, url))
             .collect();
         case.assert_returns(&found);
+    }
+}
+
+/// The title of what is told of a link, and what the browser may know of it. Monaco exports neither `getHoverMessage` nor
+/// what draws it, so no recording reaches them. These are the answers of their code, run by itself.
+#[test]
+fn tells_where_a_link_goes() {
+    let told = |url: &str, system: System| {
+        let link = Link {
+            range: Range::new(Position::new(1, 1), Position::new(1, 2)),
+            url: url.to_owned(),
+        };
+        let words = link.message(system).words.into_iter();
+        let told = words.filter_map(|word| match word {
+            Word::Link { title, href, .. } => Some((title, href)),
+            _ => None,
+        });
+        told.collect::<Vec<_>>()
+    };
+    for (url, title, is_known) in [
+        (
+            "https://a.example/b?c=d&e=f#g",
+            "https://a.example/b?c=d&e=f#g",
+            true,
+        ),
+        ("http://_host_/x", "http://_host_/x", false),
+        ("http://_/x", "http://_/x", true),
+        ("http://_a_b/x", "http://_a_b/x", true),
+        ("https://a.example/a\\_b", "https://a.example/a_b", true),
+        ("https://a.example/(x)", "https://a.example/(x)", true),
+        ("https://a.example/a b", "https://a.example/a%20b", true),
+        ("HTTP://A.EXAMPLE/x", "HTTP://A.EXAMPLE/x", true),
+        ("FILE:///tmp/a", "FILE:///tmp/a", false),
+    ] {
+        let href = if is_known { title } else { "" };
+        assert_eq!(told(url, System::Windows), [(title.to_owned(), href.to_owned())]);
+    }
+    for (url, on_windows, elsewhere) in [
+        ("file:///C:/a%20b?q#L3", "c:\\a b#L3", "c:/a b#L3"),
+        ("file:///c%3A/a/b.ts", "c:\\a\\b.ts", "c:/a/b.ts"),
+        ("file://host/share/x", "\\\\host\\share\\x", "//host/share/x"),
+        ("file://host", "\\", "/"),
+        ("file:///tmp/a%23b", "\\tmp\\a#b", "/tmp/a#b"),
+    ] {
+        assert_eq!(
+            told(url, System::Windows),
+            [(on_windows.to_owned(), String::new())]
+        );
+        assert_eq!(told(url, System::Linux), [(elsewhere.to_owned(), String::new())]);
     }
 }
 

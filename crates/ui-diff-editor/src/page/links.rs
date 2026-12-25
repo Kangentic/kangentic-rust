@@ -55,7 +55,7 @@ impl State {
     fn show_links(&mut self) -> Result<(), Error> {
         for side in BOTH {
             let pane = self.pane(side);
-            let found = if pane.text().is_huge() {
+            let found = if pane.text().is_past_links() {
                 Vec::new()
             } else {
                 links(pane.text(), pane.coloring().language().name(), ADDRESS)
@@ -122,10 +122,10 @@ impl State {
         Some(self.sides[at(side)].place_in_text(place))
     }
 
-    /// Hears that the pointer moved over a text.
+    /// Hears that the pointer moved over a text. While a button is down the original tells of no move.
     pub(super) fn seek_link(&mut self, side: Side, event: &MouseEvent, target: &Target) {
         if self.is_selecting() {
-            return self.forget_link(side);
+            return;
         }
         let (place, has_key) = (self.text_place(side, target), self.holds_link_key(event));
         self.linking[at(side)].moved = Some((place, has_key));
@@ -138,9 +138,13 @@ impl State {
         self.activate_link(side, link);
     }
 
-    pub(super) fn press_link(&mut self, side: Side, event: &MouseEvent) {
-        let has_key = self.holds_link_key(event);
-        let line = has_key.then(|| self.place_on_text(side, event).1).flatten();
+    /// The line of a press that can follow a link.
+    pub(super) fn line_to_press(&self, side: Side, event: &MouseEvent, target: &Target) -> Option<usize> {
+        let place = target.place().filter(|_| self.holds_link_key(event))?;
+        Some(self.sides[at(side)].place_in_text(place).line)
+    }
+
+    pub(super) fn press_link(&mut self, side: Side, line: Option<usize>) {
         self.linking[at(side)].pressed = line;
     }
 
@@ -163,10 +167,11 @@ impl State {
         match leads(url, ADDRESS) {
             Leads::Outside => self.events.push(Event::Followed(url.to_owned())),
             Leads::To(place) => {
-                let pane = &mut self.side(side).pane;
-                let place = pane.text().valid(place);
-                pane.select(Selection::at(place));
-                pane.reveal(Range::new(place, place), Reveal::Center, false);
+                let view = self.side(side);
+                let place = view.pane.text().valid(place);
+                view.pane.select(Selection::at(place));
+                let row = view.pane.cursor_in_rows();
+                view.reveal(Range::new(row, row), Reveal::Center, false, true);
                 self.wants_frame = true;
             }
             Leads::Nowhere => {}
