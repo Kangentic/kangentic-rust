@@ -107,9 +107,11 @@ const SLICES = [
   [ENTRIES, [column('executing', 'Executing', ['not a date', 0]), column('todo', 'To Do', ['2025-12-31T23:30:00.000Z'])], 'all'], [ENTRIES, [column('executing', 'Executing', ['never'])], 'executing'],
   [[say('old', -500_000)], [column('todo', 'To Do', ['2025-10-31T23:30:00.000Z'])], 'todo'],
   [[say('same', 1)], [column('executing', 'Executing', [0]), column('review', 'Code Review', [0])], 'all'],
+  // A result whose call came before the first stay, and a boundary whose next turn has no time or came later.
+  [[{ ...CALL, ts: at(-5) }, RESULT], ROUTE, 'all'], [[boundary('b', 21), say('z', 23, { ts: 0 }), say('t', 23)], ROUTE, 'all'], [[boundary('b', 21), say('after', 31)], ROUTE, 'all'],
 ];
 
-const ROWS: MeasuredRow[] = [{ index: 0, start: 10, size: 100 }, { index: 1, start: 110, size: 50 }, { index: 2, start: 160, size: 0 }, { index: 3, start: 160, size: 240 }];
+const ROWS: MeasuredRow[] = [{ index: 0, start: 10, size: 100 }, { index: 1, start: 110, size: 50 }, { index: 2, start: 160, size: 0 }, { index: 3, start: 160, size: 240 }, { index: 4, start: 400, size: 0 }];
 const LOGICAL = [1000, 1500, 1500, 1800];
 const itemAt = (index: number) => ROWS[index];
 const itemForOffset = (offset: number) => ROWS.findLast((row) => row.start <= offset);
@@ -130,11 +132,16 @@ export default {
       [[user('long', long(15_999)), says('emoji', `${long(15_999)}\u{1F600}${long(9)}`), user('over', long(16_001)), user('newlines', '\n\n'), user('eighty', long(80)), user('eighty-one', long(81))], [[0, 1, 2, 3, 4, 5]]],
       [[{ kind: 'assistant', uuid: 'cut', ts: 5, blocks: [{ type: 'text', text: long(15_998) }, { type: 'thinking', text: 'xyz' }, { type: 'text', text: 'dropped' }, { type: 'text', text: 'dropped too' }] }], [[0]]],
       [[{ kind: 'assistant', uuid: 'full', ts: 5, blocks: [{ type: 'text', text: long(15_999) }, { type: 'thinking', text: 'xyz' }, { type: 'text', text: 'dropped' }] }], [[0]]],
+      // A failure nobody asked for, and a change of only that.
+      [[calls('a1', 't1'), answers('r1', 't1', 'ok'), answers('r1', 't1', 'ok', { isError: true }), answers('r9', 't9', 'lost'), answers('r9', 't9', 'lost', { isError: true })], [[0, 1, 3], [0, 2, 3], [0, 2, 4], [0, 1, 4]]],
+      // Colors of a terminal in every kind of text, and a line counted in UTF-16 units.
+      [[says('a1', 'one \x1b[31mred\x1b[0m'), { kind: 'system', uuid: 's1', ts: 9, subtype: 'command_output', text: '\x1b[1mbold\x1b[0m out' }, answers('r9', 't9', '\x1b[32mgreen\x1b[0m'), user('emoji', long(41, '\u{1F600}'))], [[0, 1, 2, 3]]],
     ],
   },
   'is-slash-command-row': {
-    call: (text: string) => isSlashCommandRow(user('u', text)),
-    inputs: ['/commit', '  /commit now', '/a\nb', '/commit/now', '/1', '/', '', 'commit', '/übung', '/com-mit_2 x', '/x\u00a0y', '/x.y', '/x\ufeff'].map((text) => [text]),
+    call: isSlashCommandRow,
+    inputs: ['/commit', '  /commit now', '/a\nb', '/commit/now', '/1', '/', '', 'commit', '/übung', '/com-mit_2 x', '/x\u00a0y', '/x.y', '/x\ufeff'].map((text) => user('u', text))
+      .concat(says('a', '/commit'), { kind: 'system', uuid: 's', ts: 1, subtype: 'compaction', text: '/compact' }, answers('r', 't', '/commit')).map((entry) => [entry]),
   },
   'speaker-group': { call: speakerGroup, inputs: [[EVERYTHING[0]], [EVERYTHING[1]], [EVERYTHING[2]], [EVERYTHING[7]]] },
   'slice-by-route': { call: slice, now: '2026-10-21T10:00:00.000Z', inputs: SLICES },
@@ -164,11 +171,11 @@ export default {
   },
   'logical-at-offset': {
     call: (offset: number, rowLogical: number[]) => logicalAtOffset({ offset, rowLogical, itemAt, itemForOffset, logicalEnd: 2600 }),
-    inputs: [[0, LOGICAL], [10, LOGICAL], [60, LOGICAL], [110, LOGICAL], [130, LOGICAL], [160, LOGICAL], [280, LOGICAL], [900, LOGICAL], [60, []], [280, LOGICAL.slice(0, 2)]],
+    inputs: [[0, LOGICAL], [10, LOGICAL], [60, LOGICAL], [110, LOGICAL], [130, LOGICAL], [160, LOGICAL], [280, LOGICAL], [900, LOGICAL], [60, []], [280, LOGICAL.slice(0, 2)], [390, LOGICAL], [450, [...LOGICAL, 2000]]],
   },
   'offset-at-logical': {
     call: (logical: number, rowLogical: number[], startLoaded: boolean, endLoaded: boolean, maxOffset: number) => offsetAtLogical({ logical, rowLogical, itemAt, logicalEnd: 2600, startLoaded, endLoaded, maxOffset }),
-    inputs: [[500, LOGICAL, true, true, 350], [500, LOGICAL, false, true, 350], [2700, LOGICAL, true, true, 350], [2700, LOGICAL, true, false, 350], [1000, LOGICAL, false, false, 350], [1250, LOGICAL, false, false, 350], [1500, LOGICAL, false, false, 350], [2200, LOGICAL, false, false, 350], [2600, LOGICAL, false, false, 350], [5, [], true, true, 350], [1900, [...LOGICAL, 1850], true, true, 350]],
+    inputs: [[500, LOGICAL, true, true, 350], [500, LOGICAL, false, true, 350], [2700, LOGICAL, true, true, 350], [2700, LOGICAL, true, false, 350], [1000, LOGICAL, false, false, 350], [1250, LOGICAL, false, false, 350], [1500, LOGICAL, false, false, 350], [2200, LOGICAL, false, false, 350], [2600, LOGICAL, false, false, 350], [5, [], true, true, 350], [1900, [...LOGICAL, 1850], true, true, 350], [2100, [...LOGICAL, 1850, 2000], false, false, 350]],
   },
   'settle-scroll-top': {
     call: (align: 'center' | 'start', index: number, heights: number[], virtualItem: MeasuredRow | null, clientHeight: number) => [
@@ -186,6 +193,8 @@ export default {
       [[], POOL], [LINES, []], [LINES, POOL], [[LINES[0]], POOL], [[LINES[1]], POOL], [[LINES[2], LINES[3]], POOL], [[LINES[4]], POOL], [filler(12), POOL],
       [[LINES[0], ...filler(30), LINES[4], ...filler(30)], POOL], [[LINES[0], ...filler(40)], POOL], [[...filler(9), LINES[0], ...filler(5)], POOL],
       [[...filler(40), LINES[0], ...filler(48)], POOL], [[...filler(7), LINES[0], ...filler(13)], POOL], [[LINES[0], LINES[4], LINES[4], LINES[0], LINES[0]], POOL],
+      // One character too short to count, and just long enough.
+      ...['abcdefgh ijklmn', 'abcdefgh ijklmno'].map((line) => [[line], [says('near', `so ${line} it is`)]]),
     ],
   },
 };

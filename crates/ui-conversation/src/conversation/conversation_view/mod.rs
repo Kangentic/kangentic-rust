@@ -24,7 +24,7 @@ use self::list_view::{ListView, SettleTarget};
 use self::rows::ConversationRow;
 use super::conversation_paging::{PagingWindow, Tail, WindowEdge};
 use super::conversation_scrollbar::{
-    CONTENT_RIGHT_CLEARANCE_PX, ConversationScrollbar, FarSeekOutcome, ROW_LEFT_INSET_PX, px,
+    CONTENT_RIGHT_CLEARANCE_PX, ConversationScrollbar, FarSeekOutcome, ROW_LEFT_INSET_PX,
 };
 use super::conversation_search_bar::ConversationSearchBar;
 use super::display_rows::{
@@ -35,7 +35,7 @@ use super::route_slice::ConversationSlice;
 use super::scrollbar_math::{LoadedRows, logical_at_offset, offset_at_logical};
 use super::use_conversation_paging::{ConversationPaging, EdgeStatus, Pager};
 use super::virtual_list::ListOptions;
-use crate::page;
+use crate::page::{self, px};
 
 mod list_view;
 pub mod rows;

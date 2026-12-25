@@ -18,6 +18,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_common::header_action_button::{HeaderActionButton, HeaderActionSize, SizedIcon};
 use kangentic_ui_common::isolated_badge::IsolatedIcon;
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::markdown_renderer::MarkdownRenderer;
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
@@ -312,8 +313,11 @@ fn AssistantRow(
     } else {
         agent_name
     };
-    // A turn only grows at its end, so the place of a block says which one it is.
-    let blocks = blocks_of(&row).iter().enumerate().map(|(index, block)| {
+    // A text has the key of its place and a call that of its id, as in the original. An id can come twice in a turn.
+    let count = blocks_of(&row).len();
+    let call_keys = unique_keys((0..count).map(|index| tool_call(&row, index).id));
+    let blocks = blocks_of(&row).iter().zip(call_keys).enumerate();
+    let blocks = blocks.map(|(index, (block, call_key))| {
         match block {
             TranscriptBlock::Text { text } => {
                 return rsx! {
@@ -344,7 +348,7 @@ fn AssistantRow(
             let collapse_key = format!("{}:collapsed", call.id);
             return rsx! {
                 PlanCard {
-                    key: "plan-{index}",
+                    key: "plan-{call_key}",
                     row: row.clone(),
                     index,
                     expanded: !is_open(&collapse_key),
@@ -355,7 +359,7 @@ fn AssistantRow(
         let id = call.id.to_owned();
         rsx! {
             ToolCallCard {
-                key: "tool-{index}",
+                key: "tool-{call_key}",
                 row: row.clone(),
                 index,
                 expanded: is_open(&id),

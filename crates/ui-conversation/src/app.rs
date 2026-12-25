@@ -267,7 +267,7 @@ pub trait Elsewhere {
     fn use_start_walkthrough_step(&self) -> Callback<OnboardingStepKey>;
     /// `opensDialog` of a step in `WALKTHROUGH_STEPS`.
     fn walkthrough_step_opens_dialog(&self, step: OnboardingStepKey) -> bool;
-    /// `resolveNextStep`: the first step after this one that is not done.
+    /// `resolveNextStep`: the first step after this one that is not done, or else the first before it.
     fn next_walkthrough_step(
         &self,
         progress: &OnboardingProgress,

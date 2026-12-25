@@ -11,6 +11,7 @@
     {"input":[2200,[1000,1500,1500,1800],false,false,350],"output":280},
     {"input":[2600,[1000,1500,1500,1800],false,false,350],"output":350},
     {"input":[5,[],true,true,350],"output":null},
-    {"input":[1900,[1000,1500,1500,1800,1850],true,true,350],"output":null}
+    {"input":[1900,[1000,1500,1500,1800,1850],true,true,350],"output":350},
+    {"input":[2100,[1000,1500,1500,1800,1850,2000],false,false,350],"output":null}
   ]
 }

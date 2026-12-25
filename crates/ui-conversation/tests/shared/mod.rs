@@ -9,6 +9,7 @@ mod pop_outs;
 mod state;
 mod window;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -64,10 +65,15 @@ pub struct Page {
 /// What a development build restarts with.
 struct Restart {
     window: Rc<FakeWindow>,
+    requester: Requester,
 }
 
+/// What a toast calls to restart a development build.
+pub type Requester = Rc<RefCell<Option<Box<dyn Fn()>>>>;
+
 impl RestartRequests for Restart {
-    fn set_requester(&self, _: Box<dyn Fn()>) -> Registration {
+    fn set_requester(&self, requester: Box<dyn Fn()>) -> Registration {
+        self.requester.replace(Some(requester));
         let window = self.window.clone();
         window.asked.borrow_mut().push(("setRequester", json!([])));
         Registration::new(move || window.asked.borrow_mut().push(("dropRequester", json!([]))))
@@ -93,6 +99,7 @@ pub struct FakeLayout {
     pub elsewhere: Rc<FakeElsewhere>,
     pub app: LayoutApp,
     pub pop_outs: PopOuts,
+    pub restart: Requester,
     pages: AppPages,
     command_bar: CommandBarPage,
     terminal_panel: TerminalPanelPage,
@@ -125,9 +132,11 @@ impl FakeLayout {
         let workflows_page =
             WorkflowsPage::new(Store::default(), window.clone(), (workflows, pop_outs.clone()));
         let elsewhere = Rc::new(FakeElsewhere::default());
+        let restart = Requester::default();
         let dev = build.is_dev.then(|| DevBuild {
             restart: Rc::new(Restart {
                 window: window.clone(),
+                requester: restart.clone(),
             }),
             preview_task_title: build.preview_task_title,
         });
@@ -179,6 +188,7 @@ impl FakeLayout {
                 window: Rc::new(CommandWindow {
                     window: window.clone(),
                     configs: configs.clone(),
+                    sessions: sessions.clone(),
                 }),
                 timers: page.timers.clone(),
                 sessions: session_state.clone(),
@@ -227,6 +237,7 @@ impl FakeLayout {
             pop_out_app: pop_outs::app(&window, sessions, stores.board.clone(), focused, webgl),
             pages,
             pop_outs,
+            restart,
             app,
             elsewhere,
             dialogs,

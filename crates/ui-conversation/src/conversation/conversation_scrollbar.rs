@@ -22,7 +22,7 @@ use super::scrollbar_math::{
     BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, ScrollGeometry, ThumbGeometry, compute_thumb_geometry,
     is_scrolled_to_bottom, thumb_position_to_offset,
 };
-use crate::page::{capture_pointer, client_y_of, set_scroll_top};
+use crate::page::{capture_pointer, client_y_of, px, set_scroll_top};
 
 /// How a drag into history that is not loaded ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -277,8 +277,10 @@ pub fn ConversationScrollbar(
         let (dragging, rail) = (Rc::clone(&dragging), rail.clone());
         move |event: PointerEvent| {
             event.prevent_default();
-            if let Some(rail) = rail.get() {
-                capture_pointer(&rail, event.pointer_id());
+            // The original throws here for a pointer that is gone, so nothing is dragged.
+            let rail = rail.get();
+            if !rail.is_some_and(|rail| capture_pointer(&rail, event.pointer_id())) {
+                return;
             }
             dragging.retried_far.set(None);
             dragging.press.set(Some(Press {
@@ -496,14 +498,5 @@ pub fn ConversationScrollbar(
                 {t!("Jump to latest")}
             }
         }
-    }
-}
-
-/// A length in a style, as React writes a number.
-pub(super) fn px(length: f64) -> String {
-    if length.abs() < f64::EPSILON {
-        "0".to_owned()
-    } else {
-        format!("{length}px")
     }
 }

@@ -234,6 +234,12 @@ export default {
       stitched({ blocks: [page('A', 20, 40)], timelines: TIMELINE }),
       stitched({ blocks: [page('A', 0, 40)] }),
       stitched({ anchorTs: BASE + 6 * MINUTE, timelines: TIMELINE }),
+      // A notice with no cursor, blocks read from two files, a turn from nowhere, and a turn read again at another place.
+      single({ tail: [{ ...notice('A', 4000, BASE), earlierHistory: { conversationId: 'A', cursor: '', position: 4000 } }, turn('A', 40)] }),
+      single({ blocks: [page('A', 20, 30), { ...page('A', 30, 40), sourceToken: 'jsonl:other' }], timelines: TIMELINE }),
+      single({ blocks: [{ ...page('A', 10, 20), sourceToken: 'jsonl:other' }, page('A', 30, 40)], anchorTs: BASE + 35 * MINUTE }),
+      single({ blocks: [{ ...page('A', 30, 33), entries: page('A', 30, 33).entries.map(({ origin, ...entry }, index) => (index === 1 ? entry : { ...entry, origin }) as TranscriptEntry) }] }),
+      single({ blocks: [page('A', 20, 30), { ...page('A', 30, 40), entries: [{ ...turn('A', 25), origin: { conversationId: 'A', position: 3050 } }, ...page('A', 31, 40).entries] }] }),
       ...Array.from({ length: 90 }, (_, index) => randomScene(index * 7919 + 3)),
     ].map((scene) => [scene]),
   },
@@ -252,6 +258,9 @@ export default {
       [[EARLY, MIDDLE], LATE, BASE + 35 * MINUTE, 2500], [[EARLY, MIDDLE], LATE, BASE + 5 * MINUTE, 2500], [[EARLY, MIDDLE], LATE, BASE + 12 * MINUTE, 1000],
       [[EARLY, MIDDLE], LATE, BASE + 18 * MINUTE, 1_000_000, 20], [[MIDDLE, EARLY], LATE, BASE + 45 * MINUTE, 1_000_000, 10], [[noTimes('A', 0, 3), EARLY, MIDDLE], LATE, BASE + 45 * MINUTE, 1_000_000, 30],
       [[EARLY], LATE, BASE + 5 * MINUTE, 1], [[EARLY, page('B', 0, 10)], LATE, BASE + 35 * MINUTE, 2000],
+      // The same part read again, and more than is held by default.
+      [[EARLY, MIDDLE], page('A', 0, 10), BASE], [[EARLY], { ...page('A', 0, 10), sourceToken: 'jsonl:other' }, BASE],
+      [[EARLY, { ...MIDDLE, endPosition: 40_000_000 }], { ...LATE, startPosition: 40_000_000, endPosition: 90_000_000 }, BASE + 35 * MINUTE], [[EARLY, MIDDLE], { ...LATE, endPosition: 900_000_000 }, BASE + 5 * MINUTE],
     ],
   },
   'retain-seam': {

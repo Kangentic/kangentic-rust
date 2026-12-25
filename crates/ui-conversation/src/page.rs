@@ -98,10 +98,20 @@ pub fn select_all(field: &Element) {
     }
 }
 
-/// Keeps the pointer's events on an element until the button goes up, wherever the pointer is.
-pub fn capture_pointer(element: &Element, pointer_id: i32) {
-    // Fails for a pointer that has just left the page. Then the drag ends at the edge of the element.
-    let _ = element.set_pointer_capture(pointer_id);
+/// Keeps the pointer's events on an element until the button goes up, wherever the pointer is. `false` for a pointer
+/// that is gone, where the browser refuses.
+#[must_use]
+pub fn capture_pointer(element: &Element, pointer_id: i32) -> bool {
+    element.set_pointer_capture(pointer_id).is_ok()
+}
+
+/// A length in a style, as React writes a number.
+pub fn px(length: f64) -> String {
+    if length == 0.0 {
+        "0".to_owned()
+    } else {
+        format!("{length}px")
+    }
 }
 
 /// Listens without a say in what the event does, so the page scrolls without waiting for it. For a handler that

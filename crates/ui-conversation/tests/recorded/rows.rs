@@ -52,14 +52,7 @@ fn keeps_the_rows_that_did_not_change() {
 #[test]
 fn tells_a_slash_command() {
     check("is-slash-command-row", |case| {
-        let entry = TranscriptEntry::User {
-            uuid: "u".to_owned(),
-            ts: 1.into(),
-            ts_precision: None,
-            text: case.argument(0),
-            origin: None,
-            interrupt: None,
-        };
+        let entry: TranscriptEntry = case.argument(0);
         case.assert_returns(&is_slash_command_row(&entry));
     });
 }
@@ -179,11 +172,12 @@ fn places_the_thumb_and_reads_it_back() {
     });
 }
 
-const ROWS: [MeasuredRow; 4] = [
+const ROWS: [MeasuredRow; 5] = [
     row(0, 10.0, 100.0),
     row(1, 110.0, 50.0),
     row(2, 160.0, 0.0),
     row(3, 160.0, 240.0),
+    row(4, 400.0, 0.0),
 ];
 
 const fn row(index: usize, start: f64, size: f64) -> MeasuredRow {

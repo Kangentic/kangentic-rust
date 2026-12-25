@@ -46,6 +46,7 @@ use super::toast_container::ToastContainer;
 use super::welcome_screen::WelcomeScreen;
 use crate::announcements::announcements_page::AnnouncementsPage;
 use crate::app::{LayoutApp, SidebarResize, TerminalPanelView, use_layout_app};
+use crate::page::px;
 
 /// A component of its own, because it is drawn again at every change of a session.
 #[component]
@@ -233,9 +234,11 @@ fn use_new_task_dialog_open(app: &LayoutApp, walkthrough_step: Option<Onboarding
     let mut is_open = use_signal(|| false);
     let frames = use_context::<TerminalPanelPage>().frames;
     let elsewhere = Rc::clone(&app.elsewhere);
+    let screens = use_hook(Screens::here);
     use_effect_on(walkthrough_step, move |step| {
         step.map(|_| {
             EveryFrame::start(frames, move || {
+                let _screens = screens.enter();
                 let is_there = elsewhere.is_new_task_dialog_open();
                 if *is_open.peek() != is_there {
                     is_open.set(is_there);
@@ -356,6 +359,7 @@ fn use_onboarding(app: &LayoutApp, project: Option<&Shared<Project>>) {
             }
         }
     });
+    // As in the original, a project that opens while the list of the one before still counts as done is marked too.
     use_effect_on((progress.is_complete(), project.cloned()), {
         let app = app.clone();
         move |(is_complete, project)| {
@@ -402,15 +406,6 @@ fn force_collapse(state: &SessionState, project_id: Option<&str>) -> Option<Term
         pending_detail_windows_project_id: state.pending_detail_windows_project_id.clone(),
         current_project_id: project_id.map(str::to_owned),
     })
-}
-
-/// A length as a style has it.
-fn px(length: f64) -> String {
-    if length == 0.0 {
-        "0".to_owned()
-    } else {
-        format!("{length}px")
-    }
 }
 
 fn html_element(event: &MountedEvent) -> Option<HtmlElement> {

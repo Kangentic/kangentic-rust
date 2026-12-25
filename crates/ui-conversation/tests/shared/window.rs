@@ -28,6 +28,7 @@ use kangentic_ui_stores::updater::UpdaterWindow;
 use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::workflows::{BlockerCard, TerminalGrid, WorkflowTaskEdit, WorkflowWindow};
 use kangentic_ui_stores::workflows_page::WorkflowsPageWindow;
+use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::sessions::{CommandTerminalPromptLaunch, SessionWindow};
 use kangentic_ui_stores_board::window::Answer;
@@ -238,10 +239,11 @@ impl SessionWindow for FakeWindow {
     }
 }
 
-/// The window with the settings, which the Command Terminal leaves and writes to.
+/// The window with the settings and the prompts that wait, which the Command Terminal takes from.
 pub struct CommandWindow {
     pub window: Rc<FakeWindow>,
     pub configs: Configs,
+    pub sessions: Sessions,
 }
 
 impl Spawn for CommandWindow {
@@ -284,7 +286,7 @@ impl CommandBarWindow for CommandWindow {
     }
 
     fn take_prompt_launch(&self) -> Option<Shared<CommandTerminalPromptLaunch>> {
-        None
+        self.sessions.take_command_terminal_prompt_launch(None)
     }
 
     quiet! {

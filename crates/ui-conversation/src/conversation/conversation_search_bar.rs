@@ -55,14 +55,15 @@ pub fn build_snippet(text: &str, match_start: usize, match_end: usize) -> Snippe
     }
 }
 
-struct SearchMatch {
-    uuid: String,
-    snippet: Snippet,
+pub struct SearchMatch {
+    pub uuid: String,
+    pub snippet: Snippet,
 }
 
 /// The first hit in each row. As in the original its place is one in the text in small letters, which can have
 /// another length than the text that shows.
-fn find_matches(rows: &[Row], query: &str) -> Vec<SearchMatch> {
+#[must_use]
+pub fn find_matches(rows: &[Row], query: &str) -> Vec<SearchMatch> {
     let needle = js::trim(query).to_lowercase();
     if needle.is_empty() {
         return Vec::new();

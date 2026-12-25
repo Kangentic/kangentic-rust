@@ -78,6 +78,7 @@ const conversation = (knownRequests: typeof requests, knownAnchors: typeof ancho
       if (hook) hook.update(options);
       else hook = mount(useConversationState, options);
     },
+    close: () => hook!.unmount(),
     select: (tab: string) => now().selectTab(tab),
     consume: () => now().consumeScroll(),
     copy: () => now().copyMarkdown(),
@@ -129,6 +130,19 @@ const scenes: Step[][] = [
   // A long conversation: a column in the history, one stay of it, and back.
   [['show', {}], ['answer', GET, cut], ['answer', TIMELINE, times], ['answer', ROUTE, longRoute], ['near', 'top'], ['answer', PAGE, { status: 'ok', ...page('A', 30, 40) }], ['copy'], ['select', 'review'], ['select', 'plan'], ['answer', PAGE, { status: 'ok', ...page('A', 0, 12) }], ['copy'], ['select', 'do'], ['answer', PAGE, { status: 'ok', ...page('A', 10, 31) }], ['show', { tab: 'late' }], ['consume'], ['select', 'all'], ['start'], ['answer', PAGE, { status: 'ok', ...page('A', 0, 20) }]],
   [['show', { scroll: 'A-15' }], ['answer', GET, cut], ['answer', TIMELINE, times], ['answer', ROUTE, longRoute], ['answer', LOCATE, { status: 'found', page: page('A', 10, 20) }], ['consume'], ['show', {}], ['select', 'plan']],
+  // "Nothing new" as the answer to a read of everything, and a turn with no name to scroll to.
+  [['show', {}], ['answer', GET, { unchanged: true, revision: 1 }], ['wait', 5000]],
+  [['show', { scroll: '' }], ['answer', GET, whole()], ['answer', ROUTE, route], ['consume']],
+];
+
+/** What a conversation still does once it closed. */
+const closed: Step[][] = [
+  [...looked([['show', {}]]), ['close'], ['answer', GET, whole()], ['wait', 9000]],
+  [...looked([['show', {}]]), ['close'], ['fail', GET, 'gone'], ['wait', 6000]],
+  [...looked([['show', {}], ['answer', GET, whole()]]), ['close'], ['fail', ROUTE, 'gone'], ['wait', 6000]],
+  [...looked([['show', {}], ['answer', GET, running()], ['answer', ROUTE, route], ['wait', 2500]]), ['close'], ['fail', GET, 'late'], ['wait', 5000]],
+  [...looked([['show', {}], ['answer', GET, running()], ['answer', ROUTE, route], ['wait', 2500]]), ['close'], ['answer', GET, running({ revision: 2 })], ['wait', 5000]],
+  [...looked([...read, ['copy']]), ['close'], ['answer', COPY, null], ['wait', 2000]],
 ];
 
 const named = (change: object, entries = talk(3)) => response(entries, undefined, change);
@@ -138,7 +152,7 @@ const replies = {
 };
 
 export default {
-  conversation: { call: conversation, now: NOW, inputs: scenes.map((steps) => [requests, anchors, looked(steps)]) },
+  conversation: { call: conversation, now: NOW, inputs: [...scenes.map(looked), ...closed].map((steps) => [requests, anchors, steps]) },
   'route-signature': {
     call: routeSignature,
     inputs: [[[]], [route], [[column('a', 'A', [], { icon: 'star' }), column('b', 'B', [1, 2])]]],

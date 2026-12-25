@@ -805,7 +805,10 @@ impl<Rows: ListRows> VirtualList<Rows> {
             is_smooth,
             low_maxes: Vec::new(),
         });
-        page.scroll_to(offset - self.hold + change, is_smooth);
+        // Rows can come into the page before the list knows their element. There is nothing to scroll then.
+        if self.is_attached {
+            page.scroll_to(offset - self.hold + change, is_smooth);
+        }
     }
 
     fn clamped_by(&self, target: f64, page: &impl ScrollPage) -> Option<Clamped> {

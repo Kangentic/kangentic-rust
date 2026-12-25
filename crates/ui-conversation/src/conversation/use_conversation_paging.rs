@@ -356,6 +356,8 @@ pub struct Pager {
     state: RefCell<Shared<PagingState>>,
     /// The timelines, and the session they are of.
     timelines: RefCell<(String, Shared<Timelines>)>,
+    /// What another session has until it is answered. One object, so the window is not built again for it.
+    no_timelines: Shared<Timelines>,
     built: RefCell<Option<(WindowKey, Shared<PagingWindow>)>>,
     drawn: RefCell<Option<Drawn>>,
     reader_uuid: RefCell<Option<String>>,
@@ -385,6 +387,7 @@ impl Pager {
             redraw,
             state: RefCell::new(state.into()),
             timelines: RefCell::new((options.session_id.clone(), Shared::default())),
+            no_timelines: Shared::default(),
             built: RefCell::default(),
             drawn: RefCell::default(),
             reader_uuid: RefCell::default(),
@@ -720,12 +723,10 @@ impl Pager {
     fn timelines_of(&self, session_id: &str) -> Shared<Timelines> {
         let timelines = self.timelines.borrow();
         if timelines.0 == session_id {
-            return timelines.1.clone();
+            timelines.1.clone()
+        } else {
+            self.no_timelines.clone()
         }
-        drop(timelines);
-        let none = Shared::<Timelines>::default();
-        self.timelines.replace((session_id.to_owned(), none.clone()));
-        none
     }
 
     fn change(&self, change: impl FnOnce(&mut PagingState)) {
@@ -821,24 +822,25 @@ impl Pager {
         if self.slot.get().is_some() {
             return;
         }
+        // As in the original, a read goes on after its conversation closed, and asks again when the reader is busy.
+        let Some(pager) = self.itself.upgrade() else {
+            return;
+        };
         let sequence = self.take_slot(SlotKind::Edge);
         let key = self.key();
         let asked = self.read_page(&drawn, request.clone());
-        let itself = self.itself.clone();
         self.go(async move {
             let outcome = outcome_of(asked).await;
-            let Some(pager) = itself
-                .upgrade()
-                .filter(|pager| pager.release_slot(sequence, &key))
-            else {
+            if !pager.release_slot(sequence, &key) {
                 return;
-            };
+            }
             let page = match outcome {
                 ReadOutcome::Reset => return pager.jump_to_latest(),
                 ReadOutcome::Superseded => return,
                 ReadOutcome::Busy if pager.busy_retries.get() < MAX_BUSY_RETRIES => {
                     pager.busy_retries.set(pager.busy_retries.get() + 1);
-                    pager.later(BUSY_RETRY_MS, move |pager| pager.read_edge(edge));
+                    let window = Rc::clone(&pager.window);
+                    window.set_timeout(BUSY_RETRY_MS, Box::new(move || pager.read_edge(edge)));
                     return;
                 }
                 ReadOutcome::Page(page) if page_fits_request(&request, &page) => Some(page),

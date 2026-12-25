@@ -76,13 +76,14 @@ const fn action_icon(icon: ToastActionIcon) -> IconData {
     }
 }
 
-/// What a browser makes of a time for `setTimeout`.
+/// What a browser makes of a time for `setTimeout`: no fraction, and the lowest 32 bits. More than 24 days wrap around.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "a browser drops the fraction as well"
+    reason = "a browser drops the fraction and the higher bits as well"
 )]
-const fn timer_ms(milliseconds: Number) -> i32 {
-    milliseconds.get() as i32
+fn timer_ms(milliseconds: Number) -> i32 {
+    const ALL: f64 = 4_294_967_296.0;
+    milliseconds.get().trunc().rem_euclid(ALL) as i64 as i32
 }
 
 /// How long ago what the toast tells of happened.
@@ -256,6 +257,7 @@ pub fn ToastItem(
             "data-toast-id": toast.id.clone(),
             "data-variant": style.name,
             "data-persistent": if toast.persistent { "true" } else { "false" },
+            // As in the original, the end of any transition inside of it counts, such as that of a button's color.
             ontransitionend: move |_| {
                 if exiting() {
                     on_dismiss.call(id.clone());

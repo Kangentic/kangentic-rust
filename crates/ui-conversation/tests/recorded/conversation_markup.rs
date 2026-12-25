@@ -13,7 +13,7 @@ use kangentic_ui_conversation::conversation::conversation_body::ConversationBody
 use kangentic_ui_conversation::conversation::conversation_paging::{
     PagingInput, PagingWindow, Timelines, WindowEdge, build_paging_window,
 };
-use kangentic_ui_conversation::conversation::conversation_search_bar::build_snippet;
+use kangentic_ui_conversation::conversation::conversation_search_bar::{build_snippet, find_matches};
 use kangentic_ui_conversation::conversation::conversation_skeleton::{
     ConversationSkeleton, skeleton_row_heights,
 };
@@ -52,7 +52,7 @@ fn Page(draw: Callback<(), Element>) -> Element {
     draw.call(())
 }
 
-/// The recordings were made in UTC, and the port draws the time of this computer.
+/// The recordings were made in UTC, and the port draws the time of this computer. One in UTC is a mistake elsewhere.
 fn in_utc(piece: String) -> String {
     let here = LocalTime::now();
     let utc = LocalTime {
@@ -67,6 +67,8 @@ fn in_utc(piece: String) -> String {
         if piece == here.format_month_day_time(ts) {
             return utc.format_month_day_time(ts);
         }
+        assert_ne!(piece, utc.format_time(ts), "drawn in UTC");
+        assert_ne!(piece, utc.format_month_day_time(ts), "drawn in UTC");
     }
     piece
 }
@@ -229,6 +231,9 @@ struct BodyState {
     jumping: bool,
     jump_label_ts: Option<f64>,
     archived_agent_name: Option<String>,
+    #[serde(default)]
+    degraded: bool,
+    source: Option<TranscriptSource>,
 }
 
 #[derive(Deserialize)]
@@ -248,7 +253,7 @@ fn draws_the_body_as_the_original() {
         state.response = given.has_response.then(|| {
             let about = json!({
                 "sessionId": "s", "taskId": null, "taskTitle": "", "agentName": "Claude", "startedAt": "",
-                "sessionStatus": null, "source": "live", "sourcePath": null, "entries": [], "degraded": false,
+                "sessionStatus": null, "source": given.source.unwrap_or(TranscriptSource::Live), "sourcePath": null, "entries": [], "degraded": given.degraded,
                 "sessions": [], "revision": 1, "archivedAgentName": given.archived_agent_name,
             });
             let about: TranscriptGetResponse = serde_json::from_value(about).unwrap();
@@ -300,6 +305,20 @@ fn cuts_texts_where_the_original_does() {
         let text: String = case.argument(0);
         case.assert_returns(&build_snippet(&text, case.argument(1), case.argument(2)));
     });
+    check("search-matches", |case| {
+        let query: String = case.argument(1);
+        let found = find_matches(&rows_of(entries(case, 0)), &query);
+        let lines = found.iter().enumerate().map(|(place, found)| {
+            let shown = &found.snippet;
+            json!([
+                format!("{}-{place}", found.uuid),
+                shown.snippet,
+                shown.snippet_match_start,
+                shown.snippet_match_end
+            ])
+        });
+        case.assert_returns(&lines.collect::<Vec<_>>());
+    });
     check("file-name", |case| {
         case.assert_returns(&basename(case.argument::<Option<String>>(0).as_deref()));
     });
@@ -332,7 +351,16 @@ fn finds_the_row_of_a_turn() {
             {"type": "tool_use", "id": "t1", "name": "Bash", "input": {}},
         ]},
         {"kind": "tool_result", "uuid": "r1", "ts": 3, "toolUseId": "t1", "content": "a file"},
-        {"kind": "user", "uuid": "u4", "ts": 4, "text": "/last"},
+        {"kind": "user", "uuid": "u4", "ts": 4, "text": "/one"},
+        {"kind": "user", "uuid": "u5", "ts": 4, "text": "/two"},
+        {"kind": "user", "uuid": "u6", "ts": 4, "text": "/three"},
+        {"kind": "user", "uuid": "u7", "ts": 4, "text": "/four"},
+        {"kind": "user", "uuid": "u8", "ts": 4, "text": "/five"},
+        {"kind": "assistant", "uuid": "a2", "ts": 5, "blocks": [
+            {"type": "tool_use", "id": "", "name": "Bash", "input": {}},
+        ]},
+        {"kind": "tool_result", "uuid": "r2", "ts": 6, "toolUseId": "", "content": "no id"},
+        {"kind": "user", "uuid": "u9", "ts": 7, "text": "/last"},
     ]))
     .unwrap();
     let entries: Shared<Vec<Entry>> = Shared::new(entries.into_iter().map(Shared::new).collect());
@@ -341,6 +369,10 @@ fn finds_the_row_of_a_turn() {
     assert_eq!(row_of("u1"), Some((2, None)));
     assert_eq!(row_of("u3"), Some((2, None)));
     assert_eq!(row_of("r1"), Some((3, Some("t1".to_owned()))));
-    assert_eq!(row_of("u4"), Some((4, None)));
+    // It passes over four commands and no more, and stays on the last row.
+    assert_eq!(row_of("u4"), Some((8, None)));
+    assert_eq!(row_of("u5"), Some((9, None)));
+    // A result that names no call is a row of its own, or none.
+    assert_eq!(rows[row_of("u9").unwrap().0].uuid, "u9");
     assert_eq!(row_of("gone"), None);
 }

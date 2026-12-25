@@ -44,11 +44,6 @@ impl RowResults {
         self.0.get(tool_use_id).and_then(result_of)
     }
 
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     /// As the functions of `shared-domain` take them.
     #[must_use]
     pub fn by_use_id(&self) -> IndexMap<&str, ToolResultForUse<'_>> {

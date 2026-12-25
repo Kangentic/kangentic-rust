@@ -137,7 +137,9 @@ fn holds_a_conversation_as_the_original_did() {
                     let again = Rc::clone(&host);
                     let redraw = window.redraws(move || {
                         let host = again.borrow().clone();
-                        host.unwrap().draw();
+                        if let Some(host) = host {
+                            host.draw();
+                        }
                     });
                     Rc::new(Host {
                         conversation: Conversation::new(window.clone(), redraw),
@@ -148,6 +150,10 @@ fn holds_a_conversation_as_the_original_did() {
                 known.options.replace(options);
                 host.replace(Some(Rc::clone(&known)));
                 known.draw();
+                return;
+            }
+            if name == "close" {
+                host.replace(None);
                 return;
             }
             let known = host.borrow().clone().unwrap();

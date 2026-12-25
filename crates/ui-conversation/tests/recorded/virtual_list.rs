@@ -291,18 +291,28 @@ impl Host {
                 }
             }
             "replace" => {
+                self.step("away", values);
+                self.step("back", values);
+            }
+            "away" => {
                 self.list.detach();
                 self.page.glide.set(None);
                 self.page.top.set(0.0);
                 self.page.has_scrolled.set(false);
                 (self.rests_at, self.wheel_rests_at) = (None, None);
                 self.waiting.clear();
+            }
+            "back" => {
                 self.list
                     .attach(self.page.outer.get(), self.page.top.get(), &self.page);
                 self.list.after_draw(&self.page);
                 self.has_new_outer = true;
                 self.news = self.nodes.iter().map(|(row, _)| *row).collect();
                 self.draw_all();
+            }
+            "guess" => {
+                let row: usize = read(&values[0]);
+                self.world.estimates[row] = read(&values[1]);
             }
             "wheel" => {
                 self.list.wheel_turned(&self.page);

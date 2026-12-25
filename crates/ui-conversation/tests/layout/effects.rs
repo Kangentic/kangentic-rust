@@ -6,6 +6,8 @@ use std::rc::Rc;
 use dioxus::core::{NoOpMutations, ScopeId};
 use dioxus::prelude::*;
 use futures_util::FutureExt;
+use kangentic_shared_types::Number;
+use kangentic_ui_board::prompts_button::PromptLaunch;
 use kangentic_ui_conversation::layout::app_layout::AppLayout;
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_windows::store::window_store::OpenWindow;
@@ -53,7 +55,7 @@ struct Scene {
 }
 
 impl Scene {
-    fn new(window: &Rc<FakeWindow>, state: &Value) -> Self {
+    fn new(window: &Rc<FakeWindow>, state: &Value, build: Build) -> Self {
         let page = Page {
             timers: window.clone(),
             frames: window.clone(),
@@ -62,7 +64,7 @@ impl Scene {
         };
         let spawns = window.clone();
         let dialogs = FakeApp::new(Box::new(move |work| Spawn::spawn(&*spawns, work)));
-        let app = FakeLayout::new(dialogs, &page, Build::default());
+        let app = FakeLayout::new(dialogs, &page, build);
         app.fill(state);
         let draw = Rc::new(|| rsx! { AppLayout {} });
         let dom = VirtualDom::new_with_props(
@@ -136,19 +138,62 @@ impl Scene {
                 let toggle = self.app.elsewhere.toggle_command_terminal.get().unwrap();
                 self.within(|| toggle.call(()));
             }
+            "launch" => {
+                let launch = self.app.elsewhere.launch_prompt.get().unwrap();
+                let [project_id, prompt_id] = [0, 1].map(|at| values[at].as_str().unwrap().to_owned());
+                self.within(|| {
+                    launch.call(PromptLaunch {
+                        project_id,
+                        prompt_id,
+                    });
+                });
+            }
+            "hide" => {
+                let hide = self.app.elsewhere.hide_command_terminal.get().unwrap();
+                self.within(|| hide.call(()));
+            }
+            "search closes" => {
+                let close = self.app.elsewhere.close_search.get().unwrap();
+                self.within(|| close.call(()));
+            }
+            // A key, which comes from outside the page.
+            "find" => {
+                let find = self.app.elsewhere.find_on_board.borrow().clone().unwrap();
+                window.note(json!(["finds", find()]));
+            }
+            "given" => {
+                let app = &self.app.app;
+                let launches: Vec<Value> = app
+                    .sessions
+                    .get()
+                    .command_terminal_prompt_launches
+                    .iter()
+                    .map(|launch| json!({ "projectId": launch.project_id, "promptId": launch.prompt_id }))
+                    .collect();
+                let (is_visible, width) = self.app.elsewhere.saved_sidebar.get();
+                let searches = app.board.get().board_search_focus_nonce;
+                window.note(json!([
+                    "given",
+                    searches,
+                    launches,
+                    is_visible,
+                    Number::new(width)
+                ]));
+            }
             "window" => self.open_window(&values[0]),
             "window and fill" => {
                 self.open_window(&values[0]);
                 self.app.fill(&values[1]);
             }
-            "window goes" => self.within(|| {
+            "window goes" | "window parks" => self.within(|| {
                 let board = window_managers().board;
-                for window in board
-                    .get()
-                    .live_windows()
-                    .filter(|window| values[0] == window.anchor)
-                {
-                    board.close_window(&window.id);
+                let state = board.get();
+                for window in state.windows.values().filter(|window| values[0] == window.anchor) {
+                    if name == "window goes" {
+                        board.close_window(&window.id);
+                    } else {
+                        board.park_window(&window.id);
+                    }
                 }
             }),
             _ => unreachable!("{name}"),
@@ -214,7 +259,7 @@ impl Scene {
 fn does_what_the_original_does_by_itself() {
     each_case("layout-effects", |case| {
         let window = Rc::new(FakeWindow::default());
-        let scene = Scene::new(&window, &case.argument(0));
+        let scene = Scene::new(&window, &case.argument(0), Build::default());
         let steps: Vec<Vec<Value>> = case.argument(1);
         // What was asked is answered between two drawings, and the last one shows it.
         const AFTER: [&str; 5] = ["draw", "draw", "draw", "draw", "look"];
@@ -226,4 +271,32 @@ fn does_what_the_original_does_by_itself() {
         let lines: Vec<Vec<Value>> = lines.chunks(1 + AFTER.len()).map(<[_]>::concat).collect();
         case.assert_returns(&lines);
     });
+}
+
+/// A toast asks from outside the page. The walks have what a key does.
+#[test]
+fn restarts_a_development_build_from_outside() {
+    let restarts = |activity: &str| {
+        let session = json!({
+            "id": "session-1", "taskId": "task-1", "projectId": "project-1", "pid": 1, "status": "running", "shell": "pwsh",
+            "cwd": "/mock/sample", "startedAt": "2026-01-02T11:00:00.000Z", "exitCode": null, "resuming": false, "agentSessionId": null,
+        });
+        let state = json!({ "sessions": [session], "sessionActivity": { "session-1": activity } });
+        let build = Build {
+            is_dev: true,
+            ..Build::default()
+        };
+        let window = Rc::new(FakeWindow::default());
+        let scene = Scene::new(&window, &state, build);
+        scene.dom.borrow_mut().rebuild_in_place();
+        scene.draw();
+        scene.app.restart.borrow().as_ref().unwrap()();
+        scene.draw();
+        let asked = scene.app.dialogs.window.asked.take();
+        let is_restarted = asked.iter().any(|(name, _)| *name == "app.restart");
+        let page = dioxus_ssr::render(&scene.dom.borrow());
+        (is_restarted, page.contains("dev-restart-confirm"))
+    };
+    assert_eq!(restarts("idle"), (true, false));
+    assert_eq!(restarts("thinking"), (false, true));
 }

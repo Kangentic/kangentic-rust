@@ -123,7 +123,6 @@ features = [
     "MediaQueryList",
     "MouseEvent",
     "Navigator",
-    "PointerEvent",
     "Screen",
     "ScrollBehavior",
     "ScrollToOptions",

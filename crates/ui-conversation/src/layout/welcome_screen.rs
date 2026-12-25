@@ -75,11 +75,8 @@ fn DetectionRow(
     let sign_in_row = signed_out && sign_in_is_action;
     let ready = !loading && found && !signed_out;
     let copy = use_callback(move |command: &'static str| {
-        let written = page::copy_text(command);
-        // As in the original, it says so before it is known.
-        spawn(async move {
-            written.await;
-        });
+        // As in the original, it says so before it is known. The call writes, so nobody has to wait for it.
+        drop(page::copy_text(command));
         copied.set(true);
         feedback.replace(Timeout::new(COPIED_MS, move || copied.set(false)));
     });

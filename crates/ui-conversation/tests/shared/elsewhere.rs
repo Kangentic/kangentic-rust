@@ -66,6 +66,13 @@ pub struct FakeElsewhere {
     pub app: RefCell<Option<LayoutApp>>,
     /// What the button of the toolbar does.
     pub toggle_command_terminal: Cell<Option<Callback<()>>>,
+    pub launch_prompt: Cell<Option<Callback<PromptLaunch>>>,
+    pub hide_command_terminal: Cell<Option<Callback<()>>>,
+    pub close_search: Cell<Option<Callback<()>>>,
+    /// What the key to find does first. It tells whether that was all.
+    pub find_on_board: RefCell<Option<Rc<dyn Fn() -> bool>>>,
+    /// Whether the sidebar shows, and its saved width.
+    pub saved_sidebar: Cell<(bool, f64)>,
 }
 
 impl FakeElsewhere {
@@ -270,7 +277,8 @@ impl Elsewhere for FakeElsewhere {
         self.does("warmStatsDashboardOnIdle");
     }
 
-    fn use_search_palette(&self, _: Rc<dyn Fn() -> bool>) -> SearchPalette {
+    fn use_search_palette(&self, find_on_board: Rc<dyn Fn() -> bool>) -> SearchPalette {
+        self.find_on_board.replace(Some(find_on_board));
         let answers = self.answers.clone();
         let is_open = use_live(&answers).is_search_open;
         let opens = answers.clone();
@@ -285,7 +293,8 @@ impl Elsewhere for FakeElsewhere {
         }
     }
 
-    fn use_sidebar_resize(&self, _: bool, _: f64) -> SidebarResize {
+    fn use_sidebar_resize(&self, is_visible: bool, width: f64) -> SidebarResize {
+        self.saved_sidebar.set((is_visible, width));
         let answers = self.answers.clone();
         let sidebar = use_live(&answers).sidebar;
         SidebarResize {
@@ -370,7 +379,8 @@ impl Elsewhere for FakeElsewhere {
         empty_part("SettingsPanel")
     }
 
-    fn command_terminal_layer(&self, _: Callback<()>) -> Element {
+    fn command_terminal_layer(&self, hide: Callback<()>) -> Element {
+        self.hide_command_terminal.set(Some(hide));
         empty_part("CommandTerminalLayer")
     }
 
@@ -382,7 +392,8 @@ impl Elsewhere for FakeElsewhere {
         empty_part("CommandTerminalBrowserHost")
     }
 
-    fn search_palette(&self, _: Callback<()>) -> Element {
+    fn search_palette(&self, close: Callback<()>) -> Element {
+        self.close_search.set(Some(close));
         empty_part("SearchPalette")
     }
 
@@ -404,11 +415,12 @@ impl Elsewhere for FakeElsewhere {
 
     fn view_toggle(
         &self,
-        _: Callback<PromptLaunch>,
+        launch_prompt: Callback<PromptLaunch>,
         toggle_command_terminal: Callback<()>,
         is_command_terminal_open: bool,
     ) -> Element {
         self.toggle_command_terminal.set(Some(toggle_command_terminal));
+        self.launch_prompt.set(Some(launch_prompt));
         let given = json!({ "commandTerminalOpen": is_command_terminal_open });
         part("ViewToggle", &given)
     }

@@ -1,9 +1,12 @@
 // What the parts of a conversation draw first. No text starts or ends with a space, which `pieces` could not tell.
-import { createElement as h } from 'react';
-import { drawn } from './page';
+import * as React from 'react';
+import { i18n } from '@lingui/core';
+import { LinguiContext } from '@lingui/react';
+import { drawn, mount, play } from './page';
+import { elements } from './layout-effects';
 import { pieces } from './pieces';
 import { ConversationBody } from '../../../../src/renderer/components/conversation/ConversationBody';
-import { buildSnippet } from '../../../../src/renderer/components/conversation/ConversationSearchBar';
+import { buildSnippet, ConversationSearchBar } from '../../../../src/renderer/components/conversation/ConversationSearchBar';
 import { ConversationSkeleton, skeletonRowHeights } from '../../../../src/renderer/components/conversation/ConversationSkeleton';
 import {
   basename,
@@ -17,6 +20,7 @@ import { reconcileDisplayRows } from '../../../../src/renderer/components/conver
 import type { ConversationState } from '../../../../src/renderer/components/conversation/use-conversation-state';
 import type { TaskReportColumn, TaskReportRouteColumn, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype } from '../../../../src/shared/types';
 
+const h = React.createElement;
 const nothing = () => {};
 /** Draws in a window of this height. The port's tests have no window, and there the skeleton has no rows. */
 const inWindow = <Result>(height: number, screen: number | undefined, draw: () => Result): Result => {
@@ -126,13 +130,13 @@ const view = (given: View) => pieces(drawn(h(ConversationView, viewed(given) as 
 const SOME = [user('u', 'hello'), agent('a', [{ type: 'text', text: 'hi' }])];
 
 interface Body {
-  state: { hasResponse: boolean; ready: boolean; route: TaskReportRouteColumn[]; showTabs: boolean; activeTab: string; onScreen?: number; isolated?: string[]; jumping?: boolean; jumpLabelTs?: number | null; archivedAgentName?: string };
+  state: { hasResponse: boolean; ready: boolean; route: TaskReportRouteColumn[]; showTabs: boolean; activeTab: string; onScreen?: number; isolated?: string[]; jumping?: boolean; jumpLabelTs?: number | null; archivedAgentName?: string; degraded?: boolean; source?: string };
   entries: TranscriptEntry[];
   tabIdPrefix?: string;
 }
 const body = ({ state, entries, tabIdPrefix }: Body) => inWindow(0, undefined, () => pieces(drawn(h(ConversationBody, {
   state: {
-    response: state.hasResponse ? { entries: [], degraded: false, source: 'live', agentName: 'Claude', archivedAgentName: state.archivedAgentName } : null,
+    response: state.hasResponse ? { entries: [], degraded: state.degraded ?? false, source: state.source ?? 'live', agentName: 'Claude', archivedAgentName: state.archivedAgentName } : null,
     ready: state.ready, route: state.route, showTabs: state.showTabs, activeTab: state.activeTab,
     columnOnScreen: state.onScreen === undefined ? null : state.route[state.onScreen],
     isolatedSwimlaneIds: new Set(state.isolated ?? []),
@@ -147,6 +151,29 @@ const ROUTE = [column('executing', 'Executing', 'square-play', null), column('re
 const shows = { hasResponse: true, ready: true, route: ROUTE, showTabs: true, activeTab: 'all' };
 
 const NOTES = [`${'a'.repeat(30)}needle${'b'.repeat(30)}`, `${'a'.repeat(60)}needle${'b'.repeat(60)}`, `${'a'.repeat(41)}needle${smile}${'b'.repeat(40)}`, 'needle', `${smile.repeat(25)}needle${smile.repeat(25)}`];
+
+/** What the search bar finds in these turns for this text: the turn, what shows of it and which part is marked. */
+const searched = async (entries: TranscriptEntry[], query: string) => {
+  const { render } = ConversationSearchBar as unknown as { render: (props: object, ref: null) => unknown };
+  const lines = await play([['type', query], ['wait', 120], ['look']], ({ note }) => {
+    const bar = mount((props: object) => {
+      // The hooks of the recordings have no handle for a parent, which nothing here takes.
+      const { H: hooks } = (React as unknown as Record<string, { H: Record<string, unknown> }>).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+      hooks.useImperativeHandle = nothing;
+      (LinguiContext as unknown as { _currentValue: object })._currentValue = { i18n, _: i18n._.bind(i18n) };
+      return render(props, null);
+    }, { rows: reconcileDisplayRows([], entries), onNavigate: () => true });
+    const named = (name: string) => elements(bar.result()).filter(({ props }) => props['data-testid'] === name);
+    return {
+      type: (text: string) => (named('conversation-search-input')[0].props.onChange as (event: object) => void)({ target: { value: text } }),
+      look: () => named('conversation-search-result').forEach(({ key, props }) => {
+        const { text, highlightStart, highlightEnd } = (props.children as { props: Record<string, unknown> }).props;
+        note(String(key), (text as string).toWellFormed(), highlightStart, highlightEnd);
+      }),
+    };
+  });
+  return lines.at(-1);
+};
 
 export default {
   'conversation-row': { call: row, inputs: ROWS },
@@ -180,6 +207,10 @@ export default {
       { state: { ...shows, activeTab: 'review', onScreen: 1, isolated: ['review'] }, entries: SOME, tabIdPrefix: 'left' },
       { state: { ...shows, jumping: true }, entries: SOME },
       { state: { ...shows, jumping: true, jumpLabelTs: TS, showTabs: false }, entries: [] },
+      { state: { ...shows, jumping: true, activeTab: 'review', onScreen: 1 }, entries: [] },
+      { state: { ...shows, degraded: true, source: 'archive', archivedAgentName: 'Claude' }, entries: SOME },
+      { state: { ...shows, degraded: true, source: 'archive', archivedAgentName: 'Claude' }, entries: [] },
+      { state: { ...shows, source: 'none' }, entries: [] },
     ] as Body[]).map((given): [Body] => [given]),
   },
   'skeleton-heights': {
@@ -201,6 +232,16 @@ export default {
       return { ...found, snippet: found.snippet.toWellFormed() };
     },
     inputs: NOTES.map((text): [string, number, number] => [text, text.indexOf('needle'), text.indexOf('needle') + 6]),
+  },
+  'search-matches': {
+    call: searched,
+    inputs: ([
+      [SOME, '  HI '], [SOME, '   '], [SOME, ''], [SOME, 'nobody said this'],
+      [Array.from({ length: 201 }, (_, index) => user(`u${index}`, `needle ${index}`)), 'needle'],
+      // Small letters can be longer than the text that shows.
+      [[user('u', '\u0130\u0130 needle and more'), agent('a', [{ type: 'text', text: 'a needle and a needle' }, call('t', 'Bash', { command: 'needle' })])], 'Needle'],
+      [[user('u', 'is\u0130t'), user('v', '\u03a3\u0391\u03a3')], '\u0130t'],
+    ] as Array<[TranscriptEntry[], string]>),
   },
   'file-name': { call: basename, inputs: [null, '', '/', '\\\\', 'a.txt', '/a/b.txt', 'C:\\a\\b\\', 'a//b//'].map((path): [string | null] => [path]) },
   'input-summary': {

@@ -445,7 +445,12 @@ impl Conversation {
         let opening_ts = first_range.map(|range| visit_ts.unwrap_or(range.start));
 
         let fetch_key = (options.anchor_session_id.clone(), options.project_id.clone());
-        let scroll_target = options.scroll_target.clone().filter(|target| !target.is_empty());
+        // A target with no name asks for nothing, and still comes before the stay. The original keeps it too.
+        let (nameless_scroll, scroll_target) = if options.scroll_target.as_deref() == Some("") {
+            (options.scroll_target.clone(), None)
+        } else {
+            (None, options.scroll_target.clone())
+        };
         let paging_options = ConversationPagingOptions {
             response: response.clone(),
             project_id: options.project_id.clone(),
@@ -537,7 +542,9 @@ impl Conversation {
             view_paging: ConversationViewPaging::of(&paging),
             slice,
             visible_entries,
-            view_scroll_target: paging.turn_target.clone().or(visit_scroll),
+            view_scroll_target: nameless_scroll
+                .or_else(|| paging.turn_target.clone())
+                .or(visit_scroll),
             view_initial_position,
             search_placeholder,
             copied: held.copied,
@@ -791,18 +798,19 @@ impl Conversation {
             known_revision: revision.filter(|_| !poll.want_whole.get()),
         });
         let (itself, poll) = (self.itself.clone(), Rc::clone(poll));
+        let window = Rc::clone(&self.window);
         self.go(async move {
             let answer = asked.await;
             poll.in_flight.set(false);
-            let Some(conversation) = itself.upgrade() else {
-                return;
-            };
             match answer {
-                Ok(answer) if !poll.life.is_over() => conversation.keep_change(&poll, answer),
+                Ok(answer) if !poll.life.is_over() => {
+                    if let Some(conversation) = itself.upgrade() {
+                        conversation.keep_change(&poll, answer);
+                    }
+                }
                 Ok(_) => {}
-                Err(error) => conversation
-                    .window
-                    .report_failure("conversation", "live_poll", &error),
+                // As in the original, also when the conversation has closed since.
+                Err(error) => window.report_failure("conversation", "live_poll", &error),
             }
         });
     }

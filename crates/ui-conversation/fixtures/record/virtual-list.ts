@@ -13,7 +13,7 @@ import { _resetIOSDetectionForTests, isWebKit } from '../../../../node_modules/@
 
 /** What a list shows: `count` rows from row `first` on, without the ones in `gone`. With `turns` the wheel turns meanwhile. */
 interface Listed { turns?: boolean; first: number; count: number; gone?: number[]; top?: boolean; bottom?: boolean; paged: boolean }
-type Step = ['list', Listed] | ['user' | 'push' | 'wheel' | 'bounce', number] | ['frames', number] | ['end', boolean] | ['grow', number, number] | ['outer', number] | ['at', number] | ['replace'];
+type Step = ['list', Listed] | ['user' | 'push' | 'wheel' | 'bounce', number] | ['frames', number] | ['end', boolean] | ['grow', number, number] | ['outer', number] | ['at', number] | ['replace' | 'away' | 'back'] | ['guess', number, number];
 interface World {
   estimates: number[];
   heights: number[];
@@ -24,7 +24,8 @@ interface World {
 
 const FRAME_MS = 16;
 
-function virtualList({ estimates, heights: startHeights, outer, pixel }: World, steps: Step[]): unknown[] {
+function virtualList({ estimates: startEstimates, heights: startHeights, outer, pixel }: World, steps: Step[]): unknown[] {
+  const estimates = [...startEstimates];
   const heights = [...startHeights];
   let lines: unknown[] = [];
   let now = 0;
@@ -180,16 +181,23 @@ function virtualList({ estimates, heights: startHeights, outer, pixel }: World, 
       glide = null;
       moveTo(element.scrollTop + (values[0] as number));
       if (name === 'user') frame();
-    } else if (name === 'replace') {
-      // The element leaves the page, and another one with the same rows comes.
-      isInPage = false;
-      list._willUpdate();
-      glide = null;
-      element.scrollTop = 0;
-      hasScrolled = false;
-      isInPage = true;
-      list._willUpdate();
-      drawAll();
+    } else if (name === 'replace' || name === 'away' || name === 'back') {
+      // The element leaves the page, another one with the same rows comes, or both at once.
+      if (name !== 'back') {
+        isInPage = false;
+        list._willUpdate();
+        glide = null;
+        element.scrollTop = 0;
+        hasScrolled = false;
+      }
+      if (name !== 'away') {
+        isInPage = true;
+        list._willUpdate();
+        drawAll();
+      }
+    } else if (name === 'guess') {
+      // Another estimate for this row, which the next list has.
+      estimates[values[0] as number] = values[1] as number;
     } else if (name === 'wheel') {
       for (const run of wheelListeners) run();
       drawAll();
@@ -397,6 +405,24 @@ function asBrowser<Answer>(userAgent: string, run: () => Answer): Answer {
 const some = (count: number, kind: 'whole' | 'paged') => Array.from({ length: count }, (_, index) => scene(index + 1, kind));
 const flat = { estimates: Array.from({ length: ROWS }, () => 64), heights: Array.from({ length: ROWS }, () => 64), outer: 400, pixel: 1 };
 
+/** Rows with a height unlike their estimate. */
+const uneven = { ...flat, heights: flat.heights.map((height, row) => height + (row % 3) * 40) };
+const history = (first: number, count: number, change: Partial<Listed> = {}): Step => ['list', { first, count, paged: true, ...change }];
+/** Lists without their element, an element without a height, and lists that change only a little. */
+const odd: [World, Step[]][] = [
+  // Rows come above the place the list keeps while its element is away.
+  [uneven, [history(40, 30), ['frames', 2], ['end', false], ['frames', 3], ['away'], history(20, 50), ['end', false], ['at', 700], history(18, 53), ['back'], ['frames', 12], ['user', -300], ['frames', 12]]],
+  [uneven, [history(30, 40), ['frames', 2], ['user', 900], ['frames', 12], ['away'], history(10, 60), history(10, 62), ['back'], ['end', true], ['frames', 12]]],
+  [uneven, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['user', 1500], ['frames', 12], ['away'], ['list', { first: 0, count: 61, paged: false }], ['back'], ['frames', 12]]],
+  // The element has no height for a while, and rows that have none.
+  [uneven, [history(20, 40), ['frames', 2], ['user', 800], ['outer', 0], ['frames', 2], history(15, 45), ['frames', 2], ['end', false], ['frames', 2], ['outer', 400], ['frames', 12]]],
+  [uneven, [history(20, 40), ['frames', 2], ['user', 800], ['frames', 2], ['grow', 30, 0], ['grow', 31, 0], ['frames', 3], ['user', -600], ['frames', 12], ['grow', 30, 90], ['frames', 3]]],
+  // Only the space above or below the rows changes.
+  [uneven, [history(20, 40, { top: true }), ['frames', 2], ['user', 800], ['frames', 12], history(20, 40), ['frames', 2], history(20, 40, { bottom: true }), ['frames', 2], ['end', false], ['frames', 3], history(20, 40, { top: true, bottom: true }), ['frames', 12]]],
+  // Only an estimate changes: of a row that was never drawn, of one that was, and of one that is.
+  [uneven, [history(20, 60), ['frames', 2], ['user', 1200], ['frames', 12], ['guess', 75, 500], history(20, 60), ['frames', 2], ['guess', 21, 500], history(20, 60), ['frames', 2], ['guess', 34, 500], history(20, 60), ['frames', 2], ['end', false], ['frames', 12]]],
+];
+
 export default {
   'virtual-list': {
     call: virtualList,
@@ -408,6 +434,7 @@ export default {
       // A turn that grows for longer than the way to the end may take, and one that a scroll leaves.
       ...[4].map((step): [World, Step[]] => [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ...Array.from({ length: 330 }, (_, index): Step[] => [['grow', 59, 64 + (index + 1) * step], ['frames', 1]]).flat(), ['push', -300], ['frames', 12]]]),
       ...[-2, -40, 3].map((push): [World, Step[]] => [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ['frames', 1], ['push', push], ['frames', 1], ['push', push], ['grow', 58, 90], ['frames', 12], ['grow', 58, 20], ['frames', 1], ['end', false], ['grow', 59, 300], ['frames', 12]]]),
+      ...odd,
       ...some(40, 'whole'),
       ...some(60, 'paged'),
       ...Array.from({ length: 80 }, (_, index) => busyScene(index + 1)),
@@ -422,6 +449,7 @@ export default {
       [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ['frames', 12], ['grow', 50, 114], ['bounce', 30], ['end', false], ['list', { first: 0, count: 58, paged: false }], ['list', { first: 0, count: 60, paged: false }], ['frames', 1], ['frames', 12]]],
       // The same, and a row comes when the list has just glided to the end.
       [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ['frames', 12], ['grow', 50, 114], ['bounce', 30], ['end', true], ['frames', 1], ['list', { first: 0, count: 61, paged: false }], ['frames', 12]]],
+      ...odd,
       ...Array.from({ length: 120 }, (_, index) => wheelScene(index + 1)),
       ...Array.from({ length: 20 }, (_, index) => busyScene(index + 101)),
       ...Array.from({ length: 160 }, (_, index) => bounceScene(index + 1)),

@@ -1,10 +1,12 @@
 //! The first drawing of each part, by the names of the recording.
 
 use std::panic::AssertUnwindSafe;
+use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::AgentDetectionInfo;
+use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_conversation::announcements::announcements_page::AnnouncementsPage;
 use kangentic_ui_conversation::app::OnboardingProgress;
 use kangentic_ui_conversation::layout::app_layout::AppLayout;
@@ -68,10 +70,21 @@ fn part(name: &str, props: &Value) -> Element {
         },
         "StatusBar" => rsx! { StatusBar {} },
         "TitleBar" => rsx! { TitleBar { show_project_context: is("showProjectContext", true) } },
-        "ToastContainer" => match props["bottomOffsetPx"].as_u64() {
-            Some(offset) => rsx! { ToastContainer { bottom_offset_px: u32::try_from(offset).unwrap() } },
-            None => rsx! { ToastContainer {} },
-        },
+        "ToastContainer" => {
+            if is("underOverlay", false) {
+                // It is open for as long as somebody has it.
+                let gate = use_outside().overlay_gate();
+                use_hook(move || {
+                    let entry = Rc::new(gate.create_overlay_entry());
+                    entry.open();
+                    entry
+                });
+            }
+            match props["bottomOffsetPx"].as_u64() {
+                Some(offset) => rsx! { ToastContainer { bottom_offset_px: u32::try_from(offset).unwrap() } },
+                None => rsx! { ToastContainer {} },
+            }
+        }
         "WelcomeScreen" => rsx! { WelcomeScreen {} },
         _ => unreachable!("{name}"),
     }

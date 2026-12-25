@@ -15,6 +15,7 @@ import { TitleBar } from '../../../../src/renderer/components/layout/TitleBar';
 import { ToastContainer } from '../../../../src/renderer/components/layout/ToastContainer';
 import { deriveWelcomeReadiness, type WelcomeReadinessInput } from '../../../../src/renderer/components/layout/welcome-readiness';
 import { WelcomeScreen } from '../../../../src/renderer/components/layout/WelcomeScreen';
+import { createOverlayEntry } from '../../../../src/renderer/utils/overlay-gate';
 
 const parts: Record<string, ComponentType<never>> = { AnnouncementsPage, AppLayout, AppRail, StatusBar, TitleBar, ToastContainer, WelcomeScreen };
 
@@ -24,13 +25,17 @@ type Case = [part: string, state: LayoutState, props?: object, answers?: Answers
 // Only the rail takes handlers, and no first drawing shows them.
 const HANDLERS: Record<string, object> = { AppRail: { onToggleProjects: () => {}, onOpenSearch: () => {}, onToggleCommandTerminal: () => {} } };
 
-const draw = (part: string, state: LayoutState, props: object = {}, answers: Answers = {}): string[] => {
+const draw = (part: string, state: LayoutState, { underOverlay = false, ...props }: { underOverlay?: boolean } = {}, answers: Answers = {}): string[] => {
   startOver();
   useAnswers.setState(useAnswers.getInitialState(), true);
   useAnswers.setState(answers);
   fill(state);
+  const overlay = createOverlayEntry();
+  if (underOverlay) overlay.open();
   // The markdown library gives a link its own node as an attribute, which says nothing.
-  return pieces(drawn(h(parts[part], { ...HANDLERS[part], ...props } as never))).map((piece) => piece.replace(' | node=[object Object]', ''));
+  const html = drawn(h(parts[part], { ...HANDLERS[part], ...props } as never));
+  overlay.close();
+  return pieces(html).map((piece) => piece.replace(' | node=[object Object]', ''));
 };
 
 const P = project();
@@ -116,6 +121,7 @@ const pages: LayoutState[] = [
       news('c', 'Read', '2026-10-02T09:00:00.000Z', { body: '# Title\n**bold** _under_ `code` [text](https://example.com) and [open]' }, before(NOW, 0.01)),
       news('d', 'Read and open', '2026-10-02T09:00:00.000Z', { sections: [{ heading: 'In it' }], links: [link('Open')] }),
       news('e', 'Empty', null, { body: '', sections: [] }),
+      news('f', 'Gaps', null, { body: 'one\n   \ntwo\r\n\r\nthree' }),
     ],
     expandedNews: 'd',
   },
@@ -154,6 +160,7 @@ const layouts: Array<[LayoutState, Answers?]> = [
   [{ projectsHydrated: true, launchChecked: true }],
   [{ projectsHydrated: true, launchChecked: true, projects: [P] }],
   [open],
+  [{ ...open, launchChecked: false }],
   [working],
   [{ ...open, pendingDetailWindowsProjectId: 'project-1' }],
   [{ ...working, pendingDetailWindowsProjectId: 'project-1' }],
@@ -177,6 +184,7 @@ const cases: Case[] = [
   ...rails.map(([state, props]): Case => ['AppRail', state, rail(props)]),
   ...toasts.map((given): Case => ['ToastContainer', { toasts: given }]),
   ['ToastContainer', { toasts: [{ title: 'Low', message: 'In a window' }] }, { bottomOffsetPx: 12 }],
+  ...toasts.slice(1).map((given): Case => ['ToastContainer', { toasts: given }, { underOverlay: true }]),
   ...pages.map((state): Case => ['AnnouncementsPage', state]),
   ...welcomes.map((state): Case => ['WelcomeScreen', state]),
   ...layouts.map(([state, answers]): Case => ['AppLayout', state, undefined, answers]),

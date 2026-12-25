@@ -57,6 +57,7 @@ const pager = (known: typeof transcripts, knownRanges: typeof ranges, steps: Ste
       if (hook) hook.update(options);
       else hook = mount(useConversationPaging, options);
     },
+    close: () => hook!.unmount(),
     near: (edge: 'top' | 'bottom') => now().onNearEdge(edge),
     retry: (edge: 'top' | 'bottom') => now().retry(edge),
     reader: (uuid: string | null) => now().onReaderMove(uuid),
@@ -80,6 +81,8 @@ const ok = (from: number, to: number, change: object = {}) => ({ status: 'ok', .
 const times = { status: 'ok', conversationId: 'A', samples: samples(6) };
 /** Opens the tail with its timeline read. */
 const opened = (shows: Shows = {}): Step[] => [['show', { response: 'tail', ...shows }], ['answer', TIMELINE, times]];
+
+const busy: Step = ['answer', PAGE, { status: 'busy' }];
 
 const scenes: Step[][] = [
   // Up through the history to its start, and back to the end.
@@ -126,8 +129,23 @@ const scenes: Step[][] = [
   [['show', { response: 'untimed' }], ['near', 'top'], ['answer', PAGE, { ...ok(30, 40), entries: page('A', 30, 40, { ts: () => 0 }).entries }], ['start'], ['answer', PAGE, ok(0, 3)]],
   [['show', { response: 'closed' }], ['near', 'top'], ['start'], ['show', { response: 'closed', projectId: null }]],
   [['show', { response: 'two' }], ['answer', TIMELINE, { ...times, conversationId: 'B' }], ['answer', TIMELINE, times], ['near', 'top'], ['answer', PAGE, { status: 'ok', ...page('B', 0, 65) }], ['near', 'top'], ['near', 'bottom'], ['start'], ['answer', PAGE, ok(0, 12)], ['near', 'bottom'], ['answer', PAGE, ok(12, 40)]],
+  // Back to a session whose times are known, from one whose times never came.
+  [...opened(), ['show', { response: 'tail', sessionId: 's2' }], ['show', { response: 'tail' }], ['start'], ['answer', PAGE, ok(0, 10)]],
+  // A column's opening read of a rewritten transcript.
+  [['show', { response: 'tail', resetKey: 'column', timeRanges: 'early', openingTs: BASE + 5 * MINUTE }], ['answer', TIMELINE, times], ['answer', PAGE, { status: 'reset', conversationId: 'A' }], ['near', 'top']],
+  // A read that worked starts the count of the busy answers again.
+  [...opened(), ['near', 'top'], busy, ['wait', 1000], busy, ['wait', 1000], ['answer', PAGE, ok(30, 40)], ['near', 'top'], busy, ['wait', 1000], busy, ['wait', 1000], ['answer', PAGE, ok(20, 30)]],
+  // The answer of an edge comes after another tab took its place.
+  [...opened(), ['near', 'top'], ['show', { response: 'tail', resetKey: 'other' }], ['answer', PAGE, ok(30, 40)], ['near', 'top'], ['answer', PAGE, ok(30, 40)]],
+];
+
+/** What the pager still asks for once its conversation closed. */
+const closed: Step[][] = [
+  [...looked([...opened(), ['near', 'top']]), ['close'], busy, ['wait', 1000], busy, ['wait', 1000], ['answer', PAGE, ok(30, 40)], ['wait', 5000]],
+  [...looked([['show', { response: 'tail' }]]), ['close'], ['answer', TIMELINE, { status: 'busy' }], ['wait', 5000]],
+  [...looked([...opened(), ['start']]), ['close'], ['answer', PAGE, { status: 'busy' }], ['wait', 5000]],
 ];
 
 export default {
-  pager: { call: pager, now: NOW, inputs: scenes.map((steps) => [transcripts, ranges, looked(steps)]) },
+  pager: { call: pager, now: NOW, inputs: [...scenes.map(looked), ...closed].map((steps) => [transcripts, ranges, steps]) },
 };

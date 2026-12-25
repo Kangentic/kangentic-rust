@@ -1,7 +1,7 @@
 // What the layout does by itself, step by step: one page shows at a time, the shortcuts, the walkthrough.
 import type { ReactElement } from 'react';
 import { endings, mount, NOW, page, play, replaceGlobals, type Mounted, type Step } from './page';
-import { NO_PROGRESS, useAnswers } from '../stand-ins/answers';
+import { given, NO_PROGRESS, useAnswers } from '../stand-ins/answers';
 import { LANES, project, session, task } from '../layout-data';
 import { fill, startOver, type LayoutState } from '../layout-state';
 import { AppLayout } from '../../../../src/renderer/components/layout/AppLayout';
@@ -23,7 +23,7 @@ const PARTS = [
 ];
 
 type Drawn = ReactElement<Record<string, unknown>>;
-const elements = (node: unknown): Drawn[] => {
+export const elements = (node: unknown): Drawn[] => {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (typeof node !== 'object' || node === null || !('props' in node)) return [];
   const element = node as Drawn;
@@ -97,6 +97,11 @@ const scene = async (state: LayoutState, steps: Step[]): Promise<unknown[]> => {
       setDetailTaskId: (taskId) => note('opens', taskId),
     });
     let layout: Mounted<object, unknown>;
+    /** Calls what the layout gave this part of another crate. */
+    const tell = (part: string, handler: string, ...values: unknown[]) => {
+      const drawn = elements(layout.result()).find((element) => nameOf(element) === part);
+      (drawn?.props[handler] as (...values: unknown[]) => void)(...values);
+    };
     return {
       start: () => { layout = mount(AppLayout, {}); },
       look: () => note('look', look(layout)),
@@ -108,16 +113,23 @@ const scene = async (state: LayoutState, steps: Step[]): Promise<unknown[]> => {
       tab: () => send('keydown', { key: 'Tab', code: 'Tab', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, repeat: false }),
       form: (isOpen: boolean) => { form.isOpen = isOpen; },
       // The button of the toolbar, which does what that of the rail does.
-      button: () => {
-        const toolbar = elements(layout.result()).find((element) => nameOf(element) === 'ViewToggle');
-        (toolbar?.props.onToggleCommandTerminal as () => void)();
-      },
+      button: () => tell('ViewToggle', 'onToggleCommandTerminal'),
+      launch: (projectId: string, promptId: string) => tell('ViewToggle', 'onLaunchPrompt', projectId, promptId),
+      hide: () => tell('CommandTerminalLayer', 'onHide'),
+      'search closes': () => tell('SearchPalette', 'onClose'),
+      find: () => note('finds', given.onPlainFindKey?.()),
+      given: () => note('given', useBoardStore.getState().boardSearchFocusNonce, useSessionStore.getState().commandTerminalPromptLaunches, given.sidebar?.sidebarVisible, given.sidebar?.sidebar.width),
       window: openWindow,
       // In one moment, as when a project comes back with its windows.
       'window and fill': (taskId: string, given: LayoutState) => { openWindow(taskId); fill(given); },
       'window goes': (taskId: string) => {
         const { windows, closeWindow } = useWindowStore.getState();
         for (const { id, anchor } of Object.values(windows)) if (anchor === taskId) closeWindow(id);
+      },
+      // It stays in the page out of sight, as when its agent still works in its browser.
+      'window parks': (taskId: string) => {
+        const { windows, parkWindow } = useWindowStore.getState();
+        for (const { id, anchor } of Object.values(windows)) if (anchor === taskId) parkWindow(id);
       },
     };
   }) as Line[][];
@@ -211,6 +223,14 @@ const cases: Array<[LayoutState, Step[]]> = [
   ...PAGES.map((page): [LayoutState, Step[]] => [{ ...two, [page]: true }, [['tab'], ['wait', 40], ['fill', { [page]: false }], ['tab'], ['wait', 40]]]),
   [two, [['press', 'P'], ['tab'], ['wait', 40]]],
   [{ ...open, sessions: [command] }, [['tab'], ['wait', 40]]],
+  // What the layout gives other parts: the key to find on the board, a picked prompt, and how they close.
+  [open, [['find'], ['given'], ['fill', { activeView: 'backlog' }], ['find'], ['given'], ['fill', { config: { sidebarVisible: false, sidebar: { width: 311 } } }], ['given']]],
+  [open, [['launch', 'project-1', 'prompt-1'], ['wait', 300], ['given'], ['hide'], ['wait', 300], ['launch', 'project-2', 'prompt-2'], ['wait', 300], ['given'], ['press', 'P'], ['hide']]],
+  [{ ...open, poppedOut: ['command-terminal:project-1'] }, [['launch', 'project-1', 'prompt-1'], ['wait', 300], ['given']]],
+  [open, [['answers', { searchOpen: true }], ['search closes']]],
+  // A window that is parked counts as closed, and one that comes back is not a new one.
+  [open, [['fill', { walkthroughStep: 'taskDetailOpened' }], ['window', 'task-1'], ['window parks', 'task-1'], ['window goes', 'task-1']]],
+  [two, [['window', 'task-1'], ['window', 'task-2'], ['window parks', 'task-1'], ['window parks', 'task-2'], ['window', 'task-1'], ['fill', { project: OTHER }]]],
   // The search over all projects.
   [open, [['answers', { searchOpen: true }], ['fill', { statsOpen: true }], ['answers', { searchOpen: false }]]],
 ];

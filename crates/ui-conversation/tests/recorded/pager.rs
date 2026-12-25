@@ -217,7 +217,9 @@ fn reads_the_history_as_the_reader_comes_near() {
                     let again = Rc::clone(&host);
                     let redraw = window.redraws(move || {
                         let host = again.borrow().clone();
-                        host.unwrap().draw();
+                        if let Some(host) = host {
+                            host.draw();
+                        }
                     });
                     Rc::new(Host {
                         pager: Pager::new(window.clone(), redraw, &options),
@@ -228,6 +230,10 @@ fn reads_the_history_as_the_reader_comes_near() {
                 known.options.replace(options);
                 host.replace(Some(Rc::clone(&known)));
                 known.draw();
+                return;
+            }
+            if name == "close" {
+                host.replace(None);
                 return;
             }
             let known = host.borrow().clone().unwrap();
