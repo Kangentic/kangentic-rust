@@ -5,7 +5,7 @@ import { resolveSavedPromptMessage } from '../../../../src/main/board-prompts/se
 import {
   readPlannedPlanStepIds, readPlannedTaskPlan, readPlannedTaskPlanApproval, readTaskPlan, readTaskPlanApproval, readTaskPlanStepIds, type PlannedPlanSource,
 } from '../../../../src/main/plan-approval/workflow-plan-approval';
-import { isStarterEntry, type BoardPromptChange, type BoardPromptEntry, type BoardPromptInput } from '../../../../src/shared/board/board-prompts';
+import { type BoardPromptChange, type BoardPromptInput } from '../../../../src/shared/board/board-prompts';
 import { englishText } from '../../../../src/shared/i18n/english';
 import type { BoardProfile, PlanApproval, Project, Swimlane, Task } from '../../../../src/shared/types';
 import { task } from '../../../shared-domain/fixtures/record/task';
@@ -90,18 +90,12 @@ const store = (files: Files, writes: unknown[] = [], refused: string | null = nu
   boardConfigManager: {
     getPromptEntriesForPath: () => ({ team: files.team, local: files.local }),
     setPrompts: (entries, target, projectPath) => {
-      writes.push([target, inOrder(entries), projectPath]);
+      writes.push([target, entries, projectPath]);
       if (target === refused) throw new Error(`${target} file unreadable`);
     },
   },
   configManager: { loadProjectOverrides: () => null, saveProjectOverrides: () => true },
   mainWindow: null,
-});
-/** Every entry with its keys in the one order the port writes, as in shared-content's recordings. The original's depends on the change. */
-const inOrder = (entries: BoardPromptEntry[]): unknown[] => entries.map((saved) => {
-  if (isStarterEntry(saved)) return saved;
-  const { id, name, message, icon } = saved;
-  return { id, name, message, ...(icon === undefined ? {} : { icon }) };
 });
 const changes: [Files, BoardPromptChange, string | null][] = [
   [{ team: [entry('daily')], local: [] }, { kind: 'update', prompt: prompt('daily'), scope: 'personal' }, null],
@@ -135,7 +129,7 @@ export default {
       const writes: unknown[] = [];
       try {
         const result = applyProjectBoardPromptChange(store(files, writes, refused), '/mock/project', change, englishText);
-        return { result: result.ok ? { ok: true, files: { team: inOrder(result.files.team), local: inOrder(result.files.local) } } : result, writes };
+        return { result, writes };
       } catch (error) {
         return { failed: (error as Error).message, writes };
       }

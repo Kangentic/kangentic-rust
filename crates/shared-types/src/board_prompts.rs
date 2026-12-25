@@ -1,6 +1,7 @@
 //! Saved prompts and the prompts menu.
 
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::text_enum::string_enum;
 use crate::{Is, Number, OrUnknown};
@@ -51,13 +52,36 @@ pub struct LegacyBoardPromptLibrary {
 }
 
 /// A prompt of the user's own.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct OwnPromptEntry {
     pub id: String,
     pub name: String,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// Made by an edit and not cleaned since. The original then writes `icon` before `message`.
+    #[serde(skip)]
+    pub is_as_edited: bool,
+}
+
+impl Serialize for OwnPromptEntry {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let fields = 3 + usize::from(self.icon.is_some());
+        let mut entry = serializer.serialize_struct("OwnPromptEntry", fields)?;
+        entry.serialize_field("id", &self.id)?;
+        entry.serialize_field("name", &self.name)?;
+        if self.is_as_edited {
+            if let Some(icon) = &self.icon {
+                entry.serialize_field("icon", icon)?;
+            }
+            entry.serialize_field("message", &self.message)?;
+        } else {
+            entry.serialize_field("message", &self.message)?;
+            if let Some(icon) = &self.icon {
+                entry.serialize_field("icon", icon)?;
+            }
+        }
+        entry.end()
+    }
 }
 
 string_enum! {

@@ -225,6 +225,7 @@ fn clean_own(id: Option<&str>, name: &str, icon: Option<&str>, message: &str) ->
             name: trim(name).to_owned(),
             icon: valid_icon(icon),
             message: message.to_owned(),
+            is_as_edited: false,
         })
     })
 }
@@ -657,6 +658,7 @@ fn own_entry(incoming: &BoardPromptInput) -> BoardPromptEntry {
         name: trim(&incoming.name).to_owned(),
         icon: Some(incoming.icon.clone()),
         message: incoming.body.clone(),
+        is_as_edited: true,
     })
 }
 

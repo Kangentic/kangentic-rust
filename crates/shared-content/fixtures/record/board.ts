@@ -10,7 +10,6 @@ import {
   applyBoardPromptChange,
   boardPromptNameKey,
   isBoardPromptChange,
-  isStarterEntry,
   isValidBoardPromptBody,
   isValidBoardPromptName,
   normalizeBoardPromptEntries,
@@ -21,7 +20,6 @@ import {
 } from '../../../../src/shared/board/board-prompts';
 import type {
   BoardPromptChange,
-  BoardPromptEntry,
   BoardPromptFiles,
   BoardPromptInput,
   OwnPromptEntry,
@@ -42,19 +40,6 @@ const NONE: BoardPromptFiles = { team: [], local: [] };
 const STARTERS = PROMPT_STARTER_IDS.map((starterId) => starterPromptId(starterId));
 const shippedMessages = new Map<string, string>(PROMPT_STARTERS.map(({ id, message }) => [id, englishText(message)]));
 
-// The Rust structs write an entry's fields in one order. The original's depends on what made the entry.
-const inOrder = (entry: BoardPromptEntry): BoardPromptEntry => {
-  if (isStarterEntry(entry)) {
-    const { starter, name, icon, message, removed } = entry;
-    return { starter, name, icon, message, removed };
-  }
-  const { id, name, message, icon } = entry;
-  return { id, name, message, icon };
-};
-const filesInOrder = ({ team, local }: BoardPromptFiles): BoardPromptFiles => ({
-  team: team.map(inOrder),
-  local: local.map(inOrder),
-});
 const own = (id: string, name = `Prompt ${id}`, message = `Body ${id}`): OwnPromptEntry => ({
   id,
   name,
@@ -104,7 +89,7 @@ function changeAll(start: BoardPromptFiles, changes: BoardPromptChange[]) {
   for (const change of changes) {
     const result = applyBoardPromptChange(files, change, englishText);
     if (result.ok) files = result.files;
-    steps.push([result.ok ? { ok: true, files: filesInOrder(result.files) } : result, menu(files)]);
+    steps.push([result.ok ? { ok: true, files: result.files } : result, menu(files)]);
   }
   return steps;
 }
@@ -247,7 +232,7 @@ export const board = {
     ],
   },
   'normalize-board-prompt-entries': {
-    call: (value: unknown) => normalizeBoardPromptEntries(value).map(inOrder),
+    call: (value: unknown) => normalizeBoardPromptEntries(value),
     inputs: each([
       null,
       {},
