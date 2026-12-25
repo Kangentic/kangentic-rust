@@ -11,6 +11,8 @@
 
 pub mod activity_engine;
 pub mod app;
+pub mod app_thread;
+pub mod sessions;
 pub mod shell_pane;
 pub mod system;
 pub mod task_archive;

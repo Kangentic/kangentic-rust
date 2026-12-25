@@ -17,6 +17,7 @@ sources = [
   "src/main/activity-engine/engine/snapshot-writer.ts",
   "src/main/activity-engine/engine/state-factory.ts",
   "src/main/activity-engine/engine/watchdog.ts",
+  "src/main/ipc/handlers/sessions.ts",
   "src/main/ipc/handlers/shell-pane.ts",
   "src/main/ipc/handlers/system.ts",
   "src/main/ipc/handlers/task-archive.ts",
@@ -30,6 +31,13 @@ sources = [
 open = [
   { name = "appBadge", from = "src/main/notifications/app-badge.ts" },
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
+  { name = "captureGitChurn", from = "src/main/ipc/handlers/git-stats-capture.ts" },
+  { name = "captureSessionMetrics", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "readTranscriptToolResultTokens", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "reconcileTaskSessionRef", from = "src/main/ipc/handlers/session-reconcile.ts" },
+  { name = "refineTranscriptTokens", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "refineTranscriptToolCounts", from = "src/main/ipc/handlers/session-metrics.ts" },
+  { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
 ]
 
 [lints]
@@ -50,6 +58,7 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
+kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-dictation = { path = "../dictation" }
@@ -66,6 +75,7 @@ kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 rusqlite.workspace = true
@@ -77,7 +87,6 @@ tracing.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true
-kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
 regex.workspace = true
 tempfile.workspace = true
