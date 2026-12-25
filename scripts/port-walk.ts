@@ -41,9 +41,10 @@ export type Step =
   /**
    * The mouse goes down on its middle, moves that far from there, and goes up. `button` is 1 for the middle one. With
    * `on` the element hears it that took the mouse for itself, and a move counts from its middle. `isFree` is a move
-   * with no button down. `at` is where on the element a button goes down, counted from its middle.
+   * with no button down. `at` is where on the element a button goes down, counted from its middle. With
+   * `isReal` what lies on top there hears it, as with a real mouse, and not the element that is named.
    */
-  | { down: string; button?: number; at?: [x: number, y: number] }
+  | { down: string; button?: number; at?: [x: number, y: number]; isReal?: true }
   | { moveTo: [x: number, y: number]; on?: string; isFree?: true }
   /** The mouse that is down moves to the middle of this one. */
   | { moveInto: string }
@@ -543,7 +544,8 @@ const act = async (step: Step) => {
     pressedAt = middleOf(find(step.down));
     heldButton = step.button ?? 0;
     movedTo = step.at ?? [0, 0];
-    if (step.button === undefined) mouse(find(step.down), 'down', ...movedTo);
+    const onTop = step.isReal && document.elementFromPoint(pressedAt.x + movedTo[0], pressedAt.y + movedTo[1]);
+    if (step.button === undefined) mouse(onTop || find(step.down), 'down', ...movedTo);
     else mouseOn(find(step.down), 'down', heldButton, ...movedTo);
   } else if ('moveTo' in step && step.on) {
     movedTo = step.moveTo;

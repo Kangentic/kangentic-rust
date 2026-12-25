@@ -1004,6 +1004,8 @@ impl State {
                 self.font.apply(&mut lines);
                 let mut margin = Node::new("div", "inline-deleted-margin-view-zone")?;
                 self.font.apply(&mut margin);
+                // Above the layer of the line numbers, or a press beside a removed line lands on that layer.
+                margin.style("z-index", "10");
                 let mut signs = String::new();
                 let mut columns = 0;
                 if let Some((_, drawn)) = self.deleted.iter().find(|(index, _)| *index == change) {
