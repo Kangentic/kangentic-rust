@@ -126,7 +126,13 @@ impl SecretStore for ScriptedSecrets {
     }
 
     async fn encrypt(&self, text: &str) -> Result<Vec<u8>, BoardError> {
-        match self.0.fact("sealing").as_str() {
+        // The script speaks of the keys. On Linux the vault first encrypts a probe, which would take the answer.
+        let sealing = if text.contains("staticSecretKeyHex") {
+            self.0.fact("sealing")
+        } else {
+            Value::Null
+        };
+        match sealing.as_str() {
             Some("waits") => self.0.given().await,
             Some("gone") => return Err(BoardError::Other("the database is gone".to_owned())),
             _ => {}
