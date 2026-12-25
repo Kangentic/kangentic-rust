@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_common::page;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::tab_focus::PageTimers;
@@ -24,7 +25,7 @@ use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
     AppHost, BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView, ManagedWindow,
-    WindowViews, WindowsApp, WindowsParts, use_windows_app_provider, window_managers,
+    TaskWorkflowPanelInput, WindowViews, WindowsApp, WindowsParts, use_windows_app_provider, window_managers,
 };
 
 use crate::quiet_app::{QuietApp, StoppedClock};
@@ -57,6 +58,17 @@ impl WindowViews for Views {
 
     fn task_detail(&self, _: BoardTaskDetail) -> Element {
         rsx! {}
+    }
+
+    fn task_workflow_panel(&self, _: TaskWorkflowPanelInput) -> Element {
+        rsx! {}
+    }
+
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        shortcuts.to_vec()
     }
 }
 
@@ -93,6 +105,7 @@ fn windows_app(quiet: &QuietApp, around: &PopOutApp) -> WindowsApp {
     WindowsApp::new(WindowsParts {
         layers: window_managers(),
         host: Rc::new(AppHost {
+            core: quiet.core.clone(),
             window: quiet.window.clone(),
             board: around.board.clone(),
             sessions: app.sessions.clone(),
