@@ -14,7 +14,7 @@ use kangentic_artifact_viewer::bridge::messages::sessions::{GetActivityStats, Se
 use kangentic_artifact_viewer::bridge::messages::{monitor, task_detail_ownership, tasks};
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{SearchHit, SerializedWorkspace};
+use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SearchHit, SerializedWorkspace};
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::{use_outside, use_outside_provider};
@@ -44,10 +44,11 @@ use kangentic_ui_windows::terminal::browser::BrowserWindow;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, WindowViews, WindowsApp,
-    WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
+    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowViews,
+    WindowsApp, WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
 };
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
+use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -148,6 +149,8 @@ impl WindowsHost for Host {
 
     fn set_browser_open(&self, _: &str, _: bool, _: &BrowserOpenOptions) {}
 
+    fn close_browser_for_task(&self, _: &str, _: &str) {}
+
     fn save_workspace_for_project(&self, _: &str, _: SerializedWorkspace) {}
 
     fn flush_workspace_for_project(&self, _: &str, _: SerializedWorkspace) {}
@@ -167,6 +170,19 @@ impl WindowViews for Views {
 
     fn task_detail(&self, _: BoardTaskDetail) -> Element {
         VNode::empty()
+    }
+
+    fn task_workflow_panel(&self, of: TaskWorkflowPanelInput) -> Element {
+        rsx! {
+            TaskWorkflowPanel { task: of.task, task_project_id: of.task_project_id, onclose: of.onclose }
+        }
+    }
+
+    fn runnable_shortcuts(
+        &self,
+        _: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        unreachable!("no walk draws the window of a task")
     }
 }
 
