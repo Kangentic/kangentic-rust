@@ -2,9 +2,12 @@
 //! run. It is empty in every build of the app, because the feature is off there.
 #![cfg(all(target_family = "wasm", feature = "spec-page"))]
 
+mod first_board;
+mod first_link;
 mod messages;
 mod root;
 mod screen;
+mod start_list;
 
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_kit::link::{Core, FakeCore};

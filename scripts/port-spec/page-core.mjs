@@ -186,6 +186,9 @@ function installCore(table, shapes) {
   const OWN_REQUESTS = {
     'firstApp.build': () => 'spec-page',
     'firstApp.stop': () => null,
+    // Nothing is read ahead, so the page asks the mock for each part itself, as it is when the spec has changed it.
+    'firstApp.firstBoard': () => ({ pushes: 0, answers: [] }),
+    'firstApp.boardCanBeUsed': () => null,
     'firstApp.openTerminal': async ({ taskId }) => {
       const sessions = await window.electronAPI.sessions.list();
       const session = sessions.filter((one) => one.taskId === taskId).pop();
