@@ -70,7 +70,7 @@ impl IntervalSide {
         self.heard.borrow_mut().extend(kinds.map(hear));
     }
 
-    /// Stops hearing the sessions. Their last exits come before it, and are written down.
+    /// Stops hearing the sessions. The time that runs at a quit stays open, and the next start ends it, as in the original.
     pub fn ending(&self) -> impl FnOnce() + use<> {
         let heard = Rc::clone(&self.heard);
         move || drop(heard.take())
