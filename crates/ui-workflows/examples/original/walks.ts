@@ -88,7 +88,7 @@ export const walks: Walk[] = [
   canvas('a draft that cannot be changed', { detail: draft(), editable: false }),
   canvas('a draft an agent works on', { detail: draft(), planHeld: true, addTaskRefusal: 'The workflow agent is working' }),
   ...['compact', 'default', 'comfortable'].map((cardDensity) => (
-    canvas(`a running workflow, ${cardDensity}`, { detail: started() }, [], { config: config({ cardDensity }), session: running('thinking', reasons.tool) })
+    canvas(`a running workflow, ${cardDensity}`, { detail: started() }, [{ click: face('run-4') }], { config: config({ cardDensity }), session: running('thinking', reasons.tool) })
   )),
   canvas('a paused workflow', { detail: started('paused') }),
   canvas('one that is done', { detail: started('done') }),

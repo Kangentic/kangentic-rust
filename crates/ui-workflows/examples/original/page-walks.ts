@@ -77,6 +77,9 @@ const panes: Walk[] = [
     { hover: HANDLE }, { wait: 500 }, { down: HANDLE }, { moveTo: [60, 0] }, { moveTo: [900, 0] }, { moveTo: [-900, 0] }, { moveTo: [100, 0] }, { up: true }, { wait: 50 }, { set: { config: settings({ workflows: { ...chosen.workflows, agentPaneWidth: 660 } }) } },
   ], { state: { session: idles } }),
   agentPane('the width is not saved', [{ down: HANDLE }, { moveTo: [-60, 0] }, { up: true }, { wait: 30 }, { wait: 100 }], { state: { session: idles }, answers: { 'config.set': { error: 'The disk is full', after: 80 } } }),
+  agentPane('the pane is dragged again before its width is saved', [
+    { down: HANDLE }, { moveTo: [-60, 0] }, { up: true }, { wait: 20 }, { down: HANDLE }, { moveTo: [-10, 0] }, { up: true }, { wait: 250 }, { wait: 250 },
+  ], { state: { session: idles }, answers: { 'config.set': { ok: { persisted: true }, after: 200 } } }),
   agentPane('a press on the edge of the pane', [{ down: HANDLE }, { up: true }], { state: { session: idles } }),
   agentPane('the pane floats', [{ down: HANDLE }, { moveTo: [80, 0] }, { up: true }, { wait: 50 }, { click: 'workflow-agent-pane-collapse' }], { props: { floating: true }, state: { session: idles }, width: 900 }),
   ...[100, 5000, 700.4].map((agentPaneWidth) => agentPane(`a pane saved ${agentPaneWidth} wide`, [], { state: { session: idles, config: settings({ workflows: { ...chosen.workflows, agentPaneWidth } }) } })),
@@ -146,6 +149,10 @@ const views: Walk[] = [
   view('a link is refused', token(), drawn(), [
     ...drag('css:.react-flow__node[data-id="task-a"] .workflow-port-out', [4, 0]), { moveInto: face('task-c') }, { wait: 50 }, { up: true }, { wait: 50 },
   ], { answers: { 'workflows.setLink': { error: 'It would close a loop' } } }),
+  view('a link is saved after another workflow is picked', token(), drawn(), [
+    ...drag('css:.react-flow__node[data-id="task-a"] .workflow-port-out', [4, 0]), { moveInto: face('task-c') }, { wait: 50 }, { up: true }, { wait: 20 },
+    { set: { flows: { selectedWorkflowId: 'w-other', detail: plan([{ ...members[0], key: 'task-a' }, { ...members[3], key: 'task-c' }], []) } } }, { wait: 50 }, { click: face('task-a') }, { wait: 400 },
+  ], { answers: { 'workflows.setLink': { ok: null, after: 300 } } }),
   view('the layout is not saved', token(), drawn(), [...drag(face('task-c'), [10, 0], [60, 80]), { up: true }, { wait: 100 }], {
     answers: { 'workflows.setPositions': { error: 'The disk is full' }, 'workflows.get': { ok: drawn() } },
   }),
