@@ -43,7 +43,7 @@ use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
 use super::projects::tools_file;
 use super::pushes::Pushes;
-use super::quit::Quit;
+use super::quit::{LastNumbers, Quit};
 use super::services::{OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
@@ -460,6 +460,7 @@ fn make(
         projects,
         tools,
         metrics,
+        design_usage,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
     // It writes in each project's folder before the guard has seen it, and only the container has agents to bring back.
@@ -509,7 +510,11 @@ fn make(
         let desk = Rc::clone(&desk);
         registry.after_the_board(TOOL_SERVER, move || tools.start(&desk, config));
     }
-    let quit = live.map(|live| Quit::new(&desk, live, metrics, others_wait));
+    let usage = LastNumbers {
+        metrics,
+        design_agents: design_usage,
+    };
+    let quit = live.map(|live| Quit::new(&desk, live, usage, others_wait));
     Ok((desk, registry, quit))
 }
 

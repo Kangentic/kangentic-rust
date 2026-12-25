@@ -125,7 +125,8 @@ impl ServiceClients {
 pub struct Writers {
     pub agent: Rc<AutomationAgent>,
     folders: Rc<AnswerDirectories>,
-    calls: BackgroundCalls,
+    /// Writes down the runs that the app makes by itself.
+    pub calls: BackgroundCalls,
     /// How many names it may give in an hour, of tasks and of terminals together.
     pub slots: Arc<SummarizeSlots>,
 }

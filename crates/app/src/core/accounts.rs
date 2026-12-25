@@ -1,7 +1,8 @@
 //! The accounts of the agents: the list, its order, and which one an agent runs as.
 //!
 //! Their rows are in the core's global database, and their folders are inside its data folder. A sign-in starts the
-//! agent's own program in a terminal, and the core opens none, so a sign-in answers that it did not start.
+//! agent's own program in a terminal of the program that has the terminals. That one runs in the test container alone,
+//! so elsewhere a sign-in answers that it did not start.
 
 use std::path::Path;
 use std::rc::Rc;
@@ -18,7 +19,8 @@ use kangentic_activity_tracking::OpenWork;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_analytics_push::analytics::run_state::{MachineReadings, RunState};
 use kangentic_analytics_push::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics_push::outside as analytics;
@@ -41,7 +43,7 @@ use kangentic_workflow_core::{self as workflows, Workflows};
 use serde_json::Value;
 use tokio::runtime::Handle;
 
-use super::agents::{home_folder, no_terminal};
+use super::agents::no_terminal;
 use super::board::NoPushLog;
 use super::desk::Desk;
 use super::git::NoUsage;
@@ -50,6 +52,7 @@ use super::no_agents::NO_SESSION;
 use super::outside::{Log, LookingWatcher};
 use super::parts::Sides;
 use super::shared::{OnTheDesk, Shared};
+use super::starting::{SeenByAgents, Starting};
 
 /// The rights of a file that only its owner may read.
 const OWNER_ONLY: u32 = 0o600;
@@ -65,20 +68,25 @@ impl AccountSide {
         desk: &Desk,
         shared: &Shared,
         sides: &Sides<'_>,
-        live: Option<&LiveAgents>,
+        (starting, live): (&Starting, Option<&LiveAgents>),
         changes: Arc<AccountsConfigChanges>,
     ) -> Self {
         let platform = Platform::current();
         let here = Handle::current();
         let data_folder = desk.databases.paths().config_dir();
-        let home_folder = home_folder(data_folder);
+        // The home folder and the variables that the agents see too.
+        let SeenByAgents {
+            home: home_folder,
+            environment,
+            ..
+        } = starting.agents.clone();
         let folders = FolderHost {
             disk: Arc::new(SystemFiles),
             writer: Arc::new(PrivateJson(Arc::clone(&desk.writer))),
             open_reads: desk.open_reads.clone(),
             clock: Arc::new(SystemClock),
             platform,
-            environment: Environment::default(),
+            environment: environment(),
             temp_folder: sides.git.temp_directory.clone(),
             home_folder: home_folder.clone(),
         };
@@ -96,7 +104,7 @@ impl AccountSide {
             }),
             writer: desk.writer.clone(),
             inherited: Arc::default(),
-            environment: Arc::new(Environment::default),
+            environment: Arc::clone(&environment),
             scheduling_gap: Arc::new(HostSchedulingGap::default()),
             clock: Arc::new(SystemClock),
             reports: Arc::new(AccountReports::new(Arc::new(Log), Arc::new(NoUsage), platform)),
@@ -135,8 +143,8 @@ impl AccountSide {
         let login = LoginMachine {
             platform,
             home_folder,
-            environment: Arc::new(Environment::default),
-            open_terminal: no_terminal(),
+            environment,
+            open_terminal: in_the_host(&starting.off_main),
         };
         Self {
             messages: AccountMessages::new(parts, outside, login, watch(desk)),
@@ -148,6 +156,20 @@ impl AccountSide {
         let messages = Rc::clone(&self.messages);
         move || messages.stop()
     }
+}
+
+/// Opens a sign-in's terminal in the program that has the terminals. Without that program there is none.
+fn in_the_host(off_main: &Arc<OffMain>) -> OffMainPtySpawner {
+    let off_main = Arc::clone(off_main);
+    Arc::new(move |file, arguments, options| {
+        let (off_main, file) = (Arc::clone(&off_main), file.to_owned());
+        let (arguments, options) = (arguments.clone(), options.clone());
+        Box::pin(async move {
+            let nowhere_else = no_terminal();
+            let opening = off_main.spawn_off_main_pty(&file, &arguments, &options, &nowhere_else);
+            opening.await
+        })
+    })
 }
 
 fn watch(desk: &Desk) -> WatchLoginFile {

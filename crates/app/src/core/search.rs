@@ -73,6 +73,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::LocalSet;
 
 use super::agents::AgentSide;
+use super::background_answers::AnswersOfSearch;
 use super::desk::Desk;
 use super::git::GitSide;
 use super::outside::{Log, SilentTelemetry};
@@ -99,7 +100,13 @@ pub struct SearchSide {
 }
 
 impl SearchSide {
-    pub fn new(desk: &Desk, shared: &Shared, starting: &Starting, git: &GitSide, agents: &AgentSide) -> Self {
+    pub fn new(
+        desk: &Desk,
+        shared: &Shared,
+        starting: &Starting,
+        (git, agents): (&GitSide, &AgentSide),
+        answers: AnswersOfSearch,
+    ) -> Self {
         let platform = Platform::current();
         let runtime = desk.runtime.clone();
         let paths = desk.databases.paths();
@@ -134,11 +141,11 @@ impl SearchSide {
         let projects: Arc<dyn KnownProjects> = Arc::new(shared.projects.clone());
         let settings = Arc::new(desk.configs.clone());
         let answer_runs = AnswerRuns {
-            agents: Arc::new(Vec::new),
+            agents: answers.agents,
             settings: settings.clone(),
             projects: Arc::clone(&projects),
-            search: Arc::new(|_, _| None),
-            accounts: Arc::new(|_, _| Box::pin(async { None })),
+            search: answers.search,
+            accounts: answers.accounts,
             directories: Arc::clone(&agents.answers),
         };
         let news = BoardListeners::default();
@@ -180,7 +187,7 @@ impl SearchSide {
                     runtime: runtime.clone(),
                 }),
                 answer_runs: answer_runs.clone(),
-                record_call: Arc::new(|_, run| run(Box::new(|_| {}))),
+                record_call: answers.record_call,
                 base_branch: Arc::new(move |path| Ok(of_branches.default_base_branch(path))),
                 files: Arc::new(SystemFiles),
                 clock: Arc::new(SystemClock),

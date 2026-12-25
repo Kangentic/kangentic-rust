@@ -55,6 +55,8 @@ pub struct BrowserSide {
     pub lanes: Arc<LaneManager>,
     /// Why each pane was opened.
     pub reasons: Arc<PaneReasons>,
+    /// The pages of the Design agents.
+    pub designs: Arc<DesignBrowser>,
     pub parts: BrowserParts,
 }
 
@@ -115,18 +117,18 @@ impl BrowserSide {
             places: Arc::new(NoPanes),
         }));
         let reasons = Arc::<PaneReasons>::default();
-        let designs = DesignBrowser::new(
+        let designs = Arc::new(DesignBrowser::new(
             Arc::clone(&registry),
             Arc::clone(&lanes),
             Arc::clone(&reasons),
             reports,
-        );
+        ));
         // It has no host, so it refuses every page before it writes an address down.
         let opener = Arc::new(PaneOpener::new(PaneOpenerParts {
             registry: Arc::clone(&registry),
             driver: Arc::clone(&driver),
             lanes: Arc::clone(&lanes),
-            designs: Arc::new(designs),
+            designs: Arc::clone(&designs),
             reasons: Arc::clone(&reasons),
             passkeys,
             pop_outs,
@@ -148,6 +150,7 @@ impl BrowserSide {
             registry,
             lanes,
             reasons,
+            designs,
         }
     }
 }

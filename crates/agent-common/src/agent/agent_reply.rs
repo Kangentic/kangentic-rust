@@ -33,7 +33,7 @@ pub struct TurnUserMessages {
 }
 
 /// `OwnerReply`. `shown` is what the agent had said since the reply before it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum OwnerReply {
     Message {

@@ -383,14 +383,14 @@ impl WorkflowAgents {
     }
 }
 
-fn secret(environment: Environment) -> IndexMap<String, Secret> {
+pub fn secret(environment: Environment) -> IndexMap<String, Secret> {
     environment
         .into_iter()
         .map(|(name, value)| (name, Secret(value)))
         .collect()
 }
 
-fn plain(environment: &IndexMap<String, Secret>) -> Environment {
+pub fn plain(environment: &IndexMap<String, Secret>) -> Environment {
     environment
         .iter()
         .map(|(name, value)| (name.clone(), value.0.clone()))

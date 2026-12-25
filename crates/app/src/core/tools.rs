@@ -47,7 +47,7 @@ use kangentic_pty_host::dev_ports::LoopbackProbe;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_types::ipc;
-use kangentic_tool_commands::app::{TaskRemoval, ThisDisk};
+use kangentic_tool_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
 use kangentic_tool_server::diagnostics_tools::Diagnostics;
 use kangentic_tool_server::register_project::Registrations;
 use kangentic_tool_server::reports::ToolReports;
@@ -62,14 +62,17 @@ use super::browsers::BrowserSide;
 use super::conversations::ConversationSide;
 use super::desk::{Desk, DeskError, Result, priority_levels};
 use super::issue_links::IssueHost;
+use super::live::LiveAgents;
 use super::no_task_agents::{
     AgentlessServices, ChangedSettings, GuideForTools, MovesOfAgents, PortsOfTasks, WaitingMessages,
 };
 use super::outside::{Log, NoReports};
 use super::own_files::{OwnAttachments, OwnFiles};
+use super::owner_words::design_guide;
 use super::parts::Sides;
 use super::projects::ProjectSide;
 use super::shared::{Facts, OnTheDesk, Shared};
+use super::steering::{SteeringFrom, SteeringSide};
 use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
 use super::turn_ends::TurnEndSide;
 
@@ -107,12 +110,15 @@ pub struct SharedParts<'a> {
     pub moves: &'a Rc<TaskMover>,
     /// `None` where no agent runs.
     pub turn_ends: Option<&'a TurnEndSide>,
+    pub live: Option<&'a LiveAgents>,
 }
 
 /// The server and the check of its connection.
 pub struct ToolSide {
     pub messages: Rc<McpServerMessages>,
     pub listening: Listening,
+    /// `None` where no agent runs.
+    pub steering: Option<SteeringSide>,
 }
 
 /// The one server, and what starts it.
@@ -207,9 +213,11 @@ impl ToolSide {
             started: Instant::now(),
         };
         let platform = Platform::current();
+        let steering = steering(desk, shared, parts);
+        let live_app = steering.as_ref().map(|steering| steering.app.clone());
         let server_parts = AgentServerParts {
             projects: Arc::new(move |project_id| resolvers.of(project_id)),
-            live_app: Arc::new(|| None),
+            live_app: Arc::new(move || live_app.clone()),
             reports,
             usage: Arc::clone(&sides.git.usage_of_parts),
             clock: Arc::new(SystemClock),
@@ -248,8 +256,22 @@ impl ToolSide {
         Ok(Self {
             messages: Rc::new(messages(desk, shared, sides, &server, failure)?),
             listening: Listening { server, registered },
+            steering,
         })
     }
+}
+
+/// The tools that reach another agent.
+fn steering(desk: &Desk, shared: &Shared, parts: &SharedParts<'_>) -> Option<SteeringSide> {
+    let from = SteeringFrom {
+        live: parts.live?,
+        started: parts.sides.starts.live.as_ref()?,
+        sides: parts.sides,
+        designs: parts.sides.designs?,
+        design_agent: parts.artifacts.gateway.clone()?,
+        turn_ends: parts.turn_ends?,
+    };
+    Some(SteeringSide::new(desk, shared, &from))
 }
 
 /// What the page asks: whether an agent reaches the server.
@@ -420,6 +442,11 @@ fn command_parts(
     } = *parts.sides;
     let accounts = Rc::clone(&parts.accounts.messages);
     let switcher: AccountSwitcherNow = Rc::new(move || accounts.task_switcher());
+    let guide = Arc::clone(&parts.artifacts.guide);
+    let design_guide: Rc<dyn DesignGuide> = match parts.sides.designs {
+        Some(designs) => Rc::new(design_guide(&designs.app, guide)),
+        None => Rc::new(GuideForTools(guide)),
+    };
     CommandParts {
         stamps: Rc::new(SystemStamps),
         failure_log: Rc::new(Log),
@@ -446,7 +473,7 @@ fn command_parts(
         usage: Rc::clone(&parts.conversations.stats) as _,
         artifacts: parts.artifacts.tools.clone(),
         artifact_rows: Arc::new(shared.projects.clone()),
-        design_guide: Rc::new(GuideForTools(Arc::clone(&parts.artifacts.guide))),
+        design_guide,
         reports: Rc::new(AppCommandReports::new(Arc::clone(errors), Arc::clone(reports))),
     }
 }

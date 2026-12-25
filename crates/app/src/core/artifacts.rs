@@ -17,7 +17,7 @@ use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
 use kangentic_app_messages_tasks::app::{PageEvent, RaisedWindow};
 use kangentic_app_messages_tasks::directory_move::FolderRenames;
 use kangentic_app_messages_tasks::local_artifacts::{
-    AppArtifacts, ArtifactParts, ArtifactWindows, LocalArtifactMessages, SenderPages,
+    AppArtifacts, ArtifactParts, ArtifactWindows, LocalArtifactMessages, SenderPages, TaskDesigner,
 };
 use kangentic_app_services::clipboard_image::PastedImages;
 use kangentic_artifact_store::actions::ArtifactActions;
@@ -29,7 +29,7 @@ use kangentic_artifact_store::design_kit::KitLocks;
 use kangentic_artifact_store::error::{ArtifactError, Result};
 use kangentic_artifact_store::files::local::{LocalDisk, PatientDisk};
 use kangentic_artifact_store::live_link_guests::LiveLinkGuests;
-use kangentic_artifact_store::notes_relay::{NotesRelay, relay_reporter};
+use kangentic_artifact_store::notes_relay::{AppDesigner, NotesRelay, RelayDesigner, relay_reporter};
 use kangentic_artifact_store::originals::claude::ClaudeLayoutReports;
 use kangentic_artifact_store::originals::conversions::FileConversions;
 use kangentic_artifact_store::originals::link::LinkOriginals;
@@ -43,6 +43,7 @@ use kangentic_artifact_store::server::site::ViewerFolder;
 use kangentic_artifact_store::server::{ARTIFACT_VIEWER_FOLDER, ArtifactServers};
 use kangentic_artifact_store::service::LocalArtifacts;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
+use kangentic_diagnostics::artifacts::design_agent::send::DesignAgentGateway;
 use kangentic_diagnostics::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_diagnostics::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
 use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
@@ -61,6 +62,7 @@ use kangentic_tool_commands::app::{ArtifactTools, ViewerPictures};
 use serde_json::{Value, json};
 
 use super::board::BoardSide;
+use super::design_agents::DesignAgentSide;
 use super::git::GitSide;
 use super::no_design_agent::{NoClipboard, NoDesignAgent, NoHiddenPages};
 use super::outside::Log;
@@ -75,6 +77,12 @@ pub struct ArtifactSide {
     pub tools: ArtifactTools,
     /// Puts what an agent published on its task.
     pub links: Arc<ArtifactLinks>,
+    /// Hears of a link that an agent published, and of the end of its turn.
+    pub publisher: Arc<ArtifactPublisher>,
+    /// The turns that work on what was sent.
+    pub answers: Arc<AnswerTurns>,
+    /// Sends a message to a Design agent, for another agent.
+    pub gateway: Option<Arc<DesignAgentGateway>>,
     servers: Arc<ArtifactServers>,
     gone: GonePages,
 }
@@ -89,7 +97,7 @@ fn machine() -> Machine {
 
 impl ArtifactSide {
     /// Has to be called on the desk's thread.
-    pub fn new(shared: &Shared, git: &GitSide, board: &BoardSide) -> Self {
+    pub fn new(shared: &Shared, git: &GitSide, board: &BoardSide, designs: Option<&DesignAgentSide>) -> Self {
         let artifacts = &board.artifacts;
         let platform = Platform::current();
         let log = Arc::new(Log);
@@ -97,14 +105,23 @@ impl ArtifactSide {
         let settings = Arc::new(shared.settings.clone());
         let announcements = Arc::new(shared.announcements.clone());
         let sessions = Arc::clone(&shared.agents.of_links);
-        let designer = Arc::new(NoDesignAgent);
+        let AgentsOfArtifacts {
+            designer,
+            agents,
+            terminals,
+            files,
+            briefs,
+            guides,
+        } = AgentsOfArtifacts::new(shared, designs);
         let locks = Arc::new(shared.locks.clone());
         let pages = Arc::new(NoHiddenPages);
         let (order, captures) = (DeliveryOrder::default(), Arc::<CaptureOrder>::default());
-        let (briefs, buttons) = (
-            Arc::<DesignAgentBriefs>::default(),
-            Arc::<PublishButtonsShown>::default(),
-        );
+        let buttons = Arc::<PublishButtonsShown>::default();
+        let answers = Arc::new(AnswerTurns::new(
+            Arc::clone(&agents),
+            announcements.clone(),
+            is_synthetic_session_event,
+        ));
         let servers = Arc::new(ArtifactServers::new(
             viewer_folder(platform),
             machine(),
@@ -137,7 +154,7 @@ impl ArtifactSide {
         let host = AppPublishHost::new(AppPublishParts {
             sessions: sessions.clone(),
             databases: databases.clone(),
-            terminals: designer.clone(),
+            terminals: Arc::clone(&terminals),
             windows: announcements.clone(),
             buttons: Arc::clone(&buttons),
             briefs: Arc::clone(&briefs),
@@ -156,35 +173,32 @@ impl ArtifactSide {
             order: order.clone(),
             artifacts: artifacts.clone(),
             builds: Arc::clone(&builds),
-            answers: Arc::new(AnswerTurns::new(
-                designer.clone(),
-                announcements.clone(),
-                is_synthetic_session_event,
-            )),
-            agents: designer.clone(),
-            sessions: sessions.clone(),
-            terminals: designer.clone(),
+            answers: Arc::clone(&answers),
+            agents,
+            sessions,
+            terminals,
             held: Arc::new(HeldOnTheDesk::new(&shared.messaging.held)),
-            files: designer.clone(),
+            files,
             images: Arc::new(PastedOnThisComputer(git.temp_directory.clone())),
             serves: Arc::new(board.serves.clone()),
             databases: databases.clone(),
             settings: settings.clone(),
             briefs,
-            guides: Arc::new(DesignGuideDeliveries::new(
-                databases.clone(),
-                sessions,
-                Box::new(|_| {
-                    Ok(GuideConversation {
-                        id: None,
-                        reports_compaction: false,
-                    })
-                }),
-                log.clone(),
-            )),
+            guides,
             machine: machine(),
             reports: log.clone(),
         });
+        let gateway = |designs: &DesignAgentSide| {
+            DesignAgentGateway::new(Arc::clone(&designs.agents), Arc::clone(&deliveries) as _)
+        };
+        let relayed: Arc<dyn RelayDesigner> = match designs {
+            Some(designs) => Arc::new(AppDesigner {
+                agents: Arc::clone(&designs.agents),
+                gateway: gateway(designs),
+            }),
+            None => Arc::new(NoDesignAgent),
+        };
+        let gateway = designs.map(|designs| Arc::new(gateway(designs)));
         let actions = ArtifactActions {
             artifacts: artifacts.clone(),
             servers: Arc::clone(&servers),
@@ -201,7 +215,7 @@ impl ArtifactSide {
             )),
             pngs: Arc::new(PicturePngs::new(Arc::clone(&threads), log.clone())),
             deliveries,
-            publisher,
+            publisher: Arc::clone(&publisher),
             builder: PublishBuilder::new(pages.clone(), captures, machine()),
             links: Arc::new(LinkOriginals::new(
                 pages.clone(),
@@ -230,7 +244,7 @@ impl ArtifactSide {
             }),
             served_builds: Rc::new(board.serves.clone()),
             notes_relay: Rc::new(NotesRelay {
-                designer: designer.clone(),
+                designer: relayed,
                 projects: databases.clone(),
                 databases: databases.clone(),
                 artifacts: artifacts.clone(),
@@ -273,6 +287,9 @@ impl ArtifactSide {
             guide: Arc::new(DesignGuideStore::new(settings, announcements)),
             tools,
             links: linking,
+            publisher,
+            answers,
+            gateway,
             servers,
             gone,
         }
@@ -291,6 +308,52 @@ impl ArtifactSide {
     pub fn ending(&self) -> impl FnOnce() + 'static {
         let servers = Arc::clone(&self.servers);
         move || servers.close()
+    }
+}
+
+/// What the artifacts ask of the agents that run.
+struct AgentsOfArtifacts {
+    designer: Arc<dyn TaskDesigner>,
+    agents: Arc<dyn store::TaskAgents>,
+    terminals: Arc<dyn store::AgentTerminals>,
+    files: Arc<dyn store::SessionFiles>,
+    briefs: Arc<DesignAgentBriefs>,
+    guides: Arc<DesignGuideDeliveries>,
+}
+
+impl AgentsOfArtifacts {
+    fn new(shared: &Shared, designs: Option<&DesignAgentSide>) -> Self {
+        if let Some(designs) = designs {
+            let app = Arc::new(designs.app.clone());
+            return Self {
+                designer: Arc::new(Arc::clone(&designs.agents)),
+                agents: app.clone(),
+                terminals: app.clone(),
+                files: app,
+                briefs: Arc::clone(&designs.briefs),
+                guides: Arc::clone(&designs.guides),
+            };
+        }
+        let nobody = Arc::new(NoDesignAgent);
+        let no_conversation = |_: &str| {
+            Ok(GuideConversation {
+                id: None,
+                reports_compaction: false,
+            })
+        };
+        Self {
+            designer: nobody.clone(),
+            agents: nobody.clone(),
+            terminals: nobody.clone(),
+            files: nobody,
+            briefs: Arc::default(),
+            guides: Arc::new(DesignGuideDeliveries::new(
+                Arc::new(shared.projects.clone()),
+                Arc::clone(&shared.agents.of_links),
+                Box::new(no_conversation),
+                Arc::new(Log),
+            )),
+        }
     }
 }
 

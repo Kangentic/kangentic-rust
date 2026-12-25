@@ -1,0 +1,205 @@
+//! What the served build of a task asks of the app: `registerDesignServe`. A Design agent looks at the build.
+
+use std::error::Error;
+use std::path::Path;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use futures_util::FutureExt as _;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+use kangentic_diagnostics::artifacts::outside::{DesignerSessions, ServedBuilds, Settings as _};
+use kangentic_git_core::design_serve::app_deps::{
+    DataTapListener, DesignServeApp, DevPortRequest, ExitListener, HostPorts, ServedTask,
+};
+use kangentic_git_core::design_serve::{Answer, DesignServes, ReleaseOutput};
+use kangentic_git_core::error::Cause;
+use kangentic_pty_host::dev_ports::{self, DevPortRange, LoopbackProbe};
+use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
+use kangentic_shared_types::{AppConfigDevServer, BoardServeConfig, SpawnRemote, SpawnSessionInput};
+use kangentic_workflow_core::app::{Databases, Projects};
+
+use super::design_app::DesignApp;
+
+/// The core has one set of these. They report their own failures.
+pub struct Builds(pub DesignServes);
+
+#[async_trait]
+impl ServedBuilds for Builds {
+    fn ensure(&self, project_id: &str, task_id: &str) {
+        drop(self.0.ensure_design_serve(project_id, task_id));
+    }
+
+    async fn stop(&self, task_id: &str) {
+        self.0.stop_design_serve(task_id).wait().await;
+    }
+
+    async fn stop_of_project(&self, project_id: &str) {
+        self.0.stop_design_serves_of_project(project_id).await;
+    }
+}
+
+fn cause(error: impl Error + Send + Sync + 'static) -> Cause {
+    Arc::new(error)
+}
+
+fn told(error: impl Error + 'static) -> Cause {
+    cause(super::design_app::failed(&error))
+}
+
+/// No project is on another computer here.
+impl DesignServeApp for DesignApp {
+    fn serve_for_path(&self, project_path: &str) -> Result<Option<BoardServeConfig>, Cause> {
+        Ok(self
+            .0
+            .settings
+            .board_files
+            .serve_for_path(Path::new(project_path)))
+    }
+
+    fn project_path_of(&self, project_id: &str) -> Result<Option<String>, Cause> {
+        let project = Projects::get(&self.0.projects, project_id).map_err(told)?;
+        Ok(project.map(|project| project.path))
+    }
+
+    fn task_of(&self, project_id: &str, task_id: &str) -> Result<Option<ServedTask>, Cause> {
+        let connection = Databases::get(&self.0.projects, project_id).map_err(told)?;
+        let task = TaskRepository::new(&connection, &SystemStamps).get_by_id(task_id);
+        let Some(task) = task.map_err(told)? else {
+            return Ok(None);
+        };
+        let lane = SwimlaneRepository::new(&connection, &SystemStamps).get_by_id(&task.swimlane_id);
+        Ok(Some(ServedTask {
+            lane_role: lane
+                .map_err(told)?
+                .and_then(|lane| lane.role)
+                .and_then(|role| role.known()),
+            swimlane_id: task.swimlane_id,
+            worktree_path: task.worktree_path,
+        }))
+    }
+
+    fn is_remote_project(&self, project_id: &str) -> Result<bool, Cause> {
+        let project = Projects::get(&self.0.projects, project_id).map_err(told)?;
+        Ok(project.is_some_and(|project| project.remote.flatten().is_some()))
+    }
+
+    fn dev_server_config(&self, project_path: Option<&str>) -> Result<AppConfigDevServer, Cause> {
+        let settings = self.0.settings.effective(project_path);
+        Ok(settings.dev_server.unwrap_or_default())
+    }
+
+    fn dev_ports_for_task(&self, ledger_key: &str) -> Vec<u16> {
+        dev_ports::get_dev_ports_for_task(&self.0.ports, ledger_key)
+    }
+
+    fn reserve_dev_ports(&self, request: DevPortRequest) -> Answer<'_, Vec<u16>> {
+        Box::pin(async move {
+            let wanted = dev_ports::DevPortRequest {
+                project_id: &request.project_id,
+                task_id: &request.ledger_key,
+                count: request.count,
+                range: DevPortRange {
+                    start: request.range.port_range_start,
+                    end: request.range.port_range_end,
+                },
+                taken_on_host: request.taken_on_host.as_ref(),
+            };
+            let reserving = dev_ports::reserve_dev_ports(&self.0.ports, &LoopbackProbe, wanted);
+            reserving.await.map_err(cause)
+        })
+    }
+
+    fn release_dev_port_for_task(&self, ledger_key: &str) {
+        dev_ports::release_dev_port_for_task(&self.0.ports, ledger_key);
+    }
+
+    fn host_of_project(&self, _project_id: &str) -> Option<String> {
+        None
+    }
+
+    fn sync_port_forwards(&self) -> Answer<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn host_access_for(&self, _host_id: &str) -> Option<Arc<dyn HostPorts>> {
+        None
+    }
+
+    fn resolve_shell_remote<'a>(
+        &'a self,
+        _project_path: &'a str,
+        _cwd: &'a str,
+    ) -> Answer<'a, Option<SpawnRemote>> {
+        Box::pin(async { Ok(None) })
+    }
+
+    fn shell(&self) -> Answer<'_, String> {
+        Box::pin(self.shell_of_app().map(Ok))
+    }
+
+    fn spawn_session(&self, input: SpawnSessionInput) -> Answer<'_, ()> {
+        let starting = self.try_later(move |desk| desk.spawn(input));
+        Box::pin(async move { starting.await.map(drop).map_err(cause) })
+    }
+
+    fn subscribe_data_tap(&self, session_id: &str) -> ReleaseOutput {
+        let id = session_id.to_owned();
+        let number = self
+            .0
+            .desk
+            .ask(move |desk| desk.taps.keep(desk.manager.tap_output(&id)));
+        let desk = self.0.desk.clone();
+        Box::new(move || {
+            if let Some(number) = number {
+                desk.tell(move |desk| drop(desk.taps.take(number)));
+            }
+        })
+    }
+
+    fn end_shell_pane<'a>(&'a self, session_id: &'a str) -> Answer<'a, ()> {
+        let id = session_id.to_owned();
+        let ending = self.later(move |desk| desk.manager.end_shell_pane(&id).boxed_local());
+        Box::pin(ending.map(|_| Ok(())))
+    }
+
+    fn close_design_browser_on_server(&self, task_id: &str, served_url: &str) {
+        if let Some(browser) = self.0.browser.get() {
+            browser.close_on_server(task_id, served_url);
+        }
+    }
+
+    fn on_exit(&self, listener: ExitListener) {
+        self.hear(EventKind::Exit, move |event| {
+            if let ManagerEvent::Exit {
+                session_id,
+                exit_code,
+                ..
+            } = event
+            {
+                listener(session_id, Some(*exit_code));
+            }
+        });
+    }
+
+    fn on_data_tap(&self, listener: DataTapListener) {
+        self.hear(EventKind::DataTap, move |event| {
+            if let ManagerEvent::DataTap { session_id, data, .. } = event {
+                listener(session_id, data);
+            }
+        });
+    }
+}
+
+impl DesignApp {
+    async fn shell_of_app(&self) -> String {
+        DesignerSessions::shell(self).await
+    }
+
+    /// Listens until the core ends, as the original does.
+    fn hear(&self, kind: EventKind, listener: impl Fn(&ManagerEvent) + Send + 'static) {
+        self.0.sessions.0.tell(move |manager| {
+            std::mem::forget(manager.events().on(kind, listener));
+        });
+    }
+}

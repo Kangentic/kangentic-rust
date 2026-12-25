@@ -14,6 +14,7 @@ use kangentic_app_messages_tasks::metrics_snapshot_timer::{
     METRICS_SNAPSHOT, MetricsSnapshotParts, MetricsSnapshots,
 };
 use kangentic_app_messages_tasks::monitor::MonitorMessages;
+use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_pty_sessions::manager::SessionManager;
 
@@ -36,7 +37,11 @@ impl UpkeepSide {
         desk: &Desk,
         shared: &Shared,
         live: &LiveAgents,
-        (details, metrics): (&Rc<TaskDetails>, &Rc<SessionMetrics>),
+        (details, metrics, design_agents): (
+            &Rc<TaskDetails>,
+            &Rc<SessionMetrics>,
+            Option<Arc<DesignAgentUsage>>,
+        ),
     ) -> Self {
         let configs = shared.settings.configs.clone();
         let windows = OpenTaskWindows {
@@ -51,7 +56,7 @@ impl UpkeepSide {
             repos: shared.repos(),
             captures: Rc::new(AppUsageCaptures {
                 metrics: Rc::clone(metrics),
-                design_agents: None,
+                design_agents,
             }),
             lag: Arc::clone(LagMonitor::global()),
             reports: Rc::new(ChokepointReporter::new(METRICS_SNAPSHOT, Arc::new(Log))),

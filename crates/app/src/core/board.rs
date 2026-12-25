@@ -49,7 +49,6 @@ use super::desk::Desk;
 use super::git::GitSide;
 use super::imports::Imports;
 use super::no_agents::NoPanes;
-use super::outside::Log;
 use super::shared::{OnTheDesk, Shared};
 use super::spawns::StartSide;
 
@@ -79,6 +78,7 @@ impl BoardSide {
         git: &GitSide,
         starts: &StartSide,
         index: Arc<dyn RetrievalCalls>,
+        serves: DesignServes,
     ) -> io::Result<Self> {
         let imports = Imports::new(&git.clients, desk.databases.paths().guard()).map_err(io::Error::other)?;
         let churn = GitStatsCapture::new(GitStatsParts {
@@ -168,7 +168,7 @@ impl BoardSide {
             deletion,
             boards: imports.boards,
             artifacts,
-            serves: DesignServes::new(Arc::new(Log)),
+            serves,
             metrics,
             churn,
         })

@@ -66,8 +66,10 @@ impl SystemSide {
         let followers = AppSettingsFollowers {
             settings: desk.configs.clone(),
             runtime: Rc::clone(&workers.runtime),
-            // No session waits for the approval of a plan.
-            plan_approvals: Rc::new(|| {}),
+            plan_approvals: {
+                let writer = Rc::clone(&shared.agents.plan_approvals);
+                Rc::new(move || writer.refresh(None))
+            },
             agent_list: sides.agents.list.clone(),
             accounts: Arc::clone(accounts),
             agents: Arc::clone(&sides.agents.registry),

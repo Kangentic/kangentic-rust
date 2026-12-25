@@ -21,6 +21,7 @@ use kangentic_app_core::running::ABANDONED_LAUNCHES_FILE;
 use kangentic_app_messages::session_metrics::SessionMetrics;
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_database::SystemStamps;
+use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_pty_sessions::reports::abandoned::record_abandoned_launches;
 use kangentic_shared_types::{Session, SessionRecord};
 use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
@@ -44,7 +45,7 @@ impl Quit {
     pub fn new(
         desk: &Desk,
         live: LiveAgents,
-        metrics: Rc<SessionMetrics>,
+        usage: LastNumbers,
         others_wait: Rc<Cell<Option<TimerId>>>,
     ) -> Self {
         let app = CoreParts {
@@ -63,7 +64,7 @@ impl Quit {
                 databases: Rc::new(AppProjects::new(desk)),
                 stamps: Rc::new(SystemStamps),
                 browser: Rc::new(NoPanes),
-                usage: Rc::new(LastNumbers(metrics)),
+                usage: Rc::new(usage),
                 quit_cause: Arc::default(),
                 is_ephemeral: false,
             },
@@ -130,12 +131,15 @@ impl CleanUpApp for CoreParts {
     }
 }
 
-/// `AppUsage` of `app-core` for a core without Design agents.
-struct LastNumbers(Rc<SessionMetrics>);
+/// `AppUsage` of `app-core` for a core that may have no Design agents.
+pub struct LastNumbers {
+    pub metrics: Rc<SessionMetrics>,
+    pub design_agents: Option<Arc<DesignAgentUsage>>,
+}
 
 impl LastUsage for LastNumbers {
     fn capture_session(&self, session: &Session, record: &SessionRecord) {
-        self.0.capture_session_metrics(
+        self.metrics.capture_session_metrics(
             &session.project_id,
             &session.id,
             &record.id,
@@ -145,8 +149,13 @@ impl LastUsage for LastNumbers {
     }
 
     fn capture_workflow_agent(&self, session: &Session) {
-        self.0.capture_workflow_agent_usage(&session.project_id, session);
+        self.metrics
+            .capture_workflow_agent_usage(&session.project_id, session);
     }
 
-    fn capture_design_agent(&self, _database: &Connection, _session: &Session) {}
+    fn capture_design_agent(&self, database: &Connection, session: &Session) {
+        if let Some(design_agents) = &self.design_agents {
+            design_agents.capture(database, session);
+        }
+    }
 }

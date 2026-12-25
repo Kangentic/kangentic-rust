@@ -49,6 +49,7 @@ use kangentic_automations::app::Reports as _;
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
+use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
@@ -219,6 +220,7 @@ fn parts(
         board_files: desk.board_files.clone(),
         opened: context.opened.clone(),
         terminals: sides.terminals.map(|side| Rc::clone(&side.terminals)),
+        design_agents: sides.designs.map(|side| Arc::clone(&side.agents)),
     });
     let cleanup = board.deletion.cleanup.clone();
     let reports_sent = Rc::new(NothingSent(shared.reports.clone()));
@@ -512,6 +514,7 @@ struct WorkOnProjects {
     opened: OpenedProjects,
     /// Only with agents.
     terminals: Option<Rc<CommandTerminals>>,
+    design_agents: Option<Arc<DesignAgents>>,
 }
 
 impl ProjectWork for WorkOnProjects {
@@ -523,8 +526,17 @@ impl ProjectWork for WorkOnProjects {
         Box::pin(self.workflows.end_agents_of_project(project_id))
     }
 
-    fn end_design_agents<'a>(&'a self, _project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
-        Box::pin(async { Ok(()) })
+    fn end_design_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        let ending = self
+            .design_agents
+            .as_ref()
+            .map(|agents| agents.end_of_project(project_id));
+        Box::pin(async move {
+            if let Some(ending) = ending {
+                ending.await?;
+            }
+            Ok(())
+        })
     }
 
     fn pause_task<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {

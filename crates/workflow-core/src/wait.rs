@@ -116,6 +116,17 @@ impl BoardWaitReader<'_> {
 }
 
 impl Workflows {
+    /// `readBoardWaits`: the columns of the task's route that only a person moves a card out of. None when the board
+    /// cannot be read.
+    #[must_use]
+    pub fn board_waits(&self, project_id: &str, columns: &[Swimlane], task: &Task) -> HashSet<String> {
+        let waits = self.board_wait_reader();
+        waits
+            .read(project_id, columns, Some(task.into()))
+            .into_iter()
+            .collect()
+    }
+
     pub(crate) fn board_wait_reader(&self) -> BoardWaitReader<'_> {
         BoardWaitReader {
             workflows: self,
