@@ -2,7 +2,7 @@
  * `window.electronAPI` for a page of the port's real window, for the end to end specs that call it. It is
  * `page-core.mjs` turned round: the original's method names in front, and the port's own core behind them.
  *
- * It adds nothing the port does not answer. A method the port has no message for throws with `rig:`.
+ * It adds nothing the port does not answer. A method that is no message of `preload.ts` is not there.
  */
 
 /** The text of the script the page runs. */
@@ -11,7 +11,7 @@ export function bridgeScript(table) {
 }
 
 /* global window, btoa, atob */
-export function installBridge(table) {
+function installBridge(table) {
   const core = window.__TAURI__?.core;
   if (!core || window.electronAPI) return;
 
@@ -77,6 +77,8 @@ export function installBridge(table) {
     });
   }
 
+  // An answer of nothing is `null` in the port's JSON, also where the original gives `undefined`. The specs look for
+  // `null` and never for `undefined`.
   const api = { platform: table.platform };
   for (const [channel, call] of Object.entries(table.calls)) {
     put(call.method, (...values) => {
@@ -85,7 +87,7 @@ export function installBridge(table) {
         asked.catch((error) => console.error(String(error)));
         return undefined;
       }
-      return asked.then((text) => JSON.parse(text) ?? undefined, (error) => {
+      return asked.then((text) => JSON.parse(text), (error) => {
         throw refusal(channel, error);
       });
     });

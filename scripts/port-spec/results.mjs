@@ -19,6 +19,39 @@ export function buildKey(root, folder, isOriginal) {
   return hash.digest('hex').slice(0, 16);
 }
 
+/** The build and how it was played: a pass without the app's name, or a step that had 5 seconds, counts only there. */
+export function runKey(build, settings) {
+  return [build, ...Object.keys(settings).sort()].join(' ');
+}
+
+/** One run at a time in a checkout: two would write one file of results, and have six workers. Gives back the end. */
+export function takeTurn(folder) {
+  const file = path.join(folder, 'running.txt');
+  fs.mkdirSync(folder, { recursive: true });
+  const write = () => fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
+  try {
+    write();
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const other = Number(fs.readFileSync(file, 'utf8'));
+    if (isRunning(other)) throw new Error(`Another run is going on, process ${other}. Wait for it, or delete ${file} if it is no run.`);
+    fs.rmSync(file, { force: true });
+    write();
+  }
+  return () => fs.rmSync(file, { force: true });
+}
+
+function isRunning(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    // 0 is no signal. It only asks.
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
 export function openResults(output) {
   const casesFile = path.join(output, 'cases.jsonl');
   const buildsFile = path.join(output, 'builds.json');
@@ -29,9 +62,15 @@ export function openResults(output) {
     if (!fs.existsSync(casesFile)) return;
     for (const line of fs.readFileSync(casesFile, 'utf8').split('\n')) {
       if (line === '') continue;
-      const { spec, cases } = JSON.parse(line);
+      let played;
+      try {
+        played = JSON.parse(line);
+      } catch {
+        // A run that was ended while it wrote leaves half a line. Its file is played again.
+        continue;
+      }
       // A file that was played again has a later line.
-      files.set(spec, cases);
+      files.set(played.spec, played.cases);
     }
   }
 
@@ -54,6 +93,11 @@ export function openResults(output) {
       write();
       if (tier === 'ui') fs.rmSync(path.join(output, 'drawn.txt'), { force: true });
       fs.writeFileSync(buildsFile, `${JSON.stringify({ ...builds, [tier]: key })}\n`);
+    },
+    /** Before files are played, so what an earlier run found never stands for one that did not come about. */
+    forget(specs) {
+      for (const spec of specs) files.delete(spec);
+      write();
     },
   };
 }

@@ -32,7 +32,7 @@ const TYPES = {
 };
 
 /** The page with scripts ahead of all of its own. */
-export function withScripts(html, scripts) {
+function withScripts(html, scripts) {
   // A `</script>` inside the text would end it early.
   const elements = scripts.map((script) => `<script>${script.replaceAll('</script', '<\\/script')}</script>`).join('');
   const placed = html.replace(/<head[^>]*>/, (head) => `${head}${elements}`);
@@ -40,7 +40,7 @@ export function withScripts(html, scripts) {
   return placed;
 }
 
-export function startServer({ folder, port = 0, core = false, before = [], host = 'localhost' }) {
+export function startServer({ folder, port = 0, core = false, before = [] }) {
   const root = path.resolve(folder);
   if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error(`There is no page in ${root}`);
   const scripts = before.map((file) => fs.readFileSync(file, 'utf8'));
@@ -64,7 +64,13 @@ export function startServer({ folder, port = 0, core = false, before = [], host 
   }
   const server = http.createServer((request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-    const name = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+    let name;
+    try {
+      name = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+    } catch {
+      // A `%` with no number after it is the name of no file.
+      name = pathname;
+    }
     const body = read(name);
     if (!body) {
       response.writeHead(404, { 'content-type': 'text/plain' });
@@ -80,7 +86,7 @@ export function startServer({ folder, port = 0, core = false, before = [], host 
   });
   return new Promise((resolve, reject) => {
     server.on('error', reject);
-    server.listen(port, host, () => resolve({
+    server.listen(port, 'localhost', () => resolve({
       port: server.address().port,
       close: () => new Promise((done) => {
         server.close(() => done());

@@ -43,7 +43,8 @@ function sourceLine({ file, line }) {
   return `at ${path.basename(file)}:${line}: ${text}`;
 }
 
-function read(test, result) {
+/** What the results keep of one case. */
+export function read(test, result) {
   const errors = (result?.errors ?? []).map((error) => {
     const message = plain(error.message ?? error.value).slice(0, 2000);
     return error.location ? `${message}\n${sourceLine(error.location)}` : message;
@@ -62,7 +63,6 @@ function read(test, result) {
   return {
     name: caseName(test),
     status,
-    milliseconds: result?.duration ?? 0,
     errors,
     notes: kept('port-rig'),
     console: kept('port-console'),
@@ -94,7 +94,10 @@ export default class PortSpecReporter {
     const name = specOf(test);
     const entry = this.files.get(name);
     entry.left -= 1;
-    if (entry.left === 0) this.write(name, entry);
+    if (entry.left > 0) return;
+    // Somebody stopped the run in the last case. The next run plays the file.
+    if (entry.tests.some(({ results }) => results.at(-1)?.status === 'interrupted')) this.files.delete(name);
+    else this.write(name, entry);
   }
 
   write(name, entry) {

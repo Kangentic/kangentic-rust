@@ -13,7 +13,7 @@ export function coreScript(table, shapes) {
 }
 
 /* global window, document, console, setTimeout, btoa, atob, TextEncoder, MutationObserver */
-export function installCore(table, shapes) {
+function installCore(table, shapes) {
   // A spec that needs no core, or a page that is not the app's.
   if (window.__TAURI__) return;
 

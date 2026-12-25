@@ -19,7 +19,7 @@ use kangentic_ui_stores::pop_out::{PopOutField, PopOutState, PopOuts};
 use kangentic_ui_stores::projects::{Projects, ProjectsField, ProjectsState};
 use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_stores::toasts::{
-    Callback, NewToast, ToastAction, ToastStay, Toasts, ToastsField, ToastsState,
+    Callback, NewToast, ToastAction, ToastActionIcon, ToastStay, Toasts, ToastsField, ToastsState,
 };
 use kangentic_ui_stores::usage_dashboard::{
     LoadStats, UsageDashboard, UsageDashboardField, UsageDashboardState,
@@ -149,6 +149,8 @@ struct TargetWish {
     kind: Option<DictationTargetKind>,
     #[serde(default)]
     will_submit: bool,
+    #[serde(default)]
+    concealed: bool,
 }
 
 /// `ToastInput`. Its functions are in the arguments.
@@ -176,8 +178,30 @@ struct ToastWish {
 #[serde(rename_all = "camelCase")]
 struct ActionWish {
     label: String,
+    icon: Option<IconWish>,
     #[serde(default)]
     on_click: Value,
+}
+
+/// `ToastActionIcon`, which the port only writes.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum IconWish {
+    Review,
+    Settings,
+    Retry,
+    Update,
+}
+
+impl From<IconWish> for ToastActionIcon {
+    fn from(wish: IconWish) -> Self {
+        match wish {
+            IconWish::Review => Self::Review,
+            IconWish::Settings => Self::Settings,
+            IconWish::Retry => Self::Retry,
+            IconWish::Update => Self::Update,
+        }
+    }
 }
 
 fn new_toast(wish: ToastWish, arguments: &Arguments) -> NewToast {
@@ -195,7 +219,7 @@ fn new_toast(wish: ToastWish, arguments: &Arguments) -> NewToast {
         ToastStay::Persistent {
             action: wish.action.map(|action| ToastAction {
                 label: action.label,
-                icon: None,
+                icon: action.icon.map(ToastActionIcon::from),
                 on_click: callback(&action.on_click).unwrap_or_else(|| Callback::new(|| ())),
             }),
             on_dismiss: callback(&wish.on_dismiss),
@@ -738,6 +762,7 @@ impl PageStores {
                             session_id: target.session_id,
                             kind: target.kind,
                             will_submit: target.will_submit,
+                            concealed: target.concealed,
                             ..DictationTarget::default()
                         };
                         change(dictation, |state| state.begin_recording(&id, target))

@@ -27,7 +27,7 @@ const NAME_WAIT = /waiting for (locator\('text=Kangentic'\)|getByText\('Kangenti
 const AT = /^(waiting in: .*)?at [\w.-]+:\d+: /;
 
 /** The test ids a failure names. */
-export function lookedFor(text) {
+function lookedFor(text) {
   const ids = [...text.matchAll(/data-testid(?:\^|\*|\$)?=\\?["']([\w:.-]+)\\?["']|getByTestId\('([\w:.-]+)'\)/g)];
   return [...new Set(ids.map((match) => match[1] ?? match[2]))];
 }

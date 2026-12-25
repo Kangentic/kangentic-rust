@@ -35,7 +35,9 @@ const KEEP_DRAWING = [
 /** What the spec itself put in the environment, beside what it copied from this process. */
 function givenBySpec(environment: LaunchOptions['env']): Record<string, string> {
   return Object.fromEntries(Object.entries(environment ?? {})
-    .filter((entry): entry is [string, string] => entry[1] !== undefined && process.env[entry[0]] !== entry[1]));
+    .filter((entry): entry is [string, string] => entry[1] !== undefined
+      // Every spec sets this one, and without it the original sweeps up after agents. A shell can have the same value.
+      && (entry[0] === 'NODE_ENV' || process.env[entry[0]] !== entry[1])));
 }
 
 interface Home {
@@ -100,6 +102,9 @@ async function launchOriginal(options: LaunchOptions, executablePath: string, is
     executablePath,
     args: [...KEEP_DRAWING, ...quiet, ...(options.args ?? []), `--user-data-dir=${path.join(home.folder, 'user-data')}`],
     env: home.environment,
+  }).catch((error: unknown) => {
+    removeHome(home);
+    throw error;
   });
   const child = app.process();
   const closeWindow = app.close.bind(app);
@@ -109,7 +114,10 @@ async function launchOriginal(options: LaunchOptions, executablePath: string, is
       await withinTime(closeWindow(), child);
       removeHome(home);
     },
-    end: () => { child.kill(); },
+    end() {
+      child.kill();
+      removeHome(home);
+    },
   };
   running.add(one);
   app.close = () => one.close();
@@ -170,10 +178,15 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
     end() {
       child.kill();
       stopCore();
+      removeHome(home);
     },
   };
   running.add(one);
   child.once('error', (error) => { said += error.message; });
+  // Behind the others as soon as it shows, and not only when its page answers.
+  const hiding = isVm ? undefined : setInterval(() => {
+    if (child.pid && sendWindowsToBack([child.pid]) > 0) clearInterval(hiding);
+  }, 50);
 
   try {
     // Wait with the small client first: Playwright gives up on a port nobody listens on yet.
@@ -194,6 +207,8 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
   } catch (error) {
     await one.close();
     throw new Error(`rig: the port's window did not open: ${String(error)}\n${said}`);
+  } finally {
+    clearInterval(hiding);
   }
 }
 
@@ -202,7 +217,7 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
  * theirs in `tests/.tmp`. So the folder moves in there, and a link stays where it was: the spec still finds its files.
  * Only a folder of the specs is ever moved.
  */
-export function putInsideTestProjects(folder: string, data: string): string {
+function putInsideTestProjects(folder: string, data: string): string {
   const madeBySpecs = fs.realpathSync(path.join(root, 'tests', '.tmp'));
   const about = fs.lstatSync(folder, { throwIfNoEntry: false });
   if (!about?.isDirectory() || about.isSymbolicLink()) return folder;

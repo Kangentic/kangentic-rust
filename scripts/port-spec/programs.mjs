@@ -21,19 +21,24 @@ function run(program, args, root) {
   if (status !== 0) throw new Error(`${program} ${args.join(' ')} ended with ${status}`);
 }
 
+/** `scripts/dev.js` writes its own build to the same place, and that one opens a server a spec then looks for. */
+function isDevelopmentBuild(entry) {
+  return fs.readFileSync(entry, 'utf8').includes('preview.lock');
+}
+
 /** The original's main process. `tests/e2e/helpers.ts` wants it there for the port as well, so both need it. */
 export function buildOriginalProgram(root) {
   const entry = path.join(root, '.vite', 'build', 'index.js');
-  if (!fs.existsSync(entry)) run(process.execPath, [path.join('scripts', 'build.js')], root);
+  if (!fs.existsSync(entry) || isDevelopmentBuild(entry)) run(process.execPath, [path.join('scripts', 'build.js')], root);
   return entry;
 }
 
-/** The port's program. Cargo builds only what changed. */
+/** The port's program. Its screens are built each time, and the rest only when it changed. */
 export function buildPortProgram(root, targetFolder) {
   if (fs.existsSync(path.join(root, VM_MARK))) return path.join(root, 'port-program', NAME);
   run('cargo', ['run', '-p', 'kangentic-app', '--', 'screens'], root);
   run('cargo', ['build', '-p', 'kangentic-app'], root);
-  return path.join(targetFolder, 'debug', NAME);
+  return path.join(targetFolder(), 'debug', NAME);
 }
 
 function keyOf(root, program) {
@@ -49,6 +54,6 @@ export async function programFor(root, { isOriginal, targetFolder }) {
     const electron = createRequire(path.join(root, 'package.json'))('electron');
     return { key: keyOf(root, entry), environment: { PORT_SPEC_PROGRAM: 'original', PORT_SPEC_EXECUTABLE: electron } };
   }
-  const executable = buildPortProgram(root, targetFolder());
+  const executable = buildPortProgram(root, targetFolder);
   return { key: keyOf(root, executable), environment: { PORT_SPEC_PROGRAM: 'port', PORT_SPEC_EXECUTABLE: executable } };
 }

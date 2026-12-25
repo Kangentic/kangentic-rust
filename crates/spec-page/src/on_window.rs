@@ -30,6 +30,14 @@ fn rig_error(problem: &RigError) -> JsValue {
     error(&problem.to_string())
 }
 
+/// Throws what a listener of a spec threw, once the store has told everybody. A throw through the store would leave
+/// its other listeners untold.
+fn throw_later(problem: &JsValue) {
+    let throws = Function::new_with_args("problem", "queueMicrotask(() => { throw problem; });");
+    // Nothing in it can fail before the page hears the error.
+    let _ = throws.call1(&JsValue::UNDEFINED, problem);
+}
+
 fn caught(problem: &CaughtError) -> JsValue {
     let made = js_sys::Error::new(&problem.message);
     if let Some(name) = &problem.name {
@@ -202,9 +210,14 @@ impl Page {
     fn call(&self, name: &str, given: &Array) -> Result<JsValue, JsValue> {
         let mut arguments = Arguments::default();
         let store = self.view.name();
+        // A default of the original counts for a missing value and for `undefined`.
+        let mut count = given.length();
+        while count > 0 && given.get(count - 1).is_undefined() {
+            count -= 1;
+        }
         let values: VecDeque<Value> = given
             .iter()
-            .zip(0_u32..)
+            .zip(0..count)
             .map(|(value, place)| {
                 let value = filled("argument", &[store.into(), name.into(), place.into(), value]);
                 from_page(&value, &mut arguments.functions).unwrap_or_default()
@@ -258,8 +271,18 @@ impl Page {
         for entry in Object::entries(part.unchecked_ref::<Object>()).iter() {
             let entry: Array = entry.unchecked_into();
             let (name, value) = (entry.get(0), entry.get(1));
-            let known = shown.members.as_ref().map(|members| Reflect::get(members, &name));
+            let known = shown
+                .members
+                .as_ref()
+                .filter(|members| Reflect::has(members, &name).unwrap_or(false))
+                .map(|members| Reflect::get(members, &name));
             if !matches!(known, Some(Ok(known)) if Object::is(&known, &value)) {
+                // JSON has no `undefined`, and the port has one empty value.
+                let value = if value.is_undefined() {
+                    JsValue::NULL
+                } else {
+                    value
+                };
                 let value = filled("field", &[self.view.name().into(), name.clone(), value]);
                 Reflect::set(&changed, &name, &value)?;
             }
@@ -271,13 +294,12 @@ impl Page {
         let page = Rc::clone(self);
         let last = RefCell::new(self.get_state()?);
         let hearing = self.view.subscribe(Box::new(move |_| {
-            let Ok(state) = page.get_state() else {
-                return;
-            };
-            let before = last.replace(state.clone());
-            if let Err(problem) = listener.call2(&JsValue::UNDEFINED, &state, &before) {
-                // As in the original, it reaches the page and not the store.
-                wasm_bindgen::throw_val(problem);
+            let told = page.get_state().and_then(|state| {
+                let before = last.replace(state.clone());
+                listener.call2(&JsValue::UNDEFINED, &state, &before)
+            });
+            if let Err(problem) = told {
+                throw_later(&problem);
             }
         }));
         let hearing = Rc::new(RefCell::new(Some(hearing)));

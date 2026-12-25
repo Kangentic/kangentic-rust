@@ -14,8 +14,9 @@ const PACKAGE = 'kangentic-spec-page';
 /** The folder of the port's tools: `Place::tools_dir` in `crates/app/src/place.rs`. */
 function toolsFolder() {
   if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA, 'kangentic-port', 'tools');
-  const local = process.platform === 'darwin' ? ['Library', 'Application Support'] : ['.local', 'share'];
-  return path.join(os.homedir(), ...local, 'kangentic-port', 'tools');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'kangentic-port', 'tools');
+  const data = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+  return path.join(data, 'kangentic-port', 'tools');
 }
 
 function run(program, args, root) {
@@ -29,7 +30,7 @@ function run(program, args, root) {
   if (status !== 0) throw new Error(`${path.basename(program)} ended with ${status}`);
 }
 
-/** True when nothing the page is made of changed after it was built. */
+/** True when nothing the page is made of changed after its build began. */
 function isFresh(root, page) {
   if (!fs.existsSync(page)) return false;
   const built = fs.statSync(page).mtimeMs;
@@ -55,6 +56,7 @@ export function buildPortPage(root, targetFolder) {
   for (const tool of [dx, tailwind]) {
     if (!fs.existsSync(tool)) throw new Error(`${tool} is missing. \`cargo run -p kangentic-app -- screens\` says how to get it.`);
   }
+  const began = new Date();
   const styles = path.join('crates', 'ui-kit', 'styles');
   run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
   // `dx` leaves the files of earlier builds there.
@@ -62,7 +64,10 @@ export function buildPortPage(root, targetFolder) {
   // The specs check behavior and not speed, so the page takes the quick profile. `Dioxus.toml` leaves out `wasm-opt`.
   const profile = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
   run(dx, ['build', '--web', '--package', PACKAGE, ...profile], root);
-  if (!fs.existsSync(path.join(built, 'index.html'))) throw new Error(`dx left no page in ${built}`);
+  const page = path.join(built, 'index.html');
+  if (!fs.existsSync(page)) throw new Error(`dx left no page in ${built}`);
+  // A file saved while the build ran may not be in it, so `isFresh` has to find it younger than the page.
+  fs.utimesSync(page, began, began);
   return built;
 }
 
