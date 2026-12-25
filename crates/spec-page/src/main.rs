@@ -3,7 +3,7 @@
 #[cfg(target_family = "wasm")]
 mod page {
     use dioxus::prelude::*;
-    use kangentic_app::{Root, use_page_stores};
+    use kangentic_app::{Root, launch, use_page_stores};
     use kangentic_spec_page::on_window;
     use kangentic_spec_page::page_stores::PageStores;
     use kangentic_ui_app::app_window::AppStores;
@@ -48,9 +48,7 @@ mod page {
 
     pub fn start() {
         kangentic_ui_kit::make_room_for_patches();
-        // The specs look for the page in `#root`, where React draws the original.
-        let config = dioxus::web::Config::new().rootname("root");
-        LaunchBuilder::new().with_cfg(config).launch(SpecRoot);
+        launch(SpecRoot);
     }
 }
 

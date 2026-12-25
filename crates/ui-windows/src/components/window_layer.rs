@@ -42,7 +42,7 @@ const TILE_SEAM_PX: f64 = 10.0;
 
 /// `getPortalHost`: the element of that id at the end of the page, made when there is none. `None` with no page.
 ///
-/// It is at the end of Dioxus' own root and not of `body`, because Dioxus listens on that root.
+/// It is at the end of Dioxus' own root, which is `body` in the app, because Dioxus listens on that root.
 #[must_use]
 pub fn portal_host(host_id: &str) -> Option<WebElement> {
     let document = page::document()?;

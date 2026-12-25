@@ -14,7 +14,7 @@ use std::rc::Rc;
 use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_kit::link::FakeCore;
 
-pub use root::Root;
+pub use root::{Root, launch};
 
 /// The stores that [`Root`] made. Call it in a component that is drawn after the root.
 pub fn use_page_stores() -> AppStores {

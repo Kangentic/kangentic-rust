@@ -34,6 +34,17 @@ fn close_the_whole_window() {
     close.forget();
 }
 
+/// Draws `page` in `body` itself. A menu or a tip goes to the end of Dioxus' own root, because Dioxus listens there, and
+/// in the original it goes to the end of `body`. This way both are the same element.
+pub fn launch(page: fn() -> Element) {
+    let body = web_sys::window().and_then(|window| window.document()?.body());
+    let mut config = dioxus::web::Config::new();
+    if let Some(body) = body {
+        config = config.rootelement(body.into());
+    }
+    LaunchBuilder::new().with_cfg(config).launch(page);
+}
+
 #[component]
 pub fn Root() -> Element {
     let gate = Rc::new(Cell::new(None));
@@ -53,7 +64,10 @@ pub fn Root() -> Element {
         Some(Rc::new(first_board::open_when_used(&app.board, gate)))
     });
     rsx! {
-        Styles {}
-        index::Root {}
+        // The element of the original's `index.html` that React draws in.
+        div { id: "root",
+            Styles {}
+            index::Root {}
+        }
     }
 }

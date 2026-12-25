@@ -5,7 +5,8 @@
 //! it is taken away with its component, its events bubble to the elements it was written in, and it sees
 //! their context. All of that is as in React.
 //!
-//! It goes to the end of Dioxus' own root and not of `body`, because Dioxus listens on that root.
+//! It goes to the end of Dioxus' own root, because Dioxus listens there. The app draws in `body` itself (`launch` in
+//! `crates/app/src/root.rs`), so there that is the end of `body`, as in the original.
 
 use std::cell::RefCell;
 use std::rc::Rc;

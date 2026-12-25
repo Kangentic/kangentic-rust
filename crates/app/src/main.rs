@@ -35,7 +35,7 @@ fn main() {
     std::panic::set_hook(Box::new(|panic| {
         web_sys::console::error_1(&panic.to_string().into());
     }));
-    dioxus::launch(root::Root);
+    root::launch(root::Root);
 }
 
 #[cfg(not(target_family = "wasm"))]
