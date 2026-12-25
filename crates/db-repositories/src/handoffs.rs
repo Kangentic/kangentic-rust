@@ -2,11 +2,11 @@
 
 use kangentic_database::Stamps;
 use kangentic_shared_types::HandoffRecord;
-use rusqlite::{Connection, Row};
+use rusqlite::Connection;
 use serde::Deserialize;
 
 use crate::error::Result;
-use crate::sql::{all, first, from_row, run};
+use crate::sql::{Row, all, first, from_row, run};
 
 /// A handoff before it has an id and a time. The session it goes to is filled in once that agent starts.
 #[derive(Debug, Clone, PartialEq, Deserialize)]

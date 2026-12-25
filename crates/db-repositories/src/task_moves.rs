@@ -3,11 +3,11 @@
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{Number, OrUnknown, TaskMoveRecord, TaskMoveRecordOrigin};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, params};
 use serde::Serialize;
 
 use crate::error::Result;
-use crate::sql::{all, at, exists, first, from_row};
+use crate::sql::{Row, all, at, exists, first, from_row};
 
 /// A task's stay in the column it is in: when it came, how, and from where.
 #[derive(Debug, Clone, PartialEq, Serialize)]

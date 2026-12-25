@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::error::Result;
 use crate::js::tail;
-use crate::sql::{at, column, column_of_all, first, run};
+use crate::sql::{Places, Row, at, column, column_of_all, first, run};
 use kangentic_shared_domain::js::length;
 
 /// The end of a transcript, and how large all of it is.
@@ -181,7 +181,7 @@ impl<'a> TranscriptRepository<'a> {
         while collected < max_chars
             && let Some(row) = rows.next()?
         {
-            let text: String = at(row, 0)?;
+            let text: String = at(&Row::new(row, &Places::default()), 0)?;
             collected += length(&text);
             newest_first.push(text);
         }

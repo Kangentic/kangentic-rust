@@ -15,13 +15,13 @@ use kangentic_shared_types::{
     AutomationConfig, AutomationTrigger, AutomationType, AutomationWriteInput, ColumnAutomation, Number,
     OrUnknown, TextMatchSource,
 };
-use rusqlite::{Connection, Params, Row, params};
+use rusqlite::{Connection, Params, params};
 use serde_json::{Map, Value};
 
 use crate::error::{RepositoryError, Result, as_json};
 use crate::js::parse_json;
 use crate::outside::FailureLog;
-use crate::sql::{all, at, column, first, from_row, run};
+use crate::sql::{Row, all, at, column, first, from_row, run};
 
 pub struct AutomationRepository<'a> {
     connection: &'a Connection,

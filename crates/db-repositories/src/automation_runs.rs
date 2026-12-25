@@ -12,11 +12,11 @@ use kangentic_shared_types::{
     AutomationRun, AutomationRunCheck, AutomationRunStatus, AutomationTrigger, BackgroundCallOutcome,
     ColumnAutomation, Number, OrUnknown, StringEnum, SwimlaneRole, TaskMoveRecordOrigin, WorkflowState,
 };
-use rusqlite::{Connection, Params, Row, params};
+use rusqlite::{Connection, Params, params};
 use serde::Serialize;
 
 use crate::error::{Result, as_json};
-use crate::sql::{all, at, column, exists, first, from_row, run};
+use crate::sql::{Row, all, at, column, exists, first, from_row, run};
 
 /// How many runs are kept, besides the ones [`AutomationRunRepository::prune_to`] always keeps.
 pub const AUTOMATION_RUN_RETENTION: u32 = 200;

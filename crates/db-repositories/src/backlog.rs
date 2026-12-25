@@ -8,7 +8,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BacklogTask, BacklogTaskCreateInput, BacklogTaskUpdateInput, Number, TaskIssueLink,
 };
-use rusqlite::{Connection, Row, params, params_from_iter};
+use rusqlite::{Connection, params, params_from_iter};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -16,7 +16,7 @@ use crate::error::{RepositoryError, Result, as_json, refused};
 use crate::issue_links::{IssueLinkOwner, IssueLinkRepository};
 use crate::js::parse_json;
 use crate::labels::{Labelled, delete_label, remap_priorities, rename_label};
-use crate::sql::{all, at, column, column_of_all, first, from_row, number_positions, places, run};
+use crate::sql::{Row, all, at, column, column_of_all, first, from_row, number_positions, places, run};
 
 /// How many ids one query asks for, because `SQLite` limits how many values a statement takes.
 const EXTERNAL_ID_QUERY_CHUNK: usize = 400;

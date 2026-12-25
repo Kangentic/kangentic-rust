@@ -1,8 +1,10 @@
 //! Running a statement and reading its rows, as the original's driver does.
 
+use std::cell::{Cell, RefCell};
+
 use kangentic_shared_types::{Number, OrUnknown, StringEnum};
 use rusqlite::types::{FromSqlError, FromSqlResult, ValueRef};
-use rusqlite::{Connection, Params, Row};
+use rusqlite::{Connection, Params};
 
 /// A value of a column. `SQLite` lets any column hold any kind of value, so a text column's number is read as
 /// its text.
@@ -57,15 +59,57 @@ impl<T: Column> Column for Option<T> {
     }
 }
 
+/// Where the columns of a statement are, in the order a row's reader asks for them.
+///
+/// `SQLite` finds a column by comparing its name with every other. A reader asks for the same names in the same
+/// order for each row, so only the first row pays for that.
+#[derive(Default)]
+pub(crate) struct Places {
+    known: RefCell<Vec<(&'static str, usize)>>,
+}
+
+/// A row, and where its columns are.
+pub(crate) struct Row<'row> {
+    row: &'row rusqlite::Row<'row>,
+    places: &'row Places,
+    asked: Cell<usize>,
+}
+
+impl<'row> Row<'row> {
+    pub(crate) const fn new(row: &'row rusqlite::Row<'row>, places: &'row Places) -> Self {
+        Self {
+            row,
+            places,
+            asked: Cell::new(0),
+        }
+    }
+
+    fn place(&self, name: &'static str) -> rusqlite::Result<usize> {
+        let asked = self.asked.replace(self.asked.get() + 1);
+        let mut known = self.places.known.borrow_mut();
+        if let Some((known_name, index)) = known.get(asked)
+            && (std::ptr::eq(*known_name, name) || *known_name == name)
+        {
+            return Ok(*index);
+        }
+        let index = self.row.as_ref().column_index(name)?;
+        // A row that was read another way than the first one starts the list over from here.
+        known.truncate(asked);
+        if known.len() == asked {
+            known.push((name, index));
+        }
+        Ok(index)
+    }
+}
+
 /// The value of the column with this name.
-pub(crate) fn column<T: Column>(row: &Row<'_>, name: &str) -> rusqlite::Result<T> {
-    let index = row.as_ref().column_index(name)?;
-    at(row, index)
+pub(crate) fn column<T: Column>(row: &Row<'_>, name: &'static str) -> rusqlite::Result<T> {
+    at(row, row.place(name)?)
 }
 
 /// The value of the column at this place.
 pub(crate) fn at<T: Column>(row: &Row<'_>, index: usize) -> rusqlite::Result<T> {
-    let value = row.get_ref(index)?;
+    let value = row.row.get_ref(index)?;
     T::read(value)
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(index, value.data_type(), Box::new(error)))
 }
@@ -100,7 +144,8 @@ pub(crate) fn first<T>(
 ) -> rusqlite::Result<Option<T>> {
     let mut statement = connection.prepare_cached(sql)?;
     let mut rows = statement.query(params)?;
-    rows.next()?.map(read).transpose()
+    let places = Places::default();
+    rows.next()?.map(|row| read(&Row::new(row, &places))).transpose()
 }
 
 /// Whether there is a row.
@@ -113,9 +158,13 @@ pub(crate) fn all<T>(
     connection: &Connection,
     sql: &str,
     params: impl Params,
-    read: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
+    mut read: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
 ) -> rusqlite::Result<Vec<T>> {
-    connection.prepare_cached(sql)?.query_map(params, read)?.collect()
+    let places = Places::default();
+    connection
+        .prepare_cached(sql)?
+        .query_map(params, |row| read(&Row::new(row, &places)))?
+        .collect()
 }
 
 /// The first column of every row.

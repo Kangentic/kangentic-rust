@@ -20,7 +20,7 @@ use kangentic_shared_types::{
     TaskCreateInput, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin, TaskRunMode, TaskUpdateInput,
     TaskWorkflowMembership, WorktreeSkipReason,
 };
-use rusqlite::{Connection, OptionalExtension, Params, Row, params};
+use rusqlite::{Connection, Params, params};
 use serde::{Deserialize, Serialize};
 
 use crate::dev_ports::DevPortRepository;
@@ -29,7 +29,7 @@ use crate::issue_links::{
     ISSUE_LINKS_SELECT_COLUMN, IssueLinkOwner, IssueLinkRepository, parse_issue_links_column,
 };
 use crate::labels::{Labelled, delete_label, remap_priorities, rename_label};
-use crate::sql::{all, at, column, column_of_all, first, from_row, run};
+use crate::sql::{Row, all, at, column, column_of_all, first, from_row, run};
 use crate::string_list::parse_string_list;
 use crate::task_moves::{CappedColumnTask, TaskMoveRepository};
 use crate::workflow_home_links::WorkflowHomeLinks;
@@ -1339,8 +1339,7 @@ impl<'a> TaskRepository<'a> {
     }
 
     fn one(&self, filter: &str, values: impl Params) -> Result<Option<Task>> {
-        let mut statement = self.connection.prepare_cached(&select(filter))?;
-        Ok(statement.query_row(values, read).optional()?)
+        Ok(first(self.connection, &select(filter), values, read)?)
     }
 
     fn many(&self, filter: &str, values: impl Params) -> Result<Vec<Task>> {

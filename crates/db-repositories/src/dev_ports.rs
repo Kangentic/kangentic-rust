@@ -10,11 +10,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use kangentic_database::Stamps;
 use kangentic_shared_types::{DevPortLease, Number};
-use rusqlite::Row;
 
 use crate::error::Result;
 use crate::outside::{FailureLog, GlobalDatabase, SoftAccess, softly};
-use crate::sql::{all, column, first, run};
+use crate::sql::{Row, all, column, first, run};
 
 type Listener = Arc<dyn Fn() -> std::result::Result<(), Box<dyn Error + Send + Sync>> + Send + Sync>;
 

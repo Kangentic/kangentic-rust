@@ -7,12 +7,12 @@
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{DEFAULT_AGENT, Number, Project, ProjectCreateInput, ProjectRemote};
-use rusqlite::{Params, Row, params};
+use rusqlite::{Params, params};
 
 use crate::dev_ports::DevPortListeners;
 use crate::error::{RepositoryError, Result, refused};
 use crate::outside::{FailureLog, GlobalDatabase, ProjectRoots, SoftAccess, softly};
-use crate::sql::{all, column, column_of_all, exists, first, from_row, number_positions, run};
+use crate::sql::{Row, all, column, column_of_all, exists, first, from_row, number_positions, run};
 
 /// A project of a host in use, or of this computer.
 macro_rules! visible {

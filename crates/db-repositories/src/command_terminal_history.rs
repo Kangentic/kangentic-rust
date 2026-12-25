@@ -5,11 +5,11 @@ use std::collections::HashSet;
 
 use kangentic_database::Stamps;
 use kangentic_shared_types::Number;
-use rusqlite::{Connection, Params, Row, params};
+use rusqlite::{Connection, Params, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::sql::{all, column_of_all, exists, first, from_row, run};
+use crate::sql::{Row, all, column_of_all, exists, first, from_row, run};
 
 /// A stored conversation.
 #[derive(Debug, Clone, PartialEq, Serialize)]

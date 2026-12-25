@@ -9,7 +9,7 @@ use kangentic_shared_types::{
     Number, PerToolStat, SessionRecord, SessionRecordStatus, SessionSummary, StartBlockedReason, SuspendedBy,
 };
 use rusqlite::types::Value;
-use rusqlite::{Connection, Params, Row, params, params_from_iter};
+use rusqlite::{Connection, Params, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::command_terminal_history::TerminalGrid;
@@ -18,7 +18,7 @@ use crate::session_marks::{
     CarriedOwnerTurn, HELD_PAUSE_SOURCES, OwedMessage, StoredTurnPosition, parse_carried_owner_turn,
     parse_stored_turn_position, serialize_owed_messages,
 };
-use crate::sql::{all, at, column, column_of_all, exists, first, from_row, places, run};
+use crate::sql::{Row, all, at, column, column_of_all, exists, first, from_row, places, run};
 use crate::tool_breakdowns::{MergeToolBreakdowns, StoredBreakdown, ToolCallTotals, parse_tool_breakdown};
 use crate::usage_history::UsageHistoryGitStatsInput;
 

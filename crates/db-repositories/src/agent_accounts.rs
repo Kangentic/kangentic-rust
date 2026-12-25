@@ -8,7 +8,7 @@ use kangentic_shared_domain::agent::{account_display_name, is_hidden_account};
 use kangentic_shared_types::{
     AgentAccount, AgentAccountKind, AgentAccountStatus, OrUnknown, RateLimitWindow,
 };
-use rusqlite::{Params, Row, params};
+use rusqlite::{Params, params};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,7 +16,7 @@ use serde_json::Value;
 use crate::error::{RepositoryError, Result, as_json};
 use crate::js::parse_json;
 use crate::outside::GlobalDatabase;
-use crate::sql::{all, at, column, first, from_row, run};
+use crate::sql::{Row, all, at, column, first, from_row, run};
 
 /// An account to add. A missing status is `ok`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]

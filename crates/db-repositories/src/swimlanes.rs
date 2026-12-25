@@ -14,12 +14,12 @@ use kangentic_shared_types::{
     AutoCommandMode, Number, OrUnknown, PlanApproval, SessionSpawnStrategy, SessionTarget, Swimlane,
     SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
 };
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, params};
 use serde::Deserialize;
 
 use crate::automations::rename_automation_column_references;
 use crate::error::{RepositoryError, Result, refused};
-use crate::sql::{all, at, column, column_of_all, exists, first, from_row, number_positions, run};
+use crate::sql::{Row, all, at, column, column_of_all, exists, first, from_row, number_positions, run};
 
 /// What only the app itself decides about a new column.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]

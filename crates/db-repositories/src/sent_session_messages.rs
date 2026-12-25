@@ -4,11 +4,11 @@
 use jiff::Timestamp;
 use kangentic_database::Stamps;
 use kangentic_shared_types::{SentSessionMessage, SentSessionMessageAgent, SentSessionMessageStatus};
-use rusqlite::{Connection, Row, params, params_from_iter};
+use rusqlite::{Connection, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::sql::{all, at, column, first, from_row, places, run};
+use crate::sql::{Row, all, at, column, first, from_row, places, run};
 
 /// Who sent a message. All three are `None` when no agent did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

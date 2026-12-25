@@ -4,11 +4,11 @@
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::TaskLink;
-use rusqlite::{Connection, Row};
+use rusqlite::Connection;
 use serde::Deserialize;
 
 use crate::error::Result;
-use crate::sql::{all, column_of_all, first, from_row, run};
+use crate::sql::{Row, all, column_of_all, first, from_row, run};
 
 /// A link before it has an id and a time.
 #[derive(Debug, Clone, PartialEq, Deserialize)]

@@ -5,13 +5,13 @@ use std::collections::HashSet;
 use kangentic_database::Stamps;
 use kangentic_shared_domain::issue_links::issue_link_key;
 use kangentic_shared_types::{Number, TaskIssueLink, TaskIssueLinkChanges};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, params};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::Result;
 use crate::js::parse_json;
-use crate::sql::{all, at, column, column_of_all, first, from_row, run};
+use crate::sql::{Row, all, at, column, column_of_all, first, from_row, run};
 
 /// Whose links they are, by id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

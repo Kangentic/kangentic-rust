@@ -2,11 +2,10 @@
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{Number, ProjectGroup, ProjectGroupCreateInput};
-use rusqlite::Row;
 
 use crate::error::{RepositoryError, Result, refused};
 use crate::outside::GlobalDatabase;
-use crate::sql::{all, at, column_of_all, first, from_row, number_positions, run};
+use crate::sql::{Row, all, at, column_of_all, first, from_row, number_positions, run};
 
 pub struct ProjectGroupRepository<'a> {
     database: &'a dyn GlobalDatabase,

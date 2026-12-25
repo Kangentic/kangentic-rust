@@ -10,7 +10,7 @@ use kangentic_shared_types::{
     Number, OrUnknown, PlanApproval, Workflow, WorkflowDraft, WorkflowDraftLink, WorkflowDraftTask,
     WorkflowReopenedTask, WorkflowState, WorkflowSupersession,
 };
-use rusqlite::{Connection, Params, Row, params};
+use rusqlite::{Connection, Params, params};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -18,7 +18,7 @@ use crate::command_terminal_history::TerminalGrid;
 use crate::error::{RepositoryError, Result, as_json, refused};
 use crate::js::parse_json;
 use crate::outside::FailureLog;
-use crate::sql::{all, at, column, exists, first, from_row, run};
+use crate::sql::{Row, all, at, column, exists, first, from_row, run};
 use crate::string_list::parse_string_list;
 
 /// How many colors tell workflows apart.

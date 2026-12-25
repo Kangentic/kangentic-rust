@@ -2,10 +2,10 @@
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{Action, ActionCreateInput, ActionType, ActionUpdateInput, SwimlaneTransition};
-use rusqlite::{Connection, Row};
+use rusqlite::Connection;
 
 use crate::error::{RepositoryError, Result, refused};
-use crate::sql::{all, column, first, from_row, run};
+use crate::sql::{Row, all, column, first, from_row, run};
 
 pub struct ActionRepository<'a> {
     connection: &'a Connection,

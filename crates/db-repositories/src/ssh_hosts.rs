@@ -5,12 +5,11 @@
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{SshHost, SshHostCreateInput};
-use rusqlite::Row;
 
 use crate::dev_ports::DevPortListeners;
 use crate::error::{RepositoryError, Result};
 use crate::outside::{FailureLog, GlobalDatabase};
-use crate::sql::{all, column_of_all, first, from_row, number_positions, run};
+use crate::sql::{Row, all, column_of_all, first, from_row, number_positions, run};
 
 pub struct SshHostRepository<'a> {
     database: &'a dyn GlobalDatabase,

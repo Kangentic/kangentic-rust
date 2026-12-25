@@ -7,12 +7,12 @@
 
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_shared_types::{BacklogAttachment, Number, TaskAttachment};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, params};
 
 use crate::attachment_files::{AttachmentFiles, attachment_disk_name, from_base64, nothing_there, to_base64};
 use crate::error::{Result, refused};
 use crate::paths::{base_name, folder_of, join};
-use crate::sql::{all, at, column_of_all, first, from_row, run};
+use crate::sql::{Row, all, at, column_of_all, first, from_row, run};
 
 /// `replacePathPrefix(target, old_prefix, new_prefix)`: the same place under the new prefix, or `None` for a
 /// path that is not under the old one.

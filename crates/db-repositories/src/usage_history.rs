@@ -12,7 +12,7 @@ use rusqlite::{Connection, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{RepositoryError, Result};
-use crate::sql::{all, at, column, first, places, run};
+use crate::sql::{Places, Row, all, at, column, first, places, run};
 
 /// The sums over a stretch of time.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -341,7 +341,7 @@ impl<'a> UsageHistoryRepository<'a> {
         );
         let mut statement = self.connection.prepare_cached(&sql)?;
         Ok(statement.query_row(params_from_iter(conditions.values), |row| {
-            crate::sql::from_row!(row => UsageWindowTotals {
+            crate::sql::from_row!(&Row::new(row, &Places::default()) => UsageWindowTotals {
                 session_count, total_cost_usd, total_input_tokens, total_output_tokens, tool_call_count,
                 lines_added, lines_removed, files_changed, compaction_count, total_duration_ms, cost_known_count,
                 min_session_started_at, max_session_started_at
@@ -520,7 +520,7 @@ impl<'a> UsageHistoryRepository<'a> {
     }
 }
 
-fn read_rollup(row: &rusqlite::Row<'_>) -> rusqlite::Result<UsageRollupRow> {
+fn read_rollup(row: &Row<'_>) -> rusqlite::Result<UsageRollupRow> {
     crate::sql::from_row!(row => UsageRollupRow {
         model_id, model_display_name, agent, effort, input_tokens, output_tokens, cost_usd, session_count
     })
