@@ -4927,6 +4927,7 @@ dependencies = [
  "icu_provider",
  "jiff",
  "kangentic-port-fixtures",
+ "miniz_oxide 0.9.1",
  "proptest",
  "serde",
  "serde_json",

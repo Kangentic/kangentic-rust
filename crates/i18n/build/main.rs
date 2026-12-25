@@ -17,6 +17,7 @@ use std::{env, fs};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use miniz_oxide::deflate::compress_to_vec;
 use sha2::{Digest, Sha256};
 
 use icu_message::Part;
@@ -27,6 +28,12 @@ type Key = (String, String);
 
 /// What separates the text and the context in the hash Lingui makes an id from.
 const UNIT_SEPARATOR: &str = "\u{1f}";
+
+/// What ends each text of a packed language. `src/catalog.rs` reads it.
+const ROW_END: char = '\0';
+
+/// The level of `miniz_oxide` that packs best. The time it takes is the build's.
+const SMALLEST: u8 = 10;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let locales = Path::new(&env::var("CARGO_MANIFEST_DIR")?).join("../../src/locales");
@@ -65,10 +72,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     write_table(&out, &mut code, "IDS", id_column.iter())?;
     write_table(&out, &mut code, "PLACEHOLDERS", placeholder_column.iter())?;
 
-    let mut names = Vec::new();
+    let mut packed = String::new();
     for locale in Locale::ALL {
         let translated = read_language(&locales, locale)?;
-        let mut column = Vec::new();
+        let mut column = String::new();
+        let mut is_the_messages = true;
         for (key, english_text) in &english {
             // A text with no translation yet shows its English.
             let text = translated
@@ -82,17 +90,27 @@ fn main() -> Result<(), Box<dyn Error>> {
                     format!("{}, {key:?}: English has no placeholder {unknown}", locale.code()).into(),
                 );
             }
-            column.push(text);
+            if text.contains(ROW_END) {
+                return Err(format!("{}, {key:?}: a text cannot hold {ROW_END:?}", locale.code()).into());
+            }
+            is_the_messages &= *text == key.0;
+            column.push_str(text);
+            column.push(ROW_END);
         }
-        let name = format!("TEXTS_{}", locale.code().replace('-', "_").to_uppercase());
-        write_table(&out, &mut code, &name, column.into_iter())?;
-        names.push(name);
+        if is_the_messages {
+            packed.push_str("None, ");
+            continue;
+        }
+        let file = format!("texts-{}.deflate", locale.code());
+        fs::write(out.join(&file), compress_to_vec(column.as_bytes(), SMALLEST))?;
+        write!(packed, "Some((include_bytes!(\"{file}\"), {})), ", column.len())?;
     }
     writeln!(
         code,
-        "/// By language, in the order of `Locale::ALL`.\npub(crate) static TEXTS: [&Table; {}] = [&{}];",
-        names.len(),
-        names.join(", &")
+        "/// By language, in the order of `Locale::ALL`: its texts packed, and their bytes once unpacked. `None` for a\n\
+         /// language whose texts are the messages.\n\
+         static PACKED: [Option<(&[u8], usize)>; {}] = [{packed}];",
+        Locale::COUNT
     )?;
     fs::write(out.join("catalog.rs"), code)?;
     Ok(())

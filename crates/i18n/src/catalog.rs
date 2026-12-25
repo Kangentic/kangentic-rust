@@ -1,6 +1,9 @@
 //! The texts themselves, as the build script laid them out, and how a message is found in them.
 
 use std::cmp::Ordering;
+use std::sync::OnceLock;
+
+use miniz_oxide::inflate::decompress_to_vec_with_limit;
 
 use crate::text::{Text, Value};
 use crate::{Locale, language};
@@ -33,6 +36,37 @@ impl Table {
         let (start, end) = self.bounds(index);
         compare_part(self.text.as_bytes(), start, end, text.as_bytes())
     }
+}
+
+/// The texts of a language, unpacked.
+struct Unpacked {
+    text: String,
+    ends: Vec<u32>,
+}
+
+/// One language is shown at a time, so the others stay packed. That takes 2.3 MB off a page that can switch.
+static UNPACKED: [OnceLock<Unpacked>; Locale::COUNT] = [const { OnceLock::new() }; Locale::COUNT];
+
+#[expect(
+    clippy::expect_used,
+    reason = "the build script packed the texts, and the tests read every one"
+)]
+fn unpack(packed: &[u8], length: usize) -> Unpacked {
+    let bytes = decompress_to_vec_with_limit(packed, length).expect("the texts unpack");
+    let text = String::from_utf8(bytes).expect("the texts are text");
+    // Each row ends with a zero, which `row` leaves out.
+    let ends = text.match_indices('\0').map(|(end, _)| end as u32).collect();
+    Unpacked { text, ends }
+}
+
+/// The text of message `index` in one language.
+fn translated(locale: Locale, index: usize) -> &'static str {
+    let Some((packed, length)) = PACKED[locale as usize] else {
+        return MESSAGES.row(index);
+    };
+    let Unpacked { text, ends } = UNPACKED[locale as usize].get_or_init(|| unpack(packed, length));
+    let start = index.checked_sub(1).map_or(0, |before| ends[before] as usize + 1);
+    &text[start..ends[index] as usize]
 }
 
 /// How `row[start..end]` sorts against `text`.
@@ -139,7 +173,7 @@ impl Message {
 
     /// The untranslated pattern in one language.
     pub(crate) fn pattern(self, locale: Locale) -> &'static str {
-        TEXTS[locale as usize].row(self.0.into())
+        translated(locale, self.0.into())
     }
 
     /// For the macros: `find`, or a build that stops because the English is unknown or has another context.

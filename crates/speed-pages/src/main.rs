@@ -148,6 +148,11 @@ fn main() {
     std::panic::set_hook(Box::new(|panic| {
         web_sys::console::error_1(&panic.to_string().into())
     }));
+    // `?language=de`. Without it the compiler leaves out every language but English, and the page is smaller than the
+    // app's.
+    let address = web_sys::window().unwrap().location().search().unwrap();
+    let language = address.strip_prefix("?language=").and_then(Locale::from_code);
+    kangentic_i18n::set_language(language.unwrap_or(Locale::En));
     dioxus::launch(Speed);
 }
 
