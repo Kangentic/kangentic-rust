@@ -1,247 +1,74 @@
 //! The app around the terminals, filled from JSON. It is the board's app of `ui-board`'s example pages, with the stores
 //! and the parts of other crates that only the terminals need. The tests draw with it too, from the recordings.
 
+#[path = "asked_core.rs"]
+mod asked_core;
+#[path = "asks.rs"]
+pub mod asks;
 #[path = "../../../ui-board/examples/pages/app/mod.rs"]
 #[expect(dead_code, reason = "the board's own pages use the rest of it")]
 pub mod board;
+#[path = "draws.rs"]
+pub mod draws;
+#[path = "moving.rs"]
+mod moving;
 #[path = "play.rs"]
 pub mod play;
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod quiet_app;
 #[path = "strips.rs"]
 mod strips;
+#[path = "task_window.rs"]
+mod task_window;
 #[path = "windows.rs"]
-mod windows;
+pub mod windows;
 
 use std::cell::RefCell;
-use std::future::ready;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
+use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_board::browser_page::BrowserFrames;
+use kangentic_ui_common::outside::{use_outside, use_outside_provider};
 use kangentic_ui_common::page::{self, ElementRef, Timeout, use_element_ref};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
-use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_helpers_text::minute_clock::MinuteClock;
-use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
 use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_stores::accounts::{Accounts, AccountsState, AccountsWindow};
-use kangentic_ui_stores::config::ConfigWindow;
-use kangentic_ui_stores::features::FeatureWindow;
-use kangentic_ui_stores::monitor::{Monitor, MonitorState, MonitorWindow};
+use kangentic_ui_kit::link::{Core, use_core_provider};
+use kangentic_ui_stores::accounts::{Accounts, AccountsState};
+use kangentic_ui_stores::config::Configs;
+use kangentic_ui_stores::monitor::{Monitor, MonitorState};
+use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
-use kangentic_ui_stores_board::{SessionState, Store};
+use kangentic_ui_stores_board::window::Window;
+use kangentic_ui_stores_board::{Board, SessionState, Sessions, Store};
 use kangentic_ui_terminals::open::{
     AwayTaskDetailHost, FileDrop, TaskDetailHostFields, TerminalHandle, TerminalOptions, TerminalRefit,
     TerminalsOthers, UsedTerminal,
 };
 use kangentic_ui_terminals::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlElement;
 
+use asked_core::AskedCore;
+use asks::{Asks, PageTime};
 use board::main_process::MainProcess;
 use board::{read, use_app_with};
+use draws::Told;
+use moving::{MovingOthers, TerminalOutside};
 use play::{TerminalPlay, use_played_file_drop, use_played_refit, use_played_terminal};
 use quiet_app::quiet_app;
 use strips::{ProjectLabel, StepTrack, StripLabel};
 use windows::use_windows;
-
-/// The window of the board's app, and what only the terminals ask of it.
-struct Asks {
-    window: Rc<dyn Window>,
-    main: Rc<MainProcess>,
-    timers: PageTimers,
-}
-
-impl Asks {
-    fn ask<T: DeserializeOwned + 'static>(&self, name: &'static str, asked: Value) -> Answer<T> {
-        self.main.answer(name, asked).unwrap_or_else(|| {
-            Box::pin(ready(Err(CaughtError {
-                message: "Nothing answers here".to_owned(),
-                ..CaughtError::default()
-            })))
-        })
-    }
-}
-
-impl Window for Asks {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        self.window.spawn(work);
-    }
-
-    fn now(&self) -> i64 {
-        self.window.now()
-    }
-
-    fn current_project(&self) -> Option<OpenProject> {
-        self.window.current_project()
-    }
-
-    fn add_toast(&self, toast: Toast) {
-        self.window.add_toast(toast);
-    }
-
-    fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
-        self.window.report_failure(area, operation, error);
-    }
-
-    fn describe_error(&self, error: &CaughtError) -> String {
-        self.window.describe_error(error)
-    }
-
-    fn failure_text(&self, error: &CaughtError, reason_fallback: Option<&str>) -> FailureText {
-        self.window.failure_text(error, reason_fallback)
-    }
-
-    fn as_sentence(&self, reason: &str) -> String {
-        self.window.as_sentence(reason)
-    }
-}
-
-impl AccountsWindow for Asks {
-    fn accounts(&self) -> Answer<AgentAccountsList> {
-        self.ask("accounts.list", json!([]))
-    }
-
-    fn refresh_account_usage(&self) -> Answer<()> {
-        self.ask("accounts.refreshUsage", json!([]))
-    }
-
-    fn start_account_login(&self, request: &AgentAccountLoginRequest) -> Answer<AgentAccountLoginStart> {
-        self.ask("accounts.startLogin", json!([request]))
-    }
-
-    fn cancel_account_login(&self, login_id: &str) -> Answer<()> {
-        self.ask("accounts.cancelLogin", json!([login_id]))
-    }
-
-    fn reorder_accounts(&self, agent: &str, ordered_ids: &[String]) -> Answer<()> {
-        self.ask("accounts.reorder", json!([agent, ordered_ids]))
-    }
-
-    fn switch_account(&self, account_id: &str) -> Answer<AgentAccountSwitchResult> {
-        self.ask("accounts.switchTo", json!([account_id]))
-    }
-
-    fn remove_account(&self, account_id: &str) -> Answer<()> {
-        self.ask("accounts.remove", json!([account_id]))
-    }
-
-    fn check_account_plan(&self, account_id: &str) -> Answer<AgentAccountPlanCheckResult> {
-        self.ask("accounts.checkPlan", json!([account_id]))
-    }
-
-    /// No terminal switches an account.
-    fn account_switch_toast(&self, _: &AgentAccountSwitchResult) -> Toast {
-        Toast::new(ToastVariant::Info, String::new(), String::new())
-    }
-
-    fn plan_still_refused_toast(&self, _: &AgentAccountPlanCheckResult) -> Toast {
-        Toast::new(ToastVariant::Warning, String::new(), String::new())
-    }
-}
-
-/// The monitor asks it to save the view, and nothing else.
-impl ConfigWindow for Asks {
-    fn config(&self) -> Answer<AppConfig> {
-        self.ask("config.get", json!([]))
-    }
-
-    fn global_config(&self) -> Answer<AppConfig> {
-        self.ask("config.getGlobal", json!([]))
-    }
-
-    fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
-        self.ask("config.set", json!([patch]))
-    }
-
-    fn set_config_now(&self, _: &ConfigPatch) {}
-
-    fn project_overrides(&self, project_path: &str) -> Answer<Option<ConfigPatch>> {
-        self.ask("config.getProjectOverridesByPath", json!([project_path]))
-    }
-
-    fn set_project_overrides(&self, project_path: &str, overrides: &ConfigPatch) -> Answer<ConfigSetResult> {
-        self.ask(
-            "config.setProjectOverridesByPath",
-            json!([project_path, overrides]),
-        )
-    }
-
-    fn save_design_guide(&self, edit: &DesignGuideEdit) -> Answer<ConfigSetResult> {
-        self.ask("localArtifacts.saveDesignGuide", json!([edit]))
-    }
-
-    fn app_version(&self) -> Answer<String> {
-        self.ask("app.getVersion", json!([]))
-    }
-
-    fn detect_git(&self, _: Option<bool>) -> Answer<GitDetectResult> {
-        self.ask("git.detect", json!([]))
-    }
-
-    fn agents(&self, _: Option<bool>) -> Answer<Vec<AgentDetectionInfo>> {
-        self.ask("agents.list", json!([]))
-    }
-
-    fn leave_settings_field(&self) {}
-
-    fn remember_theme(&self, _: &OrUnknown<ThemeMode>) {}
-
-    fn paint_theme(&self, _: &OrUnknown<ThemeMode>) {}
-
-    fn turn_motion(&self, _: bool) {}
-}
-
-impl FeatureWindow for Asks {
-    fn track_feature_used(&self, _: &'static str) {}
-}
-
-impl MonitorWindow for Asks {
-    fn monitor_snapshot(&self) -> Answer<MonitorSnapshot> {
-        self.ask("monitor.getSnapshot", json!([]))
-    }
-
-    fn subscribe_monitor(&self) -> Answer<MonitorSnapshot> {
-        self.ask("monitor.subscribe", json!([]))
-    }
-
-    fn unsubscribe_monitor(&self) -> Answer<()> {
-        self.ask("monitor.unsubscribe", json!([]))
-    }
-
-    fn set_timer(&self, delay_ms: u32, ring: Box<dyn FnOnce()>) -> u64 {
-        self.timers.set_timeout(delay_ms.into(), ring).into()
-    }
-
-    fn clear_timer(&self, timer: u64) {
-        if let Ok(timer) = timer.try_into() {
-            self.timers.clear_timeout(timer);
-        }
-    }
-}
-
-/// The time of the board's app, which a walk holds.
-struct PageClock(Rc<dyn Window>);
-
-impl Clock for PageClock {
-    fn now(&self) -> i64 {
-        self.0.now()
-    }
-}
 
 /// What a value that changed keeps until its highlight ends.
 #[derive(Default)]
@@ -429,6 +256,35 @@ fn host(data: &Value) -> TaskDetailHostFields {
     }
 }
 
+/// The page of the board's app over the same stores, with what they ask heard by a walk.
+fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core) -> BoardPage {
+    let configs = Configs::new(board.configs.store().clone(), asks.clone());
+    BoardPage::new(BoardParts {
+        core,
+        window: asks.clone(),
+        board: Board::new(
+            board.board.store().clone(),
+            board.sessions.store().clone(),
+            asks.clone(),
+        ),
+        sessions: Sessions::new(board.sessions.store().clone(), asks.clone()),
+        session_replica: board.session_replica.clone(),
+        projects: Projects::new(board.projects.store().clone(), asks.clone(), configs.clone()),
+        configs,
+        workflows: board.workflows.clone(),
+        workflows_page: board.workflows_page.clone(),
+        backlog: board.backlog.clone(),
+        ssh: board.ssh.clone(),
+        toasts: board.toasts.clone(),
+        pop_outs: board.pop_outs.clone(),
+        session_updates: board.session_updates.clone(),
+        others: Rc::new(MovingOthers {
+            board: board.others.clone(),
+            time: asks.time.clone(),
+        }),
+    })
+}
+
 /// Gives a component below everything the terminals need of the app, with a main process a walk answers for.
 pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainProcess>) -> TerminalsPage {
     let parts = use_hook(|| {
@@ -438,22 +294,41 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
         Rc::new((data, sessions, profiles))
     });
     let (data, sessions, profiles) = &*parts;
-    let board_page = use_app_with(data, now, main);
+    let time = use_context_provider(|| Rc::new(PageTime::new(now.clone())));
+    let of_the_board = use_app_with(data, now, main);
     use_hook(|| {
         for (name, value) in sessions {
             if let Some(value) = value {
-                board_page
+                of_the_board
                     .sessions
                     .set(|state| fill_session_field(state, name, value));
             }
         }
         if let Some(profiles) = profiles {
-            board_page
+            of_the_board
                 .board
                 .store()
                 .set(|state| state.board_profiles = read(profiles));
         }
     });
+    let asks = use_hook(|| {
+        Rc::new(Asks {
+            page: of_the_board.clone(),
+            main: main.clone(),
+            time: time.clone(),
+            timers: PageTimers::default(),
+        })
+    });
+    let around = use_outside();
+    use_outside_provider(|| {
+        Rc::new(TerminalOutside {
+            board: around,
+            configs: of_the_board.configs.clone(),
+        })
+    });
+    use_context_provider(|| Told(main.clone()));
+    let core = use_core_provider(|| Core::new(AskedCore(main.clone())));
+    let board_page = use_board_page_provider(|| asked_page(&of_the_board, &asks, core));
     // For the button that moves the shell to a window of its own.
     use_pop_out_app_provider(quiet_app);
     let play = use_context_provider(|| Rc::new(TerminalPlay::new(main.clone(), data["terminal"].clone())));
@@ -467,28 +342,17 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
     });
     use_windows(&board_page);
     use_terminals_page_provider(|| {
-        let asks = Asks {
-            window: board_page.window.clone(),
-            main: main.clone(),
-            timers: PageTimers::default(),
-        };
-        let asks = Rc::new(asks);
         let mut monitor = MonitorState::default();
         fill_monitor(&mut monitor, &data["monitor"]);
         let reasons = Rc::new(ReasonStarts::default());
         for row in monitor.rows.iter() {
-            reasons.note_reason_start(
-                &row.session_id,
-                row.activity_reason.as_ref(),
-                board_page.window.now(),
-            );
+            reasons.note_reason_start(&row.session_id, row.activity_reason.as_ref(), Window::now(&*asks));
         }
-        let clock = Rc::new(PageClock(board_page.window.clone()));
         TerminalsPage::new(TerminalsParts {
             accounts: Accounts::new(Store::new(accounts_state(data)), asks.clone()),
-            monitor: Monitor::new(Store::new(monitor), asks, reasons.clone()),
+            monitor: Monitor::new(Store::new(monitor), asks.clone(), reasons.clone()),
             reasons,
-            minutes: MinuteClock::new(clock, Rc::new(PageTimers::default())),
+            minutes: MinuteClock::new(time, Rc::new(PageTimers::default())),
             platform: "win32",
             find_bars: TerminalFindRegistry::default(),
             terminals: Rc::new(Others {

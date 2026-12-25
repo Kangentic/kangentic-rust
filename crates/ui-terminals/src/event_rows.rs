@@ -129,7 +129,7 @@ impl EventRows {
     }
 
     /// Whether to draw again: other rows are in view, or it started or stopped to scroll.
-    fn note(&mut self) -> bool {
+    pub fn note(&mut self) -> bool {
         let now = (self.is_scrolling, self.in_view());
         let is_new = now != self.noted;
         self.noted = now;
@@ -164,15 +164,14 @@ impl EventRows {
         self.note()
     }
 
-    /// The element is gone, or hidden.
-    pub fn detach(&mut self) -> bool {
+    /// The element is gone, or hidden. It does not say whether to draw again: ask [`EventRows::note`].
+    pub fn detach(&mut self) {
         self.is_attached = false;
         self.command = None;
         self.is_scrolling = false;
         self.trailing = 0.0;
         self.pending_write = None;
         self.own_write_at = None;
-        self.note()
     }
 
     /// The element has another height.

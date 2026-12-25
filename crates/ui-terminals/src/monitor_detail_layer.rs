@@ -38,37 +38,19 @@ const MONITOR_WORKSPACE_KEY: &str = "monitor";
 /// A task window whose anchor names a project and a task. The other pages that have such windows draw this too.
 #[component]
 pub fn MonitorDetailContent(input: TaskDetailRenderInput) -> Element {
-    let request_close = input.request_close;
-    let onunavailable = use_callback(move |()| request_close.call(()));
     let anchor = parse_monitor_anchor(&input.anchor)
         .map(|anchor| (anchor.project_id.to_owned(), anchor.task_id.to_owned()));
     let Some((project_id, task_id)) = anchor else {
         return VNode::empty();
     };
     rsx! {
-        DetailInHost { input, project_id, task_id, onunavailable }
+        MonitorTaskDetailHost { project_id, task_id, input }
     }
 }
 
+/// What the host draws once it has the task.
 #[component]
-fn DetailInHost(
-    input: TaskDetailRenderInput,
-    project_id: String,
-    task_id: String,
-    onunavailable: Callback<()>,
-) -> Element {
-    let draw = use_callback(move |task: Shared<Task>| {
-        rsx! {
-            MonitorDetailBody { task, input: input.clone() }
-        }
-    });
-    rsx! {
-        MonitorTaskDetailHost { project_id, task_id, draw, onunavailable }
-    }
-}
-
-#[component]
-fn MonitorDetailBody(task: Shared<Task>, input: TaskDetailRenderInput) -> Element {
+pub(crate) fn MonitorDetailBody(task: Shared<Task>, input: TaskDetailRenderInput) -> Element {
     let app = use_windows_app();
     use_effect_on((input.window_id.clone(), task.id.clone()), {
         let app = app.clone();

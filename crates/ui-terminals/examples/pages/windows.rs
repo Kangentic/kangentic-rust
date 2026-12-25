@@ -22,6 +22,8 @@ use kangentic_ui_windows::{
 };
 use serde_json::Value;
 
+use super::task_window::TaskWindow;
+
 /// Its number, its channel and what hears it.
 type Listener = (usize, &'static str, Rc<dyn Fn(Value)>);
 
@@ -83,8 +85,8 @@ impl WindowViews for NoViews {
         rsx! {}
     }
 
-    fn task_detail(&self, _: BoardTaskDetail) -> Element {
-        rsx! {}
+    fn task_detail(&self, of: BoardTaskDetail) -> Element {
+        rsx! { TaskWindow { of } }
     }
 }
 

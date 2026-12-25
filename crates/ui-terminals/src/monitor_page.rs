@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use dioxus::core::Runtime;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::PopOutDescriptor;
@@ -25,6 +26,16 @@ use crate::terminals_page::{TerminalsPage, use_terminals_page};
 /// How long changes of the board are gathered before the rows are read again.
 const BOARD_REFETCH_DEBOUNCE_MS: f64 = 300.0;
 
+/// A timer rings in the component that set it. The monitor or the card that set this one can be gone by then, and a
+/// signal cannot be written from there, so it is the root's.
+fn set_root_timeout(timers: &dyn Timers, delay_ms: f64, ring: impl FnOnce() + 'static) -> TimerId {
+    let set = || timers.set_timeout(delay_ms, Box::new(ring));
+    match Runtime::try_current() {
+        Some(runtime) => runtime.in_scope(ScopeId::ROOT, set),
+        None => set(),
+    }
+}
+
 /// Reads the rows again after the tasks of the board change, until what comes back is dropped.
 fn follow_board(page: &TerminalsPage, timers: Rc<dyn Timers>) -> Subscription {
     let waits = Rc::new(Cell::new(None::<TimerId>));
@@ -41,9 +52,8 @@ fn follow_board(page: &TerminalsPage, timers: Rc<dyn Timers>) -> Subscription {
                 rings.set(None);
                 drop(monitor.load_snapshot());
             };
-            waits.set(Some(
-                timers.set_timeout(BOARD_REFETCH_DEBOUNCE_MS, Box::new(ring)),
-            ));
+            let timer = set_root_timeout(&*timers, BOARD_REFETCH_DEBOUNCE_MS, ring);
+            waits.set(Some(timer));
         }
     });
     Subscription::new(move || {
@@ -91,7 +101,7 @@ pub fn MonitorPage() -> Element {
                         resync_board_after_monitor_write(&page, &project_id);
                     }
                 };
-                timers.set_timeout(0.0, Box::new(resync));
+                set_root_timeout(&*timers, 0.0, resync);
             })
         }
     });

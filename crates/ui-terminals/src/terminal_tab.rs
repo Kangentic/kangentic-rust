@@ -191,10 +191,13 @@ pub fn TerminalTab(
         }
     });
 
-    use_effect_on((active, session_id.clone()), {
+    // From when the pane is in the page. In the original it already is when this effect runs, and here a frame that
+    // was asked for before that would come before the terminal is made.
+    let is_shown = active && pane.shown().is_some();
+    use_effect_on((is_shown, session_id.clone()), {
         let (terminal, is_initialized, pane) = (terminal.clone(), Rc::clone(&is_initialized), pane.clone());
-        move |(active, _)| {
-            active.then(|| {
+        move |(is_shown, _)| {
+            is_shown.then(|| {
                 let fit = {
                     let (terminal, is_initialized) = (terminal.clone(), Rc::clone(&is_initialized));
                     move || {

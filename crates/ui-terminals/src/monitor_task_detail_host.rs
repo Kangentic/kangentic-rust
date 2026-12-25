@@ -18,6 +18,9 @@ use kangentic_ui_stores_board::screen::{BOARD, Life, Screens, use_effect_on, use
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Running, Shared, Subscription};
 
+use kangentic_ui_windows::TaskDetailRenderInput;
+
+use crate::monitor_detail_layer::MonitorDetailBody;
 use crate::open::{AwayTaskDetailHost, TaskDetailWrites, Written};
 use crate::resync_board_after_monitor_write::resync_board_after_monitor_write;
 use crate::terminals_page::{TerminalsPage, use_terminals_page};
@@ -187,14 +190,14 @@ impl TaskDetailWrites for AwayTask {
 #[derive(Clone)]
 struct Writes(Rc<dyn TaskDetailWrites>);
 
-/// Reads the task, and draws `draw` in its host. `onunavailable` hears that there is no such task.
+/// Reads the task, and draws its window in its host. The window closes when there is no such task.
+///
+/// It has `input` itself and not a function that draws with it: a callback stays the same one when what it holds
+/// changes, and then the window would not hear that another one has the focus.
 #[component]
-pub fn MonitorTaskDetailHost(
-    project_id: String,
-    task_id: String,
-    draw: Callback<Shared<Task>, Element>,
-    onunavailable: Callback<()>,
-) -> Element {
+pub fn MonitorTaskDetailHost(project_id: String, task_id: String, input: TaskDetailRenderInput) -> Element {
+    let request_close = input.request_close;
+    let onunavailable = use_callback(move |()| request_close.call(()));
     let page = use_terminals_page();
     let bundle = use_signal(|| None);
     let life = use_hook(Life::default);
@@ -237,5 +240,8 @@ pub fn MonitorTaskDetailHost(
         writes: writes.0,
         shortcuts_suppressed: board_manager_open || settings_open,
     };
-    page.terminals().task_detail_host(host, draw.call(shown_task))
+    let drawn = rsx! {
+        MonitorDetailBody { task: shown_task, input }
+    };
+    page.terminals().task_detail_host(host, drawn)
 }

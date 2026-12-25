@@ -350,8 +350,9 @@ pub fn ActivityLog(
                 list.element.set(None);
             }
             let Some(element) = list.element.get().filter(|_| *active) else {
-                // The one before let go of the rows. A log that was scrolling is drawn at rest.
-                if list.rows.borrow_mut().detach() {
+                // The one before let go of the rows, so others can be in view, and a log that was scrolling rests.
+                let is_new = list.rows.borrow_mut().note();
+                if is_new {
                     list.draw_again();
                 }
                 return None;
