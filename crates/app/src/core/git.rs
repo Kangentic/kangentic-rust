@@ -16,6 +16,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::{
     UtilityRestartPolicy, UtilityRestartPolicyOptions,
 };
+use kangentic_agent_launch::launch::SummarizeSlots;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::{
     AnalyticsFeature, FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
@@ -125,6 +126,8 @@ pub struct Writers {
     pub agent: Rc<AutomationAgent>,
     folders: Rc<AnswerDirectories>,
     calls: BackgroundCalls,
+    /// How many names it may give in an hour, of tasks and of terminals together.
+    pub slots: Arc<SummarizeSlots>,
 }
 
 /// What answers the messages about git.
@@ -401,6 +404,7 @@ impl GitSide {
             agent: Rc::new(agent),
             folders,
             calls,
+            slots: Arc::new(SummarizeSlots::new()),
         }
     }
 
@@ -420,6 +424,7 @@ impl GitSide {
             agent,
             folders,
             calls,
+            ..
         } = writers.clone();
         AppTargetActions {
             drafts: Rc::new(DraftWriter::new(actions.clone(), agent, folders, calls)),

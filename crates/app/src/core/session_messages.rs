@@ -34,6 +34,7 @@ use kangentic_app_messages_tasks::session_resume_on_open::ResumesOnOpen;
 use kangentic_app_messages_tasks::session_transcript_path::TranscriptPaths;
 use kangentic_app_messages_tasks::task_move::TaskMover;
 use kangentic_app_services::app::Failure;
+use kangentic_app_services::command_terminal_history::CommandTerminalHistory;
 use kangentic_app_services::idle_pause_lift::WorkflowHolds;
 use kangentic_app_services::resume_miss::{LaunchOutputs, ResumeMisses};
 use kangentic_app_services::session_file_delivery::SessionFiles;
@@ -70,6 +71,7 @@ pub struct SessionsFrom<'a> {
     pub sides: &'a Sides<'a>,
     pub moves: &'a Rc<TaskMover>,
     pub artifacts: &'a ArtifactSide,
+    pub history: &'a Rc<CommandTerminalHistory>,
     /// The search worker, which reads what an agent wrote.
     pub index: Arc<dyn RetrievalCalls>,
 }
@@ -193,6 +195,7 @@ fn session_parts(
         reconcile: sides.board.settings.reconcile.clone(),
     });
     let resumes = resumes(shared, from, tasks.clone());
+    let history = Rc::clone(from.history);
     SessionParts {
         sessions: terminals.clone(),
         repos: repos.clone(),
@@ -218,8 +221,9 @@ fn session_parts(
                 app: running.clone(),
                 sessions: terminals.clone(),
                 repos: repos.clone(),
-                // No Command Terminal is there yet.
-                record_command_terminal: Rc::new(|_, _| {}),
+                record_command_terminal: Rc::new(move |session_id, grid| {
+                    history.record_grid(session_id, grid);
+                }),
                 reports: shared.reports.clone(),
                 background: Rc::new(OnTheDesk),
             }),

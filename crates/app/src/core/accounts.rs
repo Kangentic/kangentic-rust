@@ -29,6 +29,7 @@ use kangentic_app_messages::accounts::{
     AccountMessages, AccountOutside, AccountParts, AccountSessions, AgentMove, AgentRestarts, KeyFilePicker,
     SavedAccounts, ThisComputer,
 };
+use kangentic_app_messages::command_terminals::CommandTerminals;
 use kangentic_app_services::app::{Failure, SessionPathContext, Sessions};
 use kangentic_database::SystemStamps;
 use kangentic_pty_host::scheduling_gap::HostSchedulingGap;
@@ -36,6 +37,7 @@ use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;
 use kangentic_pty_sessions::typing::safe_point::SafePointReader;
 use kangentic_shared_types::{ActivityState, ActivityStatsSnapshot, Session, StoredCliTarget};
+use kangentic_workflow_core::{self as workflows, Workflows};
 use serde_json::Value;
 use tokio::runtime::Handle;
 
@@ -43,6 +45,7 @@ use super::agents::{home_folder, no_terminal};
 use super::board::NoPushLog;
 use super::desk::Desk;
 use super::git::NoUsage;
+use super::live::LiveAgents;
 use super::no_agents::NO_SESSION;
 use super::outside::{Log, LookingWatcher};
 use super::parts::Sides;
@@ -58,7 +61,13 @@ pub struct AccountSide {
 impl AccountSide {
     /// Has to be called on the desk's thread, whose runtime the accounts work on. `changes` is told when the settings
     /// of the accounts change.
-    pub fn new(desk: &Desk, shared: &Shared, sides: &Sides<'_>, changes: Arc<AccountsConfigChanges>) -> Self {
+    pub fn new(
+        desk: &Desk,
+        shared: &Shared,
+        sides: &Sides<'_>,
+        live: Option<&LiveAgents>,
+        changes: Arc<AccountsConfigChanges>,
+    ) -> Self {
         let platform = Platform::current();
         let here = Handle::current();
         let data_folder = desk.databases.paths().config_dir();
@@ -97,10 +106,21 @@ impl AccountSide {
             config_dir: data_folder.display().to_string(),
         };
         let nobody = Rc::new(NoAccountSessions::default());
+        let sessions: Rc<dyn AccountSessions> = match live {
+            Some(live) => live.app.clone(),
+            None => nobody.clone(),
+        };
+        let agent_restarts: Rc<dyn AgentRestarts> = match sides.terminals {
+            Some(side) => Rc::new(Restarts {
+                terminals: Rc::clone(&side.terminals),
+                workflows: Rc::clone(&sides.workflows.workflows),
+            }),
+            None => nobody.clone(),
+        };
         let parts = AccountParts {
-            sessions: nobody.clone(),
+            sessions,
             task_restarts: Rc::new(sides.board.settings.reconcile.clone()),
-            agent_restarts: nobody.clone(),
+            agent_restarts,
             locks: Rc::new(shared.locks.clone()),
             repos: shared.repos(),
             recaps: Rc::clone(&shared.messaging.recaps),
@@ -251,6 +271,45 @@ impl AccountSessions for NoAccountSessions {
     }
 
     fn set_account_home_resolver(&self, _resolver: Box<dyn Fn(&str) -> AccountHome>) {}
+}
+
+/// Starts again, on another account, an agent that has no task.
+struct Restarts {
+    terminals: Rc<CommandTerminals>,
+    workflows: Rc<Workflows>,
+}
+
+impl AgentRestarts for Restarts {
+    fn command_terminal(
+        &self,
+        session_id: &str,
+        to: AgentMove,
+    ) -> LocalBoxFuture<'static, Result<RestartOutcome, Failure>> {
+        let (terminals, session_id) = (Rc::clone(&self.terminals), session_id.to_owned());
+        Box::pin(async move { terminals.restart_on(&session_id, to).await })
+    }
+
+    fn workflow_agent(
+        &self,
+        workflow_id: &str,
+        to: AgentMove,
+    ) -> LocalBoxFuture<'static, Result<RestartOutcome, Failure>> {
+        let (agents, workflow_id) = (Rc::clone(&self.workflows), workflow_id.to_owned());
+        Box::pin(async move {
+            let moved = agents.restart_agent_on(
+                &workflow_id,
+                &to.account_id,
+                to.prompt.as_deref(),
+                || (to.still_safe)(),
+                to.session_start_context.as_deref(),
+            );
+            Ok(match moved.await? {
+                workflows::RestartOutcome::Moved => RestartOutcome::Moved,
+                workflows::RestartOutcome::Deferred => RestartOutcome::Deferred,
+                workflows::RestartOutcome::Failed => RestartOutcome::Failed,
+            })
+        })
+    }
 }
 
 impl AgentRestarts for NoAccountSessions {

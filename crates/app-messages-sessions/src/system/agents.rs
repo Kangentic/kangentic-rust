@@ -224,7 +224,7 @@ pub struct AgentMessages {
     /// `None` when the app has no projects on a host.
     pub hosts: Option<Rc<dyn AgentHosts>>,
     pub naming: Rc<dyn NamingAgent>,
-    pub slots: Rc<SummarizeSlots>,
+    pub slots: Arc<SummarizeSlots>,
     pub timers: Rc<Timers>,
     pub windows: Rc<dyn Broadcasts>,
     pub accounts: Rc<dyn InstalledAgentsNews>,

@@ -12,7 +12,6 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::child_env::process_environment;
-use kangentic_agent_launch::launch::SummarizeSlots;
 use kangentic_app_messages_sessions::system::Broadcasts;
 use kangentic_app_messages_sessions::system::agent_commands::AgentCommandMessages;
 use kangentic_app_messages_sessions::system::agents::{
@@ -89,7 +88,7 @@ impl SystemSide {
                 agent: Rc::clone(&writers.agent),
                 settings,
             }),
-            slots: Rc::new(SummarizeSlots::new()),
+            slots: Arc::clone(&writers.slots),
             timers: Rc::clone(&desk.timers),
             windows: Rc::new(shared.window.clone()),
             accounts: Rc::new(Arc::clone(accounts)),

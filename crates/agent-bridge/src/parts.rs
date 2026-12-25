@@ -21,6 +21,8 @@ use crate::folder_scan::ScanFolder;
 use crate::runtime::AgentRuntime;
 
 type Reads<Told> = fn(&str) -> Option<Told>;
+/// Of the file now, the file before, and the time in milliseconds.
+type ReadsChange = fn(&str, Option<&str>, f64) -> Option<Vec<SessionEvent>>;
 
 /// `statusFile`
 #[derive(Clone, Copy)]
@@ -28,7 +30,7 @@ pub(crate) struct StatusFile {
     /// `None` for an agent that writes no status.
     pub parse_status: Option<Reads<SessionUsage>>,
     pub parse_event: Reads<SessionEvent>,
-    pub parse_status_events: Option<fn(&str, Option<&str>, f64) -> Option<Vec<SessionEvent>>>,
+    pub parse_status_events: Option<ReadsChange>,
     pub parse_session_start: Option<Reads<SessionStartReport>>,
 }
 

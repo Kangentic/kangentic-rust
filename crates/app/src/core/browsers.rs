@@ -51,6 +51,10 @@ const NO_BROWSER: &str = "The core has no browser yet";
 pub struct BrowserSide {
     /// `browserPaneRegistry`
     pub registry: Arc<PaneRegistry>,
+    /// The hidden pages of the agents.
+    pub lanes: Arc<LaneManager>,
+    /// Why each pane was opened.
+    pub reasons: Arc<PaneReasons>,
     pub parts: BrowserParts,
 }
 
@@ -121,9 +125,9 @@ impl BrowserSide {
         let opener = Arc::new(PaneOpener::new(PaneOpenerParts {
             registry: Arc::clone(&registry),
             driver: Arc::clone(&driver),
-            lanes,
+            lanes: Arc::clone(&lanes),
             designs: Arc::new(designs),
-            reasons,
+            reasons: Arc::clone(&reasons),
             passkeys,
             pop_outs,
             urls: BrowserUrlStore::new(Arc::new(NoPanes)),
@@ -142,6 +146,8 @@ impl BrowserSide {
                 config: Arc::new(|| resolve_browser_automation_config(None)),
             },
             registry,
+            lanes,
+            reasons,
         }
     }
 }

@@ -97,6 +97,8 @@ pub struct SessionSide {
     pub launches: Rc<LaunchReporter>,
     /// What the files of a start wait for.
     pub holds: Rc<CommandHolds>,
+    /// Reports of what an ended agent left running.
+    pub reaps: Rc<TaskReapReporter>,
 }
 
 /// What an agent's command says about pull requests and branches.
@@ -271,16 +273,23 @@ impl SessionSide {
             // No session is on a host, so no file waits to be sent to one.
             settle_host_files: Box::new(|_| {}),
         });
+        let reaps = TaskReapReporter::new(
+            main.clone(),
+            log.clone(),
+            Arc::new(NoUsage),
+            transport.clone(),
+            platform,
+        );
         let parts = ManagerParts {
             host: client,
-            host_gap: transport.clone(),
+            host_gap: transport,
             report_host_error: Box::new(move |code, error| {
                 host_reports.handled_error(code, error);
             }),
             errors: log.clone(),
             usage: Arc::new(NoUsage),
             launches: Rc::clone(&launches),
-            reaps: TaskReapReporter::new(main.clone(), log.clone(), Arc::new(NoUsage), transport, platform),
+            reaps: Rc::clone(&reaps),
             history_views: HistoryViewReports::new(log),
             keys: Rc::clone(&keys),
             trace: Rc::new(TerminalTrace::new(false)),
@@ -340,6 +349,7 @@ impl SessionSide {
             reporter,
             launches,
             holds,
+            reaps,
         })
     }
 }

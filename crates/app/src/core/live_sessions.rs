@@ -3,6 +3,7 @@
 //! What this thread asks is answered by [`LiveSessions`]. The parts with threads of their own have [`SessionsAfar`],
 //! which leads back here.
 
+use std::any::Any;
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
@@ -20,6 +21,7 @@ use kangentic_app_messages_sessions::app_thread::AppThread;
 use kangentic_app_messages_sessions::sessions::in_app::AppTerminals;
 use kangentic_app_messages_tasks::own_call_turn_wait::OwnCalls;
 use kangentic_app_services::app::{ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions};
+use kangentic_app_services::command_terminal_leftovers::{LaterReapOutcome, ReapReportHold};
 use kangentic_app_services::directory_occupant::find_live_session_in_directory;
 use kangentic_app_services::task_cleanup::outside::{ReapCaller, ReapRequest, TaskSessions};
 use kangentic_automations::app::{StoppedTasks, TaskStop};
@@ -33,7 +35,7 @@ use kangentic_pty_sessions::manager::{
     self, CommandSettings, ReapOptions, RebuildCommand, SessionManager, StartInput, TaskOfReap,
 };
 use kangentic_pty_sessions::queue::{GatedInput, is_column_exempt};
-use kangentic_pty_sessions::reports::task_reap::TaskReapCaller;
+use kangentic_pty_sessions::reports::task_reap::{self, TaskReapCaller, TaskReapReportHold};
 use kangentic_pull_requests::git_actions::action_target::GitActionSessions;
 use kangentic_search_index::retrieval_service::{
     IndexedSession, IndexedSessions, SessionListener, SessionNews,
@@ -282,6 +284,20 @@ impl StoppedTasks for LiveSessions {
     }
 }
 
+/// Keeps back what a failed reap reports, until the later one is over.
+pub struct HeldReport(pub Rc<TaskReapReportHold>);
+
+impl ReapReportHold for HeldReport {
+    fn settle(&self, outcome: LaterReapOutcome) {
+        self.0.settle(match outcome {
+            LaterReapOutcome::Failed => task_reap::LaterReapOutcome::Failed,
+            LaterReapOutcome::Done => task_reap::LaterReapOutcome::Done,
+            LaterReapOutcome::Skipped => task_reap::LaterReapOutcome::Skipped,
+            LaterReapOutcome::NoneDue => task_reap::LaterReapOutcome::NoneDue,
+        });
+    }
+}
+
 impl TaskSessions for LiveSessions {
     fn remove_by_task_id(&self, task_id: &str, keep_shell_panes: bool) -> LocalBoxFuture<'static, ()> {
         self.manager()
@@ -289,8 +305,6 @@ impl TaskSessions for LiveSessions {
             .boxed_local()
     }
 
-    /// A report that is to wait for a later try is told at once. Only the leftovers of Command Terminals have one, and
-    /// nothing makes such a hold yet.
     fn reap_task_processes(
         &self,
         request: ReapRequest,
@@ -300,13 +314,18 @@ impl TaskSessions for LiveSessions {
             worktree_path: task.worktree_path,
         });
         let (late, incomplete) = (request.on_late, request.on_incomplete);
+        // The core makes no other kind of hold.
+        let held = request.report_hold.and_then(|hold| {
+            let hold: Rc<dyn Any> = hold;
+            hold.downcast::<HeldReport>().ok()
+        });
         let options = ReapOptions {
             stop: request.stop,
             on_late_entries: Some(Rc::new(move |entries| late(&entries))),
             on_incomplete: Some(Box::new(move || incomplete())),
             wsl_distros: request.wsl_distros,
             caller: caller(request.caller),
-            report_hold: None,
+            report_hold: held.map(|held| Rc::clone(&held.0)),
         };
         self.manager()
             .reap_task_processes(request.project_path.as_deref(), tasks.collect(), options)

@@ -17,6 +17,7 @@ use kangentic_analytics_push::outside as analytics;
 use kangentic_app_config::config::{
     BoardConfigManager, ConfigManager, DiscoveredContextWindow, RuntimeSettings, app_config,
 };
+use kangentic_app_messages::command_terminals::CommandTerminals;
 use kangentic_app_messages::ipc_context::IpcContext;
 use kangentic_app_messages::register_all::messages::caught;
 use kangentic_app_messages::sessions_in_app::AppTaskSessions;
@@ -217,6 +218,7 @@ fn parts(
         index: Arc::clone(&search.index),
         board_files: desk.board_files.clone(),
         opened: context.opened.clone(),
+        terminals: sides.terminals.map(|side| Rc::clone(&side.terminals)),
     });
     let cleanup = board.deletion.cleanup.clone();
     let reports_sent = Rc::new(NothingSent(shared.reports.clone()));
@@ -508,6 +510,8 @@ struct WorkOnProjects {
     index: Arc<RetrievalService>,
     board_files: BoardConfigManager,
     opened: OpenedProjects,
+    /// Only with agents.
+    terminals: Option<Rc<CommandTerminals>>,
 }
 
 impl ProjectWork for WorkOnProjects {
@@ -547,7 +551,11 @@ impl ProjectWork for WorkOnProjects {
         self.opened.forget(project_id);
     }
 
-    fn forget_command_terminal_restore(&self, _project_id: &str) {}
+    fn forget_command_terminal_restore(&self, project_id: &str) {
+        if let Some(terminals) = &self.terminals {
+            terminals.forget_restore(project_id);
+        }
+    }
 }
 
 /// Where a project is, for the rest of the core.

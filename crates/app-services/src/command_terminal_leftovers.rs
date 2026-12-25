@@ -1,5 +1,6 @@
 //! `command-terminal-leftovers.ts`: what a Command Terminal's agent left running is ended once the terminal is gone.
 
+use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::fmt;
@@ -42,7 +43,7 @@ pub enum ReapAttempt {
 }
 
 /// `TaskReapReportHold`: keeps back what a failed reap reports until the later reap is over.
-pub trait ReapReportHold {
+pub trait ReapReportHold: Any {
     /// Only the first call counts.
     fn settle(&self, outcome: LaterReapOutcome);
 }

@@ -374,7 +374,6 @@ fn no_distro() -> ExecError {
 }
 
 #[cfg(test)]
-#[expect(clippy::unwrap_used, reason = "the helpers of a test fail with it")]
 mod tests {
     use std::collections::BTreeMap;
 

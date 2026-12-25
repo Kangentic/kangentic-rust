@@ -17,8 +17,8 @@ use kangentic_app_services::plan_exit_target::plan_exit_target_for;
 use kangentic_app_services::task_profile::BoardProfileList;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_end::{
-    CarriedTurns, MoveParts, MovesFromRows, OwnerTurns, TurnAnchored, TurnEndHost, TurnEndParts,
-    TurnEndRunner,
+    AgentMessages, CarriedTurns, MoveParts, MovesFromRows, OwnerTurns, TurnAnchored, TurnEndHost,
+    TurnEndParts, TurnEndRunner,
 };
 use kangentic_automations::workflows::{AppWorkflow, connect_workflows};
 use kangentic_automations::{AutomationFailureNotices, AutomationRunSummary, OnProgress, StoppedMarks};
@@ -69,6 +69,7 @@ pub struct TurnEndSide {
     /// Runs one row again.
     pub again: AutomationsAgain,
     held: Rc<HeldMessages>,
+    messages: Rc<AgentMessages>,
     manager: Rc<SessionManager>,
     heard: Rc<RefCell<Vec<Subscription>>>,
 }
@@ -151,6 +152,7 @@ impl TurnEndSide {
             runner,
             moves,
             held: Rc::clone(&messaging.held),
+            messages: Rc::clone(&messaging.messages),
             manager: Rc::clone(&live.side.manager),
             heard: Rc::default(),
         }
@@ -162,10 +164,12 @@ impl TurnEndSide {
         self.heard.borrow_mut().extend(heard);
     }
 
-    /// `registerHeldMessageFlush`
+    /// `registerHeldMessageFlush`, and what a wait for a queued start hears.
     pub fn hear_for_held_messages(&self) {
-        let heard = held_messages_heard(self.manager.events(), &self.held);
-        self.heard.borrow_mut().extend(heard);
+        let events = self.manager.events();
+        let mut heard = self.heard.borrow_mut();
+        heard.extend(held_messages_heard(events, &self.held));
+        heard.extend(queued_starts_heard(events, &self.messages));
     }
 
     /// Stops hearing, and keeps the messages that had not reached an agent for the next start.
@@ -259,6 +263,28 @@ fn held_messages_heard(events: &Events, held: &Rc<HeldMessages>) -> Vec<Subscrip
             ManagerEvent::SessionChanged { session_id, session } => held.session_changed(session_id, session),
             ManagerEvent::SessionRemoved { session_id, .. } | ManagerEvent::Exit { session_id, .. } => {
                 held.session_gone(session_id);
+            }
+            _ => {}
+        })
+    };
+    kinds.into_iter().map(hear).collect()
+}
+
+/// `awaitQueuedSessionStart` listens by itself in the original.
+fn queued_starts_heard(events: &Events, messages: &Rc<AgentMessages>) -> Vec<Subscription> {
+    let kinds = [
+        EventKind::SessionChanged,
+        EventKind::SessionRemoved,
+        EventKind::Exit,
+    ];
+    let hear = |kind| {
+        let messages = Rc::clone(messages);
+        events.on(kind, move |event| match event {
+            ManagerEvent::SessionChanged { session_id, session } => {
+                messages.session_changed(session_id, session.status);
+            }
+            ManagerEvent::SessionRemoved { session_id, .. } | ManagerEvent::Exit { session_id, .. } => {
+                messages.session_gone(session_id);
             }
             _ => {}
         })
