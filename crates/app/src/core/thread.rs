@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 use std::thread;
+use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join_all};
@@ -27,6 +28,7 @@ use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
+use kangentic_workflow_core::agent_app::Background as _;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::LocalSet;
@@ -41,11 +43,14 @@ use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
 use super::projects::tools_file;
 use super::pushes::Pushes;
-use super::services::{OPEN_PROJECT, TOOL_SERVER};
-use super::shared::Shared;
+use super::services::{OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
+use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
 use crate::messages::FirstBoard;
+
+/// The original waits this long, so the project that is shown has its agents back first.
+const OTHER_PROJECTS_DELAY: Duration = Duration::from_secs(5);
 
 /// What is left of a message after its first wait.
 type Rest = Option<LocalBoxFuture<'static, ()>>;
@@ -454,6 +459,16 @@ fn make(
         tools,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
+    let (others, waits) = (projects.clone(), Rc::clone(timers));
+    registry.after_the_board(OTHER_PROJECTS, move || {
+        waits.after(OTHER_PROJECTS_DELAY, move || {
+            OnTheDesk.spawn(Box::pin(async move {
+                if let Err(error) = others.activate_all().await {
+                    tracing::error!("[APP] Failed to activate all projects: {error}");
+                }
+            }));
+        });
+    });
     let first = desk.first_project().map_err(|error| error.to_string());
     let shown = first.map(|first| {
         let shown = projects.show_first(&first.id);

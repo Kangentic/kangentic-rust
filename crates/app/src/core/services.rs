@@ -28,6 +28,9 @@ pub const SEARCH_INDEX: &str = "the search index";
 /// The server that agents ask.
 pub const TOOL_SERVER: &str = "the tool server";
 
+/// The agents of the projects that are not shown.
+pub const OTHER_PROJECTS: &str = "the other projects";
+
 /// Every service, in the order they start. The parts of the core leave them with `Registry::after_the_board`.
 pub const SERVICES: &[Service] = &[
     Service {
@@ -45,6 +48,10 @@ pub const SERVICES: &[Service] = &[
     Service {
         name: TOOL_SERVER,
         start: |desk| desk.start_service(TOOL_SERVER),
+    },
+    Service {
+        name: OTHER_PROJECTS,
+        start: |desk| desk.start_service(OTHER_PROJECTS),
     },
 ];
 
