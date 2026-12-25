@@ -18,6 +18,9 @@ sources = [
   "src/main/activity-engine/engine/state-factory.ts",
   "src/main/activity-engine/engine/watchdog.ts",
   "src/main/ipc/handlers/shell-pane.ts",
+  "src/main/ipc/handlers/task-archive.ts",
+  "src/main/ipc/handlers/task-branch.ts",
+  "src/main/ipc/handlers/task-crud.ts",
   "src/main/ipc/handlers/transcription.ts",
   "src/main/ipc/handlers/usage-stats.ts",
   "src/main/ipc/handlers/workflows.ts",
@@ -32,16 +35,26 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-dictation = { path = "../dictation" }
+kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -51,9 +64,7 @@ tracing.workspace = true
 [dev-dependencies]
 jiff.workspace = true
 kangentic-database = { path = "../database" }
-kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-port-fixtures.workspace = true
 regex.workspace = true
-rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
