@@ -17,6 +17,7 @@ mod helper_toasts;
 pub mod hooks;
 pub mod index;
 pub mod main_window;
+pub mod session_line;
 pub mod terminal_page;
 
 pub use app::App;

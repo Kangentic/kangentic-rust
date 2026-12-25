@@ -5,7 +5,7 @@
 
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::{
-    announcements, browser, mobile, pop_out, sessions, ssh, tasks, updater,
+    announcements, browser, mobile, pop_out, sessions, ssh, updater,
 };
 use kangentic_core_link::{LinkError, Request, Services};
 use kangentic_shared_types::{QueueSnapshot, UpdatePhase, UpdateStatus};
@@ -21,7 +21,8 @@ fn always<R: Request>(
     })
 }
 
-pub fn answer(services: &mut Services) -> Result<(), LinkError> {
+/// What a core without sessions says of them.
+fn no_sessions(services: &mut Services) -> Result<(), LinkError> {
     always::<sessions::List>(services, Vec::new)?;
     always::<sessions::GetFirstOutput>(services, IndexMap::new)?;
     always::<sessions::GetUsage>(services, IndexMap::new)?;
@@ -35,8 +36,14 @@ pub fn answer(services: &mut Services) -> Result<(), LinkError> {
     })?;
     // Which terminals are on the screen, which only a session needs to know.
     always::<sessions::SetFocused>(services, || ())?;
-    always::<sessions::SetMounted>(services, || ())?;
-    always::<tasks::TakeConversationExpired>(services, Vec::new)?;
+    always::<sessions::SetMounted>(services, || ())
+}
+
+/// `has_sessions` is whether a part of the core answers for the sessions.
+pub fn answer(services: &mut Services, has_sessions: bool) -> Result<(), LinkError> {
+    if !has_sessions {
+        no_sessions(services)?;
+    }
     always::<pop_out::ListOpen>(services, Vec::new)?;
     always::<mobile::GetTerminalStreams>(services, Vec::new)?;
     always::<ssh::ListHosts>(services, Vec::new)?;

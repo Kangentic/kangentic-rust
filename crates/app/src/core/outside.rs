@@ -30,27 +30,27 @@ pub struct Log;
 
 impl FailureLog for Log {
     fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
-        eprintln!("[db] {stage}: {error}");
+        tracing::error!("[db] {stage}: {error}");
     }
 
     fn degraded(&self, error: &(dyn Error + 'static), access: SoftAccess) {
-        eprintln!("{} {}: {error}. {}", access.tag, access.operation, access.note);
+        tracing::error!("{} {}: {error}. {}", access.tag, access.operation, access.note);
     }
 }
 
 impl ErrorReports for Log {
     fn report(&self, source: &'static str, error: &CaughtError, _tags: ReportTags, _level: ReportLevel) {
-        eprintln!("[{source}] {}", error.message);
+        tracing::error!("[{source}] {}", error.message);
     }
 
     fn send(&self, report: HandledReport) {
-        eprintln!("[report] {} {:?}", report.message, report.tags);
+        tracing::error!("[report] {} {:?}", report.message, report.tags);
     }
 }
 
 impl handled_report::ErrorReports for Log {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
-        eprintln!("[report] {error} {:?}", details.tags);
+        tracing::error!("[report] {error} {:?}", details.tags);
         true
     }
 
@@ -62,7 +62,7 @@ impl handled_report::ErrorReports for Log {
 
 impl LaunchReports for Log {
     fn preflight(&self, failure: PreflightFailure<'_>) {
-        eprintln!("[launch] {}: {}", failure.cause, failure.error);
+        tracing::error!("[launch] {}: {}", failure.cause, failure.error);
     }
 }
 
@@ -84,7 +84,7 @@ impl Telemetry for SilentTelemetry {
     fn track_event(&self, _name: &str, _properties: Map<String, Value>) {}
 
     fn report_handled_error(&self, report: HandledError) {
-        eprintln!("[report] {} {:?}", report.message, report.tags);
+        tracing::error!("[report] {} {:?}", report.message, report.tags);
     }
 
     fn redact_event_text(&self, text: &str) -> String {

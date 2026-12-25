@@ -4,10 +4,8 @@
 #[cfg(any(not(target_family = "wasm"), test))]
 use kangentic_artifact_viewer::bridge::messages::Push;
 #[cfg(not(target_family = "wasm"))]
-use kangentic_core_link::{Failure, TerminalId};
+use kangentic_core_link::Failure;
 use kangentic_core_link::{Request, Topic};
-#[cfg(not(target_family = "wasm"))]
-use kangentic_shared_types::{Swimlane, SwimlaneRole};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -73,35 +71,6 @@ pub const NOT_YET: &str = "This part of the app is not available yet.";
 #[cfg(not(target_family = "wasm"))]
 pub fn not_yet() -> Failure {
     Failure::new("RefusalError", NOT_YET)
-}
-
-#[cfg(not(target_family = "wasm"))]
-pub fn is_done(column: &Swimlane) -> bool {
-    column.role.as_ref().and_then(|role| role.known()) == Some(SwimlaneRole::Done)
-}
-
-/// The terminal of one task. The core starts its recording the first time somebody asks. No page asks: its
-/// terminals are those of the sessions, and the core runs none yet.
-#[cfg(not(target_family = "wasm"))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenTerminalOf {
-    pub task_id: String,
-}
-
-#[cfg(not(target_family = "wasm"))]
-impl Request for OpenTerminalOf {
-    const NAME: &'static str = "firstApp.openTerminal";
-    type Answer = TaskTerminal;
-}
-
-#[cfg(not(target_family = "wasm"))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TaskTerminal {
-    pub terminal: TerminalId,
-    pub columns: usize,
-    pub rows: usize,
 }
 
 /// Which build of this program the core is. A window of another build starts it again.

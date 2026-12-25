@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use js_sys::{Promise, Reflect};
 use kangentic_ui_app::index;
 use kangentic_ui_kit::Styles;
-use kangentic_ui_kit::link::{Core, FakeCore, WindowLink};
+use kangentic_ui_kit::link::{FakeCore, WindowLink};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
@@ -43,9 +43,9 @@ pub fn Root() -> Element {
             close_the_whole_window();
             let first = FirstLink::new(window, spawn_local, first_board::say_why_there_is_none);
             gate.set(Some(first.gate()));
-            Core::new(first)
+            Rc::new(first)
         }
-        None => Core::new(FakeCore::default()),
+        None => Rc::new(FakeCore::default()),
     });
     // Kept by the page's root, so it lasts as long as the page.
     use_hook(|| {

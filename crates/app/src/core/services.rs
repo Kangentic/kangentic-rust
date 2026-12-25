@@ -60,11 +60,13 @@ impl AfterTheBoard {
         let told = Arc::clone(&can_be_used);
         let waiting = tokio::spawn(async move {
             if tokio::time::timeout(PATIENCE, told.notified()).await.is_err() {
-                eprintln!("[start] no window has said that its board can be used, so the services start now");
+                tracing::error!(
+                    "[start] no window has said that its board can be used, so the services start now"
+                );
             }
             mark("core-services-start");
             for service in services {
-                println!("[start] {}", service.name);
+                tracing::info!("[start] {}", service.name);
                 (service.start)(&desk);
             }
         });

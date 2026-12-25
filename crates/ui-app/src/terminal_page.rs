@@ -51,7 +51,8 @@ use crate::hooks::use_terminal::WebTerminal;
 /// Hears the id of a session and what it printed.
 pub type HearOutput = Box<dyn Fn(&str, &str)>;
 
-/// The window's line to what the sessions print. The real one is [`PtyPortClient`].
+/// The window's line to what the sessions print. The app has a
+/// [`HostLine`](crate::session_line::HostLine).
 pub trait SessionLine {
     /// Gives the program what was typed.
     fn write(&self, session_id: &str, data: &str);
@@ -96,7 +97,7 @@ impl<Port: PtyPort + 'static> SessionLine for PtyPortClient<Port> {
     }
 }
 
-fn failed(message: String) -> CaughtError {
+pub(crate) fn failed(message: String) -> CaughtError {
     CaughtError {
         name: Some("Error".to_owned()),
         message,

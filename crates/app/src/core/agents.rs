@@ -4,7 +4,7 @@
 //! data folder, they see no variable of this computer, and they find no program. So no settings, sign-in or
 //! conversation of the owner's agents is read. The only program they could start is Git (`programs.rs`).
 //!
-//! `join-agents` gives them the home folder, the variables and the programs of the test container.
+//! In the test container they have its home folder, its variables and its programs (`starting.rs`).
 
 use std::io;
 use std::path::Path;
@@ -20,20 +20,19 @@ use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_claude::droid::DroidAdapter;
 use kangentic_agent_claude::warp::WarpAdapter;
-use kangentic_agent_claude_sessions::claude::ClaudeServices;
 use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
+use kangentic_agent_claude_sessions::claude::{ClaudeAdapter, ClaudeServices};
 use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTargets, ReadEnvironment, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::{Clock, SystemClock};
 use kangentic_agent_common::files::{Files as _, SystemFiles};
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_common::utility_process::off_main_pty::{OffMainPtySpawner, PtyError};
 use kangentic_agent_core::adapter::aider::AiderAgent;
@@ -64,6 +63,8 @@ use kangentic_boards_github_linear::outside::SystemHttp;
 use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
 use kangentic_tool_server::caller_url::url_names_task_session_caller;
 
+use super::starting::{SeenByAgents, Starting};
+
 /// `SESSION_ID_CAPTURE_CEILING_MS`, which the terminals have as a number with a fraction.
 const SESSION_ID_CAPTURE_CEILING_MS: i64 = 5 * 60_000;
 
@@ -74,15 +75,24 @@ pub struct AgentSide {
     /// What each agent can do. None is found here.
     pub list: AgentList,
     pub targets: Arc<CliTargets>,
+    pub distros: Arc<WslDistros>,
     pub runs: Arc<CliRuns>,
     pub answers: Arc<AnswerDirectories>,
     /// Looks for the agents' programs, and finds none here.
     pub detection: Arc<DetectionServices>,
-    pub distros: Arc<WslDistros>,
+    /// What reads the output of the one agent that can run.
+    pub claude: ClaudeSide,
+}
+
+/// The adapter that the registry has, and the computer it was made with.
+#[derive(Clone)]
+pub struct ClaudeSide {
+    pub adapter: Arc<ClaudeAdapter>,
+    pub machine: kangentic_agent_claude::Machine,
 }
 
 /// WSL is another computer as far as the core is concerned, and it asks none.
-struct NoWsl;
+pub struct NoWsl;
 
 impl WslTags for NoWsl {
     fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
@@ -121,14 +131,15 @@ pub fn home_folder(data_folder: &Path) -> String {
 }
 
 impl AgentSide {
-    /// `off_main` starts what the core lets start.
-    pub fn new(off_main: Arc<OffMain>, data_folder: &Path, temp: &str) -> io::Result<Self> {
+    pub fn new(starting: &Starting, data_folder: &Path) -> io::Result<Self> {
         let platform = Platform::current();
-        let home = home_folder(data_folder);
-        std::fs::create_dir_all(&home)?;
-        let temp = temp.to_owned();
+        let (off_main, temp) = (Arc::clone(&starting.off_main), starting.temp_directory.clone());
+        let SeenByAgents {
+            home,
+            environment,
+            look_up,
+        } = starting.agents.clone();
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let environment: ReadEnvironment = Arc::new(Environment::default);
         let distros = Arc::new(WslDistros::new(
             Arc::new(|_, _| Box::pin(async { Err(no_distro()) })),
             clock.clone(),
@@ -144,7 +155,7 @@ impl AgentSide {
             platform,
         );
         detection.environment = environment.clone();
-        detection.look_up = Arc::new(|_| Box::pin(async { Vec::new() }));
+        detection.look_up = look_up;
         let detection = Arc::new(detection);
         let runs = Arc::new(CliRuns::new(
             off_main.clone(),
@@ -281,10 +292,15 @@ impl AgentSide {
             probe_timings: ProbeTimings::default(),
             machine: claude_machine.clone(),
         };
+        let claude = Arc::new(ClaudeAgent::new(claude));
+        let claude_side = ClaudeSide {
+            adapter: Arc::clone(claude.adapter()),
+            machine: claude_machine.clone(),
+        };
 
         let for_the_list = detection.clone();
         let registry = BuiltInAgents {
-            claude: Arc::new(ClaudeAgent::new(claude)),
+            claude,
             codex: Arc::new(CodexAgent::new(CodexServices {
                 machine: codex_machine.clone(),
                 detection: detection.clone(),
@@ -327,10 +343,11 @@ impl AgentSide {
             registry,
             list,
             targets,
+            distros,
             runs,
             answers,
             detection: for_the_list,
-            distros,
+            claude: claude_side,
         })
     }
 }

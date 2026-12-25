@@ -440,7 +440,8 @@ impl fmt::Debug for AppRunMetrics {
 #[derive(Clone)]
 pub struct AppUsageCaptures {
     pub metrics: Rc<SessionMetrics>,
-    pub design_agents: Arc<DesignAgentUsage>,
+    /// `None` in an app that runs no Design agents.
+    pub design_agents: Option<Arc<DesignAgentUsage>>,
 }
 
 impl UsageCaptures for AppUsageCaptures {
@@ -451,7 +452,9 @@ impl UsageCaptures for AppUsageCaptures {
     }
 
     fn design_agent(&self, database: &Connection, session: &Session) {
-        self.design_agents.capture(database, session);
+        if let Some(design_agents) = &self.design_agents {
+            design_agents.capture(database, session);
+        }
     }
 
     fn session(

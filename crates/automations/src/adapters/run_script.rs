@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use futures_util::future::{Either, LocalBoxFuture, select};
 use indexmap::IndexMap;
@@ -35,7 +35,7 @@ pub type FindSpawnHelper = Rc<dyn Fn() -> Option<String>>;
 #[derive(Clone)]
 pub struct RunScriptAdapter {
     pub find_helper: FindSpawnHelper,
-    pub off_main: Rc<OffMain>,
+    pub off_main: Arc<OffMain>,
     pub platform: Platform,
     pub timers: Rc<Timers>,
     pub background: Rc<dyn Background>,
@@ -119,7 +119,7 @@ type Finish = Rc<RefCell<Option<oneshot::Sender<Result<i64, Failure>>>>>;
 async fn watch(
     mut events: UnboundedReceiver<ChildEvent>,
     stopper: Rc<ChildStopper>,
-    off_main: Rc<OffMain>,
+    off_main: Arc<OffMain>,
 ) -> Option<Result<i64, Failure>> {
     while let Some(event) = events.recv().await {
         match event {

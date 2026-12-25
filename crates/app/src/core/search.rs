@@ -18,7 +18,6 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
@@ -73,12 +72,13 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::LocalSet;
 
-use super::agents::{AgentSide, home_folder};
+use super::agents::AgentSide;
 use super::desk::Desk;
 use super::git::GitSide;
 use super::outside::{Log, SilentTelemetry};
 use super::pushes::Pushes;
 use super::shared::{OnTheDesk, Shared};
+use super::starting::Starting;
 
 /// How long the end of the core waits for the worker to let go of the databases.
 const WORKER_END: Duration = Duration::from_secs(3);
@@ -99,14 +99,13 @@ pub struct SearchSide {
 }
 
 impl SearchSide {
-    pub fn new(desk: &Desk, shared: &Shared, git: &GitSide, agents: &AgentSide) -> Self {
+    pub fn new(desk: &Desk, shared: &Shared, starting: &Starting, git: &GitSide, agents: &AgentSide) -> Self {
         let platform = Platform::current();
         let runtime = desk.runtime.clone();
         let paths = desk.databases.paths();
         let worker = Arc::new(WorkerHere {
             paths: paths.clone(),
-            off_main: Arc::clone(&git.off_main),
-            temp: git.temp_directory.clone(),
+            starting: starting.clone(),
             ends: Mutex::default(),
         });
         let client = RetrievalClient::new(
@@ -121,7 +120,7 @@ impl SearchSide {
                 reports: Arc::new(Log),
                 app: Arc::new(AroundTheWorker),
                 projects_dir: paths.projects_dir().display().to_string(),
-                home_directory: home_folder(paths.config_dir()),
+                home_directory: starting.agents.home.clone(),
                 platform,
                 is_packaged: !cfg!(debug_assertions),
                 is_checkpoint_hold_line,
@@ -158,7 +157,7 @@ impl SearchSide {
                 queries: queries.clone(),
                 settings: settings.clone(),
                 projects: Arc::clone(&projects),
-                sessions: Arc::new(shared.agents.clone()),
+                sessions: Arc::clone(&shared.agents.indexed),
                 board: Arc::new(news),
                 remote_agents: Arc::new(WorkerAgents {
                     registry: agents.registry.clone(),
@@ -275,9 +274,7 @@ fn report_step() -> ReportStep {
 /// Starts the worker on a thread of the core.
 struct WorkerHere {
     paths: AppPaths,
-    off_main: Arc<OffMain>,
-    /// The core's own folder for short-lived files.
-    temp: String,
+    starting: Starting,
     /// One for each worker that was started. It hears nothing, and fails once its thread has ended.
     ends: Mutex<Vec<Receiver<()>>>,
 }
@@ -291,8 +288,8 @@ impl WorkerHere {
     }
 
     /// What the worker works with. Made on its own thread.
-    fn setup(paths: AppPaths, off_main: Arc<OffMain>, temp: &str) -> io::Result<WorkerSetup> {
-        let agents = AgentSide::new(Arc::clone(&off_main), paths.config_dir(), temp)?;
+    fn setup(paths: AppPaths, starting: Starting) -> io::Result<WorkerSetup> {
+        let agents = AgentSide::new(&starting, paths.config_dir())?;
         Ok(WorkerSetup {
             agents: WorkerAgents {
                 registry: agents.registry,
@@ -300,7 +297,7 @@ impl WorkerHere {
             },
             paths,
             phones: Arc::new(NoPhones),
-            off_main,
+            off_main: starting.off_main,
             platform: Platform::current(),
             // It would time the work of the core's other threads too, and tell it as its own.
             is_development: false,
@@ -316,9 +313,9 @@ impl RetrievalWorkerLauncher for WorkerHere {
         let (messages, received) = unbounded_channel();
         let (events, heard) = unbounded_channel();
         let (ended, end) = channel::<()>();
-        let (paths, off_main, temp) = (self.paths.clone(), Arc::clone(&self.off_main), self.temp.clone());
+        let (paths, starting) = (self.paths.clone(), self.starting.clone());
         thread::Builder::new().name("search".to_owned()).spawn(move || {
-            let setup = move || Self::setup(paths, off_main, &temp);
+            let setup = move || Self::setup(paths, starting);
             run_worker(setup, received, &events, ended);
         })?;
         lock(&self.ends).push(end);
@@ -354,7 +351,7 @@ fn run_worker(
     // A panic ends the worker alone, and the client starts another, as with a process.
     let ended = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("it panicked".to_owned()));
     if let Err(error) = &ended {
-        eprintln!("[retrieval-worker] {error}");
+        tracing::error!("[retrieval-worker] {error}");
     }
     let _ = events.send(RetrievalWorkerEvent::Exited(Some(i64::from(ended.is_err()))));
 }

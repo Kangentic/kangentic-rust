@@ -51,7 +51,6 @@ use kangentic_diagnostics::artifacts::linking::{ArtifactLinks, ArtifactLinksPart
 use kangentic_diagnostics::picture::{
     ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
 };
-use kangentic_git_core::design_serve::DesignServes;
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::worktrees::{DirectoryMoves, Worktrees};
 use kangentic_mobile_protocol::crypto::random::SystemRandom;
@@ -61,6 +60,7 @@ use kangentic_shared_types::{ArtifactImportProgress, ipc};
 use kangentic_tool_commands::app::{ArtifactTools, ViewerPictures};
 use serde_json::{Value, json};
 
+use super::board::BoardSide;
 use super::git::GitSide;
 use super::no_design_agent::{NoClipboard, NoDesignAgent, NoHiddenPages};
 use super::outside::Log;
@@ -73,6 +73,8 @@ pub struct ArtifactSide {
     pub guide: Arc<DesignGuideStore>,
     /// The same artifacts, for the agents' tools.
     pub tools: ArtifactTools,
+    /// Puts what an agent published on its task.
+    pub links: Arc<ArtifactLinks>,
     servers: Arc<ArtifactServers>,
     gone: GonePages,
 }
@@ -87,13 +89,14 @@ fn machine() -> Machine {
 
 impl ArtifactSide {
     /// Has to be called on the desk's thread.
-    pub fn new(shared: &Shared, git: &GitSide, artifacts: &LocalArtifacts) -> Self {
+    pub fn new(shared: &Shared, git: &GitSide, board: &BoardSide) -> Self {
+        let artifacts = &board.artifacts;
         let platform = Platform::current();
         let log = Arc::new(Log);
         let databases = Arc::new(shared.projects.clone());
         let settings = Arc::new(shared.settings.clone());
         let announcements = Arc::new(shared.announcements.clone());
-        let sessions = Arc::new(shared.agents.clone());
+        let sessions = Arc::clone(&shared.agents.of_links);
         let designer = Arc::new(NoDesignAgent);
         let locks = Arc::new(shared.locks.clone());
         let pages = Arc::new(NoHiddenPages);
@@ -130,7 +133,7 @@ impl ArtifactSide {
             }),
             reports: log.clone(),
         }));
-        let announcing = Arc::clone(&links);
+        let (announcing, linking) = (Arc::clone(&links), Arc::clone(&links));
         let host = AppPublishHost::new(AppPublishParts {
             sessions: sessions.clone(),
             databases: databases.clone(),
@@ -149,7 +152,6 @@ impl ArtifactSide {
         let _ = publisher_later.set(Arc::downgrade(&publisher));
 
         let builds = Arc::<ArtifactBuilds>::default();
-        let serves = Arc::new(DesignServes::new(log.clone()));
         let deliveries = ArtifactDeliveries::new(DeliveryParts {
             order: order.clone(),
             artifacts: artifacts.clone(),
@@ -165,7 +167,7 @@ impl ArtifactSide {
             held: Arc::new(HeldOnTheDesk::new(&shared.messaging.held)),
             files: designer.clone(),
             images: Arc::new(PastedOnThisComputer(git.temp_directory.clone())),
-            serves: serves.clone(),
+            serves: Arc::new(board.serves.clone()),
             databases: databases.clone(),
             settings: settings.clone(),
             briefs,
@@ -226,7 +228,7 @@ impl ArtifactSide {
                 pictures: Arc::clone(&work.pictures),
                 pngs: Arc::clone(&work.pngs),
             }),
-            served_builds: Rc::new(DesignServes::clone(&serves)),
+            served_builds: Rc::new(board.serves.clone()),
             notes_relay: Rc::new(NotesRelay {
                 designer: designer.clone(),
                 projects: databases.clone(),
@@ -270,6 +272,7 @@ impl ArtifactSide {
             messages: Rc::new(messages),
             guide: Arc::new(DesignGuideStore::new(settings, announcements)),
             tools,
+            links: linking,
             servers,
             gone,
         }

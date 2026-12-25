@@ -32,12 +32,7 @@ sources = [
 open = [
   { name = "appBadge", from = "src/main/notifications/app-badge.ts" },
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
-  { name = "captureGitChurn", from = "src/main/ipc/handlers/git-stats-capture.ts" },
-  { name = "captureSessionMetrics", from = "src/main/ipc/handlers/session-metrics.ts" },
   { name = "readTranscriptToolResultTokens", from = "src/main/ipc/handlers/session-metrics.ts" },
-  { name = "refineTranscriptTokens", from = "src/main/ipc/handlers/session-metrics.ts" },
-  { name = "refineTranscriptToolCounts", from = "src/main/ipc/handlers/session-metrics.ts" },
-  { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
 ]
 
 [lints]

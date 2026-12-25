@@ -1,52 +1,60 @@
-//! The line of the terminals to their sessions.
-//!
-//! No session runs yet, so it has no port: what is typed waits, and a scrollback is asked of the core. Who starts
-//! the agents gives [`PtyPortClient::attach`] a port of the core, in place of [`NoPort`].
+//! The line of the terminals to their sessions, and what tells it which of them the window shows.
 
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::sessions::GetScrollback;
-use kangentic_artifact_viewer::bridge::pty_port::{PtyPort, PtyPortClient};
-use kangentic_shared_domain::pty::ToPtyHostPortMessage;
-use kangentic_ui_app::terminal_page::SessionLine;
-use kangentic_ui_helpers_board::page::Spawn;
-use kangentic_ui_kit::link::Core;
+use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
+use kangentic_core_link::{JoinFrom, Request as _, TerminalId};
+use kangentic_ui_app::session_line::HostLine;
+use kangentic_ui_kit::link::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalUpdate};
+use kangentic_ui_stores_board::screen::Screens;
+use serde_json::Value;
 
-/// There is none.
-enum NoPort {}
+/// The line, for the way to the core. That is made first.
+#[derive(Default)]
+pub struct ShownSessions(OnceCell<Rc<HostLine>>);
 
-impl PtyPort for NoPort {
-    fn send(&self, _: &ToPtyHostPortMessage) {
-        match *self {}
+impl ShownSessions {
+    /// The page has one line, for as long as it is there.
+    pub fn tell(&self, line: &Rc<HostLine>) {
+        self.0.get_or_init(|| Rc::clone(line));
     }
 
-    fn close(&self) {
-        match *self {}
+    /// The page tells the core which sessions it shows, from more than one place, and the last word counts.
+    pub fn asked(&self, params: &Value) {
+        let asked = serde_json::from_value::<SetFocused>(params.clone());
+        if let (Some(line), Ok(SetFocused { session_ids })) = (self.0.get(), asked) {
+            line.show(&session_ids);
+        }
     }
 }
 
-/// The page has one, for as long as it is there.
-pub fn session_line(core: Core, spawn: Rc<dyn Spawn>) -> Rc<dyn SessionLine> {
-    // The answer goes to the line that asked, so the line holds itself.
-    let line: Rc<OnceCell<PtyPortClient<NoPort>>> = Rc::default();
-    let asks = Rc::clone(&line);
-    let client = PtyPortClient::new(
-        move |session_id: &str, request_id| {
-            let (core, asks) = (core.clone(), Rc::clone(&asks));
-            let session_id = session_id.to_owned();
-            spawn.spawn(Box::pin(async move {
-                let message = GetScrollback {
-                    session_id,
-                    request_id,
-                };
-                let reply = core.request(&message).await;
-                if let Some(client) = asks.get() {
-                    client.app_answered(request_id, reply.map_err(|failure| failure.message));
-                }
-            }));
-        },
-        |told| tracing::warn!("{told}"),
-    );
-    Rc::new(line.get_or_init(|| client).clone())
+/// The way to the core, which also tells the line of the terminals which sessions the page shows.
+pub struct InView {
+    pub core: Rc<dyn CoreLink>,
+    pub shown: Rc<ShownSessions>,
+    pub screens: Screens,
+}
+
+impl CoreLink for InView {
+    fn request(&self, name: &'static str, params: Value) -> Answer {
+        if name == SetFocused::NAME {
+            self.shown.asked(&params);
+        }
+        self.core.request(name, params)
+    }
+
+    fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following {
+        self.core.follow(topic, hear)
+    }
+
+    /// Output comes from the window, where no screen runs.
+    fn join(&self, terminal: TerminalId, from: JoinFrom, mut hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+        let screens = self.screens.clone();
+        let hear = move |update| {
+            let _here = screens.enter();
+            hear(update);
+        };
+        self.core.join(terminal, from, Box::new(hear))
+    }
 }

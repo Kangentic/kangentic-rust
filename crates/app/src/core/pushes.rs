@@ -33,7 +33,7 @@ impl Pushes {
     pub fn send(&self, push: &impl Push) {
         match SentPush::of(push) {
             Some(push) => self.put(push),
-            None => eprintln!("[push] a message could not be written"),
+            None => tracing::error!("[push] a message could not be written"),
         }
     }
 
@@ -52,7 +52,7 @@ impl Pushes {
     /// `webContents.send`, for the parts that name a push by its channel.
     pub fn send_on(&self, channel: &str, values: &[Value]) {
         let Some(shape) = SHAPES.get(channel) else {
-            eprintln!("[push] no window knows {channel}");
+            tracing::error!("[push] no window knows {channel}");
             return;
         };
         let push = SentPush {

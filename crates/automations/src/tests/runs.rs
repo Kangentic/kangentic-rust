@@ -509,7 +509,7 @@ impl App {
         };
         let run_script = RunScriptAdapter {
             find_helper: Rc::new(|| None),
-            off_main: Rc::new(fake_host(Arc::clone(&script), platform)),
+            off_main: Arc::new(fake_host(Arc::clone(&script), platform)),
             platform,
             timers: bench.timers.clone(),
             background: bench.clone(),

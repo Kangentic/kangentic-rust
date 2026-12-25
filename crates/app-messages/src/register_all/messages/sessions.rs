@@ -1,17 +1,215 @@
 //! The messages of `kangentic-app-messages-sessions`.
 
+use std::fmt;
+use std::rc::Rc;
+
+use kangentic_app_messages_sessions::sessions::AppSessions;
+use kangentic_app_messages_sessions::shell_pane::ShellPaneMessages;
 use kangentic_app_messages_sessions::task_archive::TaskArchiveMessages;
 use kangentic_app_messages_sessions::task_branch::TaskBranchMessages;
 use kangentic_app_messages_sessions::task_crud::TaskCrudMessages;
 use kangentic_app_messages_sessions::workflows::{WorkflowMessages, WorkflowPlace};
+use kangentic_app_services::session_file_delivery::SessionFiles;
+use kangentic_app_services::task_report::{TaskReportReadOptions, TaskReports};
 use kangentic_artifact_viewer::bridge::messages;
+use kangentic_artifact_viewer::bridge::pty_port::ScrollbackReply;
+use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_types::{Task, WorkflowDraftLink};
+use kangentic_shared_types::{
+    LaunchStartPath, PtyResizeOrigin, SessionsSpawnInput, SpawnSessionInput, Task, WorkflowDraftLink,
+};
 use kangentic_workflow_core::TaskOnBoard;
 use serde_json::json;
 
 use super::{Answers, Has, later, now, retyped};
 use crate::app::Failure;
+
+/// Who answers the messages about sessions.
+pub struct SessionMessages {
+    pub app: Rc<AppSessions>,
+    /// Answers the ones that the original hands on as they are.
+    pub manager: Rc<SessionManager>,
+    pub reports: TaskReports,
+    pub files: SessionFiles,
+}
+
+impl fmt::Debug for SessionMessages {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("SessionMessages").finish_non_exhaustive()
+    }
+}
+
+/// The page names no start path, because only a start of the app's own knows it.
+fn spawn_input(input: SessionsSpawnInput) -> Result<SpawnSessionInput, Failure> {
+    let mut input = serde_json::to_value(input)?;
+    input["startPath"] = json!(LaunchStartPath::Board);
+    Ok(serde_json::from_value(input)?)
+}
+
+/// `registerSessionHandlers`, without its messages about pull requests and prompts of the board.
+pub fn sessions(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
+    use messages::sessions::*;
+
+    later(to, part, |part, _, asked: Spawn| async move {
+        let input = spawn_input(asked.input)?;
+        part.app.spawn_session(input, asked.project_id.as_deref()).await
+    });
+    later(to, part, |part, _, asked: Kill| async move {
+        part.app.kill(&asked.session_id).await
+    });
+    later(to, part, |part, _, asked: Suspend| async move {
+        let project_id = asked.project_id.as_deref();
+        part.app.suspend(&asked.task_id, project_id).await
+    });
+    later(to, part, |part, _, asked: Resume| async move {
+        let project_id = asked.project_id.as_deref();
+        part.app
+            .resume(&asked.task_id, asked.resume_prompt, project_id)
+            .await
+    });
+    later(to, part, |part, _, asked: ResumeOnOpen| async move {
+        let project_id = asked.project_id.as_deref();
+        part.app.resume_on_open(&asked.task_id, project_id).await
+    });
+    now(to, part, |part, _, asked: Reconcile| {
+        part.app.reconcile(&asked.task_id, asked.project_id.as_deref())
+    });
+    later(to, part, |part, _, asked: Reset| async move {
+        let project_id = asked.project_id.as_deref();
+        part.app.reset(&asked.task_id, project_id).await
+    });
+    later(to, part, |part, _, asked: ResolveLinkPaths| async move {
+        part.app
+            .resolve_link_paths(&asked.session_id, asked.printed_paths)
+            .await
+    });
+    later(to, part, |part, _, asked: RevealLinkPath| async move {
+        part.app
+            .reveal_link_path(&asked.session_id, asked.printed_path)
+            .await
+    });
+    later(to, part, |part, _, asked: CopyFileToHost| async move {
+        part.files
+            .copy_to_host(&asked.session_id, &asked.local_path)
+            .await
+    });
+    now(to, part, |part, page, asked: SetFocused| {
+        part.app.set_focused(&asked.session_ids, u64::from(page.id));
+        Ok(())
+    });
+    now(to, part, |part, page, asked: SetMounted| {
+        part.app.set_mounted(&asked.session_ids, u64::from(page.id));
+        Ok(())
+    });
+    session_terminals(to, part);
+    session_reads(to, part);
+}
+
+/// The messages of `registerSessionHandlers` about a terminal.
+fn session_terminals(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
+    use messages::sessions::*;
+
+    now(to, part, |part, _, asked: Resize| {
+        let (cols, rows) = (asked.cols.get(), asked.rows.get());
+        let origin = PtyResizeOrigin::Desktop;
+        Ok(part.manager.resize(&asked.session_id, cols, rows, origin))
+    });
+    now(to, part, |part, _, asked: ResetTerminal| {
+        part.manager.reset_terminal(&asked.session_id);
+        Ok(())
+    });
+    later(to, part, |part, _, asked: OpenHistoryView| async move {
+        Ok(part.manager.open_history_view(&asked.session_id).await?)
+    });
+    now(to, part, |part, _, asked: CloseHistoryView| {
+        part.manager.close_history_view(&asked.session_id);
+        Ok(())
+    });
+    later(to, part, |part, page, asked: GetScrollback| async move {
+        let session_id = &asked.session_id;
+        let Some(request) = asked.request_id else {
+            return Ok(ScrollbackReply::Text(part.app.scrollback(session_id).await?));
+        };
+        let (page, request) = (u64::from(page.id), u64::from(request));
+        let reply = part.app.scrollback_for_page(session_id, page, request).await?;
+        Ok(ScrollbackReply::Result(reply))
+    });
+    now(to, part, |part, _, asked: NotifyUserInterrupt| {
+        part.manager.telemetry().notify_user_interrupt(&asked.session_id);
+        Ok(())
+    });
+}
+
+/// The messages of `registerSessionHandlers` that only read.
+fn session_reads(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
+    use messages::sessions::*;
+
+    now(to, part, |part, _, _: List| Ok(part.manager.list_sessions()));
+    now(to, part, |part, _, _: GetFirstOutput| {
+        Ok(part.manager.first_output_cache())
+    });
+    now(to, part, |part, _, asked: GetUsage| {
+        Ok(part.app.usage(asked.project_id.as_deref()))
+    });
+    now(to, part, |part, _, _: GetQueueSnapshot| part.app.queue_snapshot());
+    now(to, part, |part, _, asked: GetActivity| {
+        Ok(part.app.activity(asked.project_id.as_deref()))
+    });
+    now(to, part, |part, _, _: GetMessageTrails| {
+        Ok(part.app.message_trails())
+    });
+    now(to, part, |part, _, asked: GetActivityReason| {
+        Ok(part.manager.activity_reason(&asked.session_id))
+    });
+    now(to, part, |part, _, asked: GetActivityReasons| {
+        Ok(part.app.activity_reasons(asked.project_id.as_deref()))
+    });
+    now(to, part, |part, _, asked: GetActivityStats| {
+        Ok(part
+            .manager
+            .telemetry()
+            .activity_stats_snapshot(&asked.session_id))
+    });
+    now(to, part, |part, _, asked: GetEvents| {
+        Ok(part.manager.telemetry().events_for_session(&asked.session_id))
+    });
+    now(to, part, |part, _, asked: GetEventsCache| {
+        Ok(part.app.events(asked.project_id.as_deref()))
+    });
+    now(to, part, |part, _, asked: GetSummary| {
+        part.app.summary(&asked.task_id)
+    });
+    later(to, part, |part, _, _: ListSummaries| async move {
+        part.app.summaries().await
+    });
+    later(to, part, |part, _, asked: GetTaskReport| async move {
+        let options = TaskReportReadOptions::default();
+        let reading = part.reports.read(&asked.project_id, &asked.task_id, options);
+        reading.await
+    });
+    now(to, part, |part, _, asked: GetTaskRoute| {
+        part.reports.route(&asked.project_id, &asked.task_id)
+    });
+    later(to, part, |part, _, asked: GetTaskLastMessage| async move {
+        let reading = part.reports.last_message(&asked.project_id, &asked.task_id);
+        reading.await
+    });
+    now(to, part, |part, _, asked: GetToolBreakdown| {
+        Ok(part.manager.refresh_tool_breakdown(&asked.session_id))
+    });
+    later(to, part, |part, _, asked: GetToolResultTokens| async move {
+        part.app.tool_result_tokens(&asked.session_id).await
+    });
+}
+
+/// `registerShellPaneHandlers`
+pub fn shell_panes(to: &mut impl Answers, part: &impl Has<ShellPaneMessages>) {
+    use messages::sessions::StartShell;
+
+    later(to, part, |part, _, asked: StartShell| async move {
+        part.start(&json!(asked.project_id), &json!(asked.owner)).await
+    });
+}
 
 /// `registerTaskCrudHandlers`
 pub fn task_crud(to: &mut impl Answers, part: &impl Has<TaskCrudMessages>) {

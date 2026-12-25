@@ -57,7 +57,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let mut ignored = [0; 64];
     let closed = async { while input.read(&mut ignored).await.is_ok_and(|count| count > 0) {} };
     tokio::select! {
-        () = kangentic_box_window::serve(listener, window) => {}
+        () = kangentic_box_window::serve(listener, guard, window) => {}
         () = closed => {}
     }
     Ok(())

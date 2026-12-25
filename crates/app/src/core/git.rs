@@ -9,10 +9,8 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
-use kangentic_agent_common::agent::which::ProgramLookup;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::{
@@ -20,10 +18,11 @@ use kangentic_agent_common::utility_process::restart_policy::{
 };
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::{
-    FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
+    AnalyticsFeature, FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
 };
 use kangentic_analytics_push::outside as analytics;
 use kangentic_app_config::outside::OpenReads;
+use kangentic_app_messages_sessions::sessions::parts::SessionCounts;
 use kangentic_app_messages_sessions::system::git::{AppProjectGit, GitMessages};
 use kangentic_app_messages_sessions::task_parts::TaskCounts;
 use kangentic_app_messages_tasks::directory_move::FolderRenames;
@@ -78,9 +77,9 @@ use tokio::sync::mpsc;
 
 use super::desk::Desk;
 use super::outside::{Log, SilentTelemetry};
-use super::programs::OnlyGit;
 use super::pull_requests::PullRequestMessages;
 use super::shared::{Facts, OnTheDesk, Shared};
+use super::starting::Starting;
 use super::tools::files_of;
 
 /// What talks to the services that hold pull requests and issues. The pull requests and the imports share it.
@@ -141,22 +140,15 @@ fn restart_policy(options: UtilityRestartPolicyOptions) -> UtilityRestartPolicy 
 }
 
 impl GitSide {
-    pub fn new(desk: &Desk, shared: &Shared) -> io::Result<Self> {
+    pub fn new(desk: &Desk, shared: &Shared, starting: &Starting) -> io::Result<Self> {
         let platform = Platform::current();
-        let paths = desk.databases.paths();
-        let data_folder = Path::new(paths.config_dir());
-        // A folder of the core's own, because Git is let at no other file outside the test projects.
-        let texts = data_folder.join("temp");
-        std::fs::create_dir_all(&texts)?;
-        let temp_directory = texts.display().to_string();
-
-        let programs = Arc::new(OnlyGit::new(
-            paths.guard().clone(),
-            texts,
-            Arc::new(SystemProcesses),
-        ));
-        let look_up = only_git(&programs);
-        let off_main = Arc::new(OffMain::new(programs, platform, None));
+        let data_folder = Path::new(desk.databases.paths().config_dir());
+        let Starting {
+            off_main,
+            look_up,
+            temp_directory,
+            ..
+        } = starting.clone();
         let files = Arc::new(SystemFiles);
         let clock = Arc::new(SystemClock);
         let git = Git::new(GitParts {
@@ -292,7 +284,7 @@ impl GitSide {
             board_default_base_branch: Arc::new(move |path| {
                 board_files.default_base_branch_for_path(Path::new(path))
             }),
-            sessions: Arc::new(shared.agents.clone()),
+            sessions: Arc::clone(&shared.agents.of_links),
             announcements: Arc::new(shared.announcements.clone()),
             locks: Arc::new(shared.locks.clone()),
             usage: Arc::clone(&usage_of_parts),
@@ -359,12 +351,13 @@ impl GitSide {
             agents: actions.agents.clone(),
             comments: ChangesComments {
                 held: Rc::clone(&shared.messaging.held),
-                host: Rc::new(shared.agents.clone()),
+                host: Rc::clone(&shared.agents.captures),
                 paths: Platform::current(),
             },
             files: files_of(desk),
             repos: shared.repos(),
             announcer: shared.announcer(),
+            variables: Rc::clone(&shared.agents.variables),
         };
         let actions = Rc::new(GitActionMessages {
             actions: Rc::new(actions),
@@ -380,7 +373,7 @@ impl GitSide {
 
     /// Made once, like the rest.
     pub fn writers(&self, desk: &Desk, shared: &Shared) -> Writers {
-        let agents = Rc::new(shared.agents.clone());
+        let agents = &shared.agents;
         let folders = Rc::new(AnswerDirectories::new(
             Arc::new(SystemFiles),
             Arc::new(SystemClock),
@@ -398,7 +391,12 @@ impl GitSide {
             Rc::new(SystemStamps),
             Rc::clone(&desk.timers),
         );
-        let agent = AutomationAgent::new(agents.clone(), agents, folders.clone(), calls.clone());
+        let agent = AutomationAgent::new(
+            Rc::clone(&agents.answerers),
+            Rc::clone(&agents.background_accounts),
+            folders.clone(),
+            calls.clone(),
+        );
         Writers {
             agent: Rc::new(agent),
             folders,
@@ -410,14 +408,14 @@ impl GitSide {
         let settings = shared.settings.clone();
         let actions = GitActions::new(GitActionsParts {
             links: self.links.clone(),
-            sessions: Arc::new(shared.agents.clone()),
+            sessions: Arc::clone(&shared.agents.of_git_actions),
             default_base_branch: Arc::new(move |path| settings.default_base_branch(path)),
             worktrees: self.worktrees.clone(),
             temp_directory: self.temp_directory.clone(),
             reports: Arc::new(GitActionsReporter::new(Arc::new(Log))),
             longest_message: MOVE_MESSAGE_MAX_CHARS,
         });
-        let (agents, background) = (Rc::new(shared.agents.clone()), Rc::new(OnTheDesk));
+        let (agents, background) = (&shared.agents, Rc::new(OnTheDesk));
         let Writers {
             agent,
             folders,
@@ -429,24 +427,15 @@ impl GitSide {
             agents: AgentDelivery {
                 messages: Rc::clone(&shared.messaging.messages),
                 held: Rc::clone(&shared.messaging.held),
-                sessions: agents.clone(),
-                terminal: agents.clone(),
+                sessions: Rc::clone(&agents.typing),
+                terminal: Rc::clone(&agents.paste),
                 paste_verifier_of: Rc::new(|_| None),
-                paste_errors: agents,
+                paste_errors: Rc::clone(&agents.paste_errors),
                 background,
                 error_facts: Rc::new(Facts),
             },
         }
     }
-}
-
-/// Finds Git and nothing else. So `gh` and `az` count as not installed, and nobody tries to start them.
-fn only_git(programs: &OnlyGit) -> ProgramLookup {
-    let git = programs.git().map(|git| git.display().to_string());
-    Arc::new(move |name| {
-        let found: Vec<String> = git.clone().filter(|_| name == "git").into_iter().collect();
-        Box::pin(async move { found })
-    })
 }
 
 /// The worker that counts lines, on the threads of the core and not in a process of its own.
@@ -615,6 +604,10 @@ impl TaskCounts for NoUsage {
     fn event(&self, _name: &str, _props: UmamiProps) {}
 
     fn milestone(&self, _step: OnboardingMilestone) {}
+}
+
+impl SessionCounts for NoUsage {
+    fn feature(&self, _feature: AnalyticsFeature) {}
 }
 
 impl FlagWriter for NoUsage {

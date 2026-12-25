@@ -66,7 +66,7 @@ impl DiagnosticSide {
         let settled = desk.pushes.clone();
         let leftovers = LeftoverProcessMessages::new(LeftoverProcessParts {
             reports: Rc::clone(&cleanup.leftovers),
-            processes: Rc::new(shared.agents.clone()),
+            processes: Rc::clone(&shared.agents.leftovers),
             removals: Rc::new(cleanup.clone()),
             settled: Rc::new(move |stopped| {
                 settled.send_on(ipc::LEFTOVER_PROCESSES_STOP_SETTLED, &[json!(stopped)]);
@@ -93,7 +93,7 @@ impl DiagnosticSide {
 
 /// The monitor, which hears of each change of a board and of a workflow.
 fn monitor(desk: &Desk, shared: &Shared, sides: &Sides<'_>, browsers: &BrowserSide) -> MonitorMessages {
-    let sessions = Arc::new(shared.agents.clone());
+    let sessions = Arc::clone(&shared.agents.monitored);
     let window = Rc::new(shared.window.clone());
     let peeks = track_peeks(sessions.clone(), window.clone(), window.clone(), &OnTheDesk);
     let monitor = MonitorMessages::new(MonitorParts {

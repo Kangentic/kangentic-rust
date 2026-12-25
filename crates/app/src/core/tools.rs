@@ -15,8 +15,9 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::{
-    AccountSwitcherNow, AppAccounts, AppAgents, AppCommandReports, AppCommands, AppFiles, AppPullRequests,
-    AppRows, AppTaskEnds, AppTools, CommandParts, ContextApp, RequestResolvers, ToolContexts, app_thread,
+    AccountSwitcherNow, AgentMessages, AppAccounts, AppAgents, AppCommandReports, AppCommands, AppFiles,
+    AppMessages, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices, AppTools, CommandParts, ContextApp,
+    RequestResolvers, TaskServices, ToolContexts, app_thread,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
@@ -33,6 +34,7 @@ use kangentic_app_messages_sessions::task_parts::AppTaskStarts;
 use kangentic_app_messages_tasks::agents_in_app::AppConnectionChecks;
 use kangentic_app_messages_tasks::git_diff::GitDiffMessages;
 use kangentic_app_messages_tasks::mcp_server::{McpServerMessages, McpServerParts};
+use kangentic_app_messages_tasks::task_move::TaskMover;
 use kangentic_app_services::app::{OpenProject as _, ToolServer};
 use kangentic_app_services::project_create::ProjectMcpConfig;
 use kangentic_app_services::task_report::TaskReports;
@@ -61,15 +63,15 @@ use super::conversations::ConversationSide;
 use super::desk::{Desk, DeskError, Result, priority_levels};
 use super::issue_links::IssueHost;
 use super::no_task_agents::{
-    AgentlessServices, ChangedSettings, GuideForTools, PortsOfTasks, WaitingMessages, WorkWithoutAgents,
+    AgentlessServices, ChangedSettings, GuideForTools, MovesOfAgents, PortsOfTasks, WaitingMessages,
 };
 use super::outside::{Log, NoReports};
 use super::own_files::{OwnAttachments, OwnFiles};
 use super::parts::Sides;
 use super::projects::ProjectSide;
 use super::shared::{Facts, OnTheDesk, Shared};
-use super::tasks::PlainMoves;
 use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
+use super::turn_ends::TurnEndSide;
 
 /// The tool server, for the parts that are made before it. It has no address until it listens.
 #[derive(Clone, Default)]
@@ -79,6 +81,11 @@ impl ServerLater {
     /// The first one given stays.
     pub fn is(&self, server: &Rc<AgentToolServer>) {
         let _ = self.0.set(Rc::clone(server));
+    }
+
+    /// Where the relay into a WSL distribution finds it.
+    pub fn for_relay(&self) -> Option<McpRelayServer> {
+        self.0.get()?.relay_server()
     }
 }
 
@@ -93,11 +100,13 @@ pub struct SharedParts<'a> {
     pub sides: &'a Sides<'a>,
     pub projects: &'a ProjectSide,
     pub artifacts: &'a ArtifactSide,
-    pub moves: &'a PlainMoves,
     pub conversations: &'a ConversationSide,
     pub accounts: &'a AccountSide,
     pub browsers: &'a BrowserSide,
     pub diffs: &'a Rc<GitDiffMessages>,
+    pub moves: &'a Rc<TaskMover>,
+    /// `None` where no agent runs.
+    pub turn_ends: Option<&'a TurnEndSide>,
 }
 
 /// The server and the check of its connection.
@@ -129,7 +138,7 @@ impl Listening {
                 starting.as_mut().poll(context)
             });
             if let Err(error) = started.await {
-                eprintln!("[tools] the server did not start: {error}");
+                tracing::error!("[tools] the server did not start: {error}");
                 server.note_start_failure(&error);
                 return;
             }
@@ -278,12 +287,51 @@ fn messages(
     Ok(McpServerMessages::new(McpServerParts {
         settings: Rc::new(shared.settings.clone()),
         open: Rc::new(shared.projects.open.clone()),
-        sessions: Rc::new(shared.agents.clone()),
+        sessions: Rc::clone(&shared.agents.sessions),
         checks: Rc::new(checks),
         facts: Rc::new(Facts),
         background: Rc::new(OnTheDesk),
         reports: shared.reports.clone(),
     }))
+}
+
+/// What agents are told. Without agents it waits for them.
+fn messages_to_agents(shared: &Shared, parts: &SharedParts<'_>) -> Rc<dyn AgentMessages> {
+    let held = Rc::clone(&shared.messaging.held);
+    match parts.turn_ends {
+        Some(side) => Rc::new(AppMessages {
+            held,
+            moves: Rc::clone(&side.moves),
+            owner: Rc::clone(&side.owner),
+        }),
+        None => Rc::new(WaitingMessages(held)),
+    }
+}
+
+/// What the app does for its tasks when a tool asks.
+fn task_services(shared: &Shared, parts: &SharedParts<'_>, reports: TaskReports) -> Rc<dyn TaskServices> {
+    let Sides { git, starts, .. } = *parts.sides;
+    let git = git.worktrees.git().clone();
+    match starts.live.as_ref().zip(parts.turn_ends) {
+        Some((live, side)) => Rc::new(AppTaskServices {
+            starts: live.autos.clone(),
+            automations: side.again.clone(),
+            slots: Rc::clone(&shared.agents.slots),
+            sessions: Rc::clone(&shared.agents.of_workflows),
+            progress: Rc::clone(&starts.git.progress),
+            reports,
+            worktrees: Rc::new(git),
+        }),
+        None => Rc::new(AgentlessServices {
+            starts: Rc::new(AppTaskStarts {
+                git: starts.git.clone(),
+                spawns: None,
+            }),
+            locks: shared.locks.clone(),
+            reports,
+            git,
+        }),
+    }
 }
 
 /// The app as a project's tools have it.
@@ -298,7 +346,6 @@ fn context_app(
         git, board, search, ..
     } = *parts.sides;
     let index = Arc::new(search.calls.clone());
-    let agents = Rc::new(shared.agents.clone());
     let servers = GitLabServers(git.clients.gitlab.clone());
     ContextApp {
         platform: Platform::current(),
@@ -307,28 +354,25 @@ fn context_app(
         files: Rc::new(files_of(desk)),
         announcements: Arc::new(shared.announcements.clone()),
         domains: Rc::new(ArtifactDomainReports::new(Arc::new(Log), |_| false)),
-        sessions: agents.clone(),
+        sessions: Rc::clone(&shared.agents.tool_slots),
         rows: Rc::new(AppRows {
             databases: Rc::new(shared.projects.clone()),
             stamps: Rc::new(SystemStamps),
         }),
-        messages: Rc::new(WaitingMessages(Rc::clone(&shared.messaging.held))),
-        approvals: agents,
+        messages: messages_to_agents(shared, parts),
+        approvals: Rc::clone(&shared.agents.approvals),
         running_agents: Rc::new(ChangedSettings {
             board: Rc::clone(&board.board),
             settings: Rc::clone(&board.settings),
         }),
-        task_work: Rc::new(WorkWithoutAgents {
-            moves: parts.moves.clone(),
+        task_work: Rc::new(MovesOfAgents {
+            moves: Rc::clone(parts.moves),
             diffs: Rc::clone(parts.diffs),
         }),
-        task_services: Rc::new(AgentlessServices {
-            starts: Rc::new(AppTaskStarts {
-                git: board.task_git.clone(),
-                spawns: None,
-            }),
-            locks: shared.locks.clone(),
-            reports: TaskReports {
+        task_services: task_services(
+            shared,
+            parts,
+            TaskReports {
                 repos: shared.repos(),
                 settings: Rc::new(shared.settings.clone()),
                 retrieval: index.clone(),
@@ -337,8 +381,7 @@ fn context_app(
                 timers: Rc::clone(&desk.timers),
                 background: Rc::new(OnTheDesk),
             },
-            git: git.worktrees.git().clone(),
-        }),
+        ),
         task_ends: Rc::new(AppTaskEnds {
             cleanup: Rc::new(board.deletion.cleanup.clone()),
             worktrees: git.worktrees.clone(),

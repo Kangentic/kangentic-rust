@@ -1,0 +1,131 @@
+//! The plain shell beside a task: what its service asks of the sessions and the projects of this core. Only in the test
+//! container, because only there a terminal runs.
+
+use std::sync::Arc;
+
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_analytics_push::analytics::caught::Caught as CaughtFailure;
+use kangentic_app_config::outside::Later;
+use kangentic_app_messages::register_all::messages::caught;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::TaskRepository;
+use kangentic_search_index::app::Caught;
+use kangentic_search_index::shell_pane_service::{ShellPaneService, ShellPlaces, ShellSessions, ShellTask};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{Session, ShellPaneOwner, SpawnRemote, SpawnSessionInput};
+use kangentic_workflow_core::app::{Databases, Projects};
+use tokio::runtime::Handle;
+use tokio::sync::oneshot;
+
+use super::live_sessions::SessionsAfar;
+use super::shared::AppProjects;
+
+/// The service of the core. It works on threads of its own.
+pub fn shell_panes(sessions: &SessionsAfar, projects: &AppProjects, runtime: Handle) -> ShellPaneService {
+    ShellPaneService::new(
+        Arc::new(sessions.clone()),
+        Arc::new(projects.clone()),
+        Arc::new(projects.clone()),
+        Arc::new(SystemFiles),
+        runtime,
+    )
+}
+
+/// The sessions are gone, so the core ends.
+fn ended() -> Caught {
+    Box::new(CaughtError {
+        name: Some("Error".to_owned()),
+        message: "The app is closing".to_owned(),
+        ..CaughtError::default()
+    })
+}
+
+impl ShellSessions for SessionsAfar {
+    fn list(&self) -> Vec<Session> {
+        self.0.ask(|manager| manager.list_sessions()).unwrap_or_default()
+    }
+
+    fn live_shell_pane(&self, project_id: &str, owner: &ShellPaneOwner) -> Option<Session> {
+        let (project_id, owner) = (project_id.to_owned(), owner.clone());
+        self.0
+            .ask(move |manager| manager.live_shell_pane(&project_id, &owner))
+            .flatten()
+    }
+
+    fn shell_panes_of_task(&self, task_id: &str) -> Vec<String> {
+        let task_id = task_id.to_owned();
+        let shells = self.0.ask(move |manager| {
+            let shells = manager.shell_panes_of_task(&task_id);
+            shells.iter().map(|shell| shell.id.clone()).collect()
+        });
+        shells.unwrap_or_default()
+    }
+
+    fn shell_panes_of(&self, owner: &ShellPaneOwner, project_id: &str) -> Vec<String> {
+        let (owner, project_id) = (owner.clone(), project_id.to_owned());
+        let shells = self.0.ask(move |manager| {
+            let shells = manager.shell_panes(&owner, Some(&project_id));
+            shells.iter().map(|shell| shell.id.clone()).collect()
+        });
+        shells.unwrap_or_default()
+    }
+
+    fn spawn(&self, input: SpawnSessionInput) -> Later<Result<Session, Caught>> {
+        let (answer, answered) = oneshot::channel();
+        self.0.tell(move |manager| {
+            let starting = manager.spawn(input);
+            tokio::task::spawn_local(async move {
+                let started = starting.await.map_err(|error| {
+                    let failure = CaughtFailure::from(error);
+                    Box::new(failure.error().clone())
+                });
+                // Nobody waits any more when this fails.
+                let _ = answer.send(started);
+            });
+        });
+        Box::pin(async move { answered.await.unwrap_or_else(|_| Err(ended())) })
+    }
+
+    fn end_shell_pane(&self, session_id: &str) -> Later<Result<(), Caught>> {
+        let (answer, answered) = oneshot::channel();
+        let session_id = session_id.to_owned();
+        self.0.tell(move |manager| {
+            let ending = manager.end_shell_pane(&session_id);
+            tokio::task::spawn_local(async move {
+                ending.await;
+                // Nobody waits any more when this fails.
+                let _ = answer.send(());
+            });
+        });
+        Box::pin(async move {
+            // The sessions are gone when it is let go of, and the shell went with them.
+            let _ = answered.await;
+            Ok(())
+        })
+    }
+}
+
+impl ShellPlaces for AppProjects {
+    fn project_path(&self, project_id: &str) -> Result<Option<String>, Caught> {
+        self.context_path(project_id).map_err(|error| known(&error))
+    }
+
+    fn task(&self, project_id: &str, task_id: &str) -> Result<Option<ShellTask>, Caught> {
+        let connection = Databases::get(self, project_id).map_err(|error| known(&error))?;
+        let task = TaskRepository::new(&connection, &SystemStamps).get_by_id(task_id);
+        let task = task.map_err(|error| known(&error))?;
+        Ok(task.map(|task| ShellTask {
+            id: task.id,
+            worktree_path: task.worktree_path,
+        }))
+    }
+
+    /// The core connects to no host yet.
+    fn shell_remote(&self, _project_path: &str, _cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
+        Box::pin(async { Ok(None) })
+    }
+}
+
+fn known(error: &(dyn std::error::Error + 'static)) -> Caught {
+    Box::new(caught(error).error().clone())
+}

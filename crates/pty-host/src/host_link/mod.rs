@@ -11,10 +11,10 @@ mod launcher;
 mod outbox;
 
 use kangentic_core_link::Request;
+pub use kangentic_core_link::SnapshotOf;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
-use crate::core::windows::TerminalSnapshot;
 use crate::protocol::ToHost;
 
 pub(crate) use self::launcher::CONNECT_WAIT;
@@ -50,18 +50,4 @@ pub struct HostPid;
 impl Request for HostPid {
     const NAME: &'static str = "pty-host:pid";
     type Answer = u32;
-}
-
-/// Asks what a session has printed, and where to join its terminal to go on from there.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SnapshotOf {
-    pub session_id: String,
-    /// Wait for the redraw after a resize first.
-    pub settle: bool,
-}
-
-impl Request for SnapshotOf {
-    const NAME: &'static str = "pty-host:snapshot";
-    type Answer = TerminalSnapshot;
 }

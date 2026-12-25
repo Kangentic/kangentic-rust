@@ -10,37 +10,70 @@
 //! What a `Channel` hears comes as `{"channel": 1, "message": "..."}`. Output of a terminal is a binary message, with
 //! the channel's number in its first four bytes, the smallest first.
 //!
+//! The terminals are in a process of their own, as in the app's window. It is there once the core started it.
+//!
 //! Each connection is one load of the page. When it closes, everything it had open goes, as in `Bridge::forget_page`.
-//! Unlike the app's window it does not look for a new core when the core ends. No spec ends one. And it is there only
-//! once the core is, so no page here waits for one.
+//! Unlike the app's window it does not look for a new process when one ends. No spec ends the core or the terminals. And
+//! it is there only once the core is, so no page here waits for one.
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use kangentic_core_link::{Failure, JoinFrom, LinkError, TerminalEvent, TerminalId, Window};
+use kangentic_core_link::{
+    Failure, JoinFrom, LinkError, Request, Role, SnapshotOf, TerminalEvent, TerminalId, Window,
+};
+use kangentic_run_guard::RunGuard;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, OnceCell, mpsc};
 use tokio::task::{AbortHandle, JoinSet};
 use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::Message;
 
-/// Serves pages until the caller drops it.
-pub async fn serve(listener: TcpListener, window: Arc<Window>) {
+/// How often the terminals are looked for, once the page asks for one.
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
+
+/// The way to the terminals, which the first page that needs them opens.
+struct Terminals {
+    guard: RunGuard,
+    window: OnceCell<Arc<Window>>,
+}
+
+impl Terminals {
+    async fn window(&self) -> Arc<Window> {
+        let connect = || async {
+            loop {
+                if let Ok(window) = Window::connect(&self.guard, Role::Terminals).await {
+                    return Arc::new(window);
+                }
+                tokio::time::sleep(LOOK_AGAIN).await;
+            }
+        };
+        Arc::clone(self.window.get_or_init(connect).await)
+    }
+}
+
+/// Serves pages until the caller drops it. `window` is the way to the core.
+pub async fn serve(listener: TcpListener, guard: RunGuard, window: Arc<Window>) {
+    let terminals = Arc::new(Terminals {
+        guard,
+        window: OnceCell::new(),
+    });
     let mut pages = JoinSet::new();
     loop {
         // An error is one connection that was gone before it was taken.
         if let Ok((stream, _)) = listener.accept().await {
-            pages.spawn(serve_page(stream, Arc::clone(&window)));
+            pages.spawn(serve_page(stream, Arc::clone(&window), Arc::clone(&terminals)));
         }
         while pages.try_join_next().is_some() {}
     }
 }
 
-async fn serve_page(stream: TcpStream, window: Arc<Window>) {
+async fn serve_page(stream: TcpStream, window: Arc<Window>, terminal_host: Arc<Terminals>) {
     // Not a WebSocket, so not the page.
     let Ok(socket) = accept_async(stream).await else {
         return;
@@ -49,6 +82,7 @@ async fn serve_page(stream: TcpStream, window: Arc<Window>) {
     let (say, mut said) = mpsc::unbounded_channel();
     let mut page = Page {
         window,
+        terminal_host,
         say,
         last: 0,
         followers: HashMap::new(),
@@ -80,7 +114,6 @@ struct Called {
 }
 
 struct Joined {
-    task: AbortHandle,
     typed: mpsc::UnboundedSender<String>,
     drawn: Arc<Notify>,
 }
@@ -88,6 +121,7 @@ struct Joined {
 /// What one load of the page has open. Its tasks end when it is dropped.
 struct Page {
     window: Arc<Window>,
+    terminal_host: Arc<Terminals>,
     say: mpsc::UnboundedSender<Message>,
     last: u64,
     followers: HashMap<u64, AbortHandle>,
@@ -159,9 +193,8 @@ impl Page {
                 }
             }),
             "terminal_leave" => self.with_number(&members, |page, number| {
-                if let Some(joined) = page.terminals.remove(&number) {
-                    joined.task.abort();
-                }
+                // Its task ends by itself, once what was typed is on its way.
+                drop(page.terminals.remove(&number));
             }),
             _ => Err(wrong(&format!("the window has no command {command}"))),
         };
@@ -170,6 +203,9 @@ impl Page {
     }
 
     async fn request(&mut self, call: u64, members: &Value) {
+        if members["name"] == SnapshotOf::NAME {
+            return self.ask_terminals(call, members);
+        }
         let asked = match (members["name"].as_str(), members["params"].as_str()) {
             (Some(name), Some(params)) => match RawValue::from_string(params.to_owned()) {
                 Ok(params) => self.window.ask_by_name(name, params).await.map_err(failure),
@@ -185,6 +221,23 @@ impl Page {
             };
             // The page reads the answer as text, as it gets it from the app's window.
             let answered = answered.map(|value| Value::from(value.get()));
+            let _ = say.send(answer(call, answered));
+        });
+    }
+
+    /// It waits for the terminals by itself, so that the core still hears the page.
+    fn ask_terminals(&mut self, call: u64, members: &Value) {
+        let asked = members["params"].as_str().map(serde_json::from_str::<SnapshotOf>);
+        let (terminals, say) = (Arc::clone(&self.terminal_host), self.say.clone());
+        self.tasks.spawn(async move {
+            let answered = match asked {
+                Some(Ok(asked)) => terminals.window().await.request(&asked).await.map_err(failure),
+                _ => Err(wrong("core_request takes a name and params")),
+            };
+            let answered = answered.and_then(|snapshot| {
+                let text = serde_json::to_string(&snapshot).map_err(|error| wrong(&error.to_string()))?;
+                Ok(Value::from(text))
+            });
             let _ = say.send(answer(call, answered));
         });
     }
@@ -218,19 +271,22 @@ impl Page {
         let (Some(terminal), Some(channel)) = (terminal, channel_of(members)) else {
             return Err(wrong("terminal_join takes a terminal and updates"));
         };
+        let from = members["offset"]
+            .as_u64()
+            .map_or(JoinFrom::Oldest, JoinFrom::Offset);
         let (typed, keys) = mpsc::unbounded_channel();
         let drawn = Arc::new(Notify::new());
         let reading = read_terminal(
-            Arc::clone(&self.window),
-            terminal,
+            Arc::clone(&self.terminal_host),
+            (terminal, from),
             channel,
             self.say.clone(),
             keys,
             Arc::clone(&drawn),
         );
-        let task = self.tasks.spawn(reading);
+        self.tasks.spawn(reading);
         self.last += 1;
-        self.terminals.insert(self.last, Joined { task, typed, drawn });
+        self.terminals.insert(self.last, Joined { typed, drawn });
         Ok(self.last.into())
     }
 
@@ -255,20 +311,23 @@ fn channel_of(members: &Value) -> Option<u32> {
 
 /// The next output goes to the page once it says that the last is drawn.
 async fn read_terminal(
-    window: Arc<Window>,
-    terminal: TerminalId,
+    terminals: Arc<Terminals>,
+    (terminal, from): (TerminalId, JoinFrom),
     channel: u32,
     say: mpsc::UnboundedSender<Message>,
     mut typed: mpsc::UnboundedReceiver<String>,
     drawn: Arc<Notify>,
 ) {
     let tell = |word: &str| drop(say.send(update(channel, word)));
-    let Ok((mut view, input)) = window.join_terminal(terminal, JoinFrom::Oldest).await else {
+    let window = terminals.window().await;
+    let Ok((mut view, input)) = window.join_terminal(terminal, from).await else {
         return tell("lost");
     };
     let mut is_drawn = true;
     loop {
         tokio::select! {
+            // What was typed first, so that all of it is sent before a page that left ends this.
+            biased;
             text = typed.recv() => {
                 let Some(text) = text else { return };
                 // A lost connection shows in the next read.

@@ -37,28 +37,16 @@ sources = [
   "src/main/usage-stats/usage-stats-service.ts",
 ]
 open = [
-  { name = "isProcessAlive", from = "src/main/shared/process-liveness.ts" },
-  { name = "ActivityEngine", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "ActivityEngineOptions", from = "src/main/activity-engine/engine/index.ts" },
   { name = "ActivitySnapshotWriter", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "ActivityStatsSnapshot", from = "src/main/activity-engine/engine/index.ts" },
   { name = "BackgroundShellServiceOutcome", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "SessionEngineState", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "TurnStartCause", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "SessionIdCaptureSource", from = "src/main/pty/lifecycle/session-id-manager.ts" },
   { name = "sessionStartOfLine", from = "src/main/agent/shared/session-start-hook.ts" },
-  { name = "matchesPRCommand", from = "src/main/pr/pr-registry.ts" },
-  { name = "parsePushedBranch", from = "src/main/git/push-command.ts" },
-  { name = "HOOK_DETAIL_CAP", from = "src/main/git/push-command.ts" },
   { name = "streamJsonlRecords", from = "src/main/agent/shared/history-scan.ts" },
   { name = "queueAppendWithRotation", from = "src/main/diagnostics/async-file-queue.ts" },
   { name = "resetRotationState", from = "src/main/diagnostics/async-file-queue.ts" },
   { name = "ROTATED_FILE_SUFFIX", from = "src/main/diagnostics/async-file-queue.ts" },
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-  { name = "PATHS", from = "src/main/config/paths.ts" },
   { name = "BackgroundCallRepository", from = "src/main/db/repositories/background-call-repository.ts" },
   { name = "BackgroundCallGroupRow", from = "src/main/db/repositories/background-call-repository.ts" },
-  { name = "ProjectRepository", from = "src/main/db/repositories/project-repository.ts" },
   { name = "UsageHistoryRepository", from = "src/main/db/repositories/usage-history-repository.ts" },
   { name = "UsageCostGroupRow", from = "src/main/db/repositories/usage-history-repository.ts" },
   { name = "UsageRollupRow", from = "src/main/db/repositories/usage-history-repository.ts" },
@@ -68,7 +56,6 @@ open = [
   { name = "RetrievalUnavailableError", from = "src/main/retrieval/retrieval-client.ts" },
   { name = "ConversationUsageStore", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
   { name = "GroupedTurnUsageRow", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
-  { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
 ]
 
 [lints]

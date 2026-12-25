@@ -16,6 +16,8 @@ pub enum Command {
     Package { without_runtime: bool },
     /// The process behind the window. A window starts it, and says which build it is.
     Core { build: String },
+    /// The process that has the terminals. The core starts it.
+    Terminals,
     /// Asks the core to end.
     Stop,
 }
@@ -23,7 +25,7 @@ pub enum Command {
 impl Command {
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let mut arguments = arguments.peekable();
-        let known = ["live", "screens", "package", "stop", "core", "empty"];
+        let known = ["live", "screens", "package", "stop", "core", "empty", "terminals"];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         if named.as_deref() == Some("core") {
             return match (arguments.next(), arguments.next()) {
@@ -54,6 +56,7 @@ impl Command {
             Some("package") => Self::Package { without_runtime },
             Some("stop") => Self::Stop,
             Some("empty") => Self::Empty,
+            Some("terminals") => Self::Terminals,
             Some(_) => Self::Screens { small },
             None => Self::Open { unfocused },
         })
@@ -82,6 +85,7 @@ mod tests {
         assert_eq!(parse("package --without-runtime").unwrap(), package(true));
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);
+        assert_eq!(parse("terminals").unwrap(), Command::Terminals);
         let build = "1f-2e".to_owned();
         assert_eq!(parse("core 1f-2e").unwrap(), Command::Core { build });
         let live = Command::Live {
@@ -102,6 +106,7 @@ mod tests {
             "package --small",
             "screens --without-runtime",
             "stop --unfocused",
+            "terminals --unfocused",
             "live --small",
             "core",
             "core --help",

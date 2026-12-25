@@ -31,15 +31,19 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::LocalSet;
 
+use super::agent_parts::AgentParts;
+use super::agents::AgentSide;
 use super::desk::{Desk, DeskError, Result};
 use super::first_board;
+use super::live::LiveAgents;
+use super::no_agents::NoAgents;
 use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
 use super::projects::tools_file;
 use super::pushes::Pushes;
 use super::services::{OPEN_PROJECT, TOOL_SERVER};
 use super::shared::Shared;
-use super::terminals::TaskTerminals;
+use super::starting::Starting;
 use super::tools::ServerLater;
 use crate::messages::FirstBoard;
 
@@ -139,7 +143,8 @@ impl Pages {
 pub struct DeskThread {
     jobs: mpsc::UnboundedSender<Job>,
     pub pushes: Pushes,
-    pub terminals: Arc<TaskTerminals>,
+    /// Whether agents run in this core, which is only in the test container.
+    pub has_sessions: bool,
     pages: Arc<Mutex<Pages>>,
     registering: Arc<Mutex<Vec<Registering>>>,
 }
@@ -157,7 +162,13 @@ impl first_board::Asks for AskHere<'_> {
 }
 
 /// What the thread says once it is ready.
-type Ready = Result<(Pushes, Vec<Registering>)>;
+struct Begun {
+    pushes: Pushes,
+    registering: Vec<Registering>,
+    has_sessions: bool,
+}
+
+type Ready = Result<Begun>;
 
 impl DeskThread {
     /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
@@ -167,21 +178,19 @@ impl DeskThread {
         let guard = guard.clone();
         let pages = Pages::default();
         let shown = Arc::clone(&pages.shown);
-        let terminals = Arc::<TaskTerminals>::default();
-        let playing = Arc::clone(&terminals);
         thread::Builder::new()
             .name("desk".to_owned())
-            .spawn(move || run(&guard, runtime, (shown, playing), waiting, &ready))?;
+            .spawn(move || run(&guard, runtime, shown, waiting, &ready))?;
         let ready = is_ready
             .recv()
             .map_err(|_| io::Error::other("the core's thread ended while it started"))?;
-        let (pushes, registering) = ready.map_err(io::Error::other)?;
+        let begun = ready.map_err(io::Error::other)?;
         Ok(Self {
             jobs,
-            pushes,
-            terminals,
+            pushes: begun.pushes,
+            has_sessions: begun.has_sessions,
             pages: Arc::new(Mutex::new(pages)),
-            registering: Arc::new(Mutex::new(registering)),
+            registering: Arc::new(Mutex::new(begun.registering)),
         })
     }
 
@@ -337,7 +346,7 @@ impl DeskThread {
 fn run(
     guard: &RunGuard,
     link: Handle,
-    windows: (Arc<AtomicU32>, Arc<TaskTerminals>),
+    page: Arc<AtomicU32>,
     waiting: mpsc::UnboundedReceiver<Job>,
     ready: &std::sync::mpsc::Sender<Ready>,
 ) {
@@ -355,24 +364,31 @@ fn run(
     let _runtime = runtime.enter();
     let made = {
         let _local = local.enter();
-        make(guard, link, &timers, windows)
+        make(guard, link, &timers, page)
     };
-    let (desk, mut handlers) = match made {
-        Ok((desk, registry)) => {
-            let _ = ready.send(Ok((desk.pushes.clone(), registry.registering)));
-            (desk, registry.handlers)
+    let (desk, mut handlers, live) = match made {
+        Ok((desk, registry, live)) => {
+            let _ = ready.send(Ok(Begun {
+                pushes: desk.pushes.clone(),
+                registering: registry.registering,
+                has_sessions: live.is_some(),
+            }));
+            (desk, registry.handlers, live)
         }
         Err(error) => {
             let _ = ready.send(Err(error));
             return;
         }
     };
-    let ended = runtime.block_on(with_timers(
-        &local,
-        &timers,
-        &*clock,
-        serve(&desk, &handlers, waiting),
-    ));
+    let work = async {
+        let ended = serve(&desk, &handlers, waiting).await;
+        // While the timers and the rest still run, because an exit is written down by them.
+        if let Some(live) = live {
+            live.end().await;
+        }
+        ended
+    };
+    let ended = runtime.block_on(with_timers(&local, &timers, &*clock, work));
     // First what still waits for something, because it may hold a database.
     drop(local);
     for end in std::mem::take(&mut handlers.at_the_end) {
@@ -391,20 +407,44 @@ fn make(
     guard: &RunGuard,
     link: Handle,
     timers: &Rc<Timers>,
-    (page, terminals): (Arc<AtomicU32>, Arc<TaskTerminals>),
-) -> Result<(Rc<Desk>, Registry)> {
+    page: Arc<AtomicU32>,
+) -> Result<(Rc<Desk>, Registry, Option<LiveAgents>)> {
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
-    let shared = Shared::new(&desk, page, terminals);
+    let folder = desk.databases.paths().config_dir().to_owned();
+    let starting = Starting::new(guard, &folder)?;
+    let known = AgentSide::new(&starting, &folder)?;
+    let server = ServerLater::default();
+    let live = match starting.in_box {
+        Some(in_box) => Some(LiveAgents::new(
+            in_box,
+            (guard, server.clone()),
+            &desk,
+            &starting,
+            &known,
+        )?),
+        None => None,
+    };
+    let none = AgentParts::none(NoAgents);
+    let agents = match &live {
+        Some(live) => live.parts(none),
+        None => none,
+    };
+    let mut shared = Shared::new(&desk, page, agents);
+    if let Some(live) = &live {
+        shared.agents.background_messages = live.background_messages(&shared.messaging.messages);
+    }
     let registration = Registration::default();
     let mut started = None;
-    let server = ServerLater::default();
     let mut config = None;
     // `join-all` starts the parts from its own `MakeParts`.
     registration.register(
         Rc::new(shared.window.clone()),
         Some(Rc::new(server.clone())),
         |context| {
-            started = Some(PartsOfCore::new(&desk, &shared, context).map(PartsOfCore::start));
+            started = Some(
+                PartsOfCore::new(&desk, &mut shared, context, (&starting, &known), live.as_ref())
+                    .map(PartsOfCore::start),
+            );
             config = Some(tools_file(&shared, context));
         },
     );
@@ -436,7 +476,7 @@ fn make(
                 if open_now.id().as_deref() == Some(&*first)
                     && let Err(error) = projects.open(&first)
                 {
-                    eprintln!("[start] the project did not open: {error}");
+                    tracing::error!("[start] the project did not open: {error}");
                 }
             });
         }
@@ -445,7 +485,7 @@ fn make(
         let desk = Rc::clone(&desk);
         registry.after_the_board(TOOL_SERVER, move || tools.start(&desk, config));
     }
-    Ok((desk, registry))
+    Ok((desk, registry, live))
 }
 
 /// Begins one message after the other. Gives back who waits for the end, and nobody when all owners are gone.

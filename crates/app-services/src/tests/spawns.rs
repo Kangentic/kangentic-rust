@@ -233,7 +233,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
             registry: Rc::new(AutomationRegistry::with_all(
                 RunScriptAdapter {
                     find_helper: Rc::new(|| None),
-                    off_main: Rc::new(OffMain::new(Arc::new(NoPrograms), PLATFORM, None)),
+                    off_main: Arc::new(OffMain::new(Arc::new(NoPrograms), PLATFORM, None)),
                     platform: PLATFORM,
                     timers: timers.clone(),
                     background: background.clone(),

@@ -10,7 +10,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
-use kangentic_core_link::{Request, TerminalId, Topic};
+use kangentic_core_link::{JoinFrom, Request, TerminalId, Topic};
 use kangentic_ui_kit::link::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalUpdate};
 use kangentic_ui_stores_board::board::ARCHIVED_PREVIEW_LIMIT;
 use serde_json::{Value, json};
@@ -318,8 +318,8 @@ impl<Link: CoreLink + 'static> CoreLink for FirstLink<Link> {
         self.link.follow(topic, Box::new(hear))
     }
 
-    fn join(&self, terminal: TerminalId, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
-        self.link.join(terminal, hear)
+    fn join(&self, terminal: TerminalId, from: JoinFrom, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+        self.link.join(terminal, from, hear)
     }
 }
 

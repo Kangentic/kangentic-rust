@@ -2,6 +2,8 @@
 //! and a terminal's bytes. The window never needs to know what is in a message, so a new one changes nothing
 //! here.
 //!
+//! The window has one to the core, and one to the process that holds the terminals.
+//!
 //! The core can go away and come back. A followed state then starts over with the whole state, and a terminal
 //! goes on where it was, when it is the same run of the core.
 
@@ -22,8 +24,8 @@ use crate::messages::not_yet;
 
 /// A core that is gone sooner than this after it was found counts as one that does not work.
 const WORKS: Duration = Duration::from_secs(30);
-/// After this many of those in a row, no other is started.
-const TRIES: u32 = 3;
+/// After this many of those in a row, no other core is started.
+pub const TRIES: u32 = 3;
 
 /// Hears each update of a state, as the text of `ui-kit`'s `RawUpdate`.
 pub type Hear = Box<dyn Fn(String) + Send + Sync>;
@@ -87,12 +89,15 @@ pub struct Bridge {
 
 impl Bridge {
     /// Starts looking for the core. `find` gets true the first time, when a core of another build has to go.
-    pub fn start<F>(runtime: Handle, find: impl Fn(bool) -> F + Send + 'static) -> Self
+    ///
+    /// After `tries` cores in a row that ended soon it stops. `None` goes on for good, for a `find` that starts
+    /// nothing.
+    pub fn start<F>(runtime: Handle, tries: Option<u32>, find: impl Fn(bool) -> F + Send + 'static) -> Self
     where
         F: Future<Output = Result<Window, AppError>> + Send + 'static,
     {
         let (found, link) = watch::channel(Link::Looking);
-        runtime.spawn(keep_connected(find, found));
+        runtime.spawn(keep_connected(find, tries, found));
         let (asked, questions) = mpsc::unbounded_channel();
         runtime.spawn(pass_on(questions, link.clone()));
         Self {
@@ -160,10 +165,16 @@ impl Bridge {
     }
 
     /// The number the other calls about a terminal take.
-    pub fn join(&self, terminal: TerminalId, hear: HearTerminal) -> u32 {
+    pub fn join(&self, terminal: TerminalId, from: JoinFrom, hear: HearTerminal) -> u32 {
         let (typed, keys) = mpsc::unbounded_channel();
         let drawn = Arc::new(Notify::new());
-        let reading = join(self.link.clone(), terminal, hear, keys, Arc::clone(&drawn));
+        let reading = join(
+            self.link.clone(),
+            (terminal, from),
+            hear,
+            keys,
+            Arc::clone(&drawn),
+        );
         let task = self.runtime.spawn(reading).abort_handle();
         let mut open = self.open();
         open.last += 1;
@@ -186,9 +197,8 @@ impl Bridge {
     }
 
     pub fn leave(&self, number: u32) {
-        if let Some(joined) = self.open().terminals.remove(&number) {
-            joined.task.abort();
-        }
+        // Its task ends by itself, once what was typed is on its way.
+        drop(self.open().terminals.remove(&number));
     }
 
     /// The page is loaded again, and nothing in the old one hears any more.
@@ -208,13 +218,13 @@ impl Bridge {
     }
 }
 
-async fn keep_connected<F>(find: impl Fn(bool) -> F, link: watch::Sender<Link>)
+async fn keep_connected<F>(find: impl Fn(bool) -> F, tries: Option<u32>, link: watch::Sender<Link>)
 where
     F: Future<Output = Result<Window, AppError>>,
 {
     let mut short_lived = 0;
     let mut first = true;
-    while short_lived < TRIES {
+    while tries.is_none_or(|tries| short_lived < tries) {
         let window = match find(first).await {
             Ok(window) => Arc::new(window),
             Err(error) => {
@@ -328,13 +338,12 @@ async fn hear_all(window: &Window, topic: &str, hear: &Hear) -> LinkError {
 
 async fn join(
     mut link: watch::Receiver<Link>,
-    terminal: TerminalId,
+    (terminal, mut from): (TerminalId, JoinFrom),
     hear: HearTerminal,
     mut typed: mpsc::UnboundedReceiver<String>,
     drawn: Arc<Notify>,
 ) {
     let mut old: Option<Arc<Window>> = None;
-    let mut position = None;
     let mut is_drawn = true;
     loop {
         let Ok(window) = other_than(&mut link, old.as_ref()).await else {
@@ -344,7 +353,6 @@ async fn join(
         if old.as_ref().is_some_and(|old| old.run() != window.run()) {
             return hear(Heard::Lost);
         }
-        let from = position.map_or(JoinFrom::Oldest, JoinFrom::Offset);
         let (mut view, input) = match window.join_terminal(terminal, from).await {
             Ok(joined) => joined,
             Err(LinkError::ConnectionLost) => {
@@ -357,6 +365,8 @@ async fn join(
             // A branch that loses is dropped. None of the three loses anything by that: `TerminalView::next`
             // keeps what it has read in its reader.
             tokio::select! {
+                // What was typed first, so that all of it is sent before a page that left ends this.
+                biased;
                 text = typed.recv() => {
                     let Some(text) = text else { return };
                     // A lost connection shows in the next read.
@@ -365,12 +375,12 @@ async fn join(
                 () = drawn.notified(), if !is_drawn => is_drawn = true,
                 event = view.next(), if is_drawn => match event {
                     Ok(TerminalEvent::Output { bytes, .. }) => {
-                        position = Some(view.position());
+                        from = JoinFrom::Offset(view.position());
                         is_drawn = false;
                         hear(Heard::Output(bytes));
                     }
                     Ok(TerminalEvent::Gap { to, .. }) => {
-                        position = Some(to);
+                        from = JoinFrom::Offset(to);
                         hear(Heard::Gap);
                     }
                     Ok(TerminalEvent::Ended) => return hear(Heard::Ended),
@@ -441,7 +451,7 @@ mod tests {
 
     fn bridge(guard: &RunGuard) -> Bridge {
         let guard = guard.clone();
-        Bridge::start(Handle::current(), move |_| {
+        Bridge::start(Handle::current(), Some(TRIES), move |_| {
             let guard = guard.clone();
             async move {
                 loop {
@@ -513,8 +523,9 @@ mod tests {
         let bridge = bridge(&guard);
         let (sender, heard) = channel();
         let heard = Arc::new(Mutex::new(heard));
-        output.append(b"one");
-        let number = bridge.join(terminal, Box::new(move |event| drop(sender.send(event))));
+        output.append(b"-one");
+        let hear = Box::new(move |event| drop(sender.send(event)));
+        let number = bridge.join(terminal, JoinFrom::Offset(1), hear);
         assert_eq!(next(&heard).await, Heard::Output(b"one".to_vec()));
         output.append(b"two");
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -568,7 +579,8 @@ mod tests {
             next(&updates).await;
             let (sender, screen) = channel();
             let screen = Arc::new(Mutex::new(screen));
-            let joined = bridge.join(terminal, Box::new(move |event| drop(sender.send(event))));
+            let hear = Box::new(move |event| drop(sender.send(event)));
+            let joined = bridge.join(terminal, JoinFrom::Oldest, hear);
             assert_eq!(next(&screen).await, Heard::Output(b"one".to_vec()));
             if forgets_all {
                 bridge.forget_page();
@@ -579,6 +591,34 @@ mod tests {
             assert!(is_quiet(Arc::into_inner(updates).unwrap().into_inner().unwrap()).await);
             assert!(is_quiet(Arc::into_inner(screen).unwrap().into_inner().unwrap()).await);
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_was_typed_goes_out_before_the_page_leaves() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let claim = claim(&guard, Role::Terminals).unwrap();
+        let mut terminal = claim.terminals().open(OutputLimits::default());
+        let bridge = {
+            let guard = guard.clone();
+            Bridge::start(Handle::current(), None, move |_| {
+                let guard = guard.clone();
+                async move { Ok(Window::connect(&guard, Role::Terminals).await?) }
+            })
+        };
+        let number = bridge.join(terminal.id, JoinFrom::Oldest, Box::new(|_| {}));
+        for text in ["one ", "two ", "three"] {
+            bridge.type_text(number, text.to_owned());
+        }
+        // Before the process even answers.
+        bridge.leave(number);
+        tokio::spawn(claim.serve(Services::new(), std::future::pending()));
+        let mut typed = Vec::new();
+        while typed.len() < "one two three".len() {
+            let next = tokio::time::timeout(Duration::from_secs(10), terminal.input.recv());
+            typed.extend(next.await.unwrap().unwrap());
+        }
+        assert_eq!(typed, b"one two three");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -600,7 +640,7 @@ mod tests {
                 Ok(window)
             }
         };
-        let bridge = Bridge::start(Handle::current(), find);
+        let bridge = Bridge::start(Handle::current(), Some(TRIES), find);
         let given_up = async {
             loop {
                 let answer = bridge.request("add".to_owned(), "1".to_owned()).await;
@@ -619,7 +659,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn without_a_core_a_message_fails_with_the_reason() {
         let find = |_| async { Err(AppError::Core("no database".to_owned())) };
-        let bridge = Bridge::start(Handle::current(), find);
+        let bridge = Bridge::start(Handle::current(), Some(TRIES), find);
         let failed = bridge.request("add".to_owned(), "1".to_owned()).await;
         assert_eq!(failed.unwrap_err().message, "no database");
     }

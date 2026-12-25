@@ -36,6 +36,7 @@ use kangentic_boards_github_linear::board_registry::BoardRegistry;
 use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
 use kangentic_browser_sessions::annotation_drafts::{self, AnnotationDrafts};
 use kangentic_database::SystemStamps;
+use kangentic_git_core::design_serve::DesignServes;
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_search_index::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
@@ -48,8 +49,9 @@ use super::desk::Desk;
 use super::git::GitSide;
 use super::imports::Imports;
 use super::no_agents::NoPanes;
+use super::outside::Log;
 use super::shared::{OnTheDesk, Running, Shared};
-use super::task_side::task_git;
+use super::spawns::StartSide;
 
 /// The board and what a task leaves behind, made once for the whole app.
 pub struct BoardSide {
@@ -60,9 +62,14 @@ pub struct BoardSide {
     /// What takes a task away, for every part that does.
     pub deletion: Rc<TaskDeletion>,
     pub boards: Arc<BoardRegistry>,
-    pub task_git: TaskGit,
     /// Where the artifacts of every task are kept.
     pub artifacts: LocalArtifacts,
+    /// The builds of designs that run.
+    pub serves: DesignServes,
+    /// What a session used.
+    pub metrics: Rc<SessionMetrics>,
+    /// What a task's branch changed.
+    pub churn: Rc<GitStatsCapture>,
 }
 
 impl BoardSide {
@@ -70,6 +77,7 @@ impl BoardSide {
         desk: &Desk,
         shared: &Shared,
         git: &GitSide,
+        starts: &StartSide,
         index: Arc<dyn RetrievalCalls>,
     ) -> io::Result<Self> {
         let imports = Imports::new(&git.clients, desk.databases.paths().guard()).map_err(io::Error::other)?;
@@ -81,22 +89,28 @@ impl BoardSide {
             timers: Rc::clone(&desk.timers),
         });
         let passes = Rc::clone(&shared.messaging.passes);
-        let task_git = task_git(desk, shared, git);
-        let settings = task_settings_of(desk, shared, &churn, index, &task_git);
+        let metrics = session_metrics(desk, shared, index);
+        let settings = task_settings_of(desk, shared, (&churn, &metrics), &starts.git);
         let artifacts = local_artifacts(&git.worktrees);
-        let deletion = Rc::new(deletion(desk, shared, &git.worktrees, churn, &artifacts));
-        let agents = Rc::new(shared.agents.clone());
+        let deletion = Rc::new(deletion(
+            desk,
+            shared,
+            &git.worktrees,
+            Rc::clone(&churn),
+            &artifacts,
+        ));
+        let agents = &shared.agents;
         let window = Rc::new(shared.window.clone());
         let locks = Rc::new(shared.locks.clone());
         let opener: Rc<dyn AttachmentOpener> = Rc::new(NotOpened);
         let propagation = StrategyPropagation {
             auto_spawn: AutoSpawnReconcile {
-                sessions: agents.clone(),
+                sessions: Rc::clone(&agents.restarted),
                 repos: shared.repos(),
                 reconcile: settings.reconcile.clone(),
                 locks: locks.clone(),
-                starts: agents.clone(),
-                typed: agents.clone(),
+                starts: Rc::clone(&agents.starts),
+                typed: Rc::clone(&agents.typed),
                 passes: Rc::clone(&passes),
                 window: window.clone(),
                 reports: shared.reports.clone(),
@@ -113,8 +127,8 @@ impl BoardSide {
             opener: Rc::clone(&opener),
             files: Rc::new(desk.board_files.clone()),
             propagation,
-            plan_approvals: agents.clone(),
-            reruns: agents.clone(),
+            plan_approvals: Rc::clone(&agents.plan_approvals),
+            reruns: Rc::clone(&agents.reruns),
             windows: window.clone(),
         };
         let backlog = BacklogMessages {
@@ -124,15 +138,15 @@ impl BoardSide {
             locks,
             promotions: Promotions::default(),
             starts: Rc::new(AgentStarts {
-                spawns: None,
-                git: task_git.clone(),
+                spawns: starts.spawns(),
+                git: starts.git.clone(),
             }),
             ends: deletion.clone(),
             pull_requests: Rc::new(git.links.clone()),
             window,
             push_log: Rc::new(NoPushLog),
             workflows: Rc::new(shared.workflows.clone()),
-            typed_messages: agents,
+            typed_messages: Rc::clone(&agents.typed),
             deliveries: passes,
             servers: Rc::new(GitLabServers(git.clients.gitlab.clone())),
             background: Rc::new(OnTheDesk),
@@ -153,56 +167,61 @@ impl BoardSide {
             connections: Rc::new(imports.connections),
             deletion,
             boards: imports.boards,
-            task_git,
             artifacts,
+            serves: DesignServes::new(Arc::new(Log)),
+            metrics,
+            churn,
         })
     }
+}
+
+fn session_metrics(desk: &Desk, shared: &Shared, index: Arc<dyn RetrievalCalls>) -> Rc<SessionMetrics> {
+    let agents = &shared.agents;
+    SessionMetrics::new(SessionMetricsParts {
+        sessions: Rc::clone(&agents.metered),
+        repos: shared.repos(),
+        agents: Rc::clone(&agents.transcripts),
+        worker: index,
+        efforts: Rc::new(AgentEfforts::default()),
+        reports: shared.reports.clone(),
+        background: Rc::new(OnTheDesk),
+        timers: Rc::clone(&desk.timers),
+    })
 }
 
 /// What changes the settings of a task whose agent runs.
 fn task_settings_of(
     desk: &Desk,
     shared: &Shared,
-    churn: &Rc<GitStatsCapture>,
-    index: Arc<dyn RetrievalCalls>,
+    (churn, metrics): (&Rc<GitStatsCapture>, &Rc<SessionMetrics>),
     task_git: &TaskGit,
 ) -> TaskSettings {
-    let agents = Rc::new(shared.agents.clone());
+    let agents = &shared.agents;
     let profiles = Rc::clone(&task_git.profiles);
-    let metrics = SessionMetrics::new(SessionMetricsParts {
-        sessions: agents.clone(),
-        repos: shared.repos(),
-        agents: agents.clone(),
-        worker: index,
-        efforts: Rc::new(AgentEfforts::default()),
-        reports: shared.reports.clone(),
-        background: Rc::new(OnTheDesk),
-        timers: Rc::clone(&desk.timers),
-    });
     let reconcile = SessionReconcile::new(SessionReconcileParts {
-        sessions: agents.clone(),
+        sessions: Rc::clone(&agents.restarted),
         repos: shared.repos(),
-        metrics,
+        metrics: Rc::clone(metrics),
         churn: Rc::clone(churn),
         board: Rc::new(shared.settings.clone()),
         profiles: profiles.clone(),
         settings: Rc::new(shared.settings.clone()),
         browser: Rc::new(NoPanes),
         progress: Rc::clone(&task_git.progress),
-        resumes: agents.clone(),
+        resumes: Rc::clone(&agents.resumes),
         verifiers: ProjectVerifiers {
             repos: shared.repos(),
-            agents: agents.clone(),
+            agents: Rc::clone(&agents.agents),
             timers: Rc::clone(&desk.timers),
         },
-        messages: agents.clone(),
+        messages: Rc::clone(&agents.background_messages),
         reports: shared.reports.clone(),
     });
     TaskSettings {
-        sessions: agents.clone(),
+        sessions: Rc::clone(&agents.restarted),
         repos: shared.repos(),
         profiles,
-        agents,
+        agents: Rc::clone(&agents.agents),
         reconcile,
         recaps: Rc::clone(&shared.messaging.recaps),
         locks: Rc::new(shared.locks.clone()),
@@ -219,22 +238,22 @@ fn deletion(
     artifacts: &LocalArtifacts,
 ) -> TaskDeletion {
     let platform = Platform::current();
-    let agents = Rc::new(shared.agents.clone());
+    let agents = &shared.agents;
     let trees = Rc::new(worktrees.clone());
     let drafts = AnnotationDrafts::new(Arc::new(annotation_drafts::LocalDisk), desk.runtime.clone());
     let cleanup = TaskCleanup {
         repos: shared.repos(),
         settings: Rc::new(shared.settings.clone()),
-        agents: agents.clone(),
+        agents: Rc::clone(&agents.agents),
         accounts: Rc::new(AccountStops(None)),
         disk: SessionDisk {
             files: Arc::new(SystemFiles),
             platform,
         },
-        stop_scripts: agents.clone(),
+        stop_scripts: Rc::clone(&agents.stop_scripts),
         previews: None,
-        sessions: agents.clone(),
-        design_agents: agents,
+        sessions: Rc::clone(&agents.cleanup),
+        design_agents: Rc::clone(&agents.design_agents),
         drafts: Rc::new(drafts),
         windows: TaskWindows {
             pop_outs: Rc::new(NoPanes),

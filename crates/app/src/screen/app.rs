@@ -30,6 +30,7 @@ use kangentic_ui_app::frame::use_frame_provider;
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
 use kangentic_ui_app::index::{BrowserIndexPage, WindowParts, start_window, use_main_window_provider};
 use kangentic_ui_app::main_window::BrowserMainPage;
+use kangentic_ui_app::session_line::HostLine;
 use kangentic_ui_app::terminal_page::{
     AgentInterrupts, PageClipboard, SavedPlaces, use_terminal_page_provider,
 };
@@ -93,7 +94,7 @@ use kangentic_ui_hooks::use_link_opener;
 use kangentic_ui_hooks::use_mobile_terminal_streams_sync::MobileStreamsPage;
 use kangentic_ui_hooks::use_terminal_resize::TerminalPanelPage;
 use kangentic_ui_kit::drag::provide_drag_help;
-use kangentic_ui_kit::link::{Core, use_core_provider};
+use kangentic_ui_kit::link::{Core, CoreLink, use_core_provider};
 use kangentic_ui_knowledge_graph::app::{
     KnowledgeGraphApp, KnowledgeGraphParts, use_knowledge_graph_app_provider,
 };
@@ -127,7 +128,7 @@ use super::browser::{browser_app, links_of_tasks};
 use super::dictation::provide_dictation;
 use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
-use super::line::session_line;
+use super::line::{InView, ShownSessions};
 use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
@@ -193,6 +194,7 @@ impl Links {
 /// What this computer and this page are, and what every part shares.
 struct Ground {
     core: Core,
+    in_view: Rc<ShownSessions>,
     platform: &'static str,
     screens: Screens,
     spawn: Rc<dyn Spawn>,
@@ -210,17 +212,23 @@ struct Ground {
 }
 
 impl Ground {
-    fn new(core: Core) -> Self {
+    fn new(core: Rc<dyn CoreLink>) -> Self {
         let screens = Screens::here();
         let pushes = Rc::<CorePushes>::default();
         let timers: Rc<dyn Timers> = Rc::new(AppTimers {
             page: PageTimers::default(),
             screens: screens.clone(),
         });
+        let in_view = Rc::<ShownSessions>::default();
         // Nothing gives a second window of the port its descriptor yet, so each page is the main window's.
         let start = WindowStart::read::<&str>(&[]);
         Self {
-            core,
+            core: Core::new(InView {
+                core,
+                shown: Rc::clone(&in_view),
+                screens: screens.clone(),
+            }),
+            in_view,
             platform: platform(),
             spawn: Rc::new(ScreenWork(screens.clone())),
             screens,
@@ -393,12 +401,17 @@ fn main_window(ground: &Ground, stores: &AppStores, windows: &WindowsApp, held: 
 
 fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) -> TerminalPage {
     let trace = || Rc::clone(&ground.trace);
-    let core = ground.core.clone();
+    let line = HostLine::new(
+        ground.core.clone(),
+        Rc::clone(&ground.spawn),
+        Rc::clone(&ground.timers),
+    );
+    ground.in_view.tell(&line);
     let tells = frame.clone();
     TerminalPage::new(TerminalPageParts {
         platform: ground.platform.to_owned(),
         is_dev: cfg!(debug_assertions),
-        line: session_line(core, Rc::clone(&ground.spawn)),
+        line,
         clipboard: Rc::new(PageClipboard(frame.clone())),
         interrupts: Rc::new(AgentInterrupts {
             frame: frame.clone(),
@@ -819,7 +832,7 @@ impl App {
 }
 
 /// The app that is there, or a new one that follows the core for as long as the page lives.
-pub fn the_app(connect: impl FnOnce() -> Core) -> App {
+pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
     if let Some(app) = APP.peek().clone() {
         return app;
     }
@@ -867,7 +880,7 @@ pub fn use_app() -> App {
 }
 
 /// Gives every component below what the screens ask for. `connect` is called once for the page.
-pub fn use_app_provider(connect: impl FnOnce() -> Core) -> App {
+pub fn use_app_provider(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
     let app = use_hook(|| the_app(connect));
     use_context_provider(|| app.clone());
     use_core_provider(|| app.core.clone());

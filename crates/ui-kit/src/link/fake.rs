@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
-use kangentic_core_link::{Failure, Request, TerminalId, Topic};
+use kangentic_core_link::{Failure, JoinFrom, Request, TerminalId, Topic};
 use serde_json::Value;
 
 use super::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalEnds, TerminalUpdate};
@@ -187,7 +187,7 @@ impl CoreLink for FakeCore {
     }
 
     /// Says nothing by itself. A test or an example page calls [`FakeCore::tell_terminal`].
-    fn join(&self, terminal: TerminalId, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(&self, terminal: TerminalId, _: JoinFrom, hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
         let mut fake = self.0.borrow_mut();
         fake.last_follower += 1;
         let number = fake.last_follower;
@@ -302,7 +302,7 @@ mod tests {
         let fake = FakeCore::default();
         let terminal: TerminalId = serde_json::from_str("7").unwrap();
         let heard = Rc::new(RefCell::new(Vec::new()));
-        let joined = Core::new(fake.clone()).join(terminal, {
+        let joined = Core::new(fake.clone()).join(terminal, JoinFrom::Oldest, {
             let heard = heard.clone();
             move |update| heard.borrow_mut().push(update)
         });

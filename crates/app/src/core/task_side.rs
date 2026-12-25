@@ -1,6 +1,6 @@
 //! The messages about tasks: made, changed, deleted, brought back, and given another branch.
 //!
-//! A task gets its worktree and its branch here as in the original. No agent starts in it.
+//! A task gets its worktree and its branch here as in the original, and its agent where `spawns.rs` has starts.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use kangentic_app_messages_sessions::task_archive::TaskArchiveMessages;
 use kangentic_app_messages_sessions::task_branch::TaskBranchMessages;
 use kangentic_app_messages_sessions::task_crud::TaskCrudMessages;
 use kangentic_app_messages_sessions::task_parts::{AppTaskStarts, TaskStarts};
+use kangentic_app_services::spawn_failure::LaunchReports;
 use kangentic_app_services::task_git::TaskGit;
 use kangentic_app_services::task_git::notices::SpawnNotices;
 use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
@@ -25,20 +26,16 @@ use super::issue_links::IssueHost;
 use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{OnTheDesk, Running, Shared};
-use super::tasks::PlainMoves;
 
 /// The three parts that answer.
 pub struct TaskSide {
     pub crud: Rc<TaskCrudMessages>,
     pub archive: Rc<TaskArchiveMessages>,
     pub branch: Rc<TaskBranchMessages>,
-    pub moves: PlainMoves,
-    /// What a task waits for while its worktree is made.
-    pub progress: Rc<SpawnProgress>,
 }
 
 /// Where a task's agent works, once for the whole app. No worktree is made ahead of time.
-pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide) -> TaskGit {
+pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide, launches: &Rc<dyn LaunchReports>) -> TaskGit {
     let pushes = desk.pushes.clone();
     let progress = SpawnProgress::new(
         Rc::clone(&desk.timers),
@@ -50,7 +47,7 @@ pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide) -> TaskGit {
         state: Rc::new(Running),
         window: Rc::new(shared.window.clone()),
         open: Rc::new(shared.projects.open.clone()),
-        launches: Rc::new(Log),
+        launches: Rc::clone(launches),
         timers: Rc::clone(&desk.timers),
         expired: Rc::clone(&shared.expired),
         warned: std::cell::RefCell::default(),
@@ -59,7 +56,7 @@ pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide) -> TaskGit {
         repos: shared.repos(),
         settings: Rc::new(shared.settings.clone()),
         profiles: Rc::new(ProfilesOfBoardFiles(Rc::new(desk.board_files.clone()))),
-        sessions: Rc::new(shared.agents.clone()),
+        sessions: Rc::clone(&shared.agents.sessions),
         worktrees: Rc::new(git.worktrees.clone()),
         spares: None,
         files: Arc::new(SystemFiles),
@@ -79,18 +76,19 @@ impl TaskSide {
         let Sides {
             git,
             board,
+            starts,
             workflows,
             ..
         } = sides;
-        let task_git = board.task_git.clone();
+        let task_git = starts.git.clone();
         let (progress, notices) = (Rc::clone(&task_git.progress), Rc::clone(&task_git.notices));
         let profiles = Rc::clone(&task_git.profiles);
-        let moves = PlainMoves::new(desk, shared, &git.links, &board.artifacts, &profiles);
+        let launches = Rc::clone(&starts.launches);
         let starts: Rc<dyn TaskStarts> = Rc::new(AppTaskStarts {
             git: task_git,
-            spawns: None,
+            spawns: starts.spawns(),
         });
-        let agents = Rc::new(shared.agents.clone());
+        let agents = &shared.agents;
         let locks = Rc::new(shared.locks.clone());
         let window = Rc::new(shared.window.clone());
         let worktrees = Rc::new(git.worktrees.clone());
@@ -108,10 +106,10 @@ impl TaskSide {
             starts: Rc::clone(&starts),
             progress: Rc::clone(&progress),
             notices: Rc::clone(&notices),
-            launches: Rc::new(Log),
+            launches,
             counts: Rc::new(NoUsage),
-            sessions: agents.clone(),
-            agents: agents.clone(),
+            sessions: Rc::clone(&agents.sessions),
+            agents: Rc::clone(&agents.of_tasks),
             workflows: Rc::clone(&workflows.workflows) as _,
             renames: worktrees.clone(),
             issue_links: Rc::new(IssueHost::new(git, board)),
@@ -129,7 +127,7 @@ impl TaskSide {
             starts: Rc::clone(&starts),
             progress,
             notices,
-            agents: agents.clone(),
+            agents: Rc::clone(&agents.of_tasks),
             workflows: Rc::clone(&workflows.workflows) as _,
             ends: Rc::clone(&board.deletion) as _,
             held: Rc::clone(&shared.messaging.held) as _,
@@ -141,7 +139,7 @@ impl TaskSide {
             // The core's own folder, because Git is let at no other outside the test projects.
             temp_folder: git.temp_directory.clone(),
             git: worktrees,
-            sessions: agents,
+            sessions: Rc::clone(&agents.sessions),
             starts,
             locks,
             reports: shared.reports.clone(),
@@ -151,8 +149,6 @@ impl TaskSide {
             crud: Rc::new(crud),
             archive: Rc::new(archive),
             branch: Rc::new(branch),
-            moves,
-            progress: Rc::clone(&board.task_git.progress),
         }
     }
 }

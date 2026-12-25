@@ -20,6 +20,8 @@ use kangentic_analytics_push::analytics::handled_report::is_expected_failure;
 use kangentic_app_messages::board::ProfilesOfBoardFiles;
 use kangentic_app_messages::register_all::messages::caught;
 use kangentic_app_messages_sessions::workflows::WorkflowMessages;
+use kangentic_app_services::app::Failure;
+use kangentic_app_services::idle_pause_lift::WorkflowHolds;
 use kangentic_app_services::task_delete::{TaskDeletion, WorkflowNews};
 use kangentic_app_services::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_app_services::task_write_announce::{BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer};
@@ -68,7 +70,7 @@ pub struct WorkflowsLater(Rc<RefCell<Weak<Workflows>>>);
 
 impl WorkflowsLater {
     /// `None` until they are made, and once the core ends.
-    fn made(&self) -> Option<Rc<Workflows>> {
+    pub fn made(&self) -> Option<Rc<Workflows>> {
         self.0.borrow().upgrade()
     }
 }
@@ -87,6 +89,19 @@ impl WorkflowNews for WorkflowsLater {
     }
 }
 
+impl WorkflowHolds for WorkflowsLater {
+    fn is_workflow_paused(&self, task: &Task, project_id: &str) -> std::result::Result<bool, Failure> {
+        self.made().map_or(Ok(false), |workflows| {
+            WorkflowHolds::is_workflow_paused(&*workflows, task, project_id)
+        })
+    }
+
+    fn is_under_recovery(&self, task_id: &str) -> bool {
+        self.made()
+            .is_some_and(|workflows| WorkflowHolds::is_under_recovery(&*workflows, task_id))
+    }
+}
+
 impl kangentic_app_messages::backlog::outside::WorkflowOfTask for WorkflowsLater {
     fn title(&self, task: &Task, project_id: &str) -> Option<String> {
         self.made()?.title(task, project_id)
@@ -101,7 +116,6 @@ pub struct WorkflowSide {
 
 impl WorkflowSide {
     pub fn new(desk: &Desk, shared: &Shared, git: &GitSide, agents: &AgentSide, board: &BoardSide) -> Self {
-        let none = Rc::new(shared.agents.clone());
         let turns = Rc::new(NoTurns);
         let starts = Rc::new(NoWorkflowAgents {
             reconcile: board.settings.reconcile.clone(),
@@ -124,7 +138,7 @@ impl WorkflowSide {
             reports: Rc::new(EngineReports(Rc::clone(&shared.reports))),
             projects: Rc::new(shared.projects.clone()),
             databases: Rc::new(shared.projects.clone()),
-            sessions: none,
+            sessions: Rc::clone(&shared.agents.of_workflows),
             deliveries: turns.clone(),
             notices: Rc::new(NoticesToWindows {
                 pushes: desk.pushes.clone(),
@@ -207,7 +221,7 @@ impl Reports for EngineReports {
 
     /// No agent starts, so none fails to.
     fn report_preflight_failure(&self, error: &WorkflowError) {
-        eprintln!("[workflow] {error}");
+        tracing::error!("[workflow] {error}");
     }
 }
 

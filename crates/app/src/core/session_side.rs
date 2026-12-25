@@ -1,0 +1,367 @@
+//! The sessions: the host with the terminals, the session manager over it, and the engine that says what each agent does.
+//!
+//! All that starts an agent or ends a process hangs off [`SessionSide::new`], which takes the proof that this is the
+//! test container. Without it the core has no session manager at all, and `no_agents.rs` answers.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use futures_util::future::LocalBoxFuture;
+use kangentic_activity_tracking::background_shell::SystemOutputFiles;
+use kangentic_activity_tracking::{
+    CommandReader, SystemClock as TraceClock, Timers, TraceFiles, TraceRecorder,
+};
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::cli_identity::CliIdentities;
+use kangentic_agent_common::agent::which::look_up_on_path;
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::process::{Processes, SystemProcesses};
+use kangentic_agent_common::shared::child_env::process_environment;
+use kangentic_agent_common::shared::child_tree_stop::ChildTrees;
+use kangentic_agent_common::shared::process_liveness::is_process_alive;
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_core::hook::Bridges;
+use kangentic_agent_launch::hooks::HookNode;
+use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
+use kangentic_analytics_push::analytics::run_state::Tags;
+use kangentic_app_config::config::atomic_write_json;
+use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_core::quit::ShutdownFlag;
+use kangentic_app_core::quit::sessions::SessionShutdown;
+use kangentic_app_messages_sessions::activity_engine::{Engine, EngineOptions};
+use kangentic_core_link::start_detached;
+use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
+use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_git_core::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
+use kangentic_pty_host::client::PtyHostClient;
+use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher};
+use kangentic_pty_host::host_transport::{TransportParts, UtilityHostTransport};
+use kangentic_pty_host::protocol::HostInit;
+use kangentic_pty_host::report::{PTY_HOST_STALL_AT_QUIT_FILE_NAME, PtyHostReports, ReportParts};
+use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
+use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
+use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
+use kangentic_pty_lifecycle::readers::wsl_hook_inbox::WslHooks;
+use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{MCP_RELAY_TIMEOUT, McpRelay, SystemRelayHttp};
+use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
+use kangentic_pty_sessions::manager::{
+    ManagerParts, OffMainDistroReaper, RESTING_GRID_DELAY, SessionManager, TaskFoldersOnDisk, WslPrograms,
+};
+use kangentic_pty_sessions::reports::history_view::HistoryViewReports;
+use kangentic_pty_sessions::reports::launch::{LaunchParts, LaunchReporter, describe_timeout};
+use kangentic_pty_sessions::reports::network::{LookupError, Network, NetworkCheck};
+use kangentic_pty_sessions::reports::session_manager_reporter;
+use kangentic_pty_sessions::reports::task_reap::TaskReapReporter;
+use kangentic_pty_sessions::terminal_trace::TerminalTrace;
+use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
+use kangentic_pull_requests::registry::PullRequestRegistry;
+use kangentic_run_guard::{RunGuard, TestBox};
+use tokio::runtime::Handle;
+
+use super::git::NoUsage;
+use super::live_typing::Later;
+use super::outside::{Log, SilentTelemetry};
+use super::tools::ServerLater;
+use crate::place::DATA_DIR;
+
+/// What the sessions take of the rest of the core.
+pub struct SessionOutside {
+    pub guard: RunGuard,
+    /// The runtime with threads of its own. The talk with the host goes on there while this thread is busy.
+    pub link: Handle,
+    pub timers: Rc<Timers>,
+    pub off_main: Arc<OffMain>,
+    /// Made after the sessions, with Git.
+    pub pull_requests: Later<Arc<PullRequestRegistry>>,
+    /// `PATHS.configDir`
+    pub config_dir: PathBuf,
+    /// Made after the sessions as well.
+    pub server: ServerLater,
+}
+
+/// The session manager and what it stands on.
+pub struct SessionSide {
+    pub manager: Rc<SessionManager>,
+    pub shutdown: Arc<ShutdownFlag>,
+    pub hook_node: Arc<HookNode>,
+    pub main: MainThread,
+    /// The one of the app, which what types has too.
+    pub keys: Rc<AutomatedKeys>,
+    pub reporter: Arc<ChokepointReporter>,
+    /// Says why an agent did not start, also where no terminal was asked for.
+    pub launches: Rc<LaunchReporter>,
+    /// What the files of a start wait for.
+    pub holds: Rc<CommandHolds>,
+}
+
+/// What an agent's command says about pull requests and branches.
+struct GitCommands(Later<Arc<PullRequestRegistry>>);
+
+impl CommandReader for GitCommands {
+    fn opens_pull_request(&self, command: &str) -> bool {
+        let registry = self.0.get();
+        registry.is_some_and(|registry| registry.matches_pr_command(command))
+    }
+
+    fn pushed_branch(&self, command: &str, possibly_truncated: bool) -> Option<String> {
+        parse_pushed_branch(command, Some(possibly_truncated))
+    }
+
+    fn hook_detail_cap(&self) -> usize {
+        HOOK_DETAIL_CAP
+    }
+}
+
+/// The recorder writes only in a build for developers, and this one is none.
+struct NoTraces;
+
+impl TraceFiles for NoTraces {
+    fn append_with_rotation(&self, _: &Path, _: String, _: u64) {}
+    fn reset_rotation(&self, _: &Path) {}
+    fn delete(&self, _: &Path) {}
+}
+
+struct SystemNetwork;
+
+impl Network for SystemNetwork {
+    /// Nothing here is sure of it, as Electron can be. The lookup decides then.
+    fn is_offline(&self) -> bool {
+        false
+    }
+
+    fn look_up(&self, host: &str) -> LocalBoxFuture<'static, Result<(), LookupError>> {
+        let looking = tokio::task::spawn_local(tokio::net::lookup_host((host.to_owned(), 443)));
+        Box::pin(async move {
+            match looking.await {
+                Ok(Ok(_)) => Ok(()),
+                // The system's own number for it does not come through, only that the name was not found.
+                Ok(Err(_)) => Err(LookupError(Some("ENOTFOUND".to_owned()))),
+                Err(_) => Err(LookupError(None)),
+            }
+        })
+    }
+}
+
+/// Starts the host: this program again, with another word. It ends once the core lets go of it.
+fn start_host(program: &Path, data_dir: &Path) -> io::Result<u32> {
+    let mut command = Command::new(program);
+    command
+        .arg("terminals")
+        .current_dir(data_dir)
+        .env(DATA_DIR, data_dir);
+    Ok(start_detached(&mut command)?.pid)
+}
+
+impl SessionSide {
+    /// Has to be called on the desk's thread, inside its `LocalSet`. The host starts here, ahead of the first terminal.
+    pub fn new(_: TestBox, outside: SessionOutside) -> io::Result<Self> {
+        let SessionOutside {
+            guard,
+            link,
+            timers,
+            off_main,
+            pull_requests,
+            config_dir,
+            server,
+        } = outside;
+        let platform = Platform::current();
+        let files = Arc::new(SystemFiles);
+        let processes: Arc<dyn Processes> = Arc::new(SystemProcesses);
+        let home = std::env::home_dir().ok_or_else(|| io::Error::other("there is no home folder"))?;
+        let home = home.display().to_string();
+        let program = std::env::current_exe()?;
+        let tasks = Rc::new(TokioTasks);
+        let main = MainThread {
+            timers: Rc::clone(&timers),
+            tasks: tasks.clone(),
+            files: files.clone(),
+            watches: Rc::new(SystemWatches::new(tasks)),
+        };
+
+        let host_reports = Arc::new(PtyHostReports::new(ReportParts {
+            reports: Arc::new(Log),
+            run_state_tags: Box::new(Tags::new),
+            note_app_nap_process_failure: Box::new(|| {}),
+            redact_event_text: Box::new(str::to_owned),
+            atomic_write_json: Box::new(|path, value| {
+                atomic_write_json(&LocalDisk, path, value).map_err(io::Error::other)
+            }),
+            files: files.clone(),
+        }));
+        let is_alive = Arc::clone(&processes);
+        let data_dir = guard.data_dir().to_owned();
+        let main_executable = Some(program.display().to_string());
+        let launcher = LinkLauncher::new(LauncherParts {
+            guard,
+            runtime: link.clone(),
+            start: Box::new(move || start_host(&program, &data_dir)),
+            is_alive: Arc::new(move |pid| is_process_alive(&*is_alive, pid)),
+        });
+        let transport = UtilityHostTransport::new(
+            TransportParts {
+                launcher: Arc::new(launcher),
+                init: HostInit {
+                    projects_dir: config_dir.join("projects").display().to_string(),
+                    main_executable,
+                },
+                clock: Arc::new(SystemClock),
+                reports: Arc::clone(&host_reports),
+                monitor: Arc::clone(LagMonitor::global()),
+                descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
+                trees: ChildTrees::new(Arc::clone(&processes), platform),
+                telemetry: Arc::new(SilentTelemetry),
+                crash_run: Arc::default(),
+                home_directory: home.clone(),
+                platform,
+                is_packaged: false,
+                stall_at_quit_file: Some(config_dir.join(PTY_HOST_STALL_AT_QUIT_FILE_NAME)),
+                is_agent_working: None,
+                // The original runs the terminals in the app itself when no host stays up. Here nothing would keep
+                // a crash of theirs away from the databases, and a start that failed says so.
+                start_fallback: None,
+                report_ping_failure: Box::new(|error| tracing::error!("[pty-host] ping failed: {error}")),
+            },
+            link.clone(),
+        );
+        transport.start();
+        let client = PtyHostClient::new(
+            transport.clone(),
+            Arc::new(SystemClock),
+            describe_timeout(main.clone()),
+        );
+
+        let own_environment = Arc::new(process_environment);
+        let hook_node = Arc::new(HookNode::new(
+            Arc::clone(&off_main),
+            files.clone(),
+            look_up_on_path(files.clone(), own_environment.clone(), platform),
+            own_environment,
+            platform,
+        ));
+        let environment = hook_node.read_environment();
+        let find_program = look_up_on_path(files.clone(), Arc::clone(&environment), platform);
+        let reporter = Arc::new(session_manager_reporter(Arc::new(Log)));
+        let shutdown = Arc::<ShutdownFlag>::default();
+        let keys = Rc::<AutomatedKeys>::default();
+        // What another part starts runs in the host too, so that the core's own thread starts nothing.
+        let programs = client.programs();
+        off_main.set_executor(Some(programs.executor()));
+        off_main.set_cli_spawner(Some(programs.cli_spawner()));
+        off_main.set_pty_spawner(Some(programs.pty_spawner()));
+        let launches = LaunchReporter::new(LaunchParts {
+            main: main.clone(),
+            errors: Arc::new(Log),
+            usage: Arc::new(NoUsage),
+            identities: Arc::new(CliIdentities::new(files.clone())),
+            find_program: Arc::clone(&find_program),
+            network: NetworkCheck::new(main.clone(), Rc::new(SystemNetwork)),
+            host_gap: transport.clone(),
+            platform,
+        });
+        let holds = Rc::new(CommandHolds {
+            plan_approvals: Arc::default(),
+            reporter: Arc::clone(&reporter),
+            // No session is on a host, so no file waits to be sent to one.
+            settle_host_files: Box::new(|_| {}),
+        });
+        let parts = ManagerParts {
+            host: client,
+            host_gap: transport.clone(),
+            report_host_error: Box::new(move |code, error| {
+                host_reports.handled_error(code, error);
+            }),
+            errors: Arc::new(Log),
+            usage: Arc::new(NoUsage),
+            launches: Rc::clone(&launches),
+            reaps: TaskReapReporter::new(
+                main.clone(),
+                Arc::new(Log),
+                Arc::new(NoUsage),
+                transport,
+                platform,
+            ),
+            history_views: HistoryViewReports::new(Arc::new(Log)),
+            keys: Rc::clone(&keys),
+            trace: Rc::new(TerminalTrace::new(false)),
+            traces: Rc::new(TraceRecorder::new(
+                Rc::new(TraceClock::default()),
+                Rc::new(NoTraces),
+                false,
+            )),
+            shells: Rc::new(ShellResolver::new(
+                find_program,
+                Arc::clone(&off_main),
+                Arc::clone(&environment),
+                platform,
+            )),
+            hook_node: Arc::clone(&hook_node),
+            wsl_hooks: WslHooks {
+                platform,
+                bridges: Rc::new(Bridges),
+                relay: McpRelay {
+                    http: Rc::new(SystemRelayHttp::new().map_err(io::Error::other)?),
+                    server: Rc::new(move || server.for_relay()),
+                    reporter: Arc::clone(&reporter),
+                    timeout: MCP_RELAY_TIMEOUT,
+                },
+                read_tracked: Rc::new(|path| Box::pin(tokio::fs::read_to_string(path.to_owned()))),
+            },
+            distros: Rc::new(OffMainDistroReaper {
+                main: main.clone(),
+                wsl: Arc::new(WslPrograms::new(off_main, environment, link)),
+            }),
+            task_folders: Arc::new(TaskFoldersOnDisk(files)),
+            holds: Rc::clone(&holds),
+            reporter: Arc::clone(&reporter),
+            shutdown: Rc::new(SessionShutdown {
+                timers: Rc::clone(&timers),
+                flag: Arc::clone(&shutdown),
+            }),
+            commands: Rc::new(GitCommands(pull_requests)),
+            processes,
+            shell_output_files: Rc::new(SystemOutputFiles),
+            debug_snapshots: None,
+            platform,
+            arch: node_arch(),
+            home,
+            main_pid: std::process::id(),
+            resting_grid_delay: RESTING_GRID_DELAY,
+            main: main.clone(),
+        };
+        let manager = SessionManager::new(parts, |owner| {
+            Engine::new(owner, timers, EngineOptions::default())
+        });
+        Ok(Self {
+            manager,
+            shutdown,
+            hook_node,
+            main,
+            keys,
+            reporter,
+            launches,
+            holds,
+        })
+    }
+
+    /// Ends the terminals, and lets the host go. Nothing here waits.
+    pub fn end(&self) {
+        self.shutdown.set();
+        self.manager.kill_all(false);
+        self.manager.dispose();
+    }
+}
+
+/// `process.arch`
+const fn node_arch() -> &'static str {
+    if cfg!(target_arch = "x86_64") {
+        "x64"
+    } else if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        std::env::consts::ARCH
+    }
+}

@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use js_sys::{ArrayBuffer, Object, Promise, Reflect, Uint8Array};
-use kangentic_core_link::{Failure, TerminalId};
+use kangentic_core_link::{Failure, JoinFrom, TerminalId};
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -121,7 +121,7 @@ impl CoreLink for WindowLink {
         })
     }
 
-    fn join(&self, terminal: TerminalId, hear: Hear) -> Joined {
+    fn join(&self, terminal: TerminalId, from: JoinFrom, hear: Hear) -> Joined {
         let channel = Channel::new();
         let ends = Rc::new(Ends {
             hear: Cell::new(Some(hear)),
@@ -156,7 +156,16 @@ impl CoreLink for WindowLink {
         spawn_local(async move {
             let terminal = serde_json::to_string(&terminal).ok();
             let number = terminal.and_then(|number| number.parse::<f64>().ok());
-            let members = [("terminal", number.into()), ("updates", channel.into())];
+            #[expect(clippy::cast_precision_loss, reason = "a terminal prints far less than 8 PiB")]
+            let offset = match from {
+                JoinFrom::Oldest => JsValue::NULL,
+                JoinFrom::Offset(offset) => (offset as f64).into(),
+            };
+            let members = [
+                ("terminal", number.into()),
+                ("offset", offset),
+                ("updates", channel.into()),
+            ];
             match call("terminal_join", &members).await {
                 Ok(number) => {
                     *joining.number.borrow_mut() = Some(number);

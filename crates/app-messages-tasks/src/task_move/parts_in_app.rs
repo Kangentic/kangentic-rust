@@ -10,10 +10,10 @@ use kangentic_agent_launch::board_prompts::PromptVarsHost;
 use kangentic_agent_launch::prompt::{TaskVarsInput, TemplateMove, TemplateVars, resolve_task_template_vars};
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::{OnboardingMilestone, UsageAnalytics, UsageEvents};
+use kangentic_app_services::task_cleanup::outside::DesignAgentEnds;
 use kangentic_app_services::task_windows::TaskWindows;
 use kangentic_artifact_store::outside::ProjectArtifactIndex;
 use kangentic_artifact_store::service::{LocalArtifacts, TaskArtifactIndex};
-use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
 use kangentic_diagnostics::artifacts::outside::ProjectDatabases;
 use kangentic_diagnostics::artifacts::view_state::close_artifacts_view;
 use kangentic_git_core::design_serve::DesignServes;
@@ -107,7 +107,7 @@ pub struct AppBelongings {
     pub repos: ProjectRepos,
     pub windows: TaskWindows,
     pub serves: DesignServes,
-    pub designers: Arc<DesignAgents>,
+    pub designers: Rc<dyn DesignAgentEnds>,
     pub artifacts: LocalArtifacts,
     pub databases: Arc<dyn ProjectDatabases>,
     pub links: PrLinks,
@@ -135,8 +135,7 @@ impl TaskBelongings for AppBelongings {
     }
 
     fn end_design_agent<'a>(&'a self, project_id: &'a str, task_id: &'a str) -> Work<'a, ()> {
-        let ending = self.designers.end_for(Some(project_id), task_id);
-        Box::pin(async move { Ok(ending.await?) })
+        self.designers.end_for(Some(project_id), task_id)
     }
 
     fn close_windows(&self, project_id: &str, task_id: &str) {

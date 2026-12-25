@@ -21,6 +21,9 @@ pub enum IntervalError {
     Database(#[from] rusqlite::Error),
     #[error(transparent)]
     Time(#[from] InvalidTime),
+    /// The project's database did not open.
+    #[error(transparent)]
+    Unopened(Box<dyn std::error::Error>),
 }
 
 /// Whose work an interval is: the task's own agent, or the Design agent that draws for it.

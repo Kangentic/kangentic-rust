@@ -5,7 +5,6 @@
 //! `kangentic-agent-core` (`AppMessages`, `AppApprovals`, `AppTaskServices`), which all need the sessions.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -22,7 +21,8 @@ use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_app_messages::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
 use kangentic_app_messages_sessions::task_parts::{AppTaskStarts, TaskStarts};
 use kangentic_app_messages_tasks::git_diff::GitDiffMessages;
-use kangentic_app_services::app::{ColumnSlots, Failure, QueuedStart, TaskLocks as _};
+use kangentic_app_messages_tasks::task_move::{MoveOptions, MoveRequest, TaskMover};
+use kangentic_app_services::app::{Failure, TaskLocks as _};
 use kangentic_app_services::column_run_groups::RunGroups;
 use kangentic_app_services::project_repos::ProjectContext;
 use kangentic_app_services::spawn_failure::SpawnFailureStep;
@@ -40,6 +40,7 @@ use kangentic_diagnostics::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_git_core::Git;
 use kangentic_pty_host::dev_ports::DevPortLedger;
+use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AutomationRunAgainResult, DesignGuideChange, DevPortLease, GitTaskChangesInput, GitTaskChangesResult,
     LaunchStartPath, OrUnknown, Swimlane, SwimlaneRole, Task, TaskReport, TaskSetRuntimeOverrideResult,
@@ -48,13 +49,11 @@ use kangentic_tool_commands::CommandError;
 use kangentic_tool_commands::app::{
     DesignGuide, GuideEdit, MovedSettings, RunGroupOf, TaskReportOptions, TaskRunningWork,
 };
-use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::column_strategy::apply_profile_to_lane;
 
 use super::no_agents::{NO_SESSION, NoAgents};
 use super::no_design_agent::NoDesignAgent;
 use super::outside::Log;
-use super::tasks::{Mover, PlainMoves};
 
 impl AgentSlotSessions for NoAgents {
     fn slots_in_use(&self) -> usize {
@@ -70,24 +69,6 @@ impl AgentSlotSessions for NoAgents {
     }
 
     fn drain_queue(&self) {}
-}
-
-impl ColumnSlots for NoAgents {
-    fn blocks(&self, _project_id: &str, _task_id: &str) -> bool {
-        false
-    }
-
-    fn holders(&self) -> Vec<ColumnHolder> {
-        Vec::new()
-    }
-
-    fn claims(&self, _project_id: &str) -> HashSet<String> {
-        HashSet::new()
-    }
-
-    fn queued(&self) -> Vec<QueuedStart> {
-        Vec::new()
-    }
 }
 
 /// The owner's yes is read from a session, and there is none to read.
@@ -143,8 +124,8 @@ impl AgentMessages for WaitingMessages {
         };
         match self.0.hold(&message, None) {
             Ok(HoldOutcome::Held { .. }) => {}
-            Ok(HoldOutcome::Refused { error }) => eprintln!("[tools] a message was not kept: {error}"),
-            Err(error) => eprintln!("[tools] a message was not kept: {error}"),
+            Ok(HoldOutcome::Refused { error }) => tracing::error!("[tools] a message was not kept: {error}"),
+            Err(error) => tracing::error!("[tools] a message was not kept: {error}"),
         }
     }
 
@@ -164,7 +145,7 @@ pub struct ChangedSettings {
 
 fn logged(what: &str, done: Result<(), Failure>) {
     if let Err(error) = done {
-        eprintln!("[tools] {what}: {error}");
+        tracing::error!("[tools] {what}: {error}");
     }
 }
 
@@ -204,22 +185,29 @@ impl RunningAgents for ChangedSettings {
     }
 }
 
-/// Moves the task alone. A move that starts or ends an agent is `handleTaskMove` as a whole.
-pub struct WorkWithoutAgents {
-    pub moves: PlainMoves,
+/// The moves that an agent asks for, with the one mover of the app.
+pub struct MovesOfAgents {
+    pub moves: Rc<TaskMover>,
     pub diffs: Rc<GitDiffMessages>,
 }
 
-impl TaskWork for WorkWithoutAgents {
+impl TaskWork for MovesOfAgents {
     fn move_task(&self, asked: AgentMove) -> LocalBoxFuture<'static, Result<(), ContextError>> {
-        let moves = self.moves.clone();
-        Box::pin(async move {
-            let mover = Mover::Agent {
-                owner_requested: asked.owner_requested.await,
-            };
-            let moved = moves.make(Some(asked.project_id), asked.input, mover).await;
-            moved.map_err(|error| ContextError::App(error.into()))
-        })
+        let owner_requested = asked.owner_requested;
+        let moving = self.moves.move_task(MoveRequest {
+            input: asked.input,
+            origin: WorkflowMoveOrigin::Agent,
+            project_id: Some(asked.project_id),
+            project_path: Some(Some(asked.project_path)),
+            options: MoveOptions {
+                mover_is_task_agent: asked.mover_is_task_agent,
+                mover_session_id: asked.mover_session_id,
+                carries_message: asked.carries_message,
+                owner_requested: Some(Box::pin(async move { Ok(owner_requested.await) })),
+                ..MoveOptions::default()
+            },
+        });
+        Box::pin(async move { moving.await.map_err(ContextError::App) })
     }
 
     fn changes<'a>(
@@ -346,10 +334,7 @@ impl TaskServices for AgentlessServices {
     }
 
     fn run_groups(&self, project_id: &str) -> RunGroupOf {
-        let agents = NoAgents {
-            terminals: Arc::default(),
-        };
-        let groups = RunGroups::read(&agents, &self.starts.git.progress, project_id);
+        let groups = RunGroups::read(&NoAgents, &self.starts.git.progress, project_id);
         Box::new(move |task_id| groups.of(task_id))
     }
 

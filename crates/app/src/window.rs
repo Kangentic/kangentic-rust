@@ -3,13 +3,15 @@
 use std::io;
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
-use kangentic_core_link::{Failure, Request, TerminalId};
+use kangentic_core_link::{Failure, JoinFrom, Request, Role, SnapshotOf, TerminalId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
 use serde::Deserialize;
+use tauri::async_runtime::RuntimeHandle;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
 use tauri::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
@@ -17,7 +19,7 @@ use tauri::{
     App, Manager, State, Url, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
 };
 
-use crate::bridge::{Bridge, Heard};
+use crate::bridge::{Bridge, Heard, TRIES};
 use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
 use crate::marks::mark;
@@ -57,8 +59,48 @@ pub enum Shows {
     Pages(SocketAddr),
 }
 
-/// The core, for the commands.
-type Behind<'a> = State<'a, Arc<Bridge>>;
+/// How often the window looks for the process that holds the terminals, once a terminal is shown.
+const LOOK_AGAIN: Duration = Duration::from_millis(100);
+
+/// What the page speaks to. A keystroke and its echo go to the terminals and never through the core.
+struct Behind {
+    core: Bridge,
+    /// Made for the first terminal that is shown.
+    terminals: OnceLock<Bridge>,
+    runtime: RuntimeHandle,
+    guard: RunGuard,
+}
+
+impl Behind {
+    /// The core starts that process, and starts it again. So the window only waits for it.
+    fn terminals(&self) -> &Bridge {
+        self.terminals.get_or_init(|| {
+            let guard = self.guard.clone();
+            Bridge::start(self.runtime.inner().clone(), None, move |_| {
+                let guard = guard.clone();
+                async move {
+                    loop {
+                        if let Ok(window) =
+                            kangentic_core_link::Window::connect(&guard, Role::Terminals).await
+                        {
+                            return Ok(window);
+                        }
+                        tokio::time::sleep(LOOK_AGAIN).await;
+                    }
+                }
+            })
+        })
+    }
+
+    fn forget_page(&self) {
+        self.core.forget_page();
+        if let Some(terminals) = self.terminals.get() {
+            terminals.forget_page();
+        }
+    }
+}
+
+type Asks<'a> = State<'a, Arc<Behind>>;
 
 /// A refused command reaches the page as the text of a `Failure`.
 fn refusal(failure: &Failure) -> String {
@@ -101,7 +143,7 @@ fn answer_for_window(window: &Window, name: &str, params: &str) -> Option<Result
 
 /// `core_request`. Tauri would start an ordinary command that waits on any of its threads, and two messages
 /// could change places. This one queues its message before the next command is looked at.
-fn request(bridge: &Bridge, invoke: Invoke) {
+fn request(behind: &Behind, invoke: Invoke) {
     let asked = match invoke.message.payload() {
         InvokeBody::Json(json) => Asked::deserialize(json).map_err(|error| error.to_string()),
         InvokeBody::Raw(_) => Err("core_request takes JSON".to_owned()),
@@ -117,7 +159,11 @@ fn request(bridge: &Bridge, invoke: Invoke) {
                 }
                 return;
             }
-            let answer = bridge.request(name, params);
+            let answer = if name == SnapshotOf::NAME {
+                behind.terminals().request(name, params)
+            } else {
+                behind.core.request(name, params)
+            };
             invoke.resolver.respond_async(async move {
                 answer
                     .await
@@ -129,22 +175,27 @@ fn request(bridge: &Bridge, invoke: Invoke) {
 }
 
 #[tauri::command]
-fn core_follow(topic: String, updates: Channel<String>, core: Behind<'_>) -> u32 {
+fn core_follow(topic: String, updates: Channel<String>, behind: Asks<'_>) -> u32 {
     let hear = Box::new(move |update| {
         // Fails only when the page is gone, and then nobody has to hear it.
         let _ = updates.send(update);
     });
-    core.follow(topic, hear)
+    behind.core.follow(topic, hear)
 }
 
 #[tauri::command]
-fn core_unfollow(number: u32, core: Behind<'_>) {
-    core.unfollow(number);
+fn core_unfollow(number: u32, behind: Asks<'_>) {
+    behind.core.unfollow(number);
 }
 
-/// Output comes as bytes, and everything else as a word.
+/// Output comes as bytes, and everything else as a word. Without an offset it starts at the oldest byte held.
 #[tauri::command]
-fn terminal_join(terminal: TerminalId, updates: Channel<InvokeResponseBody>, core: Behind<'_>) -> u32 {
+fn terminal_join(
+    terminal: TerminalId,
+    offset: Option<u64>,
+    updates: Channel<InvokeResponseBody>,
+    behind: Asks<'_>,
+) -> u32 {
     let hear = Box::new(move |heard| {
         let word = |word: &str| InvokeResponseBody::Json(format!("\"{word}\""));
         let _ = updates.send(match heard {
@@ -154,22 +205,23 @@ fn terminal_join(terminal: TerminalId, updates: Channel<InvokeResponseBody>, cor
             Heard::Lost => word("lost"),
         });
     });
-    core.join(terminal, hear)
+    let from = offset.map_or(JoinFrom::Oldest, JoinFrom::Offset);
+    behind.terminals().join(terminal, from, hear)
 }
 
 #[tauri::command]
-fn terminal_drawn(number: u32, core: Behind<'_>) {
-    core.drawn(number);
+fn terminal_drawn(number: u32, behind: Asks<'_>) {
+    behind.terminals().drawn(number);
 }
 
 #[tauri::command]
-fn terminal_type(number: u32, text: String, core: Behind<'_>) {
-    core.type_text(number, text);
+fn terminal_type(number: u32, text: String, behind: Asks<'_>) {
+    behind.terminals().type_text(number, text);
 }
 
 #[tauri::command]
-fn terminal_leave(number: u32, core: Behind<'_>) {
-    core.leave(number);
+fn terminal_leave(number: u32, behind: Asks<'_>) {
+    behind.terminals().leave(number);
 }
 
 /// The original's `window:close`.
@@ -194,7 +246,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
     let runtime = tauri::async_runtime::handle();
     let look_in = guard.clone();
     // The window opens while the core starts.
-    let bridge = Arc::new(Bridge::start(runtime.inner().clone(), move |replace| {
+    let core = Bridge::start(runtime.inner().clone(), Some(TRIES), move |replace| {
         let (guard, core) = (look_in.clone(), core.clone());
         async move {
             match core {
@@ -202,12 +254,18 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
                 None => Err(AppError::Core("this page has no core".to_owned())),
             }
         }
-    }));
+    });
     if matches!(shows, Shows::Inside | Shows::Server(_)) {
         // The core has this ready while the browser still starts.
-        bridge.ask_ahead(AskFirstBoard::NAME.to_owned(), "{}".to_owned());
+        core.ask_ahead(AskFirstBoard::NAME.to_owned(), "{}".to_owned());
     }
-    let asks = Arc::clone(&bridge);
+    let behind = Arc::new(Behind {
+        core,
+        terminals: OnceLock::new(),
+        runtime,
+        guard: guard.clone(),
+    });
+    let asks = Arc::clone(&behind);
     let others: fn(Invoke) -> bool = tauri::generate_handler![
         core_follow,
         core_unfollow,
@@ -218,7 +276,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         window_close
     ];
     let app = tauri::Builder::default()
-        .manage(Arc::clone(&bridge))
+        .manage(Arc::clone(&behind))
         .invoke_handler(move |invoke| {
             if invoke.message.command() == "core_request" {
                 request(&asks, invoke);
@@ -230,7 +288,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
     mark("tauri-ready");
     // A script that names the data folder shares the screen with a person at the keyboard.
     let unfocused = unfocused || named_data_dir().is_some();
-    show(&app, bridge, guard, shows, unfocused)?;
+    show(&app, behind, guard, shows, unfocused)?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
@@ -238,7 +296,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
 
 fn show(
     app: &App,
-    bridge: Arc<Bridge>,
+    behind: Arc<Behind>,
     guard: &RunGuard,
     shows: &Shows,
     unfocused: bool,
@@ -272,7 +330,7 @@ fn show(
         .background_color(BACKGROUND)
         .on_page_load(move |_, page| {
             if page.event() == PageLoadEvent::Started {
-                bridge.forget_page();
+                behind.forget_page();
             }
         })
         // With Tauri's own handler, a file dropped on Windows never reaches the page.

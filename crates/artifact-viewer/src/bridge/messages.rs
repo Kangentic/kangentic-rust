@@ -347,8 +347,11 @@ mod tests {
                 };
             }
             if method == "sessions.getScrollback" {
-                // The preload adds the number and unwraps the answer.
-                assert_eq!(one.takes, [("session_id", "String"), ("request_id", "u32")]);
+                // The preload adds the number and unwraps the answer. The handler takes a call without one too.
+                assert_eq!(
+                    one.takes,
+                    [("session_id", "String"), ("request_id", "Option<u32>")]
+                );
                 assert_eq!(one.gives, Some("ScrollbackReply"));
                 continue;
             }

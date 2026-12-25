@@ -2,17 +2,26 @@
 //! when it is asked to.
 
 mod accounts;
+mod agent_parts;
 mod agents;
 mod artifacts;
 mod board;
 mod browsers;
+mod captures;
 mod conversations;
 mod desk;
 mod diagnostics;
 mod first_board;
 mod git;
 mod imports;
+mod intervals;
 mod issue_links;
+mod live;
+mod live_monitor;
+mod live_sessions;
+mod live_typing;
+mod log;
+mod moves;
 mod no_agents;
 mod no_design_agent;
 mod no_task_agents;
@@ -21,44 +30,50 @@ mod nothing_yet;
 mod outside;
 mod own_files;
 mod parts;
+mod passes;
 mod paths;
 mod programs;
 mod projects;
+mod prompt_host;
 mod pull_requests;
 mod pushes;
 mod repository_config;
 mod search;
 mod services;
+mod session_messages;
+mod session_side;
 mod shared;
+mod shells;
+mod spawns;
 mod start;
+mod starting;
 mod system;
 mod task_side;
-mod tasks;
-mod terminals;
 #[cfg(test)]
 mod tests;
 mod thread;
 mod tools;
 mod tools_here;
+mod turn_ends;
+mod upkeep;
 mod workflows;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use kangentic_core_link::{Claim, LinkError, Request, Role, Services, claim};
+use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
 pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
 
-use self::desk::{Desk, DeskError, Result};
+use self::log::CoreLog;
 use self::services::{AfterTheBoard, SERVICES};
-use self::terminals::TaskTerminals;
 use self::thread::DeskThread;
 use crate::error::AppError;
 use crate::marks::mark;
-use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, OpenTerminalOf, StopCore};
+use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
 pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
@@ -73,50 +88,23 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
             Err(LinkError::AlreadyRunning { .. }) => return Ok(ExitCode::SUCCESS),
             claim => claim?,
         };
+        let log = CoreLog::start(guard, Handle::current());
         let desk = DeskThread::start(guard, Handle::current())
             .map_err(AppError::io("the core cannot open its data folder"))?;
         mark("core-databases-open");
-        serve(claim, &desk, build).await?;
+        log.follow(&desk);
+        let served = serve(claim, &desk, build).await;
+        log.end();
+        served?;
         Ok(ExitCode::SUCCESS)
     })
 }
 
-/// Answers every `R` on the desk's thread, in the order they came.
-fn on<R: Request>(
-    services: &mut Services,
-    desk: &DeskThread,
-    work: impl Fn(&Desk, R) -> Result<R::Answer> + Send + Sync + 'static,
-) -> std::result::Result<(), LinkError> {
-    let (desk, work) = (desk.clone(), Arc::new(work));
-    services.answer(move |_, asked: R| {
-        let work = Arc::clone(&work);
-        desk.ask(move |desk| work(desk, asked))
-    })
-}
-
-/// The terminals open and close on the desk's thread too, so one never outlives its task.
-fn answer_with_terminals(
-    services: &mut Services,
-    desk: &DeskThread,
-    terminals: &Arc<TaskTerminals>,
-) -> std::result::Result<(), LinkError> {
-    let terminals = Arc::clone(terminals);
-    on(services, desk, move |desk, OpenTerminalOf { task_id }| {
-        if desk.project(None)?.tasks().get_by_id(&task_id)?.is_none() {
-            return Err(DeskError::Refusal(format!("Task {task_id} not found")));
-        }
-        let _runtime = desk.runtime.enter();
-        terminals.open(&task_id)
-    })
-}
-
 async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::Result<(), LinkError> {
-    desk.terminals.connect(claim.terminals());
     let stop = Arc::new(Notify::new());
     let mut services = Services::new();
     services.share(desk.pushes.state())?;
-    answer_with_terminals(&mut services, desk, &desk.terminals)?;
-    nothing_yet::answer(&mut services)?;
+    nothing_yet::answer(&mut services, desk.has_sessions)?;
     desk.register(&mut services)?;
     services.answer(move |_, AskBuild {}| {
         let build = build.clone();

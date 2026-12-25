@@ -3,7 +3,6 @@
 //! `no_task_agents.rs`, `no_workflow_agents.rs` and `no_design_agent.rs` have the rest. The task that connects the sessions
 //! and the agents replaces the four.
 
-use super::terminals::TaskTerminals;
 use indexmap::IndexMap;
 use kangentic_accounts::startup::FirstAgent;
 use kangentic_analytics_push::analytics::caught::Caught;
@@ -19,6 +18,7 @@ use kangentic_app_messages_tasks::projects::{
     AgentPasses, HostedTerminal, HostedTerminals, ProjectAutoSpawn, ProjectResume, ProjectSessions,
     TerminalRestores,
 };
+use kangentic_app_messages_tasks::task_move::outside::{Keystrokes, MoveSessions};
 use kangentic_app_services::app as services;
 use kangentic_app_services::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
 use kangentic_app_services::task_cleanup::outside::{
@@ -26,6 +26,7 @@ use kangentic_app_services::task_cleanup::outside::{
 };
 use kangentic_app_services::task_windows::{PopOutWindows, TaskBrowsers};
 use kangentic_automations::stop_script::TerminalStopTask;
+use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_pty_sessions::manager::CommandSettings;
@@ -34,13 +35,18 @@ use kangentic_shared_types::{
     SessionUsage, StoredCliTarget, SuspendedBy,
 };
 use kangentic_transitions::cleanup_outside::SessionEnds;
+use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::injection_plan::EffortReports;
+use kangentic_transitions::main_thread::Listening;
 use kangentic_transitions::session_lifecycle::BrowserHolds;
-use kangentic_transitions::terminal_submit_scheduler::{InjectionReport as CommandReport, ReportOutcome};
+use kangentic_transitions::terminal_submit_scheduler::{
+    InjectionReport as CommandReport, ReportOutcome, ScheduleKeystrokesOptions,
+};
 use kangentic_transitions::transition_engine::{SpawnOutcome, StartError};
+use kangentic_transitions::turn_completion::{self, TurnSessions};
+use std::collections::HashSet;
 use std::error::Error;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
@@ -50,7 +56,7 @@ use kangentic_app_config::outside::Later;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure, InjectionOutcome,
-    InjectionReport, PasteErrors,
+    InjectionReport, PasteErrors, StoppedTasks, TaskStop,
 };
 use kangentic_automations::turn_app::{
     AgentMessage, AgentSessions, CommentHost, KeyScheduler, KeysIdle, MessageRules, OnReport, PasteOptions,
@@ -74,10 +80,7 @@ const PAINT_GIVE_UP_MS: f64 = 120_000.0;
 
 /// See the module.
 #[derive(Clone)]
-pub struct NoAgents {
-    /// The recordings that play in place of sessions.
-    pub terminals: Arc<TaskTerminals>,
-}
+pub struct NoAgents;
 
 impl AgentSessions for NoAgents {
     fn get(&self, _session_id: &str) -> Option<Session> {
@@ -466,8 +469,7 @@ impl ProjectSessions for NoAgents {
         Ok(())
     }
 
-    fn remove_of_task(&self, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        self.terminals.close(task_id);
+    fn remove_of_task(&self, _task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Ok(()) })
     }
 
@@ -506,6 +508,69 @@ impl AgentPasses for NoAgents {
     fn conversation_expired(&self, _notice: ConversationExpiredNotice) {}
 }
 
+impl MoveSessions for NoAgents {
+    fn drain_queue(&self) {}
+
+    fn kill_by_task(&self, _task_id: &str) -> Result<(), Failure> {
+        Ok(())
+    }
+
+    fn remove_by_task(&self, _task_id: &str) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+impl services::ColumnSlots for NoAgents {
+    fn blocks(&self, _project_id: &str, _task_id: &str) -> bool {
+        false
+    }
+
+    fn holders(&self) -> Vec<ColumnHolder> {
+        Vec::new()
+    }
+
+    fn claims(&self, _project_id: &str) -> HashSet<String> {
+        HashSet::new()
+    }
+
+    fn queued(&self) -> Vec<services::QueuedStart> {
+        Vec::new()
+    }
+}
+
+/// The mark is shown on the activity of a session.
+impl StoppedTasks for NoAgents {
+    fn set_stopped(&self, _task_id: &str, _stop: Option<TaskStop>) {}
+}
+
+impl Keystrokes for NoAgents {
+    fn cancel(&self, _task_id: &str) {}
+
+    fn schedule(&self, _: &str, _: &str, _: &[InjectionCommand], _: ScheduleKeystrokesOptions) {}
+}
+
+impl TurnSessions for NoAgents {
+    fn activity(&self, _session_id: &str) -> Option<ActivityState> {
+        None
+    }
+
+    fn is_turn_held_by_background_work(&self, _session_id: &str) -> bool {
+        false
+    }
+
+    fn on_activity(&self, _listener: turn_completion::ActivityListener) -> Listening {
+        Box::new(())
+    }
+
+    fn on_output_seen(&self, _listener: turn_completion::SessionListener) -> Listening {
+        Box::new(())
+    }
+
+    fn on_exit(&self, _listener: turn_completion::SessionListener) -> Listening {
+        Box::new(())
+    }
+}
+
 impl TaskAgents for NoAgents {
     fn activity(&self, _session_id: &str) -> Option<ActivityState> {
         None
@@ -534,9 +599,7 @@ impl HostedTerminals for NoAgents {
 }
 
 impl TaskSessions for NoAgents {
-    /// The one terminal a task has here is the recording that plays.
-    fn remove_by_task_id(&self, task_id: &str, _keep_shell_panes: bool) -> LocalBoxFuture<'static, ()> {
-        self.terminals.close(task_id);
+    fn remove_by_task_id(&self, _task_id: &str, _keep_shell_panes: bool) -> LocalBoxFuture<'static, ()> {
         Box::pin(async {})
     }
 
@@ -640,7 +703,7 @@ impl BackgroundMessages for NoAgents {
         };
         // Its caller made the outcome itself, and has nobody to give this failure to.
         if let Err(error) = on_outcome(report) {
-            eprintln!("[message] {error}");
+            tracing::error!("[message] {error}");
         }
     }
 }

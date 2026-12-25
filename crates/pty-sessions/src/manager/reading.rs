@@ -392,7 +392,8 @@ impl SessionManager {
     }
 
     /// One session's part of [`Self::activity_cache`].
-    pub(super) fn shown_activity(&self, session_id: &str) -> Option<ActivityState> {
+    #[must_use]
+    pub fn shown_activity(&self, session_id: &str) -> Option<ActivityState> {
         if self.is_hidden(session_id) {
             return None;
         }

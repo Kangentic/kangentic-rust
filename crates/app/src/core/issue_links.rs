@@ -160,6 +160,7 @@ pub fn issue_titles(host: IssueHost, databases: Arc<Databases>) -> IssueTitles {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_app_services::app::OpenProject as _;
     use kangentic_run_guard::RunGuard;
     use tokio::runtime::Handle;
 
@@ -177,7 +178,7 @@ mod tests {
                 "INSERT INTO task_issue_links (id, task_id, tracker, issue_id, display_id, url, created_at)
                        VALUES ('l', 't', 'github', '7', '#7', ?1, '2026-01-01T00:00:00.000Z')";
             desk.project(None)?.database().execute(sql, [url]).unwrap();
-            Ok((Arc::clone(&desk.databases), desk.about(None)?.id))
+            Ok((Arc::clone(&desk.databases), desk.open_now.id().unwrap()))
         };
         let (databases, project_id) = desk.ask(insert).await.unwrap();
         let titles = TitlesOf {

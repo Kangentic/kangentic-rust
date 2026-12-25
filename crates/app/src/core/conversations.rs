@@ -56,14 +56,14 @@ impl ConversationSide {
         Self {
             transcripts: Rc::new(TranscriptMessages {
                 repos: shared.repos(),
-                sessions: Rc::new(shared.agents.clone()),
+                sessions: Rc::clone(&shared.agents.sessions),
                 retrieval: calls,
                 remote_agents: known.clone(),
                 names: known,
                 reports: shared.reports.clone(),
             }),
             usage: Rc::new(UsageStatsMessages {
-                sessions: Rc::new(shared.agents.clone()),
+                sessions: Rc::clone(&shared.agents.live_usage),
                 stats: stats.clone(),
             }),
             stats,

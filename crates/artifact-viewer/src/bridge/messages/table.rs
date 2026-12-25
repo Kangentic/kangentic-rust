@@ -370,10 +370,10 @@ super::messages! {
             Invoke RevealLinkPath "revealLinkPath" = SESSION_REVEAL_LINK_PATH {
                 session_id: String, printed_path: String,
             } -> bool;
-            /// Asked under a number, which the answer on the window's line to the terminals carries too
+            /// A window asks under a number, which the answer on its line to the terminals carries too
             /// ([`pty_port`](crate::bridge::pty_port)).
             Invoke GetScrollback "getScrollback" = SESSION_GET_SCROLLBACK {
-                session_id: String, request_id: u32,
+                session_id: String, request_id: Option<u32>,
             } -> ScrollbackReply;
             Invoke GetFirstOutput "getFirstOutput" = SESSION_GET_FIRST_OUTPUT {} -> IndexMap<String, bool>;
             Invoke GetUsage "getUsage" = SESSION_GET_USAGE {

@@ -28,7 +28,6 @@ use kangentic_app_messages_tasks::projects::{
     AppDeletedParts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
     ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _, ToolBreakdownReplays,
 };
-use kangentic_app_messages_tasks::session_resume_controllers::ResumesInFlight;
 use kangentic_app_services::agent_spawn::ProjectVerifiers;
 use kangentic_app_services::app::{Failure, FixedTags, OpenProject as _};
 use kangentic_app_services::auto_command_outcome::AutoCommandOutcomes;
@@ -44,8 +43,8 @@ use kangentic_app_services::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, SentReports, WorktreeFolders,
 };
 use kangentic_app_services::spare_worktrees::SpareSweeps;
+use kangentic_automations::ChokepointReports;
 use kangentic_automations::app::Reports as _;
-use kangentic_automations::{ChokepointReports, SentMessageRuns};
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
@@ -106,7 +105,7 @@ impl ProjectSide {
                 }),
             ),
             pull_requests: PrRefreshScheduler::new(sides.git.links.clone()),
-            runtime: Rc::new(NothingRuns),
+            runtime: Rc::clone(&shared.agents.runtime),
         };
         let deletions = ProjectDeletions::new(Platform::current());
         let parts = parts(desk, shared, context, sides, work.clone(), deletions.clone());
@@ -123,7 +122,7 @@ fn paused_tasks_of(desk: &Desk, shared: &Shared) -> PausedTaskMessages {
     let pushes = desk.pushes.clone();
     PausedTaskMessages::new(PausedTaskParts {
         databases: Arc::clone(&desk.databases),
-        sessions: Rc::new(shared.agents.clone()),
+        sessions: Rc::clone(&shared.agents.sessions),
         window: Rc::new(shared.window.clone()),
         send: Rc::new(move |paused| pushes.send_on(ipc::PROJECT_PAUSED_TASKS_CHANGED, &[json!(paused)])),
         timers: Rc::clone(&desk.timers),
@@ -163,7 +162,7 @@ fn creation(
         databases: projects,
         settings: Rc::new(shared.settings.clone()),
         overrides: Rc::new(desk.configs.clone()),
-        agents: Rc::new(shared.agents.clone()),
+        agents: Rc::clone(&shared.agents.agents),
         first_design_agent: Rc::new(InstalledDesignAgent {
             projects: Arc::new(shared.projects.clone()),
             settings: Arc::new(shared.settings.clone()),
@@ -193,8 +192,9 @@ fn parts(
         board,
         search,
         workflows,
+        ..
     } = *sides;
-    let agents = Rc::new(shared.agents.clone());
+    let agents = &shared.agents;
     let projects = Rc::new(shared.projects.clone());
     let window = Rc::new(shared.window.clone());
     let shown = Rc::new(ShownEverywhere {
@@ -224,12 +224,12 @@ fn parts(
         platform,
         open: shown.clone(),
         window: window.clone(),
-        sessions: agents.clone(),
+        sessions: agents.of_projects.clone(),
         tasks: Rc::new(AppTaskSessions {
             locks: shared.locks.clone(),
             reconcile: board.settings.reconcile.clone(),
         }),
-        resumes: ResumesInFlight::default(),
+        resumes: shared.resumes.clone(),
         repos: shared.repos(),
         work: work.clone(),
         folders: Rc::new(AppRelocatedFolders {
@@ -264,7 +264,7 @@ fn parts(
         rows: projects,
         shown,
         window: window.clone(),
-        sessions: agents.clone(),
+        sessions: Rc::clone(&agents.of_projects),
         repos: shared.repos(),
         soft: Arc::clone(&desk.soft),
         creation: creation(desk, shared, known, &deletions),
@@ -322,11 +322,11 @@ fn parts(
             boot_work: Rc::new(|work| {
                 tokio::task::spawn_local(work);
             }),
-            uncaught: Rc::new(|error| eprintln!("[PROJECT_OPEN] {error}")),
+            uncaught: Rc::new(|error| tracing::error!("[PROJECT_OPEN] {error}")),
         }),
         opened: context.opened.clone(),
         passes: Rc::new(AppRecovery {
-            agents: agents.clone(),
+            agents: Rc::clone(&agents.passes),
             sweeps: sweeps(desk, shared, sides),
             databases: Arc::clone(&desk.databases),
             spares,
@@ -335,24 +335,24 @@ fn parts(
             issue_titles: issue_titles(IssueHost::new(git, board), Arc::clone(&desk.databases)),
             replays: replays(calls),
         }),
-        terminals: agents.clone(),
-        hosted_terminals: agents.clone(),
+        terminals: Rc::clone(&agents.terminal_restores),
+        hosted_terminals: Rc::clone(&agents.hosted_terminals),
         hosts: None,
         held: Rc::clone(&shared.messaging.held),
         owed: Rc::new(OwedMessages {
             repos: shared.repos(),
-            sessions: agents.clone(),
+            sessions: Rc::clone(&agents.sessions),
             outcomes: AutoCommandOutcomes {
                 repos: shared.repos(),
                 window,
                 reports: shared.reports.clone(),
             },
-            sent_runs: Rc::new(SentMessageRuns::new(shared.reports.clone())),
-            messages: agents.clone(),
+            sent_runs: Rc::clone(&shared.sent_runs),
+            messages: Rc::clone(&agents.background_messages),
         }),
         verifiers: Rc::new(ProjectVerifiers {
             repos: shared.repos(),
-            agents,
+            agents: Rc::clone(&agents.agents),
             timers: Rc::clone(&desk.timers),
         }),
         windows: cleanup.windows,
@@ -625,7 +625,7 @@ impl AutoFetchApp for FetchedProject {
 }
 
 /// The settings of the sessions, of the computer's sleep and of the updates have nobody here who keeps them.
-struct NothingRuns;
+pub struct NothingRuns;
 
 impl RuntimeSettings for NothingRuns {
     fn set_max_concurrent(&self, _limit: Option<Number>) {}

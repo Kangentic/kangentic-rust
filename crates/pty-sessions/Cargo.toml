@@ -35,7 +35,6 @@ open = [
   { name = "awaitSessionExit", from = "src/main/pty/shutdown/session-suspend.ts" },
   { name = "gracefulPtyShutdown", from = "src/main/pty/shutdown/session-suspend.ts" },
   { name = "PTY_EXIT_DRAIN_DEADLINE_MS", from = "src/main/pty/shutdown/exit-callback-drain.ts" },
-  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
   { name = "QuitBy", from = "src/main/quit-cause.ts" },
 ]
 

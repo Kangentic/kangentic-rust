@@ -23,27 +23,28 @@ use kangentic_app_messages::send_to_renderer::Renderer;
 use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_app_messages_sessions::task_parts::BulkDeletePage;
 use kangentic_app_messages_tasks::projects::{ProjectWindow, ShownProject};
+use kangentic_app_messages_tasks::session_resume_controllers::ResumesInFlight;
 use kangentic_app_services::agent_spawn::OpenBoard;
 use kangentic_app_services::app::{AppState, Failure, MainWindow, OpenProject};
 use kangentic_app_services::default_base_branch::resolve_project_default_base_branch;
 use kangentic_app_services::pending_conversation_expired::PendingConversationExpired;
 use kangentic_app_services::project_repos::ProjectRepos;
 use kangentic_app_services::task_write_announce::{BoardEvents, TaskBoardChange, TaskWriteAnnouncer};
-use kangentic_automations::ChokepointReports;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
 use kangentic_automations::turn_end::{
     AbandonedTurns, AgentMessages, MessageParts, RecapTurns, TurnEndPasses,
 };
+use kangentic_automations::{ChokepointReports, FailureWindow, SentMessageRuns};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, LocalAttachmentFiles, ProjectRepository, RepositoryError};
 use kangentic_diagnostics::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_pull_requests::linking::ProjectContext;
 use kangentic_search_index::app as index;
 use kangentic_shared_types::{
-    AppConfig, ArtifactsConfig, AutoCommandResultNotice, AutomationInterruptedSummary,
+    AppConfig, ArtifactsConfig, AutoCommandResultNotice, AutomationInterruptedSummary, AutomationRunFailure,
     ConversationExpiredNotice, LeftoverProcessReport, Number, Project, SpawnWarningKind,
-    TaskBulkDeleteProgress, ipc,
+    StopScriptFailedEvent, TaskBulkDeleteProgress, ipc,
 };
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::agent_app::{Background, Settings};
@@ -52,11 +53,10 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
+use super::agent_parts::AgentParts;
 use super::desk::Desk;
-use super::no_agents::NoAgents;
 use super::outside::{Log, NoReports};
 use super::pushes::Pushes;
-use super::terminals::TaskTerminals;
 use super::workflows::WorkflowsLater;
 
 /// The project the main window shows: `currentProjectId` and `currentProjectPath`. A copy is the same one.
@@ -145,6 +145,14 @@ pub struct AppProjects {
 pub type Found<T> = std::result::Result<T, WorkflowError>;
 
 impl AppProjects {
+    pub fn new(desk: &Desk) -> Self {
+        Self {
+            databases: Arc::clone(&desk.databases),
+            open: desk.open_now.clone(),
+            dev_ports: Arc::clone(&desk.dev_ports),
+        }
+    }
+
     pub fn rows<T>(
         &self,
         work: impl FnOnce(&ProjectRepository<'_>) -> std::result::Result<T, RepositoryError>,
@@ -310,6 +318,13 @@ pub struct AppSettings {
 }
 
 impl AppSettings {
+    pub fn new(desk: &Desk) -> Self {
+        Self {
+            configs: desk.configs.clone(),
+            board_files: desk.board_files.clone(),
+        }
+    }
+
     /// `resolveProjectDefaultBaseBranch`
     pub fn default_base_branch(&self, project_path: &str) -> String {
         resolve_project_default_base_branch(&self.board_files, &self.configs, project_path)
@@ -462,21 +477,28 @@ pub struct Messaging {
     /// The messages that wait for a task's next agent.
     pub held: Rc<HeldMessages>,
     pub passes: Rc<TurnEndPasses>,
+    /// The turns that were left for newer work.
+    pub abandoned: Rc<AbandonedTurns>,
     pub recaps: Rc<RecapTurns>,
 }
 
 impl Messaging {
-    fn new(desk: &Desk, projects: &AppProjects, agents: &NoAgents, reports: &Rc<ChokepointReports>) -> Self {
-        let agents = Rc::new(agents.clone());
-        let passes = TurnEndPasses::new(Rc::new(AbandonedTurns::default()));
+    fn new(
+        desk: &Desk,
+        projects: &AppProjects,
+        agents: &AgentParts,
+        reports: &Rc<ChokepointReports>,
+    ) -> Self {
+        let abandoned = Rc::<AbandonedTurns>::default();
+        let passes = TurnEndPasses::new(Rc::clone(&abandoned));
         let recaps = RecapTurns::new(Rc::clone(&desk.timers));
         let messages = AgentMessages::new(MessageParts {
-            sessions: agents.clone(),
-            turns: agents.clone(),
-            keys: agents.clone(),
-            terminal: agents.clone(),
-            paste_errors: agents.clone(),
-            rules: agents.clone(),
+            sessions: Rc::clone(&agents.typing),
+            turns: Rc::clone(&agents.waits),
+            keys: Rc::clone(&agents.keys),
+            terminal: Rc::clone(&agents.paste),
+            paste_errors: Rc::clone(&agents.paste_errors),
+            rules: Rc::clone(&agents.rules),
             passes: Rc::clone(&passes),
             timers: Rc::clone(&desk.timers),
             background: Rc::new(OnTheDesk),
@@ -484,7 +506,7 @@ impl Messaging {
         let held = HeldMessages::new(HeldParts {
             databases: Rc::new(projects.clone()),
             stamps: Rc::new(SystemStamps),
-            variables: agents,
+            variables: Rc::clone(&agents.variables),
             reports: reports.clone(),
             messages: Rc::clone(&messages),
             recaps: Rc::clone(&recaps),
@@ -493,6 +515,7 @@ impl Messaging {
             messages,
             held,
             passes,
+            abandoned,
             recaps,
         }
     }
@@ -506,43 +529,41 @@ pub struct Shared {
     pub board: BoardBus,
     pub announcements: Announcer,
     pub reports: Rc<ChokepointReports>,
-    pub agents: NoAgents,
+    pub agents: AgentParts,
     /// `withTaskLock`: one change of a task at a time.
     pub locks: TaskLifecycleLocks,
     pub workflows: WorkflowsLater,
     pub messaging: Messaging,
     /// The conversations that a page has to hear are gone, until it asks.
     pub expired: Rc<PendingConversationExpired>,
+    /// The starts and resumes that a pause or a move can call off.
+    pub resumes: ResumesInFlight,
+    /// The automation runs whose message is still on its way.
+    pub sent_runs: Rc<SentMessageRuns>,
 }
 
 impl Shared {
-    pub fn new(desk: &Desk, page: Arc<AtomicU32>, terminals: Arc<TaskTerminals>) -> Self {
+    pub fn new(desk: &Desk, page: Arc<AtomicU32>, agents: AgentParts) -> Self {
         let board = BoardBus::default();
-        let projects = AppProjects {
-            databases: Arc::clone(&desk.databases),
-            open: desk.open_now.clone(),
-            dev_ports: Arc::clone(&desk.dev_ports),
-        };
+        let projects = AppProjects::new(desk);
         let reports = Rc::new(ChokepointReports::new(Arc::new(Log), Rc::new(Facts)));
-        let agents = NoAgents { terminals };
         Self {
             messaging: Messaging::new(desk, &projects, &agents, &reports),
             projects,
-            settings: AppSettings {
-                configs: desk.configs.clone(),
-                board_files: desk.board_files.clone(),
-            },
+            settings: AppSettings::new(desk),
             window: MainPage {
                 pushes: desk.pushes.clone(),
                 page,
             },
             announcements: Announcer::new(desk.pushes.clone(), board.clone()),
             board,
+            sent_runs: Rc::new(SentMessageRuns::new(reports.clone())),
             reports,
             agents,
             locks: TaskLifecycleLocks::default(),
-            workflows: WorkflowsLater::default(),
+            workflows: desk.workflows.clone(),
             expired: Rc::default(),
+            resumes: ResumesInFlight::default(),
         }
     }
 
@@ -580,6 +601,20 @@ pub struct MainPage {
 impl MainPage {
     fn push(&self, channel: &str, values: &[Value]) {
         self.pushes.send_on(channel, values);
+    }
+}
+
+impl FailureWindow for MainPage {
+    fn is_destroyed(&self) -> bool {
+        false
+    }
+
+    fn automation_run_failed(&self, failure: &AutomationRunFailure) {
+        self.push(ipc::AUTOMATION_RUN_FAILED, &[json!(failure)]);
+    }
+
+    fn stop_script_failed(&self, event: &StopScriptFailedEvent) {
+        self.push(ipc::STOP_SCRIPT_FAILED, &[json!(event)]);
     }
 }
 

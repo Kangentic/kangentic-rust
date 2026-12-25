@@ -69,26 +69,12 @@ sources = [
   "src/main/ipc/helpers/worktree-setup-error.ts",
 ]
 open = [
-  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-  { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
   { name = "TaskReapReportHold", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "holdOutcomeAfterReap", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "LaterReapOutcome", from = "src/main/pty/task-reap-failure-report.ts" },
-  { name = "TaskReapCaller", from = "src/main/pty/task-reap-failure-report.ts" },
-  { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
   { name = "waitForChurnRead", from = "src/main/ipc/handlers/git-stats-capture.ts" },
-  { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-  { name = "sendToRenderer", from = "src/main/ipc/send-to-renderer.ts" },
-  { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
-  { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-  { name = "isColumnExempt", from = "src/main/pty/session-queue.ts" },
-  { name = "QueuedInput", from = "src/main/pty/session-queue.ts" },
-  { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
-  { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
-  { name = "KeysReachedPermissionPromptError", from = "src/main/pty/automated-keys-guard.ts" },
   { name = "isCrossDrivePath", from = "src/main/ipc/handlers/browser-payload.ts" },
   { name = "isValidSessionId", from = "src/main/ipc/handlers/browser-payload.ts" },
-  { name = "restartSessionForSettingsChange", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "pauseTaskSession", from = "src/main/ipc/handlers/session-pause.ts" },
   { name = "quickSafePoint", from = "src/main/pty/agent-safe-point.ts" },
@@ -98,7 +84,6 @@ open = [
   { name = "TaskConversationUsageRow", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
   { name = "registerResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
   { name = "releaseResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
-  { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
 ]
 
 [lints]

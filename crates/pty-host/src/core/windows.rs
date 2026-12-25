@@ -11,32 +11,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_core_link::{OutputLimits, TerminalId, TerminalOutput, Terminals};
+pub use kangentic_core_link::{TerminalPlace, TerminalSnapshot};
 use kangentic_pty_output::buffer::grid::Grid;
 use kangentic_pty_output::buffer::manager::{BufferManager, OutputListener};
 use kangentic_pty_output::buffer::spawn_handoff::{find_spawn_handoff_clear, has_printable_output};
 use kangentic_shared_domain::js;
-use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
 use super::Core;
-
-/// Where a window joins a terminal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TerminalPlace {
-    pub terminal: TerminalId,
-    /// The first byte that the scrollback does not have.
-    pub offset: u64,
-}
-
-/// What a window draws before it joins.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TerminalSnapshot {
-    pub data: String,
-    /// `None` for a session that has had no terminal since the host started.
-    pub place: Option<TerminalPlace>,
-}
 
 /// What a window types, one paste in one piece.
 pub(crate) type Typed = mpsc::Receiver<Vec<u8>>;

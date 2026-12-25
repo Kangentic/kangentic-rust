@@ -27,7 +27,9 @@ pub use self::failures::{caught, link_failure};
 pub use self::own::{
     accounts, analytics, backlog, board, browser, command_terminals, task_details, task_settings,
 };
-pub use self::sessions::{task_archive, task_branch, task_crud, workflow_starts, workflows};
+pub use self::sessions::{
+    SessionMessages, sessions, shell_panes, task_archive, task_branch, task_crud, workflow_starts, workflows,
+};
 pub use self::system::{
     agent_commands, agents, clipboard, dialogs, handoffs, notifications, project_git, settings, shell,
     transcripts, usage_stats, windows,

@@ -14,19 +14,13 @@ use kangentic_app_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
     PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, platform_name,
 };
-use kangentic_app_config::databases::{
-    DatabaseConnection, Databases, OpenError, ProjectAccess, SoftDatabase,
-};
+use kangentic_app_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
-use kangentic_app_services::app::OpenProject;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{
-    DevPortListeners, ProjectRepository, RepositoryError, SwimlaneRepository, TaskRepository,
-    WorkflowHomeLinks,
-};
+use kangentic_db_repositories::{DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks};
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput};
@@ -36,6 +30,7 @@ use super::outside::{Log, LookingWatcher, NoHosts, NoReports, NotQuitting};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::OpenNow;
+use super::workflows::WorkflowsLater;
 use crate::messages::not_yet;
 
 /// The folder and the name of the project the first start makes.
@@ -92,25 +87,6 @@ impl From<DeskError> for Failure {
 
 pub type Result<T> = std::result::Result<T, DeskError>;
 
-/// The database of a project.
-pub struct OpenedProject {
-    database: DatabaseConnection,
-}
-
-impl OpenedProject {
-    pub fn database(&self) -> &DatabaseConnection {
-        &self.database
-    }
-
-    pub fn tasks(&self) -> TaskRepository<'_> {
-        TaskRepository::new(&self.database, &SystemStamps)
-    }
-
-    pub fn columns(&self) -> SwimlaneRepository<'_> {
-        SwimlaneRepository::new(&self.database, &SystemStamps)
-    }
-}
-
 /// What the thread holds.
 pub struct Desk {
     pub databases: Arc<Databases>,
@@ -127,6 +103,8 @@ pub struct Desk {
     pub home_links: Arc<WorkflowHomeLinks>,
     /// The open project. Its record is read each time, because a rename changes it.
     pub open_now: OpenNow,
+    /// Filled once the workflows are made.
+    pub workflows: WorkflowsLater,
     /// The runtime of the link, which has threads of its own.
     pub runtime: Handle,
     /// The timers of this thread.
@@ -172,7 +150,7 @@ impl Desk {
         let soft = SoftDatabase::new(Arc::new(Log), Arc::new(NotQuitting));
         // The dialog of a database that cannot be read is not ported yet.
         soft.set_failure_notifier(Arc::new(|error, operation| {
-            eprintln!("[db] {operation}: {error}");
+            tracing::error!("[db] {operation}: {error}");
         }));
         let named = |names: &[&str]| names.iter().find_map(|name| std::env::var(name).ok());
         let board_files = BoardConfigManager::new(BoardConfigOutside {
@@ -205,6 +183,7 @@ impl Desk {
             dev_ports: Arc::default(),
             home_links: Arc::default(),
             open_now: OpenNow::default(),
+            workflows: WorkflowsLater::default(),
             runtime,
             timers,
         })
@@ -229,34 +208,6 @@ impl Desk {
         let global = self.databases.global()?;
         let projects = ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
         Ok(work(&projects)?)
-    }
-
-    /// The record of the open project.
-    pub fn current(&self) -> Result<Option<Project>> {
-        match self.open_now.id() {
-            Some(id) => self.projects(|projects| projects.get_by_id(&id)),
-            None => Ok(None),
-        }
-    }
-
-    /// `projectId ?? context.currentProjectId`, with its record.
-    ///
-    /// The original makes a new database for an id that no project has. The port refuses it, because only a
-    /// project's folder can be checked by the guard.
-    pub fn about(&self, asked: Option<&str>) -> Result<Project> {
-        let found = match asked {
-            Some(id) => self.projects(|projects| projects.get_by_id(id))?,
-            None => self.current()?,
-        };
-        found.ok_or(DeskError::NoProject)
-    }
-
-    /// `getProjectRepos`.
-    pub fn project(&self, asked: Option<&str>) -> Result<OpenedProject> {
-        let about = self.about(asked)?;
-        self.databases.paths().check_project(Path::new(&about.path))?;
-        let database = self.databases.project(&about.id)?;
-        Ok(OpenedProject { database })
     }
 
     /// Writes what is not written yet, and closes every database.

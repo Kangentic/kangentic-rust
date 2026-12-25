@@ -89,6 +89,7 @@ features = [
     "Performance",
     "Storage",
     "Window",
+    "console",
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
@@ -97,6 +98,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
 kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-bridge = { path = "../agent-bridge" }
 kangentic-agent-claude = { path = "../agent-claude" }
 kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
 kangentic-agent-common = { path = "../agent-common" }
@@ -132,7 +134,9 @@ kangentic-pty-output = { path = "../pty-output" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-run-guard.workspace = true
+kangentic-screen-grid = { path = "../screen-grid" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-search-worker = { path = "../search-worker" }
 kangentic-tool-commands = { path = "../tool-commands" }
@@ -148,6 +152,8 @@ tauri = { version = "2.13", features = ["custom-protocol"] }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = "0.7"
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]

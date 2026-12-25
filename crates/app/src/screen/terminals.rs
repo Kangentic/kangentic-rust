@@ -18,7 +18,7 @@ use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_helpers_text::terminal_find::TerminalFind;
 use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_terminals::file_drop_overlay::FileDropOverlay;
 use kangentic_ui_terminals::open::{
     FileDrop, TerminalControl, TerminalHandle, TerminalOptions, TerminalRefit, TerminalsOthers, UsedTerminal,
@@ -214,8 +214,21 @@ fn number(number: Number) -> f64 {
     number.get()
 }
 
-fn called(callback: Option<Callback<()>>) -> Option<Rc<dyn Fn()>> {
-    callback.map(|callback| Rc::new(move || callback.call(())) as Rc<dyn Fn()>)
+/// `callback` for a terminal, which can go on for a moment after the component that drew it: what it printed so far is
+/// still on its way. A call that comes then does nothing, as in the original, and here the callback is gone.
+fn use_called(callback: Option<Callback<()>>) -> Option<Rc<dyn Fn()>> {
+    let life = use_hook(Life::default);
+    use_drop({
+        let life = life.clone();
+        move || drop(life.end_on_drop())
+    });
+    callback.map(|callback| {
+        Rc::new(move || {
+            if !life.is_over() {
+                callback.call(());
+            }
+        }) as Rc<dyn Fn()>
+    })
 }
 
 /// How an agent takes a pasted picture.
@@ -343,6 +356,7 @@ impl TerminalsOthers for Links {
     }
 
     fn use_terminal(&self, options: TerminalOptions) -> UsedTerminal {
+        let on_scrollback_settled = use_called(options.on_scrollback_settled);
         let (pane, made_with) = use_pane(app_terminal::TerminalOptions {
             session_id: Some(options.session_id),
             font_family: Some(options.font_family),
@@ -353,7 +367,7 @@ impl TerminalsOthers for Links {
             shell_name: options.shell_name,
             release_escape_when_pointer_outside: options.release_escape_when_pointer_outside,
             paste_image_capability: options.paste_image_capability,
-            on_scrollback_settled: called(options.on_scrollback_settled),
+            on_scrollback_settled,
             may_take_arrival_focus: Some(options.may_take_arrival_focus),
             link_browser: options.link_browser,
         });
@@ -364,6 +378,7 @@ impl TerminalsOthers for Links {
     }
 
     fn use_terminal_refit(&self, refit: TerminalRefit) {
+        let on_deferred_resize_settled = use_called(refit.on_deferred_resize_settled);
         let (fit, flush) = (refit.terminal.clone(), refit.terminal);
         use_terminal_refit(
             refit.pane,
@@ -376,7 +391,7 @@ impl TerminalsOthers for Links {
                 is_initialized: refit.is_initialized,
                 fit: Rc::new(move || fit.fit()),
                 flush_resize: Rc::new(move || flush.flush_resize()),
-                on_deferred_resize_settled: called(refit.on_deferred_resize_settled),
+                on_deferred_resize_settled,
             },
         );
     }

@@ -20,7 +20,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_core_link::{Failure, Request, TerminalId, Topic, Update};
+use kangentic_core_link::{Failure, JoinFrom, Request, TerminalId, Topic, Update};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -47,7 +47,7 @@ pub trait CoreLink {
     /// It never calls `hear` before it returns, because what hears it needs the [`Joined`].
     ///
     /// A link that says nothing about it, such as a test's own, has no terminals: nothing is ever heard.
-    fn join(&self, _terminal: TerminalId, _hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
+    fn join(&self, _terminal: TerminalId, _from: JoinFrom, _hear: Box<dyn FnMut(TerminalUpdate)>) -> Joined {
         Joined::new(())
     }
 }
@@ -109,9 +109,14 @@ impl Core {
         self.0.follow(T::NAME, Box::new(hear))
     }
 
-    /// Hears a terminal from the oldest output the core holds.
-    pub fn join(&self, terminal: TerminalId, hear: impl FnMut(TerminalUpdate) + 'static) -> Joined {
-        self.0.join(terminal, Box::new(hear))
+    /// Hears a terminal from this place on.
+    pub fn join(
+        &self,
+        terminal: TerminalId,
+        from: JoinFrom,
+        hear: impl FnMut(TerminalUpdate) + 'static,
+    ) -> Joined {
+        self.0.join(terminal, from, Box::new(hear))
     }
 }
 

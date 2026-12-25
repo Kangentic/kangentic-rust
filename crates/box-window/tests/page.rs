@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use kangentic_core_link::{
-    OpenTerminal, OutputLimits, Request, Role, Services, SharedState, TerminalOutput, Topic, Window, claim,
+    OpenTerminal, OutputLimits, Request, Role, Services, SharedState, SnapshotOf, TerminalOutput,
+    TerminalPlace, TerminalSnapshot, Topic, Window, claim,
 };
 use kangentic_run_guard::RunGuard;
 use serde::{Deserialize, Serialize};
@@ -44,7 +45,8 @@ async fn core() -> Core {
     let folder = tempfile::tempdir().unwrap();
     let guard = RunGuard::new(folder.path()).unwrap();
     let claim = claim(&guard, Role::Core).unwrap();
-    let OpenTerminal { id, output, input } = claim.terminals().open(OutputLimits::default());
+    let host = kangentic_core_link::claim(&guard, Role::Terminals).unwrap();
+    let OpenTerminal { id, output, input } = host.terminals().open(OutputLimits::default());
     let numbers = Arc::new(SharedState::<Numbers>::new(Vec::new()));
     let mut services = Services::new();
     services.share(Arc::clone(&numbers)).unwrap();
@@ -58,10 +60,23 @@ async fn core() -> Core {
         })
         .unwrap();
     tokio::spawn(claim.serve(services, std::future::pending()));
+    let mut of_host = Services::new();
+    of_host
+        .answer(move |_, SnapshotOf { session_id, .. }| async move {
+            Ok(TerminalSnapshot {
+                data: session_id,
+                place: Some(TerminalPlace {
+                    terminal: id,
+                    offset: 1,
+                }),
+            })
+        })
+        .unwrap();
+    tokio::spawn(host.serve(of_host, std::future::pending()));
     let window = Arc::new(Window::connect(&guard, Role::Core).await.unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(kangentic_box_window::serve(listener, window));
+    tokio::spawn(kangentic_box_window::serve(listener, guard, window));
     Core {
         _folder: folder,
         port,
@@ -180,11 +195,22 @@ async fn a_followed_state_comes_whole_then_by_changes_until_it_is_let_go() {
 async fn a_terminal_sends_more_only_when_the_last_is_drawn() {
     let mut core = core().await;
     let mut page = Page::open(&core).await;
-    core.output.append(b"one");
+    core.output.append(b"-one");
+    let params = json!({ "sessionId": "a session", "settle": true }).to_string();
+    page.call(
+        0,
+        "core_request",
+        json!({ "name": "pty-host:snapshot", "params": params }),
+    )
+    .await;
+    let snapshot: Value = serde_json::from_str(page.read().await["ok"].as_str().unwrap()).unwrap();
+    assert_eq!(snapshot["data"], "a session");
+    let place = &snapshot["place"];
+    assert_eq!(place["terminal"], core.terminal);
     page.call(
         1,
         "terminal_join",
-        json!({ "terminal": core.terminal, "updates": 258 }),
+        json!({ "terminal": place["terminal"], "offset": place["offset"], "updates": 258 }),
     )
     .await;
     assert_eq!(page.read().await, json!({ "call": 1, "ok": 1 }));
