@@ -1,9 +1,16 @@
 //! The only way for the core to start a program on this computer.
 //!
-//! Git alone starts, and only inside the test projects: its folder, the repository it finds there and every path it is
-//! given are checked with their links resolved. The one path elsewhere is a file with a commit's text, which the core
-//! writes in a folder of its own. Agents, shells, `gh` and PowerShell are refused, and a caller sees that
-//! as a program that could not start.
+//! Git alone starts, and only inside the test projects: its folder, the repository it finds there, the folder of that
+//! repository's files and every path it is given are checked with their links resolved. The one path elsewhere is a file
+//! with a commit's text, which the core writes in a folder of its own. Agents, shells, `gh` and PowerShell are refused, and
+//! a caller sees that as a program that could not start.
+//!
+//! A remote that is a folder works only inside the test projects. Elsewhere Git itself refuses it, by
+//! `GIT_ALLOW_PROTOCOL`, which wins over every setting. So a remote that the guard does not see is refused too.
+//!
+//! Not looked at: the paths that a caller writes to Git's input, the value of a short option in the same argument
+//! (`-F/path`), and the hooks and settings of a test project that name a program or a file, such as `core.sshCommand`,
+//! `core.fsmonitor`, `credential.helper` and a filter.
 //!
 //! Nothing is ended either. The original ends a Git that takes too long. Here its caller hears that it was ended, and
 //! Git runs on to its own end.
@@ -13,26 +20,46 @@
 use std::env;
 use std::ffi::OsStr;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError, SignalTarget,
     SpawnOptions,
 };
+use kangentic_git_worktrees::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
-/// Point Git at another repository than the one of its folder, so they never reach it.
-const REPOSITORY_VARIABLES: [&str; 4] = [
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY",
-];
+use super::paths::plain;
+use super::repository_config::{RepositoryConfig, address_of_file, local_folder};
 
 /// The folders Git does not look for a repository in, nor above.
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
+
+/// The variables of Git that the port sets. Any other one can name a repository, a setting or a program, so none reaches
+/// it.
+const OWN_VARIABLES: [&str; 2] = [CEILING, "GIT_TERMINAL_PROMPT"];
+
+/// The kinds of remote that Git may talk to, whatever its settings say.
+const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
+
+/// The options that name a program to start, or a setting that can.
+const PROGRAM_OPTIONS: [&str; 5] = ["upload-pack", "receive-pack", "exec", "exec-path", "config-env"];
+
+/// The options before the command that point Git at another repository than the one of its folder, or whose value is the
+/// next argument. Only the previews of the developer tools send one (`-C`), and this core has none.
+const PLACE_OPTIONS: [&str; 6] = [
+    "-C",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--attr-source",
+    "--shallow-file",
+];
+
+/// The settings that the port hands to Git for one run.
+const OWN_SETTINGS: [&str; 3] = ["core.quotepath", "core.longpaths", "checkout.workers"];
 
 #[derive(Debug, thiserror::Error)]
 enum Refused {
@@ -42,8 +69,12 @@ enum Refused {
     NoFolder,
     #[error("Git may not change the settings of the whole computer")]
     ComputerSettings,
+    #[error("Git may start no program and take no setting by {0}")]
+    Program(String),
     #[error("the repository of {} is outside the test projects", .0.display())]
     Repository(PathBuf),
+    #[error("the settings of the repository of {} may have its files outside the test projects", .0.display())]
+    WorkTree(PathBuf),
     #[error(transparent)]
     Outside(#[from] RunRefused),
 }
@@ -86,9 +117,12 @@ impl OnlyGit {
             return Err(Refused::NotGit(command.to_owned()));
         }
         let mut options = options.clone();
-        for name in REPOSITORY_VARIABLES {
-            options.env.retain(|key, _| !key.eq_ignore_ascii_case(name));
-        }
+        options.env.retain(|key, _| {
+            let is_gits = key
+                .get(..4)
+                .is_some_and(|start| start.eq_ignore_ascii_case("GIT_"));
+            !is_gits || OWN_VARIABLES.contains(&key.as_str())
+        });
         let Some(folder) = options.cwd.clone() else {
             // It touches no repository.
             return if args == ["--version"] {
@@ -98,7 +132,7 @@ impl OnlyGit {
             };
         };
         let folder = self.guard.check_project(Path::new(&folder))?;
-        self.check_repository(&folder)?;
+        let has_local_remote = self.check_repository(&folder)?;
         self.check_arguments(&folder, args)?;
         if let Some(file) = &options.stdin_file {
             self.guard.check_project(&folder.join(file))?;
@@ -112,32 +146,98 @@ impl OnlyGit {
         options
             .env
             .insert(CEILING.to_owned(), joined.to_string_lossy().into_owned());
+        let protocols = if has_local_remote {
+            "file:git:http:https:ssh"
+        } else {
+            "git:http:https:ssh"
+        };
+        options.env.insert(PROTOCOLS.to_owned(), protocols.to_owned());
         Ok(options)
     }
 
-    /// Every path among the arguments has to be inside the test projects.
+    /// Every path among the arguments has to be inside the test projects, and none starts a program.
     fn check_arguments(&self, folder: &Path, args: &[String]) -> Result<(), Refused> {
         let is_config = args.iter().any(|arg| arg == "config");
+        let is_sparse = args.iter().any(|arg| arg == "sparse-checkout");
+        let mut is_before_command = true;
         let mut args = args.iter();
         while let Some(arg) = args.next() {
-            if is_config && matches!(arg.as_str(), "--global" | "--system") {
+            is_before_command &= arg.starts_with('-');
+            if is_config && ["global", "system"].iter().any(|name| means(arg, name)) {
                 return Err(Refused::ComputerSettings);
+            }
+            if PROGRAM_OPTIONS.iter().any(|name| means(arg, name)) {
+                return Err(Refused::Program(arg.clone()));
+            }
+            let name = arg.split('=').next().unwrap_or_default();
+            if is_before_command && PLACE_OPTIONS.contains(&name) {
+                return Err(Refused::NoFolder);
+            }
+            // Later it is an option of the command, such as the new branch of `switch`.
+            if is_before_command && arg == "-c" {
+                let setting = args.next().map_or("", String::as_str);
+                let name = setting.split('=').next().unwrap_or_default();
+                if !OWN_SETTINGS.contains(&name) {
+                    return Err(Refused::Program(format!("-c {setting}")));
+                }
+                continue;
+            }
+            // What a worktree is checked out with starts at its own folder, and not at the disk's.
+            if is_sparse && WORKTREE_SPARSE_PATTERNS.contains(&arg.as_str()) {
+                continue;
             }
             // A person's text, which may look like a path.
             if arg == "-m" {
                 args.next();
                 continue;
             }
-            let value = match arg.split_once('=') {
-                Some((name, value)) if name.starts_with("--") => value,
-                _ => arg,
-            };
-            let path = Path::new(value);
-            let climbs = path.components().any(|part| part == Component::ParentDir);
-            let is_nothing = matches!(value, "/dev/null" | "NUL");
-            if (path.is_absolute() || climbs) && !is_nothing && !self.is_own_text(path) {
-                self.guard.check_project(&climbed(&folder.join(path)))?;
+            match arg.split_once('=') {
+                Some((name, value)) if name.starts_with("--") => self.check_path(folder, value)?,
+                _ if arg.starts_with('-') => {}
+                _ => self.check_path(folder, arg)?,
             }
+        }
+        Ok(())
+    }
+
+    /// `value` may be a path or anything else, such as a branch or `main:src/file`.
+    fn check_path(&self, folder: &Path, value: &str) -> Result<(), Refused> {
+        if matches!(value, "/dev/null" | "NUL") {
+            return Ok(());
+        }
+        if address_of_file(value).is_some() {
+            let named = local_folder(value).unwrap_or_default();
+            self.guard.check_project(&climbed(&folder.join(named)))?;
+            return Ok(());
+        }
+        let mut path = Path::new(value);
+        let mut parts = path.components();
+        if let Some(Component::Prefix(drive)) = parts.next()
+            && !path.has_root()
+        {
+            // `C:name` is in the folder that is open on that drive. A branch with a name of one letter looks the same.
+            if drive_of(path) != drive_of(folder) {
+                let root = PathBuf::from(format!(r"{}\", drive.as_os_str().display()));
+                if root.exists() {
+                    self.guard.check_project(&root)?;
+                }
+                return Ok(());
+            }
+            path = parts.as_path();
+        }
+        if path.is_absolute() && self.is_own_text(path) {
+            return Ok(());
+        }
+        let named = climbed(&folder.join(path));
+        let climbs = path.components().any(|part| part == Component::ParentDir);
+        if path.has_root() || climbs {
+            self.guard.check_project(&named)?;
+            return Ok(());
+        }
+        // A part of it can be a link. What is no path at all is found nowhere.
+        let mut on_the_way = named.ancestors().take_while(|&above| above != folder);
+        if let Some(there) = on_the_way.find(|above| above.symlink_metadata().is_ok()) {
+            self.guard.check_project(there)?;
         }
         Ok(())
     }
@@ -150,29 +250,54 @@ impl OnlyGit {
         file.is_file() && file.starts_with(texts)
     }
 
-    /// The `.git` that Git finds from `folder` on. A worktree has a file there that names a folder elsewhere.
-    fn check_repository(&self, folder: &Path) -> Result<(), Refused> {
+    /// Checks each repository that Git can find from `folder` on. A worktree has a file `.git` that names a folder
+    /// elsewhere. A folder with that name need not be a repository, and then Git goes on above it.
+    ///
+    /// Whether they have a remote that is a folder, and each such remote is in the test projects.
+    fn check_repository(&self, folder: &Path) -> Result<bool, Refused> {
         let inside = folder
             .ancestors()
             .take_while(|&above| above != self.guard.test_projects_dir());
+        let (mut has_local_remote, mut are_all_inside) = (false, true);
         for above in inside {
             let git = above.join(".git");
-            let Ok(about) = fs::metadata(&git) else { continue };
             let outside = || Refused::Repository(above.to_path_buf());
-            let mut repository = git.clone();
-            if about.is_file() {
-                let text = fs::read_to_string(&git).map_err(|_| outside())?;
-                let named = text.trim().strip_prefix("gitdir:").ok_or_else(outside)?;
-                repository = climbed(&above.join(named.trim()));
+            let repository = match fs::metadata(&git) {
+                Ok(about) if about.is_file() => {
+                    let text = fs::read_to_string(&git).map_err(|_| outside())?;
+                    let named = text.trim().strip_prefix("gitdir:").ok_or_else(outside)?;
+                    climbed(&above.join(named.trim()))
+                }
+                Ok(_) => git,
+                // One without files of its own is the folder itself.
+                Err(_) if above.join("HEAD").is_file() && above.join("objects").is_dir() => {
+                    above.to_path_buf()
+                }
+                Err(_) => continue,
+            };
+            let repository = self.guard.check_project(&repository).map_err(|_| outside())?;
+            let common = fs::read_to_string(repository.join("commondir")).ok();
+            let common = common.map(|common| climbed(&repository.join(common.trim())));
+            let common = common.map(|common| self.guard.check_project(&common));
+            let common = common.transpose().map_err(|_| outside())?;
+            for place in [Some(repository), common].into_iter().flatten() {
+                for file in ["config", "config.worktree"] {
+                    let config = RepositoryConfig::read(&place.join(file));
+                    // Its files are named from the settings on, and a remote from the files on.
+                    if config.hides_work_tree || !self.are_inside(&place, &config.work_trees) {
+                        return Err(Refused::WorkTree(above.to_path_buf()));
+                    }
+                    has_local_remote |= !config.local_remotes.is_empty();
+                    are_all_inside &= !config.hides_remotes && self.are_inside(above, &config.local_remotes);
+                }
             }
-            self.guard.check_project(&repository).map_err(|_| outside())?;
-            if let Ok(common) = fs::read_to_string(repository.join("commondir")) {
-                let common = climbed(&repository.join(common.trim()));
-                self.guard.check_project(&common).map_err(|_| outside())?;
-            }
-            return Ok(());
         }
-        Ok(())
+        Ok(has_local_remote && are_all_inside)
+    }
+
+    fn are_inside(&self, base: &Path, named: &[String]) -> bool {
+        let mut named = named.iter().map(|named| climbed(&base.join(named)));
+        named.all(|path| self.guard.check_project(&path).is_ok())
     }
 }
 
@@ -228,10 +353,24 @@ fn climbed(path: &Path) -> PathBuf {
     climbed
 }
 
-/// Git for Windows does not know the `\\?\` that a resolved path starts with.
-fn plain(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+/// Whether Git takes `arg` for the option `name`. It takes the start of a name for the whole.
+fn means(arg: &str, name: &str) -> bool {
+    let Some(option) = arg.strip_prefix("--") else {
+        return false;
+    };
+    let option = option.split('=').next().unwrap_or_default();
+    !option.is_empty() && name.starts_with(option)
+}
+
+/// The letter of a path's drive on Windows.
+fn drive_of(path: &Path) -> Option<u8> {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return None;
+    };
+    match prefix.kind() {
+        Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Some(letter.to_ascii_uppercase()),
+        _ => None,
+    }
 }
 
 fn never_started(error: NodeError) -> Child {
@@ -341,6 +480,7 @@ impl ChildHandle for LeftAlone {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::paths::tests::link;
     use std::sync::MutexGuard;
 
     /// Notes what would start.
@@ -539,6 +679,173 @@ mod tests {
         let ceilings: Vec<PathBuf> = env::split_paths(&started.env[CEILING]).collect();
         let projects = bench.project.parent().unwrap().to_path_buf();
         assert_eq!(ceilings, [projects, bench.project.clone()]);
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn no_option_and_no_setting_starts_a_program() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        for args in [
+            &["-c", "core.quotepath=false", "diff", "main"][..],
+            &["switch", "-c", "core.pager", "main"],
+            &["ls-files", "--exclude-standard"],
+            &["config", "--get", "checkout.workers"],
+            &["rev-parse", "--git-dir"],
+            &["sparse-checkout", "set", "--no-cone", "/*", "!/.claude/commands/"],
+            &["fetch", "--no-auto-gc", "origin", "main"],
+        ] {
+            assert!(bench.runs("git", project, args), "{args:?}");
+        }
+        for args in [
+            &["fetch", "origin", "--upload-pack=calc"][..],
+            &["fetch", "origin", "--upload-p", "calc"],
+            &["push", "origin", "--receive-pack=calc"],
+            &["push", "origin", "--exec=calc"],
+            &["--exec-path=calc", "status"],
+            &["-c", "core.sshCommand=calc", "fetch"],
+            &["-c", "core.quotepath=false", "-c", "alias.status=!calc", "status"],
+            &["--config-env=core.pager=HOME", "log"],
+            &["-C", "src", "-c", "core.pager=calc", "log"],
+            &["--git-dir", ".git", "-c", "core.pager=calc", "log"],
+            &["--work-tree=src", "status"],
+            &["config", "--glob", "user.name", "somebody"],
+        ] {
+            assert!(!bench.runs("git", project, args), "{args:?}");
+        }
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn a_part_of_a_path_does_not_lead_out() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        let real = bench.folder.path().join("real");
+        for made in [&real, &bench.project.join("src")] {
+            fs::create_dir_all(made).unwrap();
+        }
+        link(&real, &bench.project.join("away"));
+        for named in [
+            "src/main.rs",
+            "main:src/main.rs",
+            "origin/main",
+            "gone/new",
+            "@{u}",
+        ] {
+            assert!(bench.runs("git", project, &["add", "--", named]), "{named}");
+        }
+        let rooted = real.strip_prefix(real.ancestors().last().unwrap()).unwrap();
+        let rooted = format!("/{}", rooted.display());
+        let address = format!("file:///{}", real.display());
+        for named in ["away", "away/secret", rooted.as_str(), address.as_str()] {
+            assert!(!bench.runs("git", project, &["add", "--", named]), "{named}");
+        }
+        let option = "--output=away/secret";
+        assert!(!bench.runs("git", project, &["diff", option]));
+        if cfg!(windows) {
+            let drive = &bench.project.display().to_string()[..2];
+            let inside = format!("{drive}src");
+            assert!(bench.runs("git", project, &["add", &inside]), "{inside}");
+            let outside = format!("{drive}away");
+            assert!(!bench.runs("git", project, &["add", &outside]), "{outside}");
+        }
+    }
+
+    /// The kinds of remote that a Git started now may talk to. `None` when it does not start.
+    fn protocols(bench: &Bench) -> Option<String> {
+        if !bench.runs("git", Some(&bench.project), &["fetch"]) {
+            return None;
+        }
+        let (_, started) = lock(&bench.started.asked).pop().unwrap();
+        Some(started.env[PROTOCOLS].clone())
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn a_folder_is_a_remote_only_inside_the_test_projects() {
+        let bench = bench();
+        let git = bench.project.join(".git");
+        fs::create_dir_all(&git).unwrap();
+        let says = |text: &str| fs::write(git.join("config"), text).unwrap();
+        let has_file = || protocols(&bench).unwrap().split(':').any(|kind| kind == "file");
+        assert!(!has_file());
+        says("[remote \"origin\"]\n\turl = https://example.com/a.git\n");
+        assert!(!has_file());
+        says("[remote \"origin\"]\n\turl = ../remote.git\n");
+        assert!(has_file());
+        says("[remote \"origin\"]\n\turl = ../remote.git\n[remote \"b\"]\n\turl = ../../../real\n");
+        assert!(!has_file());
+        says("[remote \"origin\"]\n\turl = ../remote.git\n[url \"/real\"]\n\tinsteadOf = x\n");
+        assert!(!has_file());
+        assert!(!protocols(&bench).unwrap().contains("ext"));
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn a_repository_has_its_files_inside_the_test_projects() {
+        let bench = bench();
+        let real = bench.folder.path().join("real");
+        let away = format!(
+            "[core]\n\tworktree = {}\n",
+            real.display().to_string().replace('\\', "/")
+        );
+        let git = bench.project.join(".git");
+        fs::create_dir_all(&git).unwrap();
+        for file in ["config", "config.worktree"] {
+            let file = git.join(file);
+            for (text, runs) in [
+                ("[core]\n\tworktree = ../\n", true),
+                (&away, false),
+                ("[core]\n\tworktree = ../../../../real\n", false),
+                ("[include]\n\tpath = more\n", false),
+            ] {
+                fs::write(&file, text).unwrap();
+                assert_eq!(protocols(&bench).is_some(), runs, "{text}");
+            }
+            fs::remove_file(&file).unwrap();
+        }
+
+        // A folder `.git` with nothing in it is no repository, and Git goes on above it.
+        let below = bench.project.join("below");
+        fs::create_dir_all(below.join(".git")).unwrap();
+        fs::write(git.join("config"), &away).unwrap();
+        assert!(!bench.runs("git", Some(&below), &["status"]));
+
+        let bare = bench.project.with_file_name("bare");
+        fs::create_dir_all(bare.join("objects")).unwrap();
+        fs::write(bare.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        assert!(bench.runs("git", Some(&bare), &["status"]));
+        fs::write(bare.join("config"), &away).unwrap();
+        assert!(!bench.runs("git", Some(&bare), &["status"]));
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn only_the_variables_of_the_port_reach_git() {
+        let bench = bench();
+        let mut options = SpawnOptions {
+            cwd: Some(bench.project.display().to_string()),
+            ..SpawnOptions::default()
+        };
+        for name in [
+            "GIT_CONFIG_COUNT",
+            "git_ssh_command",
+            PROTOCOLS,
+            "GIT_TERMINAL_PROMPT",
+            "GITHUB",
+        ] {
+            options.env.insert(name.to_owned(), "0".to_owned());
+        }
+        bench.programs.spawn("git", &["status".to_owned()], &options);
+        let (_, started) = lock(&bench.started.asked).pop().unwrap();
+        let names = started.env.keys().map(String::as_str);
+        let mut names: Vec<&str> = names
+            .filter(|name| name.to_ascii_uppercase().starts_with("GIT_"))
+            .collect();
+        names.sort_unstable();
+        assert_eq!(names, [PROTOCOLS, CEILING, "GIT_TERMINAL_PROMPT"]);
+        assert_ne!(started.env[PROTOCOLS], "0");
+        assert_eq!(started.env["GITHUB"], "0");
     }
 
     // runs-here: what would start or stop a program is a fake that only notes it.

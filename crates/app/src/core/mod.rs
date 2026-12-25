@@ -26,6 +26,7 @@ mod programs;
 mod projects;
 mod pull_requests;
 mod pushes;
+mod repository_config;
 mod search;
 mod services;
 mod shared;

@@ -3,9 +3,12 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use kangentic_agent_common::process::{ChildEvent, Processes, SpawnOptions, SystemProcesses};
 use kangentic_shared_types::{GitActionResult, GitDiffStatus, GitResolveRefFailure, GitResolveRefResult};
 
 use super::*;
+use crate::core::paths::plain;
+use crate::core::programs::OnlyGit;
 
 const SETTINGS: &str = "[user]\n\temail = dev@example.com\n\tname = Dev\n\
                         [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";
@@ -74,6 +77,57 @@ impl Desktop {
             done = tokio::time::timeout(Duration::from_secs(60), works) => done.unwrap(),
         }
     }
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn git_reaches_a_remote_folder_only_inside_the_test_projects() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+    let project = plain(&guard.test_projects_dir().join("sample"));
+    std::fs::create_dir_all(&project).unwrap();
+    fill_repository(&project);
+    let outside = folder.path().join("outside.git");
+    std::fs::rename(project.with_file_name("remote.git"), &outside).unwrap();
+    git(
+        &outside,
+        &[
+            "clone",
+            "-q",
+            "--bare",
+            ".",
+            &project.with_file_name("inside.git").display().to_string(),
+        ],
+    );
+
+    let programs = OnlyGit::new(guard, folder.path().join("texts"), Arc::new(SystemProcesses));
+    let fetches = async |remote: &Path| {
+        git(
+            &project,
+            &["remote", "set-url", "origin", &remote.display().to_string()],
+        );
+        let options = SpawnOptions {
+            cwd: Some(project.display().to_string()),
+            env: std::env::vars().collect(),
+            windows_hide: true,
+            ..SpawnOptions::default()
+        };
+        let args = ["fetch", "origin"].map(str::to_owned);
+        let mut child = programs.spawn("git", &args, &options);
+        let mut said = Vec::new();
+        loop {
+            match child.events.recv().await.unwrap() {
+                ChildEvent::Stderr(more) => said.extend(more),
+                ChildEvent::Close(status) => break (status.code, String::from_utf8(said).unwrap()),
+                _ => {}
+            }
+        }
+    };
+    let (code, said) = fetches(&project.with_file_name("inside.git")).await;
+    assert_eq!(code, Some(0), "{said}");
+    let (code, said) = fetches(&outside).await;
+    assert_ne!(code, Some(0));
+    assert!(said.contains("transport 'file' not allowed"), "{said}");
 }
 
 // runs-here: the only process is git, in a temp folder

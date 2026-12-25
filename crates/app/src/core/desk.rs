@@ -4,7 +4,7 @@
 //! [`Databases`].
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -33,6 +33,7 @@ use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
 
 use super::outside::{Log, LookingWatcher, NoHosts, NoReports, NotQuitting};
+use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::OpenNow;
 use crate::messages::not_yet;
@@ -303,13 +304,4 @@ fn test_project(paths: &AppPaths) -> Result<ProjectCreateInput> {
         default_model: None,
         default_effort: None,
     })
-}
-
-/// A path as the original writes it. Windows puts `\\?\` before one whose links it followed.
-fn plain(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    match text.strip_prefix(r"\\?\") {
-        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
-        _ => path.to_path_buf(),
-    }
 }

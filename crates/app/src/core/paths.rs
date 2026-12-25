@@ -3,7 +3,7 @@
 //! The handlers read files, watch folders and start Git where the page says. The original trusts its page. The port may
 //! touch nothing outside its test projects, so such a message is refused here, whichever handler it is for.
 
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use kangentic_core_link::Request;
 use kangentic_run_guard::{RunGuard, RunRefused};
@@ -26,6 +26,18 @@ struct Field<'a> {
     is_whole: bool,
     /// The folders beside it, which a part of a path is joined to.
     folders: &'a [&'a Path],
+}
+
+/// A path as the original and Git write it. Windows puts `\\?\` before one whose links it followed.
+pub fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(short) => PathBuf::from(short),
+        None => path.to_path_buf(),
+    }
 }
 
 /// Refuses a message with a path outside the test projects in it, however deep.
@@ -95,7 +107,7 @@ fn has_drive(path: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use kangentic_artifact_viewer::bridge::messages::{git, projects};
     use kangentic_shared_types::{GitDiffFilesInput, GitFileContentInput};
@@ -139,8 +151,20 @@ mod tests {
         assert!(!diff(&outside));
     }
 
+    // runs-here: it only compares texts.
+    #[test]
+    fn a_resolved_path_is_written_without_its_long_form() {
+        for (long, short) in [
+            (r"\\?\C:\work", r"C:\work"),
+            (r"\\?\UNC\server\share\work", r"\\server\share\work"),
+            ("/home/dev", "/home/dev"),
+        ] {
+            assert_eq!(plain(Path::new(long)), Path::new(short));
+        }
+    }
+
     /// A link to a folder, which needs no rights on Windows.
-    fn link(to: &Path, at: &Path) {
+    pub fn link(to: &Path, at: &Path) {
         #[cfg(windows)]
         junction::create(to, at).unwrap();
         #[cfg(unix)]
