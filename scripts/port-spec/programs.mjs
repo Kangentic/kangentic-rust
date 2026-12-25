@@ -1,17 +1,19 @@
 /**
  * The programs the end to end specs start: the original's build in `.vite/build`, and the port's window with its
- * screens inside. In the folder `--vm` wrote, both are there already.
+ * screens inside. In the folder `--vm` wrote, both are there already. In the test container the original is built, and
+ * `scripts/port-box/inside.mjs` built the port before, because its page comes from outside.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { isTestBox } from './box.mjs';
 import { VM_MARK } from './end-to-end.mjs';
 
 const NAME = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
 /** The rig's own scripts a program is played with. */
-const PLAYED_WITH = ['playwright-shim.ts', 'electron-launcher.ts', 'page-bridge.mjs', 'table.mjs'];
+const PLAYED_WITH = ['playwright-shim.ts', 'electron-launcher.ts', 'page-bridge.mjs', 'table.mjs', 'box.mjs', 'box-page.mjs'];
 
 function run(program, args, root) {
   const { status, error } = spawnSync(program, args, {
@@ -36,9 +38,11 @@ export function buildOriginalProgram(root) {
 /** The port's program. Its screens are built each time, and the rest only when it changed. */
 export function buildPortProgram(root, targetFolder) {
   if (fs.existsSync(path.join(root, VM_MARK))) return path.join(root, 'port-program', NAME);
+  const program = () => path.join(targetFolder(), 'debug', NAME);
+  if (isTestBox()) return program();
   run('cargo', ['run', '-p', 'kangentic-app', '--', 'screens'], root);
   run('cargo', ['build', '-p', 'kangentic-app'], root);
-  return path.join(targetFolder(), 'debug', NAME);
+  return program();
 }
 
 function keyOf(root, program) {

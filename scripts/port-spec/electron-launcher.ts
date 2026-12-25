@@ -4,18 +4,22 @@
  *
  * Whichever it is, it starts only for a file `end-to-end.mjs` allows, never on the daily app's data, and with the
  * short environment of `scripts/port-bench/programs.mjs`: no login, no `KANGENTIC_*` of this session, and a `PATH`
- * with Windows, Git and Node, so no real agent program is found.
+ * with Windows, Git and Node, so no real agent program is found. In the test container the environment is
+ * `boxEnvironment`, and the port's page is in Chromium, because its web view there has no debugging port.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { _electron, chromium, type ElectronApplication, type Page } from 'playwright/test';
+import { _electron, chromium, type BrowserContext, type ElectronApplication, type Page } from 'playwright/test';
 import { attachToPage, freePort } from '../port-bench/cdp.mjs';
 import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { sendWindowsToBack } from '../port-bench/system.mjs';
-import { isVirtualMachine, refuseOutsideVm } from './end-to-end.mjs';
+import { boxPageScript } from './box-page.mjs';
+import { boxEnvironment, isTestBox, startBoxWindow } from './box.mjs';
+import { mayStartAgents, refuseOutsideVm } from './end-to-end.mjs';
 import { bridgeScript } from './page-bridge.mjs';
+import { startServer } from './serve.mjs';
 import { readTable } from './table.mjs';
 
 export type LaunchOptions = NonNullable<Parameters<typeof _electron.launch>[0]>;
@@ -50,9 +54,13 @@ function makeHome(options: LaunchOptions): Home {
   const given = givenBySpec(options.env);
   const data = given.KANGENTIC_DATA_DIR;
   if (!data) throw new Error('The spec named no data folder');
-  refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-spec-'));
   const folders = homeFolders(folder);
+  if (isTestBox()) {
+    for (const one of [folders.temporary, folders.user]) fs.mkdirSync(one, { recursive: true });
+    return { folder, data, environment: boxEnvironment(folder, given) };
+  }
+  refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
   const environment: Record<string, string> = buildEnvironment(folder, given);
   // Without `LOCALAPPDATA` on the disk, WebView2 shows the page and never opens its debugging port.
   for (const one of [folders.temporary, environment.APPDATA, environment.LOCALAPPDATA]) fs.mkdirSync(one, { recursive: true });
@@ -85,13 +93,12 @@ async function closeEarlier(): Promise<void> {
 
 export async function launchProgram(options: LaunchOptions, spec: string): Promise<ElectronApplication> {
   refuseOutsideVm(root, spec);
-  const isVm = isVirtualMachine(root);
+  const isVm = mayStartAgents(root);
   await closeEarlier();
   const executable = process.env.PORT_SPEC_EXECUTABLE;
   if (!executable) throw new Error('PORT_SPEC_EXECUTABLE is missing. Start this through scripts/port-spec.mjs.');
-  return process.env.PORT_SPEC_PROGRAM === 'original'
-    ? launchOriginal(options, executable, isVm)
-    : launchPort(options, executable, isVm);
+  if (process.env.PORT_SPEC_PROGRAM === 'original') return launchOriginal(options, executable, isVm);
+  return isTestBox() ? launchPortInBox(options, executable) : launchPort(options, executable, isVm);
 }
 
 async function launchOriginal(options: LaunchOptions, executablePath: string, isVm: boolean): Promise<ElectronApplication> {
@@ -158,10 +165,7 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
   for (const stream of [child.stdout, child.stderr]) {
     stream?.on('data', (bytes: Buffer) => { said = (said + bytes.toString()).slice(-4000); });
   }
-  // The core outlives the window, and only this command ends the one of this data folder.
-  const stopCore = (): void => {
-    spawnSync(executable, ['stop'], { env: environment, timeout: 10_000, windowsHide: true, stdio: 'ignore' });
-  };
+  const stopCore = (): void => endCore(executable, environment);
   let page: Page | undefined;
   let closeBrowser = async (): Promise<void> => {};
   const one: Running = {
@@ -197,9 +201,7 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
     closeBrowser = () => browser.close();
     const [context] = browser.contexts();
     page = context.pages()[0] ?? await context.waitForEvent('page');
-    const bridge = bridgeScript({ ...readTable(root), platform: process.platform });
-    await context.exposeBinding('__portSpecProject', (_source, folderPath: string) => putInsideTestProjects(folderPath, home.data));
-    for (const script of [bridge, `(${moveProjectsFirst.toString()})();`]) {
+    for (const script of await specScripts(context, home)) {
       await context.addInitScript(script);
       await page.evaluate(script);
     }
@@ -209,6 +211,60 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
     throw new Error(`rig: the port's window did not open: ${String(error)}\n${said}`);
   } finally {
     clearInterval(hiding);
+  }
+}
+
+/** The core outlives the window, and only this command ends the one of this data folder. */
+function endCore(executable: string, environment: Record<string, string>): void {
+  spawnSync(executable, ['stop'], { env: environment, timeout: 10_000, windowsHide: true, stdio: 'ignore' });
+}
+
+/** What a page of the port runs for the specs, once it has its window. */
+async function specScripts(context: BrowserContext, { data }: Home): Promise<string[]> {
+  await context.exposeBinding('__portSpecProject', (_source, folder: string) => putInsideTestProjects(folder, data));
+  return [
+    bridgeScript({ ...readTable(root), platform: process.platform }),
+    `(${moveProjectsFirst.toString()})();`,
+  ];
+}
+
+/** The port's real core and its real page, with `crates/box-window` and Chromium where its window stands. */
+async function launchPortInBox(options: LaunchOptions, executable: string): Promise<ElectronApplication> {
+  const home = makeHome(options);
+  const window = await startBoxWindow(executable, home.environment);
+  let closePage = async (): Promise<void> => {};
+  const one: Running = {
+    async close() {
+      if (!running.delete(one)) return;
+      await closePage();
+      window.end();
+      endCore(executable, home.environment);
+      removeHome(home);
+    },
+    end() {
+      window.end();
+      endCore(executable, home.environment);
+    },
+  };
+  running.add(one);
+
+  try {
+    const server = await startServer({ folder: path.join(root, 'crates', 'app', 'screens') });
+    closePage = () => server.close();
+    const browser = await chromium.launch({ args: KEEP_DRAWING });
+    closePage = async () => {
+      await browser.close();
+      await server.close();
+    };
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+    await context.exposeBinding('__portBoxClose', () => one.close());
+    for (const script of [boxPageScript(window.port), ...await specScripts(context, home)]) await context.addInitScript(script);
+    const page = await context.newPage();
+    await page.goto(`http://localhost:${server.port}/`);
+    return standIn({ page, context, child: window.child, isVm: true, close: () => one.close() });
+  } catch (error) {
+    await one.close();
+    throw new Error(`rig: the port's page did not open: ${String(error)}`);
   }
 }
 
@@ -255,7 +311,7 @@ function moveProjectsFirst(): void {
 
 interface Parts {
   page: Page;
-  context: ReturnType<Page['context']>;
+  context: BrowserContext;
   child: ChildProcess;
   isVm: boolean;
   close(): Promise<void>;
