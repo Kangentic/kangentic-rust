@@ -116,8 +116,10 @@ async fn a_failed_write_is_told_only_when_a_window_is_there() {
     let desktop = start();
     let pushes = desktop.desk.pushes.clone();
     let tell = async { assert!(pushes.write_failed("the disk is full")) };
-    let heard = desktop.heard(tell, |_| true).await;
-    let told: config::OnWriteFailed = heard[0].read().unwrap();
+    // The start can still have something to tell, and then that comes first.
+    let is_told = |change: &SentPush| change.read::<config::OnWriteFailed>().is_some();
+    let heard = desktop.heard(tell, is_told).await;
+    let told: config::OnWriteFailed = heard.last().unwrap().read().unwrap();
     assert_eq!(told.message, "the disk is full");
 }
 
