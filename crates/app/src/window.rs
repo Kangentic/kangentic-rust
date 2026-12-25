@@ -16,6 +16,7 @@ use tauri::{App, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBu
 use crate::bridge::{Bridge, Heard};
 use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
+use crate::marks::mark;
 use crate::place::{folder_in, named_data_dir};
 
 const MAIN: &str = "main";
@@ -27,6 +28,8 @@ const BACKGROUND: Color = Color(0x18, 0x18, 0x1b, 0xff);
 pub enum Shows {
     /// The screens inside the program.
     Inside,
+    /// A page with one line of text and no program. No core is started for it.
+    Nothing,
     /// A server on this computer, which live updates come from.
     Server(SocketAddr),
     /// The same, with example pages. Their data is made up, so no core is started for them.
@@ -121,7 +124,7 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
     let context = tauri::generate_context!();
     let core = match shows {
-        Shows::Pages(_) => None,
+        Shows::Pages(_) | Shows::Nothing => None,
         Shows::Inside | Shows::Server(_) => {
             let core = CoreProgram::of_this_program(guard);
             Some(core.map_err(AppError::io("cannot prepare the core"))?)
@@ -135,7 +138,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         async move {
             match core {
                 Some(core) => find_core(&guard, &core, replace).await,
-                None => Err(AppError::Core("the example pages have no core".to_owned())),
+                None => Err(AppError::Core("this page has no core".to_owned())),
             }
         }
     }));
@@ -159,9 +162,11 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
             others(invoke)
         })
         .build(context)?;
+    mark("tauri-ready");
     // A script that names the data folder shares the screen with a person at the keyboard.
     let unfocused = unfocused || named_data_dir().is_some();
     show(&app, bridge, guard, shows, unfocused)?;
+    mark("browser-ready");
     let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
 }
@@ -185,6 +190,7 @@ fn show(
         .permission("allow-window-close");
     let (address, may_ask, browser) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
+        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask, "browser"),
         // Only this address, and only in a program that was started for live updates.
         Shows::Server(address) | Shows::Pages(address) => {
             let url = Url::parse(&format!("http://{address}/"))

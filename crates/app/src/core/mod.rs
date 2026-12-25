@@ -29,6 +29,7 @@ pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
 use self::desk::{Desk, DeskError, DeskThread, Result};
 use self::terminals::TaskTerminals;
 use crate::error::AppError;
+use crate::marks::mark;
 use crate::messages::{AskBuild, OpenTerminalOf, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
@@ -46,6 +47,7 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
         };
         let desk = DeskThread::start(guard, Handle::current())
             .map_err(AppError::io("the core cannot open its data folder"))?;
+        mark("core-databases-open");
         serve(claim, &desk, build).await?;
         Ok(ExitCode::SUCCESS)
     })

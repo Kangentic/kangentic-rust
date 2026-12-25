@@ -97,6 +97,7 @@ features = [
     "KeyboardEvent",
     "Navigator",
     "Node",
+    "Performance",
     "Storage",
     "Window",
 ]

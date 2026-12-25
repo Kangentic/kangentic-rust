@@ -17,6 +17,7 @@ use tokio::task::AbortHandle;
 use tokio::time::Instant;
 
 use crate::error::AppError;
+use crate::marks::mark;
 use crate::messages::not_yet;
 
 /// A core that is gone sooner than this after it was found counts as one that does not work.
@@ -188,6 +189,9 @@ where
                 return;
             }
         };
+        if first {
+            mark("core-found");
+        }
         first = false;
         let since = Instant::now();
         link.send_replace(Link::Up(Arc::clone(&window)));

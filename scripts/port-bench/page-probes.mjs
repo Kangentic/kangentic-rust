@@ -185,6 +185,62 @@ export function waitForBoard({ card, count, timeoutMs }) {
   });
 }
 
+/** Resolves once the page has drawn something. An empty page has nothing else to wait for. */
+export function waitForFirstPaint() {
+  return new Promise((resolve) => {
+    new PerformanceObserver((_list, observer) => {
+      observer.disconnect();
+      resolve({});
+    }).observe({ type: 'paint', buffered: true });
+  });
+}
+
+/**
+ * Resolves once the board shows, with the time and the place to click, and from then on looks for what
+ * the click opens. Null while the button is not in the page, or when the page is not the app yet.
+ */
+export function watchFirstClick({ card, count, button, answer }) {
+  const deadline = performance.now() + 60_000;
+  const frames = (left, then) => (left === 0 ? then() : requestAnimationFrame(() => frames(left - 1, then)));
+  return new Promise((resolve) => {
+    const look = () => {
+      if (performance.now() > deadline) { resolve(null); return; }
+      if (document.querySelectorAll(card).length < count) { requestAnimationFrame(look); return; }
+      frames(2, () => {
+        const board = Date.now();
+        const box = document.querySelector(button)?.getBoundingClientRect();
+        if (!box) { resolve(null); return; }
+        window.__firstClickAnswer = null;
+        const lookForAnswer = () => {
+          if (document.querySelector(answer)) frames(1, () => { window.__firstClickAnswer = Date.now(); });
+          else requestAnimationFrame(lookForAnswer);
+        };
+        lookForAnswer();
+        resolve({ board, button: { x: box.x + box.width / 2, y: box.y + box.height / 2 } });
+      });
+    };
+    look();
+  });
+}
+
+export function readClickAnswer() {
+  return window.__firstClickAnswer;
+}
+
+/** What the browser and the page noted while the page loaded, in milliseconds after `origin`. */
+export function readPageSteps() {
+  const steps = {};
+  const program = performance.getEntriesByType('resource').find((entry) => entry.name.includes('.wasm'));
+  if (program) steps.loaded = program.responseEnd;
+  const paint = performance.getEntriesByName('first-contentful-paint')[0];
+  if (paint) steps.paint = paint.startTime;
+  for (const name of ['program', 'board-read', 'board']) {
+    const mark = performance.getEntriesByName(name, 'mark')[0];
+    if (mark) steps[name] = mark.startTime;
+  }
+  return { origin: performance.timeOrigin, steps };
+}
+
 /** The middle of the first visible element, and its box. */
 export function placeOf({ selector, scroll }) {
   const element = [...document.querySelectorAll(selector)].find((candidate) => candidate.getClientRects().length > 0);

@@ -14,12 +14,15 @@
 mod messages;
 
 #[cfg(target_family = "wasm")]
+mod first_board;
+#[cfg(target_family = "wasm")]
 mod root;
 #[cfg(target_family = "wasm")]
 mod screen;
 
 #[cfg(target_family = "wasm")]
 fn main() {
+    first_board::mark("program");
     kangentic_ui_kit::make_room_for_patches();
     dioxus::launch(root::Root);
 }
@@ -38,6 +41,8 @@ mod error;
 mod left_out;
 #[cfg(not(target_family = "wasm"))]
 mod live;
+#[cfg(not(target_family = "wasm"))]
+mod marks;
 #[cfg(not(target_family = "wasm"))]
 mod place;
 #[cfg(not(target_family = "wasm"))]
@@ -69,8 +74,16 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     // `args` would panic on a text that is not Unicode.
     let arguments = std::env::args_os().skip(1);
     match Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))? {
-        Command::Open { unfocused } => window::open(&guard, &window::Shows::Inside, unfocused),
+        Command::Open { unfocused } => {
+            marks::mark("window-runs");
+            window::open(&guard, &window::Shows::Inside, unfocused)
+        }
+        Command::Empty => {
+            marks::mark("window-runs");
+            window::open(&guard, &window::Shows::Nothing, true)
+        }
         Command::Core { build } => {
+            marks::mark("core-runs");
             let ended = core::run(&guard, build);
             if let Err(error) = &ended {
                 core::write_failure(&guard, error);

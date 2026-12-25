@@ -1,11 +1,14 @@
 //! The root of the screens. `ui-app` puts the app here.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use js_sys::{Promise, Reflect};
 use kangentic_ui_kit::Styles;
 use kangentic_ui_kit::link::{Core, FakeCore, WindowLink};
 use wasm_bindgen::prelude::*;
 
+use crate::first_board;
 use crate::screen::{AppFrame, use_app_provider};
 
 #[wasm_bindgen]
@@ -30,12 +33,19 @@ fn close_the_whole_window() {
 #[component]
 pub fn Root() -> Element {
     // In a plain browser nothing answers, and each request says so.
-    use_app_provider(|| match WindowLink::new() {
+    let app = use_app_provider(|| match WindowLink::new() {
         Some(window) => {
             close_the_whole_window();
             Core::new(window)
         }
         None => Core::new(FakeCore::default()),
+    });
+    // Kept by the page's root, so it lasts as long as the page.
+    let page = app.page;
+    use_hook(move || {
+        Rc::new(first_board::when_drawn(&page.board, || {
+            first_board::mark("board")
+        }))
     });
     rsx! {
         Styles {}

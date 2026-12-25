@@ -1,18 +1,24 @@
 /**
  * The home folder every run starts from: settings, a project with a large change in it, and a board of
- * 100 tasks. The Electron build makes it once. The port opens the same files, because it reads
- * 0.74.0's data.
+ * 100 tasks, or as many as `--cards` says. The Electron build makes it once. The port opens the same
+ * files, because it reads 0.74.0's data.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { sleep } from './cdp.mjs';
 import { placeOf } from './page-probes.mjs';
 import { buildEnvironment, homeFolders, repositoryRoot, startProgram } from './programs.mjs';
 
-/** 100 cards. Planning stays empty: it is the column that starts agents. */
-const CARDS_PER_LANE = [['To Do', 40], ['Executing', 20], ['Code Review', 15], ['Testing', 15], ['Merge', 10]];
-export const CARD_COUNT = CARDS_PER_LANE.reduce((total, [, count]) => total + count, 0);
+/** The cards of each column, of 100. Planning stays empty: it is the column that starts agents. */
+const CARDS_OF_100 = [['To Do', 40], ['Executing', 20], ['Code Review', 15], ['Testing', 15], ['Merge', 10]];
+
+/** The same shares of another number of cards, which has to be a multiple of 20. */
+export function cardsPerLane(count) {
+  if (!Number.isInteger(count) || count < 20 || count % 20 !== 0) throw new Error('--cards has to be a multiple of 20');
+  return CARDS_OF_100.map(([lane, share]) => [lane, (share * count) / 100]);
+}
 export const AGENT_LANE = 'Planning';
 export const DRAG_LANES = ['To Do', 'Executing'];
 
@@ -72,8 +78,20 @@ function makeProject(home) {
   writeFiles(project, true);
 }
 
+/** Copy a seeded home that nothing uses. The database names the project by its whole path, so that moves too. */
+export function copyHome(from, to) {
+  fs.cpSync(from, to, { recursive: true });
+  const database = new DatabaseSync(path.join(homeFolders(to).data, 'index.db'));
+  try {
+    database.prepare('UPDATE projects SET path = ?').run(homeFolders(to).project);
+  } finally {
+    database.close();
+  }
+}
+
 /** Make the home folder and return the ids the measurements use. */
-export async function seedHome(program, home, logFile) {
+export async function seedHome(program, home, logFile, count = 100) {
+  const lanes = cardsPerLane(count);
   const folders = homeFolders(home);
   for (const folder of [folders.project, folders.temporary, path.join(folders.user, 'AppData', 'Roaming'), path.join(folders.user, 'AppData', 'Local')]) {
     fs.mkdirSync(folder, { recursive: true });
@@ -111,14 +129,14 @@ export async function seedHome(program, home, logFile) {
         }
       }
       return cards;
-    }, { project: folders.project, lanes: CARDS_PER_LANE, word: SEARCH_WORD });
+    }, { project: folders.project, lanes, word: SEARCH_WORD });
     await page.send('Page.reload');
     await sleep(2000);
     const skip = await page.waitFor(placeOf, { selector: '[data-testid="onboarding-skip"]' }, { timeoutMs: 5000 }).catch(() => null);
     if (skip) await page.click(skip);
     // Let the search index and the first-run work finish, so no measured start pays for them.
     await sleep(8000);
-    return { cards: seeded };
+    return { cards: seeded, count };
   } finally {
     await running.stop();
   }

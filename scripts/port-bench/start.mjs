@@ -1,0 +1,150 @@
+/**
+ * How long a start takes, step by step, for `scripts/port-bench.mjs --start`.
+ *
+ * Every kind of start has a home folder of its own and takes turns with the others. The program, its core
+ * and its page write down when each step was done, and the script reads that afterwards. Until the board
+ * shows it only looks for the page now and then, because looking often would slow the start it measures.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { sleep } from './cdp.mjs';
+import { readClickAnswer, readPageSteps, waitForFirstPaint, watchFirstClick } from './page-probes.mjs';
+import { buildEnvironment, homeFolders, startProgram } from './programs.mjs';
+import { startSteps } from './numbers.mjs';
+import { startWindow } from './system.mjs';
+
+/** Between two looks for the page. */
+const LOOK_FOR_PAGE_MS = 40;
+/** The browser saves the code it compiled some time after the page is there. */
+const WARM_UP_MS = 12_000;
+const STAY_OPEN_MS = 1500;
+const STOP_TIMEOUT_MS = 20_000;
+
+const ADD_TASK = '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]';
+const NEW_TASK_DIALOG = '[data-testid="new-task-dialog"]';
+
+/** The kinds of start. `needsCore` is one only a program with a core of its own has. */
+export const START_CASES = [
+  { id: 'running', name: 'the core runs', needsCore: true },
+  { id: 'later', name: 'later start' },
+  { id: 'first', name: 'first start of a build' },
+];
+
+/** The steps, in the order of the table. A program that does not have one leaves its cell empty. */
+export const START_STEPS = [
+  { id: 'window-runs', name: 'The program runs' },
+  { id: 'core-runs', name: 'A new core runs' },
+  { id: 'core-databases-open', name: 'The core has its databases open' },
+  { id: 'core-found', name: 'The window has its core' },
+  { id: 'tauri-ready', name: 'The window is about to show' },
+  { id: 'browser-ready', name: 'The browser is ready' },
+  { id: 'page', name: 'The page starts to load' },
+  { id: 'loaded', name: 'The page\'s program is loaded' },
+  { id: 'program', name: 'The page\'s program is compiled and runs' },
+  { id: 'paint', name: 'First paint' },
+  { id: 'board-read', name: 'The board\'s data is there' },
+  { id: 'board', name: 'The board shows' },
+  { id: 'click', name: 'A first click has opened a window' },
+];
+
+/** What is measured: each program in each of its cases, and an empty page in the port's window as the floor. */
+export function startEntries(programs, caseIds) {
+  const cases = START_CASES.filter((one) => !caseIds || caseIds.includes(one.id));
+  const firstPort = programs.find((program) => program.kind === 'port');
+  return programs.flatMap((program) => {
+    const isPort = program.kind === 'port';
+    const own = cases.filter((one) => isPort || !one.needsCore).map((one) => ({ program, case: one, isEmpty: false }));
+    // One floor is enough for two builds of the port.
+    if (program !== firstPort) return own;
+    const empty = { ...program, label: 'Empty page', argumentsFor: () => ['empty'] };
+    // It has no core, so two of the cases are the same start.
+    const floor = cases.filter((one) => !one.needsCore).map((one) => ({ program: empty, case: one, isEmpty: true }));
+    return [...own, ...floor];
+  }).map((entry) => ({ ...entry, label: `${entry.program.label}, ${entry.case.name}` }));
+}
+
+/** Take away the code a browser compiled in earlier starts, wherever it keeps its folder. */
+function forgetCompiledCode(folder) {
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const inside = path.join(folder, entry.name);
+    if (entry.name === 'Code Cache') fs.rmSync(inside, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    else if (entry.name !== 'test-projects') forgetCompiledCode(inside);
+  }
+}
+
+/** Ask the core of a home to end, and wait until it has. It answers for any build. */
+export function stopCore(program, home) {
+  execFileSync(program.executable, ['stop'], {
+    cwd: homeFolders(home).project, env: buildEnvironment(home), stdio: 'ignore', timeout: STOP_TIMEOUT_MS,
+  });
+}
+
+/**
+ * The same program from a file nobody ran before, as after a build. It counts as another build, so the
+ * core of the copy before it, which still runs, has to go.
+ */
+function freshCopy(program, home, round) {
+  const folder = path.join(home, 'builds', String(round));
+  fs.mkdirSync(folder, { recursive: true });
+  const executable = path.join(folder, path.basename(program.executable));
+  fs.copyFileSync(program.executable, executable);
+  // Windows copies the time too, and the program tells builds apart by it.
+  fs.utimesSync(executable, new Date(), new Date());
+  return { ...program, executable, coreExecutable: executable };
+}
+
+function readMarks(file) {
+  if (!fs.existsSync(file)) return {};
+  const marks = {};
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const [step, at] = line.split(' ');
+    if (at !== undefined) marks[step] ??= Number(at);
+  }
+  return marks;
+}
+
+/** One start of one entry. `entry.now` keeps the program that ran last, whose core may still be there. */
+export async function measureStart(entry, home, { count, round, warmUp, logFile }) {
+  const { program, isEmpty } = entry;
+  const isPort = program.kind === 'port';
+  let starts = program;
+  if (entry.case.id === 'first') {
+    if (isPort) starts = freshCopy(program, home, round);
+    if (!warmUp) forgetCompiledCode(home);
+  } else if (entry.case.id === 'later' && isPort && !isEmpty && !warmUp) {
+    stopCore(program, home);
+  }
+  entry.now = starts;
+  const marksFile = path.join(home, `marks-${round}.txt`);
+
+  let running = null;
+  const end = startWindow(() => running?.root ?? null, { agentHosts: [], coreExecutable: null });
+  running = await startProgram(starts, home, {
+    logFile, environment: { KANGENTIC_START_MARKS: marksFile }, lookForPageMs: LOOK_FOR_PAGE_MS,
+  });
+  try {
+    const { page } = running;
+    let shown;
+    if (isEmpty) {
+      shown = await page.evaluateWhenReady(waitForFirstPaint, undefined);
+    } else {
+      shown = await page.evaluateWhenReady(watchFirstClick, {
+        card: program.screen.card, count, button: ADD_TASK, answer: NEW_TASK_DIALOG,
+      });
+      await page.click(shown.button);
+      shown.click = await page.waitFor(readClickAnswer, undefined, { what: 'the answer to the first click', everyMs: 20 });
+    }
+    const { outsidePercent } = end();
+    const steps = startSteps({
+      spawnedAt: running.spawnedAt, marks: readMarks(marksFile), page: await page.evaluate(readPageSteps), shown,
+    });
+    const tookForeground = running.tookForeground();
+    running.sendToBack();
+    await sleep(warmUp ? WARM_UP_MS : STAY_OPEN_MS);
+    return { steps, outsidePercent, tookForeground };
+  } finally {
+    await running.stop({ keepCore: true });
+  }
+}

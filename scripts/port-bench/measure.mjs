@@ -11,7 +11,7 @@ import {
   startFrameLog, stopFrameLog, stopWatch, waitForBoard, watchForBlock, watchForSwap, watchForText,
 } from './page-probes.mjs';
 import { homeFolders, processOptions, startProgram } from './programs.mjs';
-import { AGENT_LANE, CARD_COUNT, CHANGED_TEXT, DRAG_LANES, SEARCH_WORD } from './seed.mjs';
+import { AGENT_LANE, CHANGED_TEXT, DRAG_LANES, SEARCH_WORD } from './seed.mjs';
 import { startWindow } from './system.mjs';
 
 const BOARD_TIMEOUT_MS = 60_000;
@@ -212,9 +212,9 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
     const boardDeadline = Date.now() + BOARD_TIMEOUT_MS;
     while (board === null) {
       const timeoutMs = boardDeadline - Date.now();
-      if (timeoutMs <= 0) throw new Error(`the board of ${CARD_COUNT} cards did not show within ${BOARD_TIMEOUT_MS} ms`);
+      if (timeoutMs <= 0) throw new Error(`the board of ${seeded.count} cards did not show within ${BOARD_TIMEOUT_MS} ms`);
       try {
-        board = await page.evaluate(waitForBoard, { card: screen.card, count: CARD_COUNT, timeoutMs });
+        board = await page.evaluate(waitForBoard, { card: screen.card, count: seeded.count, timeoutMs });
       } catch (error) {
         // The first page is replaced while the program starts.
         if (Date.now() > boardDeadline) throw error;

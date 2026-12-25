@@ -8,6 +8,8 @@ pub enum Command {
     Open { unfocused: bool },
     /// The window with live updates, or the example pages of one crate.
     Live { pages: Option<String>, unfocused: bool },
+    /// The window with an empty page, which shows how long the browser alone takes to open.
+    Empty,
     /// Builds the screens a release program holds.
     Screens,
     /// The process behind the window. A window starts it, and says which build it is.
@@ -19,7 +21,7 @@ pub enum Command {
 impl Command {
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let mut arguments = arguments.peekable();
-        let known = ["live", "screens", "stop", "core"];
+        let known = ["live", "screens", "stop", "core", "empty"];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         if named.as_deref() == Some("core") {
             return match (arguments.next(), arguments.next()) {
@@ -46,6 +48,7 @@ impl Command {
         Ok(match named.as_deref() {
             Some("live") => Self::Live { pages, unfocused },
             Some("stop") => Self::Stop,
+            Some("empty") => Self::Empty,
             Some(_) => Self::Screens,
             None => Self::Open { unfocused },
         })
@@ -66,6 +69,7 @@ mod tests {
         assert_eq!(parse("--unfocused").unwrap(), Command::Open { unfocused: true });
         assert_eq!(parse("screens").unwrap(), Command::Screens);
         assert_eq!(parse("stop").unwrap(), Command::Stop);
+        assert_eq!(parse("empty").unwrap(), Command::Empty);
         let build = "1f-2e".to_owned();
         assert_eq!(parse("core 1f-2e").unwrap(), Command::Core { build });
         let live = Command::Live {

@@ -36,13 +36,13 @@ async function findPage(port) {
 }
 
 /** Wait for the program's page and connect to it. `isAlive` ends the wait when the program is gone. */
-export async function attachToPage(port, { timeoutMs, isAlive }) {
+export async function attachToPage(port, { timeoutMs, isAlive, everyMs = POLL_MS }) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (!isAlive()) throw new Error('the program ended before it showed a page');
     const target = await findPage(port);
     if (target) return Page.connect(target.webSocketDebuggerUrl);
-    await sleep(POLL_MS);
+    await sleep(everyMs);
   }
   throw new Error(`no page answered on port ${port} within ${timeoutMs} ms`);
 }
@@ -107,13 +107,28 @@ class Page {
     return result.value;
   }
 
+  /** Run a function that waits in the page. It starts over when the page is replaced while the program starts. */
+  async evaluateWhenReady(pageFunction, argument, timeoutMs = 60_000) {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      try {
+        const value = await this.evaluate(pageFunction, argument);
+        if (value) return value;
+      } catch (error) {
+        if (Date.now() > deadline || this.socket.readyState !== WebSocket.OPEN) throw error;
+      }
+      if (Date.now() > deadline) throw new Error(`the page was not ready within ${timeoutMs} ms`);
+      await sleep(10);
+    }
+  }
+
   /** Poll the page until the function returns something truthy, and return that. */
-  async waitFor(pageFunction, argument, { timeoutMs = 15_000, what = 'the page' } = {}) {
+  async waitFor(pageFunction, argument, { timeoutMs = 15_000, what = 'the page', everyMs = 50 } = {}) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const value = await this.evaluate(pageFunction, argument);
       if (value) return value;
-      await sleep(50);
+      await sleep(everyMs);
     }
     throw new Error(`waited ${timeoutMs} ms for ${what}`);
   }
