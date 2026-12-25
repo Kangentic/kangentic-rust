@@ -5500,7 +5500,7 @@ dependencies = [
  "kangentic-devtools-screens",
  "kangentic-shared-content",
  "kangentic-shared-types",
- "kangentic-ui-board",
+ "kangentic-ui-app",
  "kangentic-ui-kit",
  "kangentic-ui-stores",
  "kangentic-ui-stores-board",

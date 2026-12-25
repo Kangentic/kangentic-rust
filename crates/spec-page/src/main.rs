@@ -6,27 +6,27 @@ mod page {
     use kangentic_app::{Root, use_page_stores};
     use kangentic_spec_page::on_window;
     use kangentic_spec_page::page_stores::PageStores;
-    use kangentic_ui_board::board_page::BoardPage;
+    use kangentic_ui_app::app_window::AppStores;
 
-    fn stores(page: &BoardPage) -> PageStores {
+    fn stores(page: &AppStores) -> PageStores {
         PageStores {
             board: page.board.clone(),
             backlog: page.backlog.clone(),
             configs: page.configs.clone(),
             projects: page.projects.clone(),
-            replica: page.session_replica.clone(),
+            replica: page.replica.clone(),
             sessions: page.sessions.clone(),
             pop_outs: page.pop_outs.clone(),
             toasts: page.toasts.clone(),
             workflows: page.workflows.clone(),
             workflows_page: page.workflows_page.clone(),
-            windows: None,
-            monitor: None,
-            usage_dashboard: None,
-            knowledge_graph: None,
-            dictation: None,
-            announcements: None,
-            accounts: None,
+            windows: page.window.parts.windows.clone(),
+            monitor: page.monitor.clone(),
+            usage_dashboard: page.usage_dashboard.clone(),
+            knowledge_graph: page.knowledge_graph.clone(),
+            dictation: page.dictation.clone(),
+            announcements: page.announcements.clone(),
+            accounts: page.accounts.clone(),
         }
     }
 

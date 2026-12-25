@@ -52,30 +52,6 @@ macro_rules! done {
     }};
 }
 
-/// Every name on `window.__zustandStores` (`src/renderer/App.tsx`).
-pub const STORE_NAMES: [&str; 20] = [
-    "board",
-    "backlog",
-    "config",
-    "project",
-    "session",
-    "window",
-    "monitor",
-    "commandWindow",
-    "knowledgeGraphWindows",
-    "monitorWindows",
-    "workflowsWindows",
-    "workflowsPage",
-    "usageDashboard",
-    "knowledgeGraph",
-    "popOut",
-    "dictation",
-    "announcements",
-    "accounts",
-    "toast",
-    "workflow",
-];
-
 /// Whether the original's store has no such member either, so that a spec reads `undefined` there.
 ///
 /// The specs that drop a card on Done wait for `activeTask` to be other than `null`, and in the original only the
@@ -85,7 +61,7 @@ pub fn is_absent_in_original(store: &str, member: &str) -> bool {
     matches!((store, member), ("board", "activeTask"))
 }
 
-/// The stores of the page. One the app's root has not made yet is `None`.
+/// The stores of the page.
 #[derive(Clone)]
 pub struct PageStores {
     pub board: Board,
@@ -98,13 +74,13 @@ pub struct PageStores {
     pub toasts: Toasts,
     pub workflows: Workflows,
     pub workflows_page: WorkflowsPage,
-    pub windows: Option<WindowManagers>,
-    pub monitor: Option<Monitor>,
-    pub usage_dashboard: Option<UsageDashboard>,
-    pub knowledge_graph: Option<KnowledgeGraph>,
-    pub dictation: Option<Store<DictationState>>,
-    pub announcements: Option<Announcements>,
-    pub accounts: Option<Accounts>,
+    pub windows: WindowManagers,
+    pub monitor: Monitor,
+    pub usage_dashboard: UsageDashboard,
+    pub knowledge_graph: KnowledgeGraph,
+    pub dictation: Store<DictationState>,
+    pub announcements: Announcements,
+    pub accounts: Accounts,
 }
 
 /// The two handles of the session store.
@@ -299,40 +275,27 @@ fn reads(stores: &PreviewStores, name: &'static str) -> Box<dyn Fn() -> Result<S
 
 impl PageStores {
     fn preview(&self) -> PreviewStores {
-        let mut stores = PreviewStores {
+        PreviewStores {
+            accounts: self.accounts.store().clone(),
+            announcements: self.announcements.store().clone(),
             backlog: self.backlog.store().clone(),
             board: self.board.store().clone(),
             config: self.configs.store().clone(),
+            dictation: self.dictation.clone(),
+            knowledge_graph: self.knowledge_graph.store().clone(),
+            monitor: self.monitor.store().clone(),
             pop_out: self.pop_outs.store().clone(),
             project: self.projects.store().clone(),
             session: self.sessions.store().clone(),
             toast: self.toasts.store().clone(),
+            usage_dashboard: self.usage_dashboard.store().clone(),
             workflow: self.workflows.store().clone(),
             workflows_page: self.workflows_page.store().clone(),
             ..PreviewStores::default()
-        };
-        if let Some(accounts) = &self.accounts {
-            stores.accounts = accounts.store().clone();
         }
-        if let Some(announcements) = &self.announcements {
-            stores.announcements = announcements.store().clone();
-        }
-        if let Some(dictation) = &self.dictation {
-            stores.dictation = dictation.clone();
-        }
-        if let Some(knowledge_graph) = &self.knowledge_graph {
-            stores.knowledge_graph = knowledge_graph.store().clone();
-        }
-        if let Some(monitor) = &self.monitor {
-            stores.monitor = monitor.store().clone();
-        }
-        if let Some(usage_dashboard) = &self.usage_dashboard {
-            stores.usage_dashboard = usage_dashboard.store().clone();
-        }
-        stores
     }
 
-    /// The views of all stores there are.
+    /// The views of all stores.
     #[must_use]
     pub fn views(&self) -> Vec<Box<dyn StoreView>> {
         let preview = self.preview();
@@ -347,16 +310,14 @@ impl PageStores {
             self.workflow(&preview),
             self.workflows_page(&preview),
         ];
-        if let Some(windows) = &self.windows {
-            views.extend([
-                window_view("window", &windows.board),
-                window_view("commandWindow", &windows.command),
-                window_view("monitorWindows", &windows.monitor),
-                window_view("knowledgeGraphWindows", &windows.knowledge_graph),
-                window_view("workflowsWindows", &windows.workflows),
-            ]);
-        }
-        views.extend(self.later(&preview));
+        views.extend([
+            window_view("window", &self.windows.board),
+            window_view("commandWindow", &self.windows.command),
+            window_view("monitorWindows", &self.windows.monitor),
+            window_view("knowledgeGraphWindows", &self.windows.knowledge_graph),
+            window_view("workflowsWindows", &self.windows.workflows),
+        ]);
+        views.extend(self.other_screens(&preview));
         views
     }
 
@@ -684,14 +645,13 @@ impl PageStores {
         })
     }
 
-    /// The stores of screens that joined the app later than the board.
-    fn later(&self, preview: &PreviewStores) -> Vec<Box<dyn StoreView>> {
-        let mut views: Vec<Box<dyn StoreView>> = Vec::new();
-        if let Some(monitor) = &self.monitor {
-            views.push(Box::new(View {
+    /// The stores of the pages and panels beside the board.
+    fn other_screens(&self, preview: &PreviewStores) -> Vec<Box<dyn StoreView>> {
+        vec![
+            Box::new(View {
                 name: "monitor",
-                store: monitor.store().clone(),
-                handle: monitor.clone(),
+                store: self.monitor.store().clone(),
+                handle: self.monitor.clone(),
                 read: reads(preview, "monitor"),
                 field_name: MonitorField::as_str,
                 write: fields!(MonitorState {}),
@@ -708,13 +668,11 @@ impl PageStores {
                     },
                     "toggle"() => done!(monitor.toggle()),
                 }),
-            }));
-        }
-        if let Some(usage_dashboard) = &self.usage_dashboard {
-            views.push(Box::new(View {
+            }),
+            Box::new(View {
                 name: "usageDashboard",
-                store: usage_dashboard.store().clone(),
-                handle: usage_dashboard.clone(),
+                store: self.usage_dashboard.store().clone(),
+                handle: self.usage_dashboard.clone(),
                 read: reads(preview, "usage-dashboard"),
                 field_name: UsageDashboardField::as_str,
                 write: fields!(UsageDashboardState { "period" => period, }),
@@ -728,13 +686,11 @@ impl PageStores {
                     },
                     "open"() => done!(usage.open()),
                 }),
-            }));
-        }
-        if let Some(knowledge_graph) = &self.knowledge_graph {
-            views.push(Box::new(View {
+            }),
+            Box::new(View {
                 name: "knowledgeGraph",
-                store: knowledge_graph.store().clone(),
-                handle: knowledge_graph.clone(),
+                store: self.knowledge_graph.store().clone(),
+                handle: self.knowledge_graph.clone(),
                 read: reads(preview, "knowledge-graph"),
                 field_name: KnowledgeGraphField::as_str,
                 write: fields!(KnowledgeGraphState {}),
@@ -746,13 +702,11 @@ impl PageStores {
                         Answer::ends(graph.load_snapshot(project_id.as_deref()))
                     },
                 }),
-            }));
-        }
-        if let Some(dictation) = &self.dictation {
-            views.push(Box::new(View {
+            }),
+            Box::new(View {
                 name: "dictation",
-                store: dictation.clone(),
-                handle: dictation.clone(),
+                store: self.dictation.clone(),
+                handle: self.dictation.clone(),
                 read: reads(preview, "dictation"),
                 field_name: DictationField::as_str,
                 write: fields!(DictationState {}),
@@ -769,30 +723,25 @@ impl PageStores {
                     },
                     "setFinalizing"() => change(dictation, DictationState::set_finalizing),
                 }),
-            }));
-        }
-        if let Some(announcements) = &self.announcements {
-            views.push(Box::new(View {
+            }),
+            Box::new(View {
                 name: "announcements",
-                store: announcements.store().clone(),
+                store: self.announcements.store().clone(),
                 handle: (),
                 read: reads(preview, "announcements"),
                 field_name: AnnouncementsField::as_str,
                 write: fields!(AnnouncementsState {}),
                 actions: actions!(|_none: (), _rest| {}),
-            }));
-        }
-        if let Some(accounts) = &self.accounts {
-            views.push(Box::new(View {
+            }),
+            Box::new(View {
                 name: "accounts",
-                store: accounts.store().clone(),
+                store: self.accounts.store().clone(),
                 handle: (),
                 read: reads(preview, "accounts"),
                 field_name: AccountsField::as_str,
                 write: fields!(AccountsState {}),
                 actions: actions!(|_none: (), _rest| {}),
-            }));
-        }
-        views
+            }),
+        ]
     }
 }

@@ -29,7 +29,7 @@ thiserror.workspace = true
 dioxus = { workspace = true, features = ["launch", "web"] }
 js-sys.workspace = true
 kangentic-app = { path = "../app", features = ["spec-page"] }
-kangentic-ui-board = { path = "../ui-board" }
+kangentic-ui-app = { path = "../ui-app" }
 kangentic-ui-kit.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true

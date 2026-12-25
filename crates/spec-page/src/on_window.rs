@@ -14,7 +14,7 @@ use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
 
-use crate::page_stores::{PageStores, STORE_NAMES, is_absent_in_original};
+use crate::page_stores::{PageStores, is_absent_in_original};
 use crate::store_view::{Answer, Arguments, FUNCTION, RigError, StoreView};
 
 /// What zustand gives a listener back, and what the page keeps for as long as it lives.
@@ -367,25 +367,10 @@ fn store_object(page: &Rc<Page>) -> Object {
     object
 }
 
-/// Stands for a store that the app's root does not make yet.
-fn missing_store(name: &'static str) -> Object {
-    let object = Object::new();
-    for member in ["getState", "setState", "subscribe"] {
-        let fails = Closure::<dyn Fn() -> Result<(), JsValue>>::new(move || {
-            Err(error(&format!("rig: the app has no {name} store yet")))
-        });
-        put(&object, member, &forever(fails));
-    }
-    object
-}
-
 /// Shows the stores on the window. Call it once, where the screens run.
 pub fn show(stores: &PageStores) {
     let screens = Screens::here();
     let all = Object::new();
-    for name in STORE_NAMES {
-        put(&all, name, &missing_store(name));
-    }
     for view in stores.views() {
         let name = view.name();
         let page = Rc::new(Page {
