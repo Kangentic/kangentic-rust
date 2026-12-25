@@ -339,7 +339,7 @@ export function reloadUntilDrawn(page: Page): void {
   const reload = page.reload.bind(page);
   page.reload = async (options) => {
     const response = await reload(options);
-    await page.locator('#main > *').first().waitFor({ state: 'attached', timeout: PAGE_TIMEOUT_MS });
+    await page.locator('#root > *').first().waitFor({ state: 'attached', timeout: PAGE_TIMEOUT_MS });
     return response;
   };
 }
