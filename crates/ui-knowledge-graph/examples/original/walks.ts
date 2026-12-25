@@ -1,6 +1,7 @@
 /** What is clicked and typed on the knowledge graph, from the cases of `tests/ui/knowledge-graph.spec.ts`. */
 import type { Step, Walk } from '../../../../scripts/port-walk';
 import { scattered } from '../../fixtures/record/graph-data';
+import { chatWalks } from './chat-walks';
 import { panelWalks } from './panel-walks';
 
 const MAP = 'css:canvas';
@@ -8,6 +9,9 @@ const projection = scattered(60, 5);
 const other = { ...scattered(24, 3), signature: 'other' };
 /** The same map built again: another order, and one conversation less. */
 const rebuilt = { ...projection, signature: 'rebuilt', nodes: projection.nodes.slice(1).reverse(), edges: projection.edges.slice(0, 20) };
+const renamed = { ...projection, signature: 'renamed', nodes: projection.nodes.map((node, at) => ({ ...node, title: `Renamed ${at}` })) };
+/** Each conversation keeps its number and takes the place of the one seven further. */
+const moved = { ...projection, signature: 'moved', nodes: projection.nodes.map((node, at) => { const { x, y, z } = projection.nodes[(at + 7) % 60]; return { ...node, x, y, z }; }) };
 
 /** The pointer goes over the whole map, so it meets nodes, titles, regions' names and nothing. */
 const overAll: Step[] = [-1, 0, 1].flatMap((row) => [-3, -2, -1, 0, 1, 2, 3].map((column): Step => ({ moveTo: [column * 110 + 7, row * 130 + 5], on: MAP, isFree: true })));
@@ -35,6 +39,9 @@ export const walks: Walk[] = [
     { moveOn: 'knowledge-graph-camera-toggle' }, { wait: 500 }, { click: 'knowledge-graph-camera-toggle' }, { key: 'Escape' },
     { click: 'knowledge-graph-camera-toggle' }, { press: 'page' }, { click: 'knowledge-graph-camera-toggle' }, { click: 'knowledge-graph-camera-toggle' },
   ]),
+  canvas('what each key does', {}, [
+    { click: 'knowledge-graph-camera-toggle' }, ...['move', 'up-and-down', 'orbit', 'pan', 'zoom'].flatMap((id): Step[] => [{ moveOn: `css:[data-binding="${id}"]` }, { wait: 500 }]), { key: 'Escape' }, { key: 'Escape' },
+  ]),
   canvas('scoped and back', {}, [
     { set: { highlighted: [1, 5, 9, 14, 22] } }, REST, { set: { highlighted: [1, 5, 9, 14, 22], focusIndices: [5, 9], strengths: [[1, 0.3], [5, 1], [9, 0.8]], ringed: [9] } }, REST,
     ...overAll.slice(7, 14), { set: { highlighted: [], focusIndices: null } }, REST,
@@ -46,6 +53,12 @@ export const walks: Walk[] = [
   canvas('rebuilt', { cameraMemoryKey: 'one' }, [
     ...drag(160, 40), ...overAll.slice(8, 11), { set: { projection: rebuilt } }, { wait: 60 }, REST, ...overAll.slice(8, 11), { set: { projection: other, cameraMemoryKey: 'two' } }, REST,
   ]),
+  canvas('in other words', {}, [...overAll.slice(8, 11), { set: { projection: renamed } }, { wait: 60 }, REST, ...overAll.slice(8, 11)]),
+  canvas('in other places', { selectedIndex: 12 }, [...drag(60, 0), { set: { projection: moved } }, { wait: 60 }, REST, ...drag(60, 0)]),
+  canvas('a fly in a fly', {}, [
+    { set: { highlighted: [1, 2, 3, 4, 5], focusIndices: [1, 2, 3, 4, 5] } }, { wait: 60 }, { set: { selectedIndex: 30 } }, { wait: 60 }, { set: { highlighted: [50, 51, 52], focusIndices: [50, 51, 52] } }, REST, REST, ...drag(120, 30),
+  ]),
+  canvas('resized', {}, [{ set: { height: 380 } }, REST, ...drag(60, 20), { set: { height: 600 } }, REST]),
   canvas('gone and back', { cameraMemoryKey: 'one' }, [...drag(160, 40), { set: { isGone: true } }, { set: { isGone: false } }, REST]),
   canvas('islands', { worldExtent: 1.6, granularity: 'fine', islands: [{ projectId: 'a', name: 'Alpha', start: 0, end: 30 }, { projectId: 'b', name: 'Beta', start: 30, end: 60 }] }, overAll.slice(0, 7)),
   canvas('looks', { colorMode: 'cost' }, [
@@ -54,7 +67,8 @@ export const walks: Walk[] = [
   ]),
   canvas('scope of the filters', { framingIndices: [2, 7, 12], highlighted: [2, 7, 12] }, [{ click: 'knowledge-graph-reset-view' }, REST]),
   canvas('narrow', { chromeInsets: { left: 200, right: 180, top: 0, bottom: 0 }, height: 300 }, [{ click: 'knowledge-graph-camera-toggle' }], 480),
-  canvas('wide', {}, [], 1160),
+  canvas('wide', {}, [{ set: { width: 1000 } }, REST, { set: { width: 1160 } }, REST], 1160),
   canvas('empty', { projection: scattered(0, 0) }, overAll.slice(0, 2)),
   ...panelWalks,
+  ...chatWalks,
 ];

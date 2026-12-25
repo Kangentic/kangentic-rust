@@ -7,6 +7,9 @@ mod look;
 mod outside;
 mod quiet_app;
 mod stage;
+mod whole_page;
+#[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
+mod window_app;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page;

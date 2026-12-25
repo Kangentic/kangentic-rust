@@ -4,6 +4,7 @@
 
 mod choices;
 mod lit;
+mod shown_map;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -16,7 +17,7 @@ use kangentic_i18n::t;
 use kangentic_shared_content::retrieval::answer_agent::{
     AgentJob, agent_job_choice, answer_setup_gap, code_index_on, resolve_answer_agent,
 };
-use kangentic_shared_types::{KnowledgeGraphNode, KnowledgeGraphRelatedTask};
+use kangentic_shared_types::KnowledgeGraphRelatedTask;
 use kangentic_ui_common::page::{after_this, use_element_ref};
 use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -24,34 +25,27 @@ use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{BRAIN, COMPASS, CORNER_DOWN_LEFT, SPARKLES, X};
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores::knowledge_graph::{
-    AskOptions, ChatTurn, ChatTurnStatus, GraphSnapshot, KnowledgeGraphField,
-};
+use kangentic_ui_stores::knowledge_graph::{AskOptions, ChatTurnStatus, KnowledgeGraphField};
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_windows::context::RevealTask;
 
-pub use choices::{MapChoices, MapOffers, facet_availability};
-pub use lit::{Asked, conversation_for, explore_indices, facet_indices, highlighted, region_entries, whole};
+pub use choices::{MapChoices, MapOffers};
+pub use lit::region_entries;
+pub use shown_map::{Lights, ShownMap, back_target, neighbors_of, use_lights};
 
 use crate::active_clustering::resolve_clustering;
-use crate::answer_focus::answer_focus_indices;
 use crate::app::{KnowledgeGraphApp, use_knowledge_graph_app};
 use crate::knowledge_graph_canvas::KnowledgeGraphCanvas;
 use crate::knowledge_graph_chat::KnowledgeGraphChat;
 use crate::knowledge_graph_controls::{DisplayProps, KnowledgeGraphControls};
 use crate::knowledge_graph_no_map::{KnowledgeGraphNoMap, NoMapMode};
-use crate::knowledge_graph_node_detail::{
-    KnowledgeGraphDetailBackTarget, KnowledgeGraphNodeDetail, Neighbor, open_conversation_for_node,
-};
+use crate::knowledge_graph_node_detail::{KnowledgeGraphNodeDetail, open_conversation_for_node};
 use crate::knowledge_graph_projects_picker::KnowledgeGraphProjectsPicker;
 use crate::knowledge_graph_reading_notice::{CenteredNotice, KnowledgeGraphReadingNotice};
 use crate::open_knowledge_graph_conversation::{Conversation, open_knowledge_graph_conversation};
 use crate::use_chrome_insets::use_chrome_insets;
 use crate::use_graph_view::{GraphView, use_graph_view};
 use crate::use_knowledge_graph_scene::CameraMemory;
-
-/// How many close conversations the panel names.
-const DETAIL_NEIGHBOR_COUNT: usize = 6;
 
 /// What the chosen agent is, and what is missing before it can answer: the rule the core follows too.
 #[derive(Debug, Clone, PartialEq)]
@@ -97,103 +91,6 @@ impl Choosing {
 
     fn get(&self) -> MapChoices {
         self.choices.borrow().clone()
-    }
-}
-
-/// What the map is lit by, each part kept until what it is made of changes.
-#[derive(Clone, PartialEq)]
-struct Lights {
-    /// What the filters leave.
-    left: Option<Shared<IndexSet<usize>>>,
-    explored: Option<Shared<IndexSet<usize>>>,
-    strengths: Option<Shared<IndexMap<usize, f64>>>,
-    ringed: Option<Shared<IndexSet<usize>>>,
-    highlighted: Option<Shared<IndexSet<usize>>>,
-    /// Where the camera goes: to the tasks an answer is about, and not to all around them.
-    focus: Option<Shared<Vec<usize>>>,
-    framing: Option<Shared<Vec<usize>>>,
-}
-
-/// The map being shown, with what it offers.
-#[derive(Clone, PartialEq)]
-struct Map {
-    snapshot: Option<Shared<GraphSnapshot>>,
-    offers: Shared<MapOffers>,
-    now_ms: f64,
-}
-
-impl Map {
-    fn nodes(&self) -> &[KnowledgeGraphNode] {
-        let projection = self
-            .snapshot
-            .as_ref()
-            .and_then(|snapshot| snapshot.projection.as_ref());
-        projection.map_or(&[], |projection| &projection.nodes)
-    }
-
-    fn conversation_for(&self, task: &KnowledgeGraphRelatedTask) -> Option<String> {
-        conversation_for(task, self.nodes(), &self.offers.index_by_doc_key)
-    }
-}
-
-fn use_lights(map: &Map, choices: &MapChoices, turn: Option<&Shared<ChatTurn>>) -> Lights {
-    let filtered_by = (map.clone(), choices.facets.clone(), choices.granularity);
-    let left = use_memo_with(filtered_by, |(map, facets, granularity)| {
-        let projection = map.snapshot.as_ref()?.projection.as_ref()?;
-        let clustering = resolve_clustering(&projection.clusterings, *granularity);
-        facet_indices(&projection.nodes, facets, clustering, map.now_ms).map(Shared::new)
-    });
-    let framing = use_memo_with(left.clone(), |left| {
-        let left = left.as_ref()?;
-        Some(Shared::new(left.iter().copied().collect::<Vec<_>>()))
-    });
-    let explored = use_memo_with(
-        (map.snapshot.clone(), choices.explore_from),
-        |(snapshot, from)| {
-            let projection = snapshot.as_ref()?.projection.as_ref()?;
-            Some(Shared::new(explore_indices(projection, (*from)?)))
-        },
-    );
-    // A piece of an answer makes another turn, and the same question of it.
-    let asked = use_memo_with(turn.cloned(), |turn| turn.as_ref().map(|turn| Asked::of(turn)));
-    let (strengths, ringed) = use_memo_with((asked.clone(), map.offers.clone()), |(asked, offers)| {
-        let places = &offers.index_by_doc_key;
-        let asked = asked.as_ref();
-        (
-            asked.and_then(|asked| asked.strengths(places)).map(Shared::new),
-            asked.and_then(|asked| asked.ringed(places)).map(Shared::new),
-        )
-    });
-    let of = (explored.clone(), strengths.clone(), ringed.clone(), left.clone());
-    let highlighted = use_memo_with(of, |(explored, strengths, ringed, left)| {
-        highlighted(
-            explored.as_deref(),
-            strengths.as_deref(),
-            ringed.as_deref(),
-            left.as_deref(),
-        )
-        .map(Shared::new)
-    });
-    let of = (asked, explored.is_some(), map.offers.clone(), left.clone());
-    let focus = use_memo_with(of, |(asked, is_exploring, offers, left)| {
-        let asked = asked
-            .as_ref()
-            .filter(|asked| asked.status == ChatTurnStatus::Done && !is_exploring)?;
-        answer_focus_indices(
-            asked.rows.iter().map(|row| &row.doc_keys),
-            |key| offers.index_by_doc_key.get(key).copied(),
-            left.as_deref(),
-        )
-        .map(Shared::new)
-    });
-    Lights {
-        left,
-        explored,
-        strengths,
-        ringed,
-        highlighted,
-        focus,
-        framing,
     }
 }
 
@@ -288,7 +185,7 @@ pub fn KnowledgeGraphBody(
         .borrow_mut()
         .heal(turn_id.as_deref(), &projection, &offers);
     let choices = choosing.get();
-    let map = Map {
+    let map = ShownMap {
         snapshot: view.snapshot.clone(),
         offers: offers.clone(),
         now_ms,
@@ -304,9 +201,7 @@ pub fn KnowledgeGraphBody(
     let reveals = onrevealtask.is_some();
     let can_open_task = use_memo_with((map.clone(), reveals), |(map, reveals)| {
         let (map, reveals) = (map.clone(), *reveals);
-        Callback::new(move |task: KnowledgeGraphRelatedTask| {
-            map.conversation_for(&task).is_some() || (task.task_id.is_some() && reveals)
-        })
+        Callback::new(move |task| map.can_open(&task, reveals))
     });
     let open_task = {
         let (app, map, view, project_id) = (app.clone(), map.clone(), view.clone(), project_id.clone());
@@ -413,10 +308,9 @@ pub fn KnowledgeGraphBody(
             .as_ref()
             .and_then(|owners| owners.get(index).cloned())
     };
-    let is_exploring = lights.explored.is_some();
     // The canvas looks them up and does not go through them.
-    let strengths = use_strengths(lights.strengths.filter(|_| !is_exploring));
-    let ringed = use_ringed(lights.ringed.filter(|_| !is_exploring));
+    let strengths = use_strengths(lights.strengths);
+    let ringed = use_ringed(lights.ringed);
     let activate = {
         let (app, projection, project_of) = (app.clone(), projection.clone(), project_of.clone());
         move |index: usize| {
@@ -604,46 +498,11 @@ fn use_ringed(ringed: Option<Shared<IndexSet<usize>>>) -> Option<Shared<HashSet<
     })
 }
 
-/// Where the way back leads: to the conversation this one was reached from, or to the chat it stands in front of.
-fn back_target(
-    choices: &MapChoices,
-    nodes: &[KnowledgeGraphNode],
-    is_chat_open: bool,
-) -> Option<KnowledgeGraphDetailBackTarget> {
-    if let Some(before) = choices.detail_trail.last() {
-        let title = nodes.get(*before).and_then(|node| node.title.clone());
-        return Some(title.map_or(
-            KnowledgeGraphDetailBackTarget::PreviousConversation,
-            KnowledgeGraphDetailBackTarget::Conversation,
-        ));
-    }
-    is_chat_open.then_some(KnowledgeGraphDetailBackTarget::Chat)
-}
-
-/// The closest conversations: the projection's own, and not the links that are drawn, of which many are left out.
-fn neighbors_of(
-    projection: &kangentic_shared_types::KnowledgeGraphProjection,
-    index: usize,
-) -> Vec<Neighbor> {
-    let entries = projection.node_neighbors.get(index).into_iter().flatten();
-    entries
-        .filter_map(|entry| {
-            let index = whole(entry.index);
-            Some(Neighbor {
-                index,
-                node: projection.nodes.get(index)?.clone(),
-                similarity: entry.similarity.get(),
-            })
-        })
-        .take(DETAIL_NEIGHBOR_COUNT)
-        .collect()
-}
-
 /// Opens the conversation of a task that a row or a mark names, at the passage the answer used. A task with none opens
 /// on the board.
 fn open_task(
     app: &KnowledgeGraphApp,
-    map: &Map,
+    map: &ShownMap,
     view: &GraphView,
     project_id: Option<String>,
     task: KnowledgeGraphRelatedTask,

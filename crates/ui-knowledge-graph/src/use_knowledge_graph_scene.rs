@@ -6,11 +6,11 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_graph_view::draw::Error;
-use kangentic_graph_view::web::{GlSurface, InputListener, is_mac};
+use kangentic_graph_view::web::{GlSurface, InputListener, SizeListener, is_mac};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection};
 use kangentic_ui_common::outside::use_outside;
-use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, SizeWatch};
+use kangentic_ui_common::page::{self, ElementRef, Frame, Listener};
 use kangentic_ui_helpers_text::registration::Registration;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
@@ -303,7 +303,7 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
 struct OnCanvas {
     _input: InputListener,
     _restored: Listener,
-    _size: Option<SizeWatch>,
+    _size: Option<SizeListener>,
     here: Rc<SceneOnPage>,
     camera_memory: Option<CameraMemory>,
     is_gone: Rc<Cell<bool>>,
@@ -338,27 +338,13 @@ fn listen_to_input(here: &Rc<SceneOnPage>, canvas: &HtmlCanvasElement) -> InputL
     })
 }
 
-fn watch_size(here: &Rc<SceneOnPage>, container: &WebElement) -> Option<SizeWatch> {
+fn watch_size(here: &Rc<SceneOnPage>, container: &WebElement) -> Option<SizeListener> {
     let here = Rc::downgrade(here);
-    let watched = container.clone();
-    let watch = SizeWatch::new(move || {
-        let (Some(here), Some((width, height))) = (here.upgrade(), content_size(&watched)) else {
-            return;
-        };
-        here.change(|host, pane, now| host.resized(width, height, pane, now));
-    })?;
-    watch.watch(container);
-    Some(watch)
-}
-
-/// The size an observer tells of, with its fractions. The container has no padding and no border.
-fn content_size(element: &WebElement) -> Option<(f64, f64)> {
-    let style = page::window()?.get_computed_style(element).ok()??;
-    let length = |name| {
-        let length = style.get_property_value(name).ok()?;
-        length.strip_suffix("px")?.parse().ok()
-    };
-    Some((length("width")?, length("height")?))
+    SizeListener::new(container, move |width, height| {
+        if let Some(here) = here.upgrade() {
+            here.change(|host, pane, now| host.resized(width, height, pane, now));
+        }
+    })
 }
 
 /// The keys that fly, while the canvas has the keyboard.

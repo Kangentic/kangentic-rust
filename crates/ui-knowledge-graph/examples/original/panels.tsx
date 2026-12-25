@@ -6,6 +6,8 @@ import { KnowledgeGraphNodeDetail } from '../../../../src/renderer/components/kn
 import type { KnowledgeGraphNodeDetailProps } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail';
 import { KnowledgeGraphProjectsPicker } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker';
 import type { KnowledgeGraphProjectsPickerProps } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker';
+import { KnowledgeGraphChat } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphChat';
+import type { KnowledgeGraphChatTurn } from '../../../../src/renderer/stores/knowledge-graph-store';
 import type { ControlsCase } from '../../fixtures/record/panel-cases';
 
 type Tell = (name: string, value?: unknown) => void;
@@ -53,4 +55,24 @@ export function ShownDetail({ given, has, tell }: { given: KnowledgeGraphNodeDet
 export function ShownPicker({ selectedIds, tell, ...plain }: Omit<KnowledgeGraphProjectsPickerProps, 'onChange'> & { tell: Tell }) {
   const [selected, setSelected] = useState(selectedIds);
   return <KnowledgeGraphProjectsPicker {...plain} selectedIds={selected} onChange={(ids) => { tell('projects', ids); setSelected(ids); }} />;
+}
+
+/** `closed` names the tasks that cannot be opened, and `asks` is whether a question goes out. */
+export function ShownChat({ thread, closed = [], asks = true, tell }: { thread: KnowledgeGraphChatTurn[]; closed?: string[]; asks?: boolean; tell: Tell }) {
+  const [draft, setDraft] = useState('');
+  return (
+    <KnowledgeGraphChat
+      thread={thread}
+      agentName="Agent claude"
+      onAsk={(question) => { tell('ask', question); return asks; }}
+      onRetry={(turnId) => tell('retry', turnId)}
+      onEnd={() => tell('end')}
+      onOpenTask={(task) => tell('open', task.key)}
+      canOpenTask={(task) => !closed.includes(task.key)}
+      onFocusTurn={(turnId) => tell('focus', turnId)}
+      homeProjectId="p1"
+      draft={draft}
+      onDraftChange={(text) => { tell('draft', text); setDraft(text); }}
+    />
+  );
 }

@@ -23,6 +23,7 @@ use kangentic_ui_stores::projects::{Projects, ProjectsState};
 use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica};
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores::updater::Updater;
+use kangentic_ui_stores::window::Window;
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::Sessions;
 use kangentic_ui_windows::window_managers;
@@ -31,13 +32,15 @@ use serde_json::{Map, Value, json};
 
 pub use talk::Talk;
 use talk::TalkingCore;
-use window::{Quiet, StoppedClock};
+use window::Quiet;
+pub use window::StoppedClock;
 
 /// The app and its core.
 #[derive(Clone)]
 pub struct QuietApp {
     pub app: KnowledgeGraphApp,
     pub core: Core,
+    pub window: Rc<dyn Window>,
 }
 
 impl PartialEq for QuietApp {
@@ -173,12 +176,13 @@ impl QuietApp {
                 platform: computer("platform", "win32"),
                 arch: computer("arch", "x64"),
             },
-            webgl: WebglAttachments::new(quiet, trace, failures),
+            webgl: WebglAttachments::new(quiet.clone(), trace, failures),
             configs,
         });
         let quiet = Self {
             app,
             core: Core::new(TalkingCore(Rc::clone(&talk))),
+            window: quiet,
         };
         quiet.hear_toasts(talk);
         quiet.fill(data);

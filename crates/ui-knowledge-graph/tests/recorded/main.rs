@@ -6,9 +6,11 @@
     reason = "a test fails by panicking"
 )]
 
+mod body;
 mod canvas;
 #[path = "../../examples/pages/cases.rs"]
 mod cases;
+mod chat;
 mod logic;
 #[path = "../../examples/pages/look.rs"]
 mod look;

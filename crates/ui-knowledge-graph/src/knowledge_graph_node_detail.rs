@@ -15,7 +15,7 @@ use kangentic_ui_kit::icon::{ARROW_LEFT, CHEVRON_RIGHT, COMPASS, MESSAGE_SQUARE_
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
+use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
 use crate::app::{KnowledgeGraphApp, use_knowledge_graph_app};
 use crate::messages::TaskSummary;
@@ -96,7 +96,7 @@ fn use_task_summary(task_id: Option<String>, node_project_id: Option<String>) ->
         let asked = asked.clone()?;
         let life = Life::default();
         let current = life.clone();
-        Screens::here().spawn(async move {
+        spawn(async move {
             // The core has reported a failure, and the panel shows no summary then.
             if let Ok(text) = core.request(&asked).await
                 && !current.is_over()

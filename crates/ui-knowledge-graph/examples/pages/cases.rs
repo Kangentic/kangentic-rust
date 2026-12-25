@@ -5,8 +5,10 @@ use dioxus::prelude::*;
 use kangentic_shared_types::{
     KnowledgeGraphCluster, KnowledgeGraphCoverageSummary, KnowledgeGraphGranularity,
     KnowledgeGraphIndexSummary, KnowledgeGraphNode, KnowledgeGraphNodeOutcome, KnowledgeGraphProjectSummary,
+    KnowledgeGraphRelatedTask,
 };
 use kangentic_ui_knowledge_graph::color_mode_availability::KnowledgeGraphColorMode;
+use kangentic_ui_knowledge_graph::knowledge_graph_chat::KnowledgeGraphChat;
 use kangentic_ui_knowledge_graph::knowledge_graph_controls::{
     DisplayProps, FacetAvailability, KnowledgeGraphControls, KnowledgeGraphFacets, KnowledgeGraphTimeWindow,
     RegionEntry,
@@ -19,6 +21,8 @@ use kangentic_ui_stores::Shared;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+
+use crate::quiet_app::turn;
 
 /// What it does not read is said, and draws nothing.
 fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
@@ -210,6 +214,39 @@ pub fn ShownPicker(
             onchange: move |ids: Vec<String>| {
                 ontell.call(("projects", json!(ids)));
                 selected.set(ids);
+            },
+        }
+    }
+}
+
+/// `closed` names the tasks that cannot be opened, and `asks` is whether a question goes out.
+#[component]
+pub fn ShownChat(
+    thread: Value,
+    closed: Vec<String>,
+    asks: bool,
+    ontell: EventHandler<(&'static str, Value)>,
+) -> Element {
+    let mut draft = use_signal(String::new);
+    let turns = thread.as_array().into_iter().flatten().filter_map(turn);
+    rsx! {
+        KnowledgeGraphChat {
+            thread: turns.collect::<Vec<_>>(),
+            agent_name: "Agent claude",
+            onask: move |question: String| {
+                ontell.call(("ask", json!(question)));
+                asks
+            },
+            onretry: move |id: String| ontell.call(("retry", json!(id))),
+            onend: move |()| ontell.call(("end", Value::Null)),
+            onopentask: move |task: KnowledgeGraphRelatedTask| ontell.call(("open", json!(task.key))),
+            can_open_task: move |task: KnowledgeGraphRelatedTask| !closed.contains(&task.key),
+            onfocusturn: move |id: String| ontell.call(("focus", json!(id))),
+            home_project_id: "p1",
+            draft: draft(),
+            ondraftchange: move |text: String| {
+                ontell.call(("draft", json!(text)));
+                draft.set(text);
             },
         }
     }

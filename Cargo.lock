@@ -5769,6 +5769,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "js-sys",
+ "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-graph-view",
  "kangentic-i18n",

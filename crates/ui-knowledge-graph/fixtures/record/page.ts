@@ -98,8 +98,12 @@ export class Drawn<Given, Result> {
       const hooks = {
         useRef: (first: unknown) => this.slot(() => ({ current: first })).value,
         useState: (first: unknown) => {
-          const kept = this.slot(() => first);
-          return [kept.value, (next: unknown) => { this.asked ||= !Object.is(kept.value, next); kept.value = next; }];
+          const kept = this.slot<unknown>(() => (typeof first === 'function' ? first() : first));
+          return [kept.value, (change: unknown) => {
+            const next = typeof change === 'function' ? change(kept.value) : change;
+            this.asked ||= !Object.is(kept.value, next);
+            kept.value = next;
+          }];
         },
         useCallback: (call: unknown, given: unknown[]) => hooks.useMemo(() => call, given),
         useMemo: (make: () => unknown, given: unknown[]) => {

@@ -1,0 +1,148 @@
+//! The graph's page over the board, with what it needs of the app around it. No conversation is ever read here, so its
+//! window shows that it waits, as the original's stage has it.
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use kangentic_ui_common::page;
+use kangentic_ui_common::portal::Draw;
+use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
+use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
+use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_hooks::use_cross_project_page::AppPages;
+use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_kit::Icon;
+use kangentic_ui_kit::icon::LOADER_CIRCLE;
+use kangentic_ui_knowledge_graph::knowledge_graph_page::KnowledgeGraphPage;
+use kangentic_ui_stores::{Shared, Store};
+use kangentic_ui_stores_board::pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
+use kangentic_ui_windows::terminal::browser::BrowserWindow;
+use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
+use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
+use kangentic_ui_windows::{
+    AppHost, BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView, ManagedWindow,
+    WindowViews, WindowsApp, WindowsParts, use_windows_app_provider, window_managers,
+};
+
+use crate::quiet_app::{QuietApp, StoppedClock};
+use crate::window_app;
+
+struct Views;
+
+impl WindowViews for Views {
+    fn use_conversation(&self, _: ConversationInput) -> ConversationView {
+        ConversationView {
+            has_response: false,
+            task_id: None,
+            task_title: String::new(),
+            copied: false,
+            copy_markdown: use_callback(|()| {}),
+            jump_to_start: None,
+            body: Draw::from(|_: ConversationBodyLook| {
+                rsx! {
+                    div { class: "flex-1 min-h-0 flex items-center justify-center",
+                        Icon { icon: LOADER_CIRCLE, size: 20.0, class: "animate-spin text-fg-muted" }
+                    }
+                }
+            }),
+        }
+    }
+
+    fn command_terminal(&self, _: Shared<ManagedWindow>, _: bool) -> Element {
+        rsx! {}
+    }
+
+    fn task_detail(&self, _: BoardTaskDetail) -> Element {
+        rsx! {}
+    }
+}
+
+/// The app of a window of its own, whose core notes what it is asked.
+fn pop_out_app(quiet: &QuietApp) -> PopOutApp {
+    let still = window_app::quiet_app();
+    PopOutApp::new(PopOutParts {
+        core: quiet.core.clone(),
+        sessions: quiet.app.sessions.clone(),
+        board: still.board.clone(),
+        stores: still.stores.clone(),
+        windows: still.windows.clone(),
+        screens: still.screens.clone(),
+        pushes: still.pushes.clone(),
+        page: still.page.clone(),
+        focused_terminals: still.focused_terminals.clone(),
+        webgl: still.webgl.clone(),
+        is_mac: still.is_mac,
+    })
+}
+
+fn windows_app(quiet: &QuietApp, around: &PopOutApp) -> WindowsApp {
+    let app = &quiet.app;
+    let timers = Rc::new(PageTimers::default());
+    let window = Rc::new(BrowserWindow);
+    let trace = Rc::new(TerminalTrace::new(false, Rc::new(StoppedClock)));
+    let gate = ManagerResizeGate::new(
+        Rc::clone(&window) as _,
+        Rc::clone(&timers) as _,
+        Rc::clone(&window) as _,
+        Rc::clone(&trace),
+    );
+    let is_hidden = || page::document().is_some_and(|document| document.hidden());
+    WindowsApp::new(WindowsParts {
+        layers: window_managers(),
+        host: Rc::new(AppHost {
+            window: quiet.window.clone(),
+            board: around.board.clone(),
+            sessions: app.sessions.clone(),
+            replica: app.replica.clone(),
+            configs: app.configs.clone(),
+            projects: app.projects.clone(),
+            toasts: app.toasts.clone(),
+        }),
+        views: Rc::new(Views),
+        core: quiet.core.clone(),
+        pushes: around.pushes.clone(),
+        resizes: WindowTerminalResizes::new(gate, Rc::clone(&window) as _, Rc::clone(&window) as _),
+        layouts: TerminalLayouts::new(Rc::clone(&timers) as _, window, trace, Box::new(is_hidden)),
+        timers,
+        closing: Rc::default(),
+        overlays: OverlayGate::default(),
+        board: around.board.store().clone(),
+        sessions: app.sessions.store().clone(),
+        configs: app.configs.store().clone(),
+        projects: app.projects.store().clone(),
+        pop_outs: Store::default(),
+    })
+}
+
+/// The app draws the page while the graph is open. The windows are inside what is compared.
+#[component]
+pub fn ShownPage(quiet: QuietApp) -> Element {
+    let around = use_pop_out_app_provider(|| pop_out_app(&quiet));
+    let windows = use_windows_app_provider(|| windows_app(&quiet, &around));
+    use_context_provider(|| Shortcuts {
+        config: windows.configs.clone(),
+        rebind: Rc::default(),
+        page: Rc::new(BrowserInput),
+        is_mac: false,
+    });
+    use_context_provider(|| AppPages {
+        usage: Store::default(),
+        monitor: Store::default(),
+        knowledge_graph: quiet.app.graph.store().clone(),
+        workflows: Store::default(),
+        announcements: Store::default(),
+        updater: Store::default(),
+        pop_outs: windows.pop_outs.clone(),
+        close: Rc::new(|_| {}),
+    });
+    let is_open = use_store(quiet.app.graph.store(), |state| state.graph_open);
+    rsx! {
+        div { id: "knowledge-graph-detail-layer-root" }
+        if is_open {
+            KnowledgeGraphPage {}
+        }
+    }
+}

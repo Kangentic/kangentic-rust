@@ -9,6 +9,7 @@ use indexmap::IndexMap;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
+use kangentic_ui_hooks::ipc_error::as_sentence;
 use kangentic_ui_stores::Store;
 use kangentic_ui_stores::config::ConfigWindow;
 use kangentic_ui_stores::ids::IdWindow;
@@ -91,17 +92,18 @@ impl Window for Quiet {
 
     fn failure_text(&self, error: &CaughtError, _: Option<&str>) -> FailureText {
         FailureText {
-            message: error.message.clone(),
+            message: as_sentence(&error.message),
             reported: false,
         }
     }
 
     fn as_sentence(&self, reason: &str) -> String {
-        reason.to_owned()
+        as_sentence(reason)
     }
 
-    quiet! {
-        fn add_toast(Toast);
+    fn add_toast(&self, toast: Toast) {
+        self.talk
+            .note("toast", json!([toast.title, toast.message, toast.variant]));
     }
 }
 

@@ -3,6 +3,8 @@
 mod gl;
 mod input;
 mod listener;
+mod size;
 
 pub use gl::GlSurface;
 pub use input::{Input, InputListener, client_point, is_mac};
+pub use size::SizeListener;

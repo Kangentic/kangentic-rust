@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page::{ElementRef, Listener, SizeWatch, all_in};
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
 use web_sys::Element as WebElement;
 
 use crate::knowledge_graph_scene::ViewportInsets;
@@ -90,7 +90,8 @@ pub fn use_chrome_insets(root: &ElementRef, revision: String) -> ViewportInsets 
 
     {
         let measure = Rc::clone(&measure);
-        use_effect_on(revision, move |_| measure());
+        // The map is made, and drawn once, before it hears of the panels, as in React.
+        use_effect_after_children(revision, move |_| measure());
     }
     {
         let (root, measure) = (root.clone(), Rc::clone(&measure));

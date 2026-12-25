@@ -6,6 +6,7 @@ use std::future::{pending, poll_fn};
 use std::rc::Rc;
 use std::task::{Poll, Waker};
 
+use kangentic_artifact_viewer::bridge::messages::pop_out;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::page::Timeout;
@@ -64,10 +65,24 @@ async fn wait(milliseconds: i32) {
     .await;
 }
 
+/// No main process answers before the one that asked goes on.
+async fn a_turn() {
+    let mut is_later = false;
+    poll_fn(|context| {
+        if std::mem::replace(&mut is_later, true) {
+            return Poll::Ready(());
+        }
+        context.waker().wake_by_ref();
+        Poll::Pending
+    })
+    .await;
+}
+
 impl Talk {
     /// Writes down what was asked or told. An argument that is not given counts for one that is nothing.
     pub fn note(&self, name: &'static str, mut told: Value) {
-        if let Some(told) = told.as_array_mut() {
+        // What a component tells keeps its null, as the original's stage writes it.
+        if let Some(told) = told.as_array_mut().filter(|_| name != "told") {
             while told.last().is_some_and(Value::is_null) {
                 told.pop();
             }
@@ -100,6 +115,8 @@ impl Talk {
             };
             if given.after > 0 {
                 wait(given.after).await;
+            } else {
+                a_turn().await;
             }
             match given.says {
                 Says::Ok { ok } => Ok(ok),
@@ -123,17 +140,26 @@ impl Talk {
     }
 }
 
-/// The core, which the page asks for the summary of a task.
+/// The core, which the page asks for the summary of a task, and the header for a window of its own.
 pub struct TalkingCore(pub Rc<Talk>);
 
 impl CoreLink for TalkingCore {
     fn request(&self, name: &'static str, params: Value) -> RawAnswer {
-        if name != TaskSummary::NAME {
+        let window = &params["descriptor"];
+        let (method, asked) = if name == TaskSummary::NAME {
+            (
+                "knowledgeGraph.taskSummary",
+                json!([params["projectId"], params["taskId"]]),
+            )
+        } else if name == pop_out::Focus::NAME {
+            ("popOut.focus", json!([window["kind"], window["params"]]))
+        } else if name == pop_out::Open::NAME {
+            ("popOut.open", json!([window["kind"], window["params"]]))
+        } else {
             tracing::error!(name, "nothing answers this");
             return Box::pin(pending());
-        }
-        let asked = json!([params["projectId"], params["taskId"]]);
-        let answer = self.0.answer("knowledgeGraph.taskSummary", asked);
+        };
+        let answer = self.0.answer(method, asked);
         Box::pin(async move { answer.await.map_err(|message| Failure::new("Error", message)) })
     }
 

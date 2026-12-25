@@ -4,25 +4,30 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use js_sys::{Object, Reflect};
-use kangentic_shared_types::KnowledgeGraphProjection;
+use kangentic_shared_types::{
+    KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, KnowledgeGraphProjection,
+};
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::page;
 use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_knowledge_graph::app::use_knowledge_graph_app_provider;
+use kangentic_ui_knowledge_graph::knowledge_graph_body::KnowledgeGraphBody;
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::KnowledgeGraphCanvas;
 use kangentic_ui_knowledge_graph::use_knowledge_graph_scene::CameraMemory;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::Screens;
+use kangentic_ui_windows::RevealTask;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
 
-use crate::cases::{ShownControls, ShownDetail, ShownPicker};
+use crate::cases::{ShownChat, ShownControls, ShownDetail, ShownPicker};
 use crate::look::MapLook;
 use crate::outside::Example;
 use crate::quiet_app::{QuietApp, Talk};
+use crate::whole_page::ShownPage;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 struct Walk {
@@ -60,6 +65,68 @@ fn read<T: DeserializeOwned>(what: &'static str, text: &str) -> Option<T> {
         .ok()
 }
 
+/// What the rest of the app and main do in a step: `[name, ...given]`, by the names of the original's store and of
+/// what main tells of itself.
+fn do_all(quiet: &QuietApp, does: &Value) {
+    let graph = &quiet.app.graph;
+    for step in does.as_array().into_iter().flatten() {
+        let (first, second) = (&step[1], &step[2]);
+        let id = first.as_str().unwrap_or_default();
+        match step[0].as_str().unwrap_or_default() {
+            "open" => graph.open(first.as_str()),
+            "close" => graph.close(),
+            "askInGraph" => graph.ask_in_graph(id, second.as_str()),
+            "configChanged" => graph.apply_config_changed(),
+            "graphChanged" => graph.apply_graph_changed(id),
+            "graphBuildProgress" => {
+                if let Some(progress) = read::<KnowledgeGraphBuildProgress>("a progress", &second.to_string())
+                {
+                    graph.apply_build_progress(id, progress);
+                }
+            }
+            "answerStream" => {
+                if let Some(event) = read::<KnowledgeGraphAnswerStreamPush>("a push", &first.to_string()) {
+                    graph.apply_answer_stream(event);
+                }
+            }
+            other => tracing::error!(other, "nothing does this"),
+        }
+    }
+}
+
+/// Notes what the stores say of the board, of the settings and of the graph's windows, for as long as the page is there.
+fn hear_stores(quiet: &QuietApp, talk: &Rc<Talk>) {
+    let app = &quiet.app;
+    let changes = |mut known: Vec<Value>| {
+        let talk = Rc::clone(talk);
+        move |names: &[&str], now: Vec<Value>| {
+            for ((name, now), known) in names.iter().zip(now).zip(&mut known) {
+                if *known != now {
+                    talk.note("told", json!([name, now]));
+                    *known = now;
+                }
+            }
+        }
+    };
+    let nothing = || vec![Value::Null, Value::Null];
+    let sessions = std::cell::RefCell::new(changes(nothing()));
+    std::mem::forget(app.sessions.store().subscribe(move |state, _| {
+        let now = vec![json!(state.detail_task_id), json!(state.pending_open_task_id)];
+        sessions.borrow_mut()(&["detailTaskId", "pendingOpenTaskId"], now);
+    }));
+    let configs = std::cell::RefCell::new(changes(vec![json!(false), Value::Null]));
+    std::mem::forget(app.configs.store().subscribe(move |state, _| {
+        let now = vec![json!(state.settings_open), json!(state.last_settings_tab)];
+        configs.borrow_mut()(&["settingsOpen", "lastSettingsTab"], now);
+    }));
+    let windows = std::cell::RefCell::new(changes(vec![json!([])]));
+    std::mem::forget(app.windows.store().subscribe(move |state, _| {
+        let open = state.order.iter().filter_map(|id| state.window(id));
+        let open = open.map(|window| json!([window.anchor, window.project_id, window.scroll_to_turn_uuid]));
+        windows.borrow_mut()(&["windows"], vec![open.collect()]);
+    }));
+}
+
 fn show(walk: Option<Walk>) {
     *CHANGED.write() = json!({});
     let turn = *TURN.peek() + 1;
@@ -68,7 +135,16 @@ fn show(walk: Option<Walk>) {
         let talk = Rc::new(Talk::default());
         talk.answers(walk.answers.as_ref().unwrap_or(&json!({})));
         *TALK.write() = Rc::clone(&talk);
-        let quiet = QuietApp::new(&walk.state, talk);
+        let quiet = QuietApp::new(&json!({ "computer": walk.state["computer"] }), Rc::clone(&talk));
+        for id in quiet.app.windows.get().windows.keys() {
+            quiet.app.windows.close_window(id);
+        }
+        // Its session has the first name, as the original's has.
+        quiet.app.graph.end_chat();
+        quiet.fill(&walk.state);
+        hear_stores(&quiet, &talk);
+        talk.heard();
+        do_all(&quiet, &walk.state["does"]);
         Shown { walk, quiet, turn }
     });
     *SHOWN.write() = shown;
@@ -103,6 +179,7 @@ fn offer() {
         if let Some(state) = read::<Value>("a state", text) {
             if let Some(shown) = &*SHOWN.peek() {
                 shown.quiet.fill(&state);
+                do_all(&shown.quiet, &state["does"]);
             }
             let changed = with(&CHANGED.peek(), &state);
             *CHANGED.write() = changed;
@@ -150,6 +227,7 @@ fn OneWalk(walk: Walk, quiet: QuietApp) -> Element {
     let props = with(&walk.props, &CHANGED());
     let ontell = use_callback(|(name, value): (&'static str, Value)| tell(name, value));
     let names = |name: &str| serde_json::from_value::<Vec<String>>(props[name].clone()).unwrap_or_default();
+    let height = props["height"].as_f64().unwrap_or(700.0);
     match walk.draw.as_str() {
         "canvas" => rsx! {
             ShownCanvas { walked: props }
@@ -171,9 +249,45 @@ fn OneWalk(walk: Walk, quiet: QuietApp) -> Element {
                 ontell,
             }
         },
+        "chat" => rsx! {
+            div { style: "height:600px",
+                ShownChat {
+                    thread: props["thread"].clone(),
+                    closed: names("closed"),
+                    asks: props["asks"] != json!(false),
+                    ontell,
+                }
+            }
+        },
+        "body" => rsx! {
+            div { style: "display:flex;flex-direction:column;height:{height}px",
+                ShownBody { has: names("has"), ontell }
+            }
+        },
+        "page" => rsx! {
+            ShownPage { quiet }
+        },
         other => rsx! {
             "There is no {other}"
         },
+    }
+}
+
+/// `has` names what the window around the graph offers: `choose`, `reveal` and `settings`.
+#[component]
+fn ShownBody(has: Vec<String>, ontell: EventHandler<(&'static str, Value)>) -> Element {
+    let has = |name: &str| has.iter().any(|has| has == name);
+    let tells = |name: &'static str| {
+        let tell = move |()| ontell.call((name, Value::Null));
+        has(name).then(|| EventHandler::new(tell))
+    };
+    let reveal = move |task: RevealTask| ontell.call(("reveal", json!([task.task_id, task.project_id])));
+    rsx! {
+        KnowledgeGraphBody {
+            onchooseansweragent: tells("choose"),
+            onrevealtask: has("reveal").then(|| EventHandler::new(reveal)),
+            onopensettings: tells("settings"),
+        }
     }
 }
 
@@ -200,12 +314,15 @@ fn ShownCanvas(walked: Value) -> Element {
     use_effect(use_reactive!(|given| selected.set(given)));
     let memory = use_hook(CameraMemory::default);
     let height = props["height"].as_f64().unwrap_or(600.0);
+    let width = props["width"]
+        .as_f64()
+        .map_or("auto".to_owned(), |width| format!("{width}px"));
     let Some(projection) = map() else {
         return rsx! {};
     };
     let Kept(look) = look();
     rsx! {
-        div { style: "position:relative;height:{height}px",
+        div { style: "position:relative;height:{height}px;width:{width}",
             if props["isGone"] != json!(true) {
                 KnowledgeGraphCanvas {
                     projection,

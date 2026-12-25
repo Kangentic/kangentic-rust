@@ -41,9 +41,9 @@ export type Step =
   /**
    * The mouse goes down on its middle, moves that far from there, and goes up. `button` is 1 for the middle one. With
    * `on` the element hears it that took the mouse for itself, and a move counts from its middle. `isFree` is a move
-   * with no button down.
+   * with no button down. `at` is where on the element a button goes down, counted from its middle.
    */
-  | { down: string; button?: number }
+  | { down: string; button?: number; at?: [x: number, y: number] }
   | { moveTo: [x: number, y: number]; on?: string; isFree?: true }
   /** The mouse that is down moves to the middle of this one. */
   | { moveInto: string }
@@ -504,9 +504,9 @@ const act = async (step: Step) => {
   } else if ('down' in step) {
     pressedAt = middleOf(find(step.down));
     heldButton = step.button ?? 0;
-    movedTo = [0, 0];
-    if (step.button === undefined) mouse(find(step.down), 'down');
-    else mouseOn(find(step.down), 'down', heldButton, 0, 0);
+    movedTo = step.at ?? [0, 0];
+    if (step.button === undefined) mouse(find(step.down), 'down', ...movedTo);
+    else mouseOn(find(step.down), 'down', heldButton, ...movedTo);
   } else if ('moveTo' in step && step.on) {
     movedTo = step.moveTo;
     mouseOn(find(step.on), 'move', heldButton, ...step.moveTo, step.isFree);

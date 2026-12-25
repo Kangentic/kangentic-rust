@@ -8,14 +8,20 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphChatText.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphDetailLayer.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphIndexCard.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphPage.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx",
     "src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx",
+    "src/renderer/components/knowledge-graph/LazyKnowledgeGraph.tsx",
     "src/renderer/components/knowledge-graph/PanelRow.tsx",
     "src/renderer/components/knowledge-graph/active-clustering.ts",
     "src/renderer/components/knowledge-graph/answer-focus.ts",
@@ -80,6 +86,8 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+# What the header of a page asks for a window of its own.
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
