@@ -70,6 +70,8 @@ const LESS = `${STYLES} }
 const RULES = `@supports (color: red) and (not (background: #abc)) { .a { color: tan } }
 @supports not(color: rgb(1, 2, 3)) { .b { color: blue } }
 @supports selector(red > a) or (display: grid) { .red { color: linen } }`;
+/** Conditions somebody is still writing. The service then skips the colors of the block, and the port does not, so it has none. */
+const UNFINISHED = ['(): red', '(): red)', '((: red))', '(: red)', '(a:', '(a:)', '("a": red)', '(a: red', '(a: red) and (', 'not ()', '(--a: red)', '((a: red))', '(a : red)', '(1: red)'].map((condition) => `@supports ${condition} { .a { color: none } }`);
 const MODULES = `@use "red" as tan with ($a: red, $b: #abc, $c: (blue: tan, key: linen)); @forward "blue" as red-* show tan;
 @use 'red'; @forward "x" with ($a: rgb(1, 2, 3) !default);`;
 /** More colors than are shown, some of them with others on their line. */
@@ -78,6 +80,7 @@ const languages = ['css', 'scss', 'less', 'html', 'typescript', 'markdown'];
 const inputs = [
   [PLAIN, 'typescript'], [STYLES, 'css'], [SCSS, 'scss'], [LESS, 'less'], ['', 'css'],
   [RULES, 'css'], [RULES, 'scss'], [RULES, 'less'], [MODULES, 'scss'], [MANY, 'css'], [MANY.replaceAll('red', '#f00'), 'typescript'], [MANY.replaceAll('\n', ' ').replaceAll('red', '#f00'), 'typescript'], ['\u8272rgb(1, 2, 3) \u8272#fff \u8272 #fff', 'typescript'],
+  ...UNFINISHED.map((text) => [text, 'css']), ['@use "a" with', 'scss'], ['@use "a" with (', 'scss'],
   ...languages.flatMap((id) => samplesFor(id, null).slice(0, 1).map((lines) => [lines.join('\n'), id])),
 ] as [string, string][];
 

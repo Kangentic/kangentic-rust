@@ -408,7 +408,9 @@ fn find_in_conditions(rule: &[Token<'_>], found: &mut Vec<(usize, Color)>) {
                 && rule[index - 1].kind == Kind::Word
                 && !["@supports", "not", "and", "or"].contains(&rule[index - 1].text)
                 && rule[index - 1].end() == token.start;
-            let has_value = rule.get(index + 2).is_some_and(|colon| colon.is(b':'));
+            // In a rule that is still being written, a bracket can stand where the name should.
+            let has_value = matches!(rule.get(index + 1..index + 3), Some([name, colon])
+                if name.kind == Kind::Word && colon.is(b':'));
             if depth == 1 && has_value && !is_function {
                 value = Some(index + 3);
             }
@@ -420,6 +422,10 @@ fn find_in_conditions(rule: &[Token<'_>], found: &mut Vec<(usize, Color)>) {
                 find_in_values(&rule[start..index], found);
             }
         }
+    }
+    // One that is not closed yet.
+    if let Some(start) = value {
+        find_in_values(&rule[start..], found);
     }
 }
 
