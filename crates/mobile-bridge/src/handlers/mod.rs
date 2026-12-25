@@ -15,6 +15,7 @@ pub mod pull_request_checks;
 pub mod read_board;
 pub mod read_diff;
 pub mod read_stream;
+pub mod register;
 pub mod register_push;
 pub mod send_event;
 pub mod send_user_message;

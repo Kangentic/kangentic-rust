@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::FutureExt;
-use futures_util::future::LocalBoxFuture;
 use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::analytics::caught::Caught;
@@ -36,32 +35,21 @@ use kangentic_tool_commands::COMMANDS;
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Value, json};
-use tokio::runtime::{self, Runtime};
+use tokio::runtime::{self, Handle, Runtime};
 use tokio::time::sleep;
 
 use super::acting;
 use super::logged::LogLines;
 use super::world::{World, manager_event};
-use crate::app::{Asked, ChecksFailure, PhoneApp, PhoneBoards};
+use crate::app::{ChecksFailure, PhoneApp, PhoneBoards};
 use crate::board_event_bus::{BoardChanged, BoardEventBus};
-use crate::capability_router::{Answer, CapabilityRequest, CapabilityRouter};
-use crate::handlers::answer_permission_prompt::answer_permission_prompt;
-use crate::handlers::board_tool::board_tool;
+use crate::capability_router::{CapabilityRequest, CapabilityRouter};
 use crate::handlers::board_tool_allowlist::{
     BoardToolAccess, MOBILE_EXCLUDED_BOARD_TOOLS, is_board_tool_allowed, is_known_mobile_board_tool,
     mobile_board_tool_access,
 };
-use crate::handlers::interactive_terminal::interactive_terminal;
-use crate::handlers::move_task::move_task;
-use crate::handlers::pause_session::pause_session;
-use crate::handlers::pull_request_checks::SharedChecks;
-use crate::handlers::read_board::{BoardFeeds, read_board, start_blocked_reasons_of};
-use crate::handlers::read_diff::read_diff;
-use crate::handlers::read_stream::read_stream;
-use crate::handlers::register_push::register_push;
-use crate::handlers::send_user_message::send_user_message;
-use crate::handlers::start_session::start_session;
-use crate::handlers::upload_attachment::upload_attachment;
+use crate::handlers::read_board::start_blocked_reasons_of;
+use crate::handlers::register::{HandlerParts, register_capability_handlers};
 use crate::phone_sessions::PhoneSessions;
 use crate::phone_tasks::PhoneActions;
 use crate::queue_place_feed::QueuePlaceFeed;
@@ -73,7 +61,7 @@ use crate::testing::{Log, ManualClock, MemoryDisk, PlainFacts, TestBackground, c
 use crate::transcripts::Transcripts;
 
 /// The router's own reports.
-struct VerbReports(Arc<Log>);
+pub(super) struct VerbReports(pub(super) Arc<Log>);
 
 impl ErrorReports for VerbReports {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
@@ -235,6 +223,36 @@ impl SessionTransport for Phone {
     fn redial(&self, _reason: &str) {}
 }
 
+/// The app of the script.
+pub(super) fn app_of(
+    world: &Rc<World>,
+    disk: &Arc<MemoryDisk>,
+    background: &Rc<TestBackground>,
+    (clock, timers): (&Rc<ManualClock>, &Rc<Timers>),
+    runtime: &Handle,
+) -> PhoneApp {
+    PhoneApp {
+        boards: world.clone(),
+        sessions: world.clone(),
+        workflows: world.clone(),
+        diffs: world.clone(),
+        pull_requests: world.clone(),
+        transcripts: Rc::new(Transcripts::new(world.worker(), world.worker())),
+        actions: PhoneActions {
+            tasks: world.clone(),
+            messages: world.clone(),
+            tools: world.clone(),
+            uploads: acting::uploads(&world.log, disk, world.worker(), runtime.clone()),
+        },
+        board_events: Rc::new(BoardEventBus::new()),
+        background: background.clone(),
+        clock: clock.clone(),
+        timers: Rc::clone(timers),
+        spans: Rc::default(),
+        reports: world.clone(),
+    }
+}
+
 struct Stage {
     log: Arc<Log>,
     clock: Rc<ManualClock>,
@@ -249,116 +267,12 @@ struct Stage {
     session: Rc<BridgeSession>,
     router: Rc<CapabilityRouter>,
     subscriptions: Rc<SubscriptionRegistry>,
-    registrations: Rc<PushRegistrationStore>,
+    registrations: Arc<PushRegistrationStore>,
     disk: Arc<MemoryDisk>,
     /// What the uploads run on. Its time passes by itself.
     runtime: Runtime,
     requests: usize,
 }
-
-/// The handlers as the service puts them in.
-fn register(
-    router: &CapabilityRouter,
-    app: &PhoneApp,
-    feeds: (Rc<SpawnProgressFeed>, Rc<QueuePlaceFeed>),
-    registrations: &Rc<PushRegistrationStore>,
-    subscriptions: &Rc<SubscriptionRegistry>,
-) {
-    let checks = Rc::new(SharedChecks::default());
-    let (board_app, own) = (app.clone(), Rc::clone(subscriptions));
-    let of_board = Rc::clone(registrations);
-    router.register(
-        CapabilityVerb::ReadBoard,
-        Rc::new(move |request, session| {
-            let feeds = BoardFeeds {
-                spawn_progress: &feeds.0,
-                queue_places: &feeds.1,
-            };
-            let answer = read_board(&board_app, feeds, &of_board, &own, &session, &request.payload);
-            async { answer }.boxed_local()
-        }),
-    );
-    let (diff_app, own, diff_checks) = (app.clone(), Rc::clone(subscriptions), Rc::clone(&checks));
-    router.register(
-        CapabilityVerb::ReadDiff,
-        Rc::new(move |request, session| {
-            let (app, checks, own) = (diff_app.clone(), Rc::clone(&diff_checks), Rc::clone(&own));
-            async move { read_diff(&app, &checks, &own, &session, &request.payload).await }.boxed_local()
-        }),
-    );
-    let (stream_app, own) = (app.clone(), Rc::clone(subscriptions));
-    router.register(
-        CapabilityVerb::ReadStream,
-        Rc::new(move |request, session| {
-            let (app, own) = (stream_app.clone(), Rc::clone(&own));
-            async move { read_stream(&app, &own, &session, &request).await }.boxed_local()
-        }),
-    );
-    let (terminal_app, own) = (app.clone(), Rc::clone(subscriptions));
-    router.register(
-        CapabilityVerb::InteractiveTerminal,
-        Rc::new(move |request, _| {
-            let answer = interactive_terminal(&terminal_app, &own, &request.payload);
-            async { answer }.boxed_local()
-        }),
-    );
-    let prompt_app = app.clone();
-    router.register(
-        CapabilityVerb::AnswerPermissionPrompt,
-        Rc::new(move |request, _| {
-            let answer = answer_permission_prompt(&prompt_app, &request.payload);
-            async { answer }.boxed_local()
-        }),
-    );
-    let send_app = app.clone();
-    router.register(
-        CapabilityVerb::SendUserMessage,
-        Rc::new(move |request, session| {
-            let (app, checks) = (send_app.clone(), Rc::clone(&checks));
-            async move { send_user_message(&app, &checks, session.device_id(), &request.payload).await }
-                .boxed_local()
-        }),
-    );
-    let (push_app, registrations) = (app.clone(), Rc::clone(registrations));
-    router.register(
-        CapabilityVerb::RegisterPush,
-        Rc::new(move |request, session| {
-            let answer = register_push(&push_app, &registrations, session.device_id(), &request.payload);
-            async { answer }.boxed_local()
-        }),
-    );
-    let verbs: [(CapabilityVerb, Handle); 6] = [
-        (CapabilityVerb::MoveTask, |app, _, payload| {
-            async move { move_task(&app, &payload).await }.boxed_local()
-        }),
-        (CapabilityVerb::StartSession, |app, _, payload| {
-            async move { start_session(&app, &payload).await }.boxed_local()
-        }),
-        (CapabilityVerb::PauseSession, |app, _, payload| {
-            async move { pause_session(&app, &payload).await }.boxed_local()
-        }),
-        (CapabilityVerb::BoardToolRead, |app, device_id, payload| {
-            async move { board_tool(&app, &device_id, BoardToolAccess::Read, &payload).await }.boxed_local()
-        }),
-        (CapabilityVerb::BoardToolWrite, |app, device_id, payload| {
-            async move { board_tool(&app, &device_id, BoardToolAccess::Mutate, &payload).await }.boxed_local()
-        }),
-        (CapabilityVerb::UploadAttachment, |app, device_id, payload| {
-            async move { upload_attachment(&app, &device_id, &payload).await }.boxed_local()
-        }),
-    ];
-    for (verb, handle) in verbs {
-        let app = app.clone();
-        router.register(
-            verb,
-            Rc::new(move |request, session| {
-                handle(app.clone(), session.device_id().to_owned(), request.payload)
-            }),
-        );
-    }
-}
-
-type Handle = fn(PhoneApp, String, Value) -> LocalBoxFuture<'static, Asked<Answer>>;
 
 impl Stage {
     fn new(facts: Value, granted: &[String], files: &BTreeMap<String, String>) -> Self {
@@ -376,39 +290,24 @@ impl Stage {
             .build()
             .unwrap();
         let app = PhoneApp {
-            boards: world.clone(),
-            sessions: world.clone(),
-            workflows: world.clone(),
-            diffs: world.clone(),
-            pull_requests: world.clone(),
-            transcripts: Rc::new(Transcripts::new(world.worker(), world.worker())),
-            actions: PhoneActions {
-                tasks: world.clone(),
-                messages: world.clone(),
-                tools: world.clone(),
-                uploads: acting::uploads(&log, &disk, world.worker(), runtime.handle().clone()),
-            },
             board_events: Rc::clone(&board_events),
-            background: background.clone(),
-            clock: clock.clone(),
-            timers: Rc::clone(&timers),
             spans: Rc::clone(&spans),
-            reports: world.clone(),
+            ..app_of(&world, &disk, &background, (&clock, &timers), runtime.handle())
         };
         let spawn_feed = SpawnProgressFeed::new(
             Box::new(|_| Ok(Some("p1".to_owned()))),
             Rc::clone(&timers),
-            log.clone(),
+            world.clone(),
         );
         spawn_feed.start(&words);
         let line = Rc::clone(&world);
         let queue_feed = QueuePlaceFeed::new(
             Box::new(move || Ok(line.queue().unwrap())),
             Rc::clone(&timers),
-            log.clone(),
+            world.clone(),
         );
         queue_feed.start(world.events());
-        let registrations = Rc::new(PushRegistrationStore::new(
+        let registrations = Arc::new(PushRegistrationStore::new(
             Path::new("/config"),
             disk.clone(),
             disk.clone(),
@@ -419,12 +318,16 @@ impl Stage {
             Arc::new(VerbReports(Arc::clone(&log))),
             Rc::new(PlainFacts),
         ));
-        register(
+        let own = Rc::clone(&subscriptions);
+        register_capability_handlers(
             &router,
-            &app,
-            (spawn_feed, queue_feed),
-            &registrations,
-            &subscriptions,
+            HandlerParts {
+                app,
+                registrations: Arc::clone(&registrations),
+                spawn_progress: spawn_feed,
+                queue_places: queue_feed,
+                subscriptions_of: Rc::new(move |_| Rc::clone(&own)),
+            },
         );
         let (phone, session) = Phone::connect(&log, granted, &background);
         let world_listeners = world.events().listener_count();
@@ -572,7 +475,10 @@ impl Stage {
 fn run(fixture: &str) {
     for case in cases(fixture) {
         let mut stage = Stage::new(case.argument(0), &case.argument::<Vec<String>>(1), case.files());
-        let lines = LogLines(Arc::clone(&stage.log));
+        let lines = LogLines {
+            log: Arc::clone(&stage.log),
+            starts: &["Phone ", "read-stream/subscribe ", "move-task "],
+        };
         tracing::subscriber::with_default(lines, || {
             for step in case.argument::<Vec<Vec<Value>>>(2) {
                 stage.step(step[0].as_str().unwrap(), &step[1..]);

@@ -5,19 +5,19 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
-use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
 use kangentic_mobile_protocol::events::payloads::BoardTaskQueuePlace;
 use kangentic_pty_sessions::events::{EventKind, Events, Subscription};
 use kangentic_shared_domain::sessions::queue_places_by_task_id;
 use kangentic_shared_types::QueueSnapshot;
 
+use crate::app::Asked;
 use crate::handlers::wire_mappers::queue_place_wire;
 use crate::listeners::{Listeners, Listening};
+use crate::report::PhoneReports;
 
 /// As long as the desktop's own list of the queue waits.
 const QUEUE_PLACE_COALESCE: Duration = Duration::from_millis(100);
@@ -61,13 +61,13 @@ fn places_of(snapshot: &QueueSnapshot) -> Places {
 }
 
 /// The line as it stands.
-pub type ReadSnapshot = Box<dyn Fn() -> Result<QueueSnapshot, Failure>>;
+pub type ReadSnapshot = Box<dyn Fn() -> Asked<QueueSnapshot>>;
 
 /// With no phone at a board it reads nothing.
 pub struct QueuePlaceFeed {
     read_snapshot: ReadSnapshot,
     timers: Rc<Timers>,
-    reports: Arc<dyn BridgeReports>,
+    reports: Rc<dyn PhoneReports>,
     listeners: Listeners<QueuePlacesChanged>,
     announced: RefCell<Places>,
     timer: Cell<Option<TimerId>>,
@@ -78,7 +78,7 @@ pub struct QueuePlaceFeed {
 
 impl QueuePlaceFeed {
     #[must_use]
-    pub fn new(read_snapshot: ReadSnapshot, timers: Rc<Timers>, reports: Arc<dyn BridgeReports>) -> Rc<Self> {
+    pub fn new(read_snapshot: ReadSnapshot, timers: Rc<Timers>, reports: Rc<dyn PhoneReports>) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             read_snapshot,
             timers,
@@ -144,12 +144,12 @@ impl QueuePlaceFeed {
         }
         let current = match (self.read_snapshot)() {
             Ok(snapshot) => places_of(&snapshot),
-            Err(failure) => {
+            Err(error) => {
                 tracing::warn!(
-                    error = failure.message,
+                    %error,
                     "[mobile-bridge] could not read the queue for the board feed"
                 );
-                self.reports.report(BridgeReport::at("queue_feed", failure));
+                self.reports.failed(&*error, &[("stage", "queue_feed")]);
                 return;
             }
         };

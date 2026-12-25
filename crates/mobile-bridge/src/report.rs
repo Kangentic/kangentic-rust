@@ -9,11 +9,14 @@ use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
+use kangentic_analytics_push::mobile_bridge::transport::relay_client::{RelayClientError, RelayDialError};
 use kangentic_automations::app::{ErrorFacts, FixedTags};
 use kangentic_mobile_protocol::wire::PayloadError;
 use kangentic_mobile_protocol::wire::framing::EncodeError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
+
+use crate::identity::IdentityError;
 
 /// `mobileBridgeReporter`: each kind of failure once in a run, and never an expected one.
 pub struct MobileBridgeReporter(ChokepointReporter);
@@ -34,6 +37,18 @@ pub fn caught_error(error: &(dyn Error + 'static), facts: &dyn ErrorFacts) -> Ca
     // The protocol throws no class of its own.
     if error.is::<PayloadError>() || error.is::<EncodeError>() {
         return Caught::named("Error", &error.to_string());
+    }
+    if let Some(IdentityError::Storage(error)) = error.downcast_ref() {
+        return facts.caught(error);
+    }
+    if error.is::<IdentityError>() {
+        return caught(&Failure::of(error));
+    }
+    if error.is::<RelayDialError>() {
+        return Caught::named(RelayDialError::NAME, &error.to_string());
+    }
+    if let Some(RelayClientError::InvalidUrl(_)) = error.downcast_ref() {
+        return Caught::named("TypeError", &error.to_string());
     }
     if error.is::<RefusalError>() {
         return caught(&Failure::named(RefusalError::NAME, &error.to_string()));

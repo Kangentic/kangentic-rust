@@ -11,20 +11,23 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::OpenToolCall;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::mobile_bridge::push::notifier::PushActivitySnapshot;
 use kangentic_app_config::outside::Later;
 use kangentic_app_services::app::{ColumnSlots, QueuedStart};
 use kangentic_app_services::column_run_groups::RunGroups;
 use kangentic_automations::app::FixedTags;
+use kangentic_mobile_protocol::events::payloads::PermissionWaitKind;
 use kangentic_pty_host::protocol::SeedFrame;
 use kangentic_pty_lifecycle::session_row::Grid;
-use kangentic_pty_sessions::events::{Events, ManagerEvent};
+use kangentic_pty_sessions::events::{Events, ManagerEvent, TurnEnded};
+use kangentic_pty_sessions::manager::MobileTerminals;
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_search_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput,
     GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, Project,
     ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget, Session, SessionSummary,
-    SessionUsage, Swimlane, Task, Workflow, WorkflowSummary,
+    SessionUsage, Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
 use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::spawn_progress::SpawnProgress;
@@ -58,6 +61,8 @@ pub(super) struct World {
     worker: Arc<Worker>,
     events: Events,
     watched: RefCell<Vec<Watch>>,
+    /// What the phone link gave the terminals.
+    pub(super) terminals: RefCell<Option<Rc<dyn MobileTerminals>>>,
     this: std::rc::Weak<Self>,
 }
 
@@ -192,6 +197,20 @@ impl Drop for Tapped {
 
 /// An event of the session manager, from the values the original emits it with.
 pub(super) fn manager_event(name: &str, values: &[Value]) -> ManagerEvent {
+    if name == "turn-ended" {
+        let turn = &values[0];
+        return ManagerEvent::TurnEnded(Box::new(TurnEnded {
+            session_id: read(&turn["sessionId"]),
+            task_id: read(&turn["taskId"]),
+            project_id: read(&turn["projectId"]),
+            agent_session_id: read(&turn["agentSessionId"]),
+            isolated_swimlane_id: read(&turn["isolatedSwimlaneId"]),
+            turn_started_at: read(&turn["turnStartedAt"]),
+            work_serial: read(&turn["workSerial"]),
+            transcript_anchor: None,
+            held_reported: false,
+        }));
+    }
     let session_id = values[0].as_str().unwrap().to_owned();
     let grid = || Grid {
         cols: read(&values[1]),
@@ -231,6 +250,7 @@ pub(super) fn manager_event(name: &str, values: &[Value]) -> ManagerEvent {
             exit_code: read(&values[1]),
             intentional: values.get(2).is_some_and(|value| value == true),
         },
+        "plan-exit" => ManagerEvent::PlanExit { session_id },
         "session-changed" => ManagerEvent::SessionChanged {
             session_id,
             session: read(&values[1]),
@@ -260,6 +280,7 @@ impl World {
             worker,
             events: Events::default(),
             watched: RefCell::default(),
+            terminals: RefCell::default(),
             this: this.clone(),
         })
     }
@@ -407,6 +428,18 @@ impl PhoneBoards for World {
         Ok(tasks.into_iter().find(|task| task.id == task_id))
     }
 
+    fn last_move_origin(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        swimlane_id: &str,
+    ) -> Asked<Option<TaskMoveRecordOrigin>> {
+        or_gone(self.fact(&["tasks", project_id]))?;
+        Ok(read(
+            &self.fact(&["visits", &format!("{task_id} in {swimlane_id}")]),
+        ))
+    }
+
     fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview> {
         let mut tasks: Vec<Task> = self.list(&["tasks", project_id])?;
         tasks.retain(|task| task.archived_at.is_some());
@@ -528,6 +561,20 @@ impl PhoneSessions for World {
         read(&self.fact(&["usage", session_id]))
     }
 
+    fn activity_snapshot(&self, session_id: &str) -> Option<PushActivitySnapshot> {
+        let snapshot = self.fact(&["snapshots", session_id]);
+        let kind = snapshot["permissionWaitKind"].as_str();
+        Some(PushActivitySnapshot {
+            activity: read(snapshot.get("activity")?),
+            permission_pending: snapshot["permissionPending"] == true,
+            permission_wait_kind: kind.and_then(PermissionWaitKind::from_wire),
+        })
+    }
+
+    fn set_mobile_terminals(&self, terminals: Rc<dyn MobileTerminals>) {
+        self.terminals.replace(Some(terminals));
+    }
+
     fn open_prompt(&self, session_id: &str) -> Option<OpenPrompt> {
         let facts = self.facts.borrow();
         let awaited = facts.get("prompts")?.get(session_id)?;
@@ -610,6 +657,8 @@ impl PhoneSessions for World {
         );
         let seed = self.now_or_later(&["seeds", &key]);
         async {
+            // The terminal host never answers at once.
+            tokio::task::yield_now().await;
             let seed = seed.await?;
             Ok(SeedFrame {
                 frame: text_of(&seed["text"]),
@@ -643,6 +692,10 @@ impl PhoneWorkflows for World {
         self.log
             .note(json!({ "workflowOf": workflow_id, "in": project_id }));
         Ok(read(&or_gone(self.fact(&["finished", workflow_id]))?))
+    }
+
+    fn is_running_step_task(&self, project_id: &str, task_id: &str) -> bool {
+        self.names("runningSteps", &format!("{project_id}/{task_id}"))
     }
 
     fn is_task_stopped(&self, task: &Task, column: &Swimlane) -> bool {
@@ -693,6 +746,14 @@ impl PhoneDiffs for World {
             this.log.note(json!({ "watchesNoMore": folder }));
             this.watched.borrow_mut().retain(|(other, _, _)| *other != number);
         })
+    }
+
+    fn release_under(&self, path_prefix: &str) {
+        self.log.note(json!({ "releasesUnder": path_prefix }));
+    }
+
+    fn close_all(&self) {
+        self.log.note(json!({ "watches": "nothing more" }));
     }
 }
 

@@ -10,6 +10,12 @@ export const getProjectRepos = (_context: unknown, projectId: string) => ({
       return { tasks: archived.slice(offset, offset + limit), totalCount: archived.length };
     },
   },
+  taskMoves: {
+    currentVisit: (taskId: string, columnId: string) => {
+      const origin = app.world.visits?.[`${taskId} in ${columnId}`];
+      return origin === undefined ? undefined : { origin };
+    },
+  },
   swimlanes: {
     list: () => rowsOf(projectId, app.world.columns),
     getById: (columnId: string) => rowsOf(projectId, app.world.columns).find((column) => column.id === columnId),

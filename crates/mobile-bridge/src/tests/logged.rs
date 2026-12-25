@@ -10,7 +10,11 @@ use tracing::{Event, Level, Metadata, Subscriber};
 
 use crate::testing::Log;
 
-pub(super) struct LogLines(pub(super) Arc<Log>);
+pub(super) struct LogLines {
+    pub(super) log: Arc<Log>,
+    /// How a line begins that is noted, after `[mobile-bridge] `.
+    pub(super) starts: &'static [&'static str],
+}
 
 #[derive(Default)]
 struct Message(String);
@@ -40,13 +44,9 @@ impl Subscriber for LogLines {
     fn event(&self, event: &Event<'_>) {
         let mut message = Message::default();
         event.record(&mut message);
-        let starts = [
-            "[mobile-bridge] Phone ",
-            "[mobile-bridge] read-stream/subscribe ",
-            "[mobile-bridge] move-task ",
-        ];
-        if starts.iter().any(|start| message.0.starts_with(start)) {
-            self.0.note(json!({ "logs": message.0 }));
+        let text = message.0.strip_prefix("[mobile-bridge] ").unwrap_or_default();
+        if self.starts.iter().any(|start| text.starts_with(start)) {
+            self.log.note(json!({ "logs": message.0 }));
         }
     }
 

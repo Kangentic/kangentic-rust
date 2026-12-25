@@ -71,6 +71,14 @@ export interface World {
   openProject?: string;
   /** What a tool answers. A later step gives what is not here. */
   tools?: Record<string, { success: boolean; data?: unknown; error?: string; message?: string } | Gone>;
+  /** By session, what the notifications go by. */
+  snapshots?: Record<string, { activity: ActivityState; permissionPending: boolean; permissionWaitKind?: string }>;
+  /** `<task> in <column>`: how the task last came there. */
+  visits?: Record<string, string>;
+  /** `<project>/<task>`: the tasks a workflow runs. */
+  runningSteps?: string[];
+  /** Whether the computer has a real key store. It has one when this is not given. */
+  secure?: boolean | Gone;
   /** The file of the push registrations. */
   files?: Record<string, string>;
 }

@@ -18,6 +18,7 @@ use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::push::registration_store::GuardedWrites;
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, system_code};
+use kangentic_analytics_push::mobile_bridge::transport::relay_client::RelayClientError;
 use kangentic_analytics_push::mobile_bridge::uploads::files::UploadFiles;
 use kangentic_analytics_push::outside::{Clock, Files};
 use kangentic_automations::app::ErrorFacts;
@@ -270,6 +271,13 @@ impl ErrorFacts for PlainFacts {
     fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
         if let Some(CallError::Failed(failure)) = error.downcast_ref() {
             return Caught::named(failure.name.as_deref().unwrap_or("Error"), &failure.message);
+        }
+        // A key store that is gone fails like a database that is gone.
+        if let Some(BoardError::Other(message)) = error.downcast_ref() {
+            return Caught::named("TypeError", message);
+        }
+        if error.is::<RelayClientError>() {
+            return Caught::named("Error", &error.to_string());
         }
         panic!("nobody told the test of {error}")
     }

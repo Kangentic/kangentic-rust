@@ -1,14 +1,17 @@
 //! The sessions, as the phone link sees them.
 
 use std::any::Any;
+use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::OpenToolCall;
+use kangentic_analytics_push::mobile_bridge::push::notifier::PushActivitySnapshot;
+use kangentic_mobile_protocol::events::payloads::PermissionWaitKind;
 use kangentic_pty_host::protocol::{SeedFrame, WriteOrigin};
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::events::Events;
-use kangentic_pty_sessions::manager::SessionManager;
+use kangentic_pty_sessions::manager::{MobileTerminals, SessionManager};
 use kangentic_shared_types::{ActivityReason, ActivityState, PtyResizeOrigin, Session, SessionUsage};
 
 use crate::app::Asked;
@@ -32,6 +35,12 @@ pub trait PhoneSessions {
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason>;
 
     fn usage(&self, session_id: &str) -> Option<SessionUsage>;
+
+    /// What the notifications go by.
+    fn activity_snapshot(&self, session_id: &str) -> Option<PushActivitySnapshot>;
+
+    /// Whom the terminals ask what the phones do with them.
+    fn set_mobile_terminals(&self, terminals: Rc<dyn MobileTerminals>);
 
     fn open_prompt(&self, session_id: &str) -> Option<OpenPrompt>;
 
@@ -97,6 +106,20 @@ impl PhoneSessions for SessionManager {
 
     fn usage(&self, session_id: &str) -> Option<SessionUsage> {
         self.usage_cache().shift_remove(session_id)
+    }
+
+    fn activity_snapshot(&self, session_id: &str) -> Option<PushActivitySnapshot> {
+        let snapshot = self.telemetry().activity_stats_snapshot(session_id)?;
+        let kind = snapshot.permission_wait_kind;
+        Some(PushActivitySnapshot {
+            activity: snapshot.activity,
+            permission_pending: snapshot.permission_pending,
+            permission_wait_kind: kind.and_then(|kind| PermissionWaitKind::from_wire(kind.as_str())),
+        })
+    }
+
+    fn set_mobile_terminals(&self, terminals: Rc<dyn MobileTerminals>) {
+        Self::set_mobile_terminals(self, terminals);
     }
 
     fn open_prompt(&self, session_id: &str) -> Option<OpenPrompt> {

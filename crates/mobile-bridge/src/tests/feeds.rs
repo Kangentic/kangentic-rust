@@ -6,7 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::Timers;
-use kangentic_analytics_push::mobile_bridge::report::Failure;
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_automations::app::Failure;
 use kangentic_pty_sessions::events::{Events, ManagerEvent};
 use kangentic_shared_types::{QueueSnapshot, Session};
 use kangentic_transitions::spawn_progress::SpawnProgress;
@@ -25,7 +26,7 @@ fn read<T: for<'de> Deserialize<'de>>(value: &Value) -> T {
 }
 
 fn gone() -> Failure {
-    Failure::named("TypeError", "the database is gone")
+    Caught::named("TypeError", "the database is gone").into()
 }
 
 struct Stage {
@@ -66,7 +67,7 @@ impl Stage {
                 read_line.borrow().clone().ok_or_else(gone)
             }),
             Rc::clone(&timers),
-            log.clone(),
+            held.clone(),
         );
         let owners: Rc<RefCell<HashMap<String, Option<String>>>> = Rc::default();
         let (owner_of, owner_log) = (Rc::clone(&owners), Arc::clone(&log));
@@ -79,7 +80,7 @@ impl Stage {
                 }
             }),
             Rc::clone(&timers),
-            log.clone(),
+            held.clone(),
         );
         Self {
             words,

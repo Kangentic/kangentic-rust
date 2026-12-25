@@ -6,15 +6,15 @@
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
-use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
 use kangentic_transitions::spawn_progress::{SPAWN_PROGRESS_TTL_MS, SpawnProgress};
 
+use crate::app::Asked;
 use crate::listeners::{Listeners, Listening};
+use crate::report::PhoneReports;
 
 const THROTTLE: Duration = Duration::from_secs(1);
 
@@ -38,12 +38,12 @@ pub struct SpawnProgressChanged {
 }
 
 /// Which project a task belongs to. `None` when it is in none.
-pub type ProjectOfTask = Box<dyn Fn(&str) -> Result<Option<String>, Failure>>;
+pub type ProjectOfTask = Box<dyn Fn(&str) -> Asked<Option<String>>>;
 
 pub struct SpawnProgressFeed {
     project_of_task: ProjectOfTask,
     timers: Rc<Timers>,
-    reports: Arc<dyn BridgeReports>,
+    reports: Rc<dyn PhoneReports>,
     states: RefCell<IndexMap<String, TaskThrottle>>,
     listeners: Listeners<SpawnProgressChanged>,
     /// Listens until it is dropped.
@@ -57,7 +57,7 @@ impl SpawnProgressFeed {
     pub fn new(
         project_of_task: ProjectOfTask,
         timers: Rc<Timers>,
-        reports: Arc<dyn BridgeReports>,
+        reports: Rc<dyn PhoneReports>,
     ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             project_of_task,
@@ -169,12 +169,12 @@ impl SpawnProgressFeed {
             Ok(Some(project_id)) if !project_id.is_empty() => project_id,
             // The next words ask again. The same ones do not.
             Ok(_) => return,
-            Err(failure) => {
+            Err(error) => {
                 tracing::warn!(
-                    error = failure.message,
+                    %error,
                     "[mobile-bridge] could not resolve the project for a spawn-progress change"
                 );
-                self.reports.report(BridgeReport::at("spawn_feed", failure));
+                self.reports.failed(&*error, &[("stage", "spawn_feed")]);
                 return;
             }
         };

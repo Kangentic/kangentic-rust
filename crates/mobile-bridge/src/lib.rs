@@ -24,6 +24,7 @@ pub mod queue_place_feed;
 pub mod report;
 pub mod request_spans;
 pub mod roster_store;
+pub mod service;
 pub mod session;
 pub mod session_lifecycle_feed;
 pub mod spawn_progress_feed;

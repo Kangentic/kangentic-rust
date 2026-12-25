@@ -11,7 +11,7 @@ use kangentic_automations::app::Failure;
 use kangentic_shared_types::{
     AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
     GitFileContentResult, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
-    Swimlane, Task, Workflow, WorkflowSummary,
+    Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
 use kangentic_workflow_core::agent_app::Background;
 use kangentic_workflow_core::app::Projects;
@@ -42,6 +42,14 @@ pub trait PhoneBoards {
     fn tasks(&self, project_id: &str) -> Asked<Vec<Task>>;
 
     fn task(&self, project_id: &str, task_id: &str) -> Asked<Option<Task>>;
+
+    /// How the task last came to the column.
+    fn last_move_origin(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        swimlane_id: &str,
+    ) -> Asked<Option<TaskMoveRecordOrigin>>;
 
     fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview>;
 
@@ -79,6 +87,9 @@ pub trait PhoneWorkflows {
     /// When the database of the workflow's own project cannot be read.
     fn workflow_of_task(&self, task: &Task, project_id: &str) -> Asked<Option<Workflow>>;
 
+    /// Whether the task is a step of a workflow that runs.
+    fn is_running_step_task(&self, project_id: &str, task_id: &str) -> bool;
+
     /// Whether nothing works on the task, and nothing is about to.
     fn is_task_stopped(&self, task: &Task, column: &Swimlane) -> bool;
 
@@ -105,6 +116,12 @@ pub trait PhoneDiffs {
 
     /// Calls `on_change` on this thread whenever the files may have changed, until the answer is called.
     fn watch(&self, git_directory: &str, on_change: Rc<dyn Fn()>) -> Box<dyn FnOnce()>;
+
+    /// Stops watching every folder at or below this one, so that it can be removed.
+    fn release_under(&self, path_prefix: &str);
+
+    /// Stops watching all of them.
+    fn close_all(&self);
 }
 
 /// The checks of a task's pull request.

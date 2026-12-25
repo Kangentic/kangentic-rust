@@ -4884,6 +4884,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-analytics-push",
  "kangentic-app-config",
+ "kangentic-app-messages",
  "kangentic-app-services",
  "kangentic-automations",
  "kangentic-boards-github-linear",

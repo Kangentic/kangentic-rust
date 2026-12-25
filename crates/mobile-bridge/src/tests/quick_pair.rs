@@ -16,8 +16,8 @@ use crate::identity::BridgeIdentity;
 use crate::roster_store::{AddDevice, RosterStore};
 use crate::testing::{KeptReports, MemoryDisk, identity};
 
-const PHONE: &str = "/project/.kangentic/mobile-dev-pairing/phone.json";
-const DESKTOP: &str = "/project/.kangentic/mobile-dev-pairing/desktop.json";
+pub(super) const PHONE: &str = "/project/.kangentic/mobile-dev-pairing/phone.json";
+pub(super) const DESKTOP: &str = "/project/.kangentic/mobile-dev-pairing/desktop.json";
 
 #[derive(Default)]
 struct Host {
@@ -25,8 +25,8 @@ struct Host {
 }
 
 impl DevPairingHost for Host {
-    fn identity(&self) -> BridgeIdentity {
-        identity()
+    fn identity(&self) -> Option<BridgeIdentity> {
+        Some(identity())
     }
 
     fn relay_url(&self) -> String {
@@ -41,9 +41,9 @@ impl DevPairingHost for Host {
 type Listener = Rc<dyn Fn(WatchEvent)>;
 
 #[derive(Default)]
-struct Watches {
+pub(super) struct Watches {
     listeners: RefCell<Vec<Listener>>,
-    open: Rc<Cell<u32>>,
+    pub(super) open: Rc<Cell<u32>>,
 }
 
 struct Open(Rc<Cell<u32>>);
@@ -70,7 +70,7 @@ struct Rig {
     watches: Rc<Watches>,
 }
 
-fn phone_file(digits: &str) -> String {
+pub(super) fn phone_file(digits: &str) -> String {
     format!(r#"{{"phonePublicKey":"{}"}}"#, digits.repeat(32))
 }
 

@@ -474,7 +474,7 @@ impl BridgeSession {
 
     /// After a call that can end the connection: reads what arrived until the session knows the state the
     /// transport is in. The original hears of it before that call returns.
-    fn catch_up(&self) {
+    pub(crate) fn catch_up(&self) {
         while self.transport_state() != self.transport.state() {
             let arrival = self.arrivals.borrow_mut().try_recv();
             let Ok(arrival) = arrival else {

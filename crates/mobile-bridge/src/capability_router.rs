@@ -14,6 +14,7 @@ use kangentic_mobile_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_mobile_protocol::wire::messages::{BridgeMessage, CapabilityErrorCode};
 use serde::Serialize;
 use serde_json::Value;
+use tokio::task::yield_now;
 
 use crate::report::caught_error;
 use crate::session::bridge_session::BridgeSession;
@@ -153,7 +154,10 @@ impl CapabilityRouter {
         };
         // Before the handler runs: a slow one can outlast the connection the request came on.
         let dial_id = session.relay_dial_id();
-        match handler(request, Rc::clone(session)).await {
+        let answered = handler(request, Rc::clone(session)).await;
+        // What the handler set off comes before its answer, as a microtask does.
+        yield_now().await;
+        match answered {
             Ok(answer) => answer,
             Err(error) => {
                 let error = caught_error(&*error, &*self.facts);

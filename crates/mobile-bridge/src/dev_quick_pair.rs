@@ -34,7 +34,8 @@ pub fn dev_pairing_folder(working_folder: &Path) -> PathBuf {
 
 /// What the phone link tells about itself.
 pub trait DevPairingHost {
-    fn identity(&self) -> BridgeIdentity;
+    /// `None` before the keys were read. Nothing is paired then.
+    fn identity(&self) -> Option<BridgeIdentity>;
     fn relay_url(&self) -> String;
     fn on_roster_changed(&self);
 }
@@ -98,7 +99,9 @@ impl DevQuickPair {
     }
 
     fn publish_desktop_file(&self) {
-        let identity = self.parts.host.identity();
+        let Some(identity) = self.parts.host.identity() else {
+            return;
+        };
         let payload = json!({
             "desktopStaticPublicKey": bytes_to_hex(&identity.static_key_pair.public_key),
             "relayUrl": self.parts.host.relay_url(),
@@ -141,7 +144,9 @@ impl DevQuickPair {
             return Ok(());
         }
         let DevQuickPairParts { host, roster, .. } = &self.parts;
-        let identity = host.identity();
+        let Some(identity) = host.identity() else {
+            return Ok(());
+        };
         let loaded = roster.load(&identity);
         self.state.borrow_mut().last_adopted_key = Some(key.clone());
         if let Some(existing) = loaded.find(&key) {

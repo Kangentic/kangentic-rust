@@ -14,6 +14,7 @@ sources = [
     "src/main/mobile-bridge/handlers/answer-permission-prompt.ts",
     "src/main/mobile-bridge/handlers/board-tool-allowlist.ts",
     "src/main/mobile-bridge/handlers/board-tool.ts",
+    "src/main/mobile-bridge/handlers/index.ts",
     "src/main/mobile-bridge/handlers/interactive-terminal.ts",
     "src/main/mobile-bridge/handlers/known-project.ts",
     "src/main/mobile-bridge/handlers/move-task.ts",
@@ -37,6 +38,7 @@ sources = [
     "src/main/mobile-bridge/handlers/workflow-wire.ts",
     "src/main/mobile-bridge/identity.ts",
     "src/main/mobile-bridge/mobile-bridge-report.ts",
+    "src/main/mobile-bridge/mobile-bridge-service.ts",
     "src/main/mobile-bridge/prompt-options-probe.ts",
     "src/main/mobile-bridge/queue-place-feed.ts",
     "src/main/mobile-bridge/request-spans.ts",
@@ -79,6 +81,7 @@ kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-app-messages = { path = "../app-messages" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }

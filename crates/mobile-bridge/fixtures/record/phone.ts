@@ -40,7 +40,7 @@ export type Step = [string, unknown?, unknown?, unknown?];
 export const START_MS = 1_000_000;
 
 /** Lets everything that waits for nothing go on. */
-async function settle(): Promise<void> {
+export async function settle(): Promise<void> {
   for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
@@ -85,7 +85,7 @@ function countIds(): () => void {
 type Command = (params: unknown, context: { projectId: string; via?: string; stagedAttachments?: Array<{ filePath: string; read: () => object }> }) => Promise<unknown>;
 
 /** Every tool only says what it got. */
-function replaceTools(): () => void {
+export function replaceTools(): () => void {
   const originals = { ...commandHandlers };
   const made = Object.keys(commandHandlers).map((tool): [string, Command] => [tool, async (params, context) => {
     const attachments = (context.stagedAttachments ?? []).map((staged) => ({ filePath: staged.filePath, ...staged.read() }));
@@ -115,7 +115,7 @@ const terminals = {
   getSessionTaskId: (id: string) => app.world.sessions?.find((session) => session.id === id)?.taskId,
   getActivityStatsSnapshot: (id: string) => {
     const awaited = app.world.prompts?.[id];
-    return { permissionPending: awaited !== undefined, permissionAwaitedToolId: awaited ?? null };
+    return { permissionPending: awaited !== undefined, permissionAwaitedToolId: awaited ?? null, ...app.world.snapshots?.[id] };
   },
   getOpenWork: (id: string) => ({ toolCalls: app.world.calls?.[id] ?? [] }),
   getLastUserInputAt: (id: string) => app.world.typedAt?.[id] ?? null,
@@ -166,6 +166,33 @@ function answered({ error, code, ...rest }: CapabilityResponseMessage): unknown 
   return { ...answer, payload: { ...payload, scrollback: `${payload.scrollback.length} characters` } };
 }
 
+/** The app as the phone link is handed it. */
+export function makeContext() {
+  const sessionManager = Object.assign(new EventEmitter(), {
+    ...terminals,
+    listSessions: () => app.world.sessions ?? [],
+    getSession: (id: string) => app.world.sessions?.find((session) => session.id === id),
+    getActivityCache: () => app.world.activity ?? {},
+    getActivityReason: (id: string) => app.world.reasons?.[id] ?? null,
+    listColumnHolders: () => app.world.holders ?? [],
+    listColumnClaims: (projectId: string) => new Set(app.world.claims?.[projectId] ?? []),
+  });
+  const boardEvents = new BoardEventBus();
+  const context = {
+    projectRepo: {
+      list: () => app.world.projects ?? [],
+      getById: (id: string) => app.world.projects?.find((project) => project.id === id),
+    },
+    projectGroupRepo: { list: () => app.world.groups ?? [] },
+    configManager: { getEffectiveConfig: (path?: string) => ({ ...DEFAULT_CONFIG, ...app.world.settings?.[path ?? 'none'] }) },
+    boardEvents,
+    sessionManager,
+    terminalSubmit,
+    get currentProjectId() { return app.world.openProject ?? null; },
+  } as never;
+  return { sessionManager, boardEvents, context };
+}
+
 /** What a log line has to begin with to be noted. */
 const LOGGED = ['[mobile-bridge] Phone ', '[mobile-bridge] read-stream/subscribe ', '[mobile-bridge] move-task '];
 
@@ -193,28 +220,7 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
     return true;
   };
   const watched = new Map<string, Set<() => void>>();
-  const sessionManager = Object.assign(new EventEmitter(), {
-    ...terminals,
-    listSessions: () => app.world.sessions ?? [],
-    getSession: (id: string) => app.world.sessions?.find((session) => session.id === id),
-    getActivityCache: () => app.world.activity ?? {},
-    getActivityReason: (id: string) => app.world.reasons?.[id] ?? null,
-    listColumnHolders: () => app.world.holders ?? [],
-    listColumnClaims: (projectId: string) => new Set(app.world.claims?.[projectId] ?? []),
-  });
-  const boardEvents = new BoardEventBus();
-  const context = {
-    projectRepo: {
-      list: () => app.world.projects ?? [],
-      getById: (id: string) => app.world.projects?.find((project) => project.id === id),
-    },
-    projectGroupRepo: { list: () => app.world.groups ?? [] },
-    configManager: { getEffectiveConfig: (path?: string) => ({ ...DEFAULT_CONFIG, ...app.world.settings?.[path ?? 'none'] }) },
-    boardEvents,
-    sessionManager,
-    terminalSubmit,
-    get currentProjectId() { return app.world.openProject ?? null; },
-  } as never;
+  const { sessionManager, boardEvents, context } = makeContext();
   const diffWatcher = {
     subscribe: (folder: string, onChange: () => void) => {
       note({ watches: folder });

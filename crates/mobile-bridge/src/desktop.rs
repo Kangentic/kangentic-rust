@@ -29,7 +29,7 @@ use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
     GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
-    Swimlane, Task, Workflow, WorkflowSummary,
+    Swimlane, Task, TaskMoveRecordOrigin, Workflow, WorkflowSummary,
 };
 use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_transitions::spawn_progress::SpawnProgress;
@@ -71,6 +71,17 @@ impl PhoneBoards for DesktopBoards {
 
     fn task(&self, project_id: &str, task_id: &str) -> Asked<Option<Task>> {
         Ok(self.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?)
+    }
+
+    fn last_move_origin(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        swimlane_id: &str,
+    ) -> Asked<Option<TaskMoveRecordOrigin>> {
+        let repos = self.repos.of(Some(project_id))?;
+        let visit = repos.task_moves().current_visit(task_id, swimlane_id)?;
+        Ok(visit.and_then(|visit| visit.origin.known()))
     }
 
     fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview> {
@@ -132,6 +143,10 @@ impl PhoneWorkflows for DesktopWorkflows {
         Ok(self.0.workflow_of_task(task, project_id)?)
     }
 
+    fn is_running_step_task(&self, project_id: &str, task_id: &str) -> bool {
+        self.0.is_running_step_task(project_id, task_id)
+    }
+
     fn is_task_stopped(&self, task: &Task, column: &Swimlane) -> bool {
         self.0.is_task_stopped(task, column)
     }
@@ -157,7 +172,7 @@ pub struct DesktopDiffs {
 }
 
 impl DesktopDiffs {
-    /// `watcher` is the one the desktop's own Changes view uses, so a folder is watched once.
+    /// The phone link has a watcher of its own, because it closes all of its watches when it ends.
     #[must_use]
     pub fn new(git: Git, watcher: Arc<DiffWatcher>, background: Rc<dyn Background>) -> Self {
         Self {
@@ -218,6 +233,14 @@ impl PhoneDiffs for DesktopDiffs {
             is_wanted.set(false);
             stop();
         })
+    }
+
+    fn release_under(&self, path_prefix: &str) {
+        self.watcher.release_under(path_prefix);
+    }
+
+    fn close_all(&self) {
+        self.watcher.close_all();
     }
 }
 
