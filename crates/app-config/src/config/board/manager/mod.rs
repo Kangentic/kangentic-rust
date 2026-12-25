@@ -170,8 +170,10 @@ struct State {
     team_hash: Option<String>,
     local_hash: Option<String>,
     /// The active project's files, once read. `Some(None)` is a file that is not there or cannot be read.
-    team: Option<Option<Values>>,
-    local: Option<Option<Values>>,
+    team: Option<Option<Arc<Values>>>,
+    local: Option<Option<Arc<Values>>>,
+    /// The last text of each file, and what was read from it, by the project's folder.
+    parsed: HashMap<PathBuf, ParsedFiles>,
     warnings: HashMap<String, Vec<String>>,
     /// The local file as it was last applied, by the project's id.
     applied_local: HashMap<String, Option<Values>>,
@@ -179,6 +181,23 @@ struct State {
     host_files: HashMap<PathBuf, HostFile>,
     notices: VecDeque<Notice>,
     is_telling: bool,
+}
+
+/// What one project's files held when they were last read. A text that is still the same is not read again.
+#[derive(Default)]
+struct ParsedFiles {
+    team: Option<ParsedFile>,
+    local: Option<ParsedFile>,
+    /// The two files, and the one over the other.
+    merged: Option<[Arc<Values>; 3]>,
+}
+
+struct ParsedFile {
+    raw: String,
+    /// As the file has it.
+    config: Arc<Values>,
+    /// With the columns' fields as this version names them.
+    migrated: Option<Arc<Values>>,
 }
 
 /// The project whose board is open.
@@ -533,19 +552,19 @@ impl BoardConfigManager {
     /// The open project's team file. Its keys are as the file has them.
     #[must_use]
     pub fn load_team_config(&self) -> Option<Values> {
-        self.of_active(|turn, project| turn.load_team(project))
+        self.of_active(|turn, project| turn.load_team(project).map(Arc::unwrap_or_clone))
     }
 
     /// The open project's local file.
     #[must_use]
     pub fn load_local_overrides(&self) -> Option<Values> {
-        self.of_active(|turn, project| turn.load_local(project))
+        self.of_active(|turn, project| turn.load_local(project).map(Arc::unwrap_or_clone))
     }
 
     /// The open project's team file with the local one over it.
     #[must_use]
     pub fn effective_config(&self) -> Option<Values> {
-        self.of_active(|turn, project| turn.effective(project))
+        self.of_active(|turn, project| turn.effective(project).map(Arc::unwrap_or_clone))
     }
 
     fn of_active<T>(&self, read: impl FnOnce(&mut Turn<'_>, &Path) -> Option<T>) -> Option<T> {

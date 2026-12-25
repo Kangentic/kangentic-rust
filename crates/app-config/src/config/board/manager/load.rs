@@ -1,6 +1,7 @@
 //! Reads the two files, and says what is wrong with one.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use kangentic_i18n::{Text, text};
 use kangentic_run_guard::RunRefused;
@@ -9,9 +10,9 @@ use kangentic_shared_types::BoardServeConfig;
 use serde_json::{Value, json};
 
 use super::host_file::HostText;
-use super::{BoardFile, BoardPromptLists, Turn};
+use super::{BoardFile, BoardPromptLists, ParsedFile, Turn};
 use crate::config::Values;
-use crate::config::board::file::{BoardFileError, content_matches, hash_text, read_text};
+use crate::config::board::file::{BoardFileError, config_matches, hash_text, read_text};
 use crate::config::board::format::{
     file_format_version_for, is_newer_file_format, migrate_board_column_fields, newer_format_reason,
     parse_config_json, read_serve_config,
@@ -130,10 +131,38 @@ impl Turn<'_> {
     }
 
     /// The object in a file as it stands, or None when there is no file, or nothing in it.
-    fn read_object(&mut self, project: &Path, file: BoardFile) -> Result<Option<Values>, ReadProblem> {
+    fn read_object(&mut self, project: &Path, file: BoardFile) -> Result<Option<Arc<Values>>, ReadProblem> {
         match self.raw(project, file)? {
-            Some(raw) if !is_blank(&raw) => parse_object(&raw).map(Some),
+            Some(raw) if !is_blank(&raw) => {
+                let parsed = self.parse(project, file, raw)?;
+                Ok(Some(Arc::clone(&parsed.config)))
+            }
             _ => Ok(None),
+        }
+    }
+
+    /// Reads the text of a file, unless it is still the last one.
+    fn parse(
+        &mut self,
+        project: &Path,
+        file: BoardFile,
+        raw: String,
+    ) -> Result<&mut ParsedFile, ReadProblem> {
+        let files = self.state.parsed.entry(project.to_path_buf()).or_default();
+        let known = match file {
+            BoardFile::Team => &mut files.team,
+            BoardFile::Local => &mut files.local,
+        };
+        if known.as_ref().is_some_and(|known| known.raw != raw) {
+            *known = None;
+        }
+        match known {
+            Some(known) => Ok(known),
+            None => Ok(known.insert(ParsedFile {
+                config: Arc::new(parse_object(&raw)?),
+                migrated: None,
+                raw,
+            })),
         }
     }
 
@@ -175,7 +204,7 @@ impl Turn<'_> {
     ) -> Result<Values, BoardFileError> {
         let existing = self.read_object(project, file);
         let existing = existing.map_err(|problem| problem.refusal(file))?;
-        Ok(existing.unwrap_or_else(|| empty_config(file)))
+        Ok(existing.map_or_else(|| empty_config(file), Arc::unwrap_or_clone))
     }
 
     pub(super) fn exists(&mut self, project: &Path) -> bool {
@@ -212,21 +241,28 @@ impl Turn<'_> {
             self.local_text(project, file)
         };
         match raw {
-            Some(raw) => (content_matches(&raw, config), Some(hash_text(&raw))),
+            Some(raw) => {
+                let hash = hash_text(&raw);
+                let is_same = !raw.starts_with('\u{feff}')
+                    && self
+                        .parse(project, file, raw)
+                        .is_ok_and(|parsed| config_matches(&parsed.config, config));
+                (is_same, Some(hash))
+            }
             None => (false, None),
         }
     }
 
     /// The team's file, or None when it is not there or cannot be read.
-    pub(super) fn load_team(&mut self, project: &Path) -> Option<Values> {
+    pub(super) fn load_team(&mut self, project: &Path) -> Option<Arc<Values>> {
         self.load(project, BoardFile::Team)
     }
 
-    pub(super) fn load_local(&mut self, project: &Path) -> Option<Values> {
+    pub(super) fn load_local(&mut self, project: &Path) -> Option<Arc<Values>> {
         self.load(project, BoardFile::Local)
     }
 
-    fn load(&mut self, project: &Path, file: BoardFile) -> Option<Values> {
+    fn load(&mut self, project: &Path, file: BoardFile) -> Option<Arc<Values>> {
         let is_active = self.is_active_path(project);
         let known = match file {
             BoardFile::Team => &self.state.team,
@@ -236,9 +272,13 @@ impl Turn<'_> {
             return known.clone();
         }
         let config = self.text_to_load(project, file).and_then(|raw| {
-            let mut config = parse_object(&raw).ok()?;
-            migrate_board_column_fields(&mut config);
-            Some(config)
+            let parsed = self.parse(project, file, raw).ok()?;
+            let migrated = parsed.migrated.get_or_insert_with(|| {
+                let mut config = Values::clone(&parsed.config);
+                migrate_board_column_fields(&mut config);
+                Arc::new(config)
+            });
+            Some(Arc::clone(migrated))
         });
         if is_active {
             let known = match file {
@@ -263,12 +303,21 @@ impl Turn<'_> {
         }
     }
 
-    pub(super) fn effective(&mut self, project: &Path) -> Option<Values> {
+    pub(super) fn effective(&mut self, project: &Path) -> Option<Arc<Values>> {
         let team = self.load_team(project)?;
-        Some(match self.load_local(project) {
-            Some(local) => merge_board_configs(&team, &local),
-            None => team,
-        })
+        let Some(local) = self.load_local(project) else {
+            return Some(team);
+        };
+        let files = self.state.parsed.entry(project.to_path_buf()).or_default();
+        if let Some([merged_team, merged_local, merged]) = &files.merged
+            && Arc::ptr_eq(merged_team, &team)
+            && Arc::ptr_eq(merged_local, &local)
+        {
+            return Some(Arc::clone(merged));
+        }
+        let merged = Arc::new(merge_board_configs(&team, &local));
+        files.merged = Some([team, local, Arc::clone(&merged)]);
+        Some(merged)
     }
 
     /// None also for a value that is no text and names no branch. The original hands that on as it is.
@@ -291,12 +340,12 @@ impl Turn<'_> {
     pub(super) fn board_profiles(&mut self, project: Option<&Path>) -> Vec<Values> {
         let project = project.map(Path::to_path_buf).or_else(|| self.active_project());
         let config = project.and_then(|project| self.effective(&project));
-        list_of(config.as_ref(), "profiles")
+        list_of(config.as_deref(), "profiles")
     }
 
     pub(super) fn shortcuts(&mut self, project: &Path) -> Vec<Values> {
-        let team = list_of(self.load_team(project).as_ref(), "shortcuts");
-        let local = list_of(self.load_local(project).as_ref(), "shortcuts");
+        let team = list_of(self.load_team(project).as_deref(), "shortcuts");
+        let local = list_of(self.load_local(project).as_deref(), "shortcuts");
         let from = |shortcut: &Values, file: BoardFile| {
             let mut shortcut = shortcut.clone();
             shortcut.insert("source".to_owned(), file.word().into());
@@ -326,7 +375,7 @@ impl Turn<'_> {
     pub(super) fn prompt_entries(&mut self, project: &Path) -> BoardPromptLists {
         let local = self.load_local(project);
         BoardPromptLists {
-            team: list_of(self.load_team(project).as_ref(), "prompts"),
+            team: list_of(self.load_team(project).as_deref(), "prompts"),
             local: local
                 .filter(|local| local.contains_key("prompts"))
                 .map(|local| list_of(Some(&local), "prompts")),

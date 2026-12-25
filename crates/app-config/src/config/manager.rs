@@ -110,7 +110,9 @@ struct ProjectSettings {
     /// Which one this is. A check in the background that meets another number came too late.
     entry: u64,
     project: PathBuf,
-    values: Option<Values>,
+    values: Option<Arc<Values>>,
+    /// The app's settings, and what `values` over them come to.
+    effective: Option<(Arc<Values>, Arc<Values>)>,
     /// The text `values` came from. None after a save.
     raw: Option<Arc<[u8]>>,
     stamp: Option<FileStamp>,
@@ -278,11 +280,25 @@ impl ConfigManager {
     pub fn effective_config(&self, project: Option<&Path>) -> Arc<Values> {
         let turn = self.inner.turn.lock();
         let global = self.inner.load(&turn);
-        let settings = project.and_then(|project| self.inner.project_settings(&turn, project));
-        match settings {
-            Some(settings) => Arc::new(deep_merge_config((*global).clone(), &settings)),
-            None => global,
+        let Some(project) = project else {
+            return global;
+        };
+        let key = self.inner.key(project);
+        let Some(settings) = self.inner.project_settings(&turn, project, &key) else {
+            return global;
+        };
+        let mut state = turn.borrow_mut();
+        let known = state.projects.get_mut(&key);
+        if let Some((merged_over, effective)) = known.as_ref().and_then(|known| known.effective.as_ref())
+            && Arc::ptr_eq(merged_over, &global)
+        {
+            return Arc::clone(effective);
         }
+        let effective = Arc::new(deep_merge_config((*global).clone(), &settings));
+        if let Some(known) = known {
+            known.effective = Some((global, Arc::clone(&effective)));
+        }
+        effective
     }
 }
 
@@ -375,7 +391,7 @@ impl Inner {
     fn load_project(&self, turn: &Turn<'_>, project: &Path) -> Option<Values> {
         let known = turn.borrow().projects.get(&self.key(project)).cloned();
         if let Some(known) = known.filter(|known| known.is_unwritten) {
-            return known.values;
+            return known.values.map(Arc::unwrap_or_clone);
         }
         let file = config_file(project);
         let disk = &self.outside.disk;
@@ -413,7 +429,8 @@ impl Inner {
         let known = ProjectSettings {
             entry: state.last_entry,
             project: project.to_path_buf(),
-            values,
+            values: values.map(Arc::new),
+            effective: None,
             raw,
             stamp,
             is_unwritten,
@@ -433,7 +450,9 @@ impl Inner {
             return false;
         }
         let file = config_file(&known.project);
-        let value = known.values.map_or(Value::Null, Value::Object);
+        let value = known
+            .values
+            .map_or(Value::Null, |values| Value::Object(Arc::unwrap_or_clone(values)));
         if !self.outside.writer.write_json(&file, &value, PROJECT_SOURCE) {
             return false;
         }
@@ -450,7 +469,11 @@ impl Inner {
             return;
         }
         let file = config_file(&known.project);
-        let value = known.values.clone().map_or(Value::Null, Value::Object);
+        let value = known
+            .values
+            .as_deref()
+            .cloned()
+            .map_or(Value::Null, Value::Object);
         let content = format!("{}\n", stringify_pretty(&value));
         match self.outside.disk.write(&file, content.as_bytes()) {
             Ok(()) => {
@@ -466,21 +489,28 @@ impl Inner {
         }
     }
 
-    fn project_settings(self: &Arc<Self>, turn: &Turn<'_>, project: &Path) -> Option<Values> {
-        let key = self.key(project);
-        let known = turn.borrow().projects.get(&key).cloned();
+    /// `key` is the project's.
+    fn project_settings(
+        self: &Arc<Self>,
+        turn: &Turn<'_>,
+        project: &Path,
+        key: &Path,
+    ) -> Option<Arc<Values>> {
+        let known = turn.borrow().projects.get(key).cloned();
         let Some(known) = known else {
-            return self.load_project(turn, project);
+            self.load_project(turn, project);
+            return turn.borrow().projects.get(key)?.values.clone();
         };
         let now = (self.outside.now)();
         let is_due = now.saturating_duration_since(known.checked_at) >= REFRESH_AFTER;
         if is_due && !known.is_unwritten && !known.is_checking {
-            if let Some(entry) = current(&mut turn.borrow_mut(), &key, known.entry) {
+            if let Some(entry) = current(&mut turn.borrow_mut(), key, known.entry) {
                 entry.is_checking = true;
                 entry.checked_at = now;
             }
             let inner = Arc::clone(self);
-            let (project, stamp, entry) = (known.project, known.stamp, known.entry);
+            let (project, key) = (known.project, key.to_path_buf());
+            let (stamp, entry) = (known.stamp, known.entry);
             self.outside.runtime.spawn(async move {
                 inner.check(&project, &key, stamp, entry).await;
                 let done = move |inner: &Inner| {

@@ -4,6 +4,7 @@
 
 use std::error::Error;
 use std::path::Path;
+use std::sync::Arc;
 
 use kangentic_i18n::Text;
 use kangentic_shared_domain::js::trim;
@@ -31,10 +32,10 @@ fn carries_columns(config: &Values) -> bool {
 }
 
 fn has_same_columns(left: Option<&Values>, right: Option<&Values>) -> bool {
-    let columns = |config: Option<&Values>| config.and_then(|config| config.get("columns")).cloned();
-    match (columns(left), columns(right)) {
+    let [left, right] = [left, right].map(|config| config.and_then(|config| config.get("columns")));
+    match (left, right) {
         (None, None) => true,
-        (Some(left), Some(right)) => json_equal(&left, &right),
+        (Some(left), Some(right)) => json_equal(left, right),
         _ => false,
     }
 }
@@ -352,7 +353,7 @@ impl Turn<'_> {
     ) -> Result<Option<String>, Box<dyn Error>> {
         let team = self.load_team(project);
         // A file that cannot be applied would lose what a hand can still repair.
-        let checked = team.as_ref().filter(|team| carries_columns(team));
+        let checked = team.as_deref().filter(|team| carries_columns(team));
         if let Some(problem) = checked.and_then(|team| validate_board_config(team, Text::english)) {
             tracing::warn!("[BOARD_CONFIG] Write-back skipped: {TEAM_FILE} was left as it is. {problem}");
             return Ok(Some(problem));
@@ -368,9 +369,9 @@ impl Turn<'_> {
         let applied = self.state.applied_local.get(project_id);
         // The database holds what was applied. A local file that changed since is not split by, or written.
         let is_local_applied =
-            applied.is_none_or(|applied| has_same_columns(applied.as_ref(), local.as_ref()));
+            applied.is_none_or(|applied| has_same_columns(applied.as_ref(), local.as_deref()));
         let split_by = if is_local_applied {
-            local.clone()
+            local.as_deref().cloned()
         } else {
             applied.cloned().flatten()
         };
@@ -379,7 +380,12 @@ impl Turn<'_> {
             let connection = outside.databases.project(project_id)?;
             let levels = self.priority_levels(project_id);
             let board = BoardLanes::read(&connection, outside.databases.stamps(), &*outside.log, levels)?;
-            split_board_config(&board, team.as_ref(), split_by.as_ref(), &self.inner.fingerprint)
+            split_board_config(
+                &board,
+                team.as_deref(),
+                split_by.as_ref(),
+                &self.inner.fingerprint,
+            )
         };
         if let Some(host_file) = self.host_file(project)
             && host_file.pushes_in_flight == 0
@@ -402,9 +408,10 @@ impl Turn<'_> {
             self.write(project, BoardFile::Team, &split.team, is_active)?;
         }
         self.mark_host_file_applied(project);
-        if let Some(mut local) = local.filter(|_| is_local_applied)
+        if let Some(local) = local.filter(|_| is_local_applied)
             && let Some(columns) = split.local_columns
         {
+            let mut local = Arc::unwrap_or_clone(local);
             local.insert("columns".to_owned(), columns.into());
             self.write_local_overrides(project_id, project, local)?;
         }

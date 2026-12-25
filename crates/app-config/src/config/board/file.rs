@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use kangentic_mobile_protocol::wire::json_value::parse_json;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_domain::js::{stringify, stringify_pretty};
+use kangentic_shared_domain::js::{are_members_written_the_same, stringify_members_pretty, stringify_pretty};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -58,7 +58,7 @@ pub(crate) fn read_text(disk: &dyn Disk, file: &Path) -> io::Result<String> {
 
 /// The text of a board's file.
 pub(crate) fn serialize_board_json(value: &Values) -> String {
-    stringify_pretty(&Value::Object(value.clone())) + "\n"
+    stringify_members_pretty(value) + "\n"
 }
 
 /// Whether the text holds what would be written, but for who saved it. The order of the keys counts.
@@ -66,14 +66,14 @@ pub(crate) fn serialize_board_json(value: &Values) -> String {
 /// A byte order mark is no JSON here, although the rest of the original reads past one. So a file that has one is
 /// written again.
 pub(crate) fn content_matches(existing: &str, config: &Values) -> bool {
-    let without_author = |config: &Values| {
-        let mut rest = config.clone();
-        rest.shift_remove(MODIFIED_BY);
-        stringify(&Value::Object(rest))
-    };
     let existing = parse_json(existing).ok();
     let existing = existing.as_ref().and_then(Value::as_object);
-    existing.is_some_and(|existing| without_author(existing) == without_author(config))
+    existing.is_some_and(|existing| config_matches(existing, config))
+}
+
+/// [`content_matches`] for a text that was read already, and has no byte order mark.
+pub(crate) fn config_matches(existing: &Values, config: &Values) -> bool {
+    are_members_written_the_same(existing, config, Some(MODIFIED_BY))
 }
 
 /// Writes the file whole, by way of a second one, and answers the hash of its text.

@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 use kangentic_db_repositories::RepositoryError;
 use kangentic_i18n::{Text, text};
@@ -147,13 +148,18 @@ impl Turn<'_> {
         };
         let team = self.load_team(project);
         let mut resets = match self.state.applied_local.get(project_id) {
-            Some(previous) if is_local_read => removed_keys(previous.as_ref(), local.as_ref(), team.as_ref()),
+            Some(previous) if is_local_read => {
+                removed_keys(previous.as_ref(), local.as_deref(), team.as_deref())
+            }
             _ => ColumnFieldResets::new(),
         };
-        add_cleared_keys(&mut resets, local.as_ref());
-        let applied = self.apply_to_database(project_id, config, &resets, translate)?;
+        add_cleared_keys(&mut resets, local.as_deref());
+        let applied =
+            self.apply_to_database(project_id, config.map(Arc::unwrap_or_clone), &resets, translate)?;
         if is_local_read && applied.is_applied {
-            self.state.applied_local.insert(project_id.to_owned(), local);
+            self.state
+                .applied_local
+                .insert(project_id.to_owned(), local.map(Arc::unwrap_or_clone));
         }
         warnings.extend(applied.warnings);
         Ok(BoardApplied {
