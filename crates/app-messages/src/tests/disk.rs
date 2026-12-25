@@ -21,7 +21,7 @@ impl Disk {
     }
 }
 
-fn missing(call: &str, path: &str) -> io::Error {
+pub(super) fn missing(call: &str, path: &str) -> io::Error {
     let text = format!("ENOENT: no such file or directory, {call} '{path}'");
     io::Error::new(io::ErrorKind::NotFound, text)
 }

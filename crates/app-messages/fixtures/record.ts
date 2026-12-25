@@ -3,11 +3,14 @@ import '../../mcp-server/fixtures/no-builtin-modules';
 import '../../agent-launch/fixtures/record/loading-starts';
 import backlog from './record/backlog';
 import board from './record/board';
+import browser from './record/browser';
+import browserPayload from './record/browser-payload';
 import churn from './record/churn';
+import detailOwnership from './record/detail-ownership';
 import metrics from './record/metrics';
 import notices from './record/notices';
 import settings from './record/settings';
 import small from './record/small';
 import '../../agent-launch/fixtures/record/loading-ends';
 
-export default { ...backlog, ...board, ...churn, ...metrics, ...notices, ...settings, ...small };
+export default { ...backlog, ...board, ...browser, ...browserPayload, ...churn, ...detailOwnership, ...metrics, ...notices, ...settings, ...small };

@@ -5,7 +5,10 @@ mod backlog;
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
 mod board;
+mod browser;
+mod browser_payload;
 mod churn;
+mod detail_ownership;
 mod disk;
 mod metrics;
 mod notices;

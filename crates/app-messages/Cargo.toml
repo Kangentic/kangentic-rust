@@ -13,10 +13,13 @@ sources = [
   "src/main/ipc/handlers/auto-spawn-reconcile.ts",
   "src/main/ipc/handlers/backlog.ts",
   "src/main/ipc/handlers/board.ts",
+  "src/main/ipc/handlers/browser-payload.ts",
+  "src/main/ipc/handlers/browser.ts",
   "src/main/ipc/handlers/git-stats-capture.ts",
   "src/main/ipc/handlers/session-metrics.ts",
   "src/main/ipc/handlers/session-reconcile.ts",
   "src/main/ipc/handlers/strategy-propagation.ts",
+  "src/main/ipc/handlers/task-detail-ownership.ts",
   "src/main/ipc/handlers/task-runtime-override.ts",
   "src/main/ipc/send-to-renderer.ts",
   "src/main/ipc/task-lifecycle-lock.ts",
@@ -38,12 +41,15 @@ jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-browser-pane = { path = "../browser-pane" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
@@ -51,6 +57,7 @@ kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-search-index = { path = "../search-index" }
@@ -69,7 +76,7 @@ tracing.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
-kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 regex.workspace = true
 tempfile.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
