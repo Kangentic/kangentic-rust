@@ -185,13 +185,7 @@ impl Page {
     }
 
     fn settle(&mut self) {
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        while std::pin::pin!(self.dom.wait_for_work())
-            .poll(&mut context)
-            .is_ready()
-        {
-            self.dom.render_immediate(&mut dioxus::core::NoOpMutations);
-        }
+        crate::settle(&mut self.dom);
     }
 
     fn draw_again(&mut self) {

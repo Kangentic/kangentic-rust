@@ -25,10 +25,28 @@ mod pieces;
 #[path = "../../../ui-task-detail/tests/shared/mod.rs"]
 mod shared;
 
+/// The window of the example pages too.
+#[path = "../shared/mod.rs"]
+mod silence;
+
+mod dictation;
+#[expect(dead_code, reason = "another crate's, whose tests use all of it")]
+#[path = "../../../ui-helpers-board/tests/recorded/fake_page.rs"]
+mod fake_page;
+#[path = "../../../ui-hooks/tests/recorded/fakes.rs"]
+mod fakes;
 mod files;
 mod graph;
 mod logic;
 mod sections;
+
+/// Draws until nothing is left to do.
+fn settle(dom: &mut VirtualDom) {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    while std::pin::pin!(dom.wait_for_work()).poll(&mut context).is_ready() {
+        dom.render_immediate(&mut dioxus::core::NoOpMutations);
+    }
+}
 
 fn cases(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)

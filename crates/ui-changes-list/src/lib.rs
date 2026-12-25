@@ -16,6 +16,7 @@ pub mod changes_scope;
 pub mod commit_graph_panel;
 pub mod commit_graph_svg;
 pub mod commit_selection_bar;
+pub mod dictation;
 pub mod file_status;
 pub mod file_tree_panel;
 pub mod outside;
@@ -30,4 +31,7 @@ pub use changes_rail_section::{BodyHeight, ChangesRailSection, RAIL_SECTION_HEAD
 pub use commit_graph_panel::CommitGraphPanel;
 pub use commit_graph_svg::CommitGraphSvg;
 pub use commit_selection_bar::CommitSelectionBar;
+pub use dictation::{
+    BrowserMouseNavigation, DictationHost, DictationSurface, LiveDictationChip, WindowDictation,
+};
 pub use file_tree_panel::{FileTreePanel, FileTreeStaging, PickedFiles, SelectedHistoryCommit, SelectedPath};
