@@ -13,6 +13,7 @@ use kangentic_ui_stores::features::FeatureWindow;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::knowledge_graph::KnowledgeGraphWindow;
 use kangentic_ui_stores::monitor::MonitorWindow;
+use kangentic_ui_stores::projects::ProjectWindow;
 use kangentic_ui_stores::updater::UpdaterWindow;
 use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::workflows::{BlockerCard, TerminalGrid, WorkflowTaskEdit, WorkflowWindow};
@@ -159,7 +160,35 @@ impl WorkflowsPageWindow for WalkWindow {
     }
 
     fn focus_workflows_pop_out(&self) -> Answer<()> {
-        self.ask("popOut.focus", json!([{ "kind": "workflows" }]))
+        self.ask("popOut.focus", json!(["workflows", {}]))
+    }
+}
+
+impl ProjectWindow for WalkWindow {
+    asks! {
+        fn list_projects() "projects.list" -> Vec<Project>;
+        fn create_project(input: &ProjectCreateInput) "projects.create" -> Project;
+        fn delete_project(id: &str) "projects.delete" -> ProjectDeleteResult;
+        fn open_project(id: &str) "projects.open" -> ();
+        fn open_project_row() "projects.getCurrent" -> Option<Project>;
+        fn open_project_by_path(path: &str, overrides: Option<&ProjectOpenByPathOverrides>) "projects.openByPath" -> Project;
+        fn probe_project_path(path: &str) "projects.probePath" -> ProjectPathProbe;
+        fn ensure_git(path: &str) "projects.ensureGit" -> ProjectEnsureGitResult;
+        fn reorder_projects(ids: &[String]) "projects.reorder" -> ();
+        fn rename_project(id: &str, name: &str) "projects.rename" -> Project;
+        fn relocate_project(id: &str, path: &str, options: Option<ProjectRelocateOptions>) "projects.relocate"
+            -> ProjectRelocateResult;
+        fn set_project_group(id: &str, group: Option<&str>) "projects.setGroup" -> ();
+        fn set_project_agent(id: &str, agent: &str) "projects.setDefaultAgent" -> Option<Project>;
+        fn set_project_model(id: &str, model: Option<&str>) "projects.setDefaultModel" -> Option<Project>;
+        fn set_project_effort(id: &str, effort: Option<&str>) "projects.setDefaultEffort" -> Option<Project>;
+        fn paused_tasks() "projects.pausedTasks" -> PausedTasksByProject;
+        fn list_groups() "projectGroups.list" -> Vec<ProjectGroup>;
+        fn create_group(input: &ProjectGroupCreateInput) "projectGroups.create" -> ProjectGroup;
+        fn update_group(id: &str, name: &str) "projectGroups.update" -> ProjectGroup;
+        fn delete_group(id: &str) "projectGroups.delete" -> ();
+        fn reorder_groups(ids: &[String]) "projectGroups.reorder" -> ();
+        fn set_group_collapsed(id: &str, collapsed: bool) "projectGroups.setCollapsed" -> ();
     }
 }
 

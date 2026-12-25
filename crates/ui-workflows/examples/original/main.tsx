@@ -12,6 +12,8 @@ import { ReactFlowProvider } from '@xyflow/react';
 import '../../../../src/renderer/index.css';
 // After the app's, as there: the view brings it when it is first opened, and the later layer wins.
 import '@xyflow/react/dist/base.css';
+import { SearchPalette } from '../../../../src/renderer/components/search/SearchPalette';
+import { UpdatesPage } from '../../../../src/renderer/components/updates/UpdatesPage';
 import { TaskWorkflowPanel } from '../../../../src/renderer/components/workflows/TaskWorkflowPanel';
 import { NewWorkflowMenu } from '../../../../src/renderer/components/workflows/NewWorkflowMenu';
 import { useWorkflowsDetailOwnership } from '../../../../src/renderer/components/workflows/useWorkflowsDetailOwnership';
@@ -27,8 +29,10 @@ import { WorkflowsListBody } from '../../../../src/renderer/components/workflows
 import { WorkflowsPage } from '../../../../src/renderer/components/workflows/WorkflowsPage';
 import { WorkflowsView } from '../../../../src/renderer/components/workflows/WorkflowsView';
 import { activateLocale } from '../../../../src/renderer/i18n';
+import { useBacklogStore } from '../../../../src/renderer/stores/backlog-store';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { useKnowledgeGraphStore } from '../../../../src/renderer/stores/knowledge-graph-store';
 import { useMonitorStore } from '../../../../src/renderer/stores/monitor-store';
 import { usePopOutStore } from '../../../../src/renderer/stores/pop-out-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
@@ -79,24 +83,36 @@ function holdMain() {
     'agents', 'app', 'automations', 'backlog', 'boardConfig', 'config', 'dialog', 'git', 'monitor', 'projectGroups', 'projects', 'sessions', 'ssh', 'swimlanes',
     'taskDetailOwnership', 'tasks', 'updater', 'workflows',
   ];
+  const hold = (area: string, method: string) => {
+    const name = `${area}.${method}`;
+    api[area][method] = (...given: unknown[]) => {
+      heard.push([name, given]);
+      const answer = answers[name];
+      if (!answer) return new Promise(() => {});
+      const says = () => ('error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(structuredClone(answer.ok)));
+      return answer.after ? new Promise((resolve) => { setTimeout(resolve, answer.after); }).then(says) : says();
+    };
+  };
   for (const area of areas) {
-    for (const [method, does] of Object.entries(api[area] ?? {})) {
-      if (typeof does !== 'function' || method.startsWith('on')) continue;
-      const name = `${area}.${method}`;
-      api[area][method] = (...given: unknown[]) => {
-        heard.push([name, given]);
-        const answer = answers[name];
-        if (!answer) return new Promise(() => {});
-        const says = () => ('error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(structuredClone(answer.ok)));
-        return answer.after ? new Promise((resolve) => { setTimeout(resolve, answer.after); }).then(says) : says();
-      };
-    }
+    for (const [method, does] of Object.entries(api[area] ?? {})) if (typeof does === 'function' && !method.startsWith('on')) hold(area, method);
   }
+  // Of these areas only what a walk leads to.
+  hold('search', 'everything');
+  hold('shell', 'openExternal');
+  hold('popOut', 'focus');
+  hold('knowledgeGraph', 'graphSnapshot');
+  hold('knowledgeGraph', 'graphProjects');
+  // A page that has no focus may not write there, and the clipboard is not the walk's.
+  navigator.clipboard.writeText = (text) => {
+    heard.push(['clipboard.writeText', [text]]);
+    const answer = answers['clipboard.writeText'];
+    return answer && 'error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve();
+  };
 }
 
 const stores = {
   board: useBoardStore, projects: useProjectStore, session: useSessionStore, flows: useWorkflowStore, flowsPage: useWorkflowsPageStore, updater: useUpdaterStore,
-  monitor: useMonitorStore, popOut: usePopOutStore,
+  monitor: useMonitorStore, popOut: usePopOutStore, backlog: useBacklogStore, graph: useKnowledgeGraphStore,
 } as unknown as Record<string, Kept>;
 
 function fill(state: State) {
@@ -108,6 +124,7 @@ function fill(state: State) {
     const config = deepMergeConfig(DEFAULT_CONFIG, settings as never);
     useConfigStore.setState({ config, globalConfig: config, configLoaded: true, agentList: (agentList ?? []) as never, agentListLoaded: agentList !== undefined });
   }
+  if (state.appVersion !== undefined) useConfigStore.setState({ appVersion: state.appVersion as string | null });
   if (state.settingsOpen !== undefined) useConfigStore.setState({ settingsOpen: state.settingsOpen === true });
 }
 
@@ -243,6 +260,31 @@ function CardMenu({ props }: { props: Fields }) {
   );
 }
 
+/** The frame around the palette: it goes when the palette closes. */
+function Palette() {
+  const [isOpen, setIsOpen] = useState(true);
+  if (!isOpen) return null;
+  return (
+    <SearchPalette
+      onClose={() => {
+        tell('close')();
+        setIsOpen(false);
+      }}
+    />
+  );
+}
+
+/** Where a hit of the search led, and whether the Updates page is still open. */
+function led() {
+  const [session, graph] = [useSessionStore.getState(), useKnowledgeGraphStore.getState()];
+  return {
+    project: useProjectStore.getState().currentProject?.id ?? null, monitor: useMonitorStore.getState().monitorOpen, task: session.detailTaskId, event: session.scrollToEventKey, turn: session.scrollToTurnUuid, conversation: session.conversationSessionId,
+    pending: [session._pendingOpenTaskId, session._pendingOpenConversation, session._pendingScrollToTurnUuid],
+    view: useBoardStore.getState().activeView, backlog: useBacklogStore.getState().scrollToBacklogId, updates: useUpdaterStore.getState().pageOpen,
+    graph: [graph.graphOpen, graph.queuedQuestion, graph.followsCurrentProject],
+  };
+}
+
 /** The page as the frame of the app shows it. */
 function Page() {
   useWorkflowsDetailOwnership();
@@ -290,6 +332,8 @@ const DRAWS: Record<string, (given: { props: Fields }) => ReactNode> = {
       <TaskWorkflowPanel task={props.task as Task} taskProjectId={props.taskProjectId as string} onClose={() => tell('close')()} />
     </div>
   ),
+  UpdatesPage: () => <UpdatesPage />,
+  SearchPalette: Palette,
   // The view above it gives it the library's store.
   WorkflowCanvas: ({ props }) => <ReactFlowProvider><Canvas props={props} /></ReactFlowProvider>,
 };
@@ -324,6 +368,7 @@ function Walked() {
       return JSON.stringify({
         asked: heard.splice(0), toasts, page: [page.pageOpen, page.view, page.origin], picked: [flows.selectedWorkflowId, flows.selectedTaskKey],
         settings: [settings.settingsOpen, settings.projectSettingsInitialTab],
+        led: led(),
       });
     },
   };

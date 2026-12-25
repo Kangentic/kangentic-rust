@@ -18,7 +18,12 @@ open = [
     { name = "TerminalFindBar", from = "src/renderer/components/terminal/TerminalFindBar.tsx" },
 ]
 sources = [
+    "src/renderer/components/search/SearchPalette.tsx",
+    "src/renderer/components/updates/EarlierReleases.tsx",
+    "src/renderer/components/updates/ReleaseSections.tsx",
+    "src/renderer/components/updates/UpdatesPage.tsx",
     "src/renderer/components/updates/release-notes-sections.ts",
+    "src/renderer/components/updates/update-state.tsx",
     "src/renderer/components/workflows/LazyWorkflowsView.tsx",
     "src/renderer/components/workflows/NewWorkflowMenu.tsx",
     "src/renderer/components/workflows/NoWorkflowsIllustration.tsx",

@@ -9,7 +9,9 @@ use kangentic_shared_types::{PlanApproval, Task, WorkflowStartedWaiter, Workflow
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_workflows::new_workflow_menu::{NewWorkflowMenu, NewWorkflowPlace};
+use kangentic_ui_workflows::search_palette::SearchPalette;
 use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
+use kangentic_ui_workflows::updates_page::UpdatesPage;
 use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
 use kangentic_ui_workflows::workflow_agent_pane::WorkflowAgentPane;
 use kangentic_ui_workflows::workflow_breadcrumb::FirstCrumb;
@@ -113,7 +115,30 @@ pub fn Part(draw: String, told: Told) -> Element {
                 }
             }
         },
+        "UpdatesPage" => rsx! {
+            UpdatesPage {}
+        },
+        "SearchPalette" => rsx! {
+            Palette { told }
+        },
         other => rsx! { "There is no {other}" },
+    }
+}
+
+/// The frame around the palette: it goes when the palette closes.
+#[component]
+fn Palette(told: Told) -> Element {
+    let mut is_open = use_signal(|| true);
+    if !is_open() {
+        return VNode::empty();
+    }
+    rsx! {
+        SearchPalette {
+            onclose: move |()| {
+                told.call(json!(["close"]));
+                is_open.set(false);
+            },
+        }
     }
 }
 

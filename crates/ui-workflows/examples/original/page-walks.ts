@@ -2,7 +2,7 @@
 import { AGENTS, LANES, reasons, session } from '../../../ui-board/fixtures/record/scenarios';
 import type { Answers, State, Step, Walk } from '../../../../scripts/port-walk';
 import type { WorkflowDetail, WorkflowSummary } from '../../../../src/shared/types';
-import { HOME, across, drawn, entry, farDetail, found, listed, members, memberLinks, of, onBoard, part, paused, placed, plan, twoRunning } from './part-walks';
+import { HOME, across, boards, drawn, entry, farDetail, found, listed, members, memberLinks, of, onBoard, part, paused, placed, plan, twoRunning } from './part-walks';
 
 const [CLAUDE, AIDER] = AGENTS;
 const agents = [{ ...CLAUDE, supportsWorkflowAgent: true, capabilities: { supportsModelOverride: true } }, AIDER];
@@ -171,6 +171,29 @@ const views: Walk[] = [
   view('a workflow in its own window', runs, plan(), [{ rightClick: face('task-1') }, { wait: 50 }, { key: 'Escape' }, { set: { back: true } }], { state: { hash: 'stats' } }),
 ];
 
+// The ways to the board of another project, and to a window of its own.
+const [, ELSEWHERE] = boards;
+const from = (origin: object): State => ({ flowsPage: { pageOpen: true, view: { kind: 'workflow', homeProjectId: HOME, workflowId: 'w' }, origin } });
+const elsewhere: State = { projects: { projects: boards, currentProject: ELSEWHERE } };
+const toBoard: Step[] = [{ rightClick: face('task-1') }, { wait: 50 }, { click: 'workflow-card-menu-open-on-board' }, { wait: 50 }];
+/** What main says of a task whose board does not show. */
+const homeDetail: Answers = { 'monitor.getTaskDetail': { ok: {
+  ...(farDetail['monitor.getTaskDetail'] as { ok: object }).ok, task: onBoard, projectId: HOME, projectName: boards[0].name, projectPath: boards[0].path,
+} } };
+const toOrigin: Step[] = [{ click: 'workflow-crumb-origin' }, { wait: 50 }];
+const jumps: Walk[] = [
+  view('a task goes on the board of another project', runs, plan(), toBoard, { state: elsewhere, answers: { ...homeDetail, 'projects.open': { ok: null, after: 20 } } }),
+  view('the board of another project does not open', runs, plan(), toBoard, { state: elsewhere, answers: { ...homeDetail, 'projects.open': { error: 'The folder is locked' } } }),
+  view('the crumb of another board', runs, plan(), toOrigin, { state: from({ kind: 'board', projectId: ELSEWHERE.id }), answers: { 'projects.open': { ok: null } } }),
+  view('the crumb of another board that does not open', runs, plan(), toOrigin, { state: from({ kind: 'board', projectId: ELSEWHERE.id }), answers: { 'projects.open': { error: 'The folder is locked' } } }),
+  view('the crumb of a monitor in its own window', runs, plan(), toOrigin, { state: { ...from({ kind: 'monitor' }), popOut: { openInstanceKeys: { monitor: true } } } }),
+  view('a monitor in its own window is raised', runs, plan(), [{ set: { back: true } }, { wait: 50 }], { state: { ...from({ kind: 'monitor' }), popOut: { openInstanceKeys: { monitor: true } } } }),
+  part('WorkflowsListBody')('a project chip opens another board', {}, [{ click: 'css:[data-project-id="mobile"]' }, { wait: 50 }], {
+    width: 1600, state: { flows: listed(), session: twoRunning }, answers: { 'projects.open': { ok: null } },
+  }),
+  part('WorkflowsListBody')('a project chip opens the board that shows', {}, [{ click: `css:[data-project-id="${HOME}"]` }, { wait: 50 }], { width: 1600, state: { flows: listed(), session: twoRunning } }),
+];
+
 // The page in the app's frame, with the windows of its tasks.
 const page = (name: string, state: State, steps: Step[], answers: Answers = {}): Walk => ({
   ...part('WorkflowsPage')(name, {}, steps, {
@@ -222,4 +245,4 @@ const beside: Walk[] = [
   inTask('the panel in a window of its own', [{ wait: 100 }], { state: { hash: 'stats' }, answers: { 'workflows.get': { ok: plan() }, 'workflows.listAll': { ok: [entry(HOME, [HOME], of('running', { pausedTasks: [paused('task-1', 41, 'auto')] as never }))] } } }),
 ];
 
-export const pageWalks: Walk[] = [...panes, ...views, ...pages, ...beside];
+export const pageWalks: Walk[] = [...panes, ...views, ...jumps, ...pages, ...beside];

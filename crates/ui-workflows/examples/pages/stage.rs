@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use js_sys::{Object, Reflect};
+use js_sys::{Object, Promise, Reflect};
 use kangentic_shared_types::{AppConfig, Session, WorkflowDetail};
 use kangentic_ui_common::page;
 use kangentic_ui_helpers_text::push_to_talk_buttons::NavigationMouseButton;
@@ -13,12 +13,13 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::sessions::set_sessions;
+use kangentic_ui_workflows::app::WorkflowsApp;
 use kangentic_ui_workflows::workflow_canvas::{MoveCards, WorkflowCanvas};
 use kangentic_ui_workflows::workflow_layout::Point;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use wasm_bindgen::closure::Closure;
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{JsCast, JsError, JsValue};
 
 use crate::app::main_process::{Answers, MainProcess};
 use crate::app::{board_state, read, use_app_with};
@@ -154,6 +155,9 @@ fn set(state: &Value) {
             state.agent_list = agents.map(read).unwrap_or_default();
         });
     }
+    if let Some(version) = state.get("appVersion") {
+        page.configs.set(|state| state.app_version = read(version));
+    }
     if let Some(open) = state.get("settingsOpen") {
         page.configs.set(|state| state.settings_open = read(open));
     }
@@ -183,6 +187,29 @@ fn lay_over(config: &mut Value, fields: &Value) {
     }
 }
 
+/// Where a hit of the search led, and whether the Updates page is still open.
+fn led(app: &WorkflowsApp) -> Value {
+    let page = &app.board;
+    let (sessions, graph) = (page.sessions.get(), app.graph.get());
+    json!({
+        "project": page.project_id(),
+        "monitor": app.monitor.get().monitor_open,
+        "task": sessions.detail_task_id,
+        "event": sessions.scroll_to_event_key,
+        "turn": sessions.scroll_to_turn_uuid,
+        "conversation": sessions.conversation_session_id,
+        "pending": [
+            &sessions.pending_open_task_id,
+            &sessions.pending_open_conversation,
+            &sessions.pending_scroll_to_turn_uuid,
+        ],
+        "view": page.board.get().active_view,
+        "backlog": page.backlog.get().scroll_to_backlog_id,
+        "updates": app.updater.get().page_open,
+        "graph": [json!(graph.graph_open), json!(graph.queued_question), json!(graph.follows_current_project)],
+    })
+}
+
 fn heard() -> String {
     let Some((main, WalkApp { app, dialogs, .. })) = shown_app() else {
         return json!({ "asked": [], "toasts": [] }).to_string();
@@ -201,8 +228,27 @@ fn heard() -> String {
         "page": [json!(flows_page.page_open), json!(flows_page.view), json!(flows_page.origin)],
         "picked": [&flows.selected_workflow_id, &flows.selected_task_key],
         "settings": [json!(settings.settings_open), json!(settings.project_settings_initial_tab)],
+        "led": led(&app),
     })
     .to_string()
+}
+
+/// A page that has no focus may not write to the clipboard, which is not the walk's either.
+fn hold_clipboard() {
+    let write = |text: String| {
+        let copied =
+            shown_app().and_then(|(main, _)| main.answer_now::<()>("clipboard.writeText", json!([text])));
+        match copied {
+            Some(Err(error)) => Promise::reject(&JsError::new(&error.message).into()),
+            _ => Promise::resolve(&JsValue::NULL),
+        }
+    };
+    let write = Closure::<dyn FnMut(String) -> Promise>::new(write).into_js_value();
+    let navigator = page::window().map(|window| window.navigator());
+    let clipboard = navigator.and_then(|navigator| Reflect::get(&navigator, &"clipboard".into()).ok());
+    if let Some(clipboard) = clipboard.filter(JsValue::is_object) {
+        let _ = Reflect::set(&clipboard, &"writeText".into(), &write);
+    }
 }
 
 /// Puts the stage where `port-walk.ts` finds it: `window.stage`.
@@ -246,6 +292,7 @@ fn offer() {
 #[component]
 pub fn Walks() -> Element {
     use_hook(offer);
+    use_hook(hold_clipboard);
     let shown = SHOWN();
     rsx! {
         main { "data-walk": "true",

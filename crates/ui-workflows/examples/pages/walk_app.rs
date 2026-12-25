@@ -2,17 +2,21 @@
 //! the monitor and the updates that a walk fills and answers.
 
 use std::cell::{Cell, RefCell};
+use std::future::ready;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use kangentic_artifact_viewer::bridge::messages::pop_out::Focus;
+use kangentic_artifact_viewer::bridge::messages::search::Everything;
 use kangentic_artifact_viewer::bridge::messages::sessions::{GetActivityStats, SetFocused};
 use kangentic_artifact_viewer::bridge::messages::{monitor, task_detail_ownership, tasks};
-use kangentic_core_link::Failure;
+use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::SerializedWorkspace;
+use kangentic_shared_types::{SearchHit, SerializedWorkspace};
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
+use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::outside::{use_outside, use_outside_provider};
 use kangentic_ui_common::page;
 use kangentic_ui_common::tab_focus::PageTimers;
@@ -24,9 +28,10 @@ use kangentic_ui_helpers_text::minute_clock::MinuteClock;
 use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
-use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_kit::link::{Answer, Core, CoreLink, FakeCore, Following, RawUpdate, use_core_provider};
 use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;
 use kangentic_ui_stores::monitor::Monitor;
+use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
@@ -43,6 +48,8 @@ use kangentic_ui_windows::{
     WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
 };
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::app::main_process::MainProcess;
@@ -197,6 +204,44 @@ fn silent() -> Failure {
     Failure::new("NoAnswer", "Nothing answers here")
 }
 
+/// The core of a walk. It answers these as late as the walk says, and the rest at once.
+struct WalkCore {
+    at_once: FakeCore,
+    main: Rc<MainProcess>,
+}
+
+impl WalkCore {
+    fn late<T: DeserializeOwned + Serialize + 'static>(&self, name: &'static str, asked: Value) -> Answer {
+        let Some(answer) = self.main.answer::<T>(name, asked) else {
+            return ready(Err(silent())).boxed_local();
+        };
+        let answer = answer.map(|answer| match answer {
+            Ok(answer) => Ok(json!(answer)),
+            Err(error) => Err(Failure::new("Error", error.message)),
+        });
+        answer.boxed_local()
+    }
+}
+
+impl CoreLink for WalkCore {
+    fn request(&self, name: &'static str, params: Value) -> Answer {
+        if name == Everything::NAME {
+            self.late::<Vec<SearchHit>>("search.everything", json!([params["input"]]))
+        } else if name == OpenExternal::NAME {
+            self.late::<()>("shell.openExternal", json!([params["url"]]))
+        } else if name == Focus::NAME {
+            let window = &params["descriptor"];
+            self.late::<bool>("popOut.focus", json!([window["kind"], window["params"]]))
+        } else {
+            self.at_once.request(name, params)
+        }
+    }
+
+    fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following {
+        self.at_once.follow(topic, hear)
+    }
+}
+
 /// What the screens ask the core themselves, answered by the walk.
 fn core(main: &Rc<MainProcess>) -> Core {
     let core = FakeCore::default();
@@ -235,7 +280,10 @@ fn core(main: &Rc<MainProcess>) -> Core {
         );
         Ok(())
     });
-    Core::new(core)
+    Core::new(WalkCore {
+        at_once: core,
+        main: main.clone(),
+    })
 }
 
 fn windows_app(page: &BoardPage, overlays: OverlayGate, pushes: Rc<WalkPushes>) -> WindowsApp {
@@ -276,6 +324,9 @@ fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Valu
     if data["settingsOpen"] == json!(true) {
         under.configs.set(|state| state.settings_open = true);
     }
+    if let Some(version) = data.get("appVersion") {
+        under.configs.set(|state| state.app_version = read(version));
+    }
     let workflows = Workflows::new(Store::default(), window.clone(), under.session_replica.clone());
     workflows.set(|state| fill_workflows(state, &data["flows"]));
     let workflows_page = WorkflowsPage::new(
@@ -284,6 +335,8 @@ fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Valu
         (workflows.clone(), under.pop_outs.clone()),
     );
     workflows_page.set(|state| fill_workflows_page(state, &data["flowsPage"]));
+    let project_store = under.projects.store().clone();
+    let projects = Projects::new(project_store, window.clone(), under.configs.clone());
     BoardPage::new(BoardParts {
         core,
         window: under.window.clone(),
@@ -291,7 +344,7 @@ fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Valu
         sessions: under.sessions.clone(),
         session_replica: under.session_replica.clone(),
         configs: under.configs.clone(),
-        projects: under.projects.clone(),
+        projects,
         workflows,
         workflows_page,
         backlog: under.backlog.clone(),
