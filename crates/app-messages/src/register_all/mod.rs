@@ -7,6 +7,7 @@
 
 pub mod answers;
 pub mod listeners;
+pub mod messages;
 pub mod renderer_reports;
 
 use kangentic_shared_domain::agent::agent_session_cap;

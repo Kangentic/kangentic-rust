@@ -59,11 +59,14 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
 kangentic-app-services = { path = "../app-services" }
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
 kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
+kangentic-core-link.workspace = true
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }

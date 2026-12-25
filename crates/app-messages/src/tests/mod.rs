@@ -16,6 +16,7 @@ mod disk;
 #[path = "../../../agent-launch/tests/recordings/fake_disk.rs"]
 mod fake_disk;
 mod metrics;
+mod names;
 mod notices;
 mod settings;
 mod small;
