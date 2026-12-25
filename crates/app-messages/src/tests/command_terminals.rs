@@ -413,6 +413,10 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             fake.now_answers(&values.text(0), values.get(1));
             return Answer::Nothing;
         }
+        "sql" => {
+            fake.execute(&values.text(0), &values.text(1));
+            return Answer::Nothing;
+        }
         "rows" => fake.rows(
             "p",
             "SELECT * FROM command_terminal_history ORDER BY agent_session_id",

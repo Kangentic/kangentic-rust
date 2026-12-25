@@ -141,6 +141,8 @@ function app(world: World, log: Log) {
     files,
     drop: (file: string) => { disk().files.delete(file); },
     put: (file: string, text: string) => { disk().files.set(file, Buffer.from(text)); },
+    // The user opens another project.
+    leave: () => { Object.assign(context, { currentProjectId: 'q', currentProjectPath: '/q' }); },
     /** A file of so many characters in base64. */
     large: (length: number) => handlers['backlogAttachment:add'](null, { backlog_task_id: 'i', filename: 'large.bin', data: 'A'.repeat(length), media_type: 'image/png' }),
     do: (channel: string, page: number | null, ...values: unknown[]) => {
@@ -232,6 +234,10 @@ const PROMOTES: Array<[World, Call[]]> = [
   // Its project was removed meanwhile.
   [two([item('i')], { ...SLOW, spawn: after(10, { $throws: 'aborted' }) }), [promote(['i'], EXECUTING), ...ticks(2), ['close', 'p'], ...ticks(1)]],
   [two([item('i')], SLOW), [promote(['i'], EXECUTING), say('backlog:demote', { taskId: id(15) }), ...ticks(1), TASKS, ITEMS]],
+  // It joined a workflow, so it stays and its agent starts.
+  [two([item('i')], SLOW), [promote(['i'], EXECUTING), now('workflow', 'Release'), say('backlog:demote', { taskId: id(15) }), ...ticks(4), TASKS, ITEMS]],
+  // It is called off while something else holds the task.
+  [two([item('i')], SLOW), [['lock', id(15), 10], promote(['i'], EXECUTING), say('backlog:demote', { taskId: id(15) }), ...ticks(5), TASKS, ITEMS]],
   [two([item('i')], SLOW), [promote(['i'], EXECUTING), ...ticks(3), say('backlog:demote', { taskId: id(15) }), ITEMS]],
 ];
 
@@ -291,6 +297,7 @@ const FETCHES: Array<[World, Call[]]> = [
   [two([cached('1', RECENT)], { ...boards({ lists: true }), fetch: page([]), 'list-ids': after(10, ['1']) }), [['tick', 1], reconcile(), ['close', 'p'], ['tick', 10]]],
   // Two for one source wait for each other, also when the first fails. Others do not.
   [two([], { ...boards(), fetch: { $each: [after(10, page([issue('1')])), after(10, page([issue('2')])), after(10, { $throws: 'No answer' }), after(10, page([issue('3')]))] } }), [reconcile(), reconcile({ mode: 'full' }), reconcile({ repository: 'other' }), ...ticks(2), reconcile(), ...ticks(1), CACHE]],
+  [two([], { ...boards(), fetch: { $each: [after(10, page([issue('1')])), after(10, page([issue('2')]))] } }), [reconcile({ projectId: 'p' }), reconcile({ projectId: 'q' }), ...ticks(2), CACHE]],
   [two([], { ...boards(), fetch: { $each: [after(10, { $throws: 'No answer' }), after(10, page([issue('3')]))] } }), [reconcile(), reconcile(), ...ticks(2), CACHE]],
 ];
 
@@ -314,6 +321,8 @@ const IMPORTS: Array<[World, Call[]]> = [
   [two([], { ...boards({ files: true }), images: { $by: { 'Body 2': { $throws: 'It broke' } } }, files: { $throws: 'No answer' } }), [take([picked('1'), picked('2'), picked('3')]), ITEMS, take([picked('4', { fileAttachments: attachedFiles })])]],
   // The project is removed meanwhile.
   [two([], { ...boards(), images: after(10, { attachments: [], skippedCount: 0 }) }), [take([picked('1')]), ['close', 'p'], ['tick', 10]]],
+  // A bug that stays: what is open is read again after the wait.
+  [two([], { ...boards(), images: after(10, { attachments: [file('a.png')], skippedCount: 0 }) }), [take([picked('1')]), ['leave'], ['tick', 10], ITEMS, ['files']]],
   // The label of the dialog, or else of the source.
   [two([], { ...boards(), ...withSources(saved('s', { taskLabel: 'Mine' }), saved('plain', { repository: 'o/x' }), saved('own', { taskLabel: 'A' })) }), [
     take([picked('1')], { taskLabel: ' Dialog ', sourceId: 's' }), take([picked('2')], { taskLabel: ' ', sourceId: 's' }), take([picked('3')], { sourceId: 'plain' }), take([picked('4')], { sourceId: 'gone' }), take([picked('5')], { sourceId: 'own' }), take([picked('6')], { sourceId: '' }), ITEMS,
@@ -334,6 +343,8 @@ const SOURCES: Array<[World, Call[]]> = [
   ]],
   // A service that knows a better name.
   [two([], { ...boards({ resolves: true }), resolve: { $each: [after(10, 'Better'), 'o/two', '', null, { $throws: 'No answer' }, ' '] } }), [add('https://github.com/o/one'), ['tick', 10], ...['two', 'three', 'four', 'five', 'six'].map((name) => add(`https://github.com/o/${name}`)), add('https://github.com/o/seven', { name: 'Mine' }), list]],
+  // The source is removed while its name is asked for.
+  [two([], { ...boards({ resolves: true }), resolve: after(10, 'Better') }), [add('https://github.com/o/one'), now('overrides', { '/p': { importSources: [] } }), ['tick', 10], list]],
   // One that looks at a source first.
   [two([], { ...boards({ prepares: true, resolves: true }), prepare: { $each: [{ label: 'Prepared' }, { label: ' ', repository: 'o/whole', scopeKind: 'group', host: 'git.example.com' }, { $throws: 'No such board' }] } }), [add('https://github.com/o/one', { taskLabel: 'Mine', name: 'Mine' }), add('https://github.com/o/two'), add('https://github.com/o/three'), add('nowhere'), list]],
 ];

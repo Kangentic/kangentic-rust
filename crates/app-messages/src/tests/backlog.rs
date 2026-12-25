@@ -1,6 +1,6 @@
 //! `fixtures/record/backlog.ts`
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::error::Error;
 use std::future::poll_fn;
@@ -15,6 +15,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_app_services::agent_spawn::SpawnRequest;
+use kangentic_app_services::app::OpenProject;
 use kangentic_app_services::spawn_failure::SpawnFailureStep;
 use kangentic_automations::AbortSignal;
 use kangentic_boards_github_linear::board_registry::BoardRegistry;
@@ -453,8 +454,37 @@ impl PendingDeliveries for FakeApp {
     }
 }
 
+/// The project of the main window, until the user opens another.
+struct Shown {
+    first: Rc<FakeApp>,
+    is_left: Cell<bool>,
+}
+
+impl OpenProject for Shown {
+    fn id(&self) -> Option<String> {
+        if self.is_left.get() {
+            Some("q".to_owned())
+        } else {
+            self.first.id()
+        }
+    }
+
+    fn path(&self) -> Option<String> {
+        if self.is_left.get() {
+            Some("/q".to_owned())
+        } else {
+            self.first.path()
+        }
+    }
+
+    fn close(&self) {
+        OpenProject::close(&*self.first);
+    }
+}
+
 struct App {
     settings: settings::App,
+    shown: Rc<Shown>,
     disk: Rc<Disk>,
     messages: BacklogMessages,
 }
@@ -467,6 +497,11 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     let disk = Rc::new(Disk::default());
     let mut repos = fake.repos();
     repos.attachment_files = disk.clone();
+    let shown = Rc::new(Shown {
+        first: fake.clone(),
+        is_left: Cell::new(false),
+    });
+    repos.open = shown.clone();
     let mut boards = BoardRegistry::new(Box::new(|feature| self::fake().tell("feature", json!([feature]))));
     let listed: IndexMap<ExternalSource, Able> = fake.quiet("boards", "").unwrap_or_default();
     for (source, able) in listed {
@@ -500,6 +535,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     };
     App {
         disk,
+        shown,
         messages,
         settings,
     }
@@ -572,6 +608,10 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "files" => return Answer::Now(Ok(app.disk.contents())),
         "drop" => files().remove(&values.text(0)),
         "put" => files().insert(values.text(0), values.text(1).into_bytes()),
+        "leave" => {
+            app.shown.is_left.set(true);
+            None
+        }
         "large" => {
             let input = json!({
                 "backlog_task_id": "i", "filename": "large.bin", "data": "A".repeat(values.get(0)), "media_type": "image/png",

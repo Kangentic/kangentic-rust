@@ -109,7 +109,12 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
         };
     }
     if let Some(error) = error.downcast_ref::<CommandTerminalStartError>() {
-        return Caught::named(error.name(), &error.to_string());
+        return of_facts(CaughtError {
+            name: Some(error.name().to_owned()),
+            message: error.to_string(),
+            code: Some(ErrorCode::Text(error.code().to_owned())),
+            ..CaughtError::default()
+        });
     }
     if let Some(error) = error.downcast_ref::<BoardError>() {
         let is_refusal = matches!(error, BoardError::Refusal(_));

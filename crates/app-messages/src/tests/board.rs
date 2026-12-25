@@ -317,7 +317,7 @@ impl Answers for AskOne {
 /// The window's types have no place for what somebody broke in the file. A save replaces the whole list, so it must
 /// not delete what the window never got.
 #[test]
-fn a_window_gets_and_saves_profiles_beside_a_broken_one() {
+fn a_window_gets_and_saves_a_file_that_somebody_broke() {
     let whole = json!({ "id": "a", "name": "A", "columns": {} });
     let broken = json!({ "id": "b", "columns": {} });
     let world = json!({
@@ -342,12 +342,22 @@ fn a_window_gets_and_saves_profiles_beside_a_broken_one() {
     );
     assert_eq!(
         ask(ipc::BOARD_CONFIG_GET_SHORTCUTS, json!({})),
-        json!([{ "label": "Go", "command": "go", "source": "team" }])
+        json!([{ "label": "Open", "command": "", "source": "team" }, { "label": "Go", "command": "go", "source": "team" }])
     );
     ask(ipc::BOARD_CONFIG_SET_BOARD_PROFILES, json!({ "profiles": [] }));
-    let saved = json!(["set-profiles", null, [broken]]);
+    // The window saves the list that it got, with one more.
+    let all = json!([{ "label": "Open", "command": "" }, { "label": "Go", "command": "go" }, { "label": "New", "command": "new" }]);
+    ask(
+        ipc::BOARD_CONFIG_SET_SHORTCUTS,
+        json!({ "actions": all, "target": "team" }),
+    );
     let events = bench.events();
-    assert!(events.contains(&saved), "{events:?}");
+    for saved in [
+        json!(["set-profiles", null, [broken]]),
+        json!(["set-shortcuts", "team", all]),
+    ] {
+        assert!(events.contains(&saved), "{events:?}");
+    }
 }
 
 #[test]

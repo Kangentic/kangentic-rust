@@ -125,7 +125,7 @@ fn a_failure_keeps_its_class_and_who_can_put_it_right() {
                 vec![HostError::user_configuration_named("RemoteHostRemovedError", &text).into()]
             }
             "workflow" => vec![WorkflowError::Request(text.clone()).into()],
-            "terminal-limit" => vec![CommandTerminalStartError::SpawnFailed(text.clone()).into()],
+            "terminal-start" => vec![CommandTerminalStartError::SpawnFailed(text.clone()).into()],
             "plain" => vec![text.clone().into()],
             other => panic!("no error {other}"),
         };
@@ -135,7 +135,7 @@ fn a_failure_keeps_its_class_and_who_can_put_it_right() {
                 let error: &dyn Error = error;
                 let failure = link_failure(error);
                 let is_the_users = caught(error).facts().is_user_configuration;
-                case.assert_returns(&(failure.name, is_the_users));
+                case.assert_returns(&(failure.name, is_the_users, failure.code));
                 assert!(failure.message.contains(&text), "{}", failure.message);
             }
         }

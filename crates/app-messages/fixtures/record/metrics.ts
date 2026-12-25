@@ -105,6 +105,8 @@ const CAPTURES: Array<[World, Call[]]> = [
     // The record is found by its conversation too, and none is no failure.
     ['capture', 's', 'c', T1, 'claude_agent'], ['capture', 's', 'nobody', T3, null], HISTORY,
   ]],
+  // The conversation of a column.
+  [{ sql: { p: [taskRow('t'), sessionRow('s', 't', { agent_session_id: 'c', isolated_swimlane_id: 'lane' })] }, answers: { usage: usage(), 'agent-name': 'claude' } }, [['capture', 's', 's', T1, 'claude_agent'], RECORDS, HISTORY]],
   // What the agent says of its context window.
   ...[{ contextWindowSize: 0 }, { usedPercentage: 0 }, { usedTokens: 0, usedPercentage: 0 }, { usedTokens: 0 }, { contextWindowSize: 0, usedTokens: 0, usedPercentage: 0 }].map((window): [World, Call[]] => [
     { sql: { p: [taskRow('t'), sessionRow('s', 't')] }, answers: { usage: usage({ window }) } }, [['capture', 's', 's', T1, null], ['rows', 'SELECT used_percentage FROM sessions']],
@@ -182,6 +184,8 @@ const RESULTS: Array<[World, Call[]]> = [
   // A session that is gone from the app, one that nobody knows, and one with no records.
   [{ sql: TRACK, answers: { ...KNOWN, ...results({ Read: 5 }) } }, [['results', 's'], ['results', 'nobody'], ['fill', 'nobody', true], ['results', 's', false], RECORDS]],
   [{ sql: TRACK, answers: { ...LIVE, usage: usage({ transcriptPath: '/logs/c.jsonl' }), ...results({ Read: 5 }) } }, [['results', 's', false], ['now', 'agent-name', 'plain'], ['results', 's'], ['results', 's', false]]],
+  // The first folder of one that is gone has nothing.
+  [{ sql: TRACK, answers: { ...KNOWN, ...results({ $each: [null, { Read: 5 }] }) } }, [['results', 's'], RECORDS]],
   // The runs that lack nothing, or that nobody can read, and a conversation of a column.
   [{ sql: { p: [
     taskRow('t'), ran('a', T1, { result_tokens_read_at: T2 }), ran('b', T1, { tool_breakdown: tools(tool('Read', 1, { resultTokens: 3 }), tool('Bash', 1)) }), ran('c1', T1, { tool_breakdown: null }), ran('d', T1, { tool_breakdown: 'not a list' }),
@@ -202,6 +206,10 @@ const RESULTS: Array<[World, Call[]]> = [
   [{ sql: { p: [TRACK.p[0], TRACK.p[3]] }, answers: { ...LIVE, ...results({ $throws: 'The worker is gone' }) } }, [['results', 's']]],
   [{ sql: { p: [TRACK.p[0], TRACK.p[1], TRACK.p[3]] }, answers: { ...LIVE, ...results({ $throws: 'The worker is gone' }) } }, [
     ['fill', 's', false], ['fill', 's', false], ['now', 'index', byMethod(null, null, { Read: 5 })], ['tick', 9999], ['fill', 's', true], ['tick', 1], ['fill', 's', true], RECORDS,
+  ]],
+  // So is one whose write fails.
+  [{ sql: { p: [TRACK.p[0], TRACK.p[1], TRACK.p[3]] }, answers: { ...LIVE, ...results({ Read: 5 }) } }, [
+    ['sql', "CREATE TRIGGER stop BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'No'); END"], ['fill', 's', false], ['sql', 'DROP TRIGGER stop'], ['tick', 9999], ['fill', 's', false], RECORDS, ['tick', 1], ['fill', 's', false], RECORDS,
   ]],
   // The project is deleted while a run is read, and tables that are gone.
   [{ sql: TRACK, answers: { ...LIVE, ...results(after(10, { Read: 5 })) } }, [['results', 's'], ['close'], ['tick', 10]]],

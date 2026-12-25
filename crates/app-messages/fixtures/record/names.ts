@@ -82,14 +82,14 @@ const ERRORS: Record<string, (message: string) => Error> = {
   'no-program': (message) => new AgentCliNotFoundError('claude', message),
   'removed-host': (message) => new RemoteHostRemovedError(message),
   workflow: (message) => new WorkflowRequestError(message),
-  'terminal-limit': (message) => new CommandTerminalStartError('command-terminal-limit', message),
+  'terminal-start': (message) => new CommandTerminalStartError('spawn-failed', message),
   plain: (message) => new Error(message),
 };
 
 export default {
   'registered-messages': { call: registered, inputs: Object.keys(FILES).map((file): [string] => [file]) },
   'failure-classes': {
-    call: (kind: string) => { const error = ERRORS[kind]('Why'); return [error.name, isUserConfigurationError(error)]; },
+    call: (kind: string) => { const error = ERRORS[kind]('Why'); return [error.name, isUserConfigurationError(error), (error as { code?: string }).code ?? null]; },
     inputs: Object.keys(ERRORS).map((kind): [string] => [kind]),
   },
 };

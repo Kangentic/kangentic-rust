@@ -3,9 +3,9 @@
 use kangentic_agents_opencode_goose::task_detail::OwnedDetail;
 use kangentic_app_config::config::Values;
 use kangentic_artifact_viewer::bridge::messages;
-use kangentic_shared_types::{BoardProfile, Number};
+use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, BoardProfile, Number};
 use serde::de::DeserializeOwned;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Answers, Has, later, now, retyped};
 use crate::accounts::AccountMessages;
@@ -198,6 +198,19 @@ fn readable<Entry: DeserializeOwned>(entries: Vec<Values>) -> Vec<Entry> {
     entries.iter().filter_map(read).collect()
 }
 
+/// A shortcut as a window reads it. What somebody broke of it in the file is empty, so that a save, which replaces the
+/// whole list, does not delete it.
+fn shown(shortcut: &Values) -> Option<BoardConfigGetShortcutsResultItem> {
+    let text = |name| shortcut.get(name).and_then(Value::as_str).map(str::to_owned);
+    Some(BoardConfigGetShortcutsResultItem {
+        id: text("id"),
+        label: text("label").unwrap_or_default(),
+        icon: text("icon"),
+        command: text("command").unwrap_or_default(),
+        source: serde_json::from_value(shortcut.get("source")?.clone()).ok()?,
+    })
+}
+
 /// The messages of `registerBoardHandlers` about `kangentic.json`.
 fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     use messages::board_config::*;
@@ -226,7 +239,7 @@ fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
         part.set_board_profiles(profiles, project_id)
     });
     now(to, part, |part, _, _: GetShortcuts| {
-        Ok(readable(part.shortcuts()))
+        Ok(part.shortcuts().iter().filter_map(shown).collect())
     });
     now(to, part, |part, _, asked: SetShortcuts| {
         part.set_shortcuts(&asked.actions, asked.target)

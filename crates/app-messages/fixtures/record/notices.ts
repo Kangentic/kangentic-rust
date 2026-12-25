@@ -99,6 +99,10 @@ const HOLDS: Array<[World, Call[]]> = [
     ['hold', 'a', 'one'], ['listeners'], ['hold', 'a', 'two'], ['hold', 'gone', 'three'], ['emit', ['activity', 'a', 'idle']], ['now', 'activity', { a: 'idle', d: 'idle' }],
     ['emit', ['activity', 'd', 'idle'], ['exit', 'd', 0]], ['listeners'], ['emit', ['activity', 'd', 'idle']], ['hold', 'a', 'four'],
   ]],
+  // Two tasks, and the agent of one stops.
+  [{ answers: { sessions: [live('a'), live('b', { taskId: 'u' }), designer('d'), designer('e', { designAgentFor: 'u' })], activity: { a: 'idle', b: 'idle', d: 'thinking', e: 'thinking' } } }, [
+    ['hold', 'a', 'one'], ['hold', 'b', 'two'], ['now', 'activity', { a: 'idle', b: 'idle', e: 'thinking' }], ['emit', ['exit', 'd', 0]], ['listeners'], ['now', 'activity', { a: 'idle', b: 'idle' }], ['emit', ['exit', 'e', 0]], ['listeners'],
+  ]],
   // The later one takes its place, and one that fails keeps no other back.
   [{ answers: { sessions: [live('a'), live('b'), live('c', { transient: true }), designer('d')], activity: { a: 'idle', b: 'idle', d: 'thinking' }, sent: { $by: { two: { $throws: 'No notice' } } } } }, [
     ['hold', 'a', 'one'], ['hold', 'a', 'two', true], ['hold', 'b', 'three'], ['hold', 'c', 'four'], ['now', 'activity', { a: 'idle', b: 'idle' }], ['emit', ['exit', 'd', 0]], ['listeners'],
@@ -207,6 +211,7 @@ const OVERLAYS: Array<[World, Call[]]> = [
   // A slow drawing after a newer count, and two of one label at once.
   [{ answers: { draw: { $by: { 2: drawn('2', 100), 3: drawn('3', 10) } } } }, [['show', 2], ['show', 0], ['tick', 100], ['show', 3], ['show', 2], ['tick', 10], ['show', 3], ['show', 3], ['tick', 0]]],
   [{ answers: { draw: { $by: { 2: { $after: 50, $value: { $throws: 'no' } }, 4: { $throws: 'The page is gone' }, 5: drawn('5') } } } }, [['show', 4], ['show', 5], ['show', 4], ['now', 'draw', drawn('4')], ['show', 4]]],
+  [{ answers: { draw: { $by: { 2: { $after: 50, $value: { $throws: 'no' } }, 3: drawn('3') } } } }, [['show', 2], ['show', 3], ['tick', 50], ['back', 'show']]],
   [{ answers: { draw: drawn('7', 10) } }, [['show', 7], ['destroy'], ['tick', 10], ['rebuild'], ['show', 7]]],
 ];
 

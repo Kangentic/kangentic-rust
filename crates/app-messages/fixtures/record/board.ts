@@ -103,6 +103,8 @@ const COLUMNS: Array<[World, Call[]]> = [
   [two([card({ swimlane_id: CODE_REVIEW })]), [say('swimlane:delete', SHIP_IT, 'p'), say('swimlane:delete', TESTS), say('swimlane:delete', PLANNING, 'q'), say('swimlane:delete', 'gone'), say('swimlane:delete', TO_DO), say('swimlane:delete', CODE_REVIEW), LANES]],
   [two([], {}, { open: { id: 'p', path: null } }), [say('swimlane:delete', SHIP_IT)]],
   [two([]), [say('swimlane:reorder', [TO_DO, EXECUTING, PLANNING, CODE_REVIEW, TESTS, SHIP_IT, DONE], 'p'), say('swimlane:reorder', [], 'q'), say('swimlane:reorder', [PLANNING, TO_DO, EXECUTING, CODE_REVIEW, TESTS, SHIP_IT, DONE]), LANES]],
+  // The column is saved, and what its sessions should get cannot be read.
+  [two([card(), recordOf()], { profiles: { $throws: 'The board file cannot be read' } }), [say('swimlane:update', { id: EXECUTING, model_override: 'haiku' }), LANES]],
   // A listener that fails says so, after the write.
   [two([], { 'board-changed': { $throws: 'A listener failed' } }), [say('swimlane:create', { name: 'New' }), say('swimlane:delete', SHIP_IT), LANES]],
   [two([], {}, NONE), [say('swimlane:list'), say('swimlane:list', 'q'), say('swimlane:create', { name: 'x' }), say('swimlane:create', { name: 'x' }, 'p'), say('swimlane:update', { id: TO_DO, name: 'x' }), say('swimlane:delete', TESTS), say('swimlane:reorder', [])]],

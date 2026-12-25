@@ -53,6 +53,7 @@ const starts: Array<[TerminalWorld, Call[]]> = [
   [world({ tools: 'http://127.0.0.1:1/mcp', config: { agent: { permissionMode: 'plan', cliPaths: { claude: '/opt/claude' } }, mcpServer: { enabled: false }, browserAutomation: { enabled: false } } }, { default_model: 'opus', default_effort: 'high' }), [start()]],
   [world({ agents: agents({}, { codex: { byId: false, creates: true, exitSequence: ['/quit', { delayMs: 5 }], env: { A: 'agent', B: 'agent' } } }), 'fresh-id': { agentSessionId: TWO, sessionIdCreation: 'ok' }, 'agent-name': 'codex', 'resolve-account': { id: 'account', agent: 'codex', kind: 'folder', env: { B: 'account' } } }, { default_agent: 'codex' }), [start(), ['rows'], ['tell-conversation', FIRST, THREE], ['rows']]],
   [world({ agents: agents({ byId: false }) }), [start()]],
+  [world({}, { default_agent: '' }), [start()]],
   // What ends a start.
   [world({}, { default_agent: 'gone' }), [start(), ['live'], ['slot-starting', 'p', 'slot-1']]],
   [world({ 'find-cli': { missing: true } }), [start(), ['slot-starting', 'p', 'slot-1']]],
@@ -143,6 +144,7 @@ const prompts: Array<[TerminalWorld, Call[]]> = [
   [saved('Look', { agents: agents({ byId: false }) }), [prompt()]],
   [saved('x'.repeat(40_000)), [prompt()]],
   [saved('x'.repeat(40_000), { agents: agents({ typed: true }) }), [prompt()]],
+  [saved('x'.repeat(40_000), { agents: agents({ typed: true }), build: each(null, throws('no command')) }), [prompt(), ['live']]],
   // A resume has no prompt of the board's.
   [{ ...saved('Look'), sql: { p: [stored(ONE)] } }, [prompt({ resumeAgentSessionId: ONE })]],
 ];
@@ -171,6 +173,7 @@ const hosts: Array<[TerminalWorld, Call[]]> = [
   ...['stopped', 'reconnecting'].map((state): [TerminalWorld, Call[]] => [onHost({ 'host-state': state }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], now('host-state', 'connected'), ['link', 'host', 'connected'], ['remotes']]]),
   [onHost({ 'host-state': 'connecting' }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['link', 'host', 'stopped'], ['tick', 10_000]]],
   [onHost({ snapshot: throws('no answer') }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['remotes']]],
+  [onHost(), [start(), now('sessions', []), ['sql', 'p', 'DROP TABLE remote_command_terminals'], ['start-restore', 'p'], ['wait', 'p']]],
   [onHost({ 'host-state': 'connecting' }), [start(), now('sessions', []), ['start-restore', 'p'], ['wait', 'p'], ['tick', 10_000], now('host-state', 'connected'), ['link', 'host', 'connected']]],
   [onHost({ 'host-state': 'connecting' }), [start(), ['start-restore', 'p'], ['wait', 'p']]],
   [onHost({ 'host-state': 'connecting' }), [['skip-restore', 'p'], ['wait', 'p']]],
@@ -227,6 +230,9 @@ const restarts: Array<[TerminalWorld, Call[]]> = [
   [moving(), [['end-for-restart', 's'], ['live'], ['slot-starting', 'p', 'slot-1'], ['start-again', {}], ['live'], ['start-again', {}], ['give-up'], ['live']]],
   [moving(), [['end-for-restart', 's'], ['give-up'], ['slot-starting', 'p', 'slot-1'], ['start-again', {}], ['list', 'p'], ['live']]],
   [moving({ 'await-exit': after(100) }), [['end-for-restart', 's'], ['start-again', {}], ['give-up'], ['tick', 100], ['live']]],
+  [moving(), [['end-for-restart', 's'], ['start-again', { accountId: 'new', prompt: 'Go on', sessionStartContext: 'You moved.' }], ['live'], ['rows']]],
+  // On a host.
+  [onHost({ sessions: [used('s')], 'resolve-account': null }, [open(ONE, 'slot-1')]), [['restart-on', 's', 'new', null, null], ['live'], ['remotes']]],
   // The slot cannot be taken back: three others and a start hold every place.
   [moving({ sessions: [used('s'), terminal('x', { commandTerminalSlot: 'slot-1' }), terminal('y', { commandTerminalSlot: 'slot-2' })] }), [['restart-on', 's', 'new', null, null], ['list', 'p'], ['live']]],
 ];
@@ -247,6 +253,11 @@ const restoring: Array<[TerminalWorld, Call[]]> = [
   [world({}, {}, four), [['claim', 'p'], ['wait', 'p'], ['forget', 'p'], ['claim', 'p'], ['start-restore', 'p'], ['live']]],
   [world({}, {}, four), [['wait', 'p'], ['tick', 9999], ['tick', 1], ['start-restore', 'p'], ['wait', 'p']]],
   [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['wait', 'p'], ['list', 'p'], ['tick', 100], ['live']]],
+  [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['forget', 'p'], ['wait', 'p'], ['tick', 100], ['live']]],
+  // The app quits between two of them.
+  [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1'), open(TWO, 'slot-2')]), [['start-restore', 'p'], now('shutting-down', true), ['tick', 100], ['live'], ['rows']]],
+  // Only a part of its size is known.
+  [world({}, {}, [open(ONE, 'slot-1', { last_pty_cols: 100 }), open(TWO, 'slot-2', { last_pty_rows: 40 })]), [['claim', 'p'], ['start-restore', 'p'], ['live']]],
   // What does not come back.
   [world({ available: each(false, true) }, {}, [open(ONE, 'slot-1'), open(TWO, 'slot-2')]), [['start-restore', 'p'], ['live'], ['rows'], ['list', 'p']]],
   [world({ spawn: throws('no terminal') }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['rows'], ['list', 'p']]],
@@ -271,6 +282,8 @@ const restoring: Array<[TerminalWorld, Call[]]> = [
 ];
 
 const windows: Array<[TerminalWorld, Call[]]> = [
+  // The same folder, written in another case.
+  [world({ 'find-cli': { cliPath: 'C:\\claude.exe' }, shell: 'pwsh', head: 'trunk', sessions: [session('t', { cwd: '/P' } as Partial<Session>)] }), [start({ unattended: true })]],
   [{ ...world({ 'find-cli': { cliPath: 'C:\\npm\\claude.cmd' }, shell: 'C:\\Program Files\\Git\\bin\\bash.exe' }), files: { 'C:/npm/claude.cmd': '@echo off' } }, [start()]],
   [{ ...world({ 'find-cli': { cliPath: 'C:\\npm\\claude.cmd' }, shell: 'pwsh', 'saved-prompt': 'one\ntwo' }), files: { 'C:/npm/claude.cmd': '@echo off' } }, [prompt()]],
   [{ ...world({ 'find-cli': { cliPath: 'C:\\npm\\claude.cmd' }, shell: 'pwsh', 'saved-prompt': 'x'.repeat(9000), agents: agents({ typed: true }) }), files: { 'C:/npm/claude.cmd': '@echo off' } }, [prompt()]],

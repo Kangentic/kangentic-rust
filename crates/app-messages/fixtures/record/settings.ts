@@ -170,6 +170,8 @@ const RESTARTS: Array<[World, Call[]]> = [
   // The project is removed meanwhile.
   [given([card(), recordOf()], { suspend: after(10, null) }), [restart(), ['close', 'p'], ['tick', 10]]],
   [given([card(), recordOf()], { resume: after(10, { session: 's2' }) }), [restart(), ['close', 'p'], ['tick', 10]]],
+  // What comes after the start fails.
+  [given([card(), recordOf()], { resume: after(10, { session: 's2' }) }), [restart(), ['sql', 'DROP TABLE sessions'], ['tick', 10], TASKS]],
   [given([card(), recordOf()], { resume: { $throws: 'No such agent' } }), [restart(), TASKS, RECORDS]],
   [given([card(), recordOf()], { resume: { $throws: 'aborted' } }), [restart(), TASKS, RECORDS]],
 ];
@@ -239,6 +241,8 @@ const EDITS: Array<[World, Call[]]> = [
   [given([card({ session_id: null })], { sessions: [] }, { windowGone: true }), [edit(OFF, ON)]],
   // One that waits or is paused already has the task.
   ...(['queued', 'suspended'] as const).map((status): [World, Call[]] => [given([card({ session_id: null })], { sessions: [running('x', 't', { status })] }), [edit(OFF, ON), TASKS]]),
+  // One that waits, in a project that nobody knows.
+  [given([card(), recordOf()], { sessions: [running('s', 't', { status: 'queued' })] }, { projects: [], open: { id: null, path: null } }), [edit(model('opus'), model('sonnet')), TASKS]],
   // It stops doing so.
   [given([card(), recordOf(), card({ session_id: 'e' }, 'ended'), card({ session_id: 'x' }, 'relinked'), recordOf({}, 'r', 'relinked')], { sessions: [running(), running('e', 'ended', { status: 'exited' }), running('r', 'relinked')] }), [edit(ON, OFF), TASKS, RECORDS]],
   [given([card(), recordOf(), card({ session_id: 's3' }, 'u'), recordOf({}, 's3', 'u'), card({ session_id: 's4' }, 'v')], { sessions: [running(), running('s3', 'u'), running('s4', 'v')], suspend: after(10, null) }), [

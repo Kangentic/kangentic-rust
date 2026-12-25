@@ -103,6 +103,9 @@ const COUNTS: Array<[World, Call[]]> = [
     capture({ ...WORKTREE, pr_state: 'merged' }, 'b', '/p'), capture({ ...WORKTREE, archived_at: 't' }, 'b', '/p'), capture({ ...WORKTREE, archived_at: 't' }, 'b', '/p'), capture({ ...WORKTREE, pr_state: 'open' }, 'b', '/p'),
     ['sql', 'UPDATE sessions SET lines_added = 0, lines_removed = 0, files_changed = 0'], capture({ ...WORKTREE, archived_at: 't' }, 'b', '/p'),
   ]],
+  ...['lines_added = 0, lines_removed = 2, files_changed = 0', 'lines_added = 0, lines_removed = 0, files_changed = 2'].map((counted): [World, Call[]] => [world(lines(1, 1, 1)), [
+    ['sql', `UPDATE sessions SET ${counted}`], capture({ ...WORKTREE, archived_at: 't' }, 'b', '/p'), ['rows'],
+  ]]),
   // A worktree that is partly gone, wholly gone, and on another computer.
   [world(lines(1, 1, 1), { paths: [HERE, '/p', '/p/.git'] }), [b, ['now', 'paths', ['/p', '/p/.git']], b, ['rows'], ['now', 'paths', []], ['now', 'remote-folders', [HERE, '/p']], b, capture({}, 'b', '/p')]],
   // It goes while its lines are counted.
