@@ -59,7 +59,7 @@ impl Item {
             handle: None,
             can_drag: options.can_drag,
             can_drop: options.can_drop,
-            list,
+            list: list.filter(|_| options.is_sorted),
             move_style: options.move_style,
             drawing: 0,
             written: None,
@@ -983,6 +983,14 @@ mod tests {
         engine.register(&"c".into(), item(1));
         assert_eq!(order(&engine), [("b", 2), ("c", 1)]);
         assert_eq!(engine.item_of(1).unwrap().written.as_deref(), Some("moved"));
+    }
+
+    /// The list of a column stands among the sorted columns, and fades its color under a held card by itself.
+    #[test]
+    fn a_place_to_drop_on_is_in_no_list() {
+        let in_list = |options| Item::new(1, &options, Some(7), Arc::new(|| {})).list;
+        assert_eq!(in_list(DragItemOptions::sortable("a")), Some(7));
+        assert_eq!(in_list(DragItemOptions::target("a")), None);
     }
 
     #[test]

@@ -22,6 +22,8 @@ pub struct DragItemOptions {
     pub kind: Option<&'static str>,
     pub can_drag: bool,
     pub can_drop: bool,
+    /// One of the list around it. Such an item slides while something is held, and keeps no transition of its own then.
+    pub is_sorted: bool,
     pub move_style: MoveStyle,
 }
 
@@ -34,6 +36,7 @@ impl DragItemOptions {
             kind: None,
             can_drag: true,
             can_drop: true,
+            is_sorted: true,
             move_style: MoveStyle::default(),
         }
     }
@@ -43,6 +46,7 @@ impl DragItemOptions {
     pub fn target(id: impl Into<DragId>) -> Self {
         Self {
             can_drag: false,
+            is_sorted: false,
             ..Self::sortable(id)
         }
     }
