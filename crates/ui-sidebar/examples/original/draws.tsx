@@ -5,6 +5,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Zap } from 'lucide-react';
 import { BoardManagerDialog } from '../../../../src/renderer/components/dialogs/BoardManagerDialog';
+import { CompletedTasksDialog } from '../../../../src/renderer/components/dialogs/CompletedTasksDialog';
 import { AddAutomationPicker } from '../../../../src/renderer/components/dialogs/board-manager/AddAutomationPicker';
 import { moveRow, replaceRow, setEnabled, type AutomationDraft } from '../../../../src/renderer/components/dialogs/board-manager/automation-drafts';
 import { AutomationsPane } from '../../../../src/renderer/components/dialogs/board-manager/AutomationsPane';
@@ -40,9 +41,14 @@ export function fill(state: State) {
   if (has('hosts')) useSshStore.setState({ hosts: state.hosts as never });
   if (has('agents')) useConfigStore.setState({ agentList: state.agents as never });
   if (has('models')) useConfigStore.setState(({ config }) => ({ config: { ...config, discoveredModelsByAgent: state.models as never } }));
+  if (has('skipDeleteConfirm')) useConfigStore.setState(({ config }) => ({ config: { ...config, skipDeleteConfirm: state.skipDeleteConfirm as boolean } }));
   if (has('permissionMode')) useConfigStore.setState(({ config }) => ({ config: { ...config, agent: { ...config.agent, permissionMode: state.permissionMode as never } } }));
   if (has('swimlanes')) useBoardStore.setState({ swimlanes: state.swimlanes as never });
   if (has('tasks')) useBoardStore.setState({ tasks: state.tasks as never });
+  if (has('archivedTasks')) useBoardStore.setState({ archivedTasks: state.archivedTasks as never });
+  if (has('archivedTotalCount')) useBoardStore.setState({ archivedTotalCount: state.archivedTotalCount as number });
+  if (has('archivedFullyLoaded')) useBoardStore.setState({ archivedFullyLoaded: state.archivedFullyLoaded as boolean });
+  if (has('bulkDeleteProgress')) useBoardStore.setState({ bulkDeleteProgress: state.bulkDeleteProgress as never });
   if (has('automations')) useBoardStore.setState({ automations: state.automations as never, automationsLoaded: true });
   if (has('profiles')) useBoardStore.setState({ boardProfiles: state.profiles as never, boardProfilesLoaded: true });
 }
@@ -238,6 +244,7 @@ export const DRAWS: Record<string, (given: { props: Props; tell: Tell }) => Reac
   boardManager: ({ props, tell }) => <BoardManagerDialog initialColumnId={props.initialColumnId as string | null} onClose={() => tell('close')()} />,
   columnRail: Rail,
   columnsOverview: Overview,
+  completedTasks: ({ tell }) => <CompletedTasksDialog onClose={() => tell('close')()} />,
   editAutomation: EditAutomation,
   firstMessage: FirstMessage,
   layout: Layout,

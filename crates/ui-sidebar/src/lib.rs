@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod board_manager;
+pub mod completed_tasks;
 pub mod i18n;
 mod rich_text;
 pub mod sidebar;

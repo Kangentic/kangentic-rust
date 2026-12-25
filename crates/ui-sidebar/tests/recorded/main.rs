@@ -7,6 +7,7 @@
 
 mod automation_drafts;
 mod column_drafts;
+mod completed_tasks;
 mod conditions;
 #[path = "../../../ui-dialogs/tests/drawn/mod.rs"]
 mod drawn;

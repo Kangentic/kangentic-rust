@@ -15,8 +15,8 @@ use kangentic_ui_common::pill::{Pill, PillSize};
 use kangentic_ui_common::swimlane_icons::ColumnIcon;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{BOT, CIRCLE_ARROW_UP, COLUMNS_3_COG, IconData, MESSAGE_SQUARE};
+use kangentic_ui_stats_accounts::settings::shared::ToggleSwitch;
 
-use crate::app::{ToggleSwitchField, use_sidebar_app};
 use crate::board_manager::column_mark::ColumnMark;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -348,23 +348,20 @@ fn NewerMark(newer: Option<String>) -> Element {
 /// The switch of the column's page, which cannot be pressed here.
 #[component]
 fn OverviewToggle(flag: OverviewFlag) -> Element {
-    let app = use_sidebar_app();
-    let onchange = use_callback(|_: bool| {});
     if !flag.applicable {
         return rsx! {
             NotApplicable { reason: flag.reason }
         };
     }
-    let switch = app.elsewhere.toggle_switch(ToggleSwitchField {
-        checked: flag.on,
-        onchange,
-        disabled: true,
-        read_only: true,
-        aria_label: flag.aria_label,
-        test_id: None,
-        disabled_reason: None,
-    });
     rsx! {
-        span { "data-state": if flag.on { "changed" } else { "unchanged" }, {switch} }
+        span { "data-state": if flag.on { "changed" } else { "unchanged" },
+            ToggleSwitch {
+                checked: flag.on,
+                onchange: |_: bool| {},
+                disabled: true,
+                read_only: true,
+                aria_label: flag.aria_label,
+            }
+        }
     }
 }

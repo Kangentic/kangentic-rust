@@ -5,22 +5,20 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_artifact_viewer::bridge::messages::sessions::ListSummaries;
 use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
-use kangentic_ui_common::Tooltip;
+use kangentic_core_link::Failure;
 use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
 use kangentic_ui_helpers_text::rebind_state::RebindCapture;
-use kangentic_ui_helpers_text::tooltip::tip_label;
 use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{CHEVRON_DOWN, INFO};
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
-use kangentic_ui_sidebar::app::{
-    Elsewhere, SelectField, SidebarApp, SidebarParts, ToggleSwitchField, use_sidebar_app_provider,
-};
+use kangentic_ui_sidebar::app::{Elsewhere, SidebarApp, SidebarParts, use_sidebar_app_provider};
+use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 use serde_json::{Value, json};
 
+mod board;
 #[path = "../../../ui-dialogs/tests/shared/mod.rs"]
 pub mod dialogs;
 pub mod draws;
@@ -88,20 +86,8 @@ pub(crate) use board_manager_outside;
 
 /// `<InfoTip>` of the settings.
 pub fn info_tip(label: &str, text: &str) -> Element {
-    let name = format!("About {label}");
     rsx! {
-        Tooltip {
-            label: text,
-            draw: move |tip: Vec<Attribute>| rsx! {
-                button {
-                    r#type: "button",
-                    "aria-label": name.clone(),
-                    class: "flex flex-shrink-0 rounded text-fg-faint hover:text-fg-tertiary focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-help",
-                    ..tip,
-                    Icon { icon: INFO, size: 13.0 }
-                }
-            },
-        }
+        InfoTip { label, text }
     }
 }
 
@@ -124,86 +110,6 @@ impl Elsewhere for FakeElsewhere {
                 "data-plus": "false",
                 "data-testid": test_id,
             }
-        }
-    }
-
-    fn select(&self, field: SelectField) -> Element {
-        let faded = if field.disabled { " opacity-60" } else { "" };
-        rsx! {
-            div { class: "{field.wrapper_class}{faded}",
-                select {
-                    disabled: field.disabled,
-                    onchange: move |event| field.onchange.call(event.value()),
-                    class: field.class,
-                    ..field.attributes,
-                    {field.options}
-                }
-                Icon {
-                    icon: CHEVRON_DOWN,
-                    size: field.chevron_size,
-                    class: "absolute {field.chevron_class} top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none",
-                }
-            }
-        }
-    }
-
-    fn toggle_switch(&self, field: ToggleSwitchField) -> Element {
-        rsx! {
-            FakeToggleSwitch {
-                checked: field.checked,
-                onchange: field.onchange,
-                disabled: field.disabled,
-                read_only: field.read_only,
-                aria_label: field.aria_label,
-                test_id: field.test_id,
-                disabled_reason: field.disabled_reason,
-            }
-        }
-    }
-}
-
-#[component]
-fn FakeToggleSwitch(
-    checked: bool,
-    onchange: EventHandler<bool>,
-    disabled: bool,
-    read_only: bool,
-    aria_label: String,
-    test_id: Option<String>,
-    disabled_reason: Option<String>,
-) -> Element {
-    let track = if checked { "bg-accent" } else { "bg-edge-input" };
-    let faded = if disabled {
-        "opacity-60 cursor-not-allowed"
-    } else {
-        ""
-    };
-    let thumb = if checked {
-        "translate-x-[18px]"
-    } else {
-        "translate-x-[3px]"
-    };
-    rsx! {
-        Tooltip {
-            label: tip_label(disabled, disabled_reason.as_deref(), None).to_owned(),
-            draw: move |tip: Vec<Attribute>| rsx! {
-                button {
-                    role: "switch",
-                    "aria-checked": "{checked}",
-                    "aria-label": aria_label.clone(),
-                    "aria-readonly": read_only.then_some("true"),
-                    "data-testid": test_id.clone(),
-                    disabled,
-                    onclick: move |_| {
-                        if !disabled {
-                            onchange.call(!checked);
-                        }
-                    },
-                    class: "relative inline-flex h-5 w-9 items-center rounded-full transition-colors {track} {faded}",
-                    ..tip,
-                    span { class: "inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform {thumb}" }
-                }
-            },
         }
     }
 }
@@ -231,6 +137,18 @@ impl FakeApp {
             window.asked.borrow_mut().push(asked);
             Ok(())
         });
+        let window = dialogs.window.clone();
+        core.answer(move |ListSummaries {}| {
+            window
+                .asked
+                .borrow_mut()
+                .push(("sessions.listSummaries", json!([])));
+            match window.answers.borrow().get("sessions.listSummaries") {
+                Some(Ok(summaries)) => Ok(serde_json::from_value(summaries.clone()).unwrap()),
+                Some(Err(message)) => Err(Failure::new("Error", message.clone())),
+                None => Err(Failure::new("NoAnswer", "Nothing answers here")),
+            }
+        });
         let app = SidebarApp::new(SidebarParts {
             board: dialogs.app.board.clone(),
             projects: dialogs.app.projects.clone(),
@@ -254,6 +172,7 @@ impl FakeApp {
             page: Rc::new(BrowserInput),
             is_mac: false,
         });
+        board::provide(self);
     }
 
     /// The titles and bodies of the toasts, by variant.

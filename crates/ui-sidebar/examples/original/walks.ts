@@ -587,4 +587,109 @@ const managed: Walk[] = [
   ]),
 ];
 
-export const walks: Walk[] = [...managed, ...rails, ...overviews, ...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];
+const nothingYet = Object.fromEntries([
+  'agent', 'session_id', 'worktree_path', 'worktree_folder', 'worktree_skip_reason', 'branch_name', 'pr_number', 'pr_url', 'pr_state', 'pr_merge_readiness', 'pr_head_sha', 'pr_head_branch',
+  'pr_head_repository', 'pr_maintainer_can_push', 'pr_head_local_sha', 'head_sha', 'pushed_branch', 'external_id', 'external_source', 'external_url', 'base_branch', 'resolved_base_branch',
+  'use_worktree', 'model_override', 'effort_override', 'agent_override', 'permission_mode', 'auto_command', 'auto_command_state', 'auto_command_text', 'auto_command_error', 'auto_command_at',
+  'detail_view_state', 'profile_id', 'workflow_id', 'workflow_project_id', 'route_start_swimlane_id', 'route_last_swimlane_id', 'canvas_x', 'canvas_y', 'plan_approval',
+].map((name) => [name, null]));
+const finished = (id: string, number: number, title: string, archivedAt: string | null, more: object = {}) => ({
+  id, display_id: number, title, description: '', swimlane_id: 'done', position: 0, issue_links: [], artifacts: [], labels: [], priority: 0, run_mode: 'column_settings', automations_disabled: false,
+  skipped_swimlane_ids: [], wait_swimlane_ids: [], attachment_count: 0, created_at: '2020-02-01T09:00:00.000Z', updated_at: '2020-02-01T09:00:00.000Z', archived_at: archivedAt, ...nothingYet, ...more,
+});
+// Years away, so that a day between two recordings changes no text. The last one is not over yet, so it has no dot.
+const archive = [
+  finished('login', 11, 'Fix the login form', '2024-05-02T09:00:00.000Z', { description: 'It loses the password when the page loads again.' }),
+  finished('docs', 12, 'write the docs', '2023-05-02T09:00:00.000Z'),
+  finished('tests', 13, 'Tidy the tests, whose title is much too long to stand in one line of the list beside the numbers of its sessions and is cut', '2022-05-02T09:00:00.000Z'),
+  finished('kept', 14, 'Alpha release', null, { description: 'Never got a time' }),
+  finished('later', 15, 'Beta release', '2031-05-02T09:00:00.000Z'),
+];
+const summary = (id: string, more: object = {}) => ({
+  sessionId: `session-${id}`, totalCostUsd: 0, designAgentCostUsd: 0, totalInputTokens: 0, totalOutputTokens: 0, modelDisplayName: '', durationMs: 0, toolCallCount: 0, compactionCount: 0, linesAdded: 0,
+  linesRemoved: 0, filesChanged: 0, taskCreatedAt: '2020-02-01T09:00:00.000Z', startedAt: '2020-02-01T09:00:00.000Z', exitedAt: null, exitCode: null, toolBreakdown: [], ...more,
+});
+const tool = (toolName: string, callCount: number, interruptedCount = 0) => ({ toolName, callCount, totalDurationMs: 0, interruptedCount });
+const summaries = {
+  login: summary('login', { totalCostUsd: 1.234, totalInputTokens: 12345, totalOutputTokens: 999, durationMs: 3_725_000, toolCallCount: 9, toolBreakdown: [tool('Read', 2), tool('Bash', 5, 1), tool('Edit', 1)], filesChanged: 3, linesAdded: 120, linesRemoved: 7 }),
+  docs: summary('docs', { totalCostUsd: 0.004, totalOutputTokens: 1_500_000, durationMs: 59_000, toolCallCount: 1, filesChanged: 1, linesRemoved: 2 }),
+  tests: summary('tests'),
+};
+const held: State = { projects: [project('one', 'Website', 0), project('two', 'Kiosk app', 1)], open: 'one', swimlanes: columns, tasks: [], archivedTasks: archive, archivedTotalCount: archive.length, archivedFullyLoaded: true };
+const kept: Answers = {
+  'sessions.listSummaries': ok(summaries), 'tasks.listArchived': ok(archive), 'tasks.listArchivedPreview': ok({ totalCount: archive.length, tasks: archive, olderLabelCounts: [] }), 'tasks.list': ok([]),
+  'tasks.delete': ok(null), 'tasks.unarchive': ok(archive[0]), 'tasks.bulkUnarchive': ok(null), 'tasks.bulkDelete': ok({ deleted: 2, failures: [] }), 'swimlanes.list': ok(columns),
+};
+/** A real answer to these never comes before the page has drawn what it shows at once. */
+const takes: Record<string, number> = { 'tasks.unarchive': 100, 'tasks.bulkUnarchive': 100, 'tasks.delete': 100, 'tasks.bulkDelete': 100, 'tasks.list': 20, 'tasks.listArchived': 20, 'tasks.listArchivedPreview': 20 };
+const timed = (answers: Answers): Answers => Object.fromEntries(Object.entries(answers).map(([name, answer]) => [name, takes[name] ? { after: takes[name], ...answer } : answer]));
+const look = (name: string, steps: Step[] = [], state: State = {}, answers: Answers = {}, more: Partial<Walk> = {}): Walk =>
+  small('completedTasks', name, {}, steps, { state: { ...held, ...state }, answers: timed({ ...kept, ...answers }), ...more });
+const head = (key: string): Step => ({ click: `css:th[data-column-key="${key}"]` });
+const find = 'completed-tasks-search';
+const box = (index: number): Step => ({ click: `completed-task-checkbox@${index}` });
+const choice = (index: number): Step => ({ click: `css:[data-testid="restore-popover"] button@${index}` });
+const settled: Step = { wait: 300 };
+// Rows at the end are measured only there, and each one that is higher than was guessed moves the end on.
+const toEnd: Step[] = [{ scroll: ['css:[data-testid="completed-tasks-dialog"] .overflow-auto', 99999] }, { wait: 1200 }];
+const two: Step[] = [box(0), box(2)];
+const deletesTwo: Step[] = [...two, { click: 'bulk-delete-btn' }, settled, { click: 'text:Delete 2 tasks' }, settled];
+const noProject = { error: "Error invoking remote method 'task:bulkDelete': Error: No project is currently open" };
+const longArchive = Array.from({ length: 60 }, (_, index) => finished(`task-${index}`, 100 + index, `Finished task ${index}`, `20${String(24 - (index % 5)).padStart(2, '0')}-0${1 + (index % 9)}-02T09:00:00.000Z`));
+
+const completed: Walk[] = [
+  look('sorts', ['title', 'title', 'title', 'cost', 'duration', 'tokens', 'tools', 'files', 'lines', 'completed', 'completed', 'select', 'actions'].map(head)),
+  look('nothing finished', [{ click: 'select-all-checkbox' }, { focus: find }, { type: 'word' }], { archivedTasks: [], archivedTotalCount: 0 }, { 'tasks.listArchived': ok([]) }),
+  look('one task and no numbers', [{ click: 'completed-task-row' }, { click: 'bulk-delete-btn' }, settled, { click: 'text:Delete 1 task' }, settled], { archivedTasks: [archive[1]], archivedTotalCount: 1 }, { 'sessions.listSummaries': { error: 'The index is closed' } }),
+  look('searches', [
+    { focus: find }, { type: 'FIX' }, { type: 'password' }, { type: ' release' }, { type: '   ' }, { type: 'nothing like it' }, { click: 'select-all-checkbox' }, { focus: find }, { type: '' }, { key: 'Escape' },
+  ]),
+  look('selects', [
+    { click: 'completed-task-row@1' }, box(3), { click: 'completed-task-row@1' }, { click: 'select-all-checkbox' }, { click: 'select-all-checkbox' }, { focus: find }, { type: 'release' }, { click: 'select-all-checkbox' },
+    { focus: find }, { type: '' }, box(3), { click: 'select-all-checkbox' }, box(1),
+  ]),
+  look('tips', [
+    { moveOn: 'view-task-btn' }, { wait: 500 }, { moveOn: 'restore-task-btn' }, { wait: 500 }, { moveOn: 'delete-task-btn' }, { wait: 500 }, { moveOn: 'css:[data-row-id="login"] td:nth-child(6) span' }, { wait: 500 },
+    { moveOn: 'css:[data-row-id="docs"] td:nth-child(6) span' }, { wait: 500 }, { moveOn: 'css:[data-row-id="docs"] .rounded-full' }, { wait: 500 }, { moveOn: 'css:th[data-column-key="cost"]' }, { wait: 500 },
+  ]),
+  look('opens a task', [{ click: 'view-task-btn@1' }]),
+  look('puts a task back', [
+    { click: 'restore-task-btn@1' }, settled, { key: 'Escape' }, settled, { click: 'restore-task-btn@1' }, settled, { press: 'page' }, settled, { click: 'restore-task-btn@1' }, settled, { click: 'restore-task-btn@2' }, settled,
+    { press: 'css:[data-testid="restore-popover"] div' }, choice(1), settled,
+  ]),
+  look('a restore is refused', [box(1), { click: 'restore-task-btn@1' }, settled, choice(1), settled], {}, { 'tasks.unarchive': refused('task:unarchive', 'The branch is gone.') }),
+  look('restores a task that is gone', [{ click: 'restore-task-btn@1' }, settled, { set: { archivedTasks: [archive[1]] } }, settled]),
+  look('menu of a row', [
+    { rightClick: 'completed-task-row@1' }, settled, { key: 'Escape' }, { rightClick: 'completed-task-row@2' }, { press: 'page' }, { rightClick: 'completed-task-row@1' }, { click: 'archived-context-open-task' },
+    { rightClick: 'completed-task-row@1' }, { click: 'archived-context-view-conversation' }, { rightClick: 'completed-task-row@2' }, { click: 'archived-context-show-changes' },
+  ]),
+  look('restores and deletes from the menu', [
+    { rightClick: 'completed-task-row@1' }, { click: 'archived-context-restore-to' }, settled, { rightClick: 'completed-task-row@1' }, { click: 'archived-context-delete-task' }, settled, { click: 'text:Delete' }, settled,
+  ]),
+  look('deletes a task', [
+    box(1), { click: 'delete-task-btn@1' }, settled, { click: 'text:Cancel' }, settled, { click: 'delete-task-btn@1' }, settled, { key: 'Enter' }, { key: 'Escape' }, settled, { click: 'delete-task-btn@1' }, settled,
+    { click: "text:Don't ask again" }, { click: 'text:Delete@1' }, settled, { click: 'delete-task-btn' }, settled,
+  ]),
+  look('a deletion is refused', [{ click: 'delete-task-btn' }, settled, { click: 'text:Delete' }, settled], {}, { 'tasks.delete': refused('task:delete', 'The disk is full.') }),
+  look('puts several back', [
+    ...two, { click: 'bulk-restore-btn' }, settled, { key: 'Escape' }, settled, { click: 'bulk-restore-btn' }, settled, { press: 'page' }, settled, { click: 'bulk-restore-btn' }, settled, choice(2), settled,
+  ]),
+  look('puts back only what is still there', [...two, { set: { archivedTasks: archive.slice(1) } }, { click: 'bulk-restore-btn' }, settled, choice(1), settled]),
+  look('several cannot be put back', [...two, { click: 'bulk-restore-btn' }, settled, choice(1), settled], {}, { 'tasks.bulkUnarchive': refused('task:bulkUnarchive', 'The disk is full.') }),
+  look('deletes several', [...two, { click: 'bulk-delete-btn' }, settled, { click: 'text:Cancel' }, settled, { click: 'bulk-delete-btn' }, settled, { click: "text:Don't ask again" }, { click: 'text:Delete 2 tasks' }, settled, box(0), { click: 'bulk-delete-btn' }, settled]),
+  look('deletes without a question', [...two, { click: 'bulk-delete-btn' }, settled, { click: 'delete-task-btn' }, settled], { skipDeleteConfirm: true }),
+  look('some worktrees remain', deletesTwo, {}, { 'tasks.bulkDelete': ok({ deleted: 1, failures: [{ id: 'login', error: 'EBUSY' }] }) }),
+  look('several cannot be deleted', deletesTwo, {}, { 'tasks.bulkDelete': noProject }),
+  look('a long deletion', [
+    ...deletesTwo.slice(0, -1), { wait: 50 }, { set: { bulkDeleteProgress: { completed: 1, total: 2, failures: [] } } }, box(0), { set: { bulkDeleteProgress: { completed: 2, total: 2, failures: [{ id: 'login', error: 'EBUSY' }] } } }, { wait: 600 },
+  ], {}, { 'tasks.bulkDelete': late(500, { deleted: 2, failures: [] }) }),
+  look('loads the rest', [box(0), { wait: 200 }, { wait: 300 }], { archivedTasks: archive.slice(0, 2), archivedFullyLoaded: false }, { 'tasks.listArchived': late(400, archive) }),
+  look('the rest does not load', [{ wait: 100 }, { set: { open: 'two' } }, { wait: 300 }], { archivedTasks: archive.slice(0, 2), archivedFullyLoaded: false }, { 'tasks.listArchived': { error: 'The disk is full', after: 80 } }),
+  look('a long list', [
+    { wait: 100 }, { scroll: ['css:[data-testid="completed-tasks-dialog"] .overflow-auto', 900] }, { wait: 200 }, box(5), ...toEnd, ...toEnd, ...toEnd,
+    { click: 'select-all-checkbox' }, { focus: find }, { type: 'task 5' }, { wait: 200 }, { click: 'completed-task-row@2' },
+  ], { archivedTasks: longArchive, archivedTotalCount: 60 }, { 'tasks.listArchived': ok(longArchive), 'sessions.listSummaries': ok({}) }, { moves: true }),
+  look('closes', [{ key: 'Escape' }, { press: 'completed-tasks-dialog' }, { press: 'page' }]),
+];
+
+export const walks: Walk[] = [...completed, ...managed, ...rails, ...overviews, ...parts, ...dialogs, ...conditions, ...messages, ...panes, ...pickers, ...shown, ...search, ...menus, ...activity, ...drags];

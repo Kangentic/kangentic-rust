@@ -41,6 +41,7 @@ use kangentic_ui_sidebar::board_manager::pattern_lines_field::PatternLinesField;
 use kangentic_ui_sidebar::board_manager::profile_bar::ProfileBar;
 use kangentic_ui_sidebar::board_manager::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
 use kangentic_ui_sidebar::board_manager::text_match_patterns_tip::TextMatchPatternsTip;
+use kangentic_ui_sidebar::completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
 use kangentic_ui_stores::Shared;
 use serde::de::DeserializeOwned;
@@ -114,6 +115,11 @@ pub fn fill(app: &FakeApp, state: &Value) {
             config.discovered_models_by_agent = given(state, "models");
             configs.config = Shared::new(config);
         }
+        if has("skipDeleteConfirm") {
+            let mut config = (*configs.config).clone();
+            config.skip_delete_confirm = needed(state, "skipDeleteConfirm");
+            configs.config = Shared::new(config);
+        }
         if has("permissionMode") {
             let mut config = (*configs.config).clone();
             config.agent.permission_mode = needed(state, "permissionMode");
@@ -127,6 +133,19 @@ pub fn fill(app: &FakeApp, state: &Value) {
         if has("tasks") {
             let tasks: Vec<Value> = given(state, "tasks");
             board.tasks = Shared::new(tasks.iter().map(super::dialogs::task).collect());
+        }
+        if has("archivedTasks") {
+            let tasks: Vec<Value> = given(state, "archivedTasks");
+            board.archived_tasks = Shared::new(tasks.iter().map(super::dialogs::task).collect());
+        }
+        if has("archivedTotalCount") {
+            board.archived_total_count = needed(state, "archivedTotalCount");
+        }
+        if has("archivedFullyLoaded") {
+            board.archived_fully_loaded = needed(state, "archivedFullyLoaded");
+        }
+        if has("bulkDeleteProgress") {
+            board.bulk_delete_progress = given(state, "bulkDeleteProgress");
         }
         if has("automations") {
             board.automations = Shared::new(given(state, "automations"));
@@ -624,6 +643,9 @@ pub fn Draw(name: String, props: Rc<Value>, tell: Tell) -> Element {
         },
         "columnsOverview" => rsx! {
             Overview { props, tell }
+        },
+        "completedTasks" => rsx! {
+            CompletedTasksDialog { onclose: move |()| tell.call(("close", Value::Null)) }
         },
         "editAutomation" => rsx! {
             EditAutomation { props, tell }

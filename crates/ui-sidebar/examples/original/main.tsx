@@ -66,6 +66,7 @@ function Walked() {
         settings: [config.settingsOpen, config.projectSettingsPath, config.projectSettingsProjectName],
         addProject: useSshStore.getState().addProjectDialog,
         commandTerminal: useSessionStore.getState()._pendingOpenCommandTerminal,
+        detail: [useSessionStore.getState().detailTaskId, useSessionStore.getState().completedViewRequest],
         missing: useProjectStore.getState().missingPathProject?.id ?? null,
       };
       return JSON.stringify({ asked: heard.splice(0), toasts, opened });

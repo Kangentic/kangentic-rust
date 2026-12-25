@@ -27,9 +27,9 @@ use kangentic_ui_kit::drag::{
     SortableList, use_drag_item,
 };
 use kangentic_ui_kit::icon::{COLUMNS_3_COG, IconData, PENCIL, PLUS, ROTATE_CCW, TRASH_2};
+use kangentic_ui_stats_accounts::settings::shared::ToggleSwitch;
 use serde_json::Value;
 
-use crate::app::{ToggleSwitchField, use_sidebar_app};
 use crate::board_manager::automation_drafts::{
     AutomationDraft, TRIGGERS, can_run_row, column_facts, drop_index_for, rows_for, with_config_value,
 };
@@ -310,7 +310,6 @@ fn AutomationRow(
     offset: usize,
     is_reorderable: bool,
 ) -> Element {
-    let app = use_sidebar_app();
     let levels = use_outside().priorities();
     let item = use_drag_item(DragItemOptions::sortable(draft.id.as_str()));
     // A lone row has nothing to be sorted against. The others have controls in them, so they are no buttons.
@@ -335,16 +334,17 @@ fn AutomationRow(
         let (draft, ontoggle) = (draft.clone(), pane.ontoggle);
         move |is_on| ontoggle.call((draft.clone(), is_on))
     });
-    let switch = app.elsewhere.toggle_switch(ToggleSwitchField {
-        // One that cannot run shows as off, and keeps what it was for when it can.
-        checked: draft.enabled && can_run,
-        onchange: toggle,
-        disabled: read_only || !can_run,
-        read_only: false,
-        aria_label: t!("{name} enabled", name = &draft.name),
-        test_id: Some("column-automation-enabled".to_owned()),
-        disabled_reason: refusal,
-    });
+    let switch = rsx! {
+        ToggleSwitch {
+            // One that cannot run shows as off, and keeps what it was for when it can.
+            checked: draft.enabled && can_run,
+            onchange: toggle,
+            disabled: read_only || !can_run,
+            aria_label: t!("{name} enabled", name = &draft.name),
+            test_id: "column-automation-enabled",
+            disabled_reason: refusal,
+        }
+    };
     rsx! {
         li {
             "data-testid": "column-automation-row",
@@ -427,7 +427,6 @@ fn AutomationRow(
 /// a trash.
 #[component]
 fn FirstMessageRow(state: FirstMessageRowState, read_only: bool) -> Element {
-    let app = use_sidebar_app();
     let levels = use_outside().priorities();
     let name = t!("Send first message");
     let is_reworded = is_first_message_reworded(state.message.as_deref(), DEFAULT_SPAWN_PROMPT_TEMPLATE);
@@ -446,15 +445,15 @@ fn FirstMessageRow(state: FirstMessageRowState, read_only: bool) -> Element {
     };
     let mark = describe_first_message_condition_mark(&guard, language(), &levels);
     let onedit = state.onedit;
-    let switch = app.elsewhere.toggle_switch(ToggleSwitchField {
-        checked: state.enabled,
-        onchange: state.ontoggle,
-        disabled: read_only,
-        read_only: false,
-        aria_label: t!("{name} enabled", name = &name),
-        test_id: Some("column-first-message-enabled".to_owned()),
-        disabled_reason: None,
-    });
+    let switch = rsx! {
+        ToggleSwitch {
+            checked: state.enabled,
+            onchange: state.ontoggle,
+            disabled: read_only,
+            aria_label: t!("{name} enabled", name = &name),
+            test_id: "column-first-message-enabled",
+        }
+    };
     rsx! {
         div {
             "data-testid": "column-first-message-row",

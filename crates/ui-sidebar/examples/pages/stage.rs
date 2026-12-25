@@ -137,6 +137,7 @@ fn heard() -> String {
         "settings": [configs.settings_open, configs.project_settings_path, configs.project_settings_project_name],
         "addProject": app.app.hosts.get().add_project_dialog,
         "commandTerminal": app.app.sessions.get().pending_open_command_terminal,
+        "detail": [app.app.sessions.get().detail_task_id, app.app.sessions.get().completed_view_request],
         "missing": app.app.projects.get().missing_path_project.as_ref().map(|project| project.id.clone()),
     });
     json!({ "asked": app.asked(), "toasts": app.shown_toasts(), "opened": opened }).to_string()

@@ -32,12 +32,12 @@ use kangentic_ui_common::template_text_field::{TemplateTextField, TemplateTextFi
 use kangentic_ui_common::template_variable_picker::TemplateVariablePicker;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_DOWN, FUNNEL, REPEAT, ZAP};
+use kangentic_ui_stats_accounts::settings::shared::{Select, SelectOption, ToggleSwitch};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use serde_json::Value;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlInputElement, HtmlTextAreaElement};
 
-use crate::app::{SelectField, ToggleSwitchField, use_sidebar_app};
 use crate::board_manager::automation_drafts::{
     AutomationDraft, column_facts, config_value, draft_condition_kinds, find_name_conflict,
     format_header_lines, parse_header_lines, splice_at_range, with_config_value,
@@ -469,7 +469,6 @@ fn RuleCard(
     locked: bool,
     children: Element,
 ) -> Element {
-    let app = use_sidebar_app();
     let section = use_element_ref();
     let body = use_element_ref();
     let toggle = use_callback(move |is_on| {
@@ -499,15 +498,14 @@ fn RuleCard(
     let body_id = format!("{test_id}-body");
     let name = title.clone();
     let switch = checked.map(|checked| {
-        app.elsewhere.toggle_switch(ToggleSwitchField {
-            checked,
-            onchange: toggle,
-            disabled: false,
-            aria_label: title.clone(),
-            read_only: false,
-            test_id: Some(format!("{test_id}-switch")),
-            disabled_reason: None,
-        })
+        rsx! {
+            ToggleSwitch {
+                checked,
+                onchange: toggle,
+                aria_label: title.clone(),
+                test_id: format!("{test_id}-switch"),
+            }
+        }
     });
     rsx! {
         section {
@@ -647,26 +645,18 @@ fn ManifestField(
             NumberField { field, value: value.as_ref().and_then(Value::as_f64), onchange, test_id }
         },
         AutomationFieldKind::Select => {
-            let chosen = text_or_default(&field, &text);
-            use_sidebar_app().elsewhere.select(SelectField {
-                disabled: false,
-                onchange: change_text,
-                class: "appearance-none bg-surface-control border border-edge-input rounded pl-3 pr-10 py-1.5 text-sm text-fg-tertiary w-full focus:outline-none focus:border-accent disabled:cursor-not-allowed",
-                wrapper_class: "relative",
-                chevron_size: 16.0,
-                chevron_class: "right-3",
-                attributes: vec![Attribute::new("data-testid", test_id, None, false)],
-                options: rsx! {
-                    for option in field.options {
-                        option {
-                            key: "{option.value}",
-                            value: option.value,
-                            selected: option.value == chosen,
-                            {option.label.in_language(language())}
-                        }
-                    }
-                },
-            })
+            let options = field
+                .options
+                .iter()
+                .map(|option| SelectOption::new(option.value, option.label.in_language(language())));
+            rsx! {
+                Select {
+                    "data-testid": test_id,
+                    value: text_or_default(&field, &text),
+                    onchange: change_text,
+                    options: options.collect::<Vec<_>>(),
+                }
+            }
         }
         AutomationFieldKind::Column => rsx! {
             ColumnPicker {
