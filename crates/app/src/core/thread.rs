@@ -459,16 +459,19 @@ fn make(
         tools,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
-    let (others, waits) = (projects.clone(), Rc::clone(timers));
-    registry.after_the_board(OTHER_PROJECTS, move || {
-        waits.after(OTHER_PROJECTS_DELAY, move || {
-            OnTheDesk.spawn(Box::pin(async move {
-                if let Err(error) = others.activate_all().await {
-                    tracing::error!("[APP] Failed to activate all projects: {error}");
-                }
-            }));
+    // It writes in each project's folder before the guard has seen it, and only the container has agents to bring back.
+    if live.is_some() {
+        let (others, waits) = (projects.clone(), Rc::clone(timers));
+        registry.after_the_board(OTHER_PROJECTS, move || {
+            waits.after(OTHER_PROJECTS_DELAY, move || {
+                OnTheDesk.spawn(Box::pin(async move {
+                    if let Err(error) = others.activate_all().await {
+                        tracing::error!("[APP] Failed to activate all projects: {error}");
+                    }
+                }));
+            });
         });
-    });
+    }
     let first = desk.first_project().map_err(|error| error.to_string());
     let shown = first.map(|first| {
         let shown = projects.show_first(&first.id);

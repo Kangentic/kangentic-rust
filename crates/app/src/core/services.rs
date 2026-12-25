@@ -28,7 +28,7 @@ pub const SEARCH_INDEX: &str = "the search index";
 /// The server that agents ask.
 pub const TOOL_SERVER: &str = "the tool server";
 
-/// The agents of the projects that are not shown.
+/// The agents of the projects that are not shown. Only the test container has any.
 pub const OTHER_PROJECTS: &str = "the other projects";
 
 /// Every service, in the order they start. The parts of the core leave them with `Registry::after_the_board`.
