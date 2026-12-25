@@ -18,6 +18,7 @@ use kangentic_workflow_core::app::Projects;
 
 use crate::board_event_bus::BoardEventBus;
 use crate::phone_sessions::PhoneSessions;
+use crate::phone_tasks::PhoneActions;
 use crate::report::PhoneReports;
 use crate::request_spans::RequestSpans;
 use crate::transcripts::Transcripts;
@@ -80,6 +81,12 @@ pub trait PhoneWorkflows {
 
     /// Whether nothing works on the task, and nothing is about to.
     fn is_task_stopped(&self, task: &Task, column: &Swimlane) -> bool;
+
+    /// Whether the task's workflow keeps a phone from moving it there.
+    ///
+    /// # Errors
+    /// When a database cannot be read.
+    fn refuses_move(&self, project_id: &str, task: &Task, to_swimlane_id: &str) -> Asked<bool>;
 }
 
 /// The changes in a folder. The folder is the one git runs in.
@@ -136,6 +143,7 @@ pub struct PhoneApp {
     pub diffs: Rc<dyn PhoneDiffs>,
     pub pull_requests: Rc<dyn PhonePullRequests>,
     pub transcripts: Rc<Transcripts>,
+    pub actions: PhoneActions,
     pub board_events: Rc<BoardEventBus>,
     pub background: Rc<dyn Background>,
     /// The one the timers run by.

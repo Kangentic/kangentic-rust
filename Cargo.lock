@@ -4889,6 +4889,7 @@ dependencies = [
  "kangentic-boards-github-linear",
  "kangentic-db-repositories",
  "kangentic-git-core",
+ "kangentic-git-worktrees",
  "kangentic-i18n",
  "kangentic-mobile-protocol",
  "kangentic-port-fixtures",

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::json;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Metadata, Subscriber};
+use tracing::{Event, Level, Metadata, Subscriber};
 
 use crate::testing::Log;
 
@@ -24,8 +24,9 @@ impl Visit for Message {
 }
 
 impl Subscriber for LogLines {
-    fn enabled(&self, _: &Metadata<'_>) -> bool {
-        true
+    fn enabled(&self, line: &Metadata<'_>) -> bool {
+        // The recorder leaves errors out: the original prints the whole error.
+        *line.level() != Level::ERROR
     }
 
     fn new_span(&self, _: &Attributes<'_>) -> Id {
@@ -39,7 +40,11 @@ impl Subscriber for LogLines {
     fn event(&self, event: &Event<'_>) {
         let mut message = Message::default();
         event.record(&mut message);
-        let starts = ["[mobile-bridge] Phone ", "[mobile-bridge] read-stream/subscribe "];
+        let starts = [
+            "[mobile-bridge] Phone ",
+            "[mobile-bridge] read-stream/subscribe ",
+            "[mobile-bridge] move-task ",
+        ];
         if starts.iter().any(|start| message.0.starts_with(start)) {
             self.0.note(json!({ "logs": message.0 }));
         }

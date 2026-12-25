@@ -135,7 +135,7 @@ const checks: PRChecks = {
   checksPageUrl: 'https://example.com/checks',
 };
 const CHECKS = asksDiff({ taskId: 'a', action: 'pull-request-checks' });
-const SEND: Step = ['asks', 'send-user-message', { projectId: 'p1', taskId: 'a' }];
+const SEND: Step = ['asks', 'send-user-message', { action: 'pull-request-problems', projectId: 'p1', taskId: 'a' }];
 const withPullRequest = (more: Partial<Task> = {}): World => world({ tasks: { p1: [task('a', { pr_number: 7, pr_state: 'open', pr_merge_readiness: 'ready', ...more }), task('b')] } });
 const both = [DIFF, 'send-user-message'];
 
@@ -146,7 +146,7 @@ const checksCases: Array<[World, string[], Step[]]> = [
   [withPullRequest(), both, [CHECKS, CHECKS, ['fails', 'sign-in', 'gitlab.com'], CHECKS, ['fails', 'unavailable', 'gh: a long text'], CHECKS, ['fails', 'transient', 'timeout'], CHECKS, ['fails', 'other', 'something broke'], CHECKS, ['gives', checks]]],
   [withPullRequest(), both, [asksDiff({ projectId: 'p9', taskId: 'a', action: 'pull-request-checks' }), asksDiff({ taskId: 'z', action: 'pull-request-checks' }), asksDiff({ taskId: 'b', action: 'pull-request-checks' }), ['gives', null], KEYS]],
   // Tapped twice, the agent hears it once.
-  [withPullRequest(), both, [SEND, SEND, ['gives', { outcome: 'sent', count: 2 }], SEND, ['gives', { outcome: 'held', count: 1 }], SEND, ['fails', 'sign-in', 'gitlab.com'], SEND, ['fails', 'transient', 'timeout'], SEND, ['fails', 'other', 'No check failed.'], ['asks', 'send-user-message', { projectId: 'p9', taskId: 'a' }], ['asks', 'send-user-message', { projectId: 'p1', taskId: 'gone' }], ['gives', { outcome: 'sent', count: 0 }]]],
+  [withPullRequest(), both, [SEND, SEND, ['gives', { outcome: 'sent', count: 2 }], SEND, ['gives', { outcome: 'held', count: 1 }], SEND, ['fails', 'sign-in', 'gitlab.com'], SEND, ['fails', 'transient', 'timeout'], SEND, ['fails', 'other', 'No check failed.'], ['asks', 'send-user-message', { action: 'pull-request-problems', projectId: 'p9', taskId: 'a' }], ['asks', 'send-user-message', { action: 'pull-request-problems', projectId: 'p1', taskId: 'gone' }], ['gives', { outcome: 'sent', count: 0 }]]],
 ];
 
 type BlockedRow = Pick<Session, 'taskId' | 'status' | 'transient' | 'startBlockedReason'>;

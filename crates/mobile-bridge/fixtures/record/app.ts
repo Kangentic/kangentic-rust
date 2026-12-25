@@ -1,7 +1,7 @@
 // The made-up app the handlers run in, and the list of what they did. The stand-ins read it.
 import type {
   ActivityReason, ActivityState, AppConfig, BacklogTask, GitDiffFilesResult, GitFileContentResult, Project, ProjectGroup, QueueSnapshot, Session,
-  SessionSummary, SessionUsage, Swimlane, Task, Workflow, WorkflowSummary,
+  GitPendingChangesResult, SessionSummary, SessionUsage, Swimlane, Task, Workflow, WorkflowSummary,
 } from '../../../../src/shared/types';
 
 /** What cannot be read. */
@@ -53,6 +53,24 @@ export interface World {
   /** By folder. */
   diffs?: Record<string, GitDiffFilesResult | Gone>;
   contents?: Record<string, GitFileContentResult | Gone>;
+  /** `<task> to <column>`: the moves a workflow refuses. */
+  locked?: string[];
+  /** By worktree and by branch. A later step gives what is not here. */
+  pending?: Record<string, GitPendingChangesResult | Gone>;
+  /** A move or a pause that is certain and over before anybody can tell the two apart. */
+  atOnce?: 'ends' | 'fails';
+  /** Why no message can be held. */
+  holdRefusal?: string;
+  /** The sessions whose agent has not begun. */
+  starting?: string[];
+  /** The sessions with a permission prompt open. */
+  asking?: string[];
+  bracketed?: Record<string, boolean>;
+  terminalFails?: boolean;
+  /** The project that is open on the desktop. */
+  openProject?: string;
+  /** What a tool answers. A later step gives what is not here. */
+  tools?: Record<string, { success: boolean; data?: unknown; error?: string; message?: string } | Gone>;
   /** The file of the push registrations. */
   files?: Record<string, string>;
 }
@@ -79,6 +97,8 @@ export const app = {
   log: [] as unknown[],
   startMs: 0,
   waiting: [] as Waiting[],
+  /** Each says that a move or a pause is certain now. */
+  certain: [] as Array<() => void>,
   /** The numbers of the subscriptions, which go on from one script to the next. */
   syncIds: [] as string[],
 };
@@ -97,3 +117,14 @@ export const rowsOf = <T>(projectId: string, rows: Record<string, T[] | Gone> | 
 
 /** Something the script answers with a later step. */
 export const later = (): Promise<unknown> => new Promise((resolve, reject) => { app.waiting.push({ resolve, reject }); });
+
+/** A move or a pause: a step says when it is certain, and another one how it ends. */
+export async function untilCertain(becomesCertain: () => void): Promise<unknown> {
+  if (app.world.atOnce === undefined) {
+    app.certain.push(becomesCertain);
+    return later();
+  }
+  becomesCertain();
+  if (app.world.atOnce === 'fails') throw new TypeError('it broke');
+  return undefined;
+}

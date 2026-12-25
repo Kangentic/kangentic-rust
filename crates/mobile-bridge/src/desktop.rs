@@ -25,6 +25,7 @@ use kangentic_pull_requests::PrError;
 use kangentic_pull_requests::agent_delivery::AgentDelivery;
 use kangentic_pull_requests::git_actions::action_target::GitActionError;
 use kangentic_pull_requests::linking::PrLinks;
+use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
     GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
@@ -32,6 +33,7 @@ use kangentic_shared_types::{
 };
 use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_transitions::spawn_progress::SpawnProgress;
+use kangentic_workflow_core::WorkflowMove;
 use kangentic_workflow_core::Workflows;
 use kangentic_workflow_core::agent_app::Background;
 use kangentic_workflow_core::app::Projects;
@@ -132,6 +134,17 @@ impl PhoneWorkflows for DesktopWorkflows {
 
     fn is_task_stopped(&self, task: &Task, column: &Swimlane) -> bool {
         self.0.is_task_stopped(task, column)
+    }
+
+    fn refuses_move(&self, project_id: &str, task: &Task, to_swimlane_id: &str) -> Asked<bool> {
+        let refusal = self.0.check_move(WorkflowMove {
+            project_id,
+            task,
+            to_swimlane_id,
+            origin: WorkflowMoveOrigin::Mobile,
+            mover_is_task_agent: false,
+        })?;
+        Ok(refusal.is_some())
     }
 }
 

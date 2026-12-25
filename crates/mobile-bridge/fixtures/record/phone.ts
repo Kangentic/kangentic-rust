@@ -1,17 +1,27 @@
 // Runs what a phone asks for against the made-up app of app.ts. `src/tests/phone.rs` has the same for the port.
+import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { promises as files } from 'node:fs';
 import { mock } from 'node:test';
 import { encodeMessage, type BridgeMessage, type CapabilityResponseMessage, type CapabilityVerb } from '../../../../packages/protocol/src/index';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
+import { commandHandlers } from '../../../../src/main/agent/commands';
 import { PATHS } from '../../../../src/main/config/paths';
 import { BoardEventBus, type BoardChange } from '../../../../src/main/mobile-bridge/board-event-bus';
 import { CapabilityRouter, mobileVerbReporter, type CapabilityHandler } from '../../../../src/main/mobile-bridge/capability-router';
 import { handleAnswerPermissionPrompt } from '../../../../src/main/mobile-bridge/handlers/answer-permission-prompt';
+import { handleBoardTool } from '../../../../src/main/mobile-bridge/handlers/board-tool';
 import { handleInteractiveTerminal } from '../../../../src/main/mobile-bridge/handlers/interactive-terminal';
+import { handleMoveTask } from '../../../../src/main/mobile-bridge/handlers/move-task';
+import { handlePauseSession } from '../../../../src/main/mobile-bridge/handlers/pause-session';
 import { handleReadBoard } from '../../../../src/main/mobile-bridge/handlers/read-board';
 import { handleReadDiff } from '../../../../src/main/mobile-bridge/handlers/read-diff';
 import { handleReadStream } from '../../../../src/main/mobile-bridge/handlers/read-stream';
-import { handleSendPullRequestProblems, resetPullRequestChecksForTest } from '../../../../src/main/mobile-bridge/handlers/pull-request-checks';
+import { resetPullRequestChecksForTest } from '../../../../src/main/mobile-bridge/handlers/pull-request-checks';
+import { handleRegisterPush } from '../../../../src/main/mobile-bridge/handlers/register-push';
+import { handleSendUserMessage } from '../../../../src/main/mobile-bridge/handlers/send-user-message';
+import { handleStartSession } from '../../../../src/main/mobile-bridge/handlers/start-session';
+import { handleUploadAttachment } from '../../../../src/main/mobile-bridge/handlers/upload-attachment';
 import { mobileBridgeReporter } from '../../../../src/main/mobile-bridge/mobile-bridge-report';
 import { PushRegistrationStore } from '../../../../src/main/mobile-bridge/push/push-registration-store';
 import { QueuePlaceFeed } from '../../../../src/main/mobile-bridge/queue-place-feed';
@@ -19,13 +29,15 @@ import { takeRequestSpans } from '../../../../src/main/mobile-bridge/request-spa
 import type { BridgeSession } from '../../../../src/main/mobile-bridge/session/bridge-session';
 import { SubscriptionRegistry } from '../../../../src/main/mobile-bridge/session/subscription-registry';
 import { SpawnProgressFeed } from '../../../../src/main/mobile-bridge/spawn-progress-feed';
+import { UploadStore } from '../../../../src/main/mobile-bridge/uploads/upload-store';
 import { PRResolverTransientError, PRResolverUnavailableError, PRSignInRequiredError } from '../../../../src/main/pr/shared/pr-errors';
 import { clearSpawnProgress, createProgressCallback, getInFlightSpawnProgress } from '../../../../src/main/transition-engine/spawn-progress';
+import { isUserConfigurationError } from '../../../../src/shared/error-reporting/user-configuration-error';
 import { app, later, note, orGone, textOf, type Text, type World } from './app';
 
 export type Step = [string, unknown?, unknown?, unknown?];
 
-const START_MS = 1_000_000;
+export const START_MS = 1_000_000;
 
 /** Lets everything that waits for nothing go on. */
 async function settle(): Promise<void> {
@@ -38,6 +50,63 @@ function failureOf(kind: string, text: string): Error {
   if (kind === 'transient') return new PRResolverTransientError(text);
   return new TypeError(text);
 }
+
+/** The recorder's files in memory have no `open`, which an upload writes a piece with. */
+function addOpen(): void {
+  Object.assign(files, {
+    open: async (file: string) => ({
+      write: async (bytes: Uint8Array, _start: number, _length: number, offset: number) => {
+        const held = (await files.readFile(file)) as Buffer;
+        const written = Buffer.alloc(Math.max(held.length, offset + bytes.length));
+        held.copy(written);
+        written.set(bytes, offset);
+        await files.writeFile(file, written);
+      },
+      close: async () => undefined,
+    }),
+  });
+}
+
+/** The ids of the uploads count up. */
+function countIds(): () => void {
+  const { randomBytes } = crypto;
+  let next = 0;
+  Object.assign(crypto, {
+    randomBytes: (length: number) => {
+      const bytes = Buffer.alloc(length);
+      next += 1;
+      bytes[length - 1] = next;
+      return bytes;
+    },
+  });
+  return () => { Object.assign(crypto, { randomBytes }); };
+}
+
+type Command = (params: unknown, context: { projectId: string; via?: string; stagedAttachments?: Array<{ filePath: string; read: () => object }> }) => Promise<unknown>;
+
+/** Every tool only says what it got. */
+function replaceTools(): () => void {
+  const originals = { ...commandHandlers };
+  const made = Object.keys(commandHandlers).map((tool): [string, Command] => [tool, async (params, context) => {
+    const attachments = (context.stagedAttachments ?? []).map((staged) => ({ filePath: staged.filePath, ...staged.read() }));
+    note({ tool, params, of: context.projectId, byPhone: context.via === 'phone', attachments });
+    const answer = app.world.tools?.[tool];
+    return answer === undefined ? later() : orGone(answer);
+  }]);
+  Object.assign(commandHandlers, Object.fromEntries(made));
+  return () => { Object.assign(commandHandlers, originals); };
+}
+
+const terminalSubmit = {
+  submitContent: async (id: string, text: string, options: { leadingPackets?: string[]; bracketed?: boolean; source: string; origin: string }) => {
+    note({ submits: text, to: id, after: options.leadingPackets ?? [], bracketed: options.bracketed ?? true, from: options.source, as: options.origin });
+    if (app.world.terminalFails) throw new TypeError('the terminal is gone');
+  },
+  pasteContent: async (id: string, packets: string[], options: { bracketed: boolean; source: string }) => {
+    note({ pastes: packets, to: id, bracketed: options.bracketed, from: options.source });
+    if (app.world.terminalFails) throw new TypeError('the terminal is gone');
+  },
+};
 
 /** The terminals of the sessions. */
 const terminals = {
@@ -52,6 +121,11 @@ const terminals = {
   getLastUserInputAt: (id: string) => app.world.typedAt?.[id] ?? null,
   isSessionTeardownInFlight: (id: string) => app.world.ending?.includes(id) ?? false,
   isWritable: (id: string) => app.world.writable?.includes(id) ?? false,
+  agentStartPending: (id: string) => app.world.starting?.includes(id) ?? false,
+  permissionPromptOpen: (id: string) => app.world.asking?.includes(id) ?? false,
+  bracketedPasteMode: (id: string) => app.world.bracketed?.[id] ?? null,
+  getSessionPathContext: () => ({ shell: 'bash', commandCwd: '/work', cliTarget: null, projectId: 'p1' }),
+  getSessionAgentName: () => undefined,
   write: (id: string, data: string, origin: string) => note({ writes: data, to: id, as: origin }),
   getDimensions: (id: string) => app.world.sizes?.[id] ?? null,
   getLastDesktopDimensions: (id: string) => app.world.desktopSizes?.[id] ?? null,
@@ -84,28 +158,37 @@ function told(message: BridgeMessage): unknown {
   return { ...message, event: { ...message.event, at: message.event.at - START_MS } };
 }
 
-function answered(answer: CapabilityResponseMessage): unknown {
+/** The port writes the payload of a refusal before its error. The phone reads both by name. */
+function answered({ error, code, ...rest }: CapabilityResponseMessage): unknown {
+  const answer = { ...rest, ...(error === undefined ? {} : { error }), ...(code === undefined ? {} : { code }) };
   const payload = answer.payload as { scrollback?: string } | undefined;
   if (typeof payload?.scrollback !== 'string' || payload.scrollback.length <= 1000) return answer;
   return { ...answer, payload: { ...payload, scrollback: `${payload.scrollback.length} characters` } };
 }
 
 /** What a log line has to begin with to be noted. */
-const LOGGED = ['[mobile-bridge] Phone ', '[mobile-bridge] read-stream/subscribe '];
+const LOGGED = ['[mobile-bridge] Phone ', '[mobile-bridge] read-stream/subscribe ', '[mobile-bridge] move-task '];
 
 export async function runPhone(world: World, granted: string[], steps: Step[]): Promise<unknown> {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: START_MS });
-  Object.assign(app, { world: { ...world }, log: [], startMs: START_MS, waiting: [], syncIds: [] });
+  Object.assign(app, { world: { ...world }, log: [], startMs: START_MS, waiting: [], certain: [], syncIds: [] });
   const real = { now: performance.now, log: console.log, warn: console.warn };
   performance.now = () => Date.now();
   const logs = (line: unknown): void => { if (LOGGED.some((start) => String(line).startsWith(start))) note({ logs: line }); };
   Object.assign(console, { log: logs, warn: logs });
+  // Only a case with files has a disk.
+  if ((globalThis as { portRecordFiles?: unknown }).portRecordFiles) addOpen();
+  const restoreIds = countIds();
+  const restoreTools = replaceTools();
   PATHS.configDir = '/config';
+  // The real one sends no refusal.
   mobileBridgeReporter.report = (error, options) => {
+    if (isUserConfigurationError(error)) return true;
     note({ report: (error as Error).name, tags: options?.tags ?? {} });
     return true;
   };
   mobileVerbReporter.report = (error, options) => {
+    if (isUserConfigurationError(error)) return true;
     note({ fails: (error as Error).name, tags: options?.tags ?? {} });
     return true;
   };
@@ -129,6 +212,8 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
     configManager: { getEffectiveConfig: (path?: string) => ({ ...DEFAULT_CONFIG, ...app.world.settings?.[path ?? 'none'] }) },
     boardEvents,
     sessionManager,
+    terminalSubmit,
+    get currentProjectId() { return app.world.openProject ?? null; },
   } as never;
   const diffWatcher = {
     subscribe: (folder: string, onChange: () => void) => {
@@ -160,6 +245,7 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
     },
   };
   const subscriptions = new SubscriptionRegistry();
+  const uploads = new UploadStore();
   const router = new CapabilityRouter();
   const phone = session as unknown as BridgeSession;
   const handlers: Partial<Record<CapabilityVerb, CapabilityHandler>> = {
@@ -168,8 +254,14 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
     'read-stream': (request) => handleReadStream(request, phone, context, subscriptions),
     'interactive-terminal': async (request) => handleInteractiveTerminal(request, context, subscriptions),
     'answer-permission-prompt': async (request) => handleAnswerPermissionPrompt(request, context),
-    // Only this part of it is recorded here.
-    'send-user-message': (request) => handleSendPullRequestProblems(request, request.payload as never, context),
+    'send-user-message': (request) => handleSendUserMessage(request, phone, context, uploads),
+    'move-task': (request) => handleMoveTask(request, context),
+    'start-session': (request) => handleStartSession(request, context),
+    'pause-session': (request) => handlePauseSession(request, context),
+    'board-tool-read': (request) => handleBoardTool(request, phone, context, uploads),
+    'board-tool-write': (request) => handleBoardTool(request, phone, context, uploads),
+    'register-push': async (request) => handleRegisterPush(request, phone, registrations),
+    'upload-attachment': (request) => handleUploadAttachment(request, phone, context, uploads),
   };
   for (const [verb, handler] of Object.entries(handlers)) router.register(verb as CapabilityVerb, handler);
   const window = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send: () => undefined } } as never;
@@ -189,7 +281,11 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
       }
     } else if (what === 'gives') app.waiting.shift()?.resolve(first);
     else if (what === 'fails') app.waiting.shift()?.reject(failureOf(first as string, second as string));
-    else if (what === 'board') boardEvents.emitBoardChanged({ projectId: first as string, change: second as BoardChange, ids: third as string[] });
+    else if (what === 'certain') app.certain.shift()?.();
+    else if (what === 'deletes') await files.rm(first as string);
+    else if (what === 'registrations') {
+      note({ registrations: registrations.list().map((entry) => ({ ...entry, registeredAt: Date.parse(entry.registeredAt) - START_MS })) });
+    } else if (what === 'board') boardEvents.emitBoardChanged({ projectId: first as string, change: second as BoardChange, ids: third as string[] });
     else if (what === 'board-large') boardEvents.emitBoardChanged({ projectId: 'p1', change: 'task-updated', ids: ['x'.repeat(first as number)] });
     else if (what === 'words') createProgressCallback(window, first as string)(second as string);
     else if (what === 'queue-changed') sessionManager.emit('queue-changed');
@@ -209,6 +305,9 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
   for (const taskId of Object.keys(getInFlightSpawnProgress())) clearSpawnProgress(window, taskId);
   resetPullRequestChecksForTest();
   for (let request = 1; request <= requests; request += 1) takeRequestSpans('phone-1', `r${request}`);
+  uploads.clear();
+  restoreIds();
+  restoreTools();
   performance.now = real.now;
   Object.assign(console, { log: real.log, warn: real.warn });
   mock.timers.reset();

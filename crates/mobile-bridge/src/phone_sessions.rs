@@ -46,6 +46,9 @@ pub trait PhoneSessions {
 
     fn is_writable(&self, session_id: &str) -> bool;
 
+    /// Whether its terminal is there and its agent has not begun, so what is typed would be lost.
+    fn is_agent_starting(&self, session_id: &str) -> bool;
+
     /// Writes as the user.
     fn write(&self, session_id: &str, data: &str);
 
@@ -118,6 +121,10 @@ impl PhoneSessions for SessionManager {
 
     fn is_writable(&self, session_id: &str) -> bool {
         Self::is_writable(self, session_id)
+    }
+
+    fn is_agent_starting(&self, session_id: &str) -> bool {
+        self.agent_start_pending(session_id)
     }
 
     fn write(&self, session_id: &str, data: &str) {

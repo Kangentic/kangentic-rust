@@ -4,12 +4,17 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
+use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_analytics_push::mobile_bridge::push::registration_store::PushRegistrationStore;
+use kangentic_analytics_push::mobile_bridge::push::registration_store::{
+    PushRegistrationStore, Registrations,
+};
 use kangentic_mobile_protocol::capabilities::verbs::{CapabilitySet, CapabilityVerb};
 use kangentic_mobile_protocol::crypto::handshake::{SessionHandshakeOptions, create_session_handshake};
 use kangentic_mobile_protocol::crypto::primitives::X25519KeyPair;
@@ -27,22 +32,38 @@ use kangentic_mobile_protocol::wire::session_frame::{
 use kangentic_pty_sessions::events::ManagerEvent;
 use kangentic_shared_domain::js::length;
 use kangentic_shared_types::Session;
+use kangentic_tool_commands::COMMANDS;
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Value, json};
+use tokio::runtime::{self, Runtime};
+use tokio::time::sleep;
 
+use super::acting;
 use super::logged::LogLines;
 use super::world::{World, manager_event};
-use crate::app::{ChecksFailure, PhoneApp, PhoneBoards};
+use crate::app::{Asked, ChecksFailure, PhoneApp, PhoneBoards};
 use crate::board_event_bus::{BoardChanged, BoardEventBus};
-use crate::capability_router::{CapabilityRequest, CapabilityRouter};
+use crate::capability_router::{Answer, CapabilityRequest, CapabilityRouter};
 use crate::handlers::answer_permission_prompt::answer_permission_prompt;
+use crate::handlers::board_tool::board_tool;
+use crate::handlers::board_tool_allowlist::{
+    BoardToolAccess, MOBILE_EXCLUDED_BOARD_TOOLS, is_board_tool_allowed, is_known_mobile_board_tool,
+    mobile_board_tool_access,
+};
 use crate::handlers::interactive_terminal::interactive_terminal;
+use crate::handlers::move_task::move_task;
+use crate::handlers::pause_session::pause_session;
 use crate::handlers::pull_request_checks::SharedChecks;
 use crate::handlers::read_board::{BoardFeeds, read_board, start_blocked_reasons_of};
 use crate::handlers::read_diff::read_diff;
 use crate::handlers::read_stream::read_stream;
+use crate::handlers::register_push::register_push;
+use crate::handlers::send_user_message::send_user_message;
+use crate::handlers::start_session::start_session;
+use crate::handlers::upload_attachment::upload_attachment;
 use crate::phone_sessions::PhoneSessions;
+use crate::phone_tasks::PhoneActions;
 use crate::queue_place_feed::QueuePlaceFeed;
 use crate::request_spans::RequestSpans;
 use crate::session::bridge_session::{BridgeSession, BridgeSessionParts, SessionTransport};
@@ -228,6 +249,10 @@ struct Stage {
     session: Rc<BridgeSession>,
     router: Rc<CapabilityRouter>,
     subscriptions: Rc<SubscriptionRegistry>,
+    registrations: Rc<PushRegistrationStore>,
+    disk: Arc<MemoryDisk>,
+    /// What the uploads run on. Its time passes by itself.
+    runtime: Runtime,
     requests: usize,
 }
 
@@ -236,11 +261,12 @@ fn register(
     router: &CapabilityRouter,
     app: &PhoneApp,
     feeds: (Rc<SpawnProgressFeed>, Rc<QueuePlaceFeed>),
-    registrations: PushRegistrationStore,
+    registrations: &Rc<PushRegistrationStore>,
     subscriptions: &Rc<SubscriptionRegistry>,
 ) {
     let checks = Rc::new(SharedChecks::default());
     let (board_app, own) = (app.clone(), Rc::clone(subscriptions));
+    let of_board = Rc::clone(registrations);
     router.register(
         CapabilityVerb::ReadBoard,
         Rc::new(move |request, session| {
@@ -248,14 +274,7 @@ fn register(
                 spawn_progress: &feeds.0,
                 queue_places: &feeds.1,
             };
-            let answer = read_board(
-                &board_app,
-                feeds,
-                &registrations,
-                &own,
-                &session,
-                &request.payload,
-            );
+            let answer = read_board(&board_app, feeds, &of_board, &own, &session, &request.payload);
             async { answer }.boxed_local()
         }),
     );
@@ -294,16 +313,52 @@ fn register(
     let send_app = app.clone();
     router.register(
         CapabilityVerb::SendUserMessage,
-        Rc::new(move |request, _| {
+        Rc::new(move |request, session| {
             let (app, checks) = (send_app.clone(), Rc::clone(&checks));
-            async move {
-                let id = |key: &str| request.payload[key].as_str().unwrap();
-                checks.answer_send(&app, id("projectId"), id("taskId")).await
-            }
-            .boxed_local()
+            async move { send_user_message(&app, &checks, session.device_id(), &request.payload).await }
+                .boxed_local()
         }),
     );
+    let (push_app, registrations) = (app.clone(), Rc::clone(registrations));
+    router.register(
+        CapabilityVerb::RegisterPush,
+        Rc::new(move |request, session| {
+            let answer = register_push(&push_app, &registrations, session.device_id(), &request.payload);
+            async { answer }.boxed_local()
+        }),
+    );
+    let verbs: [(CapabilityVerb, Handle); 6] = [
+        (CapabilityVerb::MoveTask, |app, _, payload| {
+            async move { move_task(&app, &payload).await }.boxed_local()
+        }),
+        (CapabilityVerb::StartSession, |app, _, payload| {
+            async move { start_session(&app, &payload).await }.boxed_local()
+        }),
+        (CapabilityVerb::PauseSession, |app, _, payload| {
+            async move { pause_session(&app, &payload).await }.boxed_local()
+        }),
+        (CapabilityVerb::BoardToolRead, |app, device_id, payload| {
+            async move { board_tool(&app, &device_id, BoardToolAccess::Read, &payload).await }.boxed_local()
+        }),
+        (CapabilityVerb::BoardToolWrite, |app, device_id, payload| {
+            async move { board_tool(&app, &device_id, BoardToolAccess::Mutate, &payload).await }.boxed_local()
+        }),
+        (CapabilityVerb::UploadAttachment, |app, device_id, payload| {
+            async move { upload_attachment(&app, &device_id, &payload).await }.boxed_local()
+        }),
+    ];
+    for (verb, handle) in verbs {
+        let app = app.clone();
+        router.register(
+            verb,
+            Rc::new(move |request, session| {
+                handle(app.clone(), session.device_id().to_owned(), request.payload)
+            }),
+        );
+    }
 }
+
+type Handle = fn(PhoneApp, String, Value) -> LocalBoxFuture<'static, Asked<Answer>>;
 
 impl Stage {
     fn new(facts: Value, granted: &[String], files: &BTreeMap<String, String>) -> Self {
@@ -314,6 +369,12 @@ impl Stage {
         let board_events = Rc::new(BoardEventBus::new());
         let background: Rc<TestBackground> = Rc::default();
         let spans = Rc::new(RequestSpans::default());
+        let disk = MemoryDisk::with(files);
+        let runtime = runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .unwrap();
         let app = PhoneApp {
             boards: world.clone(),
             sessions: world.clone(),
@@ -321,6 +382,12 @@ impl Stage {
             diffs: world.clone(),
             pull_requests: world.clone(),
             transcripts: Rc::new(Transcripts::new(world.worker(), world.worker())),
+            actions: PhoneActions {
+                tasks: world.clone(),
+                messages: world.clone(),
+                tools: world.clone(),
+                uploads: acting::uploads(&log, &disk, world.worker(), runtime.handle().clone()),
+            },
             board_events: Rc::clone(&board_events),
             background: background.clone(),
             clock: clock.clone(),
@@ -341,8 +408,12 @@ impl Stage {
             log.clone(),
         );
         queue_feed.start(world.events());
-        let disk = MemoryDisk::with(files);
-        let registrations = PushRegistrationStore::new(Path::new("/config"), disk.clone(), disk, log.clone());
+        let registrations = Rc::new(PushRegistrationStore::new(
+            Path::new("/config"),
+            disk.clone(),
+            disk.clone(),
+            log.clone(),
+        ));
         let subscriptions = Rc::new(SubscriptionRegistry::default());
         let router = Rc::new(CapabilityRouter::new(
             Arc::new(VerbReports(Arc::clone(&log))),
@@ -352,7 +423,7 @@ impl Stage {
             &router,
             &app,
             (spawn_feed, queue_feed),
-            registrations,
+            &registrations,
             &subscriptions,
         );
         let (phone, session) = Phone::connect(&log, granted, &background);
@@ -370,6 +441,9 @@ impl Stage {
             session,
             router,
             subscriptions,
+            registrations,
+            disk,
+            runtime,
             requests: 0,
         }
     }
@@ -377,7 +451,11 @@ impl Stage {
     /// Lets everything that waits for nothing go on.
     fn settle(&self) {
         for _ in 0..10 {
+            let inside = self.runtime.enter();
             self.background.run();
+            drop(inside);
+            self.runtime
+                .block_on(async { sleep(Duration::from_millis(1)).await });
         }
     }
 
@@ -439,6 +517,19 @@ impl Stage {
                 "unavailable" | "transient" => ChecksFailure::HostFailed,
                 _ => ChecksFailure::Other(Caught::named("TypeError", text(1))),
             })),
+            "certain" => self.world.is_certain(),
+            "deletes" => self.disk.delete(text(0)),
+            "registrations" => {
+                let entries = self.registrations.list();
+                let shown = entries.iter().map(|entry| {
+                    let at: Timestamp = entry.registration.registered_at.parse().unwrap();
+                    let mut shown = serde_json::to_value(entry).unwrap();
+                    shown["registeredAt"] = at.as_millisecond().into();
+                    shown
+                });
+                self.log
+                    .note(json!({ "registrations": shown.collect::<Vec<_>>() }));
+            }
             "board" => {
                 let ids = values[2].as_array().unwrap();
                 let ids = ids.iter().map(|id| id.as_str().unwrap().to_owned());
@@ -489,6 +580,9 @@ fn run(fixture: &str) {
             stage.subscriptions.dispose();
         });
         case.assert_returns(&stage.log.entries());
+        if !case.files().is_empty() {
+            case.assert_files(&stage.disk.files());
+        }
     }
 }
 
@@ -545,6 +639,71 @@ fn keys_and_sizes() {
 #[test]
 fn answers_to_a_question() {
     run("answer-permission-prompt");
+}
+
+#[test]
+fn messages() {
+    run("send-user-message");
+}
+
+#[test]
+fn moves() {
+    run("move-task");
+}
+
+#[test]
+fn moves_that_would_lose_work() {
+    run("move-unsaved-work");
+}
+
+#[test]
+fn starts() {
+    run("start-session");
+}
+
+#[test]
+fn pauses() {
+    run("pause-session");
+}
+
+#[test]
+fn board_tools() {
+    run("board-tool");
+}
+
+#[test]
+fn push_registrations() {
+    run("register-push");
+}
+
+#[test]
+fn uploads() {
+    run("upload-attachment");
+}
+
+#[test]
+fn which_tools_a_phone_may_use() {
+    for case in cases("board-tool-allowlist") {
+        let tool: String = case.argument(0);
+        case.assert_returns(&json!({
+            "known": is_known_mobile_board_tool(&tool),
+            "read": is_board_tool_allowed(&tool, BoardToolAccess::Read),
+            "write": is_board_tool_allowed(&tool, BoardToolAccess::Mutate),
+        }));
+    }
+}
+
+#[test]
+fn every_tool_is_for_a_phone_or_left_out() {
+    for tool in COMMANDS {
+        let is_left_out = MOBILE_EXCLUDED_BOARD_TOOLS.contains(tool);
+        assert_ne!(is_left_out, mobile_board_tool_access(tool).is_some(), "{tool}");
+    }
+    assert!(
+        MOBILE_EXCLUDED_BOARD_TOOLS
+            .iter()
+            .all(|tool| COMMANDS.contains(tool))
+    );
 }
 
 #[test]

@@ -5,5 +5,6 @@ import feeds from './record/feeds';
 import mappers from './record/mappers';
 import session from './record/session';
 import stream from './record/stream';
+import tasks from './record/tasks';
 
-export default { ...base, ...board, ...feeds, ...mappers, ...session, ...stream };
+export default { ...base, ...board, ...feeds, ...mappers, ...session, ...stream, ...tasks };

@@ -12,18 +12,27 @@ sources = [
     "src/main/mobile-bridge/capability-router.ts",
     "src/main/mobile-bridge/dev-quick-pair.ts",
     "src/main/mobile-bridge/handlers/answer-permission-prompt.ts",
+    "src/main/mobile-bridge/handlers/board-tool-allowlist.ts",
+    "src/main/mobile-bridge/handlers/board-tool.ts",
     "src/main/mobile-bridge/handlers/interactive-terminal.ts",
     "src/main/mobile-bridge/handlers/known-project.ts",
+    "src/main/mobile-bridge/handlers/move-task.ts",
+    "src/main/mobile-bridge/handlers/move-unsaved-work.ts",
+    "src/main/mobile-bridge/handlers/pause-session.ts",
     "src/main/mobile-bridge/handlers/permission-prompt-id.ts",
     "src/main/mobile-bridge/handlers/project-color.ts",
     "src/main/mobile-bridge/handlers/pull-request-checks.ts",
     "src/main/mobile-bridge/handlers/read-board.ts",
     "src/main/mobile-bridge/handlers/read-diff.ts",
     "src/main/mobile-bridge/handlers/read-stream.ts",
+    "src/main/mobile-bridge/handlers/register-push.ts",
     "src/main/mobile-bridge/handlers/send-event.ts",
+    "src/main/mobile-bridge/handlers/send-user-message.ts",
     "src/main/mobile-bridge/handlers/session-refusals.ts",
+    "src/main/mobile-bridge/handlers/start-session.ts",
     "src/main/mobile-bridge/handlers/terminal-size-guard.ts",
     "src/main/mobile-bridge/handlers/transcript-sync.ts",
+    "src/main/mobile-bridge/handlers/upload-attachment.ts",
     "src/main/mobile-bridge/handlers/wire-mappers.ts",
     "src/main/mobile-bridge/handlers/workflow-wire.ts",
     "src/main/mobile-bridge/identity.ts",
@@ -48,6 +57,15 @@ open = [
     { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
     # `Conversation` is what a phone needs of it.
     { name = "ResolvedTaskTranscript", from = "src/main/agent/transcript-service.ts" },
+    # These six come in through `PhoneTasks`.
+    { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
+    { name = "startTaskSession", from = "src/main/ipc/handlers/session-start.ts" },
+    { name = "openTaskSession", from = "src/main/ipc/handlers/session-start.ts" },
+    { name = "pauseTaskSession", from = "src/main/ipc/handlers/session-pause.ts" },
+    { name = "probePendingChanges", from = "src/main/ipc/handlers/git-diff.ts" },
+    { name = "probeKeptBranch", from = "src/main/ipc/handlers/git-diff.ts" },
+    # Comes in through `PhoneTools`.
+    { name = "buildCommandContextForProject", from = "src/main/agent/mcp-project-context.ts" },
 ]
 
 [lints]
@@ -66,6 +84,7 @@ kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }

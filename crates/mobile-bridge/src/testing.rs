@@ -18,6 +18,7 @@ use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::push::registration_store::GuardedWrites;
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, system_code};
+use kangentic_analytics_push::mobile_bridge::uploads::files::UploadFiles;
 use kangentic_analytics_push::outside::{Clock, Files};
 use kangentic_automations::app::ErrorFacts;
 use kangentic_boards_github_linear::error::BoardError;
@@ -130,6 +131,29 @@ impl Files for MemoryDisk {
         let text = self.text(from)?;
         self.delete(&key(from));
         self.put(&key(to), &text);
+        Ok(())
+    }
+}
+
+impl UploadFiles for MemoryDisk {
+    fn names_in(&self, _folder: &Path) -> io::Result<Vec<String>> {
+        panic!("only the sweep of old uploads reads a folder")
+    }
+
+    fn write_at(&self, path: &Path, offset: u64, bytes: &[u8]) -> io::Result<()> {
+        let mut text = self.text(path)?;
+        text.truncate(usize::try_from(offset).unwrap());
+        text.push_str(str::from_utf8(bytes).unwrap());
+        self.put(&key(path), &text);
+        Ok(())
+    }
+
+    fn remove_folder(&self, folder: &Path) -> io::Result<()> {
+        let inside = format!("{}/", key(folder));
+        self.files
+            .lock()
+            .unwrap()
+            .retain(|path, _| !path.starts_with(&inside));
         Ok(())
     }
 }

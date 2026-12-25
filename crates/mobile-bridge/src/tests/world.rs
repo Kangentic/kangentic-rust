@@ -39,6 +39,8 @@ use crate::phone_sessions::{OpenPrompt, PhoneSessions};
 use crate::report::{PhoneReports, caught_error};
 use crate::testing::{Log, PlainFacts};
 
+/// Says that a move or a pause is certain now.
+type Certain = Box<dyn FnOnce()>;
 type Known<T> = Result<T, WorkflowError>;
 /// Its number, the folder and who hears.
 type Watch = (u64, String, Rc<dyn Fn()>);
@@ -52,13 +54,14 @@ pub(super) struct World {
     pub(super) log: Arc<Log>,
     pub(super) words: Rc<SpawnProgress>,
     waiting: Waiting,
+    certain: RefCell<VecDeque<Certain>>,
     worker: Arc<Worker>,
     events: Events,
     watched: RefCell<Vec<Watch>>,
     this: std::rc::Weak<Self>,
 }
 
-fn read<T: DeserializeOwned>(value: &Value) -> T {
+pub(super) fn read<T: DeserializeOwned>(value: &Value) -> T {
     serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{error}: {value}"))
 }
 
@@ -74,7 +77,7 @@ fn merge(into: &mut Value, over: &Value) {
     }
 }
 
-fn or_gone(value: Value) -> Asked<Value> {
+pub(super) fn or_gone(value: Value) -> Asked<Value> {
     if value == "gone" {
         return Err(Caught::named("TypeError", "the database is gone").into());
     }
@@ -114,8 +117,14 @@ fn text_of(text: &Value) -> String {
 /// The search worker and the agents.
 pub(super) struct Worker {
     facts: Mutex<Value>,
-    log: Arc<Log>,
+    pub(super) log: Arc<Log>,
     waiting: Waiting,
+}
+
+impl Worker {
+    pub(super) fn fact(&self, key: &str) -> Value {
+        self.facts.lock().unwrap()[key].clone()
+    }
 }
 
 impl RetrievalCalls for Worker {
@@ -247,6 +256,7 @@ impl World {
             log,
             words,
             waiting,
+            certain: RefCell::default(),
             worker,
             events: Events::default(),
             watched: RefCell::default(),
@@ -255,7 +265,7 @@ impl World {
     }
 
     /// The fact at a path of keys, `Null` when the script has none.
-    fn fact(&self, path: &[&str]) -> Value {
+    pub(super) fn fact(&self, path: &[&str]) -> Value {
         let facts = self.facts.borrow();
         let found = path.iter().try_fold(&*facts, |fact, key| fact.get(key));
         found.cloned().unwrap_or(Value::Null)
@@ -285,13 +295,45 @@ impl World {
     }
 
     /// What the script has at the path, or what a later step answers.
-    fn now_or_later(&self, path: &[&str]) -> LocalBoxFuture<'static, Asked<Value>> {
+    pub(super) fn now_or_later(&self, path: &[&str]) -> LocalBoxFuture<'static, Asked<Value>> {
         let fact = self.fact(path);
         if !fact.is_null() {
             return async { or_gone(fact) }.boxed_local();
         }
+        self.given()
+    }
+
+    /// What a later step answers.
+    pub(super) fn given(&self) -> LocalBoxFuture<'static, Asked<Value>> {
         let answer = wait_for(&self.waiting);
         async { answer.await.unwrap().map_err(failure) }.boxed_local()
+    }
+
+    /// `untilCertain` of the recorder.
+    pub(super) fn until_certain(&self, becomes_certain: Certain) -> LocalBoxFuture<'static, Asked<Value>> {
+        let how = self.fact(&["atOnce"]);
+        if how.is_null() {
+            self.certain.borrow_mut().push_back(becomes_certain);
+            return self.given();
+        }
+        becomes_certain();
+        let ended = if how == "fails" {
+            Err(Caught::named("TypeError", "it broke").into())
+        } else {
+            Ok(Value::Null)
+        };
+        async { ended }.boxed_local()
+    }
+
+    pub(super) fn is_certain(&self) {
+        let certain = self.certain.borrow_mut().pop_front();
+        if let Some(certain) = certain {
+            certain();
+        }
+    }
+
+    pub(super) fn this(&self) -> Rc<Self> {
+        self.this.upgrade().unwrap()
     }
 
     pub(super) fn worker(&self) -> Arc<Worker> {
@@ -519,6 +561,10 @@ impl PhoneSessions for World {
         self.names("writable", session_id)
     }
 
+    fn is_agent_starting(&self, session_id: &str) -> bool {
+        self.names("starting", session_id)
+    }
+
     fn write(&self, session_id: &str, data: &str) {
         self.log
             .note(json!({ "writes": data, "to": session_id, "as": "user" }));
@@ -603,6 +649,10 @@ impl PhoneWorkflows for World {
         let stopped: Vec<String> = Self::list(self, &["stopped"]).unwrap();
         stopped.contains(&format!("{} in {}", task.id, column.id))
     }
+
+    fn refuses_move(&self, _project_id: &str, task: &Task, to_swimlane_id: &str) -> Asked<bool> {
+        Ok(self.names("locked", &format!("{} to {to_swimlane_id}", task.id)))
+    }
 }
 
 impl PhoneDiffs for World {
@@ -638,7 +688,7 @@ impl PhoneDiffs for World {
         let mut watched = self.watched.borrow_mut();
         let number = watched.last().map_or(0, |(number, _, _)| number + 1);
         watched.push((number, git_directory.to_owned(), on_change));
-        let (this, folder) = (self.this.upgrade().unwrap(), git_directory.to_owned());
+        let (this, folder) = (self.this(), git_directory.to_owned());
         Box::new(move || {
             this.log.note(json!({ "watchesNoMore": folder }));
             this.watched.borrow_mut().retain(|(other, _, _)| *other != number);
