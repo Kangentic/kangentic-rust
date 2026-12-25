@@ -3,7 +3,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
-use kangentic_ui_conversation::conversation::virtual_list::{ListOptions, ListRows, ScrollPage, VirtualList};
+use kangentic_ui_conversation::conversation::virtual_list::{
+    ListOptions, ListRows, ScrollPage, VirtualList, is_webkit,
+};
 use kangentic_ui_stores_board::Shared;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -32,6 +34,8 @@ struct Listed {
     top: bool,
     bottom: bool,
     paged: bool,
+    /// The wheel turns while the page takes the rows.
+    turns: bool,
 }
 
 #[derive(Default)]
@@ -101,6 +105,10 @@ impl ScrollPage for Page {
         self.content.get().max(self.outer.get()) - self.outer.get()
     }
 
+    fn offset(&self) -> f64 {
+        self.top.get()
+    }
+
     fn scroll_to(&self, offset: f64, is_smooth: bool) {
         self.note(json!(["to", number(offset), is_smooth]));
         self.glide.set(is_smooth.then(|| self.limit(offset)));
@@ -113,6 +121,12 @@ impl ScrollPage for Page {
 /// As JSON writes it: no zero after the point.
 fn number(value: f64) -> Value {
     json!(kangentic_shared_types::Number::new(value))
+}
+
+#[derive(Clone, Copy)]
+enum Waiting {
+    Frame,
+    FrameAtTop,
 }
 
 /// The component around the list.
@@ -132,7 +146,9 @@ struct Host {
     has_new_outer: bool,
     now: f64,
     rests_at: Option<f64>,
-    waits_for_frame: bool,
+    wheel_rests_at: Option<f64>,
+    /// What the list asked to be called for in the next frame, in the order it asked.
+    waiting: Vec<Waiting>,
 }
 
 impl Host {
@@ -140,7 +156,12 @@ impl Host {
     fn follow(&mut self) {
         let asks = self.list.take_asks();
         self.must_draw |= asks.redraw;
-        self.waits_for_frame |= asks.frame;
+        self.waiting
+            .extend(asks.frame_at_top.then_some(Waiting::FrameAtTop));
+        self.waiting.extend(asks.frame.then_some(Waiting::Frame));
+        if asks.wheel_rest {
+            self.wheel_rests_at = Some(self.now + RESTS_AFTER_MS);
+        }
         if asks.measure {
             self.news = self.nodes.iter().map(|(row, _)| *row).collect();
         }
@@ -156,7 +177,7 @@ impl Host {
         };
         self.list.set_rows(self.rows.clone(), options);
         let drawn = self.list.drawn_rows();
-        let start = drawn.and_then(|drawn| self.list.item(drawn.first));
+        let start = drawn.and_then(|drawn| self.list.drawn_item(drawn.first));
         let total = self.list.total_size();
         self.page.note(json!([
             "drawn",
@@ -193,6 +214,9 @@ impl Host {
             self.list
                 .attach(self.page.outer.get(), self.page.top.get(), &self.page);
         }
+        if std::mem::take(&mut self.listed.turns) {
+            self.list.wheel_turned(&self.page);
+        }
         self.list.after_draw(&self.page);
         self.follow();
     }
@@ -213,14 +237,23 @@ impl Host {
             self.list.scrolled(self.page.top.get(), false, &self.page);
             self.draw_all();
         }
+        if self.wheel_rests_at.is_some_and(|at| at <= self.now) {
+            self.wheel_rests_at = None;
+            self.list.wheel_rested(&self.page);
+            self.draw_all();
+        }
         self.page.glide_on();
         if self.page.has_scrolled.take() {
             self.rests_at = Some(self.now + RESTS_AFTER_MS);
             self.list.scrolled(self.page.top.get(), true, &self.page);
             self.draw_all();
         }
-        if std::mem::take(&mut self.waits_for_frame) {
-            self.list.frame(self.now, &self.page);
+        for waiting in std::mem::take(&mut self.waiting) {
+            match waiting {
+                Waiting::Frame => self.list.frame(self.now, &self.page),
+                Waiting::FrameAtTop => self.list.frame_at_top(&self.page),
+            }
+            self.follow();
         }
         self.draw_all();
         if std::mem::take(&mut self.has_new_outer) {
@@ -257,9 +290,41 @@ impl Host {
                     self.frame();
                 }
             }
+            "replace" => {
+                self.list.detach();
+                self.page.glide.set(None);
+                self.page.top.set(0.0);
+                self.page.has_scrolled.set(false);
+                (self.rests_at, self.wheel_rests_at) = (None, None);
+                self.waiting.clear();
+                self.list
+                    .attach(self.page.outer.get(), self.page.top.get(), &self.page);
+                self.list.after_draw(&self.page);
+                self.has_new_outer = true;
+                self.news = self.nodes.iter().map(|(row, _)| *row).collect();
+                self.draw_all();
+            }
+            "wheel" => {
+                self.list.wheel_turned(&self.page);
+                self.draw_all();
+                self.page.glide.set(None);
+                self.page
+                    .move_to(self.page.top.get() + values[0].as_f64().unwrap());
+                self.frame();
+            }
+            "bounce" => {
+                let beyond = values[0].as_f64().unwrap();
+                self.page.glide.set(None);
+                let end = if beyond < 0.0 { 0.0 } else { self.page.max_offset() };
+                self.page.top.set(end + beyond);
+                self.page.has_scrolled.set(true);
+                self.frame();
+            }
             "frames" => (0..values[0].as_u64().unwrap()).for_each(|_| self.frame()),
             "end" => {
                 self.list.scroll_to_end(values[0] == true, self.now, &self.page);
+                // The library calls its timer off here. The list only does nothing when it comes.
+                self.wheel_rests_at = None;
                 self.follow();
             }
             "grow" => {
@@ -287,7 +352,25 @@ impl Host {
 
 #[test]
 fn scrolls_as_the_library_does() {
-    check("virtual-list", |case| {
+    plays("virtual-list");
+}
+
+/// Where a write is held back while the wheel turns.
+#[test]
+fn scrolls_as_the_library_does_in_webkit() {
+    plays("virtual-list-in-webkit");
+}
+
+#[test]
+fn knows_webkit() {
+    check("is-webkit", |case| {
+        let user_agent: String = case.argument(0);
+        case.assert_returns(&is_webkit(&user_agent));
+    });
+}
+
+fn plays(name: &str) {
+    check(name, |case| {
         let mut host = Host {
             world: case.argument(0),
             ..Host::default()

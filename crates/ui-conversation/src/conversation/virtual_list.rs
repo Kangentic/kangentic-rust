@@ -3,8 +3,11 @@
 //!
 //! This is what the conversation uses of `@tanstack/virtual-core` 3.22.2: one column of rows, each known by its
 //! key, in an element that scrolls. `VirtualRows` of `ui-common` has less of it: rows known by their place, of one
-//! estimated height, with no history above them and no way to the end. Left out here is what only WebKit needs,
-//! where a write while the wheel turns is held back.
+//! estimated height, with no history above them and no way to the end. Left out is what a finger on an iPhone needs.
+//!
+//! The list cannot always scroll its element: WebKit loses a part of the next turn of the wheel when it does, and drops
+//! the write while the element bounces at an end. What the list wanted to scroll meanwhile is its `hold`. The list
+//! counts as scrolled, the rows are drawn that much higher, and the element follows later.
 //!
 //! Nothing in here touches the page. A method that has something for its component to do leaves it in [`Asks`].
 
@@ -20,6 +23,15 @@ const OVERSCAN: usize = 8;
 const MAX_WAY_MS: f64 = 5000.0;
 /// For this many frames the list has to stand at the end, until it is there.
 const STABLE_FRAMES: u32 = 2;
+/// At the top the hold ends after this many frames.
+const HOLD_FRAMES_AT_TOP: u32 = 2;
+
+/// Whether a page with this `navigator.userAgent` has to tell the list of the wheel.
+#[must_use]
+pub fn is_webkit(user_agent: &str) -> bool {
+    let others = ["Chrome", "Chromium", "Android", "jsdom", "HappyDOM"];
+    user_agent.contains("AppleWebKit") && !others.iter().any(|other| user_agent.contains(other))
+}
 
 /// The rows of a list.
 pub trait ListRows {
@@ -32,6 +44,8 @@ pub trait ListRows {
 pub trait ScrollPage {
     /// `scrollHeight - clientHeight`
     fn max_offset(&self) -> f64;
+    /// `scrollTop`
+    fn offset(&self) -> f64;
     fn scroll_to(&self, offset: f64, is_smooth: bool);
 }
 
@@ -48,6 +62,10 @@ pub struct ListOptions {
 pub struct Asks {
     /// Draw again.
     pub redraw: bool,
+    /// Call [`VirtualList::wheel_rested`] in 150 ms, and forget the call that was asked for before.
+    pub wheel_rest: bool,
+    /// Call [`VirtualList::frame_at_top`] in the next frame, before [`VirtualList::frame`].
+    pub frame_at_top: bool,
     /// Call [`VirtualList::frame`] in the next frame.
     pub frame: bool,
     /// Measure every row that is in the page again.
@@ -149,6 +167,12 @@ pub struct VirtualList<Rows> {
     pending_write: Option<Write>,
     own_write_at: Option<f64>,
     clamped: Option<Clamped>,
+    /// How far the list is scrolled beyond its element.
+    hold: f64,
+    is_wheel_turning: bool,
+    /// Whether the element was last seen beyond one of its ends.
+    is_bouncing: bool,
+    frames_at_top: u32,
     /// By how much the reader's row moved, until the page has the new rows.
     pending_shift: Option<f64>,
     way: Option<Way>,
@@ -178,6 +202,10 @@ impl<Rows: ListRows + Default> Default for VirtualList<Rows> {
             pending_write: None,
             own_write_at: None,
             clamped: None,
+            hold: 0.0,
+            is_wheel_turning: false,
+            is_bouncing: false,
+            frames_at_top: 0,
             pending_shift: None,
             way: None,
             waits_for_frame: false,
@@ -372,7 +400,12 @@ impl<Rows: ListRows> VirtualList<Rows> {
         }
         let offset = (start + (self.offset - place.start)).max(0.0);
         if !is_same(offset, self.offset) {
-            self.pending_shift = Some(offset - self.offset);
+            let shift = offset - self.offset;
+            if self.can_write() {
+                self.pending_shift = Some(shift);
+            } else {
+                self.hold += shift;
+            }
             self.offset = offset;
         }
     }
@@ -388,17 +421,30 @@ impl<Rows: ListRows> VirtualList<Rows> {
         })
     }
 
-    /// A row, when it is one that would be drawn now.
+    /// A row where it is drawn, when it is one that would be drawn now.
     pub fn drawn_item(&mut self, index: usize) -> Option<MeasuredRow> {
         let in_view = self.in_view()?;
         let is_drawn = index + OVERSCAN >= in_view.first && index <= in_view.last + OVERSCAN;
-        self.item(index).filter(|_| is_drawn)
+        let item = self.item(index).filter(|_| is_drawn)?;
+        Some(MeasuredRow {
+            start: item.start - self.hold,
+            ..item
+        })
     }
 
     /// The height of all rows, drawn or not.
     pub fn total_size(&mut self) -> f64 {
-        self.drawn_end = self.total();
+        self.drawn_end = self.shown_total();
         self.drawn_end
+    }
+
+    fn shown_total(&mut self) -> f64 {
+        (self.total() - self.hold).max(0.0)
+    }
+
+    /// How far the list can be scrolled.
+    fn max_offset(&self, page: &impl ScrollPage) -> f64 {
+        page.max_offset() + self.hold
     }
 
     /// The element is in the page.
@@ -408,7 +454,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         self.offset = offset;
         self.outer = outer;
         self.note();
-        self.write(offset, false, page);
+        self.write(offset, 0.0, false, page);
         self.read_trailing(page);
         self.note();
     }
@@ -421,6 +467,10 @@ impl<Rows: ListRows> VirtualList<Rows> {
         self.is_scrolling = false;
         self.direction = None;
         self.trailing = 0.0;
+        self.hold = 0.0;
+        self.is_wheel_turning = false;
+        self.is_bouncing = false;
+        self.frames_at_top = 0;
         self.clamped = None;
         self.pending_write = None;
         self.own_write_at = None;
@@ -439,22 +489,27 @@ impl<Rows: ListRows> VirtualList<Rows> {
         }
         self.note_low_max(page);
         if let Some(shift) = self.pending_shift.take() {
-            self.clamped = Self::clamped_by(self.offset, page);
+            self.clamped = self.clamped_by(self.offset, page);
             let is_gliding = self.way.is_some_and(|way| {
                 let had_landed = way.stable_frames > 0 || is_about(self.offset - shift, way.last_target);
                 way.is_smooth() && !had_landed
             });
-            if is_gliding {
+            if !self.can_write() {
+                self.hold += shift;
+                self.asks.redraw = true;
+            } else if is_gliding {
                 self.clamped = None;
             } else {
-                self.write(self.offset, false, page);
+                self.write(self.offset, 0.0, false, page);
             }
         }
-        if self.retry_clamped(page) {
+        self.end_hold(page);
+        if self.retry_clamped(page) || !self.can_write() {
             return;
         }
         let target = self.clamped.map_or(self.offset, |clamped| clamped.target);
-        if (self.clamped.is_none() && target <= 0.0) || !self.is_unscrollable(page) {
+        let is_in_place = target <= 0.0 || !is_same(self.hold, 0.0);
+        if (self.clamped.is_none() && is_in_place) || !self.is_unscrollable(page) {
             return;
         }
         self.clamped = None;
@@ -473,8 +528,8 @@ impl<Rows: ListRows> VirtualList<Rows> {
     }
 
     fn is_unscrollable(&mut self, page: &impl ScrollPage) -> bool {
-        let total = self.total();
-        total <= self.outer && is_same(self.drawn_end, total) && page.max_offset() <= 0.5
+        let shown = self.shown_total();
+        self.total() <= self.outer && is_same(self.drawn_end, shown) && page.max_offset() <= 0.5
     }
 
     fn read_trailing(&mut self, page: &impl ScrollPage) {
@@ -486,7 +541,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
             if is_read_back(offset, write.target) {
                 return Scrolled::OwnWrite;
             }
-            let max = page.max_offset();
+            let max = self.max_offset(page);
             let is_at_max = is_scrolling && write.target > max + 0.5 && is_read_back(offset, max);
             let was_at_max = || write.low_maxes.iter().any(|max| is_read_back(offset, *max));
             if !write.is_smooth && (is_at_max || was_at_max()) {
@@ -512,7 +567,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         let Some(way) = self.way else {
             return false;
         };
-        let max = page.max_offset();
+        let max = self.max_offset(page);
         let target = max.max(0.0);
         let is_pushed_up = self.offset > offset && !is_about(self.offset, offset) && is_about(offset, max);
         matches!(way.phase, Phase::Instant | Phase::SmoothLanded)
@@ -531,7 +586,8 @@ impl<Rows: ListRows> VirtualList<Rows> {
         if is_scrolling {
             self.read_trailing(page);
         }
-        let mut offset = offset + self.pending_shift.unwrap_or_default();
+        self.is_bouncing = offset < 0.0 || (is_scrolling && offset > page.max_offset() + 1.0);
+        let mut offset = offset + self.hold + self.pending_shift.unwrap_or_default();
         let kind = self.what_scrolled(offset, is_scrolling, page);
         if kind == Scrolled::Nothing {
             return;
@@ -539,7 +595,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         let write = self.pending_write.take();
         if let Some(write) = write.filter(|_| kind == Scrolled::OwnWrite) {
             offset = write.target;
-        } else if kind == Scrolled::OwnWriteClamped && offset < page.max_offset() - 1.5 {
+        } else if kind == Scrolled::OwnWriteClamped && offset < self.max_offset(page) - 1.5 {
             if let Some(way) = &mut self.way {
                 way.last_target = offset;
             }
@@ -567,10 +623,76 @@ impl<Rows: ListRows> VirtualList<Rows> {
         };
         self.offset = offset;
         self.is_scrolling = is_scrolling;
+        self.end_hold(page);
+        self.end_hold_at_top(page);
         if self.way.is_some() {
             self.ask_for_frame();
         }
         self.note();
+    }
+
+    /// Whether the element would go where it is told to.
+    const fn can_write(&self) -> bool {
+        !self.is_bouncing && !self.is_wheel_turning
+    }
+
+    /// In WebKit: the wheel turned over the element.
+    pub fn wheel_turned(&mut self, page: &impl ScrollPage) {
+        self.is_wheel_turning = true;
+        self.asks.wheel_rest = true;
+        self.end_hold_at_top(page);
+    }
+
+    /// 150 ms after the last turn of the wheel.
+    pub fn wheel_rested(&mut self, page: &impl ScrollPage) {
+        if std::mem::take(&mut self.is_wheel_turning) {
+            self.end_hold(page);
+            self.retry_clamped(page);
+        }
+    }
+
+    /// Whether the element or the list is at its top while the other has some way to go.
+    fn holds_at_top(&self, page: &impl ScrollPage) -> bool {
+        let offset = page.offset();
+        !is_same(self.hold, 0.0) && offset.min(offset + self.hold) < 1.0
+    }
+
+    /// A wheel that never rests would leave the reader there.
+    fn end_hold_at_top(&mut self, page: &impl ScrollPage) {
+        if self.is_wheel_turning && self.frames_at_top == 0 && self.holds_at_top(page) {
+            self.frames_at_top = HOLD_FRAMES_AT_TOP;
+            self.asks.frame_at_top = true;
+        }
+    }
+
+    /// The frame that [`Asks::frame_at_top`] asked for.
+    pub fn frame_at_top(&mut self, page: &impl ScrollPage) {
+        if self.frames_at_top == 0 {
+            return;
+        }
+        self.frames_at_top -= 1;
+        if self.frames_at_top > 0 {
+            self.asks.frame_at_top = true;
+        } else if self.is_wheel_turning && self.holds_at_top(page) {
+            self.wheel_rested(page);
+        }
+    }
+
+    /// Scrolls the element to where the list is, when it can.
+    fn end_hold(&mut self, page: &impl ScrollPage) {
+        let is_gliding = self.way.is_some_and(|way| way.phase == Phase::Smooth);
+        if is_same(self.hold, 0.0) || !self.is_attached || !self.can_write() || is_gliding {
+            return;
+        }
+        self.hold = 0.0;
+        self.offset = self.offset.max(0.0);
+        self.asks.redraw = true;
+        let write = self.pending_write.as_ref().filter(|_| self.way.is_some());
+        let target = write
+            .filter(|write| !write.is_smooth)
+            .map_or(self.offset, |write| write.target);
+        self.clamped = self.clamped_by(target, page);
+        self.write(target, 0.0, false, page);
     }
 
     /// While the list glides, only rows near the end are measured. Others would move the end.
@@ -621,6 +743,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
     fn after_resize(&mut self, page: &impl ScrollPage) {
         self.asks.redraw = true;
         self.note_low_max(page);
+        self.end_hold(page);
         self.retry_clamped(page);
     }
 
@@ -661,10 +784,13 @@ impl<Rows: ListRows> VirtualList<Rows> {
         self.sizes.insert(key.to_owned(), height);
         self.pending.push((index, change));
         let scrolls = is_above && !is_gliding && !self.waits_for_read_back();
-        if scrolls {
+        if scrolls && !self.can_write() {
+            self.hold += change;
+            self.offset += change;
+        } else if scrolls {
             let target = self.offset + change;
-            self.clamped = Self::clamped_by(target, page);
-            self.write(target, false, page);
+            self.clamped = self.clamped_by(target, page);
+            self.write(self.offset, change, false, page);
             self.offset = target.max(0.0);
             if let Some(write) = &mut self.pending_write {
                 write.target = self.offset;
@@ -673,28 +799,29 @@ impl<Rows: ListRows> VirtualList<Rows> {
         (true, scrolls)
     }
 
-    fn write(&mut self, target: f64, is_smooth: bool, page: &impl ScrollPage) {
+    fn write(&mut self, offset: f64, change: f64, is_smooth: bool, page: &impl ScrollPage) {
         self.pending_write = Some(Write {
-            target,
+            target: offset + change,
             is_smooth,
             low_maxes: Vec::new(),
         });
-        page.scroll_to(target, is_smooth);
+        page.scroll_to(offset - self.hold + change, is_smooth);
     }
 
-    fn clamped_by(target: f64, page: &impl ScrollPage) -> Option<Clamped> {
-        let max_at_write = page.max_offset();
+    fn clamped_by(&self, target: f64, page: &impl ScrollPage) -> Option<Clamped> {
+        let max_at_write = self.max_offset(page);
         (target > max_at_write + 0.5).then_some(Clamped { target, max_at_write })
     }
 
     /// Scrolls the rest of the way once the page is higher. The answer is whether it did.
     fn retry_clamped(&mut self, page: &impl ScrollPage) -> bool {
-        let max = page.max_offset();
-        let Some(clamped) = self.clamped.filter(|clamped| max > clamped.max_at_write + 0.5) else {
+        let max = self.max_offset(page);
+        let clamped = self.clamped.filter(|clamped| max > clamped.max_at_write + 0.5);
+        let Some(clamped) = clamped.filter(|_| self.can_write()) else {
             return false;
         };
-        self.clamped = Self::clamped_by(clamped.target, page);
-        self.write(clamped.target, false, page);
+        self.clamped = self.clamped_by(clamped.target, page);
+        self.write(clamped.target, 0.0, false, page);
         true
     }
 
@@ -708,7 +835,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         if !self.waits_for_read_back() {
             return;
         }
-        let max = page.max_offset().max(0.0);
+        let max = page.max_offset().max(0.0) + self.hold;
         if let Some(write) = &mut self.pending_write
             && max < write.target
             && write.low_maxes.last().is_none_or(|last| !is_same(*last, max))
@@ -736,7 +863,12 @@ impl<Rows: ListRows> VirtualList<Rows> {
         if self.count() == 0 || !self.is_attached {
             return;
         }
-        let target = page.max_offset().max(0.0);
+        let target = self.max_offset(page).max(0.0);
+        // The button counts for more than the wheel.
+        if std::mem::take(&mut self.is_wheel_turning) {
+            self.set_way(None);
+            self.end_hold(page);
+        }
         self.pending_shift = None;
         self.clamped = None;
         let phase = match (is_smooth, is_about(target, self.offset)) {
@@ -751,7 +883,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
             stable_frames: 0,
             phase,
         }));
-        self.write(target, is_smooth, page);
+        self.write(target, 0.0, is_smooth, page);
         self.ask_for_frame();
     }
 
@@ -766,7 +898,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
             return;
         }
         self.lay_out();
-        let target = page.max_offset().max(0.0);
+        let target = self.max_offset(page).max(0.0);
         let has_moved = !is_same(target, way.last_target);
         if !has_moved && is_about(target, self.offset) {
             way.phase = match way.phase {
@@ -777,7 +909,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
             way.stable_frames += 1;
             if way.stable_frames >= STABLE_FRAMES {
                 if !is_same(self.offset, target) {
-                    self.write(target, false, page);
+                    self.write(target, 0.0, false, page);
                 }
                 self.set_way(None);
                 return;
@@ -795,10 +927,10 @@ impl<Rows: ListRows> VirtualList<Rows> {
                     phase => phase,
                 };
                 self.clamped = None;
-                self.write(target, glides_on, page);
-            } else if way.phase == Phase::Instant && self.pending_write.is_none() {
+                self.write(target, 0.0, glides_on, page);
+            } else if way.phase == Phase::Instant && self.pending_write.is_none() && self.can_write() {
                 self.clamped = None;
-                self.write(target, false, page);
+                self.write(target, 0.0, false, page);
             }
         }
         self.set_way(Some(way));

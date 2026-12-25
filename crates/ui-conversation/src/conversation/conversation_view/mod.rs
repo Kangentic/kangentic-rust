@@ -465,7 +465,7 @@ pub fn ConversationView(
         .into_iter()
         .flatten();
     let shown: Vec<(usize, f64)> = shown
-        .filter_map(|index| Some((index, view.item(index)?.start)))
+        .filter_map(|index| Some((index, view.drawn_item(index)?.start)))
         .collect();
     let archived_agent_name = archived_agent_name.filter(|name| !degraded && !name.is_empty());
     let container = view.container.clone();

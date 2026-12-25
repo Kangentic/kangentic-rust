@@ -54,6 +54,12 @@ pub fn tallest_window() -> f64 {
     screen.max(window_size().1)
 }
 
+/// `navigator.userAgent`. Empty with no page.
+pub fn user_agent() -> String {
+    let user_agent = window().and_then(|window| window.navigator().user_agent().ok());
+    user_agent.unwrap_or_default()
+}
+
 /// The text the user has marked.
 pub fn selected_text() -> String {
     let selection = window().and_then(|window| window.get_selection().ok().flatten());

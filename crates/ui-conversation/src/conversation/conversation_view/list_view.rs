@@ -17,11 +17,14 @@ use crate::conversation::scrollbar_math::{
 };
 use crate::conversation::settle_scroll::{SettleAlign, compute_settle_scroll_top};
 use crate::conversation::use_conversation_paging::EdgeStatus;
-use crate::conversation::virtual_list::{DrawnRows, ListOptions, ListRows, ScrollPage, VirtualList};
-use crate::page::{PassiveListener, set_scroll_top};
+use crate::conversation::virtual_list::{
+    DrawnRows, ListOptions, ListRows, ScrollPage, VirtualList, is_webkit,
+};
+use crate::page::{PassiveListener, set_scroll_top, user_agent};
 
 /// The library takes the list to rest after this long without a scroll.
 const SCROLL_RESTS_AFTER_MS: i32 = 150;
+const WHEEL_RESTS_AFTER_MS: i32 = 150;
 /// History is asked for when the reader is this many windows away from it.
 const PREFETCH_VIEWPORTS: f64 = 2.0;
 const MAX_SETTLE_TICKS: u32 = 12;
@@ -49,10 +52,6 @@ impl Page {
         f64::from(self.0.client_height())
     }
 
-    fn offset(&self) -> f64 {
-        page::scroll_offset(&self.0, "scrollTop")
-    }
-
     fn geometry(&self) -> ScrollGeometry {
         ScrollGeometry {
             scroll_top: self.offset(),
@@ -65,6 +64,10 @@ impl Page {
 impl ScrollPage for Page {
     fn max_offset(&self) -> f64 {
         f64::from(self.0.scroll_height() - self.0.client_height())
+    }
+
+    fn offset(&self) -> f64 {
+        page::scroll_offset(&self.0, "scrollTop")
     }
 
     fn scroll_to(&self, offset: f64, is_smooth: bool) {
@@ -117,6 +120,7 @@ struct Attached {
     rows: Option<SizeWatch>,
     _outer: Option<SizeWatch>,
     _scroll: Listener,
+    _wheel: Option<PassiveListener>,
 }
 
 /// The list of one view. It is there as long as the view is.
@@ -132,7 +136,9 @@ pub struct ListView {
     arrived: RefCell<Vec<(usize, Element)>>,
     attached: RefCell<Option<Attached>>,
     frame: RefCell<Option<Frame>>,
+    frame_at_top: RefCell<Option<Frame>>,
     rest: RefCell<Option<Timeout>>,
+    wheel_rest: RefCell<Option<Timeout>>,
     settle_timer: RefCell<Option<Timeout>>,
     is_settling: Cell<bool>,
     pub is_at_bottom: Cell<bool>,
@@ -150,7 +156,9 @@ impl ListView {
             arrived: RefCell::default(),
             attached: RefCell::default(),
             frame: RefCell::default(),
+            frame_at_top: RefCell::default(),
             rest: RefCell::default(),
+            wheel_rest: RefCell::default(),
             settle_timer: RefCell::default(),
             is_settling: Cell::new(false),
             is_at_bottom: Cell::new(true),
@@ -180,6 +188,11 @@ impl ListView {
 
     pub fn item(&self, index: usize) -> Option<MeasuredRow> {
         self.list.borrow_mut().item(index)
+    }
+
+    /// A row where the drawing puts it.
+    pub fn drawn_item(&self, index: usize) -> Option<MeasuredRow> {
+        self.list.borrow_mut().drawn_item(index)
     }
 
     pub fn item_at_offset(&self, offset: f64) -> Option<MeasuredRow> {
@@ -257,11 +270,16 @@ impl ListView {
         if let Some(outer) = &outer {
             outer.watch(element);
         }
+        let wheel = is_webkit(&user_agent()).then(|| {
+            let turned = self.later(|view| view.tell(VirtualList::wheel_turned));
+            PassiveListener::new(element, "wheel", move |_| turned())
+        });
         Attached {
             element: element.clone(),
             rows: self.watch_rows(),
             _outer: outer,
             _scroll: Listener::bubble(element, "scroll", move |_| scrolled()),
+            _wheel: wheel,
         }
     }
 
@@ -290,6 +308,17 @@ impl ListView {
         let asks = self.list.borrow_mut().take_asks();
         if asks.redraw {
             (self.redraw)();
+        }
+        if asks.wheel_rest {
+            let rested = self.later(|view| view.tell(VirtualList::wheel_rested));
+            drop(
+                self.wheel_rest
+                    .replace(Timeout::new(WHEEL_RESTS_AFTER_MS, rested)),
+            );
+        }
+        if asks.frame_at_top {
+            let frame = Frame::new(self.later(|view| view.tell(VirtualList::frame_at_top)));
+            drop(self.frame_at_top.replace(frame));
         }
         if asks.frame {
             let frame = Frame::new(self.later(|view| view.tell(|list, page| list.frame(page::now(), page))));
@@ -410,7 +439,7 @@ impl ListView {
                     self.finish_settling();
                     return;
                 };
-                let drawn = self.list.borrow_mut().drawn_item(index);
+                let drawn = self.drawn_item(index);
                 let estimated_height = |index: usize| rows.get(index).map(|row| row.estimated_height);
                 let top = compute_settle_scroll_top(
                     SettleAlign::Center,
