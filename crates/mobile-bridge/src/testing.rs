@@ -1,27 +1,36 @@
 //! Fakes for what the crate reaches outside for.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Waker};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::mobile_bridge::push::registration_store::GuardedWrites;
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, system_code};
 use kangentic_analytics_push::outside::{Clock, Files};
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::outside::{DecryptedText, SecretFiles, SecretStore};
+use kangentic_mobile_protocol::capabilities::verbs::CapabilitySet;
 use kangentic_mobile_protocol::crypto::primitives::{Ed25519KeyPair, X25519KeyPair};
-use kangentic_mobile_protocol::crypto::random::{RandomError, RandomSource};
+use kangentic_mobile_protocol::crypto::random::{RandomError, RandomSource, SystemRandom};
+use kangentic_mobile_protocol::transport::{
+    Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
+};
 use kangentic_port_fixtures::Case;
+use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Value, json};
 
 use crate::identity::BridgeIdentity;
+use crate::session::bridge_session::{BridgeSession, BridgeSessionParts, SessionTransport};
 
 pub(crate) fn cases(fixture: &str) -> Vec<Case> {
     kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture)
@@ -218,6 +227,32 @@ impl RandomSource for CountingRandom {
     }
 }
 
+/// Work in the background, which goes on when the test says so.
+#[derive(Default)]
+pub(crate) struct TestBackground(RefCell<Vec<LocalBoxFuture<'static, ()>>>);
+
+impl Background for TestBackground {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.0.borrow_mut().push(work);
+    }
+}
+
+impl TestBackground {
+    /// Takes each piece of work as far as it gets.
+    pub(crate) fn run(&self) {
+        let mut context = Context::from_waker(Waker::noop());
+        let mut waiting = Vec::new();
+        for mut work in self.0.take() {
+            if work.poll_unpin(&mut context).is_pending() {
+                waiting.push(work);
+            }
+        }
+        // What was started meanwhile comes after.
+        waiting.extend(self.0.take());
+        self.0.replace(waiting);
+    }
+}
+
 /// The app's clock and timers, moved by hand.
 #[derive(Default)]
 pub(crate) struct ManualClock(Cell<Duration>);
@@ -304,4 +339,72 @@ impl SecretStore for FakeSecretStore {
             _ => Err(BoardError::Other("the key is not available".to_owned())),
         }
     }
+}
+
+/// A connection that was never made.
+#[derive(Default)]
+pub(crate) struct StillTransport(Mutex<Option<String>>);
+
+impl StillTransport {
+    /// Names the dial.
+    pub(crate) fn dial(&self, id: Option<&str>) {
+        *self.0.lock().unwrap() = id.map(str::to_owned);
+    }
+}
+
+impl Transport for StillTransport {
+    fn state(&self) -> TransportState {
+        TransportState::Idle
+    }
+
+    fn connect(&self) -> Connecting<'_> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn send(&self, _frame: &[u8]) -> Result<(), TransportError> {
+        Err("not connected".into())
+    }
+
+    fn close(&self) {}
+
+    fn on_frame(&self, _listener: FrameListener) -> Unsubscribe {
+        Box::new(|| {})
+    }
+
+    fn on_state_change(&self, _listener: StateListener) -> Unsubscribe {
+        Box::new(|| {})
+    }
+}
+
+impl SessionTransport for StillTransport {
+    fn current_dial_id(&self) -> Option<String> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn relay_ping_age_ms(&self) -> Option<i64> {
+        None
+    }
+
+    fn buffered_amount(&self) -> usize {
+        0
+    }
+
+    fn redial(&self, _reason: &str) {}
+}
+
+/// The session of `phone-1`, which may do what is named here.
+pub(crate) fn session_over(transport: Arc<dyn SessionTransport>, granted: &[&str]) -> Rc<BridgeSession> {
+    let (_, timers) = ManualClock::with_timers();
+    BridgeSession::new(BridgeSessionParts {
+        device_id: "phone-1".to_owned(),
+        static_key_pair: identity().static_key_pair,
+        remote_static_public_key: [3; 32],
+        capabilities: CapabilitySet::from_names(granted),
+        transport,
+        on_event: Rc::new(|_, _| {}),
+        timers,
+        background: Rc::new(TestBackground::default()),
+        random: Arc::new(SystemRandom),
+        reports: Arc::new(KeptReports::default()),
+    })
 }

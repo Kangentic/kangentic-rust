@@ -8,15 +8,21 @@
 //! through [`home::Home`].
 
 pub mod board_event_bus;
+pub mod capability_router;
 pub mod dev_quick_pair;
 pub mod handlers;
 pub mod home;
 pub mod identity;
+pub mod listeners;
+pub mod phone_sessions;
 pub mod prompt_options_probe;
+pub mod queue_place_feed;
 pub mod report;
 pub mod request_spans;
 pub mod roster_store;
 pub mod session;
+pub mod session_lifecycle_feed;
+pub mod spawn_progress_feed;
 
 #[cfg(test)]
 mod testing;

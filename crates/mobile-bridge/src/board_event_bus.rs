@@ -1,51 +1,20 @@
 //! Tells the phone link and the notifications that a board changed.
 
-use std::cell::RefCell;
-use std::rc::{Rc, Weak};
-
 use kangentic_app_services::task_write_announce::{BoardEvents, TaskBoardChange};
 use kangentic_automations::app::Failure;
 
 pub use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 
-type Listener = Rc<dyn Fn(&BoardChanged)>;
-
-#[derive(Default)]
-struct Listeners {
-    so_far: u64,
-    /// In the order they came.
-    listening: Vec<(u64, Listener)>,
-}
+use crate::listeners::{Listeners, Listening};
 
 /// One for the whole app.
 #[derive(Default)]
 pub struct BoardEventBus {
-    listeners: Rc<RefCell<Listeners>>,
+    listeners: Listeners<BoardChanged>,
 }
 
 /// Dropping it ends the listening.
-#[must_use = "the listener is removed when this is dropped"]
-pub struct BoardSubscription {
-    listeners: Weak<RefCell<Listeners>>,
-    number: u64,
-}
-
-impl Drop for BoardSubscription {
-    fn drop(&mut self) {
-        let Some(listeners) = self.listeners.upgrade() else {
-            return;
-        };
-        let mut listeners = listeners.borrow_mut();
-        let at = listeners
-            .listening
-            .iter()
-            .position(|(number, _)| *number == self.number);
-        let removed = at.map(|at| listeners.listening.remove(at));
-        drop(listeners);
-        // It can hold anything, so it goes once nothing is borrowed.
-        drop(removed);
-    }
-}
+pub type BoardSubscription = Listening<BoardChanged>;
 
 impl BoardEventBus {
     #[must_use]
@@ -55,28 +24,12 @@ impl BoardEventBus {
 
     /// `emitBoardChanged`. A listener that is removed while this runs still hears this change.
     pub fn emit(&self, event: &BoardChanged) {
-        let listening: Vec<Listener> = self
-            .listeners
-            .borrow()
-            .listening
-            .iter()
-            .map(|(_, listener)| Rc::clone(listener))
-            .collect();
-        for listener in listening {
-            listener(event);
-        }
+        self.listeners.tell(event);
     }
 
     /// `onBoardChanged`
     pub fn subscribe(&self, listener: impl Fn(&BoardChanged) + 'static) -> BoardSubscription {
-        let mut listeners = self.listeners.borrow_mut();
-        listeners.so_far += 1;
-        let number = listeners.so_far;
-        listeners.listening.push((number, Rc::new(listener)));
-        BoardSubscription {
-            listeners: Rc::downgrade(&self.listeners),
-            number,
-        }
+        self.listeners.add(listener)
     }
 }
 
@@ -93,6 +46,9 @@ impl BoardEvents for BoardEventBus {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
     use kangentic_mobile_protocol::events::event::BoardChange;
 
     use super::*;

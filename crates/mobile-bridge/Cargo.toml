@@ -9,15 +9,20 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/main/mobile-bridge/board-event-bus.ts",
+    "src/main/mobile-bridge/capability-router.ts",
     "src/main/mobile-bridge/dev-quick-pair.ts",
     "src/main/mobile-bridge/handlers/known-project.ts",
     "src/main/mobile-bridge/identity.ts",
     "src/main/mobile-bridge/mobile-bridge-report.ts",
     "src/main/mobile-bridge/prompt-options-probe.ts",
+    "src/main/mobile-bridge/queue-place-feed.ts",
     "src/main/mobile-bridge/request-spans.ts",
     "src/main/mobile-bridge/roster-store.ts",
+    "src/main/mobile-bridge/session-lifecycle-feed.ts",
+    "src/main/mobile-bridge/session/bridge-session.ts",
     "src/main/mobile-bridge/session/forced-redial-reason.ts",
     "src/main/mobile-bridge/session/subscription-registry.ts",
+    "src/main/mobile-bridge/spawn-progress-feed.ts",
 ]
 open = [
     # Passed in: the folder of the settings.
@@ -41,9 +46,11 @@ kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 serde_json.workspace = true
 thiserror.workspace = true
