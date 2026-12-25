@@ -42,6 +42,7 @@ sources = [
 open = [
   { name = "sliceTranscriptWindow", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
   { name = "TranscriptSync", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
+  { name = "devIndexHandlers", from = "src/devtools/worker/dev-index-methods.ts" },
 ]
 
 [lints]

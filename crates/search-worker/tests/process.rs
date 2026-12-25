@@ -5,139 +5,22 @@
 mod common;
 
 use std::path::Path;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
-use common::agents::World;
-use common::{RecordedStamps, query};
-use futures_util::future::LocalBoxFuture;
+use common::process::{init, next, owner, paths, request, setup};
+use common::query;
 use kangentic_activity_tracking::replay_tool_breakdowns;
-use kangentic_agent_common::Platform;
-use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
-use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
-use kangentic_app_config::config::{AppPaths, LaunchEnvironment};
-use kangentic_app_config::databases::{Databases, ProjectAccess};
-use kangentic_app_config::disk::LocalDisk;
-use kangentic_devtools_screens::worker::{
-    self as dev, DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger,
-};
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_search_index::connection::IndexError;
 use kangentic_search_index::retrieval_client::{
     RetrievalWorkerEvent, RetrievalWorkerLauncher as _, StartedRetrievalWorker,
 };
-use kangentic_search_index::store::EmbeddingSignature;
 use kangentic_search_index::worker_messages::{FromWorkerMessage, ToWorkerMessage};
-use kangentic_search_worker::conversation::usage::{ConversationUsageStore, TurnUsageInput, TurnUsageOwner};
-use kangentic_search_worker::error::WorkerError;
-use kangentic_search_worker::graph::projection::PROJECTION_CACHE_KEY;
 use kangentic_search_worker::launcher::SearchWorkerProgram;
-use kangentic_search_worker::worker::development::{DevelopmentMethods, DevelopmentParts};
-use kangentic_search_worker::worker::phones::{PhoneSync, PhoneTranscripts};
-use kangentic_search_worker::worker::process::{
-    SystemEventLogs, WorkerSetup, WrongFolder, run_search_worker, serve,
-};
-use kangentic_shared_types::{KnowledgeGraphProjection, Number};
-use rusqlite::Connection;
+use kangentic_search_worker::worker::process::{SystemEventLogs, WrongFolder, run_search_worker, serve};
 use serde_json::{Value, json};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::unbounded_channel;
 use tokio::task::{LocalSet, spawn_local};
-
-struct NoProcesses;
-
-impl Processes for NoProcesses {
-    fn spawn(&self, command: &str, _args: &[String], _options: &SpawnOptions) -> Child {
-        unreachable!("a test started {command}")
-    }
-
-    fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
-        unreachable!("a test signalled a process")
-    }
-}
-
-struct NoPhones;
-
-impl PhoneTranscripts for NoPhones {
-    fn window(
-        &self,
-        _conversation: &ResolvedTaskTranscript,
-        _before_index: Option<Number>,
-        _limit: Option<Number>,
-    ) -> Value {
-        unreachable!("no phone is paired")
-    }
-
-    fn new_sync(&self) -> Box<dyn PhoneSync> {
-        unreachable!("no phone is paired")
-    }
-}
-
-fn paths(folder: &Path) -> AppPaths {
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    AppPaths::new(&LaunchEnvironment {
-        arguments: Vec::new(),
-        data_dir: Some(text(&folder.join("data"))),
-        app_data: Some(text(&folder.join("settings"))),
-        home: text(folder),
-    })
-    .unwrap()
-}
-
-fn setup(folder: &Path) -> WorkerSetup {
-    WorkerSetup {
-        paths: paths(folder),
-        agents: World::default().agents(),
-        phones: Arc::new(NoPhones),
-        off_main: Arc::new(OffMain::new(Arc::new(NoProcesses), Platform::Windows, None)),
-        platform: Platform::Windows,
-        is_development: true,
-        development: None,
-    }
-}
-
-/// The app's own databases, which are made and brought up to date before the worker opens one.
-fn owner(folder: &Path) -> Databases {
-    Databases::new(
-        paths(folder),
-        Arc::new(LocalDisk),
-        Arc::new(RecordedStamps),
-        ProjectAccess::Owner,
-    )
-}
-
-fn init(paths: &AppPaths) -> ToWorkerMessage {
-    ToWorkerMessage::Init {
-        projects_dir: paths.projects_dir().to_string_lossy().into_owned(),
-        app_nap_held: false,
-    }
-}
-
-fn request(id: u64, method: &str, params: Value) -> ToWorkerMessage {
-    ToWorkerMessage::Request {
-        id,
-        method: method.to_owned(),
-        params,
-    }
-}
-
-/// The next message that is no log line, no slow step and nothing about macOS.
-async fn next(messages: &mut UnboundedReceiver<FromWorkerMessage>) -> Value {
-    loop {
-        let message = tokio::time::timeout(Duration::from_secs(20), messages.recv());
-        let message = message.await.unwrap().unwrap();
-        if !matches!(
-            message,
-            FromWorkerMessage::Log { .. }
-                | FromWorkerMessage::SlowSpan { .. }
-                | FromWorkerMessage::AppNapState { .. }
-        ) {
-            return json!(message);
-        }
-    }
-}
 
 #[tokio::test]
 async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
@@ -222,184 +105,32 @@ async fn it_answers_over_the_databases_of_the_app_and_lets_go_of_them() {
         assert_eq!(serving.await.unwrap(), Ok(()));
     };
     LocalSet::new().run_until(work).await;
-}
 
-/// The developer tools' methods over the worker's own parts, as the program of a development build connects them.
-struct DeveloperTools(DevIndexMethods<DevelopmentParts>);
-
-impl DevelopmentMethods for DeveloperTools {
-    fn handle<'a>(
-        &'a self,
-        method: &'a str,
-        params: Value,
-    ) -> LocalBoxFuture<'a, Option<Result<Value, WorkerError>>> {
-        Box::pin(async move {
-            let answered = self.0.handle(method, params).await?;
-            Some(answered.map_err(|error| match error {
-                DevIndexError::Index(error) => error.into(),
-                error => WorkerError::Read(error.to_string()),
-            }))
-        })
-    }
-}
-
-struct Map(DevelopmentParts);
-
-#[async_trait]
-impl GraphPass for Map {
-    async fn run(
-        &self,
-        project_id: &str,
-        embedding: EmbeddingSignature,
-    ) -> Result<Option<KnowledgeGraphProjection>, IndexError> {
-        self.0.build_map(project_id, embedding).await
-    }
-
-    fn write_cache(
-        &self,
-        connection: &Connection,
-        projection: &KnowledgeGraphProjection,
-    ) -> Result<(), IndexError> {
-        self.0.write_map(connection, projection)
-    }
-}
-
-struct Ledger;
-
-impl TurnLedger for Ledger {
-    fn record_turns(
-        &self,
-        connection: &Connection,
-        owner: &dev::TurnUsageOwner,
-        turns: &[dev::TurnUsageInput],
-        now: &str,
-    ) -> Result<(), IndexError> {
-        let owner = TurnUsageOwner {
-            agent_session_id: owner.agent_session_id.clone(),
-            session_id: owner.session_id.clone(),
-            task_id: owner.task_id.clone(),
-        };
-        let turn = |turn: &dev::TurnUsageInput| TurnUsageInput {
-            turn_uuid: turn.turn_uuid.clone(),
-            ts: turn.ts,
-            model: turn.model.clone(),
-            usage: turn.usage,
-            subagent_id: turn.subagent_id.clone(),
-            agent_type: turn.agent_type.clone(),
-            spawn_depth: turn.spawn_depth,
-            parent_tool_use_id: turn.parent_tool_use_id.clone(),
-        };
-        let turns: Vec<TurnUsageInput> = turns.iter().map(turn).collect();
-        ConversationUsageStore::new(connection).record_turns(&owner, &turns, now)
-    }
-}
-
-fn developer_tools(parts: DevelopmentParts) -> Rc<dyn DevelopmentMethods> {
-    let changes = parts.clone();
-    Rc::new(DeveloperTools(DevIndexMethods::new(DevIndexParts {
-        graph: Arc::new(Map(parts.clone())),
-        turns: Arc::new(Ledger),
-        stamps: Arc::clone(&parts.stamps),
-        sync_work: Arc::new(|| LagMonitor::global().sync_work_by_label()),
-        graph_changed: Arc::new(move |project_id| changes.graph_changed(project_id)),
-        projects: parts,
-    })))
-}
-
-#[tokio::test]
-async fn a_development_build_seeds_the_index_and_builds_its_map() {
-    let folder = tempfile::tempdir().unwrap();
-    let app = owner(folder.path());
-    app.project("p").unwrap();
+    // What waits before the app says to stop still does its first step, and so its write. The process ends as soon as
+    // `serve` does, like this.
     let (to_worker, messages) = unbounded_channel();
-    let (sent, mut received) = unbounded_channel();
-    let post = Arc::new(move |message| drop(sent.send(message)));
-    let setup = WorkerSetup {
-        development: Some(Box::new(developer_tools)),
-        ..setup(folder.path())
-    };
-    let document = |id: &str, vector: [f32; 2]| {
-        json!({
-            "ref": {
-                "corpus": "conversation", "docId": id, "sessionId": null, "taskId": null, "agentSessionId": id,
-                "metaJson": null,
-            },
-            "chunks": [{
-                "seq": 0, "text": id, "contentHash": id, "tokenEstimate": 1, "role": "user", "tsStart": 1,
-                "tsEnd": 2, "turnUuidStart": null, "turnUuidEnd": null,
-            }],
-            "vectors": [vector], "status": "ok", "entryCount": 1,
-        })
-    };
-    let turn = json!({
-        "turnUuid": "t", "ts": 1, "model": "m",
-        "usage": { "inputTokens": 1, "outputTokens": 2, "cacheCreationInputTokens": 0, "cacheReadInputTokens": 0 },
+    let row = json!({
+        "taskId": "t", "summary": "It is kept.", "inputHash": "h", "agent": "a", "model": null, "effort": null,
+        "createdAt": "2026-01-01T00:00:00.000Z",
     });
-    let asked = [
-        ("dev.buildGraphNow", json!({ "projectId": "p" })),
-        (
-            "dev.writeDocuments",
-            json!({
-                "projectId": "p", "dimensions": 2, "modelTag": "m@2",
-                "documents": [document("a", [1.0, 0.0]), document("b", [0.0, 1.0])],
-            }),
-        ),
-        ("dev.buildGraphNow", json!({ "projectId": "p" })),
-        (
-            "dev.recordTurns",
-            json!({
-                "projectId": "p",
-                "sessions": [{ "sessionId": "s", "turns": [turn], "indexedAt": "2026-01-01T00:00:00.000Z" }],
-            }),
-        ),
-        ("dev.syncWork", json!({})),
-        ("dev.no-such", json!({})),
-        ("projects.summaries", json!({ "projectIds": ["p"] })),
-    ];
-    let work = async {
-        let serving = spawn_local(serve(setup, messages, post));
-        to_worker.send(init(app.paths())).unwrap();
-        assert_eq!(next(&mut received).await["type"], "ready");
-        let mut answers = Vec::new();
-        for (id, (method, params)) in (1..).zip(asked) {
-            to_worker.send(request(id, method, params)).unwrap();
-            loop {
-                let message = next(&mut received).await;
-                let is_reply = message["type"] == "reply";
-                answers.push(message);
-                if is_reply {
-                    break;
-                }
-            }
-        }
-        to_worker.send(ToWorkerMessage::Shutdown).unwrap();
-        assert_eq!(serving.await.unwrap(), Ok(()));
-        answers
-    };
-    let answers = LocalSet::new().run_until(work).await;
-    let [early, written, changed, built, recorded, work, unknown, summaries] = &*answers else {
-        unreachable!("{answers:#?}")
-    };
-    assert_eq!((&early["ok"], &early["result"]), (&json!(true), &Value::Null));
-    assert_eq!(written["result"], json!({ "chunks": 2, "pendingChunks": 0 }));
+    to_worker.send(init(app.paths())).unwrap();
+    to_worker
+        .send(request(
+            1,
+            "summary.save",
+            json!({ "projectId": "q", "rows": [row] }),
+        ))
+        .unwrap();
+    to_worker.send(ToWorkerMessage::Shutdown).unwrap();
+    let served = LocalSet::new()
+        .run_until(serve(setup(folder.path()), messages, Arc::new(drop)))
+        .await;
+    assert_eq!(served, Ok(()));
+    let kept = "SELECT count(*) AS kept FROM memory_task_summaries";
     assert_eq!(
-        (&changed["event"], &changed["projectId"]),
-        (&json!("graph-changed"), &json!("p"))
+        query(&app.project("q").unwrap(), kept).unwrap(),
+        json!([{ "kept": 1 }])
     );
-    assert_eq!(built["result"]["nodes"], 2);
-    assert_eq!(recorded["ok"], true);
-    assert!(work["result"]["method:dev.writeDocuments"].is_object());
-    assert_eq!(unknown["error"], "Unknown retrieval method: dev.no-such");
-    assert_eq!(summaries["result"][0]["conversations"], 2);
-
-    let project = app.project("p").unwrap();
-    let turns = "SELECT session_id, turn_uuid FROM conversation_turn_usage";
-    assert_eq!(
-        query(&project, turns).unwrap(),
-        json!([{ "session_id": "s", "turn_uuid": "t" }])
-    );
-    let kept = format!("SELECT count(*) AS kept FROM memory_meta WHERE key = '{PROJECTION_CACHE_KEY}'");
-    assert_eq!(query(&project, &kept).unwrap(), json!([{ "kept": 1 }]));
 }
 
 #[tokio::test]

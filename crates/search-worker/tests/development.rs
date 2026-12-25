@@ -1,0 +1,208 @@
+//! The developer tools' own methods in the worker, as the program of a development build hands them in.
+//!
+//! It has a program of its own, because the worker sets hooks for every database of its process.
+
+mod common;
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use common::process::{init, next, owner, request, setup};
+use common::query;
+use futures_util::future::LocalBoxFuture;
+use kangentic_devtools_screens::worker::{
+    self as dev, DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, TurnLedger,
+};
+use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_search_index::connection::IndexError;
+use kangentic_search_index::store::EmbeddingSignature;
+use kangentic_search_index::worker_messages::ToWorkerMessage;
+use kangentic_search_worker::conversation::usage::{ConversationUsageStore, TurnUsageInput, TurnUsageOwner};
+use kangentic_search_worker::error::WorkerError;
+use kangentic_search_worker::graph::projection::PROJECTION_CACHE_KEY;
+use kangentic_search_worker::worker::development::{DevelopmentMethods, DevelopmentParts};
+use kangentic_search_worker::worker::process::{WorkerSetup, serve};
+use kangentic_shared_types::KnowledgeGraphProjection;
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use tokio::sync::mpsc::unbounded_channel;
+use tokio::task::{LocalSet, spawn_local};
+
+/// The developer tools' methods over the worker's own parts, as the program of a development build connects them.
+struct DeveloperTools(DevIndexMethods<DevelopmentParts>);
+
+impl DevelopmentMethods for DeveloperTools {
+    fn handle<'a>(
+        &'a self,
+        method: &'a str,
+        params: Value,
+    ) -> LocalBoxFuture<'a, Option<Result<Value, WorkerError>>> {
+        Box::pin(async move {
+            let answered = self.0.handle(method, params).await?;
+            Some(answered.map_err(|error| match error {
+                DevIndexError::Index(error) => error.into(),
+                error => WorkerError::Read(error.to_string()),
+            }))
+        })
+    }
+}
+
+struct Map(DevelopmentParts);
+
+#[async_trait]
+impl GraphPass for Map {
+    async fn run(
+        &self,
+        project_id: &str,
+        embedding: EmbeddingSignature,
+    ) -> Result<Option<KnowledgeGraphProjection>, IndexError> {
+        self.0.build_map(project_id, embedding).await
+    }
+
+    fn write_cache(
+        &self,
+        connection: &Connection,
+        projection: &KnowledgeGraphProjection,
+    ) -> Result<(), IndexError> {
+        self.0.write_map(connection, projection)
+    }
+}
+
+struct Ledger;
+
+impl TurnLedger for Ledger {
+    fn record_turns(
+        &self,
+        connection: &Connection,
+        owner: &dev::TurnUsageOwner,
+        turns: &[dev::TurnUsageInput],
+        now: &str,
+    ) -> Result<(), IndexError> {
+        let owner = TurnUsageOwner {
+            agent_session_id: owner.agent_session_id.clone(),
+            session_id: owner.session_id.clone(),
+            task_id: owner.task_id.clone(),
+        };
+        let turn = |turn: &dev::TurnUsageInput| TurnUsageInput {
+            turn_uuid: turn.turn_uuid.clone(),
+            ts: turn.ts,
+            model: turn.model.clone(),
+            usage: turn.usage,
+            subagent_id: turn.subagent_id.clone(),
+            agent_type: turn.agent_type.clone(),
+            spawn_depth: turn.spawn_depth,
+            parent_tool_use_id: turn.parent_tool_use_id.clone(),
+        };
+        let turns: Vec<TurnUsageInput> = turns.iter().map(turn).collect();
+        ConversationUsageStore::new(connection).record_turns(&owner, &turns, now)
+    }
+}
+
+fn developer_tools(parts: DevelopmentParts) -> Rc<dyn DevelopmentMethods> {
+    let changes = parts.clone();
+    Rc::new(DeveloperTools(DevIndexMethods::new(DevIndexParts {
+        graph: Arc::new(Map(parts.clone())),
+        turns: Arc::new(Ledger),
+        stamps: Arc::clone(&parts.stamps),
+        sync_work: Arc::new(|| LagMonitor::global().sync_work_by_label()),
+        graph_changed: Arc::new(move |project_id| changes.graph_changed(project_id)),
+        projects: parts,
+    })))
+}
+
+#[tokio::test]
+async fn a_development_build_seeds_the_index_and_builds_its_map() {
+    let folder = tempfile::tempdir().unwrap();
+    let app = owner(folder.path());
+    app.project("p").unwrap();
+    let (to_worker, messages) = unbounded_channel();
+    let (sent, mut received) = unbounded_channel();
+    let post = Arc::new(move |message| drop(sent.send(message)));
+    let setup = WorkerSetup {
+        development: Some(Box::new(developer_tools)),
+        ..setup(folder.path())
+    };
+    let document = |id: &str, vector: [f32; 2]| {
+        json!({
+            "ref": {
+                "corpus": "conversation", "docId": id, "sessionId": null, "taskId": null, "agentSessionId": id,
+                "metaJson": null,
+            },
+            "chunks": [{
+                "seq": 0, "text": id, "contentHash": id, "tokenEstimate": 1, "role": "user", "tsStart": 1,
+                "tsEnd": 2, "turnUuidStart": null, "turnUuidEnd": null,
+            }],
+            "vectors": [vector], "status": "ok", "entryCount": 1,
+        })
+    };
+    let turn = json!({
+        "turnUuid": "t", "ts": 1, "model": "m",
+        "usage": { "inputTokens": 1, "outputTokens": 2, "cacheCreationInputTokens": 0, "cacheReadInputTokens": 0 },
+    });
+    let asked = [
+        ("dev.buildGraphNow", json!({ "projectId": "p" })),
+        (
+            "dev.writeDocuments",
+            json!({
+                "projectId": "p", "dimensions": 2, "modelTag": "m@2",
+                "documents": [document("a", [1.0, 0.0]), document("b", [0.0, 1.0])],
+            }),
+        ),
+        ("dev.buildGraphNow", json!({ "projectId": "p" })),
+        (
+            "dev.recordTurns",
+            json!({
+                "projectId": "p",
+                "sessions": [{ "sessionId": "s", "turns": [turn], "indexedAt": "2026-01-01T00:00:00.000Z" }],
+            }),
+        ),
+        ("dev.syncWork", json!({})),
+        ("dev.no-such", json!({})),
+        ("projects.summaries", json!({ "projectIds": ["p"] })),
+    ];
+    let work = async {
+        let serving = spawn_local(serve(setup, messages, post));
+        to_worker.send(init(app.paths())).unwrap();
+        assert_eq!(next(&mut received).await["type"], "ready");
+        let mut answers = Vec::new();
+        for (id, (method, params)) in (1..).zip(asked) {
+            to_worker.send(request(id, method, params)).unwrap();
+            loop {
+                let message = next(&mut received).await;
+                let is_reply = message["type"] == "reply";
+                answers.push(message);
+                if is_reply {
+                    break;
+                }
+            }
+        }
+        to_worker.send(ToWorkerMessage::Shutdown).unwrap();
+        assert_eq!(serving.await.unwrap(), Ok(()));
+        answers
+    };
+    let answers = LocalSet::new().run_until(work).await;
+    let [early, written, changed, built, recorded, work, unknown, summaries] = &*answers else {
+        unreachable!("{answers:#?}")
+    };
+    assert_eq!((&early["ok"], &early["result"]), (&json!(true), &Value::Null));
+    assert_eq!(written["result"], json!({ "chunks": 2, "pendingChunks": 0 }));
+    assert_eq!(
+        (&changed["event"], &changed["projectId"]),
+        (&json!("graph-changed"), &json!("p"))
+    );
+    assert_eq!(built["result"]["nodes"], 2);
+    assert_eq!(recorded["ok"], true);
+    assert!(work["result"]["method:dev.writeDocuments"].is_object());
+    assert_eq!(unknown["error"], "Unknown retrieval method: dev.no-such");
+    assert_eq!(summaries["result"][0]["conversations"], 2);
+
+    let project = app.project("p").unwrap();
+    let turns = "SELECT session_id, turn_uuid FROM conversation_turn_usage";
+    assert_eq!(
+        query(&project, turns).unwrap(),
+        json!([{ "session_id": "s", "turn_uuid": "t" }])
+    );
+    let kept = format!("SELECT count(*) AS kept FROM memory_meta WHERE key = '{PROJECTION_CACHE_KEY}'");
+    assert_eq!(query(&project, &kept).unwrap(), json!([{ "kept": 1 }]));
+}

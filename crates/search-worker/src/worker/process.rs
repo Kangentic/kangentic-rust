@@ -5,6 +5,7 @@
 //! it.
 
 use std::any::Any;
+use std::future::poll_fn;
 use std::io::{BufRead as _, Write as _};
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
@@ -108,7 +109,13 @@ pub async fn serve(
     while let Some(message) = messages.recv().await {
         match message {
             ToWorkerMessage::Request { id, method, params } => {
-                spawn_local(Rc::clone(&running).reply(id, method, params));
+                let mut replying = Box::pin(Rc::clone(&running).reply(id, method, params));
+                // Its first step comes before the next message, as in the original. So a write that needs no wait is
+                // done when the app says to stop right after it.
+                let first = poll_fn(|context| Poll::Ready(replying.as_mut().poll(context))).await;
+                if first.is_pending() {
+                    spawn_local(replying);
+                }
             }
             ToWorkerMessage::AppNapHeld { held } => running.host.app_nap.apply_held(held),
             ToWorkerMessage::Init { .. } => {}
@@ -244,7 +251,7 @@ impl Running {
             let mut handling = pin!(self.handle(&method, params));
             let label = format!("method:{method}");
             // The step up to its first wait has the name of the method, for the watchdog. Later steps have their own.
-            let first = std::future::poll_fn(|context| {
+            let first = poll_fn(|context| {
                 let polled = LagMonitor::global().time_sync_work(&label, || handling.as_mut().poll(context));
                 Poll::Ready(polled)
             });

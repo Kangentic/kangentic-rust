@@ -3,6 +3,7 @@
 #![expect(clippy::unwrap_used, reason = "a helper of a test fails it by panicking")]
 
 pub mod agents;
+pub mod process;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
