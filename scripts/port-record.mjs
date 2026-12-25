@@ -36,6 +36,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
+import { isOriginal, ORIGINAL_BUILD, originalContents } from './port-originals.mjs';
 import { standIn } from './port-record-standins.mjs';
 
 const OUTSIDE = new RegExp(`^(${[
@@ -150,42 +151,15 @@ const workFolder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 
 process.on('exit', () => fs.rmSync(workFolder, { recursive: true, force: true }));
 const bundle = path.join(workFolder, 'bundle.cjs');
 
-// The names a file declares at its top level and does not export.
-async function hiddenNames(file, text) {
-  const { default: ts } = await import('typescript');
-  const { statements } = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
-  const has = (statement, kind) => statement.modifiers?.some((modifier) => modifier.kind === kind);
-  const exported = new Set(statements.flatMap((statement) => (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause) ? statement.exportClause.elements.map((element) => element.name.text) : [])));
-  const names = statements.filter((statement) => !has(statement, ts.SyntaxKind.ExportKeyword) && !has(statement, ts.SyntaxKind.DeclareKeyword)).flatMap((statement) => {
-    if ((ts.isFunctionDeclaration(statement) && statement.body) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) return statement.name ? [statement.name.text] : [];
-    if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.flatMap(({ name }) => (ts.isIdentifier(name) ? [name.text] : []));
-    return [];
-  });
-  return [...new Set(names)].filter((name) => !exported.has(name));
-}
-
-// Lingui's texts are macros, which the app's own build compiles with the same plugin.
-async function withTexts(file, text) {
-  if (!/@lingui\/(react|core)\/macro/.test(text)) return text;
-  const { default: babel } = await import('@babel/core');
-  const syntax = file.endsWith('x') ? ['typescript', 'jsx'] : ['typescript'];
-  return babel.transformSync(text, { filename: file, configFile: false, babelrc: false, parserOpts: { plugins: syntax }, plugins: ['@lingui/babel-plugin-lingui-macro'] }).code;
-}
-
 const replaced = new Set();
 const build = await esbuild.build({
+  ...ORIGINAL_BUILD,
   stdin: { contents: RUNNER, resolveDir: root, loader: 'js' },
   alias: { 'port-record-entry': recordFile },
   absWorkingDir: root,
   tsconfig: path.join(root, 'tsconfig.json'),
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
   outfile: bundle,
   metafile: true,
-  logLevel: 'error',
-  define: { __KANGENTIC_DEV__: 'false', 'import.meta.env': '{}' },
-  loader: { '.css': 'empty', '.wav': 'empty', '.svg': 'empty', '.png': 'empty', '.jsonl': 'text', '.txt': 'text' },
   plugins: [{
     name: 'port-record-outside',
     setup(builder) {
@@ -203,17 +177,13 @@ const build = await esbuild.build({
       ));
       builder.onLoad({ filter: /\.(ts|tsx|js|mjs|cjs)$/ }, async ({ path: file }) => {
         const name = path.relative(root, file);
-        if (!/^(src|packages)[\\/](?!.*node_modules)/.test(name)) return undefined;
+        if (!isOriginal(name)) return undefined;
         const standInFile = path.join(path.dirname(recordFile), 'stand-ins', path.relative('src', name));
         if (name.startsWith('src') && fs.existsSync(standInFile)) {
           replaced.add(name.replaceAll('\\', '/'));
           return { contents: fs.readFileSync(standInFile, 'utf8'), loader: path.extname(file).slice(1), resolveDir: path.dirname(standInFile) };
         }
-        const text = fs.readFileSync(file, 'utf8');
-        const names = (await hiddenNames(file, text)).join(', ');
-        const isScript = /^\s*(module\.)?exports\b/m.test(text);
-        const extra = !names ? '' : isScript ? `\nObject.assign(module.exports, { ${names} });\n` : `\nexport { ${names} };\n`;
-        return { contents: await withTexts(file, text + extra), loader: path.extname(file).slice(1).replace(/^[cm]js$/, 'js'), resolveDir: path.dirname(file) };
+        return originalContents(file);
       });
     },
   }],

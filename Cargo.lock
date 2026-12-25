@@ -5100,6 +5100,7 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-speed-kit",
  "libc",
  "regex",
  "serde",
@@ -5391,6 +5392,14 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "kangentic-speed-kit"
+version = "0.74.0"
+dependencies = [
+ "serde_json",
+ "windows 0.101.0",
 ]
 
 [[package]]
