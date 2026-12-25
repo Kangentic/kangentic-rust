@@ -51,9 +51,31 @@ pub fn strip_ansi_sequences(text: &str) -> String {
     text.replace(|character| character <= '\x1f', "")
 }
 
+/// How much of a text [`has_printable_output`] looks at first.
+const FIRST_LOOK_BYTES: usize = 4096;
+
 /// Whether [`strip_ansi_sequences`] leaves anything.
 #[must_use]
 pub fn has_printable_output(text: &str) -> bool {
+    leaves_anything(text, FIRST_LOOK_BYTES)
+}
+
+/// Looks at the start of the text first, and at more only while nothing is found.
+///
+/// Every code starts with an escape. So what is left of a start that ends right before one is left of the whole
+/// text too.
+fn leaves_anything(text: &str, first_look: usize) -> bool {
+    let mut looked = first_look;
+    while let Some(rest) = text.as_bytes().get(looked..) {
+        let Some(escape) = rest.iter().position(|byte| *byte == b'\x1b') else {
+            break;
+        };
+        let end = looked + escape;
+        if !strip_ansi_sequences(&text[..end]).is_empty() {
+            return true;
+        }
+        looked = (end + 1) * 8;
+    }
     !strip_ansi_sequences(text).is_empty()
 }
 
@@ -110,5 +132,24 @@ pub fn spawn_clear_shape_of(text: &str) -> SpawnClearShape {
         SpawnClearShape::RowErases
     } else {
         SpawnClearShape::None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::{leaves_anything, strip_ansi_sequences};
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(20_000))]
+
+        #[test]
+        fn a_look_at_the_start_answers_as_the_whole_text_does(
+            text in "(\u{1b}|\u{1b}\\[|\u{1b}\\]|\u{1b}\\\\|[\\[\\]\\\\PX(m3; a\u{7}\n😀é]){0,24}",
+            first_look in 0_usize..12,
+        ) {
+            prop_assert_eq!(leaves_anything(&text, first_look), !strip_ansi_sequences(&text).is_empty());
+        }
     }
 }

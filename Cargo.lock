@@ -5118,6 +5118,7 @@ dependencies = [
  "kangentic-shared-types",
  "kangentic-speed-kit",
  "libc",
+ "proptest",
  "regex",
  "serde",
  "serde_json",
