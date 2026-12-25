@@ -30,9 +30,10 @@ function app(world: World, log: Log) {
   return {
     end: restore,
     add: (entries: Entry[], stopping: boolean, projectPath: string | null) => leftoverProcessReports.add(() => {}, entries, new Map(), stopping, projectPath),
-    stop: (processId: string) => messages.send({ id: 1 }, 'leftoverProcesses:stop', processId),
-    check: (processIds: string[]) => messages.send({ id: 1 }, 'leftoverProcesses:check', processIds),
+    stop: (processId: unknown) => messages.send({ id: 1 }, 'leftoverProcesses:stop', processId),
+    check: (processIds: unknown) => messages.send({ id: 1 }, 'leftoverProcesses:check', processIds),
     'check-many': (count: number, last: string) => messages.send({ id: 1 }, 'leftoverProcesses:check', [...Array.from({ length: count }, (_, index) => `x${index}`), last]),
+    'check-numbers': (count: number, last: string) => messages.send({ id: 1 }, 'leftoverProcesses:check', [...Array.from({ length: count }, (_, index) => index), last]),
     late: (index: number, outcome: string) => late[index](outcome),
   };
 }
@@ -51,6 +52,10 @@ const LEFTOVERS: Array<[World, Call[]]> = [
   [{ answers: { check: { $each: [[false, true, null, false], [false, false, false, false, false], [], [true], [false]] } } }, [
     ...LEFT, ['check', []], ['check', ['nobody']], ['check', [id(1), id(2), 'nobody', id(1), id(3), id(4)]], ['check', [id(5), id(4), id(3), id(2), id(1)]], ['check', [id(1)]], ['check', [id(1)]],
     ['check-many', 499, id(1)], ['check-many', 500, id(1)],
+  ]],
+  // What is no list of ids. Only so many of a list are looked at, whatever they are.
+  [{ answers: { check: [true] } }, [
+    ...LEFT, ['stop', 5], ['stop', null], ['stop', [id(1)]], ['check', [5, null, id(1), [id(2)]]], ['check', 'text'], ['check', null], ['check', { length: 1 }], ['check-numbers', 499, id(1)], ['check-numbers', 500, id(1)],
   ]],
 ];
 

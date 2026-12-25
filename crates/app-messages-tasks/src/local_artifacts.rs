@@ -53,7 +53,7 @@ use kangentic_shared_types::{
 };
 use serde_json::Value;
 
-use crate::app::{PageEvent, RaisedWindow, raise};
+use crate::app::{Background, PageEvent, RaisedWindow, raise};
 
 mod in_app;
 
@@ -250,6 +250,7 @@ pub struct ArtifactWindows {
     pub clipboard: Rc<dyn Clipboard>,
     pub main_window: Rc<dyn RaisedWindow>,
     pub announcements: Arc<dyn Announcements>,
+    pub background: Rc<dyn Background>,
 }
 
 type LinkCopying = Shared<BoxFuture<'static, Result<ArtifactLinkCopy>>>;
@@ -890,7 +891,11 @@ impl LocalArtifactMessages {
                     lock(&shelf.copies).remove(&key);
                     copy
                 };
-                copying.boxed().shared()
+                let copying = copying.boxed().shared();
+                // It goes on when nobody waits for it any more.
+                let kept = copying.clone().map(drop);
+                self.windows.background.spawn(Box::pin(kept));
+                copying
             };
             copies.entry(key.clone()).or_insert_with(begin).clone()
         };

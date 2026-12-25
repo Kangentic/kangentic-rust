@@ -16,10 +16,9 @@ use kangentic_app_services::task_profile::load_task_profile;
 use kangentic_automations::{AbortSignal, CheckConditions, ConditionsUnchecked};
 use kangentic_db_repositories::OwedMessage;
 use kangentic_shared_types::{AutomationTrigger, BoardProfile, LaunchStartPath, Project, Swimlane, Task};
-use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transitions::transition_engine::{GroupColumns, SpawnOutcome, SpawnOverrides, StartOptions};
 
-use crate::app::Failure;
+use crate::app::{Failure, defaults_of};
 use crate::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject, TokenOf,
 };
@@ -68,11 +67,7 @@ impl AgentLaunches for AppLaunches {
     }
 
     fn overrides(&self, task: &Task, lane: Option<&Swimlane>, project: Option<&Project>) -> SpawnOverrides {
-        let project = project.map(|project| SpawnPreambleProjectDefaults {
-            default_agent: Some(project.default_agent.clone()),
-            default_model: project.default_model.clone(),
-            default_effort: project.default_effort.clone(),
-        });
+        let project = project.map(defaults_of);
         let resolved = resolve_spawn_overrides(task, lane, project.as_ref());
         SpawnOverrides {
             agent: Some(resolved.agent),

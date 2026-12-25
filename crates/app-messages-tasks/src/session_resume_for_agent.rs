@@ -14,14 +14,15 @@ use kangentic_shared_domain::sessions::{ResumeBlockReason, is_task_paused, resum
 use kangentic_shared_types::{LaunchStartPath, Number, Session, SessionStatus, Task};
 use serde::Serialize;
 
-use crate::app::{AppState, Failure, KeptRepos, Sessions, Timers};
+use crate::app::{AppState, Background, Failure, KeptRepos, Sessions, Timers};
+use crate::launches::detach;
 use crate::session_resume::{ResumeOptions, SessionResumes};
 
 /// `START_SETTLE_POLL_MS`
-pub const START_SETTLE_POLL: Duration = Duration::from_millis(500);
+const START_SETTLE_POLL: Duration = Duration::from_millis(500);
 
 /// `START_SETTLE_WAIT_MS`
-pub const START_SETTLE_WAIT_MS: f64 = 600_000.0;
+const START_SETTLE_WAIT_MS: f64 = 600_000.0;
 
 /// `isOwnersCall`
 pub trait OwnersCalls {
@@ -109,6 +110,7 @@ pub struct AgentResumeParts {
     pub owners: Rc<dyn OwnersCalls>,
     pub app: Rc<dyn AppState>,
     pub timers: Rc<Timers>,
+    pub background: Rc<dyn Background>,
 }
 
 pub struct ResumesForAgents {
@@ -212,7 +214,8 @@ impl ResumesForAgents {
             })),
             ..ResumeOptions::default()
         };
-        Ok(match parts.resumes.resume(&task.id, options).await {
+        let resuming = detach(&*parts.background, parts.resumes.resume(&task.id, options));
+        Ok(match resuming.await {
             Ok(None) => ResumeForAgentOutcome::Superseded { display_id, held },
             Ok(Some(session)) if session.status == SessionStatus::Queued => {
                 ResumeForAgentOutcome::Queued { display_id, held }

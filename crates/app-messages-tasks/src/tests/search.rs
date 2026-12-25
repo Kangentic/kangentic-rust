@@ -154,8 +154,9 @@ struct Agent {
 }
 
 impl AnswerAgent for Agent {
+    /// Tells the fake that made the run whether it has sessions.
     fn name(&self) -> &str {
-        unreachable!()
+        if self.has_sessions { "stays" } else { "once" }
     }
 
     fn display_name(&self) -> &str {
@@ -444,6 +445,10 @@ impl Answerers for Around {
                 }),
             }))
         })
+    }
+
+    fn has_sessions(&self, run: &AnswerRun) -> bool {
+        run.agent.name() == "stays"
     }
 
     fn ask_once(

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_accounts::startup::{FirstAgent, LostSessionScope, MessagesOwed, OwedPromptReplay};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::files::Files;
+use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::git_exclude::{FileTracking, read_file_tracking};
 use kangentic_app_config::config::{BoardConfigManager, BoardWindow};
@@ -25,12 +25,15 @@ use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_i18n::Text;
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_shared_types::{
-    BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectFolderLeft, ProjectGroup, Task,
+    BoardProfile, BoardProfileEntry, ConversationExpiredNotice, LaunchStartPath, Project, ProjectFolderLeft,
+    ProjectGroup, Task,
 };
 use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::Projects;
+use serde_json::{Map, Value};
 
 use crate::app::{Failure, MainWindow, OpenProject, SessionManager};
+use crate::directory_move::blocking;
 
 /// `context.projectRepo` and `context.projectGroupRepo`, as far as the messages here ask them.
 pub trait ProjectRows: Projects {
@@ -152,6 +155,9 @@ pub struct ProjectWorktreeRemoval {
 
 /// The git of a project's folder.
 pub trait ProjectGit {
+    /// `fs.promises.stat(folder)` finds a folder.
+    fn is_folder<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool>;
+
     fn is_git_repo<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool>;
 
     fn is_inside_worktree<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool>;
@@ -203,6 +209,14 @@ pub struct AppProjectGit {
 }
 
 impl ProjectGit for AppProjectGit {
+    fn is_folder<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool> {
+        let (files, folder) = (Arc::clone(&self.files), folder.to_owned());
+        Box::pin(blocking(move || {
+            let found = files.stat(&folder);
+            found.is_ok_and(|found| found.kind == EntryKind::Directory)
+        }))
+    }
+
     fn is_git_repo<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool> {
         Box::pin(self.worktrees.git().is_git_repo(folder))
     }
@@ -311,7 +325,7 @@ pub trait ProjectBoard {
     /// `getBoardProfiles`
     ///
     /// # Errors
-    /// When one of them is not a profile.
+    /// When the board's files cannot be read. [`AppProjectBoard`] reads those as none.
     fn profiles(&self, project_path: &str) -> Result<Vec<BoardProfile>, Failure>;
 
     /// `getDefaultBaseBranchForPath`
@@ -356,14 +370,63 @@ impl ProjectBoard for AppProjectBoard {
     }
 
     fn profiles(&self, project_path: &str) -> Result<Vec<BoardProfile>, Failure> {
-        let profiles = self.board.board_profiles(Some(Path::new(project_path)));
-        let profiles = profiles.into_iter().map(serde_json::Value::Object);
-        Ok(profiles.map(serde_json::from_value).collect::<Result<_, _>>()?)
+        let rows = self.board.board_profiles(Some(Path::new(project_path)));
+        Ok(rows.into_iter().map(profile_of).collect())
     }
 
     fn default_base_branch(&self, project_path: &str) -> Option<String> {
         self.board.default_base_branch_for_path(Path::new(project_path))
     }
+}
+
+/// A profile as a person may have written it. The original takes every object of the list for one, so what does not
+/// fit is left out of it, and the project's agents still start.
+fn profile_of(mut row: Map<String, Value>) -> BoardProfile {
+    let mut text = |name: &str| match row.remove(name) {
+        Some(Value::String(text)) => Some(text),
+        _ => None,
+    };
+    let (id, name, description) = (text("id"), text("name"), text("description"));
+    let columns = match row.remove("columns") {
+        Some(Value::Object(columns)) => columns,
+        _ => Map::new(),
+    };
+    BoardProfile {
+        id: id.unwrap_or_default(),
+        name: name.unwrap_or_default(),
+        columns: columns
+            .into_iter()
+            .map(|(lane_id, entry)| (lane_id, entry_of(entry)))
+            .collect(),
+        description,
+    }
+}
+
+/// The fields of a column's entry, as `resolveColumnStrategy` takes them: a switch is off unless it is `true`, and an
+/// emptied session setting is the default one. Any other field that cannot be read is left out.
+fn entry_of(entry: Value) -> BoardProfileEntry {
+    let Value::Object(mut fields) = entry else {
+        return BoardProfileEntry::default();
+    };
+    for name in ["autoSpawn", "handoffContext"] {
+        if let Some(value) = fields.get_mut(name) {
+            *value = Value::Bool(*value == Value::Bool(true));
+        }
+    }
+    for (name, default) in [
+        ("sessionTarget", "main"),
+        ("sessionSpawnStrategy", "create_or_resume"),
+    ] {
+        if let Some(value) = fields.get_mut(name).filter(|value| value.is_null()) {
+            *value = Value::from(default);
+        }
+    }
+    let is_readable = |(name, value): &(String, Value)| {
+        let alone = Map::from_iter([(name.clone(), value.clone())]);
+        serde_json::from_value::<BoardProfileEntry>(Value::Object(alone)).is_ok()
+    };
+    let readable: Map<_, _> = fields.into_iter().filter(is_readable).collect();
+    serde_json::from_value(Value::Object(readable)).unwrap_or_default()
 }
 
 /// The properties of the `board_snapshot` event.
@@ -669,5 +732,39 @@ impl fmt::Debug for ProjectAutoSpawn {
             .debug_struct("ProjectAutoSpawn")
             .field("lost_scope", &self.lost_scope)
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// `kangentic.json` is written by hand too, so a profile that does not fit is no reason to have none.
+    #[test]
+    fn reads_the_profiles_that_a_person_wrote() {
+        let read = |row: Value| json!(profile_of(row.as_object().unwrap().clone()));
+        let columns = json!({
+            "a": {"autoSpawn": "yes", "modelOverride": "big", "effortOverride": null, "later": 1},
+            "b": "none",
+            "c": {"autoSpawn": true, "handoffContext": null, "agentOverride": 5},
+            "d": {"sessionTarget": null, "sessionSpawnStrategy": null},
+        });
+        assert_eq!(
+            read(json!({"id": "f", "name": "Fast", "description": "Quick", "columns": columns})),
+            json!({
+                "id": "f", "name": "Fast", "description": "Quick",
+                "columns": {
+                    "a": {"autoSpawn": false, "modelOverride": "big", "effortOverride": null},
+                    "b": {},
+                    "c": {"autoSpawn": true, "handoffContext": false},
+                    "d": {"sessionTarget": "main", "sessionSpawnStrategy": "create_or_resume"},
+                },
+            })
+        );
+        let nothing = json!({"id": "", "name": "", "columns": {}});
+        assert_eq!(read(json!({})), nothing);
+        assert_eq!(read(json!({"id": 4, "name": null, "columns": []})), nothing);
     }
 }

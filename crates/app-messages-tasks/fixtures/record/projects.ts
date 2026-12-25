@@ -424,9 +424,13 @@ const OPENED: Array<[ProjectWorld, Call[]]> = [
   [world({}, { sql: { p: [card(), attachment('a', '/old/.kangentic/tasks/t/attachments/a.png'), attachment('b', '/p/.kangentic/tasks/t/attachments/b.png')], q: [] }, files: { ...inP, '/p/.kangentic/tasks/t/attachments/a.png': 'a', '/p/.kangentic/tasks/t/attachments/b.png': 'b' } }), [
     OPEN, ['rows', 'p', 'SELECT id, file_path FROM task_attachments ORDER BY id'],
   ]],
+  [world({}, { sql: { p: [card(), row('backlog_tasks', { id: 'b', title: 'b', position: 0, created_at: 't', updated_at: 't' }), row('backlog_attachments', { id: 'h', backlog_task_id: 'b', filename: 'a.png', file_path: '/old/.kangentic/backlog/b/attachments/a.png', media_type: 'image/png', size_bytes: 1, created_at: 't' })], q: [] }, files: { ...inP, '/p/.kangentic/backlog/b/attachments/a.png': 'a' } }), [
+    OPEN, ['rows', 'p', 'SELECT id, file_path FROM backlog_attachments'],
+  ]],
   // The durations of the tools are counted again once.
   [world({ 'replay-tools': { breakdowns: { s: [{ toolName: 'Bash', callCount: 1, totalDurationMs: 4 }] }, unreadable: [] } }, { sql: { p: [card(), used], q: [] } }), [OPEN, REPAIRED, ['rows', 'p', 'SELECT tool_breakdown FROM sessions']]],
   [world({ 'replay-tools': { breakdowns: {}, unreadable: ['s'] } }, { sql: { p: [card(), used], q: [] } }), [OPEN, REPAIRED]],
+  [world({ 'replay-tools': after(50, { breakdowns: {}, unreadable: [] }) }, { sql: { p: [card(), used], q: [] } }), [OPEN, ['host-lost', { p: ['a'] }], OPEN, ['tick', 50], REPAIRED]],
   [world({ 'replay-tools': fails('The worker is down') }, { sql: { p: [card(), used], q: [] } }), [OPEN, REPAIRED]],
   // The board's files.
   [world({ 'board-blocked': true }), [OPEN]],
@@ -481,6 +485,9 @@ const DELETED: Array<[ProjectWorld, Call[]]> = [
   [deleted({ kill: { $by: { gone: fails('No such session') } }, remove: fails('No such session'), exit: after(100), 'detach-workflows': fails('The workflows are kept') }), [DELETE, ['tick', 100]]],
   [deleted({ exit: fails('The host is gone') }), [DELETE]],
   [deleted({ 'remove-of-task': { $by: { v: fails('The host is gone') } } }), [DELETE]],
+  // One end fails, and the others go on.
+  [deleted({ sessions: running, exit: { $by: { s: fails('The host is gone'), other: after(50), terminal: after(100) } } }), [DELETE, ['tick', 50], ['tick', 50]]],
+  [deleted({ 'remove-of-task': { $by: { t: after(50), u: fails('The host is gone'), v: after(100), w: after(50) } } }), [DELETE, ['tick', 50], ['tick', 50]]],
   [deleted({ 'end-design-agents': fails('The host is gone') }), [DELETE]],
   [deleted({ 'end-leftovers': fails('The table is gone') }), [DELETE]],
   [deleted({ 'discard-spares': fails('EBUSY') }), [DELETE]],
@@ -488,12 +495,16 @@ const DELETED: Array<[ProjectWorld, Call[]]> = [
   [deleted({ 'close-index': fails('The worker is down') }), [DELETE]],
   [deleted({ 'close-in-host': fails('The host is gone') }), [DELETE]],
   [deleted({ delete: fails('The database is locked') }), [DELETE]],
+  // Its folder is added again while it is deleted.
+  [deleted({ 'discard-spares': after(50), verify: after(5) }), [DELETE, byPath('/p'), ['tick', 50], ['tick', 5], send('getCurrent')]],
   // Its folder stays.
   [deleted({ 'remove-folder': fails('EBUSY: the folder is held'), 'end-leftovers': ['t'], 'was-sent': true, 'shutting-down': true }), [DELETE]],
   // A project on a host.
   [onHost({ 'agent-names': ['claude'] }), [send('delete', 'far'), now('remove-shell-folder', { path: '/shells/near', reported: false }), send('delete', 'near')]],
   [onHost({ 'remove-shell-folder': fails('EBUSY'), 'was-sent': true }), [send('delete', 'far'), now('was-sent', false), send('delete', 'near')]],
   [onHost({ 'no-admin': true }), [send('delete', 'far')]],
+  [onHost({}, { files: { '/p/README.md': 'x' } }), [send('delete', 'far')]],
+  [onHost({}, { projects: [{ ...far, id: 'nowhere' }] }), [send('delete', 'nowhere')]],
   [world({}, { projects: [far] }), [send('delete', 'far')]],
 ];
 

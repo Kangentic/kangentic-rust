@@ -14,7 +14,7 @@ use indexmap::IndexMap;
 use kangentic_accounts::startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::files::Files;
+use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::git_exclude::FileTracking;
 use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
@@ -354,6 +354,11 @@ impl DeletedProjectParts for Desk {
 }
 
 impl ProjectGit for Desk {
+    fn is_folder<'a>(&'a self, folder: &'a str) -> LocalBoxFuture<'a, bool> {
+        let found = self.disk.stat(folder);
+        Box::pin(async { found.is_ok_and(|found| found.kind == EntryKind::Directory) })
+    }
+
     fn is_git_repo<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, bool> {
         Box::pin(async { self.is("is-git") })
     }

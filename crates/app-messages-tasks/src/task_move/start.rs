@@ -207,24 +207,33 @@ impl Move {
         Ok(())
     }
 
-    /// Why the agent is not started after all: what changed while the worktree was made.
-    fn overtaken_by(&self, plan: &StartPlan, current: &Task) -> Option<String> {
+    /// Whether something changed while the worktree was made, so that the agent is not started after all.
+    fn is_overtaken(&self, plan: &StartPlan, current: &Task) -> bool {
+        let short_id = short(&current.id);
         if current.swimlane_id != self.asked.input.target_swimlane_id {
-            return Some("moved to a different column during Phase 2".to_owned());
+            tracing::info!(
+                "[TASK_MOVE] Task {short_id} moved to a different column during Phase 2 - skipping spawn"
+            );
+            return true;
         }
         if let Some(session_id) = filled(current.session_id.as_deref()) {
-            return Some(format!(
-                "already has session {}, started by another path while this move made its worktree",
+            tracing::warn!(
+                "[TASK_MOVE] Task {short_id} already has session {}, started by another path while this move made its \
+                 worktree - skipping spawn",
                 short(session_id)
-            ));
+            );
+            return true;
         }
         let state = || self.parts.workflows.state_of(current, &plan.project.id);
         if self.ran_under_running_workflow.get()
             && state().is_some_and(|state| state == WorkflowState::Paused)
         {
-            return Some("is in a workflow that was paused during Phase 2".to_owned());
+            tracing::info!(
+                "[TASK_MOVE] Task {short_id}: its workflow was paused during Phase 2 - skipping spawn"
+            );
+            return true;
         }
-        None
+        false
     }
 
     async fn start_agent(
@@ -250,8 +259,7 @@ impl Move {
             tracing::info!("[TASK_MOVE] Task {short_id} was deleted during Phase 2 - skipping spawn");
             return Ok(());
         };
-        if let Some(reason) = self.overtaken_by(plan, &current) {
-            tracing::info!("[TASK_MOVE] Task {short_id} {reason} - skipping spawn");
+        if self.is_overtaken(plan, &current) {
             return Ok(());
         }
         self.parts.progress.emit(&plan.task.id, SpawnPhase::StartingAgent);

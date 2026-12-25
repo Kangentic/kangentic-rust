@@ -5,6 +5,8 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::agent::answer_session::OnAnswerEvent;
 use kangentic_agent_common::agent::cli_print::CliRuns;
+use kangentic_agent_core::adapter::Feature;
+use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_app_config::outside::Later;
 use kangentic_git_worktrees::search_core::{SearchError, SearchEverythingInput, SearchParts};
 use kangentic_search_index::answer_run::{AnswerRun, AnswerRunError, AnswerRunFor, AnswerRuns, NoAnswerRun};
@@ -57,6 +59,7 @@ impl SearchIndex for RetrievalService {
 pub struct AppAnswerers {
     pub runs: AnswerRuns,
     pub programs: Arc<CliRuns>,
+    pub agents: AgentRegistry,
 }
 
 impl Answerers for AppAnswerers {
@@ -76,6 +79,12 @@ impl Answerers for AppAnswerers {
             };
             runs.resolve(wanted).await
         })
+    }
+
+    /// The original has the adapter in its run. A run here has the agent alone, so its adapter is found by name.
+    fn has_sessions(&self, run: &AnswerRun) -> bool {
+        let adapter = self.agents.get(run.agent.name());
+        adapter.is_some_and(|adapter| adapter.has(Feature::OpensAnswerSession))
     }
 
     fn ask_once(

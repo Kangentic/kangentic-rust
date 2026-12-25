@@ -309,8 +309,7 @@ impl ProjectMessages {
         input: &ProjectSearchEntriesInput,
     ) -> Result<ProjectSearchEntriesResult, Failure> {
         let folder = self.parts.platform.resolve(&[&input.cwd]);
-        let stat = self.parts.files.stat(&folder);
-        if !stat.is_ok_and(|stat| stat.kind == EntryKind::Directory) {
+        if !self.parts.git.is_folder(&folder).await {
             let why = format!("Project search path is not a directory: {folder}");
             return Err(RefusalError::new(why).into());
         }

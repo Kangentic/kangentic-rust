@@ -32,7 +32,8 @@ use kangentic_shared_types::{
 };
 
 use super::requests::{AskedProject, NodeInScope, PrepareAnswer, PreparedAnswer, PreparedStatus};
-use super::{AnswerSessions, AskError, GraphWindows, SearchMessages, is_caller_segment};
+use super::{AnswerSessions, Answerers, AskError, GraphWindows, SearchMessages, is_caller_segment};
+use crate::app::filled;
 use kangentic_tool_server::answer_searches::{ANSWER_SEARCH_BUDGET, search_doc_keys};
 use kangentic_tool_server::caller_url::ANSWER_CALLER_PREFIX;
 
@@ -82,11 +83,11 @@ impl Chat {
     }
 
     /// `takeAnswerSession`: the chat's session. None when the agent has no such thing, when none starts, and when
-    /// the chat ended meanwhile.
-    ///
-    /// An agent says that it has none only when it is asked to open one, so the pool ends an older session of the
-    /// chat first. The original leaves that one until it was idle for long.
-    pub(super) fn take_session(&self, run: &AnswerRun) -> Option<Arc<Session>> {
+    /// the chat ended meanwhile. An agent without sessions leaves an older one of the chat where it is.
+    pub(super) fn take_session(&self, answerers: &dyn Answerers, run: &AnswerRun) -> Option<Arc<Session>> {
+        if !answerers.has_sessions(run) {
+            return None;
+        }
         let open = |directory: &str| {
             run.agent
                 .open_answer_session(run.session_input(directory.to_owned()))
@@ -110,10 +111,6 @@ fn failed(reason: impl Into<String>, setup: Option<AnswerSetupGap>) -> Knowledge
         reason: reason.into(),
         setup,
     }
-}
-
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 /// `shownTitle`: the index writes the title of a conversation without a task in English.
@@ -490,7 +487,7 @@ impl SearchMessages {
         let granularity = asked.granularity.unwrap_or(KnowledgeGraphGranularity::Balanced);
         let scope_doc_keys = context.scope_doc_keys.flatten();
         let scope_signature = scope.signature(granularity, scope_doc_keys.as_deref(), is_code_indexed);
-        let take_session = || chat.as_ref().and_then(|chat| chat.take_session(&run));
+        let take_session = || chat.as_ref()?.take_session(&*parts.answerers, &run);
         let mut session = take_session();
         let mut primed = primed_of(session.as_ref());
         // A session that holds the table of another scope starts over, or it would have two.

@@ -44,7 +44,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::app::{Background, Failure, HANDLER_STEP, ProjectRepos, Reports, Settings, Timers};
+use crate::app::{Background, Failure, HANDLER_STEP, KeptRepos, ProjectRepos, Reports, Settings, Timers};
+use crate::directory_move::exact_here;
 
 /// A pull request has one head, and one more after somebody pushed to it.
 const PENDING_CHANGES_HEAD_SHAS_MAX: usize = 2;
@@ -199,7 +200,7 @@ impl Checkouts for AppCheckouts {
     }
 
     async fn stat(&self, path: &str) -> Result<EntryKind, NodeError> {
-        let (disk, asked) = (Arc::clone(&self.disk), path.to_owned());
+        let (disk, asked) = (Arc::clone(&self.disk), exact_here(path));
         let found = tokio::task::spawn_blocking(move || disk.stat(&asked)).await;
         let found = found.unwrap_or_else(|error| Err(std::io::Error::other(error)));
         found
@@ -704,10 +705,11 @@ impl GitDiffMessages {
             base_branch: base_branch.clone(),
             branch_name: task.branch_name.clone(),
             head_sha: task.head_sha.clone(),
+            // The project may have been removed while the index was asked.
             fork_point_sha: self
                 .parts
                 .repos
-                .of(Some(&project_id))?
+                .kept(&project_id)?
                 .tasks()
                 .get_fork_point_sha(&task.id)?,
             linked_commit_shas: match linked {

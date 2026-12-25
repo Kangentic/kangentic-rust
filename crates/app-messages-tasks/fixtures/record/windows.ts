@@ -138,7 +138,7 @@ function app(world: World, log: Log) {
   Object.assign(globalThis, {
     fetch: async (url: string, { method, signal }: { method: string; signal: { milliseconds: number } }) => {
       const status = Number(await fake.later('fetch', url, method, signal.milliseconds));
-      return { ok: status >= 200 && status <= 299, status, json: async () => JSON.parse(String(await fake.later('body'))) as unknown };
+      return { ok: status >= 200 && status <= 299, status, json: async () => (await new Response(String(await fake.later('body'))).json()) as unknown };
     },
   });
   return {
@@ -215,9 +215,9 @@ const POP_OUTS: Array<[World, Call[]]> = [
   ]],
   [{ open: { id: 'p', path: '/p' }, answers: {
     focus: true, has: { $by: { stats: true } }, 'open-keys': ['stats'], adopt: { $by: { 2: { $after: 100, $value: { descriptor: { kind: 'stats', params: {} }, seed: 1 } } } },
-    sessions: [terminal('a'), terminal('slotless', { commandTerminalSlot: undefined }), terminal('ended', { status: 'exited' }), terminal('queued', { status: 'queued' }), terminal('elsewhere', { projectId: 'q' }), live('agent', { commandTerminalSlot: 'slot' })],
+    sessions: [terminal('a'), terminal('slotless', { commandTerminalSlot: undefined }), terminal('unnamed', { commandTerminalSlot: '' }), terminal('ended', { status: 'exited' }), terminal('queued', { status: 'queued' }), terminal('elsewhere', { projectId: 'q' }), live('agent', { commandTerminalSlot: 'slot' })],
   } }, [
-    ['send', other, 'popOut:focus', 'stats', {}], focus(other), focus(other, ''), focus(main, 'a'), focus(other, 'a'), focus(main, 'a', 'q'), focus(main, 'elsewhere', 'q'), focus(main, 'slotless'), focus(main, 'ended'), focus(main, 'queued'),
+    ['send', other, 'popOut:focus', 'stats', {}], focus(other), focus(other, ''), focus(main, 'a'), focus(other, 'a'), focus(main, 'a', 'q'), focus(main, 'elsewhere', 'q'), focus(main, 'slotless'), focus(main, 'unnamed'), focus(main, 'ended'), focus(main, 'queued'),
     focus(main, 'elsewhere'), focus(main, 'agent'), focus(main, 'gone'), ['send', main, 'popOut:isOpen', 'stats', {}], ['send', main, 'popOut:isOpen', 'monitor', {}], ['send', main, 'popOut:listOpen'],
     ['send', main, 'popOut:close', 'stats', {}], ['send', other, 'popOut:adopt'], ['send', main, 'popOut:adopt'], ['tick', 100],
   ]],
@@ -238,10 +238,12 @@ const PHONES: Array<[World, Call[]]> = [
   [{ answers: { 'storage-ready': { $after: 50 }, 'mobile-status': STATUS, 'mobile-devices': { $each: [[PHONE], { $throws: 'The roster cannot be read' }] } } }, [
     ['send', main, 'mobile:getStatus'], ['send', main, 'mobile:listDevices'], ['tick', 50], ['send', main, 'mobile:listDevices'], ['tick', 50],
   ]],
+  [{ answers: { 'mobile-status': { $throws: 'The storage cannot be read' } } }, [['send', main, 'mobile:getStatus']]],
   [{}, NEWS],
   [{ windowGone: true }, NEWS],
   // A relay that is not saved yet.
   [{ answers: { fetch: { $after: 120, $value: 200 }, body: { $after: 500, $value: '{"version":"1.2.3"}' } } }, [test(`${RELAY}/slot?x=1`), ['tick', 120], ['tick', 500]]],
+  [{ answers: { fetch: 200, body: '\uFEFF{"version":"1.2.3"}' } }, [test(RELAY)]],
   [{ answers: { fetch: 204, body: { $each: ['', 'null', '7', '{}', '{"version":null}', '{"version":""}', { $throws: 'The connection broke' }] } } }, [test(RELAY), test(RELAY), test(RELAY), test(RELAY), test(RELAY), test(RELAY), test(RELAY)]],
   [{ answers: { fetch: { $each: [404, 503, 301, { $throws: 'fetch failed' }] } } }, [test('ws://127.0.0.1:8080'), test(RELAY), test(RELAY), test(RELAY), test('relay'), test('ws://relay.example.com'), test('')]],
 ];

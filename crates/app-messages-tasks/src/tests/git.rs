@@ -599,6 +599,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "send" => return send(app, values),
         "now" => app.fake.now_answers(&values.text(0), values.get(1)),
+        "close" => app.fake.close(&values.text(0)),
         "leave" => diffs.page_left(values.get(0)),
         "change" => {
             let changed = WATCHED.with_borrow(|watched| watched.get(&values.text(0)).cloned());

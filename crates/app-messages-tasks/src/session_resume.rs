@@ -34,7 +34,7 @@ use kangentic_transitions::resume_prompt_delivery::text_left_to_type;
 use kangentic_transitions::spawn_progress::{SpawnProgress, SpawnProgressClaim};
 use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
 
-use crate::app::{Failure, HANDLER_STEP, Held, KeptRepos, ProjectRepos, Reports, TaskSessions};
+use crate::app::{Failure, HANDLER_STEP, Held, KeptRepos, ProjectRepos, Reports, TaskSessions, filled};
 use crate::launches::{
     AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject, is_abort, thrown,
 };
@@ -116,11 +116,6 @@ pub struct SessionResumes {
     pub owed: Rc<dyn OwedToAgents>,
     pub failures: Rc<dyn StartFailures>,
     pub reports: Rc<dyn Reports>,
-}
-
-/// A text that is there and not empty.
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 impl SessionResumes {

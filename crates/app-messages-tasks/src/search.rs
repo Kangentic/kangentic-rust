@@ -82,6 +82,9 @@ pub trait Answerers: Send + Sync {
         chat_id: &str,
     ) -> Later<Result<Result<AnswerRun, NoAnswerRun>, AnswerRunError>>;
 
+    /// `Boolean(run.adapter.openAnswerSession)`: the agent can stay open for the questions that follow.
+    fn has_sessions(&self, run: &AnswerRun) -> bool;
+
     /// `withAnswerRunDirectory(...)` around `answerFromContext(...)`: a program of its own answers one question.
     fn ask_once(
         &self,
@@ -106,7 +109,8 @@ pub trait GraphWindows: Send + Sync {
     /// Sends `IPC.KNOWLEDGE_GRAPH_BUILD_PROGRESS`.
     fn build_progress(&self, project_id: &str, progress: &KnowledgeGraphBuildProgress);
 
-    /// Sends `IPC.KNOWLEDGE_GRAPH_ANSWER_STREAM`.
+    /// Sends `IPC.KNOWLEDGE_GRAPH_ANSWER_STREAM`. It comes from any thread, and must not wait for the thread of the
+    /// messages, which may be waiting for it to end.
     fn answer_stream(&self, push: &KnowledgeGraphAnswerStreamPush);
 }
 
@@ -343,11 +347,12 @@ impl SearchMessages {
         };
         // It counts the ends of the chat now: one that ends while its agent is looked for gets no session.
         let chat = Chat::new(&parts.sessions, chat_id);
-        let resolved = parts.answerers.resolve(&home_project_id, &chat.id);
+        let answerers = parts.answerers.clone();
+        let resolved = answerers.resolve(&home_project_id, &chat.id);
         parts.background.spawn(Box::pin(async move {
             match resolved.await {
                 Ok(Ok(run)) => {
-                    chat.take_session(&run);
+                    chat.take_session(&*answerers, &run);
                 }
                 Ok(Err(_)) => {}
                 Err(error) => tracing::warn!("[knowledge-graph] answer prewarm failed: {error}"),

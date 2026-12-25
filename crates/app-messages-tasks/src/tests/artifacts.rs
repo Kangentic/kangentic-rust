@@ -524,6 +524,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         clipboard: Rc::new(FakeClipboard(app.clone())),
         main_window: desktop,
         announcements: around.clone(),
+        background: bench.clone(),
     };
     App {
         fake: app,

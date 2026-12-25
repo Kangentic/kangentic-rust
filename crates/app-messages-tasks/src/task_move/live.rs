@@ -19,10 +19,10 @@ use kangentic_transitions::column_strategy::{
     ColumnMessage, RowGuards, resolve_column_message, resolve_effective_auto_command,
 };
 use kangentic_transitions::injection_plan::{
-    InjectionPlan, InjectionPlanInput, prepare_injection_plan, resolve_reported_effort, restart_phase_for,
+    InjectionPlan, InjectionPlanInput, InjectionRestartReason, prepare_injection_plan,
+    resolve_reported_effort, restart_phase_for,
 };
 use kangentic_transitions::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
-use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transitions::spawn_progress::SpawnPhase;
 use kangentic_transitions::terminal_submit_scheduler::ScheduleKeystrokesOptions;
 
@@ -30,7 +30,7 @@ use super::columns::{Carried, EnterGroup, mode_of, opened};
 use super::commit::{Live, Moved};
 use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
-use crate::app::{Failure, KeptRepos};
+use crate::app::{Failure, KeptRepos, defaults_of};
 
 /// `row-guards.ts`, as the column's message is read.
 struct Guards;
@@ -60,17 +60,20 @@ struct Message {
 }
 
 impl Move {
-    /// `suspendLiveSessionForRespawn`
+    /// `suspendLiveSessionForRespawn`. Gives the column whose isolated session it was, if it was one.
     async fn suspend_for_restart(
         &self,
         moved: &Moved,
         session_id: &str,
         phase: SpawnPhase,
         changes: TaskUpdateInput,
-    ) -> Result<(), Failure> {
+    ) -> Result<Option<String>, Failure> {
         let active = self.parts.with_sessions(&moved.project.id, |sessions| {
             sessions.get_latest_for_task(&moved.task.id)
         })?;
+        let isolated_in = active
+            .as_ref()
+            .and_then(|record| record.isolated_swimlane_id.clone());
         // The record may have changed while the turn went on.
         let record = if self.wait_if_own_session(moved, session_id).await {
             self.own_record(moved, Some(session_id))?
@@ -86,7 +89,7 @@ impl Move {
         if ended.is_err() {
             self.parts.progress.clear(&moved.task.id);
         }
-        ended
+        ended.map(|()| isolated_in)
     }
 
     /// Does to the session that runs what the column asks for. `None` when the agent that follows is planned as if
@@ -104,8 +107,10 @@ impl Move {
         match &live.fate {
             LiveSessionFate::Switch => {
                 let changes = no_change(&task.id);
-                self.suspend_for_restart(moved, session_id, SpawnPhase::NewSession, changes)
+                let isolated_in = self
+                    .suspend_for_restart(moved, session_id, SpawnPhase::NewSession, changes)
                     .await?;
+                let active = isolated_in.as_deref().unwrap_or("main");
                 let target = resolve_isolated_swimlane_id(Some(&moved.to_lane)).unwrap_or("main");
                 let is_fresh = resolve_force_fresh(Some(&moved.to_lane));
                 let how = if is_fresh {
@@ -114,8 +119,8 @@ impl Move {
                     "resume-or-spawn"
                 };
                 tracing::info!(
-                    "[TASK_MOVE] Session switch for task {short_id}: to {target} ({how}; suspended live session; \
-                     Phase 3 will spawn/resume the target)."
+                    "[TASK_MOVE] Session switch for task {short_id}: {active} -> {target} ({how}; suspended live \
+                     session; Phase 3 will spawn/resume the target)."
                 );
                 Ok(Some(Planned::Start(Box::new(moved.start(task.clone(), None)))))
             }
@@ -128,21 +133,40 @@ impl Move {
                 };
                 self.suspend_for_restart(moved, session_id, SpawnPhase::SwitchingAgent, changes)
                     .await?;
-                let overrides = if is_locked { "Kept" } else { "Cleared" };
+                let overrides = if is_locked {
+                    "Kept model/effort overrides (task has locked agent_override)."
+                } else {
+                    "Cleared model/effort overrides."
+                };
                 let agent = task.agent.as_deref().unwrap_or("null");
                 tracing::info!(
                     "[TASK_MOVE] Suspending session for task {short_id} (agent change: {agent} -> {target_agent}). \
-                     {overrides} model/effort overrides. Will handoff to new agent."
+                     {overrides} Will handoff to new agent."
                 );
                 Ok(None)
             }
             LiveSessionFate::Restart(reason) => {
                 let phase = restart_phase_for(*reason);
-                self.restart(moved, session_id, phase, &carried).await.map(Some)
+                let why = match reason {
+                    InjectionRestartReason::Model => "model",
+                    InjectionRestartReason::Effort => "effort",
+                    InjectionRestartReason::PlanMode => "plan-mode",
+                };
+                let start = self.restart(moved, session_id, phase, &carried).await?;
+                tracing::info!(
+                    "[TASK_MOVE] Suspending session for task {short_id} ({why} change requires respawn). Will respawn \
+                     with destination column flags."
+                );
+                Ok(Some(start))
             }
             LiveSessionFate::Yield => {
                 let phase = SpawnPhase::QueuingForColumn;
-                self.restart(moved, session_id, phase, &carried).await.map(Some)
+                let start = self.restart(moved, session_id, phase, &carried).await?;
+                tracing::info!(
+                    "[TASK_MOVE] Suspending session for task {short_id} (its column is full). Will resume in the same \
+                     conversation on its turn."
+                );
+                Ok(Some(start))
             }
             LiveSessionFate::Keep => {
                 let project = live.project.as_ref();
@@ -171,11 +195,6 @@ impl Move {
         };
         self.parts.carried.hold(&mut carried.borrow_mut(), to);
         suspended?;
-        tracing::info!(
-            "[TASK_MOVE] Suspending session for task {} ({}). It goes on in the same conversation.",
-            short(&task.id),
-            phase.as_str()
-        );
         let continuation_prompt = self.asked.continuation_prompt.clone();
         let start = moved.start(task.clone(), continuation_prompt);
         Ok(Planned::Start(Box::new(start)))
@@ -249,11 +268,7 @@ impl Move {
         let task = &moved.task;
         let agent = filled(task.agent.as_deref()).and_then(|name| self.parts.agents.get(name));
         let rows = self.parts.repos.rows(&moved.project.id);
-        let project = project.map(|project| SpawnPreambleProjectDefaults {
-            default_agent: Some(project.default_agent.clone()),
-            default_model: project.default_model.clone(),
-            default_effort: project.default_effort.clone(),
-        });
+        let project = project.map(defaults_of);
         Ok(prepare_injection_plan(&InjectionPlanInput {
             agent: agent.as_deref().map(|agent| agent as &dyn Agent),
             rows: Some(&rows),
@@ -299,14 +314,30 @@ impl Move {
         let to_row = self
             .parts
             .revising_sent_run(&moved.project.id, run_id, opened, to_card.clone());
+        let commands = plan.as_ref().map_or(&[][..], |plan| &plan.sequence[..]);
+        let texts: Vec<&str> = commands.iter().map(|command| command.text.as_str()).collect();
+        let injecting = format!(
+            "[TASK_MOVE] Injecting {} command(s) for task {short_id} into running session{}: {}{}",
+            texts.len(),
+            if plan.as_ref().is_some_and(|plan| plan.verifier.is_some()) {
+                " (with command verification)"
+            } else {
+                ""
+            },
+            texts.join(" | "),
+            if is_pasted {
+                let then = if texts.is_empty() { "" } else { ", then " };
+                format!("{then}a {}-character message to paste", js::length(trimmed))
+            } else {
+                String::new()
+            }
+        );
         if let Some(plan) = plan {
             // The message is reported by its paste.
             let on_outcome = if is_pasted { to_card } else { to_row.clone() };
             self.type_plan(moved, session_id, plan, message.mode, on_outcome);
         }
         if is_pasted {
-            let length = js::length(trimmed);
-            tracing::info!("[TASK_MOVE] Pasting a {length}-character message for task {short_id}");
             let (task_id, pasted) = (task.id.clone(), trimmed.to_owned());
             let messages = &self.parts.messages;
             messages.paste_in_background(BackgroundPaste {
@@ -325,6 +356,7 @@ impl Move {
                 on_entered: None,
             });
         }
+        tracing::info!("{injecting}");
         Ok(Planned::Settled(Some(Box::new(EnterGroup {
             delivered,
             ..moved.enter()
@@ -344,22 +376,6 @@ impl Move {
             return;
         }
         let task_id = &moved.task.id;
-        let texts: Vec<&str> = plan
-            .sequence
-            .iter()
-            .map(|command| command.text.as_str())
-            .collect();
-        tracing::info!(
-            "[TASK_MOVE] Injecting {} command(s) for task {} into running session{}: {}",
-            texts.len(),
-            short(task_id),
-            if plan.verifier.is_some() {
-                " (with command verification)"
-            } else {
-                ""
-            },
-            texts.join(" | ")
-        );
         let (mover, project, restarted) = (self.parts.clone(), moved.project.clone(), task_id.clone());
         let options = ScheduleKeystrokesOptions {
             verifier: plan.verifier,

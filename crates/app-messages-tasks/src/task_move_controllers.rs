@@ -54,6 +54,14 @@ impl MovesInFlight {
     }
 }
 
+impl MoveInFlight {
+    /// The move ended without its `releaseMoveController`, so it counts as under way until the task's next one.
+    pub(crate) fn leave(mut self) {
+        // No move has this number.
+        self.number = 0;
+    }
+}
+
 impl Drop for MoveInFlight {
     fn drop(&mut self) {
         let mut running = self.moves.0.borrow_mut();

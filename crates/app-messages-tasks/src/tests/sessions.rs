@@ -502,7 +502,10 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "in-own-call" => return now(json!(app.own_calls.is_in_own_call(&values.text(0)))),
         "own-turn" => {
             let signal: Option<String> = values.get(1);
-            let stop = signal.map(|name| TokenOf::from(app.signals.start(&name).signal()));
+            let stop = signal.map(|name| {
+                let known = app.signals.0.borrow().get(&name).cloned();
+                TokenOf::from(known.unwrap_or_else(|| app.signals.start(&name)).signal())
+            });
             let token = stop.as_ref().map(|stop| stop.token.clone());
             let turn = app.own_turns.wait(&values.text(0), "moved its task", token);
             return Answer::later(async move {

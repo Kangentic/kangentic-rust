@@ -53,7 +53,7 @@ use kangentic_workflow_core::{ReopenRecord, WorkflowError, WorkflowMove};
 
 use crate::app::{
     AppState, Background, Failure, KeptRepos, ProjectRepos, Reports, SenderPage, Settings, TaskBoardChange,
-    TaskSessions, TaskWriteAnnouncer, Timers,
+    TaskSessions, TaskWriteAnnouncer, Timers, filled,
 };
 use crate::launches::{AgentLaunches, TokenOf, detach};
 use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
@@ -198,11 +198,6 @@ impl MoveParts {
         })?;
         refusal.map_or(Ok(()), |refusal| Err(RefusalError::new(refusal).into()))
     }
-}
-
-/// `if (value)`, for a text.
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
 }
 
 /// The first part of an id, as the log has it.
@@ -457,7 +452,14 @@ impl TaskMover {
         let in_flight = self.moves.register(&task_id, controller.clone());
         let this = Move::new(self.clone(), asked, controller);
         let project = match &this.announced_to {
-            Some(project_id) => self.repos.projects.get(project_id)?,
+            Some(project_id) => match self.repos.projects.get(project_id) {
+                Ok(project) => project,
+                Err(error) => {
+                    // Kept from the original: the move never lets go of its controller then.
+                    in_flight.leave();
+                    return Err(error.into());
+                }
+            },
             None => None,
         };
         let run = this.run(owner_requested, in_flight);

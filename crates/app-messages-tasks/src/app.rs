@@ -1,7 +1,9 @@
 //! What this crate asks of the rest of the app. What `kangentic-app-services` and the crates below it already ask
 //! of the same parts is taken from there, so this is the one place that names it.
 
-use futures_util::future::LocalBoxFuture;
+use futures_util::StreamExt as _;
+use futures_util::future::{LocalBoxFuture, ready};
+use futures_util::stream::FuturesUnordered;
 pub use kangentic_activity_tracking::Timers;
 pub use kangentic_app_services::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, McpConnection, OpenProject, Reports,
@@ -9,11 +11,41 @@ pub use kangentic_app_services::app::{
 };
 pub use kangentic_app_services::project_repos::{ProjectContext, ProjectRepos, Repos};
 pub use kangentic_app_services::task_write_announce::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
-use kangentic_shared_types::{Session, SuspendedBy, Task};
+use kangentic_shared_types::{Project, Session, SuspendedBy, Task};
 pub use kangentic_transitions::main_thread::MainThread;
+use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_workflow_core::WorkflowError;
 pub use kangentic_workflow_core::agent_app::{Background, Settings};
 pub use kangentic_workflow_core::service_app::{Held, PauseOutcome};
+
+/// `if (value)`, for a text: one that is there and not empty.
+pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
+    text.filter(|text| !text.is_empty())
+}
+
+/// What a project gives its agents, as a start reads it.
+pub(crate) fn defaults_of(project: &Project) -> SpawnPreambleProjectDefaults {
+    SpawnPreambleProjectDefaults {
+        default_agent: Some(project.default_agent.clone()),
+        default_model: project.default_model.clone(),
+        default_effort: project.default_effort.clone(),
+    }
+}
+
+/// `Promise.all`, for work that gives nothing: the first failure is the answer, and the others go on without it.
+pub(crate) async fn all_ended(
+    background: &dyn Background,
+    work: Vec<LocalBoxFuture<'static, Result<(), Failure>>>,
+) -> Result<(), Failure> {
+    let mut left: FuturesUnordered<_> = work.into_iter().collect();
+    while let Some(ended) = left.next().await {
+        if ended.is_err() {
+            background.spawn(Box::pin(left.for_each(|_| ready(()))));
+            return ended;
+        }
+    }
+    Ok(())
+}
 
 /// The tables that the original keeps from before a wait.
 pub(crate) trait KeptRepos {

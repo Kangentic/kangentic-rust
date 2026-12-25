@@ -114,6 +114,7 @@ const there = { $by: { '/p': 'folder', '/new': 'folder', '/new/.kangentic/worktr
 const world = (answers: object, more: object = {}): World => ({ open: { id: 'p', path: '/p' }, projects, sql: { p: placed('/p') }, ...more, answers: { at: there, ...answers } });
 const toMove = { $by: { '/p': 'folder', '/': 'folder', '/file': 'file', '/taken': 'folder' } };
 const MOVE = { mode: 'move' };
+const fails = (why: string) => ({ $throws: why });
 const RELOCATED: Array<[World, Call[]]> = [
   [world({ sessions, 'is-git': true, 'agent-names': ['claude', 'plain', 'codex'] }), [['resume', 't'], ['resume', 'v'], ['relocate', 'p', '/new'], ...LEFT]],
   [world({}, { open: { id: 'q', path: '/taken' } }), [['relocate', 'p', '/new/', { mode: 'repoint' }]]],
@@ -129,6 +130,14 @@ const RELOCATED: Array<[World, Call[]]> = [
   [world({ sessions, 'end-design-agents': { $after: 100 }, exit: { $after: 200 } }), [['relocate', 'p', '/new'], ['tick', 100], ['tick', 100]]],
   [world({ sessions, 'end-design-agents': { $throws: 'The host is gone' } }), [['relocate', 'p', '/new'], LEFT[0]]],
   [world({ sessions, suspend: { $throws: 'The host is gone' } }), [['relocate', 'p', '/new'], LEFT[0]]],
+  // One end fails, and the others go on.
+  [world({ sessions, 'end-design-agents': fails('The host is gone'), exit: { $after: 50 } }), [['relocate', 'p', '/new'], ['tick', 50], LEFT[0]]],
+  [world({ sessions, 'end-design-agents': { $after: 50 }, exit: { $by: { terminal: fails('The host is gone'), bare: { $after: 100 } } } }), [['relocate', 'p', '/new'], ['tick', 50], ['tick', 50], LEFT[0]]],
+  // The folder has moved, and the project cannot be written.
+  [world({ at: toMove, 'update-path': fails('SQLITE_BUSY: database is locked') }), [['relocate', 'p', '/p2', MOVE], ...LEFT]],
+  // One of its rows cannot be written.
+  [world({}, { sql: { p: [...placed('/p'), 'ALTER TABLE backlog_attachments RENAME TO moved'] } }), [['relocate', 'p', '/new'], LEFT[0], LEFT[1]]],
+  [world({ at: toMove }, { open: { id: 'q', path: '/taken' } }), [['relocate', 'p', '/p2', MOVE], ...LEFT]],
   [world({ 'is-git': true, 'discard-spares': { $throws: 'The folder is held' } }), [['relocate', 'p', '/new']]],
 ];
 

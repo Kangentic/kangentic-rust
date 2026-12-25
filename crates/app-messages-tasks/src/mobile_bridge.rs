@@ -150,7 +150,9 @@ pub struct MobileBridgeMessages {
 
 /// `response.json()`, and the version it names. A relay without one still works.
 async fn version_in(body: LocalBoxFuture<'static, Option<Vec<u8>>>) -> Option<String> {
-    let body: Value = serde_json::from_slice(&body.await?).ok()?;
+    let bytes = body.await?;
+    let text = String::from_utf8_lossy(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes));
+    let body: Value = serde_json::from_str(&text).ok()?;
     body.get("version")?.as_str().map(str::to_owned)
 }
 

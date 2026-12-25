@@ -220,6 +220,9 @@ const PLANS: Array<[World, Call[]]> = [
   [world([card(), paused()], { lock: { $after: 50 } }), [RESUME, ['call-off', 't'], ['tick', 50]]],
   [world([card(), paused()], { worktree: { $each: [{ $after: 50 }, { $after: 80 }] } }), [RESUME, ['tick', 10], RESUME, ['tick', 40], ['resuming', 't'], ['tick', 40], ['resuming', 't']]],
   [world([card(), paused()], { 'go-on': { $after: 50, $value: { starts: 'new' } } }), [['hold', 't', 'Later'], RESUME, ['call-off', 't'], ['tick', 50], HELD]],
+  [world([card(), paused()], { lock: { $each: [null, { $after: 50 }] } }), [RESUME, ['call-off', 't'], ['tick', 50], ['resuming', 't']]],
+  // Its project is not the open one.
+  [{ ...world([card(), paused()]), open: { id: 'q', path: '/q' } }, [['resume', 't', { project: 'p', hooks: true }]]],
   // The worktree, and the agent, that do not come.
   [world([card({ agent: 'codex' }), paused()], { worktree: { $throws: 'fatal: not a git repository' }, failed: { $throws: 'The window is gone' } }), [RESUME, ['resume', 't', { path: 'retry' }]]],
   [world([card({ agent: 'codex', agent_override: 'claude' }), paused()], { 'go-on': { $throws: 'No CLI' } }), [['hold', 't', 'Later'], RESUME, HELD, ['resume', 't']]],
@@ -234,6 +237,7 @@ const PLANS: Array<[World, Call[]]> = [
 const OPENINGS: Array<[World, Call[]]> = [
   // With nothing to say, and with what the user said.
   [world([card(), paused(), lane("permission_mode = 'plan', model_override = 'big'")], { overrides: { agent: 'claude', model: 'big', effort: 'high' } }), [['resume', 't', { path: 'resume' }], ['resume', 't', { prompt: 'Go on' }], ['resume', 't', { prompt: '' }]]],
+  [world([card(), paused(), lane("model_override = 'big'")], { profile: { id: 'f', name: 'Fast', columns: { [EXECUTING]: { modelOverride: 'small', effortOverride: 'low', permissionMode: 'plan' } } } }), [['resume', 't', { prompt: 'Go on' }]]],
   // Held messages after it, instead of it, and after a slash command's turn.
   [world([card(), paused()]), [['hold', 't', 'Later'], ['hold', 't', 'And this'], ['resume', 't', { prompt: 'Go on' }], HELD]],
   [world([card(), paused()], { starting: true }), [['hold', 't', 'Later'], ['resume', 't'], HELD]],
@@ -267,6 +271,9 @@ const OPENINGS: Array<[World, Call[]]> = [
   // The column's first message.
   [world([card(), paused(), lane("first_message = 'Look at {{title}}'")]), [['resume', 't']]],
   [world([card(), paused(), lane('first_message_enabled = 0')]), [['resume', 't']]],
+  // Only for some tasks.
+  [world([card(), paused(), lane(`first_message_filter = '{"priorities":[2,3],"labels":[]}'`)]), [['resume', 't'], ['execute', 'p', 'UPDATE tasks SET priority = 3'], ['resume', 't']]],
+  [world([card(), paused(), lane(`first_message_filter = '{"priorities":[],"labels":["bug"]}'`)]), [['resume', 't'], ['execute', 'p', `UPDATE tasks SET labels = '["docs","bug"]'`], ['resume', 't']]],
   [world([card(), paused(), lane("first_message_condition = 'Is it big?'")], { check: { $each: [true, false, null] } }), [['resume', 't'], ['resume', 't'], ['resume', 't']]],
   [world([card(), paused(), lane("first_message_condition = 'Is it big?'")], { check: { $after: 50, $value: true } }), [['hold', 't', 'Later'], RESUME, ['call-off', 't'], ['tick', 50], HELD]],
   [world([card(), paused(), lane("first_message_condition = 'Is it big?'")], { check: { $throws: 'No CLI' } }), [RESUME]],
@@ -279,6 +286,9 @@ const ENTRIES: Array<[World, Call[]]> = [
   // It was there before its pause, or the column starts no agents.
   [world([card(), paused(), moved(PLANNING, '2026-12-01T12:00:00.000Z')]), [RESUME]],
   [world([card(), paused(), moved(PLANNING), lane('auto_spawn = 0')]), [RESUME]],
+  // The profile of the task changes the column.
+  [world([card(), paused(), moved(PLANNING), lane('auto_spawn = 0')], { ...ENTERS, profile: { id: 'f', name: 'Fast', columns: { [EXECUTING]: { autoSpawn: true, modelOverride: 'big' } } } }), [RESUME]],
+  [world([card(), paused(), moved(PLANNING)], { ...ENTERS, profile: { id: 'f', name: 'Fast', columns: { [EXECUTING]: { autoSpawn: false } } } }), [RESUME]],
   // No agent came of it.
   [world([card(), paused(), moved(PLANNING)], { enter: null }), [RESUME, ['resume', 't']]],
   // The project is removed meanwhile.
@@ -315,6 +325,8 @@ const OPENS: Array<[World, Call[]]> = [
   [world([card(), idle()], { reconcile: live('a') }), [OPENED]],
   // The conversation cannot go on, so a later open leaves it alone.
   [world([card(), idle()], { 'go-on': { outcome: { declined: true } } }), [OPENED, OPENED, ['resume', 't']]],
+  // Another session came after the one that could not.
+  [world([card(), idle()], { 'go-on': { outcome: { declined: true } } }), [OPENED, ['execute', 'p', record('later', 't', { status: 'suspended', suspended_at: '2026-12-04T00:00:00.000Z', suspended_by: 'auto', agent_session_id: 'd', started_at: '2026-12-04T00:00:00.000Z' })], OPENED]],
   // It failed.
   [world([card(), idle()], { 'go-on': { $throws: 'No CLI' } }), [['open', 't', { path: 'phone_open', hooks: true }]]],
   [world([card(), idle()], { worktree: { $throws: 'fatal: no space left on device' }, blocked: { $throws: 'The window is gone' } }), [OPENED]],
@@ -333,6 +345,8 @@ const STARTS: Array<[World, Call[]]> = [
   [world([card()], { start: { $after: 50, $value: { $throws: 'No CLI' } } }), [['start', 't'], ['tick', 50]]],
   [world([card()], { reconcile: { $throws: 'The rows cannot be read' } }), [['start', 't'], ['start', 'nobody']]],
   [world([card()], { lock: { $after: 50 } }), [['start', 't'], ['execute', 'p', `UPDATE tasks SET swimlane_id = '${DONE}'`], ['tick', 50]]],
+  // Its column is gone.
+  [world([card()]), [['execute', 'p', `PRAGMA foreign_keys = OFF; UPDATE tasks SET swimlane_id = 'gone'`], ['start', 't']]],
   // It is paused, so it goes on.
   [world([card(), paused()], { sessions: [waiting()], worktree: { $after: 50 } }), [['start', 't'], ['tick', 50]]],
   [world([card(), paused()], { sessions: [waiting()], reconcile: { $each: [null, live('a')] } }), [['start', 't']]],

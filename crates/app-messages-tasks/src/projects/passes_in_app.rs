@@ -23,7 +23,9 @@ use kangentic_app_services::task_cleanup::TaskCleanup;
 use kangentic_app_services::task_cleanup::outside::{ReapCaller, ReapRequest};
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_git_core::Git;
-use kangentic_git_worktrees::project_ownership::{ProjectDatabase, ProjectStanding, VerifiedOwnership};
+use kangentic_git_worktrees::project_ownership::{
+    DatabaseFailure, OwnerDatabase, ProjectDatabase, ProjectStanding, VerifiedOwnership,
+};
 use kangentic_git_worktrees::spare_worktree::SpareProjectHooks;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pull_requests::identity::holds_pr_identity;
@@ -34,7 +36,7 @@ use kangentic_transitions::cleanup_outside::{
 };
 use kangentic_transitions::cleanup_worktrees::ProjectWorktrees;
 use kangentic_transitions::resource_cleanup::{CleanupMemory, ReadWorkflow, ResourceCleanup, Uploads};
-use kangentic_workflow_core::Workflows;
+use kangentic_workflow_core::{WorkflowError, Workflows};
 
 use super::{
     AppStartup, DeletedProjectParts, HostedTerminal, HostedTerminals, OwnedSweeps, ProjectAutoSpawn,
@@ -247,6 +249,52 @@ pub struct AppRecovery {
     pub replays: ToolBreakdownReplays,
 }
 
+/// The database of a project that is open. A project that is removed while its folder is checked or swept gets no
+/// new one from here: the original holds on to the one that was closed.
+struct KeptDatabase {
+    databases: Arc<Databases>,
+    project_id: String,
+    database: ProjectDatabase,
+}
+
+impl KeptDatabase {
+    /// # Errors
+    /// When the database cannot be opened.
+    fn open(databases: &Arc<Databases>, project_id: &str) -> Result<Arc<Self>, Failure> {
+        drop(databases.project(project_id)?);
+        Ok(Arc::new(Self {
+            databases: databases.clone(),
+            project_id: project_id.to_owned(),
+            database: ProjectDatabase::new(databases.clone(), project_id),
+        }))
+    }
+
+    fn kept(&self) -> Result<&ProjectDatabase, DatabaseFailure> {
+        if self.databases.open_project(&self.project_id).is_none() {
+            return Err(WorkflowError::DatabaseClosed.to_string().into());
+        }
+        Ok(&self.database)
+    }
+}
+
+impl OwnerDatabase for KeptDatabase {
+    fn token(&self) -> Result<Option<String>, DatabaseFailure> {
+        self.kept()?.token()
+    }
+
+    fn set_token(&self, token: &str) -> Result<(), DatabaseFailure> {
+        self.kept()?.set_token(token)
+    }
+
+    fn tasks(&self) -> Result<Vec<Task>, DatabaseFailure> {
+        self.kept()?.tasks()
+    }
+
+    fn session_ids(&self) -> Result<Vec<String>, DatabaseFailure> {
+        self.kept()?.session_ids()
+    }
+}
+
 /// The sweeps of a project whose folder is proven to be this database's.
 struct AppSweeps {
     cleanup: Rc<ResourceCleanup<ProjectWorktrees, Git>>,
@@ -280,7 +328,11 @@ impl OwnedSweeps for AppSweeps {
 impl RecoveryPasses for AppRecovery {
     fn verify_ownership(&self, project: &Project) -> LocalBoxFuture<'static, Result<Standing, Failure>> {
         let worktrees = self.sweeps.worktrees.worktrees.clone();
-        let database = Arc::new(ProjectDatabase::new(self.databases.clone(), &project.id));
+        let database = match KeptDatabase::open(&self.databases, &project.id) {
+            Ok(database) => database,
+            Err(error) => return Box::pin(ready(Err(error))),
+        };
+        let spare_database = database.clone();
         let database_path = database_path(&self.databases, &project.id);
         let project_path = project.path.clone();
         let verifying = tokio::spawn(async move {
@@ -299,7 +351,7 @@ impl RecoveryPasses for AppRecovery {
                         worktrees: passes.sweeps.worktrees.worktrees.clone(),
                         board: passes.board.clone(),
                         settings: passes.settings.clone(),
-                        database: Arc::new(ProjectDatabase::new(passes.databases.clone(), &project.id)),
+                        database: spare_database,
                         project_path: project.path.clone(),
                     }),
                 })),

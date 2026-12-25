@@ -116,7 +116,7 @@ function app(world: World, log: Log) {
     mark: (id: string) => { marks.push(ownCalls.markOwnCallSession(id)); },
     release: (index: number) => { marks[index](); },
     'in-own-call': (id: string) => ownCalls.isSessionInOwnCall(id),
-    'own-turn': (id: string, name?: string) => ownCalls.waitForOwnAgentTurn(sessionManager as never, id, 'moved its task', name ? signals.start(name).signal : undefined),
+    'own-turn': (id: string, name?: string) => ownCalls.waitForOwnAgentTurn(sessionManager as never, id, 'moved its task', name ? (signals.byName.get(name) ?? signals.start(name)).signal : undefined),
     event: (event: string, ...values: unknown[]) => { events.emit(event, ...values); },
     // What can be called off. A name is the task's id and a word.
     resume: (name: string) => { resumes.registerResumeController(name.split(' ')[0], signals.start(name)); },
@@ -153,7 +153,7 @@ const OWN_CALLS: Array<[World, Call[]]> = [
   ]],
   [{ answers: working('a') }, [
     ['own-turn', 'gone'], ['own-turn', 'a'], ['event', 'activity', 'b', 'idle'], ['event', 'activity', 'a', 'idle'], ['tick', 1499], ['event', 'output-seen', 'a'], ['tick', 1499], ['tick', 1],
-    ['own-turn', 'a'], ['event', 'exit', 'a', 0], ['own-turn', 'a', 'one'], ['call-off', 'one'], ['own-turn', 'a'], ['tick', 29_999], ['tick', 1],
+    ['own-turn', 'a'], ['event', 'exit', 'a', 0], ['own-turn', 'a', 'one'], ['call-off', 'one'], ['own-turn', 'a', 'one'], ['own-turn', 'a'], ['tick', 29_999], ['tick', 1],
   ]],
   [{ answers: { sessions: [live('a', { status: 'suspended' }), live('b')], activity: { b: 'idle' } } }, [['own-turn', 'a'], ['own-turn', 'b'], ['tick', 1500]]],
 ];
@@ -173,13 +173,14 @@ const GRID_ROWS = [task('t', { display_id: 1 }), record('s', 't'), row('workflow
 const GRIDS_LEFT: Call = ['rows', 'p', "SELECT last_pty_cols AS cols, last_pty_rows AS rows FROM sessions UNION ALL SELECT agent_pty_cols, agent_pty_rows FROM workflows"];
 const GRID_SESSIONS = [
   live('s'), live('w-agent', { taskId: '', transient: true, workflowId: 'w' }), live('terminal', { taskId: '', transient: true }), live('pane', { taskId: '', transient: true, shellFor: { kind: 'task', taskId: 't' } as never }),
-  live('closed', { projectId: 'not-open' }), live('broken', { projectId: 'nowhere' }),
+  live('designer', { taskId: 't', transient: true, designAgentFor: 't' }), live('w-settled', { taskId: '', workflowId: 'w' }), live('closed', { projectId: 'not-open' }), live('broken', { projectId: 'nowhere' }),
 ];
 const GRIDS: Array<[World, Call[]]> = [
   [{ sql: { p: GRID_ROWS }, answers: { sessions: GRID_SESSIONS, 'project-of': { $by: { gone: 'p' } } } }, [
     ['grids', ['s', 80, 24, 'mobile']], GRIDS_LEFT, ['grids', ['s', 100, 30, 'desktop']], GRIDS_LEFT, ['grids', ['s', 90, 25, 'spawn']], GRIDS_LEFT,
     ['grids', ['s', 1, 1, 'spawn'], ['s', 110, 31, 'park']], GRIDS_LEFT, ['grids', ['s', 2, 2, 'spawn'], ['s', 3, 3, 'spawn']], GRIDS_LEFT, ['grids', ['s', 4, 4, 'spawn'], ['s', 5, 5, 'mobile']], GRIDS_LEFT,
     ['grids', ['w-agent', 70, 20, 'desktop'], ['terminal', 71, 21, 'desktop'], ['pane', 72, 22, 'desktop'], ['closed', 73, 23, 'desktop'], ['nobody', 74, 24, 'desktop'], ['gone', 75, 25, 'desktop']], GRIDS_LEFT,
+    ['grids', ['designer', 60, 10, 'desktop']], GRIDS_LEFT, ['grids', ['w-settled', 61, 11, 'desktop']], GRIDS_LEFT,
     ['grids', ['broken', 1, 1, 'desktop'], ['broken', 1, 1, 'spawn']],
   ]],
   [{ sql: { p: GRID_ROWS }, answers: { sessions: GRID_SESSIONS, 'shutting-down': true } }, [['grids', ['s', 80, 24, 'desktop']], GRIDS_LEFT]],
@@ -206,7 +207,7 @@ const TOLD: Array<[World, Call[]]> = [
     ['usage', 's'], ['usage', 's', ''], ['hook', 's', ''], ['hook', 's', '/a'], PATHS_LEFT, ['hook', 's', '/b'], PATHS_LEFT, ['usage', 's', '/c'], PATHS_LEFT,
     ['execute', 'p', "UPDATE sessions SET transcript_path = 'kept'"], ['usage', 's', '/c'], PATHS_LEFT, ['forget', 's'], ['usage', 's', '/c'], PATHS_LEFT, ['usage', 's', '/d'], PATHS_LEFT,
     ['usage', 'late', '/e'], ['execute', 'p', record('late', 't')], ['usage', 'late', '/e'], PATHS_LEFT,
-    ['usage', 'w-agent', '/f'], ['usage', 'terminal', '/f'], ['usage', 'closed', '/f'], ['usage', 'nobody', '/f'], ['usage', 'broken', '/f'], ['usage', 'broken', '/f'], ['hook', 'broken', '/f'],
+    ['usage', 'designer', '/f'], ['usage', 'w-settled', '/f'], PATHS_LEFT, ['usage', 'w-agent', '/f'], ['usage', 'terminal', '/f'], ['usage', 'closed', '/f'], ['usage', 'nobody', '/f'], ['usage', 'broken', '/f'], ['usage', 'broken', '/f'], ['hook', 'broken', '/f'],
   ]],
   [{ sql: { p: [task('t', { display_id: 1 }), record('s', 't')] }, answers: { sessions: GRID_SESSIONS, 'shutting-down': true } }, [['usage', 's', '/a'], ['hook', 's', '/a'], PATHS_LEFT]],
 ];

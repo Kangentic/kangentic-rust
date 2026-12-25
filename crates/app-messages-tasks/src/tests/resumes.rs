@@ -110,8 +110,9 @@ impl AgentSessions for Terminals {
         None
     }
 
-    fn queues_paste_mid_turn(&self, _: &str) -> bool {
-        false
+    fn queues_paste_mid_turn(&self, session_id: &str) -> bool {
+        let queues: Option<bool> = self.fake.tell("mid-turn", json!([session_id]));
+        queues.unwrap_or_default()
     }
 
     fn is_in_bracketed_paste_mode(&self, _: &str) -> bool {
@@ -619,6 +620,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
             owners: fake.clone(),
             app: fake.clone(),
             timers: bench.timers.clone(),
+            background: bench.clone(),
         }),
         opens,
         resumes,

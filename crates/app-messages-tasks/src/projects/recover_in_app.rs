@@ -17,11 +17,10 @@ use kangentic_remote_hosts::report::Reporter;
 use kangentic_remote_link::protocol::messages::HelperSnapshot;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{BoardProfile, Project};
-use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
 use tokio::sync::{mpsc, oneshot};
 
 use super::{HostSnapshots, ProjectAutoSpawn, ProjectResume};
-use crate::app::Failure;
+use crate::app::{Failure, defaults_of};
 
 /// Who takes an agent on a host back.
 #[derive(Clone)]
@@ -92,11 +91,7 @@ impl AppStartup {
         StartupProject {
             id: project.id.clone(),
             path: project.path.clone(),
-            defaults: SpawnPreambleProjectDefaults {
-                default_agent: Some(project.default_agent.clone()),
-                default_model: project.default_model.clone(),
-                default_effort: project.default_effort.clone(),
-            },
+            defaults: defaults_of(project),
             profiles,
             mcp: (self.mcp_of)(&project.id),
         }

@@ -229,6 +229,11 @@ const IMPORTS: Array<[World, Call[]]> = [
     bring(FIRST), send('cancelImport', FIRST, 'q'), send('cancelImport', SECOND, 'p'), send('cancelImport', FIRST, 'p'), send('cancelImport', FIRST, 'p'), ['tick', 100],
     bring(FIRST), ['tick', 100], send('cancelImport', FIRST, 'p'), ['tick', 100], bring(FIRST), ['tick', 100], ['tick', 100], send('cancelImport', FIRST, 'p'),
   ]],
+  // Ids that are none, and a second import under the id of one that runs.
+  [at({ 'read-path': { $after: 100, $value: FILE }, commit: artifact(A) }), [
+    bring('x'.repeat(64)), ['tick', 10], bring('x'.repeat(65)), ['tick', 10], bring('not an id'), ['tick', 10], bring('a/b-c-d-e'), send('cancelImport', 'x'.repeat(65), 'p'), send('cancelImport', 'not an id', 'p'), ['tick', 70], ['tick', 10], ['tick', 10], ['tick', 10],
+    bring(FIRST), ['tick', 50], bring(FIRST), ['tick', 50], send('cancelImport', FIRST, 'p'), ['tick', 50],
+  ]],
   [at({ 'read-path': { $throws: 'That file could not be read.' } }), [bring(FIRST), send('cancelImport', FIRST, 'p')]],
   [at({ 'read-path': FILE, stage: { $each: [{ $throws: 'The disk is full' }, null] }, commit: { $throws: 'The folder is there already' } }), [bring(FIRST), bring(FIRST)]],
 ];

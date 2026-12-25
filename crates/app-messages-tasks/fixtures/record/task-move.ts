@@ -116,7 +116,7 @@ function app(world: World, log: Log): Methods {
       if (wait) await new Promise((resolve) => { setTimeout(resolve, wait); });
       return false;
     },
-    pasteQueuesMidTurn: () => false,
+    pasteQueuesMidTurn: (id: string) => (fake.ask('mid-turn', id) ?? false) as boolean,
     getActivityCache: () => fake.quiet('activity') ?? {},
     isTurnHeldByBackgroundWork: () => false,
     getUsageCache: () => fake.quiet('usage') ?? {},
@@ -427,6 +427,8 @@ const BOARD: Array<[World, Call[]]> = [
   ]],
   [world([card()], {}, { windowGone: true }), [move(EXECUTING, { origin: 'mobile' }), PLACE]],
   [world([card()], { 'shutting-down': true }), [move(EXECUTING, { origin: 'mobile', tells: true }), PLACE]],
+  // Its project cannot be read, and the next move finds nothing in its way.
+  [world([card()]), [move(EXECUTING, { project: 'broken' }), ['moving', 't'], TO_WORK, PLACE]],
   // A stop that a row gave this visit.
   [world([card(), row('task_moves', { id: 'm', task_id: 't', from_swimlane_id: TO_DO, to_swimlane_id: PLANNING, origin: 'renderer', at: '2026-12-01T00:00:00.000Z' })]), [move(TO_DO), PLACE, MOVES]],
 ];
@@ -435,6 +437,8 @@ const WORKFLOWS: Array<[World, Call[]]> = [
   // A task that a workflow takes back to To Do.
   [world([card({ workflow_id: 'w' })], { precheck: true, 'workflow-state': 'paused' }), [move(TO_DO, { origin: 'workflow', sentBack: 'w' }), PLACE]],
   [world([card({ workflow_id: 'w' })], { precheck: true, 'workflow-state': 'running' }), [move(TO_DO, { origin: 'workflow', sentBack: 'w' }), now('workflow-state', null), move(TO_DO, { origin: 'workflow', sentBack: 'w' }), move(TO_DO, { origin: 'workflow', sentBack: 'v' }), PLACE]],
+  // It runs again before the lock is free.
+  [world([card({ workflow_id: 'w' })], { precheck: true, 'workflow-state': { $each: ['paused', 'running'] } }), [move(TO_DO, { origin: 'workflow', sentBack: 'w' }), PLACE]],
   // A move out of Done pauses the workflow, and takes that back at the end.
   [world([card({ workflow_id: 'w', swimlane_id: DONE, archived_at: 't' })], { precheck: true, reopens: true, 'pause-for-reopen': [{ homeProjectId: 'p', workflowId: 'w', entries: [] }] }), [TO_WORK, PLACE]],
   [world([card({ workflow_id: 'w', swimlane_id: DONE, archived_at: 't' })], { precheck: true, reopens: true, 'pause-for-reopen': [{ homeProjectId: 'p', workflowId: 'w', entries: [] }], check: { $each: [null, 'It is locked.'] } }), [TO_WORK, PLACE]],
@@ -454,6 +458,8 @@ const RESETS: Array<[World, Call[]]> = [
   [busy({ 'forget-pr': fails('SQLITE_BUSY: database is locked') }), [move(TO_DO), PLACE]],
   [busy({ 'clean-up': fails('The folder is in use') }), [move(TO_DO, { origin: 'mobile' }), PLACE]],
   [busy({ 'kill-by-task': fails('The host is gone') }), [move(TO_DO), PLACE]],
+  // Out of Done.
+  [world([card({ swimlane_id: DONE, archived_at: 't', worktree_path: '/w/t' }), record('r', 't', { status: 'suspended', suspended_by: 'system', agent_session_id: 'c' })]), [move(TO_DO), PLACE, MOVES, RECORDS]],
   [busy({ 'clean-up': after(50) }), [move(TO_DO), TO_WORK, tick(50), PLACE]],
   [busy({ 'clean-up': after(50) }), [move(TO_DO), now('shutting-down', true), tick(50)]],
   // The project is removed meanwhile.
@@ -487,6 +493,10 @@ const COMPLETIONS: Array<[World, Call[]]> = [
   [busy({ suspend: fails('The host is gone') }), [move(DONE, { origin: 'agent' }), PLACE, RECORDS]],
   [busy({ capture: fails('The cache is gone') }), [move(DONE), PLACE, RECORDS]],
   [busy({ 'end-design-agent': fails('It runs on') }), [move(DONE), PLACE]],
+  [busy({ 'end-shell-panes': fails('It runs on') }), [move(DONE), PLACE, RECORDS]],
+  [busy({ reap: fails('The host is gone') }, { card: { worktree_path: '/w/t' } }), [move(DONE), PLACE]],
+  // The move of an agent fails before its turn is over.
+  [busy({ activity: { s: 'idle' }, 'end-shell-panes': fails('It runs on') }), [move(DONE, { origin: 'agent', mover: 's' }), ['in-own-call', 's'], tick(1500), ['in-own-call', 's'], RECORDS]],
   [busy({ 'destroy-lanes': fails('It stays open') }, { record: OUT_OF_DATE }), [move(DONE), RECORDS]],
 ];
 
@@ -498,6 +508,9 @@ const PARKS: Array<[World, Call[]]> = [
   [world([card(), PARKED, record('r', 't', { status: 'suspended', suspended_by: 'system', agent_session_id: 'c', agent_never_ran_at: 't' })]), [TO_WORK, RECORDS]],
   [world([card(), PARKED, record('r', 't', { status: 'suspended', suspended_by: 'system', agent_session_id: 'c' })]), [TO_WORK, RECORDS]],
   [world([card(), PARKED]), [TO_WORK, PLACE]],
+  // The profile of the task parks it.
+  [busy({ profile: { id: 'f', name: 'Slow', columns: { [EXECUTING]: { autoSpawn: false } } } }), [TO_WORK, PLACE, RECORDS]],
+  [world([card(), PARKED], { profile: { id: 'f', name: 'Fast', columns: { [EXECUTING]: { autoSpawn: true, modelOverride: 'big' } } } }), [TO_WORK, PLACE]],
   // The profile of the task starts one there.
   [world([card(), PARKED], { profile: { id: 'f', name: 'Fast', columns: {} } }), [TO_WORK]],
 ];
@@ -515,6 +528,7 @@ const RESTARTS: Array<[World, Call[]]> = [
   [busy({ fate: restart('model') }, { record: OUT_OF_DATE }), [TO_WORK, RECORDS]],
   [busy({ fate: restart('model') }, { record: { agent_session_id: null } }), [TO_WORK, RECORDS]],
   [busy({ fate: restart('model'), activity: { s: 'thinking' } }), [move(EXECUTING, { origin: 'agent', mover: 's' }), execute("UPDATE sessions SET status = 'exited', exited_at = 't'"), tick(30_000), RECORDS]],
+  ...[{ kind: 'switch' }, { kind: 'handoff', targetAgent: 'codex' }, { kind: 'yield' }].map((fate): [World, Call[]] => [busy({ fate, activity: { s: 'idle' } }), [move(EXECUTING, { origin: 'agent', mover: 's' }), ['in-own-call', 's'], tick(1500), ['in-own-call', 's'], PLACE, RECORDS]]),
   // The end of the session fails.
   [busy({ fate: restart('model'), suspend: fails('The host is gone') }), [TO_WORK, PLACE, RECORDS]],
   [busy({ fate: { kind: 'switch' }, capture: fails('The cache is gone') }), [TO_WORK, PLACE]],
@@ -558,6 +572,7 @@ const LEAVES: Array<[World, Call[]]> = [
 const automation = (message: string, changes: object = {}, config: object = {}) => row('column_automations', {
   id: 'a', swimlane_id: EXECUTING, name: 'Say', type: 'send_message', trigger: 'enter', position: 0, enabled: 1, config_json: JSON.stringify({ message, mode: 'immediate', ...config }), created_at: 't', updated_at: 't', ...changes,
 });
+const STARTED_ON = { applied_model: 'small', applied_effort: 'low' };
 const enters = (...messages: object[]) => ({ $by: { enter: { says: messages } } });
 const KEEPS: Array<[World, Call[]]> = [
   [busy(), [TO_WORK, PLACE, RECORDS]],
@@ -570,6 +585,15 @@ const KEEPS: Array<[World, Call[]]> = [
   [busy({ outcome: fails('The page is gone') }, { sql: [automation('/review')] }), [TO_WORK, ['keys-done', 0, 'failed', 'It is busy'], RUNS]],
   // One of many lines is pasted.
   [busy({ 'launches-after': 50 }, { sql: [automation('Look at\n{{title}}')] }), [TO_WORK, PASTES, tick(50), RUNS]],
+  // Into a turn that goes on, and only when it is to be sent at once.
+  [busy({ 'mid-turn': true, 'launches-after': 50 }, { sql: [automation('Look at\n{{title}}')] }), [TO_WORK, PASTES, tick(50), RUNS]],
+  [busy({ 'mid-turn': true, 'launches-after': 50 }, { sql: [automation('Look at\n{{title}}', {}, { mode: 'deferred' })] }), [TO_WORK, PASTES, tick(50), RUNS]],
+  // The column has another model or effort since the agent was judged, alone, with a command, and with a message that is pasted.
+  [busy({}, { record: STARTED_ON, sql: [lane("model_override = 'big'")] }), [TO_WORK, PLACE]],
+  [busy({}, { record: STARTED_ON, sql: [lane("effort_override = 'high'")] }), [TO_WORK]],
+  [busy({}, { record: STARTED_ON, sql: [lane("model_override = 'big'"), automation('/review')] }), [TO_WORK, ['keys-done', 0, 'failed'], RUNS]],
+  [busy({ 'launches-after': 50 }, { record: STARTED_ON, sql: [lane("model_override = 'big'"), automation('Look at\n{{title}}')] }), [TO_WORK, PASTES, tick(50), RUNS]],
+  [busy({ profile: { id: 'f', name: 'Fast', columns: { [EXECUTING]: { modelOverride: 'small', autoCommand: '/fast' } } } }, { sql: [automation('/review')] }), [TO_WORK, PLACE]],
   // The task's own message goes before the column's, and one that is the same counts as the column's.
   [busy({}, { card: { auto_command: '/mine' }, sql: [automation('/review')] }), [TO_WORK]],
   [busy({}, { card: { auto_command: '/review' }, sql: [automation('/review')] }), [TO_WORK]],

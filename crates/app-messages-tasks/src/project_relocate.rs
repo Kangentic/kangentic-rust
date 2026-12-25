@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use futures_util::future::{LocalBoxFuture, try_join_all};
+use futures_util::FutureExt as _;
+use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::shared::paths::replace_path_prefix;
@@ -32,7 +33,8 @@ use kangentic_shared_types::{
 use serde_json::json;
 
 use crate::app::{
-    Failure, HANDLER_STEP, MainWindow, OpenProject, ProjectRepos, Reports, SessionManager, TaskSessions,
+    Background, Failure, HANDLER_STEP, MainWindow, OpenProject, ProjectRepos, Reports, SessionManager,
+    TaskSessions, all_ended,
 };
 use crate::directory_move::{CopyProgress, DirectoryMover, MovedBy, blocking};
 use crate::session_resume_controllers::ResumesInFlight;
@@ -210,6 +212,7 @@ pub struct ProjectRelocation {
     pub app: Rc<dyn RelocatingApp>,
     pub agents: Rc<dyn RelocatedAgents>,
     pub reports: Rc<dyn Reports>,
+    pub background: Rc<dyn Background>,
 }
 
 fn refused(message: String) -> Failure {
@@ -267,6 +270,7 @@ impl ProjectRelocation {
 
         let is_copied =
             mode == ProjectRelocateMode::Move && self.move_folder(project_id, &old_path, &resolved).await?;
+        // Kept from the original: a folder that was moved is not moved back when a step from here on fails.
         let updated = self.app.update_path(project_id, &resolved)?;
         let worktrees = self.rewrite_rows(project_id, &old_path, &resolved)?;
         if self.folders.is_git_repo(&resolved).await {
@@ -347,7 +351,14 @@ impl ProjectRelocation {
     async fn end_sessions(&self, project_id: &str) -> Result<(), Failure> {
         let mut sessions = self.sessions.list();
         sessions.retain(|session| session.project_id == project_id && is_live_session_status(session.status));
-        let mut exits = vec![self.work.end_design_agents(project_id)];
+        let (work, of_project) = (self.work.clone(), project_id.to_owned());
+        let mut ending: LocalBoxFuture<'static, _> =
+            Box::pin(async move { work.end_design_agents(&of_project).await });
+        // It begins with this look, before the terminals below are ended.
+        let mut exits = vec![match ending.as_mut().now_or_never() {
+            Some(ended) => Box::pin(ready(ended)),
+            None => ending,
+        }];
         for session in &sessions {
             if is_of_task(session) || is_design_agent_session(session) {
                 continue;
@@ -363,7 +374,7 @@ impl ProjectRelocation {
                 }
             }
         }
-        try_join_all(exits).await?;
+        all_ended(&*self.background, exits).await?;
         for session in sessions.iter().filter(|session| is_of_task(session)) {
             self.resumes.abort(&session.task_id);
             let _lock = self.tasks.lock(&session.task_id).await;

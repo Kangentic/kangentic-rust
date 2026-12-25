@@ -17,6 +17,7 @@ use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, LeftoverStopSettled, Number,
 };
+use serde_json::Value;
 
 use crate::app::Background;
 
@@ -142,9 +143,10 @@ impl LeftoverProcessMessages {
         }
     }
 
-    /// `IPC.LEFTOVER_PROCESSES_STOP`. An id that no report has given reads as ended.
-    pub async fn stop(&self, process_id: &str) -> LeftoverStopOutcome {
-        let Some(identity) = self.reports.resolve(process_id) else {
+    /// `IPC.LEFTOVER_PROCESSES_STOP`. An id that no report has given reads as ended, and so does what is no id.
+    pub async fn stop(&self, process_id: &Value) -> LeftoverStopOutcome {
+        let asked = process_id.as_str();
+        let Some((process_id, identity)) = asked.and_then(|id| Some((id, self.reports.resolve(id)?))) else {
             return LeftoverStopOutcome::Ended;
         };
         let on_late: OnLateOutcome = {
@@ -160,15 +162,14 @@ impl LeftoverProcessMessages {
         outcome
     }
 
-    /// `IPC.LEFTOVER_PROCESSES_CHECK`: which of these have ended.
-    pub async fn check(&self, process_ids: Vec<String>) -> Vec<String> {
-        let asked: IndexSet<String> = process_ids.into_iter().take(MAX_CHECKED_PROCESSES).collect();
+    /// `IPC.LEFTOVER_PROCESSES_CHECK`: which of these have ended. What is no id is left out.
+    pub async fn check(&self, process_ids: &Value) -> Vec<String> {
+        let asked = process_ids.as_array().map_or(&[][..], Vec::as_slice);
+        let asked = asked.iter().take(MAX_CHECKED_PROCESSES);
+        let asked: IndexSet<&str> = asked.filter_map(Value::as_str).collect();
         let known: Vec<(String, ReportedIdentity)> = asked
             .into_iter()
-            .filter_map(|process_id| {
-                let identity = self.reports.resolve(&process_id)?;
-                Some((process_id, identity))
-            })
+            .filter_map(|process_id| Some((process_id.to_owned(), self.reports.resolve(process_id)?)))
             .collect();
         if known.is_empty() {
             return Vec::new();

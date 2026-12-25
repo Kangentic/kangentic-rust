@@ -15,7 +15,7 @@ use kangentic_git_worktrees::worktree_removal::WorktreeRemovalCaller;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::LeftoverStopOutcome;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::sendable::{app as fake, set_app};
@@ -114,9 +114,9 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     }
 }
 
-fn check(app: &App, process_ids: Vec<String>) -> Answer {
+fn check(app: &App, process_ids: Value) -> Answer {
     let messages = app.messages.clone();
-    Answer::later(async move { Ok(json!(messages.check(process_ids).await)) })
+    Answer::later(async move { Ok(json!(messages.check(&process_ids).await)) })
 }
 
 fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
@@ -134,13 +134,17 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             );
         }
         "stop" => {
-            let (messages, process_id) = (app.messages.clone(), values.text(0));
+            let (messages, process_id) = (app.messages.clone(), values.get::<Value>(0));
             return Answer::later(async move { Ok(json!(messages.stop(&process_id).await)) });
         }
         "check" => return check(app, values.get(0)),
         "check-many" => {
-            let unknown = (0..values.get::<usize>(0)).map(|index| format!("x{index}"));
-            return check(app, unknown.chain([values.text(1)]).collect());
+            let unknown = (0..values.get::<usize>(0)).map(|index| json!(format!("x{index}")));
+            return check(app, unknown.chain([values.get(1)]).collect());
+        }
+        "check-numbers" => {
+            let numbers = (0..values.get::<usize>(0)).map(Value::from);
+            return check(app, numbers.chain([values.get(1)]).collect());
         }
         "late" => {
             let on_late = app.processes.late.borrow_mut()[values.get::<usize>(0)].take();

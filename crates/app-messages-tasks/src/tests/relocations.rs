@@ -226,6 +226,7 @@ pub(super) fn relocation(fake: &Rc<FakeApp>, signals: &Rc<Signals>, platform: Pl
         app: relocating,
         agents: fake.clone(),
         reports: fake.clone(),
+        background: fake.bench.clone(),
     }
 }
 

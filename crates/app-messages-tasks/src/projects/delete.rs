@@ -4,14 +4,13 @@ use std::collections::HashSet;
 use std::fmt;
 use std::time::Duration;
 
-use futures_util::future::join_all;
 use indexmap::IndexSet;
-use kangentic_agent_common::files::is_not_found;
 use kangentic_agent_launch::git_exclude::FileTracking;
 use kangentic_app_services::project_folder_removal::ProjectFolderRemoval;
 use kangentic_app_services::project_list_changed::notify_project_list_changed;
 use kangentic_app_services::project_setup::remove_local_ignores;
 use kangentic_git_core::git_checks::is_kangentic_worktree;
+use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::remote_worktree::worktree_owner_of;
 use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_git_worktrees::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions};
@@ -20,7 +19,7 @@ use kangentic_shared_types::{Project, ProjectDeleteResult, ProjectFolderLeft, Ta
 use tokio_util::sync::CancellationToken;
 
 use super::{ProjectMessages, ProjectParts, ProjectWorktreeRemoval, host_of};
-use crate::app::{Failure, HANDLER_STEP};
+use crate::app::{Failure, HANDLER_STEP, all_ended, filled};
 
 const CLAUDE_FOLDER_REMOVAL_BUDGET: Duration = Duration::from_secs(2);
 
@@ -63,11 +62,6 @@ impl ProjectTasks {
     }
 }
 
-/// A text that is there and not empty.
-fn filled(text: Option<&str>) -> Option<&str> {
-    text.filter(|text| !text.is_empty())
-}
-
 impl ProjectParts {
     fn report_delete(&self, error: &Failure, step: &'static str) {
         let tags = [("area", "projects"), ("step", step)];
@@ -76,11 +70,8 @@ impl ProjectParts {
 
     /// Ends every session of these tasks, and waits for them.
     async fn remove_sessions_of(&self, task_ids: impl Iterator<Item = &str>) -> Result<(), Failure> {
-        let removals: Vec<_> = task_ids
-            .map(|task_id| self.sessions.remove_of_task(task_id))
-            .collect();
-        // The original goes on as soon as one fails, while the others still end. Here they all end first.
-        join_all(removals).await.into_iter().collect()
+        let removals = task_ids.map(|task_id| self.sessions.remove_of_task(task_id));
+        all_ended(&*self.background, removals.collect()).await
     }
 
     /// `closeUnlistedTaskWindows`: ends the tasks that have a session, for want of a list of them.
@@ -153,10 +144,7 @@ impl ProjectParts {
                 exits.push(self.sessions.await_exit(session_id));
             }
         }
-        join_all(exits)
-            .await
-            .into_iter()
-            .collect::<Result<(), Failure>>()?;
+        all_ended(&*self.background, exits).await?;
         for session_id in named() {
             let _ = self.sessions.remove(session_id);
         }
@@ -212,7 +200,10 @@ impl ProjectParts {
                 let folder = |name: &String| self.platform.join(&[&worktrees, name]);
                 (names.iter().map(folder).collect(), true)
             }
-            Err(error) if is_not_found(&error) => (Vec::new(), true),
+            // Unlike `is_not_found`, this tells a file in the folder's place from a folder that is not there.
+            Err(error) if DiskError::new(&error, "scandir", &worktrees).code() == "ENOENT" => {
+                (Vec::new(), true)
+            }
             Err(error) => {
                 let error = Failure::from(error);
                 self.report_delete(&error, "delete_links_unreadable");

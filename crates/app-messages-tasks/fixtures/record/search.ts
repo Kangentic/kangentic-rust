@@ -252,8 +252,15 @@ const CHATS: Array<[World, Call[]]> = [
   [at({ resolve: { $each: [after(10, WARM), WARM] }, index: { $each: [TWO, after(10, TWO), TWO] }, ask: after(10, lost('exited', true)) }), [
     ask('Which?', CHAT), send('graphEndChat', 'chat-1'), ['tick', 10], ask('Which?', CHAT), send('graphEndChat', 'chat-1'), ['tick', 10], ask('Which?', CHAT), send('graphEndChat', 'chat-1'), ['tick', 10], send('graphEndChat', 'no/segment'), send('graphEndChat', ''),
   ]],
-  // The Knowledge Graph opens before a question. The chat ends before an agent without sessions is next: the port
-  // ends an older session then, and the original leaves it until it was idle for long.
+  // An agent without sessions leaves the older session of the chat alone.
+  [at({ resolve: { $each: [WARM, PLAIN, WARM] }, index: TWO, ask: { raw: '#1' }, answer: { raw: '#2' } }), [ask('Which?', CHAT), ask('Which?', CHAT), ask('Which?', CHAT), send('graphEndChat', 'chat-1')]],
+  // Its run ends with the chat.
+  [at({ resolve: PLAIN, index: TWO, answer: after(10, { raw: '#1' }) }), [ask('Which?', CHAT), send('graphEndChat', 'chat-1'), ['tick', 10]]],
+  // A second question comes before the first is answered.
+  [at({ resolve: WARM, index: TWO, ask: after(10, { raw: '#1' }) }), [ask('Which?', CHAT), now('busy', true), ask('And who?', later(FIRST)), ['tick', 10], now('busy', false), ask('Which?', CHAT), ['tick', 10]]],
+  // The session of the new project does not open, and the next question tries again.
+  [at({ resolve: WARM, index: TWO, open: { $each: [null, fails('spawn failed'), null] }, ask: { raw: '#1' }, answer: { raw: '#2' } }), [ask('Which?', CHAT), ask('Which?', CHAT, { project: 'q' }), ask('Which?', CHAT, { project: 'q' })]],
+  // The Knowledge Graph opens before a question.
   [at({ resolve: { $each: [WARM, WARM, { reason: 'Claude Code CLI not found' }, fails('It broke'), after(10, WARM), PLAIN] }, index: TWO, ask: { raw: '#1' } }), [
     send('prewarm'), prewarm('no/segment'), prewarm('chat-1', 'gone'), prewarm('chat-1', ''), prewarm('chat-1'), ask('Which?', CHAT),
     prewarm('chat-2', 'q'), prewarm('chat-2'), prewarm('chat-3'), send('graphEndChat', 'chat-3'), ['tick', 10], send('graphEndChat', 'chat-1'), prewarm('x'.repeat(64)), prewarm('x'.repeat(65)),

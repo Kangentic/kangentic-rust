@@ -27,7 +27,7 @@ import { retrievalClient } from '../../../../src/main/retrieval/retrieval-client
 import { isShuttingDown } from '../../../../src/main/shutdown-state';
 import { RefusalError } from '../../../../src/shared/error-reporting/refusal';
 import type { GitCommitGraphCommit } from '../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../app-services/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../app-services/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../automations/fixtures/record/steps';
 import { task } from '../../../db-repositories/fixtures/record/harness';
 import { Messages, type Page } from './messages';
@@ -121,6 +121,7 @@ function app(world: World, log: Log) {
     end: () => { restore(); Reflect.deleteProperty(retrievalClient, 'call'); },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     send: (page: Page, channel: string, ...values: unknown[]) => { const answer = messages.send(page, channel, ...values); return answer instanceof Promise ? shown(answer) : answer; },
+    close: (project: string) => { closeDatabase(project); },
     leave: (page: number, event: string) => messages.leave(page, event),
     change: (path: string) => watched.get(path)?.(),
     probe: (path: string, options?: ProbeOptions) => probePendingChanges(path, options),
@@ -217,6 +218,8 @@ const CHANGES: Array<[World, Call[]]> = [
   // The index is too slow, or fails, even after nobody waits any more.
   [{ ...project, sql: row(), answers: { index: after(7999, known('one')), 'task-changes': nothing } }, [taskChanges, ['tick', 7999], now('index', after(8001, known('one'))), taskChanges, ['tick', 8000], ['tick', 1]]],
   [{ ...project, sql: row(), answers: { index: after(9000, fails('The index is gone')), 'task-changes': changed() } }, [taskChanges, ['tick', 8000], ['tick', 1000], now('index', fails('The index is gone')), taskChanges, now('task-changes', nothing), taskChanges]],
+  // Where the branch began is known. The project is removed while the index is read.
+  [{ ...project, sql: row({ fork_point_sha: 'f0' }), answers: { index: {}, 'task-changes': changed() } }, [taskChanges, now('index', after(50, known('one'))), taskChanges, ['close', 'p'], ['tick', 50]]],
 ];
 
 const SHA = 'a'.repeat(40);
@@ -235,6 +238,8 @@ const PROBES: Array<[World, Call[]]> = [
     now('is-host-worktree', true), now('host-pending', { uncommittedFileCount: 2, currentBranch: 'work' }), ['probe', '/p/w', { owner: { id: 't', branch: null } }], now('host-pending', { uncommittedFileCount: 0, currentBranch: null }), ['probe', '/p/w'],
     now('host-pending', fails('The host is away')), ['probe', '/p/w'],
   ]],
+  // A task has a worktree that is not on a host.
+  [{ ...project, sql: row({ branch_name: 'work' }), answers: { remote: 'origin' } }, [pending({ taskId: 't' }), pending({ taskId: 'nobody' })]],
   // Whose worktree on a host it is.
   [{ ...project, sql: row({ branch_name: 'work' }), answers: { 'is-host-worktree': true, 'host-pending': { uncommittedFileCount: 0, currentBranch: null } } }, [pending({ taskId: 't' }), pending({ taskId: 'nobody' }), pending({ taskId: '' }), pending({ taskId: null }), pending()]],
   [{ open: { id: null, path: null }, answers: { 'is-host-worktree': true, 'host-pending': { uncommittedFileCount: 0, currentBranch: null } } }, [pending({ taskId: 't' })]],

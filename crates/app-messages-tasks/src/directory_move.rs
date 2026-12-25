@@ -5,7 +5,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::future::BoxFuture;
+use futures_util::future::{BoxFuture, join};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileStat, is_not_found};
@@ -132,16 +132,14 @@ impl DirectoryMover {
             last_told_ms: 0,
         };
         let (source, target) = (from.to_owned(), to.to_owned());
-        let copying = tokio::spawn(blocking(move || copy.run(&source, &target)));
-        // It ends when the copy lets go of its end.
-        while let Some(progress) = heard.recv().await {
-            on_copy_progress(progress);
-        }
-        let copied = match copying.await {
-            Ok(copied) => copied,
-            Err(error) if error.is_cancelled() => std::future::pending().await,
-            Err(error) => std::panic::resume_unwind(error.into_panic()),
+        let copying = blocking(move || copy.run(&source, &target));
+        let telling = async {
+            // It ends when the copy lets go of its end.
+            while let Some(progress) = heard.recv().await {
+                on_copy_progress(progress);
+            }
         };
+        let (copied, ()) = join(copying, telling).await;
         match copied {
             Ok(total_entries) => Ok(MovedBy::Copy { total_entries }),
             Err(CopyFailure::Counting(error)) => Err(error),
@@ -206,6 +204,11 @@ impl Place {
             ),
         }
     }
+}
+
+/// What the disk of this computer is asked for, for a path.
+pub(crate) fn exact_here(path: &str) -> String {
+    Place::of(Platform::current(), path).exact
 }
 
 /// The path as Node gives it to Windows, which otherwise takes a dot or a space off the end of a name.
