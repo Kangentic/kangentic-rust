@@ -4,6 +4,7 @@
  */
 import net from 'node:net';
 import WebSocket from 'ws';
+import { isListening } from './system.mjs';
 
 const POLL_MS = 5;
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -25,6 +26,9 @@ export function freePort() {
 }
 
 async function findPage(port) {
+  // Node 24.15 can end without a word (0xC0000409, a damaged stack in uv_tcp_connect) when it connects to a port again
+  // and again before anybody listens. So Windows is asked first.
+  if (process.platform === 'win32' && !isListening(port)) return null;
   try {
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
     const targets = await response.json();
