@@ -179,7 +179,7 @@ struct FakeAgent {
     fake: Rc<FakeApp>,
 }
 
-fn place_name(place: Option<&CliPlace>) -> Value {
+pub(super) fn place_name(place: Option<&CliPlace>) -> Value {
     match place {
         None => Value::Null,
         Some(CliPlace::Wsl(place)) => json!(["wsl", place.distro]),
@@ -222,12 +222,13 @@ impl Agent for FakeAgent {
 
     fn locate_session_history_file<'a>(
         &'a self,
-        _: &'a str,
-        _: &'a str,
-        _: Option<&'a CliPlace>,
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
         _: Option<&'a str>,
     ) -> Asked<'a, Option<String>> {
-        unreachable!()
+        let question = json!([agent_session_id, cwd, place_name(place)]);
+        asked(self.fake.later("locate", question))
     }
 }
 

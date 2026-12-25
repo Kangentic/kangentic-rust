@@ -20,6 +20,7 @@ mod notices;
 mod settings;
 mod small;
 mod terminal_world;
+mod wiring;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../app-services/src/tests/world.rs"]
 mod world;

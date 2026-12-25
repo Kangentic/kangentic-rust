@@ -7,7 +7,12 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [{ name = "whenBootSettled", from = "src/main/boot-settle.ts" }]
+open = [
+  { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
+  { name = "noteAgentStarting", from = "src/main/boot-settle.ts" },
+  { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
+  { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
+]
 sources = [
   "src/main/i18n/language-handlers.ts",
   "src/main/i18n/main-i18n.ts",
@@ -25,6 +30,8 @@ sources = [
   "src/main/ipc/handlers/task-detail-ownership.ts",
   "src/main/ipc/handlers/task-runtime-override.ts",
   "src/main/ipc/handlers/transient-sessions.ts",
+  "src/main/ipc/ipc-context.ts",
+  "src/main/ipc/register-all.ts",
   "src/main/ipc/send-to-renderer.ts",
   "src/main/ipc/task-lifecycle-lock.ts",
   "src/main/notifications/app-badge-display.ts",
@@ -50,6 +57,7 @@ kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
