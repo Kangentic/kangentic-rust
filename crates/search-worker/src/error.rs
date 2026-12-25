@@ -1,9 +1,12 @@
 //! Why the worker could not do something, and the databases it does it in.
 
+use kangentic_agent_core::transcripts::TranscriptError;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_app_config::databases::OpenError;
 use kangentic_db_repositories::RepositoryError;
-use kangentic_search_index::connection::{IndexError, ProjectDatabases};
+use kangentic_remote_link::error::RemoteError;
+use kangentic_search_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
+use rusqlite::Connection;
 
 use crate::graph::math::NoDimensions;
 
@@ -25,6 +28,9 @@ pub enum WorkerError {
     /// An agent's adapter failed.
     #[error(transparent)]
     Adapter(#[from] Caught),
+    /// A file of a conversation did not answer.
+    #[error(transparent)]
+    Remote(#[from] RemoteError),
     #[error(transparent)]
     NoDimensions(#[from] NoDimensions),
     /// Something that was read is not what it should be.
@@ -40,9 +46,30 @@ impl From<rusqlite::Error> for WorkerError {
     }
 }
 
+impl From<TranscriptError> for WorkerError {
+    fn from(error: TranscriptError) -> Self {
+        match error {
+            TranscriptError::Database(error) => error.into(),
+            TranscriptError::Repository(error) => error.into(),
+            TranscriptError::Disk(error) => error.into(),
+            TranscriptError::Adapter(error) => error.into(),
+        }
+    }
+}
+
 /// The databases of the projects, for work that says why one does not open.
 pub trait WorkerDatabases: ProjectDatabases {
     /// # Errors
     /// When the database does not open, or the app closed the project for good.
     fn open_or_fail(&self, project_id: &str) -> Result<Self::Database, WorkerError>;
+}
+
+/// Runs work whose errors are not the index's on a database.
+pub(crate) fn on<T, Failure: Into<WorkerError>>(
+    database: &impl IndexDatabase,
+    work: impl FnOnce(&Connection) -> Result<T, Failure>,
+) -> Result<T, WorkerError> {
+    database
+        .with(|connection| Ok(work(connection)))?
+        .map_err(Into::into)
 }

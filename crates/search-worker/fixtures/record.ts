@@ -2,6 +2,7 @@
 import archive from './record/archive';
 import conversation from './record/conversation';
 import graph from './record/graph';
+import indexer from './record/indexer';
 import projection from './record/projection';
 
-export default { ...graph, ...projection, ...conversation, ...archive };
+export default { ...graph, ...projection, ...conversation, ...indexer, ...archive };

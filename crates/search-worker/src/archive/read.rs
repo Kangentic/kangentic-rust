@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexMap;
+pub use kangentic_agent_core::transcripts::{ArchivedConversation, ArchivedPage};
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_search_index::connection::{IndexDatabase, IndexError};
 use kangentic_shared_types::{TranscriptEntry, TranscriptPageDirection};
@@ -15,26 +16,6 @@ use crate::json;
 
 const READ_CACHE_LIMIT: usize = 16;
 const READ_CACHE_BYTE_BUDGET: u64 = 128 * 1024 * 1024;
-
-/// The end of a conversation, as the archive has it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ArchivedConversation {
-    pub entries: Arc<Vec<TranscriptEntry>>,
-    /// The byte the first line of these starts at, so what comes before them is as long.
-    pub starts_at: u64,
-    pub total_bytes: u64,
-}
-
-/// One row of the archive, for a viewer that pages through a conversation. The positions are bytes.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ArchivedPage {
-    pub entries: Vec<TranscriptEntry>,
-    pub revision: i64,
-    pub start_position: u64,
-    pub end_position: u64,
-    pub total_position: u64,
-    pub reached_start: bool,
-}
 
 /// The byte the first line of a row starts at. A row starts at the line end before it, but for the first one.
 #[must_use]

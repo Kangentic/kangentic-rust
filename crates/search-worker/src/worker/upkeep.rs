@@ -20,7 +20,7 @@ use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use crate::error::{WorkerDatabases, WorkerError};
+use crate::error::{WorkerDatabases, WorkerError, on};
 
 /// The most characters of an old transcript one row gets.
 const LEGACY_PIECE_CHARS: usize = 64 * 1024;
@@ -185,14 +185,6 @@ impl Progress {
         write_transaction(connection, |connection| progress.save(connection, key))?;
         Ok(progress)
     }
-}
-
-/// Runs work whose errors are this crate's on a database.
-fn on<T>(
-    database: &impl IndexDatabase,
-    work: impl FnOnce(&Connection) -> Result<T, WorkerError>,
-) -> Result<T, WorkerError> {
-    database.with(|connection| Ok(work(connection)))?
 }
 
 /// The conversions of older transcripts, one after the other.

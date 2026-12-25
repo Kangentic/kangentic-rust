@@ -122,7 +122,7 @@ mod tests {
         lock(&sent).clone()
     }
 
-    /// `worker-app-nap.test.ts`
+    /// `retrieval-worker-app-nap.test.ts`
     #[test]
     fn the_app_hears_of_the_state_and_once_of_each_kind_of_failure() {
         let states = told(|app_nap, _| {
@@ -130,7 +130,8 @@ mod tests {
             app_nap.apply_held(false);
         });
         let state = |state| json!({ "type": "appNapState", "state": state });
-        assert_eq!(states, [state("held"), state("none")]);
+        // The first word comes when the activity is made.
+        assert_eq!(states, [state("none"), state("held"), state("none")]);
 
         let failures = told(|_, report| {
             let error = CaughtError {
@@ -152,6 +153,7 @@ mod tests {
         assert_eq!(
             failures,
             [
+                state("none"),
                 failure("app_nap_begin"),
                 failure("app_nap_end"),
                 failure("app_nap_check")

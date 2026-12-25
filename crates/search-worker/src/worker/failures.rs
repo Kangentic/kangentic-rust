@@ -4,7 +4,7 @@ use kangentic_app_config::outside::caught_error;
 use kangentic_search_index::calls::WorkerFailure;
 use kangentic_search_index::connection::IndexError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, error_code_of, error_name_of,
+    CaughtError, ErrorCode, error_code_of, error_name_of,
 };
 use serde_json::Value;
 
@@ -40,7 +40,7 @@ fn named(name: &str, message: String) -> CaughtError {
 }
 
 /// The error as the original has it: its class, its text and its code.
-fn caught(error: &WorkerError) -> CaughtError {
+pub(super) fn caught(error: &WorkerError) -> CaughtError {
     match error {
         WorkerError::Index(IndexError::Sqlite(error)) => caught_error(error),
         WorkerError::Index(error @ IndexError::Closed(_)) => named("TypeError", error.to_string()),
@@ -48,6 +48,11 @@ fn caught(error: &WorkerError) -> CaughtError {
         WorkerError::Repository(error) => caught_error(error),
         WorkerError::Disk(error) => caught_error(error),
         WorkerError::Adapter(error) => error.facts().error.clone(),
+        WorkerError::Remote(error) => CaughtError {
+            code: error.code.clone().map(ErrorCode::Text),
+            errno: error.errno,
+            ..named(&error.name, error.message.clone())
+        },
         WorkerError::ProjectClosed(_)
         | WorkerError::NoDimensions(_)
         | WorkerError::Read(_)
@@ -67,13 +72,13 @@ pub fn failure_of(error: &WorkerError) -> WorkerFailure {
     }
 }
 
-/// `errorShapeOf`. Neither for a value that is no error.
+/// `errorShapeOf`. Neither for a value that is no error, and no name when it does not read like one.
 pub(super) fn name_and_code_of(caught: &CaughtError) -> (Option<String>, Option<String>) {
-    if caught.name.is_none() {
+    let Some(name) = &caught.name else {
         return (None, None);
-    }
+    };
     (
-        Some(error_name_of(caught).to_owned()),
+        (error_name_of(caught) == name).then(|| name.clone()),
         error_code_of(caught).map(str::to_owned),
     )
 }

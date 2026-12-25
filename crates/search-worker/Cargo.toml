@@ -10,6 +10,7 @@ publish.workspace = true
 sources = [
   "src/main/retrieval/archive/transcript-archive.ts",
   "src/main/retrieval/conversation/command-terminal-search.ts",
+  "src/main/retrieval/conversation/conversation-indexer.ts",
   "src/main/retrieval/conversation/conversation-usage-store.ts",
   "src/main/retrieval/conversation/transcript-chunker.ts",
   "src/main/retrieval/graph/cluster-labels.ts",
@@ -32,12 +33,14 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-embeddings = { path = "../embeddings" }
+kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }

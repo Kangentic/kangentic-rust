@@ -11,12 +11,16 @@ use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
 use kangentic_activity_tracking::{ActivityIntervalStore, EventLogs, replay_tool_breakdowns};
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::Clock;
+use kangentic_agent_common::files::Files;
 use kangentic_app_config::outside::SyncWorkTimer;
 use kangentic_app_config::platform::AppNapCheckResult;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     BackgroundCallRepository, SessionRepository, TurnWindow, UsageHistoryRepository, UsageWindow,
 };
+use kangentic_embeddings::branch::DefaultBranch;
 use kangentic_embeddings::code::names_code_identifier;
 use kangentic_embeddings::commit::{COMMIT_HITS, search_commits};
 use kangentic_embeddings::embedder::{EmbedNextBatch, EmbedWrite, LocalEmbedStore};
@@ -40,7 +44,8 @@ use kangentic_search_index::retrieval_queries::{
     SearchConversations,
 };
 use kangentic_search_index::retrieval_service::{
-    BuildIndexesWhenQuiet, CancelJob, ConvertLegacyTranscripts, MigrateVecLayout, PlanRebuild,
+    ArchiveSession, ArchiveSweep, BuildIndexesWhenQuiet, CancelJob, ConvertLegacyTranscripts,
+    IndexCommandTerminalConversation, IndexSession, IndexSweep, MigrateVecLayout, PlanRebuild,
     ReadIndexStatus, ReadSummaryFingerprint, ReadTaskSummary, RebuildIndex,
 };
 use kangentic_search_index::store::RetrievalStore;
@@ -59,20 +64,29 @@ use tokio::sync::Mutex;
 
 use super::answers::{AnswerTools, PrepareAnswer};
 use super::checkpoints::CheckpointRow;
+use super::conversations::Conversations;
 use super::index_status::IndexStatusReader;
 use super::jobs::{Job, Jobs};
+use super::phones::PhoneTranscripts;
 use super::requests::{
-    ProjectIndexSummaryRow, ProjectSummaries, ReadTaskKnowledge, ReadUsage, ReplayToolBreakdowns,
-    TaskConversations, UsageRead,
+    ProjectIndexSummaryRow, ProjectSummaries, ReadTaskKnowledge, ReadUsage, RecordOffTaskAgentTurns,
+    ReplayToolBreakdowns, TaskConversations, UsageRead,
 };
 use super::upkeep::{self, LegacyTranscripts};
+use crate::agents::WorkerAgents;
+use crate::archive::{ArchiveFiles, ArchiveReader};
 use crate::conversation::terminal_search::search_command_terminal_conversations;
 use crate::conversation::usage::ConversationUsageStore;
-use crate::error::{WorkerDatabases, WorkerError};
+use crate::error::{WorkerDatabases, WorkerError, on};
 use crate::graph::service::{GraphDeps, GraphService};
 
 /// What the worker's process does for the methods.
-pub trait WorkerHost: WorkerDatabases<Database: 'static> + 'static {
+pub trait WorkerHost: WorkerDatabases<Database: Clone + 'static> + 'static {
+    /// The default branch of a repository, by git.
+    type Branch: DefaultBranch;
+
+    fn branch(&self) -> &Self::Branch;
+
     /// Whether the app closed the project for good.
     fn is_closed(&self, project_id: &str) -> bool;
 
@@ -104,8 +118,13 @@ pub struct WorkerTools {
     pub stamps: Arc<dyn Stamps + Send + Sync>,
     /// The zone of the computer.
     pub zone: TimeZone,
-    /// What an agent is called, by the kind a session has.
-    pub agent_names: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
+    pub agents: WorkerAgents,
+    /// The conversations of the agents, for a read of a whole one.
+    pub files: Arc<dyn Files>,
+    /// The same files, for the index and the archive.
+    pub archive_files: Arc<dyn ArchiveFiles>,
+    pub phones: Arc<dyn PhoneTranscripts>,
+    pub platform: Platform,
     pub event_logs: Arc<dyn EventLogs + Send + Sync>,
     /// Whether each checkpoint that did something else than the last one is logged.
     pub is_development: bool,
@@ -113,16 +132,32 @@ pub struct WorkerTools {
 
 /// The worker, without the process around it.
 pub struct Worker<Host: WorkerHost> {
-    host: Arc<Host>,
-    tools: WorkerTools,
+    pub(super) host: Arc<Host>,
+    pub(super) tools: WorkerTools,
+    pub(super) archive: ArchiveReader,
+    pub(super) jobs: Jobs,
+    conversations: Conversations,
+    /// What an agent is called, by the type of its sessions.
+    agent_names: AgentNames,
     graph: GraphService<Host>,
     status: IndexStatusReader,
     owners: ConversationOwners,
-    jobs: Jobs,
     logged_checkpoints: Mutex<HashMap<String, String>>,
 }
 
-type Answered = Result<Value, WorkerError>;
+pub(super) type Answered = Result<Value, WorkerError>;
+
+type AgentNames = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+/// `Date.now()` for the reads of conversations.
+struct EpochClock(Arc<dyn Fn() -> f64 + Send + Sync>);
+
+impl Clock for EpochClock {
+    #[expect(clippy::cast_possible_truncation, reason = "a time in whole milliseconds")]
+    fn now_ms(&self) -> i64 {
+        (self.0)() as i64
+    }
+}
 
 /// The search by meaning, of vectors the app made.
 struct Meaning {
@@ -144,16 +179,16 @@ impl Meaning {
     }
 }
 
-fn unreadable(error: &serde_json::Error) -> WorkerError {
+pub(super) fn unreadable(error: &serde_json::Error) -> WorkerError {
     WorkerError::Read(error.to_string())
 }
 
-fn wire(answer: &impl Serialize) -> Answered {
+pub(super) fn wire(answer: &impl Serialize) -> Answered {
     serde_json::to_value(answer).map_err(|error| unreadable(&error))
 }
 
 /// Reads the request, and writes the answer it has to have.
-async fn answer<Request>(
+pub(super) async fn answer<Request>(
     params: Value,
     handle: impl AsyncFnOnce(Request) -> Result<Request::Answer, WorkerError>,
 ) -> Answered
@@ -164,28 +199,23 @@ where
     wire(&handle(request).await?)
 }
 
-/// Runs work whose errors are not the index's on a database.
-fn on<T, Failure: Into<WorkerError>>(
-    database: &impl IndexDatabase,
-    work: impl FnOnce(&Connection) -> Result<T, Failure>,
-) -> Result<T, WorkerError> {
-    database
-        .with(|connection| Ok(work(connection)))?
-        .map_err(Into::into)
-}
-
 impl<Host: WorkerHost> Worker<Host> {
     #[must_use]
     pub fn new(host: Arc<Host>, tools: WorkerTools) -> Self {
         let (changed, progressed, epoch_ms) =
             (Arc::clone(&host), Arc::clone(&host), Arc::clone(&tools.epoch_ms));
+        let agents = tools.agents.clone();
+        let agent_names: AgentNames = Arc::new(move |session_type| {
+            let adapter = agents.of_session(session_type)?;
+            Some(adapter.facts().display_name.to_owned())
+        });
         let graph = GraphService::new(GraphDeps {
             databases: Arc::clone(&host),
             clock: Arc::clone(&tools.clock),
             epoch_ms: Box::new(move || epoch_ms()),
             timer: Arc::clone(&tools.timer),
             stamps: Arc::clone(&tools.stamps),
-            agent_names: Arc::clone(&tools.agent_names),
+            agent_names: Arc::clone(&agent_names),
             on_changed: Box::new(move |project_id| {
                 changed.tell(EventMessage {
                     event: RetrievalEventName::GraphChanged,
@@ -201,7 +231,19 @@ impl<Host: WorkerHost> Worker<Host> {
                 });
             }),
         });
+        let archive = ArchiveReader::default();
+        let conversations = Conversations::new(
+            tools.agents.clone(),
+            archive.clone(),
+            Arc::clone(&tools.files),
+            Arc::new(EpochClock(Arc::clone(&tools.epoch_ms))),
+            Arc::clone(&tools.phones),
+            tools.platform,
+        );
         Self {
+            archive,
+            conversations,
+            agent_names,
             status: IndexStatusReader::new(Arc::clone(&tools.clock), Arc::clone(&tools.timer)),
             host,
             tools,
@@ -219,7 +261,11 @@ impl<Host: WorkerHost> Worker<Host> {
     }
 
     /// Whether a job may go on: until it is cancelled, or its project closed.
-    fn may_go_on<'a>(&'a self, project_id: &'a str, job: &'a Job) -> impl Fn() -> bool + Send + Sync + 'a {
+    pub(super) fn may_go_on<'a>(
+        &'a self,
+        project_id: &'a str,
+        job: &'a Job,
+    ) -> impl Fn() -> bool + Send + Sync + 'a {
         let host = &*self.host;
         move || !host.is_closed(project_id) && !job.is_cancelled()
     }
@@ -255,6 +301,15 @@ impl<Host: WorkerHost> Worker<Host> {
             | ConvertLegacyTranscripts::METHOD
             | MigrateVecLayout::METHOD
             | BuildIndexesWhenQuiet::METHOD => self.upkeep(method, params).await,
+            IndexSession::METHOD
+            | RecordOffTaskAgentTurns::METHOD
+            | IndexCommandTerminalConversation::METHOD
+            | IndexSweep::METHOD
+            | ArchiveSession::METHOD
+            | ArchiveSweep::METHOD => self.indexing(method, params).await,
+            _ if method.starts_with("transcript.") => {
+                self.conversations.handle(&*self.host, method, params).await
+            }
             _ => self.projects(method, params).await,
         }
     }
@@ -526,7 +581,7 @@ impl<Host: WorkerHost> Worker<Host> {
                         embedder: meaning.embedder(),
                         task_id: request.task_id.as_deref(),
                     };
-                    let names = &*self.tools.agent_names;
+                    let names = &*self.agent_names;
                     Ok(search_conversation_memory(&search, &*self.host, names, &self.tools.timer).await?)
                 })
                 .await
@@ -837,12 +892,18 @@ fn read_wire<T: Serialize, Failure: Into<WorkerError>>(read: Result<T, Failure>)
 }
 
 /// The databases of a host, for a store that wants to own them.
-struct HostDatabases<'a, Host>(&'a Host);
+pub(super) struct HostDatabases<'a, Host>(pub(super) &'a Host);
 
 impl<Host: WorkerHost> kangentic_search_index::connection::ProjectDatabases for HostDatabases<'_, Host> {
     type Database = Host::Database;
 
     fn open(&self, project_id: &str) -> Option<Host::Database> {
         self.0.open(project_id)
+    }
+}
+
+impl<Host: WorkerHost> WorkerDatabases for HostDatabases<'_, Host> {
+    fn open_or_fail(&self, project_id: &str) -> Result<Host::Database, WorkerError> {
+        self.0.open_or_fail(project_id)
     }
 }

@@ -1,12 +1,12 @@
 // The archive of the conversations, over files whose times a step sets and an agent whose lines are entries already.
 import { createHash } from 'node:crypto';
-import fs from 'node:fs';
 import { brotliCompressSync } from 'node:zlib';
 import Database from 'better-sqlite3';
 import { runProjectMigrations } from '../../../../src/main/db/migrations/project-schema';
 import {
   TranscriptArchive, archiveRowLineStart, readArchivedConversation, readArchivedPage, resetArchiveReadCacheForTests,
 } from '../../../../src/main/retrieval/archive/transcript-archive';
+import { agentsWorld, note, turns, user } from './agents';
 
 type Json = unknown;
 type Step = [string, ...Json[]];
@@ -19,75 +19,21 @@ const literal = (value: Json) => (value === null || value === undefined ? 'NULL'
 const insert = (table: string, row: Record<string, Json>) => `INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(literal).join(', ')})`;
 const session = (id: string, conversation: string | null, more: Record<string, Json> = {}): Step => ['sql', insert('sessions', { id, task_id: 't', session_type: 'claude_agent', agent_session_id: conversation, command: 'c', cwd: `/w/${id}`, started_at: '2026-12-01T00:00:00.000Z', ...more })];
 
-// The agent.
-const line = (entry: Json) => JSON.stringify(entry);
-const user = (index: number, text = `Question ${index}: café?`) => line({ kind: 'user', uuid: `u${index}`, ts: index, text });
-const assistant = (index: number, message = `m${index}`) => line({ message, kind: 'assistant', uuid: `a${index}`, ts: index, model: 'opus', usage: { inputTokens: index, outputTokens: 1, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, blocks: [{ type: 'text', text: `Answer ${index} 😀` }] });
-const note = (subtype: string) => line({ kind: 'system', uuid: subtype, ts: 1, subtype, text: subtype });
-const turns = (count: number, from = 0) => several(count, (index) => `${user(from + index)}\n${assistant(from + index, `m${Math.floor((from + index) / 2)}`)}\n`).join('');
-
-/** From one line end to another. The last window ends with the file, whether its last line does or not. */
-function windowOf(bytes: Buffer, conversationId: string, start: number, maximum: number, seen: Set<string>) {
-  const total = bytes.length;
-  const stop = Math.min(total, start + maximum);
-  let end = stop === 0 ? -1 : bytes.lastIndexOf(10, stop - 1);
-  if (end <= start && stop < total) end = bytes.indexOf(10, stop);
-  const entries: Json[] = [];
-  let position = archiveRowLineStart(start);
-  while (end >= 0 && position < end) {
-    const next = bytes.indexOf(10, position);
-    const text = bytes.subarray(position, next).toString('utf8');
-    if (text === 'THROW') throw new Error('bad window');
-    if (text !== '') {
-      const { message, ...entry } = JSON.parse(text) as { message?: string; usage?: Json };
-      if (message !== undefined) {
-        if (seen.has(message)) delete entry.usage;
-        seen.add(message);
-      }
-      entries.push({ ...entry, origin: { conversationId, position } });
-    }
-    position = next + 1;
-  }
-  return { entries, nextByteOffset: stop === total || end < 0 ? total : end, totalBytes: total };
-}
-
 async function archiving(steps: Step[], windowBytes: number): Promise<Json[]> {
   resetArchiveReadCacheForTests();
   const database = new Database(':memory:');
   runProjectMigrations(database);
   database.exec('PRAGMA foreign_keys = OFF');
-  const files = new Map<string, { bytes: Buffer; mtimeMs: number }>();
-  const file = (path: string) => { const found = files.get(path); if (!found) throw new Error('ENOENT'); return found; };
-  Object.assign(fs.promises, {
-    stat: async (path: string) => ({ size: file(path).bytes.length, mtimeMs: file(path).mtimeMs }),
-    open: async (path: string) => {
-      const { bytes } = file(path);
-      return { read: async (buffer: Buffer, offset: number, length: number, position: number) => { bytes.copy(buffer, offset, position, position + length); }, close: async () => undefined };
-    },
-  });
-  let calls: Json[] = [];
-  const locateSessionHistoryFile = async (id: string, cwd: string, place: { kind: string } | null, reported: string | null) => {
-    calls.push(['locate', id, cwd, place?.kind ?? null, reported]);
-    if (id === 'broken') throw new Error('no home');
-    if (id === 'blank') return '';
-    if (reported) return reported;
-    return files.has(`/t/${id}.jsonl`) || id === 'vanished' ? `/t/${id}.jsonl` : null;
-  };
-  const parseTranscriptWindow = async (id: string, _cwd: string, start: number, maximum: number, seen: Set<string>, _place: Json, reported: string | null) => {
-    calls.push(['window', id, start, maximum, [...seen]]);
-    return windowOf(file(reported ?? `/t/${id}.jsonl`).bytes, id, start, maximum, seen);
-  };
-  const adapters: Record<string, Json> = { claude_agent: { locateSessionHistoryFile, parseTranscriptWindow }, aider: { locateSessionHistoryFile } };
+  const world = agentsWorld();
   const archive = new TranscriptArchive({
     getDb: (project) => { if (project !== 'p') throw new Error('no such project'); return database; },
-    getAdapter: (type) => adapters[type] as never,
+    getAdapter: (type) => world.bySessionType(type) as never,
     windowBytes,
-    mayReadPlace: async (place) => { calls.push(['place', place?.kind ?? null]); return place?.kind !== 'wsl' || place.distro !== 'Stopped'; },
+    mayReadPlace: world.mayReadPlace,
   });
   let kept: Json;
   const run: Record<string, (...values: never[]) => Json> = {
-    file: (path: string, text: string | null, mtimeMs: number) => { if (text === null) files.delete(path); else files.set(path, { bytes: Buffer.from(text), mtimeMs }); return null; },
-    append: (path: string, text: string, mtimeMs: number) => { files.set(path, { bytes: Buffer.concat([file(path).bytes, Buffer.from(text)]), mtimeMs }); return null; },
+    ...world.steps,
     sql: (text: string) => { database.exec(text); return null; },
     archive: (id: string, project = 'p') => archive.archiveSession(project, id),
     sweep: async (allowed: number, project = 'p') => { let asked = 0; const result = await archive.sweep(project, () => { asked += 1; return asked <= allowed; }); return [result, asked]; },
@@ -105,9 +51,8 @@ async function archiving(steps: Step[], windowBytes: number): Promise<Json[]> {
   };
   const answers: Json[] = [];
   for (const [name, ...values] of steps) {
-    calls = [];
     const answer = await run[name](...(values as never[]));
-    answers.push([answer, calls]);
+    answers.push([answer, world.asked.splice(0)]);
   }
   return answers;
 }

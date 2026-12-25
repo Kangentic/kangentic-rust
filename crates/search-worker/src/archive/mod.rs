@@ -20,7 +20,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
 use sha1::{Digest, Sha1};
 
-use crate::agents::{ArchiveAgents, Conversation, ParsedTranscriptWindow, WindowRequest};
+use crate::agents::{Conversation, ParsedTranscriptWindow, WindowRequest, WorkerAgents};
 use crate::error::{WorkerDatabases, WorkerError};
 use crate::json;
 
@@ -70,7 +70,7 @@ pub struct ArchiveSweep {
 }
 
 /// Runs work that blocks on a thread for it.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
     tokio::task::spawn_blocking(work).await.map_err(io::Error::other)
 }
 
@@ -227,7 +227,7 @@ fn parse_carry(raw: Option<&str>) -> IndexSet<String> {
     ids.collect()
 }
 
-fn is_truncation_note(entry: &TranscriptEntry) -> bool {
+pub(crate) fn is_truncation_note(entry: &TranscriptEntry) -> bool {
     matches!(
         entry,
         TranscriptEntry::System {
@@ -238,9 +238,9 @@ fn is_truncation_note(entry: &TranscriptEntry) -> bool {
 }
 
 /// Archives the conversations of the projects.
-pub struct TranscriptArchive<Databases, Agents> {
+pub struct TranscriptArchive<Databases> {
     pub databases: Databases,
-    pub agents: Agents,
+    pub agents: WorkerAgents,
     pub files: Arc<dyn ArchiveFiles>,
     /// How much of a conversation one row holds.
     pub window_bytes: u64,
@@ -250,7 +250,7 @@ pub struct TranscriptArchive<Databases, Agents> {
     pub reader: ArchiveReader,
 }
 
-impl<Databases: WorkerDatabases, Agents: ArchiveAgents> TranscriptArchive<Databases, Agents> {
+impl<Databases: WorkerDatabases> TranscriptArchive<Databases> {
     /// Archives the conversation of a session, which either of its ids names.
     ///
     /// # Errors
@@ -347,7 +347,7 @@ impl<Databases: WorkerDatabases, Agents: ArchiveAgents> TranscriptArchive<Databa
             return None;
         }
         let place = target.conversation.place.as_ref();
-        if !self.agents.may_read_place(place).await {
+        if !self.agents.places.may_read(place).await {
             return None;
         }
         self.locate(target).await
@@ -422,7 +422,7 @@ impl<Databases: WorkerDatabases, Agents: ArchiveAgents> TranscriptArchive<Databa
             return Ok(ArchiveOutcome::Unsupported);
         }
         let place = target.conversation.place.as_ref();
-        if !self.agents.may_read_place(place).await {
+        if !self.agents.places.may_read(place).await {
             return Ok(ArchiveOutcome::Skipped);
         }
         let Some((source_path, stat)) = self.locate(target).await else {
@@ -498,6 +498,7 @@ impl<Databases: WorkerDatabases, Agents: ArchiveAgents> TranscriptArchive<Databa
                 next_byte_offset,
                 total_bytes,
                 attributed_message_ids,
+                ..
             } = self
                 .agents
                 .read_window(&target.session_type, &target.conversation, window)
