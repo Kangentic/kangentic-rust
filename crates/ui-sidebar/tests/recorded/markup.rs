@@ -89,10 +89,9 @@ fn without_still_rows(pieces: Vec<String>) -> Vec<String> {
         if !is_row {
             return piece;
         }
-        let (before, after) = piece
-            .split_once(";transition:transform 0ms linear")
-            .unwrap_or_else(|| panic!("a row whose color fades: {piece}"));
-        format!("{before}{after}")
+        let still = ";transition:transform 0ms linear";
+        assert!(piece.contains(still), "a row whose color fades: {piece}");
+        piece.replacen(still, "", 1)
     };
     pieces.into_iter().map(without).collect()
 }
