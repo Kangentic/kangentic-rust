@@ -19,9 +19,10 @@ use kangentic_analytics_push::analytics::handled_report::{
 use kangentic_analytics_push::analytics::machine_id::{MachineFacts, ProgramOutput};
 use kangentic_analytics_push::analytics::run_state::{RunStateSource, Unreadable, WindowReading};
 use kangentic_app_config::config::NoticeWindow;
-use kangentic_app_config::databases::{self, DialogWindows};
+use kangentic_app_config::databases::{self, DialogWindows, OpenError};
 use kangentic_app_config::outside::{self as app_config, HandledReport, ReportTags, caught_error};
 use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids};
+use kangentic_database::{DatabaseKind, OpenFailure};
 use kangentic_db_repositories::{ProjectRoots, RepositoryError};
 use kangentic_devtools::app_data::AppData;
 use kangentic_diagnostics::gpu_health::FeatureStatus;
@@ -365,6 +366,42 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
     caught_from(caught_error(error))
 }
 
+/// The global database's last failure to open, as it was reported. Who asked for the database gets the failure too,
+/// often inside an error of its own, and the original knows it again by the mark on the error object.
+#[derive(Default)]
+pub struct GlobalOpenFailure(Mutex<Option<Caught>>);
+
+impl GlobalOpenFailure {
+    /// The error for the first report of it.
+    #[must_use]
+    pub fn first(&self, error: &OpenError) -> Caught {
+        let caught = caught(error);
+        if is_global_open_failure(error) {
+            *lock(&self.0) = Some(caught.clone());
+        }
+        caught
+    }
+
+    /// The error for a later report, which is the first one again when the database did not open.
+    #[must_use]
+    pub fn again(&self, error: &(dyn Error + 'static)) -> Caught {
+        let first = lock(&self.0).clone();
+        first
+            .filter(|_| is_global_open_failure(error))
+            .unwrap_or_else(|| caught(error))
+    }
+}
+
+fn is_global_open_failure(error: &(dyn Error + 'static)) -> bool {
+    std::iter::successors(Some(error), |&error| error.source()).any(|error| {
+        let failure = match (error.downcast_ref(), error.downcast_ref()) {
+            (Some(OpenError::Open(failure)), _) | (_, Some(RepositoryError::Open(failure))) => Some(failure),
+            _ => error.downcast_ref::<OpenFailure>(),
+        };
+        failure.is_some_and(|failure| failure.database == DatabaseKind::Global)
+    })
+}
+
 fn caught_from(error: CaughtError) -> Caught {
     let facts = Facts {
         error,
@@ -499,7 +536,10 @@ impl RelaunchApp for ThisApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::program::DatabaseFailures;
     use app_config::ErrorReports as _;
+    use kangentic_app_config::databases::OpenStep;
+    use kangentic_database::OpenStage;
 
     #[derive(Default)]
     struct Sent(Mutex<Vec<(String, ReportDetails)>>);
@@ -549,6 +589,32 @@ mod tests {
         assert_eq!(message, "Handled db failure");
         assert_eq!(details.tags["operation"], "projects.list");
         assert_eq!(details.fingerprint.as_deref(), Some(["db".to_owned()].as_slice()));
+    }
+
+    #[test]
+    fn a_database_that_did_not_open_is_reported_once() {
+        let failure = |database| OpenFailure {
+            database,
+            stage: OpenStage::Pragma,
+            error: rusqlite::Error::InvalidQuery.into(),
+        };
+        let sent = Arc::new(Sent::default());
+        let failures = DatabaseFailures::new(sent.clone());
+        let seen = GlobalOpenFailure::default();
+        let open = OpenError::Open(failure(DatabaseKind::Global));
+        failures.open_failed(&seen.first(&open), DatabaseKind::Global, OpenStep::Pragma);
+        assert_eq!(lock(&sent.0).len(), 1);
+        // The one who asked for the database gets the same failure in an error of its own.
+        failures.global_read_failed(&seen.again(&RepositoryError::from(open)), "projects.list");
+        assert_eq!(lock(&sent.0).len(), 1);
+
+        // A read that fails in an open database is another failure, and so is a project's database.
+        let read = RepositoryError::Sqlite(rusqlite::Error::InvalidQuery);
+        assert!(!seen.again(&read).is_reported());
+        let project = RepositoryError::Open(failure(DatabaseKind::Project));
+        assert!(!seen.again(&project).is_reported());
+        failures.global_read_failed(&seen.again(&read), "projects.list");
+        assert_eq!(lock(&sent.0)[1].1.tags["source"], "global_db_read");
     }
 
     struct Window;

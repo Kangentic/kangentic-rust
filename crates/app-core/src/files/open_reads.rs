@@ -71,6 +71,11 @@ impl Drop for Reading {
     }
 }
 
+/// None when nobody reads the file.
+fn subscribed(counts: &Counts, key: &str) -> Option<watch::Receiver<usize>> {
+    lock(counts).get(key).map(watch::Sender::subscribe)
+}
+
 pub struct OpenReads {
     platform: Platform,
     files: Arc<dyn FileReads>,
@@ -114,13 +119,18 @@ impl AskOpenReads for OpenReads {
     }
 
     fn blocking_rename(&self, path: &Path) -> Option<Later<()>> {
-        if !self.platform.is_windows() {
+        if !self.is_rename_blocked(path) {
             return None;
         }
-        let mut count = lock(&self.counts).get(&self.key(path))?.subscribe();
+        let (counts, key) = (self.counts.clone(), self.key(path));
         Some(Box::pin(async move {
-            // Another reader may open the file while this waits, so it waits for no reads at all.
-            let closed = count.wait_for(|count| *count == 0);
+            // Asked again after each wait, since another reader may have opened the file meanwhile.
+            let closed = async {
+                while let Some(mut count) = subscribed(&counts, &key) {
+                    drop(count.wait_for(|count| *count == 0).await);
+                }
+            };
+            // When the time is up, the write is tried anyway.
             let _ = tokio::time::timeout(OPEN_READ_WAIT, closed).await;
         }))
     }
@@ -190,6 +200,23 @@ mod tests {
         assert_eq!(second.await.unwrap().unwrap(), b"{}");
         wait.await.unwrap();
         assert!(!reads.is_rename_blocked(other_spelling));
+    }
+
+    #[tokio::test]
+    async fn waits_for_a_read_that_began_before_it_woke_up() {
+        let (_, reads) = reads(Platform::Windows);
+        let path = Path::new(r"C:\project\config.json");
+        let first = reads.read_tracked(path);
+        let wait = tokio::spawn(reads.blocking_rename(path).unwrap());
+        tokio::task::yield_now().await;
+        drop(first);
+        let second = reads.read_tracked(path);
+        for _ in 0..5 {
+            tokio::task::yield_now().await;
+        }
+        assert!(!wait.is_finished());
+        drop(second);
+        wait.await.unwrap();
     }
 
     #[tokio::test]

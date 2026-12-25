@@ -13,7 +13,7 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures_util::future::LocalBoxFuture;
+use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_accounts::folder::accounts_root_of;
 use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes, folder_home_variable_names};
 use kangentic_activity_tracking::Timers;
@@ -45,8 +45,8 @@ use kangentic_app_config::config::{
 use kangentic_app_config::databases::{GlobalDatabaseDialog, SoftDatabase, SoftlyOptions};
 use kangentic_app_config::outside::{SessionEvents, caught_error};
 use kangentic_app_config::platform::{
-    AppNapActivity, AppNapHolder, AppNapReporter, AppNapSelfChecks, MirroredAppNap, StayAwake,
-    StayAwakeHolder, StayAwakeReporter, TAIL, attach_app_nap, system_stay_awake_blocker,
+    AppNapActivity, AppNapCheckResult, AppNapHolder, AppNapReporter, AppNapSelfChecks, MirroredAppNap,
+    StayAwake, StayAwakeHolder, StayAwakeReporter, TAIL, attach_app_nap, system_stay_awake_blocker,
 };
 use kangentic_app_messages::i18n::{init_language, locale_argument};
 use kangentic_app_messages::notifications::app_badge::AppBadge;
@@ -81,7 +81,9 @@ use kangentic_git_core::zombie_reaper::ZombieReaper;
 use kangentic_git_worktrees::git_fetch_scheduler::GitFetchScheduler;
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::WorktreeCopyClient;
 use kangentic_git_worktrees::worktrees::Worktrees;
+use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_pty_host::report::{PTY_HOST_STALL_AT_QUIT_FILE_NAME, PtyHostReports};
+use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_pty_lifecycle::spawn::shell_launch::find_executable_spawn_helper;
 use kangentic_pty_sessions::events::Subscription;
@@ -92,6 +94,7 @@ use kangentic_pull_requests::refresh_scheduler::PrRefreshScheduler;
 use kangentic_search_index::checkpoint_driver::CheckpointDriver;
 use kangentic_search_index::retrieval_client::RetrievalClient;
 use kangentic_search_index::retrieval_service::RetrievalService;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{CrashNotice, HostMemorySample, Number, Project, ipc};
 use kangentic_workflow_core::Workflows;
 use serde_json::{Value, json};
@@ -121,8 +124,8 @@ use crate::windows::{
 use crate::worktree_task::find_task_by_worktree_path;
 use hops::{Hops, Landing, hops};
 use outside::{
-    AppMessages, DatabaseDialogWindows, DatabaseJarOwners, Desktop, DeveloperTools, MenuItem,
-    SettingsReports, ThisApp, ThisMachine, ToolServer, WindowSlot, WindowState, caught,
+    AppMessages, DatabaseDialogWindows, DatabaseJarOwners, Desktop, DeveloperTools, GlobalOpenFailure,
+    MenuItem, SettingsReports, ThisApp, ThisMachine, ToolServer, WindowSlot, WindowState, caught,
 };
 use sessions::SessionMirror;
 
@@ -219,6 +222,8 @@ pub struct PopOutPages {
 /// The agents, the browser and the background work.
 pub struct Services {
     pub sessions: Rc<SessionManager>,
+    /// Where the terminals run. The session manager has the same one.
+    pub pty_host: Arc<dyn HostTransport>,
     /// `homeVariableSources`
     pub agent_homes: Vec<HomeVariables>,
     pub retrieval: RetrievalClient,
@@ -304,6 +309,7 @@ pub struct RunningApp {
     parts: RunningParts,
     windows: WindowSlot,
     database_failures: Arc<DatabaseFailures>,
+    global_open_failure: Arc<GlobalOpenFailure>,
     database_dialog: Arc<GlobalDatabaseDialog<DatabaseDialogWindows>>,
     tool_server_reports: ChokepointReporter,
     mirror: SessionMirror,
@@ -387,6 +393,7 @@ impl RunningApp {
         Rc::new(Self {
             windows: WindowSlot::default(),
             database_failures: Arc::new(DatabaseFailures::new(reports.clone())),
+            global_open_failure: Arc::default(),
             database_dialog: GlobalDatabaseDialog::new(
                 parts.saved.data.databases.clone(),
                 parts.saved.soft.clone(),
@@ -524,12 +531,12 @@ impl RunningApp {
     }
 
     fn listen_to_databases(&self) {
-        let failures = self.database_failures.clone();
+        let (failures, seen) = (self.database_failures.clone(), self.global_open_failure.clone());
         let databases = &self.parts.saved.data.databases;
         databases.set_open_failure_notifier(Some(Arc::new(move |error| {
             // Without a step no file was tried, and nobody is told of that.
             if let Some((kind, step)) = error.step() {
-                failures.open_failed(&caught(error), kind, step);
+                failures.open_failed(&seen.first(error), kind, step);
             }
         })));
     }
@@ -537,8 +544,9 @@ impl RunningApp {
     fn listen_to_global_database(&self) {
         let (failures, dialog) = (self.database_failures.clone(), self.database_dialog.clone());
         let (windows, runtime) = (self.windows.clone(), self.parts.runtime.clone());
+        let seen = self.global_open_failure.clone();
         let notifier = move |error: &(dyn std::error::Error + 'static), operation: &str| {
-            failures.global_read_failed(&caught(error), operation);
+            failures.global_read_failed(&seen.again(error), operation);
             if let Some(shown) = dialog.notify_unavailable(error, operation, windows.get()) {
                 runtime.spawn(shown);
             }
@@ -610,12 +618,17 @@ impl RunningApp {
     async fn check_app_nap(
         activity: Arc<AppNapActivity>,
         reporter: AppNapReporter,
+        pty_host: Arc<dyn HostTransport>,
         retrieval: RetrievalClient,
         run_state: Arc<RunState>,
     ) {
+        let ask_pty_host = move |timeout| -> Asked {
+            let answer = pty_host.check_app_nap(timeout);
+            Box::pin(async move { answer.await.map(Some).map_err(|error| host_error(&error)) })
+        };
         AppNapSelfChecks {
             activity: &activity,
-            pty_host: None,
+            pty_host: Some(&ask_pty_host),
             retrieval_worker: Some(&move |timeout| retrieval.check_app_nap(timeout)),
             reporter: &reporter,
             note_process_failure: &|| run_state.note_app_nap_process_failure(),
@@ -661,6 +674,17 @@ impl OnMain {
 
 fn count(sessions: usize) -> Number {
     u32::try_from(sessions).unwrap_or(u32::MAX).into()
+}
+
+/// What another process answers when it is asked to check its App Nap.
+type Asked = BoxFuture<'static, Result<Option<AppNapCheckResult>, CaughtError>>;
+
+fn host_error(error: &HostRequestError) -> CaughtError {
+    CaughtError {
+        name: Some(error.name().to_owned()),
+        message: error.to_string(),
+        ..CaughtError::default()
+    }
 }
 
 /// The crates of the reports and of App Nap each have their own word for the same four states.
@@ -878,8 +902,9 @@ impl ProgramApp for RunningApp {
             Work::CheckAppNap => {
                 let (activity, reporter) = (awake.app_nap.clone(), awake.app_nap_reporter.clone());
                 let (retrieval, run_state) = (services.retrieval.clone(), reporting.run_state.clone());
+                let pty_host = services.pty_host.clone();
                 Box::pin(async move {
-                    Self::check_app_nap(activity, reporter, retrieval, run_state).await;
+                    Self::check_app_nap(activity, reporter, pty_host, retrieval, run_state).await;
                     Ok(())
                 })
             }
