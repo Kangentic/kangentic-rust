@@ -18,6 +18,8 @@ export * from 'playwright/test';
 const NOTE = '[port-rig] ';
 const DRAWN = '[port-rig-drawn] ';
 const KEPT_PER_TEST = 30;
+/** What an `expect` of the specs waits. */
+const QUICK_STEP_MS = 5000;
 
 function keep(type: string, description: string): void {
   let annotations: { type: string; description?: string }[];
@@ -72,6 +74,8 @@ function goOnWithoutName(page: Page): void {
 }
 
 function watchContext(context: BrowserContext): BrowserContext {
+  // A click with no time of its own waits for the whole test, on a screen that has not joined the app yet.
+  if (process.env.PORT_SPEC_QUICK) context.setDefaultTimeout(QUICK_STEP_MS);
   if (process.env.PORT_SPEC_WITHOUT_NAME) context.on('page', goOnWithoutName);
   context.on('console', hearConsole);
   context.on('weberror', (error) => keep('port-page-error', String(error.error()).slice(0, 600)));

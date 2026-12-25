@@ -51,8 +51,10 @@ function makeHome(options: LaunchOptions): Home {
   refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-spec-'));
   const folders = homeFolders(folder);
-  for (const one of [folders.user, folders.temporary]) fs.mkdirSync(one, { recursive: true });
-  return { folder, data, environment: buildEnvironment(folder, given) };
+  const environment: Record<string, string> = buildEnvironment(folder, given);
+  // Without `LOCALAPPDATA` on the disk, WebView2 shows the page and never opens its debugging port.
+  for (const one of [folders.temporary, environment.APPDATA, environment.LOCALAPPDATA]) fs.mkdirSync(one, { recursive: true });
+  return { folder, data, environment };
 }
 
 function removeHome({ folder }: Home): void {
@@ -191,7 +193,7 @@ async function launchPort(options: LaunchOptions, executable: string, isVm: bool
     return standIn({ page, context, child, isVm, close: () => one.close() });
   } catch (error) {
     await one.close();
-    throw new Error(`The port's window did not open: ${String(error)}\n${said}`);
+    throw new Error(`rig: the port's window did not open: ${String(error)}\n${said}`);
   }
 }
 

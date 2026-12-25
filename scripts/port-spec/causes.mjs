@@ -13,7 +13,7 @@ export const CAUSES = {
   refused: "a value the port's types refuse",
   'app name': 'the page does not draw its name yet',
   waiting: 'the app drew it in no case, so its screen has not joined or never opens',
-  port: 'a difference in the port',
+  port: 'another difference, in the port or in a part that has no test id and has not joined',
   original: 'the original failed it here, so it is a fault of the rig or a case that does not always pass',
 };
 
