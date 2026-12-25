@@ -8,6 +8,7 @@ mod input;
 mod listen;
 mod pen;
 mod terminal;
+mod timers;
 mod turn;
 
 pub use terminal::{Event, Handler, Options, Terminal, Weight};

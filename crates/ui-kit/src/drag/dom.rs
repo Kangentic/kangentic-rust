@@ -11,6 +11,8 @@ use web_sys::{
     ScrollLogicalPosition, ScrollToOptions, Window,
 };
 
+use crate::page_timers;
+
 use super::geometry::{Point, Rect};
 use super::scrolling::Scroller;
 
@@ -362,27 +364,23 @@ impl Drop for Listener {
 
 /// Calls back every `milliseconds` until it is dropped.
 pub(crate) struct Every {
-    id: i32,
+    id: f64,
     _call: Closure<dyn FnMut()>,
 }
 
 impl Every {
     pub(crate) fn new(milliseconds: i32, call: impl FnMut() + 'static) -> Option<Self> {
         let call = Closure::<dyn FnMut()>::new(call);
-        let id = window()?
-            .set_interval_with_callback_and_timeout_and_arguments_0(
-                call.as_ref().unchecked_ref(),
-                milliseconds,
-            )
-            .ok()?;
+        window()?;
+        let id = page_timers::set_interval(call.as_ref().unchecked_ref(), milliseconds);
         Some(Self { id, _call: call })
     }
 }
 
 impl Drop for Every {
     fn drop(&mut self) {
-        if let Some(window) = window() {
-            window.clear_interval_with_handle(self.id);
+        if window().is_some() {
+            page_timers::clear_interval(self.id);
         }
     }
 }

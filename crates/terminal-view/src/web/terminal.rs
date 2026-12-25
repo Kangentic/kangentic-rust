@@ -21,6 +21,7 @@ use super::flat::{self, FlatCanvas};
 use super::gl::GlCanvas;
 use super::listen::Listener;
 use super::pen::CanvasPen;
+use super::timers::timers_of;
 use super::turn::{self, Waiting};
 use crate::draw::atlas::Atlas;
 use crate::draw::blink::{self, Blink, Step};
@@ -193,7 +194,7 @@ pub(super) enum Clock {
 
 pub(super) struct Running {
     clock: Clock,
-    id: i32,
+    id: f64,
     repeats: bool,
     _run: Closure<dyn FnMut()>,
 }
@@ -246,7 +247,7 @@ pub(super) struct Inner {
     pub mouse: RefCell<Option<web_sys::MouseEvent>>,
     pub clocks: RefCell<Vec<Running>>,
     /// The frame the browser was asked for.
-    pub asked_frame: Cell<Option<i32>>,
+    pub asked_frame: Cell<Option<f64>>,
     pub draws_cursor: Cell<bool>,
     pub glides: Cell<bool>,
     pub moves_text_box: Cell<bool>,
@@ -834,7 +835,7 @@ impl Inner {
             return;
         };
         let weak = self.itself.clone();
-        let id = Rc::new(Cell::new(0));
+        let id = Rc::new(Cell::new(0.0));
         let own_id = Rc::clone(&id);
         let run = Closure::<dyn FnMut()>::new(move || {
             if let Some(inner) = weak.upgrade() {
@@ -843,9 +844,9 @@ impl Inner {
         });
         let function = run.as_ref().unchecked_ref();
         let started = if repeats {
-            window.set_interval_with_callback_and_timeout_and_arguments_0(function, milliseconds)
+            timers_of(&window).set_interval(function, milliseconds)
         } else {
-            window.set_timeout_with_callback_and_timeout_and_arguments_0(function, milliseconds)
+            timers_of(&window).set_timeout(function, milliseconds)
         };
         if let Ok(started) = started {
             id.set(started);
@@ -863,7 +864,7 @@ impl Inner {
         if let Some(index) = clocks.iter().position(|running| running.clock == *clock) {
             let running = clocks.swap_remove(index);
             if let Ok(window) = window_of(&self.document) {
-                window.clear_timeout_with_handle(running.id);
+                timers_of(&window).clear_timeout(running.id);
             }
         }
     }
@@ -872,12 +873,12 @@ impl Inner {
         let clocks = self.clocks.take();
         if let Ok(window) = window_of(&self.document) {
             for running in &clocks {
-                window.clear_timeout_with_handle(running.id);
+                timers_of(&window).clear_timeout(running.id);
             }
         }
     }
 
-    fn run(&self, id: i32) {
+    fn run(&self, id: f64) {
         let mut clocks = self.clocks.borrow_mut();
         let Some(index) = clocks.iter().position(|running| running.id == id) else {
             return;

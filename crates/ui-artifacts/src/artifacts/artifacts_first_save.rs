@@ -11,6 +11,7 @@ use kangentic_shared_types::{LocalArtifactsChangedEvent, LocalArtifactsChangedEv
 use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_helpers_board::terminal_arrival_focus::focus_is_in_typing_surface;
+use kangentic_ui_kit::page_timers;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::ArtifactsVersion;
 use wasm_bindgen::JsCast;
@@ -66,18 +67,13 @@ impl TypingPage for BrowserTypingPage {
     }
 
     fn every(&self, milliseconds: i32, call: Box<dyn Fn()>) -> Subscription {
-        let Some(window) = page::window() else {
+        if page::window().is_none() {
             return Subscription::new(|| ());
-        };
+        }
         let call = Closure::<dyn Fn()>::new(call);
-        let timer = window.set_interval_with_callback_and_timeout_and_arguments_0(
-            call.as_ref().unchecked_ref(),
-            milliseconds,
-        );
+        let timer = page_timers::set_interval(call.as_ref().unchecked_ref(), milliseconds);
         Subscription::new(move || {
-            if let Ok(timer) = timer {
-                window.clear_interval_with_handle(timer);
-            }
+            page_timers::clear_interval(timer);
             drop(call);
         })
     }

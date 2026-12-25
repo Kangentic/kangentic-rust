@@ -2,6 +2,7 @@
 
 use js_sys::{Array, Function, JSON, Object, Reflect};
 use kangentic_ui_common::page;
+use kangentic_ui_kit::page_timers;
 use wasm_bindgen::prelude::*;
 use web_sys::{PerformanceObserver, PerformanceObserverEntryList};
 
@@ -13,14 +14,14 @@ const LONG_FRAME: &str = "long-animation-frame";
 pub struct WebPage;
 
 struct Interval {
-    id: i32,
+    id: f64,
     _call: Closure<dyn FnMut()>,
 }
 
 impl Drop for Interval {
     fn drop(&mut self) {
-        if let Some(window) = page::window() {
-            window.clear_interval_with_handle(self.id);
+        if page::window().is_some() {
+            page_timers::clear_interval(self.id);
         }
     }
 }
@@ -68,12 +69,10 @@ impl LagPage for WebPage {
     }
 
     fn every(&self, milliseconds: i32, call: Box<dyn FnMut()>) -> Option<Held> {
-        let window = page::window()?;
+        page::window()?;
         let call = Closure::wrap(call);
         let function: &Function = call.as_ref().unchecked_ref();
-        let id = window
-            .set_interval_with_callback_and_timeout_and_arguments_0(function, milliseconds)
-            .ok()?;
+        let id = page_timers::set_interval(function, milliseconds);
         Some(Box::new(Interval { id, _call: call }))
     }
 

@@ -12,6 +12,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{MessageChannel, MessagePort};
 
 use super::Error;
+use super::timers::timers_of;
 
 /// How long the page is kept busy for each frame, in milliseconds. The drawing has to fit beside it in 16.7.
 const LONGEST: f64 = 8.0;
@@ -33,7 +34,7 @@ struct Queue {
     _run: Closure<dyn FnMut()>,
     go_on: Closure<dyn FnMut()>,
     /// The frame and the timer the next turn waits for.
-    holds: Option<(i32, i32)>,
+    holds: Option<(f64, f64)>,
 }
 
 thread_local! {
@@ -87,8 +88,8 @@ fn hold(queue: &mut Queue) -> Result<(), Error> {
     }
     let go_on = queue.go_on.as_ref().unchecked_ref();
     queue.holds = Some((
-        window.request_animation_frame(go_on)?,
-        window.set_timeout_with_callback_and_timeout_and_arguments_0(go_on, FRAME_WAIT)?,
+        timers_of(&window).request_animation_frame(go_on)?,
+        timers_of(&window).set_timeout(go_on, FRAME_WAIT)?,
     ));
     Ok(())
 }
@@ -100,8 +101,8 @@ fn go_on() {
             && let Some((frame, timer)) = queue.holds.take()
         {
             if let Some(window) = web_sys::window() {
-                window.cancel_animation_frame(frame).ok();
-                window.clear_timeout_with_handle(timer);
+                timers_of(&window).cancel_animation_frame(frame);
+                timers_of(&window).clear_timeout(timer);
             }
             // The page is going away when it takes no message any more.
             ask(queue).ok();

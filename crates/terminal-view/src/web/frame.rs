@@ -21,6 +21,7 @@ use super::terminal::{
     Clock, Event, Inner, Painter, RESTORE_WAIT, Shown, Surface, Watch, atlas_for, measure, size_of_cell,
     style, window_of,
 };
+use super::timers::timers_of;
 use crate::draw::atlas::Glyphs;
 use crate::draw::scene::Setting;
 use crate::model::Dirty;
@@ -34,7 +35,11 @@ impl Inner {
         let asked = window_of(&self.document)
             .ok()
             .zip(self.on_frame.get())
-            .and_then(|(window, run)| window.request_animation_frame(run.as_ref().unchecked_ref()).ok());
+            .and_then(|(window, run)| {
+                timers_of(&window)
+                    .request_animation_frame(run.as_ref().unchecked_ref())
+                    .ok()
+            });
         self.asked_frame.set(asked);
     }
 
@@ -532,8 +537,7 @@ impl Inner {
         }
         self.stop_all();
         if let (Some(asked), Ok(window)) = (self.asked_frame.take(), window_of(&self.document)) {
-            // It fails only for a frame that ran already.
-            window.cancel_animation_frame(asked).ok();
+            timers_of(&window).cancel_animation_frame(asked);
         }
         self.drop_waiting();
         self.elements.root.remove();

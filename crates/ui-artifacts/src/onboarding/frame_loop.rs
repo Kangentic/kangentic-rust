@@ -3,19 +3,21 @@ use std::rc::Rc;
 
 use js_sys::Function;
 use kangentic_ui_common::page;
+use kangentic_ui_kit::page_timers;
 use kangentic_ui_stores_board::screen::Screens;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 
 /// Calls back before every frame, from the next one on, until it is dropped.
 pub struct FrameLoop {
-    next: Rc<Cell<Option<i32>>>,
+    next: Rc<Cell<Option<f64>>>,
     _call: Closure<dyn FnMut()>,
 }
 
 /// The browser's number for the frame that was asked for.
-fn ask(call: &Function) -> Option<i32> {
-    page::window()?.request_animation_frame(call).ok()
+fn ask(call: &Function) -> Option<f64> {
+    page::window()?;
+    Some(page_timers::request_animation_frame(call))
 }
 
 impl FrameLoop {
@@ -45,9 +47,8 @@ impl FrameLoop {
 
 impl Drop for FrameLoop {
     fn drop(&mut self) {
-        if let (Some(window), Some(next)) = (page::window(), self.next.take()) {
-            // Fails only for a frame that never was.
-            let _ = window.cancel_animation_frame(next);
+        if let (Some(_), Some(next)) = (page::window(), self.next.take()) {
+            page_timers::cancel_animation_frame(next);
         }
     }
 }

@@ -11,6 +11,7 @@ use std::rc::Rc;
 use dioxus::core::{Runtime, ScopeId, spawn_forever};
 use dioxus::prelude::*;
 use kangentic_ui_helpers_board::keybindings::ClickModifiers;
+use kangentic_ui_kit::page_timers;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
@@ -148,13 +149,13 @@ impl Drop for Listener {
 /// Calls back once, unless it is dropped first.
 #[must_use = "it is called off when it is dropped"]
 pub struct Timeout {
-    id: i32,
+    id: f64,
     _call: Closure<dyn FnMut()>,
 }
 
 impl Timeout {
     pub fn new(milliseconds: i32, call: impl FnOnce() + 'static) -> Option<Self> {
-        let window = window()?;
+        window()?;
         let mut call = Some(call);
         let mut call = here(move |()| {
             if let Some(call) = call.take() {
@@ -162,26 +163,26 @@ impl Timeout {
             }
         });
         let call = Closure::<dyn FnMut()>::new(move || call(()));
-        let id = window
-            .set_timeout_with_callback_and_timeout_and_arguments_0(
-                call.as_ref().unchecked_ref(),
-                milliseconds,
-            )
-            .ok()?;
+        let id = page_timers::set_timeout(call.as_ref().unchecked_ref(), milliseconds);
         Some(Self { id, _call: call })
     }
 
-    /// The browser's number for it.
+    /// The browser's number for it, its lowest 32 bits.
     #[must_use]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is a whole number, and the lowest bits tell the timers of a page apart"
+    )]
     pub fn id(&self) -> u32 {
-        self.id.cast_unsigned()
+        self.id as u64 as u32
     }
 }
 
 impl Drop for Timeout {
     fn drop(&mut self) {
-        if let Some(window) = window() {
-            window.clear_timeout_with_handle(self.id);
+        if window().is_some() {
+            page_timers::clear_timeout(self.id);
         }
     }
 }
@@ -189,13 +190,13 @@ impl Drop for Timeout {
 /// Calls back before the next frame, unless it is dropped first.
 #[must_use = "it is called off when it is dropped"]
 pub struct Frame {
-    id: i32,
+    id: f64,
     _call: Closure<dyn FnMut()>,
 }
 
 impl Frame {
     pub fn new(call: impl FnOnce() + 'static) -> Option<Self> {
-        let window = window()?;
+        window()?;
         let mut call = Some(call);
         let mut call = here(move |()| {
             if let Some(call) = call.take() {
@@ -203,18 +204,15 @@ impl Frame {
             }
         });
         let call = Closure::<dyn FnMut()>::new(move || call(()));
-        let id = window
-            .request_animation_frame(call.as_ref().unchecked_ref())
-            .ok()?;
+        let id = page_timers::request_animation_frame(call.as_ref().unchecked_ref());
         Some(Self { id, _call: call })
     }
 }
 
 impl Drop for Frame {
     fn drop(&mut self) {
-        if let Some(window) = window() {
-            // Fails only for a frame that never was.
-            let _ = window.cancel_animation_frame(self.id);
+        if window().is_some() {
+            page_timers::cancel_animation_frame(self.id);
         }
     }
 }
