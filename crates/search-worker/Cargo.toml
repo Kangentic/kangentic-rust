@@ -27,17 +27,22 @@ workspace = true
 
 [dependencies]
 brotli = "9"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
+kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-embeddings = { path = "../embeddings" }
 kangentic-search-index = { path = "../search-index" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-commands = { path = "../tool-commands" }
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

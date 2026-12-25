@@ -2,6 +2,7 @@
 
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_app_config::databases::OpenError;
+use kangentic_db_repositories::RepositoryError;
 use kangentic_search_index::connection::{IndexError, ProjectDatabases};
 
 use crate::graph::math::NoDimensions;
@@ -13,6 +14,8 @@ pub enum WorkerError {
     Index(#[from] IndexError),
     #[error(transparent)]
     Open(#[from] OpenError),
+    #[error(transparent)]
+    Repository(#[from] RepositoryError),
     /// `projectClosedError`: the app deletes the project, so its database stays shut.
     #[error("Project {0} was closed for deletion")]
     ProjectClosed(String),
@@ -24,6 +27,11 @@ pub enum WorkerError {
     Adapter(#[from] Caught),
     #[error(transparent)]
     NoDimensions(#[from] NoDimensions),
+    /// Something that was read is not what it should be.
+    #[error("{0}")]
+    Read(String),
+    #[error("Unknown retrieval method: {0}")]
+    UnknownMethod(String),
 }
 
 impl From<rusqlite::Error> for WorkerError {

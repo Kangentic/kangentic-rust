@@ -1,0 +1,329 @@
+//! Copies the write-ahead logs of the projects back into their databases (`checkpoint-runner.ts`,
+//! `checkpoint-pacing.ts`, `checkpoint-labels.ts` and `checkpoint-thread/`).
+//!
+//! A large copy takes seconds, so a thread of its own makes it, on connections of its own. When that thread does not
+//! start, the thread of the requests makes the copy itself.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+use std::time::Duration;
+
+use kangentic_database::sqlite_message;
+use rusqlite::{Connection, OpenFlags};
+use tokio::sync::oneshot;
+
+use crate::lock;
+
+/// The copy the app asks for every so often.
+pub const CHECKPOINT_TICK_LABEL: &str = "db:checkpoint-tick";
+/// The copy after a write of the worker's own.
+pub const CHECKPOINT_AFTER_WRITE_LABEL: &str = "db:checkpoint-after-write";
+
+/// How long a log may grow under the worker's own writes: one copy a second for each database.
+pub const WRITE_CHECKPOINT_INTERVAL_MS: f64 = 1_000.0;
+
+/// How long the thread waits for a lock.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// Whether a line of the watchdog says that a copy held the worker's thread (`isCheckpointHoldLine`). Such a worker
+/// holds no lock another process waits for.
+#[must_use]
+pub fn is_checkpoint_hold_line(line: &str) -> bool {
+    let line = kangentic_shared_domain::js::trim_end(line);
+    [CHECKPOINT_TICK_LABEL, CHECKPOINT_AFTER_WRITE_LABEL]
+        .iter()
+        .any(|label| {
+            line.strip_suffix(label)
+                .is_some_and(|start| start.ends_with(" in "))
+        })
+}
+
+/// What `SQLite` says of a copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckpointRow {
+    pub busy: i64,
+    /// The pages in the log.
+    pub log: i64,
+    /// Those that are in the database now.
+    pub checkpointed: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct CheckpointFailed(String);
+
+impl From<rusqlite::Error> for CheckpointFailed {
+    fn from(error: rusqlite::Error) -> Self {
+        Self(sqlite_message(&error))
+    }
+}
+
+type Copied = Result<CheckpointRow, CheckpointFailed>;
+
+/// Copies what no reader needs, and waits for nobody.
+///
+/// # Errors
+/// When `SQLite` cannot.
+pub fn passive_checkpoint(connection: &Connection) -> rusqlite::Result<CheckpointRow> {
+    connection.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |row| {
+        Ok(CheckpointRow {
+            busy: row.get(0)?,
+            log: row.get(1)?,
+            checkpointed: row.get(2)?,
+        })
+    })
+}
+
+/// The one name of a database file. SQLite tells the path of a connection without the `\\\\?\\` the run guard's paths
+/// begin with.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct FileKey(String);
+
+impl FileKey {
+    fn of(path: &Path) -> Self {
+        let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+        let text = absolute.to_string_lossy();
+        Self(match text.strip_prefix(r"\\?\UNC\") {
+            Some(share) => format!(r"\\{share}"),
+            None => text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned(),
+        })
+    }
+}
+
+enum Request {
+    Copy(FileKey, PathBuf),
+    Close(FileKey, oneshot::Sender<()>),
+}
+
+/// Who waits for the copy of a database that is under way.
+type Waiting = Arc<Mutex<HashMap<FileKey, Vec<oneshot::Sender<Copied>>>>>;
+
+/// The thread that copies, and the way to ask it.
+pub struct CheckpointRunner {
+    /// None when the thread did not start.
+    requests: Option<mpsc::Sender<Request>>,
+    waiting: Waiting,
+}
+
+impl CheckpointRunner {
+    /// Starts the thread. It ends with this value.
+    #[must_use]
+    pub fn start() -> Self {
+        let (requests, received) = mpsc::channel();
+        let waiting = Waiting::default();
+        let answered = Arc::clone(&waiting);
+        let started = thread::Builder::new()
+            .name("retrieval-checkpoints".to_owned())
+            .spawn(move || copy_on_request(&received, &answered));
+        let requests = match started {
+            Ok(_) => Some(requests),
+            Err(error) => {
+                tracing::warn!(
+                    "[retrieval-worker] checkpoint thread unavailable, checkpointing on the worker loop: {error}"
+                );
+                None
+            }
+        };
+        Self { requests, waiting }
+    }
+
+    /// One without a thread. Every caller copies by itself.
+    #[must_use]
+    pub fn without_a_thread() -> Self {
+        Self {
+            requests: None,
+            waiting: Waiting::default(),
+        }
+    }
+
+    /// Asks for a copy of the database at `path`. Whoever asks while one is under way gets its answer.
+    ///
+    /// None when there is no thread to ask. The caller then copies on its own connection.
+    #[must_use]
+    pub fn copy(&self, path: &Path) -> Option<oneshot::Receiver<Copied>> {
+        let requests = self.requests.as_ref()?;
+        let key = FileKey::of(path);
+        let (answer, answered) = oneshot::channel();
+        // Held until the request is sent, so the thread cannot answer before this one is on the list.
+        let mut waiting = lock(&self.waiting);
+        if let Some(others) = waiting.get_mut(&key) {
+            others.push(answer);
+            return Some(answered);
+        }
+        requests.send(Request::Copy(key.clone(), path.to_owned())).ok()?;
+        waiting.insert(key, vec![answer]);
+        Some(answered)
+    }
+
+    /// Lets go of the database at `path`, so that its file can be deleted.
+    pub async fn close(&self, path: &Path) {
+        let Some(requests) = &self.requests else { return };
+        let (closed, is_closed) = oneshot::channel();
+        if requests.send(Request::Close(FileKey::of(path), closed)).is_ok() {
+            // It fails when the thread is gone, and its connections with it.
+            let _ = is_closed.await;
+        }
+    }
+}
+
+/// The thread: `checkpoint-thread-entry.ts`.
+fn copy_on_request(requests: &mpsc::Receiver<Request>, waiting: &Waiting) {
+    let mut connections = HashMap::new();
+    for request in requests {
+        match request {
+            Request::Copy(key, path) => {
+                let copied = copy_at(&mut connections, &key, &path);
+                for answer in lock(waiting).remove(&key).unwrap_or_default() {
+                    // Nobody waits for a copy after a write.
+                    let _ = answer.send(copied.clone());
+                }
+            }
+            Request::Close(key, closed) => {
+                connections.remove(&key);
+                let _ = closed.send(());
+            }
+        }
+    }
+}
+
+fn copy_at(connections: &mut HashMap<FileKey, Connection>, key: &FileKey, path: &Path) -> Copied {
+    if let Some(connection) = connections.get(key) {
+        return Ok(passive_checkpoint(connection)?);
+    }
+    let connection = Connection::open_with_flags(
+        path,
+        // Never makes one: the app may have deleted the project.
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    connection.pragma_update(None, "wal_autocheckpoint", 0)?;
+    connection.busy_timeout(BUSY_TIMEOUT)?;
+    let copied = passive_checkpoint(&connection);
+    connections.insert(key.clone(), connection);
+    Ok(copied?)
+}
+
+/// Says when a database that was just written to is due for a copy (`createCheckpointPacer`).
+#[derive(Debug, Default)]
+pub struct CheckpointPacer(Mutex<HashMap<PathBuf, f64>>);
+
+impl CheckpointPacer {
+    /// Whether the last copy was long enough ago. A yes counts as a copy.
+    pub fn is_due(&self, path: &Path, now_ms: f64) -> bool {
+        let mut last = lock(&self.0);
+        if last
+            .get(path)
+            .is_some_and(|last| now_ms - last < WRITE_CHECKPOINT_INTERVAL_MS)
+        {
+            return false;
+        }
+        last.insert(path.to_owned(), now_ms);
+        true
+    }
+}
+
+/// What runs after each commit of the worker: a copy, when one is due.
+pub fn checkpoint_after_write(
+    runner: &CheckpointRunner,
+    pacer: &CheckpointPacer,
+    connection: &Connection,
+    now_ms: f64,
+) {
+    let Some(path) = connection.path().filter(|path| !path.is_empty()).map(Path::new) else {
+        return;
+    };
+    if pacer.is_due(path, now_ms) && runner.copy(path).is_none() {
+        // A span, so that the watchdog can name it while it runs.
+        let copied =
+            tracing::trace_span!("db:checkpoint-after-write").in_scope(|| passive_checkpoint(connection));
+        // The next one copies what this one could not.
+        drop(copied);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn database(folder: &Path) -> (PathBuf, Connection) {
+        let path = folder.join("project.db");
+        let connection = Connection::open(&path).unwrap();
+        connection
+            .execute_batch("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; CREATE TABLE a (b)")
+            .unwrap();
+        (path, connection)
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_has_one_name() {
+        let plain = FileKey::of(Path::new(r"C:\data\a.db"));
+        assert_eq!(FileKey::of(Path::new(r"\\?\C:\data\a.db")), plain);
+        let share = FileKey::of(Path::new(r"\\host\data\a.db"));
+        assert_eq!(FileKey::of(Path::new(r"\\?\UNC\host\data\a.db")), share);
+    }
+
+    #[tokio::test]
+    async fn the_thread_copies_the_log_and_lets_go_of_the_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let (path, connection) = database(folder.path());
+        let runner = CheckpointRunner::start();
+        let first = runner.copy(&path).unwrap().await.unwrap().unwrap();
+        assert!(first.log > 0);
+        assert_eq!((first.busy, first.checkpointed), (0, first.log));
+
+        // Windows deletes no file that somebody has open.
+        drop(connection);
+        runner.close(&path).await;
+        std::fs::remove_file(&path).unwrap();
+        // A database that is gone stays gone.
+        assert!(runner.copy(&path).unwrap().await.unwrap().is_err());
+        assert!(!path.exists());
+        // Closing one it never opened is nothing.
+        runner.close(Path::new("other.db")).await;
+    }
+
+    #[test]
+    fn two_that_ask_at_once_share_a_copy() {
+        let runner = CheckpointRunner::start();
+        let path = Path::new("a.db");
+        // As if the thread were still busy with it.
+        lock(&runner.waiting).insert(FileKey::of(path), Vec::new());
+        let shared = runner.copy(path).unwrap();
+        let row = CheckpointRow {
+            busy: 0,
+            log: 3,
+            checkpointed: 2,
+        };
+        for answer in lock(&runner.waiting).remove(&FileKey::of(path)).unwrap() {
+            answer.send(Ok(row)).unwrap();
+        }
+        assert_eq!(shared.blocking_recv().unwrap(), Ok(row));
+    }
+
+    #[test]
+    fn without_a_thread_a_write_copies_by_itself() {
+        let folder = tempfile::tempdir().unwrap();
+        let (path, connection) = database(folder.path());
+        let runner = CheckpointRunner::without_a_thread();
+        assert!(runner.copy(&path).is_none());
+        // The log starts again at its beginning once all of it was copied. Until then it grows.
+        let log_after_writes = |count| {
+            for _ in 0..count {
+                connection.execute_batch("INSERT INTO a VALUES (1)").unwrap();
+            }
+            std::fs::metadata(folder.path().join("project.db-wal"))
+                .unwrap()
+                .len()
+        };
+        let pacer = CheckpointPacer::default();
+        let before = log_after_writes(1);
+        checkpoint_after_write(&runner, &pacer, &connection, 0.0);
+        assert_eq!(log_after_writes(1), before);
+        checkpoint_after_write(&runner, &pacer, &connection, 999.0);
+        assert!(log_after_writes(20) > before);
+        // A database in memory has no log.
+        checkpoint_after_write(&runner, &pacer, &Connection::open_in_memory().unwrap(), 0.0);
+    }
+}
