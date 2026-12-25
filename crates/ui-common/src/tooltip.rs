@@ -79,6 +79,8 @@ struct Tip {
     release: RefCell<Vec<Listener>>,
     /// Everything the open tip listens to.
     open: RefCell<Vec<Listener>>,
+    /// The wait until a scroll counts.
+    scroll_counts: RefCell<Option<Timeout>>,
     watch: RefCell<Option<SizeWatch>>,
     close: RefCell<Option<CloseTip>>,
 }
@@ -97,6 +99,7 @@ impl Tip {
             dwell: RefCell::default(),
             release: RefCell::default(),
             open: RefCell::default(),
+            scroll_counts: RefCell::default(),
             watch: RefCell::default(),
             close: RefCell::default(),
         });
@@ -138,6 +141,7 @@ impl Tip {
 
     fn let_go(&self, warm: bool) {
         self.open.borrow_mut().clear();
+        self.scroll_counts.borrow_mut().take();
         self.watch.borrow_mut().take();
         let close = self.close.borrow().clone();
         if let Some(close) = close {
@@ -378,10 +382,16 @@ impl Tip {
         };
         *self.open.borrow_mut() = vec![
             Listener::capture(&window, "keydown", key),
-            Listener::capture(&window, "scroll", scroll),
             close("resize"),
             close("blur"),
         ];
+        // The browser tells of a move and then of the scroll before it in one frame. React draws the tip after that
+        // frame's events and Dioxus between the two, so the scroll that brought the trigger here would close it.
+        let tip = Rc::clone(self);
+        *self.scroll_counts.borrow_mut() = Timeout::new(0, move || {
+            let listener = Listener::capture(&window, "scroll", scroll);
+            tip.open.borrow_mut().push(listener);
+        });
     }
 
     fn window_key_down(&self, event: &web_sys::Event) {
