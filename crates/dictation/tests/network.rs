@@ -241,14 +241,6 @@ async fn each_failure_reads_as_in_the_original() {
             ),
         ),
         (
-            "http://nowhere.invalid/x".to_owned(),
-            system_error(
-                "ENOTFOUND",
-                "getaddrinfo",
-                "getaddrinfo ENOTFOUND nowhere.invalid",
-            ),
-        ),
-        (
             format!("{base}/garbage"),
             error("Error", Some("HPE_INVALID_CONSTANT"), parse),
         ),
@@ -311,6 +303,15 @@ async fn each_failure_reads_as_in_the_original() {
     for (failure, expected, url) in running.join_all().await {
         assert_eq!(failure, expected, "{url}");
     }
+
+    // Linux without a network cannot ask a name server, and Node then says to try again.
+    let failure = failure_of("http://nowhere.invalid/x").await;
+    let code = match failure.code {
+        Some("EAI_AGAIN") if cfg!(target_os = "linux") => "EAI_AGAIN",
+        _ => "ENOTFOUND",
+    };
+    let message = format!("getaddrinfo {code} nowhere.invalid");
+    assert_eq!(failure, system_error(code, "getaddrinfo", message));
 
     // The TLS library's own words follow the code.
     let failure = failure_of(&base.replace("http:", "https:")).await;

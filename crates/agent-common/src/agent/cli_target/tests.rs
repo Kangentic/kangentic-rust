@@ -114,6 +114,10 @@ fn maps_each_path_as_the_original_on_each_platform() {
     for platform in [Platform::Windows, Platform::Linux] {
         for case in load(FOLDER, &format!("place-paths-{platform}")) {
             let path: String = case.argument(0);
+            // Node gives such a path the drive of the working folder, and only Windows has one.
+            if platform.is_windows() && path.starts_with('/') && !cfg!(windows) {
+                continue;
+            }
             let place = case.argument::<Option<RecordedPlace>>(1).map(CliPlace::from);
             let there = cli_path_for_target(&path, place.as_ref(), platform);
             let here = host_path_for_target(&path, place.as_ref(), platform);

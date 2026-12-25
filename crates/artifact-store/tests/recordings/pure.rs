@@ -26,6 +26,10 @@ fn text_of(file: &ArtifactFileInput) -> [String; 2] {
 fn a_path_is_inside_its_root() {
     for case in load("inside-root") {
         let (root, candidate): (String, String) = (case.argument(0), case.argument(1));
+        // Node gives such a path the drive of the working folder, and only Windows has one.
+        if root.starts_with('/') && !cfg!(windows) {
+            continue;
+        }
         let inside = |platform| is_inside_root(platform, &root, &candidate);
         case.assert_returns(&[inside(Platform::Windows), inside(Platform::Linux)]);
     }

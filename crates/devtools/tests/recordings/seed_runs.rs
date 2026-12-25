@@ -156,7 +156,9 @@ fn files_in(folder: &Path) -> BTreeMap<String, String> {
         }
     }
     let mut found = BTreeMap::new();
-    add(folder, "", &mut found);
+    // Only Windows opens `x/..` when there is no `x`.
+    let folder = Platform::current().normalize(folder.to_str().unwrap());
+    add(Path::new(&folder), "", &mut found);
     found
 }
 

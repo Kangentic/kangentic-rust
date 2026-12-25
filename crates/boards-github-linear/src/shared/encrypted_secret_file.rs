@@ -339,6 +339,8 @@ mod tests {
     async fn a_rewrite_that_cannot_encrypt_leaves_the_file() {
         let Rig { store, files, file } = rig(Some(&envelope("plain-secret")));
         let read = file.read(parsed).await.unwrap();
+        // On Linux the vault first encrypts a probe, and that one would fail instead.
+        file.vault.is_genuine_encryption_available().await.unwrap();
         store.set(|state| state.fail_next_encrypt = true);
         file.rewrite(&read).await;
         assert!(files.writes().is_empty());
