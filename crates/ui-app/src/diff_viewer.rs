@@ -25,7 +25,7 @@ pub struct DiffViewers {
 
 impl DiffViewers {
     /// `throw_later` gets each error that nobody here knows, to show it as one nobody caught. `stack_here` gives
-    /// the stack at the call.
+    /// the stack at the call: [`deep_stack`](crate::browser_page::deep_stack).
     #[must_use]
     pub fn new(
         reporting: ErrorReporting,

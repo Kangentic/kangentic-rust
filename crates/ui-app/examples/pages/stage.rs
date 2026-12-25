@@ -15,7 +15,7 @@ use kangentic_ui_app::hooks::use_sidebar_resize::use_sidebar_resize;
 use kangentic_ui_app::hooks::use_suggestion_menu::use_suggestion_menu;
 use kangentic_ui_app::hooks::use_task_split_resize::use_task_split_resize;
 use kangentic_ui_app::hooks::use_terminal_file_drop::{DropTarget, use_terminal_file_drop};
-use kangentic_ui_app::{use_frame_provider, use_terminal_page_provider};
+use kangentic_ui_app::use_terminal_presses;
 use kangentic_ui_common::outside::{
     KeybindingOptions, Outside, SuggestionMenuOptions, SuggestionMenuState, use_outside_provider,
 };
@@ -390,8 +390,10 @@ fn OneWalk(shown: Shown) -> Element {
         page: Rc::new(BrowserInput),
         is_mac: false,
     });
-    use_frame_provider(|| app.frame.clone());
-    use_terminal_page_provider(|| app.terminals.clone());
+    // Not through the providers of the crate, which keep one app for the window. Each walk has its own.
+    use_context_provider(|| app.frame.clone());
+    use_context_provider(|| app.terminals.clone());
+    use_terminal_presses(&app.terminals);
     use_context_provider(|| Rc::clone(&app.inits));
     let main = Rc::clone(&app.main);
     let told = use_callback(move |(name, value): (&'static str, Value)| {

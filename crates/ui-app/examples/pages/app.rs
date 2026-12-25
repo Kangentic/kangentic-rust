@@ -336,6 +336,7 @@ impl WalkedApp {
                 arrival: Rc::new(ArrivalFocus::new(Rc::clone(&clock) as _, Rc::clone(&trace))),
                 windows: layers.clone(),
                 read_notes_draft: Rc::new(|_| Default::default()),
+                current_workflow_origin: Rc::new(|_| None),
             },
             false,
         );

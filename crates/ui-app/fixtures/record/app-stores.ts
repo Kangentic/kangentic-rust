@@ -38,6 +38,7 @@ import { resetRendererFailureReports, setRendererFailureSink } from '../../../..
 import { pruneRetainedTasks } from '../../../../src/renderer/window-manager/bridge/retained-task-snapshots';
 import { boardWindowManager, useWindowStore } from '../../../../src/renderer/window-manager/store/window-store';
 import { outside } from './outside';
+import { withUnhandled } from './unhandled';
 
 export type Data = Record<string, unknown>;
 interface AnyStore {
@@ -170,7 +171,11 @@ function reset(): void {
 }
 
 /** Plays steps on the real stores. `begin` gives the steps only this kind of scene has. */
-export async function playStores(steps: Step[], begin: (scene: Scene) => Record<string, (...values: never[]) => unknown>): Promise<unknown[]> {
+export function playStores(steps: Step[], begin: (scene: Scene) => Record<string, (...values: never[]) => unknown>): Promise<unknown[]> {
+  return withUnhandled(() => playScene(steps, begin));
+}
+
+async function playScene(steps: Step[], begin: (scene: Scene) => Record<string, (...values: never[]) => unknown>): Promise<unknown[]> {
   reset();
   let before = allNow();
   const answers = await play(steps.flatMap((step): Step[] => [whole(step), ['see']]), (scene) => {

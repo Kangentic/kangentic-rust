@@ -7,10 +7,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_content::error_reporting::data_collection::SENTRY_DATA_COLLECTION;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{PopOutAdoption, RendererErrorContext, RendererErrorContextBoundary};
+use kangentic_shared_types::{RendererErrorContext, RendererErrorContextBoundary};
 use kangentic_ui_app::diff_viewer::DiffViewers;
 use kangentic_ui_app::diff_viewer::monaco_diff_view_model::{
     AttachedViewModel, DiffEditor, DisposableViewModel, TextPair, read_attached_view_model,
@@ -22,51 +21,12 @@ use kangentic_ui_app::error_reporting::{
 use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::pop_out::page::{HearKey, PopOutPage};
 use serde_json::{Value, json};
 
 use crate::check;
+use crate::window::{Log, Window, hearing_errors};
 
 const STACK_HERE: &str = "Error: x\n    at here (own.ts:1:1)";
-
-pub struct Window {
-    start: RefCell<WindowStart>,
-    hash: String,
-}
-
-impl Window {
-    pub fn new(descriptor: &Value, warm_kind: Option<String>, hash: &str) -> Self {
-        let mut start = WindowStart::read::<&str>(&[]);
-        start.pop_out = serde_json::from_value(descriptor.clone()).unwrap();
-        start.warm_kind = warm_kind;
-        Self {
-            start: RefCell::new(start),
-            hash: hash.to_owned(),
-        }
-    }
-}
-
-impl PopOutPage for Window {
-    fn window_start(&self) -> WindowStart {
-        self.start.borrow().clone()
-    }
-    fn adopt(&self, adoption: &PopOutAdoption) {
-        self.start.borrow_mut().adopt(adoption);
-    }
-    fn address_hash(&self) -> String {
-        self.hash.clone()
-    }
-    fn set_title(&self, _: &str) {}
-    fn on_key_down(&self, _: HearKey) -> Subscription {
-        Subscription::new(|| {})
-    }
-    fn on_before_unload(&self, _: Box<dyn Fn()>) -> Subscription {
-        Subscription::new(|| {})
-    }
-    fn has_window_in_a_layer(&self) -> bool {
-        false
-    }
-}
 
 #[test]
 fn a_window_says_which_one_it_is() {
@@ -209,8 +169,6 @@ fn a_caught_render_error_is_sent_without_its_text() {
     assert_eq!(reports[1]["contexts"], json!({}));
 }
 
-type Log = Rc<RefCell<Vec<Value>>>;
-
 struct SetClock(Cell<i64>);
 
 impl Clock for SetClock {
@@ -219,7 +177,7 @@ impl Clock for SetClock {
     }
 }
 
-/// Writes down each report as the recording does. The log line follows it, which is the port's own `tracing`.
+/// Writes down each report as the recording does.
 struct NotedReports(Log);
 
 impl ErrorService for NotedReports {
@@ -236,16 +194,11 @@ impl ErrorService for NotedReports {
             .cloned()
             .collect();
         contexts["call_site"] = json!(site);
-        let mut log = self.0.borrow_mut();
-        log.push(json!([
+        self.0.borrow_mut().push(json!([
             "reports",
             report["error"]["message"],
             report["tags"],
             contexts
-        ]));
-        log.push(json!([
-            "logs",
-            "[MONACO] Illegal value for lineNumber, reported as handled"
         ]));
     }
 }
@@ -286,7 +239,7 @@ fn a_viewers_error_goes_where_the_original_sent_it() {
                     open.insert(text, errors.register_diff_viewer_snapshot_reader(Rc::new(read)));
                 }
                 "close" => drop(open.remove(&text)),
-                "error" => errors.handle(&error("Error", &text)),
+                "error" => hearing_errors(&log, || errors.handle(&error("Error", &text))),
                 "text" => errors.handle(&CaughtError {
                     message: text,
                     ..CaughtError::default()

@@ -13,7 +13,6 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::Element;
-use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::tasks::TakeConversationExpired;
 use kangentic_artifact_viewer::bridge::messages::{Push, agent, backlog, monitor, swimlanes, tasks};
@@ -83,6 +82,9 @@ pub trait MainPage {
     fn open_sound(&self, source: SoundSource, on_over: Rc<dyn Fn()>) -> Rc<dyn OpenSound>;
     /// Puts the keyboard in the terminal the board shows, if there is one and it is free.
     fn focus_board_terminal(&self, cover: &BoardCover<'_>);
+    /// Logs how long it is from now to the next frame, which shows the root for the first time. Only a
+    /// development build asks for it. Dropping what comes back stops it.
+    fn time_mount(&self) -> Subscription;
 }
 
 /// The parts of a [`MainWindow`].
@@ -193,17 +195,12 @@ impl MainWindow {
         drop(start(|rest| self.stores.window.spawn(rest), work));
     }
 
-    /// Logs a failure that nobody waits for, as the window does for what a promise rejects with.
+    /// Runs work that nobody waits for, and leaves its failure to the page.
     pub(crate) fn run_unhandled<T: 'static>(
         &self,
         work: impl Future<Output = Result<T, CaughtError>> + 'static,
     ) {
-        let log = async move {
-            if let Err(error) = work.await {
-                tracing::error!(error = error.message, "work that nobody waits for failed");
-            }
-        };
-        self.stores.window.spawn(log.boxed_local());
+        self.stores.window.run_unhandled(work);
     }
 }
 
@@ -262,7 +259,7 @@ impl AutoNameWindow for AppStores {
     }
 
     fn update_config(&self, patch: ConfigPatch) {
-        drop(self.configs.update_config(patch));
+        self.window.run_unhandled(self.configs.update_config(patch));
     }
 }
 

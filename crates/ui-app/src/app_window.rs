@@ -28,6 +28,7 @@ use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::toasts::NewToast;
+use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
 use kangentic_ui_stores_board::pop_out::page::PopOutPage;
@@ -52,6 +53,11 @@ pub trait StorePage {
     fn paint_theme(&self, theme: &str);
     /// Takes the class `no-motion` off the document, or puts it there.
     fn turn_motion(&self, on: bool);
+    /// Calls `listener` each time `(prefers-color-scheme: dark)` has another answer, until what comes back is
+    /// dropped.
+    fn on_dark_change(&self, listener: Box<dyn Fn(bool)>) -> Subscription;
+    /// Leaves a failure to the page, as a promise does that nobody waits for: `unhandledrejection` tells of it.
+    fn leave_unhandled(&self, error: &CaughtError);
     /// `crypto.randomUUID()`
     fn new_id(&self) -> String;
     /// Where the user is, for the times in a text.
@@ -62,6 +68,10 @@ pub trait StorePage {
 
 /// `readNotesDraft` in `src/renderer/components/artifacts/view/artifact-notes-model.ts`.
 pub type ReadNotesDraft = Rc<dyn Fn(&Value) -> ArtifactNotesDraft>;
+
+/// `currentWorkflowOrigin` in `src/renderer/components/workflows/workflow-origin.ts`: where a workflow is opened
+/// from, read before anything closes.
+pub type CurrentWorkflowOrigin = Rc<dyn Fn(&AppStores) -> Option<WorkflowOrigin>>;
 
 /// What an [`AppWindow`] is made of.
 pub struct AppWindowParts {
@@ -78,6 +88,7 @@ pub struct AppWindowParts {
     pub arrival: Rc<ArrivalFocus>,
     pub windows: WindowManagers,
     pub read_notes_draft: ReadNotesDraft,
+    pub current_workflow_origin: CurrentWorkflowOrigin,
 }
 
 /// The window of the stores.
@@ -168,6 +179,19 @@ impl AppWindow {
     /// Tells the main process something it does not answer.
     pub(crate) fn tell<Message: Request>(&self, message: Message) {
         drop(self.ask(message));
+    }
+
+    /// Runs work that nobody waits for, and leaves its failure to the page.
+    pub(crate) fn run_unhandled<T: 'static>(
+        &self,
+        work: impl Future<Output = Result<T, CaughtError>> + 'static,
+    ) {
+        let page = Rc::clone(&self.parts.page);
+        self.parts.spawn.spawn(Box::pin(async move {
+            if let Err(error) = work.await {
+                page.leave_unhandled(&error);
+            }
+        }));
     }
 
     /// Hears what the main process tells this window, until what comes back is dropped.

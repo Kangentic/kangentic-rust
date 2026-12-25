@@ -7,12 +7,10 @@ use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_helpers_board::page::{
     Clock, Element, GuestView, Page, Rect, Spawn, StyledElement, ViewportSize,
 };
-use kangentic_ui_helpers_text::page::IdleCallbacks;
 use kangentic_ui_hooks::window::WindowFocus;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::Value;
-use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
@@ -431,26 +429,18 @@ pub(crate) fn on_window(name: &'static str, run: Box<dyn Fn()>) -> Subscription 
     Subscription::new(move || drop(listener))
 }
 
-/// The window's idle time. An engine without `requestIdleCallback` has none of these.
-#[derive(Debug, Clone, Copy)]
-pub struct BrowserIdle(());
-
-impl BrowserIdle {
-    #[must_use]
-    pub fn of_page() -> Option<Self> {
-        let window = page::window()?;
-        let ask = Reflect::get(&window, &"requestIdleCallback".into()).ok()?;
-        ask.is_function().then_some(Self(()))
-    }
-}
-
-impl IdleCallbacks for BrowserIdle {
-    fn request_idle_callback(&self, run: Box<dyn FnOnce()>) {
-        if let Some(window) = page::window() {
-            // Fails only for a page that is not shown any more.
-            let _ = window.request_idle_callback(Closure::once_into_js(run).unchecked_ref());
-        }
-    }
+/// The stack at the call, 200 frames deep instead of the page's 10, for
+/// [`DiffViewers::new`](crate::diff_viewer::DiffViewers::new).
+#[must_use]
+pub fn deep_stack() -> String {
+    let class = Reflect::get(&js_sys::global(), &"Error".into()).unwrap_or_default();
+    let limit = JsValue::from_str("stackTraceLimit");
+    let before = Reflect::get(&class, &limit).unwrap_or_default();
+    // Fails only for a page that froze it, which then keeps its 10.
+    let _ = Reflect::set(&class, &limit, &200.into());
+    let stack = Reflect::get(&js_sys::Error::new(""), &"stack".into());
+    let _ = Reflect::set(&class, &limit, &before);
+    stack.ok().and_then(|stack| stack.as_string()).unwrap_or_default()
 }
 
 /// Runs work where the screens run, to its end.

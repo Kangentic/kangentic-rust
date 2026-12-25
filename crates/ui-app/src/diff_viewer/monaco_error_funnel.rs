@@ -16,12 +16,12 @@ use serde_json::{Value, json};
 use crate::error_reporting::ReportTags;
 
 /// How the log line of a handled report starts.
-pub const MONACO_HANDLED_ERROR_LOG_TAG: &str = "[MONACO]";
+const MONACO_HANDLED_ERROR_LOG_TAG: &str = "[MONACO]";
 
 const LINE_NUMBER_ERROR_MESSAGE: &str = "Illegal value for lineNumber";
 
 /// At most one report in this time. A viewer that fails does so on every step of a scroll.
-pub const HANDLED_REPORT_INTERVAL_MS: i64 = 30_000;
+const HANDLED_REPORT_INTERVAL_MS: i64 = 30_000;
 
 /// What one viewer shows as an error comes: texts, numbers, yes or no, and nothing. Never a path or a line of a
 /// file.

@@ -20,7 +20,7 @@ pub const OBSERVER_REFIT_DEBOUNCE_MS: f64 = 200.0;
 /// The same after the page told every terminal to take its pane's size.
 pub const PANEL_EVENT_REFIT_DEBOUNCE_MS: f64 = 50.0;
 /// How long after the last such event a panel that moves counts as still.
-pub const DEFERRED_RESIZE_SETTLE_MS: f64 = 800.0;
+const DEFERRED_RESIZE_SETTLE_MS: f64 = 800.0;
 
 /// Whether a new size of the pane fits the terminal by itself.
 #[must_use]

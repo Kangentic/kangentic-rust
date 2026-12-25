@@ -250,6 +250,8 @@ pub struct FakeApp {
     failures: RendererFailures,
     pub window: Rc<FakeWindow>,
     pub leaves_settings: Cell<bool>,
+    /// A window that is out of sight draws no frame.
+    pub is_out_of_sight: Cell<bool>,
     toasts: Store<kangentic_ui_stores::toasts::ToastsState>,
     board: Store<kangentic_ui_stores_board::BoardState>,
     sessions: Store<SessionState>,
@@ -272,6 +274,7 @@ impl FakeApp {
             failures,
             window,
             leaves_settings: Cell::default(),
+            is_out_of_sight: Cell::default(),
             toasts: Store::default(),
             board: Store::default(),
             sessions: Store::default(),
@@ -290,7 +293,7 @@ impl FakeApp {
             core: Core::new(FakeLink(Rc::clone(&self.window))),
             pushes: Rc::clone(self) as _,
             timers: Rc::clone(&self.window) as _,
-            frames: Rc::clone(&self.window) as _,
+            frames: Rc::clone(self) as _,
             board: self.board.clone(),
             sessions: self.sessions.clone(),
             configs: Store::default(),
@@ -337,6 +340,14 @@ impl FakeApp {
         });
         over(&mut key, fields);
         self.window.send(InputKind::KeyDown.name(), &key);
+    }
+}
+
+impl Frames for FakeApp {
+    fn request_frame(&self, run: Box<dyn FnOnce(f64)>) {
+        if !self.is_out_of_sight.get() {
+            self.window.request_frame(run);
+        }
     }
 }
 
@@ -407,6 +418,10 @@ impl FrameHost for FakeApp {
         let contexts = HandledErrorContexts::default();
         self.failures
             .report_renderer_failure(area, operation, error, contexts);
+    }
+
+    fn leave_unhandled(&self, error: &CaughtError) {
+        self.window.note(json!(["unhandled", error.message]));
     }
 
     fn set_active_view(&self, view: BoardView) {

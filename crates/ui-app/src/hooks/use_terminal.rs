@@ -13,6 +13,7 @@ pub mod page_terminal;
 pub mod pty_echo;
 mod replay;
 pub mod replay_width;
+pub mod screen_switches;
 pub mod theme;
 mod web;
 mod web_link_tip;
@@ -48,9 +49,7 @@ use web_sys::HtmlElement;
 use crate::frame::Frame;
 use crate::terminal_page::TerminalPage;
 
-pub use find::{HISTORY_VIEW_SCROLLBACK_LINES, TERMINAL_SCROLLBACK_LINES};
 pub use frame_hold::TERMINAL_FRAME_HOLD_ATTRIBUTE;
-pub use held_grid::CONFORM_MAX_SCALE;
 pub use hook::{TerminalHandle, use_terminal};
 pub use mounting::{OpenTerminal, PageMenu, PaneLinks};
 pub use replay::ReloadOptions;

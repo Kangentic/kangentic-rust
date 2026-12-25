@@ -111,6 +111,10 @@ impl FrameHost for Host {
         failures.report_renderer_failure(area, operation, error, HandledErrorContexts::new());
     }
 
+    fn leave_unhandled(&self, error: &CaughtError) {
+        self.app.stores.window.parts.page.leave_unhandled(error);
+    }
+
     fn set_active_view(&self, view: BoardView) {
         self.app.stores.board.set_active_view(view);
     }

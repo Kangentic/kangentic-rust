@@ -1,7 +1,7 @@
 //! The terminal on the page: `kangentic-terminal-view` as a pane, the page's lists and the links see it.
 //!
-//! It passes on what happens and does what it is told. The one thing it works out is that a program took the
-//! whole screen, which the terminal does not tell.
+//! It passes on what happens and does what it is told. The one thing it works out is where to part a program's
+//! output, so that the pane hears of another screen before the terminal reads on.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
@@ -12,7 +12,7 @@ use kangentic_terminal_view::draw::color::Color;
 use kangentic_terminal_view::draw::scene::{CursorShape, FindColors};
 use kangentic_terminal_view::input::Platform;
 use kangentic_terminal_view::links::{Ask, Link};
-use kangentic_terminal_view::model::{Content, CursorStyle};
+use kangentic_terminal_view::model::CursorStyle;
 use kangentic_terminal_view::select::Point;
 use kangentic_terminal_view::view::Hit;
 use kangentic_terminal_view::web::{Error, Event, Options, Terminal};
@@ -42,13 +42,17 @@ use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_windows::terminal::browser::PageElement;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, VisibilityState};
+use web_sys::{
+    CanvasRenderingContext2d, HtmlCanvasElement, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent,
+    VisibilityState,
+};
 
 use super::TerminalPane;
 use super::frame_hold::TERMINAL_FRAME_HOLD_ATTRIBUTE;
 use super::mounting::{OpenTerminal, PageMenu, PaneLinks};
 use super::page_terminal::{BufferPlace, PageTerminal, TerminalLook};
 use super::pty_echo::TerminalGrid;
+use super::screen_switches::ScreenSwitches;
 use super::web_link_tip::WebLinkTip;
 use crate::browser_page::{BrowserElement, computed, motion_reduced, pixels};
 use crate::frame::Frame;
@@ -65,6 +69,40 @@ const PATHS: usize = 1;
 fn note<Done>(done: Result<Done, Error>, what: &'static str) -> Option<Done> {
     done.inspect_err(|error| tracing::error!(%error, "a terminal could not {what}"))
         .ok()
+}
+
+/// Reads a color as xterm does: what it does not know itself, the page paints on a canvas of one pixel.
+fn read_color(text: &str) -> Option<Color> {
+    if text == "transparent" {
+        return Some(Color(0));
+    }
+    Color::parse(text).or_else(|| painted_color(text).ok().flatten())
+}
+
+/// None for a text that is no color, or one that something shows through.
+fn painted_color(text: &str) -> Result<Option<Color>, JsValue> {
+    let Some(document) = page::document() else {
+        return Ok(None);
+    };
+    let canvas: HtmlCanvasElement = document.create_element("canvas")?.unchecked_into();
+    canvas.set_width(1);
+    canvas.set_height(1);
+    let Some(context) = canvas.get_context("2d")? else {
+        return Ok(None);
+    };
+    let context: CanvasRenderingContext2d = context.unchecked_into();
+    // The page leaves the gradient where it is when the text is no color.
+    context.set_fill_style_canvas_gradient(&context.create_linear_gradient(0.0, 0.0, 1.0, 1.0));
+    context.set_fill_style_str(text);
+    if !js_sys::Reflect::get(&context, &"fillStyle".into())?.is_string() {
+        return Ok(None);
+    }
+    context.fill_rect(0.0, 0.0, 1.0, 1.0);
+    let painted = context.get_image_data(0.0, 0.0, 1.0, 1.0)?.data();
+    Ok(match painted[..] {
+        [red, green, blue, 0xFF] => Some(Color::from_rgb([red, green, blue])),
+        _ => None,
+    })
 }
 
 fn line_number(line: usize) -> i32 {
@@ -190,7 +228,7 @@ pub struct WebTerminal {
     found_links: OnceCell<TerminalLinks>,
     shown_links: [ShownLinks; 2],
     font_size: Cell<f64>,
-    is_alternate: Cell<bool>,
+    switches: RefCell<ScreenSwitches>,
     /// Whether a search of the find bar goes on. The terminal also tells of the end of one.
     is_searching: Cell<bool>,
     on_webgl_lost: RefCell<Option<Rc<dyn Fn()>>>,
@@ -213,7 +251,7 @@ impl WebTerminal {
             session_id,
         } = open;
         let mut options = Options {
-            theme: look.theme().drawn(Color::parse),
+            theme: look.theme().drawn(read_color),
             cursor_blink: true,
             unfocused_cursor: CursorShape::None,
             ..Options::default()
@@ -248,7 +286,7 @@ impl WebTerminal {
             found_links: OnceCell::new(),
             shown_links: Default::default(),
             font_size: Cell::new(look.font_size),
-            is_alternate: Cell::new(false),
+            switches: RefCell::default(),
             is_searching: Cell::new(false),
             on_webgl_lost: RefCell::default(),
             listeners: RefCell::default(),
@@ -417,7 +455,7 @@ impl WebTerminal {
             Event::Send(text) => pane.typed(&text),
             Event::Resized { .. } => pane.resized(),
             Event::Scrolled => pane.scrolled(),
-            Event::ScreenChanged => self.check_buffer(),
+            Event::ScreenChanged => pane.buffer_changed(),
             Event::Clipboard(data) => pane.copied_by_program(&data),
             Event::Found { index, count } if self.is_searching.get() => pane.found(FindResults {
                 result_index: index.map_or(-1, line_number),
@@ -443,15 +481,6 @@ impl WebTerminal {
             | Event::Title(_)
             | Event::SelectionChanged
             | Event::Found { .. } => {}
-        }
-    }
-
-    fn check_buffer(&self) {
-        let is_alternate = self.terminal.read(Content::is_alternate);
-        if self.is_alternate.replace(is_alternate) != is_alternate
-            && let Some(pane) = self.pane.upgrade()
-        {
-            pane.buffer_changed();
         }
     }
 
@@ -540,16 +569,17 @@ fn menu_place(event: &web_sys::Event) -> Option<(f64, f64)> {
 
 impl OutputTerminal for WebTerminal {
     fn write(&self, data: &str, done: Box<dyn FnOnce()>) {
-        let (terminal, screens) = (Weak::clone(&self.itself), self.screens.clone());
+        let screens = self.screens.clone();
         let done = move || {
             let _screens = screens.enter();
-            // The program can have changed the screen without a word of it so far.
-            if let Some(terminal) = terminal.upgrade() {
-                terminal.check_buffer();
-            }
             done();
         };
-        note(self.terminal.write(data, Some(Box::new(done))), "take output in");
+        let mut parts = self.switches.borrow_mut().split(data);
+        let last = parts.pop().unwrap_or_default();
+        for part in parts {
+            note(self.terminal.write(part, None), "take output in");
+        }
+        note(self.terminal.write(last, Some(Box::new(done))), "take output in");
     }
 }
 
@@ -633,7 +663,6 @@ impl PageTerminal for WebTerminal {
 
     fn reset(&self) {
         self.terminal.reset();
-        self.check_buffer();
     }
 
     fn font_size(&self) -> f64 {
@@ -650,7 +679,7 @@ impl PageTerminal for WebTerminal {
         self.font_size.set(look.font_size);
         let changed = self.terminal.configure(|options| wear(options, look));
         note(changed, "take another look");
-        let colored = self.terminal.set_theme(look.theme().drawn(Color::parse));
+        let colored = self.terminal.set_theme(look.theme().drawn(read_color));
         note(colored, "take other colors");
     }
 
@@ -661,7 +690,8 @@ impl PageTerminal for WebTerminal {
 
     fn measure(&self) -> FitMeasurements {
         let root = self.root();
-        let length = |element: &web_sys::Element, name| pixels(&computed(element, name));
+        // Whole pixels, as `parseInt` reads them.
+        let length = |element: &web_sys::Element, name| pixels(&computed(element, name)).trunc();
         let parent = root.parent_element();
         let of_parent = |name| parent.as_ref().map_or(f64::NAN, |parent| length(parent, name));
         let viewport = self.terminal.viewport();
@@ -881,9 +911,9 @@ impl TerminalSearch for WebSearch {
         };
         let colors = || {
             Some(FindColors {
-                found: Color::parse(&decorations.match_background)?,
-                current: Color::parse(&decorations.active_match_background)?,
-                current_edge: Color::parse(&decorations.active_match_border)?,
+                found: read_color(&decorations.match_background)?,
+                current: read_color(&decorations.active_match_background)?,
+                current_edge: read_color(&decorations.active_match_border)?,
             })
         };
         let colors = colors();

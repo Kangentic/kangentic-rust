@@ -1,6 +1,7 @@
 // A pane's terminal from its first size to its last byte, over a stand-in for xterm that writes down what it is told.
 import { page, play, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
+import { withUnhandled } from './unhandled';
 import { savedScrollPositions, useTerminal } from '../../../../src/renderer/hooks/useTerminal';
 import { useAgentDriveStore } from '../../../../src/renderer/stores/agent-drive-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
@@ -133,11 +134,14 @@ class FakeTerminal {
     }, 1);
   }
   show(type: string): void {
-    if (this.place.type === type) return;
+    if (this.place.type !== type) this.begin(type);
+  }
+  private begin(type: string): void {
     this.place = { type, viewportY: 0, baseY: 0, cursorY: 0 };
     this.tell('buffer');
   }
-  reset(): void { scene.note('reset'); this.show('normal'); }
+  // xterm tells of the normal screen on every reset, also when it was shown already.
+  reset(): void { scene.note('reset'); this.begin('normal'); }
   resize(cols: number, rows: number): void {
     if (cols === this.cols && rows === this.rows) return;
     this.cols = cols;
@@ -197,18 +201,15 @@ class FakeSearch {
   }
 }
 
-/** What a step lets fail. The original waits for no answer to a size it only sends, so that failure is nobody's. */
+/** What a step lets fail. */
 const GONE = 'The host is gone';
-process.on('unhandledRejection', (reason) => {
-  if (!(reason instanceof Error) || reason.message !== GONE) throw reason;
-});
 
 require('@xterm/xterm').Terminal = FakeTerminal;
 require('@xterm/addon-webgl').WebglAddon = FakeWebgl;
 require('@xterm/addon-search').SearchAddon = FakeSearch;
 
 function pane(first: Props, steps: Step[]): Promise<unknown[]> {
-  return play(steps, (begun) => {
+  return withUnhandled(() => play(steps, (begun) => {
     scene = begun;
     around = { width: 816, height: 616, isHidden: false, isHovered: true, isMeasurable: true, hasWebgl: true, active: null };
     terminal = null;
@@ -237,6 +238,10 @@ function pane(first: Props, steps: Step[]): Promise<unknown[]> {
     useAgentDriveStore.setState({ noteUserInterrupt: (session: string) => scene.note('interrupts', session) } as never);
     useConfigStore.setState((state) => ({ config: { ...state.config, linkClickTarget: 'default' }, globalConfig: { ...state.globalConfig, hotkeyOverrides: { 'terminal.reset': 'Mod+Shift+K' } } }) as never);
 
+    // A window that is out of sight draws no frame.
+    const frame = globalThis.requestAnimationFrame;
+    let isOutOfSight = false;
+    replaceGlobals({ requestAnimationFrame: (run: FrameRequestCallback) => (isOutOfSight ? 0 : frame(run)) });
     const settled = (): void => scene.note('settled');
     const use = (props: Props): ReturnType<typeof useTerminal> => {
       const given = useTerminal({
@@ -287,6 +292,7 @@ function pane(first: Props, steps: Step[]): Promise<unknown[]> {
       // What the user and the program in the terminal do.
       box: (width: number, height: number) => { around.width = width; around.height = height; },
       around: (fields: object) => { Object.assign(around, fields); },
+      outOfSight: (is: boolean) => { isOutOfSight = is; },
       visible: (state: string) => { page.visibilityState = state; },
       active: (what: string | null) => { around.active = what === 'terminal' ? shown().textarea : what === 'find' ? findField : what; },
       scroll: (baseY: number, viewportY: number, cursorY = 0) => { Object.assign(shown().place, { baseY, viewportY, cursorY }); shown().tell('scroll', viewportY); },
@@ -301,7 +307,7 @@ function pane(first: Props, steps: Step[]): Promise<unknown[]> {
       release: (url: string, fields: object = {}) => { scene.send('mouseup', event(fields)); shown().linkHandler.activate(...[event(fields), url] as never[]); },
       loses: () => { for (const addon of [...shown().addons]) if (addon instanceof FakeWebgl) addon.lose(); },
     };
-  });
+  }));
 }
 
 const wait = (milliseconds: number): Step => ['wait', milliseconds];
@@ -339,6 +345,9 @@ const mounts: Array<[Props, Step[]]> = [
   [{}, [go, ['around', { hasWebgl: false }], init, sized(), screen('hello'), wait(20), ['around', { hasWebgl: true }], wait(2000), fit, wait(200)]],
   [{ family: 'Fira Code', size: 3, line: 0.5, cursor: 'underline', colors: { background: '#101010', foreground: '#eeeeee', cursor: '#ff0000' } }, shown],
   [{ size: 16, line: 1.5 }, [go, init, unmount, sized(), screen('late'), wait(6000)]],
+  [{ settles: true }, [go, init, unmount, noSize, wait(6000)]],
+  [{ settles: true }, [go, init, unmount, sized(), noScreen, wait(6000)]],
+  [{ session: '', settles: true }, [go, init, state, ['type', 'x'], box(400, 300), fit, wait(300), reload, flush, wait(1), unmount]],
 ];
 
 /** The first screen that does not come, and screens that overtake each other. */
@@ -370,6 +379,8 @@ const sizes: Array<[Props, Step[]]> = [
   [{}, [...shown, box(600, 400), fit, wait(200), box(500, 400), fit, wait(200), held(100, 30), sized(), state]],
   [{}, [...shown, box(600, 400), fit, wait(200), noSize, box(500, 400), fit, wait(200), sized(), state]],
   [{ size: 9 }, [...shown, box(300, 200), fit, wait(200), held(70, 20), state, ['props', { size: 20 }], wait(20), sized(), state]],
+  [{}, [...shown, box(600, 400), fit, wait(200), unmount, noSize, wait(300)]],
+  [{}, [...shown, box(600, 400), fit, wait(200), unmount, held(100, 30), wait(300)]],
   // WebGL goes and comes back, and its cells are narrower.
   [{}, [...shown, ['loses'], wait(300), box(600, 400), fit, wait(200), held(100, 30), wait(2000), fit, sized(), ['loses'], state, unmount]],
 ];
@@ -397,6 +408,9 @@ const holds: Array<[Props, Step[]]> = [
   [{}, [go, init, landing, box(600, 400), fit, sized(), screen('hello'), wait(300), state]],
   [{}, [...shown, ['scroll', 100, 100], landing, box(600, 400), fit, ['scroll', 100, 20], wait(16), sized(), wait(400)]],
   [{}, [...shown, landing, box(600, 400), fit, data('z'.repeat(200_000)), wait(16), sized(), wait(700), state]],
+  // A window that draws no frame never sends the size.
+  [{}, [...shown, landing, ['outOfSight', true], box(600, 400), fit, data('kept back'), wait(1999), state, wait(1), state, ['outOfSight', false], fit, wait(300), sized(), state]],
+  [{}, [...shown, landing, ['outOfSight', true], box(1000, 800), fit, wait(1000), box(900, 700), fit, wait(1999), wait(1), wait(300), state]],
   // The program says another size meanwhile.
   [{}, [...shown, landing, box(600, 400), fit, resized(80, 24), wait(16), sized(), wait(400), resized(80, 24), wait(150), sized(), screen('again'), wait(20)]],
   [{}, [...shown, resized(80, 24), landing, box(600, 400), fit, wait(150), sized(), wait(400), state]],
@@ -418,6 +432,8 @@ const echoes: Array<[Props, Step[]]> = [
   [{}, [...shown, resized(80, 24), box(600, 400), fit, wait(150), wait(50), sized(), wait(300)]],
   [{}, [...shown, box(600, 400), fit, wait(200), held(100, 30), wait(200), held(100, 30), resized(100, 30), wait(200), resized(90, 30), wait(150), held(90, 30), screen('again'), wait(20), state]],
   [{}, [...shown, resized(80, 24), unmount, wait(300)]],
+  [{}, [...shown, resized(80, 24), wait(150), unmount, noSize, wait(300)]],
+  [{}, [...shown, ['scroll', 100, 40], resized(80, 24), wait(150), sized(), screen('again'), wait(20), state]],
   [{ session: null }, [go, init, resized(80, 24), wait(300)]],
 ];
 
@@ -440,12 +456,16 @@ const reloads: Array<[Props, Step[]]> = [
 ];
 
 /** Another look, for a terminal that is there. */
+const blue = { background: '#000080' };
 const loaded: Step = ['answer', 'test.loadFont', null];
 const looks: Array<[Props, Step[]]> = [
   [{}, [['mount'], ['props', { size: 16 }], init, sized(), screen('hello'), wait(20), ['props', { size: 16, line: 1.2, cursor: 'block', colors: { background: '#222222' } }], ['props', { size: 16, line: 1.2, cursor: 'block', colors: { background: '#222222' } }], ['props', { size: 18, colors: { cursor: '#ffffff' } }], wait(300), loaded, wait(200)]],
   [{}, [...shown, ['props', { family: 'Fira Code' }], ['props', { family: 'Fira Mono' }], loaded, loaded, wait(200), ['props', { size: 20 }], ['fail', 'test.loadFont', GONE], ['props', { size: 10 }], unmount, loaded, wait(200)]],
   [{}, [...shown, box(600, 400), fit, wait(200), held(100, 30), ['props', { colors: { background: '#333333' } }], sized(), ['props', { size: 30, colors: { background: '#333333' } }], loaded, wait(200), sized(), state]],
   [{}, [...shown, box(600, 400), fit, wait(200), held(100, 30), ['props', { family: 'Fira Code' }], loaded, held(100, 30), state]],
+  // One part of the look at a time.
+  [{}, [...shown, ['props', { cursor: 'bar' }], ['props', { cursor: 'bar', colors: blue }], ['props', { cursor: 'bar', colors: { ...blue } }], ['props', { cursor: 'bar', colors: { ...blue, foreground: '#eeeeee' } }],
+    ['props', { cursor: 'bar', colors: { ...blue, foreground: '#eeeeee', cursor: '#ff0000' } }], ['props', { cursor: 'bar', line: 1.4, colors: { ...blue, foreground: '#eeeeee', cursor: '#ff0000' } }], wait(200), sized(), ['props', {}], wait(200), sized(), state]],
 ];
 
 /** The keyboard, the mouse and the clipboard. */

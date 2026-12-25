@@ -37,6 +37,8 @@ pub trait FrameHost {
     fn add_toast(&self, toast: NewToast) -> String;
     /// `reportRendererFailure`
     fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError);
+    /// Leaves a failure to the page, as a promise does that nobody waits for.
+    fn leave_unhandled(&self, error: &CaughtError);
     /// `useBoardStore().setActiveView`
     fn set_active_view(&self, view: BoardView);
     /// `useConfigStore().updateConfig`
@@ -113,9 +115,27 @@ impl Deref for Frame {
     }
 }
 
-/// Gives the app to every component below.
-pub fn use_frame_provider(frame: impl FnOnce() -> Frame) -> Frame {
-    use_context_provider(frame)
+/// Gives a component's context what `make` makes. `make` runs once for the window: a live update of the code
+/// makes the context anew, and takes what `kept` holds.
+pub(crate) fn use_kept_provider<Kept: Clone + 'static>(
+    kept: &'static GlobalSignal<Option<Kept>>,
+    make: impl FnOnce() -> Kept,
+) -> Kept {
+    use_context_provider(|| {
+        let known = kept.peek().clone();
+        known.unwrap_or_else(|| {
+            let made = make();
+            *kept.write() = Some(made.clone());
+            made
+        })
+    })
+}
+
+static FRAME: GlobalSignal<Option<Frame>> = Signal::global(|| None);
+
+/// Gives the app to every component below. `make` runs once for the window.
+pub fn use_frame_provider(make: impl FnOnce() -> Frame) -> Frame {
+    use_kept_provider(&FRAME, make)
 }
 
 #[must_use]
@@ -132,6 +152,16 @@ impl Frame {
     /// Asks the core at once. Drop what comes back when no answer is needed.
     pub fn ask<Message: Request>(&self, message: Message) -> Running<Result<Message::Answer, CaughtError>> {
         ask(&self.core, |rest| self.host.spawn(rest), message)
+    }
+
+    /// Asks for no answer, and leaves a failure to the page.
+    pub(crate) fn ask_unhandled<Message: Request>(&self, message: Message) {
+        let (answer, host) = (self.ask(message), Rc::clone(&self.host));
+        self.host.spawn(Box::pin(async move {
+            if let Err(error) = answer.await {
+                host.leave_unhandled(&error);
+            }
+        }));
     }
 
     /// Hears what the main process tells this window, until what comes back is dropped.

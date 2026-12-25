@@ -12,6 +12,7 @@ use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_helpers_board::event_sound_player::{OpenSound, SoundSource};
 use kangentic_ui_helpers_board::focus_top_board_terminal::{BoardCover, top_board_terminal};
 use kangentic_ui_helpers_board::page::Element as _;
+use kangentic_ui_helpers_text::page::Frames as _;
 use kangentic_ui_hooks::panel_drag::PanelCursor;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_windows::terminal::browser::BrowserWindow;
@@ -22,7 +23,7 @@ use web_sys::{Blob, HtmlAudioElement, Url};
 
 use super::MainPage;
 use crate::browser_page::{BrowserPage, on_window, thrown};
-use crate::frame::FramePage;
+use crate::frame::{FramePage, until_dropped};
 
 /// The document and its window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -123,6 +124,29 @@ impl MainPage for BrowserMainPage {
         if let Some(terminal) = top_board_terminal(&BrowserPage, cover) {
             terminal.focus();
         }
+    }
+
+    fn time_mount(&self) -> Subscription {
+        let Some(performance) = page::window().and_then(|window| window.performance()) else {
+            return Subscription::new(|| ());
+        };
+        // Fails for no name of ours, here and below.
+        let _ = performance.mark("renderer-mount-start");
+        let started_at = performance.now();
+        let (is_over, ends) = until_dropped();
+        BrowserWindow.request_frame(Box::new(move |_| {
+            if is_over.get() {
+                return;
+            }
+            let _ = performance.mark("renderer-mount-end");
+            let _ = performance.measure_with_start_mark_and_end_mark(
+                "[renderer] mount",
+                "renderer-mount-start",
+                "renderer-mount-end",
+            );
+            tracing::info!("[renderer] mount: {:.0}ms", performance.now() - started_at);
+        }));
+        ends
     }
 }
 

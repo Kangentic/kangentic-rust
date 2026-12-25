@@ -1,7 +1,9 @@
 //! The page the stores really run in. Nothing here decides anything.
 
-use js_sys::{Function, Reflect};
-use kangentic_ui_common::page;
+use js_sys::{Function, Promise, Reflect};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_ui_common::page::{self, Listener};
+use kangentic_ui_stores_board::Subscription;
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{DomTokenList, HtmlElement};
 
@@ -60,6 +62,28 @@ impl StorePage for BrowserStorePage {
         if let Some(classes) = root_classes() {
             let _ = classes.toggle_with_force("no-motion", !on);
         }
+    }
+
+    fn on_dark_change(&self, listener: Box<dyn Fn(bool)>) -> Subscription {
+        let query = page::window().and_then(|window| window.match_media("(prefers-color-scheme: dark)").ok());
+        let hears = query.flatten().map(|query| {
+            let asked = query.clone();
+            Listener::bubble(&query, "change", move |_| listener(asked.matches()))
+        });
+        Subscription::new(move || drop(hears))
+    }
+
+    fn leave_unhandled(&self, error: &CaughtError) {
+        let reason = error.name.as_ref().map_or_else(
+            || JsValue::from_str(&error.message),
+            |name| {
+                let reason = js_sys::Error::new(&error.message);
+                reason.set_name(name);
+                reason.into()
+            },
+        );
+        // Nobody hears it, and so the page tells of it.
+        drop(Promise::reject(&reason));
     }
 
     fn new_id(&self) -> String {

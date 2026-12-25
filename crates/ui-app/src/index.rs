@@ -31,6 +31,7 @@ use wasm_bindgen::JsCast as _;
 use crate::app::App;
 use crate::browser_page::thrown;
 use crate::error_reporting::ErrorReporting;
+use crate::frame::use_kept_provider;
 use crate::main_window::MainWindow;
 
 /// The document a window starts in.
@@ -149,14 +150,7 @@ static MAIN_WINDOW: GlobalSignal<Option<MainWindow>> = Signal::global(|| None);
 /// Gives the main window to every component below. `make` runs once: a live update of the code keeps the window
 /// it made, with every store in it.
 pub fn use_main_window_provider(make: impl FnOnce() -> MainWindow) -> MainWindow {
-    use_context_provider(|| {
-        let kept = MAIN_WINDOW.peek().clone();
-        kept.unwrap_or_else(|| {
-            let made = make();
-            *MAIN_WINDOW.write() = Some(made.clone());
-            made
-        })
-    })
+    use_kept_provider(&MAIN_WINDOW, make)
 }
 
 /// The document of a browser.

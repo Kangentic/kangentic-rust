@@ -43,10 +43,10 @@ use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use serde_json::{Value, json};
 
-use crate::check;
 use crate::fakes::{FakeApp, lay, project, task};
 use crate::pieces::pieces;
 use crate::play::{FakeWindow, play};
+use crate::{check, with_unhandled};
 
 /// What a step does with what a hook gave.
 #[derive(Default)]
@@ -359,7 +359,8 @@ pub fn on_page(window: &Rc<FakeWindow>, mut dom: VirtualDom) -> (Page, Subscript
     (dom, page)
 }
 
-/// Takes a press on an edge. The press itself is the thin part, which only a browser has.
+/// Takes a press on an edge. The press itself is the thin part, which only a browser has, so the line `prevented`
+/// proves nothing here.
 fn drag(app: &Rc<FakeApp>, drag: PanelDrag) {
     app.window.note(json!(["prevented"]));
     follow_panel_drag(&(Rc::clone(app) as Rc<dyn PanelDragPage>), drag);
@@ -374,7 +375,7 @@ fn hooks_do_what_the_original_did() {
         let given = Rc::<Given>::default();
         let mounted: RefCell<Vec<Mounted>> = RefCell::default();
         let steps: Vec<Vec<Value>> = case.argument(2);
-        play(&app.window, &steps, |step, values| {
+        let lines = play(&app.window, &steps, |step, values| {
             let text = |at: usize| values[at].as_str().unwrap();
             let toast = |id: &str| {
                 let toasts = frame.toasts.get().toasts.clone();
@@ -490,6 +491,7 @@ fn hooks_do_what_the_original_did() {
                 "landing" => app.window.note(json!(["landing", frame.updater.get().landing])),
                 other => unreachable!("no step {other}"),
             }
-        })
+        });
+        with_unhandled(lines)
     });
 }

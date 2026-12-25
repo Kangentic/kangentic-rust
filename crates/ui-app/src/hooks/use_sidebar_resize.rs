@@ -73,8 +73,7 @@ impl SidebarEdge {
     fn save(&self, patch: Value) {
         if let Value::Object(patch) = patch {
             let config = ConfigPatch(patch);
-            // The original waits for no answer either.
-            drop(self.0.frame.ask(config::Set { config }));
+            self.0.frame.ask_unhandled(config::Set { config });
         }
     }
 

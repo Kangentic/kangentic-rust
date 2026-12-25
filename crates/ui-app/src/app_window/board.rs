@@ -235,10 +235,8 @@ impl BoardWindow for AppWindow {
     }
 
     fn end_first_run(&self) {
-        drop(self.stores().configs.update_config(ConfigPatch(Map::from_iter([(
-            "hasCompletedFirstRun".to_owned(),
-            true.into(),
-        )]))));
+        let patch = ConfigPatch(Map::from_iter([("hasCompletedFirstRun".to_owned(), true.into())]));
+        self.run_unhandled(self.stores().configs.update_config(patch));
     }
 
     fn ensure_icons(&self, names: &[Option<String>]) -> Option<LocalBoxFuture<'static, ()>> {

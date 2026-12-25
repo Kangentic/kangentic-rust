@@ -44,7 +44,7 @@ use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::browser_page::BrowserElement;
-use crate::frame::Frame;
+use crate::frame::{Frame, use_kept_provider};
 use crate::helper_toasts::{persistent_toast, timed_toast};
 use crate::hooks::use_terminal::WebTerminal;
 
@@ -177,16 +177,24 @@ impl Deref for TerminalPage {
     }
 }
 
-/// Gives the window to every terminal below, and tells it of each press in the window.
-pub fn use_terminal_page_provider(page: impl FnOnce() -> TerminalPage) -> TerminalPage {
-    let page = use_context_provider(page);
+static TERMINAL_PAGE: GlobalSignal<Option<TerminalPage>> = Signal::global(|| None);
+
+/// Gives the window to every terminal below, and tells it of each press in the window. `make` runs once for the
+/// window.
+pub fn use_terminal_page_provider(make: impl FnOnce() -> TerminalPage) -> TerminalPage {
+    let page = use_kept_provider(&TERMINAL_PAGE, make);
+    use_terminal_presses(&page);
+    page
+}
+
+/// Tells the window's terminals of each press in the window, for as long as the component is there.
+pub fn use_terminal_presses(page: &TerminalPage) {
     let typing = Rc::clone(&page.typing);
     use_hook(move || {
         let listener = page::window()
             .map(|window| Listener::capture(&window, "pointerdown", move |_| typing.note_pointer_down()));
         Rc::new(listener)
     });
-    page
 }
 
 #[must_use]

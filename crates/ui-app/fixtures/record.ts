@@ -6,7 +6,8 @@ import errors from './record/errors';
 import hooks from './record/hooks';
 import onboarding from './record/onboarding';
 import popover from './record/popover';
+import start from './record/start';
 import terminal from './record/terminal';
 import terminalPane from './record/terminal-pane';
 
-export default { ...app, ...errors, ...hooks, ...onboarding, ...popover, ...projectSwitch, ...terminal, ...terminalPane };
+export default { ...app, ...errors, ...hooks, ...onboarding, ...popover, ...projectSwitch, ...start, ...terminal, ...terminalPane };

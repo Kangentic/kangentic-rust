@@ -18,9 +18,9 @@ use super::TerminalPane;
 use super::page_terminal::PageTerminal;
 
 /// How many lines a terminal keeps.
-pub const TERMINAL_SCROLLBACK_LINES: usize = 5000;
+const TERMINAL_SCROLLBACK_LINES: usize = 5000;
 /// The same while it shows a whole conversation.
-pub const HISTORY_VIEW_SCROLLBACK_LINES: usize = 50_000;
+const HISTORY_VIEW_SCROLLBACK_LINES: usize = 50_000;
 
 type Hear<Told> = Rc<dyn Fn(Told)>;
 
@@ -138,11 +138,22 @@ impl TerminalPane {
 
 impl TerminalFind for TerminalPane {
     fn find(&self, query: &str, direction: FindDirection) {
-        let search = self.find.search.borrow();
-        if let (Some(terminal), Some(search)) = (self.terminal(), &*search) {
-            let background = self.background.borrow().clone();
-            let warning_color = terminal.warning_color();
-            run_terminal_find(&**search, query, direction, &warning_color, Some(&background));
+        let Some(terminal) = self.terminal() else {
+            return;
+        };
+        // Whoever hears of the matches may end the search, so nothing is borrowed while it runs.
+        let Some(search) = self.find.search.take() else {
+            return;
+        };
+        let background = self.background.borrow().clone();
+        let warning_color = terminal.warning_color();
+        run_terminal_find(&*search, query, direction, &warning_color, Some(&background));
+        let mut kept = self.find.search.borrow_mut();
+        if kept.is_none() {
+            *kept = Some(search);
+        } else {
+            drop(kept);
+            search.dispose();
         }
     }
 

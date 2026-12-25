@@ -68,7 +68,7 @@ fn load(app: &MainWindow) {
             let projects = stores.projects.get();
             let ids: Vec<&String> = projects.projects.iter().map(|project| &project.id).collect();
             let patch = Map::from_iter([("onboardedProjectIds".to_owned(), json!(ids))]);
-            drop(stores.configs.update_config(ConfigPatch(patch)));
+            window.run_unhandled(stores.configs.update_config(ConfigPatch(patch)));
         }
         let view = json!(config.monitor);
         stores.monitor.set(|state| state.hydrate_view(view.as_object()));
@@ -210,8 +210,10 @@ fn follow_browser(app: &MainWindow) -> [Subscription; 2] {
 
 /// The effect of the original that runs once. It loads, and hears until what comes back is dropped.
 pub(super) fn launch(app: &MainWindow) -> Vec<Subscription> {
+    let timing = cfg!(debug_assertions).then(|| app.page.time_mount());
     load(app);
     let mut following = follow_projects(app);
+    following.extend(timing);
 
     app.run_unhandled(app.stores.pop_outs.load_open());
     following.push(app.hear(|app, push: pop_out::OnChanged| {

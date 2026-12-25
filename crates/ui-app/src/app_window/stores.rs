@@ -6,7 +6,7 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::monitor::RevealTask;
-use kangentic_shared_types::{PopOutDescriptor, WorkflowSummary};
+use kangentic_shared_types::WorkflowSummary;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::open::{PersistentToastInput, TimedToastInput, Toasts as HelperToasts};
 use kangentic_ui_helpers_text::open::{OpeningToast, OpeningToasts};
@@ -32,7 +32,7 @@ use kangentic_ui_stores::toasts::{Callback, ToastStay, Toasts};
 use kangentic_ui_stores::updater::Updater;
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::workflows::Workflows;
-use kangentic_ui_stores::workflows_page::{WorkflowOrigin, WorkflowsPage};
+use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::{Board, Sessions, Store, Subscription};
 
@@ -71,7 +71,7 @@ pub struct Stores {
     pub usage_dashboard: UsageDashboard,
     pub workflows: Workflows,
     pub workflows_page: WorkflowsPage,
-    _kept: [Subscription; 2],
+    _kept: [Subscription; 3],
 }
 
 impl Deref for AppStores {
@@ -98,6 +98,10 @@ impl AppStores {
         let window = AppWindow::new(parts);
         let configs = Configs::new(Store::default(), window.clone());
         configs.set(|state| state.system_prefers_dark = system_prefers_dark);
+        let follows = configs.clone();
+        let dark_changes = window.parts.page.on_dark_change(Box::new(move |prefers_dark| {
+            follows.set(|state| state.system_prefers_dark = prefers_dark);
+        }));
         let toasts = Toasts::new(Store::default(), window.clone(), configs.clone());
         let projects = Projects::new(Store::default(), window.clone(), configs.clone());
         let pop_outs = PopOuts::new(Store::default(), window.clone());
@@ -132,7 +136,11 @@ impl AppStores {
             ssh_hosts: SshHosts::new(Store::default(), window.clone(), projects.clone()),
             toasts,
             updater,
-            _kept: [usage_dashboard.follow_settings(), configs.follow_appearance()],
+            _kept: [
+                usage_dashboard.follow_settings(),
+                configs.follow_appearance(),
+                dark_changes,
+            ],
             usage_dashboard,
             workflows_page: WorkflowsPage::new(
                 Store::default(),
@@ -171,19 +179,6 @@ impl AppStores {
         let stores = self.clone();
         Callback::new(move || stores.open_task(&project_id, &task_id))
     }
-
-    /// Where a workflow is opened from, read before anything closes (`currentWorkflowOrigin`).
-    fn workflow_origin(&self) -> Option<WorkflowOrigin> {
-        if self.workflows_page.get().page_open {
-            return None;
-        }
-        let monitor = PopOutDescriptor::Monitor {};
-        if self.monitor.get().monitor_open && !self.pop_outs.get().is_open(&monitor) {
-            return Some(WorkflowOrigin::Monitor);
-        }
-        let project_id = self.project_id().filter(|id| !id.is_empty())?;
-        Some(WorkflowOrigin::Board { project_id })
-    }
 }
 
 impl WorkflowStores for AppStores {
@@ -219,7 +214,7 @@ impl WorkflowStores for AppStores {
     }
 
     fn open_workflow(&self, home_project_id: &str, workflow_id: &str, task_id: Option<&str>) {
-        let origin = self.workflow_origin();
+        let origin = (self.window.parts.current_workflow_origin)(self);
         self.workflows_page
             .open_workflow(home_project_id, workflow_id, task_id, origin);
     }
@@ -235,10 +230,10 @@ impl TaskWindows for AppStores {
     }
 
     fn reveal_task(&self, project_id: &str, task_id: &str) {
-        self.window.tell(RevealTask {
+        self.window.run_unhandled(self.window.ask(RevealTask {
             project_id: project_id.to_owned(),
             task_id: task_id.to_owned(),
-        });
+        }));
     }
 
     fn request_hide_command_bar(&self) {

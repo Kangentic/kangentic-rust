@@ -47,10 +47,10 @@ use kangentic_ui_windows::terminal::manager_resize_gate::{
 };
 use serde_json::{Value, json};
 
-use crate::check;
 use crate::fakes::FakeApp;
 use crate::play::{FakeWindow, play, read};
 use crate::terminal::FakePane;
+use crate::{check, with_unhandled};
 
 /// The page around the terminal.
 struct Around {
@@ -193,10 +193,14 @@ impl FakeTerminal {
 
     fn show(&self, is_alternate: bool) {
         if self.place.get().is_alternate != is_alternate {
-            self.place.set(top_of(is_alternate));
-            if let Some(pane) = self.pane.upgrade() {
-                pane.buffer_changed();
-            }
+            self.begin(is_alternate);
+        }
+    }
+
+    fn begin(&self, is_alternate: bool) {
+        self.place.set(top_of(is_alternate));
+        if let Some(pane) = self.pane.upgrade() {
+            pane.buffer_changed();
         }
     }
 
@@ -341,7 +345,7 @@ impl PageTerminal for FakeTerminal {
     }
     fn reset(&self) {
         self.note(json!(["reset"]));
-        self.show(false);
+        self.begin(false);
     }
     fn font_size(&self) -> f64 {
         self.font_size.get()
@@ -698,7 +702,7 @@ fn plays(fixture: &str) {
                 key.update(handler, options);
             }
         };
-        play(window, &steps, |step, values| match step {
+        let lines = play(window, &steps, |step, values| match step {
             "mount" => {
                 let pane = TerminalPane::new(frame.clone(), page.clone());
                 let key = Keybinding::new(shortcuts.clone(), "terminal.reset");
@@ -804,6 +808,7 @@ fn plays(fixture: &str) {
                 around.height.set(number(&values[1]));
             }
             "around" => around.lay(&values[0]),
+            "outOfSight" => app.is_out_of_sight.set(values[0] == true),
             "visible" => around.is_page_visible.set(values[0] == "visible"),
             "active" => drop(around.active.replace(read(&values[0]))),
             "scroll" => {
@@ -870,7 +875,8 @@ fn plays(fixture: &str) {
                 losses.iter().for_each(|lost| lost());
             }
             other => unreachable!("no step {other}"),
-        })
+        });
+        with_unhandled(lines)
     });
 }
 

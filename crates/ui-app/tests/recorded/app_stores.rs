@@ -36,6 +36,7 @@ use kangentic_ui_hooks::panel_drag::PanelCursor;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_stores::toasts::Toast;
+use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
 use kangentic_ui_stores_board::pop_out::page::{HearKey, PopOutPage};
 use kangentic_ui_stores_board::{Shared, Subscription};
@@ -53,6 +54,7 @@ use serde_json::{Map, Value, json};
 
 use crate::messages::{MESSAGES, Message, settings_of};
 use crate::play::{FakeWindow, plain, play, read};
+use crate::with_unhandled;
 
 /// The page, the main process and the rest of the app.
 struct Around(Rc<FakeWindow>, Cell<u32>);
@@ -92,6 +94,13 @@ impl StorePage for Around {
     fn remember_theme(&self, _theme: &str) {}
     fn paint_theme(&self, _theme: &str) {}
     fn turn_motion(&self, _on: bool) {}
+    fn on_dark_change(&self, listener: Box<dyn Fn(bool)>) -> Subscription {
+        self.0
+            .follow("dark", Rc::new(move |dark| listener(dark.as_bool().unwrap())))
+    }
+    fn leave_unhandled(&self, error: &CaughtError) {
+        self.0.note(json!(["unhandled", error.message]));
+    }
     fn new_id(&self) -> String {
         self.1.set(self.1.get() + 1);
         format!("00000000-0000-4000-8000-{:012}", self.1.get())
@@ -225,6 +234,9 @@ impl MainPage for Around {
     fn focus_board_terminal(&self, _cover: &BoardCover<'_>) {
         unreachable!("no page covers the board here")
     }
+    fn time_mount(&self) -> Subscription {
+        Subscription::new(|| ())
+    }
 }
 
 impl FramePage for Around {
@@ -250,7 +262,7 @@ pub struct Scene {
 }
 
 impl Scene {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let window = Rc::<FakeWindow>::default();
         let around = Rc::new(Around(Rc::clone(&window), Cell::default()));
         let failures = Rc::new(RendererFailures::new(String::new));
@@ -274,6 +286,10 @@ impl Scene {
                 arrival: Rc::new(ArrivalFocus::new(Rc::clone(&window) as _, Rc::clone(&trace))),
                 windows: layers.clone(),
                 read_notes_draft: Rc::new(|_| unreachable!("no artifact has notes here")),
+                current_workflow_origin: Rc::new(|stores| {
+                    let project_id = stores.project_id()?;
+                    Some(WorkflowOrigin::Board { project_id })
+                }),
             },
             false,
         );
@@ -373,6 +389,28 @@ impl Scene {
                     let config = json!(*stores.configs.get().config).as_object().unwrap().clone();
                     let config: Value = deep_merge_config(config, value.as_object().unwrap()).into();
                     stores.configs.set(|state| state.config = read(&config));
+                }
+                ("config", "globalConfig") => {
+                    let config = json!(*stores.configs.get().global_config);
+                    let config =
+                        deep_merge_config(config.as_object().unwrap().clone(), value.as_object().unwrap());
+                    stores
+                        .configs
+                        .set(|state| state.global_config = read(&config.clone().into()));
+                }
+                ("config", "agentList") => {
+                    stores.configs.set(|state| state.agent_list = read(&value));
+                }
+                ("updater", "pageOpen") => {
+                    stores.updater.set(|state| state.page_open = read(&value));
+                }
+                ("usageDashboard", "statsOpen") => {
+                    stores
+                        .usage_dashboard
+                        .set(|state| state.stats_open = read(&value));
+                }
+                ("workflow", "summaries") => {
+                    stores.workflows.set(|state| state.summaries = read(&value));
                 }
                 ("session", field) => drop(stores.replica.set(|state| match field {
                     "sessions" => state.sessions = read(&value),
@@ -577,5 +615,5 @@ fn lines_of(case: &Case, act: impl Fn(&Scene, &str, &[Value]) -> bool) -> Vec<Ve
             scene.act(step, values);
         }
     });
-    lines.chunks(2).map(<[_]>::concat).collect()
+    with_unhandled(lines.chunks(2).map(<[_]>::concat).collect())
 }

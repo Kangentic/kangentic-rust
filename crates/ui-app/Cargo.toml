@@ -53,6 +53,7 @@ open = [
     { name = "ActivityDebugOverlay", from = "src/renderer/components/debug/ActivityDebugOverlay.tsx" },
     { name = "AppLayout", from = "src/renderer/components/layout/AppLayout.tsx" },
     { name = "activateLocale", from = "src/renderer/i18n/index.ts" },
+    { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
 ]
 
 [lints]
@@ -90,6 +91,8 @@ wasm-bindgen-futures.workspace = true
 workspace = true
 features = [
     "Blob",
+    "CanvasGradient",
+    "CanvasRenderingContext2d",
     "Clipboard",
     "CssStyleDeclaration",
     "CustomEvent",
@@ -106,18 +109,20 @@ features = [
     "FileList",
     "FontFaceSet",
     "HtmlAudioElement",
+    "HtmlCanvasElement",
     "HtmlDocument",
     "HtmlElement",
     "HtmlHeadElement",
     "HtmlInputElement",
     "HtmlMediaElement",
-    "HtmlTextAreaElement",
+    "ImageData",
     "KeyboardEvent",
     "KeyboardEventInit",
     "MediaQueryList",
     "MouseEvent",
     "Navigator",
     "Node",
+    "Performance",
     "Selection",
     "Url",
     "VisibilityState",
@@ -130,3 +135,4 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }

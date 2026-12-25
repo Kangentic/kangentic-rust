@@ -1,4 +1,5 @@
 // The app's root on the real stores, with nothing drawn below it: what it loads, and what it does with each push.
+import { turnDark } from './appearance';
 import type { Scene, Step } from '../../../ui-hooks/fixtures/record/page';
 import { replaceGlobals } from '../../../ui-hooks/fixtures/record/page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
@@ -59,6 +60,7 @@ async function playApp(steps: Step[]): Promise<unknown[]> {
       mount: () => { mount(() => App(), {}); },
       push: (method: string, ...values: unknown[]) => { scene.push(method, ...values); },
       online: () => { scene.dispatch('online'); },
+      dark: turnDark,
       unload: () => {
         scene.dispatch('beforeunload');
         scene.note('closing', closing.isWindowClosing());
@@ -95,6 +97,8 @@ const launches: Record<string, Step[]> = {
   'the settings cannot be read': [['mount'], fail('config.get', 'The host is gone'), answer('projects.list', [project('alpha')]), answer('app.getVersion', '0.74.0')],
   'projects from before the panel': [['mount'], answer('projects.list', [project('alpha'), project('beta')]), ...settings({ monitor: { layout: 'table' } })],
   'no projects from before the panel': [['mount'], ...settings({}), answer('projects.list', [])],
+  'the panel of old projects cannot be saved': [['mount'], ...settings({}), answer('projects.list', [project('alpha')]), fail('config.set', 'The disk is full')],
+  'the computer turns dark': [['mount'], ['dark', true], ['dark', true], ['dark', false]],
   'the projects cannot be read': [['mount'], ...settings({}), fail('projects.list', 'The host is gone')],
   'what may fail in silence': [
     ['mount'], fail('agents.list', 'The host is gone'), fail('git.detect', 'The host is gone'), fail('popOut.listOpen', 'The host is gone'), fail('announcements.getHistory', 'The host is gone'), fail('sessions.getQueueSnapshot', 'The host is gone'),
@@ -144,7 +148,44 @@ const idle = { kind: 'idle', since: 1 };
 const busy = { kind: 'turn-active' };
 const terminal = { transientSessions: { 'beta::one': { projectId: 'beta', slot: 'one', sessionId: 'c1', branch: null } } };
 
+// ---- A task that gets its name from its text ----
+
+const nameless = task('a4', { title: 'todo', description: 'Fix the login' });
+const named = session('s4', 'a4', 'alpha');
+/** The board with a task that has no name yet, and an agent that can name it. */
+const naming: Step[] = [
+  ...board(), ['lay', 'board', { tasks: [...alphaTasks, nameless] }],
+  ['lay', 'config', { globalConfig: { automation: { agent: 'claude' } }, agentList: [{ name: 'claude', displayName: 'Claude', found: true, path: null, version: null, permissions: [], defaultPermission: 'default', supportsAnswerFromContext: true, supportsSummarize: true }] }],
+  push('sessions.onStatus', 's4', named),
+];
+/** A workflow of one task, in this state. */
+const workflowOf = (state: string): Data => ({
+  workflow: {
+    id: 'w1', title: 'Port', brief: null, source_task_id: null, state, draft: null, color_slot: 1, revision: 1, created_at: '2026-10-01T00:00:00.000Z', started_at: null, finished_at: null, paused_at: null, reopened_tasks: null,
+    agent_name: null, agent_session_id: null, agent_cwd: null, agent_cli_target: null, agent_read_project_ids: [], plan_approval: null,
+  },
+  taskCount: 1, doneCount: 0, inProgressCount: 1, queuedCount: 0, blockedCount: 0, neverStartedCount: 0, boardTasks: {}, agent: null, stalledTasks: [], hiddenBoards: [], pausedTasks: [],
+});
+const inWorkflow = (state: string): Step[] => [
+  ...board({}, { sessionActivity: { s1: 'thinking' } }), ['lay', 'board', { tasks: [task('a1', { session_id: 's1', workflow_id: 'w1', workflow_project_id: 'alpha' })] }], ['lay', 'workflow', { summaries: [workflowOf(state)] }],
+];
+
 const sessions: Record<string, Step[]> = {
+  'a task gets its name': [
+    ...naming, wait(29999), wait(1), answer('agent.summarize', { ok: true, title: 'Fix the login' }), push('sessions.onActivity', 's4', 'thinking', busy, 'alpha'), push('sessions.onActivity', 's4', 'idle', idle, 'alpha'),
+    answer('tasks.update', { ...nameless, title: 'Fix the login' }), card, push('sessions.onStatus', 's4', named), wait(30000),
+  ],
+  'a task gets its name while its agent waits': [...naming, push('sessions.onActivity', 's4', 'idle', idle, 'alpha'), wait(30000), answer('agent.summarize', { ok: true, title: 'Fix the login' }), fail('tasks.update', 'The host is gone')],
+  'the session of a task with no name ends': [...naming, wait(20000), push('sessions.onExit', 's4', 1, 'alpha'), push('sessions.onStatus', 's4', named), wait(20000), wait(10000)],
+  'the numbers load again after a session': [...board(), ['lay', 'usageDashboard', { statsOpen: true }], push('sessions.onExit', 's1', 1, 'alpha', false), wait(999), wait(1), fail('usage.getDashboardStats', 'The host is gone')],
+  'an agent goes idle in a running workflow': [...inWorkflow('running'), push('sessions.onActivity', 's1', 'idle', idle, 'alpha')],
+  'an agent asks in a running workflow': [...inWorkflow('running'), push('sessions.onActivity', 's1', 'permission', { kind: 'permission', since: 1, waitKind: 'question' }, 'alpha')],
+  'an agent goes idle in a paused workflow': [...inWorkflow('paused'), push('sessions.onActivity', 's1', 'idle', idle, 'alpha')],
+  'a Command Terminal goes idle': [...board({}, { sessions: [session('c1', 'c', 'alpha', { transient: true })], sessionActivity: { c1: 'thinking' } }), push('sessions.onActivity', 'c1', 'idle', idle, 'alpha')],
+  'an agent goes idle while a Design agent works': [
+    ...board({}, { sessions: [...running, session('d1', 'design', 'alpha', { transient: true, designAgentFor: 'a1' })], sessionActivity: { s1: 'thinking', d1: 'thinking' } }),
+    push('sessions.onActivity', 's1', 'idle', idle, 'alpha'), push('sessions.onActivity', 'd1', 'idle', idle, 'alpha'), card,
+  ],
   'a session starts': [...board(), push('sessions.onStatus', 's3', session('s3', 'a3', 'alpha')), push('sessions.onRemoved', 's3', session('s3', 'a3', 'alpha'))],
   'a conversation moves': [...board(), push('sessions.onStatus', 's2', session('s2', 'a2', 'alpha', { agentSessionId: 'new' })), card],
   'a conversation gets its first name': [...board(), push('sessions.onStatus', 's1', session('s1', 'a1', 'alpha', { agentSessionId: 'new' }))],
@@ -260,9 +301,30 @@ const tasks: Record<string, Step[]> = {
   'a plan is done, whose project is not named': [...board(), push('tasks.onAutoMoved', 'a1', 'doing', 'One'), push('tasks.onAutoMoved', 'a1', 'doing', 'One', '')],
   'a plan is done elsewhere': [...board(), push('tasks.onAutoMoved', 'b1', 'doing', 'Two', 'beta'), answer('window.isFocused', true)],
   'a plan is done with its notices off': [...board({ notifications: { toasts: { onPlanComplete: false }, desktop: { onPlanComplete: false } } }), push('tasks.onAutoMoved', 'a1', 'doing', 'One', 'alpha')],
+  'a plan is done in a project nobody knows': [...board(), push('tasks.onAutoMoved', 'g1', 'doing', 'Three', 'gamma'), answer('window.isFocused', false)],
   'a plan is done twice': [
     ...board(), push('tasks.onAutoMoved', 'a1', 'doing', 'One', 'alpha'), answer('window.isFocused', false), wait(9999), push('tasks.onAutoMoved', 'a1', 'doing', 'One', 'alpha'), wait(1), push('tasks.onAutoMoved', 'a1', 'doing', 'One', 'alpha'), answer('window.isFocused', false),
   ],
+};
+
+/** What an agent did to a task or a column: about the open project, about another one, and with no project. */
+const byAgent = (method: string, ...values: unknown[]): Step[] => [
+  ...board(), push(method, ...values, 'alpha'), wait(249), push(method, ...values), wait(249), wait(1), push(method, ...values, 'beta'), push(method, ...values, ''), wait(250),
+];
+const byAgents: Record<string, Step[]> = {
+  'a task is created by an agent': [...byAgent('tasks.onCreatedByAgent', 'a9', 'Nine', 'Doing'), card],
+  'a task is changed by an agent': [...byAgent('tasks.onUpdatedByAgent', 'a1', 'One'), card],
+  'a task of another project is changed by an agent': [...board(), push('tasks.onUpdatedByAgent', 'b1', 'Two', 'beta'), card],
+  'a task is changed by an agent with no project open': [...nobody, push('tasks.onUpdatedByAgent', 'a1', 'One'), push('tasks.onCreatedByAgent', 'a1', 'One', 'Doing', 'alpha')],
+  'a task is deleted by an agent': byAgent('tasks.onDeletedByAgent', 'a1', 'One'),
+  'a session is found again': byAgent('tasks.onSessionResync'),
+  'a pull request is linked': byAgent('tasks.onPrLinkChanged'),
+  'a task is moved by a phone': byAgent('tasks.onMovedByMobile'),
+  'a task is moved by an automation': byAgent('tasks.onMovedByAutomation'),
+  'a task is changed in another window': byAgent('tasks.onChangedInOtherWindow'),
+  'a column is changed by an agent': byAgent('swimlanes.onUpdatedByAgent', 'doing', 'Doing'),
+  'the backlog is changed by an agent': byAgent('backlog.onChangedByAgent'),
+  'the colors of labels change': [...board(), push('backlog.onLabelColorsChanged')],
 };
 
 const failure = (more: Data = {}): Data => ({ runId: 'r1', automationId: 'm1', automationName: 'Lint', columnName: 'Doing', taskId: 'a1', taskTitle: 'One', projectId: 'alpha', status: 'failed', detail: 'exit code 1', ...more });
@@ -282,6 +344,10 @@ const automations: Record<string, Step[]> = {
   'it cannot run again': rerun(answer('automations.runAgain', { ok: false, error: 'the automation is gone' })),
   'the second run breaks': rerun(fail('automations.runAgain', "Error invoking remote method 'automation:runAgain': Error: no")),
   'the second run breaks with no word': rerun(fail('automations.runAgain', '')),
+  'the second run breaks and was reported': rerun(fail('automations.runAgain', "Error invoking remote method 'automation:runAgain': Error: no (kangentic:reported)")),
+  'it runs again after another project opened': [
+    ...board(), push('automations.onRunFailed', failure({ projectId: '' })), push('automations.onRunFailed', failure()), ['lay', 'project', { currentProject: project('beta') }], button, answer('automations.runAgain', again('succeeded')), button,
+  ],
   'runs were cut short': [...board(), push('automations.onRunsInterrupted', { projectId: 'alpha', count: 1 }), push('automations.onRunsInterrupted', { projectId: '', count: 2 }), push('automations.onRunsInterrupted', { projectId: 'beta', count: 2 })],
 };
 
@@ -306,6 +372,7 @@ const published = { projectId: 'alpha', taskId: 'a1', artifactId: 'x1', version:
 const others: Record<string, Step[]> = {
   'a click on a notice': [...board(), push('notifications.onClicked', 'alpha', 'a1')],
   'a click on a notice of another project': [...board(), push('notifications.onClicked', 'beta', 'b1')],
+  'a click on a notice while the updates show': [...board(), ['lay', 'updater', { pageOpen: true }], push('notifications.onClicked', 'alpha', 'a1'), push('notifications.onClicked', 'beta', '')],
   'a click on a notice without a task': [...board(), push('notifications.onClicked', 'beta', ''), answer('projects.open', null)],
   'a click on a notice of the Command Terminal': [...board(), push('notifications.onClicked', 'alpha', '__command_terminal__')],
   'a click on a notice of another Command Terminal': [...board(), push('notifications.onClicked', 'beta', '__command_terminal__'), answer('projects.open', null)],
@@ -349,6 +416,7 @@ export default {
   'app-sessions': scenes(sessions),
   'app-stalls': scenes(stalls),
   'app-tasks': scenes(tasks),
+  'app-by-agents': scenes(byAgents),
   'app-automations': scenes(automations),
   'app-workflows': scenes(workflows),
   'app-notices': scenes(others),

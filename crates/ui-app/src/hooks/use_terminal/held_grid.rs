@@ -23,7 +23,7 @@ use super::pty_echo::TerminalGrid;
 const CONFORM_MAX_STEPS: u32 = 12;
 const CONFORM_MAX_STEP_UPS: u32 = 16;
 /// The letters of a held grid are never larger than this times the user's own.
-pub const CONFORM_MAX_SCALE: f64 = 1.0;
+const CONFORM_MAX_SCALE: f64 = 1.0;
 
 /// The size a fit gave, or why it gave none.
 pub(super) type FitOutcome = Result<TerminalGrid, FitBailReason>;
@@ -233,9 +233,10 @@ impl TerminalPane {
     /// The same when nobody waits for the answer. The original leaves a failure to the page, which reports it.
     pub(super) fn send_grid(self: &Rc<Self>, session_id: &str, grid: TerminalGrid, origin: &str) {
         let asked = self.request_grid(session_id, grid, origin);
+        let host = Rc::clone(&self.frame.host);
         drop(self.start(async move {
             if let Err(error) = asked.await {
-                tracing::error!(message = error.message, "a terminal's size could not be sent");
+                host.leave_unhandled(&error);
             }
         }));
     }
@@ -338,12 +339,14 @@ impl TerminalPane {
     }
 
     /// The terminal's first size.
-    pub(super) fn first_fit(&self, terminal: &dyn PageTerminal) -> FitOutcome {
+    pub(super) fn first_fit(&self, terminal: &dyn PageTerminal) -> (FitOutcome, f64) {
+        let started_at = self.frame.timers.now();
         let outcome = fit(terminal);
+        let took = self.frame.timers.now() - started_at;
         if outcome.is_ok() {
             self.grid.natural_cell.set(terminal.measure().measure_cell());
         }
-        outcome
+        (outcome, took)
     }
 
     /// The terminal draws with or without the graphics card now, and its cells have another width.

@@ -21,6 +21,7 @@ fn plays(fixture: &str) {
             }
             "push" => scene.push(values[0].as_str().unwrap(), &values[1..]),
             "online" => scene.window.push("online", &Value::Null),
+            "dark" => scene.window.push("dark", &values[0]),
             "unload" => {
                 scene.window.push("beforeunload", &Value::Null);
                 let closing = scene.app.windows.closing.is_closing();
@@ -50,6 +51,11 @@ fn a_slow_start_is_told_as_the_original_did() {
 #[test]
 fn news_of_tasks_shows_as_in_the_original() {
     plays("app-tasks");
+}
+
+#[test]
+fn what_agents_did_shows_as_in_the_original() {
+    plays("app-by-agents");
 }
 
 #[test]

@@ -67,10 +67,12 @@ impl ProjectMover {
     /// Lets the person choose the folder to move it into, and then asks whether to do it.
     pub fn request_move(&self, project: Shared<Project>) {
         let selected = self.frame.ask(dialog::SelectFolder { options: None });
-        let pending = self.pending.clone();
+        let (pending, host) = (self.pending.clone(), Rc::clone(&self.frame.host));
         let work = async move {
-            // The original leaves a dialog that failed to the page's own handler, and shows nothing.
-            let selected = selected.await.ok().flatten();
+            let selected = selected.await.unwrap_or_else(|error| {
+                host.leave_unhandled(&error);
+                None
+            });
             if let Some(parent) = selected.filter(|parent| !parent.is_empty()) {
                 let new_path = join_with_parent_separator(&parent, project_folder_name(&project.path));
                 pending.set(|pending| pending.0 = Some(PendingMove { project, new_path }));

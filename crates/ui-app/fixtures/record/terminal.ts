@@ -1,4 +1,5 @@
 // A pane's terminal: its colors, what it does about its size, and the files dropped on it.
+import { Terminal } from '@xterm/headless';
 import { play, replaceGlobals, type Step } from '../../../ui-hooks/fixtures/record/page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
 import {
@@ -185,7 +186,51 @@ const widths: ReplayWidthInput[] = [null, 191, 210].flatMap((colsAtWrite) => [nu
 const colors: Array<TerminalColorOverrides | null> = [null, {}, { background: '', foreground: '', cursor: '' }, { background: '#123456' }, { foreground: '#abcdef' }, { cursor: '#fedcba' }, { background: 'tomato', foreground: 'rgb(1, 2, 3)', cursor: '#12345678' }];
 const pairs = both.flatMap((left) => both.map((right): [boolean, boolean] => [left, right]));
 
+// What a program's screens leave behind while a pane shows a whole conversation. A pane drops the lines that a
+// screen was drawn over at the moment xterm tells of the other one, so what is printed after it has to stay.
+function switches(chunks: string[]): object {
+  const terminal = new Terminal({ cols: 20, rows: 4, scrollback: 50, allowProposedApi: true, logLevel: 'off' });
+  const told: unknown[] = [];
+  const text = (): string[] => {
+    const { active } = terminal.buffer;
+    return Array.from({ length: active.length }, (_, row) => active.getLine(row)?.translateToString(true) ?? '');
+  };
+  terminal.buffer.onBufferChange((buffer) => {
+    terminal.options.scrollback = 0;
+    terminal.options.scrollback = 50;
+    told.push([buffer.type, text()]);
+  });
+  const core = (terminal as unknown as { _core: { writeSync(text: string): void } })._core;
+  for (const chunk of chunks) core.writeSync(chunk);
+  return { told, type: terminal.buffer.active.type, lines: text() };
+}
+
+const rows = (name: string, count: number): string => Array.from({ length: count }, (_, row) => `${name} ${row}\r\n`).join('');
+const [shows, gives] = ['\x1b[?1049h', '\x1b[?1049l'];
+const switched: string[][] = [
+  ['plain', rows('text', 7)],
+  [`${rows('before', 7)}${shows}agent${gives}${rows('after', 9)}`],
+  [shows, `${rows('agent', 7)}${gives}${rows('whole', 12)}`],
+  [`${shows}${gives}${shows}${gives}${rows('after', 6)}`],
+  // A code in two pieces, and in many.
+  [`${rows('before', 6)}\x1b[?10`, '49hagent\x1b', '[?1049', `l${rows('after', 8)}`],
+  [...`${rows('a', 5)}${shows}b${gives}${rows('c', 6)}`],
+  // The older codes, more than one in a code, and one that is among others.
+  [`${rows('a', 6)}\x1b[?47hb\x1b[?47l${rows('c', 6)}\x1b[?1047hd\x1b[?1047l${rows('e', 6)}`],
+  [`${rows('a', 6)}\x1b[?25;1049;2004hb\x1b[?2004;1049l${rows('c', 6)}`, `\x1b[?01049hd\x1b[?1049;25l${rows('e', 6)}`],
+  // The one character that begins a code, a control character inside of one, and what ends one.
+  [`${rows('a', 6)}\x9b?1049hb\x9b?1049l${rows('c', 6)}`],
+  [`${rows('a', 6)}\x1b[?10\r49hb\x1b[?\x00104\x7f9l${rows('c', 6)}`],
+  [`${rows('a', 6)}\x1b[?1049\x18h\x1b[?104\x1a9h\x1b[?10\x1b[?1049hb\x1b[?1049\x1b[?1049l${rows('c', 6)}`],
+  // Codes that look like it.
+  [`${rows('a', 6)}\x1b[1049h\x1b[?10490h\x1b[?1049$p\x1b[?2026hframe\x1b[?2026l\x1b[?1048h${rows('c', 6)}`],
+  // The program resets the terminal, on either screen.
+  [`${rows('a', 6)}\x1bc${rows('b', 6)}`, `${shows}c\x1bc${rows('d', 6)}`, '\x1b', `c${rows('e', 6)}`],
+  [`${rows('\u{1f642}\u4e2d', 6)}${shows}\u4e2d${gives}${rows('\u00e9', 6)}`],
+];
+
 export default {
+  'screen-switches': { call: switches, inputs: switched.map((chunks): [string[]] => [chunks]) },
   'terminal-theme': { call: (colors: TerminalColorOverrides | null) => [resolveTerminalBackground(colors ?? undefined), resolveTerminalForeground(colors ?? undefined), buildTerminalTheme(colors ?? undefined), TERMINAL_DEFAULT_COLORS], inputs: colors.map((one): [typeof one] => [one]) },
   'terminal-session-swap': { call: isSessionSwapWithoutRemount, inputs: [null, 'a', 'b'].flatMap((before) => [null, 'a', 'b'].flatMap((after) => both.map((isLive): [string | null, string | null, boolean] => [before, after, isLive]))) },
   'pty-echo': { call: resolvePtyEchoReassert, inputs: echoes.map((more): [PtyEchoReassertInput] => [{ ...echo, ...more }]) },

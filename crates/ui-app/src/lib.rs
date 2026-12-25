@@ -23,4 +23,6 @@ pub use app::App;
 pub use app_window::{AppStores, AppWindow, AppWindowParts};
 pub use frame::{Frame, FrameHost, FrameParts, use_frame, use_frame_provider};
 pub use main_window::{MainWindow, MainWindowParts};
-pub use terminal_page::{TerminalPage, TerminalPageParts, use_terminal_page, use_terminal_page_provider};
+pub use terminal_page::{
+    TerminalPage, TerminalPageParts, use_terminal_page, use_terminal_page_provider, use_terminal_presses,
+};

@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use kangentic_artifact_viewer::bridge::messages::{notifications, window};
 use kangentic_i18n::t;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{NotificationEventKey, NotificationInput, OrUnknown};
 use kangentic_ui_stores_board::window::Window as _;
 
@@ -37,23 +38,15 @@ impl Notifier {
     }
 
     /// Whether the same notice is not too young, and nobody looks at the project.
-    async fn may_notify(&self, key: &str, project_id: &str) -> bool {
+    async fn may_notify(&self, key: &str, project_id: &str) -> Result<bool, CaughtError> {
         let stores = &self.app.stores;
         let cooldown_ms = stores.configs.get().config.notifications.cooldown_seconds.get() * 1000.0;
         let last = self.sent.borrow().get(key).copied().unwrap_or_default();
         if ((stores.window.now() - last) as f64) < cooldown_ms {
-            return false;
+            return Ok(false);
         }
-        match stores.window.ask(window::IsFocused {}).await {
-            Ok(is_focused) => !(is_focused && self.app.project_id().as_deref() == Some(project_id)),
-            Err(error) => {
-                tracing::error!(
-                    error = error.message,
-                    "the window did not say whether it has the focus"
-                );
-                false
-            }
-        }
+        let is_focused = stores.window.ask(window::IsFocused {}).await?;
+        Ok(!(is_focused && self.app.project_id().as_deref() == Some(project_id)))
     }
 
     fn send(&self, notice: Notice) {
@@ -76,8 +69,10 @@ impl Notifier {
     pub(super) fn notify(self: &Rc<Self>, notice: Notice) {
         let this = Rc::clone(self);
         self.app.run(async move {
-            if this.may_notify(&notice.key, &notice.project_id).await {
-                this.send(notice);
+            match this.may_notify(&notice.key, &notice.project_id).await {
+                Ok(true) => this.send(notice),
+                Ok(false) => {}
+                Err(error) => this.app.stores.window.parts.page.leave_unhandled(&error),
             }
         });
     }

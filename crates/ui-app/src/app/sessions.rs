@@ -209,15 +209,18 @@ fn receive_usage(app: &MainWindow, push: sessions::OnUsage) {
 }
 
 /// The sessions whose terminal shows somewhere else than in the bottom panel.
-fn owned_sessions(state: &SessionState, project_id: Option<&str>) -> IndexSet<String> {
+fn owned_sessions(state: &SessionState) -> IndexSet<String> {
+    // Only these count for it, and every push of an agent asks.
+    let elsewhere = |session: &&Shared<Session>| state.remote_detail_task_ids.contains(&session.task_id);
     let sessions: Vec<Session> = state
         .sessions
         .iter()
+        .filter(elsewhere)
         .map(|session| Session::clone(session))
         .collect();
     let owned = derive_panel_sessions(&PanelSessionsInput {
         sessions: &sessions,
-        current_project_id: project_id,
+        current_project_id: None,
         dialog_session_ids: &state.dialog_session_ids,
         remote_detail_task_ids: &state.remote_detail_task_ids,
         mobile_terminal_streamed_session_ids: &state.mobile_terminal_streamed_session_ids,
@@ -241,7 +244,7 @@ fn receive_activity(app: &MainWindow, push: sessions::OnActivity) {
 
     let open = app.project_id();
     let state = stores.replica.get();
-    let owned = owned_sessions(&state, open.as_deref());
+    let owned = owned_sessions(&state);
     // The turn in which the agent moved its own task, or paused its workflow, belongs to that call.
     let ends_own_call = ends_own_call_turn(Some(&reason));
 

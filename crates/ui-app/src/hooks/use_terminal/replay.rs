@@ -211,16 +211,18 @@ impl TerminalPane {
     }
 
     /// Writes what the session printed before into a terminal that was just made.
-    pub(super) fn replay_on_mount(self: &Rc<Self>, terminal: &dyn PageTerminal, session_id: &str) {
+    /// Gives how long the fit took, in milliseconds.
+    pub(super) fn replay_on_mount(self: &Rc<Self>, terminal: &dyn PageTerminal, session_id: &str) -> f64 {
         let is_suppressed = self.is_suppressed.get();
         let replay = self.begin_replay(Trigger::Mount, false, json!({ "suppressed": is_suppressed }));
         let cols_before = terminal.grid().cols;
-        let outcome = self.first_fit(terminal);
+        let (outcome, took) = self.first_fit(terminal);
         self.trace("fit", || {
             self.describe_fit("initial", Some(cols_before), &outcome)
         });
         let asked = self.request_grid(session_id, terminal.grid(), "mount");
         self.run_replay(replay, session_id, Some(asked), !is_suppressed);
+        took
     }
 
     /// Writes the terminal anew from what the session printed.
@@ -375,10 +377,16 @@ impl TerminalPane {
                 detail["widthAction"] = action.into();
                 detail["widthReason"] = json!(reason);
             }
-            let region = terminal
-                .as_ref()
-                .filter(|_| self.session_id().is_some())
-                .map(|terminal| terminal.scroll_region());
+            // A session whose terminal is gone has a region of nothing.
+            let gone = ScrollRegion {
+                top: None,
+                bottom: None,
+                rows: None,
+            };
+            let region = self.session_id().map(|_| {
+                let terminal = terminal.as_ref();
+                terminal.map_or(gone, |terminal| terminal.scroll_region())
+            });
             if let (Some(ScrollRegion { top, bottom, rows }), Value::Object(detail)) = (region, &mut detail) {
                 let is_full = match (top, bottom, rows) {
                     (Some(top), Some(bottom), Some(rows)) => Some(top == 0 && bottom + 1 >= rows),

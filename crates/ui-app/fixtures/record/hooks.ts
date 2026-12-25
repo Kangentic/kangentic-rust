@@ -9,6 +9,7 @@ import { drawn } from '../../../../scripts/port-record-page';
 import { page, play, replaceGlobals, type Scene, type Step } from '../../../ui-hooks/fixtures/record/page';
 import { mount } from '../../../ui-hooks/fixtures/record/hooks';
 import { pieces } from '../../../ui-windows/fixtures/record/pieces';
+import { withUnhandled } from './unhandled';
 import { useNow } from '../../../../src/renderer/hooks/useNow';
 import { useOnboardingProgress } from '../../../../src/renderer/hooks/useOnboardingProgress';
 import { usePrChecks } from '../../../../src/renderer/hooks/usePrChecks';
@@ -140,7 +141,7 @@ type Action = { onClick?: () => void; label?: string; icon?: string };
 type Toast = Fields & { action?: Action; onDismiss?: () => void };
 
 function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]> {
-  return play(steps, (scene) => {
+  return withUnhandled(() => play(steps, (scene) => {
     const main = (window as unknown as { electronAPI: Record<string, Record<string, (...values: unknown[]) => Promise<unknown>>> }).electronAPI;
     note = scene.note;
     startedAt = Date.now();
@@ -196,7 +197,7 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
       result: () => { scene.note('result', last().result()); },
       // The dialog and the card, as they are drawn first.
       dialog: () => { scene.note('dialog', pieces(drawn(createElement(Fragment, null, relocation?.relocationDialog)))); },
-      request: (one: Fields) => { void relocation?.requestMove(one as unknown as Project).catch(() => undefined); },
+      request: (one: Fields) => { void relocation?.requestMove(one as unknown as Project); },
       question: (answer: 'onConfirm' | 'onCancel') => {
         const [question] = (relocation?.relocationDialog as ReactElement<{ children: Array<ReactElement<Record<string, (value?: boolean) => void>>> }>).props.children;
         question.props[answer](false);
@@ -227,7 +228,7 @@ function playHook(name: string, first: Fields, steps: Step[]): Promise<unknown[]
       toasts: () => { scene.note('toasts', useToastStore.getState().toasts.map((toast) => [toast.id, toast.message])); },
       landing: () => { scene.note('landing', useUpdaterStore.getState().landing); },
     };
-  });
+  }));
 }
 
 const pr = { id: 't1', pr_url: 'https://example.com/pull/1', pr_number: 1, pr_state: 'open', pr_merge_readiness: null };
@@ -264,6 +265,8 @@ const inputs: Array<[string, Fields, Step[]]> = [
     ['lay', 'sessions', { sessionActivity: { s: 'idle' } }], result,
     ['lay', 'sessions', { sessionActivity: { s: 'thinking' }, sessions: [{ id: 's', status: 'suspended', workflowId: 'w' }] }], result,
     ['props', { workflow: null }], result,
+    ['lay', 'sessions', { sessions: [{ id: 's', status: 'running', workflowId: 'w' }, { id: 'v', status: 'running', workflowId: 'other' }] }], ['props', { workflow: 'w' }], result,
+    ['props', { workflow: 'other' }], result, ['props', { workflow: 'w' }], result, ['props', { workflow: '' }], result,
   ]],
   ['remoteOwners', {}, [go, result,
     ['push', 'taskDetailOwnership.onRemoteOwnersChanged', [{ projectId: 'p', taskId: 'a' }, { projectId: 'p', taskId: 'b' }]], result,
@@ -278,6 +281,7 @@ const inputs: Array<[string, Fields, Step[]]> = [
     ['toTask', 't', 'p', null], ['answer', 'tasks.sendBoardPrompt', { outcome: 'sent' }],
     ['toTask', 't', 'p', 'project'], ['fail', 'tasks.sendBoardPrompt', 'the agent is gone'],
     ['toTerminal', 's', 'p'], ['answer', 'sessions.sendBoardPrompt', { outcome: 'sent' }],
+    ['toTerminal', 's', 'p'], ['answer', 'sessions.sendBoardPrompt', { outcome: 'held' }],
     ['toTerminal', 's', 'p'], ['fail', 'sessions.sendBoardPrompt', "Error invoking remote method 'session:send-board-prompt': Error: no such session"],
   ]],
   ['prompts', { path: '/repo', active: true }, [go, result, ['answer', 'boardConfig.getPrompts', { team: [], local: [own('a', 'Tidy up')] }], result]],
@@ -307,6 +311,13 @@ const inputs: Array<[string, Fields, Step[]]> = [
     ['unmount'], ['unmount'], ['unmount'], ['unmount'], ['unmount'],
   ]],
   ['prChecks', { task: { ...pr, id: 't2' }, project: 'p' }, [go, ['answer', 'tasks.listPrChecks', checked(['build', 'pending'])], ['unmount'], wait(60_000), ['mount'], ['unmount'], ['answer', 'tasks.listPrChecks', checked(['build', 'pending'])], wait(60_000)]],
+  // A look again that fails, answers for a pull request that is gone, and an old answer after a newer question.
+  ['prChecks', { task: { ...pr, id: 't3' }, project: 'p' }, [go, ['answer', 'tasks.listPrChecks', checked(['build', 'pending'])], wait(30_000), ['fail', 'tasks.listPrChecks', 'offline'], result, wait(60_000),
+    ['refresh'], ['props', { task: { ...pr, id: 't4' }, project: 'p' }], result, ['answer', 'tasks.listPrChecks', checked(['late', 'pending'])], result, ['answer', 'tasks.listPrChecks', checked(['mine', 'passed'])], result, wait(60_000),
+    ['refresh'], ['refresh'], ['fail', 'tasks.listPrChecks', 'offline'], result, ['mount'], ['answer', 'tasks.listPrChecks', checked(['newer', 'passed'])], result, wait(10_000),
+    ['props', { task: { ...pr, id: 't4', pr_state: 'merged' }, project: 'p' }], result, ['refresh'], result, ['props', { task: { ...pr, id: 't4', pr_state: 'draft' }, project: 'p' }], ['answer', 'tasks.listPrChecks', checked(['draft', 'passed'])], result,
+    ['props', { task: { ...pr, id: 't4', pr_url: '' }, project: 'p' }], result, ['props', { task: { ...pr, id: 't4', pr_number: null }, project: 'p' }], result,
+  ]],
   ['taskBoardFacts', { project: null }, [go, result,
     ['lay', 'projects', { currentProject: project('p'), projects: [project('p'), project('q')] }],
     ['lay', 'board', { swimlanes: [lane('a'), lane('b', { role: 'todo' })], boardProfiles: [{ id: 'fast', name: 'Fast', columns: {} }] }],
@@ -352,9 +363,11 @@ const inputs: Array<[string, Fields, Step[]]> = [
     ['landing'], ['lay', 'updater', { pageOpen: false }], wait(16), ['landing'], ['fail', 'test.updateConfig', 'disk full'], ['toasts'],
   ]],
   ['updateToasts', {}, [['lay', 'config', { loading: false }], ['lay', 'updater', { landing: true, pageOpen: false, ...ready('3.1.0', 'downloading') }], go, wait(16), ['landing'], ['lay', 'updater', ready('')], ['toasts']]],
+  ['updateToasts', {}, [['lay', 'config', { loading: false }], ['lay', 'updater', { landing: true, pageOpen: false, ...ready('3.1.0', 'waiting') }], go, wait(16), ['landing'], ['answer', 'test.updateConfig', { persisted: true }], ['toasts']]],
   // The sidebar: dragged, folded, opened again, and pressed with no drag.
   ['sidebar', { visible: true, width: 300 }, [go, result, wait(16), result, ['press', 300], ...moves(304, 305, 260, 200, 150, 99, 60, 120, 390, 500), ['up'], result, wait(16), ['toggle'], result, ['toggle'], result]],
   ['sidebar', { visible: true, width: 250 }, [go, ['press', 250], ['move', 253], ['up'], result, wait(16), ['press', 250], ...moves(100, 20, 10), ['up'], result, wait(16), ['toggle'], result, ['toggle'], ['toggle'], result]],
+  ['sidebar', { visible: true, width: 250 }, [go, ['press', 250], ...moves(20), ['up'], result, ['press', 0], ...moves(230), ['up'], result, wait(16), ['toggle'], result, ['toggle'], result, ['toggle'], ['toggle'], result]],
   ['sidebar', { visible: false, width: 320 }, [go, result, ['press', 0], ...moves(3, 40, 99, 100, 180, 230), ['up'], result, wait(16)]],
   ['sidebar', { visible: false, width: 320 }, [go, ['press', 0], ...moves(40), ['up'], result, ['toggle'], result]],
   ['sidebar', { visible: false, width: 120 }, [go, result, ['toggle'], result, ['props', { visible: true, width: 240 }], result, ['props', { visible: false, width: 240 }], result,

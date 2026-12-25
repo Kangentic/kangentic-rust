@@ -104,7 +104,7 @@ impl TerminalPane {
                 let options = pane.options.borrow();
                 options.link_browser.clone()
             }),
-            open_external: Box::new(move |url| drop(frame.ask(OpenExternal { url: url.to_owned() }))),
+            open_external: Box::new(move |url| frame.ask_unhandled(OpenExternal { url: url.to_owned() })),
             read_click_target: Box::new(move || {
                 read_link_click_target(configs.get().config.link_click_target.as_ref())
             }),
@@ -249,8 +249,7 @@ impl TerminalPane {
             leaves: RefCell::new(Some([webgl, listed, known])),
         });
         self.mounted.replace(Some(Rc::clone(&mounted)));
-        let sized_at = timers.now();
-        let branch = if let Some(session_id) = &session_id {
+        let (branch, fitting) = if let Some(session_id) = &session_id {
             let released = Rc::downgrade(&mounted);
             // The press was the start of a drag, so the program gets it after all.
             mounted.links.gesture.on_claim_released(move || {
@@ -260,12 +259,11 @@ impl TerminalPane {
                     mounted.typed.schedule(&held);
                 }
             });
-            self.replay_on_mount(&*terminal, session_id);
-            "session"
+            ("session", self.replay_on_mount(&*terminal, session_id))
         } else {
             // Whether it fits is nothing to act on here, as in the original.
-            let _ = self.first_fit(&*terminal);
-            "session-less"
+            let (_, fitting) = self.first_fit(&*terminal);
+            ("session-less", fitting)
         };
         self.trace("init-timing", || {
             let ended_at = timers.now();
@@ -275,7 +273,7 @@ impl TerminalPane {
                 "branch": branch,
                 "constructMs": rounded(making),
                 "webglMs": rounded(webgl),
-                "fitMs": rounded(ended_at - sized_at),
+                "fitMs": rounded(fitting),
                 "reusableMs": rounded(making + webgl),
                 "syncTotalMs": rounded(ended_at - started_at),
                 "startedAtMs": rounded(started_at),
@@ -371,12 +369,6 @@ impl TerminalPane {
         if let Some(mounted) = mounted {
             mounted.clipboard.copy_from_program(data);
         }
-    }
-
-    #[must_use]
-    pub fn links(&self) -> Option<PaneLinks> {
-        let mounted = self.mounted.borrow();
-        mounted.as_ref().map(|mounted| mounted.links.clone())
     }
 
     /// The page's menu was used at this place in the window.
