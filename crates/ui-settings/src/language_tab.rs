@@ -4,13 +4,14 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::language::GetInfo;
 use kangentic_i18n::{Locale, t};
 use kangentic_shared_domain::i18n::{locale_display_code, locale_native_name};
+use kangentic_ui_artifacts::language::language_restart_dialog::LanguageRestartDialog;
+use kangentic_ui_artifacts::language::use_language_restart::use_language_restart;
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
 use kangentic_ui_kit::icon::LANGUAGES;
 use kangentic_ui_kit::use_core;
 use kangentic_ui_stats_accounts::settings::settings_card::{CardRow, SettingsCard};
 
-use crate::app::use_settings_tabs_app;
 use crate::tile::{glyph, ids, tile};
 
 fn option_of(locale: Locale) -> ComboboxOption {
@@ -23,8 +24,7 @@ fn option_of(locale: Locale) -> ComboboxOption {
 #[component]
 pub fn LanguageTab() -> Element {
     let core = use_core();
-    let open = use_settings_tabs_app().open.clone();
-    let restart = open.use_language_restart();
+    let restart = use_language_restart();
     let mut shipped = use_signal(|| None::<Vec<Locale>>);
     let mut pending = use_signal(|| None::<Locale>);
     use_hook(|| {
@@ -68,16 +68,17 @@ pub fn LanguageTab() -> Element {
                 })}
             }
             if let Some(locale) = pending() {
-                {open.language_restart_dialog(
+                LanguageRestartDialog {
                     locale,
-                    EventHandler::new(move |()| {
+                    onconfirm: move |()| {
+                        let restarted = restart.restart(locale);
                         drop(go_on(async move {
-                            restart.call(locale).await;
+                            restarted.await;
                             pending.show(None);
                         }));
-                    }),
-                    EventHandler::new(move |()| pending.set(None)),
-                )}
+                    },
+                    oncancel: move |()| pending.set(None),
+                }
             }
         }
     }

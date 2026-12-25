@@ -10,12 +10,11 @@ use kangentic_artifact_viewer::bridge::messages::{
     keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
-use kangentic_i18n::Locale;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::*;
-use kangentic_ui_backlog::asking::go_on;
+use kangentic_ui_artifacts::app::{ArtifactsApp, ArtifactsParts, use_artifacts_app_provider};
 use kangentic_ui_common::outside::{
     DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, SplicedText,
     SuggestionMenuOptions, SuggestionMenuState, TemplateSegment, TemplateVariableTrigger,
@@ -58,12 +57,13 @@ use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores::{Running, Shared, Store};
+use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::board::Board;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::artifacts::FakeApp;
 use super::board_desk::{Help, use_prompt_files};
 use super::desk::{Answers, Desk, MainProcess, merged};
 use super::dialogs::{FakePieces, StillPage};
@@ -95,6 +95,7 @@ methods![
     knowledge_graph::RebuildIndex,
     knowledge_graph::RebuildPlan,
     language::GetInfo,
+    language::SetLanguageAndRestart,
     mcp_server::CheckConnection,
     mobile::CancelPairing,
     mobile::TestRelay,
@@ -234,28 +235,6 @@ impl OpenTabParts for Elsewhere {
         }
     }
 
-    fn use_language_restart(&self) -> Callback<Locale, Running<()>> {
-        let main = self.main.clone();
-        use_callback(move |locale: Locale| {
-            let answer = main.ask("restart", json!([locale.code()]));
-            go_on(async move { drop(answer.await) })
-        })
-    }
-
-    fn language_restart_dialog(
-        &self,
-        locale: Locale,
-        onconfirm: EventHandler<()>,
-        oncancel: EventHandler<()>,
-    ) -> Element {
-        rsx! {
-            div { "data-testid": "language-restart", {locale.code()}
-                button { onclick: move |_| onconfirm.call(()), "Restart" }
-                button { onclick: move |_| oncancel.call(()), "Cancel" }
-            }
-        }
-    }
-
     fn terminal_default_color(&self, key: TerminalColorKey) -> &'static str {
         match key {
             TerminalColorKey::Background => "#0c0c0c",
@@ -290,6 +269,7 @@ pub struct ShownTabs {
     pub main: Rc<MainProcess>,
     pub app: StatsAccountsApp,
     pub tabs: SettingsTabsApp,
+    artifacts: ArtifactsApp,
     branches: BranchSettingsPage,
     outside: Rc<Around>,
     _appearance: Rc<Subscription>,
@@ -360,7 +340,30 @@ impl ShownTabs {
             app: app.clone(),
             main: main.clone(),
         });
+        // The language tab needs three of its parts. The rest is a window with nothing in it.
+        let around = FakeApp::new(Box::new(|_| {})).app;
+        let artifacts = ArtifactsApp::new(ArtifactsParts {
+            core: Core::new(DeskCore(main.clone())),
+            configs: app.configs.clone(),
+            toasts: app.toasts.clone(),
+            ids: tabs.ids.clone(),
+            projects: around.projects.clone(),
+            sessions: around.sessions.clone(),
+            board: around.board.clone(),
+            replica: around.replica.clone(),
+            session_window: around.session_window.clone(),
+            local_artifacts: around.local_artifacts.clone(),
+            accounts: around.accounts.clone(),
+            storage: around.storage.clone(),
+            pop_out: around.pop_out.clone(),
+            typing_page: around.typing_page.clone(),
+            terminal_typing: around.terminal_typing.clone(),
+            last_terminal: around.last_terminal.clone(),
+            navigation_targets: around.navigation_targets.clone(),
+            elsewhere: around.elsewhere.clone(),
+        });
         let shown = Self {
+            artifacts,
             _appearance: Rc::new(app.configs.follow_appearance()),
             main,
             app,
@@ -506,6 +509,7 @@ impl ShownTabs {
         use_context_provider(|| DialogPieces(Rc::new(FakePieces)));
         use_stats_accounts_app_provider(|| self.app.clone());
         use_settings_tabs_app_provider(|| self.tabs.clone());
+        use_artifacts_app_provider(|| self.artifacts.clone());
     }
 
     /// What was asked since the last call, and the toasts that show.

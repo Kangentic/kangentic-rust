@@ -9,10 +9,8 @@ publish.workspace = true
 [package.metadata.port]
 open = [
     { name = "DevToolsSections", from = "src/devtools/renderer/DevToolsSections.tsx" },
-    { name = "LanguageRestartDialog", from = "src/renderer/components/language/LanguageRestartDialog.tsx" },
     { name = "TERMINAL_DEFAULT_COLORS", from = "src/renderer/hooks/useTerminal.ts" },
     { name = "toLiveScope", from = "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts" },
-    { name = "useLanguageRestart", from = "src/renderer/components/language/useLanguageRestart.ts" },
     { name = "useProjectBoardPromptFiles", from = "src/renderer/hooks/useProjectBoardPrompts.ts" },
     { name = "useProjectRelocation", from = "src/renderer/hooks/useProjectRelocation.tsx" },
 ]
@@ -71,6 +69,7 @@ kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-artifacts = { path = "../ui-artifacts" }
 kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-dialogs = { path = "../ui-dialogs" }

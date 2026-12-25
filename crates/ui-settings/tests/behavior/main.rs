@@ -9,6 +9,9 @@
 
 mod account_tabs;
 mod agent_tab;
+#[allow(clippy::unwrap_used, reason = "it is of the tests of that crate")]
+#[path = "../../../ui-artifacts/tests/shared/mod.rs"]
+mod artifacts;
 #[path = "../../examples/pages/board_desk.rs"]
 mod board_desk;
 mod config_tabs;

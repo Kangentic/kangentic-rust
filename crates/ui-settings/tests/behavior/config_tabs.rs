@@ -198,6 +198,9 @@ fn each_switch_of_the_git_tab_saves_for_the_project() {
     }
 }
 
+const QUESTION: &str = "language-restart-confirm";
+const RESTART_NOW: &str = "language-restart-confirm-confirm";
+
 fn languages(answers: Value) -> TabPage {
     let info = json!({ "language.getInfo": { "ok": {
         "shippedLocales": ["en", "zh-CN", "fr"], "osLocale": "en", "suggestion": null, "locale": "en",
@@ -226,12 +229,12 @@ fn each_language_is_offered_by_its_own_name() {
 fn another_language_asks_first_and_the_same_one_does_not() {
     let mut page = languages(json!({}));
     choose_french(&mut page);
-    assert!(page.get("language-restart").text.starts_with("fr"));
-    page.click("text:Cancel");
-    assert!(page.find("language-restart").is_none());
+    assert!(page.get(QUESTION).text.contains("Switch to Français?"));
+    page.click("language-restart-confirm-cancel");
+    assert!(page.find(QUESTION).is_none());
     page.click("display-language-toggle");
     page.click("display-language-option-en");
-    assert!(page.find("language-restart").is_none());
+    assert!(page.find(QUESTION).is_none());
     assert!(page.asked().is_empty());
 }
 
@@ -239,13 +242,20 @@ fn another_language_asks_first_and_the_same_one_does_not() {
 fn the_question_stands_until_the_restart_is_over() {
     let mut page = languages(json!({}));
     choose_french(&mut page);
-    page.click("text:Restart");
-    assert_eq!(page.asked(), [json!(["restart", ["fr"]])]);
-    assert!(page.find("language-restart").is_some());
-    let mut page = languages(json!({ "restart": { "error": "It failed" } }));
+    page.click(RESTART_NOW);
+    assert_eq!(page.asked(), [json!(["language.setLanguageAndRestart", ["fr"]])]);
+    assert!(page.find(QUESTION).is_some());
+    // One restart at a time.
+    page.click(RESTART_NOW);
+    assert!(page.asked().is_empty());
+
+    let failed = json!({ "language.setLanguageAndRestart": { "error": "It failed" } });
+    let mut page = languages(failed);
     choose_french(&mut page);
-    page.click("text:Restart");
-    assert!(page.find("language-restart").is_none());
+    page.click(RESTART_NOW);
+    assert!(page.find(QUESTION).is_none());
+    let (title, message) = ("Couldn't restart", "Restart Kangentic to apply the change.");
+    assert_eq!(page.toasts(), [json!(["error", title, message])]);
 }
 
 const TEST: &str = "mcp-connection-test";

@@ -1,22 +1,20 @@
 //! What the tabs need besides what the panel around them has. The app gives one [`SettingsTabsApp`] to its
-//! components, next to its `StatsAccountsApp`. A test gives fakes.
+//! components, next to its `StatsAccountsApp` and `ArtifactsApp`. A test gives fakes.
 
 use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::Push;
-use kangentic_i18n::Locale;
 use kangentic_shared_types::{
     AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
 };
-use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::mobile::Mobile;
 use kangentic_ui_stores::ssh::SshHosts;
-use kangentic_ui_stores::{Running, Shared, Store};
+use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::board::Board;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::{Life, Screens};
@@ -120,22 +118,6 @@ pub trait OpenTabParts {
     /// `useProjectBoardPromptFiles`: the prompts in the files of the project with this path, and `None` until
     /// they are read. The files keep their identity as long as nothing in them changed.
     fn use_project_board_prompt_files(&self, project_path: &str) -> Option<Shared<BoardPromptFiles>>;
-
-    /// `useLanguageRestart`: starts the app again in this language. It is over when that failed.
-    fn use_language_restart(&self) -> Callback<Locale, Running<()>> {
-        use_callback(|_| go_on(async {}))
-    }
-
-    /// Draws `LanguageRestartDialog`, which asks whether to start again in `locale`.
-    fn language_restart_dialog(
-        &self,
-        locale: Locale,
-        onconfirm: EventHandler<()>,
-        oncancel: EventHandler<()>,
-    ) -> Element {
-        let _ = (locale, onconfirm, oncancel);
-        VNode::empty()
-    }
 
     /// Draws `DevToolsSections`, which only a development build has.
     fn dev_tools_sections(&self, global_config: Shared<AppConfig>) -> Element {

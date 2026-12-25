@@ -137,6 +137,18 @@ const config: Walk[] = [
     ],
   },
   {
+    name: 'another language asks for a restart',
+    draw: 'language',
+    answers: {
+      'language.getInfo': { ok: { shippedLocales: ['en', 'zh-CN', 'zh-TW', 'fr'], osLocale: 'en', suggestion: null, locale: 'en' } },
+      'language.setLanguageAndRestart': { error: 'the app is busy', after: 200 },
+    },
+    steps: [
+      { wait: 50 }, { click: 'display-language-toggle' }, { wait: 100 }, { click: 'display-language-option-fr' }, { wait: 300 }, { click: 'language-restart-confirm-cancel' }, { wait: 400 },
+      { click: 'display-language-toggle' }, { wait: 100 }, { click: 'display-language-option-zh-CN' }, { wait: 300 }, { click: 'language-restart-confirm-confirm' }, { wait: 50 }, { wait: 600 },
+    ],
+  },
+  {
     name: 'numbers of agents and minutes',
     draw: 'performance',
     steps: [
@@ -649,8 +661,8 @@ const graphAndAccounts: Walk[] = [
     draw: 'accounts',
     state: given({ ...accounts([CLAUDE_CARD]), global: MANUAL }),
     steps: [
-      { wait: 100 }, { tabTo: grip('one') }, { key: ' ' }, { wait: 300 }, { key: 'ArrowDown' }, { wait: 400 }, { key: ' ' }, { wait: 500 },
-      { key: ' ' }, { wait: 300 }, { key: 'ArrowUp' }, { wait: 400 }, { key: 'Escape' }, { wait: 500 },
+      { wait: 100 }, { tabTo: grip('one') }, { key: ' ' }, { wait: 300 }, { key: 'ArrowDown' }, { wait: 400 }, { key: ' ' }, { wait: 1200 },
+      { key: ' ' }, { wait: 300 }, { key: 'ArrowUp' }, { wait: 400 }, { key: 'Escape' }, { wait: 1200 },
     ],
   },
   {

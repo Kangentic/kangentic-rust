@@ -5,6 +5,13 @@
     reason = "a case that does not read as expected fails its test"
 )]
 
+#[allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "it is of the tests of that crate"
+)]
+#[path = "../../../ui-artifacts/tests/shared/mod.rs"]
+mod artifacts;
 #[path = "../../examples/pages/board_desk.rs"]
 mod board_desk;
 #[path = "../../examples/pages/desk.rs"]

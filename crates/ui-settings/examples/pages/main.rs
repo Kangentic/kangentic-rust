@@ -1,6 +1,13 @@
 //! `ui-settings`'s example pages. `../original/main.tsx` is the same stage made of the original's tabs, and
 //! `scripts/port-walk.ts` plays `../original/walks.ts` on both.
 
+#[allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "it is of the tests of that crate"
+)]
+#[path = "../../../ui-artifacts/tests/shared/mod.rs"]
+mod artifacts;
 mod board_desk;
 mod desk;
 #[allow(clippy::unwrap_used, reason = "it is of the tests of that crate")]
