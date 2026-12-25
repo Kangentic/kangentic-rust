@@ -242,7 +242,7 @@ pub trait ProgramApp {
         window: &Rc<dyn MainWindow>,
     ) -> Result<(), StepError>;
 
-    /// Begins the work within the call.
+    /// Begins the work, at the latest when the answer is first polled.
     fn begin(&self, program: &Rc<Program>, work: Work) -> LocalBoxFuture<'static, Result<(), Caught>>;
 
     // The settings.

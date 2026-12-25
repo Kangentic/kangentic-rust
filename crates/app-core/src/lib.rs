@@ -32,6 +32,7 @@ pub mod files;
 pub mod program;
 pub mod quit;
 pub mod relaunch;
+pub mod running;
 pub mod shell_env;
 pub mod start;
 pub mod updater;

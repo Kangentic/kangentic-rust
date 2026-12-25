@@ -9,6 +9,7 @@ use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_analytics_push::analytics::run_uptime::RUN_UPTIME_CHECKPOINT_INTERVAL_MS;
 use kangentic_analytics_push::analytics::umami::{PropValue, UmamiProps};
 use serde_json::json;
+use tokio::sync::oneshot;
 
 use super::app::{Step, ToolServerAddress, WindowStep, Work};
 use super::{Program, UncaughtSource, resolve_graphics_mode};
@@ -229,9 +230,15 @@ impl Program {
             if facts.is_dev && !facts.is_test {
                 self.startup_timer.phase("reapZombieElectron");
                 let reaped = self.app.begin(&self.this(), Work::ReapZombies);
-                if let Some(Err(error)) = self.within(REAP_CAP, reaped).await {
-                    tracing::warn!("[REAPER] scan failed: {error}");
-                }
+                let (done, finished) = oneshot::channel::<()>();
+                // A task of its own: a slow search goes on when the start no longer waits for it.
+                self.tasks.spawn(Box::pin(async move {
+                    if let Err(error) = reaped.await {
+                        tracing::warn!("[REAPER] scan failed: {error}");
+                    }
+                    drop(done);
+                }));
+                let _ = self.within(REAP_CAP, finished).await;
                 self.startup_timer.end_phase("reapZombieElectron");
             }
             self.begin_timed(

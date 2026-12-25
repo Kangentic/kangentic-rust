@@ -8,7 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 partial = [
-  { path = "src/main/index.ts", left = "registerAllIpc and the tool server's createRequestResolver, which wait for app-messages" },
+  { path = "src/main/index.ts", left = "registerAllIpc, which waits for app-messages, and the tool server, which waits for the rebase onto agent-core" },
   { path = "src/main/shutdown.ts", left = "stopAccounts and stopMetricsSnapshotTimer, which wait for app-messages" },
 ]
 open = [
@@ -71,6 +71,7 @@ base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
@@ -78,16 +79,23 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-messages = { path = "../app-messages" }
 kangentic-app-services = { path = "../app-services" }
+kangentic-artifact-store = { path = "../artifact-store" }
+kangentic-automations = { path = "../automations" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
 kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-devtools = { path = "../devtools" }
 kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-dictation = { path = "../dictation" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-search-index = { path = "../search-index" }
@@ -104,6 +112,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tracing.workspace = true
 url.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 kangentic-agent-launch = { path = "../agent-launch" }

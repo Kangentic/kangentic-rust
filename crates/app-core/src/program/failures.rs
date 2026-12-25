@@ -13,7 +13,8 @@ use kangentic_analytics_push::analytics::handled_report::{
 };
 use kangentic_analytics_push::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics_push::analytics::usage::UsageEvents;
-use kangentic_database::{DatabaseKind, OpenStage};
+use kangentic_app_config::databases::OpenStep;
+use kangentic_database::DatabaseKind;
 use kangentic_diagnostics::stream_error::is_benign_stream_write_error;
 
 use crate::quit::ShutdownFlag;
@@ -93,14 +94,6 @@ const fn database_word(database: DatabaseKind) -> &'static str {
     }
 }
 
-const fn stage_word(stage: OpenStage) -> &'static str {
-    match stage {
-        OpenStage::Open => "open",
-        OpenStage::Pragma => "pragma",
-        OpenStage::Migrate => "migrate",
-    }
-}
-
 /// Reports databases that fail, for the whole run of the app.
 pub struct DatabaseFailures {
     reports: Arc<dyn ErrorReports>,
@@ -121,8 +114,8 @@ impl DatabaseFailures {
     }
 
     /// A database did not open. A migration that fails for no reason of the computer's is a defect of the app.
-    pub fn open_failed(&self, error: &Caught, database: DatabaseKind, stage: OpenStage) {
-        let is_migration_defect = stage == OpenStage::Migrate && !is_environment_failure(error);
+    pub fn open_failed(&self, error: &Caught, database: DatabaseKind, stage: OpenStep) {
+        let is_migration_defect = stage == OpenStep::Migrate && !is_environment_failure(error);
         let reporter = if is_migration_defect {
             &self.migrating
         } else {
@@ -131,7 +124,7 @@ impl DatabaseFailures {
         let details = ChokepointDetails {
             tags: IndexMap::from([
                 ("database".to_owned(), database_word(database).to_owned()),
-                ("stage".to_owned(), stage_word(stage).to_owned()),
+                ("stage".to_owned(), stage.word().to_owned()),
             ]),
             ..ChokepointDetails::default()
         };

@@ -132,21 +132,22 @@ mod tests {
     use std::sync::mpsc;
     use tokio::time::Instant;
 
-    /// Each read waits until the test ends it.
+    /// Each read waits until the test ends it. They are told apart by the spelling of the path, because the threads
+    /// that read may start in any order.
     #[derive(Default)]
-    struct HeldReads(Mutex<Vec<mpsc::Receiver<io::Result<Vec<u8>>>>>);
+    struct HeldReads(Mutex<HashMap<PathBuf, mpsc::Receiver<io::Result<Vec<u8>>>>>);
 
     impl HeldReads {
-        fn hold(&self) -> mpsc::Sender<io::Result<Vec<u8>>> {
+        fn hold(&self, path: &Path) -> mpsc::Sender<io::Result<Vec<u8>>> {
             let (end, held) = mpsc::channel();
-            self.0.lock().unwrap().insert(0, held);
+            self.0.lock().unwrap().insert(path.to_path_buf(), held);
             end
         }
     }
 
     impl FileReads for HeldReads {
-        fn read(&self, _: &Path) -> io::Result<Vec<u8>> {
-            let held = self.0.lock().unwrap().pop().unwrap();
+        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+            let held = self.0.lock().unwrap().remove(path).unwrap();
             held.recv()
                 .unwrap_or_else(|_| Err(io::ErrorKind::NotFound.into()))
         }
@@ -166,14 +167,15 @@ mod tests {
     #[tokio::test]
     async fn waits_for_every_read_of_the_file() {
         let (held, reads) = reads(Platform::Windows);
-        let fails = held.hold();
-        let first = started(reads.read_tracked(Path::new(r"C:\project\config.json"))).await;
+        let path = Path::new(r"C:\project\config.json");
+        let fails = held.hold(path);
+        let first = started(reads.read_tracked(path)).await;
         let other_spelling = Path::new("c:/project/CONFIG.json");
         assert!(reads.is_rename_blocked(other_spelling));
         assert!(!reads.is_rename_blocked(Path::new(r"C:\project\other.json")));
         let mut wait = tokio::spawn(reads.blocking_rename(other_spelling).unwrap());
 
-        let later = held.hold();
+        let later = held.hold(other_spelling);
         let second = started(reads.read_tracked(other_spelling)).await;
         fails.send(Err(io::ErrorKind::NotFound.into())).unwrap();
         assert!(first.await.unwrap().is_err());
@@ -194,7 +196,7 @@ mod tests {
     async fn lets_the_reader_write_as_soon_as_it_has_the_text() {
         let (held, reads) = reads(Platform::Windows);
         let path = Path::new(r"C:\project\config.json");
-        held.hold().send(Ok(Vec::new())).unwrap();
+        held.hold(path).send(Ok(Vec::new())).unwrap();
         reads.read_tracked(path).await.unwrap();
         assert!(reads.blocking_rename(path).is_none());
     }

@@ -1,5 +1,6 @@
 //! The app's own parts that its clean-up ends: the real [`CleanUpApp`].
 
+use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
@@ -24,6 +25,9 @@ use crate::announcements::Announcements;
 use crate::program::Program;
 use crate::updater::Updater;
 
+/// The program, for the parts that are made before it.
+pub type ProgramSlot = Rc<OnceCell<Weak<Program>>>;
+
 /// What the app's messages give the clean-up.
 pub trait OpenProject {
     /// `stopAccounts`
@@ -44,7 +48,8 @@ pub trait OpenProject {
 
 /// `getShutdownDependencies()` and what `shutdown.ts` imports.
 pub struct AppParts<Primed> {
-    pub program: Weak<Program>,
+    /// Filled once the program is made, which takes this clean-up with it.
+    pub program: ProgramSlot,
     pub messages: Rc<dyn OpenProject>,
     pub settings: ConfigManager,
     pub board: BoardConfigManager,
@@ -70,7 +75,7 @@ impl<Primed: Send + 'static> CleanUpApp for AppParts<Primed> {
         match step {
             CleanUpStep::FlushProjectSettings => self.settings.flush_unwritten_project_overrides(),
             CleanUpStep::ClearPendingTimers => {
-                if let Some(program) = self.program.upgrade() {
+                if let Some(program) = self.program.get().and_then(Weak::upgrade) {
                     program.clear_pending_timers()?;
                 }
             }
