@@ -4057,6 +4057,7 @@ dependencies = [
  "kangentic-app-messages-tasks",
  "kangentic-app-services",
  "kangentic-automations",
+ "kangentic-boards-github-linear",
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-diagnostics",

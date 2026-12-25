@@ -294,16 +294,16 @@ impl BackgroundMessages for Sender {
     }
 }
 
-struct App {
-    fake: Rc<FakeApp>,
+pub(super) struct App {
+    pub(super) fake: Rc<FakeApp>,
     sender: Rc<Sender>,
-    locks: Rc<TaskLifecycleLocks>,
+    pub(super) locks: Rc<TaskLifecycleLocks>,
     reconcile: SessionReconcile,
     settings: TaskSettings,
-    propagation: StrategyPropagation,
+    pub(super) propagation: StrategyPropagation,
 }
 
-fn app(bench: &Rc<Bench>, world: World) -> App {
+pub(super) fn app(bench: &Rc<Bench>, world: World) -> App {
     let fake = FakeApp::new(bench, world);
     let sender = Rc::new(Sender(fake.clone(), RefCell::default()));
     let locks = Rc::new(TaskLifecycleLocks::default());
@@ -472,7 +472,7 @@ fn ended(result: Result<(), Failure>) -> Answer {
     }
 }
 
-fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
+pub(super) fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     let App {
         fake, propagation, ..
     } = app;

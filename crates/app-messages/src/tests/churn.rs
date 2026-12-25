@@ -51,6 +51,9 @@ impl FakeApp {
         let mut config = AppConfig::default();
         let named: Option<String> = self.quiet("config-branch", "");
         config.git.default_base_branch = named.unwrap_or_else(|| "main".to_owned());
+        if let Some(priorities) = self.quiet("priorities", "") {
+            config.backlog.priorities = priorities;
+        }
         Rc::new(config)
     }
 }

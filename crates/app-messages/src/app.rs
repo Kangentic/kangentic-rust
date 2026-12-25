@@ -13,6 +13,7 @@ use kangentic_pty_sessions::manager::CommandSettings;
 use kangentic_shared_types::{ActivityReason, ActivityState, Session, SuspendedBy};
 use kangentic_transitions::injection_plan::EffortReports;
 pub use kangentic_workflow_core::agent_app::Background;
+use serde_json::Value;
 
 /// `sessionManager`, for what tells the user that an agent waits.
 pub trait WatchedSessions: Sessions {
@@ -48,4 +49,10 @@ pub trait RestartedSessions: Sessions + EffortReports {
 
     /// `drainQueue`: something that held a start back is gone.
     fn drain_queue(&self);
+}
+
+/// `broadcast(mainWindow, ...)` of `window-broadcast.ts`: tells the main window, and every other window that shows
+/// what the message is about.
+pub trait Windows {
+    fn broadcast(&self, channel: &str, values: &[Value]);
 }

@@ -9,7 +9,11 @@
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 
 pub mod app;
+pub mod attachments;
 pub mod auto_spawn_reconcile;
+pub mod backlog;
+pub mod board;
+mod called_off;
 mod detached;
 pub mod git_stats_capture;
 pub mod i18n;

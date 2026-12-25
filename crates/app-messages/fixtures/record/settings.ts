@@ -24,9 +24,14 @@ type Overrides = { agent?: string; model?: string | null; effort?: string | null
 type Report = { outcome: string; reason?: string };
 type Sent = { taskId: string; sessionId: string; message: string; mode: string; freshlySpawned?: boolean; onOutcome: (report: Report) => void };
 
-function app(world: World, log: Log) {
+type Handlers = Record<string, (...values: unknown[]) => unknown>;
+type Parts = Record<string, unknown>;
+
+/** The app with the messages of a task's settings. `more` gives the parts that other messages need beside those. */
+export function appWith(world: World, log: Log, more: (fake: Fake) => { board?: Parts; config?: Parts; context?: Parts } = () => ({})) {
   const fake = new Fake(world, log);
   openDatabases(world);
+  const { board, config, context: others } = more(fake);
   resetRecapSessionsForTests();
   const live = () => ((fake.quiet('sessions') ?? []) as Session[]);
   const context = contextOf(fake, {
@@ -39,10 +44,11 @@ function app(world: World, log: Log) {
     rebuildQueuedCommand: (id: string, to: { model: string | null; effort: string | null }) => fake.ask('rebuild', id, to.model, to.effort) ?? false,
     drainQueue: () => { fake.ask('drain'); },
   }, {
-    boardConfigManager: { ...boardConfig(fake), getBoardProfiles: (path?: string) => fake.ask('profiles', path ?? null) ?? [] },
-    configManager: settings(fake),
+    boardConfigManager: { ...boardConfig(fake), getBoardProfiles: (path?: string) => fake.ask('profiles', path ?? null) ?? [], ...board },
+    configManager: { ...settings(fake), ...config },
     boardEvents: { emitBoardChanged: (event: object) => { fake.ask('board-changed', event); } },
     terminalSubmitScheduler: { cancel: (taskId: string) => { fake.ask('cancel-typing', taskId); } },
+    ...others,
   });
   const restoreReads = standInReads(fake);
   const restoreChurn = standInChurn(fake);
@@ -68,12 +74,12 @@ function app(world: World, log: Log) {
     deliverAgentMessageInBackground: (_context: unknown, sent: Sent) => { fake.ask('message', sent.taskId, sent.sessionId, sent.message, sent.mode, sent.freshlySpawned === true); told = sent.onOutcome; },
     resolveInjectionVerifier: () => null,
   }, () => ({ createTransitionEngine, autoSpawnForTask, deliverAgentMessageInBackground, resolveInjectionVerifier }));
-  const handlers: Record<string, (...values: unknown[]) => unknown> = {};
+  const handlers: Handlers = {};
   provideElectron({ ipcMain: { handle: (channel: string, handler: (...values: unknown[]) => unknown) => { handlers[channel] = handler; } } });
   override.registerTaskRuntimeOverrideHandlers(context);
   setPaths(fake.quiet('paths'));
   const repos = (projectId = 'p') => getProjectRepos(context, projectId);
-  return {
+  const methods = {
     end: () => { restore(); restoreChurn(); restoreReads(); resetRecapSessionsForTests(); },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     sql: (statement: string) => { db.exec(statement); },
@@ -102,20 +108,22 @@ function app(world: World, log: Log) {
       .map(({ task: of, before: was, after: is, sourceName }) => [of.id, was && [was.model_override, was.effort_override, was.auto_spawn], is && [is.model_override, is.effort_override, is.auto_spawn], sourceName]),
     profiles: (previous: BoardProfile[], next: BoardProfile[], projectId: string | null) => { propagation.propagateBoardProfileChange(context, previous, next, projectId); },
   };
+  return { fake, context, handlers, methods };
 }
+const app = (world: World, log: Log) => appWith(world, log).methods;
 
-const PROJECT = { id: 'p', name: 'Project', path: '/p', github_url: null, default_agent: 'claude', default_model: null, default_effort: null, group_id: null, position: 0, last_opened: 't', created_at: 't' };
-const running = (id = 's', taskId = 't', changes: Partial<Session> = {}) => session(id, { taskId, ...changes });
+export const PROJECT = { id: 'p', name: 'Project', path: '/p', github_url: null, default_agent: 'claude', default_model: null, default_effort: null, group_id: null, position: 0, last_opened: 't', created_at: 't' };
+export const running = (id = 's', taskId = 't', changes: Partial<Session> = {}) => session(id, { taskId, ...changes });
 const AGENTS = { $by: { claude: CLAUDE, keeps: { ...CLAUDE, agent: 'keeps', resumeKeepsSessionModel: true } } };
 const HERE = '/p/.kangentic/worktrees/w';
 let cards = 0;
-const card = (values: object = {}, id = 't') => taskRow(id, { display_id: (cards += 1), swimlane_id: EXECUTING, session_id: 's', agent: 'claude', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', ...values });
-const recordOf = (values: object = {}, id = 's', taskId = 't') => sessionRow(id, taskId, { status: 'running', applied_model: 'opus', applied_effort: 'high', agent_session_id: 'c', ...values });
-const given = (rows: string[], answers: object = {}, more: Partial<World> = {}): World => ({
+export const card = (values: object = {}, id = 't') => taskRow(id, { display_id: (cards += 1), swimlane_id: EXECUTING, session_id: 's', agent: 'claude', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', ...values });
+export const recordOf = (values: object = {}, id = 's', taskId = 't') => sessionRow(id, taskId, { status: 'running', applied_model: 'opus', applied_effort: 'high', agent_session_id: 'c', ...values });
+export const given = (rows: string[], answers: object = {}, more: Partial<World> = {}): World => ({
   open: { id: 'p', path: '/p' }, projects: [PROJECT], sql: { p: rows }, ...more,
   answers: { sessions: [running()], agents: AGENTS, resume: { session: 's2' }, ...answers },
 });
-const now = (name: string, answer: unknown): Call => ['now', name, answer];
+export const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const TASKS: Call = ['rows', 'SELECT id, session_id, model_override, effort_override, profile_id, swimlane_id FROM tasks ORDER BY id'];
 const RECORDS: Call = ['rows', 'SELECT id, status, suspended_by, suspended_at, exited_at, agent_session_id, applied_model, applied_effort, total_cost_usd, lines_added FROM sessions ORDER BY id'];
 const lines = { linesAdded: 1, linesRemoved: 2, filesChanged: 3 };

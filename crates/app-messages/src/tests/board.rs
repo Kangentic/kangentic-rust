@@ -1,0 +1,319 @@
+//! `fixtures/record/board.ts`
+
+use std::rc::Rc;
+
+use futures_util::future::LocalBoxFuture;
+use kangentic_agent_launch::board_prompts::RawPromptEntries;
+use kangentic_app_config::config::Values as FileValues;
+use kangentic_app_services::attachment_open::OpenableAttachment;
+use kangentic_app_services::task_write_announce::{SenderPage, TaskWriteAnnouncer};
+use kangentic_shared_types::{
+    AttachmentsAddInput, AutomationRunAgainResult, BoardConfigSetShortcutsTarget, BoardPromptEntry,
+    BoardPromptScope, ShortcutConfig, ipc,
+};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::bench::{Answer, Bench, Values, replay};
+use super::disk::Disk;
+use super::settings::{self, call as settings_call};
+use super::world::{FakeApp, World};
+use crate::app::{Failure, Windows};
+use crate::attachments::AttachmentOpener;
+use crate::board::{AutomationReruns, BoardFiles, BoardMessages, PlanApprovals};
+
+impl BoardFiles for FakeApp {
+    fn exists(&self) -> bool {
+        self.tell::<Option<bool>>("exists", json!([])).unwrap_or_default()
+    }
+
+    fn export(&self) {
+        self.tell("export", json!([]))
+    }
+
+    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, Failure> {
+        let warnings = self.ask("apply-file", json!([project_id, project_path]))?;
+        Ok(serde_json::from_value::<Option<_>>(warnings)?.unwrap_or_default())
+    }
+
+    fn last_warnings(&self, project_id: &str) -> Vec<String> {
+        let warnings = self.tell::<Option<_>>("last-warnings", json!([project_id]));
+        warnings.unwrap_or_default()
+    }
+
+    fn profiles(&self, project_path: Option<&str>) -> Vec<FileValues> {
+        let profiles = self.tell::<Option<_>>("profiles", json!([project_path]));
+        profiles.unwrap_or_default()
+    }
+
+    fn set_profiles(&self, profiles: Vec<FileValues>, project_path: Option<&str>) -> Result<(), Failure> {
+        let asked = json!([project_path, profiles]);
+        self.ask("set-profiles", asked).map(drop)
+    }
+
+    fn prune_deleted_column(&self, column_id: &str, column_name: &str) {
+        self.tell("prune", json!([column_id, column_name]))
+    }
+
+    fn remove_local_column(&self, project_id: &str, project_path: &str, column_id: &str) {
+        self.tell(
+            "remove-local-column",
+            json!([project_id, project_path, column_id]),
+        )
+    }
+
+    fn shortcuts(&self) -> Vec<FileValues> {
+        let shortcuts = self.tell::<Option<_>>("shortcuts", json!([]));
+        shortcuts.unwrap_or_default()
+    }
+
+    fn set_shortcuts(
+        &self,
+        shortcuts: &[ShortcutConfig],
+        target: BoardConfigSetShortcutsTarget,
+    ) -> Result<(), Failure> {
+        self.ask("set-shortcuts", json!([target, shortcuts])).map(drop)
+    }
+
+    fn prompt_entries(&self, project_path: &str) -> RawPromptEntries {
+        let entries: Value = self.tell("prompt-entries", json!([project_path]));
+        let list = |name: &str| entries.get(name).cloned().unwrap_or_else(|| json!([]));
+        RawPromptEntries {
+            team: list("team"),
+            local: list("local"),
+        }
+    }
+
+    fn set_prompts(
+        &self,
+        entries: &[BoardPromptEntry],
+        scope: BoardPromptScope,
+        project_path: &str,
+    ) -> Result<(), Failure> {
+        let target = match scope {
+            BoardPromptScope::Team => "team",
+            BoardPromptScope::Personal => "local",
+        };
+        let asked = json!([target, project_path, entries]);
+        self.ask("set-prompts", asked).map(drop)
+    }
+
+    fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure> {
+        self.ask("set-branch", json!([branch])).map(drop)
+    }
+
+    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), Failure> {
+        self.ask("set-stop-script", json!([project_path, script]))
+            .map(drop)
+    }
+
+    fn write_back(&self) {
+        self.tell("write-back", json!([]))
+    }
+
+    fn write_back_for_project(&self, project_id: &str, project_path: &str) {
+        self.tell("write-back-for", json!([project_id, project_path]))
+    }
+}
+
+impl PlanApprovals for FakeApp {
+    fn refresh(&self, project_id: Option<&str>) {
+        self.tell("plan-approvals", json!([project_id]))
+    }
+}
+
+impl AutomationReruns for FakeApp {
+    fn run(
+        &self,
+        project_id: &str,
+        task_id: &str,
+        automation_id: &str,
+    ) -> LocalBoxFuture<'static, Result<AutomationRunAgainResult, Failure>> {
+        let ran = self.later("run-again", json!([project_id, task_id, automation_id]));
+        Box::pin(async move { Ok(serde_json::from_value(ran.await?)?) })
+    }
+}
+
+impl AttachmentOpener for FakeApp {
+    fn open(&self, attachment: OpenableAttachment<'_>) -> LocalBoxFuture<'static, Result<String, Failure>> {
+        let asked = json!([attachment.id, attachment.filename, attachment.file_path]);
+        let opened = self.later("open-attachment", asked);
+        Box::pin(async move { Ok(serde_json::from_value::<Option<_>>(opened.await?)?.unwrap_or_default()) })
+    }
+}
+
+impl Windows for FakeApp {
+    fn broadcast(&self, channel: &str, values: &[Value]) {
+        let asked = std::iter::once(json!(channel)).chain(values.iter().cloned());
+        self.tell("broadcast", asked.collect())
+    }
+}
+
+pub(super) fn announcer_of(fake: &Rc<FakeApp>) -> TaskWriteAnnouncer {
+    TaskWriteAnnouncer {
+        window: fake.clone(),
+        board_events: fake.clone(),
+        app: fake.clone(),
+        reports: fake.clone(),
+    }
+}
+
+struct App {
+    settings: settings::App,
+    disk: Rc<Disk>,
+    messages: BoardMessages,
+}
+
+fn app(bench: &Rc<Bench>, world: World) -> App {
+    let settings = settings::app(bench, world);
+    let fake = &settings.fake;
+    let disk = Rc::new(Disk::default());
+    let mut repos = fake.repos();
+    repos.attachment_files = disk.clone();
+    let messages = BoardMessages {
+        repos,
+        announcer: announcer_of(fake),
+        opener: fake.clone(),
+        files: fake.clone(),
+        propagation: settings.propagation.clone(),
+        plan_approvals: fake.clone(),
+        reruns: fake.clone(),
+        windows: fake.clone(),
+    };
+    App {
+        disk,
+        messages,
+        settings,
+    }
+}
+
+/// What a message answers.
+pub(super) fn said(result: Result<impl Serialize, Failure>) -> Answer {
+    Answer::Now(result.map(|value| json!(value)))
+}
+
+/// What a message answers that is waited for.
+pub(super) fn soon<Value: Serialize>(work: impl Future<Output = Result<Value, Failure>> + 'static) -> Answer {
+    Answer::later(async move { Ok(json!(work.await?)) })
+}
+
+/// The page that sent a message.
+pub(super) fn sender(page: Option<u32>) -> Option<SenderPage> {
+    page.map(|id| SenderPage {
+        id,
+        is_destroyed: false,
+    })
+}
+
+/// A message, as `register-all` connects them. The first value is its name and the second the page that sent it.
+fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
+    let page = || sender(values.get(1));
+    let optional = |index: usize| values.get::<Option<String>>(index);
+    let (first, second) = (|| values.text(2), || optional(3));
+    match &*values.text(0) {
+        ipc::ATTACHMENT_LIST => said(messages.list_attachments(&first())),
+        ipc::ATTACHMENT_ADD => said(messages.add_attachment(page(), &values.get(2))),
+        ipc::ATTACHMENT_REMOVE => said(messages.remove_attachment(page(), &first())),
+        ipc::ATTACHMENT_GET_DATA_URL => said(messages.attachment_data_url(&first())),
+        ipc::ATTACHMENT_OPEN => {
+            let (messages, id) = (messages.clone(), first());
+            soon(async move { messages.open_attachment(&id).await })
+        }
+        ipc::SWIMLANE_LIST => said(messages.list_columns(optional(2).as_deref())),
+        ipc::SWIMLANE_CREATE => said(messages.create_column(values.get(2), second().as_deref())),
+        ipc::SWIMLANE_UPDATE => said(messages.update_column(values.get(2), second().as_deref())),
+        ipc::SWIMLANE_DELETE => said(messages.delete_column(&first(), second().as_deref())),
+        ipc::SWIMLANE_REORDER => said(messages.reorder_columns(values.get(2), second().as_deref())),
+        ipc::AUTOMATION_LIST => said(messages.list_automations(optional(2).as_deref())),
+        ipc::AUTOMATION_REPLACE_FOR_COLUMN => {
+            let rows: Vec<_> = values.get(3);
+            said(messages.replace_automations(&first(), &rows, optional(4).as_deref()))
+        }
+        ipc::AUTOMATION_RUNS_FOR_TASK => said(messages.automation_runs(&first(), second().as_deref())),
+        ipc::AUTOMATION_RUN_AGAIN => {
+            let (messages, id, task_id, project_id) =
+                (messages.clone(), first(), values.text(3), optional(4));
+            soon(async move {
+                let ran = messages.run_automation_again(&id, &task_id, project_id.as_deref());
+                ran.await
+            })
+        }
+        ipc::BOARD_CONFIG_EXISTS => said(Ok(messages.has_board_file())),
+        ipc::BOARD_CONFIG_EXPORT => {
+            messages.export_board_file();
+            Answer::Nothing
+        }
+        ipc::BOARD_CONFIG_APPLY => said(messages.apply_board_file(&first())),
+        ipc::BOARD_CONFIG_GET_LAST_WARNINGS => said(Ok(messages.last_warnings(&first()))),
+        ipc::BOARD_CONFIG_GET_BOARD_PROFILES => said(messages.board_profiles(optional(2).as_deref())),
+        ipc::BOARD_CONFIG_SET_BOARD_PROFILES => {
+            said(messages.set_board_profiles(values.get(2), second().as_deref()))
+        }
+        ipc::BOARD_CONFIG_GET_SHORTCUTS => said(Ok(messages.shortcuts())),
+        ipc::BOARD_CONFIG_SET_SHORTCUTS => {
+            let shortcuts: Vec<_> = values.get(2);
+            said(messages.set_shortcuts(&shortcuts, values.get(3)))
+        }
+        ipc::BOARD_CONFIG_GET_PROMPTS => said(messages.prompts(&values.get(2))),
+        ipc::BOARD_CONFIG_APPLY_PROMPT_CHANGE => {
+            said(messages.apply_prompt_change(&values.get(2), &values.get(3)))
+        }
+        ipc::BOARD_CONFIG_SET_DEFAULT_BASE_BRANCH => said(messages.set_default_base_branch(&first())),
+        ipc::BOARD_CONFIG_SET_STOP_SCRIPT => said(messages.set_stop_script(&first(), second().as_deref())),
+        other => unreachable!("{other}"),
+    }
+}
+
+/// A message of the original that has nothing to say gives `undefined`, which a recording leaves out.
+pub(super) fn quiet_when_nothing(answer: Answer) -> Answer {
+    match answer {
+        Answer::Now(Ok(Value::Null)) => Answer::Nothing,
+        other => other,
+    }
+}
+
+fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
+    match method {
+        "do" => quiet_when_nothing(message(&app.messages, values)),
+        "files" => Answer::Now(Ok(app.disk.contents())),
+        "drop" => {
+            app.disk.0.borrow_mut().remove(&values.text(0));
+            Answer::Nothing
+        }
+        "large" => said(app.messages.add_attachment(
+            None,
+            &AttachmentsAddInput {
+                task_id: "t".to_owned(),
+                filename: "large.bin".to_owned(),
+                data: "A".repeat(values.get(0)) + &values.text(1),
+                media_type: "application/octet-stream".to_owned(),
+            },
+        )),
+        _ => settings_call(&app.settings, method, values),
+    }
+}
+
+#[test]
+fn files_are_attached_to_a_task() {
+    replay("task-attachments", app, call);
+}
+
+#[test]
+fn columns_are_made_changed_moved_and_deleted() {
+    replay("column-messages", app, call);
+}
+
+#[test]
+fn a_column_gets_its_automations() {
+    replay("automation-messages", app, call);
+}
+
+#[test]
+fn the_files_of_a_board_are_read_and_changed() {
+    replay("board-file-messages", app, call);
+}
+
+#[test]
+fn prompts_are_read_and_changed_for_a_known_project() {
+    replay("prompt-messages", app, call);
+}

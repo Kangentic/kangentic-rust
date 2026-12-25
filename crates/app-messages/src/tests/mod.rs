@@ -1,9 +1,12 @@
 //! The port against the recordings of the original.
 
+mod backlog;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
+mod board;
 mod churn;
+mod disk;
 mod metrics;
 mod notices;
 mod settings;

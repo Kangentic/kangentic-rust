@@ -11,6 +11,8 @@ sources = [
   "src/main/i18n/language-handlers.ts",
   "src/main/i18n/main-i18n.ts",
   "src/main/ipc/handlers/auto-spawn-reconcile.ts",
+  "src/main/ipc/handlers/backlog.ts",
+  "src/main/ipc/handlers/board.ts",
   "src/main/ipc/handlers/git-stats-capture.ts",
   "src/main/ipc/handlers/session-metrics.ts",
   "src/main/ipc/handlers/session-reconcile.ts",
@@ -29,18 +31,24 @@ sources = [
 workspace = true
 
 [dependencies]
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
@@ -51,6 +59,7 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
+rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
@@ -58,12 +67,9 @@ tokio-util = { version = "0.7", default-features = false }
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-agent-launch = { path = "../agent-launch" }
-kangentic-analytics-push = { path = "../analytics-push" }
-kangentic-database = { path = "../database" }
+async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 regex.workspace = true
-rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
