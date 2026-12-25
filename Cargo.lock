@@ -4873,6 +4873,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-mobile-bridge"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-activity-tracking",
+ "kangentic-analytics-push",
+ "kangentic-app-services",
+ "kangentic-automations",
+ "kangentic-boards-github-linear",
+ "kangentic-mobile-protocol",
+ "kangentic-port-fixtures",
+ "kangentic-pty-lifecycle",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-workflow-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-mobile-protocol"
 version = "0.74.0"
 dependencies = [

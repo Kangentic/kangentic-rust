@@ -1,0 +1,57 @@
+[package]
+name = "kangentic-mobile-bridge"
+description = "What a paired phone can see and do"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/mobile-bridge/board-event-bus.ts",
+    "src/main/mobile-bridge/dev-quick-pair.ts",
+    "src/main/mobile-bridge/handlers/known-project.ts",
+    "src/main/mobile-bridge/identity.ts",
+    "src/main/mobile-bridge/mobile-bridge-report.ts",
+    "src/main/mobile-bridge/prompt-options-probe.ts",
+    "src/main/mobile-bridge/request-spans.ts",
+    "src/main/mobile-bridge/roster-store.ts",
+    "src/main/mobile-bridge/session/forced-redial-reason.ts",
+    "src/main/mobile-bridge/session/subscription-registry.ts",
+]
+open = [
+    # Passed in: the folder of the settings.
+    { name = "PATHS", from = "src/main/config/paths.ts" },
+    # Both come in through `GuardedWrites` of analytics-push.
+    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
+    { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-services = { path = "../app-services" }
+kangentic-automations = { path = "../automations" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-workflow-core = { path = "../workflow-core" }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }
