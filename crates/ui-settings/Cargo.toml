@@ -30,12 +30,14 @@ sources = [
     "src/renderer/components/settings/tabs/DesignGuideDialog.tsx",
     "src/renderer/components/settings/tabs/DeveloperTab.tsx",
     "src/renderer/components/settings/tabs/DictationTab.tsx",
+    "src/renderer/components/settings/tabs/EditPhoneDialog.tsx",
     "src/renderer/components/settings/tabs/GeneralTab.tsx",
     "src/renderer/components/settings/tabs/GitTab.tsx",
     "src/renderer/components/settings/tabs/HotkeysTab.tsx",
     "src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx",
     "src/renderer/components/settings/tabs/LanguageTab.tsx",
     "src/renderer/components/settings/tabs/McpServerTab.tsx",
+    "src/renderer/components/settings/tabs/MobileDevicesTab.tsx",
     "src/renderer/components/settings/tabs/NotificationSoundPicker.tsx",
     "src/renderer/components/settings/tabs/NotificationsTab.tsx",
     "src/renderer/components/settings/tabs/PerformanceTab.tsx",
@@ -64,6 +66,7 @@ jiff.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link = { path = "../core-link" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

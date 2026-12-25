@@ -29,11 +29,13 @@ use kangentic_ui_stores::accounts::AccountsWindow;
 use kangentic_ui_stores::config::ConfigWindow;
 use kangentic_ui_stores::features::FeatureWindow;
 use kangentic_ui_stores::ids::IdWindow;
+use kangentic_ui_stores::mobile::MobileWindow;
 use kangentic_ui_stores::projects::{ProjectWindow, ProjectsState};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
 use kangentic_ui_stores::{Store, Subscription};
+use kangentic_ui_stores_board::pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::Screens;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -111,6 +113,32 @@ pub struct MainProcess {
     /// The failures that were reported. The same one is reported once.
     reported: RefCell<HashSet<String>>,
     late: Rc<Late>,
+    listeners: Rc<RefCell<Vec<Listener>>>,
+}
+
+/// Who hears a push, by its channel.
+struct Listener {
+    id: u64,
+    channel: &'static str,
+    hear: Rc<dyn Fn(Value)>,
+}
+
+impl Pushes for MainProcess {
+    fn hear(&self, channel: &'static str, listener: Box<dyn Fn(Value)>) -> Subscription {
+        let mut listeners = self.listeners.borrow_mut();
+        let id = listeners.last().map_or(0, |last| last.id + 1);
+        listeners.push(Listener {
+            id,
+            channel,
+            hear: Rc::from(listener),
+        });
+        let all = Rc::downgrade(&self.listeners);
+        Subscription::new(move || {
+            if let Some(all) = all.upgrade() {
+                all.borrow_mut().retain(|listener| listener.id != id);
+            }
+        })
+    }
 }
 
 /// Answers that a test gives after the question.
@@ -131,6 +159,20 @@ fn plain(message: String) -> CaughtError {
 impl MainProcess {
     pub fn tell(&self, name: &'static str, told: Value) {
         self.asked.borrow_mut().push((name, told));
+    }
+
+    /// Tells the window something by itself.
+    pub fn push(&self, channel: &str, told: &Value) {
+        let listeners = self.listeners.borrow();
+        let hears: Vec<_> = listeners
+            .iter()
+            .filter(|listener| listener.channel == channel)
+            .map(|listener| listener.hear.clone())
+            .collect();
+        drop(listeners);
+        for hear in hears {
+            hear(told.clone());
+        }
     }
 
     /// Reports a failure, as `reportRendererFailure` does.
@@ -483,6 +525,18 @@ impl ProjectWindow for Desk {
         fn delete_group(id: &str) -> () = "projectGroups.delete";
         fn reorder_groups(ids: &[String]) -> () = "projectGroups.reorder";
         fn set_group_collapsed(id: &str, collapsed: bool) -> () = "projectGroups.setCollapsed";
+    }
+}
+
+impl MobileWindow for Desk {
+    asks! {
+        fn mobile_status() -> MobileBridgeStatus = "mobile.getStatus";
+        fn mobile_devices() -> Vec<MobilePairedDevice> = "mobile.listDevices";
+        fn start_mobile_pairing() -> MobileStartPairingResult = "mobile.startPairing";
+        fn cancel_mobile_pairing() -> () = "mobile.cancelPairing";
+        fn revoke_mobile_device(device_id: &str) -> () = "mobile.revokeDevice";
+        fn rename_mobile_device(device_id: &str, display_name: &str) -> () = "mobile.renameDevice";
+        fn set_mobile_device_capabilities(device_id: &str, capabilities: &[MobileCapabilityVerb]) -> () = "mobile.setDeviceCapabilities";
     }
 }
 

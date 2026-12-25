@@ -128,13 +128,19 @@ fn difference(port: &str, original: &str) -> Option<String> {
 /// What the original drew under UTC, as it is where this test runs: the rows of accounts read the computer's own zone.
 fn in_this_zone(original: String, state: &Value) -> String {
     fn write<'a>(moment: impl Into<Moment<'a>>) -> [String; 2] {
+        write_as(moment, LocalTime::format_month_day_time)
+    }
+    fn write_as<'a>(
+        moment: impl Into<Moment<'a>>,
+        format: impl Fn(&LocalTime, Moment<'a>) -> String,
+    ) -> [String; 2] {
         let moment = moment.into();
         [TimeZone::UTC, TimeZone::system()].map(|zone| {
             let local = LocalTime {
                 zone,
                 ..LocalTime::now()
             };
-            local.format_month_day_time(moment)
+            format(&local, moment)
         })
     }
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
@@ -147,6 +153,20 @@ fn in_this_zone(original: String, state: &Value) -> String {
             .chain(account["refusedAt"].as_str().map(write))
             .collect::<Vec<_>>()
     });
+    let phones = list(&state["phones"]["devices"]);
+    let phone_moments = phones.iter().flat_map(|phone| {
+        let since = phone["connectionStateSince"]
+            .as_str()
+            .filter(|since| !since.is_empty());
+        let since = since.map(|since| {
+            let tip = write_as(since, LocalTime::format_date_time);
+            [write_as(since, LocalTime::format_short_date_time), tip]
+        });
+        let paired = phone["pairedAt"].as_str();
+        let since = since.into_iter().flatten();
+        since.chain(paired.map(|paired| write_as(paired, LocalTime::format_date)))
+    });
+    let moments = moments.chain(phone_moments);
     // Each once, so that no text is moved twice.
     let mut moments: Vec<_> = moments.collect();
     moments.sort();
@@ -211,6 +231,11 @@ fn the_tabs_about_accounts_and_the_index_are_drawn_the_same() {
 #[test]
 fn the_dictation_tab_is_drawn_the_same() {
     assert_drawn_alike("dictation-tab");
+}
+
+#[test]
+fn the_mobile_devices_tab_is_drawn_the_same() {
+    assert_drawn_alike("mobile-tab");
 }
 
 #[test]

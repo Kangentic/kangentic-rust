@@ -23,6 +23,7 @@ mod driver;
 mod keyboard;
 mod list_tabs;
 mod look_tabs;
+mod mobile_devices_tab;
 mod notice_tabs;
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;

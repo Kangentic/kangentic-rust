@@ -21,6 +21,7 @@ use crate::hotkeys_tab::HotkeysTab;
 use crate::knowledge_graph_tab::KnowledgeGraphTab;
 use crate::language_tab::LanguageTab;
 use crate::mcp_server_tab::McpServerTab;
+use crate::mobile_devices_tab::MobileDevicesTab;
 use crate::notifications_tab::NotificationsTab;
 use crate::performance_tab::PerformanceTab;
 use crate::privacy_tab::PrivacyTab;
@@ -123,6 +124,9 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         SettingsTab::Dictation => rsx! {
             DictationTab { global_config, onopen_hotkeys: move |()| navigate.call(SettingsTab::Hotkeys) }
         },
-        SettingsTab::Mobile | SettingsTab::Ssh => VNode::empty(),
+        SettingsTab::Mobile => rsx! {
+            MobileDevicesTab { global_config }
+        },
+        SettingsTab::Ssh => VNode::empty(),
     }
 }

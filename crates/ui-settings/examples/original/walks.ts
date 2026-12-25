@@ -9,6 +9,7 @@ import { agentTab, starting } from '../../fixtures/record/agent-tab';
 import { configTabs } from '../../fixtures/record/config-tabs';
 import { NEMOTRON, PARAKEET, dictationTab, info, on, progress } from '../../fixtures/record/dictation-tab';
 import { FONTS, lookTabs } from '../../fixtures/record/look-tabs';
+import { PIXEL, SOME, VIEWER, bridge, mobileTab, phone, status } from '../../fixtures/record/mobile-tab';
 import { DROPPED, LEARNED, REWORDED, noticeTabs } from '../../fixtures/record/notice-tabs';
 import { EDITOR, MINE, PROMPTS, TERMINAL, listTabs } from '../../fixtures/record/list-tabs';
 import { plainTabs } from '../../fixtures/record/plain-tabs';
@@ -17,10 +18,10 @@ import { OPEN, PROJECTS, project, type TabState } from '../../fixtures/record/st
 const given = (state: TabState): State => state as State;
 /** The walk server is a development build, where the original's Developer tab also has tools that are not of this crate. */
 const NOT_HERE = new Set(['developer']);
-/** What the walk server's original is, for the port: the Hotkeys tab lists the keys of developers then. */
+/** What the walk server's original is, for the port: the Hotkeys tab lists the keys of developers then, and Mobile Devices the local relay. */
 const IN_DEVELOPMENT: State = { isDev: true };
 const looks = (states: [string, TabState][]): Walk[] => states
-  .map(([draw, state], index): Walk => ({ name: `look ${draw} ${index}`, draw, state: draw === 'hotkeys' ? { ...given(state), ...IN_DEVELOPMENT } : given(state) }))
+  .map(([draw, state], index): Walk => ({ name: `look ${draw} ${index}`, draw, state: ['hotkeys', 'mobile'].includes(draw) ? { ...given(state), ...IN_DEVELOPMENT } : given(state) }))
   .filter(({ draw }) => !NOT_HERE.has(draw));
 
 const URL_FIELD = 'css:input[placeholder="http://localhost:5173"]';
@@ -759,4 +760,142 @@ const dictation: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...looks(dictationTab), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts, ...dictation];
+/** The bridge is on, with these phones, and main says the same of them. */
+const paired = (phones: ReturnType<typeof phone>[], more: object = {}): Pick<Walk, 'state' | 'answers'> => ({
+  state: { ...given(bridge(phones, more)), ...IN_DEVELOPMENT },
+  answers: {
+    'mobile.getStatus': { ok: status({ pairedDeviceCount: phones.length }) }, 'mobile.listDevices': { ok: phones },
+    'mobile.startPairing': { ok: { qrUri: 'kangentic-pair://v1?relay=wss%3A%2F%2Frelay.mock.dev&key=feedfacecafebeef', expiresAt: '2026-11-02T09:10:00.000Z' } },
+    'mobile.cancelPairing': { ok: null }, 'mobile.revokeDevice': { ok: null }, 'mobile.renameDevice': { ok: null }, 'mobile.setDeviceCapabilities': { ok: null },
+  },
+});
+const told = (name: string, payload: unknown = null): Step => ({ set: { push: [[`mobile.${name}`, payload]] } });
+const DIGITS = told('onPairingSas', { digits: '123456', phoneStaticPublicKeyHex: 'deadbeef' });
+const mobile: Walk[] = [
+  {
+    name: 'the bridge goes off and on',
+    draw: 'mobile',
+    ...paired([PIXEL]),
+    steps: [
+      { wait: 50 }, { click: 'setting-row-mobileBridge.enabled' }, { wait: 100 }, { click: 'mobile-relay-docs-link' }, { wait: 50 }, { click: 'mobile-get-app-docs-link' }, { wait: 50 },
+      { click: 'setting-row-mobileBridge.enabled' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the relay changes and its address is typed',
+    draw: 'mobile',
+    ...paired([]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-relay-mode-local' }, { wait: 100 }, { key: 'ArrowRight' }, { wait: 100 }, { key: 'ArrowRight' }, { wait: 100 },
+      { focus: 'mobile-relay-url-input' }, { type: 'http://relay.mock.dev' }, { wait: 50 }, { focus: 'mobile-relay-test-connection' }, { wait: 100 },
+      { focus: 'mobile-relay-url-input' }, { type: 'wss://relay.mock.dev' }, { wait: 50 }, { focus: 'mobile-relay-test-connection' }, { wait: 100 },
+      { focus: 'mobile-relay-url-input' }, { type: '' }, { wait: 50 }, { focus: 'mobile-relay-mode-custom' }, { wait: 100 },
+      { click: 'mobile-relay-mode-hosted' }, { wait: 100 }, { focus: 'mobile-relay-url-input' }, { focus: 'mobile-relay-mode-hosted' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a relay is tested',
+    draw: 'mobile',
+    ...paired([]),
+    steps: [
+      { wait: 50 }, { answers: { 'mobile.testRelay': { ok: { reachable: true, version: '0.4.0', latencyMs: 42 }, after: 300 } } },
+      { click: 'mobile-relay-test-connection' }, { wait: 50 }, { wait: 500 }, { moveOn: 'mobile-relay-test-result' }, { wait: 1200 },
+      { answers: { 'mobile.testRelay': { ok: { reachable: false, reason: 'connect ECONNREFUSED' } } } },
+      { click: 'mobile-relay-test-connection' }, { wait: 100 }, { moveOn: 'mobile-relay-test-result' }, { wait: 1200 },
+      { click: 'mobile-relay-mode-custom' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the relay changes while its test runs',
+    draw: 'mobile',
+    ...paired([], { relayMode: 'custom', relayUrl: 'wss://relay-one.mock.dev/' }),
+    steps: [
+      { wait: 50 }, { answers: { 'mobile.testRelay': { ok: { reachable: false, reason: 'STALE' }, after: 400 } } }, { click: 'mobile-relay-test-connection' }, { wait: 50 },
+      { focus: 'mobile-relay-url-input' }, { type: 'wss://relay-two.mock.dev' }, { wait: 50 }, { wait: 600 },
+    ],
+  },
+  {
+    name: 'a phone is paired',
+    draw: 'mobile',
+    ...paired([]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-pair-start' }, { wait: 200 }, { click: 'text:Copy pairing link' }, { wait: 100 }, { wait: 2500 }, DIGITS, { wait: 100 },
+      { answers: { 'mobile.listDevices': { ok: [PIXEL] }, 'mobile.getStatus': { ok: status({ pairedDeviceCount: 1 }) } } },
+      told('onPairingConfirmed', { deviceId: PIXEL.deviceId, displayName: 'Pixel 9' }), { wait: 50 }, told('onStateChanged'), { wait: 200 }, { wait: 3500 },
+    ],
+  },
+  {
+    name: 'a pairing is called off, fails and cannot start',
+    draw: 'mobile',
+    ...paired([VIEWER]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-pair-start' }, { wait: 200 }, { click: 'text:Cancel' }, { wait: 100 },
+      { click: 'mobile-pair-start' }, { wait: 200 }, DIGITS, { wait: 50 }, { click: 'text:Cancel' }, { wait: 100 },
+      { click: 'mobile-pair-start' }, { wait: 200 }, told('onPairingEnded', { reason: 'Nobody sees this.', kind: 'cancelled' }), { wait: 100 },
+      { click: 'mobile-pair-start' }, { wait: 200 }, told('onPairingEnded', { reason: 'The code ran out.', kind: 'failed' }), { wait: 100 },
+      { answers: { 'mobile.startPairing': { error: "Error invoking remote method 'mobile:startPairing': RelayDialError: Relay connection closed before it opened" } } },
+      { click: 'mobile-pair-start' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'the tips of a phone',
+    draw: 'mobile',
+    ...paired([VIEWER, SOME]),
+    steps: [
+      { wait: 50 }, { moveOn: 'mobile-device-connection-since' }, { wait: 1200 }, { moveOn: 'mobile-device-edit' }, { wait: 1200 }, { moveOn: 'mobile-device-revoke' }, { wait: 1200 },
+      { moveOn: 'mobile-device-permission-count' }, { wait: 1200 }, { moveOn: 'mobile-device-access-view' }, { wait: 1200 },
+    ],
+  },
+  {
+    name: 'a level applies at once, and a refused one does not',
+    draw: 'mobile',
+    ...paired([PIXEL]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-device-access-full' }, { wait: 100 },
+      { answers: { 'mobile.listDevices': { ok: [{ ...PIXEL, capabilities: VIEWER.capabilities, accessLevel: 'view' }] } } }, { click: 'mobile-device-access-view' }, { wait: 200 },
+      { answers: { 'mobile.setDeviceCapabilities': { error: 'stub rejection' } } }, { click: 'mobile-device-access-full' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'a phone gets a name and its own permissions',
+    draw: 'mobile',
+    ...paired([PIXEL, SOME]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-device-edit' }, { wait: 200 }, { focus: 'edit-phone-name' }, { type: 'Work phone' }, { wait: 50 },
+      { click: 'edit-phone-section-toggle-control' }, { wait: 50 }, { click: 'edit-phone-permission-read-diff' }, { wait: 50 }, { click: 'edit-phone-access-full' }, { wait: 50 },
+      { click: 'edit-phone-permission-move-task' }, { wait: 50 },
+      { answers: { 'mobile.listDevices': { ok: [{ ...PIXEL, displayName: 'Work phone', capabilities: SOME.capabilities, accessLevel: 'custom' }, SOME] } } },
+      { click: 'edit-phone-save' }, { wait: 400 },
+    ],
+  },
+  {
+    name: 'the dialog of a phone closes without a change',
+    draw: 'mobile',
+    ...paired([PIXEL]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-device-access-custom' }, { wait: 200 }, { click: 'edit-phone-cancel' }, { wait: 400 }, { click: 'mobile-device-edit' }, { wait: 200 },
+      { focus: 'edit-phone-name' }, { type: 'Not kept' }, { wait: 50 }, { key: 'Escape' }, { wait: 400 }, { click: 'mobile-device-edit' }, { wait: 200 },
+      { focus: 'edit-phone-name' }, { type: '  ' }, { key: 'Enter' }, { wait: 400 },
+    ],
+  },
+  {
+    name: 'a phone that cannot be saved keeps its dialog',
+    draw: 'mobile',
+    ...paired([PIXEL]),
+    steps: [
+      { wait: 50 }, { answers: { 'mobile.renameDevice': { error: 'stub rejection', after: 200 } } }, { click: 'mobile-device-edit' }, { wait: 200 }, { focus: 'edit-phone-name' }, { type: 'Renamed' },
+      { click: 'edit-phone-save' }, { wait: 50 }, { wait: 400 }, { answers: { 'mobile.listDevices': { ok: [] } } }, told('onStateChanged'), { wait: 400 },
+    ],
+  },
+  {
+    name: 'a phone is revoked',
+    draw: 'mobile',
+    ...paired([PIXEL, VIEWER]),
+    steps: [
+      { wait: 50 }, { click: 'mobile-device-revoke' }, { wait: 200 }, { click: 'text:Cancel' }, { wait: 400 }, { click: 'mobile-device-revoke' }, { wait: 200 },
+      { answers: { 'mobile.listDevices': { ok: [VIEWER] }, 'mobile.getStatus': { ok: status({ pairedDeviceCount: 1 }) } } }, { click: 'text:Revoke' }, { wait: 400 },
+    ],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...looks(dictationTab), ...looks(mobileTab), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts, ...dictation, ...mobile];

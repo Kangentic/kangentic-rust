@@ -5,6 +5,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_i18n::Locale;
 use kangentic_shared_types::{
     AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
@@ -13,8 +14,12 @@ use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::ids::IdWindow;
+use kangentic_ui_stores::mobile::Mobile;
 use kangentic_ui_stores::{Running, Shared, Store};
 use kangentic_ui_stores_board::board::Board;
+use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_stores_board::screen::{Life, Screens};
+use serde_json::Value;
 
 use crate::terminal_tab::TerminalColorKey;
 
@@ -31,6 +36,10 @@ pub struct SettingsTabsParts {
     pub board: Board,
     /// The dictation of this window, for how far a download has got.
     pub dictation: Store<DictationState>,
+    /// The paired phones, and pairing one.
+    pub mobile: Mobile,
+    /// What main tells the window by itself.
+    pub pushes: Rc<dyn Pushes>,
     /// Makes the ids of the shortcuts and prompts that are added.
     pub ids: Rc<dyn IdWindow>,
     pub open: Rc<dyn OpenTabParts>,
@@ -44,6 +53,19 @@ impl SettingsTabsApp {
     #[must_use]
     pub fn new(parts: SettingsTabsParts) -> Self {
         Self(Rc::new(parts))
+    }
+
+    /// Hears a push until `life` ends. The listener may change what the screens show.
+    pub(crate) fn hear<Message: Push>(&self, life: &Life, listener: impl Fn(Message) + 'static) {
+        let screens = Screens::here();
+        let hear = move |push: Value| {
+            let _screens = screens.enter();
+            match serde_json::from_value(push) {
+                Ok(push) => listener(push),
+                Err(error) => tracing::error!(method = Message::METHOD, %error, "a push could not be read"),
+            }
+        };
+        life.keep(self.pushes.hear(Message::CHANNEL, Box::new(hear)));
     }
 }
 

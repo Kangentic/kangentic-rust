@@ -5709,6 +5709,7 @@ dependencies = [
  "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-i18n",
+ "kangentic-mobile-protocol",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

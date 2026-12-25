@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
-    Call, accounts, agents, analytics, board_config, browser, config, dictation, gpu_health, keybindings,
-    knowledge_graph, language, mcp_server, notifications, shell,
+    Call, Push, accounts, agents, analytics, board_config, browser, config, dictation, gpu_health,
+    keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_i18n::Locale;
@@ -52,6 +52,7 @@ use kangentic_ui_stats_accounts::settings::app_settings_panel::{SettingsContent,
 use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
 use kangentic_ui_stores::accounts::Accounts;
 use kangentic_ui_stores::config::Configs;
+use kangentic_ui_stores::mobile::Mobile;
 use kangentic_ui_stores::projects::{Projects, ProjectsState};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
@@ -93,8 +94,21 @@ methods![
     knowledge_graph::RebuildPlan,
     language::GetInfo,
     mcp_server::CheckConnection,
+    mobile::CancelPairing,
+    mobile::TestRelay,
     notifications::PickSound,
     shell::OpenExternal,
+];
+
+/// The pushes the tabs hear, by their methods in `window.electronAPI`.
+const PUSHES: &[(&str, &str)] = &[
+    (mobile::OnPairingSas::CHANNEL, mobile::OnPairingSas::METHOD),
+    (
+        mobile::OnPairingConfirmed::CHANNEL,
+        mobile::OnPairingConfirmed::METHOD,
+    ),
+    (mobile::OnPairingEnded::CHANNEL, mobile::OnPairingEnded::METHOD),
+    (mobile::OnStateChanged::CHANNEL, mobile::OnStateChanged::METHOD),
 ];
 
 /// The core, over the same main process as the stores.
@@ -329,6 +343,8 @@ impl ShownTabs {
                 })
             },
             dictation: Store::default(),
+            mobile: Mobile::new(Store::default(), desk.clone()),
+            pushes: main.clone(),
             is_dev: said(state, "isDev").unwrap_or_default(),
             is_ephemeral_preview: said(state, "isEphemeralPreview").unwrap_or_default(),
             board,
@@ -418,6 +434,38 @@ impl ShownTabs {
         if let Some(progress) = said::<Option<DictationModelProgress>>(state, "modelProgress") {
             let progress = progress.map(Shared::from);
             self.tabs.dictation.set(|shown| shown.model_progress = progress);
+        }
+        if let Some(phones) = state.get("phones") {
+            self.tabs.mobile.set(|shown| {
+                if let Some(status) = said::<Option<MobileBridgeStatus>>(phones, "status") {
+                    shown.status = status.map(Shared::from);
+                }
+                if let Some(devices) = said::<Vec<MobilePairedDevice>>(phones, "devices") {
+                    shown.devices = devices.into();
+                }
+                if let Some(loading) = said(phones, "loading") {
+                    shown.loading = loading;
+                }
+                if let Some(sas) = said::<Option<MobilePairingSasPayload>>(phones, "pairingSas") {
+                    shown.pairing_sas = sas.map(Shared::from);
+                }
+                if let Some(confirmed) =
+                    said::<Option<MobilePairingConfirmedPayload>>(phones, "pairingConfirmed")
+                {
+                    shown.pairing_confirmed = confirmed.map(Shared::from);
+                }
+                if let Some(reason) = said(phones, "pairingEndedReason") {
+                    shown.pairing_ended_reason = reason;
+                }
+            });
+        }
+        if let Some(pushes) = said::<Vec<(String, Value)>>(state, "push") {
+            for (method, told) in pushes {
+                match PUSHES.iter().find(|(_, own)| *own == method) {
+                    Some((channel, _)) => self.main.push(channel, &json!({ "payload": told })),
+                    None => tracing::error!(method, "there is no such push"),
+                }
+            }
         }
         if let Some(agents) = said::<Vec<AgentDetectionInfo>>(state, "agents") {
             app.configs.set(|configs| {
