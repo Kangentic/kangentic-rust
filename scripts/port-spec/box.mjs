@@ -5,7 +5,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { homeFolders } from '../port-bench/programs.mjs';
 
 /** Docker puts the first in every container. `scripts/port-box/setup.sh` puts the second in its image, as root. */
 const DOCKER = '/.dockerenv';
@@ -23,29 +22,16 @@ export function isTestBox({ platform = process.platform, about = lookAt } = {}) 
   return Boolean(mark?.isFile()) && mark.uid === 0;
 }
 
-/** `buildEnvironment` of `scripts/port-bench/programs.mjs` for Linux: a short list made from nothing. */
-export function boxEnvironment(home, extra = {}, source = process.env) {
-  const folders = homeFolders(home);
-  const kept = {};
-  // The display is the one of `xvfb-run`. `CI` is what the specs ask before they start Electron with no sandbox.
-  for (const name of ['DISPLAY', 'XAUTHORITY', 'LANG', 'CI']) {
-    if (source[name] !== undefined) kept[name] = source[name];
-  }
+/**
+ * What a program gets there: all the spec gives it, as in the original's own CI. The container has no login and
+ * nothing of the session that started it, so nothing is left out.
+ */
+export function boxEnvironment(given = {}) {
   return {
-    ...kept,
-    PATH: [path.dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(':'),
-    SHELL: '/bin/bash',
-    USER: 'dev',
-    HOME: folders.user,
-    TMPDIR: folders.temporary,
-    KANGENTIC_DATA_DIR: folders.data,
+    ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)),
     KANGENTIC_TELEMETRY: '0',
     KANGENTIC_ERROR_REPORTING: '0',
     KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
-    CLAUDE_CONFIG_DIR: path.join(folders.user, '.claude'),
-    CODEX_HOME: path.join(folders.user, '.codex'),
-    KIMI_CODE_HOME: path.join(folders.user, '.kimi-code'),
-    ...extra,
   };
 }
 

@@ -36,12 +36,16 @@ const KEEP_DRAWING = [
   '--disable-renderer-backgrounding',
 ];
 
-/** What the spec itself put in the environment, beside what it copied from this process. */
+/**
+ * This process before a spec ran in it. A spec can set a `MOCK_*` in `process.env` just before it starts the app, and
+ * Playwright sets `NODE_ENV`, which the specs give as well.
+ */
+const AT_START: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: undefined };
+
+/** What the spec itself put in the environment, beside what this process had. */
 function givenBySpec(environment: LaunchOptions['env']): Record<string, string> {
   return Object.fromEntries(Object.entries(environment ?? {})
-    .filter((entry): entry is [string, string] => entry[1] !== undefined
-      // Every spec sets this one, and without it the original sweeps up after agents. A shell can have the same value.
-      && (entry[0] === 'NODE_ENV' || process.env[entry[0]] !== entry[1])));
+    .filter((entry): entry is [string, string] => entry[1] !== undefined && AT_START[entry[0]] !== entry[1]));
 }
 
 interface Home {
@@ -54,13 +58,10 @@ function makeHome(options: LaunchOptions): Home {
   const given = givenBySpec(options.env);
   const data = given.KANGENTIC_DATA_DIR;
   if (!data) throw new Error('The spec named no data folder');
+  if (!isTestBox()) refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-spec-'));
+  if (isTestBox()) return { folder, data, environment: boxEnvironment(options.env) };
   const folders = homeFolders(folder);
-  if (isTestBox()) {
-    for (const one of [folders.temporary, folders.user]) fs.mkdirSync(one, { recursive: true });
-    return { folder, data, environment: boxEnvironment(folder, given) };
-  }
-  refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
   const environment: Record<string, string> = buildEnvironment(folder, given);
   // Without `LOCALAPPDATA` on the disk, WebView2 shows the page and never opens its debugging port.
   for (const one of [folders.temporary, environment.APPDATA, environment.LOCALAPPDATA]) fs.mkdirSync(one, { recursive: true });
@@ -107,7 +108,10 @@ async function launchOriginal(options: LaunchOptions, executablePath: string, is
   const app = await _electron.launch({
     ...options,
     executablePath,
-    args: [...KEEP_DRAWING, ...quiet, ...(options.args ?? []), `--user-data-dir=${path.join(home.folder, 'user-data')}`],
+    // In the container it starts as its own CI starts it.
+    args: isTestBox() ? options.args : [
+      ...KEEP_DRAWING, ...quiet, ...(options.args ?? []), `--user-data-dir=${path.join(home.folder, 'user-data')}`,
+    ],
     env: home.environment,
   }).catch((error: unknown) => {
     removeHome(home);
