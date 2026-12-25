@@ -14,6 +14,7 @@ pub mod app;
 pub mod app_thread;
 pub mod sessions;
 pub mod shell_pane;
+pub mod ssh_hosts;
 pub mod system;
 pub mod task_archive;
 pub mod task_branch;

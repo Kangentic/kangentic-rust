@@ -30,6 +30,7 @@ mod pull_requests;
 mod pushes;
 mod queue;
 mod started;
+pub mod tasks_in_app;
 pub mod trail;
 
 use std::cell::RefCell;
