@@ -101,11 +101,11 @@ function options(name) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const server = await startServer({
+  // Without `await`: Playwright loads this file with `require`, and that takes no file with an await outside a function.
+  startServer({
     folder: options('--folder')[0],
     port: Number(options('--port')[0]),
     core: process.argv.includes('--core'),
     before: options('--before'),
-  });
-  console.log(`Serving at http://localhost:${server.port}/`);
+  }).then((server) => console.log(`Serving at http://localhost:${server.port}/`));
 }
