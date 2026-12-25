@@ -3,7 +3,10 @@
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
+mod churn;
+mod metrics;
 mod notices;
+mod settings;
 mod small;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../app-services/src/tests/world.rs"]

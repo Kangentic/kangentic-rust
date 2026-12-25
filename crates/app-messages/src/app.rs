@@ -1,6 +1,7 @@
 //! What this crate asks of the rest of the app. What `kangentic-app-services` and the crates below it already ask
 //! of the same parts is taken from there, so this is the one place that names it.
 
+use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 pub use kangentic_activity_tracking::Timers;
 pub use kangentic_app_services::app::{
@@ -8,7 +9,9 @@ pub use kangentic_app_services::app::{
     Sessions,
 };
 use kangentic_pty_sessions::events::Events;
-use kangentic_shared_types::{ActivityReason, ActivityState};
+use kangentic_pty_sessions::manager::CommandSettings;
+use kangentic_shared_types::{ActivityReason, ActivityState, Session, SuspendedBy};
+use kangentic_transitions::injection_plan::EffortReports;
 pub use kangentic_workflow_core::agent_app::Background;
 
 /// `sessionManager`, for what tells the user that an agent waits.
@@ -20,4 +23,29 @@ pub trait WatchedSessions: Sessions {
 
     /// `getActivityReason`
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason>;
+}
+
+/// `sessionManager`, for what pauses a task's agent and brings it back.
+pub trait RestartedSessions: Sessions + EffortReports {
+    /// `findLiveSessionByTaskId`
+    fn live_of_task(&self, task_id: &str) -> Option<Session>;
+
+    /// `suspend(sessionId, { suspendedBy })`. It begins with this call.
+    fn suspend(
+        &self,
+        session_id: &str,
+        suspended_by: Option<SuspendedBy>,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
+
+    /// `holdColumnSlot`: keeps the task's place in its column. The answer gives the place up.
+    fn hold_column_slot(&self, project_id: &str, task_id: &str) -> Box<dyn FnOnce()>;
+
+    /// `markIdleAuthoritative`: the agent does nothing, whatever its status line says next.
+    fn mark_idle_authoritative(&self, session_id: &str);
+
+    /// `rebuildQueuedCommand`: whether the start waits and has the new command.
+    fn rebuild_queued_command(&self, session_id: &str, settings: &CommandSettings) -> bool;
+
+    /// `drainQueue`: something that held a start back is gone.
+    fn drain_queue(&self);
 }

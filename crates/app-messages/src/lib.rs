@@ -9,12 +9,18 @@
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 
 pub mod app;
-#[cfg(test)]
+pub mod auto_spawn_reconcile;
 mod detached;
+pub mod git_stats_capture;
 pub mod i18n;
 pub mod notifications;
 pub mod send_to_renderer;
+pub mod session_metrics;
+pub mod session_reconcile;
+pub mod strategy_propagation;
 pub mod task_lifecycle_lock;
+pub mod task_runtime_override;
+mod task_update;
 
 // The tests share stand-ins with this crate, which look for its modules here.
 #[cfg(test)]

@@ -46,7 +46,7 @@ struct App {
     locks: TaskLifecycleLocks,
 }
 
-fn wait(bench: &Bench, milliseconds: u64) -> oneshot::Receiver<()> {
+pub(super) fn wait(bench: &Bench, milliseconds: u64) -> oneshot::Receiver<()> {
     let (over, wait) = oneshot::channel();
     bench.timers.after(Duration::from_millis(milliseconds), move || {
         let _ = over.send(());
