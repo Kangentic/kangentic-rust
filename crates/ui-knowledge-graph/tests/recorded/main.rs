@@ -7,11 +7,15 @@
 )]
 
 mod canvas;
+#[path = "../../examples/pages/cases.rs"]
+mod cases;
 mod logic;
 #[path = "../../examples/pages/look.rs"]
 mod look;
 mod markup;
-#[path = "../../examples/pages/quiet_app.rs"]
+mod panels;
+#[path = "../../examples/pages/quiet_app/mod.rs"]
+#[expect(dead_code, reason = "the walks also give answers and hear what was asked")]
 mod quiet_app;
 mod scene;
 

@@ -1,6 +1,7 @@
 /** What is clicked and typed on the knowledge graph, from the cases of `tests/ui/knowledge-graph.spec.ts`. */
 import type { Step, Walk } from '../../../../scripts/port-walk';
 import { scattered } from '../../fixtures/record/graph-data';
+import { panelWalks } from './panel-walks';
 
 const MAP = 'css:canvas';
 const projection = scattered(60, 5);
@@ -55,4 +56,5 @@ export const walks: Walk[] = [
   canvas('narrow', { chromeInsets: { left: 200, right: 180, top: 0, bottom: 0 }, height: 300 }, [{ click: 'knowledge-graph-camera-toggle' }], 480),
   canvas('wide', {}, [], 1160),
   canvas('empty', { projection: scattered(0, 0) }, overAll.slice(0, 2)),
+  ...panelWalks,
 ];

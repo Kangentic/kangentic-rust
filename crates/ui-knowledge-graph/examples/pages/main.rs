@@ -1,7 +1,10 @@
 //! `ui-knowledge-graph`'s example pages. `../original/main.tsx` is the same stage made of the original's components,
 //! and `&theme=light` shows another theme, as there.
 
+mod cases;
 mod look;
+#[path = "../../../ui-common/examples/pages/outside.rs"]
+mod outside;
 mod quiet_app;
 mod stage;
 

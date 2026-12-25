@@ -10,17 +10,52 @@ import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import '../../../../src/renderer/index.css';
 import { KnowledgeGraphCanvas } from '../../../../src/renderer/components/knowledge-graph/KnowledgeGraphCanvas';
+import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { activateLocale } from '../../../../src/renderer/i18n';
-import type { Stage, Walk } from '../../../../scripts/port-walk';
+import type { Answers, Stage, State, Walk } from '../../../../scripts/port-walk';
+import { empty, fill } from '../../fixtures/record/fill';
+import { ShownControls, ShownDetail, ShownPicker } from './panels';
 
 type Props = Record<string, unknown>;
 type CanvasProps = ComponentProps<typeof KnowledgeGraphCanvas>;
 
 let heard: unknown[] = [];
+let answers: Answers = {};
+/** The last ones may not be given, and then the port asks with nothing. */
+const given = (asked: unknown[]) => { const all = asked.map((one) => one ?? null); while (all.length > 0 && all.at(-1) === null) all.pop(); return all; };
+
+/** Main says only what a walk makes it say, and what it is asked is written down. */
+function holdMain() {
+  const api = window.electronAPI as unknown as Record<string, Record<string, unknown>>;
+  const { knowledgeGraph } = api;
+  for (const method of ['prewarm', 'endChat']) knowledgeGraph[method] = (...asked: unknown[]) => { if (asked.length > 0) heard.push([`knowledgeGraph.${method}`, given(asked)]); };
+  for (const [area, method] of [
+    ['knowledgeGraph', 'taskSummary'], ['knowledgeGraph', 'graphSnapshot'], ['knowledgeGraph', 'refreshGraph'], ['knowledgeGraph', 'graphProjects'],
+    ['knowledgeGraph', 'answerFromGraph'], ['projects', 'open'],
+  ]) {
+    const name = `${area}.${method}`;
+    api[area][method] = async (...asked: unknown[]) => {
+      heard.push([name, given(asked)]);
+      const answer = answers[name];
+      if (!answer) return new Promise(() => {});
+      if (answer.after) await new Promise((resolve) => { setTimeout(resolve, answer.after); });
+      if ('error' in answer) throw new Error(answer.error);
+      return structuredClone(answer.ok);
+    };
+  }
+  useToastStore.subscribe((now, before) => {
+    for (const { id, title, message, variant } of now.toasts) {
+      if (!before.toasts.some((toast) => toast.id === id)) heard.push(['toast', [title, message, variant]]);
+    }
+  });
+}
 let change: (props: Props) => void = () => {};
 const tell = (name: string, value: unknown = null) => { heard.push(['told', [name, value]]); };
 
 const DRAWS: Record<string, (given: { props: Props }) => ReactNode> = {
+  controls: ({ props }) => <div style={{ height: '620px' }}><ShownControls {...(props as Omit<ComponentProps<typeof ShownControls>, 'tell'>)} tell={tell} /></div>,
+  detail: ({ props }) => <ShownDetail {...(props as Omit<ComponentProps<typeof ShownDetail>, 'tell'>)} tell={tell} />,
+  picker: ({ props }) => <ShownPicker {...(props as Omit<ComponentProps<typeof ShownPicker>, 'tell'>)} tell={tell} />,
   canvas: function Shown({ props }) {
     const { projection, highlighted, strengths, ringed, height = 600, isGone, selectedIndex = null, ...rest } = props as Props & {
       highlighted?: number[]; strengths?: [number, number][]; ringed?: number[]; height?: number; selectedIndex?: number | null;
@@ -59,10 +94,13 @@ function Walked() {
       const walk = JSON.parse(text) as Walk | null;
       flushSync(() => setShown(({ turn }) => ({ walk: null, turn, changed: {} })));
       heard = [];
+      answers = walk?.answers ?? {};
+      empty();
+      fill(walk?.state ?? {});
       flushSync(() => setShown(({ turn }) => ({ walk, turn: turn + 1, changed: {} })));
     },
-    set: (state) => flushSync(() => change(JSON.parse(state) as Props)),
-    answers: () => {},
+    set: (text) => flushSync(() => { const state = JSON.parse(text) as State; fill(state); change(state); }),
+    answers: (more) => { answers = { ...answers, ...(JSON.parse(more) as Answers) }; },
     heard: () => JSON.stringify({ asked: heard.splice(0) }),
   };
   Object.assign(window, { stage });
@@ -77,5 +115,6 @@ function Walked() {
 }
 
 document.documentElement.className = `theme-${new URLSearchParams(location.search).get('theme') ?? 'night'}`;
+holdMain();
 await activateLocale('en');
 createRoot(document.getElementById('root')!).render(<I18nProvider i18n={i18n}><Walked /></I18nProvider>);

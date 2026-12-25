@@ -9,6 +9,14 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphIndexCard.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx",
+    "src/renderer/components/knowledge-graph/PanelRow.tsx",
     "src/renderer/components/knowledge-graph/active-clustering.ts",
     "src/renderer/components/knowledge-graph/answer-focus.ts",
     "src/renderer/components/knowledge-graph/color-mode-availability.ts",
@@ -16,6 +24,7 @@ sources = [
     "src/renderer/components/knowledge-graph/knowledge-graph-scene.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-settings.ts",
+    "src/renderer/components/knowledge-graph/panel-card.tsx",
     "src/renderer/components/knowledge-graph/use-graph-view.ts",
     "src/renderer/components/knowledge-graph/useChromeInsets.ts",
     "src/renderer/components/knowledge-graph/useKnowledgeGraphScene.ts",
@@ -28,6 +37,7 @@ workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
+kangentic-core-link = { path = "../core-link" }
 kangentic-graph-view = { path = "../graph-view" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -37,6 +47,7 @@ kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-windows = { path = "../ui-windows" }

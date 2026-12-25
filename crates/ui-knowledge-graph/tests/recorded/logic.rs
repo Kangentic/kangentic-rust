@@ -1,8 +1,7 @@
 //! The parts with no screen.
 
-use std::collections::HashSet;
-
 use dioxus::prelude::*;
+use indexmap::IndexSet;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{
     KnowledgeGraphClustering, KnowledgeGraphCoverageSummary, KnowledgeGraphGranularity, KnowledgeGraphNode,
@@ -85,7 +84,7 @@ fn frames_what_an_answer_is_about() {
     for case in load("answer-focus") {
         let rows: Vec<Vec<String>> = case.argument(0);
         let known: Vec<String> = case.argument(1);
-        let scope: Option<HashSet<usize>> = case.argument(2);
+        let scope: Option<IndexSet<usize>> = case.argument(2);
         let index_of = |doc_key: &str| known.iter().position(|known| known == doc_key);
         case.assert_returns(&answer_focus_indices(&rows, index_of, scope.as_ref()));
     }

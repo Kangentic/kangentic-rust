@@ -1,9 +1,13 @@
 //! What `scripts/port-walk.ts` plays on, made of the port's components: the stage of `../original/main.tsx`.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use js_sys::{Object, Reflect};
 use kangentic_shared_types::KnowledgeGraphProjection;
+use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::page;
+use kangentic_ui_kit::link::use_core_provider;
 use kangentic_ui_knowledge_graph::app::use_knowledge_graph_app_provider;
 use kangentic_ui_knowledge_graph::knowledge_graph_canvas::KnowledgeGraphCanvas;
 use kangentic_ui_knowledge_graph::use_knowledge_graph_scene::CameraMemory;
@@ -15,20 +19,27 @@ use serde_json::{Value, json};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
 
+use crate::cases::{ShownControls, ShownDetail, ShownPicker};
 use crate::look::MapLook;
-use crate::quiet_app::quiet_app;
+use crate::outside::Example;
+use crate::quiet_app::{QuietApp, Talk};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 struct Walk {
     draw: String,
     #[serde(default)]
     props: Value,
+    #[serde(default)]
+    state: Value,
+    #[serde(default)]
+    answers: Option<Value>,
     width: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Shown {
     walk: Walk,
+    quiet: QuietApp,
     turn: usize,
 }
 
@@ -36,10 +47,11 @@ static SHOWN: GlobalSignal<Option<Shown>> = Signal::global(|| None);
 static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 /// What a step changed of the properties.
 static CHANGED: GlobalSignal<Value> = Signal::global(|| json!({}));
-static HEARD: GlobalSignal<Vec<Value>> = Signal::global(Vec::new);
+/// What this walk's app asked, and what its components told.
+static TALK: GlobalSignal<Rc<Talk>> = Signal::global(Rc::default);
 
 fn tell(name: &str, value: impl Into<Value>) {
-    HEARD.write().push(json!(["told", [name, value.into()]]));
+    TALK.peek().note("told", json!([name, value.into()]));
 }
 
 fn read<T: DeserializeOwned>(what: &'static str, text: &str) -> Option<T> {
@@ -49,11 +61,17 @@ fn read<T: DeserializeOwned>(what: &'static str, text: &str) -> Option<T> {
 }
 
 fn show(walk: Option<Walk>) {
-    HEARD.write().clear();
     *CHANGED.write() = json!({});
     let turn = *TURN.peek() + 1;
     *TURN.write() = turn;
-    *SHOWN.write() = walk.map(|walk| Shown { walk, turn });
+    let shown = walk.map(|walk| {
+        let talk = Rc::new(Talk::default());
+        talk.answers(walk.answers.as_ref().unwrap_or(&json!({})));
+        *TALK.write() = Rc::clone(&talk);
+        let quiet = QuietApp::new(&walk.state, talk);
+        Shown { walk, quiet, turn }
+    });
+    *SHOWN.write() = shown;
 }
 
 /// `known` with what `more` says of the same names.
@@ -83,16 +101,22 @@ fn offer() {
     });
     offer("set", |text| {
         if let Some(state) = read::<Value>("a state", text) {
+            if let Some(shown) = &*SHOWN.peek() {
+                shown.quiet.fill(&state);
+            }
             let changed = with(&CHANGED.peek(), &state);
             *CHANGED.write() = changed;
         }
     });
-    offer("answers", |_| {});
+    offer("answers", |text| {
+        if let Some(more) = read::<Value>("answers", text) {
+            TALK.peek().answers(&more);
+        }
+    });
     let hears = screens.clone();
     let hear = move || {
         let _screens = hears.enter();
-        let heard = std::mem::take(&mut *HEARD.write());
-        json!({ "asked": heard }).to_string()
+        json!({ "asked": TALK.peek().heard() }).to_string()
     };
     let hear: JsValue = Closure::<dyn FnMut() -> String>::new(hear).into_js_value();
     let _ = Reflect::set(&object, &"heard".into(), &hear);
@@ -111,7 +135,7 @@ pub fn Walks() -> Element {
                 div {
                     key: "{shown.turn}",
                     style: "position:relative;width:{shown.walk.width.unwrap_or(400.0)}px",
-                    OneWalk { walk: shown.walk.clone() }
+                    OneWalk { walk: shown.walk.clone(), quiet: shown.quiet.clone() }
                 }
             }
         }
@@ -119,12 +143,33 @@ pub fn Walks() -> Element {
 }
 
 #[component]
-fn OneWalk(walk: Walk) -> Element {
-    use_knowledge_graph_app_provider(quiet_app);
+fn OneWalk(walk: Walk, quiet: QuietApp) -> Element {
+    use_outside_provider(|| Rc::new(Example::default()));
+    use_core_provider(|| quiet.core.clone());
+    use_knowledge_graph_app_provider(|| quiet.app.clone());
     let props = with(&walk.props, &CHANGED());
+    let ontell = use_callback(|(name, value): (&'static str, Value)| tell(name, value));
+    let names = |name: &str| serde_json::from_value::<Vec<String>>(props[name].clone()).unwrap_or_default();
     match walk.draw.as_str() {
         "canvas" => rsx! {
             ShownCanvas { walked: props }
+        },
+        "controls" => rsx! {
+            div { style: "height:620px",
+                ShownControls { given: props["given"].clone(), ontell }
+            }
+        },
+        "detail" => rsx! {
+            ShownDetail { given: props["given"].clone(), has: names("has"), ontell }
+        },
+        "picker" => rsx! {
+            ShownPicker {
+                projects: props["projects"].clone(),
+                open_project_id: props["openProjectId"].clone(),
+                selected_ids: names("selectedIds"),
+                pending_ids: names("pendingIds"),
+                ontell,
+            }
         },
         other => rsx! {
             "There is no {other}"
@@ -204,17 +249,17 @@ struct Lists {
 }
 
 #[derive(Clone)]
-struct Kept(std::rc::Rc<Lists>);
+struct Kept(Rc<Lists>);
 
 impl PartialEq for Kept {
     fn eq(&self, other: &Self) -> bool {
-        std::rc::Rc::ptr_eq(&self.0, &other.0)
+        Rc::ptr_eq(&self.0, &other.0)
     }
 }
 
 impl Kept {
     fn of(look: &MapLook) -> Self {
-        Self(std::rc::Rc::new(Lists {
+        Self(Rc::new(Lists {
             highlighted: look.highlighted.clone().map(Shared::new),
             framing_indices: look.framing_indices.clone().map(Shared::new),
             strengths: look.strengths().map(Shared::new),

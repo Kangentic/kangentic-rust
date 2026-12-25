@@ -6,11 +6,27 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_stores::config::Configs;
+use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;
+use kangentic_ui_stores::projects::Projects;
+use kangentic_ui_stores::sessions::SessionReplica;
+use kangentic_ui_stores::toasts::Toasts;
+use kangentic_ui_stores_board::Sessions;
+use kangentic_ui_windows::WindowManager;
 
 /// The parts of a [`KnowledgeGraphApp`].
 pub struct KnowledgeGraphParts {
+    pub graph: KnowledgeGraph,
     pub configs: Configs,
+    pub projects: Projects,
+    pub sessions: Sessions,
+    pub replica: SessionReplica,
+    pub toasts: Toasts,
+    /// The layer of the graph's own windows (`knowledgeGraphWindowManager`).
+    pub windows: WindowManager,
+    /// The one this app runs on.
+    pub computer: Computer,
     /// The one that the terminals of this window count with too.
     pub webgl: WebglAttachments,
 }
