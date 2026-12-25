@@ -11,7 +11,10 @@ use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_app_config::config::BoardFileError;
 use kangentic_app_messages_tasks::directory_move::MoveError;
 use kangentic_app_messages_tasks::search::SearchMessageError;
+use kangentic_app_services::directory_occupant::BranchCheckoutBlockedError;
+use kangentic_app_services::worktree_setup_error::WorktreeSetupError;
 use kangentic_artifact_store::error::ArtifactError;
+use kangentic_automations::AutomationError;
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_browser_sessions::lanes::OneShotError;
 use kangentic_db_repositories::RepositoryError;
@@ -19,6 +22,9 @@ use kangentic_git_core::GitError;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_git_worktrees::error::caught as caught_of_git;
 use kangentic_git_worktrees::search_core::SearchError;
+use kangentic_pty_host::request_errors::HostRequestError;
+use kangentic_pty_sessions::manager::StartError as TerminalStartError;
+use kangentic_pull_requests::PrError;
 use kangentic_pull_requests::git_actions::action_target::GitActionError;
 use kangentic_pull_requests::report::caught as caught_of_pull_request;
 use kangentic_remote_hosts::error::{ErrorKind, HostError};
@@ -28,7 +34,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError,
 use kangentic_shared_content::error_reporting::refusal::{RefusalError, SignInRefusedError};
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_tool_server::error::ToolError;
-use kangentic_transitions::transition_engine::StartError;
+use kangentic_transitions::transition_engine::{GroupError, StartError};
 use kangentic_workflow_core::WorkflowError;
 
 use crate::command_terminals::CommandTerminalStartError;
@@ -142,8 +148,30 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
             }),
         };
     }
+    if let Some(error) = error.downcast_ref::<GroupError>() {
+        return match error {
+            GroupError::Rows(error) => caught(error),
+            GroupError::Failed(error) => error.clone(),
+        };
+    }
+    if let Some(error) = error.downcast_ref::<WorktreeSetupError>() {
+        let failed = Caught::named("Error", &error.to_string());
+        return Caught::new(failed.facts().clone(), Some(caught(error.cause())));
+    }
+    if let Some(error) = error.downcast_ref::<AutomationError>() {
+        return Caught::named(error.name().unwrap_or("Error"), &error.to_string());
+    }
+    if let Some(error) = error.downcast_ref::<HostRequestError>() {
+        return Caught::named(error.name(), &error.to_string());
+    }
     known_to_the_user(error).unwrap_or_else(|| {
-        if let Some(error) = error.downcast_ref::<ArtifactError>() {
+        if let Some(error) = error.downcast_ref::<ToolError>() {
+            error.0.clone()
+        } else if let Some(error) = error.downcast_ref::<TerminalStartError>() {
+            error.clone().into()
+        } else if let Some(error) = error.downcast_ref::<PrError>() {
+            caught_of_pull_request(error)
+        } else if let Some(error) = error.downcast_ref::<ArtifactError>() {
             error.caught()
         } else if let Some(error) = error.downcast_ref::<CallError>() {
             ToolError::from(error.clone()).0
@@ -166,6 +194,9 @@ fn known_to_the_user(error: &(dyn Error + 'static)) -> Option<Caught> {
     }
     if let Some(error) = error.downcast_ref::<AgentCliNotFoundError>() {
         return Some(of_the_users(AgentCliNotFoundError::NAME, &error.to_string()));
+    }
+    if let Some(error) = error.downcast_ref::<BranchCheckoutBlockedError>() {
+        return Some(of_the_users(BranchCheckoutBlockedError::NAME, &error.to_string()));
     }
     if let Some(BoardFileError::Unreadable(error)) = error.downcast_ref() {
         return Some(of_the_users("BoardConfigUnreadableError", &error.to_string()));

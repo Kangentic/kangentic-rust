@@ -10,14 +10,20 @@ use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::AnalyticsFeature;
 use kangentic_app_config::config::BoardFileError;
 use kangentic_app_services::task_write_announce::SenderPage;
+use kangentic_app_services::worktree_setup_error::WorktreeSetupError;
 use kangentic_artifact_store::error::ArtifactError;
 use kangentic_artifact_viewer::bridge::messages::analytics;
 use kangentic_core_link::Request;
 use kangentic_db_repositories::RepositoryError;
+use kangentic_pty_host::request_errors::HostRequestError;
+use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;
+use kangentic_pty_lifecycle::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
+use kangentic_pty_sessions::manager::StartError as TerminalStartError;
 use kangentic_pull_requests::git_actions::action_target::GitActionError;
 use kangentic_remote_hosts::error::HostError;
 use kangentic_shared_content::error_reporting::refusal::{RefusalError, SignInRefusedError};
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_tool_server::error::ToolError;
 use kangentic_workflow_core::WorkflowError;
 use serde_json::{Value, json};
 
@@ -122,12 +128,36 @@ fn a_failure_keeps_its_class_and_who_can_put_it_right() {
             other => panic!("no error {other}"),
         };
         for error in errors {
-            let failure = link_failure(&*error);
-            let is_the_users = caught(&*error).facts().is_user_configuration;
-            case.assert_returns(&(failure.name, is_the_users));
-            assert!(failure.message.contains(&text), "{}", failure.message);
+            // One that a report has read already is still the same.
+            for error in [&*error, &caught(&*error), &ToolError(caught(&*error))] {
+                let error: &dyn Error = error;
+                let failure = link_failure(error);
+                let is_the_users = caught(error).facts().is_user_configuration;
+                case.assert_returns(&(failure.name, is_the_users));
+                assert!(failure.message.contains(&text), "{}", failure.message);
+            }
         }
     }
+}
+
+#[test]
+fn a_failure_of_a_start_keeps_the_name_the_original_gives_it() {
+    let ended = TerminalStartError::from(SpawnError::Ended);
+    let refused = TerminalStartError::from(SpawnError::from(AgentStartRefusedError::from(
+        StartRefusal::CommandTooLong,
+    )));
+    let timeout = HostRequestError::timeout("spawn");
+    let setup = WorktreeSetupError::new(RefusalError::new("Why").into());
+    // The classes of `agent-start-refused.ts`, `abort-utils.ts`, `pty-host-request-errors.ts` and
+    // `worktree-setup-error.ts`.
+    assert_eq!(link_failure(&ended).name, "AbortError");
+    assert_eq!(link_failure(&refused).name, "AgentCommandTooLongError");
+    assert_eq!(link_failure(&timeout).name, "PtyHostTimeoutError");
+    let setup = link_failure(&setup);
+    assert_eq!(
+        (&*setup.name, &*setup.message),
+        ("Error", "Worktree setup failed: Why")
+    );
 }
 
 struct OneClient;
