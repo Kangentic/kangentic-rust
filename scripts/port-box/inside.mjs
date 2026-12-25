@@ -1,0 +1,434 @@
+// What port-box.mjs runs inside its container, from the checkout in there.
+//
+//   packages         fetches what Cargo and npm need. The only one that has a network
+//   test [crate]     compiles, and runs the tests that carry no #[ignore]
+//   ignored [crate]  runs the tests that carry #[ignore]: they start agents, listen on every address or end processes
+//   Both take --devtools: the app with its tools for developers. And --oldest-git or --newest-git.
+//   lines [crate]    runs both with counters, for scripts/port-lines.mjs
+//   mutants <crate> [files]   breaks the code in one place after the other (cargo-mutants), and runs both each time
+//   specs [groups or files] [switches of port-spec.mjs]   plays end to end files of the original, or with --screens the
+//                    files of the screens, on a page that was built outside
+//   window [parts]    drives the real window. window.mjs has the parts
+//   package          builds the deb and the rpm, and compares what is in them with the list
+//   bench [steps] [--rounds=3] [--profile]   counts how many busy agents the original and the port carry (scripts/port-bench/ladder.mjs).
+//                    With --profile the port alone, and in which functions its page spends the time
+//   tools [checks]   asks the port and the original the same and compares: scripts/port-tools-compare.mjs
+//
+// `ignored` is for this container only. It refuses to run anywhere else.
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { testCount, whyItFailed } from '../port-check-output.mjs';
+import { isTestBox } from '../port-spec/box.mjs';
+import { measure } from '../port-lines.mjs';
+import { openSshServer, trustServer } from './sshd.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const RESULTS = '/box/out/results.txt';
+/** Turns on the tools for developers of the app. */
+const TOOLS = '--devtools';
+/** Goes first on the path, where the port finds its Git. setup.sh made both. */
+const GITS = { '--oldest-git': '/opt/git-oldest/bin', '--newest-git': '/opt/git-newest/bin' };
+export const gitOf = (words, before = process.env.PATH) => words.filter((word) => word in GITS).map((word) => ({ PATH: `${GITS[word]}:${before}` }))[0] ?? {};
+const featuresOf = (words) => (words.includes(TOOLS) ? ['--features', 'kangentic-app/devtools'] : []);
+
+/** The Cargo arguments of each step, from what `cargo metadata` says of the crates. */
+export function testSteps(packages, crate) {
+  const members = packages.map((member) => ({
+    name: member.name,
+    folder: path.posix.dirname(member.manifest_path.replaceAll('\\', '/').split('/crates/').pop()),
+    drawsScreens: member.dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit'),
+    hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
+    examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
+  }));
+  const chosen = crate ? members.filter(({ name, folder }) => name === crate || name === `kangentic-${crate}` || folder === crate) : members;
+  if (chosen.length === 0) throw new Error(`There is no crate ${crate}`);
+  const selected = crate ? chosen.flatMap(({ name }) => ['-p', name]) : ['--workspace'];
+  // The examples of a screen crate are pages. All of them would be written to the same file.
+  const examples = chosen.filter(({ drawsScreens }) => !drawsScreens).flatMap((member) => member.examples);
+  return [
+    // First, because `cargo test` stops at the first crate that does not compile.
+    { label: 'compile', args: ['build', ...selected, '--tests', '--keep-going'] },
+    ...(examples.length > 0 ? [{ label: 'examples a test may start', args: ['build', ...selected, ...examples.flatMap((name) => ['--example', name])] }] : []),
+    { label: 'tests', args: ['test', ...selected, '--tests', '--no-fail-fast'] },
+    ...(chosen.some(({ hasLibrary }) => hasLibrary) ? [{ label: 'tests in the docs', args: ['test', ...selected, '--doc', '--no-fail-fast'] }] : []),
+  ];
+}
+
+/**
+ * Tests with #[ignore] that do not run here. The first two are the other half of a test, and wait for input on their
+ * own. The image has no `ping` for the last.
+ */
+export const LEFT_OUT = ['the_worker_itself', 'gives_back_its_input', 'ends_a_tool_that_takes_too_long'];
+
+/** The same for the tests with #[ignore]. */
+export function ignoredSteps(packages, crate) {
+  const steps = testSteps(packages, crate);
+  const at = steps.findIndex(({ label }) => label === 'tests');
+  const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
+  return [...steps.slice(0, at), { label: 'tests with #[ignore]', args }];
+}
+
+/** All tests, those with #[ignore] too, for the runs that ask what tests see together. */
+export const EVERY_TEST = ['--include-ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
+
+/** What cargo-mutants is asked for. In the checkout itself, which is taken anew for each run, so one build is enough. */
+export function mutantArguments(crate, files, output) {
+  return ['mutants', '--in-place', '--output', output, '--package', crate.startsWith('kangentic-') ? crate : `kangentic-${crate}`, ...files.flatMap((file) => ['--file', file]),
+    '--cargo-arg=--offline', '--minimum-test-timeout', '120', '--colors', 'never', '--', '--lib', '--bins', '--tests', '--', ...EVERY_TEST];
+}
+
+/**
+ * How a run of cargo-mutants ended. It gives 2 for a break nobody noticed, and 3 for one that never ended, which is noticed. With both it
+ * gives 3 too. 4: the tests fail without any break.
+ */
+export const mutantsStatus = (status, missed) => (status === 3 ? (missed > 0 ? 2 : 0) : status ?? 2);
+
+/** Names of the tests that passed, in the order they ended. */
+export function passedTests(text) {
+  return [...text.matchAll(/^test (.+?)(?: - should panic)? \.\.\. ok$/gm)].map((match) => match[1]);
+}
+
+/** Names of the tests that failed, once each. */
+export function failedTests(text) {
+  return [...new Set([...text.matchAll(/^test (.+?)(?: - should panic)? \.\.\. FAILED$/gm)].map((match) => match[1]))];
+}
+
+/**
+ * What the tools for developers answered (`tests/app/end-to-end/devtools-asks.ts`) and those of an agent with a page: the name of
+ * each file, and the file on one line.
+ */
+function keptAnswers(folder) {
+  const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => /^(devtools-.*|session-page-tools)\.json$/.test(name)).sort() : [];
+  return files.flatMap((name) => [`== ${name}`, JSON.stringify(JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')))]);
+}
+
+/** Runs a program, shows what it prints and gives it back. */
+function shown(program, args, environment = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(program, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...environment } });
+    let text = '';
+    for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+      stream.setEncoding('utf8');
+      stream.on('data', (piece) => { text += piece; out.write(piece); });
+    }
+    child.on('error', (error) => resolve({ status: null, text: `${text}${error.message}\n` }));
+    child.on('close', (status) => resolve({ status, text }));
+  });
+}
+
+/** The cases in the lines `port-spec.mjs` writes. */
+function casesIn(text) {
+  return [...text.matchAll(/^(passed|failed|needs the VM|left out|skipped by the test)(?: \[[^\]]*\])? {2}(\S+\.spec\.ts): /gm)]
+    .map(([, status, spec]) => ({ status, spec }));
+}
+
+/** 0 only when every file has a case and none failed. `port-spec.mjs` itself forgives a file that did not load. */
+export function specsStatus(status, text, files) {
+  const played = new Set(casesIn(text).map(({ spec }) => spec));
+  if (status === 0 && !files.every((spec) => played.has(spec))) return 1;
+  return status ?? 2;
+}
+
+/** How the cases of each group ended. `files` are the ones that were played. */
+export function groupNumbers(text, groups, files) {
+  const cases = casesIn(text);
+  const count = (specs) => {
+    const those = cases.filter(({ spec }) => specs.includes(spec));
+    const ended = [...new Set(those.map(({ status }) => status))].sort()
+      .map((status) => `${those.filter((one) => one.status === status).length} ${status}`);
+    const unplayed = specs.filter((spec) => !those.some((one) => one.spec === spec));
+    return `${specs.length} files, ${those.length} cases: ${ended.join(', ') || 'none'}${unplayed.length > 0 ? `. NOT PLAYED: ${unplayed.join(' ')}` : ''}`;
+  };
+  const lines = [...groups].map(([name, specs]) => [name, specs.filter((spec) => files.includes(spec))])
+    .filter(([, specs]) => specs.length > 0)
+    .map(([name, specs]) => `${name}: ${count(specs)}`);
+  return [...lines, `all: ${count(files)}`];
+}
+
+/** The last lines of each start in `logs.txt`, and as much of it as somebody can read. With many starts each gets less. */
+export function lastOfEach(text, { ofOne = 120, most = 1500 } = {}) {
+  const starts = text.split(/^(?=== )/m).filter(Boolean).map((start) => start.trimEnd().split('\n'));
+  // Two lines of each are its name and how much was left out.
+  const kept = Math.min(ofOne, Math.max(1, Math.floor(most / starts.length) - 2));
+  return starts.flatMap(([head, ...lines]) => [
+    head, ...(lines.length > kept ? [`(${lines.length - kept} lines before)`] : []), ...lines.slice(-kept),
+  ]).map((line) => line.slice(0, 1000));
+}
+
+/** What Playwright said of each case that failed, from `cases.jsonl`: a click names there what was in its way. */
+export function whatFailed(text) {
+  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).flatMap(({ spec, cases }) => cases
+    .filter(({ status, errors }) => !['passed', 'skipped'].includes(status) && errors.length > 0)
+    .flatMap(({ name, errors }) => [`== ${spec}: ${name}`, ...errors.flatMap((error) => error.split('\n'))]));
+}
+
+/** What stopped or hurt the page in each case, also in one that passed: the next case starts on what is left of it. */
+export function whatBroke(text) {
+  return text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).flatMap(({ spec, cases }) => cases
+    .map(({ name, console = [], pageErrors = [] }) => ({ name, said: [...console.filter((line) => line.includes('panicked at')), ...pageErrors] }))
+    .filter(({ said }) => said.length > 0)
+    .flatMap(({ name, said }) => [`== ${spec}: ${name}`, ...said.flatMap((one) => one.split('\n').slice(0, 12))]));
+}
+
+function write(lines) {
+  fs.appendFileSync(RESULTS, `${lines.join('\n')}\n`);
+}
+
+/** Runs the work only when `file` is not what it was the last time it worked. */
+async function whenChanged(name, file, work) {
+  const mark = path.join('/box/work', `${name}.sha256`);
+  const now = createHash('sha256').update(fs.readFileSync(path.join(ROOT, file))).digest('hex');
+  if (fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === now) return true;
+  fs.rmSync(mark, { force: true });
+  if (!await work()) return false;
+  fs.writeFileSync(mark, now);
+  return true;
+}
+
+/** Tauri's bundler, in the folder where `crates/app/src/place.rs` looks for the tools. */
+const TOOLS_HOME = '/box/work/data';
+const BUNDLER = ['install', 'tauri-cli', '--version', '2.13.1', '--locked', '--root', `${TOOLS_HOME}/kangentic-port/tools`];
+
+async function packages(extra) {
+  const works = async (program, ...args) => (await shown(program, args)).status === 0;
+  // Its lock file is made again on every fetch, so nothing is saved by asking first.
+  if (!await works('cargo', 'fetch', '--locked')) return 1;
+  if (!await whenChanged('node-modules', 'package-lock.json', () => works('npm', 'ci', '--no-audit', '--no-fund'))) return 1;
+  // It passes over a browser that is there, so a new name in this list needs no new lock file.
+  if (!await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
+  // What the app puts on an SSH host. It comes from src/, which never changes, and from Node's own server.
+  const hasHostProgram = await whenChanged('host-program', path.join('scripts', 'build-host.mjs'), () => (
+    works(process.execPath, path.join('scripts', 'build-host.mjs'), '--arch', 'x64')
+  ));
+  if (!hasHostProgram) return 1;
+  if (extra === 'bundler' && !await works('cargo', ...BUNDLER)) return 1;
+  return 0;
+}
+
+/**
+ * The program people install is compiled as one piece, and the 8 GB of the container are not enough for that. In here it
+ * comes in parts. It does the same, and starts a little later.
+ */
+const IN_PARTS = { CARGO_PROFILE_SHIP_LTO: 'thin', CARGO_PROFILE_SHIP_CODEGEN_UNITS: '16' };
+
+async function packageFiles() {
+  // Those of an earlier commit would be delivered when this run makes none.
+  fs.rmSync(path.join(ROOT, 'target', 'ship', 'bundle'), { recursive: true, force: true });
+  takeScreens();
+  const { status } = await shown('cargo', ['run', '--offline', '--locked', '-p', 'kangentic-app', '--', 'package', '--built-screens'], {
+    ...CHROMIUM, ...IN_PARTS, XDG_DATA_HOME: TOOLS_HOME, CARGO_NET_OFFLINE: 'true',
+  });
+  const out = '/box/out/packages';
+  const made = ['deb', 'rpm'].flatMap((kind) => {
+    const folder = path.join(ROOT, 'target', 'ship', 'bundle', kind);
+    return fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => name.endsWith(`.${kind}`)).map((name) => path.join(folder, name)) : [];
+  });
+  fs.mkdirSync(out, { recursive: true });
+  for (const file of made) fs.copyFileSync(file, path.join(out, path.basename(file)));
+  const isWhole = status === 0 && made.length === 2;
+  // For the window mode, which walks through the deb and has to know that it is of its own commit.
+  if (isWhole) {
+    const { PACKAGED_COMMIT } = await import('./window.mjs');
+    fs.writeFileSync(path.join(ROOT, PACKAGED_COMMIT), execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim());
+  }
+  write([...made.map((file) => `${path.basename(file)}: ${fs.statSync(file).size} bytes`), `Packages: ${isWhole ? 'passed' : 'failed'}`]);
+  return isWhole ? 0 : status || 1;
+}
+
+const test = (...words) => play('Linux tests', testSteps, words);
+
+/** Runs the work beside the SSH server that the tests with #[ignore] need. */
+async function withEveryTest(what, work) {
+  if (!isTestBox()) throw new Error(`The tests with #[ignore] run in the test container only: node scripts/port-box.mjs ${what}`);
+  const server = await openSshServer({ folder: '/box/out/sshd' });
+  trustServer(server);
+  try {
+    return await work({ PORT_TEST_SSH_HOST: server.address });
+  } finally {
+    await server.cut();
+  }
+}
+
+const ignored = (...words) => withEveryTest('ignored', (environment) => play('Linux tests with #[ignore]', ignoredSteps, words, { namesPassed: true, environment }));
+
+const lines = (...crates) => withEveryTest('lines', async (environment) => {
+  const { passed, file } = await measure({ crates, name: 'linux', forTests: EVERY_TEST, environment, offline: true });
+  fs.copyFileSync(file, '/box/out/lines.json');
+  write([`Lines: measured, and the tests ${passed ? 'passed' : 'FAILED'}`]);
+  return passed ? 0 : 1;
+});
+
+const mutants = (crate, ...files) => withEveryTest('mutants', async (environment) => {
+  const output = path.join(ROOT, 'dist', 'port-mutants');
+  fs.rmSync(output, { recursive: true, force: true });
+  fs.mkdirSync(output, { recursive: true });
+  const { status } = await shown('cargo', mutantArguments(crate, files, output), environment);
+  const found = (name) => fs.readFileSync(path.join(output, 'mutants.out', `${name}.txt`), 'utf8').split('\n').filter(Boolean);
+  const [missed, timeout, caught, unviable] = ['missed', 'timeout', 'caught', 'unviable'].map(found);
+  write([`Breaks: ${caught.length} noticed, ${missed.length} not noticed, ${timeout.length} never ended, ${unviable.length} do not compile`,
+    ...missed.map((name) => `not noticed  ${name}`), ...timeout.map((name) => `never ended  ${name}`)]);
+  return mutantsStatus(status, missed.length);
+});
+
+async function play(title, stepsOf, words, { namesPassed = false, environment } = {}) {
+  const [crate] = words.filter((word) => !word.startsWith('--'));
+  const features = featuresOf(words);
+  const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--offline'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const failures = [];
+  for (const { label, args } of stepsOf(JSON.parse(metadata).packages, crate)) {
+    const started = Date.now();
+    const { status, text } = await shown('cargo', [args[0], '--offline', '--locked', ...features, ...args.slice(1)], { ...environment, ...gitOf(words) });
+    const line = `== ${label}: ${status === 0 ? 'passed' : 'FAILED'} in ${Math.round((Date.now() - started) / 1000)} s${testCount(text)}`;
+    console.log(line);
+    write([line, ...(namesPassed ? passedTests(text).map((name) => `passed  ${name}`) : []), ...failedTests(text).map((name) => `failed  ${name}`)]);
+    if (status !== 0) failures.push({ label, text });
+    // Every step after it would stop at the same errors.
+    if (status !== 0 && label === 'compile') break;
+  }
+  write(whyItFailed(failures, { most: 400, log: 'what the script printed' }));
+  const verdict = `${title}: ${failures.length > 0 ? 'failed' : 'passed'}`;
+  write(['', verdict]);
+  console.log(verdict);
+  return failures.length > 0 ? 1 : 0;
+}
+
+/** The pages that were built outside: the port's where a build takes it from, the viewer's beside the program. */
+function takeScreens() {
+  const screens = path.join(ROOT, 'crates', 'app', 'screens');
+  fs.rmSync(screens, { recursive: true, force: true });
+  fs.cpSync('/box/in/screens', screens, { recursive: true });
+  for (const profile of ['debug', 'release']) {
+    const viewer = path.join(ROOT, 'target', profile, 'artifact-viewer');
+    fs.rmSync(viewer, { recursive: true, force: true });
+    fs.cpSync('/box/in/viewer', viewer, { recursive: true });
+  }
+}
+
+/** The programs of the port that a window needs in here, and the folder they are in. */
+const PORT_PROGRAMS = ['kangentic-app', 'kangentic-box-window', 'kangentic-agent-core'].flatMap((name) => ['-p', name]);
+
+async function bench(...words) {
+  const profiles = words.includes('--profile');
+  const steps = words.find((word) => !word.startsWith('--'));
+  const rounds = words.find((word) => word.startsWith('--rounds='));
+  if (!isTestBox()) throw new Error('This starts agents, so it runs in the test container only: node scripts/port-box.mjs bench');
+  takeScreens();
+  const isBuilt = (await shown('cargo', ['build', '--release', '--offline', '--locked', ...PORT_PROGRAMS])).status === 0
+    && (await shown(process.execPath, [path.join('scripts', 'build.js')])).status === 0;
+  if (!isBuilt) {
+    write(['The programs did not compile.']);
+    return 2;
+  }
+  const { target_directory: target } = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--offline'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const output = path.join(ROOT, 'dist', 'port-ladder');
+  fs.rmSync(output, { recursive: true, force: true });
+  const { status, text } = await shown('xvfb-run', [
+    '-a', '-s', '-screen 0 1920x1200x24', process.execPath, path.join('scripts', 'port-bench', 'ladder.mjs'),
+    ...(profiles ? ['--profile'] : ['--program', 'electron-build']), '--program', `port:${path.join(target, 'release', 'kangentic-app')}`,
+    '--out', output, ...(steps ? ['--steps', steps] : []), ...(rounds ? [rounds] : []),
+  ]);
+  write([text]);
+  const logs = path.join(output, 'programs.log');
+  if (status !== 0 && fs.existsSync(logs)) write(['What the programs printed:', ...lastOfEach(fs.readFileSync(logs, 'utf8'))]);
+  return status ?? 2;
+}
+
+/** The port with the page that was built outside. */
+async function buildPort(words, extra = []) {
+  takeScreens();
+  const { status } = await shown('cargo', ['build', '--offline', '--locked', ...featuresOf(words), ...PORT_PROGRAMS, '-p', 'kangentic-remote-host-program', ...extra]);
+  if (status !== 0) write(['The port did not compile.']);
+  return status === 0;
+}
+
+/** Chromium's files. `node scripts/port-box/chromium.mjs` unpacks them into the volume, so that has to run once before. */
+const CHROMIUM = { CEF_PATH: '/box/work/chromium' };
+
+/** What a part of the window mode needs beside its script. */
+async function buildForWindow(part) {
+  // It takes the package that is there.
+  if (part === 'installed') return true;
+  if (part === 'secrets') {
+    const example = await shown('cargo', ['build', '--offline', '--locked', '-p', 'kangentic-boards-shared', '--example', 'secret_round_trip']);
+    if (example.status !== 0) write(['The example that saves a secret did not compile.']);
+    return example.status === 0;
+  }
+  const { OPTIMIZED_PARTS } = await import('./window.mjs');
+  const profile = OPTIMIZED_PARTS.includes(part) ? ['--release'] : [];
+  if (!await buildPort([], profile)) return false;
+  const helper = await shown('cargo', ['build', '--offline', '--locked', '-p', 'kangentic-chromium-pane', '--features', 'engine', '--bin', 'kangentic-chromium', ...profile], CHROMIUM);
+  if (helper.status !== 0) write(['The program with Chromium did not compile.']);
+  return helper.status === 0;
+}
+
+/** One after the other in one turn of the container, so the program is built once for all of them. */
+async function windowParts(...parts) {
+  let worst = 0;
+  for (const part of parts.length > 0 ? parts : ['drive']) worst = Math.max(worst, await windowPart(part));
+  return worst;
+}
+
+async function windowPart(part) {
+  if (!await buildForWindow(part)) return 2;
+  const { status, text } = await shown('xvfb-run', [
+    '-a', '-s', '-screen 0 1920x1200x24', 'dbus-run-session', '--', process.execPath, path.join('scripts', 'port-box', 'window.mjs'), part,
+  ]);
+  write([`== window ${part}: ${status === 0 ? 'passed' : 'FAILED'}`, text]);
+  return status ?? 2;
+}
+
+async function tools(...words) {
+  if (!await buildPort(words)) return 2;
+  const output = path.join(ROOT, 'dist', 'port-tools');
+  fs.rmSync(output, { recursive: true, force: true });
+  const { status } = await shown('xvfb-run', ['-a', process.execPath, path.join('scripts', 'port-tools-compare.mjs'), ...words], { CI: '1' });
+  const report = path.join(output, 'results.txt');
+  write([fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : 'port-tools-compare.mjs gave no results.']);
+  return status ?? 2;
+}
+
+async function specs(...words) {
+  const { allSpecs, isRustOnly, readGroups, specsNamed } = await import('../port-spec/files.mjs');
+  const { resultsFolder } = await import('../port-spec.mjs');
+  const isOriginal = words.includes('--original');
+  const hasScreens = words.includes('--screens');
+  const tier = hasScreens ? 'ui' : 'e2e';
+  const switches = words.filter((word) => word.startsWith('--') && word !== '--screens');
+  const named = words.filter((word) => !word.startsWith('--'));
+  const known = { specs: allSpecs(ROOT), groups: readGroups(ROOT) };
+  const files = [...new Set((named.length > 0 ? named : [tier]).flatMap((word) => specsNamed(word, known)))]
+    .filter((spec) => spec.startsWith(`${tier}/`) && !(isOriginal && isRustOnly(spec)));
+  if (files.length === 0) throw new Error(`That names no file of ${tier} to play`);
+  if (!isOriginal && !hasScreens && !await buildPort(words)) return 2;
+  const output = path.join(ROOT, 'dist', 'port-spec', resultsFolder({ original: isOriginal, webkit: words.includes('--webkit') }));
+  // The volume keeps what an earlier commit gave, and these results are said to be of this one.
+  fs.rmSync(output, { recursive: true, force: true });
+  const { status } = await shown('xvfb-run', [
+    '-a', process.execPath, path.join('scripts', 'port-spec.mjs'), ...files, ...switches,
+  ], { CI: '1', ...(hasScreens ? { PORT_SPEC_PAGE: '/box/in/spec-page' } : {}) });
+  const report = path.join(output, 'cases.txt');
+  const text = fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '';
+  const numbers = groupNumbers(text, known.groups, files);
+  write([...numbers, '', text]);
+  const said = path.join(output, 'cases.jsonl');
+  const told = fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '';
+  const broke = whatBroke(told);
+  if (broke.length > 0) write(['What broke in the page:', ...broke, '']);
+  if (status !== 0 && told) write(['What Playwright said:', ...whatFailed(told), '']);
+  const logs = path.join(output, 'logs.txt');
+  if (status !== 0 && fs.existsSync(logs)) write(['What the port logged:', ...lastOfEach(fs.readFileSync(logs, 'utf8'))]);
+  const answers = keptAnswers(output);
+  if (answers.length > 0) write(answers);
+  console.log(numbers.join('\n'));
+  return specsStatus(status, text, files);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [what, ...rest] = process.argv.slice(2);
+  const work = { packages, test, ignored, lines, mutants, specs, bench, tools, window: windowParts, package: packageFiles }[what];
+  if (!work) throw new Error(`inside.mjs has no ${what}`);
+  process.exitCode = await work(...rest);
+}

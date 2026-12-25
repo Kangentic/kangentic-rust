@@ -1,0 +1,388 @@
+// Runs what starts agents or ends processes in a Linux container, where the port sees only its own processes.
+//
+//   node scripts/port-box.mjs test [crate]     compiles the workspace, or one crate, on Linux and runs its tests
+//   node scripts/port-box.mjs ignored [crate]  the same for the tests with #[ignore], which never run outside of it
+//       [--oldest-git] [--newest-git]         with the oldest Git the app takes, or the newest. Else with the one of Ubuntu
+//   node scripts/port-box.mjs lines [crate]    which lines all of those tests run together, for scripts/port-lines.mjs
+//   node scripts/port-box.mjs mutants <crate> [files]
+//                                             breaks the code in one place after the other, and names each break that no
+//                                             test notices. Only in here, because broken code can end or remove anything
+//   node scripts/port-box.mjs specs [groups or files] [--original]
+//                                             plays end to end files of the original, against the port or the original
+//       [--without-name] [--quick]            for a port that has not all joined. port-spec.mjs says what each does
+//       [--devtools]                         with the tools for developers. `test` and `ignored` take it too
+//       [--screens] [--webkit]                the files of the screens and not the end to end ones; in Playwright's WebKit
+//       [--small]                             with the page of a package, which is another build than the quick one
+//   node scripts/port-box.mjs window [parts] [--oldest-webkit]
+//                                             the real window, with WebKitGTK. scripts/port-box/window.mjs has the parts
+//   node scripts/port-box.mjs package          builds the deb and the rpm, and puts them in dist/port-box/packages
+//   node scripts/port-box.mjs install [deb|rpm]
+//                                             installs each of those on a plain Ubuntu or Fedora, starts it, takes it away
+//   node scripts/port-box.mjs bench [8,20,40]  counts how many busy agents the original and the port carry
+//       [--rounds=3]                          climbs of each, in turns: the middle and the spread
+//       [--profile]                           the port alone, and in which functions its page spends the time
+//   node scripts/port-box.mjs tools [checks]   asks the port and the original the same and compares the answers:
+//                                             scripts/port-tools-compare.mjs, which lists the checks
+//   node scripts/port-box.mjs shell            a shell in the container, to look around
+//
+// It plays the last commit of this checkout, so commit first. Two runs go side by side, each with a container and a
+// volume of its own, and a third one waits. `bench` and the parts of `window` that measure run alone. A second run also
+// waits while less than 16 GB of memory are free, and every run while less than 12 GB are left to promise.
+//
+// The container has no folder, network or process of this computer. Only the step that fetches packages has a
+// network. What was found is in dist/port-box/results.txt. How it is made: scripts/port-box/docker.mjs and
+// setup.sh. It cannot show what only Windows has: its terminals (ConPTY), its shells
+// and WebView2. For those `node scripts/port-spec.mjs --vm <folder>` writes a folder that a Windows machine plays.
+//
+// A computer of GitHub has less, so .github/workflows/rust-ci.yml sets these. Without them all is as above:
+//   PORT_BOX_PROCESSORS, PORT_BOX_MEMORY  what the container may use, such as 4 and 12g
+//   PORT_BOX_FREE       how many GB have to be free before a run starts, and 0 for a computer that has nothing else to do
+//   PORT_BOX_PAGES      a folder with the pages of `cargo run -p kangentic-app -- screens`, built elsewhere
+//
+// After every run, and every few minutes of one, it lets Docker's machine give its file cache back to Windows:
+// scripts/port-box/machine.mjs.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BASE, INSTALL_BASES, NAME, openDocker } from './port-box/docker.mjs';
+import { OPTIMIZED_PARTS, WINDOW_PARTS } from './port-box/window.mjs';
+import { openMachine } from './port-box/machine.mjs';
+import { joinKept } from './port-lines.mjs';
+import { memoryGate } from './port-memory.mjs';
+import { FROM_A_COPY } from './port-run-copy.mjs';
+import { pageFor } from './port-spec.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SETUP = path.join(ROOT, 'scripts', 'port-box', 'setup.sh');
+const GIGABYTE = 1024 ** 3;
+
+const USAGE = 'port-box: use test [crate], ignored [crate], lines [crate], mutants <crate> [files], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+
+/** The tools for developers of the app, which any other build has none of. */
+const TOOLS = '--devtools';
+/** Another Git than the one of Ubuntu. setup.sh has both. */
+const GITS = ['--oldest-git', '--newest-git'];
+
+/** Go on to port-spec.mjs as they are, and SCREENS chooses its files. */
+const SPEC_SWITCHES = ['--original', '--without-name', '--quick', '--webkit', TOOLS];
+const SCREENS = '--screens';
+/** The WebKitGTK that Ubuntu 24.04 first came with, in an image of its own. */
+const OLDEST = '--oldest-webkit';
+
+export function readArguments([what, ...rest]) {
+  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], window: [OLDEST], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], bench: ['--profile'] }[what] ?? [];
+  const switches = rest.filter((word) => known.includes(word) || (what === 'bench' && /^--rounds=[1-9]$/.test(word)));
+  const words = rest.filter((word) => !switches.includes(word));
+  const option = words.find((word) => word.startsWith('-'));
+  if (option) throw new Error(`port-box: there is no option ${option}`);
+  if ((what === 'test' || what === 'ignored') && words.length <= 1) {
+    // Cargo takes the feature only when the crate that has it is among the chosen ones.
+    if (switches.includes(TOOLS) && words.some((crate) => crate !== 'app' && crate !== 'kangentic-app')) {
+      throw new Error(`port-box: ${TOOLS} is for the app. Give kangentic-app, or no crate`);
+    }
+    return { what, inside: [...words, ...switches] };
+  }
+  if (what === 'lines' && words.length <= 1) return { what, inside: words };
+  if (what === 'mutants' && words.length > 0 && words.slice(1).every((word) => /^crates\/[\w./*-]+\.rs$/.test(word))) return { what, inside: words };
+  if (what === 'specs') {
+    const passedOn = switches.filter((word) => word !== '--small');
+    const [isOriginal, hasScreens, isSmall] = ['--original', SCREENS, '--small'].map((word) => switches.includes(word));
+    if (hasScreens && isSmall) throw new Error(`port-box: ${SCREENS} has a page of its own, and --small is for the other one`);
+    return { what, inside: [...words, ...passedOn], isOriginal, hasScreens, isSmall };
+  }
+  if (what === 'window' && words.every((word) => WINDOW_PARTS.includes(word))) {
+    return { what, inside: words, hasOldestWebKit: switches.includes(OLDEST) };
+  }
+  if (what === 'tools') return { what, inside: words };
+  if (what === 'bench' && words.length <= 1 && words.every((word) => /^\d+(,\d+)*$/.test(word))) return { what, inside: [...words, ...switches], profiles: switches.includes('--profile') };
+  if ((what === 'shell' || what === 'package') && words.length === 0) return { what, inside: [] };
+  if (what === 'install' && words.length <= 1 && words.every((word) => Object.hasOwn(INSTALL_BASES, word))) {
+    return { what, inside: words.length > 0 ? words : Object.keys(INSTALL_BASES) };
+  }
+  throw new Error(USAGE);
+}
+
+/** Puts the commit into the checkout of the volume. Files that stay the same keep their times, so Cargo builds little. */
+export function takeSources(commit) {
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`port-box: ${commit} is not a commit`);
+  return [
+    'set -e',
+    'mkdir -p /box/work/source',
+    'cd /box/work/source',
+    // A run that was stopped inside a Git command leaves its lock. Only one container has this volume at a time.
+    'if [ -d .git ]; then find .git -name "*.lock" -delete; fi',
+    // Such a run also leaves its turn in port-spec. Its process number can belong to another program in this container.
+    'rm -f dist/port-spec/running.txt',
+    'git init --quiet',
+    `git fetch --quiet /box/in/source.bundle HEAD`,
+    `git checkout --quiet --force --detach ${commit}`,
+    'git clean --quiet --force -d',
+  ].join('\n');
+}
+
+/** A login shell, because the image keeps its settings in /etc/profile.d. */
+export function insideCommand(words, before = 'cd /box/work/source') {
+  const quoted = words.map((word) => `'${word.replaceAll("'", "'\\''")}'`).join(' ');
+  return ['bash', '-lc', `${before}\nexec node scripts/port-box/inside.mjs ${quoted}`];
+}
+
+/** What each container of a run is asked for. `files` are on this computer. Only the first two have a network. */
+export function containers({ image, commit, wishes, files }) {
+  const sources = [files.bundle, '/box/in/source.bundle'];
+  return {
+    setup: { image: BASE, isSetup: true, hasNetwork: true, command: ['bash', '/setup.sh', ...(wishes.hasOldestWebKit ? ['oldest'] : [])], takes: [[files.setup, '/setup.sh']], saveAs: image },
+    packages: { image, hasNetwork: true, command: insideCommand(['packages', ...(wishes.what === 'package' ? ['bundler'] : [])], takeSources(commit)), takes: [sources] },
+    // Both take the sources once more, because another run can have put its own there since the packages came.
+    play: {
+      image,
+      command: insideCommand([wishes.what, ...wishes.inside], `${takeSources(commit)}\ncp /box/in/results.txt /box/out/results.txt`),
+      takes: [[files.head, '/box/in/results.txt'], sources, ...(files.screens ? [[files.screens, '/box/in/screens'], [files.viewer, '/box/in/viewer']] : []), ...(files.specPage ? [[files.specPage, '/box/in/spec-page']] : [])],
+      gives: [['/box/out/results.txt', files.found], ...(files.pictures ? [['/box/out/window', files.pictures]] : []), ...(files.packages ? [['/box/out/packages', files.packages]] : []), ...(files.lines ? [['/box/out/lines.json', files.lines]] : [])],
+    },
+    // It waits while a person is in it.
+    shell: { image, command: ['bash', '-lc', `${takeSources(commit)}\ntouch ${READY}\nexec sleep infinity`], takes: [sources] },
+  };
+}
+
+/**
+ * The two containers that try a package of one kind. The first has a network, and its image is thrown away after a run
+ * that passed. `files` are on this computer.
+ */
+export function installContainers({ kind, image, files }) {
+  const takes = [[files.script, '/install.sh'], [files.input, '/box']];
+  return {
+    fetch: { image: INSTALL_BASES[kind], isSetup: true, hasNetwork: true, command: ['bash', '/install.sh', 'fetch', kind], takes, saveAs: image },
+    // An image stays after a run that failed, so the package and the scripts of now go over the ones it has.
+    play: {
+      image, isInstall: true, command: ['bash', '/install.sh', 'play', kind], takes: [[files.script, '/install.sh'], [`${files.input}/in`, '/box']],
+    },
+  };
+}
+
+/** Whether its numbers would be wrong with another run beside it. */
+export function isMeasurement({ what, inside }) {
+  return what === 'bench' || (what === 'window' && inside.some((part) => OPTIMIZED_PARTS.includes(part)));
+}
+
+/** The gigabytes that have to be free before a run starts. */
+export function freeNeeded(environment = process.env) {
+  const { PORT_BOX_FREE: free = '12' } = environment;
+  if (!/^\d+$/.test(free)) throw new Error(`port-box: PORT_BOX_FREE is a whole number of gigabytes, not ${free}`);
+  return Number(free);
+}
+
+/** The two pages that another computer built, and nothing when this one has to. */
+export function builtPages(environment = process.env, exists = fs.existsSync) {
+  const folder = environment.PORT_BOX_PAGES;
+  if (!folder) return undefined;
+  const pages = { screens: path.resolve(folder, 'screens'), viewer: path.resolve(folder, 'viewer') };
+  for (const page of Object.values(pages)) if (!exists(page)) throw new Error(`port-box: PORT_BOX_PAGES has no ${path.basename(page)}`);
+  return pages;
+}
+
+/** Says that a container for a person has its sources. */
+const READY = '/box/out/ready';
+
+const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' }).trim();
+
+async function main() {
+  const wishes = readArguments(process.argv.slice(2));
+  const output = path.join(ROOT, 'dist', 'port-box');
+  const results = path.join(output, 'results.txt');
+  // Now, so a run that finds nothing leaves no older one that looks like its own.
+  fs.rmSync(results, { force: true });
+  const pause = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+  // Never gives up, unlike the one of port-check.mjs: this much more on a full computer would end programs of the user.
+  const waitForMemory = memoryGate({ needed: freeNeeded() * GIGABYTE, longest: Infinity });
+  const machine = openMachine();
+  let folder;
+  const removeFolder = () => { if (folder) fs.rmSync(folder, { recursive: true, force: true }); };
+  const docker = openDocker({
+    pause,
+    waitForMemory,
+    isAlone: isMeasurement(wishes),
+    stopped: () => {
+      removeFolder();
+      machine.giveBack();
+      process.exit(130);
+    },
+  });
+  const whyNot = docker.whyNot();
+  if (whyNot) {
+    console.error(whyNot);
+    return 2;
+  }
+  if (!isClean()) {
+    console.error('port-box: commit first. The container gets the last commit, and not what was changed since');
+    return 2;
+  }
+  const commit = git('rev-parse', 'HEAD');
+  // Without line ends, which Git may write another way in another checkout.
+  const setup = fs.readFileSync(SETUP, 'utf8').replaceAll('\r\n', '\n');
+  const image = `${NAME}:${createHash('sha256').update(BASE).update(setup).update(wishes.hasOldestWebKit ? 'oldest' : '').digest('hex').slice(0, 12)}`;
+
+  folder = fs.mkdtempSync(path.join(os.tmpdir(), `${NAME}-`));
+  const inFolder = (name) => path.join(folder, name);
+  const files = { setup: inFolder('setup.sh'), bundle: inFolder('source.bundle'), head: inFolder('head.txt'), found: inFolder('results.txt') };
+  let hasResults = false;
+  const stopWatching = machine.watch();
+  try {
+    if (wishes.what === 'install') return await install(docker, wishes.inside, { folder, output });
+    if (wishes.what === 'window') files.pictures = inFolder('window');
+    if (wishes.what === 'package') files.packages = inFolder('packages');
+    if (wishes.what === 'lines') files.lines = inFolder('lines.json');
+    if (wishes.hasScreens) {
+      waitForMemory();
+      files.specPage = pageFor(wishes.isOriginal, wishes.inside.includes(TOOLS));
+      if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
+    } else if (['window', 'package', 'bench', 'tools'].includes(wishes.what) || (wishes.what === 'specs' && !wishes.isOriginal)) {
+      const isSmall = ['package', 'bench'].includes(wishes.what) || wishes.isSmall || wishes.inside.some((part) => OPTIMIZED_PARTS.includes(part));
+      const kind = wishes.profiles ? ['--names'] : isSmall ? ['--small'] : [];
+      // Those are the ones without the tools and not small, so any other wish is built here.
+      const pages = kind.length === 0 && !wishes.inside.includes(TOOLS) ? builtPages() : undefined;
+      Object.assign(files, pages ?? buildScreens(waitForMemory, kind, wishes.inside.includes(TOOLS)));
+      if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
+    }
+    const asked = containers({ image, commit, wishes, files });
+    if (!docker.hasImage(image)) {
+      console.log(`== making the image ${image}, once`);
+      fs.writeFileSync(files.setup, setup);
+      const status = await docker.inContainer(asked.setup);
+      if (status !== 0) throw new Error('port-box: the image could not be made. The reason is above');
+    }
+
+    console.log(`== playing commit ${commit}`);
+    git('bundle', 'create', '--quiet', files.bundle, 'HEAD');
+    const fetched = await docker.inContainer(asked.packages);
+    if (fetched !== 0) throw new Error('port-box: the packages could not be fetched. The reason is above');
+
+    if (wishes.what === 'shell') return await shell(docker, asked.shell);
+
+    const about = [wishes.what, ...wishes.inside].join(' ');
+    fs.writeFileSync(files.head, `port-box ${about}\ncommit ${commit}\nimage ${image}\nstarted ${new Date().toISOString()}\n\n`);
+    const status = await docker.inContainer(asked.play);
+    hasResults = fs.existsSync(files.found);
+    if (!hasResults) {
+      console.error('port-box: the run gave no results. The reason is above');
+      return status || 2;
+    }
+    fs.mkdirSync(output, { recursive: true });
+    fs.copyFileSync(files.found, results);
+    if (files.pictures && fs.existsSync(files.pictures)) {
+      const pictures = path.join(output, 'window');
+      fs.rmSync(pictures, { recursive: true, force: true });
+      fs.cpSync(files.pictures, pictures, { recursive: true });
+      console.log(`Pictures: ${path.relative(ROOT, pictures)}`);
+    }
+    if (files.packages && fs.existsSync(files.packages)) {
+      const packages = path.join(output, 'packages');
+      fs.rmSync(packages, { recursive: true, force: true });
+      fs.cpSync(files.packages, packages, { recursive: true });
+      console.log(`Packages: ${path.relative(ROOT, packages)}`);
+    }
+    if (files.lines && fs.existsSync(files.lines)) {
+      const lines = path.join(ROOT, 'dist', 'port-lines', 'linux.json');
+      fs.mkdirSync(path.dirname(lines), { recursive: true });
+      // Each place keeps its own counts, so what the other one counted is only here.
+      const [before, now] = [lines, files.lines].map((file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { files: {} }));
+      fs.writeFileSync(lines, `${JSON.stringify({ ...now, files: joinKept(before.files, now.files) })}\n`);
+      console.log(`Lines: ${path.relative(ROOT, lines)}`);
+    }
+    console.log(`Results: ${path.relative(ROOT, results)}`);
+    return status ?? 2;
+  } finally {
+    stopWatching();
+    const memory = machine.end();
+    if (memory) console.log(memory);
+    if (memory && hasResults) fs.appendFileSync(results, `${memory}\n`);
+    removeFolder();
+  }
+}
+
+/** Tries the packages that `package` left, each on its own system. */
+async function install(docker, kinds, { folder, output }) {
+  const packages = path.join(output, 'packages');
+  const script = path.join(folder, 'install.sh');
+  fs.writeFileSync(script, fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'install.sh'), 'utf8').replaceAll('\r\n', '\n'));
+  let failed = 0;
+  for (const kind of kinds) {
+    const found = fs.existsSync(packages) ? fs.readdirSync(packages).filter((name) => name.endsWith(`.${kind}`)) : [];
+    if (found.length !== 1) throw new Error(`port-box: there is not one ${kind} in ${path.relative(ROOT, packages)}. Run package first`);
+    // Becomes /box. The scripts that drive the window need one npm package.
+    const input = path.join(folder, kind);
+    const checkout = path.join(input, 'in', 'checkout');
+    fs.mkdirSync(checkout, { recursive: true });
+    fs.copyFileSync(path.join(packages, found[0]), path.join(input, 'in', found[0]));
+    for (const part of ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs']) {
+      fs.cpSync(path.join(ROOT, part), path.join(checkout, part), { recursive: true });
+    }
+    fs.cpSync(webSocketPackage(), path.join(checkout, 'node_modules', 'ws'), { recursive: true });
+    const mark = createHash('sha256').update(fs.readFileSync(script)).update(fs.readFileSync(path.join(packages, found[0]))).digest('hex').slice(0, 12);
+    const image = `${NAME}:install-${kind}-${mark}`;
+    // One of another package that failed is of no use any more. Its full name is in a file, so no list is gone through.
+    const kept = path.join(output, `install-${kind}.txt`);
+    const old = fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8') : image;
+    if (old !== image) docker.removeImage(old);
+    fs.writeFileSync(kept, image);
+    const asked = installContainers({ kind, image, files: { script, input } });
+    console.log(`== trying ${found[0]}`);
+    const status = docker.hasImage(image) ? 0 : await docker.inContainer(asked.fetch);
+    const ended = status === 0 ? await docker.inContainer(asked.play) : status;
+    if (ended !== 0) failed += 1;
+    // After a failure it stays, so the next try starts at the failure.
+    else docker.removeImage(image);
+  }
+  console.log(`Packages installed: ${failed > 0 ? 'failed' : 'passed'}`);
+  return failed > 0 ? 1 : 0;
+}
+
+/** A worktree can be without packages of its own, and stands inside the checkout that has them. */
+function webSocketPackage() {
+  for (let folder = ROOT; ; folder = path.dirname(folder)) {
+    const place = path.join(folder, 'node_modules', 'ws');
+    if (fs.existsSync(place)) return fs.realpathSync(place);
+    if (path.dirname(folder) === folder) throw new Error('port-box: the npm package ws is not installed');
+  }
+}
+
+/** Whether the last commit has all that Git knows of this checkout. */
+function isClean() {
+  return git('status', '--porcelain', '--untracked-files=no') === '';
+}
+
+/** The page the port shows and the one of the viewer, built on this computer. The container gets a copy. A number is taken of the one a package holds. */
+function buildScreens(waitForMemory, switches, withTools) {
+  waitForMemory();
+  const features = withTools ? ['--features', 'devtools'] : [];
+  const { status } = spawnSync('cargo', ['run', ...FROM_A_COPY, '-p', 'kangentic-app', ...features, '--', 'screens', ...switches], { cwd: ROOT, stdio: 'inherit', windowsHide: true });
+  if (status !== 0) throw new Error('port-box: the page could not be built. The reason is above');
+  return { screens: path.join(ROOT, 'crates', 'app', 'screens'), viewer: path.join(ROOT, 'target', 'debug', 'artifact-viewer') };
+}
+
+/** Gives a person the container. It ends with their shell. */
+export async function shell(docker, asked, { open = (args) => spawnSync('docker', args, { stdio: 'inherit' }).status, look = 500 } = {}) {
+  let hasEnded = false;
+  const waiting = docker.inContainer(asked);
+  const ended = waiting.then(() => { hasEnded = true; }, () => { hasEnded = true; });
+  while (!hasEnded && !docker.isRunning()) {
+    await Promise.race([ended, new Promise((resolve) => { setTimeout(resolve, look); })]);
+  }
+  // Refused, or it could not take the sources. The first throws here.
+  if (hasEnded) return await waiting || 2;
+  const status = open(docker.shellArguments(`until [ -e ${READY} ]; do sleep 1; done\ncd /box/work/source\nexec bash -l`));
+  docker.removeOwn();
+  await waiting;
+  return status ?? 2;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+  }
+}
