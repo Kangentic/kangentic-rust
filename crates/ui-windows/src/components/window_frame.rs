@@ -240,7 +240,7 @@ pub fn WindowFrame(
             opacity: is_hidden.then_some("0"),
             pointer_events: is_hidden.then_some("none"),
             "aria-hidden": is_hidden.then_some("true"),
-            "inert": is_hidden.then_some("true"),
+            "inert": is_hidden.then_some(kangentic_ui_kit::INERT),
             "data-expanded": is_expanded.then_some("true"),
             class: "pointer-events-auto group bg-surface-raised border border-edge {focus_border} {corners} {shadow} flex flex-col overflow-hidden {animation}",
             "data-testid": "window-frame-{id}",

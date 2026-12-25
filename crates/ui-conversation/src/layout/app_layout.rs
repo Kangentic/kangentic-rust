@@ -746,7 +746,7 @@ fn SidebarArea(sidebar: SidebarResize) -> Element {
             div {
                 class: "h-full {fades} {shows}",
                 style: "width:{full_width}",
-                "inert": (!is_open).then_some("true"),
+                "inert": (!is_open).then_some(kangentic_ui_kit::INERT),
                 SurfaceBoundary { surface: SurfaceName::Sidebar, {app.elsewhere.project_sidebar(toggle)} }
             }
         }

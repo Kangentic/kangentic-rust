@@ -36,8 +36,8 @@ use kangentic_ui_helpers_text::template_vars::{ShortcutContext, resolve_shortcut
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_agent_drive_veil::use_agent_drive_veil;
 use kangentic_ui_hooks::use_link_opener::Links;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::TRASH_2;
+use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores::sessions::SessionState;
 use kangentic_ui_stores_board::pop_out::pop_out_button::PopOutButton;
 use kangentic_ui_stores_board::pop_out::pop_out_window_controls::os_title_bar_class;
@@ -847,7 +847,7 @@ pub fn TaskDetailWindow(
                                 "contents"
                             },
                             "aria-hidden": is_body_inert.then_some("true"),
-                            "inert": is_body_inert.then_some("true"),
+                            "inert": is_body_inert.then_some(INERT),
                             "data-testid": "task-detail-body-slot",
                             TaskDetailBody {
                                 task: task.clone(),
@@ -889,7 +889,7 @@ pub fn TaskDetailWindow(
                         div {
                             class: "px-4 py-4 flex-1 flex flex-col min-h-0 overflow-y-auto",
                             "data-testid": "task-detail-edit-scroll",
-                            "inert": artifacts_shown.then_some("true"),
+                            "inert": artifacts_shown.then_some(INERT),
                             TaskDetailEditForm {
                                 task: task.clone(),
                                 form,
@@ -902,7 +902,7 @@ pub fn TaskDetailWindow(
                         }
                         div {
                             class: "px-4 py-3 border-t border-edge flex-shrink-0",
-                            "inert": artifacts_shown.then_some("true"),
+                            "inert": artifacts_shown.then_some(INERT),
                             DialogFooterActions {
                                 oncancel: cancel,
                                 onsubmit: save,

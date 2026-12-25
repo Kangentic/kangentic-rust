@@ -26,8 +26,8 @@ use kangentic_ui_helpers_text::rate_limit_window::{
 use kangentic_ui_helpers_text::shell_display_name::shell_display_name;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP, CHEVRON_DOWN, HOURGLASS, LOADER_CIRCLE, TIMER, WRENCH};
+use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores::accounts::account_name_for;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};
@@ -99,9 +99,14 @@ impl Fold {
         self.is_folded.then_some("")
     }
 
-    /// `aria-hidden` and `inert`
+    /// `aria-hidden`
     fn hidden(self) -> Option<&'static str> {
         self.is_folded.then_some("true")
+    }
+
+    /// `inert`
+    fn inert(self) -> Option<&'static str> {
+        self.is_folded.then_some(INERT)
     }
 }
 
@@ -225,7 +230,7 @@ fn RateLimitsPill(
                         "data-fold-id": fold.id(),
                         "data-folded": fold.mark(),
                         "aria-hidden": fold.hidden(),
-                        "inert": fold.hidden(),
+                        "inert": fold.inert(),
                         ..tip,
                         {bars}
                     }
@@ -859,7 +864,7 @@ fn ShellPill(path: String, name: String, fold: Fold) -> Element {
                     "data-fold-id": fold.id(),
                     "data-folded": fold.mark(),
                     "aria-hidden": fold.hidden(),
-                    "inert": fold.hidden(),
+                    "inert": fold.inert(),
                     ..tip,
                     "{name}"
                 }
@@ -876,7 +881,7 @@ fn AgentPill(label: String, version: Option<String>, fold: Fold, version_fold: F
             "data-fold-id": fold.id(),
             "data-folded": fold.mark(),
             "aria-hidden": fold.hidden(),
-            "inert": fold.hidden(),
+            "inert": fold.inert(),
             "{label}"
             if let Some(version) = version {
                 span {
@@ -884,7 +889,7 @@ fn AgentPill(label: String, version: Option<String>, fold: Fold, version_fold: F
                     "data-fold-id": version_fold.id(),
                     "data-folded": version_fold.mark(),
                     "aria-hidden": version_fold.hidden(),
-                    "inert": version_fold.hidden(),
+                    "inert": version_fold.inert(),
                     {version_text(&version)}
                 }
             }
@@ -906,7 +911,7 @@ fn CostPill(cost: String, pulse: ElementRef, fold: Fold) -> Element {
                         "data-fold-id": fold.id(),
                         "data-folded": fold.mark(),
                         "aria-hidden": fold.hidden(),
-                        "inert": fold.hidden(),
+                        "inert": fold.inert(),
                         ..tip,
                         "{cost}"
                     }
@@ -939,7 +944,7 @@ fn ToolCallsPill(
             "data-fold-id": fold.id(),
             "data-folded": fold.mark(),
             "aria-hidden": fold.hidden(),
-            "inert": fold.hidden(),
+            "inert": fold.inert(),
             Tooltip {
                 label: t!("Tool calls across every run of this session"),
                 enabled: !is_open,
@@ -986,7 +991,7 @@ fn ActiveTimePill(usage: Shared<SessionUsage>, fold: Fold) -> Element {
                     "data-fold-id": fold.id(),
                     "data-folded": fold.mark(),
                     "aria-hidden": fold.hidden(),
-                    "inert": fold.hidden(),
+                    "inert": fold.inert(),
                     ..tip,
                     {active_time(&usage)}
                 }
@@ -1009,7 +1014,7 @@ fn TokensPill(usage: Shared<SessionUsage>, pulse: ElementRef, fold: Fold) -> Ele
                         "data-fold-id": fold.id(),
                         "data-folded": fold.mark(),
                         "aria-hidden": fold.hidden(),
-                        "inert": fold.hidden(),
+                        "inert": fold.inert(),
                         ..tip,
                         {token_counts(&usage)}
                     }
@@ -1031,7 +1036,7 @@ fn ElapsedPill(started_at: String, fold: Fold) -> Element {
                     "data-fold-id": fold.id(),
                     "data-folded": fold.mark(),
                     "aria-hidden": fold.hidden(),
-                    "inert": fold.hidden(),
+                    "inert": fold.inert(),
                     ..tip,
                     {elapsed_time(&started_at)}
                 }
@@ -1074,7 +1079,7 @@ fn ContextPart(
                             "data-fold-id": fold.id(),
                             "data-folded": fold.mark(),
                             "aria-hidden": fold.hidden(),
-                            "inert": fold.hidden(),
+                            "inert": fold.inert(),
                             ..tip,
                             "{fraction}"
                         }
@@ -1094,7 +1099,7 @@ fn ContextPart(
             "data-fold-id": fold.id(),
             "data-folded": fold.mark(),
             "aria-hidden": fold.hidden(),
-            "inert": fold.hidden(),
+            "inert": fold.inert(),
             if has_fraction {
                 Tooltip {
                     label: t!("Context tokens used / total window size"),
@@ -1107,7 +1112,7 @@ fn ContextPart(
                                 "data-fold-id": fraction_fold.id(),
                                 "data-folded": fraction_fold.mark(),
                                 "aria-hidden": fraction_fold.hidden(),
-                                "inert": fraction_fold.hidden(),
+                                "inert": fraction_fold.inert(),
                                 ..tip,
                                 "{fraction}"
                             }

@@ -22,9 +22,9 @@ use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_hooks::ipc_error::{describe_ipc_error, ipc_error_class_name};
 use kangentic_ui_hooks::reactive::use_memo_with;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_RIGHT, DOWNLOAD, ELLIPSIS, KEY_ROUND, PENCIL, PLUS, TRASH_2};
 use kangentic_ui_kit::link::{Core, use_core};
+use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
 use wasm_bindgen::JsCast;
 
@@ -723,7 +723,7 @@ pub fn ImportPopover(
                 open: is_open,
                 popover,
                 portal: true,
-                "inert": setup_dialog_is_showing.then_some(true),
+                "inert": setup_dialog_is_showing.then_some(INERT),
                 class: "fixed z-[2147483646] w-80 bg-surface border border-edge rounded-lg shadow-xl transition-opacity {dimmed}",
                 "data-testid": "import-popover",
                 div { class: "px-3 py-2 border-b border-edge",

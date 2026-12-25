@@ -10,8 +10,8 @@ use kangentic_ui_common::popover_position::{PopoverOptions, use_popover_position
 use kangentic_ui_helpers_board::keybindings::format_combo;
 use kangentic_ui_helpers_text::link_open::MODIFIED_CLICK_COMBO;
 use kangentic_ui_hooks::format_bytes::format_bytes;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, EXTERNAL_LINK, SHARE_2, TRASH_2};
+use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores_board::screen::use_effect_on;
 use url::Url;
 
@@ -165,7 +165,7 @@ pub fn ArtifactVersionMenu(
             portal: true,
             role: "menu",
             transform_origin: placement.center_origin(),
-            inert: confirming.then_some("true"),
+            inert: confirming.then_some(INERT),
             class: "fixed {layer} flex w-[280px] max-w-[calc(100vw-16px)] flex-col rounded-md border border-edge-input bg-surface-raised py-1 shadow-xl",
             "data-testid": "artifact-version-menu",
             div {
@@ -364,7 +364,7 @@ pub fn ArtifactNameMenu(
             portal: true,
             role: "menu",
             transform_origin: placement.center_origin(),
-            inert: confirming.then_some("true"),
+            inert: confirming.then_some(INERT),
             class: "fixed {layer} flex w-max min-w-[240px] max-w-[calc(100vw-16px)] flex-col rounded-md border border-edge-input bg-surface-raised py-1 shadow-xl",
             "data-testid": "artifact-name-menu",
             div {

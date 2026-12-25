@@ -25,10 +25,10 @@ use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlO
 use kangentic_ui_common::template_text_field::{TemplateTextField, TemplateTextFieldInsert};
 use kangentic_ui_common::template_variable_picker::TemplateVariablePicker;
 use kangentic_ui_common::{Draw, Tooltip};
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     BOT, INFO, IconData, MESSAGE_SQUARE_TEXT, PLUS, SETTINGS, SIGNAL_HIGH, TAG, TEXT_SEARCH, X,
 };
+use kangentic_ui_kit::{INERT, Icon};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -407,7 +407,7 @@ pub fn ConditionList(
                 // The first column is as wide as the longest name in it.
                 div {
                     "data-testid": "edit-automation-condition-lines",
-                    "inert": lines_off.then_some("true"),
+                    "inert": lines_off.then_some(INERT),
                     class: "grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2",
                     class: if lines_off { "opacity-50" },
                     for entry in lines.entries.iter().cloned() {

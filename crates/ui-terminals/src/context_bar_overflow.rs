@@ -49,7 +49,7 @@ pub fn ContextBarOverflow(
             "aria-label": t!("{count, plural, one {Show # more} other {Show # more}}", count = count),
             "aria-expanded": "{list_open}",
             "aria-hidden": idle.then_some("true"),
-            "inert": idle.then_some("true"),
+            "inert": idle.then_some(kangentic_ui_kit::INERT),
             "data-fold-more": "",
             "data-testid": "context-bar-overflow",
             {t!("+{count}", count = count.to_string())}

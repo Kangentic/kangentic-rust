@@ -14,8 +14,8 @@ use kangentic_ui_helpers_text::markdown_editing::{
     link_from_pasted_url, link_selection, should_convert_pasted_html, toggle_wrap,
 };
 use kangentic_ui_helpers_text::markdown_paste_html::convert_html_to_markdown;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{EYE, PAPERCLIP, PEN_LINE};
+use kangentic_ui_kit::{INERT, Icon};
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlDocument, HtmlTextAreaElement};
 
@@ -285,7 +285,7 @@ pub fn DescriptionEditor(
                     },
                     onkeydown: handle_key,
                     onclick: move |_| follow_field.call(()),
-                    "inert": is_previewing.then_some("true"),
+                    "inert": is_previewing.then_some(INERT),
                     class: "absolute inset-0 w-full h-full bg-transparent pl-3 pr-28 py-2 text-sm text-fg-tertiary focus:outline-none resize-none overflow-y-auto",
                 }
                 if mentions.menu_open {

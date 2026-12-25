@@ -30,8 +30,10 @@ use dioxus_html::{
     SerializedKeyboardData, SerializedMouseData, set_event_converter,
 };
 use kangentic_core_link::Failure;
+use kangentic_ui_backlog::import_providers::SourcePickerProps;
+use kangentic_ui_backlog::linear::LinearScreens;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::stage::{HeldCore, Stage, Walk};
 
@@ -125,11 +127,26 @@ struct Page {
     core: HeldCore,
 }
 
+/// The list of teams is in the crate of a task's window, which has a recording of it.
+fn linear_teams(props: SourcePickerProps) -> Element {
+    rsx! {
+        div { "data-testid": "linear-team-picker",
+            button { "data-testid": "linear-back", onclick: move |_| props.onback.call(()) }
+        }
+    }
+}
+
 impl Page {
     fn new(walk: Walk) -> Self {
         set_event_converter(Box::new(SerializedHtmlEventConverter));
         let core = HeldCore::default();
-        let mut dom = VirtualDom::new(Stage).with_root_context(core.clone());
+        let linear = LinearScreens {
+            setup_dialog: |_| rsx! { div { "data-testid": "linear-setup-dialog" } },
+            team_picker: linear_teams,
+        };
+        let mut dom = VirtualDom::new(Stage)
+            .with_root_context(core.clone())
+            .with_root_context(linear);
         dom.rebuild_in_place();
         let mut page = Self { dom, core };
         page.show(Some(walk));
@@ -448,6 +465,10 @@ fn same_style(piece: &str) -> String {
             let (kind, _) = part.rsplit_once('-')?;
             return name.is_ascii().then(|| format!("{kind}-N"));
         }
+        // `INERT` of `ui-kit`: the page has it empty, as the original does.
+        if part == "inert=true" {
+            return Some("inert=".to_owned());
+        }
         let Some(style) = part.strip_prefix("style=") else {
             return Some(part.to_owned());
         };
@@ -537,4 +558,80 @@ fn a_dialog_goes_the_way_the_original_goes() {
         problems.len(),
         problems.join("\n")
     );
+}
+
+/// The four cases of `tests/ui/import-connect-dialog.spec.ts` that seed an answer the types of the original do not
+/// have: `api-key` for Linear's `api_key`, and a GitLab sign-in with no `site`. Escape needs a browser, and does what
+/// Back does in the walk "Escape goes back".
+#[test]
+fn a_pick_opens_the_step_that_its_sign_in_allows() {
+    let click = |name: &str| Step::Click(name.to_owned());
+    let answer = |channel: &str, value: Value| Step::Answer(channel.to_owned(), value);
+    let picker = || {
+        let walk = json!({ "name": "import-popover: a pick", "draw": "import-popover" });
+        let mut page = Page::new(Walk::deserialize(walk).expect("a walk"));
+        page.act(click("import-sources-btn"));
+        page.act(answer("backlog:importSourcesList", json!([])));
+        page.act(click("add-import-source-btn"));
+        page
+    };
+    let shows = |page: &Page, expected: &[&str]| {
+        let markup = dioxus_ssr::render(&page.dom);
+        for part in [
+            "gitlab-connect-dialog",
+            "linear-setup-dialog",
+            "linear-team-picker",
+            "import-source-form",
+            "import-source-url-input",
+            "import-provider-linear",
+        ] {
+            let is_there = markup.contains(&format!("data-testid=\"{part}\""));
+            assert_eq!(is_there, expected.contains(&part), "{part} in {markup}");
+        }
+    };
+    let gitlab = "boards:gitlab:authStatus";
+    let not_connected = json!({ "connected": false, "signInAvailable": true });
+    let on_gitlab_com = json!({ "connected": true, "signInAvailable": true, "account": "dana" });
+    let linear = json!({ "connected": true, "kind": "api_key", "userName": "Dev", "signInAvailable": true });
+    let server =
+        json!({ "ok": true, "site": "https://gitlab.com", "isGitLabCom": true, "signInAvailable": true });
+
+    // "GitLab with no sign-in saved opens Connect on pick, and a later pick opens no dialog"
+    let mut page = picker();
+    page.act(click("import-provider-gitlab"));
+    page.act(answer(gitlab, not_connected.clone()));
+    page.act(answer("boards:gitlab:detectServer", server.clone()));
+    shows(&page, &["gitlab-connect-dialog", "import-provider-linear"]);
+    page.act(click("gitlab-connect-cancel-btn"));
+    shows(&page, &["import-provider-linear"]);
+    page.act(click("import-provider-script"));
+    shows(&page, &["import-source-form", "import-source-url-input"]);
+    page.act(click("import-submenu-back-btn"));
+    page.act(click("import-provider-linear"));
+    page.act(answer("boards:linear:authStatus", linear.clone()));
+    shows(&page, &["linear-team-picker"]);
+
+    // "the Linear team picker returns to the provider list from its Back row and from Escape"
+    page.act(click("linear-back"));
+    shows(&page, &["import-provider-linear"]);
+
+    // "signing in to GitLab from the pick goes on to its form"
+    let mut page = picker();
+    page.act(click("import-provider-gitlab"));
+    page.act(answer(gitlab, not_connected));
+    page.act(answer("boards:gitlab:detectServer", server));
+    page.act(click("gitlab-connect-choice-sign-in"));
+    let signed_in = json!({ "ok": true, "site": "https://gitlab.com", "account": "dana" });
+    page.act(answer("boards:gitlab:signIn", signed_in));
+    page.act(answer("git:prSignInsMissing", json!({})));
+    shows(&page, &["import-source-form", "import-source-url-input"]);
+
+    // "a connected answer for a provider the user left does not replace the step they picked since"
+    let mut page = picker();
+    page.act(click("import-provider-gitlab"));
+    page.act(click("import-provider-linear"));
+    page.act(answer("boards:linear:authStatus", linear));
+    shows(&page, &["linear-team-picker"]);
+    page.act(answer(gitlab, on_gitlab_com));
+    shows(&page, &["linear-team-picker"]);
 }

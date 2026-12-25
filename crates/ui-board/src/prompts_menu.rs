@@ -9,8 +9,8 @@ use kangentic_ui_common::popover_position::{
     PopoverHorizontal, PopoverMode, PopoverOptions, PopoverVertical, use_popover_position,
 };
 use kangentic_ui_common::swimlane_icons::RegistryIcon;
-use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHEVRON_LEFT, CHEVRON_RIGHT, FEATHER, MESSAGE_SQUARE_TEXT, SETTINGS};
+use kangentic_ui_kit::{INERT, Icon};
 use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
@@ -188,7 +188,7 @@ pub fn PromptsPopover(
     rsx! {
         OverlayPopover {
             open,
-            "inert": (!open).then_some("true"),
+            "inert": (!open).then_some(INERT),
             popover,
             portal: true,
             role: "menu",

@@ -151,7 +151,7 @@ pub fn ToastContainer(
             onmounted: move |event| container.keep(&event),
             role: "status",
             "aria-live": "polite",
-            "inert": overlay_open.then_some("true"),
+            "inert": overlay_open.then_some(kangentic_ui_kit::INERT),
             "data-toast-gate": if overlay_open { "closed" } else { "open" },
             class: "pointer-events-none fixed right-3 z-[60] flex flex-col items-end gap-2",
             style: "bottom:{bottom_offset_px}px",

@@ -250,7 +250,7 @@ fn WindowManagerSurface(
             onclick: |_| {},
             "data-testid": overlay_test_id,
             class: overlay_class_name,
-            "inert": overlay_inert.then_some("true"),
+            "inert": overlay_inert.then_some(kangentic_ui_kit::INERT),
             "data-terminal-layout-scope": (!layer.host_arranged).then_some(""),
             {backdrop}
             // In the order they were opened. A window that moves among its siblings loses its terminal's picture and

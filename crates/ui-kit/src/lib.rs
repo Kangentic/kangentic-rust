@@ -16,3 +16,9 @@ pub use link::{Core, use_core};
 pub use live::make_room_for_patches;
 pub use redraw::redraw_everything;
 pub use styles::Styles;
+
+/// What an `inert` that is on holds. The original leaves it empty, and its tests ask for just that.
+///
+/// Dioxus writes an empty one into the page, but its writer of plain HTML, which only our tests use, takes every
+/// value but `true` for off and leaves the attribute out.
+pub const INERT: &str = if cfg!(target_arch = "wasm32") { "" } else { "true" };
