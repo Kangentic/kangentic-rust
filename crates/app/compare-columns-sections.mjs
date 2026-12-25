@@ -287,6 +287,8 @@ const backlog = {
     if (Array.isArray(promoted)) await ask('and one back', () => api.backlog.demote({ taskId: promoted[1].id, priority: 2, labels: ['back'] }));
     const task = await ask('a task of the board', () => api.tasks.create({ title: 'From the board', description: 'It goes back', swimlane_id: lanes['To Do'], labels: ['x'], priority: 3 }));
     await ask('send it to the backlog', () => api.backlog.demote({ taskId: task.id }));
+    const paused = await ask('one more for the board', () => api.tasks.create({ title: 'Its automations wait', description: '', swimlane_id: lanes['To Do'] }));
+    await ask('pause its automations', () => api.tasks.update({ id: paused.id, automations_disabled: true }));
   },
   read: async ({ api, ask }) => {
     const items = await ask('the backlog', () => api.backlog.list());

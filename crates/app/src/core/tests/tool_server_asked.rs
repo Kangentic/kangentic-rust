@@ -129,6 +129,41 @@ async fn an_agent_changes_the_board_that_the_windows_see() {
     assert_eq!(cell(&desktop, "SELECT id FROM tasks").await, None);
 }
 
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn the_windows_hear_of_a_profile_and_a_backlog_item_of_an_agent() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let project = desktop.project_id().await;
+
+    let columns = json!({ "Planning": { "effort": "high" } });
+    let profile = json!({ "name": "Heavy", "columns": columns });
+    let makes = async {
+        agent.does("kangentic_create_board_profile", profile).await;
+    };
+    let is_told = |push: &SentPush| push.read::<board_config::OnBoardProfilesChanged>().is_some();
+    let heard = desktop.heard(makes, is_told).await;
+    let told: board_config::OnBoardProfilesChanged = heard.last().unwrap().read().unwrap();
+    assert_eq!(told.project_id, project);
+    let kept = desktop
+        .send::<board_config::GetBoardProfiles>(json!({ "projectId": null }))
+        .await
+        .unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].name, "Heavy");
+
+    let item = json!({ "title": "For later", "description": "", "column": "Backlog" });
+    let adds = async {
+        agent.does("kangentic_create_task", item).await;
+    };
+    let is_told = |push: &SentPush| push.read::<messages::backlog::OnChangedByAgent>().is_some();
+    let heard = desktop.heard(adds, is_told).await;
+    let told: messages::backlog::OnChangedByAgent = heard.last().unwrap().read().unwrap();
+    assert_eq!(told.project_id, Some(project));
+    let title = cell(&desktop, "SELECT title FROM backlog_tasks").await;
+    assert_eq!(title.as_deref(), Some("For later"));
+}
+
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
 #[tokio::test]
 async fn a_task_that_an_agent_puts_in_a_working_column_gets_its_worktree() {
