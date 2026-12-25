@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>The original's windows</title>
+    <!-- Gives a stand-in a box. `../pages/walks.rs` has the same. -->
+    <style>other-part { display: block; min-width: 40px; min-height: 20px; flex: 1 1 0; }</style>
+  </head>
+  <body class="bg-surface text-fg overflow-hidden">
+    <div id="root"></div>
+    <!-- The layer draws in here when it is there. It has the id of the one it would make. -->
+    <div id="window-layer-root" data-walk="true"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

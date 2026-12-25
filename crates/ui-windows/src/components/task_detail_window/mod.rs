@@ -141,10 +141,6 @@ fn display_kind_now(state: &SessionState, task_id: &str) -> SessionDisplayKind {
 /// A task, in the project its host names. The windows of the board, of the Agent Monitor and of the Workflows page all
 /// draw this one.
 #[component]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one window: each part says what it does to the others"
-)]
 pub fn TaskDetailWindow(
     task: Shared<Task>,
     window_id: String,
@@ -745,7 +741,7 @@ pub fn TaskDetailWindow(
                 ontoggleartifacts: toggle_artifacts,
                 artifacts_project_id: project_id.clone(),
                 browser_alive: seen.is_browser_alive,
-                browser_crash: seen.browser_crash.clone(),
+                browser_crash: seen.browser_crash,
                 browser_driving: drive.visible,
                 onclosebrowser: close_browser,
                 can_show_description,

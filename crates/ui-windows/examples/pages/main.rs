@@ -1,6 +1,23 @@
 //! `ui-windows`' example pages.
+//!
+//! The page `walks` is what `scripts/port-walk.ts` plays on. `../original/` has the same of the original's windows.
+#![expect(clippy::unwrap_used, reason = "an example page fails by panicking")]
+#![allow(unused_imports, dead_code, reason = "the tests use the rest of these files")]
 
+#[path = "../../tests/task_window/changes.rs"]
+mod changes;
+#[path = "../../../ui-common/examples/pages/outside.rs"]
+mod common;
 mod example_app;
+#[path = "../../../ui-task-detail/examples/pages/outside.rs"]
+mod outside;
+#[path = "../../../ui-task-detail/tests/shared/mod.rs"]
+mod shared;
+#[path = "../../../ui-task-detail/tests/recorded/stage.rs"]
+mod stage;
+#[path = "../../tests/task_window/views.rs"]
+mod views;
+mod walks;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::SerializedWorkspace;
@@ -25,6 +42,7 @@ fn app() -> Element {
         page("tiled", Tiled),
         page("conversation", Conversation),
         page("arranged-by-host", ArrangedByHost),
+        page("walks", walks::Walks),
     ];
     rsx! {
         Pages { pages }
