@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_activity_tracking::OpenToolCall;
 use kangentic_analytics_push::mobile_bridge::push::notifier::PushActivitySnapshot;
 use kangentic_mobile_protocol::events::payloads::PermissionWaitKind;
@@ -32,7 +33,8 @@ pub trait PhoneSessions {
 
     fn list(&self) -> Vec<Session>;
 
-    fn activity(&self, session_id: &str) -> Option<ActivityState>;
+    /// By session. One no phone may see is not in it.
+    fn activities(&self) -> IndexMap<String, ActivityState>;
 
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason>;
 
@@ -101,8 +103,8 @@ impl PhoneSessions for SessionManager {
         self.sessions().list_sessions()
     }
 
-    fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        self.activity_cache().get(session_id).copied()
+    fn activities(&self) -> IndexMap<String, ActivityState> {
+        self.activity_cache()
     }
 
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason> {

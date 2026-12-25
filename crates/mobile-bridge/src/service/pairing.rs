@@ -123,10 +123,12 @@ impl MobileBridge {
         let relay: Arc<dyn Transport> = transport;
         pairing.service.start(relay)?;
         let expires_at = Timestamp::from_millisecond(token.expires_at).unwrap_or_default();
+        // As in the original, the code names the relay of now. The pairing waits at the one from before the dial.
+        let relay_address = self.config.borrow().relay_url.clone();
         let qr_payload = PairingQrPayload {
             desktop_static_public_key: identity.static_key_pair.public_key,
             pairing_token: token.token,
-            relay_address: relay_url,
+            relay_address,
             expires_at: to_iso_string(expires_at),
             protocol_version: PROTOCOL_VERSION.to_owned(),
         };
@@ -155,24 +157,32 @@ impl MobileBridge {
         })
     }
 
-    /// Passes the pairing's events on for as long as it lasts.
+    /// Passes the pairing's events on until the last one.
+    ///
+    /// That one can come after the pairing was let go of: a phone that said yes is enrolled on another thread, and
+    /// a cancel meanwhile does not take it back.
     fn follow(&self, pairing: &Rc<ActivePairing>) {
         let (this, events) = (self.this.clone(), Rc::clone(&pairing.events));
+        let transport = Arc::clone(&pairing.transport);
         let pairing: Weak<ActivePairing> = Rc::downgrade(pairing);
         self.parts.background.spawn(
             async move {
                 while let Some(event) = next_event(&events).await {
-                    let (Some(bridge), Some(pairing)) = (this.upgrade(), pairing.upgrade()) else {
-                        return;
-                    };
-                    bridge.on_pairing_event(&pairing, event);
+                    let Some(bridge) = this.upgrade() else { return };
+                    bridge.on_pairing_event(pairing.upgrade().as_ref(), &*transport, event);
                 }
             }
             .boxed_local(),
         );
     }
 
-    fn on_pairing_event(&self, pairing: &Rc<ActivePairing>, event: PairingEvent) {
+    /// `pairing` is `None` once it was let go of. Another one may go on by then.
+    fn on_pairing_event(
+        &self,
+        pairing: Option<&Rc<ActivePairing>>,
+        transport: &dyn SessionTransport,
+        event: PairingEvent,
+    ) {
         let (reason, kind) = match event {
             PairingEvent::Sas {
                 sas,
@@ -189,8 +199,7 @@ impl MobileBridge {
                 device_id,
                 display_name,
             } => {
-                self.clear_if_active(pairing);
-                pairing.transport.close();
+                self.pairing_over(pairing, transport);
                 self.state_changed(None);
                 let paired = MobilePairingConfirmedPayload {
                     device_id,
@@ -203,10 +212,16 @@ impl MobileBridge {
             PairingEvent::Cancelled { reason } => (reason, MobilePairingEndedPayloadKind::Cancelled),
             PairingEvent::Failed { reason } => (reason, MobilePairingEndedPayloadKind::Failed),
         };
-        self.clear_if_active(pairing);
-        pairing.transport.close();
+        self.pairing_over(pairing, transport);
         let ended = MobilePairingEndedPayload { reason, kind };
         self.notices.tell(&BridgeNotice::PairingEnded(ended));
+    }
+
+    fn pairing_over(&self, pairing: Option<&Rc<ActivePairing>>, transport: &dyn SessionTransport) {
+        if let Some(pairing) = pairing {
+            self.clear_if_active(pairing);
+        }
+        transport.close();
     }
 
     /// Ends the pairing that goes on, if any. The notice of it is out when this returns.
@@ -217,7 +232,7 @@ impl MobileBridge {
         loop {
             let event = pairing.events.borrow_mut().try_recv();
             let Ok(event) = event else { break };
-            self.on_pairing_event(&pairing, event);
+            self.on_pairing_event(Some(&pairing), &*pairing.transport, event);
         }
         self.clear_if_active(&pairing);
     }

@@ -47,12 +47,15 @@ use crate::session::bridge_session::BridgeSession;
 use crate::session::subscription_registry::SubscriptionRegistry;
 use crate::spawn_progress_feed::SpawnProgressFeed;
 
+/// How the key of a watched board begins.
+pub const BOARD_KEY_PREFIX: &str = "board:";
+
 /// How many finished tasks a page has when the phone does not say.
 const ARCHIVED_PAGE_LIMIT: u64 = 25;
 
 /// The project's Command Terminals that run or wait to, by slot.
 fn command_terminal_wires(app: &PhoneApp, project_id: &str) -> Vec<CommandTerminal> {
-    let sessions = app.sessions.list();
+    let (sessions, activities) = (app.sessions.list(), app.sessions.activities());
     let live = sessions.iter().filter(|session| {
         is_command_terminal_session(*session)
             && session.project_id == project_id
@@ -61,7 +64,7 @@ fn command_terminal_wires(app: &PhoneApp, project_id: &str) -> Vec<CommandTermin
     let terminals = live.filter_map(|session| {
         let slot = session.command_terminal_slot.as_ref().and_then(Option::as_deref);
         let label = session.command_terminal_label.as_ref().and_then(Option::as_deref);
-        let state = app.sessions.activity(&session.id);
+        let state = activities.get(&session.id);
         let reason = app.sessions.activity_reason(&session.id);
         Some(CommandTerminal {
             session_id: session.id.clone(),
@@ -204,7 +207,7 @@ fn project_list(
 }
 
 fn subscription_key(project_id: &str) -> String {
-    format!("board:{project_id}")
+    format!("{BOARD_KEY_PREFIX}{project_id}")
 }
 
 /// What tells of changes that are no change of a row.
@@ -309,7 +312,7 @@ pub fn read_board(
     }
 
     // The phone sorts a column by position, so in one with a limit a task has its place in the order it runs.
-    let tasks = positions_in_run_order(app.boards.tasks(&project_id)?, &columns, || {
+    let tasks = positions_in_run_order(app.boards.tasks(&project_id, None)?, &columns, || {
         app.boards.run_groups(&project_id)
     });
     let mut tasks = facts.wires(app, &project_id, tasks)?;

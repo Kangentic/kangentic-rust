@@ -8,14 +8,16 @@ use indexmap::IndexMap;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
+use kangentic_search_index::calls::{CallError, WorkerFailure};
+use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use serde::Deserialize;
 
 use crate::prompt_options_probe::{GridSize, extract_numbered_options, extract_prompt_options};
-use crate::report::MobileBridgeReporter;
+use crate::report::{MobileBridgeReporter, caught_error};
 use crate::request_spans::{BlockProbe, RequestSpans};
 use crate::session::forced_redial_reason::ForcedRedialReason;
 use crate::session::subscription_registry::SubscriptionRegistry;
-use crate::testing::{ManualClock, cases};
+use crate::testing::{ManualClock, PlainFacts, cases};
 
 #[test]
 fn numbered_options() {
@@ -209,4 +211,36 @@ fn a_failure_is_reported_once_under_the_bridges_name() {
             .all(|(_, tags)| tags.contains(&"source=mobile_bridge".to_owned()))
     );
     assert!(sent[1].1.contains(&"stage=dispatch".to_owned()));
+}
+
+/// The names are those of `retrieval-client.ts`.
+#[test]
+fn a_failure_of_the_search_worker_has_the_name_and_the_code_of_its_error() {
+    let named = |error: &CallError| {
+        let caught = caught_error(error, &PlainFacts);
+        let error = caught.error();
+        let code = error.code.as_ref().map(|code| match code {
+            ErrorCode::Text(code) => code.clone(),
+            other => panic!("a worker gives no {other:?}"),
+        });
+        (error.name.clone().unwrap(), error.message.clone(), code)
+    };
+    let text = str::to_owned;
+    let unavailable = CallError::Unavailable(text("no worker"));
+    assert_eq!(
+        named(&unavailable),
+        (text("RetrievalUnavailableError"), text("no worker"), None)
+    );
+    let mut failure = WorkerFailure {
+        message: text("busy"),
+        name: Some(text("SqliteError")),
+        code: Some(text("SQLITE_BUSY")),
+    };
+    let failed = named(&CallError::Failed(failure.clone()));
+    assert_eq!(
+        failed,
+        (text("SqliteError"), text("busy"), Some(text("SQLITE_BUSY")))
+    );
+    failure.name = None;
+    assert_eq!(named(&CallError::Failed(failure)).0, "Error");
 }

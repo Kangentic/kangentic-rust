@@ -185,8 +185,8 @@ export function makeContext() {
   const boardEvents = new BoardEventBus();
   const context = {
     projectRepo: {
-      list: () => app.world.projects ?? [],
-      getById: (id: string) => app.world.projects?.find((project) => project.id === id),
+      list: () => orGone(app.world.projects ?? []),
+      getById: (id: string) => orGone(app.world.projects ?? []).find((project) => project.id === id),
     },
     projectGroupRepo: { list: () => app.world.groups ?? [] },
     configManager: { getEffectiveConfig: (path?: string) => ({ ...DEFAULT_CONFIG, ...app.world.settings?.[path ?? 'none'] }) },
@@ -264,6 +264,7 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
   };
   const subscriptions = new SubscriptionRegistry();
   const uploads = new UploadStore();
+  if (world.hostFails !== undefined) Object.assign(uploads, { agentPathFor: async () => ({ kind: 'not-on-host', reason: world.hostFails }) });
   const router = new CapabilityRouter();
   const phone = session as unknown as BridgeSession;
   const handlers: Partial<Record<CapabilityVerb, CapabilityHandler>> = {

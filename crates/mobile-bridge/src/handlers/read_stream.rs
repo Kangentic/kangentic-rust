@@ -180,7 +180,7 @@ impl Subscribing<'_> {
                 .clone()
         });
         let is_resumable = is_session_resumable(self.app, &session);
-        let activity = sessions.activity(session_id);
+        let activity = sessions.activities().get(session_id).copied();
         let answer = Answer::done(&ReadStreamResponse {
             scrollback: scrollback.to_owned(),
             activity: Activity {

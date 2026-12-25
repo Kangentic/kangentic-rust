@@ -5,7 +5,7 @@
 //! [`Timers`](kangentic_activity_tracking::Timers).
 //!
 //! The relay, a pairing and the push notifications run on other threads. What they ask of this one goes
-//! through [`home::Home`].
+//! through an [`AppThread`](kangentic_app_messages_sessions::app_thread::AppThread).
 
 pub mod app;
 pub mod board_event_bus;
@@ -14,7 +14,6 @@ pub mod desktop;
 pub mod desktop_actions;
 pub mod dev_quick_pair;
 pub mod handlers;
-pub mod home;
 pub mod identity;
 pub mod listeners;
 pub mod phone_sessions;

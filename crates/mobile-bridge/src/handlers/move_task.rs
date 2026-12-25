@@ -36,12 +36,9 @@ pub async fn move_task(app: &PhoneApp, payload: &Value) -> Result<Answer, Failur
     if let Some(refusal) = refuse_move_over_unsaved_work(app, &request, &project).await? {
         return Ok(refusal);
     }
-    let tasks = app.boards.tasks(&project.project_id)?;
-    let in_column = tasks
-        .iter()
-        .filter(|task| task.swimlane_id == request.target_swimlane_id);
+    let in_column = (app.boards).tasks(&project.project_id, Some(&request.target_swimlane_id))?;
     #[expect(clippy::cast_precision_loss, reason = "a column has no 2^53 tasks")]
-    let is_last = request.target_position >= in_column.count() as f64;
+    let is_last = request.target_position >= in_column.len() as f64;
     let named = Named {
         stage: "move_after_commit",
         request: format!("move-task {}", first_units(&request.task_id, 8)),

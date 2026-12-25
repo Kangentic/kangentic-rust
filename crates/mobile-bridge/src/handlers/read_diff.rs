@@ -21,6 +21,9 @@ use crate::capability_router::Answer;
 use crate::session::bridge_session::BridgeSession;
 use crate::session::subscription_registry::SubscriptionRegistry;
 
+/// How the key of a watched diff begins.
+pub const DIFF_KEY_PREFIX: &str = "diff:";
+
 const fn scope_of(scope: ReadDiffScope) -> OrUnknown<GitDiffScope> {
     OrUnknown::Known(match scope {
         ReadDiffScope::Working => GitDiffScope::Working,
@@ -47,9 +50,9 @@ pub async fn read_diff(
         return checks.answer_read(app, &project_id, task_id).await;
     }
     let subscription = match &request.task_id {
-        Some(task_id) => format!("diff:{task_id}"),
+        Some(task_id) => format!("{DIFF_KEY_PREFIX}{task_id}"),
         // No task is called so.
-        None => format!("diff:project:{project_id}"),
+        None => format!("{DIFF_KEY_PREFIX}project:{project_id}"),
     };
     if request.action == Some(ReadDiffAction::Unsubscribe) {
         subscriptions.remove(&subscription);

@@ -75,7 +75,7 @@ fn clamp_tool_input(input: &Value) -> Value {
 }
 
 /// The blocks of one answer past this are left out.
-pub const ENTRY_BLOCKS_MAX: usize = 128 * 1024;
+const ENTRY_BLOCKS_MAX: usize = 128 * 1024;
 
 fn clamp_blocks(blocks: Vec<wire::TranscriptBlock>) -> Vec<wire::TranscriptBlock> {
     let count = blocks.len();
@@ -289,7 +289,7 @@ pub fn session_event_wire(event: &SessionEvent) -> wire::SessionEvent {
 
 /// Whether a task that comes into the column gets an agent. To Do and Done start none, whatever they say.
 #[must_use]
-pub fn column_spawns_session(column: &Swimlane) -> bool {
+fn column_spawns_session(column: &Swimlane) -> bool {
     let has_role = column.role.as_ref().and_then(OrUnknown::known).is_some();
     column.auto_spawn && !has_role
 }
@@ -311,7 +311,7 @@ pub fn board_column_wire(column: Swimlane) -> wire::BoardColumn {
 }
 
 /// How many characters of a label a phone gets.
-pub const SPAWN_PROGRESS_LABEL_MAX_LENGTH: usize = 120;
+const SPAWN_PROGRESS_LABEL_MAX_LENGTH: usize = 120;
 const CUT_MARK: &str = "...";
 
 const fn is_line_break(character: char) -> bool {
@@ -495,7 +495,7 @@ pub fn queue_place_wire(place: &QueuePlace<'_>, global_max_agents: Option<f64>) 
 
 /// A phone refuses a task with too many of them, or with an address that is too long.
 #[must_use]
-pub fn task_artifacts_wire(artifacts: &[TaskArtifact]) -> Vec<wire::BoardTaskArtifact> {
+fn task_artifacts_wire(artifacts: &[TaskArtifact]) -> Vec<wire::BoardTaskArtifact> {
     let fitting = artifacts
         .iter()
         .filter(|artifact| js::length(&artifact.url) <= BOARD_TASK_ARTIFACT_URL_MAX_LENGTH);
@@ -510,7 +510,7 @@ pub fn task_artifacts_wire(artifacts: &[TaskArtifact]) -> Vec<wire::BoardTaskArt
 
 /// As [`task_artifacts_wire`].
 #[must_use]
-pub fn task_issue_links_wire(links: &[TaskIssueLink]) -> Vec<wire::BoardTaskIssueLink> {
+fn task_issue_links_wire(links: &[TaskIssueLink]) -> Vec<wire::BoardTaskIssueLink> {
     let fitting = links
         .iter()
         .filter(|link| js::length(&link.url) <= BOARD_TASK_ISSUE_LINK_URL_MAX_LENGTH);

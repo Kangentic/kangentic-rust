@@ -103,12 +103,10 @@ fn what_changed_in_a_conversation() {
 fn pages_of_a_conversation() {
     for case in cases("transcript-window") {
         let long_ones: Vec<usize> = case.argument(1);
+        let words = case.argument::<Option<String>>(5);
+        let words = words.as_deref().unwrap_or("80000xy");
         let entries = (0..case.argument::<usize>(0)).map(|index| {
-            let text = if long_ones.contains(&index) {
-                "80000xy"
-            } else {
-                "z"
-            };
+            let text = if long_ones.contains(&index) { words } else { "z" };
             entry(serde_json::json!({ "kind": "user", "uuid": index.to_string(), "ts": 1000, "text": text }))
         });
         let entries: Vec<_> = entries.collect();

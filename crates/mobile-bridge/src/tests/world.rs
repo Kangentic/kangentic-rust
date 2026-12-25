@@ -130,6 +130,11 @@ impl Worker {
     pub(super) fn fact(&self, key: &str) -> Value {
         self.facts.lock().unwrap()[key].clone()
     }
+
+    /// Waits for a later step.
+    pub(super) async fn given(&self) {
+        wait_for(&self.waiting).await.unwrap().unwrap();
+    }
 }
 
 impl RetrievalCalls for Worker {
@@ -379,7 +384,7 @@ impl World {
 
 impl Projects for World {
     fn list(&self) -> Known<Vec<Project>> {
-        Ok(Self::list(self, &["projects"]).unwrap())
+        Self::list(self, &["projects"]).map_err(WorkflowError::App)
     }
 
     fn list_hidden(&self) -> Known<Vec<Project>> {
@@ -417,9 +422,12 @@ impl PhoneBoards for World {
         self.list(&["columns", project_id])
     }
 
-    fn tasks(&self, project_id: &str) -> Asked<Vec<Task>> {
+    fn tasks(&self, project_id: &str, column_id: Option<&str>) -> Asked<Vec<Task>> {
         let mut tasks: Vec<Task> = self.list(&["tasks", project_id])?;
-        tasks.retain(|task| task.archived_at.is_none());
+        let column_id = column_id.filter(|id| !id.is_empty());
+        tasks.retain(|task| {
+            task.archived_at.is_none() && column_id.is_none_or(|column_id| task.swimlane_id == column_id)
+        });
         Ok(tasks)
     }
 
@@ -549,8 +557,13 @@ impl PhoneSessions for World {
         Self::list(self, &["sessions"]).unwrap()
     }
 
-    fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        read(&self.fact(&["activity", session_id]))
+    fn activities(&self) -> IndexMap<String, ActivityState> {
+        let activity = self.fact(&["activity"]);
+        if activity.is_null() {
+            IndexMap::new()
+        } else {
+            read(&activity)
+        }
     }
 
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason> {
@@ -742,7 +755,14 @@ impl PhoneDiffs for World {
         if content.is_null() {
             content = json!("gone");
         }
-        async { Ok(read(&or_gone(content)?)) }.boxed_local()
+        async {
+            let mut content = or_gone(content)?;
+            for side in ["original", "modified"] {
+                content[side] = text_of(&content[side]).into();
+            }
+            Ok(read(&content))
+        }
+        .boxed_local()
     }
 
     fn watch(&self, git_directory: &str, on_change: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {

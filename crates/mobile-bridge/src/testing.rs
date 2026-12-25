@@ -32,6 +32,7 @@ use kangentic_mobile_protocol::transport::{
 };
 use kangentic_port_fixtures::Case;
 use kangentic_search_index::calls::CallError;
+use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Map, Value, json};
 
@@ -65,6 +66,9 @@ pub(crate) struct MemoryDisk {
     /// What a move fails with.
     pub(crate) rename_fails: Mutex<Option<io::ErrorKind>>,
     pub(crate) remove_fails: Mutex<Option<io::ErrorKind>>,
+    pub(crate) read_fails: Mutex<Option<io::ErrorKind>>,
+    /// Runs before the next guarded write, on the thread that writes.
+    pub(crate) before_write: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 fn key(path: &Path) -> String {
@@ -99,6 +103,7 @@ impl MemoryDisk {
     }
 
     fn text(&self, path: &Path) -> io::Result<String> {
+        failing(&self.read_fails)?;
         let files = self.files.lock().unwrap();
         let path = key(path);
         if let Some(text) = files.get(&path) {
@@ -161,6 +166,10 @@ impl UploadFiles for MemoryDisk {
 
 impl GuardedWrites for MemoryDisk {
     fn write_json(&self, path: &Path, value: &Value, source: &'static str) {
+        let before = self.before_write.lock().unwrap().take();
+        if let Some(before) = before {
+            before();
+        }
         self.writes.lock().unwrap().push(source.to_owned());
         let text = serde_json::to_string_pretty(value).unwrap();
         self.put(&key(path), &format!("{text}\n"));
@@ -276,7 +285,12 @@ impl ErrorFacts for PlainFacts {
         if let Some(BoardError::Other(message)) = error.downcast_ref() {
             return Caught::named("TypeError", message);
         }
-        if error.is::<RelayClientError>() {
+        if let Some(WorkflowError::App(error)) = error.downcast_ref()
+            && let Some(caught) = error.downcast_ref::<Caught>()
+        {
+            return caught.clone();
+        }
+        if error.is::<RelayClientError>() || error.is::<io::Error>() {
             return Caught::named("Error", &error.to_string());
         }
         panic!("nobody told the test of {error}")
@@ -340,15 +354,19 @@ impl TestBackground {
 
 /// The app's clock and timers, moved by hand.
 #[derive(Default)]
-pub(crate) struct ManualClock(Cell<Duration>);
+pub(crate) struct ManualClock {
+    elapsed: Cell<Duration>,
+    /// The timers do not count it.
+    slept: Cell<Duration>,
+}
 
 impl kangentic_activity_tracking::Clock for ManualClock {
     fn now_ms(&self) -> f64 {
-        self.0.get().as_secs_f64() * 1000.0
+        (self.elapsed.get() + self.slept.get()).as_secs_f64() * 1000.0
     }
 
     fn elapsed(&self) -> Duration {
-        self.0.get()
+        self.elapsed.get()
     }
 }
 
@@ -361,17 +379,24 @@ impl ManualClock {
 
     /// Lets the time pass, and stops at each timer on the way.
     pub(crate) fn advance(&self, timers: &Timers, milliseconds: u64) {
-        let end = self.0.get() + Duration::from_millis(milliseconds);
+        let end = self.elapsed.get() + Duration::from_millis(milliseconds);
         while let Some(deadline) = timers.next_deadline().filter(|deadline| *deadline <= end) {
-            self.0.set(deadline.max(self.0.get()));
+            self.elapsed.set(deadline.max(self.elapsed.get()));
             timers.run_due();
         }
-        self.0.set(end);
+        self.elapsed.set(end);
     }
 
     /// Lets the time pass while the thread is held up, so no timer runs.
     pub(crate) fn block(&self, milliseconds: u64) {
-        self.0.set(self.0.get() + Duration::from_millis(milliseconds));
+        self.elapsed
+            .set(self.elapsed.get() + Duration::from_millis(milliseconds));
+    }
+
+    /// The computer sleeps: the date moves on, and the timers stand still.
+    pub(crate) fn sleep(&self, milliseconds: u64) {
+        self.slept
+            .set(self.slept.get() + Duration::from_millis(milliseconds));
     }
 }
 

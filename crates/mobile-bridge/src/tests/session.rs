@@ -350,6 +350,10 @@ impl Stage {
         match what {
             "start" => self.session.start(),
             "wait" => self.wait(value.as_u64().unwrap()),
+            "sleeps" => {
+                self.log.pass(value.as_u64().unwrap());
+                self.clock.sleep(value.as_u64().unwrap());
+            }
             "state" => self.transport.set_state(state_of(value)),
             "ping" => self.transport.wire.lock().unwrap().last_ping = Some(self.log.now()),
             "answer" => {

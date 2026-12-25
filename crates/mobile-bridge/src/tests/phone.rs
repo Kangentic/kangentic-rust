@@ -1,6 +1,7 @@
 //! What a phone asks for and gets, through the steps of `fixtures/record/phone.ts`.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -586,6 +587,26 @@ fn command_terminals() {
 #[test]
 fn board_tools() {
     play_scripts("board-tool");
+}
+
+/// Only a file that is gone makes the upload unknown.
+#[test]
+fn a_file_that_cannot_be_read_is_a_failure_of_the_tool() {
+    // Its last script sends one file and gives it to `create_task` with the fourth step.
+    let case = cases("board-tool").pop().unwrap();
+    let mut stage = Stage::new(case.argument(0), &case.argument::<Vec<String>>(1), case.files());
+    for (number, step) in case.argument::<Vec<Vec<Value>>>(2).iter().take(4).enumerate() {
+        *stage.disk.read_fails.lock().unwrap() = (number == 3).then_some(io::ErrorKind::PermissionDenied);
+        stage.step(step[0].as_str().unwrap(), &step[1..]);
+    }
+    let entries = stage.log.entries();
+    let [.., reported, answered] = &entries[..] else {
+        panic!("{entries:?}")
+    };
+    assert_eq!(reported["tags"], json!({ "verb": "board-tool-write" }));
+    assert_eq!(answered["answers"]["ok"], false);
+    assert_eq!(answered["answers"].get("code"), None);
+    assert!(!entries.iter().any(|entry| entry.get("tool").is_some()));
 }
 
 #[test]

@@ -17,6 +17,7 @@ use kangentic_analytics_push::mobile_bridge::uploads::paste::{
 };
 use kangentic_analytics_push::outside::BoxError;
 use kangentic_app_messages::command_terminals::{CommandTerminals, StartCommandTerminalInput};
+use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
 use kangentic_app_messages_tasks::git_diff::{GitDiffMessages, ProbeOptions};
 use kangentic_app_messages_tasks::session_pause::{PauseOptions, SessionPauses};
 use kangentic_app_messages_tasks::session_start::{self, SessionStarts, TaskOpen};
@@ -40,7 +41,6 @@ use kangentic_workflow_core::service_app;
 use tokio::sync::oneshot;
 
 use crate::app::Asked;
-use crate::home::Home;
 use crate::phone_tasks::{
     Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals, PhoneTools,
     TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
@@ -268,7 +268,7 @@ struct PasteParts {
 
 /// The sessions, for the upload code, which runs on any thread.
 pub struct DesktopPaste {
-    home: Home<PasteParts>,
+    thread: AppThread<PasteParts>,
     /// The handle does not keep them alive, so whoever makes this does.
     _parts: PartsKept,
 }
@@ -294,7 +294,8 @@ impl DesktopPaste {
             agents,
             background,
         });
-        let home = Home::new(&parts, &*runs);
+        let (thread, asked) = app_thread();
+        runs.spawn(asked.serve(&parts).boxed_local());
         let (kept, dropped) = oneshot::channel();
         runs.spawn(
             async move {
@@ -305,7 +306,7 @@ impl DesktopPaste {
             .boxed_local(),
         );
         Self {
-            home,
+            thread,
             _parts: PartsKept(kept),
         }
     }
@@ -315,20 +316,20 @@ impl PasteSessions for DesktopPaste {
     fn permission_prompt_open(&self, session_id: &str) -> bool {
         let session_id = session_id.to_owned();
         let asked = self
-            .home
+            .thread
             .ask(move |parts| parts.sessions.permission_prompt_open(&session_id));
         asked.unwrap_or(false)
     }
 
     fn bracketed_paste_mode(&self, session_id: &str) -> Option<bool> {
         let session_id = session_id.to_owned();
-        self.home
+        self.thread
             .ask(move |parts| parts.sessions.bracketed_paste_mode(&session_id))?
     }
 
     fn path_context(&self, session_id: &str) -> Option<SessionPathContext> {
         let session_id = session_id.to_owned();
-        self.home.ask(move |parts| {
+        self.thread.ask(move |parts| {
             let context = parts.sessions.path_context(&session_id)?;
             Some(SessionPathContext {
                 shell: context.shell,
@@ -339,7 +340,7 @@ impl PasteSessions for DesktopPaste {
 
     fn pasted_images(&self, session_id: &str) -> Option<PastedImageCapability> {
         let session_id = session_id.to_owned();
-        self.home.ask(move |parts| {
+        self.thread.ask(move |parts| {
             let agent = parts.sessions.sessions().session_agent_name(&session_id)?;
             pasted_images_of(&parts.agents, &agent)
         })?
@@ -365,7 +366,7 @@ impl PasteSessions for DesktopPaste {
     fn paste_content(&self, session_id: &str, packets: Vec<String>) -> Pasting {
         let session_id = session_id.to_owned();
         let (end, ended) = oneshot::channel();
-        let asked = self.home.ask(move |parts| {
+        let asked = self.thread.ask(move |parts| {
             let terminal = Rc::clone(&parts.terminal);
             parts.background.spawn(
                 async move {

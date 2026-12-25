@@ -29,6 +29,7 @@ use kangentic_mobile_protocol::wire::session_frame::{
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
+use tokio::task::yield_now;
 
 use crate::service::Relay;
 use crate::session::bridge_session::SessionTransport;
@@ -131,6 +132,14 @@ impl End {
         }
     }
 
+    fn dial_ends(&self, how: Dialing) -> Result<(), TransportError> {
+        if how == Dialing::Fails {
+            return Err(not_connected());
+        }
+        self.set(TransportState::Connected);
+        Ok(())
+    }
+
     pub(super) fn buffers(&self, bytes: usize) {
         self.inside().buffered = bytes;
     }
@@ -220,21 +229,16 @@ impl Transport for End {
 
     fn connect(&self) -> Connecting<'_> {
         self.set(TransportState::Connecting);
-        let waits = (self.dials == Dialing::Waits).then(|| {
+        if self.dials == Dialing::Waits {
             let (sender, dialed) = oneshot::channel();
             self.inside().dialed = Some(sender);
-            dialed
-        });
-        Box::pin(async move {
-            let how = match waits {
-                Some(dialed) => dialed.await.unwrap(),
-                None => self.dials,
-            };
-            if how == Dialing::Fails {
-                return Err(not_connected());
-            }
-            self.set(TransportState::Connected);
-            Ok(())
+            return Box::pin(async { self.dial_ends(dialed.await.unwrap()) });
+        }
+        let ended = self.dial_ends(self.dials);
+        Box::pin(async {
+            // Whoever waits for a dial hears of its end a step later, as after an `await`.
+            yield_now().await;
+            ended
         })
     }
 
@@ -311,7 +315,7 @@ impl SessionTransport for End {
 pub(super) struct FakeRelay {
     log: Arc<Log>,
     pub(super) dials: Mutex<Dialing>,
-    /// The last connection to each.
+    /// The last connection to each, and `earlier <name>` for the one before.
     ends: Mutex<HashMap<String, Arc<End>>>,
 }
 
@@ -362,10 +366,11 @@ impl Relay for FakeRelay {
                 listeners_so_far: 0,
             })),
         });
-        self.ends
-            .lock()
-            .unwrap()
-            .insert(name.to_owned(), Arc::clone(&end));
+        let mut ends = self.ends.lock().unwrap();
+        if let Some(earlier) = ends.insert(name.to_owned(), Arc::clone(&end)) {
+            ends.insert(format!("earlier {name}"), earlier);
+        }
+        drop(ends);
         end
     }
 }

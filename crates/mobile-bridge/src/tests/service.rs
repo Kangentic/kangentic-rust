@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
+use std::thread;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -53,7 +54,7 @@ use crate::report::caught_error;
 use crate::roster_store::{RosterError, RosterParts, RosterStore};
 use crate::service::push::{AutomationRequest, WaitingWorkflowTask};
 use crate::service::{
-    BridgeContext, BridgeNotice, BridgeUsage, DevPairingParts, MobileBridge, MobileBridgeConfig,
+    BridgeContext, BridgeNotice, BridgeUsage, DevPairingParts, GrantError, MobileBridge, MobileBridgeConfig,
     MobileBridgeParts, PairingStart,
 };
 use crate::session::forced_redial_reason::ForcedRedialReason;
@@ -103,12 +104,7 @@ impl WatchedSessions for World {
     }
 
     fn activity(&self) -> IndexMap<String, ActivityState> {
-        let activity = self.fact(&["activity"]);
-        if activity.is_null() {
-            IndexMap::new()
-        } else {
-            read(&activity)
-        }
+        self.activities()
     }
 
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason> {
@@ -130,6 +126,11 @@ impl SecretStore for ScriptedSecrets {
     }
 
     async fn encrypt(&self, text: &str) -> Result<Vec<u8>, BoardError> {
+        match self.0.fact("sealing").as_str() {
+            Some("waits") => self.0.given().await,
+            Some("gone") => return Err(BoardError::Other("the database is gone".to_owned())),
+            _ => {}
+        }
         self.1.encrypt(text).await
     }
 
@@ -437,7 +438,11 @@ impl Stage {
             "dials" => *self.relay.dials.lock().unwrap() = Dialing::named(text(0)),
             "rename" => self.attempt(bridge.rename_device(&id(0), text(1))),
             "revoke" => self.attempt(bridge.revoke_device(&id(0))),
-            "grant" => self.attempt(bridge.set_device_capabilities(&id(0), &verbs(&values[1]))),
+            "grant" => match bridge.set_device_capabilities(&id(0), &verbs(&values[1])) {
+                Err(GrantError::Projects(error)) => threw(&self.log, &*error),
+                Err(GrantError::Roster(error)) => self.attempt(Err(error)),
+                Ok(()) => {}
+            },
             "pair" => self.pair(),
             "cancel" => bridge.cancel_pairing(values.first().and_then(Value::as_str)),
             "scans" => {
@@ -565,6 +570,47 @@ fn pairings() {
 #[test]
 fn notifications() {
     play_scripts("service-push");
+}
+
+/// A phone is added on the relay's thread, so a cancel can come meanwhile. In the original the two never meet.
+#[test]
+fn a_phone_that_is_added_during_a_cancel_is_still_told_of() {
+    let config = Config {
+        enabled: true,
+        relay_url: "wss://relay.example.com".to_owned(),
+    };
+    let mut stage = Stage::new(json!({}), config, &BTreeMap::new(), None);
+    let handle = stage.runtime.handle().clone();
+    let _inside = handle.enter();
+    stage.step("attach", &[]);
+    stage.step("pair", &[]);
+    stage.step("scans", &[json!("Phone")]);
+
+    let (begins, begun) = mpsc::channel();
+    let (goes_on, may_go_on) = mpsc::channel();
+    let limit = Duration::from_secs(20);
+    *stage.disk.before_write.lock().unwrap() = Some(Box::new(move || {
+        begins.send(()).unwrap();
+        may_go_on.recv_timeout(limit).unwrap();
+    }));
+    let phone = stage.relay.end("pairing");
+    let adding = thread::spawn(move || phone.confirms_pairing());
+    begun.recv_timeout(limit).unwrap();
+    stage.bridge.cancel_pairing(None);
+    goes_on.send(()).unwrap();
+    adding.join().unwrap();
+    stage.settle();
+
+    let entries = stage.log.entries();
+    let told: Vec<&str> = entries
+        .iter()
+        .filter_map(|entry| entry["tells"].as_str())
+        .collect();
+    assert!(told.ends_with(&["stateChanged", "pairingConfirmed"]), "{told:?}");
+    assert!(!told.contains(&"pairingEnded"), "{told:?}");
+    assert_eq!(stage.bridge.devices()[0].display_name, "Phone");
+    assert!(!stage.bridge.status().pairing_in_progress);
+    assert!(entries.contains(&json!({ "at": 0, "closes": "pairing" })));
 }
 
 /// The recorder has `__KANGENTIC_DEV__` off, as a build for users has.

@@ -65,8 +65,8 @@ impl PhoneBoards for DesktopBoards {
         Ok(self.repos.of(Some(project_id))?.swimlanes().list()?)
     }
 
-    fn tasks(&self, project_id: &str) -> Asked<Vec<Task>> {
-        Ok(self.repos.of(Some(project_id))?.tasks().list(None)?)
+    fn tasks(&self, project_id: &str, column_id: Option<&str>) -> Asked<Vec<Task>> {
+        Ok(self.repos.of(Some(project_id))?.tasks().list(column_id)?)
     }
 
     fn task(&self, project_id: &str, task_id: &str) -> Asked<Option<Task>> {
@@ -192,6 +192,30 @@ impl DesktopDiffs {
     }
 }
 
+/// What the watcher calls on a thread of the runtime, so that the app's thread hears of it. Nothing is heard once
+/// the cell is `false`.
+fn on_this_thread(
+    background: &dyn Background,
+    on_change: Rc<dyn Fn()>,
+) -> (impl Fn() + Send + Sync + 'static, Rc<Cell<bool>>) {
+    let (sender, mut changes) = mpsc::unbounded_channel();
+    let tell = move || {
+        // Nobody listens once the phone stopped watching.
+        sender.send(()).ok();
+    };
+    let is_wanted = Rc::new(Cell::new(true));
+    let still_wanted = Rc::clone(&is_wanted);
+    background.spawn(
+        async move {
+            while changes.recv().await.is_some() && still_wanted.get() {
+                on_change();
+            }
+        }
+        .boxed_local(),
+    );
+    (tell, is_wanted)
+}
+
 impl PhoneDiffs for DesktopDiffs {
     fn files(
         &self,
@@ -212,23 +236,8 @@ impl PhoneDiffs for DesktopDiffs {
     }
 
     fn watch(&self, git_directory: &str, on_change: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {
-        // The watcher calls on a thread of the runtime.
-        let (sender, mut changes) = mpsc::unbounded_channel();
-        let tell = move || {
-            // Nobody listens once the phone stopped watching.
-            sender.send(()).ok();
-        };
+        let (tell, is_wanted) = on_this_thread(&*self.background, on_change);
         let stop = self.watcher.subscribe(git_directory, Arc::new(tell));
-        let is_wanted = Rc::new(Cell::new(true));
-        let still_wanted = Rc::clone(&is_wanted);
-        self.background.spawn(
-            async move {
-                while changes.recv().await.is_some() && still_wanted.get() {
-                    on_change();
-                }
-            }
-            .boxed_local(),
-        );
         Box::new(move || {
             is_wanted.set(false);
             stop();
@@ -295,5 +304,79 @@ impl PhonePullRequests for DesktopPullRequests {
             sent.map_err(|error| checks_failure(&error, &*facts))
         }
         .boxed_local()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+    use std::io;
+    use std::thread;
+
+    use kangentic_analytics_push::analytics::caught::Caught;
+    use kangentic_shared_content::error_reporting::refusal::RefusalError;
+
+    use super::*;
+    use crate::testing::TestBackground;
+
+    struct Unnamed;
+
+    impl ErrorFacts for Unnamed {
+        fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
+            Caught::named("Error", &error.to_string())
+        }
+    }
+
+    fn failure(error: impl Into<GitActionError>) -> ChecksFailure {
+        checks_failure(&error.into(), &Unnamed)
+    }
+
+    /// What `pull-request-checks.ts` tells apart: the sign-in, a host that cannot be asked, and the rest.
+    #[test]
+    fn a_phone_learns_why_the_checks_cannot_be_read() {
+        let host = "gitlab.com".to_owned();
+        let ChecksFailure::SignInRequired(text) = failure(PrError::SignInRequired { host }) else {
+            panic!("it has to say where to sign in")
+        };
+        assert_eq!(text, "Connect gitlab.com in Backlog > Import Tasks.");
+        for error in [
+            PrError::Unavailable("no gh".to_owned()),
+            PrError::Transient("timeout".to_owned()),
+        ] {
+            assert!(matches!(failure(error), ChecksFailure::HostFailed));
+        }
+
+        let other = |error: GitActionError| match failure(error) {
+            ChecksFailure::Other(caught) => caught,
+            failure => panic!("{failure:?}"),
+        };
+        let refused = other(RefusalError::new("No check failed.").into());
+        assert_eq!(refused.error().message, "No check failed.");
+        assert!(refused.facts().is_user_configuration);
+        let agents = other(GitActionError::Agents(Caught::named("TypeError", "it broke")));
+        assert_eq!(agents.error().name.as_deref(), Some("TypeError"));
+        let disk = other(io::Error::other("the disk is full").into());
+        assert_eq!(disk.error().message, "the disk is full");
+    }
+
+    #[test]
+    fn a_change_is_heard_on_the_apps_thread_until_the_watch_ends() {
+        let background = TestBackground::default();
+        let heard = Rc::new(Cell::new(0));
+        let counted = Rc::clone(&heard);
+        let count = Rc::new(move || counted.set(counted.get() + 1));
+        let (tell, is_wanted) = on_this_thread(&background, count);
+        let tell = Arc::new(tell);
+        let told = Arc::clone(&tell);
+        thread::spawn(move || told()).join().unwrap();
+        assert_eq!(heard.get(), 0);
+        background.run();
+        assert_eq!(heard.get(), 1);
+
+        // This one was on its way when the phone stopped watching.
+        tell();
+        is_wanted.set(false);
+        background.run();
+        assert_eq!(heard.get(), 1);
     }
 }

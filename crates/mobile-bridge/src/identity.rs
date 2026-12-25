@@ -59,8 +59,8 @@ fn to_stored(identity: &BridgeIdentity) -> Value {
     })
 }
 
-/// `parseIdentity`. A key of another length does not load, where the original loads it and fails at its first
-/// use. The app never writes one.
+/// `parseIdentity`. A key of another length is an error here, so the app makes new keys and every phone has to pair
+/// again. The original loads such a key and fails at its first use. The app never writes one.
 fn parse_identity(plaintext: &str) -> Result<Option<BridgeIdentity>, BoardError> {
     let stored = parse_json(plaintext).map_err(|error| BoardError::unreadable_json(&error))?;
     let text = |name: &str| stored.get(name).and_then(Value::as_str);

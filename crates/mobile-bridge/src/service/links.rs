@@ -12,6 +12,7 @@ use kangentic_mobile_protocol::capabilities::verbs::{CapabilitySet, CapabilityVe
 use kangentic_mobile_protocol::crypto::slot::derive_session_slot_id;
 use kangentic_mobile_protocol::transport::TransportState;
 use kangentic_mobile_protocol::wire::messages::BridgeMessage;
+use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{MobileBridgeTransportState, MobileDeviceConnectionState};
 use kangentic_workflow_core::agent_app::Background;
 use tokio::task::yield_now;
@@ -34,8 +35,8 @@ const FRAME_REJECTED_LOG_WINDOW_MS: f64 = 10_000.0;
 const SLOW_REQUEST: Duration = Duration::from_millis(750);
 
 /// The start of a phone's id, which is what the log names it by.
-fn label_of(device_id: &str) -> String {
-    device_id.chars().take(8).collect()
+fn label_of(device_id: &str) -> &str {
+    first_units(device_id, 8)
 }
 
 /// Runs work nobody waits for. What comes before its first wait happens now.
@@ -131,10 +132,10 @@ impl MobileBridge {
         let own_key = &identity.static_key_pair.public_key;
         let slot_id = derive_session_slot_id(own_key, &device.static_public_key);
         let relay_url = self.config.borrow().relay_url.clone();
-        let transport = self.parts.relay.transport(&relay_url, &slot_id, &label);
+        let transport = self.parts.relay.transport(&relay_url, &slot_id, label);
 
         let log = LinkLog {
-            label,
+            label: label.to_owned(),
             // Every session begins with this one.
             shown: Cell::new(MobileDeviceConnectionState::Idle),
             frames_rejected_at: Cell::default(),

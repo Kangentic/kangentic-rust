@@ -145,7 +145,7 @@ export class End {
 
 export const relay = {
   dials: 'opens' as Dialing,
-  /** The last connection to each. */
+  /** The last connection to each, and `earlier <name>` for the one before. */
   ends: new Map<string, End>(),
   desktopKey: DESKTOP.publicKey,
 };
@@ -155,6 +155,8 @@ export function dial({ relayUrl, slotId, logLabel }: { relayUrl: string; slotId:
   // Only a pairing's slot is another one each time.
   note({ makes: name, over: relayUrl, slot: name === 'pairing' ? slotId.length : slotId });
   const end = new End(name);
+  const earlier = relay.ends.get(name);
+  if (earlier) relay.ends.set(`earlier ${name}`, earlier);
   relay.ends.set(name, end);
   return end.transport();
 }

@@ -71,6 +71,7 @@ kangentic-agent-core = { path = "../agent-core" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-messages = { path = "../app-messages" }
+kangentic-app-messages-sessions = { path = "../app-messages-sessions" }
 kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }

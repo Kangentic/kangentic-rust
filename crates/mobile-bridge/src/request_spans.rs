@@ -2,7 +2,7 @@
 //! meanwhile.
 
 use std::cell::{Cell, RefCell};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -52,7 +52,6 @@ struct Watcher {
 
 /// Measures how long the app's thread was held up, by how late a timer runs. All requests share the timer.
 pub struct BlockProbe {
-    this: Weak<Self>,
     clock: Rc<dyn Clock>,
     timers: Rc<Timers>,
     watchers: RefCell<Vec<Rc<Watcher>>>,
@@ -70,8 +69,7 @@ impl BlockProbe {
     /// The clock is the one the timers run by.
     #[must_use]
     pub fn new(clock: Rc<dyn Clock>, timers: Rc<Timers>) -> Rc<Self> {
-        Rc::new_cyclic(|this| Self {
-            this: this.clone(),
+        Rc::new(Self {
             clock,
             timers,
             watchers: RefCell::default(),
@@ -117,7 +115,7 @@ impl BlockProbe {
         self.watchers.borrow_mut().push(Rc::clone(&watcher));
         if self.timer.get().is_none() {
             self.expected_tick_at.set(started_at + BLOCK_PROBE_INTERVAL);
-            let probe = self.this.clone();
+            let probe = Rc::downgrade(self);
             let timer = self.timers.every(BLOCK_PROBE_INTERVAL, move || {
                 if let Some(probe) = probe.upgrade() {
                     probe.tick();

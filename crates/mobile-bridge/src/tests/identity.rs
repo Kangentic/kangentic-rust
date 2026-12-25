@@ -97,6 +97,29 @@ async fn encrypts_an_identity_again_when_the_key_is_old() {
     assert_eq!(*disk.writes.lock().unwrap(), ["mobile_bridge_identity"]);
 }
 
+/// A computer with no encryption wrote it. It is encrypted as soon as that is possible.
+#[tokio::test]
+async fn an_identity_in_plain_text_is_written_again_only_with_encryption() {
+    let without = || FakeSecretStore {
+        available: false,
+        ..FakeSecretStore::default()
+    };
+    let text = stored(&"11".repeat(32)).to_string();
+    let plain = SecretVault::new(Arc::new(without()))
+        .encrypt(&text)
+        .await
+        .unwrap();
+    assert!(plain.starts_with('p'));
+    for (secrets, writes) in [(without(), 0), (FakeSecretStore::default(), 1)] {
+        let disk = Arc::new(MemoryDisk::default());
+        disk.put(PATH, &json!({ "encrypted": plain }).to_string());
+        let (store, _) = store(&disk, secrets);
+        let identity = store.load().await.unwrap().unwrap();
+        assert_eq!(identity.static_key_pair.secret_key, [0x11; 32]);
+        assert_eq!(wrote(&disk), writes);
+    }
+}
+
 #[tokio::test]
 async fn an_old_identity_never_takes_the_place_of_a_change_made_meanwhile() {
     for change in [None, Some(envelope(&stored(&"55".repeat(32)).to_string()).await)] {

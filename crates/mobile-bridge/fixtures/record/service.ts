@@ -188,6 +188,7 @@ const BOARD = 'read-board';
 const STREAM = 'read-stream';
 const PUSH = 'register-push';
 const TYPES = 'interactive-terminal';
+const DIFF = 'read-diff';
 const ON: Config = { enabled: true, relayUrl: 'wss://relay.example.com' };
 const OFF: Config = { ...ON, enabled: false };
 const wait = (ms: number, step?: number): Step => ['wait', ms, step];
@@ -204,6 +205,9 @@ const world = (more: World = {}): World => ({
   sessions: [session('s1', 'a')], activity: { s1: 'thinking' }, seeds: { s1: { text: 'The screen', barrier: 100 } }, screens: { s1: 'The screen' },
   replies: { 'transcript.mobileSync': { payloads: [], preview: null } }, writable: ['s1'], sizes: { s1: { cols: 100, rows: 30 } }, ...more,
 });
+
+const IN_TREE = task('a', { worktree_path: '/trees/a', base_branch: 'dev' });
+const LARGE = { files: [{ path: 'large.ts', status: 'M' as const, insertions: 1, deletions: 0, binary: false }], totalInsertions: 1, totalDeletions: 0 };
 
 const linkCases: Array<[World, Setup, Config, Step[]]> = [
   // A day with one phone.
@@ -234,6 +238,12 @@ const linkCases: Array<[World, Setup, Config, Step[]]> = [
     ...UP, watches(), watches('p2'), opens(), ['terminals', 's1'], ['grant', 'phone-1', [STREAM, PUSH]], changes(), ['devices'], ['grant', 'phone-1', [PUSH, STREAM]], ['grant', 'phone-1', [PUSH]], ['terminals', 's1'],
     ['grant', 'phone-1', []], ['asks', 'phone-1', BOARD, { projectId: 'p1' }], wait(600)]],
   [world(), { ...one(BOARD, PUSH), wakes: { 'phone-1': {} } }, ON, [['attach'], ['grant', 'phone-1', [BOARD, STREAM]], ['config', ON], answers(), ['config', OFF], ['grant', 'phone-1', [BOARD]]]],
+  // The rights to see changes and to type go while the phone uses them.
+  [world({ tasks: { p1: [IN_TREE] }, desktopSizes: { s1: { cols: 120, rows: 40 } } }), one(BOARD, STREAM, TYPES, DIFF), ON, [
+    ...UP, watches(), opens(), ['asks', 'phone-1', TYPES, { sessionId: 's1', action: 'resize', dimensions: { cols: 50, rows: 20 } }], ['asks', 'phone-1', DIFF, { projectId: 'p1', taskId: 'a' }], ['terminals', 's1'],
+    ['grant', 'phone-1', [BOARD, STREAM, TYPES]], ['terminals', 's1'], ['grant', 'phone-1', [BOARD, STREAM]], ['terminals', 's1']]],
+  // The projects cannot be read, so the phone is not told of its new rights.
+  [world(), one(BOARD, STREAM), ON, [...UP, ['now', { projects: 'gone' }], ['grant', 'phone-1', [STREAM]], ['devices'], ['now', { projects: [project('p1')] }], ['grant', 'phone-1', [BOARD]], ['devices']]],
   // The right goes while the request is on its way.
   [world({ seeds: {} }), one(BOARD, STREAM), ON, [...UP, opens(), ['grant', 'phone-1', [BOARD]], ['gives', { text: 'Late', barrier: 5 }], ['terminals', 's1']]],
   [world({ openProject: 'p1', tools: {} }), one('board-tool-read'), ON, [...UP, ['asks', 'phone-1', 'board-tool-read', { projectId: 'p1', tool: 'find_task', params: {} }], ['grant', 'phone-1', [BOARD]], ['gives', { success: true, data: [1] }]]],
@@ -253,6 +263,10 @@ const linkCases: Array<[World, Setup, Config, Step[]]> = [
   [world(), one(BOARD), ON, [...UP, wait(120_000, 1000), ['asks', 'phone-1', BOARD, { projectId: 'p2' }], answers(), wait(120_000, 1000), ['asks', 'phone-1', BOARD, { projectId: 'p2' }], wait(20_000, 500)]],
   // An answer that takes long.
   [world({ seeds: {} }), one(STREAM), ON, [...UP, opens(), wait(800), ['buffers', 'phone-1', 2100], ['gives', { text: 'Slow', barrier: 5 }], opens('s1', 'phone-1', { wantsTerminal: false }), ['asks', 'phone-1', STREAM, { sessionId: 's9' }]]],
+  // An answer too long to send.
+  [world({ tasks: { p1: [IN_TREE] }, diffs: { '/trees/a': LARGE }, contents: { 'large.ts': { original: { noise: 3_000_000 }, modified: '', language: 'typescript' } } }), one(DIFF), ON, [...UP, ['asks', 'phone-1', DIFF, { projectId: 'p1', taskId: 'a', filePath: 'large.ts' }]]],
+  // The list of phones is gone while one is there.
+  [world(), one(BOARD), ON, [...UP, watches(), ['deletes', ROSTER], ['config', ON], ['status'], ['devices'], changes(), wait(600)]],
   // The end, in the middle of it all.
   [world(), both(BOARD, STREAM), ON, [...UP, watches(), opens(), ['listeners'], ['link', 'phone-2', 'reconnecting'], ['releases', '/work/p1/worktree'], ['dispose'], ['listeners'], ['dispose'], ['config', ON], changes(), ['status'], wait(3000)]],
   [world(), one(BOARD), ON, [['config', ON], ['dispose'], ['status']]],
@@ -266,6 +280,12 @@ const pairingCases: Array<[World, Setup, Config, Step[]]> = [
   // The first one makes the keys.
   [world(), {}, ON, [...START, ['pair'], ['status'], ['scans', 'Phone'], ['cancel'], ['status'], REMOVE_KEYS]],
   [world(), {}, ON, [...START, ['pair'], ['pair'], ['cancel', 'Enough'], ['cancel'], REMOVE_KEYS]],
+  // The keys take a while: a second one waits for the same ones, and the link goes off or away meanwhile.
+  [world({ sealing: 'waits' }), {}, ON, [...START, ['pair'], ['pair'], ['status'], ['gives', null], ['status'], ['cancel'], REMOVE_KEYS]],
+  [world({ sealing: 'waits' }), {}, ON, [...START, ['pair'], ['config', OFF], ['gives', null], ['status'], REMOVE_KEYS]],
+  [world({ sealing: 'waits' }), {}, ON, [...START, ['pair'], ['dispose'], ['gives', null], ['status'], REMOVE_KEYS]],
+  // They cannot be kept the first time.
+  [world({ sealing: 'gone' }), {}, ON, [...START, ['pair'], ['status'], ['now', { sealing: null }], ['pair'], ['status'], ['cancel'], REMOVE_KEYS]],
   // It cannot begin.
   [world(), one(BOARD), OFF, [['attach'], ['pair']]],
   [world(), one(BOARD), { ...ON, relayUrl: 'http://relay.example.com' }, [['pair'], ['status']]],
@@ -278,6 +298,10 @@ const pairingCases: Array<[World, Setup, Config, Step[]]> = [
   [world(), one(BOARD), ON, [...START, ['pair'], ['config', OFF], ['status'], ['pair']]],
   [world(), one(BOARD), ON, [...START, ['pair'], ['config', { ...ON, relayUrl: 'wss://other.example.com' }], ['status']]],
   [world(), one(BOARD), ON, [...START, ['pair'], ['scans', 'Phone'], ['dispose'], ['pair'], ['status']]],
+  // The relay is another one by the time the dial ends.
+  [world(), one(BOARD), ON, [...START, ['dials', 'waits'], ['pair'], ['config', { ...ON, relayUrl: 'wss://other.example.com' }], ['dial-ends', 'pairing', 'opens'], ['cancel']]],
+  // An earlier dial fails while another pairing goes on.
+  [world(), one(BOARD), ON, [...START, ['dials', 'waits'], ['pair'], ['dials', 'opens'], ['pair'], ['dial-ends', 'earlier pairing', 'fails'], ['status'], ['scans', 'Phone'], ['confirms'], ['status']]],
   // Nobody scans it, and nobody says yes.
   [world(), one(BOARD), ON, [['attach'], ['pair'], wait(601_000, 1000), ['status']]],
   [world(), one(BOARD), ON, [['attach'], ['pair'], ['scans', 'Phone'], ['raw', 'pairing', 'aabb'], wait(301_000, 1000), ['status']]],

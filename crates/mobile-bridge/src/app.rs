@@ -38,8 +38,8 @@ pub trait PhoneBoards {
 
     fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>>;
 
-    /// The tasks that are not archived.
-    fn tasks(&self, project_id: &str) -> Asked<Vec<Task>>;
+    /// The tasks that are not archived, of one column or of all. An empty id counts as no column.
+    fn tasks(&self, project_id: &str, column_id: Option<&str>) -> Asked<Vec<Task>>;
 
     fn task(&self, project_id: &str, task_id: &str) -> Asked<Option<Task>>;
 

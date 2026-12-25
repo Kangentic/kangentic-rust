@@ -329,16 +329,18 @@ impl Clock for RecordedDate {
     }
 }
 
-/// Every project is on this computer.
-struct NoHosts;
+/// Every project is on this computer, unless the script says that a copy to its host fails.
+struct Hosts(Arc<Worker>);
 
-impl ProjectHosts for NoHosts {
+impl ProjectHosts for Hosts {
     fn path_on_host(&self, _project_path: &Path, _local_path: &Path) -> Option<String> {
-        None
+        let fails = self.0.fact("hostFails");
+        fails.is_string().then(|| "/far/file".to_owned())
     }
 
     fn copy_to_host(&self, _project_path: &Path, _local_path: &Path) -> HostCopying {
-        panic!("no project here has a host")
+        let reason = self.0.fact("hostFails").as_str().unwrap().to_owned();
+        Box::pin(async { Ok(Some(reason)) })
     }
 }
 
@@ -351,7 +353,7 @@ pub(super) fn uploads(
     PhoneUploads {
         store: UploadStore::new(UploadStoreParts {
             files: disk.clone(),
-            hosts: Arc::new(NoHosts),
+            hosts: Arc::new(Hosts(Arc::clone(&sessions))),
             reports: log.clone(),
             random: Arc::new(CountedIds::default()),
             clock: Arc::new(RecordedDate(Arc::clone(log))),

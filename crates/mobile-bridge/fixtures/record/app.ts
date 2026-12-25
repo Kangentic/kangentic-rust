@@ -8,7 +8,7 @@ import type {
 export type Gone = 'gone';
 
 export interface World {
-  projects?: Project[];
+  projects?: Project[] | Gone;
   groups?: ProjectGroup[];
   /** By project, here and below. */
   columns?: Record<string, Swimlane[] | Gone>;
@@ -52,7 +52,7 @@ export interface World {
   stopped?: string[];
   /** By folder. */
   diffs?: Record<string, GitDiffFilesResult | Gone>;
-  contents?: Record<string, GitFileContentResult | Gone>;
+  contents?: Record<string, (Omit<GitFileContentResult, 'original' | 'modified'> & { original: Text; modified: Text }) | Gone>;
   /** `<task> to <column>`: the moves a workflow refuses. */
   locked?: string[];
   /** By worktree and by branch. A later step gives what is not here. */
@@ -79,6 +79,10 @@ export interface World {
   runningSteps?: string[];
   /** Whether the computer has a real key store. It has one when this is not given. */
   secure?: boolean | Gone;
+  /** The key store takes a text only after a later step, or not at all. */
+  sealing?: 'waits' | Gone | null;
+  /** Why no upload gets to the host of its session. */
+  hostFails?: string;
   /** By project: the ended conversations of the Command Terminals. Without any the app has no record of them yet. */
   earlier?: Record<string, CommandTerminalHistoryEntry[] | Gone>;
   /** By session: what the end of a Command Terminal answers. One that is not here is not found. */

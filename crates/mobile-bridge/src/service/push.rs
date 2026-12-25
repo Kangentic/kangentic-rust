@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use futures_util::FutureExt;
 use kangentic_analytics_push::mobile_bridge::push::notifier::{
     AutomationNotice, EndedTurn, PushActivitySnapshot, PushNotifier, PushNotifierParts, PushTaskContext,
     PushTaskPlacement, PushWorld, SendNotice, WorkflowCompleteNotice, WorkflowTaskNotice,
@@ -18,6 +19,7 @@ use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReport
 use kangentic_analytics_push::outside::BoxError;
 use kangentic_app_messages::app::WatchedSessions;
 use kangentic_app_messages::notifications::design_agent_hold::DesignAgentHold;
+use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
 use kangentic_automations::app::Failure;
 use kangentic_mobile_protocol::crypto::push::PushSessionKind;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
@@ -31,9 +33,9 @@ use kangentic_transitions::spawn_progress::SpawnProgress;
 use super::MobileBridge;
 use crate::app::{PhoneApp, PhoneBoards};
 use crate::board_event_bus::BoardSubscription;
-use crate::home::Home;
 
 const PLACEMENT_STAGE: &str = "push_resolve";
+const STALLED_START_STAGE: &str = "stalled_start";
 
 /// In the order the original adds its listeners.
 const NOTIFIER_EVENTS: [EventKind; 5] = [
@@ -115,7 +117,7 @@ fn tell_notifier(notifier: &PushNotifier, event: &ManagerEvent) {
             exit_code,
             intentional,
         } => {
-            // Windows has codes above the signed ones. Only zero and not zero are told apart.
+            // Windows has codes above the signed ones, which the notifier cannot take. The phone reads -1 for them.
             let exit_code = i32::try_from(*exit_code).unwrap_or(-1);
             notifier.session_exit(session_id, exit_code, *intentional);
         }
@@ -141,9 +143,11 @@ impl MobileBridge {
         let hold = DesignAgentHold::new(watched_sessions, Rc::clone(&app.background));
         let placement_reported = Arc::new(AtomicBool::new(false));
         let registrations: Arc<dyn Registrations> = Arc::clone(&self.parts.registrations) as _;
+        let (bridge, asked) = app_thread();
+        app.background.spawn(asked.serve(self).boxed_local());
         let notifier = PushNotifier::new(PushNotifierParts {
             world: Arc::new(AskedBridge {
-                bridge: Home::new(self, &*app.background),
+                bridge,
                 placement_reported: Arc::clone(&placement_reported),
             }),
             registrations,
@@ -301,7 +305,7 @@ fn task_for_push(app: &PhoneApp, project_id: String, task_id: String) -> PushTas
 
 /// Asks the link from the thread the notifications happen to be on.
 struct AskedBridge {
-    bridge: Home<MobileBridge>,
+    bridge: AppThread<MobileBridge>,
     placement_reported: Arc<AtomicBool>,
 }
 
@@ -350,7 +354,8 @@ impl PushWorld for AskedBridge {
         self.bridge.ask(move |bridge| {
             let attached = bridge.attached()?;
             find_task(&*attached.app.boards, &task_id).unwrap_or_else(|error| {
-                tracing::warn!("[mobile-bridge] could not read the projects: {error}");
+                // The original throws here, out of a timer, and the app reports that.
+                (attached.app.reports).failed(&*error, &[("stage", STALLED_START_STAGE)]);
                 None
             })
         })?

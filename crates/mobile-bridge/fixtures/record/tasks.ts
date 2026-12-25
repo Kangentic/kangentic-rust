@@ -59,6 +59,7 @@ const messageCases: Script[] = [
   [world({ starting: ['s1'] }), [SEND, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), withFiles('x', 1)]],
   [world({ bracketed: { s1: false } }), [SEND, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), withFiles('x', 1), now({ bracketed: { s1: true } }), withFiles('x', 1), now({ asking: ['s1'] }), withFiles('x', 1), says('typed into the prompt')]],
   [world({ terminalFails: true }), [SEND, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), withFiles('x', 1)]],
+  [world({ hostFails: 'no route to the host' }), [SEND, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), withFiles('x', 1)]],
 ];
 
 const MOVE = 'move-task';
@@ -75,6 +76,8 @@ const moveCases: Script[] = [
   [world(), [MOVE], [moves('doing'), CERTAIN, GIVES, moves('doing', { targetPosition: 1 }), CERTAIN, FAILS, moves('doing', { targetPosition: 5 }), GIVES, moves('doing', { projectId: 'p9' })]],
   // The cards of the column that are not archived count.
   [world({ tasks: { p1: [task('a'), ...['c', 'd', 'e'].map((id) => task(id, { swimlane_id: 'review' })), task('f', { swimlane_id: 'review', archived_at: '2026-01-02T03:04:05.678Z' })] } }), [MOVE], [2, 3, 4, 1.5].map((targetPosition) => moves('review', { targetPosition }))],
+  // A column with no id is every column.
+  ...[1, 2, 3].map((targetPosition): Script => [world(), [MOVE], [moves('', { targetPosition })]]),
   [world(), [MOVE], [moves('doing'), FAILS]],
   [world({ atOnce: 'ends' }), [MOVE], [moves('doing')]],
   [world({ atOnce: 'fails' }), [MOVE], [moves('doing')]],
@@ -164,6 +167,7 @@ const toolCases: Script[] = [
   // Another tool has the file, and lets go of it.
   [world(OPEN), [WRITE, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), creates(1), creates(1), ['gives', { success: false }], creates(1), ['gives', DONE], asksOf(1)]],
   [world(OPEN), [WRITE, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), ['deletes', `/work/p1/.kangentic/uploads/${uploadFolderName(START_MS, uploadId(1))}/my_notes.txt`], creates(1), creates(1)]],
+  [world({ ...OPEN, tools: { create_task: 'gone' } }), [WRITE, UPLOADS], [...sends(1, 'my notes.txt', 'abc'), creates(1), now({ tools: { create_task: DONE } }), creates(1), asksOf(1)]],
 ];
 
 const PUSH = 'register-push';
@@ -202,6 +206,7 @@ const uploadCases: Script[] = [
     ],
   ],
   [world({ terminalFails: true }), [UPLOADS], [...sends(1, 'my notes.txt', 'abc'), pastes([1])]],
+  [world({ hostFails: 'no route to the host' }), [UPLOADS], [...sends(1, 'my notes.txt', 'abc'), pastes([1])]],
 ];
 
 const FILES = { '/work/p1/readme.md': 'x', '/work/p2/readme.md': 'x' };

@@ -110,6 +110,7 @@ const feedInputs: Array<[Step[]]> = [
   [[['changed', terminal('a', { status: 'exited' })], ['removed', terminal('a', { status: 'exited' })], ['changed', terminal('b', { projectId: '' })], ['changed', terminal('b')], ['removed', terminal('b', { projectId: '' })]]],
   // Nobody a phone sees.
   [[{ workflowId: 'w' }, { shellFor: { kind: 'task', taskId: 't1' } }, { designAgentFor: 't1' }].flatMap((owner): Step[] => [['changed', terminal('a', owner as Partial<Session>)], ['removed', terminal('a', owner as Partial<Session>)]])],
+  [[['held', [session('a', { shellFor: { kind: 'task', taskId: 't1' } } as Partial<Session>)]], ['exit', 'a'], wait(2000)]],
   [[['changed', session('a', { workflowId: '', designAgentFor: null })], ['changed', terminal('b', { workflowId: null })]]],
   // The line moves up.
   [[PLACES, lineOf(T1, T2, T3), QUEUE, QUEUE, ['changed', terminal('x', { workflowId: 'w' })], wait(200), lineOf(T2, T3), QUEUE, wait(50), ['removed', terminal('x', { workflowId: 'w' })], wait(200), QUEUE, wait(200), lineOf(), QUEUE, wait(200)]],

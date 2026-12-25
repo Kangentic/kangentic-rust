@@ -15,6 +15,7 @@ use kangentic_app_messages::command_terminals::CommandTerminalStartError;
 use kangentic_automations::app::{ErrorFacts, FixedTags};
 use kangentic_mobile_protocol::wire::PayloadError;
 use kangentic_mobile_protocol::wire::framing::EncodeError;
+use kangentic_search_index::calls::CallError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 
@@ -68,6 +69,23 @@ pub fn caught_error(error: &(dyn Error + 'static), facts: &dyn ErrorFacts) -> Ca
     }
     if error.is::<AgentCliNotFoundError>() {
         return user_configuration(AgentCliNotFoundError::NAME, error);
+    }
+    match error.downcast_ref::<CallError>() {
+        Some(CallError::Unavailable(message)) => return Caught::named("RetrievalUnavailableError", message),
+        Some(CallError::Failed(failure)) => {
+            let error = CaughtError {
+                name: Some(failure.name.clone().unwrap_or_else(|| "Error".to_owned())),
+                message: failure.message.clone(),
+                code: failure.code.clone().map(ErrorCode::Text),
+                ..CaughtError::default()
+            };
+            let facts = Facts {
+                error,
+                ..Facts::default()
+            };
+            return Caught::new(facts, None);
+        }
+        None => {}
     }
     if let Some(refused) = error.downcast_ref::<CommandTerminalStartError>() {
         return Caught::named(refused.name(), &refused.to_string());

@@ -24,6 +24,7 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::pairing::service::sanitize_device_name;
 use kangentic_analytics_push::mobile_bridge::push::registration_store::Registrations as _;
 use kangentic_app_messages::app::WatchedSessions;
+use kangentic_automations::app::Failure;
 use kangentic_mobile_protocol::capabilities::levels::{
     capabilities_for_level, level_for_capabilities, same_verb_set,
 };
@@ -47,10 +48,12 @@ use self::push::Notifications;
 use crate::app::{Asked, PhoneApp};
 use crate::capability_router::CapabilityRouter;
 use crate::dev_quick_pair::{DevPairingHost, DevQuickPair, DevQuickPairParts};
-use crate::handlers::read_stream::{TERMINAL_STREAM_KEY_PREFIX, terminal_stream_key};
+use crate::handlers::read_board::BOARD_KEY_PREFIX;
+use crate::handlers::read_diff::DIFF_KEY_PREFIX;
+use crate::handlers::read_stream::{STREAM_KEY_PREFIX, TERMINAL_STREAM_KEY_PREFIX, terminal_stream_key};
 use crate::handlers::register::{HandlerParts, register_capability_handlers};
 use crate::handlers::send_event::send_event;
-use crate::handlers::terminal_size_guard::size_guard_key;
+use crate::handlers::terminal_size_guard::{SIZE_GUARD_KEY_PREFIX, size_guard_key};
 use crate::identity::BridgeIdentity;
 use crate::listeners::{Listeners, Listening};
 use crate::queue_place_feed::QueuePlaceFeed;
@@ -62,15 +65,13 @@ use crate::session::subscription_registry::SubscriptionRegistry;
 use crate::session_lifecycle_feed::SessionLifecycleFeed;
 use crate::spawn_progress_feed::SpawnProgressFeed;
 
-const BOARD_KEY_PREFIX: &str = "board:";
-
 /// How the keys of the subscriptions begin that end with a verb.
 const fn subscription_prefix(verb: CapabilityVerb) -> Option<&'static str> {
     match verb {
-        CapabilityVerb::ReadStream => Some("stream:"),
+        CapabilityVerb::ReadStream => Some(STREAM_KEY_PREFIX),
         CapabilityVerb::ReadBoard => Some(BOARD_KEY_PREFIX),
-        CapabilityVerb::ReadDiff => Some("diff:"),
-        CapabilityVerb::InteractiveTerminal => Some("terminal-size:"),
+        CapabilityVerb::ReadDiff => Some(DIFF_KEY_PREFIX),
+        CapabilityVerb::InteractiveTerminal => Some(SIZE_GUARD_KEY_PREFIX),
         _ => None,
     }
 }
@@ -141,6 +142,16 @@ pub struct MobileBridge {
     /// The forced redials that were counted. Each kind counts once in a run.
     counted_redials: RefCell<Vec<ForcedRedialReason>>,
     is_disposed: Cell<bool>,
+}
+
+/// Why a phone's rights were not changed, or not told of.
+#[derive(Debug, thiserror::Error)]
+pub enum GrantError {
+    #[error(transparent)]
+    Roster(#[from] RosterError),
+    /// The projects could not be read. The rights are changed by then.
+    #[error("{0}")]
+    Projects(Failure),
 }
 
 fn no_such_device(device_id: &str) -> RosterError {
@@ -537,12 +548,13 @@ impl MobileBridge {
     /// Changes what a phone may do, now and for its open session. A subscription that needs a verb it lost ends.
     ///
     /// # Errors
-    /// When no such phone is paired.
+    /// When no such phone is paired. Also when the projects cannot be read, and then the rights are changed all the
+    /// same and the screens do not hear of it, as in the original.
     pub fn set_device_capabilities(
         &self,
         device_id: &str,
         capabilities: &[CapabilityVerb],
-    ) -> Result<(), RosterError> {
+    ) -> Result<(), GrantError> {
         let identity = self.identity().ok_or_else(|| no_such_device(device_id))?;
         let next: CapabilitySet = capabilities.iter().copied().collect();
         let grant = next.to_vec();
@@ -571,7 +583,8 @@ impl MobileBridge {
         if let Some(session) = session
             && !same_verb_set(&previous.to_vec(), &grant)
         {
-            self.announce_grant(&session, watched);
+            self.announce_grant(&session, watched)
+                .map_err(GrantError::Projects)?;
         }
         self.state_changed(None);
         Ok(())
@@ -602,12 +615,9 @@ impl MobileBridge {
     }
 
     /// A phone that watches no board is told for every project, because it reads its rights with any board.
-    fn announce_grant(&self, session: &BridgeSession, watched: Vec<String>) {
+    fn announce_grant(&self, session: &BridgeSession, watched: Vec<String>) -> Asked<()> {
         let project_ids = if watched.is_empty() {
-            self.all_project_ids().unwrap_or_else(|error| {
-                tracing::warn!("[mobile-bridge] could not read the projects: {error}");
-                Vec::new()
-            })
+            self.all_project_ids()?
         } else {
             watched
         };
@@ -622,6 +632,7 @@ impl MobileBridge {
             };
             send_event(session, &*self.parts.phone_reports, event);
         }
+        Ok(())
     }
 
     fn all_project_ids(&self) -> Asked<Vec<String>> {

@@ -60,9 +60,10 @@ const REKEY_HOLD_MAX_BYTES: usize = 8 * 1024 * 1024;
 const MAX_OUTSTANDING_HANDSHAKES: usize = 8;
 
 /// The text of a response that took the place of one too long to send.
-pub const RESPONSE_TOO_LARGE_ERROR: &str = "Response too large to send";
+const RESPONSE_TOO_LARGE_ERROR: &str = "Response too large to send";
 
-/// The answer in place of one that is too long. Its code tells the phone it from a target that is gone.
+/// The answer in place of one that is too long. Its code lets the phone tell it apart from a
+/// target that is gone.
 #[must_use]
 pub fn response_too_large_refusal(request_id: &str) -> BridgeMessage {
     BridgeMessage::CapabilityResponse {

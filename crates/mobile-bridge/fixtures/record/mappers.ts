@@ -59,6 +59,9 @@ const reading = (revision: number, entryNumbers: number[], more: Partial<Reading
 // 0 to 3 are entries. 4 is 1 again, 5 is 1 with more in it, 6 to 9 are long.
 const pool = [user('a'), assistant('b', text('One')), user('c'), user('d'), assistant('b', text('One')), assistant('b', text('One'), text('Two')), user('e', '100000xe'), user('f', '96000xf'), user('g', '96000xg'), user('h', '300000xh')];
 
+/** An emoji has the length of two. */
+const wide = [user('a'), ...['b', 'c', 'd'].map((uuid) => user(uuid, '48000x\ud83d\ude00'))];
+
 const syncInputs: Array<[TranscriptEntry[], Array<['seed' | 'diff', Reading]>]> = [
   [pool, [['seed', reading(1, [0, 1])], ['diff', reading(1, [0, 1, 2])], ['diff', reading(2, [0, 1, 2])], ['diff', reading(3, [0, 4, 2])], ['diff', reading(4, [0, 5, 2, 3])], ['diff', reading(5, [0, 5, 2, 3])]]],
   [pool, [['diff', reading(0, [0, 1])], ['seed', reading(1, [0, 1, 2])], ['diff', reading(2, [0, 1, 2])]]],
@@ -70,15 +73,16 @@ const syncInputs: Array<[TranscriptEntry[], Array<['seed' | 'diff', Reading]>]> 
   // More than one part.
   [pool, [['seed', reading(1, [0])], ['diff', reading(2, [0, 6, 7, 8, 9, 2, 3])]]],
   [pool, [['diff', reading(1, [9, 0])], ['diff', reading(2, [9, 0, 7, 8])]]],
+  [wide, [['seed', reading(1, [0])], ['diff', reading(2, [0, 1, 2, 3])]]],
 ];
 
-const slice = (many: number, long_: number[], revision: number, before: number | null, limit: number | null): unknown => {
-  const all = Array.from({ length: many }, (_, index) => user(String(index), long_.includes(index) ? '80000xy' : 'z'));
+const slice = (many: number, long_: number[], revision: number, before: number | null, limit: number | null, words = '80000xy'): unknown => {
+  const all = Array.from({ length: many }, (_, index) => user(String(index), long_.includes(index) ? words : 'z'));
   return short(sliceTranscriptWindow(resolved(long(all) as TranscriptEntry[], reading(revision, all.map((_, index) => index))), before ?? undefined, limit ?? undefined));
 };
 const sliceInputs: Array<Parameters<typeof slice>> = [
   [3, [], 4, null, null], [0, [], 0, null, null], [70, [], 1, null, null], [70, [], 1, 10, null], [70, [], 1, 500, 3], [70, [], 1, 5, 0], [250, [], 1, null, 1000], [70, [], 1, 0, 5],
-  [10, [3, 4, 5, 6], 1, null, null], [10, [8, 9], 1, null, 2],
+  [10, [3, 4, 5, 6], 1, null, null], [10, [8, 9], 1, null, 2], [10, [3, 4, 5, 6], 1, null, null, '40000x\ud83d\ude00'],
 ];
 
 const labels: Array<[string | null]> = [

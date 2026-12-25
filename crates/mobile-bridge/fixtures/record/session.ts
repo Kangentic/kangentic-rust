@@ -32,6 +32,9 @@ const large = (length: number): BridgeMessage => ({ type: 'capability-response',
 
 function runSession(startState: TransportState, steps: Step[]): unknown {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: START_MS });
+  const awake = Date.now;
+  let slept = 0;
+  Date.now = () => awake() + slept;
   const log: unknown[] = [];
   const note = (entry: Record<string, unknown>): void => { log.push({ at: Date.now() - START_MS, ...entry }); };
   mobileBridgeReporter.report = (error, options) => {
@@ -142,7 +145,8 @@ function runSession(startState: TransportState, steps: Step[]): unknown {
         mock.timers.tick(100);
         show();
       }
-    } else if (what === 'state') setState(value as TransportState);
+    } else if (what === 'sleeps') slept += value as number;
+    else if (what === 'state') setState(value as TransportState);
     else if (what === 'ping') lastPing = Date.now();
     else if (what === 'answer') arrives(answer(value as number));
     else if (what === 'answers-late') replies.push(answer(value as number));
@@ -247,7 +251,12 @@ const sessionInputs: Array<[TransportState, Step[]]> = [
   ['connected', [START, wait(20_000), ...repeated(20, ['ping'], wait(30_000)), wait(100_000), ['state', 'connected'], wait(130_000)]],
   ['connected', [START, wait(118_000), ['ping'], answer(), wait(60_000), wait(70_000), answer(), wait(130_000)]],
   ['connected', [START, wait(1000), ['ping'], wait(2000), ['dispose'], wait(100_000)]],
+  // The computer slept, so the pings that wait are read before the socket is judged.
+  ['connected', [START, ['ping'], ['sleeps', 100_000], wait(15_000), ['ping'], wait(30_000)]],
+  // Silent for exactly as long as it may be, and one check longer.
+  ['connected', [START, wait(15_000), ['ping'], wait(75_000), wait(15_000)]],
   // The computer woke up, or somebody asks.
+  ['connected', [START, wait(11_000), ['resume']]],
   ['connected', [START, ['resume'], wait(500), ['state', 'connected'], ['probe'], answer(), ['resume'], ['resume'], wait(11_000)]],
   ['connected', [...UP, ['state', 'reconnecting'], wait(500), ['resume'], ['state', 'connected'], ['resume'], answer(), ['redial'], ['redial'], wait(3000)]],
   ['idle', [START, ['probe'], ['resume'], ['redial']]],

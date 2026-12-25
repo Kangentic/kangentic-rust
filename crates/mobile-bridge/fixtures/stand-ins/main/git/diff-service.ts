@@ -1,4 +1,4 @@
-import { app, note, orGone } from '../../../record/app';
+import { app, note, orGone, textOf } from '../../../record/app';
 
 export class DiffService {
   constructor(private readonly folder: string) {}
@@ -8,6 +8,7 @@ export class DiffService {
   }
   async getFileContent(input: { filePath: string }): Promise<unknown> {
     note({ contentIn: this.folder, input });
-    return orGone(app.world.contents?.[input.filePath] ?? 'gone');
+    const content = orGone(app.world.contents?.[input.filePath] ?? 'gone');
+    return { ...content, original: textOf(content.original), modified: textOf(content.modified) };
   }
 }

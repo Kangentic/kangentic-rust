@@ -91,6 +91,8 @@ const feedCases: Array<[World, string[], Step[]]> = [
   // What is printed while the app ends the session is not for a phone. What waited still is.
   [world(), [STREAM], [opens(), prints(many(300), 401), ['now', { ending: ['s1'] }], prints('/exit', 406), wait(100)]],
   [slow(), [STREAM], [opens(), prints('raced', 105), ['now', { ending: ['s1'] }], seed(100), wait(100)]],
+  // The phone closes the session before what waits is sent.
+  [world(), [STREAM], [opens(), prints(many(300), 401), closes(), wait(100), KEYS, LISTENERS]],
   // What the agent does, and the mark of a task the board stopped.
   [world(), [STREAM], [
     opens(), wait(100), emits('activity', 's1', 'idle', idle()), emits('activity', 's9', 'idle', idle()), emits('activity-reason', 's1', 'idle', idle({ since: 6 })), emits('activity-reason', 's1', 'idle', idle({ stopped: true })),
