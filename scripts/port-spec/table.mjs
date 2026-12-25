@@ -19,6 +19,7 @@ const FROM_DESCRIPTOR = new Set(['popOut.open', 'popOut.close', 'popOut.focus', 
  * @returns {{
  *   calls: Record<string, { method: string, waits: boolean, takes: Array<{ name: string, optional: boolean, bytes: boolean }>, descriptor: boolean }>,
  *   pushes: Record<string, string[]>,
+ *   channels: Record<string, string>,
  * }}
  */
 export function readTable(root) {
@@ -44,8 +45,11 @@ export function readTable(root) {
     };
   }
   const pushes = {};
-  for (const { input: [method] } of cases(root, 'preload-pushes')) {
+  // On which channel each push comes, by its method.
+  const channels = {};
+  for (const { input: [method], output } of cases(root, 'preload-pushes')) {
     pushes[method] = signatureOf(method).takes.map(({ name }) => name);
+    channels[method] = output.channel;
   }
-  return { calls, pushes };
+  return { calls, pushes, channels };
 }

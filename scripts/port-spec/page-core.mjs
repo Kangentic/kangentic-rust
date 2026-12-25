@@ -224,7 +224,8 @@ function installCore(table, shapes) {
         for (const follower of [...followers.values()]) {
           follower.revision += 1;
           sendTo(follower.channel, JSON.stringify({
-            change: { revision: follower.revision, change: { method, params } },
+            // `SentPush` of `crates/app/src/messages.rs`. The page listens on the channel.
+            change: { revision: follower.revision, change: { channel: table.channels[method], method, params } },
           }));
         }
       });
