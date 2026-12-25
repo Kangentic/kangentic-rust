@@ -40,8 +40,8 @@ use kangentic_transitions::spawn_progress::SpawnProgress;
 use serde_json::Value;
 
 use crate::app::{
-    Background, Failure, HANDLER_STEP, MainWindow, ProjectContext, ProjectRepos, Reports, SenderPage,
-    Sessions, TaskBoardChange, TaskLocks, TaskWriteAnnouncer,
+    Background, Failure, HANDLER_STEP, KeptRepos, MainWindow, ProjectContext, ProjectRepos, Reports,
+    SenderPage, Sessions, TaskBoardChange, TaskLocks, TaskWriteAnnouncer,
 };
 use crate::task_parts::{
     AddedArtifacts, BranchRenames, BulkDeletePage, IssueLinks, LinkedPullRequests, TaskAgents, TaskCounts,
@@ -234,7 +234,7 @@ impl TaskCrudMessages {
             self.start(project, project_id, &shared, lane).await;
             self.progress.clear(&task.id);
         }
-        let stored = self.repos.of(Some(project_id))?.tasks().get_by_id(&task.id)?;
+        let stored = self.repos.kept(project_id)?.tasks().get_by_id(&task.id)?;
         Ok(stored.unwrap_or_else(|| shared.borrow().clone()))
     }
 
@@ -318,7 +318,7 @@ impl TaskCrudMessages {
         let (task_id, links) = (input.id.clone(), links_pull_request(&input));
         let changes_artifacts = input.artifact_changes.is_some();
         let updated = {
-            let repos = self.repos.of(Some(&id))?;
+            let repos = self.repos.kept(&id)?;
             time_sync_work("ipc:task:update", || repos.tasks().update(input))?
         };
         if changes_artifacts {
@@ -589,7 +589,7 @@ impl TaskCrudMessages {
         task_id: &str,
     ) -> Result<Deleted, Failure> {
         let _lock = self.locks.lock(task_id).await;
-        let task = self.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?;
+        let task = self.repos.kept(project_id)?.tasks().get_by_id(task_id)?;
         let mut cleanup_error = None;
         if let Some(task) = &task {
             let short_id = js::first_units(task_id, 8);
@@ -602,7 +602,7 @@ impl TaskCrudMessages {
                 cleanup_error = Some(error);
             }
         }
-        let repos = self.repos.of(Some(project_id))?;
+        let repos = self.repos.kept(project_id)?;
         repos.attachments().delete_by_task_id(task_id)?;
         drop(repos);
         let database = self.repos.databases.get(project_id)?;

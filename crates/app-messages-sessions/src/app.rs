@@ -7,4 +7,24 @@ pub use kangentic_app_services::app::{
 };
 pub use kangentic_app_services::project_repos::{ProjectContext, ProjectRepos, Repos};
 pub use kangentic_app_services::task_write_announce::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_workflow_core::WorkflowError;
 pub use kangentic_workflow_core::agent_app::Background;
+
+/// The tables that the original keeps from before a wait.
+pub(crate) trait KeptRepos {
+    /// A project that was removed meanwhile has no tables any more. [`ProjectRepos::of`] would make it a new
+    /// database.
+    ///
+    /// # Errors
+    /// When the project's database was closed since.
+    fn kept(&self, project_id: &str) -> Result<Repos<'_>, Failure>;
+}
+
+impl KeptRepos for ProjectRepos {
+    fn kept(&self, project_id: &str) -> Result<Repos<'_>, Failure> {
+        if self.databases.open(project_id).is_none() {
+            return Err(WorkflowError::DatabaseClosed.into());
+        }
+        self.of(Some(project_id))
+    }
+}

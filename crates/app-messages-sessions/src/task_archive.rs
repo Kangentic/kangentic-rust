@@ -24,8 +24,8 @@ use kangentic_transitions::spawn_progress::SpawnProgress;
 use kangentic_workflow_core::{ReopenRecord, WorkflowMove};
 
 use crate::app::{
-    Failure, HANDLER_STEP, ProjectContext, ProjectRepos, Reports, Repos, SenderPage, TaskBoardChange,
-    TaskLocks, TaskWriteAnnouncer,
+    Failure, HANDLER_STEP, KeptRepos, ProjectContext, ProjectRepos, Reports, Repos, SenderPage,
+    TaskBoardChange, TaskLocks, TaskWriteAnnouncer,
 };
 use crate::task_parts::{HeldForTasks, TaskAgents, TaskEnds, TaskStarts, TaskWorkflows, filled};
 
@@ -248,12 +248,12 @@ impl TaskArchiveMessages {
             lane if is_to_do(lane.as_ref()) => self.reset_session(place, &task).await,
             _ => self.end_kept_fresh_start(place, &task.id)?,
         }
-        Ok(self.rows(place)?.tasks().get_by_id(restore.task_id)?)
+        Ok(self.repos.kept(&place.id)?.tasks().get_by_id(restore.task_id)?)
     }
 
     /// The task in its column, and that column with the task's profile on it.
     fn put_back(&self, place: &Place, restore: Restore<'_>) -> Result<(Task, Option<Swimlane>), Failure> {
-        let repos = self.rows(place)?;
+        let repos = self.repos.kept(&place.id)?;
         let tasks = repos.tasks();
         let before = tasks.get_by_id(restore.task_id)?;
         self.refuse_locked(place, before.as_ref(), restore.to_swimlane_id)?;
@@ -343,7 +343,7 @@ impl TaskArchiveMessages {
         };
         let is_done =
             |lane: &Swimlane| lane.role.as_ref().and_then(OrUnknown::known) == Some(SwimlaneRole::Done);
-        let lanes = self.rows(place)?.swimlanes().list()?;
+        let lanes = self.repos.kept(&place.id)?.swimlanes().list()?;
         let Some(done) = lanes.into_iter().find(is_done) else {
             return Ok(());
         };
