@@ -123,6 +123,7 @@ zbus = { version = "6", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 rusqlite = { workspace = true, features = ["hooks"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

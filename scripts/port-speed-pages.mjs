@@ -1,0 +1,78 @@
+// Serves the screens of the original and of the port, each as the build a person gets, to measure them side by side.
+//
+//   node scripts/port-speed-pages.mjs [--keep-original] [--keep-port] [--only-build] # --kangentic-no-activity-hold
+//
+// It prints two addresses. Open one after the other in the Kangentic browser, and in each run
+//   await window.measureSpeed(5)
+// which answers with the milliseconds of every case (scripts/port-speed/pages/measure.js says what they count).
+// `--keep-original` and `--keep-port` serve what an earlier start built.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { memoryGate } from './port-memory.mjs';
+import { pageInputs } from './port-speed/pages/inputs.mjs';
+
+const { worktreeViteConfig } = createRequire(import.meta.url)('./worktree-vite-config.js');
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const from = path.join(root, 'scripts/port-speed/pages');
+const folder = path.join(root, 'target/port-speed/pages');
+const flags = new Set(process.argv.slice(2));
+
+async function buildOriginal(outDir) {
+  const { server: _server, ...config } = await worktreeViteConfig(root, 0);
+  await build({
+    ...config,
+    mode: 'production',
+    logLevel: 'warn',
+    publicDir: false,
+    define: { ...config.define, __KANGENTIC_DEV__: 'false' },
+    build: { outDir, emptyOutDir: true, target: 'esnext', rollupOptions: { input: path.join(from, 'index.html') } },
+  });
+  fs.renameSync(path.join(outDir, 'scripts/port-speed/pages/index.html'), path.join(outDir, 'index.html'));
+  fs.copyFileSync(path.join(root, 'tests/ui/mock-electron-api.js'), path.join(outDir, 'mock-electron-api.js'));
+}
+
+function buildPort(outDir) {
+  // Where crates/app/src/place.rs keeps them.
+  const home = { win32: process.env.LOCALAPPDATA, darwin: path.join(os.homedir(), 'Library/Application Support') }[process.platform] ?? process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local/share');
+  const tools = path.join(home, 'kangentic-port/tools');
+  const run = (program, args) => {
+    const { status, error } = spawnSync(path.join(tools, program), args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, DX_TELEMETRY_ENABLED: 'false' } });
+    if (status !== 0) throw error ?? new Error(`${program} ended with ${status}`);
+  };
+  memoryGate()();
+  run('tailwindcss-4.3.5/tailwindcss', ['-i', 'crates/ui-kit/styles/app.css', '-o', 'crates/ui-kit/styles/built.css']);
+  run('bin/dx', ['build', '--web', '--package', 'kangentic-speed-pages', '--release', '--profile', 'wasm-release']);
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.cpSync(path.join(root, 'target/dx/kangentic-speed-pages/release/web/public'), outDir, { recursive: true });
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+
+function serve(name, inputs) {
+  const served = path.join(folder, name);
+  const server = http.createServer((request, response) => {
+    const asked = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const answer = (type, body) => { response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }); response.end(body); };
+    if (asked.startsWith('/inputs/')) return answer(TYPES['.json'], inputs[path.basename(asked, '.json')]);
+    if (asked === '/measure.js') return answer(TYPES['.js'], fs.readFileSync(path.join(from, 'measure.js')));
+    const file = path.join(served, asked === '/' ? 'index.html' : asked);
+    if (!file.startsWith(served) || !fs.existsSync(file)) { response.writeHead(404); return response.end(); }
+    if (path.basename(file) === 'index.html') return answer(TYPES['.html'], fs.readFileSync(file, 'utf8').replace('</head>', '<script src="/measure.js"></script></head>'));
+    return answer(TYPES[path.extname(file)] ?? 'application/octet-stream', fs.readFileSync(file));
+  });
+  server.listen(0, '127.0.0.1', () => console.log(`${name}: http://127.0.0.1:${server.address().port}/`));
+}
+
+if (!flags.has('--keep-original')) await buildOriginal(path.join(folder, 'original'));
+if (!flags.has('--keep-port')) buildPort(path.join(folder, 'port'));
+if (!flags.has('--only-build')) {
+  const demo = JSON.parse(fs.readFileSync(path.join(root, 'crates/ui-board/examples/pages/board.json'), 'utf8'));
+  const inputs = Object.fromEntries(Object.entries(pageInputs(demo)).map(([name, input]) => [name, JSON.stringify(input)]));
+  for (const name of ['original', 'port']) serve(name, inputs);
+}

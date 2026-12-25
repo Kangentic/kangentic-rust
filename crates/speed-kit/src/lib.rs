@@ -1,7 +1,7 @@
 //! The port's half of `scripts/port-speed.mjs`. The original's half is `scripts/port-speed/kit.ts`, and the two
 //! measure in the same steps.
 //!
-//! A crate has one `examples/speed.rs`:
+//! A crate has one `examples/speed-<crate>.rs`, because two examples of one name would take each other's place:
 //!
 //! ```ignore
 //! #[global_allocator]
@@ -136,15 +136,17 @@ impl Speed {
             ALLOCATIONS.load(Ordering::Relaxed),
             ALLOCATED.load(Ordering::Relaxed),
         );
-        let first = Instant::now();
         let result = black_box(work(made));
-        let first = first.elapsed();
         let counted = ALLOCATIONS.load(Ordering::Relaxed) - counted;
         let bytes = ALLOCATED.load(Ordering::Relaxed) - bytes;
         let answer = answer(&result);
         drop(result);
 
-        let group = usize::try_from(GROUP_NANOSECONDS / first.as_nanos().max(1))
+        // The first call is slow, so a later one says how many make a group.
+        let made = make();
+        let second = Instant::now();
+        drop(black_box(work(made)));
+        let group = usize::try_from(GROUP_NANOSECONDS / second.elapsed().as_nanos().max(1))
             .unwrap_or(1)
             .clamp(1, most);
         let mut results = Vec::with_capacity(group);
@@ -158,10 +160,11 @@ impl Speed {
                 for one in made {
                     results.push(black_box(work(black_box(one))));
                 }
+                // Throwing the results away counts, as collecting them does for the original.
+                results.clear();
                 wall += started.elapsed();
                 processor += clock::processor_time() - before;
                 times += u32::try_from(group).unwrap_or(u32::MAX);
-                results.clear();
             }
             (times, wall, processor)
         };

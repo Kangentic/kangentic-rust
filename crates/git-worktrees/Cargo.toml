@@ -96,5 +96,6 @@ libc = "0.2"
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

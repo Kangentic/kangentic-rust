@@ -96,5 +96,6 @@ uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

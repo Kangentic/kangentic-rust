@@ -88,6 +88,7 @@ features = [
 ]
 
 [dev-dependencies]
+kangentic-speed-kit = { path = "../speed-kit" }
 serde.workspace = true
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true

@@ -40,21 +40,27 @@ export const caseFrom = <Input, Result>(name: string, make: () => Input | Promis
 
 async function measure<Input, Result>(name: string, most: number, make: () => Input | Promise<Input>, work: (input: Input) => Result, answer: (result: Awaited<Result>) => string): Promise<void> {
   if (!runs(name)) return;
-  const input = await make();
-  const first = performance.now();
-  let result = work(input);
+  let result = work(await make());
   const waits = result instanceof Promise;
   if (waits) result = await result as Awaited<Result>;
-  const firstMilliseconds = performance.now() - first;
   const said = answer(result as Awaited<Result>);
-  const group = Math.min(most, Math.max(1, Math.floor(GROUP_MILLISECONDS / Math.max(firstMilliseconds, 1e-4))));
+  // The first call is slow, so later ones say how many make a group.
+  let milliseconds = 0;
+  for (let index = 0; index < 5; index += 1) {
+    const input = await make();
+    const started = performance.now();
+    keep(waits ? await work(input) : work(input));
+    milliseconds = performance.now() - started;
+    if (milliseconds > GROUP_MILLISECONDS) break;
+  }
+  const group = Math.min(most, Math.max(1, Math.floor(GROUP_MILLISECONDS / Math.max(milliseconds, 1e-4))));
 
-  const run = async (milliseconds: number): Promise<{ times: number; wall: number; processor: number }> => {
+  const run = async (long: number): Promise<{ times: number; wall: number; processor: number }> => {
     let times = 0;
     let wall = 0;
     let processor = 0;
-    const ends = performance.now() + milliseconds * 4;
-    while ((wall < milliseconds && performance.now() < ends) || times === 0) {
+    const ends = performance.now() + long * 4;
+    while ((wall < long && performance.now() < ends) || times === 0) {
       const made: Input[] = [];
       for (let index = 0; index < group; index += 1) made.push(await make());
       const before = processorTime();

@@ -91,4 +91,5 @@ uuid.workspace = true
 [dev-dependencies]
 kangentic-database = { path = "../database" }
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 tokio = { workspace = true, features = ["test-util"] }

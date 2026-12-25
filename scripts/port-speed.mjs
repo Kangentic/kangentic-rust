@@ -7,7 +7,7 @@
 //   --port-only    the port alone, while you work on it
 //   --save <file>  the numbers as JSON, too
 //
-// A part is crates/<part>/examples/speed.rs, scripts/port-speed/parts/<part>.ts, and what both of them read, from
+// A part is crates/<part>/examples/speed-<part>.rs, scripts/port-speed/parts/<part>.ts, and what both of them read, from
 // scripts/port-speed/inputs.mjs. Cases pair up by name, and their answers have to be the same.
 //
 // The original runs in the app's own Electron as a plain Node program, with the real SQLite. It opens no window and
@@ -76,13 +76,13 @@ async function buildOriginal(part) {
 /** Every program of the port in one build. */
 function buildPort(names) {
   memoryGate()();
-  const packages = names.flatMap((part) => ['-p', `kangentic-${part}`]);
-  const { status, stdout, stderr } = spawnSync('cargo', ['build', '--release', ...packages, '--example', 'speed', '--message-format', 'json-render-diagnostics'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const packages = names.flatMap((part) => ['-p', `kangentic-${part}`, '--example', `speed-${part}`]);
+  const { status, stdout, stderr } = spawnSync('cargo', ['build', '--release', ...packages, '--message-format', 'json-render-diagnostics'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (status !== 0) { console.error(stderr); process.exit(1); }
-  const built = stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((line) => line.executable && line.target?.name === 'speed');
+  const built = stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((line) => line.executable && line.target?.name.startsWith('speed-'));
   return Object.fromEntries(names.map((part) => {
-    const executable = built.find((line) => path.basename(path.dirname(line.manifest_path)) === part)?.executable;
-    // Every example is called speed, so the next crate's would take its place.
+    const executable = built.find((line) => line.target.name === `speed-${part}`)?.executable;
+    // Another build may write it again while this one runs.
     const copy = path.join(workFolder, `${part}${process.platform === 'win32' ? '.exe' : ''}`);
     fs.copyFileSync(executable, copy);
     return [part, copy];

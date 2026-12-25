@@ -118,5 +118,6 @@ url.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

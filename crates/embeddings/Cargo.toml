@@ -73,6 +73,7 @@ tracing.workspace = true
 [dev-dependencies]
 base64.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

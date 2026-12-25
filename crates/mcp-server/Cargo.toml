@@ -36,5 +36,6 @@ url.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }
 proptest.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

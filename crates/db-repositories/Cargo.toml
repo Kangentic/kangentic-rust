@@ -83,3 +83,5 @@ tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-speed-kit = { path = "../speed-kit" }

@@ -98,6 +98,7 @@ windows = { version = "0.101", features = [
 libc = "0.2"
 
 [dev-dependencies]
+kangentic-speed-kit = { path = "../speed-kit" }
 bytes = "1"
 kangentic-port-fixtures.workspace = true
 kangentic-terminal-view = { path = "../terminal-view" }
