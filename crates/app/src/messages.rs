@@ -27,6 +27,9 @@ impl Topic for AppPushes {
 pub struct AppStarted {
     /// Why no project is open, when one could not be opened.
     pub trouble: Option<String>,
+    /// How many pushes were sent. The link numbers them the same way, so it need not go with the state.
+    #[serde(skip)]
+    pub sent: u64,
 }
 
 /// One [`Push`] of the original.

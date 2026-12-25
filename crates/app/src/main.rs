@@ -12,6 +12,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod messages;
+mod start_list;
+
+#[cfg(any(target_family = "wasm", test))]
+mod first_link;
 
 #[cfg(target_family = "wasm")]
 mod first_board;

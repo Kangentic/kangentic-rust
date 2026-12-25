@@ -70,10 +70,18 @@ struct Open {
     terminals: HashMap<u32, Joined>,
 }
 
+/// A question the page has not asked yet, and its answer once it is there.
+struct Ahead {
+    name: String,
+    params: String,
+    answered: Option<oneshot::Receiver<Result<String, Failure>>>,
+}
+
 pub struct Bridge {
     runtime: Handle,
     link: watch::Receiver<Link>,
     asked: mpsc::UnboundedSender<Asked>,
+    ahead: Mutex<Option<Ahead>>,
     open: Mutex<Open>,
 }
 
@@ -91,6 +99,7 @@ impl Bridge {
             runtime,
             link,
             asked,
+            ahead: Mutex::default(),
             open: Mutex::default(),
         }
     }
@@ -101,13 +110,37 @@ impl Bridge {
         name: String,
         params: String,
     ) -> impl Future<Output = Result<String, Failure>> + Send + use<> {
-        let (answer, answered) = oneshot::channel();
-        let queued = self.asked.send(Asked { name, params, answer });
+        let answered = match self.take_ahead(&name, &params) {
+            Some(ahead) => ahead.answered,
+            None => self.queue(name, params),
+        };
         async move {
             let gone = || Failure::new("LinkError", "the window is closing");
-            queued.map_err(|_| gone())?;
-            answered.await.map_err(|_| gone())?
+            answered.ok_or_else(gone)?.await.map_err(|_| gone())?
         }
+    }
+
+    /// Asks before there is a page. The first time the page asks the same, it gets this answer.
+    pub fn ask_ahead(&self, name: String, params: String) {
+        let answered = self.queue(name.clone(), params.clone());
+        let ahead = Ahead {
+            name,
+            params,
+            answered,
+        };
+        *self.ahead.lock().unwrap_or_else(PoisonError::into_inner) = Some(ahead);
+    }
+
+    fn take_ahead(&self, name: &str, params: &str) -> Option<Ahead> {
+        let mut ahead = self.ahead.lock().unwrap_or_else(PoisonError::into_inner);
+        ahead.take_if(|ahead| ahead.name == name && ahead.params == params)
+    }
+
+    /// None when nothing is passed on any more.
+    fn queue(&self, name: String, params: String) -> Option<oneshot::Receiver<Result<String, Failure>>> {
+        let (answer, answered) = oneshot::channel();
+        let queued = self.asked.send(Asked { name, params, answer });
+        queued.is_ok().then_some(answered)
     }
 
     /// The number to give to [`Self::unfollow`].
@@ -497,6 +530,20 @@ mod tests {
             }
         };
         assert_eq!(next(&heard).await, Heard::Lost, "another run has other terminals");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_question_asked_ahead_is_answered_once_from_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        // Before there is a core.
+        let bridge = bridge(&guard);
+        bridge.ask_ahead("add".to_owned(), "1".to_owned());
+        let (_, _, _stop) = core(&guard);
+        let ask = |number: &str| bridge.request("add".to_owned(), number.to_owned());
+        assert_eq!(ask("2").await.unwrap(), "2", "the one ahead was the first");
+        assert_eq!(ask("1").await.unwrap(), "1", "its answer was there");
+        assert_eq!(ask("1").await.unwrap(), "3", "and is used once");
     }
 
     /// Waits until nothing can be heard any more, and says whether something still was.

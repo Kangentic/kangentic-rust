@@ -4,10 +4,12 @@
 mod backlog;
 mod columns;
 mod desk;
+mod first_board;
 mod nothing_yet;
 mod outside;
 mod projects;
 mod pushes;
+mod services;
 mod settings;
 mod start;
 mod tasks;
@@ -27,10 +29,12 @@ use tokio::sync::Notify;
 pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
 
 use self::desk::{Desk, DeskError, DeskThread, Result};
+use self::services::{AfterTheBoard, SERVICES};
 use self::terminals::TaskTerminals;
 use crate::error::AppError;
 use crate::marks::mark;
 use crate::messages::{AskBuild, OpenTerminalOf, StopCore};
+use crate::start_list::BoardCanBeUsed;
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
 pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
@@ -68,6 +72,8 @@ fn on<R: Request>(
 
 /// What the databases and the settings answer.
 fn answer_from_the_desk(services: &mut Services, desk: &DeskThread) -> std::result::Result<(), LinkError> {
+    on(services, desk, first_board::read)?;
+
     on(services, desk, tasks::list)?;
     on(services, desk, tasks::list_archived)?;
     on(services, desk, tasks::list_archived_preview)?;
@@ -194,6 +200,11 @@ async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::R
     services.answer(move |_, AskBuild {}| {
         let build = build.clone();
         async move { Ok(build) }
+    })?;
+    let after_the_board = AfterTheBoard::start(SERVICES, desk.clone());
+    services.answer(move |_, BoardCanBeUsed {}| {
+        after_the_board.board_can_be_used();
+        async { Ok(()) }
     })?;
     let asked = Arc::clone(&stop);
     services.answer(move |_, StopCore {}| {

@@ -1,0 +1,405 @@
+//! What may run before the board can be used. Everything else waits for it.
+//!
+//! Both programs read this one file. The core answers every message in [`FIRST_BOARD`] in one piece of work, and the page's link (`first_link.rs`) lets nothing else through until the board is on the screen.
+//! How to add to it: `.claude/rules/rust-start.md`.
+
+use kangentic_artifact_viewer::bridge::messages::{
+    app, automations, board_config, config, project_groups, projects, swimlanes, tasks,
+};
+use kangentic_core_link::Request;
+
+/// The questions of the first board. The one message answers each of them once. Asked again, it goes to the core.
+#[cfg_attr(
+    not(any(target_family = "wasm", test)),
+    expect(
+        dead_code,
+        reason = "the page keeps to it, and a test holds the core to it"
+    )
+)]
+pub const FIRST_BOARD: [&str; 12] = [
+    config::Get::NAME,
+    config::GetGlobal::NAME,
+    // The content area stays empty without it, because a start after an update opens the Updates page.
+    app::GetVersion::NAME,
+    projects::List::NAME,
+    projects::GetCurrent::NAME,
+    project_groups::List::NAME,
+    tasks::List::NAME,
+    tasks::ListArchivedPreview::NAME,
+    swimlanes::List::NAME,
+    automations::List::NAME,
+    board_config::GetBoardProfiles::NAME,
+    board_config::GetShortcuts::NAME,
+];
+
+/// Where the window's program and the core start another program, or work that goes on by itself, how often, and why.
+/// Everything else of that kind belongs in `SERVICES` of `core/services.rs`, and a test there compares this with the code.
+#[cfg(test)]
+pub const OWN_WORK: &[(&str, usize, &str)] = &[
+    (
+        "bridge.rs",
+        6,
+        "the way to the core: finding it, passing questions on, each answer, each state and terminal the page follows, and what the core asks of the window",
+    ),
+    (
+        "compiler.rs",
+        1,
+        "the compiler, while live updates build the page",
+    ),
+    (
+        "compiler/side_by_side.rs",
+        3,
+        "the compilers of a logic edit and what waits for each, under the same live updates",
+    ),
+    (
+        "core/agent_ahead.rs",
+        1,
+        "the version of the project's agent, which `SERVICES` starts",
+    ),
+    (
+        "core/app_program.rs",
+        12,
+        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, a signal, what Windows or systemd tells every program, a wake, a shutdown, and a restart",
+    ),
+    (
+        "core/artifacts.rs",
+        2,
+        "the wait for who asks for a held message, and the read of a pasted picture after a question",
+    ),
+    (
+        "core/background_answers.rs",
+        1,
+        "what the search asks of the app's own runs, which waits for a question",
+    ),
+    (
+        "core/browsers.rs",
+        2,
+        "the look for cookies of tasks that are gone, which `SERVICES` starts, and a wait of a page that an agent asked for",
+    ),
+    (
+        "core/command_terminals.rs",
+        1,
+        "what comes back after the program with the terminals ended",
+    ),
+    (
+        "core/database_dialog.rs",
+        2,
+        "the question when the list of projects cannot be read, and the end that a person picks there",
+    ),
+    (
+        "core/design_agents.rs",
+        1,
+        "what other threads ask of the Design agents, which waits for a question",
+    ),
+    (
+        "core/design_app.rs",
+        5,
+        "a start of a Design agent, the wait for each answer, and a look at its worktree, each after a question",
+    ),
+    (
+        "core/design_serves.rs",
+        1,
+        "a build that a design is looked at in, after a question",
+    ),
+    ("core/desktop.rs", 1, "the wait for a click on a notice"),
+    (
+        "core/developer/here.rs",
+        3,
+        "what other threads ask the desk, which waits for a question, and the starts that the tools for developers time. Only a build for developers has it",
+    ),
+    (
+        "core/developer/inspected.rs",
+        1,
+        "the end of the app, once a tool asks for it. Only a build for developers has it",
+    ),
+    (
+        "core/developer/page.rs",
+        1,
+        "the way to the page of a window that opened. Only a build for developers has it",
+    ),
+    (
+        "core/developer/sessions.rs",
+        1,
+        "the wait for an answer of the sessions, after a question. Only a build for developers has it",
+    ),
+    (
+        "core/dictation.rs",
+        1,
+        "whether the worker of the speech may start. Dictation asks it when a model is made ready or a key is pressed",
+    ),
+    (
+        "core/elsewhere.rs",
+        3,
+        "a start of git away from the thread of the core, when a question or a service asks for it",
+    ),
+    (
+        "core/folder_check.rs",
+        1,
+        "the look at the folder of a message, before the turn of that message",
+    ),
+    (
+        "core/git.rs",
+        2,
+        "the sign-ins, which `SERVICES` starts, and each copy into a new worktree",
+    ),
+    (
+        "core/hosts.rs",
+        6,
+        "the connections to the hosts, which `SERVICES` starts, and what a host or a page asks of the desk",
+    ),
+    (
+        "core/hosts/relay.rs",
+        1,
+        "what a host says of its sessions, which waits for a host",
+    ),
+    (
+        "core/hosts/takes_back.rs",
+        2,
+        "an agent that a host still runs, once the host is connected",
+    ),
+    (
+        "core/hosts/updates.rs",
+        2,
+        "what an update of a host's program asks of the sessions, once a host is connected",
+    ),
+    (
+        "core/import_scripts.rs",
+        1,
+        "the sign-in page of a board, in the user's browser after a click",
+    ),
+    (
+        "core/issue_links.rs",
+        1,
+        "a read for the titles of issues, after the project opened",
+    ),
+    (
+        "core/live.rs",
+        1,
+        "what other threads ask of the sessions, which waits for a question",
+    ),
+    (
+        "core/live_monitor.rs",
+        2,
+        "the end of a terminal's output for the Agent Monitor, and what the sessions print while a page shows it",
+    ),
+    (
+        "core/live_sessions.rs",
+        4,
+        "two starts of a session, and two reads of one, each after a question",
+    ),
+    (
+        "core/live_typing.rs",
+        1,
+        "what the engine does after a move or a turn",
+    ),
+    (
+        "core/moves.rs",
+        1,
+        "the end of the own turn that a move waits for",
+    ),
+    (
+        "core/naming.rs",
+        3,
+        "the wait for what the namer asks, and the name of a terminal after its first prompt",
+    ),
+    (
+        "core/panes/popups.rs",
+        4,
+        "a window that a page opens, and what is left to do once it is there or gone",
+    ),
+    (
+        "core/panes/shown.rs",
+        9,
+        "a page held ready for the window in front, and its end, once the app's page asks for it after the board. And of a page \
+         that a view opened: its keys and buttons, the frames of a live link, what is left to do when it \
+         closed itself, with a view or without one, and the wait for the next window of a page that was let go",
+    ),
+    (
+        "core/parts.rs",
+        1,
+        "the wait for what the windows say of themselves",
+    ),
+    (
+        "core/passes.rs",
+        1,
+        "a start of a session that the open project had, after the board",
+    ),
+    (
+        "core/plan_approvals.rs",
+        3,
+        "what the approval of a plan is read from, for a session that runs, and each look at one",
+    ),
+    (
+        "core/preview_programs.rs",
+        2,
+        "passes on the start of git or the agent that somebody else asked for",
+    ),
+    (
+        "core/programs.rs",
+        2,
+        "git, which a question or a service asks for, and the wait for its end",
+    ),
+    (
+        "core/projects.rs",
+        2,
+        "what brings an open project in order, which `SERVICES` starts",
+    ),
+    (
+        "core/removed_worktrees.rs",
+        1,
+        "telling the agents' own settings of a worktree that was removed",
+    ),
+    ("core/services.rs", 1, "the wait for the board itself"),
+    (
+        "core/session_messages.rs",
+        1,
+        "what other threads ask of the app's sessions, which waits for a question",
+    ),
+    (
+        "core/session_side.rs",
+        2,
+        "the terminal host, ahead of the first terminal as in the original, and a look at the network after a start failed",
+    ),
+    (
+        "core/shared.rs",
+        2,
+        "what a handler or a service leaves for later, of which a start has four that wait for other threads, and the wait for a change of a board",
+    ),
+    (
+        "core/shells.rs",
+        3,
+        "a start of a plain shell, and its two waits, each after a question",
+    ),
+    ("core/start.rs", 1, "the core"),
+    (
+        "core/steering.rs",
+        1,
+        "a read of a terminal that an agent's tool asks for",
+    ),
+    (
+        "core/system.rs",
+        1,
+        "the wait for a change of the list of agents",
+    ),
+    (
+        "core/system_events.rs",
+        1,
+        "the window that hears what Windows tells every program, which the service of the program starts",
+    ),
+    (
+        "core/thread.rs",
+        2,
+        "the thread of the databases, which the first board needs, and the rest of each answer",
+    ),
+    (
+        "core/tools.rs",
+        3,
+        "two waits for a question of an agent, and the server, which `SERVICES` starts",
+    ),
+    (
+        "core/tools_here.rs",
+        2,
+        "a project that an agent adds, and its ignore entries",
+    ),
+    (
+        "core/waiting_window.rs",
+        5,
+        "the window for the next start and the wait for it, 3 s after the last window was closed, and a look at the settings when a start asks for it",
+    ),
+    (
+        "core/wsl.rs",
+        1,
+        "in the test container alone, a wait for the first run in a WSL distro",
+    ),
+    (
+        "last_word.rs",
+        3,
+        "the wait for the last messages of a window that closes, and for the browser pages in it",
+    ),
+    (
+        "live.rs",
+        3,
+        "the programs of live updates and the lines of their log, which a release start never runs",
+    ),
+    (
+        "mac_app.rs",
+        2,
+        "the window that comes back from the Dock of a Mac, after a click there",
+    ),
+    (
+        "package/libraries.rs",
+        1,
+        "the search for Visual Studio, in the same command",
+    ),
+    (
+        "page_linker.rs",
+        1,
+        "what writes a page down while it is linked, under the same live updates",
+    ),
+    (
+        "page_log.rs",
+        1,
+        "a warning or an error of the page on its way to the log, whenever it comes",
+    ),
+    (
+        "preview/children.rs",
+        1,
+        "Git, Cargo, the server of the page and its styles, which only the preview command runs",
+    ),
+    (
+        "preview/front.rs",
+        4,
+        "the server that a preview's window takes its page from, in the same command",
+    ),
+    (
+        "preview/kept_page.rs",
+        1,
+        "the reading of all sources of a page that was kept, in the same command",
+    ),
+    (
+        "preview/page_builder.rs",
+        1,
+        "the start of the server that builds the page, in the same command",
+    ),
+    (
+        "preview/supervisor.rs",
+        7,
+        "the wait for a stop of the preview or for a signal, its window, the search for what an earlier one has built, the reading of all sources, the copy for the next, and the wait for a new core, in the same command",
+    ),
+    (
+        "preview/window.rs",
+        1,
+        "the wait for the word that closes the window of a preview",
+    ),
+    ("unpacked.rs", 1, "the screens, which the page loads first"),
+    (
+        "window.rs",
+        3,
+        "the program of the core, which a preview copies when there is a newer one, the restart that a preview is asked for, and the folders of cookie jars that were deleted in an earlier run, 5 s after the window opened",
+    ),
+    (
+        "window/waiting.rs",
+        2,
+        "a window that waits for the next start: hearing the core, and giving memory back after 5 s",
+    ),
+    (
+        "window_calls.rs",
+        6,
+        "what the core asks of the window that takes a while, once the page has loaded, and the app itself for a restart",
+    ),
+    (
+        "window_calls/system.rs",
+        3,
+        "a notice on macOS and Linux, and its click. Two are in the test of it, which only Linux has",
+    ),
+];
+
+/// How many finished tasks a board asks for: `ARCHIVED_PREVIEW_LIMIT` of `ui-stores-board`, which the core does not
+/// have in it. `first_link.rs` checks that they are equal.
+pub const FINISHED_ON_FIRST_BOARD: u32 = 15;
+
+/// Whether a page may ask this before its board can be used.
+#[cfg(any(target_family = "wasm", test))]
+pub fn may_ask_early(name: &str) -> bool {
+    FIRST_BOARD.contains(&name)
+}

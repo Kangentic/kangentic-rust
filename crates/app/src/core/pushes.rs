@@ -26,9 +26,17 @@ impl Pushes {
 
     pub fn send(&self, push: &impl Push) {
         match SentPush::of(push) {
-            Some(push) => self.0.change(|_| (vec![push], ())),
+            Some(push) => self.0.change(|started| {
+                started.sent += 1;
+                (vec![push], ())
+            }),
             None => eprintln!("[push] a message could not be written"),
         }
+    }
+
+    /// How many were sent so far. A window that follows hears this number as the state's revision.
+    pub fn count(&self) -> u64 {
+        self.0.read(|started| started.sent)
     }
 
     /// For a window that connects later. Only the start says it, before any window is there.

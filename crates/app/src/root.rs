@@ -1,5 +1,6 @@
 //! The root of the screens. `ui-app` puts the app here.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -7,8 +8,10 @@ use js_sys::{Promise, Reflect};
 use kangentic_ui_kit::Styles;
 use kangentic_ui_kit::link::{Core, FakeCore, WindowLink};
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::spawn_local;
 
 use crate::first_board;
+use crate::first_link::FirstLink;
 use crate::screen::{AppFrame, use_app_provider};
 
 #[wasm_bindgen]
@@ -32,20 +35,21 @@ fn close_the_whole_window() {
 
 #[component]
 pub fn Root() -> Element {
+    let gate = Rc::new(Cell::new(None));
     // In a plain browser nothing answers, and each request says so.
     let app = use_app_provider(|| match WindowLink::new() {
         Some(window) => {
             close_the_whole_window();
-            Core::new(window)
+            let first = FirstLink::new(window, spawn_local);
+            gate.set(Some(first.gate()));
+            Core::new(first)
         }
         None => Core::new(FakeCore::default()),
     });
     // Kept by the page's root, so it lasts as long as the page.
-    let page = app.page;
-    use_hook(move || {
-        Rc::new(first_board::when_drawn(&page.board, || {
-            first_board::mark("board")
-        }))
+    use_hook(|| {
+        let gate = gate.take()?;
+        Some(Rc::new(first_board::open_when_used(&app.page.board, gate)))
     });
     rsx! {
         Styles {}

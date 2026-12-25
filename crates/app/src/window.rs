@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use kangentic_core_link::{Failure, TerminalId};
+use kangentic_core_link::{Failure, Request, TerminalId};
 use kangentic_run_guard::RunGuard;
 use serde::Deserialize;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
@@ -18,6 +18,7 @@ use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
 use crate::marks::mark;
 use crate::place::{folder_in, named_data_dir};
+use crate::start_list::AskFirstBoard;
 use crate::unpacked::unpack_early;
 
 const MAIN: &str = "main";
@@ -146,6 +147,10 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
             }
         }
     }));
+    if matches!(shows, Shows::Inside | Shows::Server(_)) {
+        // The core has this ready while the browser still starts.
+        bridge.ask_ahead(AskFirstBoard::NAME.to_owned(), "{}".to_owned());
+    }
     let asks = Arc::clone(&bridge);
     let others: fn(Invoke) -> bool = tauri::generate_handler![
         core_follow,

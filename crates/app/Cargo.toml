@@ -121,6 +121,9 @@ tokio.workspace = true
 tauri-build = "2.8"
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# The page's link to the core is tested without a browser.
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
