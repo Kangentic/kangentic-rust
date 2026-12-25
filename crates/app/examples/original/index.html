@@ -27,7 +27,7 @@
           state.swimlanes.push({ ...lane, id: `lane-${position}`, position, created_at: at });
         });
         state.tasks.push({
-          id: 'task-1', display_id: 1, title: 'Task 1', description: '', swimlane_id: 'lane-0', position: 0, agent: null,
+          id: 'task-1', projectId: 'project-1', display_id: 1, title: 'Task 1', description: '', swimlane_id: 'lane-0', position: 0, agent: null,
           session_id: null, worktree_path: null, branch_name: null, pr_number: null, pr_url: null, base_branch: null,
           use_worktree: null, labels: [], priority: 0, attachment_count: 0, archived_at: null, created_at: at, updated_at: at,
         });
