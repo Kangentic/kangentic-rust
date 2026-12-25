@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 
 use kangentic_agent_common::files::Files;
 use kangentic_port_fixtures::load;
+use kangentic_shared_types::SessionUsage;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -20,8 +21,12 @@ const FILE: &str = "/agent/history.jsonl";
 struct Host(StoryLog);
 
 impl SessionHistoryHost for Host {
-    fn on_usage_update(&self, session_id: &str, usage: SessionUsage) {
-        self.0.push(json!(["usage", session_id, usage]));
+    fn on_usage_update(&self, session_id: &str, usage: SessionUsagePatch) {
+        // The recorded readings are whole, and in the order of a whole one.
+        let sparse = serde_json::to_value(usage).unwrap();
+        let whole = serde_json::from_value::<SessionUsage>(sparse.clone());
+        let shown = whole.map_or(sparse, |whole| serde_json::to_value(whole).unwrap());
+        self.0.push(json!(["usage", session_id, shown]));
     }
 
     fn on_events(&self, session_id: &str, events: Vec<SessionEvent>) {
@@ -44,6 +49,23 @@ fn a_result_is_passed_on_part_by_part() {
         dispatch_session_history_result(&case.argument::<String>(0), case.argument(1), &Host(log.clone()));
         case.assert_returns(&log.take());
     }
+}
+
+/// Claude's history file does not say how large the window is or what the session cost.
+#[test]
+fn what_a_history_file_does_not_say_is_left_out() {
+    let log = StoryLog::default();
+    let usage = json!({
+        "model": { "id": "a-model", "displayName": "A model" },
+        "contextWindow": { "usedTokens": 500, "cacheTokens": 0 },
+    });
+    let reading = json!({ "usage": usage, "events": [], "activity": null });
+    dispatch_session_history_result(
+        SESSION,
+        serde_json::from_value(reading).unwrap(),
+        &Host(log.clone()),
+    );
+    assert_eq!(json!(log.take()), json!([["usage", SESSION, usage]]));
 }
 
 type Located = LocalBoxFuture<'static, Result<Option<String>, Caught>>;
@@ -75,7 +97,7 @@ impl SessionHistoryHook for Hook {
             if text.contains("breaks") {
                 return Err(Caught::named("TypeError", "cannot read it"));
             }
-            Ok(SessionHistoryParseResult {
+            Ok(HistoryReading {
                 usage: None,
                 events: Vec::new(),
                 activity: text.contains("works").then_some(Activity::Thinking),

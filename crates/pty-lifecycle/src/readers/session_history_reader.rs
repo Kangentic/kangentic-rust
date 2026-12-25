@@ -13,9 +13,8 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{
     ChokepointReporter, is_defect_or_environment_failure,
 };
-use kangentic_shared_types::{
-    Activity, SessionEvent, SessionHistoryParseResult, SessionUsage, StoredCliTarget,
-};
+use kangentic_shared_types::{Activity, SessionEvent, SessionUsagePatch, StoredCliTarget};
+use serde::Deserialize;
 
 use super::file_watcher::{FileWatcher, FileWatcherOptions};
 use super::{at_stage, logged, short};
@@ -42,8 +41,17 @@ pub struct HistoryLookup {
     pub cli_target: Option<StoredCliTarget>,
 }
 
+/// What a text told (`SessionHistoryParseResult`). The original's type says that the usage is whole, and its
+/// parsers cast one that is not: what a history file does not say must not replace what a status line said.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+pub struct HistoryReading {
+    pub usage: Option<SessionUsagePatch>,
+    pub events: Vec<SessionEvent>,
+    pub activity: Option<Activity>,
+}
+
 /// Reads one file's text. It may remember what it read before.
-pub type HistoryParser = Box<dyn FnMut(&str, HistoryRead) -> Result<SessionHistoryParseResult, Caught>>;
+pub type HistoryParser = Box<dyn FnMut(&str, HistoryRead) -> Result<HistoryReading, Caught>>;
 
 /// How an agent's history file is found and read (`runtime.sessionHistory` of its adapter).
 pub trait SessionHistoryHook {
@@ -62,7 +70,7 @@ pub trait SessionHistoryHook {
 ///
 /// The reader holds this for as long as it lives, so an owner gives it an object that points back weakly.
 pub trait SessionHistoryHost {
-    fn on_usage_update(&self, session_id: &str, usage: SessionUsage);
+    fn on_usage_update(&self, session_id: &str, usage: SessionUsagePatch);
     fn on_events(&self, session_id: &str, events: Vec<SessionEvent>);
     fn on_activity(&self, session_id: &str, activity: Activity);
 
@@ -73,7 +81,7 @@ pub trait SessionHistoryHost {
 /// Passes on what a parser found.
 pub fn dispatch_session_history_result(
     session_id: &str,
-    result: SessionHistoryParseResult,
+    result: HistoryReading,
     host: &dyn SessionHistoryHost,
 ) {
     if let Some(usage) = result.usage {

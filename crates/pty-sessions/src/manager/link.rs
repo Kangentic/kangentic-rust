@@ -7,7 +7,7 @@ use std::rc::{Rc, Weak};
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{
     ActivitySource, AgentSessionIdReport, EndedTurn, SessionIdCaptureSource, TelemetryHost, TurnStartCause,
-    with_rate_limit_agent,
+    mark_rate_limits, with_rate_limit_agent,
 };
 use kangentic_agent_common::agent::cli_target::is_plain_id_name;
 use kangentic_agent_launch::launch::headless_cli_path;
@@ -21,8 +21,7 @@ use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_workflow_agent_session};
 use kangentic_shared_types::{
     Activity, ActivityReason, ActivityState, EventType, Number, OpeningPromptDelivery, OrUnknown,
-    PromptReason, SessionEvent, SessionStatus, SessionUsage, SessionUsagePatch,
-    SessionUsagePatchContextWindow, SpawnSessionInput,
+    PromptReason, SessionEvent, SessionStatus, SessionUsage, SessionUsagePatch, SpawnSessionInput,
 };
 
 use super::{AccountHome, SessionManager};
@@ -50,28 +49,6 @@ fn of_agent(usage: SessionUsage, session: Option<&ManagedSession>) -> SessionUsa
     let account_id = session.and_then(|session| session.account_id.borrow().clone());
     let agent_name = session.and_then(|session| session.agent_name.as_deref());
     with_rate_limit_agent(usage, agent_name, account_id.as_deref())
-}
-
-/// The usage as a change of every part it has.
-fn whole_patch(usage: SessionUsage) -> SessionUsagePatch {
-    let window = usage.context_window;
-    SessionUsagePatch {
-        context_window: Some(SessionUsagePatchContextWindow {
-            used_percentage: Some(window.used_percentage),
-            used_tokens: Some(window.used_tokens),
-            cache_tokens: Some(window.cache_tokens),
-            total_input_tokens: Some(window.total_input_tokens),
-            total_output_tokens: Some(window.total_output_tokens),
-            context_window_size: Some(window.context_window_size),
-        }),
-        cost: Some(usage.cost),
-        model: Some(usage.model),
-        session_id: usage.session_id,
-        transcript_path: usage.transcript_path,
-        rate_limits: usage.rate_limits,
-        tool_call_count: usage.tool_call_count,
-        first_capture_session_id: usage.first_capture_session_id,
-    }
 }
 
 impl QueueHost for Link {
@@ -280,13 +257,19 @@ fn capture_checks(manager: &Rc<SessionManager>, session: &Rc<ManagedSession>) ->
 }
 
 impl SessionHistoryHost for Link {
-    fn on_usage_update(&self, session_id: &str, usage: SessionUsage) {
+    fn on_usage_update(&self, session_id: &str, mut usage: SessionUsagePatch) {
         if let Some(manager) = self.manager() {
             let session = manager.registry.get(session_id);
-            let usage = of_agent(usage, session.as_deref());
-            manager
-                .telemetry
-                .set_session_usage(session_id, whole_patch(usage));
+            let account_id = session
+                .as_ref()
+                .and_then(|session| session.account_id.borrow().clone());
+            let agent_name = session.as_ref().and_then(|session| session.agent_name.as_deref());
+            mark_rate_limits(
+                usage.rate_limits.as_deref_mut(),
+                agent_name,
+                account_id.as_deref(),
+            );
+            manager.telemetry.set_session_usage(session_id, usage);
         }
     }
 
