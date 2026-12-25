@@ -2,6 +2,7 @@
  * The test container of `scripts/port-box.mjs`, for the end to end files: whether this is it, and what a program
  * finds in its environment there.
  */
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { homeFolders } from '../port-bench/programs.mjs';
@@ -46,4 +47,26 @@ export function boxEnvironment(home, extra = {}, source = process.env) {
     KIMI_CODE_HOME: path.join(folders.user, '.kimi-code'),
     ...extra,
   };
+}
+
+/**
+ * Starts the port's core behind `crates/box-window`, which is built beside the program. Gives back the process and
+ * the port of its WebSocket. It ends when its input closes, and the core goes on after it, as after a window.
+ */
+export async function startBoxWindow(executable, environment) {
+  const child = spawn(path.join(path.dirname(executable), 'kangentic-box-window'), [executable], {
+    cwd: path.dirname(executable), env: environment, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let said = '';
+  child.stderr.setEncoding('utf8').on('data', (text) => { said = (said + text).slice(-4000); });
+  const port = await new Promise((resolve, reject) => {
+    let line = '';
+    child.once('error', reject);
+    child.once('exit', (code) => reject(new Error(`box-window ended with ${code}: ${said}`)));
+    child.stdout.setEncoding('utf8').on('data', (text) => {
+      line += text;
+      if (line.includes('\n')) resolve(JSON.parse(line).port);
+    });
+  });
+  return { child, port, end: () => { child.stdin.end(); } };
 }
