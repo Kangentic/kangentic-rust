@@ -10,7 +10,6 @@ publish.workspace = true
 open = [
   { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
   { name = "noteAgentStarting", from = "src/main/boot-settle.ts" },
-  { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
 ]
 sources = [
@@ -57,6 +56,7 @@ kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-app-messages-sessions = { path = "../app-messages-sessions" }
 kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-artifact-viewer = { path = "../artifact-viewer" }

@@ -27,6 +27,7 @@ use kangentic_shared_types::{
 };
 use kangentic_transitions::injection_plan::EffortReports;
 use kangentic_workflow_core::AgentEfforts;
+use rusqlite::Connection;
 use serde::Serialize;
 use tokio::sync::Mutex;
 
@@ -241,21 +242,23 @@ impl SessionMetrics {
         session_started_at: &str,
         session_type: Option<&str>,
     ) {
-        let captured = self.capture(
-            project_id,
-            session_id,
-            record_id,
-            session_started_at,
-            session_type,
-        );
+        let database = self.parts.repos.databases.get(project_id);
+        let captured = database.map_err(Failure::from).and_then(|database| {
+            self.capture(&database, session_id, record_id, session_started_at, session_type)
+        });
+        self.report_capture(captured, "metrics_capture");
+    }
+
+    /// A capture that fails is reported, and stops nothing.
+    pub(crate) fn report_capture(&self, captured: Result<(), Failure>, step: &'static str) {
         if let Err(error) = captured {
-            self.report(&*error, "metrics_capture");
+            self.report(&*error, step);
         }
     }
 
-    fn capture(
+    pub(crate) fn capture(
         &self,
-        project_id: &str,
+        database: &Connection,
         session_id: &str,
         record_id: &str,
         session_started_at: &str,
@@ -291,8 +294,7 @@ impl SessionMetrics {
             compaction_count,
             used_percentage: used_percentage.map(|window| window.used_percentage),
         };
-        let repos = self.parts.repos.of(Some(project_id))?;
-        let sessions = repos.sessions();
+        let sessions = SessionRepository::new(database, &*self.parts.repos.stamps);
         sessions.update_metrics(record_id, &metrics)?;
         let Some(usage) = usage else {
             return Ok(());
@@ -302,7 +304,7 @@ impl SessionMetrics {
             (record.agent_session_id, record.applied_effort)
         });
         self.record_usage(
-            project_id,
+            database,
             RecordSessionUsageInput {
                 session_record_id: record_id.to_owned(),
                 session_started_at: session_started_at.to_owned(),
@@ -317,22 +319,26 @@ impl SessionMetrics {
         )
     }
 
-    fn record_usage(&self, project_id: &str, input: RecordSessionUsageInput) -> Result<(), Failure> {
-        let repos = &self.parts.repos;
-        let database = repos.databases.get(project_id)?;
-        UsageHistoryRepository::new(&database, &*repos.stamps).record_session_usage(&input)?;
+    fn record_usage(&self, database: &Connection, input: RecordSessionUsageInput) -> Result<(), Failure> {
+        UsageHistoryRepository::new(database, &*self.parts.repos.stamps).record_session_usage(&input)?;
         Ok(())
     }
 
     /// `captureWorkflowAgentUsage`: what a workflow's own agent has used so far. It has no record of its own, so only
     /// the history has it, under the id of its session.
     pub fn capture_workflow_agent_usage(&self, project_id: &str, session: &Session) {
-        if let Err(error) = self.capture_workflow_agent(project_id, session) {
-            self.report(&*error, "workflow_usage_capture");
-        }
+        let database = self.parts.repos.databases.get(project_id);
+        let captured = database
+            .map_err(Failure::from)
+            .and_then(|database| self.capture_workflow_agent(&database, session));
+        self.report_capture(captured, "workflow_usage_capture");
     }
 
-    fn capture_workflow_agent(&self, project_id: &str, session: &Session) -> Result<(), Failure> {
+    pub(crate) fn capture_workflow_agent(
+        &self,
+        database: &Connection,
+        session: &Session,
+    ) -> Result<(), Failure> {
         let live = &self.parts.sessions;
         // Without its conversation, every run would count the whole of it again.
         let conversation_id = given(session.agent_session_id.as_deref());
@@ -353,7 +359,7 @@ impl SessionMetrics {
             effort: effort.or_else(|| self.parts.efforts.get(&session.id)),
             ..used_by(&usage)
         };
-        self.record_usage(project_id, input)
+        self.record_usage(database, input)
     }
 
     /// `locateRunTranscript`: where a session's transcript is. `None` for an agent whose transcripts have no such

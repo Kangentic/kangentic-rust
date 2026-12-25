@@ -28,6 +28,7 @@ pub mod register_all;
 pub mod send_to_renderer;
 pub mod session_metrics;
 pub mod session_reconcile;
+pub mod sessions_in_app;
 pub mod strategy_propagation;
 pub mod task_detail_ownership;
 pub mod task_lifecycle_lock;

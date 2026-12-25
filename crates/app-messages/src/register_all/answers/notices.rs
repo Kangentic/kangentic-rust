@@ -3,6 +3,7 @@
 use std::fmt;
 use std::rc::Rc;
 
+use kangentic_app_messages_sessions::system::notifications::NotificationMessages;
 use kangentic_app_services::project_repos::ProjectRepos;
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};
@@ -33,14 +34,11 @@ pub trait NoticeSources {
     fn show(&self, input: NotificationInput) -> Result<(), Failure>;
 }
 
-/// `showDesktopNotification`, as whoever joins the app has it.
-pub type ShowNotice = Rc<dyn Fn(NotificationInput) -> Result<(), Failure>>;
-
 /// The real [`NoticeSources`].
 pub struct AppNotices {
     pub repos: ProjectRepos,
     pub workflows: Rc<Workflows>,
-    pub show: ShowNotice,
+    pub notices: Rc<NotificationMessages>,
 }
 
 impl NoticeSources for AppNotices {
@@ -55,7 +53,8 @@ impl NoticeSources for AppNotices {
     }
 
     fn show(&self, input: NotificationInput) -> Result<(), Failure> {
-        (self.show)(input)
+        self.notices.show(input);
+        Ok(())
     }
 }
 
