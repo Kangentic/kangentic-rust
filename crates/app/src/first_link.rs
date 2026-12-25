@@ -191,6 +191,25 @@ impl FirstBoardGate {
     }
 }
 
+/// A page that shows no board still gets everything else after this. A window that is covered draws nothing.
+const PATIENCE_MS: i32 = 3000;
+
+/// Opens the gate when nothing else has in time, and says which messages waited for it. `after` sets the timer, and
+/// what it gives back calls it off when it is dropped.
+pub fn open_late<Timer>(
+    open: impl FnOnce() -> Vec<&'static str> + 'static,
+    say: impl FnOnce(String) + 'static,
+    after: impl FnOnce(i32, Box<dyn FnOnce()>) -> Timer,
+) -> Timer {
+    let ring = move || {
+        let held = open();
+        if !held.is_empty() {
+            say(held.join(", "));
+        }
+    };
+    after(PATIENCE_MS, Box::new(ring))
+}
+
 /// See the head of this file.
 pub struct FirstLink<Link> {
     link: Rc<Link>,
@@ -456,5 +475,36 @@ mod tests {
         let asked = page.core.asked();
         let told = asked.iter().filter(|(name, _)| *name == BoardCanBeUsed::NAME);
         assert_eq!(told.count(), 1);
+    }
+
+    #[test]
+    fn a_board_that_never_shows_does_not_hold_the_messages_for_ever() {
+        let mut page = page(1);
+        page.first_board_arrives();
+        let late = |page: &Page| {
+            let (gate, said) = (page.link.gate(), Rc::<RefCell<Vec<String>>>::default());
+            let says = Rc::clone(&said);
+            let timer = open_late(
+                move || gate.open(),
+                move |held| says.borrow_mut().push(held),
+                |milliseconds, ring| {
+                    assert_eq!(milliseconds, 3000);
+                    ring
+                },
+            );
+            (timer, said)
+        };
+        let mut held = page.link.request(sessions::List::NAME, json!({}));
+        let ((ring, said), (ring_again, said_again)) = (late(&page), late(&page));
+        assert!(poll(&mut held).is_pending());
+        assert!(page.asked().is_empty());
+        ring();
+        assert_eq!(*said.borrow(), [sessions::List::NAME]);
+        assert!(poll(&mut held).is_ready());
+        assert_eq!(page.asked(), [sessions::List::NAME]);
+
+        // With the gate open and nothing waiting there is nothing to say.
+        ring_again();
+        assert!(said_again.borrow().is_empty());
     }
 }

@@ -6,10 +6,7 @@ use std::rc::Rc;
 use kangentic_ui_common::page::{Listener, Timeout, next_frame, window};
 use kangentic_ui_stores_board::{Board, Subscription};
 
-use crate::first_link::FirstBoardGate;
-
-/// A page that shows no board still gets everything else after this. A window that is covered draws nothing.
-const PATIENCE_MS: i32 = 3000;
+use crate::first_link::{FirstBoardGate, open_late};
 
 /// Notes a step in the browser's own list of times, which a script can read afterwards.
 pub fn mark(step: &str) {
@@ -46,17 +43,13 @@ pub fn open_when_used(board: &Board, gate: FirstBoardGate) -> Subscription {
         };
         vec![hear("pointerdown"), hear("keydown")]
     });
-    let waited = open.clone();
-    let patience = Timeout::new(PATIENCE_MS, move || {
-        let held = waited();
-        if !held.is_empty() {
-            let held = held.join(", ");
-            tracing::warn!(
-                held,
-                "the first board took too long, and these messages waited for it"
-            );
-        }
-    });
+    let say = |held| {
+        tracing::warn!(
+            held,
+            "the first board took too long, and these messages waited for it"
+        );
+    };
+    let patience = open_late(open.clone(), say, Timeout::new);
     ends.replace(Ends {
         _person: person,
         _patience: patience,
