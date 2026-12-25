@@ -1,6 +1,7 @@
 //! What JavaScript does and Rust does not, where an answer depends on it.
 
 use std::cmp::Ordering;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use jiff::civil::DateTime;
@@ -37,6 +38,11 @@ pub const fn is_space(character: char) -> bool {
 /// `text.trim()`
 #[must_use]
 pub fn trim(text: &str) -> &str {
+    let is_letter = |end: Option<&u8>| end.is_some_and(u8::is_ascii_graphic);
+    // Most texts have nothing to take off.
+    if is_letter(text.as_bytes().first()) && is_letter(text.as_bytes().last()) {
+        return text;
+    }
     text.trim_matches(is_space)
 }
 
@@ -52,28 +58,67 @@ pub fn trim_end(text: &str) -> &str {
     text.trim_end_matches(is_space)
 }
 
+/// How many bytes [`units_in`] counts at once. A sum of this many fits in a byte: an emoji's first byte counts
+/// for two, and three that count for none follow it.
+const COUNTED_BYTES: usize = 254;
+
+/// The UTF-16 units of the characters that start in `bytes`. A sum in bytes is what the compiler can do for many
+/// at once.
+fn units_in(bytes: &[u8]) -> usize {
+    let units = |sum: u8, byte: &u8| sum + u8::from(!(0x80..0xC0).contains(byte)) + u8::from(*byte >= 0xF0);
+    usize::from(bytes.iter().fold(0, units))
+}
+
 /// `text.length`
 #[must_use]
 pub fn length(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
+    text.as_bytes().chunks(COUNTED_BYTES).map(units_in).sum()
 }
 
 /// `text.slice(0, units)`, without the half an emoji a cut can leave at the end.
 #[must_use]
 pub fn first_units(text: &str, units: usize) -> &str {
+    // No text has more units than bytes.
+    if text.len() <= units {
+        return text;
+    }
     let mut taken = 0;
-    let end = text.char_indices().find(|(_, character)| {
+    let mut start = 0;
+    for bytes in text.as_bytes().chunks(COUNTED_BYTES) {
+        let with_these = taken + units_in(bytes);
+        if with_these > units {
+            break;
+        }
+        taken = with_these;
+        start += bytes.len();
+    }
+    let start = text.ceil_char_boundary(start);
+    let end = text[start..].char_indices().find(|(_, character)| {
         taken += character.len_utf16();
         taken > units
     });
-    end.map_or(text, |(index, _)| &text[..index])
+    end.map_or(text, |(index, _)| &text[..start + index])
 }
 
 /// `text.slice(text.length - units)`, without the half an emoji a cut can leave at the start.
 #[must_use]
 pub fn last_units(text: &str, units: usize) -> &str {
+    if text.len() <= units {
+        return text;
+    }
     let mut taken = 0;
-    let start = text.char_indices().rev().find(|(_, character)| {
+    let mut end = text.len();
+    for bytes in text.as_bytes().rchunks(COUNTED_BYTES) {
+        let with_these = taken + units_in(bytes);
+        if with_these > units {
+            break;
+        }
+        taken = with_these;
+        end -= bytes.len();
+    }
+    // A character that starts before here was not counted yet.
+    let end = text.ceil_char_boundary(end);
+    let start = text[..end].char_indices().rev().find(|(_, character)| {
         taken += character.len_utf16();
         taken > units
     });
@@ -200,6 +245,54 @@ pub fn decode_uri_component(text: &str) -> Option<String> {
 /// are `None` here.
 #[must_use]
 pub fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
+    parse_utc_date(text).or_else(|| parse_any_date(text, zone))
+}
+
+/// [`parse_date`] for the one form `toISOString()` writes, which is what nearly every text is.
+fn parse_utc_date(text: &str) -> Option<i64> {
+    let bytes: &[u8; 24] = text.as_bytes().try_into().ok()?;
+    let is_form = [
+        (4, b'-'),
+        (7, b'-'),
+        (10, b'T'),
+        (13, b':'),
+        (16, b':'),
+        (19, b'.'),
+        (23, b'Z'),
+    ];
+    if is_form.iter().any(|(at, sign)| bytes[*at] != *sign) {
+        return None;
+    }
+    let number = |from: usize, to: usize, lowest: i64, highest: i64| {
+        let value = bytes[from..to].iter().try_fold(0, |value, digit| {
+            digit
+                .is_ascii_digit()
+                .then(|| value * 10 + i64::from(digit - b'0'))
+        });
+        value.filter(|value| (lowest..=highest).contains(value))
+    };
+    let (year, month, day) = (
+        number(0, 4, 0, 9999)?,
+        number(5, 7, 1, 12)?,
+        number(8, 10, 1, 31)?,
+    );
+    let (hour, minute, second) = (
+        number(11, 13, 0, 23)?,
+        number(14, 16, 0, 59)?,
+        number(17, 19, 0, 59)?,
+    );
+    // Days since 1970-01-01, with the year starting in March so that a leap day comes last. 30 February is
+    // 2 March, as JavaScript reads it.
+    let months = month - 3;
+    let year = year + months.div_euclid(12);
+    let day_of_year = (153 * months.rem_euclid(12) + 2) / 5 + day - 1;
+    let leap_days = year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400);
+    let days = 365 * year + leap_days + day_of_year - 719_468;
+    let seconds = ((days * 24 + hour) * 60 + minute) * 60 + second;
+    Some(seconds * 1000 + number(20, 23, 0, 999)?)
+}
+
+fn parse_any_date(text: &str, zone: &TimeZone) -> Option<i64> {
     static ISO: LazyLock<Regex> = LazyLock::new(|| {
         pattern(concat!(
             r"^([0-9]{4})(?:-([0-9]{2})(?:-(0[1-9]|[12][0-9]|3[01]))?)?",
@@ -267,6 +360,14 @@ pub fn stringify_pretty(value: &Value) -> String {
     written
 }
 
+/// [`stringify_pretty`] for an object's members.
+#[must_use]
+pub fn stringify_members_pretty(members: &Map<String, Value>) -> String {
+    let mut written = String::new();
+    write_members(members, Some(0), &mut written);
+    written
+}
+
 /// `depth` is `None` for JSON on one line.
 fn write_json(value: &Value, depth: Option<usize>, written: &mut String) {
     let inner = depth.map(|depth| depth + 1);
@@ -274,7 +375,11 @@ fn write_json(value: &Value, depth: Option<usize>, written: &mut String) {
         Value::Null => written.push_str("null"),
         Value::Bool(value) => written.push_str(if *value { "true" } else { "false" }),
         Value::Number(number) => {
-            written.push_str(&Number::new(number.as_f64().unwrap_or(f64::NAN)).to_string());
+            // Writing to a text cannot fail.
+            let _ = match number.as_i64().filter(|whole| whole.unsigned_abs() < 1 << 53) {
+                Some(whole) => write!(written, "{whole}"),
+                None => write!(written, "{}", Number::new(number.as_f64().unwrap_or(f64::NAN))),
+            };
         }
         Value::String(text) => write_json_text(text, written),
         Value::Array(items) => {
@@ -286,21 +391,41 @@ fn write_json(value: &Value, depth: Option<usize>, written: &mut String) {
             end_members(items.is_empty(), depth, written);
             written.push(']');
         }
-        Value::Object(members) => {
-            written.push('{');
-            for (index, (key, member)) in in_property_order(members).into_iter().enumerate() {
-                start_member(index, inner, written);
-                write_json_text(key, written);
-                written.push_str(if inner.is_some() { ": " } else { ":" });
-                write_json(member, inner, written);
-            }
-            end_members(members.is_empty(), depth, written);
-            written.push('}');
-        }
+        Value::Object(members) => write_members(members, depth, written),
     }
 }
 
+fn write_members(members: &Map<String, Value>, depth: Option<usize>, written: &mut String) {
+    let inner = depth.map(|depth| depth + 1);
+    written.push('{');
+    let mut write = |(index, (key, member)): (usize, (&String, &Value))| {
+        start_member(index, inner, written);
+        write_json_text(key, written);
+        written.push_str(if inner.is_some() { ": " } else { ":" });
+        write_json(member, inner, written);
+    };
+    if has_whole_number_key(members) {
+        in_property_order(members)
+            .into_iter()
+            .enumerate()
+            .for_each(&mut write);
+    } else {
+        members.iter().enumerate().for_each(&mut write);
+    }
+    end_members(members.is_empty(), depth, written);
+    written.push('}');
+}
+
 fn write_json_text(text: &str, written: &mut String) {
+    if !text
+        .bytes()
+        .any(|byte| byte < b' ' || matches!(byte, b'"' | b'\\'))
+    {
+        written.push('"');
+        written.push_str(text);
+        written.push('"');
+        return;
+    }
     // A text always serializes, and `serde_json` escapes the same characters as JavaScript.
     written.push_str(&serde_json::to_string(text).unwrap_or_default());
 }
@@ -335,6 +460,53 @@ fn array_index(key: &str) -> Option<u32> {
     }
 }
 
+/// Whether JavaScript goes through the members in another order than they were added in.
+fn has_whole_number_key(members: &Map<String, Value>) -> bool {
+    members
+        .keys()
+        .any(|key| key.starts_with(|first: char| first.is_ascii_digit()))
+}
+
+/// Whether [`stringify`] writes the same for both.
+#[must_use]
+pub fn is_written_the_same(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => left.as_f64() == right.as_f64(),
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| is_written_the_same(left, right))
+        }
+        (Value::Object(left), Value::Object(right)) => are_members_written_the_same(left, right, None),
+        _ => left == right,
+    }
+}
+
+/// [`is_written_the_same`] for two objects, as if neither had the key `without`.
+#[must_use]
+pub fn are_members_written_the_same(
+    left: &Map<String, Value>,
+    right: &Map<String, Value>,
+    without: Option<&str>,
+) -> bool {
+    let is_asked = |member: &(&String, &Value)| Some(member.0.as_str()) != without;
+    let is_same = |(left, right): ((&String, &Value), (&String, &Value))| {
+        left.0 == right.0 && is_written_the_same(left.1, right.1)
+    };
+    let count = |members: &Map<String, Value>| members.iter().filter(is_asked).count();
+    if count(left) != count(right) {
+        return false;
+    }
+    if has_whole_number_key(left) || has_whole_number_key(right) {
+        let ordered = |members| in_property_order(members).into_iter().filter(is_asked);
+        return ordered(left).zip(ordered(right)).all(is_same);
+    }
+    let members = left.iter().filter(is_asked).zip(right.iter().filter(is_asked));
+    members.into_iter().all(is_same)
+}
+
 /// An object's members in the order JavaScript goes through them: keys that are whole numbers first and in
 /// order, then the others as they were added.
 #[must_use]
@@ -352,4 +524,69 @@ pub(crate) fn pattern(source: &str) -> Regex {
         reason = "the patterns are constants, and the tests use every one"
     )]
     Regex::new(source).expect("a pattern in the source is valid")
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    /// Few keys and values, so that two of them are often the same.
+    fn member() -> impl Strategy<Value = Vec<(String, Value)>> {
+        let value = prop::sample::select(vec![
+            serde_json::json!(1),
+            serde_json::json!(1.0),
+            serde_json::json!(-0.0),
+            serde_json::json!(0),
+            serde_json::json!("1"),
+            serde_json::json!([null, true]),
+            serde_json::json!({ "b": 1, "2": 1 }),
+            serde_json::json!({ "2": 1.0, "b": 1 }),
+        ]);
+        prop::collection::vec(("[ab1]", value), 0..3)
+    }
+
+    proptest! {
+        /// Days and hours that are not there are in it too.
+        #[test]
+        fn reads_a_date_by_hand_as_the_pattern_does(
+            year in prop_oneof![0..=9999_u32, 1960..=2040_u32], month in 0..=13_u32, day in 0..=32_u32, hour in 0..=25_u32,
+            minute in 0..=60_u32, second in 0..=60_u32, millisecond in 0..=999_u32,
+        ) {
+            let text = format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millisecond:03}Z");
+            if let Some(read) = parse_utc_date(&text) {
+                prop_assert_eq!(Some(read), parse_any_date(&text, &TimeZone::UTC), "{}", text);
+            }
+            prop_assert_eq!(parse_date(&text, &TimeZone::UTC), parse_any_date(&text, &TimeZone::UTC), "{}", text);
+        }
+
+        /// Long texts are counted in blocks, which a character can lie across.
+        #[test]
+        fn counts_units_as_one_character_after_the_other_does(
+            pieces in prop::collection::vec(prop::sample::select(&["a", "é", "€", "🚀", "🚀🚀", "abcdefghijklmnopqrstuvwxyz"][..]), 0..200),
+            units in 0..1200_usize,
+        ) {
+            let text = pieces.concat();
+            let count = |text: &str| text.chars().map(char::len_utf16).sum::<usize>();
+            prop_assert_eq!(length(&text), count(&text));
+            let ends = || text.char_indices().map(|(index, _)| index).chain([text.len()]);
+            let first = ends().rfind(|end| count(&text[..*end]) <= units).unwrap_or(0);
+            prop_assert_eq!(first_units(&text, units), &text[..first]);
+            let last = ends().find(|start| count(&text[*start..]) <= units).unwrap_or(0);
+            prop_assert_eq!(last_units(&text, units), &text[last..]);
+        }
+
+        #[test]
+        fn two_values_are_written_the_same_when_their_texts_are(left in member(), right in member()) {
+            let of = |members: &[(String, Value)]| Value::Object(members.iter().cloned().collect());
+            let (first, second) = (of(&left), of(&right));
+            prop_assert_eq!(is_written_the_same(&first, &second), stringify(&first) == stringify(&second));
+            let without = |members: &[(String, Value)]| {
+                stringify(&of(&members.iter().filter(|(key, _)| key != "a").cloned().collect::<Vec<_>>()))
+            };
+            let (Value::Object(first), Value::Object(second)) = (first, second) else { unreachable!() };
+            prop_assert_eq!(are_members_written_the_same(&first, &second, Some("a")), without(&left) == without(&right));
+        }
+    }
 }

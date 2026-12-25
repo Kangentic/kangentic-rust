@@ -128,14 +128,14 @@ fn merge_at(
         if key == "__proto__" && !result.contains_key(key) {
             continue;
         }
-        let path = if current_path.is_empty() {
-            key.clone()
-        } else {
-            format!("{current_path}.{key}")
-        };
         let merged = match (value, result.get_mut(key)) {
             // JavaScript calls `null` an object too, so merging into one starts from an empty object.
             (Value::Object(members), Some(held)) if held.is_null() || is_object_or_list(held) => {
+                let path = if current_path.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{current_path}.{key}")
+                };
                 let replaced = options.dictionary_paths.contains(&path.as_str())
                     || (options.replace_flat_maps && is_flat_map(value) && is_flat_map(held));
                 if replaced {

@@ -1,6 +1,7 @@
 //! What a terminal prints and what is pasted into it.
 
 mod ansi;
+mod codes;
 mod paste;
 mod width;
 

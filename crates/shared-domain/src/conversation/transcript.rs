@@ -269,7 +269,7 @@ pub fn filter_transcript_view(
 
 fn entry_contains(
     entry: &TranscriptEntry,
-    contains: impl Fn(&str) -> bool,
+    contains: &mut impl FnMut(&str) -> bool,
     results: &IndexMap<&str, ToolResultForUse<'_>>,
 ) -> bool {
     match entry {
@@ -290,17 +290,46 @@ fn entry_contains(
     }
 }
 
+/// What is searched for, in lowercase.
+struct Term {
+    lowercase: String,
+    /// The text that is searched, in lowercase. Kept, so that the next text needs no memory of its own.
+    searched: String,
+}
+
+impl Term {
+    fn new(term: &str) -> Self {
+        Self {
+            lowercase: term.to_lowercase(),
+            searched: String::new(),
+        }
+    }
+
+    /// `text.toLowerCase().includes(term)`
+    fn is_in(&mut self, text: &str) -> bool {
+        // The only two characters outside ASCII whose lowercase has an ASCII letter in it.
+        let is_plain = self.lowercase.is_ascii() && !text.contains('\u{130}') && !text.contains('\u{212a}');
+        if !is_plain {
+            return text.to_lowercase().contains(&self.lowercase);
+        }
+        self.searched.clear();
+        self.searched.push_str(text);
+        self.searched.make_ascii_lowercase();
+        self.searched.contains(&self.lowercase)
+    }
+}
+
 /// The entries with the term in them, in capitals or not. A tool call that matches keeps its result.
 #[must_use]
 pub fn search_transcript<'a>(entries: &'a [TranscriptEntry], term: &str) -> Vec<&'a TranscriptEntry> {
-    let needle = term.to_lowercase();
-    if needle.is_empty() {
+    let mut term = Term::new(term);
+    if term.lowercase.is_empty() {
         return entries.iter().collect();
     }
     let results = build_results_by_use_id(entries);
     let matches: Vec<bool> = entries
         .iter()
-        .map(|entry| entry_contains(entry, |text| text.to_lowercase().contains(&needle), &results))
+        .map(|entry| entry_contains(entry, &mut |text| term.is_in(text), &results))
         .collect();
     let matching: Vec<&TranscriptEntry> = entries
         .iter()
@@ -469,4 +498,25 @@ fn hard_truncate_to_budget(markdown: &str, budget: usize) -> Option<String> {
     Some(format!(
         "[...earlier output hard-truncated at the size cap...]\n\n{body}"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    #[test]
+    fn only_two_characters_have_an_ascii_letter_as_lowercase() {
+        let others =
+            ('\u{80}'..=char::MAX).filter(|other| other.to_lowercase().any(|lower| lower.is_ascii()));
+        assert_eq!(others.collect::<String>(), "\u{130}\u{212a}");
+    }
+
+    proptest! {
+        #[test]
+        fn finds_what_the_lowercase_of_the_whole_text_has(text in "[aAkKiI\u{130}\u{212a}\u{307}\u{e9}\u{c9}\u{3a3} ]{0,12}", term in "[aAkKiI\u{212a}\u{e9}\u{c9}\u{3a3} ]{1,3}") {
+            prop_assert_eq!(Term::new(&term).is_in(&text), text.to_lowercase().contains(&term.to_lowercase()));
+        }
+    }
 }
