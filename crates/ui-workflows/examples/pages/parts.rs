@@ -5,12 +5,13 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{
-    PlanApproval, Task, WorkflowDetail, WorkflowStartedWaiter, WorkflowSummary, WorkflowViewTask,
-};
+use kangentic_shared_types::{PlanApproval, Task, WorkflowStartedWaiter, WorkflowSummary, WorkflowViewTask};
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_workflows::new_workflow_menu::{NewWorkflowMenu, NewWorkflowPlace};
+use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
+use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
+use kangentic_ui_workflows::workflow_agent_pane::WorkflowAgentPane;
 use kangentic_ui_workflows::workflow_breadcrumb::FirstCrumb;
 use kangentic_ui_workflows::workflow_card_menu::{TaskToDelete, WorkflowCardMenu};
 use kangentic_ui_workflows::workflow_dialogs::{
@@ -24,6 +25,8 @@ use kangentic_ui_workflows::workflow_progress::ProgressCounts;
 use kangentic_ui_workflows::workflow_progress_pill::WorkflowProgressPill;
 use kangentic_ui_workflows::workflow_state_chip::WorkflowStateChip;
 use kangentic_ui_workflows::workflows_list_body::WorkflowsListBody;
+use kangentic_ui_workflows::workflows_page::WorkflowsPage;
+use kangentic_ui_workflows::workflows_view::WorkflowsView;
 use serde_json::{Value, json};
 
 use crate::app::read;
@@ -87,8 +90,38 @@ pub fn Part(draw: String, told: Told) -> Element {
         "WorkflowCardMenu" => rsx! {
             CardMenu { given: props, told }
         },
+        "WorkflowAgentPane" => rsx! {
+            div { class: "flex", height: "{props[\"height\"].as_f64().unwrap_or(420.0)}px",
+                WorkflowAgentPane {
+                    workflow_id: text(&props, "workflowId").unwrap_or_default(),
+                    floating: props["floating"] == json!(true),
+                }
+            }
+        },
+        "WorkflowsPage" => rsx! {
+            Page {}
+        },
+        "WorkflowsView" => rsx! {
+            div { height: "{props[\"height\"].as_f64().unwrap_or(700.0)}px", WorkflowsView {} }
+        },
+        "TaskWorkflowPanel" => rsx! {
+            div { class: "flex", height: "{props[\"height\"].as_f64().unwrap_or(620.0)}px",
+                TaskWorkflowPanel {
+                    task: read::<Shared<Task>>(&props["task"]),
+                    task_project_id: text(&props, "taskProjectId"),
+                    onclose: move |()| told.call(json!(["close"])),
+                }
+            }
+        },
         other => rsx! { "There is no {other}" },
     }
+}
+
+/// The page as the frame of the app shows it.
+#[component]
+fn Page() -> Element {
+    use_workflows_detail_ownership();
+    rsx! { WorkflowsPage {} }
 }
 
 #[component]
@@ -177,7 +210,6 @@ fn Inspector(told: Told) -> Element {
     let Some(detail) = DETAIL() else {
         return VNode::empty();
     };
-    let detail: Rc<WorkflowDetail> = use_reactive_rc(detail);
     let keys: Option<HashSet<String>> = read(&props["visibleKeys"]);
     let in_task = props["variant"] == json!("taskDetail");
     let actions = InspectorActions {
@@ -226,16 +258,6 @@ fn Inspector(told: Told) -> Element {
             }
         }
     }
-}
-
-/// The same `Rc` for as long as the walk keeps the workflow.
-fn use_reactive_rc(detail: Shared<WorkflowDetail>) -> Rc<WorkflowDetail> {
-    let mut kept = use_signal(|| (detail.clone(), Rc::new((*detail).clone())));
-    if kept.peek().0 != detail {
-        let next = Rc::new((*detail).clone());
-        kept.set((detail, next));
-    }
-    kept.peek().1.clone()
 }
 
 /// The page around the menu: it goes when the menu closes.

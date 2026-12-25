@@ -1,13 +1,13 @@
 //! The app around a part of the Workflows page: that of the board's example, with stores for the workflows, the page,
 //! the monitor and the updates that a walk fills and answers.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
+use kangentic_artifact_viewer::bridge::messages::sessions::{GetActivityStats, SetFocused};
 use kangentic_artifact_viewer::bridge::messages::{monitor, task_detail_ownership, tasks};
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -21,11 +21,15 @@ use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::minute_clock::MinuteClock;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;
 use kangentic_ui_stores::monitor::Monitor;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::updater::{Updater, UpdaterState};
+use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::workflows::{Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState, WorkflowsPageView};
 use kangentic_ui_stores_board::pop_out::app::{Pushes, use_pop_out_app_provider};
@@ -39,13 +43,15 @@ use kangentic_ui_windows::{
     WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
 };
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
-use kangentic_ui_workflows::open::WorkflowsOthers;
 use serde_json::{Value, json};
 
 use crate::app::main_process::MainProcess;
 use crate::app::read;
+use crate::dialogs::WalkDialogs;
+use crate::others::Others;
 use crate::outside::WalkOutside;
 use crate::quiet_app::quiet_app;
+use crate::shared_outside::Example;
 use crate::window::WalkWindow;
 
 /// Puts the fields a walk names over those of a state.
@@ -99,10 +105,6 @@ impl Clock for Still {
         self.0
     }
 }
-
-struct Others;
-
-impl WorkflowsOthers for Others {}
 
 struct Host {
     page: BoardPage,
@@ -161,11 +163,33 @@ impl WindowViews for Views {
     }
 }
 
-struct NoPushes;
+type Listeners = Rc<RefCell<Vec<(u32, &'static str, Rc<dyn Fn(Value)>)>>>;
 
-impl Pushes for NoPushes {
-    fn hear(&self, _: &'static str, _: Box<dyn Fn(Value)>) -> Subscription {
-        Subscription::new(|| {})
+/// What the main process says by itself, when a walk makes it.
+#[derive(Default)]
+pub struct WalkPushes {
+    next_id: Cell<u32>,
+    listeners: Listeners,
+}
+
+impl WalkPushes {
+    pub fn push(&self, channel: &str, what: &Value) {
+        let listeners = self.listeners.borrow().clone();
+        for (_, _, hear) in listeners.iter().filter(|(_, heard, _)| *heard == channel) {
+            hear(what.clone());
+        }
+    }
+}
+
+impl Pushes for WalkPushes {
+    fn hear(&self, channel: &'static str, listener: Box<dyn Fn(Value)>) -> Subscription {
+        let id = self.next_id.get();
+        self.next_id.set(id + 1);
+        self.listeners
+            .borrow_mut()
+            .push((id, channel, Rc::from(listener)));
+        let listeners = self.listeners.clone();
+        Subscription::new(move || listeners.borrow_mut().retain(|(kept, ..)| *kept != id))
     }
 }
 
@@ -183,6 +207,11 @@ fn core(main: &Rc<MainProcess>) -> Core {
         answer.unwrap_or(Ok(None))
     });
     let asked_main = main.clone();
+    core.answer(move |asked: SetFocused| {
+        asked_main.tell("sessions.setFocused", json!([asked.session_ids]));
+        Ok(())
+    });
+    let asked_main = main.clone();
     core.answer(move |asked: tasks::Move| {
         let answer = asked_main.answer_now("tasks.move", json!([asked.input, asked.project_id]));
         answer.unwrap_or_else(|| Err(silent()))
@@ -198,11 +227,18 @@ fn core(main: &Rc<MainProcess>) -> Core {
         let answer = asked_main.answer_now("taskDetailOwnership.requestOpen", asked);
         answer.unwrap_or_else(|| Err(silent()))
     });
-    core.answer(|_: task_detail_ownership::SyncOwned| Ok(()));
+    let asked_main = main.clone();
+    core.answer(move |asked: task_detail_ownership::SyncOwned| {
+        asked_main.tell(
+            "taskDetailOwnership.syncOwned",
+            json!([asked.host, asked.entries]),
+        );
+        Ok(())
+    });
     Core::new(core)
 }
 
-fn windows_app(page: &BoardPage, overlays: OverlayGate) -> WindowsApp {
+fn windows_app(page: &BoardPage, overlays: OverlayGate, pushes: Rc<WalkPushes>) -> WindowsApp {
     let timers = Rc::new(PageTimers::default());
     let window = Rc::new(BrowserWindow);
     let trace = Rc::new(TerminalTrace::new(false, Rc::new(Still(0))));
@@ -212,13 +248,16 @@ fn windows_app(page: &BoardPage, overlays: OverlayGate) -> WindowsApp {
         Rc::clone(&window) as _,
         Rc::clone(&trace),
     );
+    let layers = window_managers();
+    // The page keeps its windows, and a walk starts with none.
+    layers.workflows.store().set(|state| *state = Default::default());
     let is_hidden = || page::document().is_some_and(|document| document.hidden());
     WindowsApp::new(WindowsParts {
-        layers: window_managers(),
+        layers,
         host: Rc::new(Host { page: page.clone() }),
         views: Rc::new(Views),
         core: page.core.clone(),
-        pushes: Rc::new(NoPushes),
+        pushes,
         resizes: WindowTerminalResizes::new(gate, Rc::clone(&window) as _, Rc::clone(&window) as _),
         layouts: TerminalLayouts::new(Rc::clone(&timers) as _, window, trace, Box::new(is_hidden)),
         timers,
@@ -234,6 +273,9 @@ fn windows_app(page: &BoardPage, overlays: OverlayGate) -> WindowsApp {
 
 /// The page of the board's example with stores that `window` answers for.
 fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Value) -> BoardPage {
+    if data["settingsOpen"] == json!(true) {
+        under.configs.set(|state| state.settings_open = true);
+    }
     let workflows = Workflows::new(Store::default(), window.clone(), under.session_replica.clone());
     workflows.set(|state| fill_workflows(state, &data["flows"]));
     let workflows_page = WorkflowsPage::new(
@@ -261,8 +303,16 @@ fn walk_page(under: &BoardPage, core: Core, window: &Rc<WalkWindow>, data: &Valu
     })
 }
 
+/// What a walk changes while it plays.
+#[derive(Clone)]
+pub struct WalkApp {
+    pub app: WorkflowsApp,
+    pub pushes: Rc<WalkPushes>,
+    pub dialogs: WalkDialogs,
+}
+
 /// Gives a component below all that the workflows need. `under` is the page of the board's example.
-pub fn use_walk_app(under: &BoardPage, data: &Value, main: &Rc<MainProcess>) -> WorkflowsApp {
+pub fn use_walk_app(under: &BoardPage, data: &Value, answers: &Value, main: &Rc<MainProcess>) -> WalkApp {
     let core = use_core_provider(|| core(main));
     let window = use_hook(|| {
         Rc::new(WalkWindow {
@@ -270,6 +320,7 @@ pub fn use_walk_app(under: &BoardPage, data: &Value, main: &Rc<MainProcess>) -> 
             main: main.clone(),
             windows: window_managers().workflows,
             configs: RefCell::new(Some(under.configs.clone())),
+            next_id: Cell::default(),
         })
     });
     let page = use_board_page_provider(|| walk_page(under, core, &window, data));
@@ -279,11 +330,25 @@ pub fn use_walk_app(under: &BoardPage, data: &Value, main: &Rc<MainProcess>) -> 
         Rc::new(WalkOutside {
             under: under_outside,
             overlays: overlays.clone(),
+            page: page.clone(),
+            fields: Example::default(),
         })
     });
-    let windows = use_windows_app_provider(|| windows_app(&page, overlays.clone()));
+    let pushes = use_hook(|| Rc::new(WalkPushes::default()));
+    let windows = use_windows_app_provider(|| windows_app(&page, overlays.clone(), pushes.clone()));
+    use_context_provider(|| {
+        TerminalInitQueue::new(
+            Rc::new(PageTimers::default()),
+            Rc::new(BrowserWindow),
+            Rc::default(),
+            Box::new(|| false),
+        )
+    });
+    let dialogs = use_hook(|| WalkDialogs::new(&page, answers));
+    dialogs.provide();
     use_pop_out_app_provider(quiet_app);
-    use_workflows_app_provider(|| {
+    let app = use_workflows_app_provider(|| {
+        let finds = TerminalFindRegistry::default();
         let reasons = Rc::new(ReasonStarts::default());
         let monitor = Monitor::new(Store::default(), window.clone(), reasons.clone());
         monitor.set(|state| {
@@ -296,11 +361,19 @@ pub fn use_walk_app(under: &BoardPage, data: &Value, main: &Rc<MainProcess>) -> 
             board: page.clone(),
             monitor,
             updater,
+            graph: KnowledgeGraph::new(Store::default(), window.clone()),
+            usage: UsageDashboard::new(Store::default(), window.clone(), page.configs.clone()),
             windows: windows.layers.workflows.clone(),
             overlays,
+            finds: finds.clone(),
+            page_backs: Rc::default(),
             minutes: MinuteClock::new(clock, Rc::new(PageTimers::default())),
             reasons,
-            others: Rc::new(Others),
+            others: Rc::new(Others {
+                main: main.clone(),
+                finds,
+            }),
         })
-    })
+    });
+    WalkApp { app, pushes, dialogs }
 }

@@ -33,6 +33,7 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 use kangentic_ui_stats_accounts::settings::shared::ToggleSwitch;
 use kangentic_ui_stores::workflows::{BlockerCard, summary_of};
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
@@ -48,6 +49,8 @@ use crate::workflow_track::is_at_to_do;
 
 pub const INSPECTOR_WIDTH: u32 = 380;
 
+// A `background` with a `var()` is never written inside a `style` text: the screen library clears it when that text
+// changes.
 const DONE_COLOR: &str = "var(--color-active)";
 const RAIL_DONE: &str = "color-mix(in srgb, var(--color-active) 55%, transparent)";
 const RAIL_AHEAD: &str = "var(--color-edge)";
@@ -153,7 +156,7 @@ fn RailNode(kind: Option<NodeKind>, color: String) -> Element {
                 span {
                     class: "inline-flex items-center justify-center w-4 h-4 rounded-full bg-surface-raised",
                     style: "box-shadow: inset 0 0 0 2px {color}, 0 0 0 3px {halo};",
-                    span { class: "w-1.5 h-1.5 rounded-full", style: "background: {color};" }
+                    span { class: "w-1.5 h-1.5 rounded-full", background: "{color}" }
                 }
             }
         }
@@ -186,13 +189,13 @@ fn Rail(
             if let Some(above) = above {
                 span {
                     class: "absolute left-[7px] top-0 h-1/2 w-0.5",
-                    style: "background: {above};",
+                    background: "{above}",
                 }
             }
             if let Some(below) = below {
                 span {
                     class: "absolute left-[7px] top-1/2 bottom-0 w-0.5",
-                    style: "background: {below};",
+                    background: "{below}",
                 }
             }
             span { class: "relative inline-flex",
@@ -227,7 +230,7 @@ fn EndRow(is_todo: bool, current: bool, color: String, icon: Option<String>, nam
     } else {
         SwimlaneRole::Done
     };
-    let background = current.then(|| format!("background: {};", tint(&color, 10)));
+    let background = current.then(|| tint(&color, 10));
     let disabled_reason = if is_todo {
         t!("Every route starts in {name}", name = name.as_str())
     } else {
@@ -236,7 +239,7 @@ fn EndRow(is_todo: bool, current: bool, color: String, icon: Option<String>, nam
     rsx! {
         div {
             class: "flex items-center gap-2.5 w-full h-[34px] px-2 rounded-md text-[13px]",
-            style: background,
+            background,
             "data-testid": if is_todo { "workflow-route-todo" } else { "workflow-route-done" },
             "data-step-state": state,
             Rail {
@@ -414,7 +417,7 @@ fn RouteRow(
         )
     });
     let is_current = step.state == WorkflowRouteStepState::Current;
-    let background = is_current.then(|| format!("background: {};", tint(&color, 10)));
+    let background = is_current.then(|| tint(&color, 10));
     let name_class = if on {
         "flex-1 min-w-0 truncate text-fg-secondary"
     } else {
@@ -436,7 +439,7 @@ fn RouteRow(
                 }
             },
             class: if interactive { "flex items-center gap-2.5 w-full h-[34px] px-2 rounded-md text-[13px] text-left select-none cursor-pointer hover:bg-surface-hover/40" } else { "flex items-center gap-2.5 w-full h-[34px] px-2 rounded-md text-[13px] text-left select-none " },
-            style: background,
+            background,
             "data-testid": "workflow-route-row",
             "data-step-state": step.state.as_str(),
             Rail {
@@ -718,7 +721,7 @@ const ADD_BLOCKER_ROW_CLASS: &str =
 
 #[component]
 fn AddBlocker(
-    detail: Rc<WorkflowDetail>,
+    detail: Shared<WorkflowDetail>,
     task: WorkflowViewTask,
     refusal: Option<String>,
     onadd: EventHandler<String>,
@@ -992,7 +995,7 @@ pub struct InspectorActions {
 
 #[component]
 pub fn WorkflowInspector(
-    detail: Rc<WorkflowDetail>,
+    detail: Shared<WorkflowDetail>,
     selected_task_key: Option<String>,
     /// The workflow agent works, so nothing can change.
     plan_held: bool,
@@ -1046,7 +1049,7 @@ fn RunOrderRowMark(task: Task) -> Element {
 
 #[component]
 fn RunOrderPanel(
-    detail: Rc<WorkflowDetail>,
+    detail: Shared<WorkflowDetail>,
     visible_keys: Option<Rc<HashSet<String>>>,
     onselecttask: Callback<String>,
 ) -> Element {
@@ -1154,7 +1157,7 @@ fn BoardLine(board_name: String) -> Element {
 /// The tasks at the other end of this task's links.
 #[component]
 fn LinkRows(
-    detail: Rc<WorkflowDetail>,
+    detail: Shared<WorkflowDetail>,
     task_key: String,
     linked: Vec<WorkflowViewTask>,
     /// The linked tasks go before this one.
@@ -1195,7 +1198,7 @@ fn LinkRows(
 
 #[component]
 fn TaskPanel(
-    detail: Rc<WorkflowDetail>,
+    detail: Shared<WorkflowDetail>,
     task: WorkflowViewTask,
     plan_held: bool,
     done_column_color: String,

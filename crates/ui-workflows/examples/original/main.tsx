@@ -1,6 +1,6 @@
 /**
  * The original's workflows, on the stage that `scripts/port-walk.ts` plays on. `../pages/stage.rs` is the port's.
- * TypeScript, because the original is. `node scripts/port-walk-serve.mjs <free port>` serves it at
+ * TypeScript, because the original is. `node crates/ui-workflows/examples/original/serve.mts <free port>` serves it at
  * `/crates/ui-workflows/examples/original/index.html`, and `?theme=light` shows another theme.
  */
 import { useState, type ReactNode } from 'react';
@@ -12,7 +12,10 @@ import { ReactFlowProvider } from '@xyflow/react';
 import '../../../../src/renderer/index.css';
 // After the app's, as there: the view brings it when it is first opened, and the later layer wins.
 import '@xyflow/react/dist/base.css';
+import { TaskWorkflowPanel } from '../../../../src/renderer/components/workflows/TaskWorkflowPanel';
 import { NewWorkflowMenu } from '../../../../src/renderer/components/workflows/NewWorkflowMenu';
+import { useWorkflowsDetailOwnership } from '../../../../src/renderer/components/workflows/useWorkflowsDetailOwnership';
+import { WorkflowAgentPane } from '../../../../src/renderer/components/workflows/WorkflowAgentPane';
 import { WorkflowCanvas } from '../../../../src/renderer/components/workflows/WorkflowCanvas';
 import { WorkflowCardMenu } from '../../../../src/renderer/components/workflows/WorkflowCardMenu';
 import { DeleteWorkflowDialog, RemoveTaskDialog, RenameWorkflowDialog, StartWorkflowDialog } from '../../../../src/renderer/components/workflows/WorkflowDialogs';
@@ -21,6 +24,8 @@ import { WorkflowInspector } from '../../../../src/renderer/components/workflows
 import { WorkflowProgressPill } from '../../../../src/renderer/components/workflows/WorkflowProgressPill';
 import { WorkflowStateChip } from '../../../../src/renderer/components/workflows/WorkflowStateChip';
 import { WorkflowsListBody } from '../../../../src/renderer/components/workflows/WorkflowsListBody';
+import { WorkflowsPage } from '../../../../src/renderer/components/workflows/WorkflowsPage';
+import { WorkflowsView } from '../../../../src/renderer/components/workflows/WorkflowsView';
 import { activateLocale } from '../../../../src/renderer/i18n';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
@@ -32,7 +37,11 @@ import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { useUpdaterStore } from '../../../../src/renderer/stores/updater-store';
 import { useWorkflowStore } from '../../../../src/renderer/stores/workflow-store';
 import { useWorkflowsPageStore } from '../../../../src/renderer/stores/workflows-page-store';
+import { invalidateGitBranchesCache } from '../../../../src/renderer/utils/git-branches';
+import { navigateFromMouse } from '../../../../src/renderer/utils/page-back-registry';
+import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/project-probe';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
+import { workflowsWindowManager } from '../../../../src/renderer/window-manager';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
 import type {
@@ -41,6 +50,7 @@ import type {
 import type { FirstCrumb } from '../../../../src/renderer/components/workflows/workflow-breadcrumb';
 import type { ProgressCounts } from '../../../../src/renderer/components/workflows/workflow-progress';
 import type { Answers, Stage, State, Walk } from '../../../../scripts/port-walk';
+import { listen } from './stand-ins';
 
 /** The time in both pages, which is `NOW` of the board's scenarios. */
 const NOW = Date.UTC(2026, 0, 2, 12);
@@ -65,7 +75,11 @@ const tell = (name: string) => (...given: unknown[]) => { heard.push(['told', [n
 /** Main says only what a walk makes it say, and what it is asked is written down. */
 function holdMain() {
   const api = window.electronAPI as unknown as Record<string, Record<string, unknown>>;
-  for (const area of ['backlog', 'config', 'monitor', 'projects', 'sessions', 'swimlanes', 'taskDetailOwnership', 'tasks', 'updater', 'workflows']) {
+  const areas = [
+    'agents', 'app', 'automations', 'backlog', 'boardConfig', 'config', 'dialog', 'git', 'monitor', 'projectGroups', 'projects', 'sessions', 'ssh', 'swimlanes',
+    'taskDetailOwnership', 'tasks', 'updater', 'workflows',
+  ];
+  for (const area of areas) {
     for (const [method, does] of Object.entries(api[area] ?? {})) {
       if (typeof does !== 'function' || method.startsWith('on')) continue;
       const name = `${area}.${method}`;
@@ -90,14 +104,29 @@ function fill(state: State) {
   const { sessions } = (state.session ?? {}) as { sessions?: Session[] };
   if (sessions) stores.session.setState({ _sessionByTaskId: new Map(sessions.map((session) => [session.taskId, session])) });
   if (state.config) {
-    const { config: settings = {}, agentList = [] } = state.config as { config?: Fields; agentList?: unknown[] };
+    const { config: settings = {}, agentList } = state.config as { config?: Fields; agentList?: unknown[] };
     const config = deepMergeConfig(DEFAULT_CONFIG, settings as never);
-    useConfigStore.setState({ config, globalConfig: config, configLoaded: true, agentList: agentList as never });
+    useConfigStore.setState({ config, globalConfig: config, configLoaded: true, agentList: (agentList ?? []) as never, agentListLoaded: agentList !== undefined });
   }
+  if (state.settingsOpen !== undefined) useConfigStore.setState({ settingsOpen: state.settingsOpen === true });
+}
+
+/** What main says by itself, and the mouse's back button, which the frame of the app hears. */
+function happen({ push, back }: State) {
+  if (push) {
+    const [channel, { projectId, taskId, host }] = push as [string, { projectId: string; taskId: string; host: string }];
+    const mock = window as unknown as Record<string, ((...given: string[]) => void)[] | undefined>;
+    const listeners = channel === 'detail:openHere' ? mock.__mockDetailOpenHereListeners : mock.__mockDetailCloseHereListeners;
+    for (const hear of listeners ?? []) hear(projectId, taskId, host);
+  }
+  if (back) navigateFromMouse(null, 'back');
 }
 
 function startOver() {
   for (const store of [...Object.values(stores), useConfigStore, useToastStore] as unknown as Kept[]) store.setState(store.getInitialState(), true);
+  workflowsWindowManager.store.setState(workflowsWindowManager.store.getInitialState(), true);
+  invalidateGitBranchesCache();
+  invalidateProjectProbeCache();
   resetRendererFailureReports();
 }
 
@@ -214,6 +243,22 @@ function CardMenu({ props }: { props: Fields }) {
   );
 }
 
+/** The page as the frame of the app shows it. */
+function Page() {
+  useWorkflowsDetailOwnership();
+  return <WorkflowsPage />;
+}
+
+function AgentPane({ props: given }: { props: Fields }) {
+  const [props, setProps] = useState(given);
+  changeProps = (more) => setProps((before) => ({ ...before, ...more }));
+  return (
+    <div className="flex" style={{ height: `${(props.height as number | undefined) ?? 420}px` }}>
+      <WorkflowAgentPane workflowId={props.workflowId as string} floating={props.floating === true} />
+    </div>
+  );
+}
+
 const DRAWS: Record<string, (given: { props: Fields }) => ReactNode> = {
   WorkflowStateChip: ({ props }) => <WorkflowStateChip state={props.state as WorkflowState} />,
   WorkflowProgressPill: ({ props }) => <div className="@container"><WorkflowProgressPill counts={props.counts as ProgressCounts} stretch={props.stretch === true} /></div>,
@@ -237,6 +282,14 @@ const DRAWS: Record<string, (given: { props: Fields }) => ReactNode> = {
   WorkflowsListBody: ({ props }) => <div style={{ height: `${(props.height as number | undefined) ?? 560}px` }}><WorkflowsListBody /></div>,
   WorkflowInspector: Inspector,
   WorkflowCardMenu: CardMenu,
+  WorkflowAgentPane: AgentPane,
+  WorkflowsPage: Page,
+  WorkflowsView: ({ props }) => <div style={{ height: `${(props.height as number | undefined) ?? 700}px` }}><WorkflowsView /></div>,
+  TaskWorkflowPanel: ({ props }) => (
+    <div className="flex" style={{ height: `${(props.height as number | undefined) ?? 620}px` }}>
+      <TaskWorkflowPanel task={props.task as Task} taskProjectId={props.taskProjectId as string} onClose={() => tell('close')()} />
+    </div>
+  ),
   // The view above it gives it the library's store.
   WorkflowCanvas: ({ props }) => <ReactFlowProvider><Canvas props={props} /></ReactFlowProvider>,
 };
@@ -251,6 +304,8 @@ function Walked() {
       heard = [];
       answers = walk?.answers ?? {};
       changeProps = () => {};
+      window.location.hash = (walk?.state?.hash as string | undefined) ?? '';
+      window.scrollTo(0, 0);
       fill({ config: {}, ...walk?.state });
       flushSync(() => setShown(({ turn }) => ({ walk, turn: turn + 1 })));
     },
@@ -259,6 +314,7 @@ function Walked() {
       flushSync(() => {
         fill(state);
         if (state.props) changeProps(state.props as Fields);
+        happen(state);
       });
     },
     answers: (more) => { answers = { ...answers, ...(JSON.parse(more) as Answers) }; },
@@ -282,6 +338,7 @@ function Walked() {
 
 document.documentElement.className = `theme-${new URLSearchParams(location.search).get('theme') ?? 'night'}`;
 holdMain();
+listen((name, ...given) => tell(name)(...given));
 setRendererFailureSink((_, { area, op }) => { heard.push(['report', [area, op]]); });
 await activateLocale('en');
 createRoot(document.getElementById('root')!).render(<I18nProvider i18n={i18n}><Walked /></I18nProvider>);

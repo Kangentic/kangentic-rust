@@ -4,20 +4,34 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
-use kangentic_shared_types::{AgentDetectionInfo, AppConfigBacklogPriority, PRMergeReadiness, PRState};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{
+    AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, PRMergeReadiness, PRState,
+};
+use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::outside::{
-    KeybindingOptions, LinkOpener, Outside, PrCardLook, PrPillFit, PrPillForm, PrPillLook,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, PrCardLook,
+    PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions, SuggestionMenuState,
+    TemplateSegment, TemplateVariableTrigger,
 };
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
+use kangentic_ui_helpers_board::open::{TimedToastInput, ToastVariant as ShownVariant};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
 use kangentic_ui_hooks::input::{InputEvent, InputTarget};
 use kangentic_ui_hooks::use_keybinding;
+use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::screen::Screens;
+use kangentic_ui_stores_board::window::ToastVariant;
+
+use crate::shared_outside::Example;
 
 pub struct WalkOutside {
     pub under: Rc<dyn Outside>,
     pub overlays: OverlayGate,
+    pub page: BoardPage,
+    /// Has the fields of the form of a new task.
+    pub fields: Example,
 }
 
 impl Outside for WalkOutside {
@@ -53,6 +67,64 @@ impl Outside for WalkOutside {
 
     fn overlay_gate(&self) -> OverlayGate {
         self.overlays.clone()
+    }
+
+    fn use_spinner_wait(&self) -> bool {
+        self.fields.use_spinner_wait()
+    }
+
+    fn use_suggestion_menu(&self, options: SuggestionMenuOptions) -> SuggestionMenuState {
+        self.fields.use_suggestion_menu(options)
+    }
+
+    fn use_description_mentions(&self, options: DescriptionMentionsOptions) -> DescriptionMentions {
+        self.fields.use_description_mentions(options)
+    }
+
+    fn input_class(&self) -> &'static str {
+        self.fields.input_class()
+    }
+
+    fn template_variable_trigger(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+    ) -> Option<TemplateVariableTrigger> {
+        self.fields.template_variable_trigger(value, start, end)
+    }
+
+    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+        self.fields.splice_at_range(value, start, end, inserted)
+    }
+
+    fn split_template_segments(&self, value: &str) -> Vec<TemplateSegment> {
+        self.fields.split_template_segments(value)
+    }
+
+    fn info_tip(&self, label: &str, text: &str) -> Element {
+        self.fields.info_tip(label, text)
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        self.page.configs.get().global_config.automation.clone()
+    }
+
+    fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        self.page.window.report_failure(area, operation, error);
+    }
+
+    fn add_toast(&self, toast: TimedToastInput) {
+        let message = toast.message.unwrap_or_default();
+        // Two crates have these kinds, each its own.
+        let variant = match toast.variant {
+            ShownVariant::Info => ToastVariant::Info,
+            ShownVariant::Warning => ToastVariant::Warning,
+            ShownVariant::Error => ToastVariant::Error,
+        };
+        self.page
+            .toasts
+            .add_toast(NewToast::timed(variant, toast.title, message));
     }
 
     fn priorities(&self) -> Vec<AppConfigBacklogPriority> {

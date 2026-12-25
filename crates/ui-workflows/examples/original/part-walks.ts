@@ -4,15 +4,15 @@ import type { Answers, State, Step, Walk } from '../../../../scripts/port-walk';
 import type { Project, TaskPlanApproval, WorkflowDetail, WorkflowListEntry, WorkflowState, WorkflowSummary, WorkflowTaskPlace, WorkflowViewTask } from '../../../../src/shared/types';
 import { detail, step, summary, viewTask } from '../../fixtures/record/data';
 
-const HOME = 'project-1';
-const HOUR = 3_600_000;
-const at = (hours: number) => new Date(ago(hours * HOUR)).toISOString();
+export const HOME = 'project-1';
+export const HOUR = 3_600_000;
+export const at = (hours: number) => new Date(ago(hours * HOUR)).toISOString();
 const board = (id: string, name: string, openedHoursAgo: number): Project => project({ id, name, path: `C:\\Users\\dev\\${name}`, last_opened: at(openedHoursAgo) });
-const boards = [board(HOME, 'sample', 5), board('mobile', 'mobile', 1), board('website', 'a website with a long name', 30), board('protocol', 'protocol', 50)];
+export const boards = [board(HOME, 'sample', 5), board('mobile', 'mobile', 1), board('website', 'a website with a long name', 30), board('protocol', 'protocol', 50)];
 const projects = { projects: boards, currentProject: boards[0] };
-const config = (more: object = {}) => ({ agentList: AGENTS, config: more });
+export const config = (more: object = {}) => ({ agentList: AGENTS, config: more });
 
-const part = (draw: string) => (name: string, props: Record<string, unknown>, steps: Step[] = [], more: { state?: State; width?: number; answers?: Answers } = {}): Walk => ({
+export const part = (draw: string) => (name: string, props: Record<string, unknown>, steps: Step[] = [], more: { state?: State; width?: number; answers?: Answers } = {}): Walk => ({
   name, draw, width: more.width ?? 900, props, steps, answers: more.answers, state: { projects, config: config(), ...more.state },
 });
 
@@ -21,12 +21,12 @@ const boardTasks = (ids: string[]) => Object.fromEntries(ids.map((id, index) => 
 const own = (id: string, title: string, colorSlot: number, createdHoursAgo: number, more: object = {}) => ({
   id, title, color_slot: colorSlot, created_at: at(createdHoursAgo), started_at: at(createdHoursAgo - 1), ...more,
 });
-const paused = (taskId: string, displayId: number, suspendedBy: string) => ({ taskId, displayId, columnName: 'Executing', suspendedBy, pausedAt: at(2) });
-const of = (state: WorkflowState, more: object = {}, fields: object = {}): WorkflowSummary => (
+export const paused = (taskId: string, displayId: number, suspendedBy: string) => ({ taskId, displayId, columnName: 'Executing', suspendedBy, pausedAt: at(2) });
+export const of = (state: WorkflowState, more: object = {}, fields: object = {}): WorkflowSummary => (
   summary(state, more as Partial<WorkflowSummary>, own('w', 'Usage budgets', 1, 30, fields))
 );
-const entry = (homeProjectId: string, projectIds: string[], of: WorkflowSummary): WorkflowListEntry => ({ homeProjectId, projectIds, summary: of });
-const entries: WorkflowListEntry[] = [
+export const entry = (homeProjectId: string, projectIds: string[], of: WorkflowSummary): WorkflowListEntry => ({ homeProjectId, projectIds, summary: of });
+export const entries: WorkflowListEntry[] = [
   entry(HOME, [HOME, 'mobile'], summary('running', { boardTasks: boardTasks(['task-1', 'task-2', 'task-3']), inProgressCount: 3 }, own('w-run', 'Usage budgets', 1, 30))),
   entry('mobile', ['mobile'], summary('running', { taskCount: 120, doneCount: 45, inProgressCount: 1 }, own('w-many', 'A running workflow whose name does not fit in the column it has', 2, 3))),
   entry(HOME, [HOME, 'mobile', 'website', 'protocol'], summary('running', { inProgressCount: 1, pausedTasks: [paused('task-9', 49, 'auto')] as never }, own('w-idle', 'All of it idle', 3, 50))),
@@ -35,12 +35,12 @@ const entries: WorkflowListEntry[] = [
   entry(HOME, [HOME], summary('draft', { doneCount: 0 }, own('w-plan', 'Token colors', 6, 6, { started_at: null }))),
   entry('protocol', ['protocol'], summary('done', { doneCount: 5 }, own('w-done', 'Handshake', 7, 400, { finished_at: at(100) }))),
 ];
-const twoRunning = {
+export const twoRunning = {
   sessions: [session(), session({ id: 'session-2', taskId: 'task-2' }), session({ id: 'session-3', taskId: 'task-3' })],
   sessionActivity: { 'session-1': 'thinking', 'session-2': 'permission', 'session-3': 'idle' },
   sessionActivityReason: { 'session-1': reasons.tool, 'session-2': reasons.question, 'session-3': reasons.idle },
 };
-const listed = (more: object = {}) => ({ entries, entriesLoaded: true, ...more });
+export const listed = (more: object = {}) => ({ entries, entriesLoaded: true, ...more });
 
 const list = part('WorkflowsListBody');
 const loaded = (name: string, steps: Step[], width = 1000, more: State = {}, answers?: Answers) => (
@@ -89,7 +89,7 @@ const pills = [
 const start = part('StartWorkflowDialog');
 const remove = part('DeleteWorkflowDialog');
 const rename = part('RenameWorkflowDialog');
-const confirm: Step = { click: 'css:[data-testid="workflow-start-confirm"] button:last-of-type' };
+const confirm: Step = { click: 'workflow-start-confirm-confirm' };
 const never = { taskCount: 5, doneCount: 1, neverStartedCount: 4 };
 const planned = viewTask('task-2', null, 'planned', { title: 'Token picker', projectId: HOME });
 const dialogs: Walk[] = [
@@ -105,7 +105,7 @@ const dialogs: Walk[] = [
     ['one that is done', of('done', { doneCount: 5 })], ['a paused one', of('paused', { doneCount: 4 })], ['a paused one with more', of('paused', { doneCount: 2 })],
   ] as [string, WorkflowSummary][]).map(([name, shown]) => remove(`delete ${name}`, { summary: shown }, [{ key: 'Enter' }])),
   ...([['running', never], ['paused', { ...never, neverStartedCount: 3 }], ['running', { ...never, neverStartedCount: 1 }]] as [WorkflowState, object][]).map(([state, counts], index) => (
-    remove(`delete with tasks that never started, ${index}`, { summary: of(state, counts) }, [{ click: 'workflow-delete-never-started' }, { click: 'css:[data-testid="workflow-delete-confirm"] button:last-of-type' }])
+    remove(`delete with tasks that never started, ${index}`, { summary: of(state, counts) }, [{ click: 'workflow-delete-never-started' }, { click: 'workflow-delete-confirm-confirm' }])
   )),
   part('RemoveTaskDialog')('remove a planned task', { workflow: of('draft').workflow, task: planned }, [{ key: 'Enter' }]),
   part('RemoveTaskDialog')('remove a task on the board', { workflow: of('running').workflow, task: { ...planned, key: 'task-1', displayId: 41, place: 'todo' } }, [{ key: 'Escape' }]),
@@ -147,7 +147,7 @@ const headers: Walk[] = [
 
 // The panel beside the canvas.
 const CLAUDE = { canApprove: true, agentName: 'Claude Code' };
-const approval = (more: Partial<TaskPlanApproval> = {}): TaskPlanApproval => ({
+export const approval = (more: Partial<TaskPlanApproval> = {}): TaskPlanApproval => ({
   set: null, value: 'manual', columnValue: 'manual', canApprove: true, column: { name: 'Planning', boardName: 'sample' }, agentName: null, waitingAgentName: null, passed: false, ...more,
 });
 const ahead = [step('Planning', 'ahead', { plan: CLAUDE, icon: 'map' }), step('Executing', 'ahead', { icon: 'code' }), step('Code Review', 'ahead', { color: '#f59e0b', wait: 'asked' }), step('Merge', 'ahead', { color: null, wait: 'board' })];
@@ -155,30 +155,30 @@ const underway = [step('Planning', 'done', { finishedAt: at(26) }), step('Execut
 const ends = {
   todo: { swimlaneId: 'lane-todo', name: 'To Do', color: '#6b7280', icon: 'layers' }, done: { swimlaneId: 'lane-done', name: 'Done', color: '#10b981', icon: 'circle-check-big' },
 };
-const placed = (key: string, displayId: number | null, place: WorkflowTaskPlace, title: string, more: Partial<WorkflowViewTask> = {}) => (
+export const placed = (key: string, displayId: number | null, place: WorkflowTaskPlace, title: string, more: Partial<WorkflowViewTask> = {}) => (
   viewTask(key, displayId, place, { title, projectId: HOME, steps: place === 'working' ? underway : ahead, planApproval: approval(), ...more })
 );
-const around = {
+export const around = {
   homeProjectId: HOME, projectNames: { [HOME]: 'sample', mobile: 'mobile' },
   boardEnds: { [HOME]: ends, mobile: { todo: null, done: { swimlaneId: 'm-done', name: 'Shipped', color: '#f59e0b', icon: 'flag' } } },
 };
-const onBoard = task({ workflow_id: 'w', workflow_project_id: HOME });
-const members = [
+export const onBoard = task({ workflow_id: 'w', workflow_project_id: HOME });
+export const members = [
   placed('done-1', 40, 'done', 'Budget table and repository', { steps: ahead.map((each) => ({ ...each, state: 'done' as const, finishedAt: at(3), wait: null })) }),
   placed('task-1', 41, 'working', 'Cost roll-up per task', { task: onBoard }),
   placed('todo-1', 43, 'todo', 'Budgets in the summary'), placed('todo-2', 44, 'todo', 'The badge on a card that passes its budget and says by how much'),
 ];
-const memberLinks: [string, string][] = [['done-1', 'task-1'], ['task-1', 'todo-1'], ['todo-1', 'todo-2']];
-const plan = (tasks = members, links = memberLinks, state: WorkflowState = 'running', more: Partial<WorkflowDetail> = {}) => detail(state, tasks, links, { ...around, ...more });
-const across = plan([...members, placed('far-1', 7, 'working', 'The phone shows it too', { projectId: 'mobile' })], [...memberLinks, ['far-1', 'todo-1']]);
-const drawn = (more: Partial<WorkflowViewTask> = {}) => plan([
+export const memberLinks: [string, string][] = [['done-1', 'task-1'], ['task-1', 'todo-1'], ['todo-1', 'todo-2']];
+export const plan = (tasks = members, links = memberLinks, state: WorkflowState = 'running', more: Partial<WorkflowDetail> = {}) => detail(state, tasks, links, { ...around, ...more });
+export const across = plan([...members, placed('far-1', 7, 'working', 'The phone shows it too', { projectId: 'mobile' })], [...memberLinks, ['far-1', 'todo-1']]);
+export const drawn = (more: Partial<WorkflowViewTask> = {}) => plan([
   placed('task-a', null, 'planned', 'Token table', more), placed('task-b', null, 'planned', 'Token picker'), placed('task-c', null, 'planned', 'Token docs'),
 ], [['task-a', 'task-b']], 'draft');
 const candidates = [
   { projectId: HOME, taskId: 'other-1', displayId: 88, title: 'A task of the board', place: 'todo', column: { name: 'To Do', color: '#6b7280', icon: 'layers' } },
   { projectId: HOME, taskId: 'other-2', displayId: 89, title: 'Another that works', place: 'working', column: { name: 'Executing', color: '#3b82f6', icon: 'code' } },
 ];
-const found: Answers = { 'workflows.listJoinCandidates': { ok: candidates } };
+export const found: Answers = { 'workflows.listJoinCandidates': { ok: candidates } };
 const panel = (name: string, props: Record<string, unknown>, steps: Step[] = [], more: { state?: State; answers?: Answers; width?: number } = {}) => part('WorkflowInspector')(name, props, steps, {
   answers: more.answers, width: more.width, state: { board: { tasks: [onBoard], swimlanes: LANES, hydrated: true }, session: twoRunning, ...more.state },
 });
@@ -231,7 +231,7 @@ const cardMenu = (name: string, shown: object, steps: Step[] = [], more: { state
 });
 const far = { projectId: 'mobile', task: { ...onBoard, id: 'far-1', display_id: 7, title: 'The phone shows it too', workflow_project_id: 'mobile' }, key: 'far-1' };
 const inWorktree = { ...onBoard, worktree_path: 'C:\\Users\\dev\\sample\\.kangentic\\worktrees\\41', worktree_folder: '41', branch_name: 'cost-roll-up' };
-const farDetail: Answers = { 'monitor.getTaskDetail': { ok: {
+export const farDetail: Answers = { 'monitor.getTaskDetail': { ok: {
   task: far.task, projectId: 'mobile', projectName: 'Mobile', projectPath: 'C:\\Users\\dev\\mobile', defaultAgent: null, swimlanes: LANES, shortcuts: [],
   config: { labelColors: {}, defaultBaseBranch: 'main', worktreesEnabled: true, agentExecution: {}, browserEnabled: true },
 } } };

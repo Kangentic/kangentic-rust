@@ -104,7 +104,7 @@ export const walks: Walk[] = [
   ]),
   canvas('a selected card says what feeds it', { detail: started(), selectedTaskKey: 'task-1' }, [{ click: face('run-4') }, { click: face('run-1') }]),
   canvas('two clicks open a card', { detail: draft() }, [{ doubleClick: face('task-2') }]),
-  canvas('the menu of a card', { detail: started() }, [{ rightClick: face('run-3') }]),
+  canvas('the menu of a card on the canvas', { detail: started() }, [{ rightClick: face('run-3') }]),
 
   // The tools.
   canvas('the tools', { detail: draft(moved({ 'task-1': [40, 300], 'task-2': [900, -80] })), addTaskRefusal: null }, [

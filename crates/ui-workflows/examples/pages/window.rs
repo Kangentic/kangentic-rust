@@ -1,7 +1,7 @@
 //! What the stores of the workflows ask the main process. A walk answers it all, by the names of
 //! `window.electronAPI`. The rest goes to the window of the board's example.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::ready;
 use std::rc::Rc;
 
@@ -10,8 +10,11 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::features::FeatureWindow;
+use kangentic_ui_stores::ids::IdWindow;
+use kangentic_ui_stores::knowledge_graph::KnowledgeGraphWindow;
 use kangentic_ui_stores::monitor::MonitorWindow;
 use kangentic_ui_stores::updater::UpdaterWindow;
+use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::workflows::{BlockerCard, TerminalGrid, WorkflowTaskEdit, WorkflowWindow};
 use kangentic_ui_stores::workflows_page::WorkflowsPageWindow;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
@@ -26,6 +29,7 @@ pub struct WalkWindow {
     /// The task windows over the page.
     pub windows: WindowManager,
     pub configs: RefCell<Option<Configs>>,
+    pub next_id: Cell<u32>,
 }
 
 impl WalkWindow {
@@ -185,6 +189,38 @@ impl MonitorWindow for WalkWindow {
     }
 
     fn clear_timer(&self, _: u64) {}
+}
+
+impl IdWindow for WalkWindow {
+    fn new_id(&self) -> String {
+        self.next_id.set(self.next_id.get() + 1);
+        format!("id-{}", self.next_id.get())
+    }
+}
+
+/// A walk only closes the graph and the charts.
+impl KnowledgeGraphWindow for WalkWindow {
+    asks! {
+        fn graph_snapshot(project: Option<&str>, known: Option<&str>) "knowledgeGraph.graphSnapshot"
+            -> Option<KnowledgeGraphSnapshotWire>;
+        fn refresh_graph(project: &str) "knowledgeGraph.refreshGraph" -> Option<KnowledgeGraphBuildProgress>;
+        fn graph_projects() "knowledgeGraph.graphProjects" -> Vec<KnowledgeGraphProjectSummary>;
+        fn answer_from_graph(
+            question: &str, project: Option<&str>, granularity: Option<&str>, request: &str, context: &KnowledgeGraphAnswerContext
+        ) "knowledgeGraph.answerFromGraph" -> KnowledgeGraphAnswerResult;
+    }
+
+    fn prewarm_answer(&self, _: &KnowledgeGraphAnswerPrewarm) {}
+
+    fn end_answer_chat(&self, _: &str) {}
+}
+
+impl UsageDashboardWindow for WalkWindow {
+    asks! {
+        fn dashboard_stats(
+            scope: &UsageStatsScope, period: &OrUnknown<UsageTimePeriod>, drill: Option<UsageDayDrill>, window: Option<UsageCustomWindow>
+        ) "usage.getDashboardStats" -> UsageDashboardStats;
+    }
 }
 
 /// The monitor writes its view to the settings, which no walk does.

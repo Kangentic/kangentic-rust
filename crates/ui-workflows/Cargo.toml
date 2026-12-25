@@ -7,10 +7,23 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
+open = [
+    { name = "useTerminal", from = "src/renderer/hooks/useTerminal.ts" },
+    { name = "useTerminalFileDrop", from = "src/renderer/hooks/useTerminalFileDrop.ts" },
+    { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
+    { name = "selectAgentSession", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
+    { name = "useWorkflowAgentWorking", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
+    { name = "MonitorDetailContent", from = "src/renderer/components/monitor/MonitorDetailLayer.tsx" },
+    { name = "FileDropOverlay", from = "src/renderer/components/terminal/FileDropOverlay.tsx" },
+    { name = "TerminalFindBar", from = "src/renderer/components/terminal/TerminalFindBar.tsx" },
+]
 sources = [
     "src/renderer/components/updates/release-notes-sections.ts",
+    "src/renderer/components/workflows/LazyWorkflowsView.tsx",
     "src/renderer/components/workflows/NewWorkflowMenu.tsx",
     "src/renderer/components/workflows/NoWorkflowsIllustration.tsx",
+    "src/renderer/components/workflows/TaskWorkflowPanel.tsx",
+    "src/renderer/components/workflows/WorkflowAgentPane.tsx",
     "src/renderer/components/workflows/WorkflowBreadcrumb.tsx",
     "src/renderer/components/workflows/WorkflowCanvas.tsx",
     "src/renderer/components/workflows/WorkflowCanvasCard.tsx",
@@ -23,8 +36,12 @@ sources = [
     "src/renderer/components/workflows/WorkflowStateChip.tsx",
     "src/renderer/components/workflows/WorkflowStrip.tsx",
     "src/renderer/components/workflows/WorkflowTaskNode.tsx",
+    "src/renderer/components/workflows/WorkflowsDetailLayer.tsx",
     "src/renderer/components/workflows/WorkflowsListBody.tsx",
+    "src/renderer/components/workflows/WorkflowsPage.tsx",
+    "src/renderer/components/workflows/WorkflowsPageBody.tsx",
     "src/renderer/components/workflows/WorkflowsPageHeader.tsx",
+    "src/renderer/components/workflows/WorkflowsView.tsx",
     "src/renderer/components/workflows/canvas-arrange.ts",
     "src/renderer/components/workflows/canvas-card-heights.ts",
     "src/renderer/components/workflows/open-workflow-agent-settings.ts",
@@ -52,15 +69,18 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-dialogs = { path = "../ui-dialogs" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
@@ -68,6 +88,7 @@ kangentic-ui-kit.workspace = true
 kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-task-detail = { path = "../ui-task-detail" }
 kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
 serde_json.workspace = true
@@ -104,8 +125,6 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 # What the app of the board's example page needs. `examples/pages` shows the workflows in it.
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-core-link = { path = "../core-link" }
 kangentic-port-fixtures.workspace = true
-kangentic-shared-content = { path = "../shared-content" }
 wasm-bindgen-futures.workspace = true

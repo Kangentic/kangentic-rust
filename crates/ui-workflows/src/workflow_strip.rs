@@ -49,7 +49,7 @@ fn StepMarker(stop: TrackStop, color: String) -> Element {
                     "data-step-state": "current",
                     "data-step-end": end,
                     class: "inline-flex items-center justify-center w-[18px] h-[18px] rounded-[5px] shrink-0",
-                    style: "background: color-mix(in srgb, {color} 18%, transparent);",
+                    background: "color-mix(in srgb, {color} 18%, transparent)",
                     ..tip,
                     ColumnGlyph { column: column.clone(), size: 12.0, color: color.clone() }
                 }
@@ -86,23 +86,27 @@ pub fn WorkflowStepTrack(
             };
         }
         let name = stop.name.as_str();
-        let (label, class, style) = match stop.state {
+        let (label, class, background, box_shadow, opacity) = match stop.state {
             TrackStopState::Current => (
                 t!("{stopName}: now", stopName = name),
                 "block w-[15px] h-[6px] rounded-[3px]",
-                format!(
-                    "background: {color}; box-shadow: 0 0 0 2px color-mix(in srgb, {color} 18%, transparent);"
-                ),
+                color.clone(),
+                Some(format!("0 0 0 2px color-mix(in srgb, {color} 18%, transparent)")),
+                None,
             ),
             TrackStopState::Done => (
                 t!("{stopName}: done", stopName = name),
                 "block w-[11px] h-[4px] rounded-[2px]",
-                format!("background: {UNCOLORED}; opacity: 0.55;"),
+                UNCOLORED.to_owned(),
+                None,
+                Some("0.55"),
             ),
             TrackStopState::Ahead => (
                 t!("{stopName}: next", stopName = name),
                 "block w-[11px] h-[4px] rounded-[2px]",
-                format!("background: color-mix(in srgb, {color} 45%, transparent);"),
+                format!("color-mix(in srgb, {color} 45%, transparent)"),
+                None,
+                None,
             ),
         };
         let (state, end) = (stop.state.as_str(), end_name(stop.end));
@@ -117,7 +121,9 @@ pub fn WorkflowStepTrack(
                         "data-step-state": state,
                         "data-step-end": end,
                         class,
-                        style: "{style}",
+                        background: "{background}",
+                        box_shadow: box_shadow.clone(),
+                        opacity,
                         ..tip,
                     }
                 },

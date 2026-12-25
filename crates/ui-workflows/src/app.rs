@@ -11,8 +11,12 @@ use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::minute_clock::MinuteClock;
+use kangentic_ui_helpers_text::page_back_registry::PageBacks;
+use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;
 use kangentic_ui_stores::monitor::Monitor;
 use kangentic_ui_stores::updater::Updater;
+use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_windows::WindowManager;
 
 use crate::open::WorkflowsOthers;
@@ -23,9 +27,15 @@ pub struct WorkflowsParts {
     pub board: BoardPage,
     pub monitor: Monitor,
     pub updater: Updater,
+    pub graph: KnowledgeGraph,
+    pub usage: UsageDashboard,
     /// The task windows over the Workflows page: `window_managers().workflows`.
     pub windows: WindowManager,
     pub overlays: OverlayGate,
+    /// The find bar of each terminal, for the button that opens it.
+    pub finds: TerminalFindRegistry,
+    /// Who takes the mouse's back button.
+    pub page_backs: Rc<PageBacks>,
     /// The clock that every label with a time in it shares.
     pub minutes: Rc<MinuteClock>,
     /// Since when each session is in the state it is in. The board has the same one.

@@ -6,13 +6,13 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use js_sys::{Object, Reflect};
-use kangentic_shared_types::{Session, WorkflowDetail};
+use kangentic_shared_types::{AppConfig, Session, WorkflowDetail};
 use kangentic_ui_common::page;
+use kangentic_ui_helpers_text::push_to_talk_buttons::NavigationMouseButton;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::sessions::set_sessions;
-use kangentic_ui_workflows::app::WorkflowsApp;
 use kangentic_ui_workflows::workflow_canvas::{MoveCards, WorkflowCanvas};
 use kangentic_ui_workflows::workflow_layout::Point;
 use serde::Deserialize;
@@ -23,7 +23,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use crate::app::main_process::{Answers, MainProcess};
 use crate::app::{board_state, read, use_app_with};
 use crate::parts::Part;
-use crate::walk_app::{fill_updater, fill_workflows, fill_workflows_page, use_walk_app};
+use crate::walk_app::{WalkApp, fill_updater, fill_workflows, fill_workflows_page, use_walk_app};
 
 /// `NOW` of the board's scenarios: noon in UTC on the second of January 2026.
 const NOW: f64 = 1_767_355_200_000.0;
@@ -36,6 +36,8 @@ struct Walk {
     width: Option<f64>,
     #[serde(default)]
     state: Value,
+    #[serde(default)]
+    answers: Value,
 }
 
 #[derive(Clone)]
@@ -43,7 +45,7 @@ struct Shown {
     walk: Walk,
     main: Rc<MainProcess>,
     /// Set when the walk is drawn.
-    app: Rc<RefCell<Option<WorkflowsApp>>>,
+    app: Rc<RefCell<Option<WalkApp>>>,
     turn: usize,
 }
 
@@ -74,6 +76,14 @@ fn show(text: &str) {
     *TURN.write() = turn;
     *PROPS.write() = json!({});
     *DETAIL.write() = None;
+    // A window of its own reads which one it is from there.
+    if let Some(window) = page::window() {
+        let _ = window
+            .location()
+            .set_hash(walk.state["hash"].as_str().unwrap_or_default());
+        // A walk before this one may have left the page scrolled.
+        window.scroll_to_with_x_and_y(0.0, 0.0);
+    }
     change_props(&walk.props);
     *SHOWN.write() = Some(Shown {
         walk,
@@ -94,14 +104,14 @@ pub fn change_props(more: &Value) {
 }
 
 /// The app of the walk that shows.
-fn shown_app() -> Option<(Rc<MainProcess>, WorkflowsApp)> {
+fn shown_app() -> Option<(Rc<MainProcess>, WalkApp)> {
     let shown = SHOWN.peek().clone()?;
     let app = shown.app.borrow().clone()?;
     Some((shown.main, app))
 }
 
 fn set(state: &Value) {
-    let Some((_, app)) = shown_app() else {
+    let Some((_, WalkApp { app, pushes, dialogs })) = shown_app() else {
         return;
     };
     let page = &app.board;
@@ -133,24 +143,61 @@ fn set(state: &Value) {
     if let Some(fields) = state.get("updater") {
         app.updater.set(|state| fill_updater(state, fields));
     }
+    if let Some(fields) = state.get("config") {
+        let mut config = serde_json::to_value(AppConfig::default()).unwrap_or_default();
+        lay_over(&mut config, &fields["config"]);
+        page.configs.set(|state| {
+            state.config = read(&config);
+            state.global_config = state.config.clone();
+            let agents = fields.get("agentList");
+            state.agent_list_loaded = agents.is_some();
+            state.agent_list = agents.map(read).unwrap_or_default();
+        });
+    }
+    if let Some(open) = state.get("settingsOpen") {
+        page.configs.set(|state| state.settings_open = read(open));
+    }
+    dialogs.follow(page);
     if let Some(props) = state.get("props") {
         change_props(props);
+    }
+    if let Some([channel, what]) = state.get("push").and_then(Value::as_array).map(Vec::as_slice) {
+        pushes.push(channel.as_str().unwrap_or_default(), what);
+    }
+    if state.get("back").is_some() {
+        app.page_backs
+            .navigate_from_mouse(None, NavigationMouseButton::Back);
+    }
+}
+
+/// Changes the settings a walk names, at any depth.
+fn lay_over(config: &mut Value, fields: &Value) {
+    match (config, fields) {
+        (Value::Object(config), Value::Object(fields)) => {
+            for (name, value) in fields {
+                lay_over(config.entry(name.clone()).or_insert(Value::Null), value);
+            }
+        }
+        (_, Value::Null) => {}
+        (config, value) => *config = value.clone(),
     }
 }
 
 fn heard() -> String {
-    let Some((main, app)) = shown_app() else {
+    let Some((main, WalkApp { app, dialogs, .. })) = shown_app() else {
         return json!({ "asked": [], "toasts": [] }).to_string();
     };
     let page = &app.board;
     let toasts = page.toasts.get();
     let toasts = toasts.toasts.iter();
     let toasts = toasts.map(|toast| json!([toast.variant, toast.title, toast.message]));
+    let mut asked: Vec<Value> = main.asked.take().into_iter().map(|asked| json!(asked)).collect();
+    asked.extend(dialogs.app.asked());
     let (flows, flows_page) = (page.workflows.get(), page.workflows_page.get());
     let settings = page.configs.get();
     json!({
-        "asked": main.asked.take(),
-        "toasts": toasts.collect::<Vec<_>>(),
+        "asked": asked,
+        "toasts": toasts.chain(dialogs.app.shown_toasts()).collect::<Vec<_>>(),
         "page": [json!(flows_page.page_open), json!(flows_page.view), json!(flows_page.origin)],
         "picked": [&flows.selected_workflow_id, &flows.selected_task_key],
         "settings": [json!(settings.settings_open), json!(settings.project_settings_initial_tab)],
@@ -175,7 +222,9 @@ fn offer() {
     offer("show", show);
     offer("answers", |text| {
         let more: Answers = serde_json::from_str(text).unwrap_or_default();
-        if let Some((main, _)) = shown_app() {
+        if let Some((main, app)) = shown_app() {
+            app.dialogs
+                .answer(&serde_json::from_str(text).unwrap_or(Value::Null));
             main.answers.borrow_mut().get_or_insert_default().extend(more);
         }
     });
@@ -222,7 +271,7 @@ fn OneWalk(shown: Shown) -> Element {
     } = shown;
     let time = LocalTime::at(NOW);
     let page = use_app_with(&walk.state, Some(time), &main);
-    let app = use_walk_app(&page, &walk.state, &main);
+    let app = use_walk_app(&page, &walk.state, &walk.answers, &main);
     use_hook(|| kept.replace(Some(app)));
     let told = use_callback(move |what: Value| main.tell("told", what));
     match walk.draw.as_str() {

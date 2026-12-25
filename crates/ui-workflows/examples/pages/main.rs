@@ -3,11 +3,15 @@
 
 #[path = "../../../ui-board/examples/pages/app/mod.rs"]
 mod app;
+mod dialogs;
 mod many;
+mod others;
 mod outside;
 mod parts;
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod quiet_app;
+#[path = "../../../ui-common/examples/pages/outside.rs"]
+mod shared_outside;
 mod stage;
 mod walk_app;
 mod window;
