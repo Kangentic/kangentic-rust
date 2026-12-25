@@ -1,4 +1,4 @@
 # Cargo finds this file from the current directory, so run cargo from the repo or worktree root.
 [build]
-# Several tasks build at once on one computer. Four jobs each keeps it usable.
-jobs = 4
+# Several tasks build at once on one computer. Eight jobs each keeps it usable while about six of them build.
+jobs = 8
