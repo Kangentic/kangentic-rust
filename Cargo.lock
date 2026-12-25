@@ -5445,6 +5445,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "js-sys",
  "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-i18n",
@@ -5452,6 +5453,7 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-ui-board",
  "kangentic-ui-common",
  "kangentic-ui-helpers-board",
  "kangentic-ui-helpers-text",
@@ -5462,7 +5464,9 @@ dependencies = [
  "kangentic-ui-task-detail",
  "serde",
  "serde_json",
+ "tracing",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

@@ -20,6 +20,7 @@ pub mod dictation;
 pub mod file_status;
 pub mod file_tree_panel;
 pub mod outside;
+mod styles;
 
 pub use base_kind_icon::BaseKindIcon;
 pub use branch_context_parts::{AheadBehindCounts, ProjectFolderChip};

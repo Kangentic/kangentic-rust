@@ -4,6 +4,8 @@ use dioxus::prelude::*;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::CHEVRON_RIGHT;
 
+use crate::styles::{pixels, styles};
+
 /// The height of a section's header, and of a closed section.
 pub const RAIL_SECTION_HEADER_PX: f64 = 28.0;
 
@@ -13,15 +15,6 @@ pub enum BodyHeight {
     Pixels(f64),
     /// As tall as what is in it, up to `max_body_height`.
     Content,
-}
-
-/// A length as React writes it: no unit after a zero.
-fn pixels(length: f64) -> String {
-    if length == 0.0 {
-        "0".to_owned()
-    } else {
-        format!("{length}px")
-    }
 }
 
 #[component]
@@ -56,11 +49,12 @@ pub fn ChangesRailSection(
         }
         _ => "min-h-0 overflow-hidden",
     };
-    let body_style = match body_height {
-        BodyHeight::Content if open => max_body_height.map(|height| format!("max-height:{}", pixels(height))),
-        BodyHeight::Pixels(height) if open => Some(format!("height:{}", pixels(height))),
-        _ => Some("height:0".to_owned()),
+    let (height, max_height) = match body_height {
+        BodyHeight::Content if open => (None, max_body_height.map(pixels)),
+        BodyHeight::Pixels(height) if open => (Some(pixels(height)), None),
+        _ => (Some(pixels(0.0)), None),
     };
+    let body_styles = styles([("height", height), ("max-height", max_height)]);
     rsx! {
         div {
             class: "flex flex-col min-h-0 flex-shrink border-t border-edge",
@@ -95,8 +89,8 @@ pub fn ChangesRailSection(
             if collapsible {
                 div {
                     class: body_class,
-                    style: body_style,
                     "aria-hidden": (!open).then_some("true"),
+                    ..body_styles,
                     {children}
                 }
             }

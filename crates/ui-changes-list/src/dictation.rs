@@ -20,6 +20,8 @@ use kangentic_ui_stores::dictation::{
     DictationBusyReason, DictationRefusal, DictationState, DictationStatus,
 };
 
+use crate::styles::{pixels, styles};
+
 const CHIP: &str = "[data-testid=\"dictation-live-chip\"]";
 
 /// All of dictation that a window has.
@@ -77,15 +79,6 @@ fn download_percent(progress: &DictationModelProgress) -> f64 {
         (done / total * 100.0 + 0.5).floor().min(100.0)
     } else {
         0.0
-    }
-}
-
-/// React writes a length of zero without its unit.
-fn pixels(length: f64) -> String {
-    if length == 0.0 {
-        "0".to_owned()
-    } else {
-        format!("{length}px")
     }
 }
 
@@ -189,15 +182,16 @@ fn LiveDictationChipContent<Page: DictationPlace>() -> Element {
     let is_downloading = state.download.is_some();
     let needs_attention = state.has_no_target || state.status == DictationStatus::Busy;
     let (label, hint) = texts(&state);
-    let style = placement.map(|place| {
-        let (left, top) = (pixels(place.left), pixels(place.top));
-        format!("position:fixed;left:{left};top:{top};max-width:92vw")
-    });
+    let place = styles([
+        ("position", placement.map(|_| "fixed".to_owned())),
+        ("left", placement.map(|place| pixels(place.left))),
+        ("top", placement.map(|place| pixels(place.top))),
+        ("max-width", placement.map(|_| "92vw".to_owned())),
+    ]);
     let content_class = phase.content_class();
     rsx! {
         div {
-            class: if style.is_some() { "fixed z-[2147483647]" } else { "fixed bottom-8 left-8 z-[2147483647]" },
-            style,
+            class: if placement.is_some() { "fixed z-[2147483647]" } else { "fixed bottom-8 left-8 z-[2147483647]" },
             "data-testid": "dictation-live-chip",
             "data-placement": match placement.map(|place| place.placement) {
                 Some(ChipSide::Below) => "below",
@@ -205,6 +199,7 @@ fn LiveDictationChipContent<Page: DictationPlace>() -> Element {
                 None => "fallback",
             },
             onmounted: move |_| is_drawn.set(true),
+            ..place,
             div {
                 class: "flex min-w-[min(17rem,80vw)] items-center gap-2 rounded-full border border-edge bg-surface px-3 py-1.5 shadow-lg {content_class}",
                 onmounted: {

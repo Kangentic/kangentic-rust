@@ -28,6 +28,7 @@ use super::tree::{
     FlatSectionRow, PickedFiles, RowPress, all_directory_keys, base_name, flat_rows, section_trees,
 };
 use crate::file_status::file_status_config;
+use crate::styles::pixels;
 
 const ROW_HEIGHT: f64 = 26.0;
 /// Rows drawn above and below those in sight.
@@ -319,13 +320,9 @@ fn rows_in_sight(scroll_top: f64, height: f64) -> (usize, usize) {
     (first.saturating_sub(OVERSCAN), last + OVERSCAN)
 }
 
-/// React writes a length of zero without its unit.
-fn pixels(rows: usize) -> String {
-    if rows == 0 {
-        "0".to_owned()
-    } else {
-        format!("{}px", rows as f64 * ROW_HEIGHT)
-    }
+/// How high this many rows are.
+fn height_of(rows: usize) -> String {
+    pixels(rows as f64 * ROW_HEIGHT)
 }
 
 /// The files under their folders, or one below the other.
@@ -438,8 +435,8 @@ pub fn VirtualizedFileTree(
                     scroll_top.set(page::scroll_offset(&container, "scrollTop"));
                 }
             },
-            div { style: "height:{pixels(rows.len())};position:relative",
-                div { style: "position:absolute;top:{pixels(start)};left:0;right:0", {drawn} }
+            div { style: "height:{height_of(rows.len())};position:relative",
+                div { style: "position:absolute;top:{height_of(start)};left:0;right:0", {drawn} }
             }
         }
     }

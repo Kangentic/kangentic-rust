@@ -63,6 +63,11 @@ dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] 
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
+js-sys.workspace = true
 kangentic-core-link = { path = "../core-link" }
 kangentic-port-fixtures.workspace = true
 kangentic-shared-content = { path = "../shared-content" }
+kangentic-ui-board = { path = "../ui-board" }
+tracing.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["HtmlTextAreaElement", "KeyboardEvent", "Window"] }
