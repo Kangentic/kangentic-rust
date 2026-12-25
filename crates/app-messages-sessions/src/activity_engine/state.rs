@@ -1,0 +1,364 @@
+//! What the engine knows of one session, and the parts of it that are derived (`shapes.ts`,
+//! `state-factory.ts`, `predicate.ts` and `counter-snapshot.ts`).
+
+use indexmap::{IndexMap, IndexSet};
+use kangentic_activity_tracking::EngineState;
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, ActivityStatsSnapshotCompensationCounters,
+    ActivityStatsSnapshotRecentPtyChunk, ActivityStatsSnapshotRecentTransition, Number, OrUnknown,
+    PermissionWaitKind,
+};
+
+/// How many transitions a session keeps.
+const RECENT_TRANSITIONS: usize = 50;
+
+/// How wide one count of terminal output is.
+pub const PTY_CHUNK_BUCKET_MS: f64 = 100.0;
+
+/// How long the counts of terminal output are kept.
+pub const PTY_CHUNK_WINDOW_MS: f64 = 120_000.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SubagentLifecycle {
+    Live,
+    Stopped,
+}
+
+/// A tool call that runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct PendingTool {
+    pub(super) id: Option<String>,
+    pub(super) name: String,
+    pub(super) launches_subagent: bool,
+}
+
+/// What said that the turn is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TurnEndSource {
+    Stop,
+    IdleHint,
+}
+
+/// `SessionEngineState`. The sets keep the order things came in, because the oldest goes first when one is
+/// full, and because the ids are shown.
+#[derive(Debug, Clone)]
+pub(super) struct SessionState {
+    pub(super) activity: ActivityState,
+    pub(super) turn_active: bool,
+    pub(super) pending_tool_count: u32,
+    pub(super) subagent_depth: u32,
+    pub(super) subagent_lifecycles: IndexMap<String, SubagentLifecycle>,
+    /// Every subagent that was reported to start, live or not.
+    pub(super) started_subagents: IndexSet<String>,
+    /// The background shells with an id that hold the session active.
+    pub(super) shells: IndexSet<String>,
+    pub(super) anonymous_shell_count: u32,
+    /// Those with an id that do not, such as a development server.
+    pub(super) exempt_shells: IndexSet<String>,
+    /// The tool calls whose command said that its shell holds nothing.
+    pub(super) exempt_shell_tool_ids: IndexSet<String>,
+    /// Shells that were marked as services before they were reported.
+    pub(super) pending_service_shells: IndexSet<String>,
+    pub(super) permission_pending: bool,
+    pub(super) permission_awaited_tool_id: Option<String>,
+    /// The other tool calls that ran when the agent asked. Their end answers nothing.
+    pub(super) permission_sibling_tool_ids: IndexSet<String>,
+    pub(super) permission_wait_kind: Option<OrUnknown<PermissionWaitKind>>,
+    pub(super) last_signal_at: Option<f64>,
+    pub(super) last_pty_output_at: Option<f64>,
+    pub(super) current_tool: Option<String>,
+    pub(super) pending_tools: Vec<PendingTool>,
+    pub(super) idle_timestamp: Option<f64>,
+    pub(super) needs_user_since: Option<f64>,
+    pub(super) idle_authoritative: bool,
+    pub(super) turn_end_source: Option<TurnEndSource>,
+    pub(super) turn_started_at: Option<f64>,
+    pub(super) work_serial: u32,
+    /// The `work_serial` of the last turn that ended while background work held the session.
+    pub(super) held_turn_end_serial: Option<u32>,
+    pub(super) last_pushed_reason: Option<ActivityReason>,
+    pub(super) turn_forced_by_heartbeat: bool,
+    pub(super) pending_idle_at: Option<f64>,
+    pub(super) shell_hold_since: Option<f64>,
+    pub(super) idle_hint_pending: bool,
+    pub(super) retry_failure_pending: bool,
+    pub(super) recent_transitions: Vec<ActivityStatsSnapshotRecentTransition>,
+    pub(super) compensation: ActivityStatsSnapshotCompensationCounters,
+    pub(super) recent_pty_chunks: Vec<ActivityStatsSnapshotRecentPtyChunk>,
+}
+
+impl Default for SessionState {
+    /// `createSessionEngineState`
+    fn default() -> Self {
+        Self {
+            activity: ActivityState::Idle,
+            turn_active: false,
+            pending_tool_count: 0,
+            subagent_depth: 0,
+            subagent_lifecycles: IndexMap::new(),
+            started_subagents: IndexSet::new(),
+            shells: IndexSet::new(),
+            anonymous_shell_count: 0,
+            exempt_shells: IndexSet::new(),
+            exempt_shell_tool_ids: IndexSet::new(),
+            pending_service_shells: IndexSet::new(),
+            permission_pending: false,
+            permission_awaited_tool_id: None,
+            permission_sibling_tool_ids: IndexSet::new(),
+            permission_wait_kind: None,
+            last_signal_at: None,
+            last_pty_output_at: None,
+            current_tool: None,
+            pending_tools: Vec::new(),
+            idle_timestamp: None,
+            needs_user_since: None,
+            idle_authoritative: false,
+            turn_end_source: None,
+            turn_started_at: None,
+            work_serial: 0,
+            held_turn_end_serial: None,
+            last_pushed_reason: None,
+            turn_forced_by_heartbeat: false,
+            pending_idle_at: None,
+            shell_hold_since: None,
+            idle_hint_pending: false,
+            retry_failure_pending: false,
+            recent_transitions: Vec::new(),
+            compensation: ActivityStatsSnapshotCompensationCounters {
+                stale_thinking: Number::ZERO,
+                bg_shell_hatch: Number::ZERO,
+                stuck_pending_tools: Number::ZERO,
+                force_thinking: Number::ZERO,
+                force_idle: Number::ZERO,
+                unmatched_bg_shell_end: Number::ZERO,
+                ignored_inner_subagent_stop: Number::ZERO,
+                duplicate_subagent_stop: Number::ZERO,
+                duplicate_subagent_start: Number::ZERO,
+                internal_agent_tool_event: Number::ZERO,
+                stuck_subagent: Number::ZERO,
+            },
+            recent_pty_chunks: Vec::new(),
+        }
+    }
+}
+
+/// Adds one to a counter of [`ActivityStatsSnapshotCompensationCounters`].
+pub(super) fn count(counter: &mut Number) {
+    *counter += Number::new(1.0);
+}
+
+/// `sameReasonShape`: a change inside a reason, such as one more tool, is not worth telling.
+pub(super) fn is_same_shape(previous: &ActivityReason, next: &ActivityReason) -> bool {
+    match (previous, next) {
+        (
+            ActivityReason::Permission {
+                wait_kind: previous, ..
+            },
+            ActivityReason::Permission { wait_kind: next, .. },
+        ) => previous == next,
+        _ => std::mem::discriminant(previous) == std::mem::discriminant(next),
+    }
+}
+
+impl SessionState {
+    /// The background shells that hold the session active.
+    pub(super) fn holding_shells(&self) -> u32 {
+        u32::try_from(self.shells.len())
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.anonymous_shell_count)
+    }
+
+    /// `derivePredicate`: what the session is doing, by what is open.
+    pub(super) fn derived_activity(&self) -> ActivityState {
+        if self.permission_pending {
+            ActivityState::Permission
+        } else if self.turn_active || self.subagent_depth > 0 || self.holding_shells() > 0 {
+            ActivityState::Thinking
+        } else {
+            ActivityState::Idle
+        }
+    }
+
+    /// `idleHintEndsTurn`
+    pub(super) fn idle_hint_ends_turn(&self) -> bool {
+        self.turn_active
+            && self.pending_tool_count == 0
+            && self.subagent_depth == 0
+            && self.holding_shells() == 0
+            && !self.permission_pending
+    }
+
+    /// `deriveReasonForActivity`
+    pub(super) fn reason_for(&self, activity: ActivityState, now: f64) -> ActivityReason {
+        let since = Number::new(self.needs_user_since.unwrap_or(now));
+        match activity {
+            ActivityState::Permission => {
+                let reported = self.permission_wait_kind.clone();
+                ActivityReason::Permission {
+                    since,
+                    wait_kind: reported.filter(|kind| !kind.as_str().is_empty()),
+                }
+            }
+            ActivityState::Idle => ActivityReason::Idle {
+                since,
+                in_own_call: None,
+                stopped: None,
+            },
+            ActivityState::Thinking if self.pending_tool_count > 0 => ActivityReason::Tool {
+                pending_count: self.pending_tool_count.into(),
+                current_tool: self.current_tool.clone(),
+            },
+            ActivityState::Thinking if self.subagent_depth > 0 => ActivityReason::Subagent {
+                depth: self.subagent_depth.into(),
+            },
+            ActivityState::Thinking if self.holding_shells() > 0 => ActivityReason::BackgroundShell {
+                count: self.holding_shells().into(),
+                ids: self.shells.iter().cloned().collect(),
+            },
+            ActivityState::Thinking => ActivityReason::TurnActive,
+        }
+    }
+
+    /// `deriveReason`
+    pub(super) fn reason(&self, now: f64) -> ActivityReason {
+        self.reason_for(self.activity, now)
+    }
+
+    /// `isHeldByBackgroundWork`: the agent ended its turn, and a background shell goes on.
+    pub(super) fn is_held_by_background_work(&self, now: f64) -> bool {
+        self.activity == ActivityState::Thinking
+            && self.turn_end_source == Some(TurnEndSource::Stop)
+            && !self.turn_active
+            && matches!(self.reason(now), ActivityReason::BackgroundShell { .. })
+    }
+
+    /// Forgets every open tool call.
+    pub(super) fn drop_pending_tools(&mut self) {
+        self.pending_tool_count = 0;
+        self.pending_tools.clear();
+        self.current_tool = None;
+    }
+
+    /// Names the newest open tool call. A count of none wins over the list, which can hold more.
+    pub(super) fn settle_pending_tools(&mut self) {
+        self.current_tool = self.pending_tools.last().map(|tool| tool.name.clone());
+        if self.pending_tool_count == 0 {
+            self.drop_pending_tools();
+        }
+    }
+
+    /// `clearPermissionWait`
+    pub(super) fn clear_permission_wait(&mut self) {
+        self.permission_pending = false;
+        self.permission_awaited_tool_id = None;
+        self.permission_wait_kind = None;
+        self.permission_sibling_tool_ids.clear();
+    }
+
+    /// `releaseSubagentSlots`: no subagent runs any more.
+    pub(super) fn release_subagents(&mut self) {
+        self.subagent_depth = 0;
+        for lifecycle in self.subagent_lifecycles.values_mut() {
+            *lifecycle = SubagentLifecycle::Stopped;
+        }
+    }
+
+    /// Forgets the background shells that hold the session.
+    pub(super) fn drop_holding_shells(&mut self) {
+        self.shells.clear();
+        self.anonymous_shell_count = 0;
+    }
+
+    /// `snapshotCounters`
+    pub(super) fn counters(&self) -> Counters {
+        Counters {
+            tools: self.pending_tool_count,
+            subagents: self.subagent_depth,
+            shells: self.holding_shells(),
+            turn_active: self.turn_active,
+            permission_pending: self.permission_pending,
+        }
+    }
+
+    pub(super) fn record(&mut self, transition: ActivityStatsSnapshotRecentTransition) {
+        self.recent_transitions.push(transition);
+        let extra = self.recent_transitions.len().saturating_sub(RECENT_TRANSITIONS);
+        self.recent_transitions.drain(..extra);
+    }
+
+    /// `markPtyChunk`
+    pub(super) fn count_pty_chunk(&mut self, now: f64) {
+        let bucket = (now / PTY_CHUNK_BUCKET_MS).floor() * PTY_CHUNK_BUCKET_MS;
+        match self.recent_pty_chunks.last_mut() {
+            Some(last) if last.ts_bucket == bucket => count(&mut last.count),
+            _ => self.recent_pty_chunks.push(ActivityStatsSnapshotRecentPtyChunk {
+                ts_bucket: Number::new(bucket),
+                count: Number::new(1.0),
+            }),
+        }
+        let oldest = now - PTY_CHUNK_WINDOW_MS;
+        let chunks = &self.recent_pty_chunks;
+        let old = chunks.iter().take_while(|chunk| chunk.ts_bucket < oldest).count();
+        self.recent_pty_chunks.drain(..old);
+    }
+
+    /// What the rest of the app reads of it.
+    pub(super) fn view(&self) -> EngineState {
+        EngineState {
+            activity: self.activity,
+            turn_active: self.turn_active,
+            pending_tool_count: self.pending_tool_count,
+            subagent_depth: self.subagent_depth,
+            background_shell_ids: self.shells.iter().cloned().collect(),
+            exempt_background_shell_ids: self.exempt_shells.iter().cloned().collect(),
+            anonymous_background_shell_count: self.anonymous_shell_count,
+            pending_tool_ids: self
+                .pending_tools
+                .iter()
+                .filter_map(|tool| tool.id.clone())
+                .collect(),
+            permission_pending: self.permission_pending,
+            permission_awaited_tool_id: self.permission_awaited_tool_id.clone(),
+            needs_user_since: self.needs_user_since.map(Number::new),
+            idle_timestamp: self.idle_timestamp.map(Number::new),
+            idle_hint_pending: self.idle_hint_pending,
+            idle_authoritative: self.idle_authoritative,
+            work_serial: self.work_serial,
+        }
+    }
+}
+
+/// `CountersSnapshot`: what one step can change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Counters {
+    pub(super) tools: u32,
+    pub(super) subagents: u32,
+    pub(super) shells: u32,
+    pub(super) turn_active: bool,
+    pub(super) permission_pending: bool,
+}
+
+impl Counters {
+    /// `formatCounterDelta`: what changed since `self`, such as `tools +1, turn yes`. `None` when nothing did.
+    pub(super) fn changes_to(self, after: Self) -> Option<String> {
+        let counted = [
+            ("tools", self.tools, after.tools),
+            ("subagent", self.subagents, after.subagents),
+            ("bg", self.shells, after.shells),
+        ];
+        let flags = [
+            ("turn", self.turn_active, after.turn_active),
+            ("perm", self.permission_pending, after.permission_pending),
+        ];
+        let counted = counted
+            .into_iter()
+            .filter(|(_, before, after)| before != after)
+            .map(|(name, before, after)| format!("{name} {:+}", i64::from(after) - i64::from(before)));
+        let flags = flags
+            .into_iter()
+            .filter(|(_, before, after)| before != after)
+            .map(|(name, _, after)| format!("{name} {}", if after { "yes" } else { "no" }));
+        let parts: Vec<String> = counted.chain(flags).collect();
+        (!parts.is_empty()).then(|| parts.join(", "))
+    }
+}

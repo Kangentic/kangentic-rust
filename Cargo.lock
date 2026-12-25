@@ -4038,6 +4038,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-app-messages-sessions"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-app-services",
+ "kangentic-automations",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-dictation",
+ "kangentic-port-fixtures",
+ "kangentic-pty-host",
+ "kangentic-pty-sessions",
+ "kangentic-search-index",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-workflow-core",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-app-messages-tasks"
 version = "0.74.0"
 dependencies = [

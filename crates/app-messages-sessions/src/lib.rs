@@ -1,0 +1,23 @@
+//! What the screens ask of the app about sessions and tasks, and the activity engine.
+//!
+//! **A message is a method.** Each file of the original's `src/main/ipc/handlers/` has a struct here, and each
+//! message it registers is a method whose comment gives the message's name in `IPC`. The crate of the messages
+//! connects the names to them.
+//!
+//! **One thread.** Like `kangentic-app-services`, nothing here is `Send`: the original relies on nothing coming
+//! between two lines unless there is an `await` between them.
+//!
+//! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
+
+pub mod activity_engine;
+pub mod app;
+pub mod shell_pane;
+pub mod transcription;
+pub mod usage_stats;
+pub mod workflows;
+
+// The tests share stand-ins with this crate, which look for its modules here.
+#[cfg(test)]
+use kangentic_app_services::{project_repos, task_cleanup};
+#[cfg(test)]
+mod tests;
