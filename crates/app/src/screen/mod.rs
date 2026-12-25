@@ -7,6 +7,7 @@ pub mod app;
 mod around;
 mod artifacts;
 mod browser;
+mod changes;
 mod command;
 mod dictation;
 mod frame;

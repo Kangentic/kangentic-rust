@@ -12,7 +12,6 @@ open = [
     { name = "PLUGINS_ATTRIBUTE", from = "src/renderer/components/browser/webview-types.ts" },
     { name = "WebviewElement", from = "src/renderer/components/browser/webview-types.ts" },
     { name = "captureGuestFrame", from = "src/renderer/components/browser/guest-capture.ts" },
-    { name = "fitTextarea", from = "src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx" },
     { name = "getPathForFile", from = "src/preload/preload.ts" },
 ]
 sources = [

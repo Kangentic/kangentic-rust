@@ -10,12 +10,9 @@ build = "build.rs"
 # `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
 [package.metadata.port]
 sources = []
-# What the core does in a small way, and the page in `screen/to_come.rs`, until the crate with the original lands.
+# What the core does in a small way, until the crate with the original lands.
 open = [
     { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
-    { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-    { name = "DiffViewer", from = "src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx" },
-    { name = "fitTextarea", from = "src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx" },
 ]
 
 [lints]
@@ -47,11 +44,13 @@ kangentic-ui-artifacts = { path = "../ui-artifacts" }
 kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-browser = { path = "../ui-browser" }
+kangentic-ui-changes = { path = "../ui-changes" }
 kangentic-ui-changes-list = { path = "../ui-changes-list" }
 kangentic-ui-command-terminal = { path = "../ui-command-terminal" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-conversation = { path = "../ui-conversation" }
 kangentic-ui-dialogs = { path = "../ui-dialogs" }
+kangentic-ui-diff-editor = { path = "../ui-diff-editor" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }

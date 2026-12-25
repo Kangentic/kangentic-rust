@@ -39,9 +39,6 @@ sources = [
     "src/renderer/components/command-bar/useEarlierSearch.ts",
     "src/renderer/components/command-bar/useRailTerminalMenuActions.ts",
 ]
-open = [
-    { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-]
 
 [lints]
 workspace = true

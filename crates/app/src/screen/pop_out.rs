@@ -5,13 +5,13 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{config, knowledge_graph, pop_out};
-use kangentic_i18n::t;
+use kangentic_artifact_viewer::bridge::messages::{config, knowledge_graph};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_domain::pop_out::pop_out_surface;
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
+use kangentic_ui_changes::diff_error_boundary::DiffErrorBoundary;
+use kangentic_ui_changes::{changes_panel, diff_content, diff_viewer, open_file_window};
 use kangentic_ui_command_terminal::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
@@ -37,7 +37,7 @@ use kangentic_ui_stores_board::pop_out::app::{
 };
 use kangentic_ui_stores_board::screen::show_store;
 use kangentic_ui_stores_board::sessions::SessionWindow;
-use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
+use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Ids, Shared, Subscription};
 use kangentic_ui_task_detail::completed::completed_changes_empty::CompletedChangesEmpty;
 use kangentic_ui_task_detail::completed::completed_changes_tab;
@@ -58,8 +58,8 @@ use kangentic_ui_workflows::workflows_page_body::WorkflowsPageBody;
 use serde_json::{Map, Value, json};
 
 use super::app::{App, Links, use_app};
+use super::changes::WarmDiff;
 use super::dictation::WindowDictation;
-use super::to_come::{ToCome, not_yet};
 use super::views::TaskOfWindow;
 
 // What a component below reads of a store that has no signal of its own.
@@ -489,39 +489,6 @@ fn TaskLayer(layer: TaskWindowLayer) -> Element {
     }
 }
 
-/// `openChangesFileWindow`
-fn open_changes_file_window(app: &App, params: PopOutChangesFileParams) {
-    let asked = app.windows.ask(pop_out::Open {
-        descriptor: PopOutDescriptor::ChangesFile(params),
-        seed: None,
-    });
-    let window = app.stores.window.clone();
-    let told = async move {
-        let toast = match asked.await {
-            Ok(true) => return,
-            Ok(false) => {
-                let most = pop_out_surface(PopOutKind::ChangesFile).max_instances;
-                let message = t!(
-                    "{maxInstances, plural, one {# file diff window is open. Close it to open another.} other {# file diff windows are open. Close one to open another.}}",
-                    maxInstances = most.unwrap_or_default()
-                );
-                Toast::new(ToastVariant::Info, t!("Window limit reached"), message)
-            }
-            Err(error) => {
-                let fallback = t!("The window could not be created.");
-                let failure = window.failure_text(&error, Some(&fallback));
-                let title = t!("Couldn't open file diff");
-                Toast {
-                    reported: Some(failure.reported),
-                    ..Toast::new(ToastVariant::Error, title, failure.message)
-                }
-            }
-        };
-        Window::add_toast(&*window, toast);
-    };
-    Window::spawn(&*app.stores.window, Box::pin(told));
-}
-
 impl AppScreens for Links {
     fn tooltip(&self, label: String, draw: DrawTrigger) -> Element {
         rsx! {
@@ -647,9 +614,19 @@ impl AppScreens for Links {
         }
     }
 
-    fn changes_panel(&self, _: ChangesPanel) -> Element {
+    fn changes_panel(&self, panel: ChangesPanel) -> Element {
         rsx! {
-            ToCome {}
+            changes_panel::ChangesPanel {
+                entity_id: panel.entity_id,
+                is_focused: true,
+                scroll_key: panel.scroll_key,
+                project_path: panel.project_path,
+                worktree_path: panel.worktree_path,
+                base_branch: panel.base_branch,
+                task: panel.task,
+                completed_changes: panel.completed_changes,
+                file_pop_out_params: panel.file_pop_out_params,
+            }
         }
     }
 
@@ -672,36 +649,62 @@ impl AppScreens for Links {
         }
     }
 
-    fn diff_viewer(&self, _: DiffViewer) -> Element {
+    /// Nothing shows `shows_editor_boot_spinner`: the viewer is part of the program, and there at once.
+    fn diff_viewer(&self, viewer: DiffViewer) -> Element {
         rsx! {
-            ToCome {}
+            DiffErrorBoundary {
+                diff_viewer::DiffViewer {
+                    content: viewer.content,
+                    file_path: viewer.file_path,
+                    content_file_path: Some(viewer.content_file_path),
+                    scroll_key: viewer.scroll_key,
+                    status: viewer.entry.status,
+                    binary: viewer.entry.binary,
+                    view_mode: viewer.view_mode,
+                    on_view_mode_change: viewer.on_view_mode_change,
+                    is_focused: true,
+                    blame_eligible: viewer.blame_eligible,
+                    content_scope: viewer.content_scope,
+                    linked_files: viewer.linked_files,
+                }
+            }
         }
     }
 
-    fn warm_diff(&self, _: &'static str, _: &'static str, on_drawn: Callback) -> Element {
-        // There is nothing to warm yet, and the window waits for this call.
-        use_effect(move || on_drawn.call(()));
-        VNode::empty()
+    fn warm_diff(&self, original: &'static str, modified: &'static str, on_drawn: Callback) -> Element {
+        rsx! {
+            WarmDiff { original, modified, on_drawn }
+        }
     }
 
-    fn diff_content_from_seed(&self, _: &Value, _: &str) -> Option<DiffContent> {
-        None
+    fn diff_content_from_seed(&self, seed: &Value, file_path: &str) -> Option<DiffContent> {
+        diff_content::diff_content_from_seed(seed, file_path)
     }
 
     fn is_same_diff_content(&self, first: &DiffContent, second: &DiffContent) -> bool {
-        first == second
+        diff_content::is_same_diff_content(first, second)
     }
 
     fn fetch_diff_content(
         &self,
-        _: GitFileContentInput,
-        _: bool,
-        _: Option<Shared<DiffContent>>,
+        input: GitFileContentInput,
+        binary: bool,
+        previous: Option<Shared<DiffContent>>,
     ) -> Answer<DiffContent> {
-        not_yet()
+        let changes = &self.app().changes;
+        let reads = changes.reads();
+        Box::pin(changes.start(async move {
+            diff_content::fetch_diff_content(&reads, input, binary, previous.as_deref()).await
+        }))
     }
 
     fn open_changes_file_window(&self, params: PopOutChangesFileParams) {
-        open_changes_file_window(self.app(), params);
+        let app = self.app();
+        let (core, toasts) = (app.core.clone(), app.stores.toasts.clone());
+        // It goes on by itself, and tells of a refusal.
+        drop(app.changes.start(async move {
+            let tell = |toast| drop(toasts.add_toast(toast));
+            open_file_window::open_changes_file_window(&core, tell, params, None).await;
+        }));
     }
 }

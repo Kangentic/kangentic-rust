@@ -8,6 +8,7 @@ use kangentic_ui_app::hooks::use_task_split_resize::use_task_split_resize;
 use kangentic_ui_browser::browser_badge_kind::browser_badge_kind;
 use kangentic_ui_browser::browser_pane::BrowserPane;
 use kangentic_ui_browser::close_browser::close_browser_for_task;
+use kangentic_ui_changes::changes_panel::{ChangesGitTarget, ChangesPanel};
 use kangentic_ui_command_terminal::elsewhere::{
     CommandPalette, CommandTerminalBrowserPane, CommandTerminalChanges, CommandTerminalCheckout,
     CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill, SplitResize,
@@ -35,7 +36,6 @@ use web_sys::HtmlElement;
 
 use super::app::Links;
 use super::terminals::{PaneOfCommandTerminal, use_command_file_drop, use_command_pane, use_command_refit};
-use super::to_come::ToCome;
 
 /// The find bar of a terminal of the Command Terminal.
 #[component]
@@ -183,9 +183,19 @@ impl CommandTerminalOthers for Links {
         }
     }
 
-    fn changes_panel(&self, _: CommandTerminalChanges) -> Element {
+    fn changes_panel(&self, panel: CommandTerminalChanges) -> Element {
+        let checkout = panel.checkout;
         rsx! {
-            ToCome {}
+            ChangesPanel {
+                entity_id: panel.entity_id,
+                git_target: ChangesGitTarget {
+                    target: GitActionTarget::Terminal { slot: checkout.slot },
+                    project_id: checkout.project_id,
+                    session_id: checkout.session_id,
+                },
+                project_path: checkout.project_path,
+                base_branch: checkout.base_branch,
+            }
         }
     }
 

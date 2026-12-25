@@ -10,6 +10,7 @@ use kangentic_ui_app::hooks::use_terminal::theme::resolve_terminal_background;
 use kangentic_ui_artifacts::app::{AgentTerminal, Elsewhere, Storage};
 use kangentic_ui_artifacts::guest::GuestPage;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
+use kangentic_ui_changes::line_comment_field;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_terminals::context_bar_pill::PILL;
 use kangentic_ui_terminals::elapsed_time::ElapsedTime;
@@ -18,7 +19,7 @@ use web_sys::HtmlTextAreaElement;
 use super::app::{App, Links};
 use super::pop_out::CONFIG;
 use super::terminals::{DrawerTerminal, image_paste};
-use super::to_come::{self, ToCome};
+use super::to_come::ToCome;
 
 impl Elsewhere for Links {
     fn is_any_overlay_open(&self) -> bool {
@@ -69,7 +70,7 @@ impl Elsewhere for Links {
     }
 
     fn fit_textarea(&self, area: &HtmlTextAreaElement) {
-        to_come::fit_textarea(area);
+        line_comment_field::fit_textarea(area);
     }
 
     fn use_onboarding_progress(&self) -> OnboardingProgress {

@@ -1,5 +1,5 @@
-//! What the page draws or does in place of a screen that has not landed yet. Three more stand-ins are where they are
-//! used: `line.rs`, `warm_diff` in `pop_out.rs` and `guest_page` in `artifacts.rs`.
+//! What the page draws or does in place of a screen that has not landed yet. Two more stand-ins are where they are
+//! used: `line.rs` and `guest_page` in `artifacts.rs`.
 //!
 //! `join-all` puts the real ones here, one after the other, until this file is empty. Each part names its original.
 
@@ -35,28 +35,6 @@ pub fn ToCome() -> Element {
             {NOT_YET}
         }
     }
-}
-
-// The changes of a task: `ChangesPanel` and what is around it.
-
-/// `fitTextarea`
-pub fn fit_textarea(area: &web_sys::HtmlTextAreaElement) {
-    const MAX_TEXT_HEIGHT_PX: i32 = 110;
-    let style = area.style();
-    // A style of an element that is there can always be set.
-    let set = |name, value: &str| drop(style.set_property(name, value));
-    set("overflow-y", "hidden");
-    set("height", "auto");
-    let height = area.scroll_height();
-    set("height", &format!("{}px", height.min(MAX_TEXT_HEIGHT_PX)));
-    set(
-        "overflow-y",
-        if height > MAX_TEXT_HEIGHT_PX {
-            "auto"
-        } else {
-            "hidden"
-        },
-    );
 }
 
 // The page of a Browser pane, which a view of the system's web engine shows.

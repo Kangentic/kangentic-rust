@@ -44,6 +44,8 @@ use kangentic_ui_backlog::linear::LinearScreens;
 use kangentic_ui_backlog::stores::BacklogStores;
 use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provider};
 use kangentic_ui_browser::app::{BrowserApp, use_browser_app_provider};
+use kangentic_ui_changes::app::{ChangesApp, use_changes_app_provider};
+use kangentic_ui_changes_list::outside::use_outside_provider as use_changes_list_outside_provider;
 use kangentic_ui_command_terminal::command_terminal_page::{
     CommandTerminalPage, CommandTerminalParts, command_terminal_memory, use_command_terminal_page_provider,
 };
@@ -125,6 +127,7 @@ use wasm_bindgen::JsCast as _;
 use super::around::PageAround;
 use super::artifacts::{PageStorage, follow_imports};
 use super::browser::{browser_app, links_of_tasks};
+use super::changes::changes_app;
 use super::dictation::provide_dictation;
 use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
@@ -152,6 +155,7 @@ pub struct AppParts {
     pub around: Rc<PageAround>,
     pub board: BoardPage,
     pub artifacts: ArtifactsApp,
+    pub changes: ChangesApp,
     pub detail: TaskDetailApp,
     pub pop_out: PopOutApp,
     pub branches: BranchSettingsPage,
@@ -803,6 +807,12 @@ impl App {
                 ground.platform,
             ),
             artifacts: artifacts_of(ground, &stores, &terminals),
+            changes: changes_app(
+                ground.core.clone(),
+                stores.configs.clone(),
+                &around,
+                Rc::clone(&ground.failures),
+            ),
             detail: task_detail(ground, &stores, &main, &terminals, &around),
             pop_out: system_windows(ground, &stores, &terminals),
             branches: branches_of(ground, &around),
@@ -909,6 +919,8 @@ fn provide_screens(app: &App) {
     use_browser_app_provider(|| app.browser.clone());
     use_artifacts_app_provider(|| app.artifacts.clone());
     use_task_detail_app_provider(|| app.detail.clone());
+    use_changes_app_provider(|| app.changes.clone());
+    use_changes_list_outside_provider(|| app.around.clone());
     use_layout_app_provider(|| app.screens.layout.clone());
     use_sidebar_app_provider(|| app.screens.sidebar.clone());
     use_dialogs_app_provider(|| app.screens.dialogs.clone());

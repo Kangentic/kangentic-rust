@@ -75,13 +75,6 @@ sources = [
     "src/renderer/stores/session-store/transient-session-slice.ts",
     "src/renderer/stores/session-store/types.ts",
 ]
-open = [
-    { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-    { name = "DiffErrorBoundary", from = "src/renderer/components/dialogs/task-detail/changes/DiffErrorBoundary.tsx" },
-    { name = "DiffViewer, DiffLinkedFiles", from = "src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx" },
-    { name = "diffContentEqual, diffContentFromSeed, fetchDiffContent, DiffContentScope, DiffContent", from = "src/renderer/components/dialogs/task-detail/changes/diff-content.ts" },
-    { name = "openChangesFileWindow", from = "src/renderer/components/dialogs/task-detail/changes/open-file-window.ts" },
-]
 
 [lints]
 workspace = true

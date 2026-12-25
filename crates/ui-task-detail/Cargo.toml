@@ -7,9 +7,6 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-]
 sources = [
     "src/renderer/components/dialogs/git/CommitDialog.tsx",
     "src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx",
