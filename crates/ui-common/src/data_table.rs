@@ -1,6 +1,6 @@
 //! A table that sorts by its heads, drags its rows, and draws only the rows in view when it is long.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -310,7 +310,6 @@ pub fn compute_next_sorts<Row>(
 /// The rows in order. Rows that are the same in every level keep the order they had.
 #[must_use]
 pub fn sort_rows<Row: Clone>(data: &[Row], sorts: &[SortLevel], columns: &[SortableColumn<Row>]) -> Vec<Row> {
-    let mut rows = data.to_vec();
     let levels: Vec<(SortDirection, &TableFn<Row, Option<SortValue>>)> = sorts
         .iter()
         .filter_map(|level| {
@@ -318,27 +317,36 @@ pub fn sort_rows<Row: Clone>(data: &[Row], sorts: &[SortLevel], columns: &[Sorta
             Some((level.direction, column.sort_value.as_ref()?))
         })
         .collect();
-    let compare = |left: &Row, right: &Row| {
-        let by_level = levels
-            .iter()
-            .map(|(direction, value)| match (value.call(left), value.call(right)) {
+    if levels.is_empty() {
+        return data.to_vec();
+    }
+    // A row is asked once for what a level sorts by, and never for a level that decides nothing.
+    let mut rows: Vec<(&Row, Vec<OnceCell<Option<SortValue>>>)> = data
+        .iter()
+        .map(|row| (row, vec![OnceCell::new(); levels.len()]))
+        .collect();
+    let compare = |left: &(&Row, Vec<OnceCell<_>>), right: &(&Row, Vec<OnceCell<_>>)| {
+        let values = left.1.iter().zip(&right.1);
+        let by_level = levels.iter().zip(values).map(|((direction, value), values)| {
+            let left = values.0.get_or_init(|| value.call(left.0));
+            let right = values.1.get_or_init(|| value.call(right.0));
+            match (left, right) {
                 (None, None) => Ordering::Equal,
                 (None, Some(_)) => Ordering::Greater,
                 (Some(_), None) => Ordering::Less,
                 (Some(left), Some(right)) => match direction {
-                    SortDirection::Asc => left.compare(&right),
-                    SortDirection::Desc => left.compare(&right).reverse(),
+                    SortDirection::Asc => left.compare(right),
+                    SortDirection::Desc => left.compare(right).reverse(),
                 },
-            });
+            }
+        });
         by_level
             .into_iter()
             .find(|order| order.is_ne())
             .unwrap_or(Ordering::Equal)
     };
-    if !levels.is_empty() {
-        rows.sort_by(compare);
-    }
-    rows
+    rows.sort_by(compare);
+    rows.into_iter().map(|(row, _)| row.clone()).collect()
 }
 
 /// The element a long table scrolls in.

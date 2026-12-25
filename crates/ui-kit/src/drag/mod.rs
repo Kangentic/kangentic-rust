@@ -27,6 +27,7 @@ mod dom;
 mod engine;
 mod geometry;
 mod item;
+mod items;
 pub mod keyboard;
 pub mod scrolling;
 pub mod sorting;

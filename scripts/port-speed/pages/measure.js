@@ -65,4 +65,22 @@
       return `${name} | ${middle} ms (${sorted[0]} to ${sorted.at(-1)}) | ${[...answers[name] ?? []].join(' or ')}`;
     }).join('\n');
   };
+
+  // Where the time of the cases goes: the functions that ran most, by themselves and with what they called. It needs a
+  // page built with `--names`, and the header the server sends.
+  window.profileSpeed = async (only, runs = 5, count = 45) => {
+    const profiler = new Profiler({ sampleInterval: 1, maxBufferSize: 200_000 });
+    await window.measureSpeed(runs, only);
+    const { frames, stacks, samples } = await profiler.stop();
+    const [own, whole] = [new Map(), new Map()];
+    const add = (map, name) => map.set(name, (map.get(name) ?? 0) + 1);
+    for (const { stackId } of samples) {
+      const names = [];
+      for (let at = stackId; at !== undefined; at = stacks[at].parentId) names.push(frames[stacks[at].frameId].name || '(no name)');
+      if (names.length > 0) add(own, names[0]);
+      new Set(names).forEach((name) => add(whole, name));
+    }
+    const top = (map) => [...map].toSorted((one, other) => other[1] - one[1]).slice(0, count).map(([name, times]) => `${(times * 100 / samples.length).toFixed(1)}% ${name}`).join('\n');
+    return `${samples.length} samples\n\nby itself\n${top(own)}\n\nwith what it calls\n${top(whole)}`;
+  };
 })();

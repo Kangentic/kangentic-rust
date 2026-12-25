@@ -97,8 +97,9 @@ impl<S: State> Store<S> {
             if let Some(store) = store.upgrade() {
                 let ended = {
                     let mut listeners = store.listeners.borrow_mut();
-                    let place = listeners.iter().position(|(known, _)| *known == id);
-                    place.map(|place| listeners.remove(place))
+                    // They are kept in the order they came.
+                    let place = listeners.binary_search_by_key(&id, |(known, _)| *known);
+                    place.ok().map(|place| listeners.remove(place))
                 };
                 // It can hold a subscription of its own, which borrows the list again when it goes.
                 drop(ended);

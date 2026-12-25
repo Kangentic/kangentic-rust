@@ -1,5 +1,7 @@
 //! What a task's card shows, and the facts it shows them from.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
@@ -235,7 +237,7 @@ pub struct TaskCardViewModel {
     pub title_mark: TitleRowMark,
     pub shown_trail: Option<Shared<Vec<AssistantMessageTrailEntry>>>,
     pub trail_mode: Option<TrailMode>,
-    pub label_colors: IndexMap<String, String>,
+    pub label_colors: Rc<IndexMap<String, String>>,
     pub shown_labels: Vec<String>,
     pub shown_priority: i64,
     pub show_artifacts: bool,
@@ -305,7 +307,7 @@ fn session_facts(state: &SessionState, task_id: &str) -> SessionFacts {
 /// What a card reads from the settings.
 #[derive(Clone, PartialEq)]
 struct CardSettings {
-    label_colors: IndexMap<String, String>,
+    label_colors: Rc<IndexMap<String, String>>,
     show_priority: bool,
     show_labels: bool,
     show_artifacts: bool,
@@ -324,7 +326,7 @@ pub fn use_task_card_view_model(task: &Task) -> TaskCardViewModel {
         session_facts(state, task_id)
     });
     let settings = use_store(page.configs.store(), |state| CardSettings {
-        label_colors: state.config.backlog.label_colors.clone(),
+        label_colors: Rc::new(state.config.backlog.label_colors.clone()),
         show_priority: state.config.show_task_priority,
         show_labels: state.config.show_task_labels,
         show_artifacts: state.config.show_task_artifacts,

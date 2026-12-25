@@ -1,5 +1,7 @@
 //! A small rounded label or button.
 
+use std::rc::Rc;
+
 use dioxus::core::{DynamicNode, TemplateNode};
 use dioxus::prelude::*;
 use indexmap::IndexMap;
@@ -194,7 +196,7 @@ pub enum LabelPillSize {
 #[component]
 pub fn LabelPillItems(
     labels: Vec<String>,
-    label_colors: IndexMap<String, String>,
+    #[props(into)] label_colors: Rc<IndexMap<String, String>>,
     #[props(default)] size: LabelPillSize,
 ) -> Element {
     let size = match size {

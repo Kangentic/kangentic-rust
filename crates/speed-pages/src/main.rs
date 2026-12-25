@@ -49,7 +49,8 @@ type Tail = Vec<Shared<TranscriptEntry>>;
 #[derive(Clone, PartialEq)]
 enum What {
     Board(Shared<Value>),
-    Table(Shared<Vec<Row>>),
+    /// Rows as the backlog has them.
+    Table(Shared<Vec<Shared<Row>>>),
     Markdown(Shared<Vec<String>>),
     /// The turns there are, and those that come later.
     Conversation(Shared<Tail>, Shared<Tail>),
@@ -203,10 +204,10 @@ fn BoardAround(data: Shared<Value>) -> Element {
 }
 
 #[component]
-fn Table(rows: Shared<Vec<Row>>) -> Element {
+fn Table(rows: Shared<Vec<Shared<Row>>>) -> Element {
     let columns = use_hook(|| {
-        let name = DataTableColumn::new("name", "Name", |row: &Row| rsx! { {row.name.clone()} });
-        let amount = DataTableColumn::new("amount", "Amount", |row: &Row| {
+        let name = DataTableColumn::new("name", "Name", |row: &Shared<Row>| rsx! { {row.name.clone()} });
+        let amount = DataTableColumn::new("amount", "Amount", |row: &Shared<Row>| {
             let amount = row
                 .amount
                 .map_or_else(|| "-".to_owned(), |amount| amount.to_string());
@@ -215,17 +216,21 @@ fn Table(rows: Shared<Vec<Row>>) -> Element {
         vec![
             DataTableColumn {
                 width: "w-[60%]",
-                sort_value: Some(TableFn::new(|row: &Row| Some(SortValue::Text(row.name.clone())))),
+                sort_value: Some(TableFn::new(|row: &Shared<Row>| {
+                    Some(SortValue::Text(row.name.clone()))
+                })),
                 ..name
             },
             DataTableColumn {
                 align: ColumnAlign::Right,
-                sort_value: Some(TableFn::new(|row: &Row| row.amount.map(SortValue::Number))),
+                sort_value: Some(TableFn::new(|row: &Shared<Row>| {
+                    row.amount.map(SortValue::Number)
+                })),
                 ..amount
             },
         ]
     });
-    let row_key = use_hook(|| TableFn::new(|row: &Row| row.id.clone()));
+    let row_key = use_hook(|| TableFn::new(|row: &Shared<Row>| row.id.clone()));
     rsx! {
         div { style: "height: 800px; overflow-y: auto; display: flex; flex-direction: column;",
             DataTable { columns, data: (*rows).clone(), row_key, default_sort_key: "name", row_test_id: "row", virtualized: true }

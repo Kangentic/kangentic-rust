@@ -14,6 +14,7 @@ use web_sys::{Element, Node};
 use super::collision::{Collision, CollisionInput, DragId, Target};
 use super::dom::{self, Every, Listener, Resizes, SizeWatch};
 use super::geometry::{MoveStyle, Point, Rect, scaled_transform_text, transform_text};
+use super::items::Items;
 use super::keyboard::{Arrow, KeyboardInput, ListPlace, step_to};
 use super::scrolling::{AutoScroll, Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll};
 use super::sorting::{Direction, displacement};
@@ -179,7 +180,7 @@ pub(crate) struct Pressed {
 
 #[derive(Default)]
 pub(crate) struct Engine {
-    pub items: IndexMap<DragId, Item>,
+    pub items: Items,
     /// Items whose id another component took. They may still get another id themselves.
     displaced: HashMap<usize, (DragId, Item)>,
     /// How many times the screen was drawn with new items in it.
@@ -220,10 +221,10 @@ impl Engine {
         // The same component under another id: its element stays.
         let before = self
             .items
-            .iter()
-            .find(|(known, known_item)| known_item.key == key && *known != id)
-            .map(|(known, _)| known.clone())
-            .and_then(|known| self.items.shift_remove(&known))
+            .id_of(key)
+            .filter(|known| *known != id)
+            .cloned()
+            .and_then(|known| self.items.remove(&known))
             .or_else(|| Some(self.displaced.remove(&key)?.1));
         let mut changed = true;
         match self.items.get_mut(id) {
@@ -244,7 +245,7 @@ impl Engine {
                     None => item,
                 };
                 // Taken out first, so the new one is the last, as in the original.
-                if let Some(other) = self.items.shift_remove(id) {
+                if let Some(other) = self.items.remove(id) {
                     self.displaced.insert(other.key, (id.clone(), other));
                 }
                 self.items.insert(id.clone(), item);
@@ -270,11 +271,10 @@ impl Engine {
     /// True when a held item lost a target with it.
     pub fn unregister(&mut self, key: usize) -> bool {
         self.displaced.remove(&key);
-        let known = self.items.iter().find(|(_, item)| item.key == key);
-        let Some(id) = known.map(|(id, _)| id.clone()) else {
+        let Some(id) = self.items.id_of(key).cloned() else {
             return false;
         };
-        self.items.shift_remove(&id);
+        self.items.remove(&id);
         let run = self.run.as_mut();
         run.is_some_and(|run| run.measured.shift_remove(&id).is_some())
     }
@@ -285,7 +285,7 @@ impl Engine {
 
     pub fn item_of(&mut self, key: usize) -> Option<&mut Item> {
         let displaced = self.displaced.get_mut(&key).map(|(_, item)| item);
-        displaced.or_else(|| self.items.values_mut().find(|item| item.key == key))
+        displaced.or_else(|| self.items.of_component(key))
     }
 
     pub fn holds(&self, id: &DragId) -> bool {
@@ -357,7 +357,7 @@ impl Engine {
         self.targets_changed = false;
         run.measured.clear();
         run.scrolled.clear();
-        for (id, item) in order.iter().filter_map(|index| self.items.get_index(*index)) {
+        for (id, item) in order.iter().filter_map(|place| self.items.at(*place)) {
             let (true, Some(node)) = (item.can_drop, &item.node) else {
                 continue;
             };
@@ -385,9 +385,9 @@ impl Engine {
     /// The items in the order the original knows them. An item inside another one that came with the same
     /// drawing is before it. That decides between two targets that are equally near.
     fn target_order(&self) -> Vec<usize> {
-        let mut order = Vec::with_capacity(self.items.len());
+        let mut order = Vec::new();
         let mut around: Vec<(usize, &Item)> = Vec::new();
-        for (index, item) in self.items.values().enumerate() {
+        for (place, item) in self.items.places() {
             let is_inside = |outer: &Item| {
                 outer.drawing == item.drawing
                     && matches!((&outer.node, &item.node), (Some(outer), Some(inner)) if outer.contains(Some(inner)))
@@ -395,9 +395,9 @@ impl Engine {
             while let Some((outer, _)) = around.pop_if(|(_, outer)| !is_inside(outer)) {
                 order.push(outer);
             }
-            around.push((index, item));
+            around.push((place, item));
         }
-        order.extend(around.into_iter().rev().map(|(index, _)| index));
+        order.extend(around.into_iter().rev().map(|(place, _)| place));
         order
     }
 
@@ -659,7 +659,7 @@ impl Engine {
         let Some(run) = &self.run else {
             return;
         };
-        for (id, item) in &mut self.items {
+        for (id, item) in self.items.iter_mut() {
             let follows_pointer = *id == run.id && !run.keyboard && self.overlay.is_none();
             item.slides = item.list.is_some() && !follows_pointer;
         }
@@ -669,7 +669,8 @@ impl Engine {
     pub fn write_some_transitions(&mut self) -> bool {
         let mut due = self
             .items
-            .values_mut()
+            .iter_mut()
+            .map(|(_, item)| item)
             .filter(|item| item.slides != item.slides_written);
         due.by_ref()
             .take(TRANSITIONS_A_FRAME)
@@ -811,7 +812,7 @@ impl Engine {
         });
         let moves: Vec<(&DragId, Element, Point)> = moves.collect();
         for (id, _, by) in &moves {
-            let text = self.items.get_mut(*id).map(|item| {
+            let text = self.items.get_mut(id).map(|item| {
                 item.slides = false;
                 item.move_style.text(*by)
             });
@@ -864,7 +865,7 @@ impl Engine {
             };
             sliding.extend(now.iter().enumerate().filter_map(moves));
         }
-        let ids: Vec<DragId> = self.items.keys().cloned().collect();
+        let ids: Vec<DragId> = self.items.iter().map(|(id, _)| id.clone()).collect();
         for id in ids {
             if let Some(item) = self.items.get_mut(&id).filter(|item| item.list.is_some()) {
                 item.slides = sliding.contains(&id);
@@ -877,7 +878,7 @@ impl Engine {
     /// Once the slides of [`Engine::settle`] are over.
     pub fn end_slides(&mut self) {
         if self.run.is_none() {
-            self.items.values_mut().for_each(|item| item.slides = false);
+            self.items.iter_mut().for_each(|(_, item)| item.slides = false);
         }
     }
 

@@ -458,7 +458,7 @@ impl Drag {
         let Some(sizes) = engine.run.as_ref().and_then(|run| run.sizes.as_ref()) else {
             return;
         };
-        for item in engine.items.values().filter(|item| item.can_drop) {
+        for (_, item) in engine.items.iter().filter(|(_, item)| item.can_drop) {
             if let Some(node) = &item.node {
                 sizes.watch(node);
             }

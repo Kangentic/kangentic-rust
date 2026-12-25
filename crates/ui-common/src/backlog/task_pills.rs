@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 
@@ -16,7 +18,9 @@ pub enum TaskPillsSize {
 pub fn TaskPills(
     #[props(default)] priority: i64,
     labels: Vec<String>,
-    label_colors: IndexMap<String, String>,
+    /// Shared, because every card of a board has them.
+    #[props(into)]
+    label_colors: Rc<IndexMap<String, String>>,
     #[props(default)] size: TaskPillsSize,
     #[props(default)] class: String,
 ) -> Element {

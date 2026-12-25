@@ -258,10 +258,8 @@ fn CardPrLink(
             let (slot, word_copy, icon_copy) = (slot.clone(), word_copy.clone(), icon_copy.clone());
             let outside = Rc::clone(&outside);
             let element = slot.get();
-            let mut choose = move || {
-                let Some(available_width) = width_of(&slot) else {
-                    return;
-                };
+            let measure = move || {
+                let available_width = width_of(&slot)?;
                 let next = outside.choose_pr_pill_form(PrPillFit {
                     available_width,
                     word_form_width: width_of(&word_copy).unwrap_or(f64::INFINITY),
@@ -269,11 +267,18 @@ fn CardPrLink(
                     has_state_icon: state_icon.is_some(),
                     has_word: !word.is_empty(),
                 });
-                if *form.peek() != next {
+                (*form.peek() != next).then_some(next)
+            };
+            // Shown once every card has measured, as React does. Showing it here would draw this card before the
+            // next one measures, and the browser would lay out the whole board again for each card.
+            if let Some(next) = measure() {
+                spawn(async move { form.set(next) });
+            }
+            let mut choose = move || {
+                if let Some(next) = measure() {
                     form.set(next);
                 }
             };
-            choose();
             let size = SizeWatch::new(choose.clone());
             if let Some((size, element)) = size.as_ref().zip(element) {
                 size.watch(&element);

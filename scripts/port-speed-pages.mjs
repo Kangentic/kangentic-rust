@@ -1,11 +1,12 @@
 // Serves the screens of the original and of the port, each as the build a person gets, to measure them side by side.
 //
-//   node scripts/port-speed-pages.mjs [--keep-original] [--keep-port] [--only-build] # --kangentic-no-activity-hold
+//   node scripts/port-speed-pages.mjs [--keep-original] [--keep-port] [--only-build] [--names] # --kangentic-no-activity-hold
 //
 // It prints two addresses. Open one after the other in the Kangentic browser, and in each run
 //   await window.measureSpeed(5)
 // which answers with the milliseconds of every case (scripts/port-speed/pages/measure.js says what they count).
-// `--keep-original` and `--keep-port` serve what an earlier start built.
+// `--keep-original` and `--keep-port` serve what an earlier start built. `--names` keeps the names of the port's
+// functions, for `await window.profileSpeed('table')`, which answers with where the time goes.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -41,8 +42,8 @@ function buildPort(outDir) {
   // Where crates/app/src/place.rs keeps them.
   const home = { win32: process.env.LOCALAPPDATA, darwin: path.join(os.homedir(), 'Library/Application Support') }[process.platform] ?? process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local/share');
   const tools = path.join(home, 'kangentic-port/tools');
-  const run = (program, args) => {
-    const { status, error } = spawnSync(path.join(tools, program), args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, DX_TELEMETRY_ENABLED: 'false' } });
+  const run = (program, args, more = {}) => {
+    const { status, error } = spawnSync(path.resolve(tools, program), args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, DX_TELEMETRY_ENABLED: 'false', ...more } });
     if (status !== 0) throw error ?? new Error(`${program} ended with ${status}`);
   };
   memoryGate()();
@@ -50,6 +51,17 @@ function buildPort(outDir) {
   run('bin/dx', ['build', '--web', '--package', 'kangentic-speed-pages', '--release', '--profile', 'wasm-release']);
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.cpSync(path.join(root, 'target/dx/kangentic-speed-pages/release/web/public'), outDir, { recursive: true });
+  if (!flags.has('--names')) return;
+  // dx strips the names whatever it is told, so this program is built without it.
+  const { status } = spawnSync('cargo', ['build', '--package', 'kangentic-speed-pages', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm-release'], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, CARGO_PROFILE_WASM_RELEASE_STRIP: 'none' } });
+  if (status !== 0) throw new Error(`cargo ended with ${status}`);
+  const version = /name = "wasm-bindgen"\nversion = "([^"]+)"/.exec(fs.readFileSync(path.join(root, 'Cargo.lock'), 'utf8').replaceAll('\r', ''))[1];
+  // dx keeps it here once it has built a page.
+  const bindgen = path.join(process.env.DX_HOME ?? path.join(os.homedir(), '.dx'), 'tools', `wasm-bindgen-${version}`, 'wasm-bindgen');
+  run(bindgen, ['--target', 'web', '--no-typescript', '--out-dir', path.join(outDir, 'names'), 'target/wasm32-unknown-unknown/wasm-release/kangentic-speed-pages.wasm']);
+  const page = path.join(outDir, 'index.html');
+  const start = '<script type="module">import start from "./names/kangentic-speed-pages.js"; start();</script>';
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/<link rel="preload"[^>]*>/, '').replace(/<script type="module" async src="[^"]*"><\/script>/, start));
 }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -58,7 +70,7 @@ function serve(name, inputs) {
   const served = path.join(folder, name);
   const server = http.createServer((request, response) => {
     const asked = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    const answer = (type, body) => { response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }); response.end(body); };
+    const answer = (type, body) => { response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Document-Policy': 'js-profiling' }); response.end(body); };
     if (asked.startsWith('/inputs/')) return answer(TYPES['.json'], inputs[path.basename(asked, '.json')]);
     if (asked === '/measure.js') return answer(TYPES['.js'], fs.readFileSync(path.join(from, 'measure.js')));
     const file = path.join(served, asked === '/' ? 'index.html' : asked);
