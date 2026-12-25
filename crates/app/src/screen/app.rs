@@ -23,6 +23,7 @@ use kangentic_devtools_screens::app::{DevtoolsApp, use_devtools_app_provider};
 use kangentic_devtools_screens::renderer::install::PageTerminals;
 use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
 use kangentic_devtools_screens::renderer::web::WebPage;
+use kangentic_i18n::set_language;
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, BrowserStorePage};
 use kangentic_ui_app::browser_page::{BrowserPage, PageWork, ScreenWork};
 use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
@@ -100,7 +101,6 @@ use kangentic_ui_knowledge_graph::app::{
 };
 use kangentic_ui_settings::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
 use kangentic_ui_sidebar::app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
-use kangentic_ui_sidebar::i18n::activate_locale;
 use kangentic_ui_stats_accounts::app::{
     StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
@@ -848,7 +848,8 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
             reporting: &ErrorReporting::new(Rc::new(NoErrorService)),
             failures: &ground.failures,
             activate_locale: &|locale| {
-                activate_locale(locale);
+                // Nothing is drawn yet. To draw all of it again from here would stop the page.
+                set_language(locale);
                 Box::pin(ready(Ok(())))
             },
         })
