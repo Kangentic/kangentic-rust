@@ -6,14 +6,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
+use kangentic_automations::app::{ErrorFacts, Failure};
 use kangentic_mobile_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_mobile_protocol::wire::messages::{BridgeMessage, CapabilityErrorCode};
+use serde::Serialize;
 use serde_json::Value;
 
+use crate::report::caught_error;
 use crate::session::bridge_session::BridgeSession;
 
 /// What a phone asks for.
@@ -28,7 +30,8 @@ pub struct CapabilityRequest {
 /// What it gets.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Answer {
-    Done(Value),
+    /// With nothing more to say, or with what was asked for.
+    Done(Option<Value>),
     Refused(Refusal),
 }
 
@@ -43,6 +46,12 @@ pub struct Refusal {
 }
 
 impl Answer {
+    /// # Errors
+    /// When the payload cannot be written as JSON.
+    pub fn done(payload: &impl Serialize) -> Result<Self, Failure> {
+        Ok(Self::Done(Some(serde_json::to_value(payload)?)))
+    }
+
     #[must_use]
     pub fn refused(error: impl Into<String>) -> Self {
         Self::Refused(Refusal {
@@ -67,7 +76,7 @@ impl Answer {
             Self::Done(payload) => BridgeMessage::CapabilityResponse {
                 request_id,
                 ok: true,
-                payload: Some(payload),
+                payload,
                 error: None,
                 code: None,
             },
@@ -92,7 +101,7 @@ pub fn not_granted(verb: CapabilityVerb) -> Answer {
 }
 
 /// A handler that fails is reported, and the phone gets the message.
-pub type Handling = LocalBoxFuture<'static, Result<Answer, Caught>>;
+pub type Handling = LocalBoxFuture<'static, Result<Answer, Failure>>;
 pub type CapabilityHandler = Rc<dyn Fn(CapabilityRequest, Rc<BridgeSession>) -> Handling>;
 
 /// Refuses what the phone may not do before it looks for a handler. What a phone may do is its session's own.
@@ -100,14 +109,16 @@ pub struct CapabilityRouter {
     handlers: RefCell<HashMap<CapabilityVerb, CapabilityHandler>>,
     /// `mobileVerbReporter`
     reporter: ChokepointReporter,
+    facts: Rc<dyn ErrorFacts>,
 }
 
 impl CapabilityRouter {
     #[must_use]
-    pub fn new(reports: Arc<dyn ErrorReports>) -> Self {
+    pub fn new(reports: Arc<dyn ErrorReports>, facts: Rc<dyn ErrorFacts>) -> Self {
         Self {
             handlers: RefCell::default(),
             reporter: ChokepointReporter::new("mobile_verb", reports),
+            facts,
         }
     }
 
@@ -145,6 +156,7 @@ impl CapabilityRouter {
         match handler(request, Rc::clone(session)).await {
             Ok(answer) => answer,
             Err(error) => {
+                let error = caught_error(&*error, &*self.facts);
                 let message = error.error().message.clone();
                 let mut details = ChokepointDetails::default();
                 details.tags.insert("verb".to_owned(), verb.as_str().to_owned());

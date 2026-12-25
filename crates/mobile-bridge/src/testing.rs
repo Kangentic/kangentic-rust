@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
@@ -14,9 +15,11 @@ use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::push::registration_store::GuardedWrites;
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, system_code};
 use kangentic_analytics_push::outside::{Clock, Files};
+use kangentic_automations::app::ErrorFacts;
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::outside::{DecryptedText, SecretFiles, SecretStore};
 use kangentic_mobile_protocol::capabilities::verbs::CapabilitySet;
@@ -27,7 +30,7 @@ use kangentic_mobile_protocol::transport::{
 };
 use kangentic_port_fixtures::Case;
 use kangentic_workflow_core::agent_app::Background;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::identity::BridgeIdentity;
 use crate::session::bridge_session::{BridgeSession, BridgeSessionParts, SessionTransport};
@@ -195,6 +198,52 @@ impl BridgeReports for KeptReports {
             .lock()
             .unwrap()
             .push(json!({ "name": report.failure.name, "tags": tags }));
+    }
+}
+
+/// What happened, each entry with its time. Reports come from any thread, so any can write in it.
+#[derive(Default)]
+pub(crate) struct Log {
+    now: Mutex<u64>,
+    entries: Mutex<Vec<Value>>,
+}
+
+impl Log {
+    pub(crate) fn now(&self) -> u64 {
+        *self.now.lock().unwrap()
+    }
+
+    pub(crate) fn pass(&self, milliseconds: u64) {
+        *self.now.lock().unwrap() += milliseconds;
+    }
+
+    pub(crate) fn note(&self, entry: Value) {
+        let mut noted = Map::from_iter([("at".to_owned(), json!(self.now()))]);
+        let Value::Object(entry) = entry else {
+            panic!("an entry is an object")
+        };
+        noted.extend(entry);
+        self.entries.lock().unwrap().push(noted.into());
+    }
+
+    pub(crate) fn entries(&self) -> Vec<Value> {
+        self.entries.lock().unwrap().clone()
+    }
+}
+
+impl BridgeReports for Log {
+    fn report(&self, report: BridgeReport) {
+        let tags: Value = report.tags.into_iter().collect();
+        self.note(json!({ "report": report.failure.name, "tags": tags }));
+    }
+}
+
+/// The recorder names every other failure itself.
+pub(crate) struct PlainFacts;
+
+impl ErrorFacts for PlainFacts {
+    fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
+        panic!("nobody told the test of {error}")
     }
 }
 

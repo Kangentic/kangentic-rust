@@ -3,44 +3,22 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use kangentic_activity_tracking::Timers;
-use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
+use kangentic_analytics_push::mobile_bridge::report::Failure;
 use kangentic_pty_sessions::events::{Events, ManagerEvent};
-use kangentic_shared_types::{QueueSnapshot, Session};
+use kangentic_shared_types::{ActivityReason, ActivityState, QueueSnapshot, Session};
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::board_event_bus::BoardEventBus;
 use crate::phone_sessions::PhoneSessions;
 use crate::queue_place_feed::QueuePlaceFeed;
 use crate::session_lifecycle_feed::SessionLifecycleFeed;
 use crate::spawn_progress_feed::SpawnProgressFeed;
-use crate::testing::{ManualClock, cases};
-
-/// Reports come from any thread, so the log can be written by any.
-#[derive(Default)]
-struct Log {
-    now: Mutex<u64>,
-    entries: Mutex<Vec<Value>>,
-}
-
-impl Log {
-    fn note(&self, entry: Value) {
-        let mut noted = Map::from_iter([("at".to_owned(), json!(*self.now.lock().unwrap()))]);
-        noted.extend(entry.as_object().unwrap().clone());
-        self.entries.lock().unwrap().push(noted.into());
-    }
-}
-
-impl BridgeReports for Log {
-    fn report(&self, report: BridgeReport) {
-        let tags: Value = report.tags.into_iter().collect();
-        self.note(json!({ "report": report.failure.name, "tags": tags }));
-    }
-}
+use crate::testing::{Log, ManualClock, cases};
 
 #[derive(Default)]
 struct Held(RefCell<Vec<Session>>);
@@ -49,6 +27,18 @@ impl PhoneSessions for Held {
     fn session(&self, session_id: &str) -> Option<Session> {
         let held = self.0.borrow();
         held.iter().find(|session| session.id == session_id).cloned()
+    }
+
+    fn list(&self) -> Vec<Session> {
+        self.0.borrow().clone()
+    }
+
+    fn activity(&self, _session_id: &str) -> Option<ActivityState> {
+        None
+    }
+
+    fn activity_reason(&self, _session_id: &str) -> Option<ActivityReason> {
+        None
     }
 }
 
@@ -161,7 +151,7 @@ impl Stage {
         match what {
             "wait" => {
                 for _ in 0..first.as_u64().unwrap().div_ceil(100) {
-                    *self.log.now.lock().unwrap() += 100;
+                    self.log.pass(100);
                     self.clock.advance(&self.timers, 100);
                 }
             }
@@ -209,6 +199,6 @@ fn feeds() {
             stage.step(step[0].as_str().unwrap(), value(1), value(2));
         }
         stage.dispose();
-        case.assert_returns(&*stage.log.entries.lock().unwrap());
+        case.assert_returns(&stage.log.entries());
     }
 }

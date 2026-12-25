@@ -10,7 +10,7 @@ use kangentic_mobile_protocol::capabilities::verbs::CapabilityVerb;
 use serde_json::{Value, json};
 
 use crate::capability_router::{Answer, CapabilityRequest, CapabilityRouter};
-use crate::testing::{StillTransport, session_over};
+use crate::testing::{PlainFacts, StillTransport, session_over};
 
 #[derive(Default)]
 struct Sent(Mutex<Vec<Value>>);
@@ -47,7 +47,7 @@ async fn dispatch(router: &CapabilityRouter, transport: Arc<StillTransport>, gra
 
 #[tokio::test]
 async fn refuses_what_the_phone_may_not_do_before_it_looks_for_a_handler() {
-    let router = CapabilityRouter::new(Arc::new(Sent::default()));
+    let router = CapabilityRouter::new(Arc::new(Sent::default()), Rc::new(PlainFacts));
     router.register(
         CapabilityVerb::ReadBoard,
         Rc::new(|_, _| panic!("the phone may not do this")),
@@ -65,7 +65,7 @@ async fn refuses_what_the_phone_may_not_do_before_it_looks_for_a_handler() {
 
 #[tokio::test]
 async fn a_verb_without_a_handler_is_refused() {
-    let router = CapabilityRouter::new(Arc::new(Sent::default()));
+    let router = CapabilityRouter::new(Arc::new(Sent::default()), Rc::new(PlainFacts));
     let missing = "No handler registered for verb: read-board";
     let response = dispatch(&router, Arc::default(), &["read-board"]).await;
     assert_eq!(response["error"], missing);
@@ -75,7 +75,7 @@ async fn a_verb_without_a_handler_is_refused() {
         CapabilityVerb::ReadBoard,
         Rc::new(|request, session| {
             let answer = json!({ "of": session.device_id(), "id": request.request_id });
-            async { Ok(Answer::Done(answer)) }.boxed_local()
+            async move { Answer::done(&answer) }.boxed_local()
         }),
     );
     let response = dispatch(&router, Arc::default(), &["read-board"]).await;
@@ -97,7 +97,7 @@ async fn a_verb_without_a_handler_is_refused() {
 async fn a_handler_that_fails_is_reported_and_answered() {
     for (dial, tag) in [(Some("first"), Some("first")), (Some(""), None), (None, None)] {
         let sent = Arc::new(Sent::default());
-        let router = CapabilityRouter::new(sent.clone());
+        let router = CapabilityRouter::new(sent.clone(), Rc::new(PlainFacts));
         let transport = Arc::new(StillTransport::default());
         transport.dial(dial);
         let later = Arc::clone(&transport);
@@ -107,7 +107,7 @@ async fn a_handler_that_fails_is_reported_and_answered() {
                 let later = Arc::clone(&later);
                 async move {
                     later.dial(Some("second"));
-                    Err(Caught::named("TypeError", "the database is gone"))
+                    Err(Caught::named("TypeError", "the database is gone").into())
                 }
                 .boxed_local()
             }),

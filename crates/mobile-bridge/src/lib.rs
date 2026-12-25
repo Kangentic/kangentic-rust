@@ -7,8 +7,10 @@
 //! The relay, a pairing and the push notifications run on other threads. What they ask of this one goes
 //! through [`home::Home`].
 
+pub mod app;
 pub mod board_event_bus;
 pub mod capability_router;
+pub mod desktop;
 pub mod dev_quick_pair;
 pub mod handlers;
 pub mod home;

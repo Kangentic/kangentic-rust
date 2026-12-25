@@ -1,5 +1,7 @@
 //! Where the phone link's own failures are reported.
 
+use std::error::Error;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_analytics_push::analytics::caught::{Caught, Facts};
@@ -7,6 +9,9 @@ use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
+use kangentic_automations::app::{ErrorFacts, FixedTags};
+use kangentic_mobile_protocol::wire::PayloadError;
+use kangentic_mobile_protocol::wire::framing::EncodeError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 
@@ -17,6 +22,48 @@ impl MobileBridgeReporter {
     #[must_use]
     pub fn new(reports: Arc<dyn ErrorReports>) -> Self {
         Self(ChokepointReporter::new("mobile_bridge", reports))
+    }
+}
+
+/// A failure of the rest of the app as the error reports read it. `facts` knows every other class.
+#[must_use]
+pub fn caught_error(error: &(dyn Error + 'static), facts: &dyn ErrorFacts) -> Caught {
+    if let Some(caught) = error.downcast_ref::<Caught>() {
+        return caught.clone();
+    }
+    // The protocol throws no class of its own.
+    if error.is::<PayloadError>() || error.is::<EncodeError>() {
+        return Caught::named("Error", &error.to_string());
+    }
+    if error.is::<RefusalError>() {
+        return caught(&Failure::named(RefusalError::NAME, &error.to_string()));
+    }
+    facts.caught(error)
+}
+
+/// Where a part of an answer that could not be read is reported.
+pub trait PhoneReports {
+    fn failed(&self, error: &(dyn Error + 'static), tags: FixedTags<'_>);
+}
+
+/// The same reporter as the rest of the phone link, so a kind of failure still goes out once.
+pub struct HandlerReports {
+    pub reporter: Arc<MobileBridgeReporter>,
+    pub facts: Rc<dyn ErrorFacts>,
+}
+
+impl PhoneReports for HandlerReports {
+    fn failed(&self, error: &(dyn Error + 'static), tags: FixedTags<'_>) {
+        let details = ChokepointDetails {
+            tags: tags
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect(),
+            ..ChokepointDetails::default()
+        };
+        self.reporter
+            .0
+            .report(&caught_error(error, &*self.facts), details);
     }
 }
 

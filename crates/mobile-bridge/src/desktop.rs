@@ -1,0 +1,258 @@
+//! The real app behind the traits of [`app`](crate::app). Nothing is decided here.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
+use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_app_config::config::{BoardConfigManager, ConfigManager, app_config};
+use kangentic_app_services::app::ColumnSlots;
+use kangentic_app_services::column_run_groups::RunGroups;
+use kangentic_app_services::default_base_branch::resolve_project_default_base_branch;
+use kangentic_app_services::project_repos::ProjectRepos;
+use kangentic_app_services::queue_snapshot::read_queue_snapshot;
+use kangentic_automations::app::ErrorFacts;
+use kangentic_db_repositories::{BacklogRepository, GlobalDatabase, ProjectGroupRepository};
+use kangentic_git_core::Git;
+use kangentic_git_core::diff_service::DiffService;
+use kangentic_git_core::diff_watcher::DiffWatcher;
+use kangentic_pull_requests::PrError;
+use kangentic_pull_requests::agent_delivery::AgentDelivery;
+use kangentic_pull_requests::git_actions::action_target::GitActionError;
+use kangentic_pull_requests::linking::PrLinks;
+use kangentic_shared_types::{
+    AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult, GitFileContentInput,
+    GitFileContentResult, Number, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
+    Swimlane, Task, Workflow, WorkflowSummary,
+};
+use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
+use kangentic_transitions::spawn_progress::SpawnProgress;
+use kangentic_workflow_core::Workflows;
+use kangentic_workflow_core::agent_app::Background;
+use kangentic_workflow_core::app::Projects;
+use tokio::sync::mpsc;
+
+use crate::app::{Asked, ChecksFailure, PhoneBoards, PhoneDiffs, PhonePullRequests, PhoneWorkflows};
+use crate::report::caught_error;
+
+/// The databases and the settings of the desktop.
+pub struct DesktopBoards {
+    pub repos: ProjectRepos,
+    pub groups: Rc<dyn GlobalDatabase>,
+    pub settings: Rc<ConfigManager>,
+    pub board_settings: Rc<BoardConfigManager>,
+    pub slots: Rc<dyn ColumnSlots>,
+    pub spawn_progress: Rc<SpawnProgress>,
+}
+
+impl PhoneBoards for DesktopBoards {
+    fn projects(&self) -> &dyn Projects {
+        &*self.repos.projects
+    }
+
+    fn project_groups(&self) -> Asked<Vec<ProjectGroup>> {
+        Ok(ProjectGroupRepository::new(&*self.groups, &*self.repos.stamps).list()?)
+    }
+
+    fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>> {
+        Ok(self.repos.of(Some(project_id))?.swimlanes().list()?)
+    }
+
+    fn tasks(&self, project_id: &str) -> Asked<Vec<Task>> {
+        Ok(self.repos.of(Some(project_id))?.tasks().list(None)?)
+    }
+
+    fn task(&self, project_id: &str, task_id: &str) -> Asked<Option<Task>> {
+        Ok(self.repos.of(Some(project_id))?.tasks().get_by_id(task_id)?)
+    }
+
+    fn archived_tasks(&self, project_id: &str, limit: u64, offset: u64) -> Asked<ArchivedTasksPreview> {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "every number of the original is a double"
+        )]
+        let (limit, offset) = (Number::from(limit as f64), Number::from(offset as f64));
+        let repos = self.repos.of(Some(project_id))?;
+        Ok(repos.tasks().list_archived_page(limit, offset)?)
+    }
+
+    fn session_summary(&self, project_id: &str, task_id: &str) -> Asked<Option<SessionSummary>> {
+        let merge = |groups: Vec<Vec<_>>| merge_tool_breakdowns(&groups);
+        let repos = self.repos.of(Some(project_id))?;
+        Ok(repos.sessions().get_summary_for_task(task_id, &merge)?)
+    }
+
+    fn backlog(&self, project_id: &str) -> Asked<Vec<BacklogTask>> {
+        let database = self.repos.databases.get(project_id)?;
+        Ok(BacklogRepository::new(&database, &*self.repos.stamps).list()?)
+    }
+
+    fn queue(&self) -> Asked<QueueSnapshot> {
+        read_queue_snapshot(&self.repos, &*self.slots)
+    }
+
+    fn run_groups(&self, project_id: &str) -> RunGroups {
+        RunGroups::read(&*self.slots, &self.spawn_progress, project_id)
+    }
+
+    fn spawn_progress(&self) -> IndexMap<String, String> {
+        self.spawn_progress.in_flight()
+    }
+
+    fn settings(&self, project_path: &str) -> AppConfig {
+        let project = (!project_path.is_empty()).then(|| Path::new(project_path));
+        app_config(&self.settings.effective_config(project))
+    }
+
+    fn default_base_branch(&self, project_path: &str) -> String {
+        resolve_project_default_base_branch(&self.board_settings, &self.settings, project_path)
+    }
+}
+
+pub struct DesktopWorkflows(pub Rc<Workflows>);
+
+impl PhoneWorkflows for DesktopWorkflows {
+    fn summaries(&self, home_project_id: &str) -> Asked<Vec<WorkflowSummary>> {
+        Ok(self.0.list_workflow_summaries(home_project_id)?)
+    }
+
+    fn workflow_of_task(&self, task: &Task, project_id: &str) -> Asked<Option<Workflow>> {
+        Ok(self.0.workflow_of_task(task, project_id)?)
+    }
+
+    fn is_task_stopped(&self, task: &Task, column: &Swimlane) -> bool {
+        self.0.is_task_stopped(task, column)
+    }
+}
+
+pub struct DesktopDiffs {
+    git: Git,
+    watcher: Arc<DiffWatcher>,
+    background: Rc<dyn Background>,
+    /// Kept, because each one remembers where a branch left its base.
+    services: RefCell<HashMap<String, Rc<DiffService>>>,
+}
+
+impl DesktopDiffs {
+    /// `watcher` is the one the desktop's own Changes view uses, so a folder is watched once.
+    #[must_use]
+    pub fn new(git: Git, watcher: Arc<DiffWatcher>, background: Rc<dyn Background>) -> Self {
+        Self {
+            git,
+            watcher,
+            background,
+            services: RefCell::default(),
+        }
+    }
+
+    fn service(&self, git_directory: &str) -> Rc<DiffService> {
+        let mut services = self.services.borrow_mut();
+        let service = services
+            .entry(git_directory.to_owned())
+            .or_insert_with(|| Rc::new(DiffService::new(self.git.clone(), git_directory)));
+        Rc::clone(service)
+    }
+}
+
+impl PhoneDiffs for DesktopDiffs {
+    fn files(
+        &self,
+        git_directory: &str,
+        input: GitDiffFilesInput,
+    ) -> LocalBoxFuture<'static, Asked<GitDiffFilesResult>> {
+        let service = self.service(git_directory);
+        async move { Ok(service.get_diff_files(&input).await?) }.boxed_local()
+    }
+
+    fn file_content(
+        &self,
+        git_directory: &str,
+        input: GitFileContentInput,
+    ) -> LocalBoxFuture<'static, Asked<GitFileContentResult>> {
+        let service = self.service(git_directory);
+        async move { Ok(service.get_file_content(&input).await?) }.boxed_local()
+    }
+
+    fn watch(&self, git_directory: &str, on_change: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {
+        // The watcher calls on a thread of the runtime.
+        let (sender, mut changes) = mpsc::unbounded_channel();
+        let tell = move || {
+            // Nobody listens once the phone stopped watching.
+            sender.send(()).ok();
+        };
+        let stop = self.watcher.subscribe(git_directory, Arc::new(tell));
+        let is_wanted = Rc::new(Cell::new(true));
+        let still_wanted = Rc::clone(&is_wanted);
+        self.background.spawn(
+            async move {
+                while changes.recv().await.is_some() && still_wanted.get() {
+                    on_change();
+                }
+            }
+            .boxed_local(),
+        );
+        Box::new(move || {
+            is_wanted.set(false);
+            stop();
+        })
+    }
+}
+
+pub struct DesktopPullRequests {
+    pub links: Rc<PrLinks>,
+    pub delivery: Rc<AgentDelivery>,
+    pub facts: Rc<dyn ErrorFacts>,
+}
+
+fn checks_failure(error: &GitActionError, facts: &dyn ErrorFacts) -> ChecksFailure {
+    let caught = match error {
+        GitActionError::Platform(PrError::SignInRequired { .. }) => {
+            return ChecksFailure::SignInRequired(error.to_string());
+        }
+        GitActionError::Platform(PrError::Unavailable(_) | PrError::Transient(_)) => {
+            return ChecksFailure::HostFailed;
+        }
+        GitActionError::Refused(refusal) => caught_error(refusal, facts),
+        GitActionError::Agents(caught) => caught.clone(),
+        other => caught_error(other, facts),
+    };
+    ChecksFailure::Other(caught)
+}
+
+impl PhonePullRequests for DesktopPullRequests {
+    fn list_checks(
+        &self,
+        task_id: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<PRChecks>, ChecksFailure>> {
+        let (links, facts) = (Rc::clone(&self.links), Rc::clone(&self.facts));
+        let (task_id, project_id) = (task_id.to_owned(), project_id.to_owned());
+        async move {
+            let listed = links.list_task_pr_checks(&task_id, Some(&project_id)).await;
+            listed.map_err(|error| checks_failure(&error, &*facts))
+        }
+        .boxed_local()
+    }
+
+    fn send_failed_checks(
+        &self,
+        task_id: &str,
+        project_id: &str,
+    ) -> LocalBoxFuture<'static, Result<PrChecksSendResult, ChecksFailure>> {
+        let (links, facts) = (Rc::clone(&self.links), Rc::clone(&self.facts));
+        let delivery = Rc::clone(&self.delivery);
+        let (task_id, project_id) = (task_id.to_owned(), project_id.to_owned());
+        async move {
+            let sent = delivery
+                .send_failed_pr_checks(&links, &task_id, Some(&project_id), MOVE_MESSAGE_MAX_CHARS)
+                .await;
+            sent.map_err(|error| checks_failure(&error, &*facts))
+        }
+        .boxed_local()
+    }
+}

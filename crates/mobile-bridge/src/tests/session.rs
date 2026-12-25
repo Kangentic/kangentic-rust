@@ -5,7 +5,6 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use kangentic_activity_tracking::Timers;
-use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports};
 use kangentic_mobile_protocol::capabilities::verbs::CapabilitySet;
 use kangentic_mobile_protocol::crypto::handshake::{SessionHandshakeOptions, create_session_handshake};
 use kangentic_mobile_protocol::crypto::primitives::{X25519KeyPair, hex_to_bytes};
@@ -20,12 +19,12 @@ use kangentic_mobile_protocol::wire::messages::BridgeMessage;
 use kangentic_mobile_protocol::wire::session_frame::{
     SessionFrameKind, unwrap_session_frame, wrap_session_frame,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::session::bridge_session::{
     BridgeSession, BridgeSessionParts, ResumeOutcome, SendError, SessionEvent, SessionTransport,
 };
-use crate::testing::{ManualClock, TestBackground, cases};
+use crate::testing::{Log, ManualClock, TestBackground, cases};
 
 /// The same text as `noise` of the recorder.
 fn noise(length: usize) -> String {
@@ -36,35 +35,6 @@ fn noise(length: usize) -> String {
             char::from(33 + u8::try_from((state >> 16) % 90).unwrap())
         })
         .collect()
-}
-
-/// What happened, each entry with its time.
-#[derive(Default)]
-struct Log {
-    now: Mutex<u64>,
-    entries: Mutex<Vec<Value>>,
-}
-
-impl Log {
-    fn now(&self) -> u64 {
-        *self.now.lock().unwrap()
-    }
-
-    fn note(&self, entry: Value) {
-        let mut noted = Map::from_iter([("at".to_owned(), json!(self.now()))]);
-        let Value::Object(entry) = entry else {
-            panic!("an entry is an object")
-        };
-        noted.extend(entry);
-        self.entries.lock().unwrap().push(noted.into());
-    }
-}
-
-impl BridgeReports for Log {
-    fn report(&self, report: BridgeReport) {
-        let tags: Value = report.tags.into_iter().collect();
-        self.note(json!({ "report": report.failure.name, "tags": tags }));
-    }
 }
 
 /// The phone's end, which reads what arrives as soon as it does.
@@ -322,7 +292,7 @@ impl Stage {
 
     fn wait(&self, milliseconds: u64) {
         for _ in 0..milliseconds.div_ceil(100) {
-            *self.log.now.lock().unwrap() += 100;
+            self.log.pass(100);
             self.clock.advance(&self.timers, 100);
             self.show();
         }
@@ -474,6 +444,6 @@ fn session() {
         }));
         session.dispose();
         assert_eq!(stage.timers.next_deadline(), None, "a timer outlives its session");
-        case.assert_returns(&*stage.log.entries.lock().unwrap());
+        case.assert_returns(&stage.log.entries());
     }
 }

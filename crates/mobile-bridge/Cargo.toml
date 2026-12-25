@@ -12,6 +12,14 @@ sources = [
     "src/main/mobile-bridge/capability-router.ts",
     "src/main/mobile-bridge/dev-quick-pair.ts",
     "src/main/mobile-bridge/handlers/known-project.ts",
+    "src/main/mobile-bridge/handlers/project-color.ts",
+    "src/main/mobile-bridge/handlers/pull-request-checks.ts",
+    "src/main/mobile-bridge/handlers/read-board.ts",
+    "src/main/mobile-bridge/handlers/read-diff.ts",
+    "src/main/mobile-bridge/handlers/send-event.ts",
+    "src/main/mobile-bridge/handlers/transcript-sync.ts",
+    "src/main/mobile-bridge/handlers/wire-mappers.ts",
+    "src/main/mobile-bridge/handlers/workflow-wire.ts",
     "src/main/mobile-bridge/identity.ts",
     "src/main/mobile-bridge/mobile-bridge-report.ts",
     "src/main/mobile-bridge/prompt-options-probe.ts",
@@ -30,6 +38,8 @@ open = [
     # Both come in through `GuardedWrites` of analytics-push.
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
+    # `Conversation` is what a phone needs of it.
+    { name = "ResolvedTaskTranscript", from = "src/main/agent/transcript-service.ts" },
 ]
 
 [lints]
@@ -40,18 +50,26 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-git-core = { path = "../git-core" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
@@ -60,5 +78,4 @@ tracing.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
-serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }

@@ -1,6 +1,8 @@
 // Records what the original does for a paired phone.
 import base from './record/base';
+import board from './record/board';
 import feeds from './record/feeds';
+import mappers from './record/mappers';
 import session from './record/session';
 
-export default { ...base, ...feeds, ...session };
+export default { ...base, ...board, ...feeds, ...mappers, ...session };

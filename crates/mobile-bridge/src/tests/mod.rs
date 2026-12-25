@@ -3,7 +3,10 @@
 mod base;
 mod feeds;
 mod identity;
+mod mappers;
+mod phone;
 mod quick_pair;
 mod roster;
 mod router;
 mod session;
+mod world;
