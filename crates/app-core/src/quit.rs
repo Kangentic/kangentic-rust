@@ -1,4 +1,5 @@
-//! Whether the app quits, and what began it (`shutdown-state.ts`, `quit-cause.ts`, `shutdown-deadline.ts`).
+//! Whether the app quits, and what began it (`shutdown-state.ts`, `quit-cause.ts`, `shutdown-deadline.ts`). Below it are
+//! the end of the sessions and the two ways out (`pty/shutdown/`).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,6 +9,10 @@ pub use kangentic_analytics_push::analytics::run_uptime::QuitBy;
 use kangentic_app_config::outside::ShutdownState;
 
 use crate::lock;
+
+pub mod exit_drain;
+pub mod routes;
+pub mod sessions;
 
 /// How long a quit may take before the app is ended by force.
 pub const HARD_SHUTDOWN_DEADLINE: Duration = Duration::from_millis(6000);
