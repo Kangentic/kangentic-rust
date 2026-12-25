@@ -1,8 +1,4 @@
 //! The screens of the original's `HeadlessFrame`, recorded for `kangentic-pty-output`, written by the real emulator.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a recording that does not read as expected fails the test"
-)]
 
 use kangentic_pty_output::buffer::headless_frame::HeadlessFrame;
 use kangentic_screen_grid::ScreenGrid;

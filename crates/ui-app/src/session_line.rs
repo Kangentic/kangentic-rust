@@ -448,8 +448,11 @@ mod tests {
         log: Rc<RefCell<Vec<String>>>,
         /// Work that waits for [`Rig::run`], so that answers can come in another order.
         work: Rc<RefCell<VecDeque<LocalBoxFuture<'static, ()>>>>,
-        timers: Rc<RefCell<Vec<(TimerId, f64, Box<dyn FnOnce()>)>>>,
+        timers: Rc<RefCell<Vec<Waiting>>>,
     }
+
+    /// A timer, when it rings, and what it does then.
+    type Waiting = (TimerId, f64, Box<dyn FnOnce()>);
 
     struct Ends {
         joined: Joined,
