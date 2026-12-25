@@ -1,0 +1,48 @@
+[package]
+name = "kangentic-search-worker"
+description = "The search worker: the map of the conversations, their index and archive, and the process that answers for all of it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/retrieval/conversation/command-terminal-search.ts",
+  "src/main/retrieval/conversation/conversation-usage-store.ts",
+  "src/main/retrieval/conversation/transcript-chunker.ts",
+  "src/main/retrieval/graph/cluster-labels.ts",
+  "src/main/retrieval/graph/coverage-aggregate.ts",
+  "src/main/retrieval/graph/graph-service.ts",
+  "src/main/retrieval/graph/neighbor-edges.ts",
+  "src/main/retrieval/graph/projection-engine.ts",
+  "src/main/retrieval/graph/projection-math.ts",
+  "src/main/retrieval/graph/region-names.ts",
+  "src/main/retrieval/graph/stepwise.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-app-config = { path = "../app-config" }
+kangentic-database = { path = "../database" }
+kangentic-embeddings = { path = "../embeddings" }
+kangentic-search-index = { path = "../search-index" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1 = "0.11"
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

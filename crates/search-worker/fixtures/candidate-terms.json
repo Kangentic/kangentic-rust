@@ -1,0 +1,25 @@
+{
+  "sources": ["src/main/config/data-dir-failure.ts","src/main/config/paths.ts","src/main/db/database.ts","src/main/db/migrations.ts","src/main/db/migrations/automations-migration.ts","src/main/db/migrations/default-data.ts","src/main/db/migrations/global-schema.ts","src/main/db/migrations/project-schema.ts","src/main/db/migrations/spawn-agent-config-migration.ts","src/main/db/repositories/usage-history-repository.ts","src/main/db/string-list.ts","src/main/db/table-exists.ts","src/main/db/transaction.ts","src/main/git/worktree-folder.ts","src/main/retrieval/board-task-facts.ts","src/main/retrieval/conversation/command-terminal-search.ts","src/main/retrieval/conversation/conversation-usage-store.ts","src/main/retrieval/conversation/transcript-chunker.ts","src/main/retrieval/corpora.ts","src/main/retrieval/fts-query.ts","src/main/retrieval/fusion.ts","src/main/retrieval/graph/cluster-labels.ts","src/main/retrieval/graph/coverage-aggregate.ts","src/main/retrieval/graph/graph-service.ts","src/main/retrieval/graph/neighbor-edges.ts","src/main/retrieval/graph/projection-engine.ts","src/main/retrieval/graph/projection-math.ts","src/main/retrieval/graph/region-names.ts","src/main/retrieval/graph/stepwise.ts","src/main/retrieval/index-builds.ts","src/main/retrieval/index-counts.ts","src/main/retrieval/memory-search.ts","src/main/retrieval/retrieval-store.ts","src/main/retrieval/summary/summary-store.ts","src/main/retrieval/token-estimate.ts","src/main/retrieval/vec-layout.ts","src/main/retrieval/vec-support.ts","src/main/retrieval/write-budget.ts","src/shared/agent/agent-accounts.ts","src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/task-artifacts.ts","src/shared/automations/automation-manifest.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/issue-links/issue-reference.ts","src/shared/retrieval/index-summary.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[""],"output":[]},
+    {"input":["   "],"output":[]},
+    {"input":["Fix the GitHub login"],"output":["github","login","github login"]},
+    {"input":["fixTerminalScrollbackLoss"],"output":["terminal","scrollback","loss","fix terminal","terminal scrollback","scrollback loss"]},
+    {"input":["WebGL and WebGPU, then DirectML"],"output":["webgl","webgpu","directml"]},
+    {"input":["MyGitHub xGitHubx GitHub2 OpenCode/TypeScript"],"output":["git","hub","git hub","git","hubx","git","hub2","opencode","typescript","git hubx","hubx git","git hub2","hub2 opencode","opencode typescript"]},
+    {"input":["Relay drops. Phone reconnects"],"output":["relay","drops","relay drops","phone","reconnects","phone reconnects"]},
+    {"input":["Relay (phone) - board"],"output":["relay","phone","relay phone","board"]},
+    {"input":["add new task"],"output":[]},
+    {"input":["fix board"],"output":["board","fix board"]},
+    {"input":["2026 plan 404 pages"],"output":["plan","pages"]},
+    {"input":["a to be or"],"output":[]},
+    {"input":["résumé upload"],"output":["sum","upload"]},
+    {"input":["😀 emoji picker"],"output":["emoji","picker","emoji picker"]},
+    {"input":["one two﻿threefour"],"output":["one","two","three","four","one two","two three","three four"]},
+    {"input":["HTTPServer2Go"],"output":["httpserver2"]},
+    {"input":["agent-stats page"],"output":["agent","stats","page","agent stats","stats page"]},
+    {"input":["ab cde fg hij"],"output":["cde","hij"]},
+    {"input":["ΟΔΟΣ İstanbul Straße"],"output":["stanbul","stra","stanbul stra"]},
+    {"input":["Keep: terminal; colors\nresume  session\t "],"output":["terminal","colors","resume","session","colors resume","resume session"]}
+  ]
+}

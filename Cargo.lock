@@ -5038,6 +5038,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-search-worker"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-app-config",
+ "kangentic-database",
+ "kangentic-embeddings",
+ "kangentic-port-fixtures",
+ "kangentic-search-index",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-shared-content"
 version = "0.74.0"
 dependencies = [

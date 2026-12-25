@@ -1,0 +1,33 @@
+//! Why the worker could not do something, and the databases it does it in.
+
+use kangentic_app_config::databases::OpenError;
+use kangentic_search_index::connection::{IndexError, ProjectDatabases};
+
+use crate::graph::math::NoDimensions;
+
+/// Why a request failed.
+#[derive(Debug, thiserror::Error)]
+pub enum WorkerError {
+    #[error(transparent)]
+    Index(#[from] IndexError),
+    #[error(transparent)]
+    Open(#[from] OpenError),
+    /// `projectClosedError`: the app deletes the project, so its database stays shut.
+    #[error("Project {0} was closed for deletion")]
+    ProjectClosed(String),
+    #[error(transparent)]
+    NoDimensions(#[from] NoDimensions),
+}
+
+impl From<rusqlite::Error> for WorkerError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Index(error.into())
+    }
+}
+
+/// The databases of the projects, for work that says why one does not open.
+pub trait WorkerDatabases: ProjectDatabases {
+    /// # Errors
+    /// When the database does not open, or the app closed the project for good.
+    fn open_or_fail(&self, project_id: &str) -> Result<Self::Database, WorkerError>;
+}
