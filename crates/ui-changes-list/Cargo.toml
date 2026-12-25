@@ -1,0 +1,45 @@
+[package]
+name = "kangentic-ui-changes-list"
+description = "The parts around a diff: the changed files, the commit graph, the sections beside it, and dictation's chip"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = [
+    { name = "prFixCount", from = "src/renderer/hooks/usePrChecks.ts" },
+]
+sources = [
+    "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesHistorySection.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesPanelSkeleton.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesRailSection.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/CommitSelectionBar.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts",
+    "src/renderer/components/dialogs/task-detail/changes/file-status.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-task-detail = { path = "../ui-task-detail" }
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

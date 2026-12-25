@@ -5437,6 +5437,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-changes-list"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "dioxus-ssr",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-common",
+ "kangentic-ui-hooks",
+ "kangentic-ui-kit",
+ "kangentic-ui-task-detail",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-ui-command-terminal"
 version = "0.74.0"
 dependencies = [
