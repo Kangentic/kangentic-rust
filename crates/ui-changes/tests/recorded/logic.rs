@@ -12,14 +12,12 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::{CHANGES_FILE_SEED_MAX_CHARS, PopOutChangesFileSeed};
 use kangentic_shared_types::{
-    ChangesFileGroup, GitDiffFileEntry, GitDiffRange, GitDiffScope, GitDiffStatus, GitFileContentInput,
-    GitFileContentResult, GitFileImageInputKnownFingerprints, GitImageContentResult, OrUnknown,
-    PopOutChangesFileParams, ThemeMode,
+    GitDiffRange, GitDiffScope, GitFileContentInput, GitFileContentResult,
+    GitFileImageInputKnownFingerprints, GitImageContentResult, OrUnknown, PopOutChangesFileParams, ThemeMode,
 };
 use kangentic_ui_changes::changes_pick_diff::{
     LinePick, PickLineChange, align_diff_lines, build_pick_diff, pick_label,
 };
-use kangentic_ui_changes::changes_scope::{LiveChangesScope, scope_for_group, staging_paths, to_live_scope};
 use kangentic_ui_changes::diff_content::{
     DiffContentCache, DiffReads, ImageCompareMode, ImageDecoder, changes_file_seed_from,
     diff_content_from_seed, diff_content_image_bytes, diff_scope_key, empty_diff_text, fetch_diff_content,
@@ -29,7 +27,6 @@ use kangentic_ui_changes::diff_render_options::{select_diff_algorithm_options, v
 use kangentic_ui_changes::diff_viewer_snapshot::{
     DiffViewerSnapshotState, SideReads, ViewerReads, snapshot_diff_viewer,
 };
-use kangentic_ui_changes::file_status::file_status_config;
 use kangentic_ui_changes::line_pick::{LINE_HEIGHT, change_of_zone, line_in_zone, pick_between};
 use kangentic_ui_changes::markdown_preview_highlight::language_for_fence;
 use kangentic_ui_changes::open_file_window::open_changes_file_window;
@@ -37,7 +34,6 @@ use kangentic_ui_diff_editor::compare::Algorithm;
 use kangentic_ui_diff_editor::page::Side;
 use kangentic_ui_diff_editor::ranges::LineRange;
 use kangentic_ui_diff_editor::tokens::{Language, Theme};
-use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, IconData, MINUS, PENCIL, PLUS};
 use kangentic_ui_kit::link::{Core, FakeCore};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
@@ -168,34 +164,6 @@ fn says_what_a_viewer_shows_when_it_fails() {
 }
 
 #[test]
-fn knows_what_a_scope_and_a_group_stand_for() {
-    let scope_of = |name: &str| to_live_scope(serde_json::from_value(json!(name)).ok());
-    for case in cases("to-live-scope") {
-        let scope = to_live_scope(case.argument::<Option<GitDiffScope>>(0));
-        case.assert_returns(&GitDiffScope::from(scope));
-    }
-    for case in cases("scope-for-group") {
-        let scope: LiveChangesScope = scope_of(&case.argument::<String>(0));
-        case.assert_returns(&scope_for_group(scope, case.argument::<ChangesFileGroup>(1)));
-    }
-    for case in cases("staging-paths") {
-        let files: Vec<GitDiffFileEntry> = case
-            .argument::<Vec<Vec<String>>>(1)
-            .into_iter()
-            .map(|names| GitDiffFileEntry {
-                path: names[0].clone(),
-                status: GitDiffStatus::R,
-                insertions: 0.into(),
-                deletions: 0.into(),
-                old_path: names.get(1).cloned(),
-                binary: false,
-            })
-            .collect();
-        case.assert_returns(&staging_paths(&case.argument::<Vec<String>>(0), &files));
-    }
-}
-
-#[test]
 fn picks_how_to_compare_and_which_colors() {
     for case in cases("diff-algorithm") {
         let options = select_diff_algorithm_options(case.argument(0), case.argument(1));
@@ -215,28 +183,6 @@ fn picks_how_to_compare_and_which_colors() {
             Theme::Dark => "vs-dark",
         };
         case.assert_returns(&name);
-    }
-}
-
-#[test]
-fn marks_a_file_by_what_happened_to_it() {
-    let names: [(IconData, &str); 6] = [
-        (PLUS, "Plus"),
-        (PENCIL, "Pencil"),
-        (MINUS, "Minus"),
-        (ARROW_RIGHT, "ArrowRight"),
-        (COPY, "Copy"),
-        (FILE_QUESTION_MARK, "FileQuestionMark"),
-    ];
-    for case in cases("file-status") {
-        let config = file_status_config(case.argument(0));
-        let icon = names
-            .iter()
-            .find(|(icon, _)| *icon == config.icon)
-            .map(|(_, name)| *name);
-        case.assert_returns(
-            &json!({ "icon": icon, "colorClass": config.color_class, "label": config.label.english() }),
-        );
     }
 }
 

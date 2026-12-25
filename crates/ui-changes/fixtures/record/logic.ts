@@ -1,6 +1,5 @@
 // The parts of the Changes panel that draw nothing. Most cases are those of the originals' unit tests.
 import { alignDiffLines, buildPickDiff, pickLabel, type LinePick, type PickLineChange } from '../../../../src/renderer/components/dialogs/task-detail/changes/changes-pick-diff';
-import { scopeForGroup, stagingPaths, toLiveScope } from '../../../../src/renderer/components/dialogs/task-detail/changes/changes-scope';
 import {
   DiffContentCache, EMPTY_DIFF_TEXT, changesFileSeedFrom, diffContentEqual, diffContentFromSeed, diffContentImageBytes, diffScopeKey,
   fetchDiffContent, fetchDocumentImage, imageCompareState, trimImageCache,
@@ -11,7 +10,6 @@ import { snapshotDiffViewer, type DiffViewerSnapshotState, type SnapshotDiffEdit
 // The original keeps these two to itself.
 // @ts-expect-error -- see above
 import { deletedLineAt, pickBetween } from '../../../../src/renderer/components/dialogs/task-detail/changes/line-pick';
-import { FILE_STATUS_CONFIG } from '../../../../src/renderer/components/dialogs/task-detail/changes/file-status';
 import { openChangesFileWindow } from '../../../../src/renderer/components/dialogs/task-detail/changes/open-file-window';
 import { CHANGES_FILE_SEED_MAX_CHARS, type PopOutChangesFileParams, type PopOutChangesFileSeed } from '../../../../src/shared/pop-out/pop-out';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
@@ -166,21 +164,8 @@ export default {
       [null, null, [null, 0, []], [null, 0, 'BugIndicatingError'], [true, 'typescript', true, false, true, true]],
     ] as [number | null, number | null, ViewerSide, ViewerSide, ViewerState][],
   },
-  'to-live-scope': { call: toLiveScope, inputs: [['staged'], ['working'], ['branch'], [undefined]] },
-  'scope-for-group': { call: scopeForGroup, inputs: (['working', 'branch'] as const).flatMap((scope) => (['staged', 'changes'] as const).map((group) => [scope, group] as const)) },
-  'staging-paths': {
-    call: (paths: string[], files: [string, string?][]) => stagingPaths(paths, files.map(([path, oldPath]) => ({ path, ...(oldPath === undefined ? {} : { oldPath }) }))),
-    inputs: [[['new', 'edit'], [['new', 'old'], ['edit']]], [['edit', 'gone'], [['new', 'old'], ['edit']]], [['new', 'old'], [['new', 'old']]], [['new'], [['new', '']]], [[], []]] as [string[], [string, string?][]][],
-  },
   'diff-algorithm': { call: selectDiffAlgorithmOptions, inputs: [[100, 200], [150_000, 150_000], [100_000, 100_000], [100_000, 100_001], [0, 0]] },
   'viewer-theme': { call: (theme: string) => monacoThemeForTheme(theme as ThemeMode), inputs: [...Object.keys(THEME_BASES), 'not-a-real-theme'].map((theme) => [theme]) },
-  'file-status': {
-    call: (status: GitDiffStatus) => {
-      const { icon, colorClass, label } = FILE_STATUS_CONFIG[status];
-      return { icon: (icon as unknown as { displayName: string }).displayName, colorClass, label: (label as { message?: string }).message };
-    },
-    inputs: Object.keys(FILE_STATUS_CONFIG).map((status) => [status as GitDiffStatus]),
-  },
   'diff-scope-key': { call: diffScopeKey, inputs: scopes.map((scope) => [scope]) },
   'same-diff-content': {
     call: diffContentEqual,

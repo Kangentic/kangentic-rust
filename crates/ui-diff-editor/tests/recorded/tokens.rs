@@ -42,7 +42,8 @@ fn each_line<'text, T>(
 
 /// The recording holds the lines beside their tokens, and a `Case` does not hand out what was returned.
 fn recorded_lines() -> Vec<([String; 1], Texts)> {
-    let recording: Value = serde_json::from_str(include_str!("../fixtures/tokens.json")).unwrap_or_default();
+    let recording: Value =
+        serde_json::from_str(include_str!("../../fixtures/tokens.json")).unwrap_or_default();
     let cases = recording["cases"].as_array().cloned().unwrap_or_default();
     let read = cases.into_iter().map(|mut case| {
         let input = serde_json::from_value(case["input"].take());

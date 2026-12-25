@@ -3,22 +3,24 @@
  * `../pages/stage.rs` is the port's. TypeScript, because the original is. `node scripts/port-walk-serve.mjs <free port>`
  * serves it at `/crates/ui-changes/examples/original/index.html`, and `?theme=light` shows another theme.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import '../../../../src/renderer/index.css';
 import '../../../../src/renderer/monacoConfig';
+import { ChangesPanel } from '../../../../src/renderer/components/dialogs/task-detail/changes/ChangesPanel';
 import { DiffErrorBoundary } from '../../../../src/renderer/components/dialogs/task-detail/changes/DiffErrorBoundary';
 import { DiffViewer } from '../../../../src/renderer/components/dialogs/task-detail/changes/DiffViewer';
 import { ImageDiffView } from '../../../../src/renderer/components/dialogs/task-detail/changes/ImageDiffView';
 import type { DiffContentScope, DiffImageContent, ImageCompareMode } from '../../../../src/renderer/components/dialogs/task-detail/changes/diff-content';
 import { activateLocale } from '../../../../src/renderer/i18n';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
-import type { AppConfig, GitDiffStatus } from '../../../../src/shared/types';
+import type { AppConfig, ChangesFileGroup, GitDiffScope, GitDiffStatus } from '../../../../src/shared/types';
 import type { Answers, Stage, State, Walk } from '../../../../scripts/port-walk';
 
 /** The time in both pages. */
@@ -28,6 +30,22 @@ Date.now = () => NOW;
 let heard: unknown[] = [];
 let answers: Answers = {};
 const note = (name: string, ...given: unknown[]) => { heard.push([name, given.map((value) => value ?? null)]); };
+let hearsFolder: ((folder: string) => void)[] = [];
+
+/** The port leaves out what has no value. Both go in the order of their names: the types both ends of the port share have an order of their own. */
+const withValues = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(withValues);
+  if (value === null || typeof value !== 'object') return value;
+  const members = Object.entries(value).filter(([, member]) => member !== null && member !== undefined);
+  return Object.fromEntries(members.sort(([one], [other]) => (one < other ? -1 : 1)).map(([key, member]) => [key, withValues(member)]));
+};
+
+/** The answer for this commit, file or scope, or else the one for every question of the name. */
+function answerTo(name: string, first: unknown): Answers[string] | undefined {
+  const about = (first ?? {}) as Record<string, unknown>;
+  const parts = ['commitOid', 'filePath', 'scope'].map((part) => about[part]).filter((part) => typeof part === 'string');
+  return parts.map((part) => answers[`${name}:${part as string}`]).find((answer) => answer) ?? answers[name];
+}
 
 /** The bytes of a picture are base64 in a walk. */
 function withBytes(answer: unknown): unknown {
@@ -39,36 +57,82 @@ function withBytes(answer: unknown): unknown {
 /** Main says only what a walk makes it say, and what it is asked is written down. */
 function holdMain() {
   const api = window.electronAPI as unknown as Record<string, Record<string, unknown>>;
-  for (const area of ['git', 'config', 'clipboard']) {
+  for (const area of ['analytics', 'git', 'config', 'clipboard', 'popOut', 'shell', 'tasks']) {
     for (const [method, does] of Object.entries(api[area] ?? {})) {
       if (typeof does !== 'function' || method.startsWith('on')) continue;
       const name = `${area}.${method}`;
       api[area][method] = (...given: unknown[]) => {
-        note(name, ...given);
-        const answer = answers[name];
+        // `ui-common` asks about a sign-in through its app.
+        if (method !== 'prSignInsMissing') {
+          const args = given.map(withValues);
+          while (args.length > 0 && (args.at(-1) ?? null) === null) args.pop();
+          note(name, ...args);
+        }
+        const answer = answerTo(name, given[0]);
         if (!answer) return new Promise(() => {});
         const says = () => ('error' in answer ? Promise.reject(new Error(answer.error)) : Promise.resolve(name === 'git.fileImage' ? withBytes(answer.ok) : structuredClone(answer.ok)));
         return answer.after ? new Promise((resolve) => { setTimeout(resolve, answer.after); }).then(says) : says();
       };
     }
   }
+  // A window that is no pop-out. The port asks nobody about that.
+  api.popOut.getDescriptor = () => null;
+  api.git.onDiffChanged = (listener: (folder: string) => void) => {
+    hearsFolder.push(listener);
+    return () => { hearsFolder = hearsFolder.filter((other) => other !== listener); };
+  };
+  navigator.clipboard.writeText = (text) => { note('clipboard', text); return Promise.resolve(); };
 }
 
 type Props = Record<string, unknown>;
 let setProps: (props: Props) => void = () => {};
+/** Which component shows. */
+let shownDraw = '';
+
+/** Whose choices the panel's are. */
+const ENTITY = 'page';
+interface Kept { file: string | null; group: ChangesFileGroup; commit: string | null; scope: GitDiffScope; viewed: string[]; treeWidth: number | null; historyHeight: number | null }
+
+/** What the store of the sessions holds for the panel. */
+function kept() {
+  const state = useSessionStore.getState();
+  const viewed = state.changesViewedFiles[ENTITY];
+  return {
+    file: state.changesSelectedFile[ENTITY] ?? null,
+    group: state.changesSelectedGroup[ENTITY] ?? null,
+    commit: state.changesSelectedCommit[ENTITY] ?? null,
+    scope: state.changesScope[ENTITY] ?? null,
+    viewed: viewed ? [...viewed] : null,
+    treeWidth: state.changesFileTreeWidth[ENTITY] ?? null,
+    historyHeight: state.changesHistoryHeight[ENTITY] ?? null,
+  };
+}
+
+/** Puts what a walk says about those in the store, each through its action. */
+function keep(more: Partial<Kept>) {
+  const state = useSessionStore.getState();
+  if (more.file !== undefined) state.setChangesSelectedFile(ENTITY, more.file, more.group);
+  if (more.commit !== undefined) state.setChangesSelectedCommit(ENTITY, more.commit);
+  if (more.scope) state.setChangesScope(ENTITY, more.scope);
+  more.viewed?.forEach((path) => state.toggleChangesFileViewed(ENTITY, path));
+  if (more.treeWidth !== undefined) state.setChangesFileTreeWidth(ENTITY, more.treeWidth);
+  if (more.historyHeight !== undefined) state.setChangesHistoryHeight(ENTITY, more.historyHeight);
+}
 
 function fill(state: State) {
   if (state.config) {
     const config = state.config as Partial<AppConfig>;
     useConfigStore.setState((now) => ({ config: { ...now.config, ...config }, globalConfig: { ...now.globalConfig, ...config } }));
   }
+  if (state.kept) keep(state.kept as Partial<Kept>);
+  if (state.changedFolder) [...hearsFolder].forEach((run) => run(state.changedFolder as string));
   if (state.props) setProps(state.props as Props);
 }
 
 const theme = new URLSearchParams(location.search).get('theme') ?? 'night';
 
 function startOver() {
-  for (const store of [useConfigStore, useToastStore]) {
+  for (const store of [useConfigStore, useSessionStore, useToastStore]) {
     (store as { setState: (state: unknown, replace: true) => void }).setState((store as { getInitialState: () => unknown }).getInitialState(), true);
   }
   resetRendererFailureReports();
@@ -135,9 +199,27 @@ function Fails({ props }: { props: Props }): null {
   return null;
 }
 
+type PanelProps = ComponentProps<typeof ChangesPanel>;
+
+function Panel({ props }: { props: Props }) {
+  const { switches, width: _width, height: _height, ...rest } = props;
+  return (
+    <ChangesPanel
+      entityId={ENTITY}
+      projectPath="/mock/project"
+      baseBranch="main"
+      isFocused
+      {...(rest as Partial<PanelProps>)}
+      onExpand={switches ? () => { note('expand'); setProps({ panelMode: 'expanded' }); } : undefined}
+      onCollapse={switches ? () => { note('collapse'); setProps({ panelMode: 'split' }); } : undefined}
+    />
+  );
+}
+
 const DRAWS: Record<string, (props: { props: Props }) => React.ReactNode> = {
   image: Picture,
   viewer: Viewer,
+  panel: Panel,
   boundary: ({ props }) => <DiffErrorBoundary><p>{'It shows'}</p><Fails props={props} /></DiffErrorBoundary>,
 };
 
@@ -151,6 +233,7 @@ function Walked() {
       const next = JSON.parse(given) as Walk | null;
       flushSync(() => setShown((shown) => ({ ...shown, walk: null })));
       heard = [];
+      shownDraw = next?.draw ?? '';
       answers = next?.answers ?? {};
       flushSync(() => { startOver(); fill(next?.state ?? {}); });
       flushSync(() => setShown((shown) => ({ walk: next, props: next?.props ?? {}, turn: shown.turn + 1 })));
@@ -160,7 +243,12 @@ function Walked() {
     heard: () => {
       const toasts = useToastStore.getState().toasts.map((toast) => [toast.variant, toast.title, toast.message]);
       const { settingsOpen, lastSettingsTab } = useConfigStore.getState();
-      return JSON.stringify({ asked: heard.splice(0), toasts, settings: [settingsOpen, lastSettingsTab] });
+      const settings = [settingsOpen, lastSettingsTab];
+      // React runs the effects of a child first, and Dioxus those of its parent. So the graph has a list of its own.
+      const all = heard.splice(0);
+      const ofGraph = (one: unknown) => (one as [string])[0] === 'git.commitGraph';
+      const graph = all.filter(ofGraph);
+      return JSON.stringify({ asked: all.filter((one) => !ofGraph(one)), graph, toasts, settings, ...(shownDraw === 'panel' ? { kept: kept() } : {}) });
     },
   };
   Object.assign(window, { stage });

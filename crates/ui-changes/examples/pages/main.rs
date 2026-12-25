@@ -3,6 +3,15 @@
 
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
+mod panel;
+#[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
+mod quiet_app;
+#[expect(
+    clippy::unwrap_used,
+    reason = "the app of the tests, where data that does not read stops the page"
+)]
+#[path = "../../../ui-task-detail/tests/shared/mod.rs"]
+mod shared;
 mod stage;
 
 use dioxus::prelude::*;

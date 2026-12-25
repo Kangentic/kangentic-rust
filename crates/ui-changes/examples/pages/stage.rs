@@ -1,7 +1,7 @@
 //! What `scripts/port-walk.ts` plays on, made of the port's diff of a file and its comparison of two pictures: the stage
 //! of `../original/main.tsx`.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::future::pending;
 use std::rc::Rc;
@@ -11,7 +11,9 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexSet;
 use js_sys::{Date, Object, Promise, Reflect};
-use kangentic_artifact_viewer::bridge::messages::{Call, clipboard, git};
+use kangentic_artifact_viewer::bridge::messages::{
+    Call, analytics, clipboard, config, git, pop_out, shell, tasks,
+};
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -23,22 +25,19 @@ use kangentic_ui_changes::image_diff_view::ImageDiffView;
 use kangentic_ui_changes::use_line_comments::PickedLines;
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::page;
+use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::input::BrowserInput;
-use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::{self, Core, CoreLink, Following, RawUpdate, use_core_provider};
-use kangentic_ui_stores::config::{ConfigWindow, Configs};
-use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent};
 use kangentic_ui_stores_board::pop_out::app::{DiffContentScope, LinkedFiles};
 use kangentic_ui_stores_board::screen::Screens;
-use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
-use kangentic_ui_stores_board::{Shared, Store};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -47,6 +46,8 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::outside::Example;
+use crate::panel::{self, Folders, Panel, PanelPage};
+use crate::shared::FakeApp;
 
 /// The time in both pages.
 const NOW: &str = "2026-11-02T09:05:00.000Z";
@@ -81,22 +82,23 @@ struct Walk {
 }
 
 /// What is around the diff: the window and the main process.
-struct Stage {
-    screens: Screens,
+pub struct Stage {
+    pub screens: Screens,
+    pub timers: PageTimers,
+    pub folders: Folders,
     heard: RefCell<Vec<Value>>,
     answers: RefCell<Answers>,
-    last_id: Cell<u32>,
     /// Error reporting takes each kind of failure once.
     reported: RefCell<HashSet<(&'static str, &'static str)>>,
     toasts: RefCell<Option<Toasts>>,
 }
 
 #[derive(Clone)]
-struct Shown {
+pub struct Shown {
     walk: Walk,
-    stage: Rc<Stage>,
+    pub stage: Rc<Stage>,
     app: ChangesApp,
-    toasts: Toasts,
+    pub fake: Rc<FakeApp>,
     turn: usize,
 }
 
@@ -108,30 +110,30 @@ impl PartialEq for Shown {
 
 static SHOWN: GlobalSignal<Option<Shown>> = Signal::global(|| None);
 /// The properties of what is drawn, with what the walk changed since.
-static PROPS: GlobalSignal<Value> = Signal::global(|| Value::Null);
+pub static PROPS: GlobalSignal<Value> = Signal::global(|| Value::Null);
 static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 
 /// A property of the original. `None` when the walk leaves it out.
-fn given<T: DeserializeOwned>(from: &Value, name: &str) -> Option<T> {
+pub fn given<T: DeserializeOwned>(from: &Value, name: &str) -> Option<T> {
     let value = from.get(name)?;
     let read = serde_json::from_value(value.clone());
     read.inspect_err(|error| tracing::error!(%error, name, "a value of a walk could not be read"))
         .ok()
 }
 
-fn text(props: &Value, name: &str, otherwise: &str) -> String {
+pub fn text(props: &Value, name: &str, otherwise: &str) -> String {
     given(props, name).unwrap_or_else(|| otherwise.to_owned())
 }
 
 /// Changes one property, as the walk's `set` does.
-fn set_prop(name: &str, value: Value) {
+pub fn set_prop(name: &str, value: Value) {
     let mut props = PROPS.write();
     if let Some(props) = props.as_object_mut() {
         props.insert(name.to_owned(), value);
     }
 }
 
-fn now() -> f64 {
+pub fn now() -> f64 {
     Date::parse(NOW)
 }
 
@@ -146,14 +148,26 @@ async fn after(milliseconds: i32) {
 }
 
 impl Stage {
-    fn note(&self, name: &str, given: Value) {
+    pub fn note(&self, name: &str, given: Value) {
         self.heard.borrow_mut().push(json!([name, given]));
+    }
+
+    /// The answer for this commit, file or scope, or else the one for every question of the name.
+    fn answer_to(&self, name: &str, first: &Value) -> Option<Given> {
+        let answers = self.answers.borrow();
+        let parts = ["commitOid", "filePath", "scope"];
+        let of_part = parts
+            .iter()
+            .filter_map(|part| first.get(part)?.as_str())
+            .find_map(|part| answers.get(&format!("{name}:{part}")));
+        of_part.or_else(|| answers.get(name)).cloned()
     }
 
     /// Writes down a question, and gives what the walk says to it. Without that it stays open.
     fn asked(&self, name: &str, given: Value) -> LocalBoxFuture<'static, Result<Value, String>> {
+        let answer = self.answer_to(name, &given[0]);
         self.note(name, given);
-        let Some(answer) = self.answers.borrow().get(name).cloned() else {
+        let Some(answer) = answer else {
             return pending().boxed_local();
         };
         async move {
@@ -168,22 +182,7 @@ impl Stage {
         .boxed_local()
     }
 
-    /// The same for what a store asks.
-    fn asked_for<T: DeserializeOwned + 'static>(&self, name: &str, given: Value) -> Answer<T> {
-        let answer = self.asked(name, given);
-        Box::pin(async move {
-            let answer = answer
-                .await
-                .and_then(|answer| serde_json::from_value(answer).map_err(|error| error.to_string()));
-            answer.map_err(|message| CaughtError {
-                name: Some("Error".to_owned()),
-                message,
-                ..CaughtError::default()
-            })
-        })
-    }
-
-    fn report(&self, area: &'static str, operation: &'static str) {
+    pub fn report(&self, area: &'static str, operation: &'static str) {
         if self.reported.borrow_mut().insert((area, operation)) {
             self.note("report", json!([area, operation]));
         }
@@ -193,6 +192,26 @@ impl Stage {
 /// The main process: it writes down what it is asked, and answers what the walk says.
 struct MainProcess(Rc<Stage>);
 
+/// Without the members that have no value, and in the order of their names: the types both ends share have an order of
+/// their own.
+fn with_values(value: Value) -> Value {
+    match value {
+        Value::Object(members) => {
+            let mut members: Vec<(String, Value)> = members
+                .into_iter()
+                .filter(|(_, member)| !member.is_null())
+                .collect();
+            members.sort_by(|(one, _), (other, _)| one.cmp(other));
+            members
+                .into_iter()
+                .map(|(key, member)| (key, with_values(member)))
+                .collect()
+        }
+        Value::Array(items) => items.into_iter().map(with_values).collect(),
+        other => other,
+    }
+}
+
 /// The method of the original for a message's name.
 fn method_of(name: &str) -> Option<&'static str> {
     macro_rules! method_of {
@@ -200,16 +219,62 @@ fn method_of(name: &str) -> Option<&'static str> {
             $(if name == <$message as Request>::NAME { Some(<$message as Call>::METHOD) } else)* { None }
         };
     }
-    method_of!(git::Blame, git::FileImage, clipboard::WriteText)
+    method_of!(
+        analytics::TrackFeatureUsed,
+        clipboard::WriteText,
+        config::Set,
+        git::Blame,
+        git::BranchSummary,
+        git::CommitGraph,
+        git::DiffFiles,
+        git::DiscardFile,
+        git::FileContent,
+        git::FileHistory,
+        git::FileImage,
+        git::FileSnapshot,
+        git::ResolveRef,
+        git::StageFiles,
+        git::SubscribeDiff,
+        git::UnsubscribeDiff,
+        git::WorkState,
+        pop_out::Focus,
+        pop_out::Open,
+        pop_out::SetPrewarmDemand,
+        shell::OpenExternal,
+        shell::OpenPath,
+        shell::ShowItemInFolder,
+        tasks::ListPrChecks,
+        tasks::SendChangesComment,
+        tasks::SendPrChecks,
+        tasks::SetDetailViewState,
+    )
 }
 
 impl CoreLink for MainProcess {
-    fn request(&self, name: &'static str, params: Value) -> link::Answer {
-        let given = match params {
-            Value::Object(members) => members.into_iter().map(|(_, value)| value).collect(),
-            _ => Value::Array(Vec::new()),
+    fn request(&self, name: &'static str, mut params: Value) -> link::Answer {
+        // The kind of a window and what it shows are one value in the message, and two in the original.
+        if name == pop_out::Open::NAME
+            && let Some(members) = params.as_object_mut()
+        {
+            let first = members.values_mut().next().map(Value::take).unwrap_or_default();
+            let rest: Vec<Value> = members.values_mut().skip(1).map(Value::take).collect();
+            let all = [first["kind"].clone(), first["params"].clone()]
+                .into_iter()
+                .chain(rest);
+            params = all
+                .enumerate()
+                .map(|(at, value)| (at.to_string(), value))
+                .collect();
+        }
+        let mut given: Vec<Value> = match params {
+            Value::Object(members) => members.into_iter().map(|(_, value)| with_values(value)).collect(),
+            _ => Vec::new(),
         };
-        let answer = self.0.asked(method_of(name).unwrap_or(name), given);
+        // An argument that was left out has no value in the message.
+        while given.last().is_some_and(Value::is_null) {
+            given.pop();
+        }
+        let answer = self.0.asked(method_of(name).unwrap_or(name), given.into());
         Box::pin(async move { answer.await.map_err(|message| Failure::new("Error", message)) })
     }
 
@@ -239,99 +304,6 @@ impl HooksWindow for Stage {
 
     fn local_time(&self) -> LocalTime {
         LocalTime::at(now())
-    }
-}
-
-impl Window for Stage {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        self.screens.spawn(work);
-    }
-
-    fn now(&self) -> i64 {
-        #[expect(clippy::cast_possible_truncation, reason = "milliseconds since 1970 fit")]
-        let now = now() as i64;
-        now
-    }
-
-    fn current_project(&self) -> Option<OpenProject> {
-        None
-    }
-
-    fn add_toast(&self, toast: Toast) {
-        let reported = toast.reported.unwrap_or_default();
-        let toast = NewToast {
-            reported,
-            ..NewToast::timed(toast.variant, toast.title, toast.message)
-        };
-        HooksWindow::add_toast(self, toast);
-    }
-
-    fn report_failure(&self, area: &'static str, operation: &'static str, _: &CaughtError) {
-        self.report(area, operation);
-    }
-
-    fn describe_error(&self, error: &CaughtError) -> String {
-        ipc_error::describe_ipc_error(error, None)
-    }
-
-    fn failure_text(&self, error: &CaughtError, reason_fallback: Option<&str>) -> FailureText {
-        let fields = ipc_error::ipc_failure_toast_fields_or(error, reason_fallback, None);
-        FailureText {
-            message: fields.message,
-            reported: fields.reported,
-        }
-    }
-
-    fn as_sentence(&self, reason: &str) -> String {
-        ipc_error::as_sentence(reason)
-    }
-}
-
-impl IdWindow for Stage {
-    fn new_id(&self) -> String {
-        self.last_id.set(self.last_id.get() + 1);
-        format!("id-{}", self.last_id.get())
-    }
-}
-
-/// Functions of the settings that nothing here calls.
-macro_rules! unused {
-    ($(fn $name:ident($($argument:ty),*) $(-> Answer<$answer:ty>)?;)*) => {
-        $(unused!(@ $name($($argument),*) $($answer)?);)*
-    };
-    (@ $name:ident($($argument:ty),*)) => {
-        fn $name(&self, $(_: $argument),*) {}
-    };
-    (@ $name:ident($($argument:ty),*) $answer:ty) => {
-        fn $name(&self, $(_: $argument),*) -> Answer<$answer> { Box::pin(pending()) }
-    };
-}
-
-impl ConfigWindow for Stage {
-    fn config(&self) -> Answer<AppConfig> {
-        self.asked_for("config.get", json!([]))
-    }
-
-    fn global_config(&self) -> Answer<AppConfig> {
-        self.asked_for("config.getGlobal", json!([]))
-    }
-
-    fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
-        self.asked_for("config.set", json!([patch]))
-    }
-
-    unused! {
-        fn set_config_now(&ConfigPatch);
-        fn project_overrides(&str) -> Answer<Option<ConfigPatch>>;
-        fn set_project_overrides(&str, &ConfigPatch) -> Answer<ConfigSetResult>;
-        fn save_design_guide(&DesignGuideEdit) -> Answer<ConfigSetResult>;
-        fn app_version() -> Answer<String>;
-        fn detect_git(Option<bool>) -> Answer<GitDetectResult>;
-        fn agents(Option<bool>) -> Answer<Vec<AgentDetectionInfo>>;
-        fn leave_settings_field();
-        fn remember_theme(&OrUnknown<ThemeMode>);
-        fn paint_theme(&OrUnknown<ThemeMode>);
-        fn turn_motion(bool);
     }
 }
 
@@ -365,7 +337,8 @@ fn paint(theme: &str) {
 }
 
 /// Puts what a walk says the stores hold in them. The rest stays as it is.
-fn fill(app: &ChangesApp, state: &Value) {
+fn fill(shown: &Shown, state: &Value) {
+    let app = &shown.app;
     if let Some(Value::Object(more)) = state.get("config") {
         if let Some(theme) = more.get("theme").and_then(Value::as_str) {
             paint(theme);
@@ -377,6 +350,12 @@ fn fill(app: &ChangesApp, state: &Value) {
                 }
             }
         });
+    }
+    if let Some(more) = state.get("kept") {
+        panel::keep(&shown.fake, more);
+    }
+    if let Some(folder) = state.get("changedFolder").and_then(Value::as_str) {
+        shown.stage.folders.tell(folder);
     }
     if let Some(Value::Object(more)) = state.get("props") {
         for (name, value) in more {
@@ -394,19 +373,21 @@ fn page_theme() -> String {
     theme.unwrap_or("night").to_owned()
 }
 
-fn new_app(stage: &Rc<Stage>) -> (ChangesApp, Toasts) {
-    let configs = Configs::new(Store::default(), stage.clone());
-    let toasts = Toasts::new(Store::default(), stage.clone(), configs.clone());
-    stage.toasts.replace(Some(toasts.clone()));
+fn new_app(stage: &Rc<Stage>) -> (ChangesApp, FakeApp) {
+    let core = Core::new(MainProcess(Rc::clone(stage)));
+    let fake = FakeApp::around(stage.clone(), core.clone(), Rc::new(PanelPage(Rc::clone(stage))));
+    #[expect(clippy::cast_possible_truncation, reason = "milliseconds since 1970 fit")]
+    fake.window.now.set(now() as i64);
+    stage.toasts.replace(Some(fake.toasts.clone()));
     let app = ChangesApp::new(ChangesParts {
-        core: Core::new(MainProcess(Rc::clone(stage))),
+        core,
         window: stage.clone(),
-        configs,
+        configs: fake.configs.clone(),
         images: Rc::new(BrowserImages),
         scrolls: Default::default(),
         elsewhere: Rc::new(Reports(Rc::clone(stage))),
     });
-    (app, toasts)
+    (app, fake)
 }
 
 fn show(walk: Option<Walk>) {
@@ -416,30 +397,32 @@ fn show(walk: Option<Walk>) {
     };
     let stage = Rc::new(Stage {
         screens: Screens::here(),
+        timers: PageTimers::default(),
+        folders: Folders::default(),
         heard: RefCell::default(),
         answers: RefCell::new(walk.answers.clone()),
-        last_id: Cell::default(),
         reported: RefCell::default(),
         toasts: RefCell::default(),
     });
-    let (app, toasts) = new_app(&stage);
-    fill(&app, &json!({ "config": { "theme": page_theme() } }));
-    let props = &walk.props;
+    let (app, fake) = new_app(&stage);
+    let turn = *TURN.peek() + 1;
+    *TURN.write() = turn;
+    let shown = Shown {
+        walk,
+        stage,
+        app,
+        fake: Rc::new(fake),
+        turn,
+    };
+    fill(&shown, &json!({ "config": { "theme": page_theme() } }));
+    let props = &shown.walk.props;
     *PROPS.write() = if props.is_object() {
         props.clone()
     } else {
         json!({})
     };
-    fill(&app, &walk.state);
-    let turn = *TURN.peek() + 1;
-    *TURN.write() = turn;
-    *SHOWN.write() = Some(Shown {
-        walk,
-        stage,
-        app,
-        toasts,
-        turn,
-    });
+    fill(&shown, &shown.walk.state);
+    *SHOWN.write() = Some(shown);
 }
 
 /// The walk that shows.
@@ -449,19 +432,30 @@ fn shown() -> Option<Shown> {
 
 fn heard() -> String {
     let Some(Shown {
-        stage, app, toasts, ..
+        walk,
+        stage,
+        app,
+        fake,
+        ..
     }) = shown()
     else {
         return json!({ "asked": [], "toasts": [], "settings": [false, null] }).to_string();
     };
-    let toasts = toasts.get();
+    let toasts = fake.toasts.get();
     let toasts = toasts.toasts.iter();
     let toasts: Vec<Value> = toasts
         .map(|toast| json!([toast.variant, toast.title, toast.message]))
         .collect();
     let configs = app.configs.get();
     let settings = json!([configs.settings_open, configs.last_settings_tab]);
-    json!({ "asked": stage.heard.take(), "toasts": toasts, "settings": settings }).to_string()
+    // React runs the effects of a child first, and Dioxus those of its parent. So the graph has a list of its own.
+    let all = stage.heard.take().into_iter();
+    let (graph, asked): (Vec<Value>, Vec<Value>) = all.partition(|one| one[0] == "git.commitGraph");
+    let mut heard = json!({ "asked": asked, "graph": graph, "toasts": toasts, "settings": settings });
+    if walk.draw == "panel" {
+        heard["kept"] = panel::kept(&fake);
+    }
+    heard.to_string()
 }
 
 /// Puts the stage where `port-walk.ts` finds it: `window.stage`.
@@ -489,7 +483,7 @@ fn offer() {
         "set",
         Box::new(|text| {
             if let (Some(shown), Ok(state)) = (shown(), serde_json::from_str(text)) {
-                fill(&shown.app, &state);
+                fill(&shown, &state);
             }
         }),
     );
@@ -544,6 +538,7 @@ fn Frame(shown: Shown) -> Element {
 
 #[component]
 fn OneWalk(shown: Shown) -> Element {
+    panel::use_app_around(&shown);
     let Shown { app, stage, walk, .. } = shown;
     use_core_provider(|| app.core.clone());
     use_changes_app_provider(|| app.clone());
@@ -562,6 +557,9 @@ fn OneWalk(shown: Shown) -> Element {
         "viewer" => rsx! {
             Viewer {}
         },
+        "panel" => rsx! {
+            Panel {}
+        },
         _ => rsx! {
             DiffErrorBoundary {
                 p { "It shows" }
@@ -573,7 +571,7 @@ fn OneWalk(shown: Shown) -> Element {
 
 /// Writes down what a component calls.
 #[derive(Clone)]
-struct Notes(Rc<Stage>);
+pub struct Notes(pub Rc<Stage>);
 
 #[component]
 fn Fails() -> Element {
