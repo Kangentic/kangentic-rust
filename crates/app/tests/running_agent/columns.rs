@@ -16,6 +16,9 @@ use super::*;
 /// Every character that a shell, a JSON text or a command line reads in a way of its own.
 const TITLE: &str = r#"Fix "the" $HOME 'door' & go"#;
 
+/// The same as `{{title}}` in a script: `stripShellMetacharacters` of the original takes out what a shell could read.
+const TITLE_IN_A_SCRIPT: &str = "Fix the HOME 'door'  go";
+
 /// Longer than a turn of the mock and the silence that has to follow it.
 const TURN_OVER: Duration = Duration::from_secs(4);
 
@@ -152,7 +155,10 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     let address = format!("http://{}/hook", listener.local_addr().unwrap());
     let request = tokio::spawn(one_request(listener));
 
-    let script = format!("printf %s {{{{title}}}} > {}", written.display());
+    let script = format!(
+        "printf '%s\\n' \"{{{{title}}}}\" \"$KANGENTIC_TITLE\" > {}",
+        written.display()
+    );
     let hook = json!({ "url": address, "method": "PUT", "headers": { "X-One": "1" }, "body": r#"{"task": "{{title}}"}"# });
     let rows = [
         row("Script", "run_script", "enter", json!({ "script": script })),
@@ -192,7 +198,8 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     core.move_to(&task, "Code Review").await;
 
     core.ran(&task, "Script: succeeded, exit 0").await;
-    assert_eq!(fs::read_to_string(&written).unwrap(), TITLE);
+    let titles = fs::read_to_string(&written).unwrap();
+    assert_eq!(titles, format!("{TITLE_IN_A_SCRIPT}\n{TITLE}\n"));
     core.ran(&task, "Hook: succeeded, HTTP 204").await;
     let request = request.await.unwrap();
     assert!(request.starts_with("PUT /hook HTTP/1.1\r\n"), "{request}");
@@ -260,16 +267,16 @@ async fn a_column_gives_its_message_and_settings_to_a_new_agent_and_to_one_that_
     assert_eq!(core.started_with("--model haiku"), 1, "{}", core.starts());
 
     core.move_to(&task, "Code Review").await;
-    until("the running agent has the model", LIMIT, || {
-        core.has_read("/model sonnet")
-    })
-    .await;
-    until("the running agent has the effort", LIMIT, || {
-        core.has_read("/effort high")
-    })
-    .await;
-    assert_eq!(core.started_with("--session-id"), 1, "{}", core.starts());
-    assert_eq!(core.started_with("--resume"), 0, "{}", core.starts());
+    // Never typed: 0.74.0 ends the agent and lets it go on in its conversation with the flags of the new column.
+    core.agent_with("--resume").await;
+    let starts = core.starts();
+    let (_, resumed) = starts.split_once("--resume").unwrap();
+    assert!(
+        resumed.contains("--model sonnet") && resumed.contains("--effort high"),
+        "{starts}"
+    );
+    assert!(!core.has_read("/model") && !core.has_read("/effort"));
+    assert_eq!(core.started_with("--session-id"), 1, "{starts}");
 
     let paused = json!({ "input": { "id": task, "automations_disabled": true }, "projectId": null });
     core.ask("task:update", paused).await;
