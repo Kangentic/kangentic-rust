@@ -17,6 +17,7 @@ workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-devtools-screens = { path = "../devtools-screens" }
 kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
@@ -26,6 +27,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
+base64.workspace = true
 dioxus = { workspace = true, features = ["launch", "web"] }
 js-sys.workspace = true
 kangentic-app = { path = "../app", features = ["spec-page"] }

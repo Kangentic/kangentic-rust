@@ -136,6 +136,7 @@ use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
+use crate::window_arguments::window_arguments;
 
 static APP: GlobalSignal<Option<App>> = Signal::global(|| None);
 
@@ -164,7 +165,7 @@ pub struct AppParts {
     pub dictation: DictationActions<BrowserPage>,
     pub workflows: WorkflowsApp,
     pub page_backs: Rc<PageBacks>,
-    page: Rc<dyn PopOutPage>,
+    pub page: Rc<dyn PopOutPage>,
     links: Links,
     find_bars: TerminalFindRegistry,
     failures: Rc<RendererFailures>,
@@ -224,8 +225,7 @@ impl Ground {
             screens: screens.clone(),
         });
         let in_view = Rc::<ShownSessions>::default();
-        // Nothing gives a second window of the port its descriptor yet, so each page is the main window's.
-        let start = WindowStart::read::<&str>(&[]);
+        let start = WindowStart::read(&window_arguments());
         Self {
             core: Core::new(InView {
                 core,

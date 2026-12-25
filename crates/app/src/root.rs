@@ -8,6 +8,7 @@ use js_sys::{Promise, Reflect};
 use kangentic_ui_app::index;
 use kangentic_ui_kit::Styles;
 use kangentic_ui_kit::link::{FakeCore, WindowLink};
+use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
@@ -61,6 +62,11 @@ pub fn Root() -> Element {
     // Kept by the page's root, so it lasts as long as the page.
     use_hook(|| {
         let gate = gate.take()?;
+        if is_pop_out_window(&*app.page) {
+            // It never shows a board that its messages could wait for.
+            gate.open();
+            return None;
+        }
         Some(Rc::new(first_board::open_when_used(&app.board, gate)))
     });
     rsx! {

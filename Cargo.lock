@@ -5495,12 +5495,14 @@ dependencies = [
 name = "kangentic-spec-page"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "dioxus",
  "futures-util",
  "js-sys",
  "kangentic-app",
  "kangentic-devtools-screens",
  "kangentic-shared-content",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-ui-app",
  "kangentic-ui-kit",

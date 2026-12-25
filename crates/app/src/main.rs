@@ -15,6 +15,7 @@
 
 mod messages;
 mod start_list;
+mod window_arguments;
 
 #[cfg(any(target_family = "wasm", test))]
 mod first_link;

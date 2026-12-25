@@ -27,6 +27,7 @@ use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::place::{folder_in, named_data_dir};
 use crate::unpacked::unpack_early;
+use crate::window_arguments::{locale_argument, script_with};
 
 const MAIN: &str = "main";
 
@@ -337,6 +338,7 @@ fn show(
     let window = WebviewWindowBuilder::new(app, MAIN, address)
         .title(TITLE)
         .background_color(BACKGROUND)
+        .initialization_script(script_with(&[locale_argument(guard)]))
         .on_page_load(move |_, page| {
             if page.event() == PageLoadEvent::Started {
                 behind.forget_page();
