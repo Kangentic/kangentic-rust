@@ -944,3 +944,46 @@ impl Run {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(component: usize) -> Item {
+        let options = DragItemOptions::sortable("unused");
+        Item::new(component, &options, None, Arc::new(|| {}))
+    }
+
+    fn order(engine: &Engine) -> Vec<(&str, usize)> {
+        engine.items.iter().map(|(id, item)| (&**id, item.key)).collect()
+    }
+
+    #[test]
+    fn a_component_with_another_id_comes_last_and_keeps_its_element() {
+        let mut engine = Engine::default();
+        engine.register(&"a".into(), item(1));
+        engine.register(&"b".into(), item(2));
+        engine.item_of(1).unwrap().written = Some("moved".to_owned());
+        engine.register(&"c".into(), item(1));
+        assert_eq!(order(&engine), [("b", 2), ("c", 1)]);
+        assert_eq!(engine.item_of(1).unwrap().written.as_deref(), Some("moved"));
+    }
+
+    #[test]
+    fn an_id_belongs_to_the_component_that_came_anew_with_it() {
+        let mut engine = Engine::default();
+        engine.register(&"a".into(), item(1));
+        engine.register(&"b".into(), item(2));
+        engine.register(&"a".into(), item(3));
+        assert_eq!(order(&engine), [("b", 2), ("a", 3)]);
+        // The first one is still there, and does not take the id back when it is drawn again.
+        engine.register(&"a".into(), item(1));
+        assert_eq!(order(&engine), [("b", 2), ("a", 3)]);
+        assert!(engine.item_of(1).is_some());
+        engine.unregister(1);
+        assert!(engine.item_of(1).is_none());
+        assert_eq!(order(&engine), [("b", 2), ("a", 3)]);
+        engine.unregister(3);
+        assert_eq!(order(&engine), [("b", 2)]);
+    }
+}

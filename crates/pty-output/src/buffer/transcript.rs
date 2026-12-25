@@ -242,3 +242,52 @@ impl<S: TranscriptStore> TranscriptWriter<S> {
         tracing::trace_span!("transcript:flush").in_scope(|| store.append(project_id, session_id, text))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::LazyLock;
+
+    use proptest::prelude::*;
+    use regex::Regex;
+
+    use super::filter_alt_screen_content;
+    use crate::text::pattern;
+
+    /// The pattern of the original.
+    static SCREEN_SWITCH: LazyLock<Regex> = LazyLock::new(|| pattern(r"\x1b\[\?(?:1049|1047|47)([hl])"));
+
+    fn filter_by_pattern(data: &str, mut in_alt_screen: bool) -> (String, bool) {
+        let mut content = String::new();
+        let mut from = 0;
+        for switch in SCREEN_SWITCH.captures_iter(data) {
+            let place = switch.get(0).unwrap();
+            if !in_alt_screen {
+                content.push_str(&data[from..place.start()]);
+            }
+            in_alt_screen = &switch[1] == "h";
+            from = place.end();
+        }
+        if !in_alt_screen {
+            content.push_str(&data[from..]);
+        }
+        (content, in_alt_screen)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(5_000))]
+
+        #[test]
+        fn leaves_out_the_alternate_screen_as_the_pattern_does(
+            pieces in prop::collection::vec(prop::sample::select(vec![
+                "\x1b[?", "\x1b", "[", "?", "1049", "1047", "47", "10", "h", "l", "a", "é", "\x1b[?1049h", "\x1b[?47l",
+            ]), 0..16),
+            starts_in_alt_screen: bool,
+        ) {
+            let data = pieces.concat();
+            prop_assert_eq!(
+                filter_alt_screen_content(&data, starts_in_alt_screen),
+                filter_by_pattern(&data, starts_in_alt_screen)
+            );
+        }
+    }
+}

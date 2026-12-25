@@ -109,6 +109,7 @@ const peekCases: [string[], number, number?][] = [
 const row = '\x1b[K\r\n';
 const home = '\x1b[K\x1b[H';
 const prompt = 'PS C:\\Users\\dev\\project> ';
+const joined = '\x1b[\x1b\x1b[\x1b[\x1b]\x1b\\P';
 const handoffTexts: string[] = [
   '', 'plain', '\x1b', '\x1b[', '\x1b[2J', '\x1b[3J', 'a\x1b[2J', 'a\x1b[3J', 'a\x1b[1J', ' \x1b[2J', '\t\r\n\x1b[2J', '\x7f\x1b[2J', '\u0085\x1b[2J',
   '\x1b[2J\x1b[m\x1b[H\x1b[?25l' + row.repeat(4) + home + '\x1b[?25h',
@@ -125,6 +126,8 @@ const handoffTexts: string[] = [
   // Escapes with text beside them.
   '\x1b]0;title\x07\x1b[2J', '\x1b]0;title\x1b\\\x1b[2J', '\x1b]0;cut', '\x1b]0;cut\x1b[2J', '\x1bPdata\x1b\\x', '\x1b_a\x07', '\x1b^a\x07', '\x1bXa\x07',
   '\x1b(B', '\x1b(Bx', '\x1b)0\x1b(B\x1b[2J', '\x1b#8', '\x1b[?25', 'x\x1b[?25', '\x1b[1;2', '\x1b[ q', '\x1b[>4;1m', '\x1b[é', '\x1bé', '\x1b€', '\x1b\n', '\x1b\x1b', '\x1b\x1bc',
+  // Taking the string out joins a code that takes the letter, and the start alone would leave a bracket.
+  joined, '\n'.repeat(4090) + joined, joined + 'x', joined.repeat(2),
   // The escape takes half of the emoji.
   '\x1b😀', '\x1b😀\x1b[2J', '\x1b\u2028x',
   ...windows10.cells.map((cell) => cell.chunks.join('')),

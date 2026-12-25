@@ -288,7 +288,31 @@ mod tests {
         })
     }
 
+    /// A piece of a JSON text, and the UTF-16 units JavaScript reads it as.
+    const PIECES: [(&str, &[u16]); 9] = [
+        ("\\ud83d", &[0xd83d]),
+        ("\\uDE00", &[0xde00]),
+        ("\\u00e9", &[0xe9]),
+        ("\\\\", &[0x5c]),
+        ("\\n", &[0xa]),
+        ("ud83d", &[0x75, 0x64, 0x38, 0x33, 0x64]),
+        ("é", &[0xe9]),
+        ("🚀", &[0xd83d, 0xde80]),
+        (" ", &[0x20]),
+    ];
+
     proptest! {
+        #[test]
+        fn reads_every_half_as_one_unknown_character(
+            pieces in prop::collection::vec(prop::sample::select(&PIECES[..]), 0..8),
+        ) {
+            let written: String = pieces.iter().map(|(written, _)| *written).collect();
+            let units: Vec<u16> = pieces.iter().flat_map(|(_, units)| *units).copied().collect();
+            let read = String::from_utf16_lossy(&units);
+            let text = format!("{{ \"{written}\": [\"{written}\"] }}");
+            prop_assert_eq!(read_json(&text, |value| value.to_value()), Some(json!({ read.as_str(): [read] })));
+        }
+
         #[test]
         fn reads_what_a_value_reads(value in values()) {
             let text = value.to_string();

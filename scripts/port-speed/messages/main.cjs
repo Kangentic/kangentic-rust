@@ -9,20 +9,24 @@ const [folder, home, root, cyclesPerMicrosecond] = process.argv.slice(-4);
 app.setPath('userData', path.join(home, 'electron'));
 app.disableHardwareAcceleration();
 
-const koffi = require(path.join(root, 'node_modules/koffi'));
-const kernel32 = koffi.load('kernel32.dll');
-const openProcess = kernel32.func('intptr_t OpenProcess(uint32_t, int, uint32_t)');
-const cyclesOf = kernel32.func('int QueryProcessCycleTime(intptr_t, void *)');
-const QUERY_LIMITED_INFORMATION = 0x1000;
-const cycles = Buffer.alloc(8);
+/** Reads the microseconds these processes ran. Elsewhere than on Windows it is the clock on the wall, as in ../kit.ts. */
+function processorTimeOf(pids) {
+  if (process.platform !== 'win32') return () => performance.now() * 1000;
+  const kernel32 = require(path.join(root, 'node_modules/koffi')).load('kernel32.dll');
+  const openProcess = kernel32.func('intptr_t OpenProcess(uint32_t, int, uint32_t)');
+  const cyclesOf = kernel32.func('int QueryProcessCycleTime(intptr_t, void *)');
+  const QUERY_LIMITED_INFORMATION = 0x1000;
+  const cycles = Buffer.alloc(8);
+  const processes = pids.map((pid) => openProcess(QUERY_LIMITED_INFORMATION, 0, pid));
+  return () => processes.reduce((total, handle) => { cyclesOf(handle, cycles); return total + Number(cycles.readBigUInt64LE(0)) / Number(cyclesPerMicrosecond); }, 0);
+}
 
 app.whenReady().then(async () => {
   const tasks = JSON.parse(fs.readFileSync(path.join(folder, 'tasks.json'), 'utf8'));
   const window = new BrowserWindow({ show: false, focusable: false, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
   await window.loadURL('data:text/html,<title>messages</title>');
-  const processes = [process.pid, window.webContents.getOSProcessId()].map((pid) => openProcess(QUERY_LIMITED_INFORMATION, 0, pid));
   // Both processes, because the work is on both sides.
-  const processorTime = () => processes.reduce((total, handle) => { cyclesOf(handle, cycles); return total + Number(cycles.readBigUInt64LE(0)) / Number(cyclesPerMicrosecond); }, 0);
+  const processorTime = processorTimeOf([process.pid, window.webContents.getOSProcessId()]);
 
   ipcMain.handle('small', (_event, id) => ({ id, isKnown: true }));
   ipcMain.handle('tasks', () => tasks);

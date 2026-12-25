@@ -51,32 +51,48 @@ pub fn strip_ansi_sequences(text: &str) -> String {
     text.replace(|character| character <= '\x1f', "")
 }
 
-/// How much of a text [`has_printable_output`] looks at first.
-const FIRST_LOOK_BYTES: usize = 4096;
-
 /// Whether [`strip_ansi_sequences`] leaves anything.
 #[must_use]
 pub fn has_printable_output(text: &str) -> bool {
-    leaves_anything(text, FIRST_LOOK_BYTES)
+    prints_after_whole_codes(text) || !strip_ansi_sequences(text).is_empty()
 }
 
-/// Looks at the start of the text first, and at more only while nothing is found.
-///
-/// Every code starts with an escape. So what is left of a start that ends right before one is left of the whole
-/// text too.
-fn leaves_anything(text: &str, first_look: usize) -> bool {
-    let mut looked = first_look;
-    while let Some(rest) = text.as_bytes().get(looked..) {
-        let Some(escape) = rest.iter().position(|byte| *byte == b'\x1b') else {
-            break;
+/// Whether a character is printed with nothing but whole codes before it. No pass of [`strip_ansi_sequences`]
+/// reaches such a character. After a code that is cut or holds another one a pass can join what it left, so there
+/// this gives up.
+fn prints_after_whole_codes(text: &str) -> bool {
+    let mut rest = text;
+    loop {
+        rest = rest.trim_start_matches(|character| character <= '\x1f' && character != '\x1b');
+        let Some(code) = rest.strip_prefix('\x1b') else {
+            return !rest.is_empty();
         };
-        let end = looked + escape;
-        if !strip_ansi_sequences(&text[..end]).is_empty() {
-            return true;
-        }
-        looked = (end + 1) * 8;
+        let after = match code.chars().next() {
+            None | Some('\x1b') => None,
+            Some('[') => after_control_sequence(&code[1..]),
+            Some(']' | 'P' | '_' | '^' | 'X') => Some(after_string_sequence(&code[1..])),
+            Some(other) => Some(&code[other.len_utf8()..]),
+        };
+        let Some(after) = after else {
+            return false;
+        };
+        rest = after;
     }
-    !strip_ansi_sequences(text).is_empty()
+}
+
+/// What follows the end of [`CONTROL_SEQUENCE`], or `None` when it has none.
+fn after_control_sequence(code: &str) -> Option<&str> {
+    let code = code.trim_start_matches(|character| matches!(character, '\x30'..='\x3f'));
+    let code = code.trim_start_matches(|character| matches!(character, '\x20'..='\x2f'));
+    code.strip_prefix(|character| matches!(character, '\x40'..='\x7e'))
+}
+
+/// What follows [`STRING_SEQUENCE`], which also ends where another code starts.
+fn after_string_sequence(code: &str) -> &str {
+    let end = code.trim_start_matches(|character| !matches!(character, '\x07' | '\x1b'));
+    end.strip_prefix('\x07')
+        .or_else(|| end.strip_prefix("\x1b\\"))
+        .unwrap_or(end)
 }
 
 /// The bytes of the clear that ends the shell's part: the first one with something printed before it, in
@@ -139,17 +155,35 @@ pub fn spawn_clear_shape_of(text: &str) -> SpawnClearShape {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{leaves_anything, strip_ansi_sequences};
+    use super::{has_printable_output, prints_after_whole_codes, strip_ansi_sequences};
 
     proptest! {
-        #![proptest_config(ProptestConfig::with_cases(20_000))]
+        // It took 7,000 texts to find what an earlier way got wrong.
+        #![proptest_config(ProptestConfig::with_cases(40_000))]
 
         #[test]
-        fn a_look_at_the_start_answers_as_the_whole_text_does(
+        fn a_character_after_whole_codes_is_left(
             text in "(\u{1b}|\u{1b}\\[|\u{1b}\\]|\u{1b}\\\\|[\\[\\]\\\\PX(m3; a\u{7}\n😀é]){0,24}",
-            first_look in 0_usize..12,
         ) {
-            prop_assert_eq!(leaves_anything(&text, first_look), !strip_ansi_sequences(&text).is_empty());
+            if prints_after_whole_codes(&text) {
+                prop_assert!(!strip_ansi_sequences(&text).is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn whole_codes_are_passed_without_the_patterns() {
+        for text in [
+            "a",
+            "\x1b[?25l\x1b]0;title\x07\r\nC:",
+            "\x1b]8;;cut\x1b[mx",
+            "\x1b(B",
+            "\x1b_a\x1b\\\x1b=é",
+        ] {
+            assert!(prints_after_whole_codes(text), "{text:?}");
+        }
+        for text in ["", "\x1b[2J\x1b[H\r\n", "\x1b]0;title\x07", "\x1b", "\x1b[1;2"] {
+            assert!(!has_printable_output(text), "{text:?}");
         }
     }
 }

@@ -99,3 +99,84 @@ pub(super) fn cut_switch(text: &str) -> &str {
     let last = text.rfind('\x1b').map(|start| &text[start..]);
     last.filter(is_cut).unwrap_or("")
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::LazyLock;
+
+    use proptest::prelude::*;
+    use regex::Regex;
+
+    use super::*;
+    use crate::text::pattern;
+
+    /// The patterns of the original.
+    static SWITCHES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\x1b\[\?([0-9;]+)([hl])|\x1bc|\x1b\[!p"));
+    static CUT_SWITCH: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\x1b(?:\[[0-9?;]*!?)?$"));
+
+    fn read_by_pattern(text: &str) -> Modes {
+        let mut modes = Modes::default();
+        for found in SWITCHES.captures_iter(text) {
+            if let (Some(numbers), Some(action)) = (found.get(1), found.get(2)) {
+                let numbers = numbers
+                    .as_str()
+                    .split(';')
+                    .filter_map(|number| number.parse().ok());
+                numbers.for_each(|number| modes.switch(number, action.as_str() == "h"));
+                continue;
+            }
+            modes.restorable.clear();
+            modes.synchronized_open = false;
+            modes.in_alt_screen &= &found[0] != "\x1bc";
+        }
+        modes
+    }
+
+    fn output() -> impl Strategy<Value = String> {
+        let pieces = [
+            "\x1b",
+            "\x1b[?",
+            "\x1b[!p",
+            "\x1bc",
+            "[",
+            "?",
+            ";",
+            "!",
+            "p",
+            "c",
+            "h",
+            "l",
+            "1",
+            "47",
+            "1049",
+            "2004",
+            "2026",
+            "99999999999",
+            "é",
+        ];
+        prop::collection::vec(prop::sample::select(pieces.to_vec()), 0..16).prop_map(|pieces| pieces.concat())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(5_000))]
+
+        #[test]
+        fn reads_switches_as_the_pattern_does(text in output()) {
+            let mut modes = Modes::default();
+            modes.read(&text);
+            let expected = read_by_pattern(&text);
+            prop_assert_eq!(modes.restorable, expected.restorable);
+            prop_assert_eq!(modes.in_alt_screen, expected.in_alt_screen);
+            prop_assert_eq!(modes.synchronized_open, expected.synchronized_open);
+        }
+
+        #[test]
+        fn finds_a_cut_switch_as_the_pattern_does(text in output(), numbers in "[0-9;]{0,70}") {
+            for text in [format!("{text}{numbers}"), format!("{text}\x1b[?{numbers}")] {
+                let last = text.rfind('\x1b').map(|start| &text[start..]);
+                let expected = last.filter(|rest| rest.len() <= MAX_CARRY && CUT_SWITCH.is_match(rest));
+                prop_assert_eq!(cut_switch(&text), expected.unwrap_or(""));
+            }
+        }
+    }
+}

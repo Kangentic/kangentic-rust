@@ -56,6 +56,8 @@ enum What {
     Conversation(Shared<Tail>, Shared<Tail>),
 }
 
+/// Counts the inputs. A component that fills the app fills a new one for each.
+static GENERATION: GlobalSignal<usize> = Signal::global(|| 0);
 static WHAT: GlobalSignal<Option<What>> = Signal::global(|| None);
 static IS_DRAWN: GlobalSignal<bool> = Signal::global(|| false);
 static BOARD: GlobalSignal<Option<BoardPage>> = Signal::global(|| None);
@@ -64,7 +66,10 @@ fn read<T: DeserializeOwned>(text: &str) -> T {
     serde_json::from_str(text).unwrap()
 }
 
+/// The last input goes here and not in `clear`, because the original keeps it that long too.
 fn prepare(kind: &str, text: &str) {
+    BOARD.write().take();
+    *GENERATION.write() += 1;
     let what = match kind {
         "board" => What::Board(Shared::new(read(text))),
         "table" => What::Table(Shared::new(read(text))),
@@ -133,11 +138,7 @@ fn offer() {
     offer("prepare", prepare);
     offer("draw", |_, _| *IS_DRAWN.write() = true);
     offer("change", |how, _| change(how));
-    offer("clear", |_, _| {
-        *IS_DRAWN.write() = false;
-        BOARD.write().take();
-        WHAT.write().take();
-    });
+    offer("clear", |_, _| *IS_DRAWN.write() = false);
     let window = web_sys::window().unwrap();
     let root = window.document().unwrap().document_element().unwrap();
     root.set_class_name("theme-night");
@@ -164,7 +165,12 @@ fn Speed() -> Element {
         kangentic_ui_kit::Styles {}
         main { "data-speed": "true",
             match what {
-                Some(What::Board(data)) => rsx! { BoardAround { data } },
+                // A list, because only in one a new key makes a new component.
+                Some(What::Board(data)) => rsx! {
+                    for generation in [GENERATION()] {
+                        BoardAround { key: "{generation}", data: data.clone() }
+                    }
+                },
                 Some(What::Table(rows)) => rsx! { Around { Table { rows } } },
                 Some(What::Markdown(texts)) => rsx! { Around { Texts { texts } } },
                 Some(What::Conversation(turns, _)) => rsx! { Around { Turns { turns } } },

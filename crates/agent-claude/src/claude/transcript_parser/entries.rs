@@ -103,7 +103,7 @@ impl EntryReader<'_> {
                 if is_narration(signature) {
                     return Some(TranscriptBlock::Text { text });
                 }
-                self.thinking_report.report_text(signature);
+                self.thinking_report.report(signature);
                 Some(TranscriptBlock::Thinking { text })
             }
             "tool_use" => {

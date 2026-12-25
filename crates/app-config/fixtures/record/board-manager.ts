@@ -288,6 +288,8 @@ const lists: Step[][] = [
   [['file', 'team', text({ version: 7, prompts: [] })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
   [['file', 'team', text({ version: 'x' })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
 
+  // A file that says so already is left alone, and not when it starts with a byte order mark.
+  ...both(...['', '\uFEFF'].flatMap((mark): Step[] => [['file', 'team', mark + text({ version: 1, stopScript: 'stop' })], ['call', 'setStopScript', 'stop']])),
   // The prompts are saved with their keys as they come, and so is a starter that was removed.
   ...(['team', 'local'] as const).map((name): Step[] => [['call', 'setPrompts', [{ id: 'one', name: 'One', icon: 'star', message: 'Hi' }, { id: 'starter', removed: true }, { message: 'Hi', later: 1, name: 'Two', id: 'two' }], name], ['call', 'read']]),
 

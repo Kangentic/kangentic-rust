@@ -102,7 +102,8 @@ function runOnce(command, args, home) {
     GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1',
   };
   const result = spawnSync(command, args, { cwd: home, env: environment, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, timeout: 240_000 });
-  if (result.status !== 0) { console.error(`${path.basename(command)} ended with ${result.status}\n${result.stderr || result.error}`); process.exit(1); }
+  // Thrown, so that the folder of the inputs goes.
+  if (result.status !== 0) throw new Error(`${path.basename(command)} ended with ${result.status}\n${result.stderr || result.error}`);
   return readCases(result.stdout);
 }
 
@@ -111,6 +112,9 @@ console.log(`building ${parts.join(', ')}`);
 const [ports, originals] = [buildPort(parts), portOnly ? {} : Object.fromEntries(await Promise.all(parts.map(async (part) => [part, await buildOriginal(part)])))];
 const saved = {};
 const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'port-speed-')));
+// The git that makes the inputs reads no settings of this computer, so none of its hooks run, and works in no other repository.
+for (const name of Object.keys(process.env)) if (/^GIT_/i.test(name)) delete process.env[name];
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: path.join(temporary, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' });
 try {
   for (const part of parts) {
     const home = path.join(temporary, part, 'home');

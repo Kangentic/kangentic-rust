@@ -23,14 +23,14 @@ struct Records {
     tasks: Vec<TaskRecordSource>,
 }
 
-/// The last hash is over the text of the last passage, so it says that the cuts are the same.
+/// Each hash is over the text of its passage, so their starts say that the cuts are the same.
 fn cuts(passages: &[ChunkInput]) -> String {
     let tokens: i64 = passages.iter().map(|passage| passage.token_estimate).sum();
-    format!(
-        "{} {tokens} {}",
-        passages.len(),
-        passages.last().unwrap().content_hash
-    )
+    let hashes: String = passages
+        .iter()
+        .map(|passage| &passage.content_hash[..4])
+        .collect();
+    format!("{} {tokens} {hashes}", passages.len())
 }
 
 fn main() {

@@ -2,6 +2,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use kangentic_shared_domain::js::{decode_uri_component, to_iso_string};
+use kangentic_shared_domain::json_view::without_lone_halves;
 use serde::de::DeserializeOwned;
 
 /// `JSON.parse(text)`. The original stores text that was cut in the middle of an emoji as `"\ud83d"` and reads it
@@ -13,32 +14,6 @@ pub(crate) fn parse_json<T: DeserializeOwned>(text: &str) -> serde_json::Result<
         Some(whole) => serde_json::from_str(&whole),
         None => Err(error),
     })
-}
-
-/// The text with `\ufffd` for each `\uXXXX` that is half a pair. `None` when it has none.
-fn without_lone_halves(text: &str) -> Option<String> {
-    let unit_at = |at: usize| {
-        let digits = text.get(at..at + 6)?.strip_prefix("\\u")?;
-        u16::from_str_radix(digits, 16).ok()
-    };
-    let mut whole = String::new();
-    let mut copied = 0;
-    let mut at = 0;
-    while let Some(found) = text.get(at..).and_then(|rest| rest.find('\\')) {
-        at += found;
-        at += match (unit_at(at), unit_at(at + 6)) {
-            (Some(0xD800..=0xDBFF), Some(0xDC00..=0xDFFF)) => 12,
-            (Some(0xD800..=0xDFFF), _) => {
-                whole.push_str(&text[copied..at]);
-                whole.push_str("\\ufffd");
-                copied = at + 6;
-                6
-            }
-            // Any other escape. The character after the `\` may be a `\` too.
-            _ => 2,
-        };
-    }
-    (copied > 0).then(|| whole + &text[copied..])
 }
 
 /// `text.slice(text.length - units)`. Half an emoji becomes U+FFFD, as it does when the original's text is

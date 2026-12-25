@@ -56,7 +56,9 @@ fn cuts(length: usize, size: usize, overlap: usize) -> impl Iterator<Item = (usi
     let end_of = move |start: usize| length.min(start + size);
     let first = (length > 0).then(|| (0, end_of(0)));
     std::iter::successors(first, move |(_, end)| {
-        let start = end - overlap;
-        (*end < length).then(|| (start, end_of(start)))
+        (*end < length).then(|| {
+            let start = end - overlap;
+            (start, end_of(start))
+        })
     })
 }

@@ -25,13 +25,13 @@ async function withTexts(file, text) {
   return babel.transformSync(text, { filename: file, configFile: false, babelrc: false, parserOpts: { plugins: syntax }, plugins: ['@lingui/babel-plugin-lingui-macro'] }).code;
 }
 
-/** What esbuild gets for a file of the original: its texts compiled, and every top-level name exported. */
-export async function originalContents(file) {
+/** What esbuild gets for a file of the original: its texts compiled unless `keepsMacros`, and every top-level name exported. */
+export async function originalContents(file, keepsMacros = false) {
   const text = fs.readFileSync(file, 'utf8');
   const names = (await hiddenNames(file, text)).join(', ');
   const isScript = /^\s*(module\.)?exports\b/m.test(text);
   const extra = !names ? '' : isScript ? `\nObject.assign(module.exports, { ${names} });\n` : `\nexport { ${names} };\n`;
-  return { contents: await withTexts(file, text + extra), loader: path.extname(file).slice(1).replace(/^[cm]js$/, 'js'), resolveDir: path.dirname(file) };
+  return { contents: keepsMacros ? text + extra : await withTexts(file, text + extra), loader: path.extname(file).slice(1).replace(/^[cm]js$/, 'js'), resolveDir: path.dirname(file) };
 }
 
 /** Whether a path, relative to the repo, is one of the original's own files. */

@@ -32,7 +32,9 @@ let text = fs.readFileSync(recorder, 'utf8');
 for (const [from, to] of [
   ['setup(builder) {', STAND_INS],
   ["from 'esbuild'", `from ${address(resolve('esbuild'))}`],
-  ["import('typescript')", `import(${address(resolve('typescript'))})`],
+  ["from './port-originals.mjs'", `from ${address(path.join(root, 'scripts/port-originals.mjs'))}`],
+  // The macros stay as they are, so that the stand-ins above take their place.
+  ['originalContents(file)', 'originalContents(file, true)'],
   ["from './port-record-standins.mjs'", `from ${address(path.join(root, 'scripts/port-record-standins.mjs'))}`],
   ["path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')", JSON.stringify(root)],
 ]) {

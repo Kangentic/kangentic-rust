@@ -341,6 +341,20 @@ async fn a_project_changes_the_settings_as_in_the_original() {
 }
 
 #[tokio::test]
+async fn a_change_of_the_apps_settings_reaches_a_project_that_was_asked_before() {
+    let app = app("linux");
+    app.write(&app.project, r#"{ "theme": "forest" }"#);
+    let shown = || {
+        let effective = app.settings.effective_config(Some(&app.project));
+        (effective["theme"].clone(), effective["sidebar"]["width"].clone())
+    };
+    assert_ne!(shown().1, json!(300));
+    let wider = values::members(json!({ "sidebar": { "width": 300 } })).unwrap();
+    assert!(app.settings.save(&wider));
+    assert_eq!(shown(), (json!("forest"), json!(300)));
+}
+
+#[tokio::test]
 async fn a_data_folder_that_cannot_be_made_is_told_and_the_settings_still_hold() {
     let app = app("linux");
     fs::write(app.paths.config_dir(), "in the way").unwrap();

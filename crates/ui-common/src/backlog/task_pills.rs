@@ -18,7 +18,7 @@ pub enum TaskPillsSize {
 pub fn TaskPills(
     #[props(default)] priority: i64,
     labels: Vec<String>,
-    /// Shared, because every card of a board has them.
+    /// Shared by the parts of a card. Each card copies the map out of the settings.
     #[props(into)]
     label_colors: Rc<IndexMap<String, String>>,
     #[props(default)] size: TaskPillsSize,

@@ -1,5 +1,5 @@
 // The original's half of scripts/port-speed.mjs. crates/speed-kit is the port's, and the two measure in the
-// same steps.
+// same steps. This half warms up for longer, because V8 compiles what runs often while it runs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,9 +7,14 @@ import { createRequire } from 'node:module';
 const [folder, only] = process.argv.slice(2);
 const cyclesPerMicrosecond = Number(process.env.PORT_SPEED_CYCLES ?? 1000);
 
-/** The processor time of this whole process in microseconds, collecting garbage and compiling included. */
+// The originals write to the app's data folder, so started by hand they would write to the real one.
+const { PORT_SPEED_HOME: home, HOME, APPDATA, XDG_CONFIG_HOME, KANGENTIC_DATA_DIR } = process.env;
+if (!home || HOME !== home || APPDATA !== home || XDG_CONFIG_HOME || KANGENTIC_DATA_DIR) throw new Error('start this with node scripts/port-speed.mjs, which gives it a data folder of its own');
+
+/** The processor time of this whole process in microseconds, collecting garbage and compiling included. Only Windows
+ * tells it: elsewhere this is the clock on the wall, as in the port's half. */
 const processorTime = ((): (() => number) => {
-  if (process.platform !== 'win32') return () => { const { user, system } = process.cpuUsage(); return user + system; };
+  if (process.platform !== 'win32') return () => performance.now() * 1000;
   const koffi = createRequire(path.join(process.env.PORT_SPEED_ROOT ?? '.', 'package.json'))('koffi');
   const kernel32 = koffi.load('kernel32.dll');
   const cyclesOf = kernel32.func('int QueryProcessCycleTime(intptr_t, void *)');

@@ -112,11 +112,7 @@ pub struct UnrecognizedThinkingReport {
 
 impl UnrecognizedThinkingReport {
     /// `reportUnrecognizedTextThinking(signature)`
-    pub fn report(&self, signature: Option<&Value>) {
-        self.report_text(signature.and_then(Value::as_str));
-    }
-
-    pub(super) fn report_text(&self, signature: Option<&str>) {
+    pub fn report(&self, signature: Option<&str>) {
         if let Some(warning) = self.warning(signature) {
             tracing::warn!("{warning}");
         }

@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::collections::HashMap;
 use std::future::pending;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -255,6 +256,44 @@ async fn what_is_too_large_to_send_is_a_failure_and_not_a_silence() {
     ));
     let mut joining = window.follow::<Huge>().await.unwrap();
     too_large(soon(joining.next()).await.err());
+}
+
+#[derive(Serialize, Deserialize)]
+struct Large;
+impl Request for Large {
+    const NAME: &'static str = "large";
+    type Answer = String;
+}
+
+#[derive(Serialize, Deserialize)]
+struct Keyed;
+impl Request for Keyed {
+    const NAME: &'static str = "keyed";
+    /// JSON has only texts as keys.
+    type Answer = HashMap<Vec<u8>, u8>;
+}
+
+#[tokio::test]
+async fn an_answer_that_cannot_be_sent_is_a_failure() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let mut services = Services::new();
+    services
+        .answer(|_, Large| async { Ok("x".repeat(64 * 1024 * 1024)) })
+        .unwrap();
+    services
+        .answer(|_, Keyed| async { Ok(HashMap::from([(vec![1], 1)])) })
+        .unwrap();
+    let _core = Core::start(&guard, Role::Core, services);
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let name_of = |error: LinkError| match error {
+        LinkError::Failed(failure) => failure.name,
+        error => panic!("{error:?}"),
+    };
+    let large = soon(window.request(&Large)).await.unwrap_err();
+    assert_eq!(name_of(large), "LinkTooLargeError");
+    let keyed = soon(window.request(&Keyed)).await.unwrap_err();
+    assert_eq!(name_of(keyed), "LinkJsonError");
 }
 
 #[derive(Serialize, Deserialize)]

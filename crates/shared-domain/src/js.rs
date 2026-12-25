@@ -468,8 +468,7 @@ fn has_whole_number_key(members: &Map<String, Value>) -> bool {
 }
 
 /// Whether [`stringify`] writes the same for both.
-#[must_use]
-pub fn is_written_the_same(left: &Value, right: &Value) -> bool {
+fn is_written_the_same(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Number(left), Value::Number(right)) => left.as_f64() == right.as_f64(),
         (Value::Array(left), Value::Array(right)) => {
@@ -484,7 +483,7 @@ pub fn is_written_the_same(left: &Value, right: &Value) -> bool {
     }
 }
 
-/// [`is_written_the_same`] for two objects, as if neither had the key `without`.
+/// Whether [`stringify`] writes the same for both objects, as if neither had the key `without`.
 #[must_use]
 pub fn are_members_written_the_same(
     left: &Map<String, Value>,
@@ -575,6 +574,19 @@ mod tests {
             prop_assert_eq!(first_units(&text, units), &text[..first]);
             let last = ends().find(|start| count(&text[*start..]) <= units).unwrap_or(0);
             prop_assert_eq!(last_units(&text, units), &text[last..]);
+        }
+
+        /// The longest blocks, with a character of four bytes across their end.
+        #[test]
+        fn counts_long_plain_texts_too(before in 240..270_usize, after in 0..600_usize, units in 0..900_usize) {
+            let text = format!("{}🚀{}", "a".repeat(before), "a".repeat(after));
+            let whole = before + 2 + after;
+            prop_assert_eq!(length(&text), whole);
+            // The emoji stays whole on either side.
+            let first = if units == before + 1 { before } else { units.min(whole) };
+            prop_assert_eq!(length(first_units(&text, units)), first);
+            let last = if units == after + 1 { after } else { units.min(whole) };
+            prop_assert_eq!(length(last_units(&text, units)), last);
         }
 
         #[test]

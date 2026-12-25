@@ -189,3 +189,30 @@ pub(crate) fn number_positions(connection: &Connection, table: &str, ids: &[Stri
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_may_ask_for_its_columns_in_another_order() {
+        let connection = Connection::open_in_memory().unwrap();
+        let mut is_turned = false;
+        let rows: Vec<(String, String)> = all(
+            &connection,
+            "SELECT 1 AS a, 2 AS b UNION ALL SELECT 3, 4 UNION ALL SELECT 5, 6",
+            (),
+            |row| {
+                is_turned = !is_turned;
+                if is_turned {
+                    return Ok((column(row, "a")?, column(row, "b")?));
+                }
+                let b = column(row, "b")?;
+                Ok((column(row, "a")?, b))
+            },
+        )
+        .unwrap();
+        let rows: Vec<String> = rows.iter().map(|(a, b)| format!("{a} {b}")).collect();
+        assert_eq!(rows, ["1 2", "3 4", "5 6"]);
+    }
+}

@@ -348,6 +348,7 @@ const chunk = { type: 'fileChunk', sessionId: ONE, key: 'transcript', offset: 0,
 const file = { type: 'hookFile', sessionId: ONE, folder: 'inbox', name: '1.json', content: '{}' };
 const kept = (id: string, extra: Fields = {}): Step => ['adopt', { id, agentName: 'claude', agentSessionId: `agent-${id}`, ...there, ...extra }];
 const rejoined = (...ids: string[]) => ({ value: ids.map((sessionId) => ({ sessionId, rejoined: true })) });
+const addHost = call('remoteHostRequest', { op: 'addHost', hostId: 'host-0001', connection: { sshPath: 'ssh', args: ['box'], remoteCommand: 'relay', installId: 'install-1', label: 'desk' }, sessions: [{ sessionId: ONE, ptyId: 1 }] });
 /** Sessions on SSH hosts. */
 const remote: Story[] = [
   // The shell ends before anything is said of its silent agent, and right after its agent said goodbye.
@@ -393,6 +394,8 @@ const remote: Story[] = [
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), spawn(TWO, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined, taskId: 'shell-1', shellFor: { kind: 'task', taskId: TASKS[0] }, processTag: TASKS[0], remote: REMOTE, cliTarget: there.cliTarget }), look(ONE, TWO), call('listShellPanes', { kind: 'task', taskId: TASKS[0] }), exit(TWO, 2), look(ONE, TWO)] },
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, command: `claude --prompt '${'x'.repeat(4_000)}'` }), look(), exit(ONE, 1, 1), look()] },
   { agent: hooks, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), host(link('host-0001', 'reconnecting')), call('endCommandTerminal', ONE, {}), wait(20_000), look()] },
+  // An agent nobody took over yet is not told of, although it works.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, hiddenUntilAdopted: true }), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), addHost, call('adoptSession', ONE), look(), addHost] },
 ];
 
 const typedLine = 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3J';

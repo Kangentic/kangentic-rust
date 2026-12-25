@@ -62,6 +62,17 @@ fn writes_json_as_javascript_does() {
         js::stringify_pretty(&json!({ "a": [1, { "b": 1e21 }], "c": [] })),
         "{\n  \"a\": [\n    1,\n    {\n      \"b\": 1e+21\n    }\n  ],\n  \"c\": []\n}"
     );
+    // JavaScript holds whole numbers up to 2^53.
+    assert_eq!(
+        js::stringify(&json!([
+            9_007_199_254_740_991_i64,
+            9_007_199_254_740_993_i64,
+            -9_007_199_254_740_993_i64,
+            u64::MAX,
+            i64::MIN
+        ])),
+        "[9007199254740991,9007199254740992,-9007199254740992,18446744073709552000,-9223372036854776000]"
+    );
 }
 
 proptest! {
