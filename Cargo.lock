@@ -3628,6 +3628,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-bridge"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "jiff",
+ "kangentic-accounts",
+ "kangentic-activity-tracking",
+ "kangentic-agent-claude",
+ "kangentic-agent-claude-sessions",
+ "kangentic-agent-common",
+ "kangentic-agent-core",
+ "kangentic-agent-launch",
+ "kangentic-analytics-push",
+ "kangentic-app-messages",
+ "kangentic-app-services",
+ "kangentic-pty-host",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-sessions",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-transitions",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-agent-claude"
 version = "0.74.0"
 dependencies = [

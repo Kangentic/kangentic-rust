@@ -1,0 +1,42 @@
+[package]
+name = "kangentic-agent-bridge"
+description = "One agent adapter as the terminals, the starts and the messages of the app each ask for it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# In the original there is one `AgentAdapter` that everybody holds. The crates here ask for it by traits of their own,
+# so this one ports no file.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-accounts = { path = "../accounts" }
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-claude = { path = "../agent-claude" }
+kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-messages = { path = "../app-messages" }
+kangentic-app-services = { path = "../app-services" }
+kangentic-pty-host = { path = "../pty-host" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pty-sessions = { path = "../pty-sessions" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-transitions = { path = "../transitions" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+jiff.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros"] }
