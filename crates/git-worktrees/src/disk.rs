@@ -543,10 +543,12 @@ mod tests {
             ("ENOENT", "lstat", &missing)
         );
         assert_eq!(error.errno, if cfg!(windows) { -4058 } else { -2 });
-        let error = disk().rename_path(&missing, "b").unwrap_err();
+        // In the same folder, because the working folder may be on another disk, which is another error.
+        let target = folder.path().join("b").to_str().unwrap().to_owned();
+        let error = disk().rename_path(&missing, &target).unwrap_err();
         assert_eq!(
             error.to_string(),
-            format!("ENOENT: no such file or directory, rename '{missing}' -> 'b'")
+            format!("ENOENT: no such file or directory, rename '{missing}' -> '{target}'")
         );
     }
 

@@ -1175,16 +1175,28 @@ async fn tells_every_half_minute_that_the_script_runs_until_it_is_called_off() {
     let tree = project.create(&task(5)).await.worktree_path;
     for is_called_off in [false, true] {
         let phases = Mutex::new(Vec::new());
-        let on_progress = |phase: &str| phases.lock().unwrap().push(phase.to_owned());
+        let on_progress = |phase: &str| {
+            let mut phases = phases.lock().unwrap();
+            phases.push(phase.to_owned());
+            if phases.len() == 2 {
+                project.repository.write(&format!("{TREE}/told.txt"), "");
+            }
+        };
         let signal = CancellationToken::new();
         let options = CreationOptions {
             on_progress: Some(&on_progress),
             signal: Some(&signal),
             ..CreationOptions::default()
         };
+        // A shell of Linux or macOS can be done before the clock goes on, so there it waits to be told.
+        let script = if cfg!(windows) {
+            "echo yes> ran.txt"
+        } else {
+            "until [ -e told.txt ]; do sleep 0.02; done; echo yes> ran.txt"
+        };
         let run = project
             .manager
-            .run_worktree_init_script(&tree, Some("echo yes> ran.txt"), options);
+            .run_worktree_init_script(&tree, Some(script), options);
         let (ran, ()) = tokio::join!(run, async {
             assert!(project.fake.worktrees.is_any_init_script_running());
             if is_called_off {

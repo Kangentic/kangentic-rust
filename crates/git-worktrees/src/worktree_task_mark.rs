@@ -155,7 +155,10 @@ mod tests {
         );
         let foreign = Err("its .git file names a folder in another operating system's form".to_owned());
         folder.write("tree/.git", "gitdir: /home/dev/repo/.git/worktrees/5\n");
-        assert_eq!(mark_of(&folder, Platform::Windows), foreign);
+        // The disk is the real one, and only Windows has a file at a path joined with a backslash.
+        if cfg!(windows) {
+            assert_eq!(mark_of(&folder, Platform::Windows), foreign);
+        }
         folder.write("tree/.git", "gitdir: C:/repo/.git/worktrees/5\n");
         assert_eq!(mark_of(&folder, Platform::Linux), foreign);
     }
