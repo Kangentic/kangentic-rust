@@ -8,7 +8,7 @@
 //! takes from the identity jar. The second look also reads a jar whose page has closed since the last one. Only
 //! that taking reads the identity jar, so a page gets the same cookies either way.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -136,6 +136,25 @@ impl JarSeeder {
     }
 }
 
+/// The cookies that are not in `before` just like that. By name, because a jar can hold thousands and is looked at after
+/// each document.
+fn not_among(before: &[Cookie], cookies: &[Cookie]) -> Vec<Cookie> {
+    let mut by_name: HashMap<&str, Vec<&Cookie>> = HashMap::with_capacity(before.len());
+    for cookie in before {
+        by_name.entry(&cookie.name).or_default().push(cookie);
+    }
+    let is_known = |cookie: &&Cookie| {
+        by_name
+            .get(cookie.name.as_str())
+            .is_some_and(|same| same.contains(cookie))
+    };
+    cookies
+        .iter()
+        .filter(|cookie| !is_known(cookie))
+        .cloned()
+        .collect()
+}
+
 impl Seeder {
     fn now_seconds(&self) -> i64 {
         self.machine.now().as_millisecond().div_euclid(1000)
@@ -194,12 +213,14 @@ impl Seeder {
             return;
         };
         known.was_used.store(is_open, Ordering::SeqCst);
-        let Some(before) = seen.replace(cookies.clone()) else {
+        let news = seen.as_deref().map(|before| not_among(before, &cookies));
+        *seen = Some(cookies);
+        let Some(news) = news else {
             return;
         };
         let identity = self.jars.jar(&known.identity);
         let mut has_copied = false;
-        for cookie in cookies.iter().filter(|cookie| !before.contains(cookie)) {
+        for cookie in &news {
             if is_local_cookie_domain(cookie.domain.as_deref().unwrap_or_default()) {
                 continue;
             }
@@ -222,5 +243,40 @@ impl Seeder {
         if let Some(earlier) = lock(&known.flush).replace(flush.abort_handle()) {
             earlier.abort();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cookies::CookieSameSite;
+
+    #[test]
+    fn finds_the_cookies_that_changed_among_many() {
+        let cookie = |number: usize, value: &str| Cookie {
+            name: format!("name-{}", number % 40),
+            value: value.to_owned(),
+            domain: Some(format!("host-{number}.example.com")),
+            path: Some("/".to_owned()),
+            secure: true,
+            http_only: false,
+            host_only: true,
+            same_site: CookieSameSite::default(),
+            expiration_date: Some(2_000_000_000.5),
+        };
+        let before: Vec<_> = (0..400).map(|number| cookie(number, "old")).collect();
+        let mut after = before.clone();
+        after.reverse();
+        after[7].value = "new".to_owned();
+        after[9].expiration_date = None;
+        after.push(cookie(400, "old"));
+        let one_by_one: Vec<_> = after
+            .iter()
+            .filter(|cookie| !before.contains(cookie))
+            .cloned()
+            .collect();
+        assert_eq!(one_by_one.len(), 3);
+        assert_eq!(not_among(&before, &after), one_by_one);
+        assert_eq!(not_among(&before, &before), []);
     }
 }
