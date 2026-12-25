@@ -2,13 +2,15 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_types::MonitorSessionRow;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::marks::ActivityMarkName;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::FOLDER_GIT_2;
+use kangentic_ui_stores_board::Rows;
 
-use crate::monitor_view_model::{MonitorRow, summarize};
+use crate::monitor_view_model::summarize;
 use crate::terminals_page::use_terminals_page;
 
 /// The color of a number above 0.
@@ -79,7 +81,7 @@ fn SummaryTile(
 
 /// `rows` are those of the picked projects, whatever the other filters leave.
 #[component]
-pub fn MonitorSummaryCards(rows: Vec<MonitorRow>) -> Element {
+pub fn MonitorSummaryCards(rows: Rows<MonitorSessionRow>) -> Element {
     let page = use_terminals_page();
     let summary = summarize(&rows);
     let ago = |moment: f64| page.others.local_time().format_relative_time(moment);

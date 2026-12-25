@@ -64,7 +64,7 @@ fn fold_id_of(element: &WebElement) -> Option<ContextBarFoldId> {
 }
 
 #[must_use]
-pub fn measure_context_bar_fold(bar: &WebElement) -> ContextBarFoldInput {
+fn measure_context_bar_fold(bar: &WebElement) -> ContextBarFoldInput {
     let style = style_of(bar);
     let style = style.as_ref();
     let gap = pixels(style, "column-gap");

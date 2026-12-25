@@ -1,5 +1,5 @@
 /** What `scripts/port-walk.ts` plays in the original's terminals and monitor and in the port's: what no recording of a drawing shows. */
-import { reasons, session, task } from '../../../ui-board/fixtures/record/scenarios';
+import { project, reasons, session, task } from '../../../ui-board/fixtures/record/scenarios';
 import type { Scenario } from '../../fixtures/record/draw';
 import { LIMITS, PRICED, PROFILES, TOOLS, agentTask, bar, base, every, latest, limit, terminal, usage } from '../../fixtures/record/scenarios';
 import { EVENTS, log, panel, second, shell, tab, third } from '../../fixtures/record/terminals';
@@ -72,6 +72,10 @@ const bars: Walk[] = [
   drawn('a limit starts again', everything({ session: { latestRateLimits: latest([limit('five-hour', { resetsAt: Date.UTC(2026, 0, 2, 12, 0, 20) / 1000 }), limit('seven-day')]) } }), [
     ...tip('rate-limits-pill'), { set: { passes: 30_000 } }, wait(30_000),
   ], {}, { width: 1700 }),
+  drawn('the tip of the limits goes on by the clock', everything(), [...tip('rate-limits-pill'), { set: { passes: 120_000 } }, wait(30_000)], {}, { width: 1700 }),
+  drawn('a pill grows while the list of the others is open', everything(), [
+    wait(100), click(MORE), { set: { session: { sessionUsage: { 'session-1': usage({ cost: { totalCostUsd: 12_345.678 }, model: { displayName: 'A model with a long name' } }) } } } }, wait(100), click(MORE), wait(100),
+  ], {}, { width: 560 }),
   drawn('numbers that change light up, and another session does not', everything(), [
     { set: { session: { sessionUsage: { 'session-1': usage({ cost: { totalCostUsd: 2 }, toolCallCount: 13, window: { usedPercentage: 50, usedTokens: 100_000, totalInputTokens: 90_000 } }) } } } },
     wait(100), { set: { session: { latestRateLimits: latest([limit('five-hour', { usedPercentage: 55 })]) } } }, wait(800),
@@ -105,6 +109,9 @@ const choose: Walk[] = [
   drawn('back to the default of the column', picker(running, { board: { ...agentTask('claude', { model_override: 'fable' }), swimlanes: withDefaults() } }), [
     click(MODEL), ...tip('context-bar-model-popover-option-clear'), click('context-bar-model-popover-option-clear'), click(EFFORT), click('context-bar-effort-popover-option-clear'), click(EFFORT),
   ], { 'tasks.setRuntimeOverride': live }),
+  drawn('the default of the column while the agent runs another', picker(running, { board: { ...agentTask('claude'), swimlanes: withDefaults() } }), [
+    ...tip(MODEL), click(MODEL), { set: { board: { tasks: [task({ agent: 'claude', model_override: 'fable' })] } } }, click(EFFORT), ...tip('context-bar-effort-popover-option-clear'),
+  ]),
   drawn('an effort is chosen', picker(running), [...tip(EFFORT), click(EFFORT), click(MODEL), click(EFFORT), click('context-bar-effort-popover-option-max'), click(EFFORT)], { 'tasks.setRuntimeOverride': live }),
   drawn('a model that does not hold', picker(running), [...pickedModel('sonnet'), wait(50), ...pickedModel('fable'), wait(50)], { 'tasks.setRuntimeOverride': refused }),
   ...['task not found', 'suspend failed: busy', 'respawn failed: busy', 'respawn aborted'].map((reason) => (
@@ -131,6 +138,9 @@ const choose: Walk[] = [
     ...tip('context-bar-profile-trigger'), click('context-bar-profile-trigger'), click('context-bar-profile-popover-option-fast'), wait(50), click('context-bar-profile-trigger'),
     click('context-bar-profile-popover-option-fast'), click('context-bar-profile-trigger'), click('context-bar-profile-popover-option-__default__'), wait(50),
   ], { 'tasks.update': { ok: task({ profile_id: 'fast' }) } })),
+  drawn('two profiles with one name', base({ component: 'ProfilePicker', props: { taskId: 'task-1' }, board: { ...agentTask('claude'), boardProfiles: [PROFILES[0], PROFILES[0]] } }), [
+    click('context-bar-profile-trigger'), { set: { board: { tasks: [task({ agent: 'claude', profile_id: 'fast' })] } } }, wait(50),
+  ]),
   drawn('a queued bar', base({
     component: 'QueuedContextBar', props: { task: task({ profile_id: 'fast' }), host: { projectId: 'project-1', defaultAgent: 'aider', swimlanes: withDefaults() } }, board: { boardProfiles: PROFILES },
   }), [...tip('css:[data-testid="queued-context-bar"] > span'), ...tip('queued-context-bar-model'), ...tip('queued-context-bar-effort')]),
@@ -201,6 +211,12 @@ const LIST = 'activity-log-list';
 const panels: Walk[] = [
   drawn('the tabs of the panel', panel({ ...busy, sessionEvents: { 'session-1': EVENTS } }), [
     wait(150), ...tip(TAB), ...tip(`${TAB}@1`), click(`${TAB}@1`), wait(150), click(ACTIVITY), wait(50), click(TAB), wait(150), { doubleClick: `${TAB}@1` }, wait(150),
+  ]),
+  ...[null, { hostId: 'build', path: '/srv/sample' }].map((remote) => drawn(`the shell in the tip of a tab, ${remote ? 'on a host' : 'on this computer'}`, panel(
+    { ...busy, sessions: [session({ shell: 'C:\\Program Files\\Git\\bin\\bash.exe' }), second()] }, {}, { projects: { currentProject: project({ remote } as never) } },
+  ), [wait(150), ...tip(TAB)])),
+  drawn('a log that was scrolled is hidden and shows again', panel({ ...busy, activeSessionId: 'activity', sessionEvents: { 'session-1': lines(0, 100) } }), [
+    wait(100), { scroll: [LIST, 200] }, wait(100), click(TAB), wait(150), { set: { session: { sessionEvents: { 'session-1': lines(0, 105) } } } }, wait(50), click(ACTIVITY), wait(200),
   ]),
   drawn('the panel folds', panel({ ...busy, activeSessionId: 'session-1' }), [
     wait(150), ...tip('css:[role="presentation"]'), click('css:[role="presentation"]'), ...tip('css:[aria-label="Expand terminal panel"]'), click('css:[aria-label="Expand terminal panel"]'), wait(150),

@@ -259,6 +259,7 @@ function Walked() {
       answers = walk?.answers ?? {};
       const { terminal = {}, ...state } = walk?.state ?? {};
       page.terminalPlay = newPlay(terminal as Fields);
+      Object.assign(window.electronAPI.popOut, { getDescriptor: () => (state.isPopOutWindow ? { kind: 'monitor', params: {} } : null) });
       fill({ config: {}, ...state });
       for (const row of useMonitorStore.getState().rows) noteReasonStart(row.sessionId, row.activityReason, NOW);
       flushSync(() => setShown(({ turn }) => ({ walk, turn: turn + 1 })));

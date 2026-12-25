@@ -35,7 +35,7 @@ impl PartialEq for Made {
 
 /// Both projects are kept as they were, and then the monitor changed a task of each named one.
 #[component]
-fn Changes(data: Value, changed: Vec<&'static str>, made: Made) -> Element {
+fn Changes(data: Value, changed: Vec<&'static str>, during_drag: bool, made: Made) -> Element {
     let main = use_hook(|| {
         let main = Rc::<app::board::main_process::MainProcess>::default();
         // Nothing it is asked gets an answer.
@@ -55,6 +55,9 @@ fn Changes(data: Value, changed: Vec<&'static str>, made: Made) -> Element {
             cache.save(project, snapshot);
             cache.mark_seen(project);
         }
+        if during_drag {
+            page.session_updates.begin_board_drag();
+        }
         for project in &changed {
             resync_board_after_monitor_write(&page, project);
         }
@@ -72,6 +75,16 @@ struct After {
 }
 
 fn after(open: Option<&str>, is_pop_out: bool, changed: &[&'static str]) -> After {
+    let (drawn, page) = drawn(open, is_pop_out, changed, false);
+    drawn.in_runtime(|| state_of(&page))
+}
+
+fn drawn(
+    open: Option<&str>,
+    is_pop_out: bool,
+    changed: &[&'static str],
+    during_drag: bool,
+) -> (VirtualDom, TerminalsPage) {
     let project = |id: &str| {
         json!({
             "id": id, "name": id, "path": format!("C:/dev/{id}"), "github_url": null, "default_agent": "claude",
@@ -87,23 +100,26 @@ fn after(open: Option<&str>, is_pop_out: bool, changed: &[&'static str]) -> Afte
     let props = ChangesProps {
         data,
         changed: changed.to_vec(),
+        during_drag,
         made: made.clone(),
     };
     let mut drawn = VirtualDom::new_with_props(Changes, props);
     drawn.rebuild_in_place();
     let page = made.0.take().expect("the page");
-    drawn.in_runtime(|| {
-        let cache = page.configs.project_cache();
-        let (board, backlog) = (page.board.get(), page.backlog.get());
-        After {
-            board_loads: board.loading || board.hydrated,
-            backlog_loads: backlog.loading || backlog.hydrated,
-            kept: [OPEN, OTHER]
-                .into_iter()
-                .filter(|project| cache.is_warm(project))
-                .collect(),
-        }
-    })
+    (drawn, page)
+}
+
+fn state_of(page: &TerminalsPage) -> After {
+    let cache = page.configs.project_cache();
+    let (board, backlog) = (page.board.get(), page.backlog.get());
+    After {
+        board_loads: board.loading || board.hydrated,
+        backlog_loads: backlog.loading || backlog.hydrated,
+        kept: [OPEN, OTHER]
+            .into_iter()
+            .filter(|project| cache.is_warm(project))
+            .collect(),
+    }
 }
 
 #[test]
@@ -144,4 +160,20 @@ fn a_window_of_the_monitors_own_leaves_both_to_the_main_process() {
         kept: vec![OPEN, OTHER],
     };
     assert_eq!(after(Some(OPEN), true, &[OPEN, OTHER]), expected);
+}
+
+/// The original's comment says so, and its test has no case for it.
+#[test]
+fn a_change_while_a_card_is_dragged_loads_both_once_the_drag_ends() {
+    let (drawn, page) = drawn(Some(OPEN), false, &[OPEN], true);
+    let state = |loads| After {
+        board_loads: loads,
+        backlog_loads: loads,
+        kept: vec![OPEN, OTHER],
+    };
+    drawn.in_runtime(|| {
+        assert_eq!(state_of(&page), state(false));
+        page.session_updates.end_board_drag();
+        assert_eq!(state_of(&page), state(true));
+    });
 }

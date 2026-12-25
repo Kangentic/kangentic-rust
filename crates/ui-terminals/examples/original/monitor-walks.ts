@@ -4,7 +4,7 @@ import type { MonitorSessionRow, MonitorView } from '../../../../src/shared/type
 import { LANES, PROJECT, ago, project, reasons, session, task } from '../../../ui-board/fixtures/record/scenarios';
 import type { Scenario } from '../../fixtures/record/draw';
 import { finished, many, row } from '../../fixtures/record/monitor';
-import { base } from '../../fixtures/record/scenarios';
+import { AGENTS, base } from '../../fixtures/record/scenarios';
 import type { Answers, State, Step, Walk } from '../../../../scripts/port-walk';
 
 const MINUTE = 60_000;
@@ -39,7 +39,16 @@ const body = (name: string, { monitor, ...more }: More, steps: Step[], answers?:
   drawn('MonitorBody')(`the monitor: ${name}`, { ...more, monitor: { rows, view: VIEW, loaded: true, ...monitor } }, steps, answers)
 );
 
+/** No two of them have the same in any column, and some have nothing there. */
+const mixed = [
+  row({ taskTitle: 'Bravo', columnName: 'Tests', effort: 'low', contextPercent: 40, workflow, startedAt: new Date(ago(3 * MINUTE)).toISOString() } as never),
+  row({ sessionId: 'session-2', taskId: 'task-2', taskTitle: 'alpha', projectId: 'project-2', projectName: 'alpha', columnName: 'Executing', agentName: 'aider', modelDisplayName: null, effort: null, permissionMode: null }),
+  row({ sessionId: 'session-3', taskId: 'task-3', taskTitle: 'Charlie', columnName: 'Planning', agentName: 'opencode', modelDisplayName: 'GPT-5', effort: 'high', permissionMode: 'default', contextPercent: 7.6, automationsDisabled: true, startedAt: 'not-a-date' }),
+  row({ sessionId: 'session-4', taskId: 'terminal-1', taskTitle: 'Command Terminal 1', displayId: null, columnName: '', agentName: null, permissionMode: 'acceptEdits', isCommandTerminal: true, startedAt: new Date(ago(9 * MINUTE)).toISOString() } as never),
+];
+const worded = AGENTS.map((agent) => (agent.name === 'claude' ? { ...agent, permissions: [{ mode: 'plan', label: 'Only a plan' }] } : agent));
 const PROJECTS = 'css:[data-testid="monitor-project-filter"] button';
+const inProjects = (name: string) => `css:[data-testid="filter-menu-projects"] ${name}`;
 const FILTER = 'monitor-text-filter';
 const bodies: Walk[] = [
   // What stands beside what, by the room there is.
@@ -55,6 +64,12 @@ const bodies: Walk[] = [
   body('the projects', { monitor: { rows: many } }, [
     wait(50), click(PROJECTS), wait(50), { key: 'ArrowDown' }, { key: 'Enter' }, { key: 'ArrowDown' }, { key: 'Enter' }, { press: 'page' }, click(PROJECTS), { key: 'Escape' }, saved,
   ]),
+  body('a project is clicked, and all of them again', { monitor: { rows: many } }, [
+    wait(50), click(PROJECTS), wait(50), click(inProjects('input')), click(inProjects('input@1')), wait(50), click(inProjects('button')), wait(50), saved,
+  ]),
+  body('its numbers are of now when the filter changes', { monitor: { rows: rows.filter(({ projectId }) => projectId === PROJECT) } }, [
+    wait(50), { set: { passes: 120_000, monitor: { view: view({ projectFilter: [PROJECT] }) } } }, wait(50),
+  ]),
   body('a project that is not there', { monitor: { view: view({ projectFilter: ['project-9', PROJECT] }) } }, [wait(50), { set: { snapshot: snapshot(rows) } }, saved]),
   body('one project', { monitor: { rows: [rows[0]], view: view({ projectFilter: [PROJECT] }) } }, [wait(50), { set: { snapshot: snapshot([]) } }, wait(50)]),
   body('the numbers', {}, [
@@ -69,6 +84,9 @@ const bodies: Walk[] = [
   body('the tips of the list', { monitor: { view: view({ layout: 'list' }) } }, [wait(50), ...tip('monitor-row-automations-disabled'), ...tip('css:[data-session-id="session-2"] .font-medium')]),
   body('a table in an order', { width: 1700, monitor: { view: view({ layout: 'table', groupBy: 'project' }) } }, [
     wait(50), ...Array.from({ length: 11 }, (_, index): Step[] => [click(`css:th@${index}`), click(`css:th@${index}`)]).flat(), ...tip('css:th@4'), ...tip('monitor-table-automations-disabled'),
+  ]),
+  body('rows that differ, in the order of each column', { width: 1700, config: { agentList: worded }, monitor: { rows: mixed, view: view({ layout: 'table' }) } }, [
+    wait(50), ...Array.from({ length: 12 }, (_, index): Step[] => [click(`css:th@${index}`), click(`css:th@${index}`)]).flat(),
   ]),
   // The clock goes on.
   body('what an agent does names its tool once it lasts', { monitor: { view: view({ layout: 'list' }) } }, [
@@ -87,6 +105,9 @@ const bodies: Walk[] = [
   ...(['cards', 'list'] as const).map((layout) => body(`many ${layout}`, {
     width: 900, monitor: { rows: Array.from({ length: 80 }, (_, index) => row({ sessionId: `session-${index}`, taskId: `task-${index}`, taskTitle: `Task ${index}`, displayId: index, startedAt: new Date(ago((index + 1) * MINUTE)).toISOString() })), view: view({ layout }) },
   }, [wait(100), { scroll: ['monitor-scroll', 700] }, wait(200), { scroll: ['monitor-scroll', 5000] }, wait(200), { scroll: ['monitor-scroll', 0] }, wait(200)])),
+  body('most of its rows go while it is scrolled', {
+    width: 900, monitor: { rows: Array.from({ length: 80 }, (_, index) => row({ sessionId: `session-${index}`, taskId: `task-${index}`, taskTitle: `Task ${index}`, displayId: index })), view: view({ layout: 'list' }) },
+  }, [wait(100), { scroll: ['monitor-scroll', 2000] }, wait(200), { set: { snapshot: snapshot(rows) } }, wait(200)]),
   // A row is opened.
   body('a card is opened', {}, [wait(50), click('css:[data-session-id="session-1"]'), { focus: 'css:[data-session-id="session-3"]' }, { key: 'Enter' }], { 'taskDetailOwnership.requestOpen': opensHere, 'sessions.resumeOnOpen': done }),
   body('a card that does not open', { monitor: { view: view({ layout: 'table' }) } }, [wait(50), click('monitor-table-row')], { 'taskDetailOwnership.requestOpen': refused }),
@@ -189,6 +210,11 @@ const pages: Walk[] = [
       })),
     ];
   }),
+  // It has a window of its own.
+  page('in its own window', { isPopOutWindow: true }, [
+    ...withTask, detail('Open', 'task-2'), wait(300), { set: { session: { sessions: [session(), session({ id: 'session-2', taskId: 'task-2' })] } } }, wait(50), { key: 'Escape' }, wait(300),
+    ...menu('monitor-menu-open-on-board'), click('css:[data-session-id="session-4"]'), wait(50),
+  ], { 'monitor.revealTask': done }),
   // Where its windows were.
   page('its windows come back', { config: layout }, [...open, wait(300), { key: 'Escape' }, wait(1000)]),
   page('a finished task does not come back', { config: layout, session: { sessions: [] } }, [...open, wait(300), { set: { session: { sessions: [session()] } } }, wait(300)]),

@@ -258,6 +258,7 @@ fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core, is_pop_out: bool) 
         others: Rc::new(MovingOthers {
             is_pop_out,
             board: board.others.clone(),
+            main: asks.main.clone(),
             time: asks.time.clone(),
         }),
     })

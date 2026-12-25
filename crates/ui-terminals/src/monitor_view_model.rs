@@ -21,7 +21,7 @@ use kangentic_ui_stores_board::Shared;
 pub type MonitorRow = Shared<MonitorSessionRow>;
 
 /// What waits for the person comes first.
-pub const BUCKET_ORDER: [MonitorStateBucket; 4] = [
+const BUCKET_ORDER: [MonitorStateBucket; 4] = [
     MonitorStateBucket::NeedsYou,
     MonitorStateBucket::Working,
     MonitorStateBucket::Idle,
@@ -30,7 +30,7 @@ pub const BUCKET_ORDER: [MonitorStateBucket; 4] = [
 
 /// The name of a state, in the words the board has for it.
 #[must_use]
-pub fn bucket_label(bucket: MonitorStateBucket) -> String {
+fn bucket_label(bucket: MonitorStateBucket) -> String {
     match bucket {
         MonitorStateBucket::NeedsYou => t!("Idle", context: "Agent status"),
         MonitorStateBucket::Working => t!("Active", context: "Agent status"),

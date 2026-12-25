@@ -147,7 +147,7 @@ pub fn ToolBreakdownPopover(
 
 /// Puts the tokens of each tool's output beside what else is known of it.
 #[must_use]
-pub fn with_result_tokens(
+fn with_result_tokens(
     rows: Vec<PerToolStat>,
     by_tool: Option<&IndexMap<String, Number>>,
 ) -> Vec<PerToolStat> {

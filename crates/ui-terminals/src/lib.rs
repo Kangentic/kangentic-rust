@@ -33,6 +33,7 @@ pub mod profile_picker;
 pub mod queued_context_bar;
 pub mod rate_limit_meter;
 pub mod resync_board_after_monitor_write;
+mod scroller;
 pub mod shell_pane;
 pub mod terminal_find_bar;
 mod terminal_look;

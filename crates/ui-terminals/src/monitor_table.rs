@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_i18n::{language_changes, t};
 use kangentic_shared_domain::js::{parse_date, round};
@@ -55,10 +56,11 @@ fn model_label(agents: &Agents, row: &MonitorSessionRow) -> Option<String> {
         .model_display_name
         .as_deref()
         .filter(|name| !name.is_empty())?;
+    let none = IndexMap::new();
     let names = agent_info(agents, row)
-        .and_then(|agent| agent.capabilities.as_ref()?.model_display_names.clone())
-        .unwrap_or_default();
-    Some(model_row_label(model, &names))
+        .and_then(|agent| agent.capabilities.as_ref()?.model_display_names.as_ref())
+        .unwrap_or(&none);
+    Some(model_row_label(model, names))
 }
 
 fn permission_text(agents: &Agents, row: &MonitorSessionRow) -> Option<String> {

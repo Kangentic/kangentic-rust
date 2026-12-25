@@ -4,6 +4,8 @@
 //! row counts as [`ROW_HEIGHT`], whatever its real height, because the original never measures one. What only
 //! another browser engine needs is left out.
 
+use crate::scroller::Scroller;
+
 /// What a row counts as. A line with a badge is 24 pixels high, so what is drawn is higher than this says.
 pub(crate) const ROW_HEIGHT: f64 = 20.0;
 /// Rows drawn above and below the ones in view.
@@ -12,17 +14,6 @@ const OVERSCAN: usize = 12;
 const CORRECTS_FOR_MS: f64 = 5000.0;
 /// Frames it has to stay at a row before it stops correcting.
 const STABLE_FRAMES: u32 = 2;
-
-/// The element the log scrolls in.
-pub(crate) trait Scroller {
-    /// `clientHeight`
-    fn outer(&self) -> f64;
-    /// `scrollTop`
-    fn offset(&self) -> f64;
-    /// `scrollHeight - clientHeight`
-    fn max_offset(&self) -> f64;
-    fn scroll_to(&self, offset: f64);
-}
 
 /// The rows to draw, and the height that stands for the others.
 #[derive(Debug, Clone, Copy, PartialEq)]

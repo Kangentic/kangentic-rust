@@ -16,7 +16,8 @@ use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Rows, Shared};
 use web_sys::{Element as WebElement, ScrollBehavior, ScrollToOptions};
 
-use crate::event_rows::{Align, EventRows, Scroller, Shown};
+use crate::event_rows::{Align, EventRows, Shown};
+use crate::scroller::{PageScroller, Scroller};
 use crate::terminals_page::use_terminals_page;
 
 /// How long the log waits after the pointer left it, before it goes back to the newest line.
@@ -38,29 +39,6 @@ const BADGE_COLORS: [&str; 8] = [
 
 /// The slug of each session's task, by session.
 pub type TaskLabels = Shared<IndexMap<String, String>>;
-
-/// The element the log scrolls in.
-struct PageScroller(WebElement);
-
-impl Scroller for PageScroller {
-    fn outer(&self) -> f64 {
-        f64::from(self.0.client_height())
-    }
-
-    fn offset(&self) -> f64 {
-        page::scroll_offset(&self.0, "scrollTop")
-    }
-
-    fn max_offset(&self) -> f64 {
-        f64::from(self.0.scroll_height() - self.0.client_height())
-    }
-
-    fn scroll_to(&self, offset: f64) {
-        let options = ScrollToOptions::new();
-        options.set_top(offset);
-        self.0.scroll_to_with_scroll_to_options(&options);
-    }
-}
 
 /// The rows in view, and what in the page changes them.
 struct EventList {

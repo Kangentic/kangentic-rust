@@ -7,19 +7,10 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::scroller::Scroller;
+
 /// Lines drawn above and below the ones in view.
 const OVERSCAN: usize = 6;
-
-/// The element the list scrolls in.
-pub(crate) trait Scroller {
-    /// `scrollTop`
-    fn offset(&self) -> f64;
-    /// `clientHeight`
-    fn outer(&self) -> f64;
-    /// `scrollHeight - clientHeight`
-    fn max_offset(&self) -> f64;
-    fn scroll_to(&self, offset: f64);
-}
 
 /// A line, before anything about it is measured.
 #[derive(Debug, Clone, PartialEq)]

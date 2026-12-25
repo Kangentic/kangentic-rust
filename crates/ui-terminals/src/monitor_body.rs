@@ -1,5 +1,6 @@
 //! The monitor without its header: the numbers, the controls and the sessions.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -23,7 +24,7 @@ use kangentic_ui_kit::icon::SQUARE_ACTIVITY;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Rows, Shared};
 use wasm_bindgen::JsCast;
-use web_sys::{Element as WebElement, HtmlElement, ScrollToOptions};
+use web_sys::HtmlElement;
 
 use crate::monitor_card::MonitorCard;
 use crate::monitor_row_context_menu::MonitorRowContextMenu;
@@ -34,8 +35,9 @@ use crate::monitor_view_model::{
     GroupLabel, MonitorGroup, MonitorRenderUnit, MonitorRow, MonitorSlotKind, apply_project_scope, bucket_of,
     filter_rows, group_rows, monitor_slot_kind, sort_rows, to_render_units,
 };
+use crate::scroller::PageScroller;
 use crate::terminals_page::{TerminalsPage, use_terminals_page};
-use crate::unit_rows::{Scroller, Unit, UnitRows};
+use crate::unit_rows::{Unit, UnitRows};
 use crate::use_monitor_detail_ownership::request_monitor_detail;
 use crate::use_monitor_peek_subscription::use_monitor_peek_subscription;
 
@@ -171,29 +173,6 @@ fn use_wanted_peeks(units: &Rc<Units>, has_cards: bool, shows_trail: bool) -> Ve
         wanted.sort();
         wanted
     })
-}
-
-/// The element the list scrolls in.
-struct PageScroller(WebElement);
-
-impl Scroller for PageScroller {
-    fn offset(&self) -> f64 {
-        page::scroll_offset(&self.0, "scrollTop")
-    }
-
-    fn outer(&self) -> f64 {
-        f64::from(self.0.client_height())
-    }
-
-    fn max_offset(&self) -> f64 {
-        f64::from(self.0.scroll_height() - self.0.client_height())
-    }
-
-    fn scroll_to(&self, offset: f64) {
-        let options = ScrollToOptions::new();
-        options.set_top(offset);
-        self.0.scroll_to_with_scroll_to_options(&options);
-    }
 }
 
 /// The lines among the elements that changed, by their place, and how high each is now.
@@ -400,11 +379,20 @@ pub fn MonitorBody() -> Element {
     let (label_colors, shows_trail) = use_store(page.configs.store(), |state| {
         let config = &state.config;
         let shows_trail = trail_mode_for(&config.card_preview).is_some();
-        (config.backlog.label_colors.clone(), shows_trail)
+        (Rc::new(config.backlog.label_colors.clone()), shows_trail)
     });
     let grid = use_element_ref();
     let columns = use_columns(grid.clone(), view.layout.clone());
     let units = use_units(&rows, &view, columns);
+    // The same list as long as it has the same sessions, so that only a change of those draws the numbers again.
+    let scoped =
+        use_memo_with(
+            (rows.clone(), view.project_filter.clone()),
+            |(rows, filter)| match apply_project_scope(rows, filter) {
+                Cow::Borrowed(_) => rows.clone(),
+                Cow::Owned(picked) => Shared::new(picked),
+            },
+        );
     let has_cards = view.layout == MonitorLayout::Cards;
     use_monitor_peek_subscription(use_wanted_peeks(&units, has_cards, shows_trail));
 
@@ -446,7 +434,6 @@ pub fn MonitorBody() -> Element {
             MonitorSkeleton {}
         };
     }
-    let scoped = apply_project_scope(&rows, &view.project_filter).into_owned();
     let by_project = view.group_by == MonitorGroupBy::Project;
     let is_table = view.layout == MonitorLayout::Table;
     let is_dense = view.layout == MonitorLayout::List;
@@ -485,7 +472,7 @@ pub fn MonitorBody() -> Element {
                                 index: shown.first + offset,
                                 start: *start,
                                 in_view: InView(in_view.clone()),
-                                label_colors: label_colors.clone(),
+                                label_colors: Rc::clone(&label_colors),
                                 is_dense,
                                 by_project,
                                 onopen,
@@ -524,7 +511,7 @@ fn UnitLine(
     index: usize,
     start: f64,
     in_view: InView,
-    label_colors: IndexMap<String, String>,
+    label_colors: Rc<IndexMap<String, String>>,
     is_dense: bool,
     by_project: bool,
     onopen: EventHandler<MonitorRow>,
@@ -554,7 +541,7 @@ fn UnitLine(
                     MonitorCard {
                         key: "{row.session_id}",
                         row,
-                        label_colors: label_colors.clone(),
+                        label_colors: Rc::clone(&label_colors),
                         dense: is_dense,
                         onopen,
                         oncontextmenu,

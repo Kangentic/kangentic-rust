@@ -57,14 +57,14 @@ enum OpenList {
 
 /// The rows of the list of models.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct ModelRows {
-    pub aliases: Vec<AliasPopoverOption>,
-    pub options: Vec<PopoverOption>,
-    pub pinned: Vec<PopoverOption>,
+struct ModelRows {
+    aliases: Vec<AliasPopoverOption>,
+    options: Vec<PopoverOption>,
+    pinned: Vec<PopoverOption>,
 }
 
 #[must_use]
-pub fn model_rows(
+fn model_rows(
     models: &[String],
     aliases: &[ModelAliasOption],
     names: &DisplayNames,

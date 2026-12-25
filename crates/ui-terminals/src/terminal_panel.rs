@@ -106,7 +106,7 @@ pub fn TerminalPanel(
         project.map_or_else(PanelProject::default, |project| PanelProject {
             id: Some(project.id.clone()),
             default_agent: Some(project.default_agent.clone()),
-            is_on_host: project.remote.is_some(),
+            is_on_host: project.remote.as_ref().is_some_and(Option::is_some),
         })
     });
     let lists = use_shown(&SESSIONS, (), |state, ()| PanelLists {

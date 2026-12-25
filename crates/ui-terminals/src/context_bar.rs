@@ -4,7 +4,6 @@
 //! [`ContextBarOverflow`]. What a pill and its copy share is a function here.
 
 use std::collections::BTreeSet;
-use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
@@ -25,10 +24,12 @@ use kangentic_ui_helpers_text::rate_limit_window::{
     rate_limit_windows_for_agent, rate_limit_windows_shortest_first, session_rate_limit_agent,
 };
 use kangentic_ui_helpers_text::shell_display_name::shell_display_name;
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARROW_DOWN, ARROW_UP, CHEVRON_DOWN, HOURGLASS, LOADER_CIRCLE, TIMER, WRENCH};
 use kangentic_ui_stores::accounts::account_name_for;
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};
 
 use crate::context_bar_fold::ContextBarFoldId;
@@ -121,13 +122,15 @@ fn RateLimitBar(limit_window: RateLimitWindow, now: f64) -> Element {
     }
 }
 
-#[component]
-fn RateLimitBlocks(rate_limits: Vec<RateLimitWindow>, account_name: Option<String>) -> Element {
-    let page = use_terminals_page();
-    let time = page.others.local_time();
+/// What the tip of the limits says. It is drawn with the pill, so an open tip keeps up with the time.
+fn rate_limit_blocks(
+    rate_limits: &[RateLimitWindow],
+    account_name: Option<&str>,
+    time: &LocalTime,
+) -> Element {
     rsx! {
         div { class: "flex min-w-[196px] flex-col gap-2.5", "data-testid": "rate-limits-tip-windows",
-            if let Some(name) = account_name.filter(|name| !name.is_empty()) {
+            if let Some(name) = account_name {
                 span { class: "whitespace-nowrap text-tooltip-rich-muted", "data-testid": "rate-limits-tip-account", "{name}" }
             }
             for limit_window in rate_limits {
@@ -145,20 +148,11 @@ fn RateLimitBlocks(rate_limits: Vec<RateLimitWindow>, account_name: Option<Strin
                         }
                     }
                     span { class: "whitespace-nowrap pl-[18px] text-tooltip-rich-muted",
-                        {format_reset_time(limit_window.resets_at.get(), &time)}
+                        {format_reset_time(limit_window.resets_at.get(), time)}
                     }
                 }
             }
         }
-    }
-}
-
-#[component]
-fn RateLimitsUpdated(captured_at: f64) -> Element {
-    let page = use_terminals_page();
-    let time_ago = page.others.local_time().format_time_ago(captured_at);
-    rsx! {
-        span { "data-testid": "rate-limits-tip-updated", {t!("Updated {timeAgo}", timeAgo = time_ago)} }
     }
 }
 
@@ -194,20 +188,20 @@ fn RateLimitsPill(
         format!("{label} {}%. {reset}", used(window))
     });
     let spoken = spoken.collect::<Vec<_>>().join(". ");
-    let spoken = match account_name.as_deref().filter(|name| !name.is_empty()) {
+    let account_name = account_name.as_deref().filter(|name| !name.is_empty());
+    let spoken = match account_name {
         Some(name) => format!("{name}. {spoken}"),
         None => spoken,
     };
-    let blocks = windows.clone();
+    let blocks = rate_limit_blocks(&windows, account_name, &clock);
+    let time_ago = clock.format_time_ago(captured_at);
     rsx! {
         Tooltip {
             label: spoken,
             header: TooltipHeader { icon: None, title: t!("Rate limits") },
-            content: rsx! {
-                RateLimitBlocks { rate_limits: blocks, account_name }
-            },
+            content: blocks,
             footer: rsx! {
-                RateLimitsUpdated { captured_at }
+                span { "data-testid": "rate-limits-tip-updated", {t!("Updated {timeAgo}", timeAgo = time_ago)} }
             },
             test_id: "rate-limits-tip",
             draw: move |tip: Vec<Attribute>| {
@@ -322,7 +316,7 @@ impl ContextMeter {
 #[derive(Clone, PartialEq)]
 struct Shown {
     session_id: String,
-    usage: Rc<SessionUsage>,
+    usage: Shared<SessionUsage>,
     config: AppConfigContextBar,
     /// The path of the shell and its short name.
     shell: Option<(String, String)>,
@@ -423,7 +417,7 @@ impl Shown {
                 if !self.shows_active_time() {
                     return None;
                 }
-                let usage = Rc::clone(usage);
+                let usage = usage.clone();
                 rsx! {
                     Tooltip {
                         label: t!("Agent active time"),
@@ -448,7 +442,7 @@ impl Shown {
                 if !config.show_tokens {
                     return None;
                 }
-                let usage = Rc::clone(usage);
+                let usage = usage.clone();
                 rsx! {
                     Tooltip {
                         label: t!("Input / output tokens"),
@@ -726,7 +720,7 @@ pub fn ContextBar(
             .map(|session| session.started_at.clone())
             .filter(|started_at| !started_at.is_empty()),
         meter: ContextMeter::of(&usage),
-        usage: Rc::new(SessionUsage::clone(&usage)),
+        usage: usage.clone(),
         config,
         session_id: session_id.clone(),
     };
@@ -823,11 +817,11 @@ pub fn ContextBar(
                 }
             }
             if shown.shows_active_time() {
-                ActiveTimePill { usage: Rc::clone(&shown.usage), fold: fold(ContextBarFoldId::AgentActive) }
+                ActiveTimePill { usage: shown.usage.clone(), fold: fold(ContextBarFoldId::AgentActive) }
             }
             if shown.config.show_tokens {
                 TokensPill {
-                    usage: Rc::clone(&shown.usage),
+                    usage: shown.usage.clone(),
                     pulse: pulses.tokens.clone(),
                     fold: fold(ContextBarFoldId::Tokens),
                 }
@@ -981,7 +975,7 @@ fn ToolCallsPill(
 }
 
 #[component]
-fn ActiveTimePill(usage: Rc<SessionUsage>, fold: Fold) -> Element {
+fn ActiveTimePill(usage: Shared<SessionUsage>, fold: Fold) -> Element {
     rsx! {
         Tooltip {
             label: t!("Agent active time"),
@@ -1002,7 +996,7 @@ fn ActiveTimePill(usage: Rc<SessionUsage>, fold: Fold) -> Element {
 }
 
 #[component]
-fn TokensPill(usage: Rc<SessionUsage>, pulse: ElementRef, fold: Fold) -> Element {
+fn TokensPill(usage: Shared<SessionUsage>, pulse: ElementRef, fold: Fold) -> Element {
     rsx! {
         Tooltip {
             label: t!("Input / output tokens"),

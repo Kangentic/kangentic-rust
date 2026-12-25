@@ -314,13 +314,13 @@ pub fn whole(component: &str, props: &Given) -> Element {
         "MonitorCard" => rsx! {
             MonitorCard {
                 row: Shared::new(props.get("row")),
-                label_colors: props.get("labelColors"),
+                label_colors: Rc::new(props.get("labelColors")),
                 dense: props.or("dense", false),
                 onopen: |_| {},
                 hide_project: props.or("hideProject", false),
             }
         },
-        "MonitorSummaryCards" => rsx! { MonitorSummaryCards { rows: props.get::<Vec<_>>("rows") } },
+        "MonitorSummaryCards" => rsx! { MonitorSummaryCards { rows: props.get::<Rows<_>>("rows") } },
         "MonitorTable" => rsx! {
             MonitorTable {
                 rows: props.get::<Vec<_>>("rows"),

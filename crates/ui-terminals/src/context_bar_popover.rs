@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::{Piece, pieces, t};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{ElementRef, use_element_ref, use_escape, use_outside_press};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
 use kangentic_ui_common::{Portal, Tooltip};
@@ -242,6 +243,12 @@ fn default_piece(piece: Piece) -> Element {
     }
 }
 
+/// The rows with a key for each. What an agent or a board file lists can hold a value twice.
+fn keyed<Row>(rows: Vec<Row>, value: impl Fn(&Row) -> &str) -> Vec<(String, Row)> {
+    let keys = unique_keys(rows.iter().map(value));
+    keys.into_iter().zip(rows).collect()
+}
+
 #[component]
 pub fn ContextBarPopover(
     trigger: ElementRef,
@@ -287,9 +294,9 @@ pub fn ContextBarPopover(
         if has_aliases {
             div { "data-testid": part_id(test_id.as_ref(), "alias-group"),
                 div { class: "px-3 pb-0.5 text-[11px] font-medium text-fg-faint", {model_alias_group_heading()} }
-                for option in alias_options {
+                for (key , option) in keyed(alias_options, |option| &option.value) {
                     AliasRow {
-                        key: "{option.value}",
+                        key: "{key}",
                         is_current: current_value.as_ref() == Some(&option.value),
                         option,
                         onselect,
@@ -302,9 +309,9 @@ pub fn ContextBarPopover(
         }
         if !options.is_empty() {
             div { class: group_class,
-                for option in options {
+                for (key , option) in keyed(options, |option| &option.value) {
                     OptionRow {
-                        key: "{option.value}",
+                        key: "{key}",
                         option,
                         indent: false,
                         current_value: current_value.clone(),
@@ -328,9 +335,9 @@ pub fn ContextBarPopover(
                     ")"
                 }
                 if show_pinned {
-                    for option in pinned_options {
+                    for (key , option) in keyed(pinned_options, |option| &option.value) {
                         OptionRow {
-                            key: "{option.value}",
+                            key: "{key}",
                             option,
                             indent: true,
                             current_value: current_value.clone(),

@@ -1,5 +1,7 @@
 //! One session in the monitor's cards and list.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_i18n::t;
@@ -429,7 +431,7 @@ fn shown_priority(priority: Number) -> i64 {
 #[component]
 fn MonitorFullCard(
     row: MonitorRow,
-    label_colors: IndexMap<String, String>,
+    label_colors: Rc<IndexMap<String, String>>,
     onopen: EventHandler<MonitorRow>,
     oncontextmenu: Option<EventHandler<(MonitorRow, Pointer)>>,
 ) -> Element {
@@ -548,7 +550,7 @@ fn MonitorFullCard(
             {excerpt}
             if has_label_row {
                 div { class: "mt-1.5",
-                    TaskPills { labels: row.labels.clone(), label_colors }
+                    TaskPills { labels: row.labels.clone(), label_colors: IndexMap::clone(&label_colors) }
                 }
             }
             div { class: "flex-1" }
@@ -563,7 +565,7 @@ fn MonitorFullCard(
 #[component]
 pub fn MonitorCard(
     row: MonitorRow,
-    label_colors: IndexMap<String, String>,
+    label_colors: Rc<IndexMap<String, String>>,
     #[props(default)] dense: bool,
     onopen: EventHandler<MonitorRow>,
     oncontextmenu: Option<EventHandler<(MonitorRow, Pointer)>>,

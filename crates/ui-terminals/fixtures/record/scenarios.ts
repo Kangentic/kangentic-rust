@@ -145,6 +145,13 @@ export const bars: Scenario[] = [
   limited([limit('five-hour', { accountId: 'one' }), limit('five-hour', { accountId: 'two', usedPercentage: 90 })], { sessions: [session({ accountId: 'two' } as never)] }),
   limited([limit('five-hour', { accountId: 'one' })], { sessionUsage: { 'session-1': usage({ rateLimits: [limit('five-hour', { accountId: 'one' })] }) } }),
   bar({ board: agentTask('gemini'), session: { latestRateLimits: latest([limit('five-hour', { agent: undefined })]) } }),
+  // The session names no account or another agent than its task, so what it reported itself says whose limits these are.
+  limited([limit('five-hour', { accountId: 'one' }), limit('five-hour', { accountId: 'two', usedPercentage: 90 }), limit('seven-day')], {
+    sessionUsage: { 'session-1': usage({ rateLimits: [limit('seven-day'), limit('five-hour', { accountId: 'two' })] }) },
+  }),
+  limited([limit('five-hour', { agent: 'codex', usedPercentage: 90 }), limit('seven-day')], {
+    sessionUsage: { 'session-1': usage({ rateLimits: [limit('seven-day', { agent: undefined }), limit('five-hour', { agent: 'codex' })] }) },
+  }),
 ];
 
 const tool = (toolName: string, callCount: number, more: Partial<PerToolStat> = {}): PerToolStat => ({ toolName, callCount, totalDurationMs: 0, interruptedCount: 0, ...more });

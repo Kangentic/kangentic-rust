@@ -95,7 +95,6 @@ features = [
     "HtmlElement",
     "HtmlInputElement",
     "KeyboardEvent",
-    "MouseEvent",
     "MutationObserver",
     "MutationObserverInit",
     "Node",

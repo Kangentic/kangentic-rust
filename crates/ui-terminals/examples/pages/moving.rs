@@ -25,8 +25,10 @@ use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
 use kangentic_ui_stores_board::screen::use_effect_on;
+use serde_json::json;
 
 use super::asks::PageTime;
+use super::board::main_process::MainProcess;
 
 /// What the shared components ask of the board's app, with the colors of a terminal from the settings.
 pub struct TerminalOutside {
@@ -81,6 +83,7 @@ pub struct MovingOthers {
     /// The page is a window of its own, with no board.
     pub is_pop_out: bool,
     pub board: Rc<dyn BoardOthers>,
+    pub main: Rc<MainProcess>,
     pub time: Rc<PageTime>,
 }
 
@@ -120,10 +123,13 @@ impl BoardOthers for MovingOthers {
         now()
     }
 
+    fn reveal_task(&self, project_id: &str, task_id: &str) {
+        self.main.tell("monitor.revealTask", json!([project_id, task_id]));
+    }
+
     of_the_board! {
         fn use_queue_place(session_id: Option<&str>) -> Option<QueuedPlace>;
         fn use_project_board_prompts(project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>>;
-        fn reveal_task(project_id: &str, task_id: &str);
         fn artifacts_card_chip(task: Shared<Task>, test_id: &'static str) -> Element;
         fn workflow_card_strip(strip: WorkflowCardStrip) -> Element;
         fn workflow_glyph(color_slot: Number) -> Element;
