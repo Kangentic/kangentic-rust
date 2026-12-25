@@ -165,6 +165,6 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile 
     await sleep(warmUp ? WARM_UP_MS : STAY_OPEN_MS);
     return { steps, outsidePercent, tookForeground };
   } finally {
-    await running.stop({ keepCore: true });
+    await running.stop({ keepCore: true, closes: !isEmpty });
   }
 }

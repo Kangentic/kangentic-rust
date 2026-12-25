@@ -26,6 +26,18 @@ const MAIN: &str = "main";
 /// Zinc 900, which the original's window has until its page is drawn.
 const BACKGROUND: Color = Color(0x18, 0x18, 0x1b, 0xff);
 
+/// What WebView2 is started with. The first line is what `wry` gives it when it is told nothing.
+///
+/// - With Skia's newer way to draw, the first board waits some 150 ms until its shaders are compiled. The older way
+///   draws on the graphics card too.
+/// - The browser looks for parts of itself to update, and for news from its maker, while the page is waiting for it.
+///
+/// A second web view with the same data folder has to have the same ones, or WebView2 refuses it.
+const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    --autoplay-policy=no-user-gesture-required \
+    --disable-skia-graphite \
+    --disable-component-update --disable-background-networking";
+
 /// What the window shows.
 pub enum Shows {
     /// The screens inside the program.
@@ -224,6 +236,7 @@ fn show(
         .inner_size(1400.0, 900.0)
         .min_inner_size(964.0, 600.0)
         .focused(!unfocused)
+        .additional_browser_args(BROWSER_ARGUMENTS)
         .data_directory(browser.clone());
     // macOS takes a number there, and no folder.
     #[cfg(target_os = "macos")]
