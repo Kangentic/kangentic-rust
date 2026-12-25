@@ -401,8 +401,8 @@ impl UsageAccumulator {
         }
         let previous = self
             .usage
-            .get(session_id)
-            .and_then(|usage| usage.rate_limits.clone());
+            .get_mut(session_id)
+            .and_then(|usage| usage.rate_limits.take());
         if let Some(reported) = usage.rate_limits.take() {
             usage.rate_limits = Some(self.stamp_rate_limits(session_id, reported, previous.as_deref()));
         }
@@ -439,7 +439,7 @@ impl UsageAccumulator {
         windows: Vec<RateLimitWindow>,
         previous: Option<&[RateLimitWindow]>,
     ) -> Vec<RateLimitWindow> {
-        let generations_before: HashMap<String, Number> = windows
+        let generations_before: Vec<(String, Number)> = windows
             .iter()
             .map(|window| {
                 let generation = self.rate_limits.current_generation(&window_key(window));
@@ -461,8 +461,8 @@ impl UsageAccumulator {
             .map(newest)
             .collect();
         for window in &stamped {
-            let before = generations_before.get(&window.id).copied();
-            if window.generation_or_zero() > before.unwrap_or(Number::ZERO) {
+            let before = generations_before.iter().rfind(|(id, _)| *id == window.id);
+            if window.generation_or_zero() > before.map_or(Number::ZERO, |(_, generation)| *generation) {
                 self.bring_others_up_to_reset(session_id, window);
             }
         }

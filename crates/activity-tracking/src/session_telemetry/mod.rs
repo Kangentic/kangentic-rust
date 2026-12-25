@@ -11,7 +11,7 @@ mod host;
 mod links;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -95,7 +95,7 @@ pub struct TelemetryParts {
 
 /// A session's events. A loop that adds to them goes on with the same list when a callback replaces or
 /// removes the session's.
-type EventLog = Rc<RefCell<Vec<SessionEvent>>>;
+type EventLog = Rc<RefCell<VecDeque<Rc<SessionEvent>>>>;
 
 /// A conversation that may have moved to the background, while that is checked.
 struct BackgroundMove {
@@ -282,13 +282,13 @@ impl SessionTelemetry {
         let log = self.event_log(session_id);
         let has_ended = log
             .borrow()
-            .last()
+            .back()
             .is_some_and(|event| event.r#type == EventType::SessionEnd);
         if has_ended {
             return;
         }
         let event = new_event(self.timers.now_ms(), EventType::SessionEnd);
-        log.borrow_mut().push(event.clone());
+        log.borrow_mut().push_back(Rc::new(event.clone()));
         self.host.on_event(session_id, &event);
     }
 
@@ -949,7 +949,8 @@ impl SessionTelemetry {
             if self.ends_a_hold_that_never_opened(session_id, &event) {
                 continue;
             }
-            log.borrow_mut().push(event.clone());
+            let event = Rc::new(event);
+            log.borrow_mut().push_back(Rc::clone(&event));
             self.host.on_event(session_id, &event);
             if self.engine.is_internal_agent_event(session_id, &event) {
                 self.engine.process_event(session_id, &event);
@@ -959,13 +960,25 @@ impl SessionTelemetry {
             self.follow_event(session_id, &event);
         }
         // Kept bug: the log is cut here and nowhere else, so it is longer within a batch.
-        let length = log.borrow().len();
-        if length > MAX_EVENTS_PER_SESSION {
-            let newest = log.borrow()[length - MAX_EVENTS_PER_SESSION..].to_vec();
-            self.events
-                .borrow_mut()
-                .insert(session_id.to_owned(), Rc::new(RefCell::new(newest)));
+        self.cut_log(session_id, &log);
+    }
+
+    /// Leaves the newest events of `log`. A batch that is still adding to it goes on with the uncut one, as in
+    /// the original.
+    fn cut_log(&self, session_id: &str, log: &EventLog) {
+        let excess = log.borrow().len().saturating_sub(MAX_EVENTS_PER_SESSION);
+        if excess == 0 {
+            return;
         }
+        let mut logs = self.events.borrow_mut();
+        let is_kept = logs.get(session_id).is_some_and(|kept| Rc::ptr_eq(kept, log));
+        // The caller has the other one.
+        if is_kept && Rc::strong_count(log) == 2 {
+            log.borrow_mut().drain(..excess);
+            return;
+        }
+        let newest = log.borrow().range(excess..).cloned().collect();
+        logs.insert(session_id.to_owned(), Rc::new(RefCell::new(newest)));
     }
 
     /// What an event says besides the activity.
@@ -1083,7 +1096,9 @@ impl SessionTelemetry {
     }
 
     fn push_event(&self, session_id: &str, event: &SessionEvent) {
-        self.event_log(session_id).borrow_mut().push(event.clone());
+        self.event_log(session_id)
+            .borrow_mut()
+            .push_back(Rc::new(event.clone()));
         if event.r#type == EventType::Interrupted {
             self.open_work.borrow_mut().note_interrupted(session_id);
         }
@@ -1286,14 +1301,14 @@ impl SessionTelemetry {
     #[must_use]
     pub fn events_for_session(&self, session_id: &str) -> Vec<SessionEvent> {
         let log = self.events.borrow().get(session_id).cloned();
-        log.map_or_else(Vec::new, |log| log.borrow().clone())
+        log.map_or_else(Vec::new, |log| copies_of(&log))
     }
 
     #[must_use]
     pub fn events_cache(&self) -> IndexMap<String, Vec<SessionEvent>> {
         let logs = self.events.borrow();
         logs.iter()
-            .map(|(session_id, log)| (session_id.clone(), log.borrow().clone()))
+            .map(|(session_id, log)| (session_id.clone(), copies_of(log)))
             .collect()
     }
 
@@ -1309,6 +1324,10 @@ impl SessionTelemetry {
             snapshots.write(&folder, session_id, snapshot);
         }
     }
+}
+
+fn copies_of(log: &EventLog) -> Vec<SessionEvent> {
+    log.borrow().iter().map(|event| (**event).clone()).collect()
 }
 
 /// A moment, when there is one. The original reads a moment of `0` as none.
