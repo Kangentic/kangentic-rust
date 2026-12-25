@@ -3,9 +3,14 @@
 //! It decides nothing that the program or a part can decide. What it knows is who does a step, and which part hears of
 //! which other one. The window library and the app's messages stay behind the traits of [`outside`].
 
+pub mod boot;
+pub mod developer;
 pub mod hops;
+pub mod messages;
 pub mod outside;
 pub mod sessions;
+pub mod tasks_of_app;
+pub mod tool_server;
 
 use std::cell::{OnceCell, RefCell};
 use std::path::PathBuf;
@@ -822,6 +827,11 @@ impl ProgramApp for RunningApp {
             Step::ArmWindowReload => reporting.crash_notices.arm_window_reload(),
             Step::DestroyLanes => services.lanes.destroy_all(),
             Step::DestroyPopOuts => shown.pop_outs.destroy_all(),
+            Step::QuitDevtools => {
+                if let Some(tools) = &self.parts.developer_tools {
+                    tools.quit();
+                }
+            }
             Step::StopHostMemorySampler => drop(self.running.borrow_mut().memory_sampler.take()),
             Step::StopDescriptorTableProbe => drop(self.running.borrow_mut().descriptor_probe.take()),
             Step::StopPullRequestRefresh => services.pull_requests.stop(None),

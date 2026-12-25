@@ -250,6 +250,7 @@ fn run(quit: Quit) -> Value {
     })
 }
 
+// runs-here: the sessions and the app are fakes, and `run` shares its name with a function the scan suspects
 #[test]
 fn cleans_up_as_the_original() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "clean-up") {

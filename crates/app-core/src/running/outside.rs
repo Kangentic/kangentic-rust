@@ -21,6 +21,7 @@ use kangentic_analytics_push::analytics::run_state::{RunStateSource, Unreadable,
 use kangentic_app_config::config::NoticeWindow;
 use kangentic_app_config::databases::{self, DialogWindows, OpenError};
 use kangentic_app_config::outside::{self as app_config, HandledReport, ReportTags, caught_error};
+use kangentic_app_messages_sessions::system::windows::AppWindow;
 use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids};
 use kangentic_database::{DatabaseKind, OpenFailure};
 use kangentic_db_repositories::{ProjectRoots, RepositoryError};
@@ -186,6 +187,9 @@ pub trait Desktop {
     /// The page of a window, for a menu over it.
     fn page_of(&self, window: &Rc<dyn MainWindow>) -> Rc<dyn TextMenuPage>;
 
+    /// The main window, for the messages of its page.
+    fn window_of_app(&self, window: &Rc<dyn MainWindow>) -> Rc<dyn AppWindow>;
+
     /// Puts the picture at `source` on the clipboard. One that cannot be read is not copied, and nobody hears of it.
     fn copy_image(&self, source: &str);
 
@@ -271,6 +275,9 @@ pub trait DeveloperTools {
     /// # Errors
     /// When one cannot be registered.
     fn register_preview_tools(&self, folder: &str) -> Result<(), StepError>;
+
+    /// What `installDevtools` does at each `before-quit`.
+    fn quit(&self);
 }
 
 /// The main window for other threads. It is empty until there is one, and keeps the last one after that.

@@ -155,6 +155,7 @@ mod tests {
         process.done.take()
     }
 
+    // runs-here: its process only takes notes, and `run` shares its name with a function the scan suspects
     #[test]
     fn ends_the_app_as_the_original_after_six_seconds() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "failsafe-linux") {
@@ -163,6 +164,7 @@ mod tests {
     }
 
     // The recorder refuses `child_process`, so this is read from the original.
+    // runs-here: its process only takes notes, and `run` shares its name with a function the scan suspects
     #[test]
     fn ends_the_whole_tree_on_windows() {
         let all = ["told", "tree", "exit 1"];

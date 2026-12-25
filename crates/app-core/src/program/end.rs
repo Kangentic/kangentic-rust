@@ -15,6 +15,10 @@ use crate::quit::routes::{QuitAnswer, QuitApp, SignalApp, WindowQuitApp, exit_on
 impl Program {
     /// The window library is about to quit: `before-quit`.
     pub fn before_quit(&self) -> QuitAnswer {
+        // They listen since they were installed, so they hear of it first, and of each attempt.
+        if self.facts.is_dev {
+            self.run_in_event(Step::QuitDevtools);
+        }
         let app: Rc<dyn WindowQuitApp> = self.this();
         self.before_quit.before_quit(&app)
     }

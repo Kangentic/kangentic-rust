@@ -344,6 +344,7 @@ fn run(platform: Platform, recording: &str) {
     }
 }
 
+// runs-here: the page and its window are fakes, and `run` shares its name with a function the scan suspects
 #[test]
 fn treats_a_page_as_the_original() {
     run(Platform::Linux, "pane-page-linux");

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{TimerId, Timers};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 /// The least time after the window loaded.
 pub const BOOT_SETTLE_FLOOR: Duration = Duration::from_millis(15_000);
@@ -35,6 +35,26 @@ struct Boot {
 pub struct BootSettle {
     timers: Rc<Timers>,
     boot: RefCell<Option<Boot>>,
+    /// The answer of [`is_settled`](Self::is_settled), for other threads.
+    settled: watch::Sender<bool>,
+}
+
+/// The start of the app, asked from any thread.
+#[derive(Debug, Clone)]
+pub struct SettledAnywhere(watch::Receiver<bool>);
+
+impl SettledAnywhere {
+    #[must_use]
+    pub fn is_settled(&self) -> bool {
+        *self.0.borrow()
+    }
+
+    /// Never ends when the app quits first.
+    pub async fn wait(mut self) {
+        if self.0.wait_for(|&settled| settled).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
 }
 
 /// Work the start waits for. It counts until this is dropped, however it ends.
@@ -57,6 +77,7 @@ impl BootSettle {
         Rc::new(Self {
             timers,
             boot: RefCell::new(None),
+            settled: watch::Sender::new(true),
         })
     }
 
@@ -82,6 +103,7 @@ impl BootSettle {
             disposed: false,
             waiters: Vec::new(),
         });
+        self.settled.send_replace(false);
     }
 
     fn settle(&self, reason: &str) {
@@ -101,6 +123,7 @@ impl BootSettle {
             tracing::info!("[BOOT] settled after {took} ms ({reason})");
             std::mem::take(&mut boot.waiters)
         };
+        self.settled.send_replace(true);
         for waiter in waiters {
             // One that no longer waits needs no answer.
             let _ = waiter.send(());
@@ -200,6 +223,12 @@ impl BootSettle {
         })
     }
 
+    /// The same start, for other threads.
+    #[must_use]
+    pub fn anywhere(&self) -> SettledAnywhere {
+        SettledAnywhere(self.settled.subscribe())
+    }
+
     /// `disposeBootSettle()`: the app quits.
     pub fn dispose(&self) {
         if let Some(boot) = self.boot.borrow_mut().as_mut() {
@@ -244,6 +273,7 @@ mod tests {
             let settle = BootSettle::new(timers.clone());
             let mut work = Vec::new();
             let mut waits = Vec::new();
+            let mut elsewhere = Vec::new();
             let mut seen = Vec::new();
             for (action, time) in case.argument::<Vec<(String, u64)>>(0) {
                 match action.as_str() {
@@ -252,7 +282,10 @@ mod tests {
                     "agent" => settle.note_agent_starting(),
                     "work" => work.push(settle.track_work()),
                     "done" => drop(work.remove(0)),
-                    "wait" => waits.push((settle.when_settled(), false)),
+                    "wait" => {
+                        waits.push((settle.when_settled(), false));
+                        elsewhere.push((Box::pin(settle.anywhere().wait()), false));
+                    }
                     "dispose" => settle.dispose(),
                     "pass" => {
                         let end = clock.0.get() + time;
@@ -271,7 +304,13 @@ mod tests {
                 for (wait, answered) in &mut waits {
                     *answered = *answered || wait.now_or_never().is_some();
                 }
+                for (wait, answered) in &mut elsewhere {
+                    *answered = *answered || wait.now_or_never().is_some();
+                }
                 let answered: Vec<bool> = waits.iter().map(|(_, answered)| *answered).collect();
+                let there: Vec<bool> = elsewhere.iter().map(|(_, answered)| *answered).collect();
+                assert_eq!(there, answered);
+                assert_eq!(settle.anywhere().is_settled(), settle.is_settled());
                 seen.push(json!([settle.is_settled(), answered]));
             }
             case.assert_returns(&seen);

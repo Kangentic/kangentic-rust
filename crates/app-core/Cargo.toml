@@ -7,22 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-partial = [
-  { path = "src/main/index.ts", left = "registerAllIpc, which waits for app-messages, and the tool server, which waits for the rebase onto agent-core" },
-  { path = "src/main/shutdown.ts", left = "stopAccounts and stopMetricsSnapshotTimer, which wait for app-messages" },
-]
 open = [
-  { name = "stopAccounts", from = "src/main/ipc/handlers/accounts.ts" },
-  { name = "stopMetricsSnapshotTimer", from = "src/main/ipc/handlers/metrics-snapshot-timer.ts" },
-  { name = "resumeTaskForAgent", from = "src/main/ipc/handlers/session-resume-for-agent.ts" },
-  { name = "registerAllIpc", from = "src/main/ipc/register-all.ts" },
-  { name = "getOptionalIpcContext", from = "src/main/ipc/register-all.ts" },
-  { name = "getCurrentProjectId", from = "src/main/ipc/register-all.ts" },
-  { name = "getLastOpenedProject", from = "src/main/ipc/register-all.ts" },
-  { name = "openProjectByPath", from = "src/main/ipc/register-all.ts" },
-  { name = "activateAllProjects", from = "src/main/ipc/register-all.ts" },
-  { name = "pruneStaleWorktreeProjects", from = "src/main/ipc/register-all.ts" },
-  { name = "deleteProjectFromIndex", from = "src/main/ipc/register-all.ts" },
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
 ]
 sources = [
@@ -34,6 +19,7 @@ sources = [
   "src/main/boot-settle.ts",
   "src/main/developer-flag-defaults.ts",
   "src/main/devtools.ts",
+  "src/main/index.ts",
   "src/main/native-context-menu.ts",
   "src/main/open-reads.ts",
   "src/main/permission-policy.ts",
@@ -47,6 +33,7 @@ sources = [
   "src/main/safe-write.ts",
   "src/main/shell-env.ts",
   "src/main/shutdown-deadline.ts",
+  "src/main/shutdown.ts",
   "src/main/shutdown-state.ts",
   "src/main/startup-gate.ts",
   "src/main/startup-timer.ts",
@@ -74,10 +61,13 @@ jiff.workspace = true
 kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
 kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-messages = { path = "../app-messages" }
+kangentic-app-messages-sessions = { path = "../app-messages-sessions" }
+kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
@@ -88,11 +78,13 @@ kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-devtools = { path = "../devtools" }
+kangentic-devtools-screens = { path = "../devtools-screens" }
 kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-dictation = { path = "../dictation" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
+kangentic-mcp-server = { path = "../mcp-server" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pull-requests = { path = "../pull-requests" }
@@ -102,6 +94,7 @@ kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 regex.workspace = true

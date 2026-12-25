@@ -95,6 +95,7 @@ mod tests {
     use serde_json::{Value, json};
     use std::cell::RefCell;
 
+    // runs-here: a closure answers in the place of codesign.
     #[test]
     fn reads_the_signer_as_the_original() {
         for (platform, recording) in [
@@ -134,6 +135,7 @@ mod tests {
         }
     }
 
+    // runs-here: a closure answers in the place of codesign.
     #[test]
     fn a_host_that_does_not_answer_says_nothing_about_the_signer() {
         let signing = read_running_app_signing("/A.app", "TEAM123456", Platform::MacOs, |_, _, _| {

@@ -90,6 +90,8 @@ steps! {
     DestroyLanes = "destroyAllLanes",
     DestroyPopOuts = "popOut.destroyAll",
     // The quit.
+    /// The developer tools end, in a build for developers.
+    QuitDevtools = "quitDevtools",
     StopHostMemorySampler = "stopHostMemorySampler",
     StopDescriptorTableProbe = "stopDescriptorTableProbe",
     StopPullRequestRefresh = "prRefreshScheduler.stop",
