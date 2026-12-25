@@ -9,7 +9,10 @@
 pub mod announcements;
 pub mod files;
 pub mod quit;
+pub mod relaunch;
+pub mod shell_env;
 pub mod start;
+pub mod updater;
 pub mod web;
 pub mod windows;
 pub mod worktree_task;
