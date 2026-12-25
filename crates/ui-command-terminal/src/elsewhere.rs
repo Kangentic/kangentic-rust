@@ -63,6 +63,9 @@ pub struct HeaderParts {
 pub struct HeaderPill {
     pub id: String,
     pub priority: i32,
+    /// The name on a shortcut's button. Its width changes with it while the id stays, so another name has to be
+    /// measured again. `None` for the others: the original measures no button again for another branch name.
+    pub label: Option<String>,
 }
 
 /// The properties of a `CommandPalettePopover`.
@@ -216,7 +219,8 @@ pub trait CommandTerminalOthers {
     fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind;
     /// `useGitActions(checkout, true)`
     fn use_git_actions(&self, checkout: Option<CommandTerminalCheckout>) -> CommandTerminalGit;
-    /// `useHeaderPillOverflow`: the ids of the buttons to put in the menu now. It measures nothing while `frozen`.
+    /// `useHeaderPillOverflow`: the ids of the buttons to put in the menu now. It measures again when one of the
+    /// `pills` changes, its label included, and nothing while `frozen`.
     fn use_header_pill_overflow(
         &self,
         parts: &HeaderParts,

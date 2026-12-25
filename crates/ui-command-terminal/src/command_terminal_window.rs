@@ -261,6 +261,7 @@ fn header_pills(
     let pill = |id: &str, priority| HeaderPill {
         id: id.to_owned(),
         priority,
+        label: None,
     };
     let mut pills = Vec::new();
     if has_find {
@@ -270,7 +271,10 @@ fn header_pills(
         pills.extend([pill("folder", 40), pill("changes", 30), pill("shell", 29)]);
     }
     pills.extend([pill("browser", 28), pill("branch", 25)]);
-    pills.extend(shortcuts.iter().map(|action| pill(&shortcut_pill_id(action), 10)));
+    pills.extend(shortcuts.iter().map(|action| HeaderPill {
+        label: Some(action.label.clone()),
+        ..pill(&shortcut_pill_id(action), 10)
+    }));
     pills
 }
 
