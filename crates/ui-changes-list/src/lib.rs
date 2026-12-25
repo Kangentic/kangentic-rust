@@ -13,8 +13,11 @@ pub mod changes_panel_skeleton;
 pub mod changes_pull_request_section;
 pub mod changes_rail_section;
 pub mod changes_scope;
+pub mod commit_graph_panel;
+pub mod commit_graph_svg;
 pub mod commit_selection_bar;
 pub mod file_status;
+pub mod file_tree_panel;
 pub mod outside;
 
 pub use base_kind_icon::BaseKindIcon;
@@ -24,4 +27,7 @@ pub use changes_next_step::{ChangesNextStep, ChangesNextStepStaging, ChangesStag
 pub use changes_panel_skeleton::ChangesPanelSkeleton;
 pub use changes_pull_request_section::{ChangesPullRequestSection, ChecksProgressBadge};
 pub use changes_rail_section::{BodyHeight, ChangesRailSection, RAIL_SECTION_HEADER_PX};
+pub use commit_graph_panel::CommitGraphPanel;
+pub use commit_graph_svg::CommitGraphSvg;
 pub use commit_selection_bar::CommitSelectionBar;
+pub use file_tree_panel::{FileTreePanel, FileTreeStaging, PickedFiles, SelectedHistoryCommit, SelectedPath};

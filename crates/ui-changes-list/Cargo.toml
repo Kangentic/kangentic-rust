@@ -19,8 +19,11 @@ sources = [
     "src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx",
     "src/renderer/components/dialogs/task-detail/changes/ChangesRailSection.tsx",
     "src/renderer/components/dialogs/task-detail/changes/CommitSelectionBar.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx",
     "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts",
     "src/renderer/components/dialogs/task-detail/changes/file-status.ts",
+    "src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx",
+    "src/renderer/components/dialogs/task-detail/graph/CommitGraphSvg.tsx",
 ]
 
 [lints]
@@ -28,18 +31,33 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
+indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-task-detail = { path = "../ui-task-detail" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["Event", "HtmlElement"]
 
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+jiff.workspace = true
+kangentic-core-link = { path = "../core-link" }
 kangentic-port-fixtures.workspace = true
-serde.workspace = true
-serde_json.workspace = true
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }

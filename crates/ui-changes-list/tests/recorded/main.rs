@@ -14,12 +14,19 @@ use kangentic_shared_types::{PRChecks, PRMergeReadiness, PRState, Task};
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::outside::{self as common, LinkOpener};
 use kangentic_ui_common::tooltip::TooltipRow;
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::pr_state;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
+use kangentic_ui_stores::Subscription;
 
 #[path = "../../../ui-common/tests/pieces/mod.rs"]
 mod pieces;
 
+#[path = "../../../ui-task-detail/tests/shared/mod.rs"]
+mod shared;
+
+mod files;
+mod graph;
 mod logic;
 mod sections;
 
@@ -36,6 +43,15 @@ struct Around {
 impl Outside for Around {
     fn pr_fix_count(&self, _: &Task, _: Option<&PRChecks>) -> usize {
         self.pr_fixes
+    }
+
+    fn on_diff_changed(&self, _: Box<dyn Fn()>) -> Subscription {
+        Subscription::new(|| {})
+    }
+
+    /// `NOW` of `fixtures/record/graph.tsx`: 2026-01-02T03:04:05.000Z.
+    fn local_time(&self) -> LocalTime {
+        LocalTime::at(1_767_323_045_000.0)
     }
 }
 
