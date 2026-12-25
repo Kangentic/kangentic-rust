@@ -12,6 +12,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
+use kangentic_agent_bridge::KnownAdapters;
 use kangentic_agent_claude::claude::accounts::ClaudeAccounts;
 use kangentic_agent_claude::claude::browser_servers::ClaudeBrowserServers;
 use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLock;
@@ -20,8 +21,8 @@ use kangentic_agent_claude::claude::safe_mode::ClaudeCliVersions;
 use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_claude::droid::DroidAdapter;
 use kangentic_agent_claude::warp::WarpAdapter;
+use kangentic_agent_claude_sessions::claude::ClaudeServices;
 use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
-use kangentic_agent_claude_sessions::claude::{ClaudeAdapter, ClaudeServices};
 use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
@@ -80,15 +81,8 @@ pub struct AgentSide {
     pub answers: Arc<AnswerDirectories>,
     /// Looks for the agents' programs, and finds none here.
     pub detection: Arc<DetectionServices>,
-    /// What reads the output of the one agent that can run.
-    pub claude: ClaudeSide,
-}
-
-/// The adapter that the registry has, and the computer it was made with.
-#[derive(Clone)]
-pub struct ClaudeSide {
-    pub adapter: Arc<ClaudeAdapter>,
-    pub machine: kangentic_agent_claude::Machine,
+    /// What reads the agents' output needs of them.
+    pub adapters: KnownAdapters,
 }
 
 /// WSL is another computer as far as the core is concerned, and it asks none.
@@ -293,22 +287,41 @@ impl AgentSide {
             machine: claude_machine.clone(),
         };
         let claude = Arc::new(ClaudeAgent::new(claude));
-        let claude_side = ClaudeSide {
-            adapter: Arc::clone(claude.adapter()),
-            machine: claude_machine.clone(),
+        let codex = Arc::new(CodexAgent::new(CodexServices {
+            machine: codex_machine.clone(),
+            detection: detection.clone(),
+            runs: runs.clone(),
+            hook: hook.clone(),
+            tails: tails.clone(),
+        }));
+        let gemini = Arc::new(GeminiAgent::new(services.clone()));
+        let opencode = Arc::new(OpenCodeAgent::new(stored.clone()));
+        let qwen = Arc::new(QwenAgent::new(google.clone()));
+        let kimi = Arc::new(KimiAgent::new(services.clone()));
+        let droid = Arc::new(DroidAgent::new(droid));
+        let grok = Arc::new(GrokAgent::new(services.clone()));
+        let antigravity = Arc::new(AntigravityAgent::new(google));
+        let kilo = Arc::new(KiloAgent::new(stored.clone()));
+        let adapters = KnownAdapters {
+            claude: Arc::clone(claude.adapter()),
+            claude_machine: claude_machine.clone(),
+            codex: Arc::clone(codex.adapter()),
+            codex_machine: codex_machine.clone(),
+            gemini: Arc::clone(gemini.adapter()),
+            opencode: Arc::clone(opencode.adapter()),
+            qwen: Arc::clone(qwen.adapter()),
+            kimi: Arc::clone(kimi.adapter()),
+            droid: Arc::clone(droid.adapter()),
+            grok: Arc::clone(grok.adapter()),
+            antigravity: Arc::clone(antigravity.adapter()),
+            kilo: Arc::clone(kilo.adapter()),
         };
 
         let for_the_list = detection.clone();
         let registry = BuiltInAgents {
             claude,
-            codex: Arc::new(CodexAgent::new(CodexServices {
-                machine: codex_machine.clone(),
-                detection: detection.clone(),
-                runs: runs.clone(),
-                hook: hook.clone(),
-                tails: tails.clone(),
-            })),
-            gemini: Arc::new(GeminiAgent::new(services.clone())),
+            codex,
+            gemini,
             aider: Arc::new(AiderAgent::new(AiderServices {
                 machine: codex_machine,
                 detection: detection.clone(),
@@ -321,20 +334,20 @@ impl AgentSide {
                 claude_machine,
                 detection.clone(),
             ))),
-            copilot: Arc::new(CopilotAgent::new(services.clone())),
-            opencode: Arc::new(OpenCodeAgent::new(stored.clone())),
-            qwen: Arc::new(QwenAgent::new(google.clone())),
-            kimi: Arc::new(KimiAgent::new(services.clone())),
-            droid: Arc::new(DroidAgent::new(droid)),
+            copilot: Arc::new(CopilotAgent::new(services)),
+            opencode,
+            qwen,
+            kimi,
+            droid,
             ollama: Arc::new(OllamaAgent::new(OllamaAdapter::new(
                 detection,
                 runs.clone(),
                 &home,
             ))),
-            grok: Arc::new(GrokAgent::new(services)),
-            antigravity: Arc::new(AntigravityAgent::new(google)),
-            goose: Arc::new(GooseAgent::new(stored.clone())),
-            kilo: Arc::new(KiloAgent::new(stored)),
+            grok,
+            antigravity,
+            goose: Arc::new(GooseAgent::new(stored)),
+            kilo,
         };
         let registry: Arc<AgentRegistry> = Arc::new(registry.into());
         let boot = Arc::new(NothingStarts);
@@ -347,7 +360,7 @@ impl AgentSide {
             runs,
             answers,
             detection: for_the_list,
-            claude: claude_side,
+            adapters,
         })
     }
 }
@@ -358,4 +371,172 @@ fn names_task_session(url: &str) -> bool {
 
 fn no_distro() -> ExecError {
     ExecError::Other("the core asks no WSL distribution".to_owned())
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "the helpers of a test fail with it")]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use kangentic_agent_bridge::runtime::AgentRuntime;
+    use kangentic_agent_bridge::{BridgedAgents, agents_of_host};
+    use kangentic_app_services::app::Agents as _;
+    use kangentic_pty_host::core::agent::TerminalAgent;
+    use kangentic_run_guard::RunGuard;
+
+    use super::*;
+
+    /// What a `runtime` has, in the words of the original's object.
+    fn parts_of(runtime: &dyn AgentRuntime) -> String {
+        let telemetry = runtime.session_parser();
+        let ids = runtime.session_id();
+        let history = runtime.session_history();
+        let mut parts = vec![format!("{:?}", telemetry.activity_source().unwrap())];
+        let mut has = |name: &str, is_there: bool| {
+            if is_there {
+                parts.push(name.to_owned());
+            }
+        };
+        has("idleEndsTurn", telemetry.idle_prompt_ends_open_turn());
+        has("status", runtime.status_file().is_some());
+        has("sessionStart", telemetry.reads_session_start_hooks());
+        has("fromHook", ids.is_some_and(|ids| ids.reads_hook()));
+        has("fromOutput", ids.is_some_and(|ids| ids.reads_output()));
+        has("fromFilesystem", ids.is_some_and(|ids| ids.scans_folder()));
+        has(
+            "withinSpawnWindow",
+            ids.is_some_and(|ids| ids.filesystem_match_within_spawn_window()),
+        );
+        has(
+            "atFirstPrompt",
+            ids.is_some_and(|ids| ids.conversation_starts_at_first_prompt()),
+        );
+        has("followsMoves", telemetry.follows_session_start_moves());
+        has("store", runtime.session_id_store().is_some());
+        has("login", runtime.session_id_login().is_some());
+        has("hookLoad", runtime.session_id_hook_load().is_some());
+        has("history", history.is_some());
+        has(
+            "rewritten",
+            history.is_some_and(|history| history.is_full_rewrite()),
+        );
+        has("historyGuesses", !runtime.history_suppresses_output_guess());
+        has("streamGuesses", !runtime.stream_suppresses_output_guess());
+        has("everyTurn", runtime.records_every_turn(Some("99.0.0")));
+        has("longPaste", runtime.long_paste_shown_as().is_some());
+        parts.join(" ")
+    }
+
+    fn read_in_terminal(agent: &dyn TerminalAgent) -> String {
+        let mut parts = Vec::new();
+        let mut has = |name: &'static str, is_there: bool| {
+            if is_there {
+                parts.push(name);
+            }
+        };
+        has("activity", agent.output_activity().is_some());
+        has("fromOutput", agent.prints_session_id());
+        has("stream", agent.stream_parser().is_some());
+        has("historyView", agent.history_view().is_some());
+        parts.join(" ")
+    }
+
+    /// The tables are the `runtime` blocks of `src/main/agent/adapters/<agent>/`, read by hand.
+    #[tokio::test]
+    async fn each_agent_is_read_as_the_original_reads_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let starting = Starting::new(&guard, folder.path()).unwrap();
+        let known = AgentSide::new(&starting, folder.path()).unwrap();
+        let agents = BridgedAgents::new(&known.registry, |name| known.adapters.runtime_of(name));
+        assert_eq!(agents.names(), known.registry.list());
+
+        let names = agents.names();
+        let runtimes: BTreeMap<&str, String> = names
+            .iter()
+            .map(|name| {
+                (
+                    name.as_str(),
+                    parts_of(&*known.adapters.runtime_of(name).unwrap()),
+                )
+            })
+            .collect();
+        let expected = BTreeMap::from([
+            ("aider", "Pty history rewritten"),
+            (
+                "antigravity",
+                "HooksAndPty idleEndsTurn status fromHook fromOutput atFirstPrompt store login hookLoad",
+            ),
+            ("claude", "Hooks status sessionStart history"),
+            (
+                "codex",
+                "HooksAndPty status fromHook fromOutput fromFilesystem withinSpawnWindow atFirstPrompt store login \
+                 hookLoad history historyGuesses streamGuesses everyTurn longPaste",
+            ),
+            ("copilot", "HooksAndPty status"),
+            ("cursor", "HooksAndPty status fromHook fromOutput"),
+            (
+                "droid",
+                "HooksAndPty idleEndsTurn status sessionStart fromHook fromFilesystem followsMoves",
+            ),
+            (
+                "gemini",
+                "HooksAndPty status fromHook fromOutput fromFilesystem history rewritten",
+            ),
+            ("goose", "HooksAndPty status streamGuesses"),
+            ("grok", "HooksAndPty status history streamGuesses"),
+            (
+                "kilo",
+                "HooksAndPty status sessionStart fromHook fromFilesystem atFirstPrompt followsMoves store hookLoad",
+            ),
+            (
+                "kimi",
+                "HooksAndPty fromOutput fromFilesystem atFirstPrompt store history",
+            ),
+            ("ollama", "Pty"),
+            (
+                "opencode",
+                "HooksAndPty status fromHook fromOutput fromFilesystem atFirstPrompt store hookLoad",
+            ),
+            (
+                "qwen",
+                "HooksAndPty status sessionStart fromHook fromOutput followsMoves history",
+            ),
+            ("warp", "Pty"),
+        ]);
+        let runtimes: BTreeMap<&str, &str> = runtimes
+            .iter()
+            .map(|(name, parts)| (*name, parts.as_str()))
+            .collect();
+        assert_eq!(runtimes, expected);
+
+        let home = folder.path().display().to_string();
+        let of_host = agents_of_host(copilot_kimi_cursor::Machine::system(home));
+        let read: BTreeMap<&str, String> = names
+            .iter()
+            .map(|name| (name.as_str(), read_in_terminal(&*of_host(name).unwrap())))
+            .collect();
+        let expected = [
+            ("aider", "activity"),
+            ("antigravity", "activity fromOutput"),
+            ("claude", "historyView"),
+            ("codex", "activity fromOutput stream"),
+            ("copilot", "activity stream"),
+            ("cursor", "activity fromOutput stream"),
+            ("droid", "activity"),
+            ("gemini", "activity fromOutput"),
+            ("goose", "activity stream"),
+            ("grok", "activity stream"),
+            ("kilo", "activity"),
+            ("kimi", "activity fromOutput"),
+            ("ollama", "activity"),
+            ("opencode", "activity fromOutput"),
+            ("qwen", "activity fromOutput"),
+            ("warp", "activity"),
+        ];
+        assert_eq!(
+            read,
+            expected.map(|(name, parts)| (name, parts.to_owned())).into()
+        );
+    }
 }

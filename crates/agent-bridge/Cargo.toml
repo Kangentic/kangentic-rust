@@ -22,6 +22,11 @@ kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-core = { path = "../agent-core" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
+kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
+kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" }
+kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
+kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-messages = { path = "../app-messages" }
 kangentic-app-services = { path = "../app-services" }
@@ -32,10 +37,11 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-transitions = { path = "../transitions" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+regex.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 
 [dev-dependencies]
 jiff.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["macros", "time"] }

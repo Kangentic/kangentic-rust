@@ -271,7 +271,7 @@ fn session_parts(
             tags: Arc::new(NoWsl),
             // The container has no file manager.
             reveal_file: Arc::new(|_| {}),
-            home: sides.agents.claude.machine.home.clone(),
+            home: sides.agents.adapters.claude_machine.home.clone(),
             platform: Platform::current(),
             default_distro: Arc::default(),
         }))),

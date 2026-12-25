@@ -36,6 +36,7 @@ use kangentic_agent_core::adapter::claude::ClaudeAgent;
 use kangentic_agent_core::adapter::warp::WarpAgent;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::conversation::TranscriptTailCache;
+use kangentic_agents_gemini_grok::Machine as HostMachine;
 use kangentic_app_messages::command_terminals::TerminalAgent as _;
 use kangentic_app_services::app::{Agents, ServiceAgent as _};
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryLookup, HistoryRead};
@@ -213,8 +214,8 @@ fn an_agent_whose_output_nothing_reads_cannot_be_started() {
     let agents = Computer::new().agents;
     assert_eq!(agents.names(), ["claude"]);
     assert!(agents.find("warp").is_none());
-    let of_host = agents_of_host();
-    assert!(of_host("warp").is_none());
+    let home = Computer::new().folder.path().display().to_string();
+    let of_host = agents_of_host(HostMachine::system(home));
     let claude = of_host("claude").unwrap();
     assert!(claude.detects_first_output("\x1b[?25l") && !claude.detects_first_output("$ "));
     assert!(claude.history_view().is_some());

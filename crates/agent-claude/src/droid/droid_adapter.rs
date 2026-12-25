@@ -76,6 +76,12 @@ pub const DROID_REMOTE_FILES: RemoteFileDeclaration = RemoteFileDeclaration {
 /// The files of a session's folder that have to be on the host before Droid starts.
 pub const DROID_REMOTE_SESSION_FILES: [&str; 1] = [DROID_HOOK_SETTINGS_FILE];
 
+/// [`DroidAdapter::detect_first_output`], for the terminal host, which has no adapter.
+#[must_use]
+pub fn shows_droid(data: &str) -> bool {
+    data.contains("\x1b[?25l")
+}
+
 /// The flags of a run without a terminal.
 #[must_use]
 pub fn droid_exec_model_args(choice: HeadlessModel<'_>) -> Vec<String> {
@@ -197,7 +203,7 @@ impl DroidAdapter {
     /// Droid hides the cursor when it takes the terminal over.
     #[must_use]
     pub fn detect_first_output(&self, data: &str) -> bool {
-        data.contains("\x1b[?25l")
+        shows_droid(data)
     }
 
     /// The id of a conversation whose hooks said none.

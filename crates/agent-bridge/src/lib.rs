@@ -4,28 +4,28 @@
 //!
 //! Nothing here decides anything about an agent. What only one agent has is in the module with its name.
 
+mod agents;
 mod app_agent;
 pub mod claude;
+pub mod folder_scan;
+mod parts;
 pub mod runtime;
 mod session_side;
+mod terminal;
 
-use std::collections::HashMap;
 use std::rc::Rc;
 
-use kangentic_agent_claude_sessions::claude::ClaudeAdapter;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_app_messages::command_terminals::{self as command_terminals, TerminalAgents};
 use kangentic_app_messages::sessions_in_app::AsSessionAgent;
 use kangentic_app_services::app::{Agents, ServiceAgent};
-use kangentic_pty_host::core::agent::TerminalAgent;
-use kangentic_pty_host::entry::system::AgentNamed;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_sessions::agent::SessionAgent;
 
+pub use agents::{KnownAdapters, agents_of_host};
 pub use app_agent::AppAgent;
 pub use session_side::SessionSide;
 
-use claude::ClaudeTerminal;
 use runtime::AgentRuntime;
 
 /// `agentRegistry`, for the thread that has the sessions. A clone is the same registry.
@@ -65,14 +65,6 @@ impl BridgedAgents {
             }
         })
     }
-}
-
-/// `agentRegistry.get(name)` of the terminal host. It needs no adapter, so the host makes none.
-#[must_use]
-pub fn agents_of_host() -> AgentNamed {
-    let claude: Rc<dyn TerminalAgent> = Rc::new(ClaudeTerminal);
-    let agents = HashMap::from([(ClaudeAdapter::NAME, claude)]);
-    Box::new(move |name| agents.get(name).cloned())
 }
 
 struct Unknown(Rc<dyn AgentParser>);

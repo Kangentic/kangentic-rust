@@ -153,8 +153,14 @@ impl WarpAdapter {
     /// Oz prints at once, and takes no screen of its own.
     #[must_use]
     pub const fn detect_first_output(&self, data: &str) -> bool {
-        !data.is_empty()
+        shows_warp(data)
     }
+}
+
+/// [`WarpAdapter::detect_first_output`], for the terminal host, which has no adapter.
+#[must_use]
+pub const fn shows_warp(data: &str) -> bool {
+    !data.is_empty()
 }
 
 /// The model a command from [`WarpAdapter::build_command`] names. It is its own label. What a prompt says about
