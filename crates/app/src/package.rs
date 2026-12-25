@@ -108,7 +108,7 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
         say_size("The installer", installer);
         if let Some(opener) = &tools.opener {
             let opened = target.join("package").join("opened");
-            check_installer(opener, installer, &opened, &expected)?;
+            check_installer(opener, installer, &opened, &expected, without_runtime)?;
         } else {
             println!("Nothing here compared what is in it with the list: that is written for Windows only.");
         }
@@ -235,26 +235,14 @@ fn check_libraries(files: &Path, without_runtime: bool) -> Result<(), AppError> 
         if !without_runtime {
             libraries::add_runtime(&folder)?;
         }
-        tell_missing(&folder)?;
+        check_missing(&folder, without_runtime)?;
     }
     Ok(())
 }
 
-/// Refuses a folder whose programs ask for a library that nobody has, and says when only the runtime is missing.
-fn tell_missing(folder: &Path) -> Result<(), AppError> {
-    let missing = libraries::missing_in(folder)?;
-    if !missing.others.is_empty() {
-        return Err(AppError::NotWhole(missing.others.join(", ")));
-    }
-    if !missing.runtime.is_empty() {
-        let names: Vec<&str> = missing.runtime.iter().map(String::as_str).collect();
-        println!(
-            "NOT FOR OTHER COMPUTERS: {} needs {} of Microsoft's C++ runtime {}.{}, and the package has none.",
-            folder.display(),
-            names.join(", "),
-            missing.at_least.0,
-            missing.at_least.1
-        );
+fn check_missing(folder: &Path, without_runtime: bool) -> Result<(), AppError> {
+    if let Some(what) = libraries::missing_in(folder)?.check(folder, without_runtime)? {
+        println!("NOT FOR OTHER COMPUTERS: {what}.");
     }
     Ok(())
 }
@@ -311,6 +299,7 @@ fn check_installer(
     installer: &Path,
     opened: &Path,
     expected: &Contents,
+    without_runtime: bool,
 ) -> Result<(), AppError> {
     empty_folder(opened)?;
     let mut open = Command::new(opener);
@@ -324,7 +313,7 @@ fn check_installer(
         return Err(AppError::NotWhole(faults.join(", ")));
     }
     // The app's own program is made by the bundler, so nothing before this has looked at what it asks for.
-    tell_missing(opened)?;
+    check_missing(opened, without_runtime)?;
     println!(
         "It has all {} files of the list, unchanged, and the program. Opened, it is at {}",
         expected.len(),

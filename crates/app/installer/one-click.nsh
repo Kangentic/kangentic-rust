@@ -35,6 +35,10 @@ Var InstalledBefore
 
 !macro NSIS_HOOK_POSTINSTALL
   ${If} $OneClick = 1
-    Call RunMainBinary
+    ; With `/R` Tauri's own part starts the app after this.
+    ${GetOptions} $InstallerArgs "/R" $0
+    ${If} ${Errors}
+      Call RunMainBinary
+    ${EndIf}
   ${EndIf}
 !macroend

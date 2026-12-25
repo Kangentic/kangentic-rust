@@ -87,9 +87,11 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
         ));
     }
     // Without `dxcompiler.dll` and `dxil.dll`: they serve WebGPU, and the port asks for DirectML or the processor.
-    let search: &[&str] = match system {
-        "windows" => &["onnxruntime.dll", "DirectML.dll"],
-        "macos" => &["libonnxruntime.1.dylib"],
+    let search: &[&str] = match (system, processor) {
+        ("windows", _) => &["onnxruntime.dll", "DirectML.dll"],
+        // onnxruntime-node has none for a Mac with Intel, so the original goes without search there too.
+        ("macos", "x64") => &[],
+        ("macos", _) => &["libonnxruntime.1.dylib"],
         _ => &["libonnxruntime.so.1"],
     };
     for file in search {
@@ -98,6 +100,13 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
                 "onnxruntime-node/bin/napi-v6/{node_system}/{processor}/{file}"
             )),
             format!("{SEARCH_FOLDER}/{file}"),
+        ));
+    }
+    // The original has both on every system.
+    for icon in ["icon.ico", "icon.png"] {
+        files.push(shipped(
+            Source::Checkout(format!("crates/app/icons/{icon}")),
+            icon,
         ));
     }
     files.push(shipped(Source::Made(NOTICES.to_owned()), NOTICES));
@@ -131,6 +140,7 @@ mod tests {
     use kangentic_agent_common::agent::bridge_utils::{agent_hook_program, resolve_plugin_script};
     use kangentic_agent_common::files::SystemFiles;
     use kangentic_agents_opencode_goose::opencode::{OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN};
+    use kangentic_app_core::windows::icon_path;
 
     const SYSTEMS: [(&str, Platform); 3] = [
         ("windows", Platform::Windows),
@@ -158,6 +168,46 @@ mod tests {
             }
             let viewer = kangentic_artifact_store::server::ARTIFACT_VIEWER_FOLDER;
             assert!(holds(&format!("/app/{viewer}/index.html")));
+            let icon = icon_path(platform, Some("/app"), "/work");
+            assert!(holds(&icon), "{icon}");
+        }
+    }
+
+    /// The crates that open these libraries keep the names to themselves, so this looks into their source.
+    #[test]
+    fn has_the_libraries_under_the_names_the_app_opens() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let openers = [
+            (SPEECH_FOLDER, "dictation/src/speech/sherpa.rs"),
+            (SEARCH_FOLDER, "embeddings/src/embedder/model.rs"),
+        ];
+        for (folder, opener) in openers {
+            let source = std::fs::read_to_string(crates.join(opener)).unwrap();
+            for (system, _) in SYSTEMS {
+                let files = list(system, "aarch64").into_iter().map(|file| file.to);
+                let names: Vec<String> = files
+                    .filter_map(|to| Some(to.strip_prefix(folder)?.strip_prefix('/')?.to_owned()))
+                    .collect();
+                let opened = names
+                    .iter()
+                    .filter(|name| source.contains(&format!("\"{name}\"")));
+                assert!(opened.count() > 0, "{system}: {opener} opens none of {names:?}");
+            }
+        }
+    }
+
+    /// `embedding-runtime-gaps.json` names the systems the original packs without the search library.
+    #[test]
+    fn goes_without_search_only_where_the_original_does() {
+        let gaps = include_str!("../../../src/shared/retrieval/embedding-runtime-gaps.json");
+        let gaps: Vec<String> = serde_json::from_str(gaps).unwrap();
+        for (system, node_system) in [("windows", "win32"), ("macos", "darwin"), ("linux", "linux")] {
+            for (processor, node_processor) in [("x86_64", "x64"), ("aarch64", "arm64")] {
+                let files = list(system, processor);
+                let has_search = files.iter().any(|file| file.to.starts_with(SEARCH_FOLDER));
+                let target = format!("{node_system}-{node_processor}");
+                assert_eq!(has_search, !gaps.contains(&target), "{target}");
+            }
         }
     }
 
