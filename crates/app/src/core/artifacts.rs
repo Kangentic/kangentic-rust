@@ -64,6 +64,7 @@ use serde_json::{Value, json};
 use super::git::GitSide;
 use super::no_design_agent::{NoClipboard, NoDesignAgent, NoHiddenPages};
 use super::outside::Log;
+use super::own_files::OwnFiles;
 use super::shared::{Announcer, MainPage, OnTheDesk, Shared};
 
 /// The artifacts, once for the whole app.
@@ -213,7 +214,8 @@ impl ArtifactSide {
             builds,
             kit_locks: Arc::<KitLocks>::default(),
             conversions: Arc::clone(&work.conversions),
-            disk: Arc::new(SystemFiles),
+            // An agent names what it saves by its path.
+            disk: Arc::new(OwnFiles(shared.projects.databases.paths().guard().clone())),
             // The commands take the index of their own project in place of this one.
             index: Arc::new(ProjectArtifactIndex {
                 databases: databases.clone(),
@@ -320,6 +322,23 @@ const RENAME_DELAYS: [Duration; 3] = [
     Duration::from_millis(400),
 ];
 
+/// Tries again after each delay, for as long as the failure is one that passes.
+async fn patiently<Trying: Future<Output = io::Result<()>>>(
+    try_it: impl Fn() -> Trying,
+    is_transient: impl Fn(&io::Error) -> bool,
+) -> io::Result<()> {
+    let mut delays = RENAME_DELAYS.iter();
+    loop {
+        let Err(error) = try_it().await else {
+            return Ok(());
+        };
+        match delays.next().filter(|_| is_transient(&error)) {
+            Some(delay) => tokio::time::sleep(*delay).await,
+            None => return Err(error),
+        }
+    }
+}
+
 /// Moves and deletes that wait for a program that has the file open.
 struct PatientFiles {
     worktrees: Worktrees,
@@ -329,18 +348,11 @@ struct PatientFiles {
 #[async_trait]
 impl PatientDisk for PatientFiles {
     async fn rename(&self, from: &str, to: &str) -> io::Result<()> {
-        let mut delays = RENAME_DELAYS.iter();
-        loop {
-            let Err(error) = tokio::fs::rename(from, to).await else {
-                return Ok(());
-            };
-            let code = DiskError::new(&error, "rename", from);
-            let delay = delays.next().filter(|_| self.moves.is_transient(code.code()));
-            match delay {
-                Some(delay) => tokio::time::sleep(*delay).await,
-                None => return Err(error),
-            }
-        }
+        let is_transient = |error: &io::Error| {
+            let error = DiskError::new(error, "rename", from);
+            self.moves.is_transient(error.code())
+        };
+        patiently(|| tokio::fs::rename(from, to), is_transient).await
     }
 
     async fn delete_tree(&self, path: &str) -> io::Result<()> {
@@ -499,5 +511,36 @@ impl store::HeldMessages for HeldOnTheDesk {
         let (task_id, row_id) = (task_id.to_owned(), row_id.to_owned());
         let is_claimed = self.0.ask(move |held| held.is_row_claimed(&task_id, &row_id));
         is_claimed.unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use tokio::time::Instant;
+
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_file_that_is_open_elsewhere_is_moved_when_it_is_closed() {
+        let busy = || io::Error::from(io::ErrorKind::PermissionDenied);
+        let moved_after = async |failures: u32, is_transient: bool| {
+            let (tried, start) = (Cell::new(0), Instant::now());
+            let try_it = || {
+                tried.set(tried.get() + 1);
+                std::future::ready(if tried.get() > failures {
+                    Ok(())
+                } else {
+                    Err(busy())
+                })
+            };
+            let moved = patiently(try_it, |_| is_transient).await.is_ok();
+            (moved, tried.get(), start.elapsed().as_millis())
+        };
+        assert_eq!(moved_after(0, true).await, (true, 1, 0));
+        assert_eq!(moved_after(3, true).await, (true, 4, 700));
+        assert_eq!(moved_after(9, true).await, (false, 4, 700));
+        assert_eq!(moved_after(9, false).await, (false, 1, 0));
     }
 }

@@ -294,10 +294,12 @@ impl Workflows {
         self.engine.borrow().clone()
     }
 
-    /// What the engine does when a board changed. `is_task_deleted` is the change `task-deleted`.
+    /// What the engine does when a board changed. `is_task_deleted` is the change `task-deleted`. The windows hear of a
+    /// deleted task without an engine too.
     pub fn board_changed(&self, project_id: &str, is_task_deleted: bool) {
-        let Some(engine) = self.engine() else { return };
-        engine.wake();
+        if let Some(engine) = self.engine() {
+            engine.wake();
+        }
         if is_task_deleted {
             self.notify_open_workflows(project_id);
         }

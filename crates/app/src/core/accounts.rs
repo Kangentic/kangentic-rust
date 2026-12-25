@@ -39,7 +39,7 @@ use kangentic_shared_types::{ActivityState, ActivityStatsSnapshot, Session, Stor
 use serde_json::Value;
 use tokio::runtime::Handle;
 
-use super::agents::no_terminal;
+use super::agents::{home_folder, no_terminal};
 use super::board::NoPushLog;
 use super::desk::Desk;
 use super::git::NoUsage;
@@ -62,7 +62,7 @@ impl AccountSide {
         let platform = Platform::current();
         let here = Handle::current();
         let data_folder = desk.databases.paths().config_dir();
-        let home_folder = data_folder.join("home").display().to_string();
+        let home_folder = home_folder(data_folder);
         let folders = FolderHost {
             disk: Arc::new(SystemFiles),
             writer: Arc::new(PrivateJson(Arc::clone(&desk.writer))),
@@ -94,7 +94,7 @@ impl AccountSide {
             // No agent starts with the core, so there is nothing to wait for.
             boot_settled: Arc::new(|| Box::pin(async {})),
             platform,
-            config_dir: config_dir(data_folder),
+            config_dir: data_folder.display().to_string(),
         };
         let nobody = Rc::new(NoAccountSessions::default());
         let parts = AccountParts {
@@ -128,10 +128,6 @@ impl AccountSide {
         let messages = Rc::clone(&self.messages);
         move || messages.stop()
     }
-}
-
-fn config_dir(data_folder: &Path) -> String {
-    data_folder.display().to_string()
 }
 
 fn watch(desk: &Desk) -> WatchLoginFile {

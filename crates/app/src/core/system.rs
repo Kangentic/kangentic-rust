@@ -3,7 +3,6 @@
 //! The dialogs, the clipboard, the notices and the window itself belong to the window's own program, so `join-all`
 //! registers those. Nothing is opened or started for the user either, which waits for the test container.
 
-use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -30,6 +29,7 @@ use kangentic_app_services::project_create::ProjectMcpConfig;
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use tokio::sync::mpsc;
 
+use super::agents::home_folder;
 use super::desk::Desk;
 use super::git::Writers;
 use super::outside::Log;
@@ -115,7 +115,7 @@ impl SystemSide {
                 // It looks in every folder above the project, and one of those is the owner's own.
                 files: Arc::new(OwnFiles(paths.guard().clone())),
                 platform,
-                home: home(paths.config_dir()),
+                home: home_folder(paths.config_dir()),
             }),
             shell: Rc::new(shells(desk, shared, sides, platform)),
             handoffs: Rc::new(HandoffMessages {
@@ -123,10 +123,6 @@ impl SystemSide {
             }),
         }
     }
-}
-
-fn home(data_folder: &Path) -> String {
-    data_folder.join("home").display().to_string()
 }
 
 /// The list of agents says from any thread that it changed, and the messages about it belong to this one.

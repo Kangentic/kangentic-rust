@@ -4,6 +4,7 @@
 //! agents have an empty home folder (`agents.rs`).
 
 use std::error::Error;
+use std::future::ready;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -18,8 +19,11 @@ use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_core::registry::AgentRegistry;
+use kangentic_app_messages::register_all::messages::Answers;
+use kangentic_app_messages_sessions::sessions::{summaries_of_project, summary_of_task};
 use kangentic_app_messages_sessions::transcripts::TranscriptMessages;
 use kangentic_app_messages_sessions::usage_stats::UsageStatsMessages;
+use kangentic_artifact_viewer::bridge::messages::sessions;
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
 use kangentic_search_worker::worker::requests::{ReadUsage, UsageRead};
 use kangentic_shared_types::{Number, SubagentUsageTotals};
@@ -65,6 +69,26 @@ impl ConversationSide {
             stats,
         }
     }
+}
+
+/// What the sessions of the finished tasks used, by the messages of `registerSessionHandlers`.
+pub fn summaries(to: &mut impl Answers, part: &Rc<TranscriptMessages>) {
+    let this = Rc::clone(part);
+    to.answer(move |_, asked: sessions::GetSummary| {
+        let read = || {
+            let open = this.repos.context(None)?.project_id;
+            summary_of_task(&this.repos, open, &asked.task_id)
+        };
+        Box::pin(ready(read()))
+    });
+    let this = Rc::clone(part);
+    to.answer(move |_, _: sessions::ListSummaries| {
+        let this = Rc::clone(&this);
+        Box::pin(async move {
+            let open = this.repos.context(None)?.project_id;
+            summaries_of_project(&*this.retrieval, open).await
+        })
+    });
 }
 
 /// What `usageStatsService` is made with.

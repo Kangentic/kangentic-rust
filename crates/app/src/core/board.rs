@@ -72,7 +72,7 @@ impl BoardSide {
         git: &GitSide,
         index: Arc<dyn RetrievalCalls>,
     ) -> io::Result<Self> {
-        let imports = Imports::new(&git.clients).map_err(io::Error::other)?;
+        let imports = Imports::new(&git.clients, desk.databases.paths().guard()).map_err(io::Error::other)?;
         let churn = GitStatsCapture::new(GitStatsParts {
             git: Rc::new(git.worktrees.git().clone()),
             repos: shared.repos(),

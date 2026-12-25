@@ -3,7 +3,7 @@
 
 use kangentic_agent_common::files::Files as _;
 use kangentic_artifact_viewer::bridge::messages::{
-    agent, agents, app, handoffs, keybindings, shell, transcripts, usage,
+    agent, agents, app, handoffs, keybindings, sessions, shell, transcripts, usage,
 };
 
 use super::*;
@@ -33,6 +33,17 @@ async fn a_conversation_is_read_page_by_page() {
     let page = json!({ "input": { "conversationId": "c", "direction": "around", "position": 0 } });
     let page = as_json(desktop.send::<transcripts::Page>(page).await.unwrap());
     assert!(page.to_string().contains("blue jar"), "{page}");
+
+    let turn = json!({ "input": { "sessionId": "s", "turnUuid": "assistant" } });
+    let turn = as_json(desktop.send::<transcripts::Locate>(turn).await.unwrap());
+    assert_eq!(turn["status"], "in_tail", "{turn}");
+    let times = json!({ "input": { "conversationId": "c" } });
+    let times = as_json(desktop.send::<transcripts::Timeline>(times).await.unwrap());
+    assert_eq!(
+        (&times["status"], &times["conversationId"]),
+        (&json!("ok"), &json!("c")),
+        "{times}"
+    );
 
     let nobody = json!({ "input": { "sessionId": "nobody" } });
     let nobody = as_json(desktop.send::<transcripts::Get>(nobody).await.unwrap());
@@ -195,4 +206,51 @@ async fn no_key_is_taken_from_the_whole_computer() {
     let asked = json!({ "combos": ["Ctrl+Shift+K"] });
     let keys = as_json(desktop.send::<keybindings::ProbeGlobal>(asked).await.unwrap());
     assert_eq!(keys, json!({ "Ctrl+Shift+K": "unsupported" }));
+}
+
+#[tokio::test]
+async fn a_finished_task_says_what_its_sessions_used() {
+    let desktop = start();
+    let task = desktop.create("Used something", "Planning").await;
+    desktop.past_session(&task).await;
+    let used = "UPDATE sessions SET total_cost_usd = 1.5, total_input_tokens = 100, status = 'exited',
+        exited_at = '2026-01-02T00:00:00.000Z'";
+    desktop.sql(used).await;
+    desktop.move_to(&task, "Done", None).await;
+    let all = as_json(desktop.send::<sessions::ListSummaries>(json!({})).await.unwrap());
+    let one = json!({ "taskId": task.id });
+    let one = as_json(desktop.send::<sessions::GetSummary>(one).await.unwrap());
+    assert_eq!(one["totalCostUsd"], 1.5, "{one}");
+    assert_eq!(all[&task.id]["totalCostUsd"], 1.5, "{all}");
+    let nobody = json!({ "taskId": "nobody" });
+    let nobody = desktop.send::<sessions::GetSummary>(nobody).await.unwrap();
+    assert_eq!(nobody, None);
+}
+
+#[tokio::test]
+async fn a_setting_of_a_project_wins_and_a_new_default_reaches_the_projects() {
+    let desktop = start();
+    let own = json!({ "overrides": { "git": { "defaultBaseBranch": "trunk" } } });
+    let saved = desktop.send::<config::SetProjectOverrides>(own).await.unwrap();
+    assert!(saved.persisted);
+    let kept = as_json(
+        desktop
+            .send::<config::GetProjectOverrides>(json!({}))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(kept["git"]["defaultBaseBranch"], "trunk", "{kept}");
+    let project = json!({ "projectId": desktop.project_id().await });
+    let whole = as_json(desktop.send::<config::Get>(project).await.unwrap());
+    assert_eq!(whole["git"]["defaultBaseBranch"], "trunk");
+    let everywhere = json!({ "partial": { "git": { "defaultBaseBranch": "develop" } } });
+    let changed = desktop.send::<config::SyncDefaultToProjects>(everywhere).await;
+    assert_eq!(changed.unwrap(), Number::new(1.0));
+    let kept = as_json(
+        desktop
+            .send::<config::GetProjectOverrides>(json!({}))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(kept["git"]["defaultBaseBranch"], "develop", "{kept}");
 }

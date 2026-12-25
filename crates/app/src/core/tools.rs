@@ -38,7 +38,6 @@ use kangentic_app_services::project_create::ProjectMcpConfig;
 use kangentic_app_services::task_report::TaskReports;
 use kangentic_browser_driver::DiskShotFiles;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::LocalAttachmentFiles;
 use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
@@ -62,12 +61,14 @@ use super::conversations::ConversationSide;
 use super::desk::{Desk, DeskError, Result, priority_levels};
 use super::issue_links::IssueHost;
 use super::no_task_agents::{
-    AgentlessServices, ChangedSettings, GuideForTools, PlainMoves, PortsOfTasks, WaitingMessages,
+    AgentlessServices, ChangedSettings, GuideForTools, PortsOfTasks, WaitingMessages, WorkWithoutAgents,
 };
 use super::outside::{Log, NoReports};
+use super::own_files::{OwnAttachments, OwnFiles};
 use super::parts::Sides;
 use super::projects::ProjectSide;
 use super::shared::{Facts, OnTheDesk, Shared};
+use super::tasks::PlainMoves;
 use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
 
 /// The tool server, for the parts that are made before it. It has no address until it listens.
@@ -92,6 +93,7 @@ pub struct SharedParts<'a> {
     pub sides: &'a Sides<'a>,
     pub projects: &'a ProjectSide,
     pub artifacts: &'a ArtifactSide,
+    pub moves: &'a PlainMoves,
     pub conversations: &'a ConversationSide,
     pub accounts: &'a AccountSide,
     pub browsers: &'a BrowserSide,
@@ -316,8 +318,8 @@ fn context_app(
             board: Rc::clone(&board.board),
             settings: Rc::clone(&board.settings),
         }),
-        task_work: Rc::new(PlainMoves {
-            desk: Rc::clone(desk),
+        task_work: Rc::new(WorkWithoutAgents {
+            moves: parts.moves.clone(),
             diffs: Rc::clone(parts.diffs),
         }),
         task_services: Rc::new(AgentlessServices {
@@ -386,7 +388,7 @@ fn command_parts(
             listeners: Arc::clone(&desk.dev_ports),
         }),
         port_probe: Rc::new(LoopbackProbe),
-        files: Rc::new(LocalAttachmentFiles),
+        files: Rc::new(OwnAttachments(OwnFiles(desk.databases.paths().guard().clone()))),
         task_removal: TaskRemoval {
             global: Rc::new(Arc::clone(&desk.databases)),
             dev_ports: Arc::clone(&desk.dev_ports),

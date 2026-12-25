@@ -56,7 +56,7 @@ use parts::{
     TaskSessionRefs, WorkflowRefresh,
 };
 
-pub use messages::{mark_own_call_idle, resolve_task_pull_request};
+pub use messages::{mark_own_call_idle, resolve_task_pull_request, summaries_of_project, summary_of_task};
 
 /// The rest of the app, as the messages about sessions need it.
 #[derive(Clone)]

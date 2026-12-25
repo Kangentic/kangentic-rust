@@ -159,3 +159,44 @@ async fn a_text_that_is_no_issue_is_refused_in_the_answer() {
         "{answer:?}"
     );
 }
+
+#[tokio::test]
+async fn everybody_hears_of_a_move_and_a_task_that_starts_over_forgets_its_last_work() {
+    let desktop = start();
+    let task = desktop.create("Goes", "Planning").await;
+    let last_work = "UPDATE tasks SET branch_name = 'a', pr_number = 7, pr_url = 'https://example.com/7',
+         detail_view_state = '{\"artifactsOpen\":true}'";
+    desktop.sql(last_work).await;
+    let is_told = |push: &SentPush| push.read::<task_messages::OnChangedInOtherWindow>().is_some();
+    // It is not the main window that asks here.
+    let heard = desktop
+        .heard(desktop.move_to(&task, "Executing", None), is_told)
+        .await;
+    let told = heard.last().unwrap();
+    let told = told.read::<task_messages::OnChangedInOtherWindow>().unwrap();
+    assert_eq!(told.project_id, Some(desktop.project_id().await));
+    let view = "SELECT detail_view_state FROM tasks";
+    assert_eq!(cell(&desktop, view).await.as_deref(), Some("{}"));
+    let number = "SELECT CAST(pr_number AS TEXT) FROM tasks";
+    assert_eq!(cell(&desktop, number).await.as_deref(), Some("7"));
+    desktop.move_to(&task, "To Do", None).await;
+    assert_eq!(cell(&desktop, number).await, None);
+}
+
+#[tokio::test]
+async fn a_move_waits_for_the_change_before_it() {
+    let desktop = start();
+    let task = desktop.create("Waits", "To Do").await;
+    let asked = |column: String| -> task_messages::Move {
+        let input = json!({ "taskId": task.id, "targetSwimlaneId": column });
+        message(json!({ "input": input, "projectId": null }))
+    };
+    let (planning, done) = (desktop.column("Planning").await, desktop.column("Done").await);
+    let moves = [asked(planning.clone()), asked(done), asked(planning)];
+    let moves = moves.map(|asked| desktop.desk.tell(asked));
+    for moved in futures_util::future::join_all(moves).await {
+        moved.unwrap();
+    }
+    assert_eq!(desktop.titles("Planning").await, ["Waits"]);
+    assert!(desktop.finished().await.is_empty());
+}

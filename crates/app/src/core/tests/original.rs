@@ -5,6 +5,9 @@ use kangentic_shared_types::{AutomationWriteInput, BoardProfile, Project, Projec
 
 use super::*;
 use crate::core::pushes::Pushes;
+use crate::core::shared::OnTheDesk;
+use kangentic_app_config::config::BoardWindow as _;
+use kangentic_workflow_core::agent_app::Background as _;
 
 /// The least the page sends for one automation.
 fn automation(name: &str, filter: Value) -> Value {
@@ -26,9 +29,10 @@ impl Desktop {
     }
 
     /// Runs SQL on the database of the open project.
-    async fn sql(&self, sql: &'static str) {
+    pub async fn sql(&self, sql: impl Into<String>) {
+        let sql = sql.into();
         let run = move |desk: &Desk| {
-            desk.project(None)?.database().execute_batch(sql).unwrap();
+            desk.project(None)?.database().execute_batch(&sql).unwrap();
             Ok(())
         };
         self.desk.ask(run).await.unwrap();
@@ -173,7 +177,7 @@ async fn another_project_is_answered_from_its_own_board() {
     assert_eq!(desktop.titles("To Do").await, ["here"]);
     let input = json!({ "taskId": there.id, "targetSwimlaneId": planning.id });
     let asked = json!({ "input": input, "projectId": other.id });
-    desktop.ask(tasks::move_to, asked).await.unwrap();
+    desktop.send::<task_messages::Move>(asked).await.unwrap();
 
     // Its automations go into its own file at once, and not into the one of the open project.
     let rows = [automation("Say it there", Value::Null)];
@@ -637,4 +641,26 @@ async fn a_setting_a_closing_window_sends_is_kept() {
 fn an_automation_of_these_tests_is_one_the_page_can_send() {
     let row = automation("Say it", Value::Null);
     assert!(serde_json::from_value::<AutomationWriteInput>(row).is_ok());
+}
+
+#[tokio::test]
+async fn the_windows_hear_that_a_persons_own_board_file_was_read_again() {
+    let desktop = start();
+    let is_told = |push: &SentPush| push.read::<board_config::OnLocalApplied>().is_some();
+    let tells = async { desktop.desk.pushes.local_config_applied("p") };
+    let heard = desktop.heard(tells, is_told).await;
+    let told: board_config::OnLocalApplied = heard.last().unwrap().read().unwrap();
+    assert_eq!(told.project_id, "p");
+}
+
+#[tokio::test]
+async fn work_in_the_background_that_panics_ends_alone() {
+    let desktop = start();
+    let breaks = |_: &Desk| {
+        OnTheDesk.spawn(Box::pin(async { panic!("a test") }));
+        Ok(())
+    };
+    desktop.desk.ask(breaks).await.unwrap();
+    desktop.create("still here", "To Do").await;
+    assert_eq!(desktop.titles("To Do").await, ["still here"]);
 }

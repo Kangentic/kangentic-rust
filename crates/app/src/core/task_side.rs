@@ -25,12 +25,14 @@ use super::issue_links::IssueHost;
 use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{OnTheDesk, Running, Shared};
+use super::tasks::PlainMoves;
 
 /// The three parts that answer.
 pub struct TaskSide {
     pub crud: Rc<TaskCrudMessages>,
     pub archive: Rc<TaskArchiveMessages>,
     pub branch: Rc<TaskBranchMessages>,
+    pub moves: PlainMoves,
     /// What a task waits for while its worktree is made.
     pub progress: Rc<SpawnProgress>,
 }
@@ -73,7 +75,7 @@ pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide) -> TaskGit {
 }
 
 impl TaskSide {
-    pub fn new(desk: &Desk, shared: &Shared, sides: &Sides<'_>) -> Self {
+    pub fn new(desk: &Rc<Desk>, shared: &Shared, sides: &Sides<'_>) -> Self {
         let Sides {
             git,
             board,
@@ -83,6 +85,7 @@ impl TaskSide {
         let task_git = board.task_git.clone();
         let (progress, notices) = (Rc::clone(&task_git.progress), Rc::clone(&task_git.notices));
         let profiles = Rc::clone(&task_git.profiles);
+        let moves = PlainMoves::new(desk, shared, &git.links, &board.artifacts, &profiles);
         let starts: Rc<dyn TaskStarts> = Rc::new(AppTaskStarts {
             git: task_git,
             spawns: None,
@@ -148,6 +151,7 @@ impl TaskSide {
             crud: Rc::new(crud),
             archive: Rc::new(archive),
             branch: Rc::new(branch),
+            moves,
             progress: Rc::clone(&board.task_git.progress),
         }
     }

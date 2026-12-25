@@ -103,7 +103,13 @@ async fn an_agent_changes_the_board_that_the_windows_see() {
     assert!(listed.contains("Another name"), "{listed}");
 
     let moved = json!({ "taskId": number, "column": "Planning" });
-    agent.does("kangentic_move_task", moved).await;
+    let is_told = |push: &SentPush| push.read::<task_messages::OnUpdatedByAgent>().is_some();
+    let moves = async {
+        agent.does("kangentic_move_task", moved).await;
+    };
+    let heard = desktop.heard(moves, is_told).await;
+    let reloads = |push: &SentPush| push.read::<task_messages::OnSessionResync>().is_some();
+    assert!(heard.iter().any(reloads), "the board is read again too");
     assert_eq!(desktop.titles("Planning").await, ["Another name"]);
     let origin = cell(
         &desktop,
@@ -159,13 +165,42 @@ async fn an_agent_adds_a_project_only_inside_the_test_folder() {
     assert!(listed.contains("Added"), "{listed}");
     assert!(!git(&inside, &["branch", "--show-current"]).is_empty());
 
-    let outside = tempfile::tempdir().unwrap();
-    let asked = json!({ "path": outside.path().display().to_string(), "name": "Outside" });
+    // The helper puts its remote beside the repository.
+    let elsewhere = tempfile::tempdir().unwrap();
+    let outside = elsewhere.path().join("outside");
+    std::fs::create_dir(&outside).unwrap();
+    fill_repository(&outside);
+    let before = names_in(&outside);
+    let asked = json!({ "path": outside.display().to_string(), "name": "Outside" });
     let (why, is_error) = agent.call("kangentic_register_project", asked).await;
     assert!(is_error, "{why}");
     let listed = agent.does("kangentic_list_projects", json!({})).await;
     assert!(!listed.contains("Outside"), "{listed}");
-    assert!(!outside.path().join(".kangentic").exists());
+    assert_eq!(names_in(&outside), before);
+}
+
+/// What is in a folder.
+fn names_in(folder: &Path) -> std::collections::BTreeSet<std::ffi::OsString> {
+    let entries = std::fs::read_dir(folder).unwrap();
+    entries.map(|entry| entry.unwrap().file_name()).collect()
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn an_agent_attaches_only_a_file_of_a_test_project() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let inside = Path::new(&desktop.project_path().await).join("notes.txt");
+    std::fs::write(&inside, "ours").unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let theirs = outside.path().join("secret.txt");
+    std::fs::write(&theirs, "theirs").unwrap();
+    let files = [&inside, &theirs].map(|file| json!({ "filePath": file }));
+    let asked = json!({ "title": "With files", "description": "", "column": "To Do", "attachments": files });
+    let answer = agent.does("kangentic_create_task", asked).await;
+    assert!(answer.contains("One file was not attached."), "{answer}");
+    let attached = cell(&desktop, "SELECT group_concat(filename) FROM task_attachments").await;
+    assert_eq!(attached.as_deref(), Some("notes.txt"));
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and starts no process

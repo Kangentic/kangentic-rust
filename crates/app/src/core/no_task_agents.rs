@@ -42,8 +42,7 @@ use kangentic_git_core::Git;
 use kangentic_pty_host::dev_ports::DevPortLedger;
 use kangentic_shared_types::{
     AutomationRunAgainResult, DesignGuideChange, DevPortLease, GitTaskChangesInput, GitTaskChangesResult,
-    LaunchStartPath, OrUnknown, Swimlane, SwimlaneRole, Task, TaskMoveProvenance, TaskMoveRecordOrigin,
-    TaskReport, TaskSetRuntimeOverrideResult,
+    LaunchStartPath, OrUnknown, Swimlane, SwimlaneRole, Task, TaskReport, TaskSetRuntimeOverrideResult,
 };
 use kangentic_tool_commands::CommandError;
 use kangentic_tool_commands::app::{
@@ -52,11 +51,10 @@ use kangentic_tool_commands::app::{
 use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::column_strategy::apply_profile_to_lane;
 
-use super::desk::Desk;
 use super::no_agents::{NO_SESSION, NoAgents};
 use super::no_design_agent::NoDesignAgent;
 use super::outside::Log;
-use super::tasks::move_as;
+use super::tasks::{Mover, PlainMoves};
 
 impl AgentSlotSessions for NoAgents {
     fn slots_in_use(&self) -> usize {
@@ -207,22 +205,20 @@ impl RunningAgents for ChangedSettings {
 }
 
 /// Moves the task alone. A move that starts or ends an agent is `handleTaskMove` as a whole.
-pub struct PlainMoves {
-    pub desk: Rc<Desk>,
+pub struct WorkWithoutAgents {
+    pub moves: PlainMoves,
     pub diffs: Rc<GitDiffMessages>,
 }
 
-impl TaskWork for PlainMoves {
+impl TaskWork for WorkWithoutAgents {
     fn move_task(&self, asked: AgentMove) -> LocalBoxFuture<'static, Result<(), ContextError>> {
-        let desk = Rc::clone(&self.desk);
+        let moves = self.moves.clone();
         Box::pin(async move {
-            let made_by = TaskMoveProvenance {
-                origin: OrUnknown::Known(TaskMoveRecordOrigin::Agent),
-                reason: None,
-                owner_requested: Some(asked.owner_requested.await),
+            let mover = Mover::Agent {
+                owner_requested: asked.owner_requested.await,
             };
-            move_as(&desk, Some(&asked.project_id), &asked.input, &made_by)
-                .map_err(|error| ContextError::App(error.into()))
+            let moved = moves.make(Some(asked.project_id), asked.input, mover).await;
+            moved.map_err(|error| ContextError::App(error.into()))
         })
     }
 

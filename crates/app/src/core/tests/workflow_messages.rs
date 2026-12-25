@@ -186,3 +186,52 @@ async fn a_page_hears_of_a_change_and_no_workflow_starts() {
         })
         .await;
 }
+
+// A card can be in a workflow of another project. That project has the link.
+#[tokio::test]
+async fn a_deleted_task_leaves_no_link_in_the_home_of_its_workflow() {
+    let desktop = start();
+    let home = desktop.project_id().await;
+    let (kept, gone) = (
+        desktop.create("Kept", "To Do").await,
+        desktop.create("Gone", "To Do").await,
+    );
+    let asked = json!({ "projectId": home, "sourceTaskId": null });
+    let made = desktop.send::<workflows::Create>(asked).await.unwrap();
+    let (kept, gone) = (kept.id, gone.id);
+    let link = format!(
+        "INSERT INTO task_links (id, workflow_id, blocker_project_id, blocker_task_id, blocked_project_id,
+             blocked_task_id, created_at)
+         VALUES ('l', '{}', '{home}', '{kept}', '{home}', '{gone}', '2026-01-01T00:00:00.000Z')",
+        made.id
+    );
+    desktop.sql(link).await;
+    let elsewhere = move |desk: &Desk| {
+        let task = desk.project(None)?.tasks().get_by_id(&gone)?.unwrap();
+        let task = Task {
+            workflow_project_id: Some(home),
+            ..task
+        };
+        desk.home_links.remove(&task).unwrap();
+        Ok(())
+    };
+    desktop.desk.ask(elsewhere).await.unwrap();
+    assert_eq!(cell(&desktop, "SELECT id FROM task_links").await, None);
+}
+
+#[tokio::test]
+async fn an_open_page_of_workflows_hears_that_a_task_is_deleted() {
+    let desktop = start();
+    let project = desktop.project_id().await;
+    let task = desktop.create("Goes", "To Do").await;
+    let asked = json!({ "projectId": project, "sourceTaskId": null });
+    let made = desktop.send::<workflows::Create>(asked).await.unwrap();
+    let is_told = |push: &SentPush| push.read::<workflows::OnChanged>().is_some();
+    let deletes = async {
+        let asked = json!({ "id": task.id, "projectId": null });
+        desktop.send::<task_messages::Delete>(asked).await.unwrap();
+    };
+    let heard = desktop.heard(deletes, is_told).await;
+    let told = heard.last().unwrap().read::<workflows::OnChanged>().unwrap();
+    assert_eq!(told.event.workflow_id, made.id);
+}

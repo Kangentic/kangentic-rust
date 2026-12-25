@@ -157,3 +157,47 @@ pub fn issue_titles(host: IssueHost, databases: Arc<Databases>) -> IssueTitles {
         Box::pin(async move { Ok(refresher.refresh(&host, &titles.project_id, &titles).await?) })
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_run_guard::RunGuard;
+    use tokio::runtime::Handle;
+
+    use super::*;
+    use crate::core::thread::DeskThread;
+
+    #[tokio::test]
+    async fn an_issue_without_a_title_gets_one_and_is_not_asked_about_again() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+        let url = "https://example.com/o/r/issues/7";
+        let insert = move |desk: &super::super::desk::Desk| {
+            let sql =
+                "INSERT INTO task_issue_links (id, task_id, tracker, issue_id, display_id, url, created_at)
+                       VALUES ('l', 't', 'github', '7', '#7', ?1, '2026-01-01T00:00:00.000Z')";
+            desk.project(None)?.database().execute(sql, [url]).unwrap();
+            Ok((Arc::clone(&desk.databases), desk.about(None)?.id))
+        };
+        let (databases, project_id) = desk.ask(insert).await.unwrap();
+        let titles = TitlesOf {
+            databases,
+            project_id,
+        };
+        let untitled = async |except: &[&str]| {
+            let except = except.iter().map(|url| (*url).to_owned()).collect();
+            titles.list_untitled(5, except).await.unwrap().unwrap()
+        };
+        assert_eq!(untitled(&[]).await, [url]);
+        assert!(untitled(&[url]).await.is_empty());
+        assert_eq!(titles.set_title(url, "Too sweet").await.unwrap().unwrap(), ["t"]);
+        assert!(untitled(&[]).await.is_empty());
+
+        let closed = TitlesOf {
+            databases: Arc::clone(&titles.databases),
+            project_id: "closed".to_owned(),
+        };
+        assert_eq!(closed.list_untitled(5, HashSet::new()).await.unwrap(), None);
+        desk.finish().await;
+    }
+}

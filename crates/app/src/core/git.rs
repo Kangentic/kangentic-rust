@@ -23,6 +23,7 @@ use kangentic_analytics_push::analytics::usage::{
     FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
 };
 use kangentic_analytics_push::outside as analytics;
+use kangentic_app_config::outside::OpenReads;
 use kangentic_app_messages_sessions::system::git::{AppProjectGit, GitMessages};
 use kangentic_app_messages_sessions::task_parts::TaskCounts;
 use kangentic_app_messages_tasks::directory_move::FolderRenames;
@@ -200,6 +201,7 @@ impl GitSide {
             }),
             app_files: Arc::new(StateFiles {
                 writer: desk.writer.clone(),
+                open_reads: desk.open_reads.clone(),
             }),
             processes: reaper.clone(),
             telemetry: Arc::new(SilentTelemetry),
@@ -485,20 +487,24 @@ impl LineCountChild for CountsHere {
 /// The files of the app that a worktree reads and writes.
 struct StateFiles {
     writer: Arc<dyn kangentic_app_config::outside::SafeWrite>,
+    open_reads: Arc<dyn OpenReads>,
 }
 
 impl AppFiles for StateFiles {
     fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
         Box::pin(async move {
-            let text = tokio::fs::read(path).await;
+            let text = self.open_reads.read_tracked(Path::new(path)).await;
             text.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
                 .map_err(|error| DiskError::new(&error, "open", path))
         })
     }
 
-    /// The core counts no reads. A write that Windows refuses because of one is tried again.
-    fn open_read_blocking_rename<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(async {})
+    fn open_read_blocking_rename<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            if let Some(closed) = self.open_reads.blocking_rename(Path::new(path)) {
+                closed.await;
+            }
+        })
     }
 
     fn safe_write_json(&self, path: &str, value: &Value, source: &'static str) -> bool {

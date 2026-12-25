@@ -43,7 +43,6 @@ sources = [
 open = [
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-    { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
     { name = "AgentPaths", from = "src/main/remote/host-paths.ts" },
     { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
     { name = "TranscriptSearchHit", from = "src/main/retrieval/memory-search.ts" },

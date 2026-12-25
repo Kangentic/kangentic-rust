@@ -18,22 +18,31 @@ use kangentic_app_messages_sessions::transcripts::TranscriptMessages;
 use kangentic_app_messages_sessions::usage_stats::UsageStatsMessages;
 use kangentic_artifact_viewer::bridge::messages;
 use kangentic_shared_types::{Bytes, ConfigPatch, Number};
+use serde::de::DeserializeOwned;
 use serde_json::{from_str, json};
 
+use crate::app::Failure;
+
 use super::{Answers, Has, later, now, retyped};
+
+/// An answer of the worker, which can be megabytes. The thread that has every other message goes on meanwhile.
+async fn parsed<Answer: DeserializeOwned + Send + 'static>(text: String) -> Result<Answer, Failure> {
+    let parsing = tokio::task::spawn_blocking(move || from_str(&text));
+    Ok(parsing.await??)
+}
 
 /// `registerTranscriptHandlers`
 pub fn transcripts(to: &mut impl Answers, part: &impl Has<TranscriptMessages>) {
     use messages::transcripts::*;
 
     later(to, part, |part, _, asked: Get| async move {
-        Ok(from_str(&part.get(&asked.input).await?)?)
+        parsed(part.get(&asked.input).await?).await
     });
     later(to, part, |part, _, asked: Page| async move {
-        Ok(from_str(&part.page(&json!(asked.input)).await?)?)
+        parsed(part.page(&json!(asked.input)).await?).await
     });
     later(to, part, |part, _, asked: Locate| async move {
-        Ok(from_str(&part.locate(&json!(asked.input)).await?)?)
+        parsed(part.locate(&json!(asked.input)).await?).await
     });
     later(to, part, |part, _, asked: Timeline| async move {
         Ok(part.timeline(&json!(asked.input)).await)

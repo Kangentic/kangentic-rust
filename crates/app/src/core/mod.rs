@@ -93,11 +93,6 @@ fn on<R: Request>(
     })
 }
 
-/// What the databases answer.
-fn answer_from_the_desk(services: &mut Services, desk: &DeskThread) -> std::result::Result<(), LinkError> {
-    on(services, desk, tasks::move_to)
-}
-
 /// The terminals open and close on the desk's thread too, so one never outlives its task.
 fn answer_with_terminals(
     services: &mut Services,
@@ -119,7 +114,6 @@ async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::R
     let stop = Arc::new(Notify::new());
     let mut services = Services::new();
     services.share(desk.pushes.state())?;
-    answer_from_the_desk(&mut services, desk)?;
     answer_with_terminals(&mut services, desk, &desk.terminals)?;
     nothing_yet::answer(&mut services)?;
     desk.register(&mut services)?;

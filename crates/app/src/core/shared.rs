@@ -25,6 +25,7 @@ use kangentic_app_messages_sessions::task_parts::BulkDeletePage;
 use kangentic_app_messages_tasks::projects::{ProjectWindow, ShownProject};
 use kangentic_app_services::agent_spawn::OpenBoard;
 use kangentic_app_services::app::{AppState, Failure, MainWindow, OpenProject};
+use kangentic_app_services::default_base_branch::resolve_project_default_base_branch;
 use kangentic_app_services::pending_conversation_expired::PendingConversationExpired;
 use kangentic_app_services::project_repos::ProjectRepos;
 use kangentic_app_services::task_write_announce::{BoardEvents, TaskBoardChange, TaskWriteAnnouncer};
@@ -311,16 +312,7 @@ pub struct AppSettings {
 impl AppSettings {
     /// `resolveProjectDefaultBaseBranch`
     pub fn default_base_branch(&self, project_path: &str) -> String {
-        let project = Path::new(project_path);
-        let filled = |branch: &String| !branch.is_empty();
-        self.board_files
-            .default_base_branch_for_path(project)
-            .filter(filled)
-            .or_else(|| {
-                let settings = app_config(&self.configs.effective_config(Some(project)));
-                Some(settings.git.default_base_branch).filter(filled)
-            })
-            .unwrap_or_else(|| "main".to_owned())
+        resolve_project_default_base_branch(&self.board_files, &self.configs, project_path)
     }
 }
 
@@ -375,8 +367,16 @@ impl AppState for Running {
 /// Work of this thread that nobody waits for.
 pub struct OnTheDesk;
 
+#[cfg(test)]
+thread_local! {
+    /// How much of it began so far, on the desk of a test.
+    pub static BEGUN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Background for OnTheDesk {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        #[cfg(test)]
+        BEGUN.with(|begun| begun.set(begun.get() + 1));
         tokio::task::spawn_local(work);
     }
 }

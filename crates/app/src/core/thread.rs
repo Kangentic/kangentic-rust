@@ -23,8 +23,10 @@ use kangentic_app_messages::ipc_context::Registration;
 use kangentic_app_messages::register_all::messages::{Answering, Answers, link_failure};
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_app_services::task_write_announce::SenderPage;
+use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
 use kangentic_run_guard::RunGuard;
+use kangentic_shared_types::ipc;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::LocalSet;
@@ -413,15 +415,21 @@ fn make(
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
     let first = desk.first_project().map_err(|error| error.to_string());
-    let shown = first.and_then(|first| {
-        projects
-            .show_first(&first.id)
-            .map_err(|error| error.to_string())?;
-        Ok(first.id)
+    let shown = first.map(|first| {
+        let shown = projects.show_first(&first.id);
+        (shown.map_err(|error| error.to_string()), first)
     });
     match shown {
-        Err(why) => desk.pushes.no_project(why),
-        Ok(first) => {
+        // The page has a dialog for it, which opens as soon as somebody can use it.
+        Ok((Err(why), missing)) if why.contains(ipc::PROJECT_PATH_MISSING_PREFIX) => {
+            eprintln!("[start] the project did not open: {why}");
+            let pushes = desk.pushes.clone();
+            let missing = OnPathMissing { project: missing };
+            registry.after_the_board(OPEN_PROJECT, move || pushes.send(&missing));
+        }
+        Err(why) | Ok((Err(why), _)) => desk.pushes.no_project(why),
+        Ok((Ok(_), first)) => {
+            let first = first.id;
             let open_now = desk.open_now.clone();
             registry.after_the_board(OPEN_PROJECT, move || {
                 // A person may have opened another one meanwhile, or closed this one.

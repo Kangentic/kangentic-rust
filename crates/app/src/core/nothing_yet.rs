@@ -29,7 +29,6 @@ pub fn answer(services: &mut Services) -> Result<(), LinkError> {
     always::<sessions::GetActivityReasons>(services, IndexMap::new)?;
     always::<sessions::GetEventsCache>(services, IndexMap::new)?;
     always::<sessions::GetMessageTrails>(services, IndexMap::new)?;
-    always::<sessions::ListSummaries>(services, IndexMap::new)?;
     always::<sessions::GetQueueSnapshot>(services, || QueueSnapshot {
         columns: Vec::new(),
         global: Vec::new(),

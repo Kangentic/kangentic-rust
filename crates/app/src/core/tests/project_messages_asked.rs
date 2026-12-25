@@ -342,3 +342,64 @@ async fn a_row_of_a_paused_session_alone_counts_for_nothing() {
     let paused = desktop.send::<project_messages::PausedTasks>(json!({})).await;
     assert!(paused.unwrap().is_empty());
 }
+
+/// The page has a dialog for it, which offers the folder's new place.
+#[tokio::test]
+async fn a_start_without_the_folder_of_the_last_project_says_which_one_is_gone() {
+    let mut desktop = start();
+    let project = desktop.current().await;
+    let gone = Path::new(&project.path)
+        .with_file_name("gone")
+        .display()
+        .to_string();
+    let (id, path) = (project.id.clone(), gone.clone());
+    let lose = move |desk: &Desk| {
+        let sql = "UPDATE projects SET path = ?1 WHERE id = ?2";
+        assert_eq!(desk.databases.global()?.execute(sql, [&path, &id]).unwrap(), 1);
+        Ok(())
+    };
+    desktop.desk.ask(lose).await.unwrap();
+    desktop.desk.finish().await;
+    desktop.desk = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
+    let none = desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    assert_eq!(none.unwrap(), None);
+    let is_told = |push: &SentPush| push.read::<project_messages::OnPathMissing>().is_some();
+    let heard = desktop
+        .heard(async { start_services(&desktop.desk) }, is_told)
+        .await;
+    let missing: project_messages::OnPathMissing = heard.last().unwrap().read().unwrap();
+    assert_eq!((missing.project.id, missing.project.path), (project.id, gone));
+    let trouble = desktop
+        .desk
+        .pushes
+        .state()
+        .read(|started| started.trouble.clone());
+    assert_eq!(trouble, None, "the page shows no text of its own beside it");
+}
+
+#[tokio::test]
+async fn a_project_that_a_person_opens_first_stays_open_when_the_services_start() {
+    let mut desktop = start();
+    let first = desktop.current().await;
+    let last = desktop.made("last").await;
+    desktop.desk.finish().await;
+    desktop.desk = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
+    assert_eq!(desktop.current().await.id, last.id);
+    let asked = json!({ "id": first.id });
+    desktop.send::<project_messages::Open>(asked).await.unwrap();
+    start_services(&desktop.desk);
+    desktop.team_file().await;
+    assert_eq!(desktop.current().await.id, first.id);
+}
+
+#[tokio::test]
+async fn a_project_whose_folder_is_gone_can_be_deleted() {
+    let desktop = start();
+    let project = desktop.made("gone").await;
+    std::fs::remove_dir_all(&project.path).unwrap();
+    let asked = json!({ "id": project.id });
+    desktop.send::<project_messages::Delete>(asked).await.unwrap();
+    assert!(!desktop.database_file(&project).exists());
+    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    assert!(listed.iter().all(|listed| listed.id != project.id));
+}

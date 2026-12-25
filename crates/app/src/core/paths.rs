@@ -14,33 +14,78 @@ use super::desk::DeskError;
 /// How the name of a field that holds paths ends, in any case.
 const PATH_FIELDS: [&str; 6] = ["path", "paths", "folder", "directory", "cwd", "dir"];
 
-/// Refuses a message with a path outside the test projects in it, however deep.
-pub fn check_paths(guard: &RunGuard, asked: &impl Request) -> Result<(), DeskError> {
-    check_value(guard, &serde_json::to_value(asked)?, false)
+/// The fields that hold a whole folder. A handler takes a part of a path there as one in the folder that the program was
+/// started in, which is no test project.
+const FOLDER_FIELDS: [&str; 5] = ["projectpath", "worktreepath", "cwd", "dirpath", "checkpath"];
+
+/// What may stand in a field.
+#[derive(Clone, Copy)]
+struct Field<'a> {
+    is_path: bool,
+    /// Whether it is a whole path.
+    is_whole: bool,
+    /// The folders beside it, which a part of a path is joined to.
+    folders: &'a [&'a Path],
 }
 
-fn check_value(guard: &RunGuard, value: &Value, is_path: bool) -> Result<(), DeskError> {
+/// Refuses a message with a path outside the test projects in it, however deep.
+pub fn check_paths<R: Request>(guard: &RunGuard, asked: &R) -> Result<(), DeskError> {
+    // Each path in a message about projects is the folder of one.
+    let is_about_projects = R::NAME.starts_with("project:");
+    let field = Field {
+        is_path: false,
+        is_whole: is_about_projects,
+        folders: &[],
+    };
+    check_value(guard, &serde_json::to_value(asked)?, field, is_about_projects)
+}
+
+fn check_value(
+    guard: &RunGuard,
+    value: &Value,
+    field: Field<'_>,
+    is_about_projects: bool,
+) -> Result<(), DeskError> {
     match value {
-        Value::Object(fields) => fields.iter().try_for_each(|(name, value)| {
-            let name = name.to_ascii_lowercase();
-            let is_path = PATH_FIELDS.iter().any(|end| name.ends_with(end));
-            check_value(guard, value, is_path)
+        Value::Object(fields) => {
+            let named = |name: &str| name.to_ascii_lowercase();
+            let is_folder = |name: &str| FOLDER_FIELDS.contains(&named(name).as_str());
+            let mut folders = field.folders.to_vec();
+            let beside = fields.iter().filter(|(name, _)| is_folder(name));
+            let beside = beside.filter_map(|(_, value)| value.as_str().map(Path::new));
+            folders.extend(beside.filter(|path| path.is_absolute()));
+            fields.iter().try_for_each(|(name, value)| {
+                let field = Field {
+                    is_path: PATH_FIELDS.iter().any(|end| named(name).ends_with(end)),
+                    is_whole: is_about_projects || is_folder(name),
+                    folders: &folders,
+                };
+                check_value(guard, value, field, is_about_projects)
+            })
+        }
+        // The folders to link into a worktree are such a list, and they may be links themselves.
+        Value::Array(values) => values.iter().try_for_each(|value| {
+            let field = Field {
+                folders: &[],
+                ..field
+            };
+            check_value(guard, value, field, is_about_projects)
         }),
-        Value::Array(values) => values
-            .iter()
-            .try_for_each(|value| check_value(guard, value, is_path)),
-        Value::String(text) if is_path => Ok(check_path(guard, Path::new(text))?),
+        // No folder at all, which only a message about projects cannot do without.
+        Value::String(text) if field.is_path && text.is_empty() && !is_about_projects => Ok(()),
+        Value::String(text) if field.is_path => Ok(check_path(guard, Path::new(text), field)?),
         _ => Ok(()),
     }
 }
 
-/// A path inside a project's folder is given without that folder, and may not leave it.
-fn check_path(guard: &RunGuard, path: &Path) -> Result<(), RunRefused> {
+/// A path inside a project's folder is given without that folder, and may not leave it, through a link either.
+fn check_path(guard: &RunGuard, path: &Path, field: Field<'_>) -> Result<(), RunRefused> {
     let climbs = path.components().any(|part| part == Component::ParentDir);
     // `C:file` and `\file` are neither whole nor inside the folder they are joined to.
     let is_inside = !path.is_absolute() && !path.has_root() && !has_drive(path) && !climbs;
-    if is_inside {
-        return Ok(());
+    if is_inside && !field.is_whole {
+        let mut joined = field.folders.iter().map(|folder| folder.join(path));
+        return joined.try_for_each(|path| guard.check_project(&path).map(drop));
     }
     guard.check_project(path).map(drop)
 }
@@ -53,7 +98,7 @@ fn has_drive(path: &Path) -> bool {
 mod tests {
     use super::*;
     use kangentic_artifact_viewer::bridge::messages::{git, projects};
-    use kangentic_shared_types::GitDiffFilesInput;
+    use kangentic_shared_types::{GitDiffFilesInput, GitFileContentInput};
     use serde_json::json;
 
     #[test]
@@ -70,15 +115,20 @@ mod tests {
             check_paths(&guard, &asked).is_ok()
         };
         assert!(probe(&inside));
-        assert!(probe(""));
-        assert!(probe("src/main.rs"));
-        for refused in [outside.as_str(), "../real", "/real", r"C:\real"] {
+        // Both would be the folder that this program was started in.
+        for refused in ["", "src", outside.as_str(), "../real", "/real", r"C:\real"] {
             // On Linux the last one is a name like any other.
             assert!(
                 !probe(refused) || cfg!(not(windows)) && refused.starts_with('C'),
                 "{refused}"
             );
         }
+        let prefetch = |path: &str| {
+            let check_path = path.to_owned();
+            check_paths(&guard, &git::PrefetchRemotes { check_path }).is_ok()
+        };
+        assert!(prefetch(&inside) && prefetch(""));
+        assert!(!prefetch("src"));
 
         let diff = |worktree: &str| {
             let input = json!({ "projectPath": inside, "worktreePath": worktree, "baseBranch": "main" });
@@ -87,5 +137,33 @@ mod tests {
         };
         assert!(diff(&inside));
         assert!(!diff(&outside));
+    }
+
+    /// A link to a folder, which needs no rights on Windows.
+    fn link(to: &Path, at: &Path) {
+        #[cfg(windows)]
+        junction::create(to, at).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(to, at).unwrap();
+    }
+
+    #[test]
+    fn a_file_in_a_project_is_not_reached_through_a_link_out_of_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let project = guard.test_projects_dir().join("sample");
+        let outside = folder.path().join("real");
+        for made in [&project.join("src"), &outside] {
+            std::fs::create_dir_all(made).unwrap();
+        }
+        link(&outside, &project.join("away"));
+        let reads = |file: &str| {
+            let input =
+                json!({ "projectPath": project, "baseBranch": "main", "filePath": file, "status": "M" });
+            let input: GitFileContentInput = serde_json::from_value(input).unwrap();
+            check_paths(&guard, &git::FileContent { input }).is_ok()
+        };
+        assert!(reads("src/main.rs") && reads("gone/main.rs"));
+        assert!(!reads("away/secret.txt"));
     }
 }

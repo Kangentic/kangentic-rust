@@ -14,7 +14,6 @@ use kangentic_boards_github_linear::import_script::{
     HostCommands, HostFolder, LocalScripts, ScriptEvent, ScriptHosts, ScriptInvocation, ScriptProcess,
 };
 use kangentic_boards_github_linear::linear::{LinearClient, LinearConnection};
-use kangentic_boards_github_linear::obsidian::SystemVaultFiles;
 use kangentic_boards_github_linear::outside::Browser;
 use kangentic_boards_github_linear::shared::loopback_sign_in::LoopbackSignIns;
 use kangentic_boards_github_linear::shared::source_store::SourceUrlParsers;
@@ -25,9 +24,11 @@ use kangentic_boards_jira_gitlab_azure::bitbucket::{BitbucketAdapter, BitbucketC
 use kangentic_boards_jira_gitlab_azure::gitlab::{GitLabAdapter, GitLabConnection};
 use kangentic_boards_jira_gitlab_azure::jira::{JiraAccounts, JiraAdapter, JiraConnection};
 use kangentic_boards_jira_gitlab_azure::{asana, azure_devops, bitbucket, gitlab, jira};
+use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ExternalSource;
 
 use super::git::ServiceClients;
+use super::own_files::OwnFiles;
 
 /// Every board, how the links to them are read, and the sign-ins.
 pub struct Imports {
@@ -37,8 +38,8 @@ pub struct Imports {
 }
 
 impl Imports {
-    /// It shares the clients and the sign-ins of the pull requests.
-    pub fn new(clients: &ServiceClients) -> Result<Self, BoardError> {
+    /// It shares the clients and the sign-ins of the pull requests. A folder of notes has to be in the test projects.
+    pub fn new(clients: &ServiceClients, guard: &RunGuard) -> Result<Self, BoardError> {
         let services = &clients.services;
         let (linear, trello) = (
             Arc::new(LinearClient::new(services)),
@@ -66,7 +67,7 @@ impl Imports {
             trello,
             http: services.http.clone(),
             clock: services.clock.clone(),
-            vaults: Arc::new(SystemVaultFiles),
+            vaults: Arc::new(OwnFiles(guard.clone())),
             scripts: Arc::new(NoPrograms),
             script_hosts: Arc::new(NoPrograms),
         };

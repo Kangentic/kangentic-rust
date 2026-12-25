@@ -73,7 +73,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::LocalSet;
 
-use super::agents::AgentSide;
+use super::agents::{AgentSide, home_folder};
 use super::desk::Desk;
 use super::git::GitSide;
 use super::outside::{Log, SilentTelemetry};
@@ -121,7 +121,7 @@ impl SearchSide {
                 reports: Arc::new(Log),
                 app: Arc::new(AroundTheWorker),
                 projects_dir: paths.projects_dir().display().to_string(),
-                home_directory: paths.config_dir().join("home").display().to_string(),
+                home_directory: home_folder(paths.config_dir()),
                 platform,
                 is_packaged: !cfg!(debug_assertions),
                 is_checkpoint_hold_line,

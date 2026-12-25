@@ -146,6 +146,10 @@ impl RegistrationApp for ToolsHere {
         folder: &'a str,
         name: &'a str,
     ) -> BoxFuture<'a, Result<Project, ToolError>> {
+        // Asked first, because adding one writes in its folder before it knows the project.
+        if let Err(refused) = self.projects.check_folder(folder) {
+            return Box::pin(std::future::ready(Err(tool_error(&refused))));
+        }
         let (tell, told) = oneshot::channel();
         let (path, name) = (folder.to_owned(), name.to_owned());
         self.new_projects.tell(move |here: &Rc<NewProjectsHere>| {

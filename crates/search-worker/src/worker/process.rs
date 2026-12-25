@@ -133,17 +133,38 @@ pub async fn serve(
     Ok(())
 }
 
-/// What is set for the whole process while a worker runs.
-struct Watching(Option<EventLoopWatchdog>);
+/// Which worker of this process started last. What is set for the whole process belongs to that one.
+static NEWEST: Mutex<u64> = Mutex::new(0);
+
+/// What is set for the whole process while a worker runs. One that ends after the next has started leaves it alone.
+struct Watching {
+    watchdog: Option<EventLoopWatchdog>,
+    number: u64,
+}
+
+impl Watching {
+    fn new(watchdog: EventLoopWatchdog) -> Self {
+        let mut newest = lock(&NEWEST);
+        *newest += 1;
+        Self {
+            watchdog: Some(watchdog),
+            number: *newest,
+        }
+    }
+}
 
 impl Drop for Watching {
     fn drop(&mut self) {
-        set_after_commit_hook(None);
-        set_write_hold_observer(None);
-        set_transaction_timer(None);
-        LagMonitor::global().relay_slow_sync_spans(None);
-        if let Some(watchdog) = self.0.take() {
+        if let Some(watchdog) = self.watchdog.take() {
             watchdog.stop();
+        }
+        // Held, so no worker starts in between.
+        let newest = lock(&NEWEST);
+        if *newest == self.number {
+            set_after_commit_hook(None);
+            set_write_hold_observer(None);
+            set_transaction_timer(None);
+            LagMonitor::global().relay_slow_sync_spans(None);
         }
     }
 }
@@ -159,10 +180,10 @@ impl Running {
     /// `initialize(message)`
     fn start(setup: WorkerSetup, app_nap_held: bool, post: Post) -> Rc<Self> {
         let monitor = LagMonitor::global();
-        let watching = Watching(Some(start_event_loop_watchdog(
+        let watching = Watching::new(start_event_loop_watchdog(
             EventLoopWatchdogOptions::default(),
             Arc::<LagMonitor>::clone(monitor),
-        )));
+        ));
         let own_thread = thread::current().id();
         let app_nap = WorkerAppNap::new(
             |reporter, on_state| AppNapActivity::new(system_app_nap(), reporter, Some(on_state)),
@@ -422,5 +443,45 @@ fn write_messages(messages: &mpsc::Receiver<Outgoing>) {
         let mut output = std::io::stdout().lock();
         // When the app is gone, so is this worker's input, and that ends it.
         let _ = output.write_all(&line).and_then(|()| output.flush());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use kangentic_database::write_transaction;
+
+    use super::*;
+
+    fn watching() -> Watching {
+        let options = EventLoopWatchdogOptions::default();
+        Watching::new(start_event_loop_watchdog(
+            options,
+            Arc::<LagMonitor>::clone(LagMonitor::global()),
+        ))
+    }
+
+    /// The app starts the next worker without waiting for the end of the one before it.
+    #[tokio::test]
+    async fn a_worker_that_ends_late_leaves_the_next_one_what_it_set() {
+        let connection = Connection::open_in_memory().unwrap();
+        let own_thread = thread::current().id();
+        let committed = Arc::new(AtomicUsize::new(0));
+        let first = watching();
+        let next = watching();
+        let counting = Arc::clone(&committed);
+        set_after_commit_hook(Some(Arc::new(move |_| {
+            if thread::current().id() == own_thread {
+                counting.fetch_add(1, Ordering::Relaxed);
+            }
+        })));
+        let write = || write_transaction(&connection, |_| Ok::<_, rusqlite::Error>(())).unwrap();
+        drop(first);
+        write();
+        assert_eq!(committed.load(Ordering::Relaxed), 1);
+        drop(next);
+        write();
+        assert_eq!(committed.load(Ordering::Relaxed), 1);
     }
 }

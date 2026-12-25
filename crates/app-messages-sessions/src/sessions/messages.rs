@@ -20,8 +20,8 @@ use kangentic_shared_types::{
 use kangentic_tool_commands::retrieval::SessionSummaries;
 use kangentic_transitions::session_lifecycle::{SessionEnd, SessionRows};
 
-use super::AppSessions;
 use super::parts::{OwnCalls, PauseRequest, ResumeRequest, SessionPullRequests};
+use super::{AppSessions, ProjectRepos, RetrievalCalls};
 use crate::app::{Failure, SenderPage, TaskBoardChange, TaskWriteAnnouncer};
 use crate::task_update::no_change;
 
@@ -272,12 +272,7 @@ impl AppSessions {
     /// # Errors
     /// When its rows cannot be read.
     pub fn summary(&self, task_id: &str) -> Result<Option<SessionSummary>, Failure> {
-        let Some(project_id) = self.project(None) else {
-            return Ok(None);
-        };
-        let repos = self.parts.repos.of(Some(&project_id))?;
-        let merge = |groups: Vec<Vec<_>>| merge_tool_breakdowns(&groups);
-        Ok(repos.sessions().get_summary_for_task(task_id, &merge)?)
+        summary_of_task(&self.parts.repos, self.project(None), task_id)
     }
 
     /// `IPC.SESSION_LIST_SUMMARIES`: the same for each task of the open project, by the task's id.
@@ -285,11 +280,7 @@ impl AppSessions {
     /// # Errors
     /// When the search worker is not there, or cannot read them.
     pub async fn summaries(&self) -> Result<IndexMap<String, SessionSummary>, Failure> {
-        let Some(project_id) = self.project(None) else {
-            return Ok(IndexMap::new());
-        };
-        let asked = SessionSummaries { project_id };
-        Ok(call(&*self.parts.retrieval, &asked, CallTimeout::Interactive).await?)
+        summaries_of_project(&*self.parts.retrieval, self.project(None)).await
     }
 
     /// `IPC.SESSION_GET_TOOL_RESULT_TOKENS`
@@ -335,6 +326,38 @@ impl AppSessions {
         let (links, announcer) = (&*self.parts.pull_requests, &self.parts.announcer);
         resolve_task_pull_request(links, announcer, sender, task_id, project_id.as_deref()).await
     }
+}
+
+/// [`AppSessions::summary`] of an app that has no sessions yet.
+///
+/// # Errors
+/// When its rows cannot be read.
+pub fn summary_of_task(
+    repos: &ProjectRepos,
+    project_id: Option<String>,
+    task_id: &str,
+) -> Result<Option<SessionSummary>, Failure> {
+    let Some(project_id) = project_id else {
+        return Ok(None);
+    };
+    let repos = repos.of(Some(&project_id))?;
+    let merge = |groups: Vec<Vec<_>>| merge_tool_breakdowns(&groups);
+    Ok(repos.sessions().get_summary_for_task(task_id, &merge)?)
+}
+
+/// [`AppSessions::summaries`] of an app that has no sessions yet.
+///
+/// # Errors
+/// When the search worker is not there, or cannot read them.
+pub async fn summaries_of_project(
+    retrieval: &dyn RetrievalCalls,
+    project_id: Option<String>,
+) -> Result<IndexMap<String, SessionSummary>, Failure> {
+    let Some(project_id) = project_id else {
+        return Ok(IndexMap::new());
+    };
+    let asked = SessionSummaries { project_id };
+    Ok(call(retrieval, &asked, CallTimeout::Interactive).await?)
 }
 
 /// `IPC.TASK_RESOLVE_PR` in a project, for an app that has no sessions too.

@@ -27,7 +27,7 @@ use kangentic_automations::ChokepointReports;
 use kangentic_automations::app::Reports as _;
 use kangentic_automations::workflows::RowRules;
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{CappedColumnTask, TaskRepository};
+use kangentic_db_repositories::{CappedColumnTask, TaskLinkRepository, TaskRepository};
 use kangentic_mobile_protocol::events::event::BoardChange;
 use kangentic_remote_hosts::workflow_engine_core::would_create_cycle;
 use kangentic_shared_types::{
@@ -165,6 +165,24 @@ impl WorkflowSide {
             pushes.send_on(ipc::WORKFLOW_CHANGED, &[json!(event)]);
         })));
         workflows.set_ready(true);
+        // The two things that `registerWorkflowEngine` does without its engine.
+        let databases = Arc::clone(&shared.projects.databases);
+        desk.home_links.set_remover(move |task| {
+            let Some(home) = &task.workflow_project_id else {
+                return Ok(());
+            };
+            if let Some(database) = databases.existing_project(home)? {
+                TaskLinkRepository::new(&database, &SystemStamps).delete_for_task(&task.id)?;
+            }
+            Ok(())
+        });
+        // The workflows have the bus, so it does not keep them.
+        let told = Rc::downgrade(&workflows);
+        shared.board.listen(move |project_id, change| {
+            if let Some(workflows) = told.upgrade() {
+                workflows.board_changed(project_id, change.change == BoardChange::TaskDeleted);
+            }
+        });
         *shared.workflows.0.borrow_mut() = Rc::downgrade(&workflows);
         Self {
             messages: Rc::new(WorkflowMessages {

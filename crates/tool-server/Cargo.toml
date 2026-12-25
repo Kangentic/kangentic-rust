@@ -51,6 +51,7 @@ open = [
     { name = "CommandContext", from = "src/main/agent/commands/types.ts" },
     { name = "commandHandlers", from = "src/main/agent/commands/index.ts" },
     { name = "CommandResponse", from = "src/main/agent/commands/types.ts" },
+    { name = "createProjectFromInput", from = "src/main/ipc/helpers/project-create.ts" },
     { name = "handleMoveTaskToProject", from = "src/main/agent/commands/task-commands.ts" },
     { name = "holdTaskMessage", from = "src/main/held-messages/held-messages.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },

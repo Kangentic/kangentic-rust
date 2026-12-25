@@ -2,7 +2,7 @@
 //! What is expected is what the original's handlers do in an app with no agent.
 
 use kangentic_artifact_viewer::bridge::messages::{
-    board_config, leftover_processes, monitor, notifications, task_detail_ownership,
+    board_config, leftover_processes, monitor, notifications, task_detail_ownership, workflows,
 };
 use kangentic_shared_types::{LeftoverStopOutcome, TaskDetailDestination, TaskDetailHost};
 
@@ -30,6 +30,11 @@ async fn the_monitor_has_no_rows_without_agents_and_hears_of_a_change_on_a_board
     let heard = desktop.heard(show, is_changed).await;
     let told: monitor::OnChanged = heard.last().unwrap().read().unwrap();
     assert!(told.snapshot.rows.is_empty());
+    let plans = async {
+        let asked = json!({ "projectId": desktop.project_id().await, "sourceTaskId": null });
+        desktop.send::<workflows::Create>(asked).await.unwrap();
+    };
+    desktop.heard(plans, is_changed).await;
     desktop.send::<monitor::Unsubscribe>(json!({})).await.unwrap();
     desktop.desk.finish().await;
 }
@@ -56,6 +61,13 @@ async fn the_details_of_a_task_come_with_what_its_project_says() {
         .await
         .unwrap();
 
+    // Somebody took a line out of the second one by hand.
+    let local = Path::new(&project.path).join("kangentic.local.json");
+    let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&local).unwrap()).unwrap();
+    let broken = json!({ "id": "b", "command": "run" });
+    file["shortcuts"].as_array_mut().unwrap().push(broken);
+    std::fs::write(&local, file.to_string()).unwrap();
+
     let asked = json!({ "projectId": project.id, "taskId": task.id });
     let detail = desktop
         .send::<monitor::GetTaskDetail>(asked.clone())
@@ -70,7 +82,10 @@ async fn the_details_of_a_task_come_with_what_its_project_says() {
     assert_eq!(detail.project_path, project.path);
     assert_eq!(detail.swimlanes, desktop.columns().await);
     assert_eq!(detail.config.default_base_branch, "develop");
-    let expected = json!([{ "id": "s", "label": "Open", "command": "code .", "source": "local" }]);
+    let expected = json!([
+        { "id": "s", "label": "Open", "command": "code .", "source": "local" },
+        { "id": "b", "label": "", "command": "run", "source": "local" },
+    ]);
     assert_eq!(json!(detail.shortcuts), expected);
 
     for (project_id, task_id) in [(project.id.as_str(), "nobody"), ("nothing", task.id.as_str())] {
@@ -144,4 +159,28 @@ async fn the_details_of_a_task_open_where_they_are_asked_for_and_once() {
         "{again:?}"
     );
     desktop.desk.finish().await;
+}
+
+#[tokio::test]
+async fn a_window_that_is_gone_shows_no_task_any_more() {
+    let desktop = start();
+    let shows = json!({ "host": "monitor", "entries": [{ "projectId": "p", "taskId": "t" }] });
+    let elsewhere = async || {
+        let asked = json!({ "projectId": "p", "taskId": "t", "host": "board" });
+        let opened = desktop.send::<task_detail_ownership::RequestOpen>(asked).await;
+        match opened.unwrap() {
+            TaskDetailDestination::OpenHere { closed_elsewhere, .. } => closed_elsewhere.is_some(),
+            focused @ TaskDetailDestination::FocusedExisting { .. } => panic!("{focused:?}"),
+        }
+    };
+    let works = async |window: Window| {
+        let shows: task_detail_ownership::SyncOwned = message(shows);
+        window.request(&shows).await.unwrap();
+        assert!(elsewhere().await, "the window has it");
+        drop(window);
+        while elsewhere().await {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    desktop.with_window(works).await;
 }

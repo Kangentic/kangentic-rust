@@ -1,6 +1,7 @@
-//! What is true of a core that runs no session, no agent and no search worker, for every part that asks.
+//! What is true of a core that runs no session and no agent, for the parts that ask about sessions.
 //!
-//! All of it is here, so that the task that connects the sessions and the agents replaces this one file.
+//! `no_task_agents.rs`, `no_workflow_agents.rs` and `no_design_agent.rs` have the rest. The task that connects the sessions
+//! and the agents replaces the four.
 
 use super::terminals::TaskTerminals;
 use indexmap::IndexMap;

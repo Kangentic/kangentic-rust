@@ -181,13 +181,20 @@ impl ProjectSettings for AppSettings {
         app_config(&self.configs.effective_config(Some(Path::new(project_path))))
     }
 
-    /// What is no shortcut is left out. The original hands it to the page.
+    /// What somebody broke of one in the file is empty, as in the settings.
     fn shortcuts(&self, project_path: &str) -> Vec<TaskDetailBundleShortcut> {
         let entries = self.board_files.shortcuts_for_path(Path::new(project_path));
-        let entries = entries.into_iter().map(Value::Object);
-        entries
-            .filter_map(|entry| serde_json::from_value(entry).ok())
-            .collect()
+        let shown = entries.iter().filter_map(|entry| {
+            let text = |name| entry.get(name).and_then(Value::as_str).map(str::to_owned);
+            Some(TaskDetailBundleShortcut {
+                id: text("id"),
+                label: text("label").unwrap_or_default(),
+                icon: text("icon"),
+                command: text("command").unwrap_or_default(),
+                source: serde_json::from_value(entry.get("source")?.clone()).ok()?,
+            })
+        });
+        shown.collect()
     }
 
     fn default_base_branch(&self, project_path: &str) -> Option<String> {

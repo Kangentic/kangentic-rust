@@ -115,13 +115,17 @@ pub fn no_terminal() -> OffMainPtySpawner {
     Arc::new(|_, _, _| Box::pin(async { Err(PtyError::Failed("the core opens no terminal".to_owned())) }))
 }
 
+/// What the agents take for the user's home, an empty folder of the core's own.
+pub fn home_folder(data_folder: &Path) -> String {
+    data_folder.join("home").display().to_string()
+}
+
 impl AgentSide {
     /// `off_main` starts what the core lets start.
     pub fn new(off_main: Arc<OffMain>, data_folder: &Path, temp: &str) -> io::Result<Self> {
         let platform = Platform::current();
-        let folder = data_folder.join("home");
-        std::fs::create_dir_all(&folder)?;
-        let home = folder.display().to_string();
+        let home = home_folder(data_folder);
+        std::fs::create_dir_all(&home)?;
         let temp = temp.to_owned();
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
         let environment: ReadEnvironment = Arc::new(Environment::default);
