@@ -47,6 +47,7 @@ use tracing_subscriber::layer::SubscriberExt as _;
 
 use super::app_nap::{Post, WorkerAppNap};
 use super::checkpoints::{CheckpointPacer, CheckpointRunner, checkpoint_after_write};
+use super::development::{self, DevelopmentMethods, DevelopmentParts, MakeDevelopmentMethods};
 use super::failures::{closed_project_failure, failure_of};
 use super::host::ProcessHost;
 pub use super::host::SystemEventLogs;
@@ -69,6 +70,8 @@ pub struct WorkerSetup {
     pub platform: Platform,
     /// Whether slow work and copies of the logs are told (`__KANGENTIC_DEV__`).
     pub is_development: bool,
+    /// The methods of the developer tools. None in a released program, which holds no code of theirs.
+    pub development: Option<MakeDevelopmentMethods>,
 }
 
 /// The app names another data folder than this process may use. Nothing was opened.
@@ -118,6 +121,7 @@ pub async fn serve(
 struct Running {
     host: Arc<ProcessHost>,
     worker: Worker<ProcessHost>,
+    development: Option<Rc<dyn DevelopmentMethods>>,
 }
 
 impl Running {
@@ -212,19 +216,32 @@ impl Running {
             event_logs: Arc::new(SystemEventLogs),
             is_development: setup.is_development,
         };
+        let worker = Worker::new(Arc::clone(&host), tools);
+        let development = setup.development.map(|make| make(DevelopmentParts::of(&worker)));
         let running = Rc::new(Self {
-            worker: Worker::new(Arc::clone(&host), tools),
             host,
+            worker,
+            development,
         });
         post(FromWorkerMessage::Ready);
         running
+    }
+
+    async fn handle(&self, method: &str, params: Value) -> Result<Value, WorkerError> {
+        match &self.development {
+            Some(development) if method.starts_with(development::PREFIX) => {
+                let answered = development.handle(method, params).await;
+                answered.unwrap_or_else(|| Err(WorkerError::UnknownMethod(method.to_owned())))
+            }
+            _ => self.worker.handle(method, params).await,
+        }
     }
 
     /// `dispatch(message)`
     async fn reply(self: Rc<Self>, id: u64, method: String, params: Value) {
         let asked = params.clone();
         let handled = async {
-            let mut handling = pin!(self.worker.handle(&method, params));
+            let mut handling = pin!(self.handle(&method, params));
             let label = format!("method:{method}");
             // The step up to its first wait has the name of the method, for the watchdog. Later steps have their own.
             let first = std::future::poll_fn(|context| {

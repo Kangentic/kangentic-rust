@@ -42,7 +42,6 @@ sources = [
 open = [
   { name = "sliceTranscriptWindow", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
   { name = "TranscriptSync", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
-  { name = "devIndexHandlers", from = "src/devtools/worker/dev-index-methods.ts" },
 ]
 
 [lints]
@@ -80,6 +79,9 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [dev-dependencies]
+async-trait = "0.1"
+# The program of a development build hands its methods to the worker. A test does the same.
+kangentic-devtools-screens = { path = "../devtools-screens" }
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

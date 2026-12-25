@@ -5041,6 +5041,7 @@ dependencies = [
 name = "kangentic-search-worker"
 version = "0.74.0"
 dependencies = [
+ "async-trait",
  "brotli",
  "futures-util",
  "indexmap",
@@ -5053,6 +5054,7 @@ dependencies = [
  "kangentic-app-config",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-devtools-screens",
  "kangentic-diagnostics",
  "kangentic-embeddings",
  "kangentic-port-fixtures",

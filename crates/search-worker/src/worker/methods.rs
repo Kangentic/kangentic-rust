@@ -138,7 +138,7 @@ pub struct Worker<Host: WorkerHost> {
     pub(super) jobs: Jobs,
     conversations: Conversations,
     /// What an agent is called, by the type of its sessions.
-    agent_names: AgentNames,
+    pub(super) agent_names: AgentNames,
     graph: GraphService<Host>,
     status: IndexStatusReader,
     owners: ConversationOwners,
@@ -147,7 +147,7 @@ pub struct Worker<Host: WorkerHost> {
 
 pub(super) type Answered = Result<Value, WorkerError>;
 
-type AgentNames = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+pub(super) type AgentNames = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// `Date.now()` for the reads of conversations.
 struct EpochClock(Arc<dyn Fn() -> f64 + Send + Sync>);
