@@ -1,7 +1,7 @@
 /**
  * The original's workflows, on the stage that `scripts/port-walk.ts` plays on. `../pages/stage.rs` is the port's.
  * TypeScript, because the original is. `node crates/ui-workflows/examples/original/serve.mts <free port>` serves it at
- * `/crates/ui-workflows/examples/original/index.html`, and `?theme=light` shows another theme.
+ * `/crates/ui-workflows/examples/original/index.html`, `?theme=light` shows another theme, and `?lang=de` another language.
  */
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -47,6 +47,7 @@ import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/proj
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
 import { workflowsWindowManager } from '../../../../src/renderer/window-manager';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
+import type { AppLocale } from '../../../../src/shared/i18n/locales';
 import { DEFAULT_CONFIG } from '../../../../src/shared/types';
 import type {
   Session, Task, Workflow, WorkflowDetail, WorkflowStartedWaiter, WorkflowState, WorkflowSummary, WorkflowViewTask,
@@ -385,5 +386,5 @@ document.documentElement.className = `theme-${new URLSearchParams(location.searc
 holdMain();
 listen((name, ...given) => tell(name)(...given));
 setRendererFailureSink((_, { area, op }) => { heard.push(['report', [area, op]]); });
-await activateLocale('en');
+await activateLocale((new URLSearchParams(location.search).get('lang') ?? 'en') as AppLocale);
 createRoot(document.getElementById('root')!).render(<I18nProvider i18n={i18n}><Walked /></I18nProvider>);

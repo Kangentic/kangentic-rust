@@ -18,7 +18,7 @@ use super::geometry::{
     CardPorts, Glide, HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Rect, Side, Size, Viewport, bounds_of,
     ease_in_out, is_in_view, viewport_for_bounds,
 };
-use super::gestures::{Hold, LinkHold, SwallowedClick};
+use super::gestures::{CanvasHold, CardHold, LinkHold, SwallowedClick, has_touch_screen};
 use crate::workflow_layout::Point;
 use crate::workflow_task_node::WorkflowNodeData;
 
@@ -180,7 +180,12 @@ pub struct FlowState {
     /// Cards that were put in the page and not measured since.
     pub(super) unmeasured: RefCell<HashSet<Rc<str>>>,
     gliding: RefCell<Option<Frame>>,
-    pub(super) hold: RefCell<Option<Hold>>,
+    pub(super) canvas_hold: RefCell<Option<CanvasHold>>,
+    /// More than one only while fingers are on more than one card.
+    pub(super) card_holds: RefCell<Vec<CardHold>>,
+    /// When a finger was last lifted from the canvas or from a card.
+    pub(super) touch_ended_at: Cell<Option<f64>>,
+    pub(super) has_touch_screen: bool,
     pub(super) link: RefCell<Option<LinkHold>>,
     pub(super) swallowed_click: RefCell<Option<SwallowedClick>>,
 }
@@ -226,7 +231,10 @@ impl Flow {
             background: ElementRef::default(),
             unmeasured: RefCell::default(),
             gliding: RefCell::default(),
-            hold: RefCell::default(),
+            canvas_hold: RefCell::default(),
+            card_holds: RefCell::default(),
+            touch_ended_at: Cell::default(),
+            has_touch_screen: has_touch_screen(),
             link: RefCell::default(),
             swallowed_click: RefCell::default(),
         }))
@@ -240,10 +248,10 @@ impl Flow {
     /// Lets go of everything the page would still call back.
     pub(super) fn end(&self) {
         self.stop_gliding();
-        let hold = self.hold.take();
+        let holds = (self.canvas_hold.take(), self.card_holds.take());
         let link = self.link.take();
         let click = self.swallowed_click.take();
-        drop((hold, link, click));
+        drop((holds, link, click));
     }
 
     // The cards.
@@ -405,10 +413,15 @@ impl Flow {
 
     /// Tells an element that is new in the page where the canvas is.
     pub(super) fn show_again(&self) {
-        self.show(self.viewport.get());
+        self.draw_at(self.viewport.get());
     }
 
     fn show(&self, viewport: Viewport) {
+        self.draw_at(viewport);
+        self.grip_again();
+    }
+
+    pub(super) fn draw_at(&self, viewport: Viewport) {
         self.viewport.set(viewport);
         if let Some(layer) = self.layer.get() {
             set(&layer, "style", &layer_style(viewport));

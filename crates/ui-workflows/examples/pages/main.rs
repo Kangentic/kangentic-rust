@@ -1,5 +1,6 @@
 //! The workflows, each part by itself. The page `walks` is the stage that `scripts/port-walk.ts` plays on, and
-//! `canvas` is a workflow of 100 tasks to pan, zoom, move and link by hand. `&theme=light` shows the light look.
+//! `canvas` is a workflow of 100 tasks to pan, zoom, move and link by hand. `&theme=light` shows the light look, and
+//! `&lang=de` another language.
 
 #[path = "../../../ui-board/examples/pages/app/mod.rs"]
 mod app;
@@ -17,6 +18,7 @@ mod walk_app;
 mod window;
 
 use dioxus::prelude::*;
+use kangentic_i18n::{Locale, set_language};
 use kangentic_ui_common::page;
 use kangentic_ui_kit::pages::{Page, Pages};
 
@@ -36,9 +38,23 @@ fn all() -> Element {
             show: stage::Walks,
         },
     ];
-    use_hook(set_theme);
+    use_hook(|| {
+        set_theme();
+        take_language();
+    });
     rsx! {
         Pages { pages }
+    }
+}
+
+/// The language the address asks for.
+fn take_language() {
+    let search = page::window().and_then(|window| window.location().search().ok());
+    let search = search.unwrap_or_default();
+    let mut asked = search.trim_start_matches('?').split('&');
+    let code = asked.find_map(|part| part.strip_prefix("lang="));
+    if let Some(locale) = code.and_then(Locale::from_code) {
+        set_language(locale);
     }
 }
 

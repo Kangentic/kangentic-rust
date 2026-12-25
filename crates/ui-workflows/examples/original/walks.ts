@@ -4,6 +4,7 @@ import type { State, Step, Walk } from '../../../../scripts/port-walk';
 import type { Task, WorkflowDetail, WorkflowTaskPlace, WorkflowViewTask } from '../../../../src/shared/types';
 import { detail, step, viewTask } from '../../fixtures/record/data';
 import { partWalks } from './part-walks';
+import { fingers } from './touch-walks';
 import { updateSearchWalks } from './update-search-walks';
 
 const HOME = 'project-1';
@@ -78,6 +79,10 @@ const drop: Step = { up: true };
 const hundred = Array.from({ length: 100 }, (_, index) => planned(`many-${index}`, `Task number ${index}`));
 const hundredLinks = hundred.slice(10).map((each, index): [string, string] => [`many-${index}`, each.key]);
 
+/** One walk with fingers, which start over with it. The selectors go to the page as they are. */
+const touched = (name: string, props: Record<string, unknown>, steps: (hand: ReturnType<typeof fingers>) => Step[]) => canvas(`by touch: ${name}`, props, steps(fingers()));
+const [ground, first, second, third, port] = [PANE, face('task-1'), face('task-2'), face('task-3'), out('task-1')].map((name) => name.slice('css:'.length));
+
 export const walks: Walk[] = [
   ...partWalks,
   ...updateSearchWalks,
@@ -131,6 +136,12 @@ export const walks: Walk[] = [
     { wheel: [0, 100], on: PANE }, { wheel: [60, -30], on: PANE }, { wheel: [0, -40], on: PANE, mod: true }, { wheel: [0, 400], on: PANE, mod: true },
     { wheel: [0, 2000], on: PANE, mod: true }, { wheel: [0, -9000], on: PANE, mod: true }, { wait: 300 },
   ]),
+  canvas('the wheel turns while the canvas is held', { detail: draft() }, [
+    ...drag(PANE, [2, 2]), { wheel: [0, 50], on: PANE }, { moveTo: [50, -30] }, { wheel: [0, -40], on: PANE, mod: true }, { moveTo: [80, 20] }, drop,
+  ]),
+  canvas('the wheel turns while a card is held', { detail: draft() }, [
+    ...drag(face('task-2'), [10, 0], [40, 30]), { wheel: [0, 50], on: PANE }, { moveTo: [60, 50] }, { wheel: [0, -40], on: PANE, mod: true }, { moveTo: [80, 20] }, drop,
+  ]),
 
   // Moving a card.
   canvas('a card is dragged', { detail: draft() }, [
@@ -166,4 +177,62 @@ export const walks: Walk[] = [
   canvas('a link in a workflow that runs', { detail: started() }, [...drag(out('task-1'), [4, 0]), over('run-3'), over('run-1'), over('run-4'), drop]),
   canvas('a link starts at the other port', { detail: draft() }, [...drag(into('task-3'), [-4, 0]), over('task-1'), over('task-2'), drop]),
   canvas('no link while an agent works', { detail: draft(), planHeld: true }, [...drag(out('task-1'), [4, 0]), over('task-3'), drop]),
+
+  // Fingers, which are between two pixels as often as not.
+  touched('one finger moves the canvas', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, 0.4, 200.3] }), move({ 1: [2.2, 1.1] }), move({ 1: [40.7, -30.6] }), move({ 1: [90.25, 20.5] }), up(1), { click: PANE },
+  ]),
+  touched('a finger that hardly moves, and a tap', { detail: draft(), selectedTaskKey: 'task-1' }, ({ down, move, up }) => [
+    down({ 1: [ground, 0, 200] }), move({ 1: [2.9, 0.4] }), up(1), down({ 1: [second, 0, 0] }), up(1), { click: face('task-2') },
+  ]),
+  touched('two taps on the canvas', { detail: draft() }, ({ down, up }) => [down({ 1: [ground, 0, 200] }), up(1), down({ 1: [ground, 2, 201] }), up(1), { wait: 400 }]),
+  touched('two fingers zoom, and one goes on', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, -60.5, 180.2] }), down({ 2: [ground, 70.3, 190.7] }), move({ 2: [40.6, 10.2] }), move({ 1: [-30.3, -20.8], 2: [90.1, 30.9] }), move({ 1: [20, 10], 2: [-30, -5] }),
+    up(2), move({ 1: [50.5, 40.5] }), up(1),
+  ]),
+  touched('two fingers come at once, and zoom as far as it goes', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, -10, 190], 2: [ground, 10, 190] }), move({ 1: [-300, 0], 2: [300, 0] }), move({ 1: [9, 0], 2: [-9, 0] }), up(1, 2),
+  ]),
+  touched('a third finger does nothing', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, -60, 180] }), down({ 2: [ground, 60, 180] }), down({ 3: [ground, 0, 210] }), move({ 3: [50, -50] }), move({ 1: [-20, 0] }), up(1), move({ 3: [10, 10] }), up(2), up(3),
+  ]),
+  touched('a finger on the canvas is taken away', { detail: draft() }, ({ down, move, cancel }) => [down({ 1: [ground, 0, 200] }), move({ 1: [30, 30] }), cancel(1), { click: face('task-2') }]),
+  touched('a finger moves a card', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, 3.3, 2.2] }), move({ 1: [1.5, 1.5] }), move({ 1: [30.4, 20.8] }), move({ 1: [90.6, 70.1] }), up(1), { click: face('task-1') },
+  ]),
+  touched('a second finger ends the drag of a card', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, 0, 0] }), move({ 1: [30, 20] }), down({ 2: [ground, 0, 200] }), move({ 1: [60, 40] }), move({ 2: [30, 0] }), up(2), move({ 1: [90, 60] }), up(1),
+  ]),
+  touched('one finger on the canvas, then one on a card', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, 0, 200] }), move({ 1: [30, 10] }), down({ 2: [second, 0, 0] }), move({ 2: [40, 20] }), move({ 1: [50, 40] }), up(1), move({ 2: [70, 50] }), up(2), down({ 1: [ground, 0, 200] }), move({ 1: [30, 10] }), up(1),
+  ]),
+  touched('a finger on the canvas goes before the one on a card moves', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, 0, 200] }), down({ 2: [second, 0, 0] }), up(1), move({ 2: [1, 1] }), move({ 2: [40, 20] }), move({ 2: [70, 50] }), up(2),
+  ]),
+  touched('a finger on a card goes before the one on the canvas moves', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, 0, 0] }), down({ 2: [ground, 0, 200] }), up(1), move({ 2: [1, 1] }), move({ 2: [40, 20] }), up(2), down({ 1: [ground, 0, 200] }), move({ 1: [30, 10] }), up(1),
+  ]),
+  touched('two fingers on two cards', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, 0, 0] }), down({ 2: [first, 0, 0] }), move({ 1: [30, 20] }), up(1), move({ 2: [30, 20] }), move({ 2: [60, 50] }), up(2), down({ 1: [first, 0, 0] }), move({ 1: [20, 20] }), move({ 1: [40, 50] }), up(1),
+  ]),
+  touched('two fingers on two cards, and one goes at once', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, 0, 0] }), down({ 2: [first, 0, 0] }), up(1), move({ 2: [30, 20] }), move({ 2: [60, 50] }), up(2),
+  ]),
+  touched('two fingers on one card', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, -20, 0] }), move({ 1: [30, 20] }), move({ 1: [50, 30] }), down({ 2: [second, 20, 0] }), move({ 2: [30, 20] }), up(1), move({ 2: [60, 50] }), up(2),
+  ]),
+  touched('two fingers on one card, and one goes at once', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [second, -20, 0] }), down({ 2: [second, 20, 0] }), up(1), move({ 2: [30, 20] }), move({ 2: [60, 50] }), up(2),
+  ]),
+  touched('a link while a finger holds the canvas', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [ground, 0, 200] }), move({ 1: [30, 10] }), down({ 2: [port, 0, 0] }), move({ 2: [30, 20] }), move({ 1: [50, 40] }), up(1), move({ 2: third }), up(2),
+  ]),
+  touched('a finger on a card that cannot be changed', { detail: draft(), editable: false }, ({ down, move, up }) => [down({ 1: [second, 0, 0] }), move({ 1: [30.5, 20.5] }), move({ 1: [60, 10] }), up(1)]),
+  touched('a finger draws a link', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [port, 0, 0] }), move({ 1: [0.6, 0.6] }), move({ 1: [30.4, 20.7] }), move({ 1: third }), { wait: 100 }, up(1),
+  ]),
+  touched('a finger draws a link to nowhere', { detail: draft() }, ({ down, move, up }) => [down({ 1: [port, 0, 0] }), move({ 1: first }), move({ 1: [140.5, 90.5] }), up(1)]),
+  touched('a link while another finger rests', { detail: draft() }, ({ down, move, up }) => [
+    down({ 1: [port, 0, 0] }), move({ 1: [30, 20] }), down({ 2: [ground, 0, 200] }), move({ 1: third }), up(1), up(2),
+  ]),
 ];

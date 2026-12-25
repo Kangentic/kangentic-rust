@@ -1,6 +1,6 @@
 //! Draws the canvas, in the library's markup.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
 
 use super::geometry::{HandleType, Side, Viewport};
-use super::gestures::{is_field, is_port, listen, port_id};
+use super::gestures::{client_point, is_field, is_port, listen, port_id};
 use super::state::{Dots, Flow, FlowEdge, FlowNode, PortName, layer_style};
 use super::styles::add_styles;
 use crate::workflow_aria_labels::node_description;
@@ -21,6 +21,10 @@ use crate::workflow_task_node::WorkflowTaskNode;
 
 /// What is selected lies over the rest.
 const SELECTED_Z: u32 = 1000;
+
+/// The library takes the browser's own answer to a finger away, where it listens to fingers.
+const NO_TAP_HIGHLIGHT: &str = " -webkit-tap-highlight-color: rgba(0, 0, 0, 0);";
+const NO_TOUCH_ACTION: &str = " touch-action: none;";
 
 const CONTAINER_STYLE: &str = "position: absolute; width: 100%; height: 100%; top: 0px; left: 0px;";
 
@@ -47,6 +51,11 @@ pub fn FlowCanvas(
             flow.end();
         }
     });
+    let tap_highlight = if flow.has_touch_screen {
+        NO_TAP_HIGHLIGHT
+    } else {
+        ""
+    };
     rsx! {
         div {
             "data-testid": "rf__wrapper",
@@ -69,7 +78,7 @@ pub fn FlowCanvas(
             },
             div {
                 class: "react-flow__renderer",
-                style: CONTAINER_STYLE,
+                style: "{CONTAINER_STYLE}{tap_highlight}",
                 onmounted: {
                     let (flow, held) = (flow.clone(), Rc::clone(&held));
                     move |event: MountedEvent| {
@@ -273,6 +282,9 @@ fn joined(parts: &[(bool, &str)]) -> String {
 #[component]
 fn Node(flow: Flow, sizes: CardSizes, node: FlowNode) -> Element {
     let element = page::use_element_ref();
+    // The library leaves these styles on a card that can no longer be dragged. Kept.
+    let was_draggable = use_hook(|| Rc::new(Cell::new(false)));
+    was_draggable.set(!node.hidden && (node.draggable || was_draggable.get()));
     if node.hidden {
         return VNode::empty();
     }
@@ -283,6 +295,11 @@ fn Node(flow: Flow, sizes: CardSizes, node: FlowNode) -> Element {
         "visible"
     } else {
         "hidden"
+    };
+    let touch_styles = if flow.has_touch_screen && was_draggable.get() {
+        [NO_TOUCH_ACTION, NO_TAP_HIGHLIGHT].concat()
+    } else {
+        String::new()
     };
     let onkeydown = {
         let (flow, id, element) = (flow.clone(), Rc::clone(&id), element.clone());
@@ -307,7 +324,7 @@ fn Node(flow: Flow, sizes: CardSizes, node: FlowNode) -> Element {
     rsx! {
         div {
             class: node_class(&node),
-            style: "z-index: {layer}; transform: translate({x}px, {y}px); pointer-events: all; visibility: {visibility};",
+            style: "z-index: {layer}; transform: translate({x}px, {y}px); pointer-events: all; visibility: {visibility};{touch_styles}",
             "data-id": "{id}",
             "data-testid": "rf__node-{id}",
             tabindex: "0",
@@ -345,8 +362,8 @@ fn Node(flow: Flow, sizes: CardSizes, node: FlowNode) -> Element {
                 move |event: MouseEvent| {
                     event.prevent_default();
                     if let Some(events) = flow.events.get() {
-                        let place = event.client_coordinates();
-                        let place = Point { x: place.x, y: place.y };
+                        let place = event.web().map(|event| client_point(&event));
+                        let place = place.unwrap_or_default();
                         events.on_node_context_menu.call((Rc::clone(&id), place));
                     }
                 }
