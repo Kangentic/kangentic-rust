@@ -1,5 +1,6 @@
 //! Why the worker could not do something, and the databases it does it in.
 
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_app_config::databases::OpenError;
 use kangentic_search_index::connection::{IndexError, ProjectDatabases};
 
@@ -15,6 +16,12 @@ pub enum WorkerError {
     /// `projectClosedError`: the app deletes the project, so its database stays shut.
     #[error("Project {0} was closed for deletion")]
     ProjectClosed(String),
+    /// A file could not be read, or what is in it.
+    #[error(transparent)]
+    Disk(#[from] std::io::Error),
+    /// An agent's adapter failed.
+    #[error(transparent)]
+    Adapter(#[from] Caught),
     #[error(transparent)]
     NoDimensions(#[from] NoDimensions),
 }

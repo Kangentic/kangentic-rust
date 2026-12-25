@@ -1,6 +1,7 @@
-// Records the map of the conversations and its regions, and what the index holds of the conversations.
+// Records the map of the conversations and its regions, and what the index holds of the conversations, with their archive.
+import archive from './record/archive';
 import conversation from './record/conversation';
 import graph from './record/graph';
 import projection from './record/projection';
 
-export default { ...graph, ...projection, ...conversation };
+export default { ...graph, ...projection, ...conversation, ...archive };

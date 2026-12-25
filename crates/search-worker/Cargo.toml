@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/retrieval/archive/transcript-archive.ts",
   "src/main/retrieval/conversation/command-terminal-search.ts",
   "src/main/retrieval/conversation/conversation-usage-store.ts",
   "src/main/retrieval/conversation/transcript-chunker.ts",
@@ -25,8 +26,12 @@ sources = [
 workspace = true
 
 [dependencies]
+brotli = "9"
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
 kangentic-embeddings = { path = "../embeddings" }
