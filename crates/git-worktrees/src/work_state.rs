@@ -20,7 +20,9 @@ use crate::git_remotes::GitRemote;
 use crate::worktree_porcelain::lines;
 use crate::worktrees::Worktrees;
 
-const READ_TIMEOUT: Duration = Duration::from_secs(20);
+/// The original's 20 s. The tests run real git beside hundreds of others, where one status has taken longer than
+/// that on a busy computer, so they wait longer.
+const READ_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 20 });
 
 /// More than any checkout prints. Cut short, it would read as fewer files.
 const STATUS_LISTING_MAX_CHARS: usize = 256 * 1024 * 1024;
