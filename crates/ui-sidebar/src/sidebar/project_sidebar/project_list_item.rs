@@ -6,7 +6,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::stop;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::drag::{DragItemOptions, use_drag_item};
+use kangentic_ui_kit::drag::{DragItemOptions, MoveStyle, use_drag_item};
 use kangentic_ui_kit::icon::ELLIPSIS;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::SessionState;
@@ -84,7 +84,9 @@ pub fn ProjectListItem(
         let id = project.id.clone();
         move |projects| projects.paused_tasks_by_project.get(&id).cloned()
     });
-    let item = use_drag_item(DragItemOptions::sortable(project.id.as_str()));
+    let mut options = DragItemOptions::sortable(project.id.as_str());
+    options.move_style = MoveStyle::RestsStill;
+    let item = use_drag_item(options);
     // No key picks a project up, and the row has a use of its own for Enter and Space.
     let mut handle = item.whole();
     handle.retain(|attribute| attribute.name != "onkeydown");

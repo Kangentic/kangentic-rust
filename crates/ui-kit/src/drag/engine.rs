@@ -82,7 +82,8 @@ impl Item {
 
     fn write_transition(&mut self) {
         if let (true, Some(node)) = (self.slides != self.slides_written, &self.node) {
-            dom::set_style(node, "transition", self.slides.then_some(SLIDE));
+            let text = self.slides.then_some(SLIDE);
+            dom::set_style(node, "transition", text.or(self.move_style.transition_at_rest()));
         }
         self.slides_written = self.slides;
     }

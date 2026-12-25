@@ -126,7 +126,7 @@ impl DragItem {
         // Dioxus compares the attributes of two renders in the order of their names.
         self.mounted(true, false)
             .into_iter()
-            .chain(self.resting_transform())
+            .chain(self.resting_style())
             .collect()
     }
 
@@ -140,14 +140,19 @@ impl DragItem {
     #[must_use]
     pub fn whole(&self) -> Vec<Attribute> {
         let mut attributes = self.handle_attributes(self.mounted(true, true));
-        attributes.extend(self.resting_transform());
+        attributes.extend(self.resting_style());
         attributes
     }
 
-    /// Written once. While something is held, the drag writes this style.
-    fn resting_transform(&self) -> Option<Attribute> {
-        let text = self.options.move_style.at_rest()?;
-        Some(Attribute::new("transform", text, Some("style"), false))
+    /// Written once. While something is held, the drag writes these styles.
+    fn resting_style(&self) -> impl Iterator<Item = Attribute> {
+        let style = self.options.move_style;
+        let transform = style.at_rest().map(|text| ("transform", text));
+        let transition = style
+            .transition_at_rest()
+            .map(|text| ("transition", text.to_owned()));
+        let styles = transform.into_iter().chain(transition);
+        styles.map(|(name, text)| Attribute::new(name, text, Some("style"), false))
     }
 
     fn mounted(&self, is_node: bool, is_handle: bool) -> Option<Attribute> {

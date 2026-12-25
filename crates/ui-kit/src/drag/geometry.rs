@@ -110,13 +110,17 @@ pub enum MoveStyle {
     RestsTransformed,
     /// The bare move, not rounded, and none at rest. The original's columns.
     Exact,
+    /// Whole pixels, no transform at rest, and a transition that changes everything at once. The original's
+    /// rows of projects: a list that gets its ids in a new array each time it is drawn leaves that on its rows, so
+    /// the color under the pointer does not fade.
+    RestsStill,
 }
 
 impl MoveStyle {
     #[must_use]
     pub fn text(self, by: Point) -> String {
         match self {
-            Self::Plain | Self::RestsTransformed => transform_text(by),
+            Self::Plain | Self::RestsTransformed | Self::RestsStill => transform_text(by),
             Self::Exact => format!("translate3d({}px, {}px, 0)", by.x + 0.0, by.y + 0.0),
         }
     }
@@ -125,6 +129,12 @@ impl MoveStyle {
     #[must_use]
     pub fn at_rest(self) -> Option<String> {
         (self == Self::RestsTransformed).then(|| transform_text(Point::default()))
+    }
+
+    /// The transition it has while it does not slide.
+    #[must_use]
+    pub fn transition_at_rest(self) -> Option<&'static str> {
+        (self == Self::RestsStill).then_some("transform 0ms linear")
     }
 }
 
