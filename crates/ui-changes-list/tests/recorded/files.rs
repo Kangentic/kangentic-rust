@@ -10,7 +10,9 @@ use kangentic_shared_types::{
     GitDiffStatus, GitResolveRefResultOkKind, Number,
 };
 use kangentic_ui_changes_list::changes_scope::{LiveChangesScope, to_live_scope};
-use kangentic_ui_changes_list::file_tree_panel::menus::{FileContextMenu, FileHistoryPopover, MenuPlace};
+use kangentic_ui_changes_list::file_tree_panel::menus::{
+    FileContextMenu, FileHistoryPopover, MenuPlace, reveal_label,
+};
 use kangentic_ui_changes_list::file_tree_panel::rows::{
     DirectoryRowView, FileRowView, GroupRowView, SectionRowView,
 };
@@ -324,6 +326,9 @@ fn draws_the_menu_and_the_history_of_a_file() {
     for case in cases("file-context-menu") {
         let given: RecordedMenu = case.argument(0);
         case.assert_returns(&drawn_with(&settings, move || menu(given.clone())));
+    }
+    for case in cases("reveal-label") {
+        case.assert_returns(&reveal_label(&case.argument::<String>(0)));
     }
     for case in cases("file-history-popover") {
         let path: String = case.argument(0);

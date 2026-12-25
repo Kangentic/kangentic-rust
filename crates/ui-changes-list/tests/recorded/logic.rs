@@ -1,5 +1,6 @@
 //! The parts that draw nothing.
 
+use kangentic_i18n::Message;
 use kangentic_shared_types::{ChangesFileGroup, GitDiffFileEntry, GitDiffScope, GitDiffStatus};
 use kangentic_ui_changes_list::changes_scope::{scope_for_group, staging_paths, to_live_scope};
 use kangentic_ui_changes_list::file_status::file_status_config;
@@ -51,8 +52,12 @@ fn marks_a_file_by_what_happened_to_it() {
             .iter()
             .find(|(icon, _)| *icon == config.icon)
             .map(|(_, name)| *name);
-        case.assert_returns(
-            &json!({ "icon": icon, "colorClass": config.color_class, "label": config.label.english() }),
-        );
+        let label = config.label.english();
+        let context = "file status";
+        let has_context = Message::find(&label, context) == Some(config.label);
+        case.assert_returns(&json!({
+            "icon": icon, "colorClass": config.color_class, "label": label,
+            "context": has_context.then_some(context),
+        }));
     }
 }

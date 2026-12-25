@@ -126,10 +126,12 @@ const DRAWS: Record<string, (given: { props: Props }) => ReactNode> = {
     );
   },
   graph: function Shown({ props }) {
-    const { height, ...rest } = props as { height?: number };
+    // A walk says `null` where the panel around it leaves the property out.
+    const { height, staticHistory, ...rest } = props as { height?: number; staticHistory?: ComponentProps<typeof CommitGraphPanel>['staticHistory'] | null };
     return (
       <div style={{ height: `${height ?? 300}px` }}>
         <CommitGraphPanel
+          staticHistory={staticHistory ?? undefined}
           {...(rest as unknown as Pick<ComponentProps<typeof CommitGraphPanel>, 'projectPath' | 'baseBranch' | 'task' | 'selectedCommit'>)}
           onSelectCommit={(commit) => { tell('commit', commit.hash); change({ selectedCommit: commit.hash }); }}
           onLoaded={(commits, truncated) => tell('loaded', [commits.length, truncated])}

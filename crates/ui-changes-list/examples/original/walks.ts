@@ -2,7 +2,7 @@
  * What the two stages are walked through, by the cases of these in `tests/ui/`: `changes-commit-selection-bar`,
  * `changes-history-section`, `changes-panel-branch-header`, `changes-panel-file-list`, `changes-panel-scope`,
  * `commit-graph-hash-link`, `commit-graph-panel` and `dictation-live-chip`. A case that needs the panel around these
- * parts is `ui-changes`'s. A click with Ctrl or Shift is no step of `port-walk.ts`: `tests/recorded/files.rs` has those.
+ * parts is `ui-changes`'s.
  */
 import type { Step, Walk } from '../../../../scripts/port-walk';
 import type { GitCommitGraphCommit, GitCommitGraphResult, GitDiffFileEntry, GitDiffStatus, GitWorkState, PRCheck, Task } from '../../../../src/shared/types';
@@ -14,6 +14,8 @@ const tip = (on: string): Step[] => [{ moveOn: on }, { wait: 500 }];
 const file = (path: string, status: GitDiffStatus = 'M', insertions = 1, deletions = 0, change: Partial<GitDiffFileEntry> = {}): GitDiffFileEntry => ({ path, status, insertions, deletions, binary: false, ...change });
 const three = [file('src/added.ts', 'A', 1, 0), file('src/deleted.ts', 'D', 0, 5), file('src/modified.ts', 'M', 10, 0)];
 const byExtension = ['widget.test.js', 'Banana.TS', 'apple.ts', 'Makefile', '.gitignore', 'zzz.test'].map((path) => file(path));
+/** Folders so deep that their rows are wider than the list, which then scrolls sideways too. */
+const deeper = Array.from({ length: 40 }, (_, index) => file(`${Array.from({ length: index + 1 }, (_step, level) => `f${level}`).join('/')}/file.ts`)).flatMap((entry, index) => [entry, file(entry.path.replace('file.ts', `other${index}.ts`))]);
 const deep = [
   file('README.md', 'D', 0, 40), file('src/lib/deep/z.rs', 'A', 10), file('src/lib/deep/A.rs', 'U', 10), file('src/file10.ts', 'R', 0, 0, { oldPath: 'src/old.ts' }), file('src/file2.ts', 'C', 2, 2),
   file('src/a-name-that-is-far-too-long-for-the-list-beside-a-diff.component.test.ts', 'M', 1200, 30), file('assets/logo.png', 'M', 0, 0, { binary: true }), file('docs/only/one.md', 'U', 5),
@@ -51,6 +53,10 @@ const files: Walk[] = [
     name: 'files: Escape over the sort menu closes only the menu', draw: 'files', props: whole,
     steps: [...tip('changes-sort'), { click: 'changes-sort' }, { key: 'Escape' }, { key: 'Escape' }, { click: 'changes-sort' }, { press: 'changes-list-header' }, { click: 'changes-sort' }, { click: 'changes-sort' }, { click: 'changes-sort' }, { hover: 'changes-sort-option-size' }, { click: 'changes-sort-option-name' }],
   },
+  {
+    name: 'files: the list is sorted by status and by size from the menu', draw: 'files', props: { files: deep }, state: { config: { diffFlatList: true } },
+    steps: [{ click: 'changes-sort' }, { click: 'changes-sort-option-status' }, { set: { config: { diffFileSort: 'status' } } }, { click: 'changes-sort' }, { click: 'changes-sort-option-size' }, { set: { config: { diffFileSort: 'size' } } }],
+  },
   { name: 'files: the sort menu opens above where there is no room below', draw: 'files', props: { files: [], height: 40 }, width: 200, steps: [{ click: 'changes-sort' }] },
   { name: 'files: the filter', draw: 'files', props: { ...whole, files: deep }, steps: [{ focus: 'css:input' }, { type: 'LIB' }, { type: 'nothing-like-it' }, { key: 'Escape' }, { type: '' }] },
   {
@@ -78,6 +84,14 @@ const files: Walk[] = [
       { click: row('src/modified.ts'), holds: 'Shift' }, { rightClick: row('src/deleted.ts') }, { key: 'Escape' }, { click: row('src/staged.ts'), holds: 'Shift' }, { click: row('src/deleted.ts') }, { click: row('src/modified.ts'), holds: 'Shift' },
     ],
   },
+  {
+    name: 'files: Shift picks one file when the last one pressed is out of the list', draw: 'files', props: staged,
+    steps: [{ click: row('src/modified.ts') }, { focus: 'css:input' }, { type: 'deleted' }, { click: row('src/deleted.ts'), holds: 'Shift' }],
+  },
+  {
+    name: 'files: a file picked among the changes is taken out alone where it is staged', draw: 'files', props: { ...staged, pickedFiles: { group: 'changes', paths: ['src/added.ts', 'src/modified.ts'] } },
+    steps: [{ rightClick: row('src/added.ts') }, { click: 'context-unstage' }, { rightClick: `${row('src/added.ts')}@1` }, { click: 'context-stage' }],
+  },
   { name: 'files: a file git does not know is discarded', draw: 'files', props: { ...staged, files: [file('src/new.ts', 'U', 4)] }, steps: [{ rightClick: row('src/new.ts') }, { click: 'context-discard' }] },
   {
     name: 'files: the menu acts on every picked file', draw: 'files', props: { ...staged, pickedFiles: { group: 'changes', paths: ['src/deleted.ts', 'src/modified.ts'] }, selectedFile: 'src/deleted.ts' },
@@ -88,6 +102,7 @@ const files: Walk[] = [
     steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-open-file' }, { rightClick: row('src/modified.ts') }, { click: 'context-reveal-file' }, { rightClick: row('src/modified.ts') }, { click: 'context-copy-path' }, { rightClick: row('src/modified.ts') }, { click: 'context-open-new-window' }, { rightClick: row('src/deleted.ts') }, { click: 'context-open-file' }],
   },
   { name: 'files: paths start in the project where there is no worktree', draw: 'files', props: { ...whole, worktreePath: undefined, hasHistory: false, opensWindow: false }, steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-open-file' }] },
+  { name: 'files: an empty path of the worktree is no start of a path', draw: 'files', props: { ...whole, worktreePath: '' }, steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-open-file' }, { rightClick: row('src/modified.ts') }, { click: 'context-reveal-file' }] },
   { name: 'files: Escape with a menu open closes only the menu', draw: 'files', props: whole, steps: [{ rightClick: row('src/modified.ts') }, { key: 'Escape' }, { key: 'Escape' }, { rightClick: row('src/modified.ts') }, { press: 'changes-list-header' }] },
   { name: 'files: a menu stays inside the window', draw: 'files', props: { ...staged, height: 3000 }, width: 3000, steps: [{ rightClick: row('src/modified.ts') }] },
   { name: 'files: a double click opens a window', draw: 'files', props: whole, steps: [{ doubleClick: row('src/modified.ts') }] },
@@ -99,6 +114,13 @@ const files: Walk[] = [
     name: 'files: Escape closes only the history', draw: 'files', props: whole, answers: { 'git.fileHistory': { ok: { commits: past, truncated: true } } },
     steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-file-history' }, { key: 'Escape' }, { rightClick: row('src/modified.ts') }, { click: 'context-file-history' }, { press: 'changes-list-header' }],
   },
+  {
+    name: 'files: a history that comes after it was closed', draw: 'files', props: whole, answers: { 'git.fileHistory': { ok: { commits: past, truncated: false }, after: 300 } },
+    steps: [
+      { rightClick: row('src/modified.ts') }, { click: 'context-file-history' }, { key: 'Escape' }, { answers: { 'git.fileHistory': { ok: { commits: past.slice(1), truncated: false }, after: 500 } } },
+      { rightClick: row('src/added.ts') }, { click: 'context-file-history' }, { wait: 200 }, { wait: 300 },
+    ],
+  },
   { name: 'files: a file with no history', draw: 'files', props: whole, answers: { 'git.fileHistory': { ok: { commits: [], truncated: false } } }, steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-file-history' }] },
   { name: 'files: a history that cannot be read', draw: 'files', props: whole, answers: { 'git.fileHistory': { error: 'git is not there' } }, steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-file-history' }] },
   { name: 'files: the tips of a row', draw: 'files', props: { ...whole, files: deep }, width: 220, steps: [...tip(row('src/file10.ts')), ...tip(row('src/a-name-that-is-far-too-long-for-the-list-beside-a-diff.component.test.ts')), ...tip(`${row('src/file10.ts')} span`)] },
@@ -109,6 +131,7 @@ const files: Walk[] = [
   { name: 'files: a branch that adds nothing', draw: 'files', props: { branchSummary: { ...summary, addsNothing: true }, baseLabel: 'abc1234', baseLabelKind: 'commit' }, steps: tip('changes-ahead-behind') },
   { name: 'files: the commit that shows stands in the place of the scope', draw: 'files', props: { ...whole, scope: 'branch', hasScope: true }, steps: [{ set: { props: { selection: { shortHash: 'a1b2c3d', subject: 'wire the selection bar', backLabel: 'Back to Branch' } } } }, ...tip('commit-selection-close'), { click: 'commit-selection-close' }] },
   ...[160, 199, 220, 300].map((width): Walk => ({ name: `files: ${width} pixels wide`, draw: 'files', props: { ...staged, files: deep, viewedFiles: ['README.md'], scope: 'working', hasScope: true, branchSummary: summary, baseLabel: 'main' }, width })),
+  ...[200, 207, 214, 221].map((height): Walk => ({ name: `files: a list ${height} pixels high that scrolls sideways too`, draw: 'files', props: { files: deeper, height }, width: 160, moves: true, steps: [{ scroll: ['css:.overflow-y-auto', 700] }] })),
   {
     name: 'files: a long list draws what shows', draw: 'files', props: { ...whole, files: many }, moves: true,
     steps: [{ scroll: ['css:.overflow-y-auto', 900] }, { scroll: ['css:.overflow-y-auto', 100000] }, { click: 'changes-file-row@3' }, { set: { props: { height: 700 } } }, { click: 'changes-collapse-all' }, { click: 'changes-collapse-all' }, { scroll: ['css:.overflow-y-auto', 0] }],
@@ -129,7 +152,7 @@ const answer = (result: GitCommitGraphResult, after?: number) => ({ 'git.commitG
 
 const graph: Walk[] = [
   { name: 'graph: is read, and a commit is picked', draw: 'graph', props: inPanel, answers: answer(read(line), 100), steps: [{ wait: 100 }, { click: 'commit-graph-row-select@1' }, { click: 'commit-graph-row-select' }, ...tip('commit-graph-row-select@1')] },
-  { name: 'graph: the hash of a pushed commit opens it and picks nothing', draw: 'graph', props: inPanel, answers: answer(read(linked, { webProviderName: 'GitHub' })), steps: [...tip('commit-hash-link'), { click: 'commit-hash-link' }] },
+  { name: 'graph: the hash of a pushed commit opens it and picks nothing', draw: 'graph', props: inPanel, answers: answer(read(linked, { webProviderName: 'GitHub' })), steps: [...tip('commit-hash-link'), { click: 'commit-hash-link' }, { click: 'commit-graph-row-select@1' }, { click: 'commit-graph-row-select@2' }] },
   { name: 'graph: a host with no name', draw: 'graph', props: { ...inPanel, compact: false }, answers: answer(read(linked)) },
   { name: 'graph: the tip, the base and the pull request', draw: 'graph', props: { ...inPanel, task: { ...DEFAULT_TASK, pr_number: 42, head_sha: MIDDLE } }, answers: answer(read(line)), steps: [...tip('commit-ref-badge'), ...tip('commit-ref-dot-base'), ...tip('commit-ref-dot-pr')] },
   { name: 'graph: the same marks with more room', draw: 'graph', props: { ...inPanel, compact: false, task: { ...DEFAULT_TASK, pr_number: 42, head_sha: TIP } }, width: 700, answers: answer(read(line, { baseHash: TIP })), steps: tip('commit-graph-row-select') },
@@ -140,12 +163,17 @@ const graph: Walk[] = [
     name: 'graph: a change reads again and keeps the pick', draw: 'graph', props: inPanel, answers: answer(read([line[2]])),
     steps: [{ click: 'commit-graph-row-select' }, { answers: answer(read([line[1], line[2]])) }, { set: { diffChanged: true } }, { answers: { 'git.commitGraph': { error: 'git is busy' } } }, { set: { diffChanged: true } }],
   },
-  { name: 'graph: another base is read', draw: 'graph', props: inPanel, answers: answer(read(line)), steps: [{ answers: answer(read(forked)) }, { set: { props: { baseBranch: 'develop' } } }] },
+  { name: 'graph: another base is read', draw: 'graph', props: inPanel, answers: answer(read(line)), steps: [{ answers: answer(read(forked)) }, { set: { props: { baseBranch: 'develop' } } }, { set: { diffChanged: true } }, { set: { props: { worktreePath: '/mock/other' } } }, { set: { props: { projectPath: '/mock/moved' } } }, { set: { diffChanged: true } }] },
+  { name: 'graph: the read that ends last shows', draw: 'graph', props: inPanel, answers: answer(read(line), 400), steps: [{ answers: answer(read(forked), 50) }, { set: { props: { baseBranch: 'develop' } } }, { wait: 60 }, { wait: 400 }] },
   { name: 'graph: a first read that failed', draw: 'graph', props: inPanel, answers: { 'git.commitGraph': { error: 'git is not there' } } },
   ...[true, false].flatMap((compact): Walk[] => [
     { name: `graph: lanes that part and meet, ${compact ? 'narrow' : 'with room'}`, draw: 'graph', props: { ...inPanel, compact }, answers: answer(read(forked)), steps: [{ click: 'commit-graph-row-select@2' }] },
     { name: `graph: more lanes than fit, ${compact ? 'narrow' : 'with room'}`, draw: 'graph', props: { ...inPanel, compact }, width: 220, answers: answer(read(wide)) },
   ]),
+  {
+    name: 'graph: a task is finished while its commits are read, and goes on', draw: 'graph', props: { ...inPanel, staticHistory: { commits: linked, truncated: false, webProviderName: 'GitLab' } }, answers: answer(read(forked), 300),
+    steps: [{ set: { props: { staticHistory: null } } }, { set: { props: { staticHistory: { commits: linked, truncated: true, webProviderName: 'GitLab' } } } }, { wait: 300 }, { set: { diffChanged: true } }, { set: { props: { staticHistory: null } } }, { set: { diffChanged: true } }, { wait: 300 }],
+  },
   { name: 'graph: a finished task reads nothing', draw: 'graph', props: { ...inPanel, staticHistory: { commits: linked, truncated: true, webProviderName: 'GitLab' } }, steps: [...tip('commit-hash-link'), { set: { diffChanged: true } }, { set: { props: { staticHistory: { commits: [], truncated: false, webProviderName: null } } } }] },
 ];
 
@@ -173,10 +201,10 @@ const open: Task = { ...DEFAULT_TASK, pr_url: 'https://github.com/example/app/pu
 const conflicting = { ...open, pr_merge_readiness: 'conflicting' };
 const pullRequest: Walk[] = [
   { name: 'pull request: opens, shuts, and opens its page', draw: 'pull-request', props: { task: open, checks: checks(mixed), open: false }, steps: [...tip('changes-pr-toggle'), { click: 'changes-pr-toggle' }, ...tip('changes-pr-open'), { click: 'changes-pr-open' }, { click: 'changes-pr-toggle' }] },
-  { name: 'pull request: its checks', draw: 'pull-request', props: { task: open, checks: checks(mixed), open: true }, width: 240, steps: [...tip('changes-pr-row'), { click: 'changes-pr-row' }, ...tip('changes-pr-row@1'), ...tip('changes-pr-row@2'), ...tip('changes-pr-send'), { click: 'changes-pr-send' }, { set: { props: { sending: true } } }] },
+  { name: 'pull request: its checks', draw: 'pull-request', props: { task: open, checks: checks(mixed), open: true }, width: 240, steps: [...tip('changes-pr-row'), { click: 'changes-pr-row' }, { click: 'changes-pr-row@1' }, { click: 'changes-pr-row@3' }, ...tip('changes-pr-row@1'), ...tip('changes-pr-row@2'), ...tip('changes-pr-send'), { click: 'changes-pr-send' }, { set: { props: { sending: true } } }] },
   { name: 'pull request: checks go on', draw: 'pull-request', props: { task: open, checks: checks([check('1', 'pending'), check('2', 'passed')]), open: false }, steps: [...tip('changes-pr-progress'), { click: 'changes-pr-toggle' }] },
-  { name: 'pull request: it conflicts', draw: 'pull-request', props: { task: conflicting, checks: null, open: true }, steps: [...tip('changes-pr-conflict'), { click: 'changes-pr-send' }] },
-  { name: 'pull request: all passed', draw: 'pull-request', props: { task: open, checks: checks([check('1', 'passed'), check('2', 'skipped')]), open: true }, steps: tip('changes-pr-passed') },
+  { name: 'pull request: it conflicts', draw: 'pull-request', props: { task: conflicting, checks: null, open: true }, steps: [...tip('changes-pr-conflict'), { click: 'changes-pr-conflict' }, { click: 'changes-pr-send' }] },
+  { name: 'pull request: all passed', draw: 'pull-request', props: { task: open, checks: checks([check('1', 'passed'), check('2', 'skipped')]), open: true }, steps: [...tip('changes-pr-passed'), { click: 'changes-pr-passed' }] },
   { name: 'pull request: a sign-in is missing', draw: 'pull-request', props: { task: open, checks: checks([], { signInRequired: { host: 'dev.azure.com' } }), open: true } },
   { name: 'pull request: one with no checks', draw: 'pull-request', props: { task: open, checks: checks([]), open: true } },
   { name: 'pull request: a merged one', draw: 'pull-request', props: { task: { ...open, pr_state: 'merged' }, checks: checks(mixed), open: true } },

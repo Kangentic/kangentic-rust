@@ -5,6 +5,7 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{DictationModelProgress, DictationModelProgressStatus};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
@@ -75,8 +76,7 @@ fn is_downloading(state: &DictationState) -> bool {
 fn download_percent(progress: &DictationModelProgress) -> f64 {
     let (done, total) = (progress.downloaded_bytes.get(), progress.total_bytes.get());
     if total > 0.0 {
-        // `Math.round` takes a half up.
-        (done / total * 100.0 + 0.5).floor().min(100.0)
+        js::round(done / total * 100.0).min(100.0)
     } else {
         0.0
     }

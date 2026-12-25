@@ -1,20 +1,13 @@
 //! How a changed file is marked: `file-status.ts`.
 
-use kangentic_i18n::{Message, msg};
+use kangentic_i18n::msg;
 use kangentic_shared_types::GitDiffStatus;
-use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, IconData, MINUS, PENCIL, PLUS};
-
-/// An entry of `FILE_STATUS_CONFIG`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct FileStatusConfig {
-    pub icon: IconData,
-    pub color_class: &'static str,
-    pub label: Message,
-}
+use kangentic_ui_kit::icon::{ARROW_RIGHT, COPY, FILE_QUESTION_MARK, MINUS, PENCIL, PLUS};
+use kangentic_ui_task_detail::elsewhere::FileStatusLook;
 
 /// `FILE_STATUS_CONFIG[status]`
 #[must_use]
-pub fn file_status_config(status: GitDiffStatus) -> FileStatusConfig {
+pub fn file_status_config(status: GitDiffStatus) -> FileStatusLook {
     let (icon, color_class, label) = match status {
         GitDiffStatus::A => (PLUS, "text-green-400", msg!("Added", context: "file status")),
         GitDiffStatus::M => (PENCIL, "text-modified", msg!("Modified", context: "file status")),
@@ -31,7 +24,7 @@ pub fn file_status_config(status: GitDiffStatus) -> FileStatusConfig {
             msg!("Untracked", context: "file status"),
         ),
     };
-    FileStatusConfig {
+    FileStatusLook {
         icon,
         color_class,
         label,

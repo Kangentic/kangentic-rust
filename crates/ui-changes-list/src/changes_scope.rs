@@ -1,5 +1,6 @@
 //! What the panel compares: `changes-scope.ts`.
 
+use indexmap::IndexSet;
 use kangentic_shared_types::{ChangesFileGroup, GitDiffFileEntry, GitDiffScope};
 
 /// What the panel's own control offers. The staged changes are a group in `Working`.
@@ -40,22 +41,17 @@ pub fn scope_for_group(scope: LiveChangesScope, group: ChangesFileGroup) -> GitD
 /// paths.
 #[must_use]
 pub fn staging_paths(paths: &[String], group_files: &[GitDiffFileEntry]) -> Vec<String> {
-    let mut named: Vec<String> = Vec::new();
-    let mut add = |path: &String| {
-        if !named.contains(path) {
-            named.push(path.clone());
-        }
-    };
+    let mut named: IndexSet<&String> = IndexSet::new();
     for path in paths {
-        add(path);
+        named.insert(path);
         let old_path = group_files
             .iter()
             .find(|file| file.path == *path)
             .and_then(|file| file.old_path.as_ref())
             .filter(|old_path| !old_path.is_empty());
         if let Some(old_path) = old_path {
-            add(old_path);
+            named.insert(old_path);
         }
     }
-    named
+    named.into_iter().cloned().collect()
 }

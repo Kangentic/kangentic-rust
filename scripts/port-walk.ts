@@ -239,10 +239,14 @@ const contentOf = (element: Element) => {
   if (!element.isConnected) return { width: 0, height: 0 };
   const style = getComputedStyle(element);
   const without = (whole: number, ...sides: string[]) => sides.reduce((rest, side) => rest - (parseFloat(side) || 0), whole);
-  const { offsetWidth, offsetHeight } = element as HTMLElement;
+  const { offsetWidth, offsetHeight, clientWidth, clientHeight } = element as HTMLElement;
+  const width = without(offsetWidth, style.borderLeftWidth, style.borderRightWidth);
+  const height = without(offsetHeight, style.borderTopWidth, style.borderBottomWidth);
+  // The bars of one that scrolls are no part of it. `client` sizes are whole numbers, and nothing for an inline element.
+  const barOf = (overflow: string, whole: number, client: number) => (/auto|scroll/.test(overflow) ? Math.max(0, Math.round(whole - client)) : 0);
   return {
-    width: without(offsetWidth, style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth),
-    height: without(offsetHeight, style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth),
+    width: without(width - barOf(style.overflowY, width, clientWidth), style.paddingLeft, style.paddingRight),
+    height: without(height - barOf(style.overflowX, height, clientHeight), style.paddingTop, style.paddingBottom),
   };
 };
 
@@ -388,8 +392,8 @@ const tellFocus = () => {
 const focused = () => (document.activeElement ?? document.body) as HTMLElement;
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]';
-const press = (target: HTMLElement) => {
-  const mouse = { bubbles: true, cancelable: true, button: 0, detail: 1, view: window };
+const press = (target: HTMLElement, held: MouseEventInit = {}) => {
+  const mouse = { ...held, bubbles: true, cancelable: true, button: 0, detail: 1, view: window };
   target.dispatchEvent(new PointerEvent('pointerdown', { ...mouse, pointerType: 'mouse' }));
   if (!target.dispatchEvent(new MouseEvent('mousedown', mouse))) return;
   const focusable = target.closest<HTMLElement>(FOCUSABLE);
@@ -398,11 +402,12 @@ const press = (target: HTMLElement) => {
 };
 
 const click = (target: HTMLElement, holds?: 'Mod' | 'Shift') => {
-  press(target);
-  target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
-  target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
+  const held = { ctrlKey: holds === 'Mod', shiftKey: holds === 'Shift' };
+  press(target, held);
+  target.dispatchEvent(new PointerEvent('pointerup', { ...held, bubbles: true, cancelable: true, pointerType: 'mouse' }));
+  target.dispatchEvent(new MouseEvent('mouseup', { ...held, bubbles: true, cancelable: true, view: window }));
   if (!target.isConnected || target.closest('button:disabled')) return;
-  if (holds) target.dispatchEvent(new MouseEvent('click', { ctrlKey: holds === 'Mod', shiftKey: holds === 'Shift', bubbles: true, cancelable: true, detail: 1, view: window }));
+  if (holds) target.dispatchEvent(new MouseEvent('click', { ...held, bubbles: true, cancelable: true, detail: 1, view: window }));
   else target.click();
 };
 

@@ -14,19 +14,21 @@ use kangentic_shared_types::{
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::count_badge::CountBadge;
 use kangentic_ui_common::list_keys::unique_keys;
-use kangentic_ui_common::page::{self, SizeWatch, use_element_ref};
+use kangentic_ui_common::page::{self, Resized, SizeWatch, use_element_ref};
 use kangentic_ui_helpers_text::tooltip::tip_label;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CHECK, CHEVRON_DOWN, CHEVRON_RIGHT, MINUS, PLUS};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::use_effect_on;
+use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 
-use super::FileTreeStaging;
 use super::tree::{
     Expansion, ExpansionCommand, FileSection, FlatDirectoryRow, FlatFileRow, FlatGroupRow, FlatRow,
     FlatSectionRow, PickedFiles, RowPress, all_directory_keys, base_name, flat_rows, section_trees,
 };
+use super::{FileTreeStaging, true_false};
 use crate::file_status::file_status_config;
 use crate::styles::pixels;
 
@@ -41,10 +43,6 @@ pub struct RowMenu {
     /// From the corner of the window.
     pub x: f64,
     pub y: f64,
-}
-
-const fn yes_no(is: bool) -> &'static str {
-    if is { "true" } else { "false" }
 }
 
 #[component]
@@ -242,8 +240,8 @@ pub fn FileRowView(
             "data-testid": "changes-file-row",
             "data-path": shown_path,
             "data-group": group,
-            "data-selected": yes_no(is_selected),
-            "data-picked": yes_no(is_picked),
+            "data-selected": true_false(is_selected),
+            "data-picked": true_false(is_picked),
             Tooltip {
                 label: tip,
                 draw: move |tip: Vec<Attribute>| {
@@ -291,7 +289,7 @@ pub fn FileRowView(
                             r#type: "button",
                             onclick: move |_| on_toggle_viewed.call(path.clone()),
                             "aria-label": viewed_label.clone(),
-                            "aria-pressed": yes_no(viewed),
+                            "aria-pressed": true_false(viewed),
                             "data-testid": "changes-viewed-toggle",
                             "data-path": toggled.clone(),
                             class: "flex-shrink-0 flex items-center px-2",
@@ -370,8 +368,16 @@ pub fn VirtualizedFileTree(
         let container = container.clone();
         move |()| {
             let watch = SizeWatch::of_each(move |resized| {
-                for resized in resized {
-                    height.set(resized.height);
+                for Resized {
+                    element,
+                    height: whole,
+                } in resized
+                {
+                    // As `contentRect` has it, which leaves out the bar that scrolls sideways.
+                    let bar = element
+                        .dyn_ref::<HtmlElement>()
+                        .map_or(0, |list| list.offset_height() - list.client_height());
+                    height.set(whole - f64::from(bar));
                 }
             });
             if let (Some(watch), Some(container)) = (&watch, container.get()) {

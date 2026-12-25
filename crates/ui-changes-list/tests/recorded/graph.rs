@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::{Around, cases, drawn};
 
-/// `DEFAULT_TASK` of the recordings, which no case of the graph has among its inputs.
+/// A recorded task with this change. The graph's own cases have none among their inputs.
 fn task(change: &Value) -> Shared<Task> {
     let case = cases("pull-request-section").remove(0);
     let mut task: Value = case.argument(0);

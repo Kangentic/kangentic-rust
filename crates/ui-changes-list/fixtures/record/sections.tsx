@@ -66,6 +66,7 @@ export default {
     inputs: ([
       { open: false, bodyHeight: 200, commitCount: null, truncated: false, animateHeight: true }, { open: true, bodyHeight: 200, commitCount: 0, truncated: false, animateHeight: true },
       { open: true, bodyHeight: 200, commitCount: 1, truncated: false, animateHeight: false, countScope: 'task' }, { open: true, bodyHeight: 200, commitCount: 300, truncated: true, animateHeight: false, countScope: 'task' },
+      { open: true, bodyHeight: 200, commitCount: 300, truncated: true, animateHeight: false },
     ] as History[]).map((props) => [props] as const),
   },
   'commit-selection-bar': {
@@ -83,6 +84,7 @@ export default {
       [{ state: null, nextStep: 'commit' }, null], [{ state: work, nextStep: null }, null],
       ...steps.flatMap((nextStep) => [[{ state: work, nextStep }, staging()], [{ state: work, nextStep, busy: 'push', ...reasons, pushTip: 'To origin', pullTip: 'From origin' }, null]] as [Git, Staging | null][]),
       ...['push', 'publish'].map((nextStep) => [{ state: { ...work, unpushedCommitCount: 1, uncommittedFileCount: 1, pushTarget: null }, nextStep }, null] as [Git, null]),
+      [{ state: { ...work, addsNothingToBase: true }, nextStep: 'push' }, null],
       ...[
         staging({ target: null }), staging({ stagedCount: 1 }), staging({ stagedCount: 1, changedCount: 1, target: { paths: ['a.ts'], staged: true } }), staging({ target: { paths: ['a.ts', 'b.ts'], staged: true } }),
         staging({ target: { paths: ['a.ts', 'b.ts', 'c.ts'], staged: false }, busy: true }), staging({ disabledReason: 'Agent is working' }), staging({ target: { paths: [], staged: false } }),

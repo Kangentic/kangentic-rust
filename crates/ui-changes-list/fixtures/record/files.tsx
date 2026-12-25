@@ -7,7 +7,7 @@ import type { ComponentProps, ReactElement } from 'react';
 import {
   FileTreePanel,
   // @ts-expect-error The recorder exports these too.
-  DirectoryRowView, FileContextMenu, FileHistoryPopover, FileRowView, GroupRowView, SectionRowView, buildDirectoryTree, compareFiles, flattenTree, sortDirectoryTree,
+  DirectoryRowView, FileContextMenu, FileHistoryPopover, FileRowView, GroupRowView, SectionRowView, buildDirectoryTree, compareFiles, flattenTree, revealLabel, sortDirectoryTree,
 } from '../../../../src/renderer/components/dialogs/task-detail/changes/FileTreePanel';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import type { AppConfig, ChangesFileGroup, GitBranchSummaryResult, GitDiffFileEntry, GitDiffStatus } from '../../../../src/shared/types';
@@ -46,7 +46,7 @@ const same = [file('src/a.ts', 'M', 1)];
 const panels: [Given, Partial<AppConfig>?][] = [
   [{}], [{ loaded: false }], [{ files: few, loaded: false }], [{ files: few }], [{ files: few }, { diffFlatList: true }], ...sorts.map((diffFileSort) => [{ files: few }, { diffFileSort, diffFlatList: true }] as [Given, Partial<AppConfig>]),
   [{ files: few }, { diffFileSort: 'new-order' as Sort }], [{ files: few, selectedFile: 'src/b.ts', totalInsertions: 15, totalDeletions: 1, viewedFiles: ['src/a.ts', 'gone.ts'] }], [{ files: same, totalInsertions: 1, viewedFiles: ['src/a.ts'] }], [{ files: few, totalDeletions: 3 }],
-  [{ files: same, stagedFiles: [] }], [{ files: [], stagedFiles: same, staging: free }], [{ files: same, stagedFiles: same, selectedFile: 'src/a.ts', selectedGroup: 'staged', staging: free }], [{ files: same, stagedFiles: same, selectedFile: 'src/a.ts' }, { diffFlatList: true, diffFileSort: 'status' }],
+  [{ files: same, stagedFiles: [] }], [{ files: same, stagedFiles: [] }, { diffFlatList: true, diffFileSort: 'status' }], [{ files: [], stagedFiles: same, staging: free }], [{ files: same, stagedFiles: same, selectedFile: 'src/a.ts', selectedGroup: 'staged', staging: free }], [{ files: same, stagedFiles: same, selectedFile: 'src/a.ts' }, { diffFlatList: true, diffFileSort: 'status' }],
   [{ files: few, stagedFiles: [], pickedFiles: { group: 'changes', paths: ['src/a.ts', 'c.png'] }, selectedFile: 'src/a.ts', staging: off }], [{ files: same, stagedFiles: same, pickedFiles: { group: 'staged', paths: ['src/a.ts'] }, staging: busy }], [{ files: same, staging: free }],
   [{ branchSummary: summary() }], [{ branchSummary: summary({ currentBranch: null, ahead: 0, behind: 0 }), baseLabel: 'main', showsProjectFolder: true }], [{ branchSummary: summary(), baseLabel: 'v1', baseLabelCustom: true, baseLabelKind: 'tag' }], [{ branchSummary: summary(), baseLabel: 'abc', baseLabelKind: 'commit' }],
   [{ branchSummary: summary(), baseLabel: '' }], [{ branchSummary: summary(), showBranchHeader: false }], [{ branchSummary: null, baseLabel: 'main' }],
@@ -133,6 +133,15 @@ export default {
       menu(), menu({ targets: 3 }), menu({ group: 'staged' }), menu({ group: 'staged', targets: 2 }), menu({ group: null }), menu({ staging: null }), menu({ staging: busy }), menu({ staging: off }), menu({ status: 'D' }),
       menu({ worktreePath: undefined }), menu({ worktreePath: undefined, projectPath: undefined }), menu({ opensWindow: false, hasHistory: false }), menu({ opensWindow: false, hasHistory: false, staging: null }), menu({ group: null, hasHistory: false }),
     ].map((given) => [given] as const),
+  },
+  'reveal-label': {
+    call: (platform: string) => {
+      const api = window.electronAPI as { platform: string };
+      const before = api.platform;
+      api.platform = platform;
+      try { return revealLabel(); } finally { api.platform = before; }
+    },
+    inputs: [['win32'], ['darwin'], ['linux']],
   },
   'file-history-popover': {
     call: (path: string) => inNoWindow(() => markup(<FileHistoryPopover state={{ file: file(path), x: -5, y: -7 }} projectPath="/mock/project" onSelectCommit={nothing} onClose={nothing} />)),

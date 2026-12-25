@@ -13,7 +13,7 @@ export default {
   'file-status': {
     call: (status: GitDiffStatus) => {
       const { icon, colorClass, label } = FILE_STATUS_CONFIG[status];
-      return { icon: (icon as unknown as { displayName: string }).displayName, colorClass, label: (label as { message?: string }).message };
+      return { icon: (icon as unknown as { displayName: string }).displayName, colorClass, label: label.message, context: (label as { context?: string }).context };
     },
     inputs: Object.keys(FILE_STATUS_CONFIG).map((status) => [status as GitDiffStatus]),
   },

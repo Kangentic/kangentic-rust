@@ -15,6 +15,7 @@ use kangentic_ui_common::page;
 use kangentic_ui_hooks::commit_graph_layout::{
     CommitGraphInputCommit, CommitGraphLayout, layout_commit_graph,
 };
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_kit::icon::GIT_BRANCH;
 use kangentic_ui_kit::link::Core;
@@ -214,6 +215,7 @@ struct Marks {
     base_branch: String,
     provider_name: Option<String>,
     compact: bool,
+    time: LocalTime,
 }
 
 impl Marks {
@@ -258,7 +260,6 @@ fn commit_row(
     } else {
         "pointer-events-none relative flex h-full flex-col justify-center gap-0.5 px-3"
     };
-    let time = use_outside().local_time();
     rsx! {
         div {
             key: "{commit.hash}",
@@ -319,7 +320,7 @@ fn commit_row(
                     span { class: "truncate", {commit.author_name.clone()} }
                     if !commit.author_timestamp.is_empty() {
                         span { "aria-hidden": "true", "\u{b7}" }
-                        span { class: "shrink-0", {time.format_relative_time(commit.author_timestamp.as_str())} }
+                        span { class: "shrink-0", {marks.time.format_relative_time(commit.author_timestamp.as_str())} }
                     }
                 }
             }
@@ -359,6 +360,7 @@ pub fn CommitGraphPanel(
 ) -> Element {
     let core = use_core();
     let outside = use_outside();
+    let time = outside.local_time();
     let result = use_signal(|| None::<Graph>);
     let is_loaded = use_signal(|| false);
     let is_static = static_history.is_some();
@@ -429,6 +431,7 @@ pub fn CommitGraphPanel(
                 base_branch,
                 provider_name: history.web_provider_name,
                 compact,
+                time,
             };
             (history.commits, history.truncated, marks)
         }
@@ -443,6 +446,7 @@ pub fn CommitGraphPanel(
                     .as_ref()
                     .and_then(|rest| rest.web_provider_name.clone().flatten()),
                 compact,
+                time,
             };
             let commits = graph.map(|graph| graph.commits).unwrap_or_default();
             (commits, rest.is_some_and(|rest| rest.truncated), marks)

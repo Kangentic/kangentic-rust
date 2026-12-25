@@ -53,7 +53,8 @@ fn use_dismiss(element: &ElementRef, on_close: EventHandler<()>) {
 }
 
 /// The words of a computer for "show it in its folder".
-fn reveal_label(platform: &str) -> String {
+#[must_use]
+pub fn reveal_label(platform: &str) -> String {
     match platform {
         "win32" => t!("Show in Explorer"),
         "darwin" => t!("Show in Finder"),
@@ -140,7 +141,10 @@ pub fn FileContextMenu(
     let MenuPlace { file, group, x, y } = place;
     let base = worktree_path.or(project_path);
     let exists = base.is_some() && file.status != GitDiffStatus::D;
-    let absolute_path = base.map_or_else(|| file.path.clone(), |base| format!("{base}/{}", file.path));
+    let absolute_path = match base.filter(|base| !base.is_empty()) {
+        Some(base) => format!("{base}/{}", file.path),
+        None => file.path.clone(),
+    };
     let (window_width, window_height) = page::window_size();
     let (width, height) = size();
     let left = x.min(window_width - width - MARGIN).max(MARGIN);
