@@ -57,7 +57,7 @@ sources = [
     "src/renderer/window-manager/tiling/resolve-layout.ts",
     "src/renderer/window-manager/tiling/tree-ops.ts",
 ]
-# WindowViews has a method for each.
+# WindowViews has a method for each. The app connects them, because their crates can depend on this one.
 open = [
     { name = "CommandTerminalWindow", from = "src/renderer/components/command-bar/CommandTerminalWindow.tsx" },
     { name = "ConversationBody", from = "src/renderer/components/conversation/ConversationBody.tsx" },

@@ -346,7 +346,7 @@ impl ExampleApp {
         let windows = WindowsApp::new(WindowsParts {
             layers,
             host: Rc::new(host),
-            views: Rc::new(Views),
+            views: Rc::<Views>::default(),
             core,
             pushes: Rc::new(main),
             resizes: WindowTerminalResizes::new(gate, Rc::clone(&window) as _, Rc::clone(&window) as _),
@@ -403,7 +403,7 @@ pub fn use_app(app: &ExampleApp) {
     use_context_provider(|| fake.app.pages.clone());
     use_context_provider(|| {
         let work = Work(app.screens.clone(), Rc::clone(&app.timers));
-        links(windows, Rc::new(work))
+        links(windows, &fake.app.replica, &stage.scene, Rc::new(work))
     });
     use_context_provider(|| Shortcuts {
         config: windows.configs.clone(),

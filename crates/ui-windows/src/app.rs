@@ -148,7 +148,7 @@ pub struct WindowsParts {
     /// [`window_managers`](crate::window_managers), so that a live update keeps them.
     pub layers: WindowManagers,
     pub host: Rc<dyn WindowsHost>,
-    /// What other crates draw in a window.
+    /// What a window shows that the app connects, most of it from other crates.
     pub views: Rc<dyn WindowViews>,
     pub core: Core,
     pub pushes: Rc<dyn Pushes>,

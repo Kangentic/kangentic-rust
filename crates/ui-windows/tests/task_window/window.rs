@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
-use kangentic_shared_types::{SerializedWorkspace, Swimlane, Task};
+use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SerializedWorkspace, Swimlane, Task};
 use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_common::outside::{Outside as _, use_outside};
 use kangentic_ui_helpers_board::overlay_gate::{OverlayEntry, OverlayGate};
@@ -18,6 +18,7 @@ use kangentic_ui_helpers_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_helpers_text::page::Microtasks;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
+use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::{Shared, Subscription, rows};
@@ -64,6 +65,8 @@ pub const WHOLE: Shown = Shown {
 struct World {
     scene: Rc<Scene>,
     app: WindowsApp,
+    views: Rc<Views>,
+    links: Links,
     detail: TaskDetailApp,
     manager: WindowManager,
     keyboard: Rc<Keyboard>,
@@ -98,10 +101,11 @@ impl World {
             Rc::clone(&page) as _,
             Rc::clone(&trace),
         );
+        let views = Rc::<Views>::default();
         let app = WindowsApp::new(WindowsParts {
             layers: Default::default(),
             host: Rc::new(Host(Rc::clone(&fake), Rc::clone(&scene))),
-            views: Rc::new(Views),
+            views: Rc::clone(&views) as _,
             core: Core::new(WindowCore(Rc::clone(&scene))),
             pushes: Rc::clone(&page) as _,
             timers: Rc::clone(&scene) as _,
@@ -132,10 +136,13 @@ impl World {
         });
         hush_terminals(stage);
         write_as_recorded(&scene);
+        scene.listen_to_reports();
         Self {
             keyboard: Rc::new(Keyboard::new(Rc::clone(&scene))),
             detail: quiet_detail(&fake.app, page),
             overlay: overlays.create_overlay_entry(),
+            links: links(&app, &fake.app.replica, &scene, Rc::new(Quiet(Rc::clone(&scene)))),
+            views,
             scene,
             app,
             manager,
@@ -177,10 +184,11 @@ fn quiet_detail(app: &TaskDetailApp, page: Rc<Quiet>) -> TaskDetailApp {
 }
 
 /// What the window itself asks as it opens, in the order of its hooks.
-const OWN_QUESTIONS: [&str; 4] = [
+const OWN_QUESTIONS: [&str; 5] = [
     "attachments.list",
     "git.listBranches",
     "projects.probePath",
+    "git.resolveRef",
     "sessions.reconcile",
 ];
 
@@ -188,33 +196,52 @@ const OWN_QUESTIONS: [&str; 4] = [
 /// original asks in that order because an effect of a parent runs after those of its children, and here it runs
 /// before them. The answers do not depend on each other.
 ///
-/// It also writes two things as the player reads them: it skips an `error` of the original, which here is the one save
-/// that fails, and an argument left out before another one is `undefined` in a recording.
+/// It also writes three things as the player reads them: it skips an `error` of the original, which here is the one save
+/// that fails, an argument left out before another one is `undefined` in a recording, and `shared` has no name for the
+/// question of a task that opens.
 fn write_as_recorded(scene: &Rc<Scene>) {
     let lines = Arc::clone(&scene.lines);
     let order = std::future::poll_fn(move |_| {
         let mut lines = lines.lock().unwrap();
         lines.retain(|line| *line != json!(["error"]));
+        for opened in lines
+            .iter_mut()
+            .filter(|line| line[1] == ipc::SESSION_RESUME_ON_OPEN)
+        {
+            opened[1] = json!("sessions.resumeOnOpen");
+        }
         for resumed in lines.iter_mut().filter(|line| line[1] == "sessions.resume") {
             if resumed[3].is_null() {
                 resumed[3] = json!({ "$js": "undefined" });
             }
         }
         for calls in lines.chunk_by_mut(|left, right| left[0] == "call" && right[0] == "call") {
-            calls.sort_by_key(|call| OWN_QUESTIONS.iter().position(|own| call[1] == *own));
+            // The header asks this too. The window itself does only with the row that shows the branches.
+            let has_form = calls.iter().any(|call| call[1] == "git.listBranches");
+            let is_own = |own: &str| has_form || own != "git.resolveRef";
+            calls.sort_by_key(|call| {
+                OWN_QUESTIONS
+                    .iter()
+                    .position(|own| call[1] == *own && is_own(own))
+            });
         }
         Poll::Pending
     });
     shared::Host::spawn(&**scene, Box::pin(order));
 }
 
-/// The core of a scene, with the one call whose name `shared` does not know.
+/// The core of a scene, with the calls whose names `shared` does not know.
 struct WindowCore(Rc<Scene>);
 
 impl CoreLink for WindowCore {
     fn request(&self, name: &'static str, params: Value) -> Answer {
-        let is_link = name == ipc::BROWSER_POP_OUT_NAVIGATE;
-        SceneCore(Rc::clone(&self.0)).request(if is_link { "browser.navigatePopOut" } else { name }, params)
+        let name = match name {
+            ipc::BROWSER_POP_OUT_NAVIGATE => "browser.navigatePopOut",
+            ipc::BROWSER_PANE_USER_CLOSE => "browser.closePaneByUser",
+            ipc::SHELL_EXEC => "shell.exec",
+            known => known,
+        };
+        SceneCore(Rc::clone(&self.0)).request(name, params)
     }
 
     fn follow(&self, _: &'static str, _: Box<dyn FnMut(RawUpdate)>) -> Following {
@@ -290,7 +317,7 @@ impl WindowsHost for Host {
         let app = &self.0.app;
         let window = Rc::clone(&self.0.window) as _;
         drop(close_browser_for_task(
-            &app.core,
+            &Core::new(WindowCore(Rc::clone(&self.1))),
             &window,
             &app.sessions,
             task_id,
@@ -329,6 +356,7 @@ impl WindowsHost for Host {
 struct HostChange {
     project_id: Option<String>,
     swimlanes: Option<Vec<Swimlane>>,
+    shortcuts: Vec<BoardConfigGetShortcutsResultItem>,
     shortcuts_suppressed: bool,
     browser_enabled: Option<bool>,
 }
@@ -382,7 +410,7 @@ fn Whole(with: Value) -> Element {
     let world = use_hook(|| world(&given.stage, || outside.overlay_gate()));
     use_windows_app_provider(|| world.app.clone());
     use_task_detail_app_provider(|| world.detail.clone());
-    use_context_provider(|| links(&world.app, Rc::new(Quiet(Rc::clone(&world.scene)))));
+    use_context_provider(|| world.links.clone());
     use_context_provider(|| Shortcuts {
         config: world.app.configs.clone(),
         rebind: Rc::default(),
@@ -397,6 +425,7 @@ fn Whole(with: Value) -> Element {
         host.project_id = project_id;
     }
     host.swimlanes = rows(shows.host.swimlanes.unwrap_or_else(lanes)).into();
+    host.shortcuts = Shared::new(shows.host.shortcuts);
     host.shortcuts_suppressed = shows.host.shortcuts_suppressed;
     if let Some(browser_enabled) = shows.host.browser_enabled {
         let mut config = (*host.config).clone();
@@ -463,6 +492,16 @@ fn step(stage: &Stage, name: &str, values: &[Value]) {
         }
         "overlay" if values[0] == true => world.overlay.open(),
         "overlay" => world.overlay.close(),
+        "drawer" => world.views.has_drawer.set(values[0] == true),
+        "link" => {
+            let scene = Rc::clone(&world.scene);
+            let outside = Rc::new(move |url: &str| scene.note(json!(["outside", url])));
+            let is_taken = world
+                .links
+                .browsers
+                .open(TASK, "https://example.com/pull/44", outside);
+            world.scene.note(json!(["link", is_taken]));
+        }
         "dismiss" => world.app.layers.closers.request_close(WINDOW),
         "layer" => match text(0) {
             "openWindow" => {

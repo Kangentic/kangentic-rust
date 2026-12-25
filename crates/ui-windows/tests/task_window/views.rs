@@ -1,11 +1,12 @@
 //! What other crates give the task window, as plain parts. The example pages have the same.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
+use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SessionStatus};
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
@@ -13,6 +14,7 @@ use kangentic_ui_helpers_text::pop_out_link_browser::PopOutBrowsers;
 use kangentic_ui_helpers_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
 use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_stores::Shared;
+use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_windows::views::{
     ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput,
     WindowViews,
@@ -22,9 +24,14 @@ use serde_json::json;
 
 use crate::shared::elsewhere::part;
 use crate::shared::sorted;
+use crate::stage::Scene;
 
 /// What other crates draw in the window, as the stand-ins of the recorder have it.
-pub struct Views;
+#[derive(Default)]
+pub struct Views {
+    /// Whether the drawer of the artifacts can have the terminal of the agent.
+    pub has_drawer: Cell<bool>,
+}
 
 impl WindowViews for Views {
     fn use_conversation(&self, of: ConversationInput) -> ConversationView {
@@ -73,7 +80,7 @@ impl WindowViews for Views {
         }
     }
     fn use_drawer_may_hold_task_session(&self, _: Option<&str>, _: &str) -> bool {
-        false
+        self.has_drawer.get()
     }
     fn task_workflow_panel(&self, of: TaskWorkflowPanelInput) -> Element {
         let given = json!({ "projectId": of.task_project_id, "task": of.task.id });
@@ -87,10 +94,11 @@ impl WindowViews for Views {
     }
 }
 
-/// No link is opened from outside the window here.
-struct NoBrowsers;
+/// What a link finds that knows only the task. A window of its own for the pane is asked by the task window here.
+#[derive(Clone)]
+struct Browsers(SessionReplica);
 
-impl TaskBrowserStores for NoBrowsers {
+impl TaskBrowserStores for Browsers {
     fn is_pop_out_window(&self) -> bool {
         false
     }
@@ -100,16 +108,20 @@ impl TaskBrowserStores for NoBrowsers {
     fn has_open_project(&self) -> bool {
         true
     }
-    fn running_session_project_id(&self, _: &str) -> Option<String> {
-        None
+    fn running_session_project_id(&self, task_id: &str) -> Option<String> {
+        let sessions = self.0.store().get();
+        let session = sessions.session_by_task_id.get(task_id)?;
+        (session.status == SessionStatus::Running).then(|| session.project_id.clone())
     }
     fn is_popped_out(&self, _: &str) -> bool {
         false
     }
-    fn set_detail_task_id(&self, _: &str) {}
+    fn set_detail_task_id(&self, task_id: &str) {
+        self.0.set_detail_task_id(Some(task_id), DetailOptions::default());
+    }
 }
 
-impl PopOutBrowsers for NoBrowsers {
+impl PopOutBrowsers for Browsers {
     fn navigate_pop_out(
         &self,
         _: &str,
@@ -120,11 +132,12 @@ impl PopOutBrowsers for NoBrowsers {
     }
 }
 
-pub fn links(app: &WindowsApp, spawn: Rc<dyn Spawn>) -> Links {
+pub fn links(app: &WindowsApp, replica: &SessionReplica, scene: &Rc<Scene>, spawn: Rc<dyn Spawn>) -> Links {
+    let (scene, stores) = (Rc::clone(scene), Browsers(replica.clone()));
     Links {
         browsers: TaskLinkBrowsers::new(
-            Rc::new(NoBrowsers),
-            Rc::new(NoBrowsers),
+            Rc::new(stores.clone()),
+            Rc::new(stores),
             Rc::clone(&app.timers),
             spawn,
             Rc::new(RendererFailures::new(String::new)),
@@ -133,7 +146,7 @@ pub fn links(app: &WindowsApp, spawn: Rc<dyn Spawn>) -> Links {
         sessions: app.sessions.clone(),
         pop_outs: app.pop_outs.clone(),
         projects: app.projects.clone(),
-        open_external: Rc::new(|_| {}),
+        open_external: Rc::new(move |url| scene.note(json!(["call", "shell.openExternal", url]))),
         is_mac: false,
     }
 }

@@ -18,12 +18,14 @@ import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { invalidateGitBranchesCache } from '../../../../src/renderer/utils/git-branches';
 import { createOverlayEntry } from '../../../../src/renderer/utils/overlay-gate';
 import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/project-probe';
+import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
+import { openInTaskBrowser } from '../../../../src/renderer/utils/task-link-browser';
 import { TaskDetailWindow } from '../../../../src/renderer/window-manager/components/TaskDetailWindow';
 import { WindowManagerProvider } from '../../../../src/renderer/window-manager/context';
 import { createSnapPreviewController } from '../../../../src/renderer/window-manager/dnd/snap-preview-controller';
 import { requestWindowClose } from '../../../../src/renderer/window-manager/store/window-close-registry';
 import { createWindowManagerStore, type WindowManager } from '../../../../src/renderer/window-manager/store/window-store';
-import type { Session, Task } from '../../../../src/shared/types';
+import type { Session, ShortcutConfig, Task, TaskAttachment } from '../../../../src/shared/types';
 
 // The terminals are told of a new size. `manager-resize-gate` has when, so nothing is written down here, and one can come after its scene.
 globalThis.dispatchEvent ??= () => true;
@@ -98,6 +100,11 @@ const whole = playDrawn({
     endings.push(() => overlay.close());
     const { config } = useConfigStore.getState();
     endings.push(() => useConfigStore.setState({ config }));
+    endings.push(() => { delete (globalThis as { portDrawer?: boolean }).portDrawer; });
+    // The save of a scene's view waits half a second, and is not for the next scene.
+    endings.push(() => useSessionStore.getState().reloadDetailViewState(TASK, undefined));
+    setRendererFailureSink((_error, { area, op }) => note('reported', area, op));
+    endings.push(() => { setRendererFailureSink(null); resetRendererFailureReports(); });
     return {
       ...changes,
       /** A key of the keyboard, wherever the focus is. */
@@ -113,6 +120,10 @@ const whole = playDrawn({
         const state = useSessionStore.getState();
         note('open', (Object.keys(OPEN) as PanelName[]).filter((name) => state[OPEN[name]].has(TASK)));
       },
+      /** The drawer of the Artifacts view can have the terminal of the task's agent, or cannot. */
+      drawer: (has: boolean) => { (globalThis as { portDrawer?: boolean }).portDrawer = has; },
+      /** A link that knows the task only by its id, such as the one of its pull request on the card. */
+      link: () => note('link', openInTaskBrowser(TASK, 'https://example.com/pull/44', (url) => note('outside', url))),
       claims: () => note('claims', useSessionStore.getState().dialogSessionIds),
       toasts: () => note('toasts', toasts()),
     };
@@ -143,6 +154,21 @@ const save: Step = ['hits', 's', 'Ctrl'];
 const escape: Step = ['hits', 'Escape'];
 const close = click('task-detail-close');
 const artifacts: Step = ['hits', 'O', 'Ctrl Shift'];
+
+const [LIST, PICTURE, NAVIGATE, CLOSE_PAGE] = ['attachments.list', 'attachments.getDataUrl', 'browser.navigatePopOut', 'browser.closePaneByUser'];
+const popOut = click('pop-out-button-task-detail');
+const saveAndLeave = click('task-detail-unsaved-confirm-confirm');
+const locked: Step = ['fail', UPDATE, 'database is locked'];
+const saved: Step = ['answer', UPDATE, fixing];
+const picture: TaskAttachment = { id: 'a1', task_id: TASK, filename: 'shot.png', file_path: '/mock/shot.png', media_type: 'image/png', size_bytes: 5, created_at: '2026-10-20T17:00:00.000Z' };
+const shortcut = (label: string, command: string) => ({ label, command, source: 'team' }) as ShortcutConfig & { source: 'team' };
+const shortcuts = [shortcut('Folder', 'open "{{cwd}}" --project "{{projectPath}}"'), shortcut('Say', 'say {{taskTitle}} on {{branchName}} and {{taskTitle}}')];
+const issue = { url: 'https://example.com/issues/7', tracker: 'github', issue_id: '7', display_id: '#7', repository: 'owner/repo', title: 'Login' };
+/** What a click on `AdvancedOverridesSection` and one on `TaskBranchRow` choose. A task that has all but one of them changes in that one. */
+const CHOSEN = { run_mode: 'manual', profile_id: 'fast', agent_override: 'codex', model_override: 'large', effort_override: 'high', permission_mode: 'plan' } as Partial<Task>;
+/** The click chooses one base, so each of its scenes has a project of its own. See `inWorktree`. */
+const BRANCHED = { branch_name: 'fix-login', base_branch: 'develop', use_worktree: 0 } as Partial<Task>;
+const allButOne = (all: Partial<Task>): Partial<Task>[] => [all, ...Object.keys(all).map((name) => Object.fromEntries(Object.entries(all).filter(([known]) => known !== name)))];
 
 const faces: Step[][] = [
   // What each state of a session shows, and what each bar has.
@@ -211,6 +237,24 @@ const leaving: Step[][] = [
   [sessions(paused), show(), click('header-toggle-session-btn'), ['gone'], ['fail', RESUME, 'no such session'], ['toasts']],
   [running, show(), ['hits', 'ArrowRight', 'Alt Shift'], ['gone'], ['fail', MOVE, 'no such column'], ['toasts']],
   [show({ task: planned }), ['skipDeleteConfirm', true], click('"Delete'), ['gone'], ['answer', DELETE], ['toasts']],
+  // Save, in the question. The window closes although an agent runs, and stays when the save fails or an earlier one still runs.
+  [running, show({ initialEdit: true }), typeTitle('Fix the sign-in'), close, saveAndLeave, saved],
+  [running, show({ initialEdit: true }), typeTitle('Fix the sign-in'), close, saveAndLeave, locked, ['toasts'], close],
+  [running, show({ initialEdit: true }), typeTitle('Fix the sign-in'), save, close, saveAndLeave, locked, saveAndLeave, saved],
+  // To a window of its own.
+  // What it shows is saved first, for the new window to read.
+  [running, show(), popOut], [running, show(), ['hits', 'G', 'Ctrl Shift'], popOut, ['answer', 'tasks.setDetailViewState']], [running, ['opens', 'artifacts'], show(), popOut], [show({ initialEdit: true }), popOut],
+  [show({ initialEdit: true }), typeTitle('Fix the sign-in'), popOut, popOut, close, click('task-detail-unsaved-confirm-cancel'), popOut, click('task-detail-unsaved-discard')],
+  ...[saved, locked].map((ends): Step[] => [running, show({ initialEdit: true }), typeTitle('Fix the sign-in'), popOut, saveAndLeave, ends, ['toasts']]),
+  [show({ initialEdit: true }), ['type', '<textarea', 'x'.repeat(27_501)], popOut, click('"Discard')],
+  // Each field of the form alone is something to lose.
+  ...allButOne(CHOSEN).map((has): Step[] => [show({ task: { ...planned, ...has } }), click('AdvancedOverridesSection'), close]),
+  ...allButOne(BRANCHED).map((has, index): Step[] => [show({ task: { ...planned, ...has }, host: { projectId: `branched-${index}` } }), click('TaskBranchRow'), close]),
+  ...[['type', 'pr-url-input', 'https://github.com/acme/app/pull/45'] as Step, ['type', '<textarea', 'It hangs for good.'] as Step, click('Remove bug'), click('ArtifactsField'), click('issue-link-remove')]
+    .map((change): Step[] => [show({ task: { ...fixing, issue_links: [issue] as Task['issue_links'] }, initialEdit: true }), change, close]),
+  [show({ initialEdit: true }), click('task-priority'), ['click', 'task-priority-option', { at: 3 }], close],
+  // What a task has already is not.
+  ...[{ use_worktree: 1 }, { use_worktree: 0 }, { base_branch: 'develop' }, { pr_url: 'https://github.com/acme/app/pull/44', priority: 2 }].map((has): Step[] => [show({ task: { ...fixing, ...has } as Task, initialEdit: true }), close]),
 ];
 
 const panels: Step[][] = [
@@ -231,6 +275,20 @@ const panels: Step[][] = [
   // A link of the terminal opens in the Browser pane.
   [running, show(), ['hits', 'K', 'Ctrl Shift'], click('TerminalTab'), ['open']], [running, show({ host: { browserEnabled: false } }), click('TerminalTab')],
   [running, ['popOuts', ['browser:p1:task-1']], show(), click('TerminalTab'), ['open']],
+  // A pane in a window of its own takes it, unless that window is gone by then.
+  ...[['answer', NAVIGATE, true] as Step, ['answer', NAVIGATE, false] as Step, ['fail', NAVIGATE, 'no such window'] as Step].map((ends): Step[] => [running, ['popOuts', ['browser:p1:task-1']], show(), click('TerminalTab'), ends, ['open']]),
+  // The other links of the task find the browser of its window by the task.
+  [show(), ['link'], running, ['link'], ['open']],
+  [running, ['opens', 'browser'], ['guest', true], show(), ['link'], show({ parked: true }), ['link'], show(), ['open'], ['wait', 5000]],
+  [running, ['popOuts', ['browser:p1:task-1']], show({ retainedProjectId: 'p1' }), ['link'], ['answer', NAVIGATE, false]],
+  // Its page is closed from the menu.
+  [running, ['opens', 'browser'], ['guest', true], show(), click('Actions'), click('kebab-close-browser'), ['open'], ['answer', CLOSE_PAGE], ['open']],
+  // The drawer of the artifacts has the agent's terminal, so the one of the window is down.
+  [['drawer', true], running, show(), artifacts, ['ended', 'ArtifactsView'], artifacts, ['ended', 'ArtifactsView']],
+  // A shortcut of the header, in the worktree and in the project.
+  ...[{ ...inWorktree('short'), branch_name: 'fix;login', title: 'Fix "the" login; now' }, fixing].map((of): Step[] => [running, show({ task: of, host: { shortcuts } }), click('shortcut-pill-folder'), click('shortcut-pill-say')]),
+  // A picture covers the form, and until it is closed the save key is not the form's.
+  [show({ initialEdit: true }), ['answer', LIST, [picture]], ['answer', PICTURE, 'data:image/png;base64,AAAA'], click('attachment-open'), save, ['click', '"shot.png', { at: 1 }], save],
 ];
 
 const moves: Step[][] = [
@@ -246,7 +304,9 @@ const moves: Step[][] = [
   // To the backlog, which asks first when there is an agent.
   [show({ task: { ...inWorktree('next'), session_id: 'live' } }), click('Actions'), click('"Send to Backlog'), click('"Cancel')],
   [show({ task: { ...inWorktree('later'), session_id: 'live' } }), click('Actions'), click('"Send to Backlog'), click('send-to-backlog-dialog-confirm'), ['answer', SEND]],
-  [running, show(), click('Actions'), click('"Delete'), click('"Cancel')],
+  [running, show(), click('Actions'), click('"Delete'), click('"Cancel')], [show(), click('Actions'), click('"Delete'), ['click', '"Delete', { at: 1 }], ['answer', DELETE], ['toasts']],
+  // Where a finished task can go.
+  [show({ task: archived }), click('Actions'), click('"Move to')],
 ];
 
 /** The first Changes panel of a run waits for its code, which the port has in its page. So one is drawn before the scenes. */
