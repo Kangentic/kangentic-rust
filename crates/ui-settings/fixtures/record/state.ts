@@ -18,6 +18,7 @@ export interface TabState {
   agents?: AgentDetectionInfo[];
   shells?: unknown[];
   fonts?: string[];
+  systemPrefersDark?: boolean;
 }
 
 export const project = (id: string, name: string, more: Partial<Project> = {}): Project => ({
@@ -35,6 +36,7 @@ export function fill(state: TabState): void {
   if (state.openProject !== undefined) {
     useProjectStore.setState(({ projects }) => ({ currentProject: projects.find((row) => row.id === state.openProject) ?? null }));
   }
+  if (state.systemPrefersDark !== undefined) useConfigStore.setState({ systemPrefersDark: state.systemPrefersDark });
   if (state.settingsPath !== undefined) useConfigStore.setState({ projectSettingsPath: state.settingsPath });
   if (state.overrides !== undefined) useConfigStore.setState({ projectOverrides: state.overrides as DeepPartial<AppConfig> | null });
   useConfigStore.setState(({ globalConfig, projectOverrides }) => {
@@ -49,5 +51,5 @@ export function startOver(): void {
   for (const store of [useConfigStore, useProjectStore]) {
     (store as { setState: (state: unknown, replace: true) => void }).setState((store as { getInitialState: () => unknown }).getInitialState(), true);
   }
-  useConfigStore.setState({ settingsOpen: true });
+  useConfigStore.setState({ settingsOpen: true, systemPrefersDark: false });
 }

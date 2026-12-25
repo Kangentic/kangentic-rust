@@ -13,11 +13,14 @@ use crate::changes_tab::ChangesTab;
 use crate::developer_tab::DeveloperTab;
 use crate::general_tab::GeneralTab;
 use crate::git_tab::GitTab;
+use crate::hotkeys_tab::HotkeysTab;
 use crate::language_tab::LanguageTab;
 use crate::mcp_server_tab::McpServerTab;
 use crate::performance_tab::PerformanceTab;
 use crate::privacy_tab::PrivacyTab;
 use crate::task_tab::TaskTab;
+use crate::terminal_tab::TerminalTab;
+use crate::theme_tab::ThemeTab;
 use crate::workflows_tab::WorkflowsTab;
 
 /// Draws a tab. In the app `OpenParts::settings_tab` of `ui-stats-accounts` is this.
@@ -26,6 +29,8 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         config,
         global_config,
         agent_list,
+        shells,
+        fonts,
         ..
     } = settings;
     match tab {
@@ -74,14 +79,20 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         SettingsTab::Agent => rsx! {
             AgentTab { config, global_config, agent_list }
         },
-        SettingsTab::Theme
-        | SettingsTab::Terminal
-        | SettingsTab::Shortcuts
+        SettingsTab::Theme => rsx! {
+            ThemeTab { config }
+        },
+        SettingsTab::Terminal => rsx! {
+            TerminalTab { config, global_config, shells, fonts }
+        },
+        SettingsTab::Hotkeys => rsx! {
+            HotkeysTab { global_config }
+        },
+        SettingsTab::Shortcuts
         | SettingsTab::BoardPrompts
         | SettingsTab::Accounts
         | SettingsTab::Dictation
         | SettingsTab::KnowledgeGraph
-        | SettingsTab::Hotkeys
         | SettingsTab::Artifacts
         | SettingsTab::Notifications
         | SettingsTab::Mobile

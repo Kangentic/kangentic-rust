@@ -18,9 +18,10 @@ import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { invalidateGitBranchesCache } from '../../../../src/renderer/utils/git-branches';
 import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/project-probe';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
-import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
+import { deepMerge, deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import { fill, startOver, type TabState } from '../../fixtures/record/state';
 
+const PAGE_CLASS = `theme-${new URLSearchParams(location.search).get('theme') ?? 'night'} no-motion`;
 /** The time in both pages. */
 const NOW = Date.parse('2026-11-02T09:05:00.000Z');
 Date.now = () => NOW;
@@ -34,11 +35,13 @@ const overrides = new Map<string, Plain>();
 /** Who listens to what main sends by itself, by the name of the method that began it. */
 const listeners = new Map<string, Set<(...given: unknown[]) => void>>();
 
+/** The maps the tabs save that main replaces whole: a part of `CONFIG_DICTIONARY_PATHS` of `config-manager.ts`. */
+const REPLACED_WHOLE = ['agent.cliPaths', 'agent.executionServers', 'agent.execution', 'agent.launchOptions', 'hotkeyOverrides', 'terminal.colors'];
 const merged = (base: Plain, over: Plain) => deepMergeConfig(base as never, over as never) as Plain;
 
 /** The settings, which main remembers. A walk can still say how writing them goes. */
 const KEPT: Record<string, (...given: never[]) => unknown> = {
-  'config.set': (patch: Plain) => { global = merged(global, patch); return { persisted: true }; },
+  'config.set': (patch: Plain) => { global = deepMerge(global, patch, { replaceFlatMaps: false, dictionaryPaths: REPLACED_WHOLE }); return { persisted: true }; },
   'config.setProjectOverridesByPath': (path: string, own: Plain) => { overrides.set(path, own); return { persisted: true }; },
 };
 const READ: Record<string, (...given: never[]) => unknown> = {
@@ -93,6 +96,8 @@ function clear() {
   invalidateGitBranchesCache();
   invalidateProjectProbeCache();
   resetRendererFailureReports();
+  // A theme that a walk picked was painted.
+  document.documentElement.className = PAGE_CLASS;
 }
 
 const navigate = (tab: string) => { heard.push(['navigate', [tab]]); };
@@ -130,7 +135,7 @@ function Walked() {
   );
 }
 
-document.documentElement.className = `theme-${new URLSearchParams(location.search).get('theme') ?? 'night'} no-motion`;
+document.documentElement.className = PAGE_CLASS;
 holdMain();
 setRendererFailureSink((_, { area, op }) => { heard.push(['report', [area, op]]); });
 await activateLocale('en');

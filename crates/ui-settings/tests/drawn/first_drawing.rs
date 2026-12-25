@@ -130,6 +130,11 @@ fn the_tabs_that_ask_for_something_are_drawn_the_same() {
 }
 
 #[test]
+fn the_tabs_about_looks_and_keys_are_drawn_the_same() {
+    assert_drawn_alike("look-tabs");
+}
+
+#[test]
 fn the_agent_tab_is_drawn_the_same() {
     assert_drawn_alike("agent-tab");
 }

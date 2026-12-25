@@ -6,14 +6,17 @@ import type { State, Step, Walk } from '../../../../scripts/port-walk';
 import { AGENTS, CLAUDE, CODEX, OPENCODE } from '../../fixtures/record/agents';
 import { agentTab, starting } from '../../fixtures/record/agent-tab';
 import { configTabs } from '../../fixtures/record/config-tabs';
+import { FONTS, lookTabs } from '../../fixtures/record/look-tabs';
 import { plainTabs } from '../../fixtures/record/plain-tabs';
 import { OPEN, PROJECTS, project, type TabState } from '../../fixtures/record/state';
 
 const given = (state: TabState): State => state as State;
 /** The walk server is a development build, where the original's Developer tab also has tools that are not of this crate. */
 const NOT_HERE = new Set(['developer']);
+/** What the walk server's original is, for the port: the Hotkeys tab lists the keys of developers then. */
+const IN_DEVELOPMENT: State = { isDev: true };
 const looks = (states: [string, TabState][]): Walk[] => states
-  .map(([draw, state], index): Walk => ({ name: `look ${draw} ${index}`, draw, state: given(state) }))
+  .map(([draw, state], index): Walk => ({ name: `look ${draw} ${index}`, draw, state: draw === 'hotkeys' ? { ...given(state), ...IN_DEVELOPMENT } : given(state) }))
   .filter(({ draw }) => !NOT_HERE.has(draw));
 
 const URL_FIELD = 'css:input[placeholder="http://localhost:5173"]';
@@ -266,4 +269,77 @@ const agent: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...plain, ...config, ...agent];
+const BOX = 'css:[data-testid="hotkey-row-view.toggleSidebar"] [data-testid="key-capture-input"]';
+const SIZE = 'css:input[type="number"]';
+const look: Walk[] = [
+  {
+    name: 'a theme is pointed at and picked',
+    draw: 'theme',
+    state: given({ ...OPEN, global: { theme: 'moon' } }),
+    steps: [
+      { hover: 'theme-tile-clay' }, { wait: 50 }, { hover: 'theme-tile-sand' }, { wait: 200 }, { hover: 'css:p' }, { wait: 200 },
+      { hover: 'theme-tile-ember' }, { wait: 200 }, { click: 'theme-tile-ember' }, { wait: 200 }, { hover: 'css:p' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'the keys of the themes',
+    draw: 'theme',
+    state: given({ ...OPEN, global: { theme: 'moon' } }),
+    steps: [
+      { tabTo: 'theme-tile-moon' }, { wait: 50 }, { key: 'ArrowRight' }, { wait: 50 }, { key: 'ArrowDown' }, { wait: 50 }, { key: 'End' }, { wait: 50 },
+      { key: 'ArrowDown' }, { wait: 50 }, { key: 'm' }, { wait: 50 }, { key: 'q' }, { wait: 50 }, { key: 'Home' }, { wait: 50 },
+    ],
+  },
+  {
+    name: 'the system picks the theme',
+    draw: 'theme',
+    state: given({ ...OPEN, global: { theme: 'moon' } }),
+    steps: [
+      { click: 'setting-row-themeFollowsSystem' }, { wait: 100 }, { set: { systemPrefersDark: true } }, { wait: 50 }, { click: 'theme-tile-peach' }, { wait: 100 },
+      { hover: 'theme-tile-ocean' }, { wait: 200 }, { hover: 'css:p' }, { wait: 100 },
+      { click: 'setting-row-themeFollowsSystem' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the size of the font',
+    draw: 'terminal',
+    steps: [
+      { click: SIZE }, { type: '7' }, { wait: 50 }, { type: '18' }, { wait: 50 }, { type: '180' }, { wait: 50 }, { set: { global: { terminal: { fontSize: 20 } } } }, { wait: 50 },
+      { type: '3' }, { wait: 50 }, { press: 'page' }, { wait: 50 },
+    ],
+  },
+  {
+    name: 'the font, the shell and the cursor',
+    draw: 'terminal',
+    state: given({ shells: [{ name: 'PowerShell 7', path: 'C:\\pwsh.exe' }], fonts: FONTS } as TabState),
+    steps: [
+      { choose: ['css:select', 'C:\\pwsh.exe'] }, { wait: 50 }, { choose: ['css:select', ''] }, { wait: 50 }, { click: 'text:Bar' }, { wait: 50 },
+      { click: 'terminal-font-family' }, { wait: 100 }, { type: 'fira' }, { wait: 100 }, { key: 'ArrowDown' }, { wait: 50 }, { key: 'Enter' }, { wait: 100 },
+      { click: 'terminal-font-family' }, { wait: 100 }, { type: '' }, { wait: 100 }, { type: 'zzz' }, { wait: 100 }, { key: 'Escape' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the colors of the terminal',
+    draw: 'terminal',
+    state: given({ ...OPEN, overrides: { theme: 'clay' } }),
+    steps: [
+      { moveOn: 'terminal-color-swatch-cursor' }, { wait: 600 }, { click: 'terminal-color-swatch-cursor' }, { wait: 100 },
+      { click: 'css:.grid-cols-6 > button@1' }, { wait: 100 }, { key: 'Escape' }, { wait: 100 },
+      { click: 'terminal-color-swatch-background' }, { wait: 100 }, { press: 'page' }, { wait: 100 }, { click: 'terminal-colors-reset-all' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a hotkey is bound again',
+    draw: 'hotkeys',
+    state: IN_DEVELOPMENT,
+    answers: { 'keybindings.probeGlobal': { ok: { 'Mod+Shift+G': 'taken' } } },
+    steps: [
+      { wait: 50 }, { click: BOX }, { wait: 50 }, { key: 'Escape' }, { wait: 50 },
+      { click: BOX }, { wait: 50 }, { key: 'Mod+Shift+G' }, { wait: 100 }, { key: 'Mod+Shift+P' }, { wait: 100 },
+      { moveOn: 'hotkeys-reset-all' }, { wait: 600 }, { click: 'hotkeys-reset-all' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 },
+      { click: 'hotkeys-reset-all' }, { wait: 300 }, { click: 'text:Reset all' }, { wait: 300 },
+    ],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...plain, ...config, ...agent, ...look];

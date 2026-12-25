@@ -82,6 +82,7 @@ impl Seen {
         match name.strip_prefix("text:") {
             Some(text) => self.tag == "button" && self.text == text,
             None => match name.split_once('=') {
+                Some(("tag", tag)) => self.tag == tag,
                 Some((attribute, value)) => self.attribute(attribute) == Some(value),
                 None => self.attribute("data-testid") == Some(name),
             },

@@ -10,6 +10,7 @@ publish.workspace = true
 open = [
     { name = "DevToolsSections", from = "src/devtools/renderer/DevToolsSections.tsx" },
     { name = "LanguageRestartDialog", from = "src/renderer/components/language/LanguageRestartDialog.tsx" },
+    { name = "TERMINAL_DEFAULT_COLORS", from = "src/renderer/hooks/useTerminal.ts" },
     { name = "toLiveScope", from = "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts" },
     { name = "useLanguageRestart", from = "src/renderer/components/language/useLanguageRestart.ts" },
     { name = "useProjectRelocation", from = "src/renderer/hooks/useProjectRelocation.tsx" },
@@ -24,16 +25,20 @@ sources = [
     "src/renderer/components/settings/tabs/DeveloperTab.tsx",
     "src/renderer/components/settings/tabs/GeneralTab.tsx",
     "src/renderer/components/settings/tabs/GitTab.tsx",
+    "src/renderer/components/settings/tabs/HotkeysTab.tsx",
     "src/renderer/components/settings/tabs/LanguageTab.tsx",
     "src/renderer/components/settings/tabs/McpServerTab.tsx",
     "src/renderer/components/settings/tabs/PerformanceTab.tsx",
     "src/renderer/components/settings/tabs/PrivacyTab.tsx",
     "src/renderer/components/settings/tabs/PromptSettingField.tsx",
     "src/renderer/components/settings/tabs/TaskTab.tsx",
+    "src/renderer/components/settings/tabs/TerminalTab.tsx",
+    "src/renderer/components/settings/tabs/ThemeTab.tsx",
     "src/renderer/components/settings/tabs/WorkflowsTab.tsx",
     "src/renderer/components/settings/tabs/agent-execution-fields.tsx",
     "src/renderer/components/settings/tabs/agent-launch-option-fields.tsx",
     "src/renderer/components/settings/tabs/answer-agent-rows.tsx",
+    "src/renderer/components/settings/tabs/mobile-permission-labels.ts",
 ]
 
 [lints]

@@ -6,7 +6,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
-    Call, agents, analytics, board_config, browser, config, gpu_health, language, mcp_server, shell,
+    Call, agents, analytics, board_config, browser, config, gpu_health, keybindings, language, mcp_server,
+    shell,
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_i18n::Locale;
@@ -35,6 +36,7 @@ use kangentic_ui_settings::app::{
     OpenTabParts, ProjectRelocation, SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider,
 };
 use kangentic_ui_settings::tabs::settings_tab;
+use kangentic_ui_settings::terminal_tab::TerminalColorKey;
 use kangentic_ui_stats_accounts::app::{
     OpenParts, StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
@@ -47,6 +49,7 @@ use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, Store};
+use kangentic_ui_stores_board::Subscription;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -70,6 +73,7 @@ methods![
     browser::ClearStorage,
     config::Get,
     gpu_health::SetAccelerationAndRestart,
+    keybindings::ProbeGlobal,
     language::GetInfo,
     mcp_server::CheckConnection,
     shell::OpenExternal,
@@ -147,6 +151,13 @@ impl OpenTabParts for Elsewhere {
         }
     }
 
+    fn terminal_default_color(&self, key: TerminalColorKey) -> &'static str {
+        match key {
+            TerminalColorKey::Background => "#0c0c0c",
+            TerminalColorKey::Foreground | TerminalColorKey::Cursor => "#e4e4e7",
+        }
+    }
+
     fn to_live_scope(&self, saved: &OrUnknown<GitDiffScope>) -> GitDiffScope {
         if *saved == GitDiffScope::Branch {
             GitDiffScope::Branch
@@ -176,6 +187,7 @@ pub struct ShownTabs {
     pub tabs: SettingsTabsApp,
     branches: BranchSettingsPage,
     outside: Rc<Around>,
+    _appearance: Rc<Subscription>,
 }
 
 impl ShownTabs {
@@ -222,6 +234,7 @@ impl ShownTabs {
             main: main.clone(),
         });
         let shown = Self {
+            _appearance: Rc::new(app.configs.follow_appearance()),
             main,
             app,
             tabs,
@@ -251,6 +264,9 @@ impl ShownTabs {
             let next = merged(&*app.configs.get().global_config, change);
             self.main.global.replace(next.clone());
             app.configs.set(|configs| configs.global_config = next.into());
+        }
+        if let Some(prefers) = said::<bool>(state, "systemPrefersDark") {
+            app.configs.set(|configs| configs.system_prefers_dark = prefers);
         }
         if let Some(path) = said::<Option<String>>(state, "settingsPath") {
             app.configs.set(|configs| configs.project_settings_path = path);

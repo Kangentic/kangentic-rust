@@ -11,6 +11,8 @@ use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_stores::{Running, Shared};
 
+use crate::terminal_tab::TerminalColorKey;
+
 /// The parts of a [`SettingsTabsApp`].
 pub struct SettingsTabsParts {
     /// `platform` and `arch` of `window.electronAPI`.
@@ -99,6 +101,9 @@ pub trait OpenTabParts {
         let _ = global_config;
         VNode::empty()
     }
+
+    /// `TERMINAL_DEFAULT_COLORS`: the color a terminal has when none is chosen, such as `#0c0c0c`.
+    fn terminal_default_color(&self, key: TerminalColorKey) -> &'static str;
 
     /// `toLiveScope`: the scope the Changes panel shows for a saved one.
     fn to_live_scope(&self, saved: &OrUnknown<GitDiffScope>) -> GitDiffScope;

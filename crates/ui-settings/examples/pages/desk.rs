@@ -12,7 +12,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_domain::config::deep_merge_config;
+use kangentic_shared_domain::config::{DeepMergeOptions, deep_merge, deep_merge_config};
 use kangentic_shared_types::*;
 use kangentic_ui_helpers_board::git_branches::{BranchSource, BranchesAnswer};
 use kangentic_ui_helpers_board::page::Spawn;
@@ -66,6 +66,31 @@ pub fn merged<T: Serialize + DeserializeOwned + Clone>(value: &T, change: &Map<S
     serde_json::from_value(merged.into()).unwrap_or_else(|error| {
         tracing::error!(%error, "a change could not be read");
         value.clone()
+    })
+}
+
+/// The maps the tabs save that main replaces whole: a part of `CONFIG_DICTIONARY_PATHS` of `config-manager.ts`.
+const REPLACED_WHOLE: [&str; 6] = [
+    "agent.cliPaths",
+    "agent.executionServers",
+    "agent.execution",
+    "agent.launchOptions",
+    "hotkeyOverrides",
+    "terminal.colors",
+];
+
+fn saved_over(settings: &AppConfig, change: &Map<String, Value>) -> AppConfig {
+    let options = DeepMergeOptions {
+        replace_flat_maps: false,
+        dictionary_paths: &REPLACED_WHOLE,
+    };
+    let Ok(Value::Object(base)) = serde_json::to_value(settings) else {
+        return settings.clone();
+    };
+    let next = deep_merge(base, change, options);
+    serde_json::from_value(next.into()).unwrap_or_else(|error| {
+        tracing::error!(%error, "a saved change could not be read");
+        settings.clone()
     })
 }
 
@@ -170,6 +195,11 @@ impl MainProcess {
 
 fn typed<T: DeserializeOwned + 'static>(answer: Answer<Value>) -> Answer<T> {
     Box::pin(async move { serde_json::from_value(answer.await?).map_err(|error| plain(error.to_string())) })
+}
+
+fn page_classes() -> Option<web_sys::DomTokenList> {
+    let document = kangentic_ui_common::page::window()?.document()?;
+    Some(document.document_element()?.class_list())
 }
 
 pub struct Desk {
@@ -336,7 +366,7 @@ impl ConfigWindow for Desk {
 
     fn set_config(&self, patch: &ConfigPatch) -> Answer<ConfigSetResult> {
         self.main.save("config.set", json!([patch]), |main| {
-            let next = merged(&*main.global.borrow(), &patch.0);
+            let next = saved_over(&main.global.borrow(), &patch.0);
             main.global.replace(next);
         })
     }
@@ -363,8 +393,28 @@ impl ConfigWindow for Desk {
     fn set_config_now(&self, _: &ConfigPatch) {}
     fn leave_settings_field(&self) {}
     fn remember_theme(&self, _: &OrUnknown<ThemeMode>) {}
-    fn paint_theme(&self, _: &OrUnknown<ThemeMode>) {}
-    fn turn_motion(&self, _: bool) {}
+
+    fn paint_theme(&self, theme: &OrUnknown<ThemeMode>) {
+        let Some(classes) = page_classes() else {
+            return;
+        };
+        let names = classes.value();
+        let kept = names.split(' ').filter(|name| !name.starts_with("theme-"));
+        let mut next: Vec<&str> = kept.collect();
+        let theme = theme.known().map_or("dark", ThemeMode::as_str);
+        let class = format!("theme-{theme}");
+        if theme != "dark" {
+            next.push(&class);
+        }
+        classes.set_value(&next.join(" "));
+    }
+
+    fn turn_motion(&self, on: bool) {
+        if let Some(classes) = page_classes() {
+            // Fails only for a class that is empty or has a space.
+            let _ = classes.toggle_with_force("no-motion", !on);
+        }
+    }
 }
 
 impl UsageDashboardWindow for Desk {

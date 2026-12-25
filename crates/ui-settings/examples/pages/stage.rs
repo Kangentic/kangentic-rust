@@ -40,6 +40,22 @@ impl PartialEq for Shown {
 static SHOWN: GlobalSignal<Option<Shown>> = Signal::global(|| None);
 static TURN: GlobalSignal<usize> = Signal::global(|| 0);
 
+/// The classes of the page before the first walk, which a theme in one changes.
+static PAGE_CLASS: GlobalSignal<Option<String>> = Signal::global(|| None);
+
+fn restore_page_class() {
+    let page = page::window().and_then(|window| window.document()?.document_element());
+    let Some(page) = page else {
+        return;
+    };
+    let first = PAGE_CLASS.peek().clone();
+    if let Some(first) = first {
+        page.set_class_name(&first);
+    } else {
+        *PAGE_CLASS.write() = Some(page.class_name());
+    }
+}
+
 /// The time in both pages: 2026-11-02T09:05:00.000Z.
 const NOW: i64 = 1_793_610_300_000;
 
@@ -48,6 +64,7 @@ fn show(walk: Option<Walk>) {
         SHOWN.write().take();
         return;
     };
+    restore_page_class();
     let tabs = ShownTabs::new(&walk.state, walk.answers.clone(), Rc::new(|| NOW));
     let turn = *TURN.peek() + 1;
     *TURN.write() = turn;

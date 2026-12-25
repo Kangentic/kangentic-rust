@@ -15,6 +15,7 @@ mod desk;
 #[path = "../../../ui-dialogs/tests/shared/mod.rs"]
 mod dialogs;
 mod driver;
+mod look_tabs;
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
 mod plain_tabs;
