@@ -155,6 +155,10 @@ impl From<Message> for Text {
 }
 
 pub(crate) fn fill(pattern: &str, locale: Locale, values: &[(&str, Value)]) -> String {
+    // Most texts have nothing to fill in or to unquote.
+    if !pattern.contains(['{', '}', '\'', '\\']) {
+        return pattern.to_owned();
+    }
     // The build parsed every pattern in the catalogs, so this always parses. Lingui shows a message
     // it cannot parse as it stands.
     let Ok(parts) = icu_message::parse(pattern) else {

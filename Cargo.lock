@@ -4924,6 +4924,7 @@ dependencies = [
  "icu_list",
  "icu_locale_core",
  "icu_plurals",
+ "icu_provider",
  "jiff",
  "kangentic-port-fixtures",
  "proptest",

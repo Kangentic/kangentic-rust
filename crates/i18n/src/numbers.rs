@@ -1,5 +1,7 @@
 //! Numbers, plural forms and lists, as `Intl` writes them. `icu4x` has the rules and the data.
 
+use std::sync::OnceLock;
+
 use fixed_decimal::{Decimal, FloatPrecision, SignedRoundingMode, UnsignedRoundingMode};
 use icu_decimal::DecimalFormatter;
 use icu_list::ListFormatter;
@@ -103,30 +105,41 @@ pub fn join_list<Item: AsRef<str>>(locale: Locale, form: ListForm, items: &[Item
         .to_string()
 }
 
+/// One of something for each language, made when it is first asked for. Making one costs more than using it.
+type ByLocale<Made> = [OnceLock<Made>; Locale::COUNT];
+
 // The data for every language is compiled in, so none of these three can fail.
 
 #[expect(clippy::expect_used, reason = "the data is compiled in")]
-fn number_formatter(locale: Locale) -> DecimalFormatter {
-    DecimalFormatter::try_new(icu_locale(locale).into(), Default::default()).expect("number data")
+fn number_formatter(locale: Locale) -> &'static DecimalFormatter {
+    static MADE: ByLocale<DecimalFormatter> = [const { OnceLock::new() }; Locale::COUNT];
+    MADE[locale as usize].get_or_init(|| {
+        DecimalFormatter::try_new(icu_locale(locale).into(), Default::default()).expect("number data")
+    })
 }
 
 #[expect(clippy::expect_used, reason = "the data is compiled in")]
-fn plural_rules(locale: Locale) -> PluralRules {
-    PluralRules::try_new_cardinal(icu_locale(locale).into()).expect("plural data")
+fn plural_rules(locale: Locale) -> &'static PluralRules {
+    static MADE: ByLocale<PluralRules> = [const { OnceLock::new() }; Locale::COUNT];
+    MADE[locale as usize]
+        .get_or_init(|| PluralRules::try_new_cardinal(icu_locale(locale).into()).expect("plural data"))
 }
 
 #[expect(clippy::expect_used, reason = "the data is compiled in")]
-fn list_formatter(locale: Locale, form: ListForm) -> ListFormatter {
-    let preferences = icu_locale(locale).into();
-    match form {
-        ListForm::And => ListFormatter::try_new_and(preferences, ListFormatterOptions::default()),
-        ListForm::Or => ListFormatter::try_new_or(preferences, ListFormatterOptions::default()),
-        ListForm::Short => ListFormatter::try_new_unit(
-            preferences,
-            ListFormatterOptions::default().with_length(ListLength::Short),
-        ),
-    }
-    .expect("list data")
+fn list_formatter(locale: Locale, form: ListForm) -> &'static ListFormatter {
+    static MADE: [ByLocale<ListFormatter>; 3] = [const { [const { OnceLock::new() }; Locale::COUNT] }; 3];
+    MADE[form as usize][locale as usize].get_or_init(|| {
+        let preferences = icu_locale(locale).into();
+        match form {
+            ListForm::And => ListFormatter::try_new_and(preferences, ListFormatterOptions::default()),
+            ListForm::Or => ListFormatter::try_new_or(preferences, ListFormatterOptions::default()),
+            ListForm::Short => ListFormatter::try_new_unit(
+                preferences,
+                ListFormatterOptions::default().with_length(ListLength::Short),
+            ),
+        }
+        .expect("list data")
+    })
 }
 
 #[expect(clippy::expect_used, reason = "every code is a valid tag")]
