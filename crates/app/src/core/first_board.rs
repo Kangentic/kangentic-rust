@@ -1,7 +1,7 @@
 //! Everything the first board asks for, read in one piece of work.
 
 use kangentic_artifact_viewer::bridge::messages::{
-    automations, board_config, config, project_groups, projects as project_messages, swimlanes,
+    app, automations, board_config, config, project_groups, projects as project_messages, swimlanes,
     tasks as task_messages,
 };
 use kangentic_core_link::Request;
@@ -23,6 +23,10 @@ fn ready<R: Request>(
     Some(Ready { name, params, answer })
 }
 
+fn version(_: &Desk, _: app::GetVersion) -> Result<String> {
+    Ok(env!("CARGO_PKG_VERSION").to_owned())
+}
+
 /// Its questions are those of `start_list::FIRST_BOARD`, with the parameters the page's stores send.
 pub fn read(desk: &Desk, _: AskFirstBoard) -> Result<FirstBoard> {
     // First, so that a change after it shows.
@@ -34,6 +38,7 @@ pub fn read(desk: &Desk, _: AskFirstBoard) -> Result<FirstBoard> {
     let answers = [
         ready(desk, settings::get, config::Get { project_id: None }),
         ready(desk, settings::get_global, config::GetGlobal {}),
+        ready(desk, version, app::GetVersion {}),
         ready(desk, projects::list, project_messages::List {}),
         ready(desk, projects::current, project_messages::GetCurrent {}),
         ready(desk, projects::list_groups, project_groups::List {}),
