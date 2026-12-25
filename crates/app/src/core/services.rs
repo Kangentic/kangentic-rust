@@ -64,7 +64,7 @@ impl Drop for AfterTheBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::start_list::CORE_WORK;
+    use crate::start_list::OWN_WORK;
     use std::fs;
     use std::path::Path;
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -135,30 +135,53 @@ mod tests {
         text.split("#[cfg(test)]\nmod tests {").next().unwrap().to_owned()
     }
 
-    #[test]
-    fn nothing_else_in_the_core_starts_work_of_its_own() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("core");
-        let mut found = Vec::new();
+    /// What only the page has. Its questions wait in `first_link.rs`.
+    const OF_THE_PAGE: [&str; 4] = ["screen", "root.rs", "first_board.rs", "first_link.rs"];
+
+    /// How often each file of `folder` and of the folders in it starts work, by its path from `src`.
+    fn count_starts(folder: &Path, inside: &str, found: &mut Vec<(String, usize)>) {
         for entry in fs::read_dir(folder).unwrap() {
-            let file = entry.unwrap().path();
-            let name = file.file_name().unwrap().to_string_lossy().into_owned();
-            if name == "tests.rs" || !name.ends_with(".rs") {
+            let path = entry.unwrap().path();
+            let name = format!("{inside}{}", path.file_name().unwrap().to_string_lossy());
+            if OF_THE_PAGE.contains(&name.as_str()) || name.ends_with("tests.rs") {
                 continue;
             }
-            let code = code_of(&file);
-            let count = code.matches("spawn(").count() + code.matches("spawn_blocking(").count();
-            if count > 0 {
-                found.push((name, count));
+            if path.is_dir() {
+                count_starts(&path, &format!("{name}/"), found);
+            } else if name.ends_with(".rs") {
+                let code = code_of(&path);
+                let count = code.matches("spawn(").count() + code.matches("spawn_blocking(").count();
+                if count > 0 {
+                    found.push((name, count));
+                }
             }
         }
+    }
+
+    #[test]
+    fn a_folder_in_a_folder_is_counted_too() {
+        let folder = tempfile::tempdir().unwrap();
+        let inner = folder.path().join("core").join("agents");
+        fs::create_dir_all(&inner).unwrap();
+        fs::write(inner.join("mod.rs"), "thread::spawn(look);").unwrap();
+        fs::write(inner.join("tests.rs"), "tokio::spawn(look);").unwrap();
+        let mut found = Vec::new();
+        count_starts(folder.path(), "", &mut found);
+        assert_eq!(found, [("core/agents/mod.rs".to_owned(), 1)]);
+    }
+
+    #[test]
+    fn nothing_else_starts_work_of_its_own() {
+        let mut found = Vec::new();
+        count_starts(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "", &mut found);
         found.sort();
-        let allowed: Vec<(String, usize)> = CORE_WORK
+        let allowed: Vec<(String, usize)> = OWN_WORK
             .iter()
             .map(|(name, count, _)| ((*name).to_owned(), *count))
             .collect();
         assert_eq!(
             found, allowed,
-            "a service of the core starts from `SERVICES`, after the board (.claude/rules/rust-start.md)"
+            "a service starts from `SERVICES`, after the board (.claude/rules/rust-start.md)"
         );
     }
 }
