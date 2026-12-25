@@ -34,6 +34,9 @@ function keep(type: string, description: string): void {
   if (!isKnown && count < KEPT_PER_TEST) annotations.push({ type, description });
 }
 
+/** This process before any code of a spec ran in it, for `givenBySpec` of the launcher. A spec imports this file first. */
+const AT_START: NodeJS.ProcessEnv = { ...process.env };
+
 const drawnBefore = new Set<string>();
 
 /** Adds the ids a page drew to one list for the whole run. */
@@ -94,7 +97,7 @@ export const _electron = {
   async launch(options: LaunchOptions): Promise<ElectronApplication> {
     const { file } = test.info();
     const { launchProgram } = await import('./electron-launcher');
-    const app = await launchProgram(options, `e2e/${path.basename(file)}`);
+    const app = await launchProgram(options, `e2e/${path.basename(file)}`, AT_START);
     if (process.env.PORT_SPEC_PROGRAM === 'port') {
       watchContext(app.context());
       if (process.env.PORT_SPEC_WITHOUT_NAME) for (const page of app.windows()) goOnWithoutName(page);

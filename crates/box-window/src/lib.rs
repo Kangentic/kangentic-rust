@@ -11,7 +11,8 @@
 //! the channel's number in its first four bytes, the smallest first.
 //!
 //! Each connection is one load of the page. When it closes, everything it had open goes, as in `Bridge::forget_page`.
-//! Unlike the app's window it does not look for a new core when the core ends. No spec ends one.
+//! Unlike the app's window it does not look for a new core when the core ends. No spec ends one. And it is there only
+//! once the core is, so no page here waits for one.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -172,7 +173,7 @@ impl Page {
         let asked = match (members["name"].as_str(), members["params"].as_str()) {
             (Some(name), Some(params)) => match RawValue::from_string(params.to_owned()) {
                 Ok(params) => self.window.ask_by_name(name, params).await.map_err(failure),
-                Err(error) => Err(wrong(&error.to_string())),
+                Err(error) => Err(failure(error.into())),
             },
             _ => Err(wrong("core_request takes a name and params")),
         };

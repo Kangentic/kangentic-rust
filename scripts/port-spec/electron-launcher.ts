@@ -37,15 +37,12 @@ const KEEP_DRAWING = [
 ];
 
 /**
- * This process before a spec ran in it. A spec can set a `MOCK_*` in `process.env` just before it starts the app, and
- * Playwright sets `NODE_ENV`, which the specs give as well.
+ * What the spec itself put in the environment, beside what this process had `atStart`. A spec can set a `MOCK_*` in
+ * `process.env` just before it starts the app. The specs give `NODE_ENV` too, and it counts whatever this process has.
  */
-const AT_START: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: undefined };
-
-/** What the spec itself put in the environment, beside what this process had. */
-function givenBySpec(environment: LaunchOptions['env']): Record<string, string> {
+export function givenBySpec(environment: LaunchOptions['env'], atStart: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(Object.entries(environment ?? {})
-    .filter((entry): entry is [string, string] => entry[1] !== undefined && AT_START[entry[0]] !== entry[1]));
+    .filter((entry): entry is [string, string] => entry[1] !== undefined && (entry[0] === 'NODE_ENV' || atStart[entry[0]] !== entry[1])));
 }
 
 interface Home {
@@ -54,8 +51,8 @@ interface Home {
   environment: Record<string, string>;
 }
 
-function makeHome(options: LaunchOptions): Home {
-  const given = givenBySpec(options.env);
+function makeHome(options: LaunchOptions, atStart: NodeJS.ProcessEnv): Home {
+  const given = givenBySpec(options.env, atStart);
   const data = given.KANGENTIC_DATA_DIR;
   if (!data) throw new Error('The spec named no data folder');
   if (!isTestBox()) refuseLiveFolder(fs.realpathSync(data), liveDataFolders());
@@ -92,18 +89,18 @@ async function closeEarlier(): Promise<void> {
   for (const one of [...running]) await one.close();
 }
 
-export async function launchProgram(options: LaunchOptions, spec: string): Promise<ElectronApplication> {
+export async function launchProgram(options: LaunchOptions, spec: string, atStart: NodeJS.ProcessEnv): Promise<ElectronApplication> {
   refuseOutsideVm(root, spec);
   const isVm = mayStartAgents(root);
   await closeEarlier();
   const executable = process.env.PORT_SPEC_EXECUTABLE;
   if (!executable) throw new Error('PORT_SPEC_EXECUTABLE is missing. Start this through scripts/port-spec.mjs.');
-  if (process.env.PORT_SPEC_PROGRAM === 'original') return launchOriginal(options, executable, isVm);
-  return isTestBox() ? launchPortInBox(options, executable) : launchPort(options, executable, isVm);
+  const home = makeHome(options, atStart);
+  if (process.env.PORT_SPEC_PROGRAM === 'original') return launchOriginal(options, home, executable, isVm);
+  return isTestBox() ? launchPortInBox(options, home, executable) : launchPort(home, executable, isVm);
 }
 
-async function launchOriginal(options: LaunchOptions, executablePath: string, isVm: boolean): Promise<ElectronApplication> {
-  const home = makeHome(options);
+async function launchOriginal(options: LaunchOptions, home: Home, executablePath: string, isVm: boolean): Promise<ElectronApplication> {
   const quiet = isVm ? [] : ['-r', path.join(root, 'scripts', 'port-bench', 'electron-quiet-window.cjs')];
   const app = await _electron.launch({
     ...options,
@@ -154,8 +151,7 @@ function hideProcess(app: ElectronApplication): void {
   app.process = () => null as unknown as ChildProcess;
 }
 
-async function launchPort(options: LaunchOptions, executable: string, isVm: boolean): Promise<ElectronApplication> {
-  const home = makeHome(options);
+async function launchPort(home: Home, executable: string, isVm: boolean): Promise<ElectronApplication> {
   const port = await freePort();
   const environment = {
     ...home.environment,
@@ -233,26 +229,27 @@ async function specScripts(context: BrowserContext, { data }: Home): Promise<str
 }
 
 /** The port's real core and its real page, with `crates/box-window` and Chromium where its window stands. */
-async function launchPortInBox(options: LaunchOptions, executable: string): Promise<ElectronApplication> {
-  const home = makeHome(options);
-  const window = await startBoxWindow(executable, home.environment);
+async function launchPortInBox(options: LaunchOptions, home: Home, executable: string): Promise<ElectronApplication> {
+  let window: Awaited<ReturnType<typeof startBoxWindow>> | undefined;
   let closePage = async (): Promise<void> => {};
   const one: Running = {
     async close() {
       if (!running.delete(one)) return;
       await closePage();
-      window.end();
+      window?.end();
       endCore(executable, home.environment);
       removeHome(home);
     },
     end() {
-      window.end();
+      window?.end();
       endCore(executable, home.environment);
     },
   };
   running.add(one);
 
   try {
+    // It starts the core before it can fail, so `one` is there to end it.
+    window = await startBoxWindow(executable, home.environment);
     const server = await startServer({ folder: path.join(root, 'crates', 'app', 'screens') });
     closePage = () => server.close();
     const browser = await chromium.launch({ args: KEEP_DRAWING });
@@ -260,7 +257,7 @@ async function launchPortInBox(options: LaunchOptions, executable: string): Prom
       await browser.close();
       await server.close();
     };
-    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: options.colorScheme });
     await context.exposeBinding('__portBoxClose', () => one.close());
     for (const script of [boxPageScript(window.port), ...await specScripts(context, home)]) await context.addInitScript(script);
     const page = await context.newPage();

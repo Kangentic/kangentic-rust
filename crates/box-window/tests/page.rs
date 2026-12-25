@@ -133,7 +133,7 @@ async fn a_refusal_is_the_text_of_a_failure() {
         (
             "core_request",
             json!({ "name": "add", "params": "{" }),
-            "TypeError",
+            "LinkError",
         ),
         ("core_request", json!({ "name": "add" }), "TypeError"),
         ("core_follow", json!({ "topic": "numbers" }), "TypeError"),

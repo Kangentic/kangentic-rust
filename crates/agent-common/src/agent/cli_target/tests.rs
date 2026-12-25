@@ -114,11 +114,14 @@ fn maps_each_path_as_the_original_on_each_platform() {
     for platform in [Platform::Windows, Platform::Linux] {
         for case in load(FOLDER, &format!("place-paths-{platform}")) {
             let path: String = case.argument(0);
-            // Node gives such a path the drive of the working folder, and only Windows has one.
-            if platform.is_windows() && path.starts_with('/') && !cfg!(windows) {
+            let place = case.argument::<Option<RecordedPlace>>(1).map(CliPlace::from);
+            // Node gives such a path the drive of the working folder, and only Windows has one. With the drive it is
+            // inside the home on `C:`, and without it is not.
+            let is_by_drive = path.starts_with("/Users/dev/homes/a/")
+                && matches!(&place, Some(CliPlace::Ssh(ssh)) if ssh.local_home.starts_with("C:"));
+            if platform.is_windows() && is_by_drive && !cfg!(windows) {
                 continue;
             }
-            let place = case.argument::<Option<RecordedPlace>>(1).map(CliPlace::from);
             let there = cli_path_for_target(&path, place.as_ref(), platform);
             let here = host_path_for_target(&path, place.as_ref(), platform);
             let ssh = match &place {
