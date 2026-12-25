@@ -1,9 +1,11 @@
 //! `session-resume-controllers.ts`: the resumes that are under way, so that a pause can call them off.
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use kangentic_app_services::agent_spawn::ResumeControllers;
 use kangentic_automations::AbortController;
 
 #[derive(Debug, Default)]
@@ -52,6 +54,12 @@ impl ResumesInFlight {
     #[must_use]
     pub fn is_in_flight(&self, task_id: &str) -> bool {
         self.0.borrow().by_task.contains_key(task_id)
+    }
+}
+
+impl ResumeControllers for ResumesInFlight {
+    fn register(&self, task_id: &str, controller: &AbortController) -> Box<dyn Any> {
+        Box::new(Self::register(self, task_id, controller.clone()))
     }
 }
 

@@ -1,6 +1,5 @@
 //! What a move asks of the rest of the app: one trait for each part that owns the answers.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -9,20 +8,18 @@ use kangentic_agent_launch::prompt::{TemplateMove, TemplateVars};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
-use kangentic_app_services::exit_message_carry::CarryingFate;
 use kangentic_app_services::idle_pause_lift::WorkflowHolds;
+use kangentic_app_services::live_session_fate::{LiveMove, LiveSessionFate, LiveSessionFates};
 use kangentic_app_services::reap_verdict::ReapVerdict;
-use kangentic_automations::turn_app::AgentMessage;
+use kangentic_app_services::task_git::outside::EarlyStart;
+use kangentic_app_services::task_git::{InitScriptMode, SharedTask};
 use kangentic_automations::{AbortSignal, AutomationRunSummary, Call, MessageDelivery};
 use kangentic_git_worktrees::git_queue::GitWaitProgress;
 use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
-    AutomationTrigger, NotificationInput, OrUnknown, Project, SessionRecord, Swimlane, Task, WorkflowState,
+    AutomationTrigger, NotificationInput, OrUnknown, SessionRecord, Swimlane, Task, WorkflowState,
 };
-use kangentic_transitions::StoredMode;
-use kangentic_transitions::early_agent::EarlyAgentHandle;
-use kangentic_transitions::injection_plan::InjectionRestartReason;
 use kangentic_transitions::terminal_submit_scheduler::{
     InjectionReport, ScheduleKeystrokesOptions, TerminalSubmitScheduler,
 };
@@ -173,14 +170,6 @@ impl Keystrokes for TerminalSubmitScheduler {
     }
 }
 
-/// Hears what became of a message. What it fails with is only logged.
-pub type OnMessageOutcome = Rc<dyn Fn(InjectionReport) -> Result<(), Failure>>;
-
-/// `deliverAgentMessageInBackground`, with everything its report says.
-pub trait BackgroundMessages {
-    fn send(&self, message: AgentMessage, on_outcome: OnMessageOutcome);
-}
-
 /// `reportAutoCommandOutcome`
 pub trait CommandOutcomes {
     /// # Errors
@@ -212,73 +201,19 @@ pub trait ColumnGroups {
     fn run(&self, group: ColumnGroup) -> Work<'static, AutomationRunSummary>;
 }
 
-/// `MoveEndsAgent`: the kind of column that stops the agent of a card that arrives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MoveEndsAgent {
-    Todo,
-    Done,
-    /// The column starts no agent.
-    Parked,
-}
-
-/// `LiveSessionFate`: what a move does to the session that runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LiveSessionFate {
-    /// Another session of the task comes to the front, or a new one starts.
-    Switch,
-    /// Another agent takes over.
-    Handoff {
-        target_agent: String,
-    },
-    Restart(InjectionRestartReason),
-    /// The column is full, so the agent waits there.
-    Yield,
-    Keep,
-}
-
-impl LiveSessionFate {
-    /// `fateCarriesExitMessages`: what a message for the agent waits for, when the agent is stopped and comes back.
-    #[must_use]
-    pub const fn carrying(&self) -> Option<CarryingFate> {
-        match self {
-            Self::Restart(reason) => Some(CarryingFate::Restart(*reason)),
-            Self::Yield => Some(CarryingFate::Yield),
-            Self::Switch | Self::Handoff { .. } | Self::Keep => None,
-        }
-    }
-}
-
-/// A move of a task whose session runs.
-#[derive(Clone, Copy)]
-pub struct LiveMove<'a> {
-    pub project_id: &'a str,
-    pub project: Option<&'a Project>,
-    pub task: &'a Task,
-    pub live_session_id: &'a str,
-    /// With the task's profile on it.
-    pub to_lane: Option<&'a Swimlane>,
-    /// Read only when the session has reported whether it plans.
-    pub global_permission_mode: &'a dyn Fn() -> StoredMode,
-}
-
 /// What a move does to the task's agent.
 pub trait AgentFates {
-    /// `moveEndsAgent`
-    fn ends_agent(&self, to_lane: Option<&Swimlane>) -> Option<MoveEndsAgent>;
-
-    /// `exitAgentEndingReason`: why a "leaves" message is not sent.
-    fn exit_ending_reason(
-        &self,
-        ending: Option<MoveEndsAgent>,
-        to_lane: Option<&Swimlane>,
-        fate: Option<&LiveSessionFate>,
-    ) -> Option<String>;
-
     /// `readLiveSessionFate`
     ///
     /// # Errors
     /// When the task's sessions cannot be read.
     fn read(&self, live: LiveMove<'_>) -> Result<LiveSessionFate, Failure>;
+}
+
+impl AgentFates for LiveSessionFates {
+    fn read(&self, live: LiveMove<'_>) -> Result<LiveSessionFate, Failure> {
+        Self::read(self, live)
+    }
 }
 
 /// What a column's message can say about the task it goes to.
@@ -386,24 +321,6 @@ pub trait StaleWorktrees {
 
     /// `scheduleBackgroundPrune`
     fn schedule_prune(&self, project_path: &str);
-}
-
-/// The caller's task. What a start learns about it is written there too, as in the original.
-pub type SharedTask = Rc<RefCell<Task>>;
-
-/// The agent that a start began during the setup script, if it did.
-pub type EarlyStart = Option<Rc<EarlyAgentHandle>>;
-
-/// Starts the task's agent in its worktree, before the setup script has ended.
-pub type LaunchEarly = Rc<dyn Fn(&str) -> LocalBoxFuture<'static, Result<EarlyStart, Failure>>>;
-
-/// What a start does while the project's setup script runs. Without one it waits.
-#[derive(Clone)]
-pub enum InitScriptMode {
-    /// The agent starts beside the script, and gets its prompt after it.
-    HoldPrompt(LaunchEarly),
-    /// The start does not wait for the script.
-    Background,
 }
 
 /// What a start tells on the way, and what calls it off.

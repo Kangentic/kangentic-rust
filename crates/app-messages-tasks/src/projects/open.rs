@@ -130,12 +130,12 @@ impl ProjectParts {
         owned: Option<&dyn OwnedSweeps>,
     ) -> Result<(), Failure> {
         let Some(owned) = owned else {
-            let interrupted = self.passes.sweep_automation_runs(&project.id);
+            let interrupted = self.passes.sweep_automation_runs(project);
             self.tell_interrupted(&project.id, interrupted);
             return Ok(());
         };
         let keep: HashSet<String> = if host_of(project).is_some() {
-            let terminals = self.terminals.hosted(&project.id)?.into_iter();
+            let terminals = self.hosted_terminals.list(&project.id)?.into_iter();
             terminals.map(|terminal| terminal.session_id).collect()
         } else {
             HashSet::new()

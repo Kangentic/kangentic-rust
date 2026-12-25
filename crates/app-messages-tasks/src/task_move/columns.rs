@@ -8,6 +8,8 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_app_services::automation_failures::report_automation_failures;
 use kangentic_app_services::exit_message_carry::{CarriedExitMessage, carry_exit_message};
 use kangentic_app_services::exit_message_delivery::EXIT_BUDGET_ABORT_REASON;
+use kangentic_app_services::move_ends_agent::{MoveEndsAgent, exit_agent_ending_reason};
+use kangentic_app_services::owed_message_delivery::{OnMessageOutcome, sent_report};
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::WaitedMessage;
 use kangentic_automations::{Call, MessageDelivery, WithRuns, show_automation_notification};
@@ -16,8 +18,7 @@ use kangentic_shared_types::{
 };
 
 use super::commit::{Live, Moved};
-use super::outside::{ColumnGroup, MoveEndsAgent, OnMessageOutcome};
-use super::reports::sent_report;
+use super::outside::ColumnGroup;
 use super::{Move, TaskMover, short};
 use crate::app::Failure;
 use crate::launches::TaskProject;
@@ -119,10 +120,9 @@ impl Move {
         };
         let task = &moved.task;
         let fate = live.map(|live| &live.fate);
-        let agent_ending_reason = moved.session_id().and_then(|_| {
-            let fates = &self.parts.fates;
-            fates.exit_ending_reason(ending, Some(&moved.to_lane), fate)
-        });
+        let agent_ending_reason = moved
+            .session_id()
+            .and_then(|_| exit_agent_ending_reason(ending, Some(&moved.to_lane), fate));
         let running = self.parts.groups.run(ColumnGroup {
             project: moved.project.clone(),
             task: task.clone(),
@@ -183,9 +183,7 @@ impl Move {
                         message: delivery.message,
                         run_id: delivery.run_id,
                     };
-                    let longest = mover.rules.longest_message();
-                    let detail =
-                        carry_exit_message(&mut carried.borrow_mut(), message, fate, &column, longest)?;
+                    let detail = carry_exit_message(&mut carried.borrow_mut(), message, fate, &column)?;
                     return Ok(Some(detail));
                 }
                 let verifier = mover.verifiers.for_agent(&project_id, agent.as_deref(), &task_id);

@@ -7,9 +7,9 @@
 mod columns;
 mod commit;
 mod ends;
+mod in_app;
 mod live;
 pub mod outside;
-pub mod reports;
 mod start;
 mod unchanged;
 
@@ -26,12 +26,13 @@ use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_app_services::app::Agents;
 use kangentic_app_services::exit_message_carry::CarriedExitMessages;
+use kangentic_app_services::owed_message_delivery::BackgroundMessages;
 use kangentic_app_services::pending_conversation_expired::{
     PendingConversationExpired, keep_notices_for_live_tasks,
 };
 use kangentic_automations::app::AutomationNotices;
 use kangentic_automations::held_messages::HeldMessages;
-use kangentic_automations::turn_app::{InjectionVerifiers, MessageRules, RowMove, RowMoves};
+use kangentic_automations::turn_app::{InjectionVerifiers, RowMove, RowMoves};
 use kangentic_automations::turn_end::{AgentMessages, TurnEndPasses};
 use kangentic_automations::{
     AbortController, AutomationFailureNotices, FailureWindow, SentMessageRuns, StoppedMarks,
@@ -58,9 +59,9 @@ use crate::own_call_turn_wait::{OwnCall, OwnCalls, OwnTurns};
 use crate::task_move_controllers::{MoveInFlight, MovesInFlight};
 use columns::EnterGroup;
 use outside::{
-    AgentFates, BackgroundMessages, ColumnGroups, CommandOutcomes, Keystrokes, MoveAnalytics, MovePush,
-    MoveSessions, MoveStarts, MoveVariables, MoveWindow, MoveWorkflows, SessionNumbers, SettingsRestarts,
-    StaleWorktrees, TaskBelongings, TaskCleanups,
+    AgentFates, ColumnGroups, CommandOutcomes, Keystrokes, MoveAnalytics, MovePush, MoveSessions, MoveStarts,
+    MoveVariables, MoveWindow, MoveWorkflows, SessionNumbers, SettingsRestarts, StaleWorktrees,
+    TaskBelongings, TaskCleanups,
 };
 use start::StartPlan;
 
@@ -147,7 +148,6 @@ pub struct MoveParts {
 
     pub held: Rc<HeldMessages>,
     pub carried: CarriedExitMessages,
-    pub rules: Rc<dyn MessageRules>,
     pub messages: Rc<AgentMessages>,
     pub in_background: Rc<dyn BackgroundMessages>,
     pub keystrokes: Rc<dyn Keystrokes>,

@@ -8,13 +8,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_accounts::startup::{FirstAgent, LostSessionScope, MessagesOwed, OwedPromptReplay};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::git_exclude::{FileTracking, read_file_tracking};
 use kangentic_app_config::config::{BoardConfigManager, BoardWindow};
 use kangentic_app_services::spare_worktrees::SpareSweeps;
-use kangentic_db_repositories::{OwedMessage, RepositoryError};
+use kangentic_db_repositories::RepositoryError;
 use kangentic_git_core::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::git_queue::GitLockOptions;
 use kangentic_git_worktrees::remote_git_probe::{HostGitProbe, probe_git_on_host};
@@ -485,24 +486,6 @@ pub struct ProjectResume {
 pub type HostSnapshots =
     Rc<dyn Fn(&str) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, Failure>>>;
 
-/// An owed prompt that a start says again.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OwedPromptReplay {
-    pub project_id: String,
-    pub task_id: String,
-    pub session_id: String,
-    pub prompt: String,
-}
-
-/// The column's messages that a session did not get before it ended.
-#[derive(Debug, Clone, PartialEq)]
-pub struct MessagesOwed {
-    pub project_id: String,
-    pub task_id: String,
-    pub session_id: String,
-    pub messages: Vec<OwedMessage>,
-}
-
 /// What a resume tells while it goes on: the hooks of `ResumeSuspendedOptions`.
 pub trait ResumeListener {
     /// `onConversationExpired`
@@ -518,21 +501,6 @@ pub trait ResumeListener {
     fn messages_owed(&self, owed: MessagesOwed) -> Result<(), Failure>;
 }
 
-/// `lostScope`: only the tasks whose agents went with the terminals' host.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LostScope {
-    pub task_ids: HashSet<String>,
-    pub lost_session_ids: HashSet<String>,
-}
-
-/// A task that never had an agent.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FirstAgent {
-    pub task_id: String,
-    pub title: String,
-    pub swimlane_id: String,
-}
-
 /// Starts a task's first agent as a move on the board does.
 pub type FirstAgentStarter = Rc<dyn Fn(FirstAgent) -> LocalBoxFuture<'static, Result<(), Failure>>>;
 
@@ -540,7 +508,7 @@ pub type FirstAgentStarter = Rc<dyn Fn(FirstAgent) -> LocalBoxFuture<'static, Re
 #[derive(Clone)]
 pub struct ProjectAutoSpawn {
     pub profiles: Vec<BoardProfile>,
-    pub lost_scope: Option<LostScope>,
+    pub lost_scope: Option<LostSessionScope>,
     pub start_first_agent: Option<FirstAgentStarter>,
 }
 
@@ -550,7 +518,7 @@ pub trait RecoveryPasses {
     fn verify_ownership(&self, project: &Project) -> LocalBoxFuture<'static, Result<Standing, Failure>>;
 
     /// `sweepAutomationRuns`: how many runs were cut short.
-    fn sweep_automation_runs(&self, project_id: &str) -> usize;
+    fn sweep_automation_runs(&self, project: &Project) -> usize;
 
     /// `refreshIssueLinkTitles`: the tasks whose links got a title.
     fn refresh_issue_titles(&self, project_id: &str)
@@ -596,7 +564,7 @@ pub struct HostedTerminal {
     pub host_id: String,
 }
 
-/// The Command Terminals of a project: `command-terminal-restore.ts` and `remote-command-terminals.ts`.
+/// The Command Terminals of a project: `command-terminal-restore.ts`.
 pub trait TerminalRestores {
     /// `claimCommandTerminalRestore`
     fn claim(&self, project_id: &str);
@@ -606,15 +574,18 @@ pub trait TerminalRestores {
 
     /// `skipCommandTerminalRestore`
     fn skip(&self, project_id: &str);
+}
 
+/// The Command Terminals that run on a host: `remote-command-terminals.ts`.
+pub trait HostedTerminals {
     /// `listRemoteCommandTerminals`
     ///
     /// # Errors
     /// When the project's database cannot be read.
-    fn hosted(&self, project_id: &str) -> Result<Vec<HostedTerminal>, Failure>;
+    fn list(&self, project_id: &str) -> Result<Vec<HostedTerminal>, Failure>;
 
     /// `recoverRemoteCommandTerminals`
-    fn recover_hosted(&self, project: &Project) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn recover(&self, project: &Project) -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
 /// `context.remoteHosting`

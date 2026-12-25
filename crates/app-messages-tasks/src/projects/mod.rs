@@ -3,7 +3,9 @@
 mod delete;
 mod open;
 mod outside;
+mod passes_in_app;
 mod recover;
+mod recover_in_app;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -15,7 +17,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_app_config::config::Translate;
 use kangentic_app_config::databases::{SoftDatabase, SoftlyOptions};
-use kangentic_app_services::hide_project::ProjectWork;
+use kangentic_app_services::hide_project::{ProjectWork, PullRequestRefresh};
 use kangentic_app_services::pending_conversation_expired::PendingConversationExpired;
 use kangentic_app_services::project_create::{ProjectCreation, ProjectMcpConfig, find_project_at_path};
 use kangentic_app_services::project_entry_search::ProjectEntrySearch;
@@ -36,13 +38,15 @@ use crate::project_relocate::ProjectRelocation;
 
 pub use delete::FolderRemoval;
 pub use outside::{
-    AppProjectBoard, AppProjectGit, BoardSnapshot, DeletedProjectParts, FirstAgent, FirstAgentStarter,
-    HostSnapshots, HostedTerminal, LostScope, MessagesOwed, OpenedProjectParts, OpenedProjects,
-    OwedPromptReplay, OwnedSweeps, ProjectAgents, ProjectAutoSpawn, ProjectBoard, ProjectGit, ProjectHosts,
-    ProjectResume, ProjectRows, ProjectSessions, ProjectWindow, ProjectWorktreeRemoval, RecoveryPasses,
-    ResumeListener, ShownProject, Standing, TerminalRestores,
+    AppProjectBoard, AppProjectGit, BoardSnapshot, DeletedProjectParts, FirstAgentStarter, HostSnapshots,
+    HostedTerminal, HostedTerminals, OpenedProjectParts, OpenedProjects, OwnedSweeps, ProjectAgents,
+    ProjectAutoSpawn, ProjectBoard, ProjectGit, ProjectHosts, ProjectResume, ProjectRows, ProjectSessions,
+    ProjectWindow, ProjectWorktreeRemoval, RecoveryPasses, ResumeListener, ShownProject, Standing,
+    TerminalRestores,
 };
+pub use passes_in_app::{AppDeletedParts, AppRecovery, IssueTitles, ProjectSweeps, ToolBreakdownReplays};
 pub use recover::SessionsByProject;
+pub use recover_in_app::{AppStartup, HostAdopter};
 
 /// What [`ProjectMessages`] is made of.
 pub struct ProjectParts {
@@ -64,11 +68,13 @@ pub struct ProjectParts {
     pub board: Rc<dyn ProjectBoard>,
     pub agents: Rc<dyn ProjectAgents>,
     pub work: Rc<dyn ProjectWork>,
+    pub pull_requests: Rc<dyn PullRequestRefresh>,
     pub deleted: Rc<dyn DeletedProjectParts>,
     pub started: Rc<dyn OpenedProjectParts>,
     pub opened: OpenedProjects,
     pub passes: Rc<dyn RecoveryPasses>,
     pub terminals: Rc<dyn TerminalRestores>,
+    pub hosted_terminals: Rc<dyn HostedTerminals>,
     /// `None` when this app has no hosts.
     pub hosts: Option<Rc<dyn ProjectHosts>>,
     pub held: Rc<HeldMessages>,

@@ -32,8 +32,9 @@ use kangentic_shared_types::{
 };
 
 use super::requests::{AskedProject, NodeInScope, PrepareAnswer, PreparedAnswer, PreparedStatus};
-use super::trace::{ANSWER_CALLER_PREFIX, ANSWER_SEARCH_BUDGET, search_doc_keys};
 use super::{AnswerSessions, AskError, GraphWindows, SearchMessages, is_caller_segment};
+use kangentic_tool_server::answer_searches::{ANSWER_SEARCH_BUDGET, search_doc_keys};
+use kangentic_tool_server::caller_url::ANSWER_CALLER_PREFIX;
 
 /// How many earlier questions go along.
 const HISTORY_TURNS: usize = 3;
@@ -631,7 +632,7 @@ impl SearchMessages {
                     now_ms: (parts.now_ms)(),
                     related: &related_for_prompt,
                     history: &history.iter().map(earlier).collect::<Vec<_>>(),
-                    search_budget: run.search.as_ref().map(|_| ANSWER_SEARCH_BUDGET),
+                    search_budget: run.search.as_ref().map(|_| ANSWER_SEARCH_BUDGET as usize),
                     projects: projects.as_ref(),
                     code: code.as_deref(),
                 };

@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_accounts::startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
@@ -21,7 +22,7 @@ use kangentic_app_config::config::{Values as SettingValues, log_has_details_reas
 use kangentic_app_config::databases::SoftDatabase;
 use kangentic_app_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags, ShutdownState};
 use kangentic_app_services::app::{Agents, ServiceAgent};
-use kangentic_app_services::hide_project::ProjectWork;
+use kangentic_app_services::hide_project::{ProjectWork, PullRequestRefresh};
 use kangentic_app_services::pending_conversation_expired::PendingConversationExpired;
 use kangentic_app_services::project_create::{
     FirstDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, ProjectOverrides, UsageCounts,
@@ -64,10 +65,10 @@ use crate::app::{
     TaskWriteAnnouncer, ToolServer,
 };
 use crate::projects::{
-    BoardSnapshot, DeletedProjectParts, FirstAgent, HostedTerminal, MessagesOwed, OpenedProjectParts,
-    OpenedProjects, OwedPromptReplay, OwnedSweeps, ProjectAgents, ProjectAutoSpawn, ProjectBoard, ProjectGit,
-    ProjectHosts, ProjectMessages, ProjectParts, ProjectResume, ProjectRows, ProjectSessions, ProjectWindow,
-    ProjectWorktreeRemoval, RecoveryPasses, SessionsByProject, ShownProject, Standing, TerminalRestores,
+    BoardSnapshot, DeletedProjectParts, HostedTerminal, HostedTerminals, OpenedProjectParts, OpenedProjects,
+    OwnedSweeps, ProjectAgents, ProjectAutoSpawn, ProjectBoard, ProjectGit, ProjectHosts, ProjectMessages,
+    ProjectParts, ProjectResume, ProjectRows, ProjectSessions, ProjectWindow, ProjectWorktreeRemoval,
+    RecoveryPasses, SessionsByProject, ShownProject, Standing, TerminalRestores,
 };
 
 #[derive(Deserialize)]
@@ -568,7 +569,7 @@ impl RecoveryPasses for Desk {
         })
     }
 
-    fn sweep_automation_runs(&self, _: &str) -> usize {
+    fn sweep_automation_runs(&self, _: &Project) -> usize {
         let count: Option<usize> = self.fake.tell("sweep-runs", json!([]));
         count.unwrap_or_default()
     }
@@ -689,8 +690,10 @@ impl TerminalRestores for Desk {
     fn skip(&self, project_id: &str) {
         self.fake.tell("skip-terminals", json!([project_id]))
     }
+}
 
-    fn hosted(&self, project_id: &str) -> Result<Vec<HostedTerminal>, Failure> {
+impl HostedTerminals for Desk {
+    fn list(&self, project_id: &str) -> Result<Vec<HostedTerminal>, Failure> {
         let terminals: Option<Vec<Value>> = self.quiet("hosted", project_id)?;
         let terminals = terminals.unwrap_or_default().into_iter();
         let terminals = terminals.map(|terminal| HostedTerminal {
@@ -700,7 +703,7 @@ impl TerminalRestores for Desk {
         Ok(terminals.collect())
     }
 
-    fn recover_hosted(&self, project: &Project) -> Done {
+    fn recover(&self, project: &Project) -> Done {
         self.done("recover-hosted", json!([project.id]))
     }
 }
@@ -751,6 +754,12 @@ impl ProjectHosts for Desk {
 }
 
 /// What a project that is deleted needs of the rest. `FakeApp` answers the same with its own open project.
+impl PullRequestRefresh for Desk {
+    fn stop(&self, project_id: &str) {
+        self.fake.tell("stop-pull-requests", json!([project_id]))
+    }
+}
+
 impl ProjectWork for Desk {
     fn pause_workflows<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, ()> {
         unreachable!()
@@ -767,10 +776,6 @@ impl ProjectWork for Desk {
 
     fn pause_task<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
         unreachable!()
-    }
-
-    fn stop_pull_request_refresh(&self, project_id: &str) {
-        self.fake.tell("stop-pull-requests", json!([project_id]))
     }
 
     fn stop_fetches(&self, project_id: &str) {
@@ -1098,11 +1103,13 @@ fn app(bench: &Rc<Bench>, given: ProjectWorld) -> App {
         board: desk.clone(),
         agents: desk.clone(),
         work: desk.clone(),
+        pull_requests: desk.clone(),
         deleted: desk.clone(),
         started: desk.clone(),
         opened: desk.opened.clone(),
         passes: desk.clone(),
         terminals: desk.clone(),
+        hosted_terminals: desk.clone(),
         hosts: desk.is("hosts").then(|| desk.clone() as Rc<dyn ProjectHosts>),
         held: held.clone(),
         owed: fake.clone(),

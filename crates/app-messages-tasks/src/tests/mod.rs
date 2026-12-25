@@ -19,6 +19,7 @@ mod sendable;
 mod sessions;
 mod task_move;
 mod windows;
+#[expect(dead_code, reason = "app-services uses more of it")]
 #[path = "../../../app-services/src/tests/world.rs"]
 mod world;
 

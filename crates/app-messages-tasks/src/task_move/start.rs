@@ -6,6 +6,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_agent_common::shared::abort_utils::AbortError;
+use kangentic_app_services::task_git::SharedTask;
+use kangentic_app_services::task_git::outside::EarlyStart;
 use kangentic_app_services::worktree_setup_error::WorktreeSetupError;
 use kangentic_git_core::task_worktree_folder::{candidate_worktree_paths_for, legacy_auto_branch_name_for};
 use kangentic_git_core::worktree_errors::is_project_folder_missing;
@@ -17,7 +19,7 @@ use kangentic_shared_types::{
 };
 use kangentic_transitions::spawn_progress::{RunningJob, SpawnPhase};
 
-use super::outside::{EarlyLaunch, EarlyStart, MoveStart, SharedTask, StartTold};
+use super::outside::{EarlyLaunch, MoveStart, StartTold};
 use super::unchanged::no_change;
 use super::{Move, filled, short};
 use crate::app::Failure;

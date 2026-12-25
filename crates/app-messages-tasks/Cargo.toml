@@ -44,40 +44,20 @@ open = [
   { name = "reconcileTaskSessionRef", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "mcpServerStartFailure", from = "src/main/agent/mcp-server-start-failure.ts" },
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
-  { name = "retryDoneWorktreeRemoval", from = "src/main/ipc/helpers/task-cleanup.ts" },
   { name = "previewStaysInBackground", from = "src/main/background-preview.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
   { name = "wslDistrosOfCliPaths", from = "src/main/agent/mcp-connection-check.ts" },
   { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
-  { name = "watchAnswerSearches", from = "src/main/agent/mcp-http/answer-search-trace.ts" },
-  { name = "ANSWER_CALLER_PREFIX", from = "src/main/agent/mcp-http/caller-url.ts" },
   { name = "PreparedAnswer", from = "src/main/retrieval/worker/answer-prepare.ts" },
   { name = "RetrievalMethods", from = "src/main/retrieval/worker/methods.ts" },
-  { name = "ensureTaskWorktree", from = "src/main/ipc/helpers/task-git.ts" },
-  { name = "notifySpawnBlocked", from = "src/main/ipc/helpers/task-git.ts" },
-  { name = "loadTaskProfile", from = "src/main/ipc/helpers/task-profile.ts" },
-  { name = "resolveSpawnOverrides", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "createTransitionEngine", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "spawnAgent", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "autoSpawnForTask", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "deliverOwedMessages", from = "src/main/ipc/helpers/owed-message-delivery.ts" },
-  { name = "oweMessagesWhileQueued", from = "src/main/ipc/helpers/owed-message-delivery.ts" },
-  { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
   { name = "claimCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "restoreLostCommandTerminals", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "skipCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "startCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "listRemoteCommandTerminals", from = "src/main/ipc/helpers/remote-command-terminals.ts" },
-  { name = "recoverRemoteCommandTerminals", from = "src/main/ipc/helpers/remote-command-terminals.ts" },
-  { name = "reapTaskLeftovers", from = "src/main/ipc/helpers/task-cleanup.ts" },
-  { name = "leftoverSweepOptions", from = "src/main/ipc/helpers/task-cleanup.ts" },
-  { name = "notifyConversationExpired", from = "src/main/ipc/helpers/task-git.ts" },
   { name = "trackBootWork", from = "src/main/boot-settle.ts" },
-  { name = "resumeSuspendedSessions", from = "src/main/transition-engine/session-startup/resume-suspended.ts" },
-  { name = "autoSpawnTasks", from = "src/main/transition-engine/session-startup/auto-spawn.ts" },
   { name = "abortBacklogPromotion", from = "src/main/ipc/handlers/backlog.ts" },
   { name = "captureGitChurn", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
@@ -85,18 +65,6 @@ open = [
   { name = "refineTranscriptToolCounts", from = "src/main/ipc/handlers/session-metrics.ts" },
   { name = "restartSessionForSettingsChange", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
-  { name = "readLiveSessionFate", from = "src/main/ipc/helpers/live-session-fate.ts" },
-  { name = "moveEndsAgent", from = "src/main/ipc/helpers/move-ends-agent.ts" },
-  { name = "exitAgentEndingReason", from = "src/main/ipc/helpers/move-ends-agent.ts" },
-  { name = "reportAutoCommandOutcome", from = "src/main/ipc/helpers/auto-command-outcome.ts" },
-  { name = "reportMoveSpawnFailure", from = "src/main/ipc/helpers/spawn-failure.ts" },
-  { name = "cleanupTaskResources", from = "src/main/ipc/helpers/task-cleanup.ts" },
-  { name = "deleteTaskWorktree", from = "src/main/ipc/helpers/task-cleanup.ts" },
-  { name = "scheduleDoneWorktreeRemovalRetry", from = "src/main/ipc/helpers/task-cleanup.ts" },
-  { name = "ensureTaskBranchCheckout", from = "src/main/ipc/helpers/task-git.ts" },
-  { name = "createEarlyAgentLauncher", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "resolveInitScriptMode", from = "src/main/ipc/helpers/agent-spawn.ts" },
-  { name = "setupStillRunningFor", from = "src/main/ipc/helpers/agent-spawn.ts" },
 ]
 
 [lints]
@@ -107,6 +75,7 @@ async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-launch = { path = "../agent-launch" }
@@ -134,6 +103,7 @@ kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 rusqlite.workspace = true
@@ -146,6 +116,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+regex.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 

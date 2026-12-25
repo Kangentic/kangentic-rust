@@ -4,10 +4,10 @@ use std::rc::Rc;
 
 use kangentic_agent_launch::prompt::{TemplateMove, interpolate_task_template};
 use kangentic_app_services::exit_message_carry::CarriedTo;
+use kangentic_app_services::live_session_fate::LiveSessionFate;
+use kangentic_app_services::owed_message_delivery::{OnMessageOutcome, report_of_paste};
 use kangentic_automations::row_guards;
 use kangentic_automations::turn_end::{BackgroundPaste, PasteSource};
-use kangentic_database::Stamps;
-use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::automations::manifest::can_task_run_automations;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::{TaskTemplateVarName, template_uses_var};
@@ -21,20 +21,16 @@ use kangentic_transitions::column_strategy::{
 use kangentic_transitions::injection_plan::{
     InjectionPlan, InjectionPlanInput, prepare_injection_plan, resolve_reported_effort, restart_phase_for,
 };
-use kangentic_transitions::project_rows::ProjectRows;
 use kangentic_transitions::session_isolation::{resolve_force_fresh, resolve_isolated_swimlane_id};
 use kangentic_transitions::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transitions::spawn_progress::SpawnPhase;
 use kangentic_transitions::terminal_submit_scheduler::ScheduleKeystrokesOptions;
-use rusqlite::Connection;
 
 use super::columns::{Carried, EnterGroup, mode_of};
 use super::commit::{Live, Moved};
-use super::outside::LiveSessionFate;
-use super::reports::report_of_paste;
 use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
-use crate::app::{Failure, ProjectRepos};
+use crate::app::Failure;
 
 /// `row-guards.ts`, as the column's message is read.
 struct Guards;
@@ -50,23 +46,6 @@ impl RowGuards for Guards {
 
     fn row_matches_task_filter(&self, row: &ColumnAutomation, task: &Task) -> bool {
         row_guards::row_matches_task_filter(row, task)
-    }
-}
-
-/// The rows of one project.
-struct RowsOf {
-    repos: ProjectRepos,
-    project_id: String,
-}
-
-impl ProjectRows for RowsOf {
-    fn with(
-        &self,
-        work: &mut dyn FnMut(&Connection, &dyn Stamps) -> Result<(), RepositoryError>,
-    ) -> Result<(), RepositoryError> {
-        let database = self.repos.databases.get(&self.project_id);
-        let database = database.map_err(|error| RepositoryError::Failed(error.to_string()))?;
-        work(&database, &*self.repos.stamps)
     }
 }
 
@@ -269,10 +248,7 @@ impl Move {
     ) -> Result<Option<InjectionPlan>, Failure> {
         let task = &moved.task;
         let agent = filled(task.agent.as_deref()).and_then(|name| self.parts.agents.get(name));
-        let rows: Rc<dyn ProjectRows> = Rc::new(RowsOf {
-            repos: self.parts.repos.clone(),
-            project_id: moved.project.id.clone(),
-        });
+        let rows = self.parts.repos.rows(&moved.project.id);
         let project = project.map(|project| SpawnPreambleProjectDefaults {
             default_agent: Some(project.default_agent.clone()),
             default_model: project.default_model.clone(),
@@ -362,7 +338,7 @@ impl Move {
         session_id: &str,
         plan: InjectionPlan,
         mode: AutoCommandMode,
-        on_outcome: super::outside::OnMessageOutcome,
+        on_outcome: OnMessageOutcome,
     ) {
         if plan.sequence.is_empty() {
             return;

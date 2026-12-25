@@ -1,22 +1,8 @@
-//! The searches an answering agent makes (`answer-search-trace.ts`), which the crate of the tool server keeps.
+//! The searches an answering agent makes (`answer-search-trace.ts`), which the tool server keeps.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
-use indexmap::IndexSet;
-
-/// `ANSWER_SEARCH_BUDGET`
-pub const ANSWER_SEARCH_BUDGET: usize = 4;
-/// `ANSWER_CALLER_PREFIX`
-pub const ANSWER_CALLER_PREFIX: &str = "answer-";
-
-/// `AnswerSearchEvent`
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct AnswerSearchEvent {
-    pub query: String,
-    pub session_ids: Vec<String>,
-    pub task_ids: Vec<String>,
-}
+use kangentic_tool_server::answer_searches::{AnswerSearchEvent, AnswerSearches};
 
 /// `watchAnswerSearches`
 pub trait AnswerTraces: Send + Sync {
@@ -30,14 +16,14 @@ pub trait AnswerTraces: Send + Sync {
     ) -> Box<dyn FnOnce() + Send>;
 }
 
-/// `searchDocKeys`: the documents a search found, each once.
-pub(super) fn search_doc_keys(
-    event: &AnswerSearchEvent,
-    by_session: &HashMap<String, Vec<String>>,
-    by_task: &HashMap<String, Vec<String>>,
-) -> Vec<String> {
-    let of_sessions = event.session_ids.iter().map(|id| by_session.get(id));
-    let of_tasks = event.task_ids.iter().map(|id| by_task.get(id));
-    let keys: IndexSet<&String> = of_sessions.chain(of_tasks).flatten().flatten().collect();
-    keys.into_iter().cloned().collect()
+impl AnswerTraces for AnswerSearches {
+    fn watch(
+        &self,
+        caller_id: &str,
+        listener: Arc<dyn Fn(&AnswerSearchEvent) + Send + Sync>,
+        project_ids: &[String],
+    ) -> Box<dyn FnOnce() + Send> {
+        let watch = Self::watch(self, caller_id, move |event| listener(event), Some(project_ids));
+        Box::new(move || watch.stop())
+    }
 }

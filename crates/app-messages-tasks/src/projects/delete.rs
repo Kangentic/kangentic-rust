@@ -302,7 +302,7 @@ impl ProjectMessages {
         if parts.shown.id().as_deref() == Some(project_id) {
             parts.work.detach_board_config();
         }
-        parts.work.stop_pull_request_refresh(project_id);
+        parts.pull_requests.stop(project_id);
         parts.work.stop_fetches(project_id);
         parts.work.stop_retrieval(project_id);
         parts.expired.clear(project_id);

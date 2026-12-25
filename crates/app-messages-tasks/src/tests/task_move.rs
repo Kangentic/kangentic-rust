@@ -12,8 +12,12 @@ use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
 use kangentic_app_services::app::{Agents, ServiceAgent};
 use kangentic_app_services::exit_message_carry::CarriedExitMessages;
+use kangentic_app_services::live_session_fate::{LiveMove, LiveSessionFate};
+use kangentic_app_services::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
 use kangentic_app_services::pending_conversation_expired::PendingConversationExpired;
 use kangentic_app_services::reap_verdict::ReapVerdict;
+use kangentic_app_services::task_git::outside::EarlyStart;
+use kangentic_app_services::task_git::{InitScriptMode, SharedTask};
 use kangentic_automations::app::{AutomationNotices, ErrorFacts, StoppedTasks, TaskStop};
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::Tracked;
@@ -29,7 +33,7 @@ use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerify
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AutomationRunFailure, NotificationInput, OrUnknown, SessionRecord, SessionUsage, StopScriptFailedEvent,
-    Swimlane, SwimlaneRole, Task, TaskMoveInput, WorkflowState,
+    Swimlane, Task, TaskMoveInput, WorkflowState,
 };
 use kangentic_transitions::early_agent::{EarlyAgent, EarlyAgentHandle};
 use kangentic_transitions::injection_plan::{EffortReports, InjectionRestartReason};
@@ -46,20 +50,16 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, Values, replay};
-use super::resumes::{
-    HeldOnes, Launches, RowTasks, Terminals, TestRules, held_message, held_ones, throw_if_called_off,
-};
+use super::resumes::{HeldOnes, Launches, RowTasks, Terminals, held_message, held_ones, throw_if_called_off};
 use super::sessions::{FakeTasks, FakeTurns, Signals};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Held, MainThread, MainWindow, SenderPage, TaskWriteAnnouncer};
 use crate::launches::TaskProject;
 use crate::own_call_turn_wait::{OwnCalls, OwnTurns};
 use crate::task_move::outside::{
-    AgentFates, BackgroundMessages, ColumnGroup, ColumnGroups, CommandOutcomes, EarlyLaunch, EarlyStart,
-    InitScriptMode, Keystrokes, LiveMove, LiveSessionFate, MoveAnalytics, MoveEndsAgent, MovePush,
-    MoveSessions, MoveStart, MoveStarts, MoveVariables, MoveWindow, MoveWorkflows, OnMessageOutcome,
-    SessionNumbers, SettingsRestarts, SharedTask, StaleWorktrees, StartTold, TaskBelongings, TaskCleanups,
-    Work,
+    AgentFates, ColumnGroup, ColumnGroups, CommandOutcomes, EarlyLaunch, Keystrokes, MoveAnalytics, MovePush,
+    MoveSessions, MoveStart, MoveStarts, MoveVariables, MoveWindow, MoveWorkflows, SessionNumbers,
+    SettingsRestarts, StaleWorktrees, StartTold, TaskBelongings, TaskCleanups, Work,
 };
 use crate::task_move::{MoveOptions, MoveParts, MoveRequest, TaskMover};
 use crate::task_move_controllers::MovesInFlight;
@@ -378,45 +378,7 @@ impl FailureWindow for FakeApp {
     }
 }
 
-/// The original's own answers, until the crate that has them is there.
 impl AgentFates for FakeApp {
-    fn ends_agent(&self, to_lane: Option<&Swimlane>) -> Option<MoveEndsAgent> {
-        let lane = to_lane?;
-        match &lane.role {
-            Some(role) if *role == SwimlaneRole::Todo => Some(MoveEndsAgent::Todo),
-            Some(role) if *role == SwimlaneRole::Done => Some(MoveEndsAgent::Done),
-            _ => (!lane.auto_spawn).then_some(MoveEndsAgent::Parked),
-        }
-    }
-
-    fn exit_ending_reason(
-        &self,
-        ending: Option<MoveEndsAgent>,
-        to_lane: Option<&Swimlane>,
-        fate: Option<&LiveSessionFate>,
-    ) -> Option<String> {
-        let name = &to_lane?.name;
-        let why = match (ending, fate) {
-            (Some(MoveEndsAgent::Todo), _) => {
-                format!("moving to {name} ends the agent, so it could not act on the message.")
-            }
-            (Some(MoveEndsAgent::Done), _) => {
-                format!("moving to {name} stops the agent, so it could not act on the message.")
-            }
-            (Some(MoveEndsAgent::Parked), _) => {
-                format!("{name} starts no agent and stops this one, so it could not act on the message.")
-            }
-            (None, Some(LiveSessionFate::Switch)) => {
-                format!("moving to {name} starts a new session, so this one could not act on the message.")
-            }
-            (None, Some(LiveSessionFate::Handoff { .. })) => format!(
-                "moving to {name} hands the task to another agent, so this one could not act on the message."
-            ),
-            (None, _) => return None,
-        };
-        Some(format!("Not sent: {why}"))
-    }
-
     fn read(&self, live: LiveMove<'_>) -> Result<LiveSessionFate, Failure> {
         let answer = self.ask(
             "fate",
@@ -954,7 +916,6 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
             reports: fake.clone(),
         },
         held: messages,
-        rules: Rc::new(TestRules),
         messages: to_agents,
         in_background: keys.clone(),
         keystrokes: keys.clone(),

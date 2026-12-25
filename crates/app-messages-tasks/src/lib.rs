@@ -13,6 +13,7 @@ pub mod directory_move;
 pub mod git_actions;
 pub mod git_diff;
 pub mod launches;
+pub mod launches_in_app;
 pub mod leftover_processes;
 pub mod local_artifacts;
 pub mod mcp_server;
@@ -36,8 +37,8 @@ pub mod session_transcript_path;
 pub mod task_move;
 pub mod task_move_controllers;
 
-// The tests share stand-ins with this crate, which look for its module here.
+// The tests share stand-ins with this crate, which look for its modules here.
 #[cfg(test)]
-use kangentic_app_services::project_repos;
+use kangentic_app_services::{project_repos, task_cleanup};
 #[cfg(test)]
 mod tests;

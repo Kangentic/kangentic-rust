@@ -11,6 +11,7 @@ use kangentic_analytics_push::analytics::usage::UsageEvents;
 use kangentic_app_services::leftover_process_reports::{
     LeftoverProcessReports, RETAINED_PROCESS_IDS, ReportedIdentity,
 };
+use kangentic_app_services::task_cleanup::{DoneRetry, TaskCleanup};
 use kangentic_git_worktrees::worktree_removal::WorktreeRemovalCaller;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
@@ -65,6 +66,22 @@ pub trait DoneWorktreeRemovals {
         task_id: String,
         caller: WorktreeRemovalCaller,
     ) -> LocalBoxFuture<'static, ()>;
+}
+
+impl DoneWorktreeRemovals for TaskCleanup {
+    fn retry(
+        &self,
+        project_path: Option<String>,
+        task_id: String,
+        caller: WorktreeRemovalCaller,
+    ) -> LocalBoxFuture<'static, ()> {
+        let cleanup = self.clone();
+        Box::pin(async move {
+            cleanup
+                .retry_done_worktree_removal(project_path.as_deref(), &task_id, DoneRetry::of(caller))
+                .await;
+        })
+    }
 }
 
 pub struct LeftoverProcessParts {

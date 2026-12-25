@@ -7,10 +7,11 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_app_services::owed_message_delivery::OwedDelivery;
+use kangentic_app_services::spawn_failure::SpawnFailureStep;
 use kangentic_automations::{AbortListener, AbortSignal, AutomationError, CheckConditions};
 use kangentic_db_repositories::OwedMessage;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_types::{BoardProfile, LaunchStartPath, Project, Swimlane, Task};
 use kangentic_transitions::StoredMode;
 use kangentic_transitions::transition_engine::{GroupError, SpawnOutcome, SpawnOverrides, StartError};
@@ -111,32 +112,6 @@ pub trait OwedToAgents {
     fn deliver(&self, delivery: OwedDelivery) -> Result<(), Failure>;
 }
 
-/// The messages owed to a session.
-pub struct OwedDelivery {
-    pub project_id: String,
-    pub task_id: String,
-    pub session_id: String,
-    pub messages: Vec<OwedMessage>,
-    pub verifier: Option<CommandVerifier>,
-}
-
-/// `ResumeFailureStep`: what failed before a task's agent went on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResumeFailureStep {
-    Worktree,
-    Agent,
-}
-
-impl ResumeFailureStep {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Worktree => "worktree",
-            Self::Agent => "agent",
-        }
-    }
-}
-
 /// Who hears of a start that failed.
 pub trait StartFailures {
     /// `reportPreflightFailure`. The cause is a fixed word.
@@ -155,7 +130,7 @@ pub trait StartFailures {
     fn spawn_blocked(
         &self,
         task: &Task,
-        step: ResumeFailureStep,
+        step: SpawnFailureStep,
         error: &(dyn Error + 'static),
         project_id: &str,
         start_path: LaunchStartPath,

@@ -38,10 +38,6 @@ impl ProjectWork for FakeApp {
         unreachable!()
     }
 
-    fn stop_pull_request_refresh(&self, _: &str) {
-        unreachable!()
-    }
-
     fn stop_fetches(&self, _: &str) {
         unreachable!()
     }

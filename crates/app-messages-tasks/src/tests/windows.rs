@@ -10,9 +10,10 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::Clock;
 use kangentic_agents_antigravity_qwen::pop_out::Rect;
 use kangentic_shared_types::{
-    LeftoverProcessReport, McpConnectionCheck, MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice,
-    MobilePairingSasPayload, MobileStartPairingResult, MonitorSnapshot, Number, OrUnknown, PopOutAdoption,
-    PopOutDescriptor, PopOutKind, Session, TaskDetailBundle,
+    AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, McpConnectionCheck,
+    MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobilePairingSasPayload,
+    MobileStartPairingResult, MonitorSnapshot, Number, OrUnknown, PopOutAdoption, PopOutDescriptor,
+    PopOutKind, Session, SpawnWarningKind, TaskDetailBundle,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -71,6 +72,22 @@ impl MainWindow for Desktop {
     }
 
     fn leftover_processes(&self, _: &LeftoverProcessReport) -> Result<(), Failure> {
+        unreachable!()
+    }
+
+    fn auto_command_result(&self, _: &AutoCommandResultNotice) -> Result<(), Failure> {
+        unreachable!()
+    }
+
+    fn spawn_blocked(&self, _: &str, _: &str, _: &str, _: Option<&str>) {
+        unreachable!()
+    }
+
+    fn spawn_warning(&self, _: &str, _: &str, _: Option<&str>, _: SpawnWarningKind) {
+        unreachable!()
+    }
+
+    fn conversation_expired(&self, _: &ConversationExpiredNotice) {
         unreachable!()
     }
 

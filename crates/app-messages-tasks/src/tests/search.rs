@@ -35,6 +35,7 @@ use kangentic_shared_types::{
     KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, KnowledgeGraphRebuildPlan,
     KnowledgeGraphStatus, Number, Project, SearchHit, SearchRequest,
 };
+use kangentic_tool_server::answer_searches::AnswerSearchEvent;
 use kangentic_workflow_core::app::Projects as _;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -46,8 +47,8 @@ use super::windows::typed;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow as _, OpenProject as _};
 use crate::search::{
-    AnswerQuestion, AnswerSearchEvent, AnswerSessions, AnswerTraces, Answerers, AskError, Everything,
-    GraphWindows, SearchIndex, SearchMessageParts, SearchMessages,
+    AnswerQuestion, AnswerSessions, AnswerTraces, Answerers, AskError, Everything, GraphWindows, SearchIndex,
+    SearchMessageParts, SearchMessages,
 };
 
 /// The code an error's text starts with, such as `ENOENT: no such file`.

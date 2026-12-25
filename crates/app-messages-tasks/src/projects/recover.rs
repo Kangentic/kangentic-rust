@@ -6,6 +6,8 @@ use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexMap;
+use kangentic_accounts::startup::{LostSessionScope, MessagesOwed, OwedPromptReplay};
+use kangentic_app_services::owed_message_delivery::OwedDelivery;
 use kangentic_app_services::recovery_report::RecoveryPass;
 use kangentic_db_repositories::SessionRepository;
 use kangentic_diagnostics::event_loop_lag::time_sync_work;
@@ -16,11 +18,10 @@ use kangentic_shared_types::{ConversationExpiredNotice, LaunchStartPath, Project
 
 use super::open::log_of;
 use super::{
-    FirstAgentStarter, HostSnapshots, LostScope, MessagesOwed, OwedPromptReplay, ProjectAutoSpawn,
-    ProjectHosts, ProjectMessages, ProjectResume, ResumeListener, Standing, host_of,
+    FirstAgentStarter, HostSnapshots, ProjectAutoSpawn, ProjectHosts, ProjectMessages, ProjectResume,
+    ResumeListener, Standing, host_of,
 };
 use crate::app::Failure;
-use crate::launches::OwedDelivery;
 
 /// The sessions that ended, by project.
 pub type SessionsByProject = IndexMap<String, HashSet<String>>;
@@ -150,7 +151,7 @@ impl ProjectMessages {
         }
         let resume = self.recovery(project, None);
         self.resume_sessions(project, resume).await?;
-        parts.terminals.recover_hosted(project).await?;
+        parts.hosted_terminals.recover(project).await?;
         self.start_agents(project).await
     }
 
@@ -165,14 +166,14 @@ impl ProjectMessages {
                 continue;
             }
             let recovering = async {
-                if parts.terminals.hosted(&project.id)?.is_empty() {
+                if parts.hosted_terminals.list(&project.id)?.is_empty() {
                     return Ok(());
                 }
                 parts.open_database(&project.id)?;
                 if let Standing::Foreign { .. } = self.verify_ownership(&project).await? {
                     return Ok(());
                 }
-                parts.terminals.recover_hosted(&project).await
+                parts.hosted_terminals.recover(&project).await
             };
             if let Err(error) = recovering.await {
                 parts.report_pass(RecoveryPass::HostConnected, &error);
@@ -194,7 +195,7 @@ impl ProjectMessages {
                 let sessions = SessionRepository::new(&database, &*parts.repos.stamps);
                 keep.extend(sessions.get_running_remote()?.into_iter().map(|record| record.id));
             }
-            let terminals = parts.terminals.hosted(&project.id)?.into_iter();
+            let terminals = parts.hosted_terminals.list(&project.id)?.into_iter();
             let here = terminals.filter(|terminal| terminal.host_id == host_id);
             keep.extend(here.map(|terminal| terminal.session_id));
         }
@@ -274,7 +275,7 @@ impl ProjectMessages {
             }
             let sessions = parts.sessions.list().into_iter();
             let lost = sessions.filter(|session| lost_session_ids.contains(&session.id));
-            let lost_scope = LostScope {
+            let lost_scope = LostSessionScope {
                 task_ids: lost
                     .map(|session| session.task_id)
                     .filter(|task_id| !task_id.is_empty())

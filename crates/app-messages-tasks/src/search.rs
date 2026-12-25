@@ -48,7 +48,7 @@ pub use requests::{
     AskedProject, NodeInScope, PrepareAnswer, PreparedAnswer, PreparedStatus, ProjectIndexSummaryRow,
     SummarizeProjects,
 };
-pub use trace::{ANSWER_CALLER_PREFIX, ANSWER_SEARCH_BUDGET, AnswerSearchEvent, AnswerTraces};
+pub use trace::AnswerTraces;
 
 /// `runSearchEverything`
 pub trait Everything: Send + Sync {

@@ -3,6 +3,8 @@
 use std::borrow::Cow;
 
 use kangentic_app_services::idle_pause_lift::is_liftable_idle_pause;
+use kangentic_app_services::live_session_fate::{LiveMove, LiveSessionFate};
+use kangentic_app_services::move_ends_agent::{MoveEndsAgent, move_ends_agent};
 use kangentic_shared_content::board::task_move_origin::is_move_by_a_person;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
@@ -14,7 +16,6 @@ use kangentic_transitions::column_strategy::{apply_profile_to_lane, is_move_betw
 use kangentic_transitions::held_pause::is_held_pause;
 
 use super::columns::EnterGroup;
-use super::outside::{LiveMove, LiveSessionFate, MoveEndsAgent};
 use super::start::StartPlan;
 use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
@@ -99,7 +100,7 @@ impl Move {
         };
         let task = &moved.task;
         self.parts.turn_ends.supersede_deliveries(&task.id);
-        let ending = self.parts.fates.ends_agent(Some(&moved.to_lane));
+        let ending = move_ends_agent(Some(&moved.to_lane));
         let live = match moved.session_id().filter(|_| ending.is_none()) {
             Some(session_id) => Some(self.live(&moved, session_id)?),
             None => None,

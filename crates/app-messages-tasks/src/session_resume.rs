@@ -8,6 +8,8 @@ use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_agent_common::shared::abort_utils::AbortError;
+use kangentic_app_services::owed_message_delivery::OwedDelivery;
+use kangentic_app_services::spawn_failure::SpawnFailureStep;
 use kangentic_app_services::worktree_setup_error::WorktreeSetupError;
 use kangentic_automations::app::InjectionOutcome;
 use kangentic_automations::held_messages::{HeldClaim, HeldMessages, OpeningMessage, OpeningRemainder};
@@ -34,8 +36,7 @@ use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
 
 use crate::app::{Failure, HANDLER_STEP, Held, ProjectRepos, Reports, TaskSessions};
 use crate::launches::{
-    AgentLaunches, ConversationStart, EntryStart, OwedDelivery, OwedToAgents, ResumeFailureStep,
-    StartFailures, TaskProject, is_abort, thrown,
+    AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject, is_abort, thrown,
 };
 use crate::session_resume_controllers::ResumesInFlight;
 
@@ -55,7 +56,7 @@ pub enum ResumeWithoutStart {
 }
 
 /// Told the step, the error and the task.
-pub type OnResumeFailed = Rc<dyn Fn(ResumeFailureStep, &(dyn Error + 'static), &Task) -> Result<(), Failure>>;
+pub type OnResumeFailed = Rc<dyn Fn(SpawnFailureStep, &(dyn Error + 'static), &Task) -> Result<(), Failure>>;
 
 /// Told something. When it fails, so does the resume.
 pub type Hook<Told> = Rc<dyn Fn(Told) -> Result<(), Failure>>;
@@ -328,11 +329,12 @@ impl Resume {
         tell.map_or(Ok(()), |tell| tell(reason))
     }
 
-    fn report_failure(&self, step: ResumeFailureStep, error: &(dyn Error + 'static), task: &Task) {
+    fn report_failure(&self, step: SpawnFailureStep, error: &(dyn Error + 'static), task: &Task) {
         let error = thrown(error);
         let cause = match step {
-            ResumeFailureStep::Worktree => worktree_failure_cause(error).as_str(),
-            ResumeFailureStep::Agent => "resume",
+            SpawnFailureStep::Worktree => worktree_failure_cause(error).as_str(),
+            // A resume checks out no branch, so the step is never `Checkout`.
+            SpawnFailureStep::Agent | SpawnFailureStep::Checkout => "resume",
         };
         let agent = task.agent_override.as_deref().or(task.agent.as_deref());
         let start_path = self.options.start_path.unwrap_or(LaunchStartPath::Board);
@@ -401,7 +403,7 @@ impl Resume {
             if is_abort(&*error) {
                 return Err(error);
             }
-            self.report_failure(ResumeFailureStep::Worktree, &*error, planned);
+            self.report_failure(SpawnFailureStep::Worktree, &*error, planned);
             return Err(WorktreeSetupError::new(error).into());
         }
         let _lock = self.parts.tasks.lock(&self.task_id).await;
@@ -419,7 +421,7 @@ impl Resume {
         if let Err(error) = &started
             && !is_abort(&**error)
         {
-            self.report_failure(ResumeFailureStep::Agent, &**error, &current);
+            self.report_failure(SpawnFailureStep::Agent, &**error, &current);
         }
         started
     }

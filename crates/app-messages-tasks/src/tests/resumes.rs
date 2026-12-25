@@ -11,6 +11,8 @@ use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_app_services::idle_pause_lift::WorkflowHolds;
+use kangentic_app_services::owed_message_delivery::OwedDelivery;
+use kangentic_app_services::spawn_failure::SpawnFailureStep;
 use kangentic_automations::app::{InjectionReport, PasteErrors};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldOutcome, HoldTaskMessage};
 use kangentic_automations::turn_app::{
@@ -39,8 +41,7 @@ use super::sessions::{FakeTasks, Signals};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Held, MainWindow, Sessions, TaskSessions};
 use crate::launches::{
-    AgentLaunches, ConversationStart, EntryStart, OwedDelivery, OwedToAgents, ResumeFailureStep,
-    StartFailures, TaskProject,
+    AgentLaunches, ConversationStart, EntryStart, OwedToAgents, StartFailures, TaskProject,
 };
 use crate::session_resume::{
     PlainResume, ResumeAcceptance, ResumeOptions, ResumeWithoutStart, SessionResumes,
@@ -320,7 +321,7 @@ impl StartFailures for FakeApp {
     fn spawn_blocked(
         &self,
         task: &Task,
-        step: ResumeFailureStep,
+        step: SpawnFailureStep,
         error: &(dyn Error + 'static),
         project_id: &str,
         start_path: LaunchStartPath,
