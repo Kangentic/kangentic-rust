@@ -116,6 +116,10 @@ const panels: Walk[] = [
   ...['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'].map((name) => panel(`panel: sized by ${name}`, runs(1), [...drag(edge(name), [30, 20], [-40, -30]), { up: true }])),
   panel('panel: sized below its least', runs(4), [...drag(edge('se'), [-900, -700]), { up: true }]),
   panel('panel: a size that is let go', runs(2), [...drag(edge('e'), [60, 0]), { key: 'Escape' }, { up: true }]),
+  panel('panel: hidden by its button while it is sized', runs(1), [
+    ...drag(edge('e'), [-120, 0]), { click: 'command-terminal-panel-hide' }, { set: { isVisible: true } }, { key: 'Mod+Shift+M' }, { up: true },
+  ]),
+  panel('panel: hidden by the key while it is sized', runs(1), [...drag(edge('e'), [-120, 0]), { key: 'Mod+Shift+W' }, { set: { isVisible: true } }, { key: 'Mod+Shift+M' }, { up: true }]),
   panel('panel: pops out', runs(1), [{ click: 'command-terminal-panel-pop-out' }], { 'popOut.open': { ok: true } }),
   panel('panel: pops out, and that fails', runs(1), [{ click: 'command-terminal-panel-pop-out' }], { 'popOut.open': { error: FAIL } }),
   panel('panel: stays while one starts', { ...runs(1) }, [{ click: 'command-terminal-new' }, { moveOn: 'command-terminal-panel-pop-out' }, { wait: 500 }, { click: 'command-terminal-panel-pop-out' }]),
@@ -166,6 +170,15 @@ const history: Walk[] = [
   panel('earlier: a rename that fails', runs(1), [
     { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-rename' }, { type: 'Another name' }, { key: 'Enter' },
   ], { ...WITH_HISTORY, 'sessions.renameCommandTerminalHistory': { error: FAIL } }),
+  panel('earlier: a rename that main refuses', runs(1), [
+    { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-rename' }, { type: 'Another name' }, { key: 'Enter' }, { wait: 200 },
+  ], { ...WITH_HISTORY, 'sessions.renameCommandTerminalHistory': { ok: false, after: 100 } }),
+  panel('earlier: a name field whose row scrolls away', runs(1), [
+    { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-rename' }, { type: 'Typed name' }, { scroll: ['command-terminal-earlier', 5000] }, { key: 'Enter' }, { scroll: ['command-terminal-earlier', 0] },
+  ], { 'sessions.listCommandTerminalHistory': { ok: long }, 'sessions.renameCommandTerminalHistory': { ok: true } }),
+  panel('earlier: a name field whose row scrolls away and comes back', runs(1), [
+    { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-rename' }, { type: 'Typed name' }, { scroll: ['command-terminal-earlier', 1200] }, { scroll: ['command-terminal-earlier', 0] }, { key: 'Escape' },
+  ], { 'sessions.listCommandTerminalHistory': { ok: long } }),
   panel('earlier: removed', runs(1), [
     { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-remove' }, { answers: { 'sessions.listCommandTerminalHistory': { ok: HISTORY.slice(1) } } },
     { click: 'command-terminal-earlier-remove-confirm' }, { set: { push: ['sessions.onCommandTerminalHistoryChanged', 'p'] } },
@@ -174,6 +187,12 @@ const history: Walk[] = [
   panel('earlier: a removal that fails', runs(1), [
     { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-remove' }, { click: 'command-terminal-earlier-remove-confirm' },
   ], { ...WITH_HISTORY, 'sessions.removeCommandTerminalHistory': { error: FAIL } }),
+  panel('earlier: a removal that main refuses', runs(1), [
+    { rightClick: 'command-terminal-earlier-row' }, { click: 'command-terminal-earlier-menu-remove' }, { click: 'command-terminal-earlier-remove-confirm' },
+  ], { ...WITH_HISTORY, 'sessions.removeCommandTerminalHistory': { ok: false } }),
+  panel('search: another project starts with none', runs(1), [
+    { focus: 'command-terminal-earlier-search' }, { type: 'the' }, { wait: 300 }, { set: { project: 'q', sessions: [terminal(1), terminal(1, { id: 'q1', projectId: 'q' })], pairs: [pair(1), pair(1, { projectId: 'q', sessionId: 'q1' })] } }, { set: { isVisible: true } }, { wait: 300 },
+  ], { ...WITH_HISTORY, 'sessions.searchCommandTerminalHistory': { ok: { indexingOff: false, hits: [] } } }),
   panel('search: names, then what was said', runs(1), [{ focus: 'command-terminal-earlier-search' }, { type: 'the' }, { wait: 600 }, { click: 'command-terminal-earlier-search-clear' }], {
     ...WITH_HISTORY, 'sessions.searchCommandTerminalHistory': { ok: { indexingOff: false, hits: [{ agentSessionId: 'a4', snippet: 'and then the cat sat down', matchStart: 9, matchEnd: 12 }] } },
   }),
