@@ -25,6 +25,7 @@ pub mod roster_store;
 pub mod session;
 pub mod session_lifecycle_feed;
 pub mod spawn_progress_feed;
+pub mod transcripts;
 
 #[cfg(test)]
 mod testing;

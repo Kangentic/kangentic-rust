@@ -4,5 +4,6 @@ import board from './record/board';
 import feeds from './record/feeds';
 import mappers from './record/mappers';
 import session from './record/session';
+import stream from './record/stream';
 
-export default { ...base, ...board, ...feeds, ...mappers, ...session };
+export default { ...base, ...board, ...feeds, ...mappers, ...session, ...stream };

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_activity_tracking::Timers;
+use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_app_services::column_run_groups::RunGroups;
 use kangentic_automations::app::Failure;
@@ -13,11 +13,14 @@ use kangentic_shared_types::{
     GitFileContentResult, PRChecks, PrChecksSendResult, ProjectGroup, QueueSnapshot, SessionSummary,
     Swimlane, Task, Workflow, WorkflowSummary,
 };
+use kangentic_workflow_core::agent_app::Background;
 use kangentic_workflow_core::app::Projects;
 
 use crate::board_event_bus::BoardEventBus;
 use crate::phone_sessions::PhoneSessions;
 use crate::report::PhoneReports;
+use crate::request_spans::RequestSpans;
+use crate::transcripts::Transcripts;
 
 pub type Asked<T> = Result<T, Failure>;
 
@@ -43,6 +46,9 @@ pub trait PhoneBoards {
 
     /// What a task's sessions came to. `None` for one that never ran an agent.
     fn session_summary(&self, project_id: &str, task_id: &str) -> Asked<Option<SessionSummary>>;
+
+    /// Whether the project ran the session, by the app's id or the agent's.
+    fn has_session(&self, project_id: &str, session_id: &str) -> Asked<bool>;
 
     fn backlog(&self, project_id: &str) -> Asked<Vec<BacklogTask>>;
 
@@ -129,7 +135,12 @@ pub struct PhoneApp {
     pub workflows: Rc<dyn PhoneWorkflows>,
     pub diffs: Rc<dyn PhoneDiffs>,
     pub pull_requests: Rc<dyn PhonePullRequests>,
+    pub transcripts: Rc<Transcripts>,
     pub board_events: Rc<BoardEventBus>,
+    pub background: Rc<dyn Background>,
+    /// The one the timers run by.
+    pub clock: Rc<dyn Clock>,
     pub timers: Rc<Timers>,
+    pub spans: Rc<RequestSpans>,
     pub reports: Rc<dyn PhoneReports>,
 }

@@ -11,12 +11,18 @@ sources = [
     "src/main/mobile-bridge/board-event-bus.ts",
     "src/main/mobile-bridge/capability-router.ts",
     "src/main/mobile-bridge/dev-quick-pair.ts",
+    "src/main/mobile-bridge/handlers/answer-permission-prompt.ts",
+    "src/main/mobile-bridge/handlers/interactive-terminal.ts",
     "src/main/mobile-bridge/handlers/known-project.ts",
+    "src/main/mobile-bridge/handlers/permission-prompt-id.ts",
     "src/main/mobile-bridge/handlers/project-color.ts",
     "src/main/mobile-bridge/handlers/pull-request-checks.ts",
     "src/main/mobile-bridge/handlers/read-board.ts",
     "src/main/mobile-bridge/handlers/read-diff.ts",
+    "src/main/mobile-bridge/handlers/read-stream.ts",
     "src/main/mobile-bridge/handlers/send-event.ts",
+    "src/main/mobile-bridge/handlers/session-refusals.ts",
+    "src/main/mobile-bridge/handlers/terminal-size-guard.ts",
     "src/main/mobile-bridge/handlers/transcript-sync.ts",
     "src/main/mobile-bridge/handlers/wire-mappers.ts",
     "src/main/mobile-bridge/handlers/workflow-wire.ts",
@@ -33,6 +39,8 @@ sources = [
     "src/main/mobile-bridge/spawn-progress-feed.ts",
 ]
 open = [
+    # Comes in as `RemoteExecutionAgents` of search-index.
+    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     # Passed in: the folder of the settings.
     { name = "PATHS", from = "src/main/config/paths.ts" },
     # Both come in through `GuardedWrites` of analytics-push.
@@ -60,9 +68,11 @@ kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
+kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

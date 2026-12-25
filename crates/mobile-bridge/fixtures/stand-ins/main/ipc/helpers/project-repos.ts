@@ -10,5 +10,8 @@ export const getProjectRepos = (_context: unknown, projectId: string) => ({
       return { tasks: archived.slice(offset, offset + limit), totalCount: archived.length };
     },
   },
-  swimlanes: { list: () => rowsOf(projectId, app.world.columns) },
+  swimlanes: {
+    list: () => rowsOf(projectId, app.world.columns),
+    getById: (columnId: string) => rowsOf(projectId, app.world.columns).find((column) => column.id === columnId),
+  },
 });

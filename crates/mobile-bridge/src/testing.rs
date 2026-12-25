@@ -29,6 +29,7 @@ use kangentic_mobile_protocol::transport::{
     Connecting, FrameListener, StateListener, Transport, TransportError, TransportState, Unsubscribe,
 };
 use kangentic_port_fixtures::Case;
+use kangentic_search_index::calls::CallError;
 use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Map, Value, json};
 
@@ -243,6 +244,9 @@ pub(crate) struct PlainFacts;
 
 impl ErrorFacts for PlainFacts {
     fn caught(&self, error: &(dyn Error + 'static)) -> Caught {
+        if let Some(CallError::Failed(failure)) = error.downcast_ref() {
+            return Caught::named(failure.name.as_deref().unwrap_or("Error"), &failure.message);
+        }
         panic!("nobody told the test of {error}")
     }
 }

@@ -8,39 +8,17 @@ use std::sync::Arc;
 use kangentic_activity_tracking::Timers;
 use kangentic_analytics_push::mobile_bridge::report::Failure;
 use kangentic_pty_sessions::events::{Events, ManagerEvent};
-use kangentic_shared_types::{ActivityReason, ActivityState, QueueSnapshot, Session};
+use kangentic_shared_types::{QueueSnapshot, Session};
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::world::World;
 use crate::board_event_bus::BoardEventBus;
-use crate::phone_sessions::PhoneSessions;
 use crate::queue_place_feed::QueuePlaceFeed;
 use crate::session_lifecycle_feed::SessionLifecycleFeed;
 use crate::spawn_progress_feed::SpawnProgressFeed;
 use crate::testing::{Log, ManualClock, cases};
-
-#[derive(Default)]
-struct Held(RefCell<Vec<Session>>);
-
-impl PhoneSessions for Held {
-    fn session(&self, session_id: &str) -> Option<Session> {
-        let held = self.0.borrow();
-        held.iter().find(|session| session.id == session_id).cloned()
-    }
-
-    fn list(&self) -> Vec<Session> {
-        self.0.borrow().clone()
-    }
-
-    fn activity(&self, _session_id: &str) -> Option<ActivityState> {
-        None
-    }
-
-    fn activity_reason(&self, _session_id: &str) -> Option<ActivityReason> {
-        None
-    }
-}
 
 fn read<T: for<'de> Deserialize<'de>>(value: &Value) -> T {
     T::deserialize(value).unwrap()
@@ -55,7 +33,7 @@ struct Stage {
     clock: Rc<ManualClock>,
     timers: Rc<Timers>,
     events: Events,
-    held: Rc<Held>,
+    held: Rc<World>,
     line: Rc<RefCell<Option<QueueSnapshot>>>,
     owners: Rc<RefCell<HashMap<String, Option<String>>>>,
     words: Rc<SpawnProgress>,
@@ -69,7 +47,8 @@ impl Stage {
     fn new() -> Self {
         let log = Arc::new(Log::default());
         let (clock, timers) = ManualClock::with_timers();
-        let held = Rc::new(Held::default());
+        let words = SpawnProgress::new(Rc::clone(&timers), Rc::new(|_, _| {}));
+        let held = World::new(json!({}), Arc::clone(&log), Rc::clone(&words));
         let bus = Rc::new(BoardEventBus::new());
         let board_log = Arc::clone(&log);
         let told = bus.subscribe(move |event| {
@@ -103,7 +82,7 @@ impl Stage {
             log.clone(),
         );
         Self {
-            words: SpawnProgress::new(Rc::clone(&timers), Rc::new(|_, _| {})),
+            words,
             lifecycle: SessionLifecycleFeed::new(held.clone(), bus, Rc::clone(&timers)),
             log,
             clock,
@@ -157,7 +136,7 @@ impl Stage {
             }
             "start" => self.start(),
             "line" => *self.line.borrow_mut() = read(first),
-            "held" => *self.held.0.borrow_mut() = read(first),
+            "held" => self.held.change(&json!({ "sessions": first })),
             "owners" => *self.owners.borrow_mut() = read(first),
             "queue" => {
                 self.events.emit(&ManagerEvent::QueueChanged);

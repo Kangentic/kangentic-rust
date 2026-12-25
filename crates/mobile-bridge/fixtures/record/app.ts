@@ -1,7 +1,7 @@
 // The made-up app the handlers run in, and the list of what they did. The stand-ins read it.
 import type {
   ActivityReason, ActivityState, AppConfig, BacklogTask, GitDiffFilesResult, GitFileContentResult, Project, ProjectGroup, QueueSnapshot, Session,
-  SessionSummary, Swimlane, Task, Workflow, WorkflowSummary,
+  SessionSummary, SessionUsage, Swimlane, Task, Workflow, WorkflowSummary,
 } from '../../../../src/shared/types';
 
 /** What cannot be read. */
@@ -21,6 +21,25 @@ export interface World {
   /** By session. */
   activity?: Record<string, ActivityState>;
   reasons?: Record<string, ActivityReason>;
+  usage?: Record<string, SessionUsage>;
+  /** What the agent asks for: the call, or null when it does not say. */
+  prompts?: Record<string, string | null>;
+  calls?: Record<string, Array<{ id: string; tool: string; since: number; command: null }>>;
+  typedAt?: Record<string, number>;
+  writable?: string[];
+  ending?: string[];
+  sizes?: Record<string, Size>;
+  desktopSizes?: Record<string, Size>;
+  /** What a resize answers. */
+  colsChange?: boolean;
+  /** What a terminal shows, by session and by `<session>:<lines above it>`. A later step gives what is not here. */
+  seeds?: Record<string, { text: Text; barrier: number } | Gone>;
+  screens?: Record<string, Text | Gone>;
+  /** What the search worker answers, by method. A later step gives what is not here. */
+  replies?: Record<string, unknown>;
+  /** The sessions a project ran, by project. */
+  ran?: Record<string, string[] | Gone>;
+  remoteTargets?: unknown[];
   holders?: Array<{ projectId: string; taskId: string }>;
   claims?: Record<string, string[]>;
   /** By the path of a project, over the defaults. `none` is for a project without one. */
@@ -38,6 +57,21 @@ export interface World {
   files?: Record<string, string>;
 }
 
+export interface Size { cols: number; rows: number }
+
+/** A long text is written down as how to make it: one part again and again, or characters in no order. */
+export type Text = string | { repeat: string; times: number } | { noise: number };
+
+export function textOf(text: Text): string {
+  if (typeof text === 'string') return text;
+  if ('repeat' in text) return text.repeat.repeat(text.times);
+  let state = 1;
+  return Array.from({ length: text.noise }, () => {
+    state = Math.imul(state, 1_103_515_245) + 12_345 >>> 0;
+    return String.fromCharCode(48 + ((state >>> 16) % 64));
+  }).join('');
+}
+
 type Waiting = { resolve: (value: unknown) => void; reject: (error: unknown) => void };
 
 export const app = {
@@ -45,6 +79,8 @@ export const app = {
   log: [] as unknown[],
   startMs: 0,
   waiting: [] as Waiting[],
+  /** The numbers of the subscriptions, which go on from one script to the next. */
+  syncIds: [] as string[],
 };
 
 export const note = (entry: Record<string, unknown>): void => {

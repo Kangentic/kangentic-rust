@@ -1,21 +1,30 @@
 //! The made-up app of `fixtures/record/app.ts`: what the script says is there, and a list of what was asked of it.
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_activity_tracking::OpenToolCall;
 use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_app_config::outside::Later;
 use kangentic_app_services::app::{ColumnSlots, QueuedStart};
 use kangentic_app_services::column_run_groups::RunGroups;
 use kangentic_automations::app::FixedTags;
+use kangentic_pty_host::protocol::SeedFrame;
+use kangentic_pty_lifecycle::session_row::Grid;
+use kangentic_pty_sessions::events::{Events, ManagerEvent};
+use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
+use kangentic_search_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput,
     GitDiffFilesResult, GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, Project,
-    ProjectGroup, QueueSnapshot, Session, SessionSummary, Swimlane, Task, Workflow, WorkflowSummary,
+    ProjectGroup, PtyResizeOrigin, QueueSnapshot, ResolvedExecutionTarget, Session, SessionSummary,
+    SessionUsage, Swimlane, Task, Workflow, WorkflowSummary,
 };
 use kangentic_transitions::column_capacity::ColumnHolder;
 use kangentic_transitions::spawn_progress::SpawnProgress;
@@ -26,7 +35,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use crate::app::{Asked, ChecksFailure, PhoneBoards, PhoneDiffs, PhonePullRequests, PhoneWorkflows};
-use crate::phone_sessions::PhoneSessions;
+use crate::phone_sessions::{OpenPrompt, PhoneSessions};
 use crate::report::{PhoneReports, caught_error};
 use crate::testing::{Log, PlainFacts};
 
@@ -34,14 +43,17 @@ type Known<T> = Result<T, WorkflowError>;
 /// Its number, the folder and who hears.
 type Watch = (u64, String, Rc<dyn Fn()>);
 type Given = Result<Value, ChecksFailure>;
+/// What a later step answers, whoever asked.
+type Waiting = Arc<Mutex<VecDeque<oneshot::Sender<Given>>>>;
 
 pub(super) struct World {
     /// As the script wrote it.
     facts: RefCell<Value>,
     pub(super) log: Arc<Log>,
     pub(super) words: Rc<SpawnProgress>,
-    /// What a later step answers.
-    waiting: RefCell<VecDeque<oneshot::Sender<Given>>>,
+    waiting: Waiting,
+    worker: Arc<Worker>,
+    events: Events,
     watched: RefCell<Vec<Watch>>,
     this: std::rc::Weak<Self>,
 }
@@ -69,13 +81,174 @@ fn or_gone(value: Value) -> Asked<Value> {
     Ok(value)
 }
 
+fn wait_for(waiting: &Waiting) -> oneshot::Receiver<Given> {
+    let (sender, answer) = oneshot::channel();
+    waiting.lock().unwrap().push_back(sender);
+    answer
+}
+
+fn failure(given: ChecksFailure) -> kangentic_automations::app::Failure {
+    match given {
+        ChecksFailure::Other(caught) => caught.into(),
+        given => panic!("no handler is given {given:?} here"),
+    }
+}
+
+/// `textOf` of the recorder.
+fn text_of(text: &Value) -> String {
+    if let Some(text) = text.as_str() {
+        return text.to_owned();
+    }
+    let count = |key: &str| usize::try_from(text[key].as_u64().unwrap()).unwrap();
+    if let Some(part) = text["repeat"].as_str() {
+        return part.repeat(count("times"));
+    }
+    let mut state = 1_u32;
+    let characters = (0..count("noise")).map(|_| {
+        state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        char::from(48 + u8::try_from((state >> 16) % 64).unwrap())
+    });
+    characters.collect()
+}
+
+/// The search worker and the agents.
+pub(super) struct Worker {
+    facts: Mutex<Value>,
+    log: Arc<Log>,
+    waiting: Waiting,
+}
+
+impl RetrievalCalls for Worker {
+    fn send(&self, method: &'static str, params: Value, _: CallTimeout) -> Later<Result<Value, CallError>> {
+        self.log.note(json!({ "worker": method, "asked": params }));
+        let failed = |name: &str, message: &str| {
+            CallError::Failed(WorkerFailure {
+                message: message.to_owned(),
+                name: Some(name.to_owned()),
+                code: None,
+            })
+        };
+        let reply = self.facts.lock().unwrap()["replies"][method].clone();
+        if reply == "gone" {
+            return Box::pin(async move { Err(failed("TypeError", "the database is gone")) });
+        }
+        if !reply.is_null() {
+            return Box::pin(async { Ok(reply) });
+        }
+        let answer = wait_for(&self.waiting);
+        Box::pin(async move {
+            answer.await.unwrap().map_err(|given| match given {
+                ChecksFailure::Other(caught) => failed(
+                    caught.error().name.as_deref().unwrap_or("Error"),
+                    &caught.error().message,
+                ),
+                given => panic!("the worker is given {given:?}"),
+            })
+        })
+    }
+
+    fn notify_running(&self, method: &'static str, params: Value) {
+        self.log.note(json!({ "workerHears": method, "asked": params }));
+    }
+
+    fn unavailable_reason(&self) -> Option<String> {
+        None
+    }
+}
+
+impl RemoteExecutionAgents for Worker {
+    fn names(&self) -> Vec<String> {
+        vec!["near".to_owned(), "far".to_owned()]
+    }
+
+    fn known_targets(&self, agent: &str) -> Vec<(String, ResolvedExecutionTarget)> {
+        let targets = self.facts.lock().unwrap()["remoteTargets"].clone();
+        if agent == "near" || targets.is_null() {
+            return Vec::new();
+        }
+        read(&targets)
+    }
+
+    fn adopt_targets(&self, _: &str, _: Vec<(String, ResolvedExecutionTarget)>) {}
+}
+
+/// Tells the log when it is dropped.
+struct Tapped(Arc<Log>, String);
+
+impl Drop for Tapped {
+    fn drop(&mut self) {
+        self.0.note(json!({ "tapsNoMore": self.1 }));
+    }
+}
+
+/// An event of the session manager, from the values the original emits it with.
+pub(super) fn manager_event(name: &str, values: &[Value]) -> ManagerEvent {
+    let session_id = values[0].as_str().unwrap().to_owned();
+    let grid = || Grid {
+        cols: read(&values[1]),
+        rows: read(&values[2]),
+    };
+    match name {
+        "data-tap" => ManagerEvent::DataTap {
+            session_id,
+            data: read(&values[1]),
+            end_offset: read(&values[2]),
+        },
+        "pty-resize" => ManagerEvent::PtyResize {
+            session_id,
+            grid: grid(),
+            origin: PtyResizeOrigin::Desktop,
+        },
+        "activity" => ManagerEvent::Activity {
+            session_id,
+            activity: read(&values[1]),
+            reason: read(&values[2]),
+        },
+        "activity-reason" => ManagerEvent::ActivityReason {
+            session_id,
+            activity: read(&values[1]),
+            reason: read(&values[2]),
+        },
+        "usage" => ManagerEvent::Usage {
+            session_id,
+            usage: read(&values[1]),
+        },
+        "event" => ManagerEvent::Event {
+            session_id,
+            event: read(&values[1]),
+        },
+        "exit" => ManagerEvent::Exit {
+            session_id,
+            exit_code: read(&values[1]),
+            intentional: values.get(2).is_some_and(|value| value == true),
+        },
+        "session-changed" => ManagerEvent::SessionChanged {
+            session_id,
+            session: read(&values[1]),
+        },
+        "session-removed" => ManagerEvent::SessionRemoved {
+            session_id,
+            session: read(&values[1]),
+        },
+        other => panic!("no event is called {other}"),
+    }
+}
+
 impl World {
     pub(super) fn new(facts: Value, log: Arc<Log>, words: Rc<SpawnProgress>) -> Rc<Self> {
+        let waiting = Waiting::default();
+        let worker = Arc::new(Worker {
+            facts: Mutex::new(facts.clone()),
+            log: Arc::clone(&log),
+            waiting: Arc::clone(&waiting),
+        });
         Rc::new_cyclic(|this| Self {
             facts: RefCell::new(facts),
             log,
             words,
-            waiting: RefCell::default(),
+            waiting,
+            worker,
+            events: Events::default(),
             watched: RefCell::default(),
             this: this.clone(),
         })
@@ -98,17 +271,36 @@ impl World {
         for (key, value) in changes.as_object().unwrap() {
             facts[key] = value.clone();
         }
+        *self.worker.facts.lock().unwrap() = facts.clone();
     }
 
     pub(super) fn answer(&self, given: Given) {
-        let waiting = self.waiting.borrow_mut().pop_front();
+        let waiting = self.waiting.lock().unwrap().pop_front();
         waiting.expect("somebody waits").send(given).ok();
     }
 
     fn later<T: DeserializeOwned>(&self) -> LocalBoxFuture<'static, Result<T, ChecksFailure>> {
-        let (sender, answer) = oneshot::channel();
-        self.waiting.borrow_mut().push_back(sender);
+        let answer = wait_for(&self.waiting);
         async { answer.await.unwrap().map(|given| read(&given)) }.boxed_local()
+    }
+
+    /// What the script has at the path, or what a later step answers.
+    fn now_or_later(&self, path: &[&str]) -> LocalBoxFuture<'static, Asked<Value>> {
+        let fact = self.fact(path);
+        if !fact.is_null() {
+            return async { or_gone(fact) }.boxed_local();
+        }
+        let answer = wait_for(&self.waiting);
+        async { answer.await.unwrap().map_err(failure) }.boxed_local()
+    }
+
+    pub(super) fn worker(&self) -> Arc<Worker> {
+        Arc::clone(&self.worker)
+    }
+
+    pub(super) fn names(&self, list: &str, id: &str) -> bool {
+        let names: Vec<String> = self.list(&[list]).unwrap();
+        names.iter().any(|name| name == id)
     }
 
     pub(super) fn files_change(&self, folder: &str) {
@@ -190,6 +382,11 @@ impl PhoneBoards for World {
         Ok(read(&self.fact(&["summaries", task_id])))
     }
 
+    fn has_session(&self, project_id: &str, session_id: &str) -> Asked<bool> {
+        let ran: Vec<String> = self.list(&["ran", project_id])?;
+        Ok(ran.iter().any(|id| id == session_id))
+    }
+
     fn backlog(&self, project_id: &str) -> Asked<Vec<BacklogTask>> {
         self.list(&["backlog", project_id])
     }
@@ -260,6 +457,13 @@ impl ColumnSlots for World {
     }
 }
 
+fn size_of(size: &Value) -> Option<Grid> {
+    (!size.is_null()).then(|| Grid {
+        cols: read(&size["cols"]),
+        rows: read(&size["rows"]),
+    })
+}
+
 impl PhoneSessions for World {
     fn session(&self, session_id: &str) -> Option<Session> {
         let sessions = PhoneSessions::list(self);
@@ -276,6 +480,109 @@ impl PhoneSessions for World {
 
     fn activity_reason(&self, session_id: &str) -> Option<ActivityReason> {
         read(&self.fact(&["reasons", session_id]))
+    }
+
+    fn usage(&self, session_id: &str) -> Option<SessionUsage> {
+        read(&self.fact(&["usage", session_id]))
+    }
+
+    fn open_prompt(&self, session_id: &str) -> Option<OpenPrompt> {
+        let facts = self.facts.borrow();
+        let awaited = facts.get("prompts")?.get(session_id)?;
+        Some(OpenPrompt {
+            awaited_tool_id: read(awaited),
+        })
+    }
+
+    fn open_tool_call(&self, session_id: &str, tool_id: &str) -> Option<OpenToolCall> {
+        let calls: Vec<OpenToolCall> = Self::list(self, &["calls", session_id]).unwrap();
+        // The recorder's clock begins at a million.
+        let call = calls
+            .into_iter()
+            .find(|call| call.id.as_deref() == Some(tool_id))?;
+        Some(OpenToolCall {
+            since: (call.since.get() - 1_000_000.0).into(),
+            ..call
+        })
+    }
+
+    fn last_user_input_at(&self, session_id: &str) -> Option<f64> {
+        let typed_at: Option<f64> = read(&self.fact(&["typedAt", session_id]));
+        typed_at.map(|at| at - 1_000_000.0)
+    }
+
+    fn is_ending(&self, session_id: &str) -> bool {
+        self.names("ending", session_id)
+    }
+
+    fn is_writable(&self, session_id: &str) -> bool {
+        self.names("writable", session_id)
+    }
+
+    fn write(&self, session_id: &str, data: &str) {
+        self.log
+            .note(json!({ "writes": data, "to": session_id, "as": "user" }));
+    }
+
+    fn size(&self, session_id: &str) -> Option<Grid> {
+        size_of(&self.fact(&["sizes", session_id]))
+    }
+
+    fn desktop_size(&self, session_id: &str) -> Option<Grid> {
+        size_of(&self.fact(&["desktopSizes", session_id]))
+    }
+
+    fn resize(&self, session_id: &str, size: Grid, origin: PtyResizeOrigin) -> bool {
+        self.log.note(json!({
+            "resizes": session_id, "cols": size.cols, "rows": size.rows, "as": origin,
+        }));
+        self.fact(&["colsChange"]) == true
+    }
+
+    fn park_size(&self, session_id: &str) {
+        self.log.note(json!({ "parks": session_id }));
+    }
+
+    fn reconsider_size(&self, session_id: &str) {
+        self.log.note(json!({ "reconsiders": session_id }));
+    }
+
+    fn tap_output(&self, session_id: &str) -> Box<dyn Any> {
+        self.log.note(json!({ "taps": session_id }));
+        Box::new(Tapped(Arc::clone(&self.log), session_id.to_owned()))
+    }
+
+    fn seed_frame(
+        &self,
+        session_id: &str,
+        history: Option<u32>,
+    ) -> LocalBoxFuture<'static, Asked<SeedFrame>> {
+        self.log.note(json!({ "seedOf": session_id, "history": history }));
+        let key = history.map_or_else(
+            || session_id.to_owned(),
+            |history| format!("{session_id}:{history}"),
+        );
+        let seed = self.now_or_later(&["seeds", &key]);
+        async {
+            let seed = seed.await?;
+            Ok(SeedFrame {
+                frame: text_of(&seed["text"]),
+                barrier_offset: read(&seed["barrier"]),
+                settle_ms: 3.0.into(),
+                serialize_ms: 1.5.into(),
+            })
+        }
+        .boxed_local()
+    }
+
+    fn screen(&self, session_id: &str) -> LocalBoxFuture<'static, Asked<String>> {
+        self.log.note(json!({ "screenOf": session_id }));
+        let screen = self.now_or_later(&["screens", session_id]);
+        async { Ok(text_of(&screen.await?)) }.boxed_local()
+    }
+
+    fn events(&self) -> &Events {
+        &self.events
     }
 }
 

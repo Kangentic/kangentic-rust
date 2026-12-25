@@ -24,24 +24,32 @@ use kangentic_mobile_protocol::wire::framing::decode_message;
 use kangentic_mobile_protocol::wire::session_frame::{
     SessionFrameKind, unwrap_session_frame, wrap_session_frame,
 };
-use kangentic_pty_sessions::events::{Events, ManagerEvent};
+use kangentic_pty_sessions::events::ManagerEvent;
+use kangentic_shared_domain::js::length;
 use kangentic_shared_types::Session;
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use kangentic_workflow_core::agent_app::Background;
 use serde_json::{Value, json};
 
-use super::world::World;
+use super::logged::LogLines;
+use super::world::{World, manager_event};
 use crate::app::{ChecksFailure, PhoneApp, PhoneBoards};
 use crate::board_event_bus::{BoardChanged, BoardEventBus};
 use crate::capability_router::{CapabilityRequest, CapabilityRouter};
+use crate::handlers::answer_permission_prompt::answer_permission_prompt;
+use crate::handlers::interactive_terminal::interactive_terminal;
 use crate::handlers::pull_request_checks::SharedChecks;
 use crate::handlers::read_board::{BoardFeeds, read_board, start_blocked_reasons_of};
 use crate::handlers::read_diff::read_diff;
+use crate::handlers::read_stream::read_stream;
+use crate::phone_sessions::PhoneSessions;
 use crate::queue_place_feed::QueuePlaceFeed;
+use crate::request_spans::RequestSpans;
 use crate::session::bridge_session::{BridgeSession, BridgeSessionParts, SessionTransport};
 use crate::session::subscription_registry::SubscriptionRegistry;
 use crate::spawn_progress_feed::SpawnProgressFeed;
 use crate::testing::{Log, ManualClock, MemoryDisk, PlainFacts, TestBackground, cases};
+use crate::transcripts::Transcripts;
 
 /// The router's own reports.
 struct VerbReports(Arc<Log>);
@@ -167,7 +175,11 @@ impl Transport for Phone {
             (SessionFrameKind::Application, payload) => {
                 let (_, plaintext) = ends.streams.as_mut().unwrap().receive.open(payload).unwrap();
                 let message = decode_message(&plaintext).unwrap();
-                self.log.note(json!({ "tells": message }));
+                let mut told = serde_json::to_value(message).unwrap();
+                if plaintext.len() > 100_000 {
+                    told = json!("something large");
+                }
+                self.log.note(json!({ "tells": told }));
             }
         }
         Ok(())
@@ -208,7 +220,9 @@ struct Stage {
     timers: Rc<Timers>,
     background: Rc<TestBackground>,
     world: Rc<World>,
-    events: Events,
+    /// The listeners of the feeds.
+    listening: usize,
+    spans: Rc<RequestSpans>,
     board_events: Rc<BoardEventBus>,
     phone: Arc<Phone>,
     session: Rc<BridgeSession>,
@@ -253,6 +267,30 @@ fn register(
             async move { read_diff(&app, &checks, &own, &session, &request.payload).await }.boxed_local()
         }),
     );
+    let (stream_app, own) = (app.clone(), Rc::clone(subscriptions));
+    router.register(
+        CapabilityVerb::ReadStream,
+        Rc::new(move |request, session| {
+            let (app, own) = (stream_app.clone(), Rc::clone(&own));
+            async move { read_stream(&app, &own, &session, &request).await }.boxed_local()
+        }),
+    );
+    let (terminal_app, own) = (app.clone(), Rc::clone(subscriptions));
+    router.register(
+        CapabilityVerb::InteractiveTerminal,
+        Rc::new(move |request, _| {
+            let answer = interactive_terminal(&terminal_app, &own, &request.payload);
+            async { answer }.boxed_local()
+        }),
+    );
+    let prompt_app = app.clone();
+    router.register(
+        CapabilityVerb::AnswerPermissionPrompt,
+        Rc::new(move |request, _| {
+            let answer = answer_permission_prompt(&prompt_app, &request.payload);
+            async { answer }.boxed_local()
+        }),
+    );
     let send_app = app.clone();
     router.register(
         CapabilityVerb::SendUserMessage,
@@ -274,14 +312,20 @@ impl Stage {
         let words = SpawnProgress::new(Rc::clone(&timers), Rc::new(|_, _| {}));
         let world = World::new(facts, Arc::clone(&log), Rc::clone(&words));
         let board_events = Rc::new(BoardEventBus::new());
+        let background: Rc<TestBackground> = Rc::default();
+        let spans = Rc::new(RequestSpans::default());
         let app = PhoneApp {
             boards: world.clone(),
             sessions: world.clone(),
             workflows: world.clone(),
             diffs: world.clone(),
             pull_requests: world.clone(),
+            transcripts: Rc::new(Transcripts::new(world.worker(), world.worker())),
             board_events: Rc::clone(&board_events),
+            background: background.clone(),
+            clock: clock.clone(),
             timers: Rc::clone(&timers),
+            spans: Rc::clone(&spans),
             reports: world.clone(),
         };
         let spawn_feed = SpawnProgressFeed::new(
@@ -296,8 +340,7 @@ impl Stage {
             Rc::clone(&timers),
             log.clone(),
         );
-        let events = Events::default();
-        queue_feed.start(&events);
+        queue_feed.start(world.events());
         let disk = MemoryDisk::with(files);
         let registrations = PushRegistrationStore::new(Path::new("/config"), disk.clone(), disk, log.clone());
         let subscriptions = Rc::new(SubscriptionRegistry::default());
@@ -312,15 +355,16 @@ impl Stage {
             registrations,
             &subscriptions,
         );
-        let background = Rc::default();
         let (phone, session) = Phone::connect(&log, granted, &background);
+        let world_listeners = world.events().listener_count();
         Self {
             log,
             clock,
             timers,
             background,
             world,
-            events,
+            listening: world_listeners,
+            spans,
             board_events,
             phone,
             session,
@@ -352,6 +396,13 @@ impl Stage {
         self.background.spawn(
             async move {
                 let answer = router.dispatch(request, &session).await;
+                let mut answer = serde_json::to_value(answer).unwrap();
+                if let Some(screen) = answer.pointer_mut("/payload/scrollback") {
+                    let length = length(screen.as_str().unwrap());
+                    if length > 1000 {
+                        *screen = json!(format!("{length} characters"));
+                    }
+                }
                 log.note(json!({ "answers": answer }));
             }
             .boxed_local(),
@@ -374,7 +425,9 @@ impl Stage {
             "wait" => {
                 for _ in 0..values[0].as_u64().unwrap().div_ceil(100) {
                     self.log.pass(100);
-                    self.clock.advance(&self.timers, 100);
+                    // As the recorder's timers: the time passes first, and then they run.
+                    self.clock.block(100);
+                    self.timers.run_due();
                     self.settle();
                 }
             }
@@ -397,7 +450,19 @@ impl Stage {
             }
             "words" => self.world.words.callback(text(0))(text(1)),
             "queue-changed" => {
-                self.events.emit(&ManagerEvent::QueueChanged);
+                self.world.events().emit(&ManagerEvent::QueueChanged);
+            }
+            "emits" => {
+                let event = manager_event(text(0), values[1].as_array().unwrap());
+                self.world.events().emit(&event);
+            }
+            "spans" => {
+                let spans = self.spans.take("phone-1", text(0));
+                self.log.note(json!({ "spans": spans }));
+            }
+            "listeners" => {
+                let listening = self.world.events().listener_count() - self.listening;
+                self.log.note(json!({ "listeners": listening }));
             }
             "files-change" => self.world.files_change(text(0)),
             "link" => self.phone.link(values[0].as_bool().unwrap(), &self.background),
@@ -416,10 +481,13 @@ impl Stage {
 fn run(fixture: &str) {
     for case in cases(fixture) {
         let mut stage = Stage::new(case.argument(0), &case.argument::<Vec<String>>(1), case.files());
-        for step in case.argument::<Vec<Vec<Value>>>(2) {
-            stage.step(step[0].as_str().unwrap(), &step[1..]);
-        }
-        stage.subscriptions.dispose();
+        let lines = LogLines(Arc::clone(&stage.log));
+        tracing::subscriber::with_default(lines, || {
+            for step in case.argument::<Vec<Vec<Value>>>(2) {
+                stage.step(step[0].as_str().unwrap(), &step[1..]);
+            }
+            stage.subscriptions.dispose();
+        });
         case.assert_returns(&stage.log.entries());
     }
 }
@@ -442,6 +510,41 @@ fn diffs() {
 #[test]
 fn pull_request_checks() {
     run("pull-request-checks");
+}
+
+#[test]
+fn opening_a_session() {
+    run("read-stream-seed");
+}
+
+#[test]
+fn screens_that_are_too_long() {
+    run("read-stream-shrink");
+}
+
+#[test]
+fn following_a_session() {
+    run("read-stream-feed");
+}
+
+#[test]
+fn conversations() {
+    run("read-stream-transcript");
+}
+
+#[test]
+fn the_end_of_a_session() {
+    run("read-stream-end");
+}
+
+#[test]
+fn keys_and_sizes() {
+    run("interactive-terminal");
+}
+
+#[test]
+fn answers_to_a_question() {
+    run("answer-permission-prompt");
 }
 
 #[test]

@@ -87,6 +87,11 @@ impl PhoneBoards for DesktopBoards {
         Ok(repos.sessions().get_summary_for_task(task_id, &merge)?)
     }
 
+    fn has_session(&self, project_id: &str, session_id: &str) -> Asked<bool> {
+        let repos = self.repos.of(Some(project_id))?;
+        Ok(repos.sessions().find_by_any_id(session_id)?.is_some())
+    }
+
     fn backlog(&self, project_id: &str) -> Asked<Vec<BacklogTask>> {
         let database = self.repos.databases.get(project_id)?;
         Ok(BacklogRepository::new(&database, &*self.repos.stamps).list()?)
