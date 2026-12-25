@@ -17,6 +17,8 @@ use wasm_bindgen::prelude::*;
 use crate::page_stores::{PageStores, is_absent_in_original};
 use crate::store_view::{Answer, Arguments, FUNCTION, RigError, SpecFunction, StoreView};
 
+mod test_modules;
+
 /// What zustand gives a listener back, and what the page keeps for as long as it lives.
 fn forever<T: ?Sized + wasm_bindgen::closure::WasmClosure>(closure: Closure<T>) -> JsValue {
     closure.into_js_value()
@@ -390,5 +392,6 @@ pub fn show(stores: &PageStores) {
     }
     if let Some(window) = web_sys::window() {
         put(&window, "__zustandStores", &all);
+        test_modules::show(&window);
     }
 }

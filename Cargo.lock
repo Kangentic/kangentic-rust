@@ -5505,6 +5505,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-ui-app",
+ "kangentic-ui-common",
  "kangentic-ui-kit",
  "kangentic-ui-stores",
  "kangentic-ui-stores-board",

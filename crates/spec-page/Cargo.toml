@@ -32,7 +32,8 @@ dioxus = { workspace = true, features = ["launch", "web"] }
 js-sys.workspace = true
 kangentic-app = { path = "../app", features = ["spec-page"] }
 kangentic-ui-app = { path = "../ui-app" }
+kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-kit.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["Window"] }
+web-sys = { workspace = true, features = ["File", "Window"] }
