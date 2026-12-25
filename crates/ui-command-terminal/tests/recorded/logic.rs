@@ -27,8 +27,9 @@ use kangentic_ui_stores_board::{Running, Shared, Subscription};
 use serde_json::{Value, json};
 
 use crate::cases;
-use crate::scene::{Given, Pair, Play, Step, read};
+use crate::scene::{Given, Play, Step, read};
 use crate::shared::Outside;
+use crate::shared::world::Pair;
 
 #[test]
 fn which_windows_stand() {

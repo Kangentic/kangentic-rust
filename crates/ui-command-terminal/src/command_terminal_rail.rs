@@ -78,9 +78,15 @@ fn ended_label(ended_at: &str, now: f64) -> String {
     }
 }
 
+/// Milliseconds since 1970.
+#[expect(clippy::cast_precision_loss, reason = "a time of day fits")]
+fn time_of_day(page: &CommandTerminalPage) -> f64 {
+    page.window.now() as f64
+}
+
 /// The time, a minute at a time.
 fn use_minute_clock(page: &CommandTerminalPage) -> f64 {
-    let now = use_signal(|| page.windows.timers.now());
+    let now = use_signal(|| time_of_day(page));
     use_effect_on((), {
         let page = page.clone();
         move |()| {
@@ -109,7 +115,7 @@ fn tick(
         Box::new(move || {
             {
                 let _screen = screens.enter();
-                now.set(again.windows.timers.now());
+                now.set(time_of_day(&again));
             }
             tick(&again, &screens, now, &waits);
         }),

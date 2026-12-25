@@ -137,7 +137,9 @@ pub fn CommandTerminalPane(
         let pane = pane.clone();
         move || pane.get().and_then(|pane| pane.dyn_into::<HtmlElement>().ok())
     };
-    let shown = now().filter(|_| is_mounted());
+    // Read on its own: before the pane is mounted there is nothing to filter, and the mount has to draw this again.
+    let has_pane = is_mounted();
+    let shown = now().filter(|_| has_pane);
     let is_initialized = use_deferred_terminal_init(
         shown.clone(),
         made_with,

@@ -36,11 +36,14 @@ pub fn CommandTerminalNameField(
             }
         }
     });
-    let commit = use_callback({
+    // Not a callback: saving on Enter can move the focus, and then the field blurs while Enter still saves. A
+    // callback cannot be called again before it is over.
+    let commit: Rc<dyn Fn(bool)> = Rc::new({
         let is_done = Rc::clone(&is_done);
         move |by_key| {
             if !is_done.replace(true) {
-                oncommit.call((value(), by_key));
+                let name = value.peek().clone();
+                oncommit.call((name, by_key));
             }
         }
     });
@@ -53,7 +56,10 @@ pub fn CommandTerminalNameField(
             "aria-label": t!("Terminal name"),
             spellcheck: "false",
             oninput: move |event| value.set(event.value()),
-            onfocusout: move |_| commit.call(false),
+            onfocusout: {
+                let commit = Rc::clone(&commit);
+                move |_| commit(false)
+            },
             onpointerdown: move |event| stop(&event),
             onclick: move |event| stop(&event),
             onkeydown: move |event| {
@@ -64,7 +70,7 @@ pub fn CommandTerminalNameField(
                 match event.key() {
                     Key::Enter => {
                         event.prevent_default();
-                        commit.call(true);
+                        commit(true);
                     }
                     Key::Escape => {
                         event.prevent_default();

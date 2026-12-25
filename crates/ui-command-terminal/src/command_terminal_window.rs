@@ -20,6 +20,7 @@ use kangentic_ui_common::header_action_button::{HeaderActionButton, SizedIcon};
 use kangentic_ui_common::icon_badge::IconBadge;
 use kangentic_ui_common::kebab_menu::KebabMenu;
 use kangentic_ui_common::launch_overlay::LaunchOverlay;
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page::{self, ElementRef, WebEvent, use_element_ref};
 use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
@@ -515,26 +516,28 @@ fn HeaderPills(
     } else {
         t!("Show browser")
     };
-    let shortcut_pills = shortcuts
+    let shown_shortcuts: Vec<_> = shortcuts
         .iter()
-        .filter(|action| shows(&shortcut_pill_id(action)))
-        .map(|action| {
-            let (picked, icon) = (action.clone(), action.icon.clone());
-            let id = shortcut_pill_id(action);
-            rsx! {
-                div { key: "{id}", "data-pill-id": id.clone(), class: "flex-shrink-0",
-                    HeaderActionButton {
-                        icon: SizedIcon::drawn(move |size| rsx! {
-                            ShortcutGlyph { name: icon.clone(), size }
-                        }),
-                        onclick: move |_| calls.run_shortcut.call(picked.clone()),
-                        tip: action.command.clone(),
-                        label: action.label.clone(),
-                        test_id: format!("command-bar-shortcut-{}", shortcut_test_name(&action.label)),
-                    }
+        .map(|action| (shortcut_pill_id(action), action))
+        .filter(|(id, _)| shows(id))
+        .collect();
+    let keys = unique_keys(shown_shortcuts.iter().map(|(id, _)| id.as_str()));
+    let shortcut_pills = shown_shortcuts.into_iter().zip(keys).map(|((id, action), key)| {
+        let (picked, icon) = (action.clone(), action.icon.clone());
+        rsx! {
+            div { key: "{key}", "data-pill-id": id, class: "flex-shrink-0",
+                HeaderActionButton {
+                    icon: SizedIcon::drawn(move |size| rsx! {
+                        ShortcutGlyph { name: icon.clone(), size }
+                    }),
+                    onclick: move |_| calls.run_shortcut.call(picked.clone()),
+                    tip: action.command.clone(),
+                    label: action.label.clone(),
+                    test_id: format!("command-bar-shortcut-{}", shortcut_test_name(&action.label)),
                 }
             }
-        });
+        }
+    });
     rsx! {
         div {
             onmounted: move |event| pills.keep(&event),

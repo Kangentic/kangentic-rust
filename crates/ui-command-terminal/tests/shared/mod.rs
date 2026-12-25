@@ -60,6 +60,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 pub mod others;
+pub mod world;
 
 /// What is around the stores: the main process, and the page.
 pub trait Outside {
@@ -71,6 +72,8 @@ pub trait Outside {
     fn report(&self, area: &'static str, operation: &'static str);
     /// Writes down what a stand-in for another crate was asked to do.
     fn note(&self, line: Value);
+    /// The user asked for this session's terminal: `claimArrivalFocus`.
+    fn claim_focus(&self, _: &str) {}
 }
 
 /// What an app stands on.
@@ -244,7 +247,9 @@ impl SessionWindow for FakeWindow {
         });
     }
 
-    fn claim_arrival_focus(&self, _: &str) {}
+    fn claim_arrival_focus(&self, session_id: &str) {
+        self.outside.claim_focus(session_id);
+    }
 
     fn is_task_popped_out(&self, _: &str, _: &str) -> bool {
         false

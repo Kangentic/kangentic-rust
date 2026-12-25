@@ -5250,6 +5250,7 @@ dependencies = [
  "dioxus-ssr",
  "futures-util",
  "indexmap",
+ "jiff",
  "js-sys",
  "kangentic-artifact-viewer",
  "kangentic-core-link",
@@ -5270,7 +5271,9 @@ dependencies = [
  "kangentic-ui-windows",
  "serde",
  "serde_json",
+ "tracing",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

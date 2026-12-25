@@ -117,4 +117,8 @@ features = [
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true
+tracing.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["FileList", "Location", "NodeList"] }

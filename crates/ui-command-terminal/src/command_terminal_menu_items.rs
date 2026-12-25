@@ -5,6 +5,7 @@ use kangentic_i18n::t;
 use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_board::prompts_menu::PromptsFlyout;
 use kangentic_ui_common::kebab_menu::{KebabMenuDivider, KebabMenuItem};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_common::swimlane_icons::ShortcutGlyph;
 use kangentic_ui_kit::icon::{
@@ -92,12 +93,17 @@ pub fn CommandTerminalMenuItems(
     let test_id = |name: &str| format!("{test_id_prefix}-{name}");
     let has_project = actions.project_path.as_ref().is_some_and(|path| !path.is_empty());
     let prompt_session_id = actions.prompt_session_id.clone().filter(|id| !id.is_empty());
-    let shortcut_rows = actions.shortcuts.iter().map(|action| {
+    let names = actions
+        .shortcuts
+        .iter()
+        .map(|action| action.id.as_ref().unwrap_or(&action.label).as_str());
+    let keys = unique_keys(names);
+    let shortcut_rows = actions.shortcuts.iter().zip(keys).map(|(action, key)| {
         let (picked, onshortcut) = (action.clone(), actions.onshortcut);
         let name = shortcut_test_name(&action.label);
         rsx! {
             KebabMenuItem {
-                key: "{action.id.as_ref().unwrap_or(&action.label)}",
+                key: "{key}",
                 icon: rsx! {
                     ShortcutGlyph { name: action.icon.clone(), size: 14.0 }
                 },
