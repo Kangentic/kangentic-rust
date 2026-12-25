@@ -1,8 +1,12 @@
 //! Where a terminal's output may be cut without leaving half an escape code at the start.
 
+use std::borrow::Cow;
 use std::ops::ControlFlow;
 
+use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::skip_truncated_string_sequence;
+
+use crate::text::CountedText;
 
 /// How far a cut code is looked for.
 const SCAN_LIMIT: usize = 32;
@@ -45,18 +49,30 @@ pub fn find_safe_start(data: &str) -> usize {
 }
 
 /// The last `keep` UTF-16 units of `text`, which has `units` of them, from a safe start on.
-pub(super) fn keep_last(text: &str, units: usize, keep: usize) -> String {
-    let mut to_skip = units.saturating_sub(keep);
-    let mut characters = text.chars();
-    let mut has_half = false;
-    while to_skip > 0 {
-        let Some(character) = characters.next() else { break };
-        // JavaScript cuts an emoji in two and keeps its second half.
-        has_half = character.len_utf16() > to_skip;
-        to_skip = to_skip.saturating_sub(character.len_utf16());
+pub(super) fn last_part(text: &str, units: usize, keep: usize) -> Cow<'_, str> {
+    let to_skip = units.saturating_sub(keep);
+    let skipped = js::first_units(text, to_skip);
+    let rest = &text[skipped.len()..];
+    if js::length(skipped) == to_skip {
+        return Cow::Borrowed(&rest[find_safe_start(rest)..]);
     }
-    let half = if has_half { "\u{FFFD}" } else { "" };
-    let mut kept = format!("{half}{}", characters.as_str());
+    // JavaScript cuts an emoji in two and keeps its second half.
+    let mut characters = rest.chars();
+    characters.next();
+    let mut kept = format!("\u{FFFD}{}", characters.as_str());
     kept.drain(..find_safe_start(&kept));
-    kept
+    Cow::Owned(kept)
+}
+
+/// Leaves only [`last_part`] of `text`.
+pub(super) fn keep_last(text: &mut CountedText, keep: usize) {
+    let whole = text.as_str();
+    match last_part(whole, text.units(), keep) {
+        Cow::Borrowed(part) => {
+            let bytes = whole.len() - part.len();
+            let units = js::length(&whole[..bytes]);
+            text.drop_front(bytes, units);
+        }
+        Cow::Owned(part) => *text = part.into(),
+    }
 }

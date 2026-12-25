@@ -6,6 +6,7 @@
 mod modes;
 mod settle;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
@@ -21,7 +22,7 @@ use super::grid::Grid;
 use super::headless_frame::{GridSize, HeadlessFrame};
 use super::mode_reset::{TerminalModeReset, build_terminal_mode_reset};
 use super::output_peek::collect_peek_lines;
-use super::scrollback::keep_last;
+use super::scrollback::{keep_last, last_part};
 use super::spawn_handoff::{find_spawn_handoff_clear, has_printable_output};
 use crate::text::CountedText;
 
@@ -227,7 +228,7 @@ impl<G: Grid> Session<G> {
             return;
         }
         let (bytes, units) = (self.ring.as_str().len(), self.ring.units());
-        self.ring = keep_last(self.ring.as_str(), units, MAX_SCROLLBACK).into();
+        keep_last(&mut self.ring, MAX_SCROLLBACK);
         let removed_bytes = bytes - self.ring.as_str().len();
         let removed_units = units - self.ring.units();
         self.own_output_start = self.own_output_start.saturating_sub(removed_bytes);
@@ -254,13 +255,14 @@ impl<G: Grid> Session<G> {
         Some(clear.end.saturating_sub(carry_length))
     }
 
-    fn feed(&mut self, text: &str) {
+    /// `units` is the length of `text`.
+    fn feed(&mut self, text: &str, units: usize) {
         if text.is_empty() {
             return;
         }
-        self.outbox.push(text);
+        self.outbox.push_counted(text, units);
         self.screen.write(text);
-        self.written += js::length(text);
+        self.written += units;
     }
 }
 
@@ -373,7 +375,10 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         let mut takeover_end = None;
         if !session.mode_carry.is_empty() || data.contains('\x1b') {
             let carry_length = session.mode_carry.len();
-            let combined = std::mem::take(&mut session.mode_carry) + data;
+            let combined = match std::mem::take(&mut session.mode_carry) {
+                carry if carry.is_empty() => Cow::Borrowed(data),
+                carry => Cow::Owned(carry + data),
+            };
             Self::read_modes(&mut self.listener, session_id, session, &combined);
             takeover_end = session.find_takeover(&combined, carry_length);
             cut_switch(&combined).clone_into(&mut session.mode_carry);
@@ -385,15 +390,17 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
                 data.contains(|character| character > '\x1f')
             };
         }
-        session.ring.push(data);
+        let units = js::length(data);
+        session.ring.push_counted(data, units);
         // The ring keeps what was written. Only the screens drop the shell's part here, and a replay of the
         // ring starts after it.
         if let Some(end) = takeover_end {
-            session.feed(&data[..end]);
-            session.feed(PRE_TUI_SCROLLBACK_CLEAR);
-            session.feed(&data[end..]);
+            let units_before = js::length(&data[..end]);
+            session.feed(&data[..end], units_before);
+            session.feed(PRE_TUI_SCROLLBACK_CLEAR, PRE_TUI_SCROLLBACK_CLEAR.len());
+            session.feed(&data[end..], units - units_before);
         } else {
-            session.feed(data);
+            session.feed(data, units);
         }
         session.last_data_at_ms = Some(now_ms);
         session.trim_ring();
@@ -676,7 +683,7 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
         replay.push_str(&session.modes.restore());
         replay.push_str("\x1b[0m");
         if units > MAX_SCROLLBACK {
-            replay.push_str(&keep_last(output, units, MAX_SCROLLBACK));
+            replay.push_str(&last_part(output, units, MAX_SCROLLBACK));
         } else {
             replay.push_str(output);
         }

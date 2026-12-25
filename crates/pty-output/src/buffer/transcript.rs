@@ -3,24 +3,22 @@
 //! What a full-screen program draws on the alternate screen is left out. It repaints, and its text would be
 //! stored over and over.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::error::Error;
-use std::sync::LazyLock;
+use std::ops::Range;
 
 use indexmap::IndexMap;
 use kangentic_shared_domain::terminal::{
     carry_for_partial_escape, strip_ansi_escapes, trailing_partial_escape,
 };
-use regex::Regex;
 
-use crate::text::{CountedText, pattern};
+use crate::text::CountedText;
 
 /// How long text may wait before it is stored.
 pub const FLUSH_INTERVAL_MS: i64 = 30_000;
 /// Waiting text that is stored at once, in UTF-16 units.
 pub const MAX_PENDING_UNITS: usize = 64 * 1024;
-
-static SCREEN_SWITCH: LazyLock<Regex> = LazyLock::new(|| pattern(r"\x1b\[\?(?:1049|1047|47)([hl])"));
 
 /// Where transcripts go.
 pub trait TranscriptStore {
@@ -42,21 +40,52 @@ pub trait TranscriptStore {
 /// The part of `data` that went to the normal screen, and whether it ends on the alternate one.
 #[must_use]
 pub fn filter_alt_screen_content(data: &str, starts_in_alt_screen: bool) -> (String, bool) {
+    let (content, in_alt_screen) = normal_screen_content(data, starts_in_alt_screen);
+    (content.into_owned(), in_alt_screen)
+}
+
+/// The next code that enters the alternate screen or leaves it: where it is, and whether it enters.
+fn next_screen_switch(data: &str) -> Option<(Range<usize>, bool)> {
+    const START: &str = "\x1b[?";
+    let mut from = 0;
+    loop {
+        let start = from + data[from..].find(START)?;
+        from = start + START.len();
+        let numbers = ["1049", "1047", "47"];
+        let Some(action) = numbers
+            .iter()
+            .find_map(|number| data[from..].strip_prefix(number))
+        else {
+            continue;
+        };
+        if action.starts_with(['h', 'l']) {
+            let end = data.len() - action.len() + 1;
+            return Some((start..end, action.starts_with('h')));
+        }
+    }
+}
+
+fn normal_screen_content(data: &str, starts_in_alt_screen: bool) -> (Cow<'_, str>, bool) {
+    let mut switch = next_screen_switch(data);
+    if switch.is_none() {
+        let content = if starts_in_alt_screen { "" } else { data };
+        return (Cow::Borrowed(content), starts_in_alt_screen);
+    }
     let mut content = String::new();
     let mut in_alt_screen = starts_in_alt_screen;
-    let mut from = 0;
-    for switch in SCREEN_SWITCH.captures_iter(data) {
-        let place = switch.get_match();
+    let mut rest = data;
+    while let Some((place, enters)) = switch {
         if !in_alt_screen {
-            content.push_str(&data[from..place.start()]);
+            content.push_str(&rest[..place.start]);
         }
-        in_alt_screen = &switch[1] == "h";
-        from = place.end();
+        in_alt_screen = enters;
+        rest = &rest[place.end..];
+        switch = next_screen_switch(rest);
     }
     if !in_alt_screen {
-        content.push_str(&data[from..]);
+        content.push_str(rest);
     }
-    (content, in_alt_screen)
+    (Cow::Owned(content), in_alt_screen)
 }
 
 #[derive(Debug, Default)]
@@ -101,23 +130,36 @@ impl<S: TranscriptStore> TranscriptWriter<S> {
     }
 
     pub fn on_data(&mut self, session_id: &str, data: &str, now_ms: i64) {
-        let reading = self.readings.entry(session_id.to_owned()).or_default();
+        if !self.readings.contains_key(session_id) {
+            self.readings.insert(session_id.to_owned(), Reading::default());
+        }
+        let Some(reading) = self.readings.get_mut(session_id) else {
+            return;
+        };
         if reading.project_id.is_none() {
             reading.project_id = self.store.project_of(session_id).filter(|id| !id.is_empty());
         }
-        let (content, in_alt_screen) = filter_alt_screen_content(data, reading.in_alt_screen);
+        let (content, in_alt_screen) = normal_screen_content(data, reading.in_alt_screen);
         reading.in_alt_screen = in_alt_screen;
         if content.is_empty() {
             return;
         }
-        let held = std::mem::take(&mut reading.partial_escape) + &content;
+        let held = match std::mem::take(&mut reading.partial_escape) {
+            partial if partial.is_empty() => content,
+            partial => Cow::Owned(partial + &content),
+        };
         let partial = trailing_partial_escape(&held);
         reading.partial_escape = carry_for_partial_escape(partial);
         let text = strip_ansi_escapes(&held[..held.len() - partial.len()]);
         if text.is_empty() {
             return;
         }
-        let waiting = self.waiting.entry(session_id.to_owned()).or_default();
+        if !self.waiting.contains_key(session_id) {
+            self.waiting.insert(session_id.to_owned(), Waiting::default());
+        }
+        let Some(waiting) = self.waiting.get_mut(session_id) else {
+            return;
+        };
         waiting.text.push(&text);
         if waiting.text.units() >= MAX_PENDING_UNITS {
             self.flush(session_id);

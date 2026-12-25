@@ -16,31 +16,41 @@ pub fn pattern(source: &str) -> Regex {
 #[derive(Debug, Default)]
 pub struct CountedText {
     text: String,
+    /// The bytes at the front of `text` that were taken. They go all at once, because each time moves the rest.
+    taken: usize,
+    /// Without the taken ones.
     units: usize,
 }
 
 impl CountedText {
     pub fn push(&mut self, piece: &str) {
+        self.push_counted(piece, js::length(piece));
+    }
+
+    /// [`Self::push`] for a piece whose length is known.
+    pub fn push_counted(&mut self, piece: &str, units: usize) {
         self.text.push_str(piece);
-        self.units += js::length(piece);
+        self.units += units;
     }
 
     pub const fn units(&self) -> usize {
         self.units
     }
 
-    pub const fn as_str(&self) -> &str {
-        self.text.as_str()
+    pub fn as_str(&self) -> &str {
+        &self.text[self.taken..]
     }
 
     pub const fn is_empty(&self) -> bool {
-        self.text.is_empty()
+        self.text.len() == self.taken
     }
 
     /// Everything, which leaves this empty.
     pub fn take(&mut self) -> String {
         self.units = 0;
-        std::mem::take(&mut self.text)
+        let mut text = std::mem::take(&mut self.text);
+        text.drain(..std::mem::take(&mut self.taken));
+        text
     }
 
     /// Up to `units` from the front. A character that does not fit whole stays.
@@ -48,10 +58,19 @@ impl CountedText {
         if self.units <= units {
             return self.take();
         }
-        let front = js::first_units(&self.text, units).to_owned();
-        self.text.drain(..front.len());
+        let front = js::first_units(self.as_str(), units).to_owned();
+        self.taken += front.len();
         self.units -= js::length(&front);
+        if self.taken > self.text.len() / 2 {
+            self.text.drain(..std::mem::take(&mut self.taken));
+        }
         front
+    }
+
+    /// Takes out the first `bytes`, which are `units` long.
+    pub fn drop_front(&mut self, bytes: usize, units: usize) {
+        self.text.drain(..std::mem::take(&mut self.taken) + bytes);
+        self.units -= units;
     }
 }
 
@@ -60,6 +79,7 @@ impl From<String> for CountedText {
         Self {
             units: js::length(&text),
             text,
+            taken: 0,
         }
     }
 }
