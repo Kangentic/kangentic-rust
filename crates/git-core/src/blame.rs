@@ -1,9 +1,6 @@
 //! `blame.ts`: who wrote each line of a file.
 
-use std::sync::LazyLock;
-
 use jiff::Timestamp;
-use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 use kangentic_shared_types::{GitBlameInput, GitBlameLine, GitBlameResult};
@@ -12,8 +9,19 @@ use crate::git::Git;
 use crate::git_command_error::lines;
 use crate::git_version::number;
 
+/// The groups of `/^([0-9a-f]{40}) \d+ (\d+)/`: a commit, and the number of the line in the file now.
+///
 /// 40 digits only, so in a repository with SHA-256 ids the original finds no lines. Kept.
-static BLAME_HEADER: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"^([0-9a-f]{40}) \d+ (\d+)", ""));
+fn blame_header(line: &str) -> Option<(&str, &str)> {
+    let (hash, rest) = line.split_at_checked(40)?;
+    let is_hash = hash
+        .bytes()
+        .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'));
+    let (before, after) = rest.strip_prefix(' ').filter(|_| is_hash)?.split_once(' ')?;
+    let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+    let is_number = !before.is_empty() && before.bytes().all(|digit| digit.is_ascii_digit());
+    (is_number && digits > 0).then_some((hash, &after[..digits]))
+}
 
 /// The furthest a date of JavaScript goes from 1970, in milliseconds.
 const LAST_DATE: i64 = 8_640_000_000_000_000;
@@ -47,10 +55,9 @@ pub fn parse_blame_porcelain(stdout: &str) -> Option<Vec<GitBlameLine>> {
     let mut result = Vec::new();
     let mut raw_lines = lines(stdout);
     while let Some(line) = raw_lines.next() {
-        let Some(header) = BLAME_HEADER.captures(line) else {
+        let Some((hash, line_number)) = blame_header(line) else {
             continue;
         };
-        let group = |index| header.get(index).map_or("", |group| group.as_str());
         let mut author = "";
         let mut author_time = None;
         // Up to the line of the file itself, which starts with a tab.
@@ -64,16 +71,15 @@ pub fn parse_blame_porcelain(stdout: &str) -> Option<Vec<GitBlameLine>> {
                 author_time = Some(number(time)).filter(|time| time.is_finite());
             }
         }
-        let hash = group(1);
         let is_uncommitted = hash.bytes().all(|digit| digit == b'0');
         let date = match author_time.filter(|_| !is_uncommitted) {
             Some(seconds) => iso_date(seconds)?,
             None => String::new(),
         };
         result.push(GitBlameLine {
-            line: Number::new(number(group(2))),
+            line: Number::new(number(line_number)),
             hash: hash.to_owned(),
-            short_hash: hash.chars().take(7).collect(),
+            short_hash: hash[..7].to_owned(),
             author: if is_uncommitted { "Uncommitted" } else { author }.to_owned(),
             date,
         });
@@ -100,6 +106,7 @@ impl Git {
 mod tests {
     use super::*;
     use crate::test_support::{Repository, real_git};
+    use kangentic_agent_common::js_regex::JsRegex;
     use kangentic_port_fixtures::load;
 
     #[test]
@@ -109,6 +116,27 @@ mod tests {
         }
         let header = format!("{} 1 1 1\nauthor-time 1e300\n\tx", "a".repeat(40));
         assert_eq!(parse_blame_porcelain(&header), None);
+    }
+
+    #[test]
+    fn reads_a_header_as_the_pattern_does() {
+        let pattern = JsRegex::new(r"^([0-9a-f]{40}) \d+ (\d+)", "");
+        let hashes = [
+            "a".repeat(40),
+            "0".repeat(39),
+            "A".repeat(40),
+            "é".repeat(20),
+            "b".repeat(41),
+        ];
+        for hash in hashes {
+            for rest in [
+                "", " ", " 1", " 1 ", " 1 2", " 12 34 5", " 1 2x", " x 2", "  2", " 1  2", " 1 -2",
+            ] {
+                let line = hash.clone() + rest;
+                let group = |index| pattern.group(&line, index);
+                assert_eq!(blame_header(&line), group(1).zip(group(2)), "{line}");
+            }
+        }
     }
 
     // runs-here: it starts only git, in a repository of its own.

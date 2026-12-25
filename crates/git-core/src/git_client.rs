@@ -1,5 +1,6 @@
 //! `git-client.ts`: one git command to its end, and the answers of `status` and `diff` taken apart.
 
+use std::borrow::Cow;
 use std::error::Error;
 use std::fmt;
 use std::sync::LazyLock;
@@ -285,20 +286,43 @@ fn as_number(source: Option<&str>) -> u64 {
     source.and_then(leading_number).unwrap_or(0)
 }
 
+/// The three groups of [`STAT_TEXT_LINE`], the first with spaces around it.
+fn stat_text_line(line: &str) -> Option<(&str, &str, &str)> {
+    // Read by hand, because the pattern tries every place in the line. Its last part has no bar in it.
+    let read = || {
+        let (file, after_bar) = line.rsplit_once('|')?;
+        let (name, numbers) = (js::trim_end(file), js::trim_start(after_bar));
+        let digits = numbers.bytes().take_while(u8::is_ascii_digit).count();
+        let (changes, rest) = numbers.split_at(digits);
+        let graph = js::trim_start(rest);
+        let is_graph = graph.is_empty() && rest.is_empty()
+            || graph.len() < rest.len()
+                && !graph.is_empty()
+                && graph.bytes().all(|sign| matches!(sign, b'+' | b'-'));
+        let is_whole = !name.is_empty() && name.len() < file.len() && numbers.len() < after_bar.len();
+        (is_whole && digits > 0 && is_graph).then_some((file, changes, graph))
+    };
+    let has_other_line_end = || line.contains(['\r', '\u{2028}', '\u{2029}']);
+    if let Some(found) = read().filter(|_| !has_other_line_end()) {
+        return Some(found);
+    }
+    let found = STAT_TEXT_LINE.captures(line)?;
+    let group = |index| found.get(index).map_or("", |group| group.as_str());
+    Some((group(1), group(2), group(3)))
+}
+
 /// `parseDiffStatSummary(output)`
 #[must_use]
 pub fn parse_diff_stat_summary(output: &str) -> GitDiffSummary {
     let mut summary = GitDiffSummary::default();
     for line in lines(output) {
-        if let Some(found) = STAT_TEXT_LINE.captures(line) {
-            let group = |index| found.get(index).map(|group| group.as_str());
-            let graph = group(3).unwrap_or_default();
-            let count = |sign| graph.matches(sign).count() as u64;
+        if let Some((file, changes, graph)) = stat_text_line(line) {
+            let count = |sign| graph.bytes().filter(|byte| *byte == sign).count() as u64;
             summary.files.push(GitDiffFile::Text {
-                file: unquote_git_stat_path(js::trim(group(1).unwrap_or_default())),
-                changes: as_number(group(2)),
-                insertions: count('+'),
-                deletions: count('-'),
+                file: unquote_git_stat_path(js::trim(file)),
+                changes: as_number(Some(changes)),
+                insertions: count(b'+'),
+                deletions: count(b'-'),
             });
         } else if let Some(found) = STAT_BINARY_LINE.captures(line) {
             let group = |index| found.get(index).map(|group| group.as_str());
@@ -325,13 +349,12 @@ pub fn parse_status_summary(output: &str) -> GitStatusSummary {
     let mut summary = GitStatusSummary::default();
     let mut entries = output.split('\0');
     while let Some(entry) = entries.next() {
-        let mut line = js::trim(entry).to_owned();
+        let mut line = Cow::Borrowed(js::trim(entry));
         if line.is_empty() {
             continue;
         }
         if line.starts_with('R') {
-            line.push('\0');
-            line.push_str(entries.next().unwrap_or_default());
+            line = [&line, entries.next().unwrap_or_default()].join("\0").into();
         }
         let trimmed = js::trim(&line);
         let mut characters = trimmed.chars();
@@ -505,6 +528,25 @@ mod tests {
             case.assert_returns(&stat_as_json(&parse_diff_stat_summary(
                 &case.argument::<String>(0),
             )));
+        }
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(10_000))]
+
+        /// Read by hand, a line has the parts the pattern finds.
+        #[test]
+        fn reads_a_stat_line_as_the_pattern_does(
+            parts in proptest::collection::vec(proptest::sample::select(&["a.rs", "é", "|", " | ", " ", "\t", "\r", "\u{2028}", "\u{a0}", "12", "0", "+", "-", "++--", "Bin"][..]), 0..9),
+        ) {
+            let line = parts.concat();
+            let trimmed = |parts: Option<(&str, &str, &str)>| {
+                parts.map(|(file, changes, graph)| [js::trim(file), changes, js::trim(graph)].map(str::to_owned))
+            };
+            let found = STAT_TEXT_LINE.captures(&line);
+            let group = |index| found.as_ref()?.get(index).map(|group| group.as_str());
+            let expected = found.as_ref().map(|_| (group(1).unwrap(), group(2).unwrap(), group(3).unwrap_or("")));
+            proptest::prop_assert_eq!(trimmed(stat_text_line(&line)), trimmed(expected));
         }
     }
 

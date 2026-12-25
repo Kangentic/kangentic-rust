@@ -15,11 +15,11 @@ pub fn parse_file_history_log(stdout: &str) -> Vec<GitFileHistoryCommit> {
     log_records(stdout)
         .map(
             |[hash, short_hash, author_name, author_timestamp, subject]| GitFileHistoryCommit {
-                hash,
-                short_hash,
-                author_name,
-                author_timestamp,
-                subject,
+                hash: hash.to_owned(),
+                short_hash: short_hash.to_owned(),
+                author_name: author_name.to_owned(),
+                author_timestamp: author_timestamp.to_owned(),
+                subject: subject.to_owned(),
             },
         )
         .collect()

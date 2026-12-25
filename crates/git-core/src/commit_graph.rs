@@ -16,13 +16,12 @@ const DEFAULT_BASE_CONTEXT_COUNT: f64 = 5.0;
 const SEPARATOR: char = '\u{1F}';
 
 /// The fields of each commit `git log` printed. The last field keeps every separator that is in it.
-pub(crate) fn log_records<const FIELDS: usize>(stdout: &str) -> impl Iterator<Item = [String; FIELDS]> {
+pub(crate) fn log_records<const FIELDS: usize>(stdout: &str) -> impl Iterator<Item = [&str; FIELDS]> {
     lines(stdout)
         .filter(|line| !js::trim(line).is_empty())
         .filter_map(|line| {
             let mut fields = line.splitn(FIELDS, SEPARATOR);
-            let record: [String; FIELDS] =
-                std::array::from_fn(|_| fields.next().unwrap_or_default().to_owned());
+            let record: [&str; FIELDS] = std::array::from_fn(|_| fields.next().unwrap_or_default());
             record
                 .first()
                 .is_some_and(|hash| !hash.is_empty())
@@ -36,18 +35,18 @@ pub fn parse_commit_graph_log(stdout: &str) -> Vec<GitCommitGraphCommit> {
     log_records(stdout)
         .map(
             |[hash, short_hash, parents, author_name, author_timestamp, subject]| {
-                let parents = js::trim(&parents);
+                let parents = js::trim(parents);
                 GitCommitGraphCommit {
-                    hash,
-                    short_hash,
+                    hash: hash.to_owned(),
+                    short_hash: short_hash.to_owned(),
                     parents: if parents.is_empty() {
                         Vec::new()
                     } else {
                         parents.split(' ').map(str::to_owned).collect()
                     },
-                    author_name,
-                    author_timestamp,
-                    subject,
+                    author_name: author_name.to_owned(),
+                    author_timestamp: author_timestamp.to_owned(),
+                    subject: subject.to_owned(),
                     web_url: None,
                 }
             },
