@@ -38,6 +38,7 @@ pub mod prompt_setting_field;
 mod rich;
 mod saved_item_name;
 pub mod shortcuts_tab;
+pub mod ssh_tab;
 pub mod tabs;
 pub mod task_tab;
 pub mod terminal_tab;

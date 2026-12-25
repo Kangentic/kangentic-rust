@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
-    Call, Push, accounts, agents, analytics, board_config, browser, config, dictation, gpu_health,
+    Call, Push, accounts, agents, analytics, board_config, browser, config, dialog, dictation, gpu_health,
     keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
@@ -54,6 +54,7 @@ use kangentic_ui_stores::accounts::Accounts;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::mobile::Mobile;
 use kangentic_ui_stores::projects::{Projects, ProjectsState};
+use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::window::ToastVariant;
@@ -86,6 +87,7 @@ methods![
     board_config::SetStopScript,
     browser::ClearStorage,
     config::Get,
+    dialog::SelectFile,
     dictation::GetInfo,
     gpu_health::SetAccelerationAndRestart,
     keybindings::ProbeGlobal,
@@ -98,6 +100,7 @@ methods![
     mobile::TestRelay,
     notifications::PickSound,
     shell::OpenExternal,
+    shell::ShowItemInFolder,
 ];
 
 /// The pushes the tabs hear, by their methods in `window.electronAPI`.
@@ -344,6 +347,7 @@ impl ShownTabs {
             },
             dictation: Store::default(),
             mobile: Mobile::new(Store::default(), desk.clone()),
+            ssh: SshHosts::new(Store::default(), desk.clone(), app.projects.clone()),
             pushes: main.clone(),
             is_dev: said(state, "isDev").unwrap_or_default(),
             is_ephemeral_preview: said(state, "isEphemeralPreview").unwrap_or_default(),
@@ -456,6 +460,22 @@ impl ShownTabs {
                 }
                 if let Some(reason) = said(phones, "pairingEndedReason") {
                     shown.pairing_ended_reason = reason;
+                }
+            });
+        }
+        if let Some(ssh) = state.get("ssh") {
+            self.tabs.ssh.set(|shown| {
+                if let Some(hosts) = said::<Vec<SshHostStatus>>(ssh, "hosts") {
+                    shown.hosts = hosts.into();
+                }
+                if let Some(loaded) = said(ssh, "hostsLoaded") {
+                    shown.hosts_loaded = loaded;
+                }
+                if let Some(error) = said(ssh, "hostsError") {
+                    shown.hosts_error = error;
+                }
+                if let Some(client) = said::<Option<SshClientStatus>>(ssh, "client") {
+                    shown.client = client.map(Shared::from);
                 }
             });
         }

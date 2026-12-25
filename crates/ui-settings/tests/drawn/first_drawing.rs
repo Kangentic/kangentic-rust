@@ -166,7 +166,16 @@ fn in_this_zone(original: String, state: &Value) -> String {
         let since = since.into_iter().flatten();
         since.chain(paired.map(|paired| write_as(paired, LocalTime::format_date)))
     });
-    let moments = moments.chain(phone_moments);
+    let hosts = list(&state["ssh"]["hosts"]);
+    let host_moments = hosts.iter().flat_map(|host| {
+        let since = host["since"].as_str().filter(|since| !since.is_empty());
+        let since = since.map(|since| {
+            let tip = write_as(since, LocalTime::format_date_time);
+            [write_as(since, LocalTime::format_short_date_time), tip]
+        });
+        since.into_iter().flatten()
+    });
+    let moments = moments.chain(phone_moments).chain(host_moments);
     // Each once, so that no text is moved twice.
     let mut moments: Vec<_> = moments.collect();
     moments.sort();
@@ -236,6 +245,11 @@ fn the_dictation_tab_is_drawn_the_same() {
 #[test]
 fn the_mobile_devices_tab_is_drawn_the_same() {
     assert_drawn_alike("mobile-tab");
+}
+
+#[test]
+fn the_ssh_tab_is_drawn_the_same() {
+    assert_drawn_alike("ssh-tab");
 }
 
 #[test]

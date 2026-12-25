@@ -31,6 +31,7 @@ use kangentic_ui_stores::features::FeatureWindow;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::mobile::MobileWindow;
 use kangentic_ui_stores::projects::{ProjectWindow, ProjectsState};
+use kangentic_ui_stores::ssh::SshWindow;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
@@ -537,6 +538,26 @@ impl MobileWindow for Desk {
         fn revoke_mobile_device(device_id: &str) -> () = "mobile.revokeDevice";
         fn rename_mobile_device(device_id: &str, display_name: &str) -> () = "mobile.renameDevice";
         fn set_mobile_device_capabilities(device_id: &str, capabilities: &[MobileCapabilityVerb]) -> () = "mobile.setDeviceCapabilities";
+    }
+}
+
+impl SshWindow for Desk {
+    asks! {
+        fn detect_ssh_client(options: Option<SshDetectClientOptions>) -> SshClientStatus = "ssh.detectClient";
+        fn list_ssh_hosts() -> Vec<SshHostStatus> = "ssh.listHosts";
+        fn probe_host_key(destination: &str) -> SshHostKeyProbe = "ssh.probeHostKey";
+        fn list_ssh_config_hosts() -> Vec<SshConfigHost> = "ssh.listConfigHosts";
+        fn add_ssh_host(input: &SshHostAddInput) -> SshHostStatus = "ssh.addHost";
+        fn remove_ssh_host(host_id: &str) -> () = "ssh.removeHost";
+        fn clear_ssh_host_data(host_id: &str) -> SshClearHostDataResult = "ssh.clearHostData";
+        fn update_ssh_host(host_id: &str, input: &SshHostUpdateInput) -> SshHostStatus = "ssh.updateHost";
+        fn reconnect_ssh_host(host_id: &str) -> SshHostStatus = "ssh.reconnectHost";
+        fn ssh_host_program(host_id: &str) -> SshHostProgram = "ssh.hostProgram";
+        fn check_key_file(path: &str) -> () = "ssh.checkKeyFile";
+        fn probe_changed_key(host_id: &str) -> SshHostKeyProbe = "ssh.probeChangedKey";
+        fn trust_new_key(host_id: &str, shown_fingerprint: &str) -> SshHostStatus = "ssh.trustNewKey";
+        fn probe_remote_folder(host_id: &str, path: &str) -> SshRemoteFolderProbe = "ssh.probeRemoteFolder";
+        fn list_remote_directories(host_id: &str, path: &str) -> SshDirectoryListing = "ssh.listDirectories";
     }
 }
 

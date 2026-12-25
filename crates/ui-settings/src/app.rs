@@ -15,6 +15,7 @@ use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::mobile::Mobile;
+use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Running, Shared, Store};
 use kangentic_ui_stores_board::board::Board;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
@@ -38,6 +39,8 @@ pub struct SettingsTabsParts {
     pub dictation: Store<DictationState>,
     /// The paired phones, and pairing one.
     pub mobile: Mobile,
+    /// The computers reached over SSH.
+    pub ssh: SshHosts,
     /// What main tells the window by itself.
     pub pushes: Rc<dyn Pushes>,
     /// Makes the ids of the shortcuts and prompts that are added.

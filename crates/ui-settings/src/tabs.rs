@@ -26,6 +26,7 @@ use crate::notifications_tab::NotificationsTab;
 use crate::performance_tab::PerformanceTab;
 use crate::privacy_tab::PrivacyTab;
 use crate::shortcuts_tab::ShortcutsTab;
+use crate::ssh_tab::SshTab;
 use crate::task_tab::TaskTab;
 use crate::terminal_tab::TerminalTab;
 use crate::theme_tab::ThemeTab;
@@ -127,6 +128,8 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         SettingsTab::Mobile => rsx! {
             MobileDevicesTab { global_config }
         },
-        SettingsTab::Ssh => VNode::empty(),
+        SettingsTab::Ssh => rsx! {
+            SshTab {}
+        },
     }
 }

@@ -13,6 +13,7 @@ import { PIXEL, SOME, VIEWER, bridge, mobileTab, phone, status } from '../../fix
 import { DROPPED, LEARNED, REWORDED, noticeTabs } from '../../fixtures/record/notice-tabs';
 import { EDITOR, MINE, PROMPTS, TERMINAL, listTabs } from '../../fixtures/record/list-tabs';
 import { plainTabs } from '../../fixtures/record/plain-tabs';
+import { BUILD, CHANGED, FOUND, LAB, host, sshTab } from '../../fixtures/record/ssh-tab';
 import { OPEN, PROJECTS, project, type TabState } from '../../fixtures/record/state';
 
 const given = (state: TabState): State => state as State;
@@ -898,4 +899,141 @@ const mobile: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...looks(dictationTab), ...looks(mobileTab), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts, ...dictation, ...mobile];
+const LAB_KEY = { hostname: 'lab.example.com', port: 22, keyType: 'ssh-ed25519', fingerprint: 'SHA256:Zk3Qn8vL0t1mXq5bPcR7yHdE2uWf9aJsKoT4iVgN6xA' };
+const KEY_FILE = 'C:\\Users\\dev\\.ssh\\id_ed25519';
+/** Main says these hosts, and answers the rest as it does when all goes well. */
+const reached = (hosts: ReturnType<typeof host>[], more: Walk['answers'] = {}, state: TabState = {}): Pick<Walk, 'state' | 'answers'> => ({
+  state: given(state),
+  answers: {
+    'ssh.listHosts': { ok: hosts }, 'ssh.detectClient': { ok: FOUND },
+    'ssh.listConfigHosts': { ok: [{ alias: 'build-box', hostName: 'build.example.com', user: 'dev' }, { alias: 'gpu-rig', hostName: 'gpu.example.com', user: null }, { alias: 'gpu-spare', hostName: null, user: null }] },
+    'ssh.hostProgram': { ok: { version: '0.52.0', appVersion: '0.53.0', startedAt: '2026-11-01T12:00:00.000Z', liveSessions: 1, installedVersions: ['0.52.0'] } },
+    'ssh.probeHostKey': { ok: LAB_KEY }, 'ssh.addHost': { ok: LAB }, 'ssh.updateHost': { ok: LAB }, 'ssh.removeHost': { ok: null }, 'ssh.reconnectHost': { ok: LAB },
+    'ssh.clearHostData': { ok: { foldersLeft: [{ path: 'C:\\Users\\dev\\left', reported: false }] } }, 'ssh.checkKeyFile': { ok: null }, 'ssh.trustNewKey': { ok: LAB },
+    'ssh.probeChangedKey': { ok: { ...LAB_KEY, previousFingerprint: 'SHA256:b7Hc1nUe5oYw2DpQzR8kLm0XjVt3sAiG9fKq4NxE6yM' } },
+    'dialog.selectFile': { ok: KEY_FILE }, 'shell.showItemInFolder': { ok: null }, 'projects.list': { ok: state.projects ?? [] }, ...more,
+  },
+});
+const ON_LAB = [PROJECTS[0], project('two', 'Beta', { remote: { hostId: 'lab', path: '/home/dev/beta' } }), project('three', 'Gamma', { remote: { hostId: 'lab', path: '/home/dev/gamma' } })];
+const DETAILS: Step[] = [
+  { wait: 100 }, { click: 'ssh-add-host' }, { wait: 100 }, { type: 'Lab' }, { focus: 'ssh-add-destination' }, { type: 'dev@lab.example.com' }, { wait: 50 },
+];
+const TO_SIGN_IN: Step[] = [...DETAILS, { click: 'ssh-add-continue' }, { wait: 100 }, { click: 'ssh-add-trust-accept' }, { wait: 100 }];
+const ssh: Walk[] = [
+  {
+    name: 'a host is added step by step',
+    draw: 'ssh',
+    ...reached([]),
+    steps: [
+      ...DETAILS, { answers: { 'ssh.probeHostKey': { ok: LAB_KEY, after: 200 } } }, { click: 'ssh-add-continue' }, { wait: 50 }, { wait: 300 }, { click: 'ssh-add-trust-accept' }, { wait: 100 },
+      { answers: { 'ssh.addHost': { ok: LAB, after: 200 }, 'ssh.listHosts': { ok: [LAB] } } }, { click: 'ssh-add-submit' }, { wait: 50 }, { wait: 400 },
+    ],
+  },
+  {
+    name: 'the three ways to sign in and their tips',
+    draw: 'ssh',
+    ...reached([]),
+    steps: [
+      ...TO_SIGN_IN, { moveOn: 'ssh-signin-config' }, { wait: 1200 }, { click: 'ssh-signin-key-file' }, { wait: 100 }, { moveOn: 'ssh-signin-key-file' }, { wait: 1200 },
+      { click: 'ssh-add-key-choose' }, { wait: 200 }, { click: 'ssh-signin-password' }, { wait: 100 }, { moveOn: 'ssh-signin-password' }, { wait: 1200 },
+      { key: 'ArrowLeft' }, { wait: 100 }, { key: 'ArrowLeft' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a key file that is refused',
+    draw: 'ssh',
+    ...reached([], { 'ssh.checkKeyFile': { error: 'That key has a passphrase, and Kangentic never asks for one.' } }),
+    steps: [...TO_SIGN_IN, { click: 'ssh-signin-key-file' }, { wait: 100 }, { focus: 'ssh-add-key-path' }, { type: '/typed/by/hand' }, { wait: 50 }, { click: 'ssh-add-key-choose' }, { wait: 200 }],
+  },
+  {
+    name: 'a refused password is dropped',
+    draw: 'ssh',
+    ...reached([], { 'ssh.addHost': { error: 'Permission denied (password).', after: 200 } }),
+    steps: [...TO_SIGN_IN, { click: 'ssh-signin-password' }, { wait: 100 }, { focus: 'ssh-add-password' }, { type: 'wrong' }, { wait: 50 }, { key: 'Enter' }, { wait: 50 }, { wait: 400 }, { key: 'Enter' }, { wait: 100 }],
+  },
+  {
+    name: 'a host out of reach keeps the form, and Cancel clears it',
+    draw: 'ssh',
+    ...reached([], { 'ssh.probeHostKey': { error: 'ssh: connect to host lab port 22: Connection timed out', after: 200 } }),
+    steps: [
+      ...DETAILS, { key: 'Enter' }, { wait: 50 }, { wait: 400 }, { click: 'ssh-add-continue' }, { wait: 50 }, { click: 'ssh-add-cancel' }, { wait: 400 }, { click: 'ssh-add-host' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'names from the SSH config are suggested',
+    draw: 'ssh',
+    ...reached([]),
+    steps: [
+      { wait: 100 }, { click: 'ssh-add-host' }, { wait: 100 }, { type: 'Lab' }, { focus: 'ssh-add-destination' }, { wait: 50 }, { type: 'g' }, { wait: 300 },
+      { key: 'ArrowDown' }, { key: 'ArrowDown' }, { key: 'ArrowUp' }, { wait: 50 }, { key: 'Enter' }, { wait: 300 }, { type: 'b' }, { wait: 300 }, { key: 'Escape' }, { wait: 300 },
+      { type: 'bu' }, { wait: 300 }, { click: 'ssh-add-destination-suggestion' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'what the parts of a row are called',
+    draw: 'ssh',
+    ...reached([CHANGED, LAB]),
+    steps: [
+      { wait: 100 }, { moveOn: 'ssh-host-trust-new-key' }, { wait: 1200 }, { moveOn: 'ssh-host-reconnect' }, { wait: 1200 }, { moveOn: 'ssh-host-edit' }, { wait: 1200 }, { moveOn: 'ssh-host-remove' }, { wait: 1200 },
+      { moveOn: 'ssh-host-destination' }, { wait: 1200 }, { moveOn: 'ssh-host-connection-since' }, { wait: 1200 },
+    ],
+  },
+  {
+    name: 'a host is reached again, or not',
+    draw: 'ssh',
+    ...reached([BUILD], { 'ssh.reconnectHost': { error: 'no route to host' } }),
+    steps: [
+      { wait: 100 }, { click: 'ssh-host-reconnect' }, { wait: 100 }, { answers: { 'ssh.reconnectHost': { ok: LAB }, 'ssh.listHosts': { ok: [{ ...BUILD, state: 'connected', detail: null }] } } },
+      { click: 'ssh-host-reconnect' }, { wait: 200 },
+    ],
+  },
+  {
+    name: 'a new key is shown before it is trusted',
+    draw: 'ssh',
+    ...reached([CHANGED]),
+    steps: [
+      { wait: 100 }, { click: 'ssh-host-trust-new-key' }, { wait: 300 }, { click: 'ssh-trust-new-key-cancel' }, { wait: 400 }, { click: 'ssh-host-trust-new-key' }, { wait: 300 }, { key: 'Escape' }, { wait: 400 },
+      { click: 'ssh-host-trust-new-key' }, { wait: 300 }, { answers: { 'ssh.trustNewKey': { error: 'The host key changed again.', after: 200 } } }, { click: 'ssh-trust-new-key-confirm' }, { wait: 50 }, { wait: 600 },
+    ],
+  },
+  {
+    name: 'removing asks first',
+    draw: 'ssh',
+    ...reached([LAB, BUILD]),
+    steps: [
+      { wait: 100 }, { click: 'ssh-host-remove' }, { wait: 300 }, { click: 'ssh-remove-host-confirm-cancel' }, { wait: 400 }, { click: 'ssh-host-remove@1' }, { wait: 300 },
+      { answers: { 'ssh.listHosts': { ok: [LAB] } } }, { click: 'ssh-remove-host-confirm-confirm' }, { wait: 500 },
+    ],
+  },
+  {
+    name: 'clearing names the projects',
+    draw: 'ssh',
+    ...reached([{ ...LAB, projectCount: 2 }], {}, { ...OPEN, projects: ON_LAB }),
+    steps: [
+      { wait: 100 }, { click: 'ssh-host-clear-data' }, { wait: 300 }, { click: 'ssh-clear-data-confirm-cancel' }, { wait: 400 }, { click: 'ssh-host-clear-data' }, { wait: 300 },
+      { answers: { 'ssh.listHosts': { ok: [LAB] }, 'projects.list': { ok: PROJECTS } } }, { click: 'ssh-clear-data-confirm-confirm' }, { wait: 500 },
+    ],
+  },
+  {
+    name: 'a host is edited in its row',
+    draw: 'ssh',
+    ...reached([LAB, BUILD]),
+    steps: [
+      { wait: 100 }, { click: 'ssh-host-edit' }, { wait: 100 }, { moveOn: 'ssh-edit-signin-keep' }, { wait: 1200 }, { focus: 'ssh-edit-destination' }, { type: 'dev@lab2.example.com' }, { wait: 100 },
+      { answers: { 'ssh.probeHostKey': { ok: LAB_KEY, after: 200 } } }, { key: 'Enter' }, { wait: 50 }, { wait: 400 }, { type: 'dev@lab3.example.com' }, { wait: 50 }, { key: 'Enter' }, { wait: 400 },
+      { answers: { 'ssh.updateHost': { error: 'Stop the terminals running on this host first.', after: 200 } } }, { key: 'Enter' }, { wait: 50 }, { wait: 400 }, { focus: 'ssh-edit-name' }, { key: 'Escape' }, { wait: 100 }, { key: 'Escape' }, { wait: 100 },
+      { click: 'ssh-host-edit@1' }, { wait: 100 }, { type: 'Renamed' }, { wait: 50 }, { key: 'Escape' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a key of the app does not go with a new address',
+    draw: 'ssh',
+    ...reached([host('own', 'Own key', 'dev@own.example.com', {}, { key_created: true })]),
+    steps: [
+      { wait: 100 }, { click: 'ssh-host-edit' }, { wait: 100 }, { focus: 'ssh-edit-destination' }, { type: 'dev@new.example.com' }, { wait: 100 }, { click: 'ssh-edit-signin-password' }, { wait: 100 },
+      { focus: 'ssh-edit-password' }, { type: 'pw' }, { wait: 100 }, { click: 'ssh-edit-signin-key-file' }, { wait: 100 }, { click: 'ssh-edit-key-choose' }, { wait: 200 }, { click: 'ssh-edit-cancel' }, { wait: 100 },
+    ],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...looks(dictationTab), ...looks(mobileTab), ...looks(sshTab), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts, ...dictation, ...mobile, ...ssh];

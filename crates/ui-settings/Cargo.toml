@@ -44,6 +44,7 @@ sources = [
     "src/renderer/components/settings/tabs/PrivacyTab.tsx",
     "src/renderer/components/settings/tabs/PromptSettingField.tsx",
     "src/renderer/components/settings/tabs/ShortcutsTab.tsx",
+    "src/renderer/components/settings/tabs/SshTab.tsx",
     "src/renderer/components/settings/tabs/TaskTab.tsx",
     "src/renderer/components/settings/tabs/TerminalTab.tsx",
     "src/renderer/components/settings/tabs/ThemeTab.tsx",

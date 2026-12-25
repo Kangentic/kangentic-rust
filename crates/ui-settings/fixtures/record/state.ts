@@ -5,10 +5,11 @@ import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { useDictationStore } from '../../../../src/renderer/stores/dictation-store';
 import { useMobileStore } from '../../../../src/renderer/stores/mobile-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
+import { useSshStore } from '../../../../src/renderer/stores/ssh-store';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import type { BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
 import type { AgentAccountsCard } from '../../../../src/shared/agent/agent-accounts';
-import type { AgentDetectionInfo, AppConfig, DeepPartial, DictationModelProgress, MobileBridgeStatus, MobilePairedDevice, MobilePairingConfirmedPayload, MobilePairingSasPayload, Project, ShortcutConfig } from '../../../../src/shared/types';
+import type { AgentDetectionInfo, AppConfig, DeepPartial, DictationModelProgress, MobileBridgeStatus, MobilePairedDevice, MobilePairingConfirmedPayload, MobilePairingSasPayload, Project, ShortcutConfig, SshClientStatus, SshHostStatus } from '../../../../src/shared/types';
 
 /** One thing left out stays as it is. */
 export interface TabState {
@@ -38,6 +39,7 @@ export interface TabState {
     status?: MobileBridgeStatus | null; devices?: MobilePairedDevice[]; loading?: boolean;
     pairingSas?: MobilePairingSasPayload | null; pairingConfirmed?: MobilePairingConfirmedPayload | null; pairingEndedReason?: string | null;
   };
+  ssh?: { hosts?: SshHostStatus[]; hostsLoaded?: boolean; hostsError?: string | null; client?: SshClientStatus | null };
   /** The computer: Windows on x64, unless a state says another. */
   platform?: string;
   arch?: string;
@@ -69,6 +71,7 @@ export function fill(state: TabState): void {
   if (state.accounts) useAccountsStore.setState(state.accounts);
   if (state.modelProgress !== undefined) useDictationStore.setState({ modelProgress: state.modelProgress });
   if (state.phones) useMobileStore.setState(state.phones);
+  if (state.ssh) useSshStore.setState(state.ssh);
   if (state.platform) runOn(state.platform, state.arch);
   if (state.agents) useConfigStore.setState({ agentList: state.agents, agentListLoaded: true });
 }
@@ -80,7 +83,7 @@ function runOn(platform: string, arch?: string): void {
 
 /** Every store as it is when the app starts, with the settings open. */
 export function startOver(): void {
-  for (const store of [useAccountsStore, useBoardStore, useConfigStore, useDictationStore, useMobileStore, useProjectStore]) {
+  for (const store of [useAccountsStore, useBoardStore, useConfigStore, useDictationStore, useMobileStore, useProjectStore, useSshStore]) {
     (store as { setState: (state: unknown, replace: true) => void }).setState((store as { getInitialState: () => unknown }).getInitialState(), true);
   }
   runOn('win32', 'x64');

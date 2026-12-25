@@ -9,6 +9,7 @@ import { listTabs } from './record/list-tabs';
 import { accountTabs } from './record/account-tabs';
 import { dictationInfo, dictationTab } from './record/dictation-tab';
 import { mobileTab } from './record/mobile-tab';
+import { sshTab } from './record/ssh-tab';
 import { indexSources } from './record/index-sources';
 import { permissionLabels } from './record/permission-labels';
 import type { TabState } from './record/state';
@@ -33,6 +34,7 @@ export default {
   'dictation-tab': tabs(dictationTab),
   'dictation-info': dictationInfo,
   'mobile-tab': tabs(mobileTab),
+  'ssh-tab': tabs(sshTab),
   'index-sources': indexSources,
   'permission-labels': permissionLabels,
 };

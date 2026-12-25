@@ -195,6 +195,10 @@ impl TabPage {
         self.tell(name, "change", told);
     }
 
+    pub fn enter(&mut self, name: &str) {
+        self.tell(name, "focusin", SerializedFocusData::default());
+    }
+
     pub fn leave(&mut self, name: &str) {
         // Some fields listen for the one and some for the other, and a browser sends both.
         self.tell(name, "blur", SerializedFocusData::default());

@@ -30,6 +30,7 @@ mod outside;
 mod plain_tabs;
 #[path = "../../examples/pages/shown_tabs.rs"]
 mod shown_tabs;
+mod ssh_tab;
 
 use serde_json::{Value, json};
 
