@@ -24,9 +24,11 @@ sources = [
     "src/renderer/window-manager/components/ConversationWindow.tsx",
     "src/renderer/window-manager/components/FootprintResizer.tsx",
     "src/renderer/window-manager/components/SnapPreview.tsx",
+    "src/renderer/window-manager/components/TaskDetailWindow.tsx",
     "src/renderer/window-manager/components/TileSplitter.tsx",
     "src/renderer/window-manager/components/WindowContent.tsx",
     "src/renderer/window-manager/components/WindowFrame.tsx",
+    "src/renderer/window-manager/components/WindowLayer.tsx",
     "src/renderer/window-manager/components/WindowResizeHandles.tsx",
     "src/renderer/window-manager/components/WindowTitleBar.tsx",
     "src/renderer/window-manager/context.tsx",
@@ -55,14 +57,16 @@ sources = [
     "src/renderer/window-manager/tiling/resolve-layout.ts",
     "src/renderer/window-manager/tiling/tree-ops.ts",
 ]
-partial = [
-    { path = "src/renderer/window-manager/components/WindowLayer.tsx", left = "the board's windows inside BoardTaskDetailHost" },
-]
 # WindowViews has a method for each.
 open = [
+    { name = "ArtifactsView", from = "src/renderer/components/artifacts/view/ArtifactsView.tsx" },
+    { name = "ArtifactsViewMotion", from = "src/renderer/components/artifacts/view/ArtifactsView.tsx" },
     { name = "CommandTerminalWindow", from = "src/renderer/components/command-bar/CommandTerminalWindow.tsx" },
     { name = "ConversationBody", from = "src/renderer/components/conversation/ConversationBody.tsx" },
+    { name = "TaskWorkflowPanel", from = "src/renderer/components/workflows/TaskWorkflowPanel.tsx" },
+    { name = "runnableShortcuts", from = "src/renderer/components/command-bar/command-terminal-shortcuts.ts" },
     { name = "useConversationState", from = "src/renderer/components/conversation/use-conversation-state.ts" },
+    { name = "useDrawerMayHoldTaskSession", from = "src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx" },
 ]
 
 [lints]
@@ -79,6 +83,9 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-backlog = { path = "../ui-backlog" }
+kangentic-ui-board = { path = "../ui-board" }
+kangentic-ui-browser = { path = "../ui-browser" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
@@ -86,6 +93,7 @@ kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-task-detail = { path = "../ui-task-detail" }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -93,12 +101,15 @@ wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget", "HtmlElement", "NodeList", "PointerEvent", "Window"]
+features = ["CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget", "FocusOptions", "HtmlElement", "NodeList", "PointerEvent", "Window"]
 
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
 dioxus-ssr.workspace = true
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 
 # It does not build for the page, which the example pages do.

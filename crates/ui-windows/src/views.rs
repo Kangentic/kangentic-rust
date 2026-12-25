@@ -4,11 +4,12 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{ConversationTabRequest, Task};
+use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, ConversationTabRequest, Task};
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 
+use crate::components::task_panels::ArtifactsMotion;
 use crate::store::types::ManagedWindow;
 
 /// The views of other crates. Each method is called while a window is drawn.
@@ -17,8 +18,18 @@ pub trait WindowViews {
     fn use_conversation(&self, of: ConversationInput) -> ConversationView;
     /// `CommandTerminalWindow`. It is no hook, so it gives an element with a component of its own.
     fn command_terminal(&self, window: Shared<ManagedWindow>, is_maximized: bool) -> Element;
-    /// `TaskDetailWindow`. It is no hook either.
-    fn task_detail(&self, of: BoardTaskDetail) -> Element;
+    /// `ArtifactsView`, over the body of a task window. It is no hook.
+    fn artifacts_view(&self, of: ArtifactsViewInput) -> Element;
+    /// `useDrawerMayHoldTaskSession`: whether the agent drawer of the Artifacts view can show the terminal of the
+    /// task. It is a hook, called on each draw, with no project while the view is away.
+    fn use_drawer_may_hold_task_session(&self, project_id: Option<&str>, task_id: &str) -> bool;
+    /// `TaskWorkflowPanel`, at the right of a task window. It is no hook.
+    fn task_workflow_panel(&self, of: TaskWorkflowPanelInput) -> Element;
+    /// `runnableShortcuts`: the shortcuts with something to run.
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem>;
 }
 
 /// What a conversation is read with: `ConversationStateOptions`.
@@ -63,16 +74,25 @@ pub struct ConversationBodyLook {
     pub auto_follow_new_messages: bool,
 }
 
-/// A task of the open project in its window: `TaskDetailWindowProps`.
+/// `ArtifactsViewProps`
 #[derive(Clone, PartialEq)]
-pub struct BoardTaskDetail {
+pub struct ArtifactsViewInput {
     pub task: Shared<Task>,
-    pub window_id: String,
-    pub is_focused: bool,
-    pub is_maximized: bool,
-    pub initial_edit: bool,
-    pub title_bar_pointer_down: EventHandler<PointerEvent>,
-    pub request_close: EventHandler<()>,
-    pub retained_project_id: Option<String>,
-    pub parked: bool,
+    pub project_id: String,
+    /// False in a window that is kept but not shown.
+    pub showing: bool,
+    pub owns_keys: bool,
+    /// The person puts the view away.
+    pub on_show_agent: Callback<()>,
+    /// The slide it makes now, up or away.
+    pub motion: Option<ArtifactsMotion>,
+    pub on_motion_end: Callback<()>,
+}
+
+/// The properties of `TaskWorkflowPanel`.
+#[derive(Clone, PartialEq)]
+pub struct TaskWorkflowPanelInput {
+    pub task: Shared<Task>,
+    pub task_project_id: Option<String>,
+    pub onclose: Callback<()>,
 }

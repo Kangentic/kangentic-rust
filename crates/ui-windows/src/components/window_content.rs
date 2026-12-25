@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
@@ -8,11 +6,11 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::{Shared, Subscription};
 
 use super::conversation_window::ConversationWindow;
+use super::task_detail_window::{TaskDetailWindow, TaskDetailWindowProps};
 use super::window_title_bar::WindowTitleBar;
 use crate::app::use_windows_app;
 use crate::context::{TaskDetailRenderInput, use_window_manager};
 use crate::store::types::{ManagedWindow, WindowContentKind};
-use crate::views::BoardTaskDetail;
 
 /// What a window shows, by its kind.
 #[component]
@@ -75,15 +73,14 @@ fn TaskDetailContent(
     })
 }
 
-/// A task of the open project.
-#[component]
-fn BoardTaskDetailContent(
-    window: Shared<ManagedWindow>,
-    is_focused: bool,
-    is_maximized: bool,
+/// What the board gives the window of a task: the task as it is now, with what else the window is drawn with. `None`
+/// while no task is found, and then the archive is asked for.
+pub fn use_board_task_window(
+    window: &ManagedWindow,
+    (is_focused, is_maximized): (bool, bool),
     title_bar_pointer_down: EventHandler<PointerEvent>,
     request_close: EventHandler<()>,
-) -> Element {
+) -> Option<TaskDetailWindowProps> {
     let app = use_windows_app();
     let is_retained = window.retained_project_id.is_some();
     let live_task = use_store(&app.board, {
@@ -114,18 +111,33 @@ fn BoardTaskDetailContent(
             }))
         }
     });
-    if let Some(task) = task {
-        return Rc::clone(&app.views).task_detail(BoardTaskDetail {
-            task,
-            window_id: window.id.clone(),
-            is_focused,
-            is_maximized,
-            initial_edit: window.initial_edit,
-            title_bar_pointer_down,
-            request_close,
-            retained_project_id: window.retained_project_id.clone(),
-            parked: window.parked,
-        });
+    Some(TaskDetailWindowProps {
+        task: task?,
+        window_id: window.id.clone(),
+        is_focused,
+        is_maximized,
+        initial_edit: window.initial_edit,
+        title_bar_pointer_down,
+        request_close,
+        retained_project_id: window.retained_project_id.clone(),
+        parked: window.parked,
+    })
+}
+
+/// A task of the open project.
+#[component]
+fn BoardTaskDetailContent(
+    window: Shared<ManagedWindow>,
+    is_focused: bool,
+    is_maximized: bool,
+    title_bar_pointer_down: EventHandler<PointerEvent>,
+    request_close: EventHandler<()>,
+) -> Element {
+    let look = (is_focused, is_maximized);
+    if let Some(props) = use_board_task_window(&window, look, title_bar_pointer_down, request_close) {
+        return rsx! {
+            TaskDetailWindow { ..props }
+        };
     }
     rsx! {
         div { class: "flex h-full w-full flex-col overflow-hidden",

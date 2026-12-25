@@ -5,6 +5,7 @@ use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_hooks::input::BrowserInput;
@@ -20,7 +21,8 @@ use kangentic_ui_windows::store::geometry::{ContainerSize, PixelRect};
 use kangentic_ui_windows::store::window_store::WindowManagerOptions;
 use kangentic_ui_windows::tiling::resolve_layout::{LayoutOptions, resolve_tile_layout};
 use kangentic_ui_windows::views::{
-    BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView, WindowViews,
+    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput,
+    WindowViews,
 };
 use kangentic_ui_windows::{
     ManagedWindow, TaskDetailRenderInput, WindowContentKind, WindowManager, WindowManagerLayerOptions,
@@ -96,15 +98,23 @@ impl WindowViews for FakeViews {
         }
     }
 
-    fn task_detail(&self, of: BoardTaskDetail) -> Element {
-        let given = json!({
-            "title": of.task.title, "lane": of.task.swimlane_id, "windowId": of.window_id, "isFocused": of.is_focused,
-            "isMaximized": of.is_maximized, "initialEdit": of.initial_edit, "retainedProjectId": of.retained_project_id,
-            "parked": of.parked,
-        });
-        rsx! {
-            p { {given.to_string()} }
-        }
+    fn artifacts_view(&self, _of: ArtifactsViewInput) -> Element {
+        unreachable!("no scene draws a task here")
+    }
+
+    fn use_drawer_may_hold_task_session(&self, _project_id: Option<&str>, _task_id: &str) -> bool {
+        unreachable!("no scene draws a task here")
+    }
+
+    fn task_workflow_panel(&self, _of: TaskWorkflowPanelInput) -> Element {
+        unreachable!("no scene draws a task here")
+    }
+
+    fn runnable_shortcuts(
+        &self,
+        _shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        unreachable!("no scene draws a task here")
     }
 }
 

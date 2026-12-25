@@ -1,0 +1,139 @@
+//! What other crates give the task window, as plain parts. The example pages have the same.
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
+use kangentic_ui_common::portal::Draw;
+use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_helpers_text::pop_out_link_browser::PopOutBrowsers;
+use kangentic_ui_helpers_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
+use kangentic_ui_hooks::use_link_opener::Links;
+use kangentic_ui_stores::Shared;
+use kangentic_ui_windows::views::{
+    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput,
+    WindowViews,
+};
+use kangentic_ui_windows::{ManagedWindow, WindowsApp};
+use serde_json::json;
+
+use crate::shared::elsewhere::part;
+use crate::shared::sorted;
+
+/// What other crates draw in the window, as the stand-ins of the recorder have it.
+pub struct Views;
+
+impl WindowViews for Views {
+    fn use_conversation(&self, of: ConversationInput) -> ConversationView {
+        let mut copied = use_signal(|| false);
+        let copy_markdown = use_callback(move |()| copied.set(true));
+        let jump_to_start = use_callback(|()| tracing::info!("jump to the start"));
+        ConversationView {
+            has_response: true,
+            task_id: Some("task-1".to_owned()),
+            task_title: "Extract auth middleware".to_owned(),
+            copied: copied(),
+            copy_markdown,
+            jump_to_start: Some(jump_to_start),
+            body: Draw::from(move |look: ConversationBodyLook| {
+                rsx! {
+                    div { class: "flex-1 min-h-0 p-4 text-sm text-fg-muted", tabindex: "-1",
+                        "The conversation of {of.anchor_session_id}. Follows new messages: {look.auto_follow_new_messages}"
+                    }
+                }
+            }),
+        }
+    }
+    fn command_terminal(&self, window: Shared<ManagedWindow>, _: bool) -> Element {
+        rsx! {
+            div { class: "h-full p-4 text-sm text-fg-muted", tabindex: "-1", {window.anchor.clone()} }
+        }
+    }
+    fn artifacts_view(&self, of: ArtifactsViewInput) -> Element {
+        let mut given = json!({
+            "ownsKeys": of.owns_keys,
+            "projectId": of.project_id,
+            "showing": of.showing,
+            "task": of.task.id,
+        });
+        if let Some(motion) = of.motion {
+            given["motion"] = json!(motion);
+        }
+        let given = sorted(given).to_string();
+        rsx! {
+            other-part {
+                "data-testid": "ArtifactsView",
+                "given": given,
+                onclick: move |_| of.on_show_agent.call(()),
+                onanimationend: move |_| of.on_motion_end.call(()),
+            }
+        }
+    }
+    fn use_drawer_may_hold_task_session(&self, _: Option<&str>, _: &str) -> bool {
+        false
+    }
+    fn task_workflow_panel(&self, of: TaskWorkflowPanelInput) -> Element {
+        let given = json!({ "projectId": of.task_project_id, "task": of.task.id });
+        part("TaskWorkflowPanel", given, Some(of.onclose))
+    }
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        shortcuts.to_vec()
+    }
+}
+
+/// No link is opened from outside the window here.
+struct NoBrowsers;
+
+impl TaskBrowserStores for NoBrowsers {
+    fn is_pop_out_window(&self) -> bool {
+        false
+    }
+    fn is_browser_enabled(&self) -> bool {
+        true
+    }
+    fn has_open_project(&self) -> bool {
+        true
+    }
+    fn running_session_project_id(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn is_popped_out(&self, _: &str) -> bool {
+        false
+    }
+    fn set_detail_task_id(&self, _: &str) {}
+}
+
+impl PopOutBrowsers for NoBrowsers {
+    fn navigate_pop_out(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> LocalBoxFuture<'static, Result<bool, CaughtError>> {
+        Box::pin(async { Ok(false) })
+    }
+}
+
+pub fn links(app: &WindowsApp, spawn: Rc<dyn Spawn>) -> Links {
+    Links {
+        browsers: TaskLinkBrowsers::new(
+            Rc::new(NoBrowsers),
+            Rc::new(NoBrowsers),
+            Rc::clone(&app.timers),
+            spawn,
+            Rc::new(RendererFailures::new(String::new)),
+        ),
+        config: app.configs.clone(),
+        sessions: app.sessions.clone(),
+        pop_outs: app.pop_outs.clone(),
+        projects: app.projects.clone(),
+        open_external: Rc::new(|_| {}),
+        is_mac: false,
+    }
+}

@@ -3,12 +3,8 @@
 //! In the original this is part of `TaskDetailWindow`: the `handleToggle...` functions, `finishArtifactsMotion`, and
 //! the states they change. The session store holds the panels that outlive the window, and [`TaskPanels`] the rest.
 //!
-//! The component of the task window still has to:
-//! - call [`TaskPanels::watch_artifacts_motion`] and [`TaskPanels::take_terminal_focus`] after each draw, and leave
-//!   the keyboard where it is when a text field, a terminal or an open overlay has it (`focusIsInTypingSurface`,
-//!   `isAnyOverlayOpen`)
-//! - ask for a resize of the window's terminals when the workflow panel opens or closes
-//!   (`scheduleWindowTerminalResize`)
+//! `TaskDetailWindow` calls [`TaskPanels::watch_artifacts_motion`] and [`TaskPanels::take_terminal_focus`] after each
+//! draw, and asks for a resize of its terminals when the workflow panel opens or closes.
 
 use std::cell::Cell;
 use std::rc::{Rc, Weak};

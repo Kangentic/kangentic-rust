@@ -14,6 +14,7 @@ use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::{SerializedWorkspace, Task};
+use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
@@ -60,6 +61,8 @@ pub trait WindowsHost {
     fn resume_on_open(&self, task_id: &str, project_id: &str);
     /// `useSessionStore().setBrowserOpen`
     fn set_browser_open(&self, owner_key: &str, open: bool, options: &BrowserOpenOptions);
+    /// `closeBrowserForTask`: the page of a task ends for good. The project is the one of the task.
+    fn close_browser_for_task(&self, task_id: &str, project_id: &str);
     /// `useConfigStore().saveWorkspaceForProject`
     fn save_workspace_for_project(&self, project_id: &str, workspace: SerializedWorkspace);
     /// `useConfigStore().flushWorkspaceForProject`: it is saved when this returns.
@@ -69,6 +72,7 @@ pub trait WindowsHost {
 /// [`WindowsHost`] over the stores of the app.
 #[derive(Clone)]
 pub struct AppHost {
+    pub core: Core,
     pub window: Rc<dyn Window>,
     pub board: Board,
     pub sessions: Sessions,
@@ -117,6 +121,17 @@ impl WindowsHost for AppHost {
 
     fn set_browser_open(&self, owner_key: &str, open: bool, options: &BrowserOpenOptions) {
         self.sessions.set_browser_open(owner_key, open, options);
+    }
+
+    fn close_browser_for_task(&self, task_id: &str, project_id: &str) {
+        let (task_id, project_id) = (task_id.to_owned(), Some(project_id.to_owned()));
+        drop(close_browser_for_task(
+            &self.core,
+            &self.window,
+            &self.sessions,
+            task_id,
+            project_id,
+        ));
     }
 
     fn save_workspace_for_project(&self, project_id: &str, workspace: SerializedWorkspace) {

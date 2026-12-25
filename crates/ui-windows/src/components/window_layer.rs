@@ -9,6 +9,7 @@ use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::screen::use_effect_after_children;
+use kangentic_ui_task_detail::BoardTaskDetailHost;
 use web_sys::{Comment, Element as WebElement};
 
 use super::footprint_resizer::{FootprintEdge, FootprintPlace, FootprintResizer};
@@ -322,16 +323,19 @@ pub fn WindowLayer() -> Element {
         ..WindowManagerLayerOptions::default()
     };
     rsx! {
-        WindowManagerLayer {
-            manager: app.layers.board.clone(),
-            layer,
-            portal_host_id: "window-layer-root",
-            overlay_test_id: "window-overlay",
-            overlay_class_name,
-            overlay_inert: hidden_by_view,
-            bridges: rsx! {
-                BoardBridges {}
-            },
+        // Around the windows only. What the bridges do needs no host.
+        BoardTaskDetailHost {
+            WindowManagerLayer {
+                manager: app.layers.board.clone(),
+                layer,
+                portal_host_id: "window-layer-root",
+                overlay_test_id: "window-overlay",
+                overlay_class_name,
+                overlay_inert: hidden_by_view,
+                bridges: rsx! {
+                    BoardBridges {}
+                },
+            }
         }
     }
 }

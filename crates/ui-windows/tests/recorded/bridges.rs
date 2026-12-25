@@ -28,6 +28,7 @@ use kangentic_ui_windows::bridge::use_window_focus_reconcile::{
 };
 use kangentic_ui_windows::bridge::window_parking::should_park_task_detail_window_on_close;
 use kangentic_ui_windows::components::BoardBridges;
+use kangentic_ui_windows::components::use_board_task_window;
 use kangentic_ui_windows::dnd::gesture_page::Pointer;
 use kangentic_ui_windows::persistence::restore_workspace::{
     restore_workspace_for_project, resume_restored_tasks,
@@ -35,8 +36,8 @@ use kangentic_ui_windows::persistence::restore_workspace::{
 use kangentic_ui_windows::persistence::workspace_saver::{WorkspaceSaver, WorkspaceTarget};
 use kangentic_ui_windows::store::types::WindowMap;
 use kangentic_ui_windows::{
-    ManagedWindow, OpenWindow, WindowContent, WindowManager, WindowManagerLayerOptions, WindowManagers,
-    WindowsApp, WindowsHost, WindowsParts, use_window_manager_provider, use_windows_app,
+    ManagedWindow, OpenWindow, WindowManager, WindowManagerLayerOptions, WindowManagers, WindowsApp,
+    WindowsHost, WindowsParts, use_window_manager_provider, use_windows_app,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -336,6 +337,10 @@ impl WindowsHost for Stores {
         self.scene.note(json!(["resume", task_id, project_id]));
     }
 
+    fn close_browser_for_task(&self, _task_id: &str, _project_id: &str) {
+        unreachable!("no scene draws a task here")
+    }
+
     fn set_browser_open(&self, owner_key: &str, open: bool, options: &BrowserOpenOptions) {
         let line = json!(["browser", owner_key, open, options.hold, options.project_id]);
         self.scene.note(line);
@@ -459,13 +464,25 @@ fn Content() -> Element {
     });
     rsx! {
         if let Some(window) = window {
-            WindowContent {
-                window,
-                is_focused: true,
-                is_maximized: false,
-                title_bar_pointer_down: move |_| {},
-                request_close: move |()| {},
-            }
+            BoardWindow { window }
+        }
+    }
+}
+
+/// Draws what the window of the task is given.
+#[component]
+fn BoardWindow(window: Shared<ManagedWindow>) -> Element {
+    let (press, close) = (use_callback(|_| {}), use_callback(|()| {}));
+    let given = use_board_task_window(&window, (true, false), press, close).map(|of| {
+        json!({
+            "title": of.task.title, "lane": of.task.swimlane_id, "windowId": of.window_id, "isFocused": of.is_focused,
+            "isMaximized": of.is_maximized, "initialEdit": of.initial_edit, "retainedProjectId": of.retained_project_id,
+            "parked": of.parked,
+        })
+    });
+    rsx! {
+        if let Some(given) = given {
+            p { {given.to_string()} }
         }
     }
 }
