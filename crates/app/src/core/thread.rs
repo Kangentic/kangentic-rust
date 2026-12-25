@@ -4,7 +4,7 @@
 //! comes and runs up to its first wait. Then the next one begins, and the two overlap from there on.
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
 use std::io;
@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join_all};
-use kangentic_activity_tracking::{Clock, SystemClock, Timers};
+use kangentic_activity_tracking::{Clock, SystemClock, TimerId, Timers};
 use kangentic_app_messages::ipc_context::Registration;
 use kangentic_app_messages::register_all::messages::{Answering, Answers, link_failure};
 use kangentic_app_services::app::OpenProject as _;
@@ -43,6 +43,7 @@ use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
 use super::projects::tools_file;
 use super::pushes::Pushes;
+use super::quit::Quit;
 use super::services::{OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
@@ -371,14 +372,14 @@ fn run(
         let _local = local.enter();
         make(guard, link, &timers, page)
     };
-    let (desk, mut handlers, live) = match made {
-        Ok((desk, registry, live)) => {
+    let (desk, mut handlers, quit) = match made {
+        Ok((desk, registry, quit)) => {
             let _ = ready.send(Ok(Begun {
                 pushes: desk.pushes.clone(),
                 registering: registry.registering,
-                has_sessions: live.is_some(),
+                has_sessions: quit.is_some(),
             }));
-            (desk, registry.handlers, live)
+            (desk, registry.handlers, quit)
         }
         Err(error) => {
             let _ = ready.send(Err(error));
@@ -387,9 +388,10 @@ fn run(
     };
     let work = async {
         let ended = serve(&desk, &handlers, waiting).await;
-        // While the timers and the rest still run, because an exit is written down by them.
-        if let Some(live) = live {
-            live.end().await;
+        desk.quitting.set();
+        // While the timers still run, which the wait for the terminals needs.
+        if let Some(quit) = quit {
+            quit.end().await;
         }
         ended
     };
@@ -413,7 +415,7 @@ fn make(
     link: Handle,
     timers: &Rc<Timers>,
     page: Arc<AtomicU32>,
-) -> Result<(Rc<Desk>, Registry, Option<LiveAgents>)> {
+) -> Result<(Rc<Desk>, Registry, Option<Quit>)> {
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
     let folder = desk.databases.paths().config_dir().to_owned();
     let starting = Starting::new(guard, &folder)?;
@@ -457,19 +459,23 @@ fn make(
         mut registry,
         projects,
         tools,
+        metrics,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
     // It writes in each project's folder before the guard has seen it, and only the container has agents to bring back.
+    let others_wait = Rc::<Cell<Option<TimerId>>>::default();
     if live.is_some() {
         let (others, waits) = (projects.clone(), Rc::clone(timers));
+        let waiting = Rc::clone(&others_wait);
         registry.after_the_board(OTHER_PROJECTS, move || {
-            waits.after(OTHER_PROJECTS_DELAY, move || {
+            let wait = waits.after(OTHER_PROJECTS_DELAY, move || {
                 OnTheDesk.spawn(Box::pin(async move {
                     if let Err(error) = others.activate_all().await {
                         tracing::error!("[APP] Failed to activate all projects: {error}");
                     }
                 }));
             });
+            waiting.set(Some(wait));
         });
     }
     let first = desk.first_project().map_err(|error| error.to_string());
@@ -480,7 +486,7 @@ fn make(
     match shown {
         // The page has a dialog for it, which opens as soon as somebody can use it.
         Ok((Err(why), missing)) if why.contains(ipc::PROJECT_PATH_MISSING_PREFIX) => {
-            eprintln!("[start] the project did not open: {why}");
+            tracing::error!("[start] the project did not open: {why}");
             let pushes = desk.pushes.clone();
             let missing = OnPathMissing { project: missing };
             registry.after_the_board(OPEN_PROJECT, move || pushes.send(&missing));
@@ -503,7 +509,8 @@ fn make(
         let desk = Rc::clone(&desk);
         registry.after_the_board(TOOL_SERVER, move || tools.start(&desk, config));
     }
-    Ok((desk, registry, live))
+    let quit = live.map(|live| Quit::new(&desk, live, metrics, others_wait));
+    Ok((desk, registry, quit))
 }
 
 /// Begins one message after the other. Gives back who waits for the end, and nobody when all owners are gone.

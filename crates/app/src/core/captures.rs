@@ -52,3 +52,29 @@ impl CommentHost for Captures {
         format!("{:08x}", u32::from_be_bytes(bytes))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_long_diff_is_a_file_that_the_agent_finds_from_its_folder() {
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path().display().to_string();
+        let session = "11111111-2222-4333-8444-555555555555";
+        let folder = Captures.capture_folder(&root, session).unwrap();
+        let platform = Platform::current();
+        let file = platform.join(&[&folder, &format!("{}.diff", Captures.random_suffix())]);
+        Captures.write_capture(&file, "+one\n").await.unwrap();
+
+        let named = Captures.path_for_agent(&root, &file);
+        assert_eq!(
+            std::fs::read_to_string(project.path().join(&named)).unwrap(),
+            "+one\n"
+        );
+        assert!(named.starts_with(".kangentic"), "{named}");
+        Captures.remove_capture(&file).await;
+        assert!(!project.path().join(named).exists());
+        assert!(Captures.capture_folder(&root, "../elsewhere").is_err());
+    }
+}

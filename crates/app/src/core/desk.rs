@@ -17,6 +17,7 @@ use kangentic_app_config::config::{
 use kangentic_app_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
+use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
@@ -26,7 +27,7 @@ use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
 
-use super::outside::{Log, LookingWatcher, NoHosts, NoReports, NotQuitting};
+use super::outside::{Log, LookingWatcher, NoHosts, NoReports};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::OpenNow;
@@ -109,6 +110,8 @@ pub struct Desk {
     pub runtime: Handle,
     /// The timers of this thread.
     pub timers: Rc<Timers>,
+    /// Set when the core begins to end.
+    pub quitting: Arc<ShutdownFlag>,
 }
 
 impl Desk {
@@ -147,7 +150,8 @@ impl Desk {
                 runtime: runtime.clone(),
             },
         );
-        let soft = SoftDatabase::new(Arc::new(Log), Arc::new(NotQuitting));
+        let quitting = Arc::<ShutdownFlag>::default();
+        let soft = SoftDatabase::new(Arc::new(Log), quitting.clone());
         // The dialog of a database that cannot be read is not ported yet.
         soft.set_failure_notifier(Arc::new(|error, operation| {
             tracing::error!("[db] {operation}: {error}");
@@ -186,6 +190,7 @@ impl Desk {
             workflows: WorkflowsLater::default(),
             runtime,
             timers,
+            quitting,
         })
     }
 

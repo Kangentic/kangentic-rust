@@ -105,6 +105,7 @@ fn parts_of(shared: &Shared, from: &PassesFrom<'_>) -> Rc<dyn Fn(&str) -> Startu
         }),
     });
     let app = Rc::new(AroundStart {
+        running: shared.running.clone(),
         locks: shared.locks.clone(),
         moves: Rc::clone(from.moves),
         resumes: shared.resumes.clone(),
@@ -218,6 +219,7 @@ impl StartupSettings for AppSettings {
 
 /// The rest of the core around a start.
 struct AroundStart {
+    running: Running,
     locks: TaskLifecycleLocks,
     moves: Rc<TaskMover>,
     resumes: ResumesInFlight,
@@ -226,7 +228,7 @@ struct AroundStart {
 
 impl StartupApp for AroundStart {
     fn is_shutting_down(&self) -> bool {
-        Running.is_shutting_down()
+        self.running.is_shutting_down()
     }
 
     fn lock_task<'a>(&'a self, task_id: &'a str) -> LocalBoxFuture<'a, TaskLock> {

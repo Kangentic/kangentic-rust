@@ -16,6 +16,7 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_app_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_app_config::databases::Databases;
+use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_messages::app::Windows;
 use kangentic_app_messages::ipc_context::{AppWindow, IpcContext};
 use kangentic_app_messages::register_all::messages::caught;
@@ -55,7 +56,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 
 use super::agent_parts::AgentParts;
 use super::desk::Desk;
-use super::outside::{Log, NoReports};
+use super::outside::{Log, LogUntilQuit, NoReports};
 use super::pushes::Pushes;
 use super::workflows::WorkflowsLater;
 
@@ -370,12 +371,13 @@ impl artifacts::Settings for AppSettings {
     }
 }
 
-/// `isShuttingDown`. The thread answers nothing any more once it ends, so nobody can see that it does.
-pub struct Running;
+/// `isShuttingDown`. Work that has begun goes on for a moment while the agents end.
+#[derive(Clone)]
+pub struct Running(Arc<ShutdownFlag>);
 
 impl AppState for Running {
     fn is_shutting_down(&self) -> bool {
-        false
+        self.0.is_set()
     }
 }
 
@@ -540,13 +542,15 @@ pub struct Shared {
     pub resumes: ResumesInFlight,
     /// The automation runs whose message is still on its way.
     pub sent_runs: Rc<SentMessageRuns>,
+    pub running: Running,
 }
 
 impl Shared {
     pub fn new(desk: &Desk, page: Arc<AtomicU32>, agents: AgentParts) -> Self {
         let board = BoardBus::default();
         let projects = AppProjects::new(desk);
-        let reports = Rc::new(ChokepointReports::new(Arc::new(Log), Rc::new(Facts)));
+        let log = Arc::new(LogUntilQuit(Arc::clone(&desk.quitting)));
+        let reports = Rc::new(ChokepointReports::new(log, Rc::new(Facts)));
         Self {
             messaging: Messaging::new(desk, &projects, &agents, &reports),
             projects,
@@ -564,6 +568,7 @@ impl Shared {
             workflows: desk.workflows.clone(),
             expired: Rc::default(),
             resumes: ResumesInFlight::default(),
+            running: Running(Arc::clone(&desk.quitting)),
         }
     }
 
@@ -583,7 +588,7 @@ impl Shared {
         TaskWriteAnnouncer {
             window: Rc::new(self.window.clone()),
             board_events: Rc::new(self.board.clone()),
-            app: Rc::new(Running),
+            app: Rc::new(self.running.clone()),
             reports: self.reports.clone(),
         }
     }

@@ -18,7 +18,6 @@ use kangentic_app_messages::git_stats_capture::GitStatsCapture;
 use kangentic_app_messages::session_metrics::SessionMetrics;
 use kangentic_app_messages::session_reconcile::{RestartRequest, SessionReconcile};
 use kangentic_app_messages::sessions_in_app::AppTaskSessions;
-use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_app_messages_tasks::launches::{AgentLaunches, ConversationStart, EntryStart, TaskProject};
 use kangentic_app_messages_tasks::launches_in_app::AppLaunches;
 use kangentic_app_messages_tasks::own_call_turn_wait::OwnTurns;
@@ -57,7 +56,7 @@ use super::git::{GitSide, NoUsage};
 use super::live_typing::{Later, TokenOf};
 use super::no_agents::{NO_SESSION, NoPanes};
 use super::prompt_host::PromptHost;
-use super::shared::{MainPage, OnTheDesk, Running, Shared};
+use super::shared::{MainPage, OnTheDesk, Shared};
 use super::spawns::{NoNotices, StartSide, not_on_a_host};
 use super::workflows::WorkflowSide;
 
@@ -79,7 +78,7 @@ pub fn mover(
     let _ = gitlab.set(git.clients.gitlab.clone());
     TaskMover::new(MoveParts {
         repos: shared.repos(),
-        app: Rc::new(Running),
+        app: Rc::new(shared.running.clone()),
         settings: Rc::new(shared.settings.clone()),
         timers: Rc::clone(&desk.timers),
         platform: Platform::current(),
@@ -140,10 +139,7 @@ pub fn mover(
             hosts: not_on_a_host(),
             disk: Arc::new(SystemFiles),
         }),
-        restarts: Rc::new(Resends {
-            locks: shared.locks.clone(),
-            reconcile: reconcile.clone(),
-        }),
+        restarts: Rc::new(Resends(reconcile.clone())),
 
         groups: begin.groups,
         turn_ends: Rc::clone(&shared.messaging.passes),
@@ -332,11 +328,8 @@ impl SessionNumbers for Numbers {
     }
 }
 
-/// `restartSessionForSettingsChange`, under the task's lock.
-struct Resends {
-    locks: TaskLifecycleLocks,
-    reconcile: SessionReconcile,
-}
+/// `restartSessionForSettingsChange`. The move that asks holds the task's lock, and a second wait for it never ends.
+struct Resends(SessionReconcile);
 
 impl SettingsRestarts for Resends {
     fn resend<'a>(
@@ -345,9 +338,7 @@ impl SettingsRestarts for Resends {
         task_id: &'a str,
         resume_prompt: String,
     ) -> LocalBoxFuture<'a, Result<bool, Caught>> {
-        let place = self.locks.place(task_id);
         Box::pin(async move {
-            let _held = place.await;
             let Some(path) = project.path.as_deref() else {
                 return Ok(false);
             };
@@ -356,7 +347,7 @@ impl SettingsRestarts for Resends {
                 ..RestartRequest::idle(SpawnPhase::ResendingCommand)
             };
             let restarting = self
-                .reconcile
+                .0
                 .restart_for_settings_change(&project.id, path, task_id, request);
             Ok(restarting.await == SettingsRestart::Restarted)
         })
@@ -507,5 +498,41 @@ impl AgentLaunches for WorktreeOnly {
 impl ColumnGroups for WorktreeOnly {
     fn run(&self, _group: ColumnGroup) -> Work<'static, AutomationRunSummary> {
         Box::pin(async { Ok(AutomationRunSummary::default()) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_run_guard::RunGuard;
+    use tokio::runtime::Handle;
+    use tokio::task::LocalSet;
+    use tokio::time::timeout;
+
+    use super::*;
+    use crate::core::parts::for_tests::restarts;
+
+    #[tokio::test]
+    async fn a_move_that_holds_its_task_can_send_its_command_again() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let work = async {
+            let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+            let desk = Rc::new(Desk::new(&guard, Handle::current(), timers).unwrap());
+            let project = desk.first_project().unwrap();
+            let (shared, reconcile) = restarts(&desk, &guard);
+            let _held = shared.locks.place("task").await;
+            let project = TaskProject {
+                id: project.id,
+                path: Some(project.path),
+            };
+            let resends = Resends(reconcile);
+            let sent = resends.resend(&project, "task", "Go on".to_owned());
+            timeout(Duration::from_secs(5), sent).await.unwrap().unwrap()
+        };
+        // The task has no session, so nothing stands in the way of its next start.
+        assert!(LocalSet::new().run_until(work).await);
     }
 }

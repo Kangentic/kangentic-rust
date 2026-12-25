@@ -73,7 +73,7 @@ use super::issue_links::{IssueHost, issue_titles};
 use super::outside::Log;
 use super::parts::Sides;
 use super::pushes::Pushes;
-use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Running, Shared, ShownEverywhere};
+use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Shared, ShownEverywhere};
 
 /// The projects, made once for the whole app.
 pub struct ProjectSide {
@@ -276,7 +276,7 @@ fn parts(
                 reaper: Arc::clone(&git.reaper),
             }),
             reports: reports_sent.clone(),
-            app: Rc::new(Running),
+            app: Rc::new(shared.running.clone()),
             timers: Rc::clone(&desk.timers),
             platform,
         },
@@ -358,7 +358,7 @@ fn parts(
         windows: cleanup.windows,
         expired: Rc::clone(&shared.expired),
         announcer: Rc::new(shared.announcer()),
-        app: Rc::new(Running),
+        app: Rc::new(shared.running.clone()),
         background: Rc::new(OnTheDesk),
         reports: shared.reports.clone(),
         sent_reports: reports_sent,

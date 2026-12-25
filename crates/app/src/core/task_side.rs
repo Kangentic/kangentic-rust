@@ -25,7 +25,7 @@ use super::git::{GitSide, NoUsage};
 use super::issue_links::IssueHost;
 use super::outside::Log;
 use super::parts::Sides;
-use super::shared::{OnTheDesk, Running, Shared};
+use super::shared::{OnTheDesk, Shared};
 
 /// The three parts that answer.
 pub struct TaskSide {
@@ -44,7 +44,7 @@ pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide, launches: &Rc<dyn L
         }),
     );
     let notices = SpawnNotices {
-        state: Rc::new(Running),
+        state: Rc::new(shared.running.clone()),
         window: Rc::new(shared.window.clone()),
         open: Rc::new(shared.projects.open.clone()),
         launches: Rc::clone(launches),

@@ -36,6 +36,7 @@ use kangentic_app_messages_sessions::activity_engine::{Engine, EngineOptions};
 use kangentic_core_link::start_detached;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_git_core::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
 use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher};
@@ -64,7 +65,7 @@ use tokio::runtime::Handle;
 
 use super::git::NoUsage;
 use super::live_typing::Later;
-use super::outside::{Log, SilentTelemetry};
+use super::outside::{Log, LogUntilQuit, SilentTelemetry};
 use super::tools::ServerLater;
 use crate::place::DATA_DIR;
 
@@ -81,12 +82,12 @@ pub struct SessionOutside {
     pub config_dir: PathBuf,
     /// Made after the sessions as well.
     pub server: ServerLater,
+    pub quitting: Arc<ShutdownFlag>,
 }
 
 /// The session manager and what it stands on.
 pub struct SessionSide {
     pub manager: Rc<SessionManager>,
-    pub shutdown: Arc<ShutdownFlag>,
     pub hook_node: Arc<HookNode>,
     pub main: MainThread,
     /// The one of the app, which what types has too.
@@ -167,7 +168,9 @@ impl SessionSide {
             pull_requests,
             config_dir,
             server,
+            quitting,
         } = outside;
+        let log = Arc::new(LogUntilQuit(Arc::clone(&quitting)));
         let platform = Platform::current();
         let files = Arc::new(SystemFiles);
         let processes: Arc<dyn Processes> = Arc::new(SystemProcesses);
@@ -217,7 +220,8 @@ impl SessionSide {
                 crash_run: Arc::default(),
                 home_directory: home.clone(),
                 platform,
-                is_packaged: false,
+                // The host has no terminal of its own, so its errors are seen here or nowhere.
+                is_packaged: true,
                 stall_at_quit_file: Some(config_dir.join(PTY_HOST_STALL_AT_QUIT_FILE_NAME)),
                 is_agent_working: None,
                 // The original runs the terminals in the app itself when no host stays up. Here nothing would keep
@@ -244,8 +248,7 @@ impl SessionSide {
         ));
         let environment = hook_node.read_environment();
         let find_program = look_up_on_path(files.clone(), Arc::clone(&environment), platform);
-        let reporter = Arc::new(session_manager_reporter(Arc::new(Log)));
-        let shutdown = Arc::<ShutdownFlag>::default();
+        let reporter = Arc::new(session_manager_reporter(log.clone()));
         let keys = Rc::<AutomatedKeys>::default();
         // What another part starts runs in the host too, so that the core's own thread starts nothing.
         let programs = client.programs();
@@ -254,7 +257,7 @@ impl SessionSide {
         off_main.set_pty_spawner(Some(programs.pty_spawner()));
         let launches = LaunchReporter::new(LaunchParts {
             main: main.clone(),
-            errors: Arc::new(Log),
+            errors: log.clone(),
             usage: Arc::new(NoUsage),
             identities: Arc::new(CliIdentities::new(files.clone())),
             find_program: Arc::clone(&find_program),
@@ -274,17 +277,11 @@ impl SessionSide {
             report_host_error: Box::new(move |code, error| {
                 host_reports.handled_error(code, error);
             }),
-            errors: Arc::new(Log),
+            errors: log.clone(),
             usage: Arc::new(NoUsage),
             launches: Rc::clone(&launches),
-            reaps: TaskReapReporter::new(
-                main.clone(),
-                Arc::new(Log),
-                Arc::new(NoUsage),
-                transport,
-                platform,
-            ),
-            history_views: HistoryViewReports::new(Arc::new(Log)),
+            reaps: TaskReapReporter::new(main.clone(), log.clone(), Arc::new(NoUsage), transport, platform),
+            history_views: HistoryViewReports::new(log),
             keys: Rc::clone(&keys),
             trace: Rc::new(TerminalTrace::new(false)),
             traces: Rc::new(TraceRecorder::new(
@@ -319,7 +316,7 @@ impl SessionSide {
             reporter: Arc::clone(&reporter),
             shutdown: Rc::new(SessionShutdown {
                 timers: Rc::clone(&timers),
-                flag: Arc::clone(&shutdown),
+                flag: quitting,
             }),
             commands: Rc::new(GitCommands(pull_requests)),
             processes,
@@ -337,7 +334,6 @@ impl SessionSide {
         });
         Ok(Self {
             manager,
-            shutdown,
             hook_node,
             main,
             keys,
@@ -345,23 +341,5 @@ impl SessionSide {
             launches,
             holds,
         })
-    }
-
-    /// Ends the terminals, and lets the host go. Nothing here waits.
-    pub fn end(&self) {
-        self.shutdown.set();
-        self.manager.kill_all(false);
-        self.manager.dispose();
-    }
-}
-
-/// `process.arch`
-const fn node_arch() -> &'static str {
-    if cfg!(target_arch = "x86_64") {
-        "x64"
-    } else if cfg!(target_arch = "aarch64") {
-        "arm64"
-    } else {
-        std::env::consts::ARCH
     }
 }

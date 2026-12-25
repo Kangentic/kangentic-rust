@@ -91,7 +91,7 @@ impl AccountSide {
             scheduling_gap: Arc::new(HostSchedulingGap::default()),
             clock: Arc::new(SystemClock),
             reports: Arc::new(AccountReports::new(Arc::new(Log), Arc::new(NoUsage), platform)),
-            // No agent starts with the core, so there is nothing to wait for.
+            // Nobody counts the agents that start with the core yet. `join-all` has `BootSettle` for it.
             boot_settled: Arc::new(|| Box::pin(async {})),
             platform,
             config_dir: data_folder.display().to_string(),

@@ -350,6 +350,8 @@ fn step_of(step: &Value) -> Step {
 
 /// The original gives nothing back for a session it has no state of, where it gives `null` elsewhere.
 fn look(telemetry: &SessionTelemetry, clock: &ManualClock, id: &str, event: &SessionEvent) -> Value {
+    let events = telemetry.events_for_session(id);
+    assert_eq!(telemetry.last_event(id).as_ref(), events.last());
     let mut seen = json!({
         "activity": telemetry.session_activity(id),
         "reason": telemetry.activity_reason(id),
@@ -368,7 +370,7 @@ fn look(telemetry: &SessionTelemetry, clock: &ManualClock, id: &str, event: &Ses
         "readFromOutput": telemetry.is_activity_read_from_output(id),
         "pendingPullRequest": telemetry.has_pending_pull_request_command(id),
         "internal": telemetry.is_internal_agent_event(id, event),
-        "events": telemetry.events_for_session(id).len(),
+        "events": events.len(),
         "snapshot": telemetry.activity_stats_snapshot(id),
         "activities": telemetry.activity_cache(),
         "reasons": telemetry.activity_reasons_cache(),

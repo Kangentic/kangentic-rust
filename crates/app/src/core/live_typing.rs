@@ -69,7 +69,7 @@ pub struct LiveTyping {
     pub own_calls: OwnCalls,
 }
 
-fn milliseconds(count: f64) -> Duration {
+pub(super) fn milliseconds(count: f64) -> Duration {
     Duration::try_from_secs_f64(count / 1000.0).unwrap_or_default()
 }
 

@@ -3,6 +3,7 @@
 
 use std::error::Error;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
@@ -11,9 +12,8 @@ use kangentic_analytics_push::analytics::handled_report::{self, ReportDetails};
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_app_config::config::{FileWatching, HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
 use kangentic_app_config::disk::{Disk, LocalDisk};
-use kangentic_app_config::outside::{
-    ErrorReports, HandledReport, Later, ReportLevel, ReportTags, ShutdownState,
-};
+use kangentic_app_config::outside::{ErrorReports, HandledReport, Later, ReportLevel, ReportTags};
+use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_diagnostics::artifacts::domain_report::MessageReports;
@@ -54,9 +54,22 @@ impl handled_report::ErrorReports for Log {
         true
     }
 
-    /// The desk answers nothing any more once it closes.
+    /// Whoever has work under way while the core ends takes [`LogUntilQuit`].
     fn is_shutting_down(&self) -> bool {
         false
+    }
+}
+
+/// [`Log`] for the sessions and the messages. What fails because the core ends is no failure to them.
+pub struct LogUntilQuit(pub Arc<ShutdownFlag>);
+
+impl handled_report::ErrorReports for LogUntilQuit {
+    fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
+        Log.report_handled_error(error, details)
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        self.0.is_set()
     }
 }
 
@@ -89,15 +102,6 @@ impl Telemetry for SilentTelemetry {
 
     fn redact_event_text(&self, text: &str) -> String {
         text.to_owned()
-    }
-}
-
-/// The desk answers nothing any more once it closes its databases, so no read ever fails because of that.
-pub struct NotQuitting;
-
-impl ShutdownState for NotQuitting {
-    fn is_shutting_down(&self) -> bool {
-        false
     }
 }
 

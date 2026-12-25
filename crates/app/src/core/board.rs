@@ -50,7 +50,7 @@ use super::git::GitSide;
 use super::imports::Imports;
 use super::no_agents::NoPanes;
 use super::outside::Log;
-use super::shared::{OnTheDesk, Running, Shared};
+use super::shared::{OnTheDesk, Shared};
 use super::spawns::StartSide;
 
 /// The board and what a task leaves behind, made once for the whole app.
@@ -276,7 +276,7 @@ fn deletion(
         background: Rc::new(OnTheDesk),
         platform,
         reports: shared.reports.clone(),
-        app: Rc::new(Running),
+        app: Rc::new(shared.running.clone()),
         retries: Rc::new(DoneRemovalRetries::default()),
     };
     TaskDeletion {

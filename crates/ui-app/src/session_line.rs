@@ -34,6 +34,9 @@ const FEW_UNDRAWN: usize = 256 * 1024;
 /// How long a session in view that has no terminal waits before it is asked for again. Each wait is twice the last.
 const FIRST_WAIT_MS: f64 = 50.0;
 const LONGEST_WAIT_MS: f64 = 1_000.0;
+/// How long a session that is back in view waits for its terminal to load it again. One that is still loading from
+/// before does not, and then the line draws it.
+const BACK_IN_VIEW_WAIT_MS: f64 = 500.0;
 
 /// Empties a terminal, its modes included.
 const RESET: &str = "\x1bc";
@@ -66,6 +69,8 @@ struct Session {
     place: Option<(TerminalId, JoinFrom)>,
     /// The last terminal, once it has ended.
     ended: Option<TerminalId>,
+    /// What the page shows misses some output, so a line from here on is not enough. It has to be drawn anew.
+    is_stale: bool,
     unsent: String,
     /// The newest question about it. An answer to one before it changes nothing.
     question: u64,
@@ -111,24 +116,31 @@ impl HostLine {
         let mut arrived = Vec::new();
         let mut left = Vec::new();
         let mut waits = Vec::new();
+        let mut back = Vec::new();
         {
             let mut state = self.state.borrow_mut();
             let state = &mut *state;
             state.in_view = session_ids.iter().cloned().collect();
             for (session_id, session) in &mut state.sessions {
                 if state.in_view.contains(session_id) {
-                    arrived.extend(session.place.take().map(|place| (session_id.clone(), place)));
+                    if let Some(place) = session.place.take() {
+                        arrived.push((session_id.clone(), place));
+                    } else if session.is_stale && !session.is_asking && session.wait.is_none() {
+                        back.push(session_id.clone());
+                    }
                 } else {
-                    // Its terminal is drawn anew when it comes back into view.
-                    left.extend(session.line.take());
-                    waits.extend(session.wait.take());
-                    session.place = None;
+                    let (line, wait) = (session.line.take(), session.wait.take());
+                    let had_place = session.place.take().is_some();
+                    session.is_stale |= had_place || line.is_some() || wait.is_some();
+                    left.extend(line);
+                    waits.extend(wait);
                 }
             }
             let in_view = &state.in_view;
-            state
-                .sessions
-                .retain(|session_id, session| session.is_asking || in_view.contains(session_id));
+            state.sessions.retain(|session_id, session| {
+                let is_waiting = session.is_asking || session.is_stale || !session.unsent.is_empty();
+                is_waiting || in_view.contains(session_id)
+            });
         }
         // It speaks to the window, so nothing is borrowed while it goes.
         drop(left);
@@ -137,6 +149,9 @@ impl HostLine {
         }
         for (session_id, (terminal, from)) in arrived {
             self.join(&session_id, terminal, from);
+        }
+        for session_id in back {
+            self.ask_in(&session_id, BACK_IN_VIEW_WAIT_MS);
         }
     }
 
@@ -184,16 +199,19 @@ impl HostLine {
         want: Want,
         answer: Result<TerminalSnapshot, Failure>,
     ) {
-        let is_newest = self.with(session_id, |session| {
+        let is_drawn = answer.is_ok() && matches!(want, Want::Replay(_) | Want::Redraw);
+        let (is_newest, has_line) = self.with(session_id, |session| {
             let is_newest = session.question == question;
             session.is_asking &= !is_newest;
-            is_newest
+            session.is_stale &= !(is_newest && is_drawn);
+            (is_newest, session.line.is_some())
         });
         let place = answer.as_ref().ok().and_then(|snapshot| snapshot.place);
         let from_here = place.map(|place| (place.terminal, JoinFrom::Offset(place.offset)));
         match want {
             Want::Replay(waiting) => {
-                if is_newest {
+                // A line that still works goes on when the answer is a failure.
+                if is_newest && (answer.is_ok() || !has_line) {
                     // Before the answer, because what an old line still brings is in it.
                     self.stand_at(session_id, from_here);
                 }
@@ -212,6 +230,8 @@ impl HostLine {
                     self.hand_on(session_id, &format!("{RESET}{}", snapshot.data));
                 }
             }
+            // What was typed waits for the next question.
+            Want::Type if answer.is_err() && !self.is_in_view(session_id) => {}
             Want::Type => self.type_from_afar(session_id, from_here),
         }
     }
@@ -247,7 +267,14 @@ impl HostLine {
     fn ask_later(&self, session_id: &str) {
         if !self.is_in_view(session_id) {
             // The original's process has no such session either, and drops what is typed.
-            self.state.borrow_mut().sessions.remove(session_id);
+            let mut state = self.state.borrow_mut();
+            if !state
+                .sessions
+                .get(session_id)
+                .is_some_and(|session| session.is_stale)
+            {
+                state.sessions.remove(session_id);
+            }
             return;
         }
         let wait_ms = self.with(session_id, |session| {
@@ -255,13 +282,20 @@ impl HostLine {
             session.waited_ms = next;
             next
         });
+        self.ask_in(session_id, wait_ms);
+    }
+
+    fn ask_in(&self, session_id: &str, wait_ms: f64) {
         let (itself, id) = (Weak::clone(&self.itself), session_id.to_owned());
         let wait = self.timers.set_timeout(
             wait_ms,
             Box::new(move || {
                 if let Some(line) = itself.upgrade() {
-                    line.with(&id, |session| session.wait = None);
-                    line.ask(&id, Want::Next);
+                    let is_stale = line.with(&id, |session| {
+                        session.wait = None;
+                        session.is_stale
+                    });
+                    line.ask(&id, if is_stale { Want::Redraw } else { Want::Next });
                 }
             }),
         );
@@ -324,20 +358,21 @@ impl HostLine {
             });
             return;
         }
-        let line = self.with(session_id, |session| {
+        let is_gap = update == TerminalUpdate::Gap;
+        let (line, is_asking) = self.with(session_id, |session| {
             let line = session.line.take();
+            session.is_stale |= is_gap;
             // A process that started again counts its terminals from the start, so an old number says nothing.
             let ended = line.as_ref().filter(|_| update == TerminalUpdate::Ended);
             session.ended = ended.map(|line| line.terminal);
-            line
+            (line, session.is_asking)
         });
         drop(line);
-        let want = if update == TerminalUpdate::Gap {
-            Want::Redraw
-        } else {
-            Want::Next
-        };
-        self.ask(session_id, want);
+        // The terminal of the page is loading the session, and its answer says where to go on. A second one would be
+        // drawn beside it.
+        if !is_asking {
+            self.ask(session_id, if is_gap { Want::Redraw } else { Want::Next });
+        }
     }
 
     /// The session's line, when it is still this one. What hears of output can end it.
@@ -772,5 +807,95 @@ mod tests {
         rig.holds("", Some((7, 0)));
         rig.ring();
         assert_eq!(rig.log(), ["join 7 from the oldest"]);
+    }
+
+    impl Rig {
+        fn refuses(&self) {
+            self.host
+                .fake
+                .answer::<SnapshotOf>(|_| Err(Failure::new("Error", "The pty host is not initialized")));
+        }
+
+        /// A session in view with a line to terminal 7, and nothing logged yet.
+        fn with_a_line() -> Self {
+            let rig = Self::new();
+            rig.show(&["a"]);
+            rig.holds("", Some((7, 0)));
+            rig.replay("a").unwrap();
+            rig.log();
+            rig
+        }
+    }
+
+    #[test]
+    fn a_session_back_in_view_that_nothing_loads_is_drawn_anew() {
+        let rig = Rig::with_a_line();
+        rig.show(&[]);
+        rig.show(&["a"]);
+        rig.line.write("a", "ls");
+        rig.holds("the screen", Some((7, 900)));
+        assert_eq!(rig.ring(), BACK_IN_VIEW_WAIT_MS);
+        assert_eq!(rig.log(), ["leave 7", "join 7 from 900"]);
+        assert_eq!(rig.heard(), ["a: \x1bcthe screen"]);
+        assert_eq!(rig.typed(), ["7: ls"]);
+    }
+
+    #[test]
+    fn a_session_back_in_view_that_its_terminal_loads_is_asked_for_once() {
+        let rig = Rig::with_a_line();
+        rig.show(&[]);
+        rig.show(&["a"]);
+        rig.replay("a").unwrap();
+        assert!(rig.host.timers.borrow().is_empty());
+        assert_eq!(rig.log(), ["leave 7", "join 7 from 0"]);
+        assert_eq!(rig.heard(), [""; 0]);
+        // It has its line, so the next look at the window asks for nothing.
+        rig.show(&["a", "b"]);
+        assert!(rig.host.timers.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_hole_while_the_terminal_loads_waits_for_that_answer() {
+        let rig = Rig::with_a_line();
+        rig.holds("the screen", Some((7, 900)));
+        let mut answer = rig.line.get_scrollback("a");
+        rig.host.fake.tell_terminal(terminal(7), &TerminalUpdate::Gap);
+        rig.run();
+        assert_eq!(rig.host.fake.asked().len(), 2);
+        assert_eq!(rig.log(), ["leave 7", "join 7 from 900"]);
+        assert_eq!(rig.heard(), [""; 0], "the terminal draws it itself");
+        assert!(poll(&mut answer).unwrap().is_ok());
+    }
+
+    #[test]
+    fn a_hole_is_drawn_anew_after_answers_that_failed() {
+        let rig = Rig::with_a_line();
+        rig.refuses();
+        let mut answer = rig.line.get_scrollback("a");
+        rig.host.fake.tell_terminal(terminal(7), &TerminalUpdate::Gap);
+        rig.run();
+        assert!(poll(&mut answer).unwrap().is_err());
+        rig.ring();
+        rig.holds("the screen", Some((7, 900)));
+        rig.ring();
+        assert_eq!(rig.log(), ["leave 7", "join 7 from 900"]);
+        assert_eq!(rig.heard(), ["a: \x1bcthe screen"]);
+    }
+
+    #[test]
+    fn a_failed_answer_ends_no_line_and_loses_nothing_typed() {
+        let rig = Rig::with_a_line();
+        rig.refuses();
+        assert!(rig.replay("a").is_err());
+        rig.print(7, "x");
+        assert_eq!(rig.heard(), ["a: x"]);
+        assert!(rig.host.timers.borrow().is_empty());
+
+        rig.line.write("hidden", "l");
+        rig.run();
+        rig.holds("", Some((9, 0)));
+        rig.line.write("hidden", "s");
+        rig.run();
+        assert_eq!(rig.typed(), ["9: ls"]);
     }
 }

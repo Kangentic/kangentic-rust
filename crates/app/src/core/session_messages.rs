@@ -59,7 +59,7 @@ use super::live::LiveAgents;
 use super::no_agents::NoPanes;
 use super::outside::Log;
 use super::parts::Sides;
-use super::shared::{MainPage, OnTheDesk, Running, Shared};
+use super::shared::{MainPage, OnTheDesk, Shared};
 use super::spawns::{LiveStarts, not_on_a_host};
 use super::workflows::WorkflowsLater;
 
@@ -145,7 +145,7 @@ impl SessionMessagesSide {
         move |page| app.page_left(u64::from(page))
     }
 
-    /// Stops hearing the sessions. Their last exits come before it, and are written down.
+    /// Stops hearing the sessions. `quit.rs` has written down how they ended.
     pub fn ending(&self) -> impl FnOnce() + use<> {
         let heard = self.heard.take();
         move || drop(heard)
@@ -187,7 +187,7 @@ fn session_parts(
     let (live, sides, agents) = (from.live, from.sides, &shared.agents);
     let terminals = Rc::new(live.sessions.terminals.clone());
     let (repos, settings) = (shared.repos(), Rc::new(shared.settings.clone()));
-    let (locks, running) = (Rc::new(shared.locks.clone()), Rc::new(Running));
+    let (locks, running) = (Rc::new(shared.locks.clone()), Rc::new(shared.running.clone()));
     let tasks = Rc::new(AppTaskSessions {
         locks: shared.locks.clone(),
         reconcile: sides.board.settings.reconcile.clone(),
@@ -356,7 +356,7 @@ impl LaunchOutputs for Printed {
     }
 }
 
-/// What stops with an agent that idled too long: `AppIdleTasks`, before the workflows are made.
+/// What stops with an agent that idled too long: `AppIdleTasks`, which owns its workflows. Here they are lent.
 struct Idling {
     workflows: WorkflowsLater,
     typing: Rc<TerminalSubmitScheduler>,

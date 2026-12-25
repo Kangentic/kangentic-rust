@@ -108,7 +108,7 @@ impl WslTags for NoWsl {
     }
 }
 
-/// No agent starts with the core, so there is nothing to wait for.
+/// Nobody counts the agents that start with the core yet. `join-all` has `BootSettle` of `app-core` for it.
 struct NothingStarts;
 
 impl BootSettle for NothingStarts {

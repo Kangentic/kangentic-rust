@@ -1310,6 +1310,14 @@ impl SessionTelemetry {
         log.map_or_else(Vec::new, |log| copies_of(&log))
     }
 
+    /// The last of [`Self::events_for_session`], with no copy of the others.
+    #[must_use]
+    pub fn last_event(&self, session_id: &str) -> Option<SessionEvent> {
+        let logs = self.events.borrow();
+        let log = logs.get(session_id)?.borrow();
+        log.back().map(|event| (**event).clone())
+    }
+
     #[must_use]
     pub fn events_cache(&self) -> IndexMap<String, Vec<SessionEvent>> {
         let logs = self.events.borrow();

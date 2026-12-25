@@ -37,6 +37,7 @@ mod projects;
 mod prompt_host;
 mod pull_requests;
 mod pushes;
+mod quit;
 mod repository_config;
 mod search;
 mod services;

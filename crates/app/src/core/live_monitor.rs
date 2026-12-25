@@ -71,9 +71,7 @@ impl MonitorSessions for SessionsAfar {
     }
 
     fn last_event(&self, session_id: &str) -> Option<SessionEvent> {
-        self.of(session_id, |manager, id| {
-            manager.telemetry().events_for_session(id).pop()
-        })
+        self.of(session_id, |manager, id| manager.telemetry().last_event(id))
     }
 
     fn usage(&self, session_id: &str) -> Option<SessionUsage> {
