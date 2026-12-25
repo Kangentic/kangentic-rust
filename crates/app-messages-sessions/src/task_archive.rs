@@ -133,6 +133,11 @@ impl TaskArchiveMessages {
             message: "TASK_UNARCHIVE",
         };
         let restored = self.restore_locked(&place, restore).await;
+        // Restoring several reads none of them again.
+        let restored = restored.and_then(|()| {
+            let repos = self.repos.kept(&place.id)?;
+            Ok(repos.tasks().get_by_id(&input.id)?)
+        });
         if restored.is_err() {
             self.undo_reopen(&place, &reopened).await;
         }
@@ -164,7 +169,7 @@ impl TaskArchiveMessages {
                 column: Column::Before(lane.as_ref()),
                 message: "TASK_BULK_UNARCHIVE",
             };
-            restored = self.restore_locked(&place, restore).await.map(drop);
+            restored = self.restore_locked(&place, restore).await;
             if restored.is_err() {
                 self.undo_reopen(&place, &reopened).await;
                 break;
@@ -232,7 +237,7 @@ impl TaskArchiveMessages {
     }
 
     /// Puts one task back while nothing else works on it, and starts its agent when the column does that.
-    async fn restore_locked(&self, place: &Place, restore: Restore<'_>) -> Result<Option<Task>, Failure> {
+    async fn restore_locked(&self, place: &Place, restore: Restore<'_>) -> Result<(), Failure> {
         let _lock = self.locks.lock(restore.task_id).await;
         let (task, lane) = self.put_back(place, restore)?;
         match lane {
@@ -248,7 +253,7 @@ impl TaskArchiveMessages {
             lane if is_to_do(lane.as_ref()) => self.reset_session(place, &task).await,
             _ => self.end_kept_fresh_start(place, &task.id)?,
         }
-        Ok(self.repos.kept(&place.id)?.tasks().get_by_id(restore.task_id)?)
+        Ok(())
     }
 
     /// The task in its column, and that column with the task's profile on it.
