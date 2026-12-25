@@ -15,6 +15,7 @@ use std::fs;
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
 
+use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
@@ -591,6 +592,46 @@ fn draws_as_the_original(name: &str) {
         }
     }
     assert!(different.is_empty(), "{name}: cases {different:?} differ");
+}
+
+/// The drawn parts of a page by their place, each as it was drawn last. One that is drawn again is another one.
+fn drawn_parts(page: &VirtualDom) -> Vec<(ScopeId, VNode)> {
+    let ids = (0..1_000).map(ScopeId);
+    ids.filter_map(|id| Some((id, page.get_scope(id)?.try_root_node()?.clone())))
+        .collect()
+}
+
+/// A drag draws a card again for its own place and not for what stands in it, as `board-drag-skips-card-content`
+/// asks of the original.
+#[test]
+fn a_card_drawn_again_keeps_its_content() {
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "draw-cards");
+    let scenario: Value = cases.get(1).expect("the card of a working agent").argument(0);
+    let mut page = VirtualDom::new_with_props(Shows, ShowsProps { scenario });
+    page.rebuild_in_place();
+    page.render_immediate(&mut NoOpMutations);
+
+    let has = |part: &VNode, name: &str| {
+        let attributes = part.dynamic_attrs.iter().flat_map(|some| some.iter());
+        attributes.into_iter().any(|attribute| attribute.name == name)
+    };
+    let before = drawn_parts(&page);
+    let (card, _) = before
+        .iter()
+        .find(|(_, part)| has(part, "data-task-id"))
+        .expect("the card")
+        .clone();
+    page.mark_dirty(card);
+    page.render_immediate(&mut NoOpMutations);
+    let after = drawn_parts(&page);
+    assert_eq!(before.len(), after.len());
+    let again: Vec<ScopeId> = before
+        .iter()
+        .zip(&after)
+        .filter(|(old, new)| old != new)
+        .map(|(old, _)| old.0)
+        .collect();
+    assert_eq!(again, [card]);
 }
 
 /// The example pages are what a person looks at, and a page whose data no longer reads shows nothing.
