@@ -13,7 +13,7 @@ import { VM_MARK } from './end-to-end.mjs';
 
 const NAME = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
 /** The rig's own scripts a program is played with. */
-const PLAYED_WITH = ['playwright-shim.ts', 'electron-launcher.ts', 'page-bridge.mjs', 'table.mjs', 'box.mjs', 'box-page.mjs'];
+const PLAYED_WITH = ['playwright-shim.ts', 'electron-launcher.ts', 'page-bridge.mjs', 'page-fill.mjs', 'shapes.mjs', 'table.mjs', 'box.mjs', 'box-page.mjs'];
 
 function run(program, args, root) {
   const { status, error } = spawnSync(program, args, {

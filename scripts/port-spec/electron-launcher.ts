@@ -19,7 +19,9 @@ import { boxPageScript } from './box-page.mjs';
 import { boxEnvironment, isTestBox, startBoxWindow } from './box.mjs';
 import { mayStartAgents, refuseOutsideVm } from './end-to-end.mjs';
 import { bridgeScript } from './page-bridge.mjs';
+import { rewriteOlderSettings } from './older-settings.mjs';
 import { startServer } from './serve.mjs';
+import { readShapes } from './shapes.mjs';
 import { readTable } from './table.mjs';
 
 export type LaunchOptions = NonNullable<Parameters<typeof _electron.launch>[0]>;
@@ -97,7 +99,8 @@ export async function launchProgram(options: LaunchOptions, spec: string, atStar
   if (!executable) throw new Error('PORT_SPEC_EXECUTABLE is missing. Start this through scripts/port-spec.mjs.');
   const home = makeHome(options, atStart);
   if (process.env.PORT_SPEC_PROGRAM === 'original') return launchOriginal(options, home, executable, isVm);
-  return isTestBox() ? launchPortInBox(options, home, executable) : launchPort(home, executable, isVm);
+  rewriteOlderSettings(home.data);
+  return isTestBox() ? launchPortInBox(options, home, executable, spec) : launchPort(home, executable, isVm);
 }
 
 async function launchOriginal(options: LaunchOptions, home: Home, executablePath: string, isVm: boolean): Promise<ElectronApplication> {
@@ -222,14 +225,31 @@ function endCore(executable: string, environment: Record<string, string>): void 
 /** What a page of the port runs for the specs, once it has its window. */
 async function specScripts(context: BrowserContext, { data }: Home): Promise<string[]> {
   await context.exposeBinding('__portSpecProject', (_source, folder: string) => putInsideTestProjects(folder, data));
+  const table = readTable(root);
   return [
-    bridgeScript({ ...readTable(root), platform: process.platform }),
+    bridgeScript({ ...table, platform: process.platform }, readShapes(root, table)),
     `(${moveProjectsFirst.toString()})();`,
   ];
 }
 
+/**
+ * Adds what the port's core logged to `logs.txt` beside the results. It has no terminal, and its folders go with the case.
+ * Each line of a log starts with its time.
+ */
+function keepLogs(spec: string, { data }: Home): void {
+  const output = process.env.PORT_SPEC_OUTPUT;
+  if (!output) return;
+  const inside = (folder: string): string[] => (fs.existsSync(folder) ? fs.readdirSync(folder).map((name) => path.join(folder, name)) : []);
+  const projects = inside(path.join(data, 'test-projects')).map((project) => path.join(project, '.kangentic', 'logs'));
+  const lines = [path.join(data, 'logs'), ...projects]
+    .flatMap(inside)
+    .filter((file) => file.endsWith('.log'))
+    .flatMap((file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean));
+  fs.appendFileSync(path.join(output, 'logs.txt'), `== ${spec}\n${lines.sort().join('\n')}\n`);
+}
+
 /** The port's real core and its real page, with `crates/box-window` and Chromium where its window stands. */
-async function launchPortInBox(options: LaunchOptions, home: Home, executable: string): Promise<ElectronApplication> {
+async function launchPortInBox(options: LaunchOptions, home: Home, executable: string, spec: string): Promise<ElectronApplication> {
   let window: Awaited<ReturnType<typeof startBoxWindow>> | undefined;
   let closePage = async (): Promise<void> => {};
   const one: Running = {
@@ -238,6 +258,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
       await closePage();
       window?.end();
       endCore(executable, home.environment);
+      keepLogs(spec, home);
       removeHome(home);
     },
     end() {
@@ -310,6 +331,19 @@ function moveProjectsFirst(): void {
   };
 }
 
+/**
+ * A page of the original has run its program when its `load` event comes, and the specs count on it: after a `reload`
+ * `dismissOnboardingChecklist` looks for the list for 1.5 seconds. The port's page loads its WebAssembly after that event.
+ */
+export function reloadUntilDrawn(page: Page): void {
+  const reload = page.reload.bind(page);
+  page.reload = async (options) => {
+    const response = await reload(options);
+    await page.locator('#main > *').first().waitFor({ state: 'attached', timeout: PAGE_TIMEOUT_MS });
+    return response;
+  };
+}
+
 interface Parts {
   page: Page;
   context: BrowserContext;
@@ -320,6 +354,7 @@ interface Parts {
 
 /** The members of Playwright's `ElectronApplication` the specs use, for a program that is not Electron. */
 function standIn({ page, context, child, isVm, close }: Parts): ElectronApplication {
+  reloadUntilDrawn(page);
   const members = {
     close,
     firstWindow: async () => page,

@@ -1,5 +1,5 @@
 /**
- * What the original's own types say about the values that cross into the port: the answers and the pushes of
+ * What the original's own types say about the values that cross into the port: what the methods take, the answers and the pushes of
  * `ElectronAPI`, and the fields and actions of the stores.
  *
  * A spec often seeds a row without members its type calls required. JavaScript reads those as `undefined`. The real
@@ -28,6 +28,8 @@ const APP = path.join('src', 'renderer', 'App.tsx');
 const MISSING_WORDS = {
   // `DEFAULT_RUN_SETTINGS` of `src/shared/workflows/workflow-run-settings.ts`.
   run_mode: 'column_settings',
+  // `textMatchSourceOf` of `src/shared/automations/final-line-match.ts`.
+  text_match_source: 'agent',
   // `DEFAULT_CONFIG` of `src/shared/types.ts`, and the `??` of `src/renderer/stores/usage-dashboard-store.ts`.
   statusBarPeriod: 'live',
   usageStatsPeriod: 'live',
@@ -193,7 +195,9 @@ export function buildShapes(root, table) {
     return signature;
   };
   const answers = {};
+  const takes = {};
   for (const { method, waits } of Object.values(table.calls)) {
+    takes[method] = parametersOf(signatureOf(method));
     if (!waits) continue;
     const given = checker.getAwaitedType(signatureOf(method).getReturnType());
     const shape = given ? shapeOf(given) : 0;
@@ -219,7 +223,7 @@ export function buildShapes(root, table) {
     }
     stores[property.name.getText()] = { fields, actions };
   }
-  return { types, answers, pushes, stores };
+  return { types, takes, answers, pushes, stores };
 }
 
 /** The shapes, kept beside the built pages, because reading them takes some seconds and `src/` never changes. */

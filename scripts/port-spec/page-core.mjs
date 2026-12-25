@@ -7,13 +7,15 @@
  * The page loads it as text, so `installCore` uses nothing from outside itself.
  */
 
+import { makeFill } from './page-fill.mjs';
+
 /** The text of the script a page runs before its own. */
 export function coreScript(table, shapes) {
-  return `(${installCore.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)});`;
+  return `(${installCore.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)}, ${makeFill.toString()});`;
 }
 
 /* global window, document, console, setTimeout, btoa, atob, TextEncoder, MutationObserver */
-function installCore(table, shapes) {
+function installCore(table, shapes, makeFill) {
   // A spec that needs no core, or a page that is not the app's.
   if (window.__TAURI__) return;
 
@@ -57,57 +59,7 @@ function installCore(table, shapes) {
     return { api, name, there: Boolean(api) && typeof api[name] === 'function' };
   }
 
-  // The members a spec left out of a row. `shapes.mjs` says where they come from and why.
-
-  const isObject = (value) => value !== null && typeof value === 'object';
-
-  /** The one shape of a union a value can have, by the members that tell them apart. */
-  function shapeInUnion(any, value) {
-    if (Array.isArray(value)) return any.find((shape) => shape.list) ?? 0;
-    const objects = any.filter((shape) => shape.object !== undefined);
-    const fitting = objects.filter(({ object }) => shapes.types[object].every(([name, , , words]) => (
-      !words || !(name in value) || words.includes(value[name])
-    )));
-    // With two that fit, what is missing in one can be right in the other.
-    return fitting.length === 1 ? fitting[0] : 0;
-  }
-
-  /** Puts the missing members in, and gives the same value back when there are none. A spec's own stays as it is. */
-  function filled(value, shape) {
-    if (!shape || !isObject(value)) return value;
-    if (shape.any) return filled(value, shapeInUnion(shape.any, value));
-    if (shape.list) return each(value, shape.list);
-    if (shape.values) return Array.isArray(value) ? value : each(value, shape.values);
-    if (Array.isArray(value) || value instanceof Map || value instanceof Set) return value;
-    let made = null;
-    for (const [name, inner, empty] of shapes.types[shape.object]) {
-      const before = value[name];
-      let after = before;
-      if (before === undefined) {
-        if (empty === null) note('no-empty-value', name);
-        else if (typeof empty === 'string') after = JSON.parse(empty);
-      } else {
-        after = filled(before, inner);
-      }
-      if (after !== before) {
-        made = made ?? { ...value };
-        made[name] = after;
-      }
-    }
-    return made ?? value;
-  }
-
-  function each(value, shape) {
-    if (value instanceof Map) {
-      const entries = [...value].map(([name, one]) => [name, filled(one, shape)]);
-      return entries.some(([name, one]) => one !== value.get(name)) ? new Map(entries) : value;
-    }
-    if (value instanceof Set) return value;
-    const names = Object.keys(value);
-    if (names.every((name) => filled(value[name], shape) === value[name])) return value;
-    if (Array.isArray(value)) return value.map((one) => filled(one, shape));
-    return Object.fromEntries(names.map((name) => [name, filled(value[name], shape)]));
-  }
+  const filled = makeFill(shapes, note);
 
   /** For what a spec writes into a store, or gives one of its actions. `crates/spec-page` asks for it. */
   window.__portSpecFill = {
@@ -182,18 +134,18 @@ function installCore(table, shapes) {
     return known >= 0 ? known : terminalSessions.push(sessionId) - 1;
   }
 
-  /** What only the port asks for. `crates/app/src/messages.rs` has them. */
+  /** What only the port asks for. `crates/app/src/messages.rs` and `crates/core-link/src/snapshot.rs` have them. */
   const OWN_REQUESTS = {
     'firstApp.build': () => 'spec-page',
     'firstApp.stop': () => null,
     // Nothing is read ahead, so the page asks the mock for each part itself, as it is when the spec has changed it.
     'firstApp.firstBoard': () => ({ pushes: 0, answers: [] }),
     'firstApp.boardCanBeUsed': () => null,
-    'firstApp.openTerminal': async ({ taskId }) => {
-      const sessions = await window.electronAPI.sessions.list();
-      const session = sessions.filter((one) => one.taskId === taskId).pop();
-      if (!session) throw new Error('No terminal');
-      return { terminal: terminalOf(session.id), columns: 80, rows: 24 };
+    // What a session printed, and where its terminal goes on. The mock has no offsets, so every place is 0.
+    'pty-host:snapshot': async ({ sessionId }) => {
+      const reply = await window.electronAPI.sessions.getScrollback(sessionId);
+      const data = typeof reply === 'string' ? reply : '';
+      return { data, place: { terminal: terminalOf(sessionId), offset: 0 } };
     },
   };
 
@@ -252,8 +204,7 @@ function installCore(table, shapes) {
   function sendOutput(terminal, text) {
     if (text === '') return;
     // The page waits for a buffer of its own, not for a view of a larger one.
-    if (terminal.isReady) sendTo(terminal.channel, encoder.encode(text).buffer);
-    else terminal.waiting.push(text);
+    sendTo(terminal.channel, encoder.encode(text).buffer);
   }
 
   function hearData() {
@@ -266,24 +217,13 @@ function installCore(table, shapes) {
     });
   }
 
-  async function join(terminal, channel) {
+  function join(terminal, channel) {
     const sessionId = terminalSessions[terminal];
     if (sessionId === undefined) throw new Error('No such terminal');
     hearData();
     lastNumber += 1;
     const number = lastNumber;
-    const joining = { sessionId, channel, isReady: false, waiting: [] };
-    joined.set(number, joining);
-    const earlier = async () => {
-      const reply = await window.electronAPI.sessions.getScrollback(sessionId);
-      const text = typeof reply === 'string' ? reply : '';
-      joining.isReady = true;
-      for (const output of [text, ...joining.waiting.splice(0)]) sendOutput(joining, output);
-    };
-    earlier().catch((error) => {
-      note('scrollback', error);
-      sendTo(channel, 'lost');
-    });
+    joined.set(number, { sessionId, channel });
     return number;
   }
 

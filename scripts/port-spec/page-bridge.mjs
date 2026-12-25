@@ -4,16 +4,19 @@
  *
  * It adds nothing the port does not answer. A method that is no message of `preload.ts` is not there.
  */
+import { makeFill } from './page-fill.mjs';
 
 /** The text of the script the page runs. */
-export function bridgeScript(table) {
-  return `(${installBridge.toString()})(${JSON.stringify(table)});`;
+export function bridgeScript(table, shapes) {
+  return `(${installBridge.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)}, ${makeFill.toString()});`;
 }
 
 /* global window, btoa, atob */
-function installBridge(table) {
+function installBridge(table, shapes, makeFill) {
   const core = window.__TAURI__?.core;
   if (!core || window.electronAPI) return;
+
+  const filled = makeFill(shapes, () => {});
 
   function toBase64(bytes) {
     let text = '';
@@ -35,7 +38,7 @@ function installBridge(table) {
   function paramsOf(call, values) {
     const params = {};
     call.takes.forEach(({ name, bytes }, place) => {
-      const value = values[place];
+      const value = filled(values[place], shapes.takes[call.method]?.[place]);
       if (value === undefined) return;
       params[name] = bytes && ArrayBuffer.isView(value) ? toBase64(value) : value;
     });
@@ -100,6 +103,19 @@ function installBridge(table) {
       return () => those.delete(listener);
     });
   }
+  // The port's window types through the terminal it has joined, and its core has no message for it.
+  let typing = Promise.resolve();
+  async function type(sessionId, text) {
+    const params = JSON.stringify({ sessionId, settle: false });
+    const { place } = JSON.parse(await core.invoke('core_request', { name: 'pty-host:snapshot', params }));
+    if (!place) return;
+    const number = await core.invoke('terminal_join', { ...place, updates: new core.Channel() });
+    await core.invoke('terminal_type', { number, text });
+    await core.invoke('terminal_leave', { number });
+  }
+  put('sessions.write', (sessionId, text) => {
+    typing = typing.then(() => type(sessionId, text)).catch((error) => console.error(String(error)));
+  });
   // The port closes its own window this way, and its core has no message for it.
   put('window.close', () => { core.invoke('window_close'); });
   window.electronAPI = api;
