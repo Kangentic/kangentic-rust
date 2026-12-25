@@ -1,0 +1,77 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { filesNow, passedAt, rememberPass } from '../../scripts/port-check-seen.mjs';
+
+// Each test starts git many times, which takes seconds while other builds run.
+describe('port-check-seen', { timeout: 60_000 }, () => {
+  let root: string;
+  const git = (...args: string[]): string => execFileSync('git', ['-C', root, '-c', 'user.name=dev', '-c', 'user.email=dev@example.com', ...args], { encoding: 'utf8' }).trim();
+  const write = (file: string, text: string): void => fs.writeFileSync(path.join(root, file), text);
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'port-check-seen-'));
+    git('init', '--quiet');
+    write('.gitignore', 'target/\n');
+    write('one.rs', 'fn one() {}\n');
+    git('add', '--all');
+    git('commit', '--quiet', '-m', 'one');
+    fs.mkdirSync(path.join(root, 'target'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('knows the files again after they were committed', () => {
+    write('one.rs', 'fn one() { two() }\n');
+    write('two.rs', 'fn two() {}\n');
+    const files = filesNow(root);
+    rememberPass(root, { files, mergeBase: 'a' });
+    expect(git('status', '--porcelain')).toContain('?? two.rs');
+
+    git('add', '--all');
+    git('commit', '--quiet', '-m', 'two');
+
+    expect(filesNow(root)).toBe(files);
+    expect(filesNow(root)).toBe(git('rev-parse', 'HEAD^{tree}'));
+    expect(passedAt(root, { files: filesNow(root), mergeBase: 'a' })).toMatch(/^\d{4}-.*Z$/);
+  });
+
+  it('checks again after a changed, a new and a deleted file', () => {
+    rememberPass(root, { files: filesNow(root), mergeBase: 'a' });
+    const isKnown = (): boolean => passedAt(root, { files: filesNow(root), mergeBase: 'a' }) !== undefined;
+
+    write('one.rs', 'fn one() { }\n');
+    expect(isKnown()).toBe(false);
+    write('one.rs', 'fn one() {}\n');
+    expect(isKnown()).toBe(true);
+    write('new.rs', '');
+    expect(isKnown()).toBe(false);
+    fs.renameSync(path.join(root, 'new.rs'), path.join(root, 'target', 'new.rs'));
+    expect(isKnown()).toBe(true);
+    fs.rmSync(path.join(root, 'one.rs'));
+    expect(isKnown()).toBe(false);
+  });
+
+  it('checks again when the branch is compared with another commit', () => {
+    const files = filesNow(root);
+    rememberPass(root, { files, mergeBase: 'a' });
+    expect(passedAt(root, { files, mergeBase: 'b' })).toBeUndefined();
+  });
+
+  it('does not keep a pass when a file changed while the check ran', () => {
+    const files = filesNow(root);
+    write('one.rs', 'fn one() { }\n');
+    rememberPass(root, { files, mergeBase: 'a' });
+    expect(fs.readdirSync(path.join(root, 'target'))).toEqual([]);
+  });
+
+  it('knows nothing where git cannot say', () => {
+    fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
+    expect(filesNow(root)).toBeUndefined();
+    expect(passedAt(root, { files: undefined, mergeBase: 'a' })).toBeUndefined();
+  });
+});
