@@ -27,8 +27,8 @@
  * after `css:`. `@1` at the end is the second one of that name.
  */
 export type Step =
-  /** The mouse goes down, moves the focus unless it is kept from that, goes up and clicks. */
-  | { click: string }
+  /** The mouse goes down, moves the focus unless it is kept from that, goes up and clicks. `holds` is a key held meanwhile. */
+  | { click: string; holds?: 'Mod' | 'Shift' }
   /** Two clicks, and the browser's word that they were one double click. */
   | { doubleClick: string }
   /** The mouse goes down on it, or on nothing for `page`. */
@@ -397,11 +397,13 @@ const press = (target: HTMLElement) => {
   else focused().blur();
 };
 
-const click = (target: HTMLElement) => {
+const click = (target: HTMLElement, holds?: 'Mod' | 'Shift') => {
   press(target);
   target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerType: 'mouse' }));
   target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
-  if (target.isConnected && !target.closest('button:disabled')) target.click();
+  if (!target.isConnected || target.closest('button:disabled')) return;
+  if (holds) target.dispatchEvent(new MouseEvent('click', { ctrlKey: holds === 'Mod', shiftKey: holds === 'Shift', bubbles: true, cancelable: true, detail: 1, view: window }));
+  else target.click();
 };
 
 /** Where the mouse went down. */
@@ -467,7 +469,7 @@ const copy = (from: HTMLElement) => {
 };
 
 const act = async (step: Step) => {
-  if ('click' in step) click(find(step.click));
+  if ('click' in step) click(find(step.click), step.holds);
   else if ('doubleClick' in step) {
     const target = find(step.doubleClick);
     click(target);

@@ -34,6 +34,10 @@ const past = [
 const files: Walk[] = [
   { name: 'files: a file is picked in the tree, and its folder shuts', draw: 'files', props: whole, steps: [{ click: row('src/modified.ts') }, { click: row('src/added.ts') }, { click: 'changes-directory-row' }, { click: 'changes-directory-row' }] },
   { name: 'files: tree and flat', draw: 'files', props: { ...whole, files: deep }, steps: [...tip('changes-tree-flat'), { click: 'changes-tree-flat' }, { set: { config: { diffFlatList: true } } }, ...tip('changes-tree-flat'), ...tip('changes-collapse-all'), { click: 'changes-tree-flat' }, { set: { config: { diffFlatList: false } } }] },
+  { name: 'files: the tips of a flat list', draw: 'files', props: whole, state: { config: { diffFlatList: true } }, steps: tip('changes-tree-flat') },
+  { name: 'files: the tip that opens every folder', draw: 'files', props: { ...whole, files: deep }, steps: [{ click: 'changes-collapse-all' }, ...tip('changes-collapse-all')] },
+  { name: 'files: the tip of a file that was looked at', draw: 'files', props: { ...whole, viewedFiles: ['src/added.ts'] }, steps: tip('changes-viewed-toggle') },
+  { name: 'files: the tip of a base that is not the default', draw: 'files', props: { ...whole, branchSummary: summary, baseLabel: 'v1.0', baseLabelCustom: true, baseLabelKind: 'tag' }, steps: tip('changes-base-label') },
   { name: 'files: every folder shuts and opens', draw: 'files', props: { ...whole, files: deep }, steps: [...tip('changes-collapse-all'), { click: 'changes-collapse-all' }, { click: 'changes-directory-row' }, { click: 'changes-collapse-all' }] },
   {
     name: 'files: sorting by extension takes the last part of a name, in any case', draw: 'files', props: { files: byExtension }, state: { config: { diffFlatList: true } },
@@ -66,6 +70,13 @@ const files: Walk[] = [
   {
     name: 'files: a file is staged and discarded from its menu', draw: 'files', props: staged,
     steps: [{ rightClick: row('src/modified.ts') }, { click: 'context-stage' }, { rightClick: row('src/staged.ts') }, { click: 'context-unstage' }, { rightClick: row('src/modified.ts') }, { click: 'context-discard' }, { rightClick: `${row('src/added.ts')}@1` }, { click: 'context-discard' }],
+  },
+  {
+    name: 'files: Ctrl picks one more, and Shift picks up to it', draw: 'files', props: { ...staged, selectedFile: 'src/added.ts', selectedGroup: 'changes' },
+    steps: [
+      { click: row('src/modified.ts'), holds: 'Mod' }, { click: row('src/modified.ts'), holds: 'Mod' }, { click: `${row('src/added.ts')}@1`, holds: 'Mod' }, { click: `${row('src/added.ts')}@1`, holds: 'Mod' },
+      { click: row('src/modified.ts'), holds: 'Shift' }, { rightClick: row('src/deleted.ts') }, { key: 'Escape' }, { click: row('src/staged.ts'), holds: 'Shift' }, { click: row('src/deleted.ts') }, { click: row('src/modified.ts'), holds: 'Shift' },
+    ],
   },
   { name: 'files: a file git does not know is discarded', draw: 'files', props: { ...staged, files: [file('src/new.ts', 'U', 4)] }, steps: [{ rightClick: row('src/new.ts') }, { click: 'context-discard' }] },
   {
