@@ -450,6 +450,51 @@ fn a_change_of_the_agent_stays_with_its_project() {
 }
 
 #[test]
+fn the_permissions_of_the_new_agent_are_not_saved_after_the_panel_closed() {
+    for (refusal, body) in [
+        (json!({ "error": "The disk is full" }), "The disk is full."),
+        (
+            json!({ "ok": { "persisted": false } }),
+            "Kangentic could not write its settings file.",
+        ),
+    ] {
+        let mut page = TabPage::open("agent", two_projects(), json!({}));
+        page.click("project-default-agent-toggle");
+        page.click("project-default-agent-option-kimi");
+        page.close();
+        answer(&mut page, json!({ "config.setProjectOverridesByPath": refusal }));
+        let written = writes_projects()["projects.setDefaultAgent"]["ok"].clone();
+        page.inside(|tabs| tabs.main.release("projects.setDefaultAgent", written));
+        assert_eq!(page.toasts(), [json!(["error", "Setting not saved", body])]);
+    }
+}
+
+/// The original asks when it has a new object with the paths, whatever that holds.
+#[test]
+fn the_agents_of_the_other_project_are_asked_for_again() {
+    let asks = |page: &TabPage| {
+        let asked = page.asked().into_iter();
+        asked
+            .filter(|asked| *asked == json!(["agents.list", [false, BETA]]))
+            .count()
+    };
+    let own_paths = json!({ "agent": { "cliPaths": { "claude": "C:\\claude.exe" } } });
+    for (overrides, again) in [(json!(null), 0), (own_paths, 1)] {
+        let planner = json!({ "permissions": [{ "mode": "plan", "label": "Plan" }] });
+        let state = json!({ "overrides": overrides, "agents": [capable("claude", planner)] });
+        let state = with(two_projects(), state);
+        let mut page = TabPage::open("agent", state, json!({}));
+        assert_eq!(asks(&page), 1);
+        page.click("agent-permission-mode-toggle");
+        page.click("agent-permission-mode-option-plan");
+        assert_eq!(asks(&page), again);
+        let patch = serde_json::from_value(json!({ "autoUpdate": false })).expect("a change");
+        page.inside(|tabs| drop(tabs.app.configs.update_config(patch)));
+        assert_eq!(asks(&page), 1);
+    }
+}
+
+#[test]
 fn a_target_that_is_no_project_has_no_starts_to_change() {
     let state = with(two_projects(), json!({ "settingsPath": "C:\\Users\\dev\\gone" }));
     let page = TabPage::open("agent", state, json!({}));

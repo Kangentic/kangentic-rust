@@ -145,7 +145,7 @@ impl Pushes for MainProcess {
 /// Answers that a test gives after the question.
 #[derive(Default)]
 struct Late {
-    answers: RefCell<HashMap<&'static str, Value>>,
+    answers: RefCell<HashMap<&'static str, Result<Value, CaughtError>>>,
     waiting: RefCell<Vec<Waker>>,
 }
 
@@ -214,7 +214,7 @@ impl MainProcess {
         let late = self.late.clone();
         Box::pin(poll_fn(move |context| {
             if let Some(answer) = late.answers.borrow_mut().remove(name) {
-                return Poll::Ready(Ok(answer));
+                return Poll::Ready(answer);
             }
             late.waiting.borrow_mut().push(context.waker().clone());
             Poll::Pending
@@ -223,6 +223,15 @@ impl MainProcess {
 
     /// Answers one question that is still waiting.
     pub fn release(&self, name: &'static str, answer: Value) {
+        self.settle(name, Ok(answer));
+    }
+
+    /// One question that is still waiting fails.
+    pub fn refuse(&self, name: &'static str, error: &str) {
+        self.settle(name, Err(plain(error.to_owned())));
+    }
+
+    fn settle(&self, name: &'static str, answer: Result<Value, CaughtError>) {
         self.late.answers.borrow_mut().insert(name, answer);
         for waiting in self.late.waiting.take() {
             waiting.wake();

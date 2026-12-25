@@ -102,10 +102,11 @@ pub fn HotkeysTab(global_config: Shared<AppConfig>) -> Element {
         .filter(|definition| overrides.contains_key(definition.id))
         .count();
 
-    // The original asks again after any setting was saved, and this only after a hotkey was.
-    use_effect_on(overrides.clone(), {
+    // As in the original it asks again whenever the settings were read again, which is after any of them was saved.
+    use_effect_on(global_config.clone(), {
         let visible = visible.clone();
-        move |overrides| {
+        move |global_config| {
+            let overrides = &global_config.hotkey_overrides;
             let combos: IndexSet<&str> = visible
                 .filter(|definition| definition.rebindable)
                 .map(|definition| effective_combo(definition.id, Some(overrides)))

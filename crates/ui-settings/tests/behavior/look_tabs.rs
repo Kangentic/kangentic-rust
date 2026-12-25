@@ -315,6 +315,15 @@ fn the_colors_are_saved_together_and_can_be_reset() {
 }
 
 #[test]
+fn a_theme_nobody_knows_has_no_color_to_pick() {
+    let state = json!({ "global": { "theme": "gone", "terminal": { "colors": { "cursor": "#00ff00" } } } });
+    let mut page = TabPage::open("terminal", state, json!({}));
+    page.click("terminal-color-swatch-cursor");
+    page.click("background-color=");
+    assert_eq!(page.asked()[0], saves_terminal(json!({ "colors": {} })));
+}
+
+#[test]
 fn the_cursor_is_saved() {
     let mut page = terminal(json!({}), false);
     page.click("text:Underline");
@@ -360,6 +369,17 @@ fn every_combo_that_can_change_is_probed_once() {
         asked.last().map(|asked| &asked[0]),
         Some(&json!("keybindings.probeGlobal"))
     );
+}
+
+#[test]
+fn the_combos_are_probed_again_after_any_setting_was_saved() {
+    let mut page = hotkeys(json!({}), json!({}));
+    page.asked();
+    let patch = serde_json::from_value(json!({ "autoUpdate": false })).expect("a change");
+    page.inside(|tabs| drop(tabs.app.configs.update_config(patch)));
+    let asked = page.asked();
+    let probes = asked.iter().filter(|asked| asked[0] == "keybindings.probeGlobal");
+    assert_eq!(probes.count(), 1, "{asked:?}");
 }
 
 #[test]

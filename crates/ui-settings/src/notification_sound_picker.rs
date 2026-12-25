@@ -22,6 +22,7 @@ use serde_json::json;
 
 use crate::app::use_settings_tabs_app;
 use crate::tile::change;
+use crate::toast::watch_save;
 
 const OPTION_CLASS: &str = "flex h-[30px] min-w-0 flex-1 cursor-pointer select-none items-center rounded px-2.5 text-left text-[13px] text-fg-secondary hover:bg-surface-hover";
 
@@ -64,7 +65,7 @@ pub fn NotificationSoundPicker(
     onrefused: Callback<Option<String>>,
 ) -> Element {
     let core = use_core();
-    let configs = use_stats_accounts_app().configs.clone();
+    let app = use_stats_accounts_app();
     let tabs = use_settings_tabs_app();
     let update_global = use_scoped_update(SettingScope::Global);
     let life = use_life();
@@ -124,7 +125,7 @@ pub fn NotificationSoundPicker(
     let choose_file = use_callback(move |()| {
         open.set(false);
         onrefused.call(None);
-        let (core, configs, tabs, life) = (core.clone(), configs.clone(), tabs.clone(), life.clone());
+        let (core, app, tabs, life) = (core.clone(), app.clone(), tabs.clone(), life.clone());
         drop(go_on(async move {
             let answer = ask(&core, PickSound { event_key }).await;
             let refuse = |reason: &str| {
@@ -140,7 +141,7 @@ pub fn NotificationSoundPicker(
                     );
                     // The panel that saves for its tabs may have closed while the dialog was open.
                     if life.is_over() {
-                        drop(configs.update_config(patch));
+                        watch_save(&app, app.configs.update_config(patch));
                     } else {
                         update_global.save(patch);
                     }

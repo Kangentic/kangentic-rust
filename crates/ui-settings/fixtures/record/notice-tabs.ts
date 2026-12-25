@@ -18,6 +18,7 @@ export const noticeTabs: [string, TabState][] = [
     sounds: { onAgentIdle: 'custom', onAgentCrash: 'custom', onPlanComplete: 'system', onWorkflowComplete: 'off', onWorkflowStalled: 'tick', onSpawnStalled: 'fall' },
     customSounds: { onAgentIdle: 'a long name of a doorbell.wav' },
   })],
+  ['notifications', notices({ sounds: { onAgentIdle: 'gong' } })],
   ['artifacts', {}],
   ['artifacts', { agents: AGENTS }],
   ['artifacts', designs({ agent: 'claude' })],

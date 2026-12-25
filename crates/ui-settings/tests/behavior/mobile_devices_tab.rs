@@ -556,6 +556,27 @@ fn a_refused_level_says_so_and_stays() {
 }
 
 #[test]
+fn a_change_refused_after_the_tab_closed_says_so() {
+    for (question, title) in [
+        ("mobile.setDeviceCapabilities", "Couldn't change permissions"),
+        ("mobile.renameDevice", "Couldn't save phone"),
+    ] {
+        let mut page = with_phone(json!({}));
+        page.inside(|tabs| tabs.main.answers.borrow_mut().remove(question));
+        if question == "mobile.renameDevice" {
+            page.click("mobile-device-edit");
+            page.type_in("edit-phone-name", "Renamed");
+            page.click("edit-phone-save");
+        } else {
+            page.click("mobile-device-access-view");
+        }
+        page.close();
+        page.inside(|tabs| tabs.main.refuse(question, "stub rejection"));
+        assert_eq!(page.toasts(), [json!(["error", title, "Stub rejection."])]);
+    }
+}
+
+#[test]
 fn a_refused_save_says_so_and_keeps_the_dialog() {
     let mut page = with_phone(json!({ "mobile.renameDevice": { "error": "stub rejection" } }));
     page.click("mobile-device-edit");

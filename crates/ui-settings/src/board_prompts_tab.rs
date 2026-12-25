@@ -29,7 +29,6 @@ use kangentic_ui_common::swimlane_icons::RegistryIcon;
 use kangentic_ui_common::template_text_field::TemplateTextField;
 use kangentic_ui_common::template_variable_picker::TemplateVariablePicker;
 use kangentic_ui_helpers_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
-use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields_or;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::drag::collision::closest_center;
 use kangentic_ui_kit::drag::sorting::array_move;
@@ -41,14 +40,13 @@ use kangentic_ui_stats_accounts::settings::saved_list::{
     FOOTER_SECONDARY_CLASS, IconSquareButton, SavedItemRow, SavedItemTag, SavedListFooter,
 };
 use kangentic_ui_stats_accounts::settings::settings_card::{CardTile, SettingsCard};
-use kangentic_ui_stores::toasts::NewToast;
-use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
 
 use crate::app::{SettingsTabsApp, use_settings_tabs_app};
 use crate::kept_focus::use_kept_focus;
 use crate::saved_item_name::SavedItemName;
 use crate::tile::{choice, tile};
+use crate::toast::failed_save;
 
 /// Saves a change of the prompts of the project with this path, as the settings panel does.
 pub type SavePrompt = Callback<(String, BoardPromptChange), Running<Option<BoardPromptChangeResult>>>;
@@ -216,14 +214,9 @@ impl Editor {
             Ok(result) => return Some(result),
             Err(error) => error,
         };
-        app.window.report_failure("settings", "write", &error);
+        let toast = failed_save(app, &error);
         if app.configs.get().project_settings_path.as_ref() == Some(&path) {
-            let fallback = t!("The change was not written.");
-            let fields = ipc_failure_toast_fields_or(&error, Some(&fallback), None);
-            app.toasts.add_toast(NewToast {
-                reported: fields.reported,
-                ..NewToast::timed(ToastVariant::Error, t!("Setting not saved"), fields.message)
-            });
+            app.toasts.add_toast(toast);
         }
         None
     }

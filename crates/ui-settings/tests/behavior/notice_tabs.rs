@@ -150,6 +150,26 @@ fn a_file_picked_after_the_tab_closed_is_still_saved() {
 }
 
 #[test]
+fn a_file_picked_after_the_tab_closed_that_is_not_saved_says_so() {
+    for (refusal, body) in [
+        (json!({ "error": "The disk is full" }), "The disk is full."),
+        (
+            json!({ "ok": { "persisted": false } }),
+            "Kangentic could not write its settings file.",
+        ),
+    ] {
+        let mut page = notices(json!({}), json!({ "config.set": refusal }));
+        page.click(MENU);
+        page.click("notify-sound-option-custom");
+        page.close();
+        let picked = json!({ "status": "picked", "fileName": "doorbell.wav" });
+        page.inside(|tabs| tabs.main.release("notifications.pickSound", picked));
+        assert_eq!(page.toasts(), [json!(["error", "Setting not saved", body])]);
+        assert_eq!(page.tabs().app.toasts.get().toasts[0].duration_ms.get(), 12_000.0);
+    }
+}
+
+#[test]
 fn a_sound_needs_a_toast_or_a_desktop_notification() {
     let page = notices(
         json!({ "toasts": { "onAgentIdle": false }, "desktop": { "onAgentIdle": false }, "sounds": { "onAgentIdle": "fall" } }),

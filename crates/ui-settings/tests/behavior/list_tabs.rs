@@ -433,6 +433,7 @@ fn a_draft_stays_when_it_was_not_written() {
         page.toasts()[0],
         json!(["error", "Setting not saved", "The board file is not writable."])
     );
+    assert_eq!(page.tabs().app.toasts.get().toasts[0].duration_ms.get(), 12_000.0);
     assert_eq!(
         (value(&page, BODY), tag(&page, REVIEW_BOARD)),
         ("A draft the file refused.".into(), "built-in".into())

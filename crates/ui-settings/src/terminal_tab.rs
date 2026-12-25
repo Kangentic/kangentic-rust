@@ -240,8 +240,12 @@ pub fn TerminalTab(
     let update_global = use_scoped_update(SettingScope::Global);
     let system_prefers_dark = use_store(app.configs.store(), |configs| configs.system_prefers_dark);
     let theme = theme_choice(&config).resolve(system_prefers_dark);
-    // The original has no color for a theme nobody knows.
-    let theme = theme.known().unwrap_or(ThemeMode::Dark);
+    // A theme nobody knows has no color. The original offers that as a button with none, and saves none for it.
+    let theme_match_color = move |key| {
+        theme
+            .known()
+            .map_or("", |theme| get_theme_match_color(key, theme))
+    };
     let terminal = &global_config.terminal;
     let defaults = native_terminal_defaults(&tabs.computer.platform);
     let mut shell_options = vec![SelectOption::new("", t!("Auto-detect"))];
@@ -261,10 +265,10 @@ pub fn TerminalTab(
                 color_key: key,
                 value: own.unwrap_or_else(|| default_color.to_owned()),
                 default_color,
-                theme_match_color: get_theme_match_color(key, theme),
+                theme_match_color: theme_match_color(key),
                 onchange: move |color| {
                     let mut colors = colors.clone();
-                    *key.of(&mut colors) = Some(color);
+                    *key.of(&mut colors) = filled(color);
                     update_global.save(change("terminal.colors", colors));
                 },
             }

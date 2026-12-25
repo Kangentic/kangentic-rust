@@ -35,6 +35,7 @@ use crate::agent_execution_fields::AgentExecutionFields;
 use crate::agent_launch_option_fields::AgentLaunchOptionFields;
 use crate::rich::with_parts;
 use crate::tile::{change, change_at, filled, glyph, ids, tile};
+use crate::toast::watch_save;
 use crate::wait::after;
 
 const COPIED_MS: i32 = 2000;
@@ -59,7 +60,7 @@ struct ListedFor {
 
 /// Asks for the agents of the project whose settings show while another one is open.
 fn use_shown_agents(
-    config: &AppConfig,
+    global_config: &Shared<AppConfig>,
     agent_list: Shared<Vec<AgentDetectionInfo>>,
     project: Option<&Project>,
     refresh_count: u32,
@@ -73,8 +74,22 @@ fn use_shown_agents(
     let other_path = project
         .map(|project| project.path.clone())
         .filter(|path| Some(path) != current_path.as_ref());
-    let asks_again_on = (other_path.clone(), config.agent.cli_paths.clone(), refresh_count);
-    use_effect_on(asks_again_on, move |(other_path, _, _)| {
+    // The original asks again when it has a new object with the paths, whatever that holds: after the settings were
+    // read again, and where the project has paths of its own after any change of the project's settings.
+    let own_paths = use_store(app.configs.store(), |state| {
+        let overrides = state.project_overrides.clone();
+        overrides.filter(|overrides| {
+            let agent = overrides.0.get("agent");
+            agent.is_some_and(|agent| agent.get("cliPaths").is_some())
+        })
+    });
+    let asks_again_on = (
+        other_path.clone(),
+        global_config.clone(),
+        own_paths,
+        refresh_count,
+    );
+    use_effect_on(asks_again_on, move |(other_path, ..)| {
         let project_path = other_path.clone()?;
         let (core, life) = (core.clone(), Life::default());
         let asked = life.clone();
@@ -470,7 +485,7 @@ fn save_for_project(
 ) {
     if life.is_over() {
         let edit = OverrideEdit::Patch(patch);
-        drop(app.configs.update_project_override(edit, Some(project_path)));
+        watch_save(app, app.configs.update_project_override(edit, Some(project_path)));
     } else {
         update.save_for(patch, Some(project_path.to_owned()));
     }
@@ -486,7 +501,7 @@ pub fn AgentTab(
     let project = use_settings_project();
     let mut refreshing = use_signal(|| false);
     let refresh_count = use_signal(|| 0_u32);
-    let agents = use_shown_agents(&config, agent_list, project.as_deref(), refresh_count());
+    let agents = use_shown_agents(&global_config, agent_list, project.as_deref(), refresh_count());
     let agent = project
         .as_ref()
         .map_or(DEFAULT_AGENT, |project| project.default_agent.as_str());

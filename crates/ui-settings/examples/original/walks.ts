@@ -236,6 +236,18 @@ const agent: Walk[] = [
     ],
   },
   {
+    name: 'the agents of another project are asked for again when its paths or the settings of the person are saved',
+    draw: 'agent',
+    state: given(TWO),
+    answers: { 'agents.list': { ok: AGENTS } },
+    steps: [
+      { wait: 200 }, { click: 'agent-permission-mode' }, { wait: 100 }, { click: 'agent-permission-mode-option-plan' }, { wait: 200 },
+      { click: 'agent-cli-path-claude' }, { type: 'C:\\no' }, { wait: 200 },
+      { click: 'agent-permission-mode' }, { wait: 100 }, { click: 'agent-permission-mode-option-default' }, { wait: 200 },
+      { set: { global: { autoUpdate: false } } }, { wait: 200 },
+    ],
+  },
+  {
     name: 'a model is chosen',
     draw: 'agent',
     state: given(starting('claude')),
@@ -344,6 +356,24 @@ const look: Walk[] = [
       { moveOn: 'terminal-color-swatch-cursor' }, { wait: 600 }, { click: 'terminal-color-swatch-cursor' }, { wait: 100 },
       { click: 'css:.grid-cols-6 > button@1' }, { wait: 100 }, { key: 'Escape' }, { wait: 100 },
       { click: 'terminal-color-swatch-background' }, { wait: 100 }, { press: 'page' }, { wait: 100 }, { click: 'terminal-colors-reset-all' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the colors of the terminal under a theme nobody knows',
+    draw: 'terminal',
+    state: given({ global: { theme: 'gone', terminal: { colors: { background: '#ff0000' } } } }),
+    steps: [
+      { click: 'terminal-color-swatch-background' }, { wait: 100 }, { click: 'css:.grid-cols-6 > button@1' }, { wait: 100 },
+      { click: 'terminal-color-swatch-cursor' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a hotkey is bound to the keys it has',
+    draw: 'hotkeys',
+    state: { ...given({ global: { hotkeyOverrides: { 'view.toggleSidebar': 'Mod+Shift+G' } } }), ...IN_DEVELOPMENT },
+    answers: { 'keybindings.probeGlobal': { ok: { 'Mod+Shift+G': 'available' } } },
+    steps: [
+      { wait: 50 }, { click: BOX }, { wait: 50 }, { key: 'Mod+Shift+G' }, { wait: 100 }, { set: { global: { autoUpdate: false } } }, { wait: 100 },
     ],
   },
   {
