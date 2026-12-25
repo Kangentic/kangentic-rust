@@ -2,6 +2,7 @@
 //! explains the product. Tests, data and generated files do not, and a file with secrets must never get here,
 //! because a passage is handed to the agent that answers.
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
@@ -168,48 +169,55 @@ pub fn code_chunks(path: &str, text: &str) -> Vec<ChunkInput> {
         Some(description) => format!("{path}\n{description}"),
         None => path.to_owned(),
     };
-    let texts = pack(declarations(content))
+    // A line end is added after the last line, also when it has one.
+    let content = [content, "\n"].concat();
+    let texts = pack(&content)
         .into_iter()
-        .map(|body| format!("{header}\n\n{body}"));
+        .map(|body| [&header, "\n\n", &body].concat());
     passages(texts.collect(), "code", None)
 }
 
-/// The text cut before each line that starts a declaration. A line end is added after the last line, also when
-/// it has one.
-fn declarations(content: &str) -> Vec<String> {
-    let mut pieces = Vec::new();
-    let mut current = String::new();
-    for line in content.split('\n') {
-        if !current.is_empty() && DECLARATIONS.iter().any(|start| line.starts_with(start)) {
-            pieces.push(std::mem::take(&mut current));
+/// The text cut before each line that starts a declaration.
+fn declarations(content: &str) -> impl Iterator<Item = &str> {
+    let starts_declaration = |line: &str| {
+        // Most lines are indented, so few need the list.
+        line.starts_with(|first: char| first.is_ascii_lowercase())
+            && DECLARATIONS.iter().any(|start| line.starts_with(start))
+    };
+    let mut lines = content.split_inclusive('\n').peekable();
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        let mut end = start + lines.next()?.len();
+        while let Some(line) = lines.next_if(|line| !starts_declaration(line)) {
+            end += line.len();
         }
-        current.push_str(line);
-        current.push('\n');
-    }
-    pieces.push(current);
-    pieces
+        let piece = &content[start..end];
+        start = end;
+        Some(piece)
+    })
 }
 
 /// Puts as many pieces together as fit. One that alone is too long is cut wherever it is full.
-fn pack(pieces: Vec<String>) -> Vec<String> {
+fn pack(content: &str) -> Vec<Cow<'_, str>> {
     let mut bodies = Vec::new();
-    let mut buffer = String::new();
-    let mut units = 0;
-    for piece in pieces {
-        let piece_units = js::length(&piece);
-        if units + piece_units > CHUNK_UNITS && !buffer.is_empty() {
-            bodies.push(std::mem::take(&mut buffer));
-            units = 0;
+    // The pieces that were put together, which stand side by side in the text.
+    let (mut start, mut end, mut units) = (0, 0, 0);
+    for piece in declarations(content) {
+        let piece_units = js::length(piece);
+        if units + piece_units > CHUNK_UNITS && start < end {
+            bodies.push(content[start..end].into());
+            (start, units) = (end, 0);
         }
         if piece_units > CHUNK_UNITS {
-            bodies.extend(windows(&piece, CHUNK_UNITS, 0));
+            bodies.extend(windows(piece, CHUNK_UNITS, 0));
+            start = end + piece.len();
         } else {
-            buffer.push_str(&piece);
             units += piece_units;
         }
+        end += piece.len();
     }
-    if !buffer.is_empty() {
-        bodies.push(buffer);
+    if start < end {
+        bodies.push(content[start..end].into());
     }
     bodies
 }

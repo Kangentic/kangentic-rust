@@ -1,5 +1,7 @@
 //! What the records of every kind share: a list of texts as passages of the index.
 
+use std::borrow::Cow;
+
 use kangentic_search_index::query_text::estimate_tokens;
 use kangentic_search_index::types::ChunkInput;
 use kangentic_shared_types::Number;
@@ -23,27 +25,38 @@ pub(crate) fn passages(texts: Vec<String>, role: &str, at: Option<Number>) -> Ve
 
 /// A passage is only embedded again when this changes.
 pub(crate) fn sha1_hex(text: &str) -> String {
-    Sha1::digest(text)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    let digit = |half: u8| char::from(if half < 10 { b'0' + half } else { b'a' - 10 + half });
+    let mut digits = String::with_capacity(40);
+    for byte in Sha1::digest(text) {
+        digits.push(digit(byte >> 4));
+        digits.push(digit(byte & 0x0f));
+    }
+    digits
 }
 
 /// `text.slice(start, start + size)` for each start, the next one `overlap` before the end of the last.
 ///
 /// A cut through an emoji leaves half of it on each side. The hash and the index get U+FFFD for each half in
 /// the original, so it is here from the start.
-pub(crate) fn windows(text: &str, size: usize, overlap: usize) -> Vec<String> {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let mut windows = Vec::new();
-    let mut start = 0;
-    while start < units.len() {
-        let end = units.len().min(start + size);
-        windows.push(String::from_utf16_lossy(&units[start..end]));
-        if end == units.len() {
-            break;
-        }
-        start = end - overlap;
+pub(crate) fn windows(text: &str, size: usize, overlap: usize) -> Vec<Cow<'_, str>> {
+    if text.is_ascii() {
+        // A byte is a unit then.
+        return cuts(text.len(), size, overlap)
+            .map(|(start, end)| text[start..end].into())
+            .collect();
     }
-    windows
+    let units: Vec<u16> = text.encode_utf16().collect();
+    cuts(units.len(), size, overlap)
+        .map(|(start, end)| String::from_utf16_lossy(&units[start..end]).into())
+        .collect()
+}
+
+/// Where each window starts and ends in a text of this length.
+fn cuts(length: usize, size: usize, overlap: usize) -> impl Iterator<Item = (usize, usize)> {
+    let end_of = move |start: usize| length.min(start + size);
+    let first = (length > 0).then(|| (0, end_of(0)));
+    std::iter::successors(first, move |(_, end)| {
+        let start = end - overlap;
+        (*end < length).then(|| (start, end_of(start)))
+    })
 }

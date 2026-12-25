@@ -3,10 +3,9 @@
 //! Only what it says. Its column, cost and pull request are read from the board when a question needs them, so
 //! moving a task changes no passage and embeds nothing.
 
-use std::sync::LazyLock;
+use std::borrow::Cow;
 
 use jiff::tz::TimeZone;
-use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_search_index::types::ChunkInput;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
@@ -52,12 +51,16 @@ pub fn record_changed_ms(updated_at: &str, summary_at: Option<&str>, zone: &Time
 
 /// A description in pieces: whole paragraphs where they fit.
 fn split_description(description: &str) -> Vec<String> {
-    static BETWEEN: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\n{2,}", ""));
-    let description = description.replace("\r\n", "\n");
+    let description = if description.contains('\r') {
+        Cow::Owned(description.replace("\r\n", "\n"))
+    } else {
+        Cow::Borrowed(description)
+    };
     let mut pieces = Vec::new();
     let mut buffer = String::new();
     let mut units = 0;
-    for paragraph in BETWEEN.split(&description).into_iter().map(js::trim) {
+    // A third line end in a row goes to the next paragraph, and the trim takes it off.
+    for paragraph in description.split("\n\n").map(js::trim) {
         if paragraph.is_empty() {
             continue;
         }
@@ -66,7 +69,8 @@ fn split_description(description: &str) -> Vec<String> {
             pieces.push(std::mem::take(&mut buffer));
         }
         if paragraph_units > CHUNK_UNITS {
-            pieces.extend(windows(paragraph, CHUNK_UNITS, OVERLAP_UNITS));
+            let windows = windows(paragraph, CHUNK_UNITS, OVERLAP_UNITS);
+            pieces.extend(windows.into_iter().map(Cow::into_owned));
         } else if buffer.is_empty() {
             buffer.push_str(paragraph);
             units = paragraph_units;

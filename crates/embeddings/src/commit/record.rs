@@ -104,7 +104,7 @@ pub fn commit_chunks(commit: &CommitEntry) -> Vec<ChunkInput> {
     if js::trim(&text).is_empty() {
         return Vec::new();
     }
-    passages(vec![text], "commit", Some(commit.committed_ms))
+    passages(vec![text.into_owned()], "commit", Some(commit.committed_ms))
 }
 
 /// The search for the task of a subject: its first words, quoted so that none of them is an operator. None for a
