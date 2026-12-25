@@ -127,21 +127,20 @@ const changesFrom = (changes: PlainChange[]) => changes.map(([start, end, modifi
 const compare = (original: string, modified: string, ignoreTrimWhitespace: boolean): PlainChange[] => plain(new DefaultLinesDiffComputer().computeDiff(original.split('\n'), modified.split('\n'), { ignoreTrimWhitespace, maxComputationTimeMs: 0, computeMoves: false }).changes);
 
 type Step =
-  | ['compare', PlainChange[]] | ['texts', string, string, PlainChange[]] | ['collapse'] | ['save'] | ['restore']
+  | ['compare', PlainChange[]] | ['collapse'] | ['save'] | ['restore']
   | ['above' | 'below' | 'dragTop' | 'dragBottom', number, number] | ['drop' | 'all', number] | ['modified' | 'original', number, number];
 
 /** Works the folds of a comparison, and reads them after each step. */
 async function fold(original: string, modified: string, context: number, fewest: number, steps: Step[]) {
   const model = { original: modelOf(original), modified: modelOf(modified) };
   let changes: PlainChange[] = [];
-  let runs = 0;
   const option = (value: unknown) => observableValue('option', value);
   const again = observableValue('ignoreTrimWhitespace', 0);
   const options = {
     hideUnchangedRegions: option(true), hideUnchangedRegionsMinimumLineCount: option(fewest), hideUnchangedRegionsContextLineCount: option(context),
     diffAlgorithm: option('advanced'), ignoreTrimWhitespace: again, maxComputationTimeMs: option(0), showMoves: option(false),
   };
-  const provider = { onDidChange: () => nothing, computeDiff: async () => { runs++; return { changes: changesFrom(changes), moves: [], identical: false, quitEarly: false }; } };
+  const provider = { onDidChange: () => nothing, computeDiff: async () => ({ changes: changesFrom(changes), moves: [], identical: false, quitEarly: false }) };
   const first = steps[0];
   if (first[0] === 'compare') changes = first[1];
   const view = new DiffEditorViewModel(model, options, { createDiffProvider: () => provider });
@@ -154,13 +153,6 @@ async function fold(original: string, modified: string, context: number, fewest:
       again.set(index, undefined);
       await view.waitForDiff();
     } else if (step[0] === 'compare') {
-      await view.waitForDiff();
-    } else if (step[0] === 'texts') {
-      const before = runs;
-      changes = step[3];
-      model.original.setValue(step[1]);
-      model.modified.setValue(step[2]);
-      while (runs === before) await new Promise((resolve) => { setTimeout(resolve, 20); });
       await view.waitForDiff();
     } else if (step[0] === 'collapse') {
       options.hideUnchangedRegions.set(false, undefined);
@@ -343,10 +335,6 @@ const folded = Array.from({ length: 30 }, (_, index) => {
     else if (kind === 7) steps.push(['all', which]);
     else if (kind === 8) steps.push([next(2) ? 'dragTop' : 'dragBottom', which, next(30)], ['compare', first], ['drop', 0], ['drop', 1], ['drop', 2]);
     else if (kind <= 11) steps.push([kind === 9 ? 'original' : 'modified', 1 + next(count), kind === 11 ? 2 : 0]);
-  }
-  if (index % 6 === 1) {
-    const [otherOriginal, otherModified] = edited(index + 400, 50, 2);
-    steps.push(['texts', otherOriginal, otherModified, compare(otherOriginal, otherModified, false)], ['collapse'], ['above', 0, 3], ['compare', compare(otherOriginal, otherModified, true)]);
   }
   return [original, modified, 3, 3, steps] as const;
 });

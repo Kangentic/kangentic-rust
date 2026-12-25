@@ -15,7 +15,7 @@ interface LanguagesApi {
 }
 
 // The checks of a language start a worker for each text they hear of, so they hear of none.
-Object.assign(editor, { onDidCreateModel: () => ({ dispose() {} }), getModels: () => [] });
+Object.assign(editor, { onDidCreateModel: () => ({ dispose() {} }), onDidChangeModelLanguage: () => ({ dispose() {} }), getModels: () => [] });
 
 const languages = api as LanguagesApi;
 const factories = new Map<string, TokensFactory>();

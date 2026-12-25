@@ -27,6 +27,20 @@ struct Blanks {
     below: Option<usize>,
 }
 
+/// How many columns a line is indented, or `None` for a blank one: `computeIndentLevel`.
+pub(super) fn indent_of(text: &Text, line: usize) -> Option<usize> {
+    let tab_size = text.tab_size();
+    let mut indent = 0;
+    for unit in text.line(line) {
+        match *unit {
+            SPACE => indent += 1,
+            TAB => indent = indent - indent % tab_size + tab_size,
+            _ => return Some(indent),
+        }
+    }
+    None
+}
+
 /// Reads how deep the lines of a text are.
 struct Depths<'text> {
     text: &'text Text,
@@ -36,25 +50,11 @@ struct Depths<'text> {
 }
 
 impl Depths<'_> {
-    /// How many columns a line is indented, or `None` for a blank one.
-    fn indent(&self, line: usize) -> Option<usize> {
-        let tab_size = self.text.tab_size();
-        let mut indent = 0;
-        for unit in self.text.line(line) {
-            match *unit {
-                SPACE => indent += 1,
-                TAB => indent = indent - indent % tab_size + tab_size,
-                _ => return Some(indent),
-            }
-        }
-        None
-    }
-
     fn blanks_around(&mut self, line: usize) -> Blanks {
         if let Some(blanks) = self.blanks.filter(|blanks| blanks.lines.contains(line)) {
             return blanks;
         }
-        let find = |line: usize| self.indent(line).map(|indent| (line, indent));
+        let find = |line: usize| indent_of(self.text, line).map(|indent| (line, indent));
         let above = (1..line).rev().find_map(find);
         let below = (line + 1..=self.text.count()).find_map(find);
         let start = above.map_or(1, |(line, _)| line + 1);
@@ -71,7 +71,7 @@ impl Depths<'_> {
     /// How many guides a line has.
     fn level(&mut self, line: usize) -> usize {
         let size = self.text.tab_size();
-        if let Some(indent) = self.indent(line) {
+        if let Some(indent) = indent_of(self.text, line) {
             return indent.div_ceil(size);
         }
         let Blanks { above, below, .. } = self.blanks_around(line);

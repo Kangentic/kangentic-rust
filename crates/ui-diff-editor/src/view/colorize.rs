@@ -50,6 +50,7 @@ pub fn colorize(known: Known, theme: Theme, language: LanguageId, text: &str) ->
             longest: None,
             shows_control_characters: false,
             space_signs: None,
+            keeps_words: false,
         });
         html.push_str(&drawn.html);
         html.push_str("<br/>");

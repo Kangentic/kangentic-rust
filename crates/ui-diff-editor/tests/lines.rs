@@ -55,6 +55,7 @@ fn draw(case: &Case) -> DrawnLine {
         start_visible_column: case.argument(5),
         longest: case.argument(6),
         shows_control_characters: case.argument(7),
+        keeps_words: false,
         space_signs: case.argument::<Option<(u16, bool, bool)>>(8).map(
             |(dot, half_arrow, each_by_itself)| SpaceSigns {
                 dot,
@@ -104,6 +105,7 @@ fn says_how_much_of_a_line_is_not_drawn() {
             longest: Some(longest),
             shows_control_characters: true,
             space_signs: None,
+            keeps_words: false,
         });
         case.assert_returns(&drawn.html);
     }

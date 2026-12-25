@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use super::brackets::BracketKinds;
 use super::grammar::Grammar;
+use super::js_regex::JsRegex;
 use super::theme::recorded;
 
 /// A language as `monaco.languages.getLanguages()` lists it.
@@ -46,7 +47,34 @@ pub(super) enum Support {
 struct Configuration {
     brackets: Vec<(String, String)>,
     colorized_bracket_pairs: Option<Vec<(String, String)>>,
+    /// As JavaScript writes a pattern: `/source/g`.
+    word_pattern: Option<String>,
     off_side: bool,
+    markers: Option<MarkerSources>,
+}
+
+#[derive(Deserialize)]
+struct MarkerSources {
+    start: String,
+    end: String,
+}
+
+/// What starts and ends a part of a text that has a name, such as `#region`.
+pub(crate) struct Markers {
+    pub(crate) start: JsRegex,
+    pub(crate) end: JsRegex,
+}
+
+impl Configuration {
+    /// What the language calls a word. None of them has a flag that changes what is found.
+    fn word(&self) -> Option<JsRegex> {
+        let (source, _) = self
+            .word_pattern
+            .as_deref()?
+            .strip_prefix('/')?
+            .rsplit_once('/')?;
+        JsRegex::new(source, false)
+    }
 }
 
 /// What the viewer has to know of a language besides its colors.
@@ -55,6 +83,9 @@ pub(crate) struct Settings {
     pub(crate) brackets: BracketKinds,
     /// Whether a block ends with its last line of text, as in Python. The blank lines after it are not part of it.
     pub(crate) off_side: bool,
+    /// What it calls a word, when that is not what the others do.
+    pub(crate) word: Option<JsRegex>,
+    pub(crate) markers: Option<Markers>,
 }
 
 /// One place for each language, filled when it is first asked for.
@@ -151,6 +182,13 @@ impl LanguageId {
                     configuration.colorized_bracket_pairs.as_deref(),
                 ),
                 off_side: configuration.off_side,
+                word: configuration.word(),
+                markers: configuration.markers.and_then(|markers| {
+                    Some(Markers {
+                        start: JsRegex::new(&markers.start, false)?,
+                        end: JsRegex::new(&markers.end, false)?,
+                    })
+                }),
             }
         })
     }
@@ -185,6 +223,11 @@ mod tests {
             let recorded = recorded_for(&language.id).expect("a language with no recording");
             let grammar = Grammar::compile(&language.id, &recorded["grammar"]).expect("a grammar");
             assert_eq!(grammar.unreadable(), Vec::<String>::new(), "{}", language.id);
+            let has_word = recorded["configuration"]["wordPattern"].is_string();
+            let settings = LanguageId::new(&language.id).settings();
+            assert_eq!(settings.word.is_some(), has_word, "{}", language.id);
+            let has_markers = recorded["configuration"]["markers"].is_object();
+            assert_eq!(settings.markers.is_some(), has_markers, "{}", language.id);
         }
     }
 }

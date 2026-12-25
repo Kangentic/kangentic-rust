@@ -14,6 +14,16 @@ use super::text::Text;
 use super::wrap::{ShownLine, Side, as_float};
 use crate::ranges::{Position, Range};
 
+/// What color a mark has in the ruler beside the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RulerColor {
+    Bracket,
+    Found,
+    Same,
+    Word,
+    Unusual,
+}
+
 /// How something in the text is marked. Each class is for another place.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Look {
@@ -25,10 +35,14 @@ pub struct Look {
     pub before_class: Option<Rc<str>>,
     /// Behind the whole margin.
     pub margin_class: Option<Rc<str>>,
+    /// To the left of the line numbers.
+    pub glyph_class: Option<Rc<str>>,
     /// Between the line numbers and the text.
     pub sign_class: Option<Rc<str>>,
     /// On the line number.
     pub number_class: Option<Rc<str>>,
+    /// In the middle of the ruler beside the text.
+    pub ruler: Option<RulerColor>,
     /// Whether the class is behind the whole line.
     pub is_whole_line: bool,
     /// Whether an empty range is drawn as wide as a character.
@@ -162,6 +176,8 @@ pub struct Frame<'view> {
     /// The selection in rows, and the end of it the cursor is at.
     pub selection: Range,
     pub cursor: Position,
+    /// The line whose number is bold. That is not always the one the cursor is in now, see [`super::pane::Pane`].
+    pub current_line: usize,
     /// The marks in rows, in the order of the text.
     pub decorations: &'view [Decoration],
     pub widths: Widths,
@@ -557,7 +573,6 @@ impl Frame<'_> {
     }
 
     fn draw_numbers(&self, texts: &mut [String]) {
-        let current = self.rows.row(self.cursor.line).line;
         let font = match (self.is_linux, self.row_height % 2 == 1) {
             (false, _) => "",
             (true, false) => " lh-even",
@@ -574,7 +589,7 @@ impl Frame<'_> {
             if place.index > 0 && classes.is_empty() {
                 continue;
             }
-            if place.line == current {
+            if place.line == self.current_line {
                 classes.push_str(" active-line-number");
             }
             let number = if place.index == 0 {

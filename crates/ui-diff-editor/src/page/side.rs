@@ -7,17 +7,20 @@ use web_sys::Range as PageRange;
 
 use super::bar::{BarView, Direction};
 use super::diff::Side;
+use super::folds::FoldBar;
 use super::font::FontStyle;
 use super::layer::{RowContent, RowLayer};
 use super::measure::{Reader, RowText};
 use super::node::Node;
 use super::ruler::Canvas;
+use super::sticky::Sticky;
 use super::styles::Colors;
 use super::{Error, document};
 use crate::ranges::{Position, Range};
 use crate::tokens::Theme;
 use crate::view::layout::{VisibleRows, Zone};
 use crate::view::line::Places;
+use crate::view::overlays::RulerColor;
 use crate::view::overlays::{Decoration, Measure};
 use crate::view::pane::{DOWN_BAR, Pane, ROW_HEIGHT};
 use crate::view::ruler::Ruler;
@@ -31,6 +34,13 @@ const LARGE: &str = "16777216px";
 /// Where a zone stands among others after the same line, when nobody says.
 pub(super) const USUAL_ORDER: usize = 10_000;
 
+/// Who put a zone there. After the same line they stand in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Maker {
+    Changes,
+    Folds,
+}
+
 /// Room between two lines that shows something of its own.
 pub(super) struct ViewZone {
     pub id: usize,
@@ -41,15 +51,22 @@ pub(super) struct ViewZone {
     pub shows_when_hidden: bool,
     pub node: Node,
     pub margin: Option<Node>,
-    /// Whether the comparison made it.
-    pub is_own: bool,
+    pub maker: Maker,
     /// Whether a press on it goes to the text.
     pub takes_press: bool,
     is_hidden: bool,
     is_seen: bool,
+    /// Where it was drawn, from the top of the first row in view.
+    drawn_at: usize,
 }
 
 impl ViewZone {
+    /// How far down the whole text it is, when it is in view.
+    pub(super) fn top_in(&self, view: &VisibleRows) -> Option<i64> {
+        let top = i64::try_from(self.drawn_at + view.shift).unwrap_or(0);
+        self.is_seen.then_some(top)
+    }
+
     pub(super) fn new(after: usize, height: usize, node: Node, margin: Option<Node>) -> Self {
         Self {
             id: 0,
@@ -60,10 +77,11 @@ impl ViewZone {
             shows_when_hidden: true,
             node,
             margin,
-            is_own: true,
+            maker: Maker::Changes,
             takes_press: true,
             is_hidden: false,
             is_seen: false,
+            drawn_at: 0,
         }
     }
 }
@@ -79,18 +97,28 @@ struct RevealAcross {
     down: (i64, i64),
 }
 
+const RULER_COLORS: [RulerColor; 5] = [
+    RulerColor::Bracket,
+    RulerColor::Found,
+    RulerColor::Same,
+    RulerColor::Word,
+    RulerColor::Unusual,
+];
+
 pub(super) struct SideView {
     pub side: Side,
     pub pane: Pane,
     /// The element that is placed beside the other text.
     pub outer: Node,
     pub editor: Node,
-    guard: Node,
+    pub guard: Node,
     pub input: Node,
     margin: Node,
     glyphs: Node,
     margin_zones: Node,
     margin_rows: RowLayer,
+    glyph_widgets: Node,
+    glyph_signs: Vec<Node>,
     pub scrolled: Node,
     content: Node,
     behind: RowLayer,
@@ -105,7 +133,11 @@ pub(super) struct SideView {
     ruler: Canvas,
     shadow: Node,
     pub overlay: Node,
+    pub sticky: Sticky,
     pub view_zones: Vec<ViewZone>,
+    pub bars: Vec<FoldBar>,
+    /// What the element of the text is called while a fold is dragged.
+    pub drag_class: String,
     last_zone: usize,
     texts: VecDeque<RowText>,
     first: usize,
@@ -253,6 +285,8 @@ impl SideView {
             glyphs,
             margin_zones,
             margin_rows: RowLayer::new(margin_rows, ""),
+            glyph_widgets,
+            glyph_signs: Vec::new(),
             scrolled,
             content,
             behind: RowLayer::new(behind, ""),
@@ -267,7 +301,10 @@ impl SideView {
             ruler,
             shadow,
             overlay,
+            sticky: Sticky::new(font)?,
             view_zones: Vec::new(),
+            bars: Vec::new(),
+            drag_class: String::new(),
             last_zone: 0,
             texts: VecDeque::new(),
             first: 1,
@@ -285,9 +322,9 @@ impl SideView {
     pub(super) fn set_theme(&mut self, theme: Theme) {
         let theme = theme.class_name();
         let focus = if self.is_focused { " focused" } else { "" };
-        let name = self.side.name();
+        let (name, drag) = (self.side.name(), &self.drag_class);
         self.editor.class(&format!(
-            "monaco-editor {name}-in-monaco-diff-editor no-user-select  showUnused showDeprecated{focus} {theme}"
+            "monaco-editor {name}-in-monaco-diff-editor no-user-select  showUnused showDeprecated{focus} {theme}{drag}"
         ));
         self.scrolled
             .class(&format!("monaco-scrollable-element editor-scrollable {theme}"));
@@ -309,6 +346,7 @@ impl SideView {
             }
         }
         self.view_zones.push(zone);
+        self.view_zones.sort_by_key(|zone| zone.maker);
         Ok(self.last_zone)
     }
 
@@ -371,15 +409,19 @@ impl SideView {
 
     pub(super) fn draw(&mut self, colors: &Colors) -> Result<Drawn, Error> {
         let view = self.pane.visible();
+        self.pane.note_drawn(view.first);
         let marks = self.pane.marks_between(view.first, view.last);
         self.draw_lines(&view, &marks)?;
         self.follow_reveal(&view);
         let widths_are_open = !self.read_widths(false);
         self.draw_overlays(&view, &marks)?;
+        self.draw_glyphs(&view, &marks)?;
         self.draw_zones(&view);
+        self.draw_bars(&view);
         self.draw_cursor(&view);
         self.draw_ruler(colors);
         self.place(&view)?;
+        self.draw_sticky()?;
         let size = |axis: Axis| (axis.size(), axis.content());
         let scrolls = Some([size(self.pane.across()), size(self.pane.down())]);
         let has_new_size = self.scrolls != scrolls;
@@ -512,6 +554,36 @@ impl SideView {
         self.margin_rows.show(view.first, contents(overlays.margin))
     }
 
+    /// The signs to the left of the line numbers: `GlyphMarginWidgets`.
+    fn draw_glyphs(&mut self, view: &VisibleRows, marks: &[Decoration]) -> Result<(), Error> {
+        let width = self.pane.sizes().glyphs;
+        let mut signs = Vec::new();
+        for mark in marks.iter().filter(|_| width > 0) {
+            let Some(class) = &mark.look.glyph_class else {
+                continue;
+            };
+            let rows = mark.range.start.line.max(view.first)..=mark.range.end.line.min(view.last);
+            signs.extend(rows.map(|row| (row, class)));
+        }
+        signs.sort_by_key(|(row, _)| *row);
+        for gone in self.glyph_signs.drain(signs.len().min(self.glyph_signs.len())..) {
+            gone.element.remove();
+        }
+        while self.glyph_signs.len() < signs.len() {
+            let mut sign = Node::new("div", "")?;
+            sign.styles(&[("position", "absolute"), ("left", "0px")]);
+            sign.pixels("height", ROW_HEIGHT);
+            self.glyph_widgets.add(&sign)?;
+            self.glyph_signs.push(sign);
+        }
+        for (sign, (row, class)) in self.glyph_signs.iter_mut().zip(signs) {
+            sign.class(&format!("cgmr codicon {class}"));
+            sign.pixels("top", view.tops.get(row - view.first).copied().unwrap_or(0));
+            sign.pixels("width", width);
+        }
+        Ok(())
+    }
+
     fn draw_zones(&mut self, view: &VisibleRows) {
         let sizes = self.pane.sizes();
         let top = usize::try_from(self.pane.down().position()).unwrap_or(0);
@@ -524,6 +596,7 @@ impl SideView {
                 .find(|placed| placed.zone.id == zone.id && !zone.is_hidden);
             let (top, height) = place.map_or((0, 0), |placed| (placed.top - view.shift, placed.zone.height));
             has_any |= place.is_some();
+            zone.drawn_at = top;
             if zone.is_seen != place.is_some() {
                 zone.is_seen = place.is_some();
                 let element = &zone.node.element;
@@ -594,13 +667,18 @@ impl SideView {
             ratio: self.ruler.ratio,
         };
         self.ruler.clear();
+        let width = self.ruler.width.floor() - 1.0;
+        let mut groups = RULER_COLORS.map(|color| (colors.ruler(color), color));
+        groups.sort_unstable_by_key(|(name, _)| *name);
+        for (name, color) in groups {
+            let rows = self.pane.ruler_rows(color);
+            if !rows.is_empty() {
+                let marks = ruler.decorations(&rows);
+                self.ruler.fill(name, &marks, 1.0, (width / 2.0).floor());
+            }
+        }
         let row = self.pane.cursor_in_rows().line;
-        self.ruler.fill(
-            &colors.cursor,
-            &[ruler.cursor(row)],
-            1.0,
-            self.ruler.width.floor() - 1.0,
-        );
+        self.ruler.fill(&colors.cursor, &[ruler.cursor(row)], 1.0, width);
         self.ruler.draw_border(&colors.ruler_border);
     }
 

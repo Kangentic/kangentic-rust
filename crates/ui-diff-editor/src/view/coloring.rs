@@ -1,8 +1,13 @@
 //! The colors of a whole text, worked out a line at a time so that a long one never keeps the page waiting.
 
+use std::ops::Range;
+
 use super::colorize::by_end;
 use super::text::Text;
 use crate::tokens::{Brackets, Known, LanguageId, LineState, StyledToken, Theme, TokenStyle, tokenize_line};
+
+/// A part of a line that is in one language.
+pub(super) type Stretch = (Range<usize>, LanguageId);
 
 #[derive(Clone, Debug)]
 pub struct Coloring {
@@ -82,6 +87,36 @@ impl Coloring {
             Some(tokens) => by_end(tokens, length),
             None => vec![(length, TokenStyle::PLAIN)],
         }
+    }
+
+    /// The part of a line around an offset that is in one language, and the one before it when that ends right there:
+    /// `_findLanguageBoundaries`.
+    pub(super) fn stretches_at(&self, text: &Text, line: usize, offset: usize) -> (Stretch, Option<Stretch>) {
+        let length = text.line(line).len();
+        let all = (0..length, self.language);
+        let Some(tokens) = line.checked_sub(1).and_then(|index| self.lines.get(index)) else {
+            return (all, None);
+        };
+        let mut stretches: Vec<Stretch> = Vec::new();
+        for token in tokens {
+            let start = usize::try_from(token.offset).unwrap_or(length).min(length);
+            match stretches.last_mut() {
+                Some((_, language)) if *language == token.language => {}
+                last => {
+                    if let Some((span, _)) = last {
+                        span.end = start;
+                    }
+                    stretches.push((start..length, token.language));
+                }
+            }
+        }
+        let own = stretches.iter().rposition(|(span, _)| span.start <= offset);
+        let Some(own) = own else {
+            return (all, None);
+        };
+        let before = own.checked_sub(1).filter(|_| stretches[own].0.start == offset);
+        let before = before.map(|index| stretches[index].clone());
+        (stretches[own].clone(), before)
     }
 
     #[must_use]

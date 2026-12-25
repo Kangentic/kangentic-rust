@@ -64,6 +64,8 @@ pub struct LineInput<'line> {
     /// Whether characters that are not seen are shown by a sign.
     pub shows_control_characters: bool,
     pub space_signs: Option<SpaceSigns>,
+    /// Whether a long piece is only cut after a space.
+    pub keeps_words: bool,
 }
 
 /// Whether something that is not text stands in a drawn line. Then its places have to be read from the page.
@@ -481,7 +483,7 @@ pub fn draw_line(mut input: LineInput<'_>) -> DrawnLine {
         // Text from right to left breaks when it is cut.
         with_leading_blanks_apart(input.text, parts)
     } else {
-        with_short_spans(input.text, parts, !is_ascii)
+        with_short_spans(input.text, parts, !is_ascii || input.keeps_words)
     };
     let mut writer = Writer {
         input: &input,

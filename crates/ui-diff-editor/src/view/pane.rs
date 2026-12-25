@@ -10,8 +10,10 @@ use super::coloring::Coloring;
 use super::copied::{Copied, System, copy};
 use super::cursor::{Cursor, Move, Page, Press, Selection, Shown};
 use super::layout::{Layout, VisibleRows, Zone};
-use super::line::{DecorationKind, DrawnLine, LineDecoration, LineInput, SpaceSigns, draw_line};
-use super::overlays::{Decoration, Frame, Measure, Overlays, SelectionEdges, Widths, marks_in_view};
+use super::line::{DecorationKind, DrawnLine, LineDecoration, LineInput, Places, SpaceSigns, draw_line};
+use super::overlays::{
+    Decoration, Frame, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
+};
 use super::rows::Rows;
 use super::scroll::{Axis, Reveal, reveal_across, reveal_down, round, whole};
 use super::spaces::SpaceDrawing;
@@ -26,6 +28,8 @@ pub const LONGEST_LINE: usize = 10_000;
 /// How wide the bar at the right is, and how high the one at the bottom.
 pub const DOWN_BAR: i64 = 14;
 pub const ACROSS_BAR: i64 = 12;
+/// The same for a line that stays at the top.
+const LONGEST_STICKY_LINE: usize = 500;
 const GLYPHS_WIDTH: i64 = 18;
 const SIGNS_WIDTH: i64 = 10;
 /// `lineNumbersMinChars`
@@ -78,6 +82,7 @@ pub enum Owner {
     Folds,
     Brackets,
     Words,
+    SameText,
     Found,
     Swatches,
     App,
@@ -108,6 +113,11 @@ pub struct Pane {
     /// The widest row drawn so far.
     widest: i64,
     cursor: Cursor,
+    /// The line the cursor was in when it last moved. Lines that are hidden or shown under it do not change this,
+    /// which the original only looks at when it hears of the cursor.
+    current_line: usize,
+    /// The first row that was drawn last, and how far below its top the view starts. None once it was scrolled.
+    drawn_from: Option<(usize, i64)>,
     sticky_lines: usize,
     injections: BTreeMap<Owner, Injections>,
     /// The injected texts of all owners.
@@ -119,6 +129,8 @@ pub struct Pane {
     space_color: String,
     /// Counts up when a row may have to be drawn in another way.
     version: u64,
+    /// Counts up when the lines at the top have to be drawn again: `_renderStickyScroll(0)`.
+    sticky_version: u64,
 }
 
 impl Pane {
@@ -136,6 +148,8 @@ impl Pane {
             down: Axis::default(),
             widest: 0,
             cursor: Cursor::default(),
+            current_line: 1,
+            drawn_from: None,
             sticky_lines: 0,
             injections: BTreeMap::new(),
             injected: BTreeMap::new(),
@@ -144,16 +158,19 @@ impl Pane {
             edges: SelectionEdges::default(),
             space_color: String::new(),
             version: 0,
+            sticky_version: 0,
         };
         pane.measure();
         pane
     }
 
-    /// Puts another text in its place. What is marked and selected goes, and the scroll position stays.
+    /// Puts another text in its place. What is marked and selected goes, and it is scrolled to the start.
     pub fn replace(&mut self, text: &str, coloring: Coloring) {
         self.text = self.text.replaced_by(text);
         self.coloring = coloring;
         self.cursor = Cursor::default();
+        self.current_line = 1;
+        self.drawn_from = None;
         self.injections.clear();
         self.injected.clear();
         self.marks.clear();
@@ -161,14 +178,18 @@ impl Pane {
         self.layout = Layout::new(self.text.count(), ROW_HEIGHT);
         self.rows = Rows::new(Vec::new());
         self.widest = 0;
+        self.across = Axis::default();
+        self.down = Axis::default();
         self.measure();
     }
 
     pub fn set_options(&mut self, options: PaneOptions) {
         if self.options != options {
+            let kept = self.kept_place();
             self.options = options;
             self.widest = 0;
             self.measure();
+            self.go_back_to(kept);
         }
     }
 
@@ -177,15 +198,18 @@ impl Pane {
         let text = self.text.guessed_again();
         if text.tab_size() != self.text.tab_size() {
             self.text = text;
+            self.widest = 0;
             self.wrap();
             self.size_scroll();
         }
     }
 
     pub fn set_font(&mut self, font: Font) {
+        let kept = self.kept_place();
         self.font = font;
         self.widest = 0;
         self.measure();
+        self.go_back_to(kept);
     }
 
     /// How many rows at the top can be covered by lines that stand still.
@@ -199,8 +223,39 @@ impl Pane {
 
     pub fn set_size(&mut self, width: i64, height: i64) {
         if (self.sizes.width, self.sizes.height) != (width, height) {
+            let kept = self.kept_place();
             (self.sizes.width, self.sizes.height) = (width, height);
+            self.sticky_version += 1;
             self.measure();
+            self.go_back_to(kept);
+        }
+    }
+
+    /// Notes the row the view was drawn from.
+    pub fn note_drawn(&mut self, row: usize) {
+        self.drawn_from = Some((row, self.down.position() - self.top_of_row(row)));
+    }
+
+    fn top_of_row(&self, row: usize) -> i64 {
+        i64::try_from(self.layout.top(row)).unwrap_or(0)
+    }
+
+    /// The place of the text the view was drawn from, to have it there again when the rows are others. There is none
+    /// at the start of the text, and after a scroll that was not drawn yet: `_captureStableViewport`.
+    #[must_use]
+    pub fn kept_place(&self) -> Option<(Position, i64)> {
+        let (row, distance) = self.drawn_from.filter(|_| self.down.position() > 0)?;
+        let row = row.min(self.rows.count());
+        let place = Position::new(row, self.rows.first_column(row));
+        Some((self.rows.to_text(&self.text, place), distance))
+    }
+
+    /// Has a place of the text where it was. The zones still stand after the rows they had before, as in the original
+    /// at this moment.
+    pub fn go_back_to(&mut self, kept: Option<(Position, i64)>) {
+        if let Some((place, distance)) = kept {
+            let row = self.rows.to_rows(&self.text, place, Side::Either).line;
+            self.scroll_down(self.top_of_row(row) + distance);
         }
     }
 
@@ -216,6 +271,9 @@ impl Pane {
         let columns = usize::try_from(columns - 1).unwrap_or(0).max(1);
         let wraps_at = (self.options.wraps && !self.text.is_huge()).then_some(columns);
         let is_new = wraps_at != self.sizes.wraps_at || self.rows.count() == 0;
+        if (glyphs, numbers_width) != (self.sizes.glyphs, self.sizes.numbers_width) {
+            self.sticky_version += 1;
+        }
         self.sizes = Sizes {
             glyphs,
             numbers_width,
@@ -225,6 +283,7 @@ impl Pane {
             ..self.sizes
         };
         if is_new {
+            self.widest = 0;
             self.wrap();
         }
         self.size_scroll();
@@ -245,13 +304,19 @@ impl Pane {
         };
         self.rows.wrap((1..=text.count()).map(breaks).collect());
         self.rows_changed();
-        self.widest = 0;
         self.version += 1;
     }
 
     fn rows_changed(&mut self) {
         self.layout.set_row_count(self.rows.count());
-        self.cursor = self.cursor.placed_again(self.page());
+        self.set_cursor(self.cursor.placed_again(self.page()));
+    }
+
+    fn set_cursor(&mut self, cursor: Cursor) {
+        if self.cursor != cursor {
+            self.cursor = cursor;
+            self.current_line = self.rows.row(self.cursor_in_rows().line).line;
+        }
     }
 
     fn page(&self) -> Page<'_> {
@@ -276,7 +341,9 @@ impl Pane {
         if widest > content {
             height += ACROSS_BAR;
         }
+        let before = self.down.position();
         self.down.resize(self.sizes.height, height.max(self.sizes.height));
+        self.has_scrolled_from(before);
     }
 
     /// Hears how wide a drawn row is. Returns whether there is more to scroll now.
@@ -298,15 +365,17 @@ impl Pane {
     /// Colors the text again from its start, in another theme.
     pub fn set_theme(&mut self, theme: Theme) {
         self.coloring = self.coloring.in_theme(theme);
-        self.version += 1;
+        self.touch();
     }
 
-    /// Has the rows in view drawn again.
+    /// Has the rows in view and the lines at the top drawn again.
     pub fn touch(&mut self) {
         self.version += 1;
+        self.sticky_version += 1;
     }
 
-    /// Shows texts that are not in the file. Returns whether that changed anything.
+    /// Shows texts that are not in the file. Returns whether that changed anything. What was the widest row stays it,
+    /// as in the original, even when the text that made it so wide is gone.
     pub fn inject(&mut self, owner: Owner, injections: Injections) -> bool {
         let old = self.injections.insert(owner, injections);
         let is_new = old.unwrap_or_default() != self.injections[&owner];
@@ -320,18 +389,22 @@ impl Pane {
             }
             self.wrap();
             self.size_scroll();
+            self.drawn_from = None;
         }
         is_new
     }
 
-    /// Hides lines. Returns whether that changed anything.
+    /// Hides lines. What was at the top of the view stays there if it can. Returns whether that changed anything.
     pub fn hide(&mut self, ranges: &[LineRange]) -> bool {
+        let kept = self.kept_place();
         let is_new = self.rows.hide(ranges);
         if is_new {
             self.rows_changed();
             self.widest = 0;
             self.version += 1;
             self.size_scroll();
+            let is_seen = |place: &(Position, i64)| !ranges.iter().any(|range| range.contains(place.0.line));
+            self.go_back_to(kept.filter(is_seen));
         }
         is_new
     }
@@ -367,8 +440,35 @@ impl Pane {
         self.version += 1;
     }
 
+    /// Whether a mark of an owner is at a place.
+    #[must_use]
+    pub fn is_marked(&self, owner: Owner, place: Position) -> bool {
+        let mut marks = self.marks.get(&owner).into_iter().flatten();
+        marks.any(|mark| mark.range.start <= place && place <= mark.range.end)
+    }
+
+    /// The first and the last row of each mark of a color, those that touch as one: `getOverviewRulerDecorations`.
+    #[must_use]
+    pub fn ruler_rows(&self, color: RulerColor) -> Vec<(usize, usize)> {
+        let mut found: Vec<(usize, usize)> = Vec::new();
+        for mark in self.sorted.iter().filter(|mark| mark.look.ruler == Some(color)) {
+            let row = |place| self.rows.to_rows(&self.text, place, Side::Either).line;
+            let (first, last) = (row(mark.range.start), row(mark.range.end));
+            match found.last_mut() {
+                Some((_, end)) if first <= *end + 1 => *end = last.max(*end),
+                _ => found.push((first, last)),
+            }
+        }
+        found
+    }
+
     pub fn select(&mut self, selection: Selection) {
-        self.cursor = Cursor::new(self.page(), selection);
+        self.set_cursor(Cursor::new(self.page(), selection));
+    }
+
+    #[must_use]
+    pub fn cursor(&self) -> &Cursor {
+        &self.cursor
     }
 
     #[must_use]
@@ -378,19 +478,19 @@ impl Pane {
 
     /// Moves the cursor by a key. With `selects` the selection goes along.
     pub fn move_cursor(&mut self, to: Move, selects: bool) {
-        self.cursor = self.cursor.moved(self.page(), to, selects);
+        self.set_cursor(self.cursor.moved(self.page(), to, selects));
     }
 
     pub fn select_all(&mut self) {
-        self.cursor = Cursor::all(self.page());
+        self.set_cursor(Cursor::all(self.page()));
     }
 
     pub fn select_next_line(&mut self) {
-        self.cursor = self.cursor.with_next_line(self.page());
+        self.set_cursor(self.cursor.with_next_line(self.page()));
     }
 
     pub fn let_go(&mut self) {
-        self.cursor = self.cursor.let_go(self.page());
+        self.set_cursor(self.cursor.let_go(self.page()));
     }
 
     /// Takes a press of the mouse, and says how to show the cursor after it.
@@ -405,7 +505,7 @@ impl Pane {
                 })
         };
         let (cursor, shown) = self.cursor.pressed(self.page(), press, block);
-        self.cursor = cursor;
+        self.set_cursor(cursor);
         shown
     }
 
@@ -507,12 +607,27 @@ impl Pane {
         self.version
     }
 
+    #[must_use]
+    pub fn sticky_version(&self) -> u64 {
+        self.sticky_version
+    }
+
     pub fn scroll_across(&mut self, position: i64) -> bool {
         self.across.scroll_to(position)
     }
 
     pub fn scroll_down(&mut self, position: i64) -> bool {
-        self.down.scroll_to(position)
+        let before = self.down.position();
+        self.down.scroll_to(position);
+        self.has_scrolled_from(before)
+    }
+
+    fn has_scrolled_from(&mut self, before: i64) -> bool {
+        let has_moved = self.down.position() != before;
+        if has_moved {
+            self.drawn_from = None;
+        }
+        has_moved
     }
 
     /// Scrolls down for a range of the text to be seen. What is right of the view follows once its row is drawn.
@@ -528,7 +643,7 @@ impl Pane {
         let bottom = height(self.layout.top(range.end.line) + ROW_HEIGHT);
         let free = (!by_mouse).then_some(self.sticky_lines);
         let position = reveal_down(self.down, height(ROW_HEIGHT), top, bottom, how, free);
-        self.down.scroll_to(whole(position))
+        self.scroll_down(whole(position))
     }
 
     /// Scrolls across for a piece of a drawn row to be seen. `room` is kept free to the right of it.
@@ -556,6 +671,25 @@ impl Pane {
     /// Draws a row. `marks` are those in view.
     #[must_use]
     pub fn draw_row(&self, row: usize, marks: &[Decoration]) -> DrawnRow {
+        self.draw_row_up_to(row, marks, LONGEST_LINE, false)
+    }
+
+    /// The first row of a line as it stays at the top, and where its characters are.
+    #[must_use]
+    pub fn draw_sticky_line(&self, line: usize) -> (String, Places) {
+        let row = self.rows.first_row(line);
+        let marks = self.marks_between(row, row);
+        let line = self.draw_row_up_to(row, &marks, LONGEST_STICKY_LINE, true).line;
+        (line.html, line.places)
+    }
+
+    fn draw_row_up_to(
+        &self,
+        row: usize,
+        marks: &[Decoration],
+        longest: usize,
+        keeps_words: bool,
+    ) -> DrawnRow {
         let place = self.rows.row(row);
         let tokens = self.coloring.tokens(&self.text, place.line);
         let shown = self.rows.shown_line(&self.text, place, &tokens);
@@ -608,9 +742,10 @@ impl Pane {
             indent: shown.first_column - 1,
             tab_size: self.text.tab_size(),
             start_visible_column: shown.start_visible_column,
-            longest: Some(LONGEST_LINE),
+            longest: Some(longest),
             shows_control_characters: true,
             space_signs: None,
+            keeps_words,
         });
         DrawnRow {
             is_ascii: is_basic_ascii(&shown.text),
@@ -661,6 +796,7 @@ impl Pane {
             lines,
             selection: selection.range(),
             cursor: selection.cursor,
+            current_line: self.current_line,
             decorations: marks,
             widths: Widths {
                 half: self.font.half,

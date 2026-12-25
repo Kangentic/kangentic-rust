@@ -9,7 +9,7 @@ use web_sys::{
 };
 
 use super::bar::{BarView, Direction};
-use super::diff::{BOTH, Inner, Side, State, act, at};
+use super::diff::{BOTH, Event, Inner, Side, State, act, at};
 use super::font::Platform;
 use super::listen::{Listener, Order};
 use super::node::Node;
@@ -274,10 +274,19 @@ impl State {
                         target.is_some_and(|target| node.element.contains(Some(&target)))
                     };
                     // The browser would select the text by itself.
-                    if !is_in(&view.widgets) && !is_in(&view.overlay) {
+                    if is_in(&view.guard) && !is_in(&view.widgets) && !is_in(&view.overlay) {
                         event.prevent_default();
                     }
-                    Ok(())
+                    state.hover(side, event)
+                },
+            )?;
+            self.listen(
+                &editor,
+                "mouseup",
+                Order::Usual,
+                move |state, event: &MouseEvent| {
+                    state.hover_pressed(side, event, false)?;
+                    state.mouse_up(side, event)
                 },
             )?;
             self.listen(&editor, "pointerup", Order::Usual, |state, _: &PointerEvent| {
@@ -311,19 +320,37 @@ impl State {
     // On a text
 
     fn mouse_down(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
+        let view = &self.sides[at(side)];
+        let pointer = view.pointer(event);
+        let target = view.target(&pointer, target_of(event).as_ref());
+        let spot = self.spot(side, &pointer, &target);
+        self.take_press(side, event, &pointer, &target)?;
+        self.hover_pressed(side, event, true)?;
+        self.events.push(Event::Pressed {
+            side,
+            event: event.clone(),
+            spot,
+        });
+        Ok(())
+    }
+
+    fn take_press(
+        &mut self,
+        side: Side,
+        event: &MouseEvent,
+        pointer: &Pointer,
+        target: &Target,
+    ) -> Result<(), Error> {
         let is_mac = self.platform == Platform::Mac;
         let button = event.button();
         let is_handled = matches!(button, LEFT_BUTTON | MIDDLE_BUTTON)
             && !(is_mac && button == LEFT_BUTTON && event.ctrl_key());
         let view = self.side(side);
-        let pointer = view.pointer(event);
-        let element = target_of(event);
-        let target = view.target(&pointer, element.as_ref());
         let takes_press = |zone: &AtZone| {
             let zone = view.view_zones.iter().find(|own| own.id == zone.id);
             zone.is_some_and(|zone| zone.takes_press)
         };
-        let starts = match &target {
+        let starts = match target {
             Target::Text { .. } | Target::Empty(_) | Target::Numbers(_) => is_handled,
             Target::Zone(zone) => is_handled && takes_press(zone),
             _ => false,
@@ -332,7 +359,7 @@ impl State {
             event.prevent_default();
             self.focus(side)?;
             let on_numbers = matches!(target, Target::Numbers(_));
-            return self.start_selecting(side, event, &pointer, element.as_ref(), on_numbers);
+            return self.start_selecting(side, event, pointer, target_of(event).as_ref(), on_numbers);
         }
         if matches!(target, Target::Glyphs(_) | Target::Numbers(_) | Target::Signs(_)) {
             // The text does not get the focus from here.
@@ -465,6 +492,10 @@ impl State {
         self.wants_frame = true;
     }
 
+    pub(super) fn is_selecting(&self) -> bool {
+        self.mouse.selecting.is_some()
+    }
+
     pub(super) fn stop_selecting(&mut self) {
         self.mouse.selecting = None;
     }
@@ -557,7 +588,9 @@ impl State {
         let text = view.pointer_at(across, 0.0);
         let pointer = view.pointer_at(across, text.top + text.height - covered - 0.1);
         match view.target(&pointer, None) {
-            Target::Text { place, is_injected } if place.line == row && !is_at_end => (place, is_injected),
+            Target::Text {
+                place, is_injected, ..
+            } if place.line == row && !is_at_end => (place, is_injected),
             target if !is_at_end && target.place().is_some_and(|place| place.line == row) => {
                 (target.place().unwrap_or(Position::new(row, 1)), false)
             }

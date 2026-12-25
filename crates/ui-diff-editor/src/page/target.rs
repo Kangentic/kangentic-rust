@@ -6,7 +6,7 @@ use web_sys::{Element, MouseEvent, Node as PageNode, Range as PageRange};
 
 use super::document;
 use super::side::SideView;
-use crate::ranges::Position;
+use crate::ranges::{Position, Range};
 use crate::view::layout::PlacedZone;
 use crate::view::line::Place;
 use crate::view::overlays::Measure;
@@ -62,6 +62,8 @@ pub(super) enum Target {
     Text {
         place: Position,
         is_injected: bool,
+        /// The two ends of the character the pointer is on, or the place alone.
+        range: Range,
     },
 }
 
@@ -131,6 +133,10 @@ impl SideView {
     /// The row at a height.
     pub(super) fn row_at(&self, height: f64) -> usize {
         self.pane.layout().row_at(from_top(height))
+    }
+
+    pub(super) fn is_in_margin(&self, pointer: &Pointer) -> bool {
+        (0.0..float(self.pane.sizes().margin)).contains(&pointer.own_across)
     }
 
     pub(super) fn end_of_row(&self, row: usize) -> Position {
@@ -209,7 +215,7 @@ impl SideView {
         }
         let total = as_float(self.pane.layout().height());
         let sizes = self.pane.sizes();
-        if (0.0..float(sizes.margin)).contains(&pointer.own_across) {
+        if self.is_in_margin(pointer) {
             let place = if height > total {
                 self.end_of_row(self.pane.rows().count())
             } else {
@@ -232,6 +238,7 @@ impl SideView {
             return Some(Target::Text {
                 place,
                 is_injected: false,
+                range: Range::new(place, place),
             });
         }
         if *element == *self.input.element {
@@ -239,6 +246,7 @@ impl SideView {
             return Some(Target::Text {
                 place,
                 is_injected: false,
+                range: Range::new(place, place),
             });
         }
         let lines = self.lines_element();
@@ -269,7 +277,7 @@ impl SideView {
     }
 
     /// How far right the pointer is in the whole text.
-    fn across_text(&self, pointer: &Pointer) -> f64 {
+    pub(super) fn across_text(&self, pointer: &Pointer) -> f64 {
         float(self.pane.across().position()) + pointer.own_across - float(self.pane.sizes().margin)
     }
 
@@ -290,7 +298,11 @@ impl SideView {
             return Target::Unknown;
         };
         if (across - own.0).abs() < 1.0 {
-            return Target::Text { place, is_injected };
+            return Target::Text {
+                place,
+                is_injected,
+                range: Range::new(place, place),
+            };
         }
         let mut points = vec![own];
         if place.column > 1 {
@@ -303,11 +315,20 @@ impl SideView {
         let around = points
             .windows(2)
             .find(|pair| (pair[0].0..=pair[1].0).contains(&across));
-        let place = around.map_or(place, |pair| {
-            let is_first = (pair[0].0 - across).abs() < (pair[1].0 - across).abs();
-            Position::new(row, if is_first { pair[0].1 } else { pair[1].1 })
-        });
-        Target::Text { place, is_injected }
+        let Some(pair) = around else {
+            return Target::Text {
+                place,
+                is_injected,
+                range: Range::new(place, place),
+            };
+        };
+        let is_first = (pair[0].0 - across).abs() < (pair[1].0 - across).abs();
+        let [first, last] = [pair[0].1, pair[1].1].map(|column| Position::new(row, column));
+        Target::Text {
+            place: if is_first { first } else { last },
+            is_injected,
+            range: Range::new(first.min(last), first.max(last)),
+        }
     }
 
     /// Asks the browser which character is there: `doHitTest`.

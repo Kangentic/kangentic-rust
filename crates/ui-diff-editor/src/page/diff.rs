@@ -6,28 +6,34 @@ use std::rc::{Rc, Weak};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Element, EventTarget, ResizeObserver, ResizeObserverEntry, WheelEvent};
+use web_sys::{Element, EventTarget, MouseEvent, ResizeObserver, ResizeObserverEntry, WheelEvent};
 
+use super::app::Spot;
+use super::folds::{Barred, Folding};
 use super::font::{FontStyle, Platform};
+use super::hover::Hovering;
 use super::listen::{Listener, Order};
+use super::marks::Marking;
 use super::mouse::Mouse;
 use super::node::Node;
 use super::pace::{PIECE, PagePace, breathe};
+use super::resize::Resizing;
 use super::ruler::Canvas;
-use super::side::{SideView, ViewZone};
+use super::side::{Maker, SideView, ViewZone};
 use super::styles::{self, Colors};
 use super::timer::{Frame, Timer};
 use super::{Error, document, now};
 use crate::compare::{Algorithm, CompareOptions, compare_texts, normalized};
-use crate::ranges::{Change, LineRange, LinesDiff, Position, Range};
+use crate::ranges::{Change, LinesDiff, Position, Range};
 use crate::tokens::{Known, LanguageId, Theme};
 use crate::view::align::{Filling, LineZone, LineZones, added_heights, align, zones};
 use crate::view::coloring::Coloring;
+use crate::view::cursor::{Cursor, Selection};
 use crate::view::deleted::{DeletedLines, DrawnDeletedLines, draw_deleted_lines};
 use crate::view::folds::{FoldOptions, Folds};
 use crate::view::layout::Zone;
 use crate::view::overlays::{Decoration, Look};
-use crate::view::pane::{Injections, LONGEST_LINE, Owner, Pane, PaneOptions, ROW_HEIGHT};
+use crate::view::pane::{Injections, LONGEST_LINE, Owner, Pane, PaneOptions, ROW_HEIGHT, Sizes};
 use crate::view::ruler::Ruler;
 use crate::view::scroll::{Axis, Bar, STICKY_LINES, Wheel, float, whole};
 use crate::view::swatches::{Swatch, swatches};
@@ -40,20 +46,16 @@ const ONE_OVERVIEW: i64 = 15;
 /// The least width of a side.
 const NARROWEST: f64 = 100.0;
 /// Up to this width both texts are shown in one, when that is allowed.
-const INLINE_UP_TO: f64 = 900.0;
-/// How long a new text waits for more changes before it is compared, in milliseconds.
-const CHANGE_WAIT: i32 = 200;
-/// How long the widths of rows that need a look at the page can wait.
+pub(super) const INLINE_UP_TO: f64 = 900.0;
+/// How long the widths of rows that need a look at the page can wait, in milliseconds.
 const WIDTHS_WAIT: i32 = 200;
-/// Until the colors of a changed text are looked for.
-const SWATCHES_WAIT: i32 = 1000;
 /// How wide the square before a color is with its margins, in ems.
 const SWATCH_WIDTH: f64 = 1.2;
 pub(super) const FONT_SIZE: u32 = 12;
 /// Until a scrollbar goes away again.
 const BAR_WAIT: i32 = 500;
 /// `contextLineCount` and `minimumLineCount`
-const FOLDS: FoldOptions = FoldOptions {
+pub(super) const FOLDS: FoldOptions = FoldOptions {
     context: 3,
     fewest: 3,
 };
@@ -105,6 +107,14 @@ pub enum Event {
     /// The texts were compared.
     Compared,
     Scrolled(Side),
+    /// A text has another size, or its parts are elsewhere in it.
+    Resized(Side),
+    /// A button of the mouse went down on a text.
+    Pressed {
+        side: Side,
+        event: MouseEvent,
+        spot: Spot,
+    },
     /// All lines of a text have their colors.
     Colored(Side),
     /// It could not be drawn.
@@ -145,11 +155,25 @@ pub(super) struct State {
     /// Where the bar between the texts was dragged to, as a part of the width.
     pub split: Option<f64>,
     pub mouse: Mouse,
-    is_side_by_side: bool,
+    pub resizing: Resizing,
+    /// It was made wider by hand, and is inline until it is asked for both sides again.
+    pub stays_inline: bool,
+    pub is_side_by_side: bool,
+    /// The texts were put beside each other again since they are here. The original aligns them before it sizes them
+    /// from then on, and sizes them first until then. With wrapped lines that ends in another place.
+    aligns_first: bool,
     /// Only how the texts are compared was changed last.
     guesses_tabs: bool,
     diff: Option<LinesDiff>,
-    folds: Folds,
+    pub folds: Folds,
+    pub barred: Option<Barred>,
+    pub folding: Option<Folding>,
+    pub marking: [Marking; 2],
+    pub hovering: [Hovering; 2],
+    /// The text and the selection whose word was marked last.
+    pub marked_word: Option<(Side, Selection)>,
+    /// The cursors as they were last looked at.
+    pub cursors: [Cursor; 2],
     /// The zones that align the texts, as they were last made.
     aligned: Option<LineZones>,
     deleted: Vec<(usize, DrawnDeletedLines)>,
@@ -158,16 +182,17 @@ pub(super) struct State {
     coloring: u64,
     is_colored: [bool; 2],
     pub wants_frame: bool,
-    wants_overview: bool,
+    pub wants_overview: bool,
     frame: Option<Frame>,
-    comparing: Option<Timer>,
     swatching: Option<Timer>,
     widths: Option<Timer>,
     hiding: [Option<Timer>; 2],
     is_over: [bool; 2],
     /// How far each text was scrolled when that was last looked at.
     seen: [(i64, i64); 2],
-    events: Vec<Event>,
+    /// How large each text was when that was last looked at.
+    seen_sizes: [Sizes; 2],
+    pub events: Vec<Event>,
     pub itself: Weak<Inner>,
     listeners: Vec<Listener>,
     watcher: Option<Watcher>,
@@ -186,11 +211,13 @@ impl Inner {
                 waiting.remove(0)
             };
             if let Err(error) = next(&mut state)
+                .and_then(|()| state.follow_cursors())
                 .and_then(|()| state.follow_scrolls())
                 .and_then(|_| state.ask_for_frame())
             {
                 state.events.push(Event::Failed(error));
             }
+            state.follow_sizes();
             let events = std::mem::take(&mut state.events);
             drop(state);
             for event in events {
@@ -273,10 +300,19 @@ impl DiffEditor {
                 size: (rect.width(), rect.height()),
                 split: None,
                 mouse: Mouse::default(),
+                resizing: Resizing::default(),
+                stays_inline: false,
                 is_side_by_side: true,
+                aligns_first: false,
                 guesses_tabs: false,
                 diff: None,
                 folds: Folds::default(),
+                barred: None,
+                folding: None,
+                marking: Default::default(),
+                hovering: Default::default(),
+                marked_word: None,
+                cursors: [Cursor::default(); 2],
                 aligned: None,
                 deleted: Vec::new(),
                 comparison: 0,
@@ -285,12 +321,12 @@ impl DiffEditor {
                 wants_frame: true,
                 wants_overview: true,
                 frame: None,
-                comparing: None,
                 swatching: None,
                 widths: None,
                 hiding: [None, None],
                 is_over: [false; 2],
                 seen: [(0, 0); 2],
+                seen_sizes: [Sizes::default(); 2],
                 events: Vec::new(),
                 itself: Weak::clone(itself),
                 listeners: Vec::new(),
@@ -304,14 +340,23 @@ impl DiffEditor {
         Ok(Self(inner))
     }
 
+    /// Looks at the state. The app is only called while nothing changes it.
+    pub(super) fn with<T>(&self, look: impl FnOnce(&State) -> T) -> T {
+        look(&self.0.state.borrow())
+    }
+
+    pub(super) fn act(&self, work: impl FnOnce(&mut State) -> Result<(), Error> + 'static) {
+        self.0.act(work);
+    }
+
     /// Puts two other texts in the place of the ones shown.
     pub fn replace(&self, original: &str, modified: &str, language: LanguageId) {
         let texts = [original.to_owned(), modified.to_owned()];
-        self.0.act(move |state| state.replace(&texts, language));
+        self.act(move |state| state.replace(&texts, language));
     }
 
     pub fn configure(&self, change: impl FnOnce(&mut Options) + 'static) {
-        self.0.act(move |state| {
+        self.act(move |state| {
             let mut options = state.options.clone();
             change(&mut options);
             state.configure(options)
@@ -321,18 +366,17 @@ impl DiffEditor {
     /// The changes, or nothing before the texts were compared.
     #[must_use]
     pub fn changes(&self) -> Option<Vec<Change>> {
-        Some(self.0.state.borrow().diff.as_ref()?.changes.clone())
+        self.with(|state| Some(state.diff.as_ref()?.changes.clone()))
     }
 
     /// How far the text is scrolled across and down.
     #[must_use]
     pub fn scroll_position(&self, side: Side) -> (i64, i64) {
-        let state = self.0.state.borrow();
-        state.pane(side).scroll_position()
+        self.with(|state| state.pane(side).scroll_position())
     }
 
     pub fn scroll_to(&self, side: Side, across: Option<i64>, down: Option<i64>) {
-        self.0.act(move |state| {
+        self.act(move |state| {
             state.scroll(side, across, down);
             Ok(())
         });
@@ -443,8 +487,9 @@ impl State {
                 &editor,
                 "mouseleave",
                 Order::Usual,
-                move |state, _: &web_sys::Event| {
+                move |state, event: &MouseEvent| {
                     state.is_over[at(side)] = false;
+                    state.leave(side, event)?;
                     state.hide_bars_later(side)
                 },
             )?;
@@ -453,15 +498,17 @@ impl State {
         self.listen(&overview, "wheel", Order::Holding, |state, event: &WheelEvent| {
             state.wheel(Side::Modified, event)
         })?;
+        self.listen_to_resizes()?;
         self.listen_to_mouse()?;
         self.listen_to_keys()?;
+        self.listen_to_sticky()?;
         for side in &mut self.sides {
             side.pane.set_space_color(&self.colors.space);
         }
         self.color();
-        self.lay_out();
-        self.compare(0)?;
-        self.find_swatches(0)?;
+        self.lay_out_again()?;
+        self.compare();
+        self.find_swatches()?;
         self.ask_for_frame()
     }
 
@@ -480,6 +527,7 @@ impl State {
 
     fn resize(&mut self, size: (f64, f64)) -> Result<(), Error> {
         if self.size != size {
+            self.see_width(self.size.0, size.0)?;
             self.size = size;
             self.lay_out_again()?;
             // Monaco waits for a frame before it takes a new size, so this one can be drawn at once.
@@ -490,9 +538,29 @@ impl State {
         Ok(())
     }
 
+    /// Gives both texts what they need for the size and the options of now, in the order of the original: what one does
+    /// to its rows scrolls the other, before that one changes its own.
     pub(super) fn lay_out_again(&mut self) -> Result<(), Error> {
-        self.lay_out();
+        let was_side_by_side = self.is_side_by_side;
+        self.choose_sides();
+        let has_new_sides = was_side_by_side != self.is_side_by_side;
+        self.set_text_options()?;
+        if has_new_sides && self.aligns_first {
+            self.fold()?;
+            self.align()?;
+            self.size_sides()?;
+        } else {
+            self.size_sides()?;
+            if has_new_sides {
+                self.fold()?;
+            }
+        }
+        // Where the original has aligned them already, it does so again now that they have other rows.
         self.align()?;
+        if has_new_sides && self.options.wraps && !self.aligns_first {
+            self.align()?;
+        }
+        self.aligns_first |= has_new_sides && self.is_side_by_side;
         self.check_selecting();
         Ok(())
     }
@@ -518,24 +586,29 @@ impl State {
             .clamp(NARROWEST, width - NARROWEST)
     }
 
-    /// Gives both texts their places and sizes: `_layoutInfo`.
-    fn lay_out(&mut self) {
-        let (width, height) = self.size;
-        let is_narrow = self.options.is_inline_when_narrow && width <= INLINE_UP_TO;
-        self.is_side_by_side = self.options.is_side_by_side && !is_narrow;
-        let is_side_by_side = self.is_side_by_side;
-        let beside = if is_side_by_side { " side-by-side" } else { "" };
+    fn choose_sides(&mut self) {
+        let is_narrow = self.options.is_inline_when_narrow && self.size.0 <= INLINE_UP_TO;
+        self.is_side_by_side = self.options.is_side_by_side && !is_narrow && !self.stays_inline;
+        let beside = if self.is_side_by_side { " side-by-side" } else { "" };
         self.root
             .class(&format!("monaco-diff-editor has-diff-overview{beside}"));
+    }
+
+    fn set_text_options(&mut self) -> Result<(), Error> {
+        let is_side_by_side = self.is_side_by_side;
         let wraps = self.options.wraps;
-        self.side(Side::Original).pane.set_options(PaneOptions {
-            wraps: wraps && is_side_by_side,
-            has_glyphs: is_side_by_side,
-        });
-        self.side(Side::Modified).pane.set_options(PaneOptions {
-            wraps,
-            has_glyphs: false,
-        });
+        for side in [Side::Modified, Side::Original] {
+            let is_original = side == Side::Original;
+            let view = self.side(side);
+            view.pane.set_options(PaneOptions {
+                wraps: wraps && (is_side_by_side || !is_original),
+                has_glyphs: is_side_by_side && is_original,
+            });
+            // The other is taken along before the zones are after their new rows, and again after that.
+            self.follow_scrolls()?;
+            self.side(side).place_zones();
+            self.follow_scrolls()?;
+        }
         let has_sticky_lines = self.options.has_sticky_lines && !self.options.hides_unchanged;
         for side in BOTH {
             let is_seen = is_side_by_side || side == Side::Modified;
@@ -545,7 +618,15 @@ impl State {
                 0
             };
             self.side(side).pane.set_sticky_lines(sticky_lines);
+            self.turn_sticky(side, sticky_lines > 0)?;
         }
+        Ok(())
+    }
+
+    /// Gives both texts their places and sizes: `_layoutInfo`.
+    fn size_sides(&mut self) -> Result<(), Error> {
+        let (width, height) = self.size;
+        let is_side_by_side = self.is_side_by_side;
         let sash_left = self.sash_left();
         let left = if is_side_by_side {
             sash_left
@@ -555,11 +636,14 @@ impl State {
             float(sizes.glyphs + sizes.numbers_width).max(5.0)
         };
         let widths = [left, width - left - float(OVERVIEW)];
-        for (side, (place, own_width)) in self.sides.iter_mut().zip([(0.0, widths[0]), (left, widths[1])]) {
-            side.outer.pixels("left", place);
-            side.outer.pixels("width", own_width);
-            side.pane.set_size(whole(own_width).max(0), whole(height).max(0));
-            side.place_zones();
+        for (side, (place, own_width)) in BOTH.into_iter().zip([(0.0, widths[0]), (left, widths[1])]) {
+            let view = self.side(side);
+            view.outer.pixels("left", place);
+            view.outer.pixels("width", own_width);
+            view.pane.set_size(whole(own_width).max(0), whole(height).max(0));
+            self.follow_scrolls()?;
+            self.side(side).place_zones();
+            self.follow_scrolls()?;
         }
         self.sash.pixels("left", sash_left - 2.0);
         self.sash.pixels("height", height);
@@ -576,6 +660,7 @@ impl State {
         }
         self.wants_overview = true;
         self.wants_frame = true;
+        Ok(())
     }
 
     fn configure(&mut self, options: Options) -> Result<(), Error> {
@@ -587,6 +672,11 @@ impl State {
                 .max_computation_time
                 .total_cmp(&new.max_computation_time)
                 .is_ne();
+        if (old.is_side_by_side, old.is_inline_when_narrow)
+            != (new.is_side_by_side, new.is_inline_when_narrow)
+        {
+            self.stays_inline = false;
+        }
         let has_new_look = old.theme != new.theme;
         let folds_changed = old.hides_unchanged != new.hides_unchanged;
         // Monaco notes the options of a text at each change that has to do with an editor, and forgets them at any
@@ -617,50 +707,56 @@ impl State {
             }
         }
         if folds_changed {
-            self.fold();
+            if !self.options.hides_unchanged {
+                self.folds.hide_all();
+            }
+            self.fold()?;
         }
-        self.lay_out();
-        self.align()?;
+        self.lay_out_again()?;
         if compares_again {
-            self.compare(0)?;
+            self.compare();
         }
         Ok(())
     }
 
+    /// Puts other texts in the place of the ones shown, as the app does: it takes the old ones away first. So nothing
+    /// is left of the last comparison, of what was folded and scrolled, and of the zones the app added.
     fn replace(&mut self, texts: &[String; 2], language: LanguageId) -> Result<(), Error> {
-        let is_same_language = self.pane(Side::Modified).coloring().language() == language;
         for (side, text) in self.sides.iter_mut().zip(texts) {
             side.pane.replace(text, coloring(language, self.options.theme));
             side.forget_reveal();
+            side.remove_zones(|_| true);
+            side.input.element.blur().ok();
         }
-        self.folds.text_replaced();
+        for side in BOTH {
+            self.stop_hovering(side)?;
+            self.hovering[at(side)] = Hovering::default();
+            self.side(side).sticky.forget();
+            self.find_blocks(side)?;
+        }
+        self.diff = None;
+        self.aligned = None;
+        self.deleted.clear();
+        self.folds = Folds::default();
+        self.forget_fold_bars();
+        self.forget_marking();
+        self.cursors = self.cursors_now();
         self.is_colored = [false; 2];
+        self.stays_inline = false;
         self.color();
-        self.lay_out();
-        self.find_swatches(if is_same_language { SWATCHES_WAIT } else { 0 })?;
-        self.compare(CHANGE_WAIT)
+        self.fold()?;
+        self.lay_out_again()?;
+        self.aligns_first = false;
+        self.compare();
+        self.find_swatches()
     }
 
     // Comparing
 
-    fn compare(&mut self, wait: i32) -> Result<(), Error> {
+    /// Compares the texts in the background.
+    fn compare(&mut self) {
         self.comparison += 1;
         let run = self.comparison;
-        let itself = Weak::clone(&self.itself);
-        if wait > 0 {
-            self.comparing = Some(Timer::after(wait, move || {
-                act(&itself, move |state| {
-                    state.start_comparing(run);
-                    Ok(())
-                });
-            })?);
-        } else {
-            self.start_comparing(run);
-        }
-        Ok(())
-    }
-
-    fn start_comparing(&mut self, run: u64) {
         let texts = BOTH.map(|side| self.pane(side).text().clone());
         let options = CompareOptions {
             algorithm: self.options.algorithm,
@@ -684,41 +780,24 @@ impl State {
         }
         let counts = BOTH.map(|side| self.pane(side).text().count());
         self.folds.update(&diff.changes, counts[0], counts[1], FOLDS);
+        if !self.options.hides_unchanged {
+            self.folds.hide_all();
+        }
         let marks = marks_of(&diff.changes);
         self.diff = Some(diff);
         for (side, marks) in self.sides.iter_mut().zip(marks) {
             side.pane.mark(Owner::Changes, marks);
         }
-        self.fold();
+        self.forget_fold_bars();
+        self.fold()?;
         self.align()?;
         self.events.push(Event::Compared);
         Ok(())
     }
 
-    /// Hides the unchanged lines, or shows them.
-    fn fold(&mut self) {
-        let hidden = |range: fn(&crate::view::folds::Fold) -> LineRange, folds: &Folds| -> Vec<LineRange> {
-            let ranges = folds.all().iter().map(range);
-            ranges.filter(|range| !range.is_empty()).collect()
-        };
-        let (original, modified) = if self.options.hides_unchanged {
-            (
-                hidden(crate::view::folds::Fold::hidden_original, &self.folds),
-                hidden(crate::view::folds::Fold::hidden_modified, &self.folds),
-            )
-        } else {
-            (Vec::new(), Vec::new())
-        };
-        for (side, hidden) in self.sides.iter_mut().zip([original, modified]) {
-            side.pane.hide(&hidden);
-            side.place_zones();
-        }
-        self.wants_frame = true;
-    }
-
     // Keeping the same lines at the same height
 
-    fn align(&mut self) -> Result<(), Error> {
+    pub(super) fn align(&mut self) -> Result<(), Error> {
         self.wants_frame = true;
         self.wants_overview = true;
         let Some(diff) = &self.diff else {
@@ -728,7 +807,7 @@ impl State {
             let pane = &side.pane;
             let is_other = |zone: &&Zone| {
                 let own = side.view_zones.iter().find(|own| own.id == zone.id);
-                own.is_some_and(|own| !own.is_own)
+                own.is_some_and(|own| !matches!(own.maker, Maker::Changes | Maker::Folds))
             };
             let others: Vec<Zone> = pane.layout().zones().iter().filter(is_other).copied().collect();
             added_heights(pane.rows(), pane.text().count(), &others, ROW_HEIGHT)
@@ -760,48 +839,53 @@ impl State {
         if self.is_side_by_side && self.aligned.as_ref() == Some(&zones) {
             return Ok(());
         }
-        self.sides[0].remove_zones(|zone| zone.is_own);
+        self.sides[0].remove_zones(|zone| zone.maker == Maker::Changes);
         for zone in &zones.original {
             let zone = self.zone(zone)?;
             self.sides[0].add_zone(zone)?;
         }
         self.sides[0].place_zones();
-        // What is at the top of the view stays there.
+        self.follow_scrolls()?;
+        // The first whole row in view stays there.
         let anchor = self.top_place();
-        self.sides[1].remove_zones(|zone| zone.is_own);
+        self.sides[1].remove_zones(|zone| zone.maker == Maker::Changes);
         for zone in &zones.modified {
             let zone = self.zone(zone)?;
             self.sides[1].add_zone(zone)?;
         }
         self.sides[1].place_zones();
-        if let Some((place, distance, height)) = anchor {
+        self.follow_scrolls()?;
+        if let Some((place, distance, before)) = anchor {
             let pane = &self.sides[1].pane;
-            if pane.layout().height() != height {
-                let top = self.top_of(place) + distance;
+            if (pane.down().position(), pane.layout().height()) != before {
+                let top = self.top_of(Side::Modified, place) + distance;
                 self.scroll(Side::Modified, None, Some(top));
+                self.follow_scrolls()?;
             }
         }
         self.aligned = Some(zones);
         Ok(())
     }
 
-    fn top_of(&self, place: Position) -> i64 {
-        let pane = self.pane(Side::Modified);
+    pub(super) fn top_of(&self, side: Side, place: Position) -> i64 {
+        let pane = self.pane(side);
         let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either).line;
         i64::try_from(pane.layout().top(row)).unwrap_or(0)
     }
 
-    /// The first place of the changed text in view, how far it is above the edge, and the height of all of it.
-    fn top_place(&self) -> Option<(Position, i64, usize)> {
+    /// The first whole row in view on the right, how far the view starts below it, and where that text was scrolled to
+    /// and how high it was: `StableEditorScrollState`.
+    fn top_place(&self) -> Option<(Position, i64, (i64, usize))> {
         let side = &self.sides[1];
         let position = side.pane.down().position();
         if position == 0 {
             return None;
         }
-        let first = side.pane.visible().first;
+        let first = side.pane.visible().first_whole;
         let place = Position::new(first, side.pane.rows().first_column(first));
         let place = side.place_in_text(place);
-        Some((place, position - self.top_of(place), side.pane.layout().height()))
+        let distance = position - self.top_of(Side::Modified, place);
+        Some((place, distance, (position, side.pane.layout().height())))
     }
 
     fn draw_deleted(&self, change: &Change) -> DrawnDeletedLines {
@@ -931,20 +1015,39 @@ impl State {
             if is_more {
                 return Ok(true);
             }
-            self.is_colored[at(side)] = true;
-            self.events.push(Event::Colored(side));
-            if side == Side::Original && !self.is_side_by_side {
-                // The deleted lines are drawn from it.
-                self.align()?;
-            }
+            self.note_colored(side)?;
         }
         Ok(false)
     }
 
+    fn note_colored(&mut self, side: Side) -> Result<(), Error> {
+        self.is_colored[at(side)] = true;
+        // They are known from now on.
+        self.mark_brackets(side);
+        self.events.push(Event::Colored(side));
+        if side == Side::Original && !self.is_side_by_side {
+            // The deleted lines are drawn from it.
+            self.align()?;
+        }
+        Ok(())
+    }
+
+    /// Colors what is left of a text without a pause.
+    pub(super) fn color_now(&mut self, side: Side) -> Result<(), Error> {
+        if self.is_colored[at(side)] {
+            return Ok(());
+        }
+        let pane = &mut self.side(side).pane;
+        while pane.color_next() {}
+        pane.touch();
+        self.wants_frame = true;
+        self.note_colored(side)
+    }
+
     /// Puts a square before each color a text names.
-    fn find_swatches(&mut self, wait: i32) -> Result<(), Error> {
+    fn find_swatches(&mut self) -> Result<(), Error> {
         let itself = Weak::clone(&self.itself);
-        self.swatching = Some(Timer::after(wait, move || act(&itself, Self::show_swatches))?);
+        self.swatching = Some(Timer::after(0, move || act(&itself, Self::show_swatches))?);
         Ok(())
     }
 
@@ -1077,11 +1180,13 @@ impl State {
                 }
                 is_moving = true;
                 self.events.push(Event::Scrolled(side));
+                self.stop_hovering(side)?;
                 self.show_bars(side)?;
                 let other = &mut self.sides[at(side.other())].pane;
                 if before.0 != position.0 && other.scroll_across(position.0) {
                     self.seen[at(side.other())].0 = other.across().position();
                     self.events.push(Event::Scrolled(side.other()));
+                    self.stop_hovering(side.other())?;
                     self.show_bars(side.other())?;
                 }
                 let other = &mut self.sides[at(side.other())].pane;
@@ -1122,6 +1227,16 @@ impl State {
         let to = |axis: Axis, distance: i64| (distance != 0).then(|| axis.valid(axis.position() + distance));
         self.scroll(side, to(pane.across(), across), to(pane.down(), down));
         Ok(())
+    }
+
+    /// Tells the app of texts that have another size now.
+    fn follow_sizes(&mut self) {
+        for side in BOTH {
+            let sizes = self.pane(side).sizes();
+            if std::mem::replace(&mut self.seen_sizes[at(side)], sizes) != sizes {
+                self.events.push(Event::Resized(side));
+            }
+        }
     }
 
     pub(super) fn show_bars(&mut self, side: Side) -> Result<(), Error> {

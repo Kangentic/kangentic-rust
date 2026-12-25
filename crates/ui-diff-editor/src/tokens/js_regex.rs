@@ -44,6 +44,17 @@ impl JsRegex {
         }
     }
 
+    /// Where the first match is that starts at a byte or after it.
+    pub(crate) fn find_at(&self, text: &str, start: usize) -> Option<Range<usize>> {
+        match self {
+            Self::Plain(regex) => regex.find_at(text, start).map(|found| found.range()),
+            Self::Looking(regex) => {
+                let found = regex.find_from_pos(text, start).ok().flatten();
+                found.map(|found| found.range())
+            }
+        }
+    }
+
     /// The first match and its groups: `text.match(regex)`.
     pub(crate) fn groups<'text>(&self, text: &'text str) -> Option<Vec<Option<&'text str>>> {
         match self {

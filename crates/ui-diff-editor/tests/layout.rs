@@ -281,12 +281,6 @@ impl Compared {
         let count = |index: usize| read::<usize>(&step[index]);
         match read::<String>(&step[0]).as_str() {
             "compare" => self.compare(&step[1]),
-            "texts" => {
-                self.original = self.original.replaced_by(&read::<String>(&step[1]));
-                self.modified = self.modified.replaced_by(&read::<String>(&step[2]));
-                self.folds.text_replaced();
-                self.compare(&step[3]);
-            }
             "collapse" => self.folds.hide_all(),
             "save" => self.saved = self.folds.saved(),
             "restore" => self.folds.restore(self.saved.as_deref().unwrap_or_default()),

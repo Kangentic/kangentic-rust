@@ -26,6 +26,11 @@ impl Class {
     }
 }
 
+/// Whether no word goes on over a character.
+pub(super) fn is_separator(unit: u16) -> bool {
+    Class::of(unit) != Class::Regular
+}
+
 /// Characters of one class next to each other, as offsets in a line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Word {

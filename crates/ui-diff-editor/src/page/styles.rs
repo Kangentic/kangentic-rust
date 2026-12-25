@@ -1,8 +1,4 @@
 //! The styles and the font of signs, once for each page.
-#![expect(
-    dead_code,
-    reason = "the mouse, the selection and find come next and use the rest"
-)]
 
 use std::sync::LazyLock;
 
@@ -12,6 +8,7 @@ use web_sys::{Document, FontFace};
 
 use super::{Error, document};
 use crate::tokens::Theme;
+use crate::view::overlays::RulerColor;
 
 const SHARED: &str = "kangentic-diff-editor-styles";
 const THEMED: &str = "kangentic-diff-editor-theme";
@@ -58,6 +55,18 @@ pub(super) struct Colors {
     pub inserted: String,
     #[serde(rename = "diffEditor.removedTextBackground")]
     pub removed: String,
+}
+
+impl Colors {
+    pub(super) fn ruler(&self, color: RulerColor) -> &str {
+        match color {
+            RulerColor::Bracket => &self.bracket,
+            RulerColor::Found => &self.found,
+            RulerColor::Same => &self.same,
+            RulerColor::Word => &self.word,
+            RulerColor::Unusual => &self.unusual,
+        }
+    }
 }
 
 static COLORS: LazyLock<Vec<Colors>> =

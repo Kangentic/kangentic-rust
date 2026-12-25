@@ -134,6 +134,7 @@ pub fn draw_deleted_lines(input: &DeletedLines<'_>) -> DrawnDeletedLines {
                 longest: input.longest,
                 shows_control_characters: input.shows_control_characters,
                 space_signs: input.space_signs,
+                keeps_words: false,
             });
             let top = drawn.rows.len() * input.row_height;
             drawn.html.push_str(&format!(

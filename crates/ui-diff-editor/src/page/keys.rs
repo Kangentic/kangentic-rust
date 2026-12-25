@@ -47,8 +47,13 @@ impl State {
                 "keydown",
                 Order::Usual,
                 move |state, event: &KeyboardEvent| {
+                    let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
                     state.key_down(side, event);
-                    Ok(())
+                    if is_held {
+                        Ok(())
+                    } else {
+                        state.stop_hovering(side)
+                    }
                 },
             )?;
         }
@@ -77,6 +82,7 @@ impl State {
             view.is_focused = is_focused;
             view.set_theme(theme);
             self.wants_frame = true;
+            self.mark_for_focus(side)?;
         }
         Ok(())
     }

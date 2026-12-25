@@ -27,6 +27,7 @@ workspace = true
 features = [
   "AddEventListenerOptions",
   "CanvasRenderingContext2d",
+  "Clipboard",
   "ClipboardEvent",
   "CssStyleDeclaration",
   "DataTransfer",
@@ -57,6 +58,7 @@ features = [
   "Range",
   "ResizeObserver",
   "ResizeObserverEntry",
+  "Text",
   "WheelEvent",
   "Window",
 ]

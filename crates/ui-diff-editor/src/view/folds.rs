@@ -223,8 +223,6 @@ fn unchanged(
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Folds {
     folds: Option<Vec<Fold>>,
-    /// A text was replaced since the last comparison, so where the folds were says nothing any more.
-    is_stale: bool,
     /// The last comparison found no change. Then no line is shown because someone goes to it.
     is_same: bool,
 }
@@ -240,12 +238,6 @@ impl Folds {
         self.folds.as_mut()?.get_mut(index)
     }
 
-    /// Forgets where the folds are. After the next comparison every line is shown, which is what monaco does when one
-    /// of its texts is replaced.
-    pub fn text_replaced(&mut self) {
-        self.is_stale = true;
-    }
-
     /// The folds of a new comparison. Lines that were shown again before it stay shown.
     pub fn update(
         &mut self,
@@ -258,7 +250,6 @@ impl Folds {
         let folds = match self.folds.take() {
             None => fresh,
             Some(last) => {
-                let last = if self.is_stale { Vec::new() } else { last };
                 let (originals, modifieds) = (
                     LineRange::new(1, original_count + 1),
                     LineRange::new(1, modified_count + 1),
@@ -283,7 +274,6 @@ impl Folds {
                 fresh.into_iter().flat_map(with_shown).collect()
             }
         };
-        self.is_stale = false;
         self.is_same = changes.is_empty();
         self.folds = Some(folds);
         self.join_touching();
@@ -294,7 +284,7 @@ impl Folds {
         let Some(folds) = &mut self.folds else {
             return;
         };
-        if self.is_stale || folds.iter().any(|fold| fold.dragged.is_some()) {
+        if folds.iter().any(|fold| fold.dragged.is_some()) {
             return;
         }
         let mut joined: Vec<Fold> = Vec::with_capacity(folds.len());

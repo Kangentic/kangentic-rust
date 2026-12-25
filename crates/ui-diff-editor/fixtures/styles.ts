@@ -46,6 +46,16 @@ import pageFont from '../../../node_modules/monaco-editor/esm/vs/editor/standalo
 import mouseCursor from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/mouseCursor/mouseCursor.css?raw';
 // @ts-expect-error the same
 import colorSquares from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/colorPicker/browser/colorPicker.css?raw';
+// @ts-expect-error the same
+import wordMarks from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/wordHighlighter/browser/highlightDecorations.css?raw';
+// @ts-expect-error the same
+import bracketBoxes from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatching.css?raw';
+// @ts-expect-error the same
+import hoverBox from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/hover/hoverWidget.css?raw';
+// @ts-expect-error the same
+import editorHover from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/hover/browser/hover.css?raw';
+// @ts-expect-error the same
+import stickyLines from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/stickyScroll/browser/stickyScroll.css?raw';
 // @ts-expect-error monaco has no types for its own modules
 import * as monaco from '../../../node_modules/monaco-editor/esm/vs/editor/editor.main.js';
 // @ts-expect-error the same
@@ -54,7 +64,7 @@ import { StandaloneServices } from '../../../node_modules/monaco-editor/esm/vs/e
 import { IStandaloneThemeService } from '../../../node_modules/monaco-editor/esm/vs/editor/standalone/common/standaloneTheme.js';
 
 /** Parts and looks this viewer does not have: high contrast, checks of the code, moved blocks, buttons in the middle. */
-const LEFT_OUT = /monaco-(?:component|menu|hover|aria)|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|ime-text-area|edit-context-composition/;
+const LEFT_OUT = /monaco-(?:component|menu|aria)|verbosity-|\.marker\b|status-bar|\.action|code-link|tokenized-source|monaco-hover (?:h\d|ul|ol|li|hr|\.code|button|\.monaco|\[role)|hoverHighlight|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|sticky-widget(?:\.peek| \.sticky-line-number \.codicon)|ime-text-area|edit-context-composition/;
 /** What a theme's own rules have beyond that: guides between brackets, quick fixes, hovers, and the colors of text,
  * which `Theme::style_sheet` has. */
 const LEFT_OUT_OF_THEME = /bracket-indent-guide|\.monaco-editor \.(vertical|horizontal-)|^:root|quickfix|\bhr\b|monaco-hover|\.mtk|inlineSuggest|ghost-text|parameter-hints|suggest|rename|peekview|reference-zone|action-widget|codelens/i;
@@ -68,7 +78,7 @@ const DRAWN = [
 /** Those that are drawn more or less transparent: `decorationsOverviewRuler.js` and `overviewRulerFeature.js`. */
 const TRANSPARENT = [['editorCursor.foreground', 0.7], ['diffEditor.insertedTextBackground', 2], ['diffEditor.removedTextBackground', 2]] as const;
 /** The signs in use. */
-const SIGNS = ['diff-insert', 'diff-remove', 'fold', 'unfold', 'light-bulb', 'chevron-right', 'chevron-down', 'arrow-up', 'arrow-down', 'close', 'selection', 'case-sensitive', 'whole-word', 'regex', 'widget-close', 'find-selection', 'find-previous-match', 'find-next-match'];
+const SIGNS = ['diff-insert', 'diff-remove', 'fold', 'unfold', 'light-bulb', 'copy', 'chevron-right', 'chevron-down', 'arrow-up', 'arrow-down', 'close', 'selection', 'case-sensitive', 'whole-word', 'regex', 'widget-close', 'find-selection', 'find-previous-match', 'find-next-match'];
 
 /** The rules at the top level of a file, each as its text on one line. */
 function rulesOf(css: string): string[] {
@@ -93,7 +103,7 @@ function kept(rule: string): string[] {
   return selectors.length > 0 ? [`${selectors.join(', ')} ${rule.slice(at)}`] : [];
 }
 
-const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets];
+const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets, wordMarks, bracketBoxes, hoverBox, editorHover, stickyLines];
 
 function shared(): string[] {
   const own = FILES.flatMap(rulesOf).flatMap(kept);

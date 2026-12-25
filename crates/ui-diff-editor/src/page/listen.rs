@@ -1,5 +1,7 @@
 //! Browser events that stop when their holder goes away.
 
+use std::cell::RefCell;
+
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::{AddEventListenerOptions, EventTarget};
@@ -21,7 +23,7 @@ pub(super) struct Listener {
     target: EventTarget,
     name: &'static str,
     is_first: bool,
-    run: Closure<dyn FnMut(web_sys::Event)>,
+    run: Closure<dyn Fn(web_sys::Event)>,
 }
 
 impl Listener {
@@ -29,11 +31,15 @@ impl Listener {
         target: &EventTarget,
         name: &'static str,
         order: Order,
-        mut run: impl FnMut(&E) + 'static,
+        run: impl FnMut(&E) + 'static,
     ) -> Result<Self, Error> {
-        let run = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
-            // The name says which kind of event it is.
-            run(event.unchecked_ref());
+        let run = RefCell::new(run);
+        let run = Closure::<dyn Fn(web_sys::Event)>::new(move |event: web_sys::Event| {
+            // Where a listener moves the focus, the browser tells it of that before it is done. It knows already.
+            if let Ok(mut run) = run.try_borrow_mut() {
+                // The name says which kind of event it is.
+                run(event.unchecked_ref());
+            }
         });
         let options = AddEventListenerOptions::new();
         options.set_capture(order == Order::First);

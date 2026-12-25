@@ -1,7 +1,8 @@
 // How the cursor of monaco-editor goes through a text, by keys and by the mouse, and what a copy takes.
 import './monaco-languages';
 import { FONT, authors, code, modelOf, rowsOf } from './layout';
-import { counter } from './samples';
+import { counter, samplesFor } from './samples';
+import { grammarLanguages } from './monaco-languages';
 import { bracketTreeOf, open } from './tokens';
 // @ts-expect-error monaco has no types for its own modules
 import * as monaco from '../../../node_modules/monaco-editor/esm/vs/editor/editor.main.js';
@@ -23,6 +24,10 @@ import { ExpandLineSelectionAction } from '../../../node_modules/monaco-editor/e
 import { BracketMatchingController } from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatching.js';
 // @ts-expect-error the same
 import { EditorOptions } from '../../../node_modules/monaco-editor/esm/vs/editor/common/config/editorOptions.js';
+// @ts-expect-error the same
+import { SelectionHighlighter } from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/multicursor/browser/multicursor.js';
+// @ts-expect-error the same
+import { TextualDocumentHighlightProvider } from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/wordHighlighter/browser/textualHighlightProvider.js';
 
 const { Range, Selection } = monaco;
 const PAGE_SIZE = 5;
@@ -115,6 +120,52 @@ async function copySelection(text: string, language: string, theme: 'vs' | 'vs-d
   });
 }
 
+interface PlainRange { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
+const numbersOf = (range: PlainRange) => [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn];
+
+/** One model for most texts, because monaco stops at 500. */
+let shared: ReturnType<typeof modelOf> | null = null;
+
+/** The word at every place of some lines, and where else each stands. */
+async function readWords(text: string, language: string, lines: number[]) {
+  const model = (shared ??= modelOf(''));
+  if (language !== 'plaintext') await open(language);
+  monaco.editor.setModelLanguage(model, language);
+  model.setValue(text);
+  model.tokenization.forceTokenization(model.getLineCount());
+  const provider = new TextualDocumentHighlightProvider();
+  const words = lines.map((lineNumber) => Array.from({ length: model.getLineMaxColumn(lineNumber) }, (_, index) => {
+    const word = model.getWordAtPosition({ lineNumber, column: index + 1 });
+    return word && [word.startColumn, word.endColumn];
+  }));
+  const marked = await Promise.all(lines.map(async (lineNumber, index) => {
+    const column = 1 + words[index].findIndex((word) => word !== null);
+    const found = column === 0 ? [] : await provider.provideDocumentHighlights(model, { lineNumber, column });
+    return found.map((highlight: { range: PlainRange }) => numbersOf(highlight.range));
+  }));
+  return { words, marked };
+}
+
+/** Where else a selected text stands, as the find widget compares texts. */
+function markSame(text: string, matchCase: boolean, wholeWord: boolean, selections: [number, number, number, number][]) {
+  const model = modelOf(text);
+  return selections.map((numbers) => {
+    const selection = new Selection(...numbers);
+    let marks: number[][] = [];
+    const parts: Record<string, unknown> = {
+      'editor.contrib.multiCursorController': { getSession: () => null },
+      'editor.contrib.findController': { getState: () => ({ matchCase, wholeWord, isRevealed: false, searchString: '' }) },
+    };
+    const editor = { hasModel: () => true, hasTextFocus: () => true, getModel: () => model, getSelection: () => selection, getSelections: () => [selection], getOption: (id: number) => (id === 151 ? SEPARATORS : id === 127 ? 'findOptions' : 'singleFile'), getConfiguredWordAtPosition: () => null, getContribution: (id: string) => parts[id] ?? null };
+    const highlighter = Object.assign(Object.create(SelectionHighlighter.prototype), {
+      editor, _languageFeaturesService: { documentHighlightProvider: { has: () => true } },
+      _decorations: { clear() { marks = []; }, set(decorations: { range: PlainRange }[]) { marks = decorations.map((decoration) => numbersOf(decoration.range)); } },
+    });
+    highlighter._setState(SelectionHighlighter._createState(null, true, false, 200, editor));
+    return marks;
+  });
+}
+
 const CODE = 'import { first, second as other } from "./some-module";\n\n/** What it does. */\nexport function call(value: string[]) {\n\tif (value.length > 0 && other(value[0])) {\n\t\treturn `a ${first(\'b c\')} d` + "" + \'x\';\n\t}\n  // (a comment)  with -> signs\n\treturn { a: [1, 2], b: "c)" };\n}\n';
 const SIGNS = 'e\u0301te\u0301 a\u200db \u{1F468}\u200d\u{1F469}\u200d\u{1F467} x\n\t\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB} flags\n\ud55c\uad6d\uc5b4 \u1112\u1161\u11ab\u1100\u1161 \u65e5\u672c\u8a9e word\n  \u2764\ufe0f \u{1F44D}\u{1F3FD} \u0e01\u0e33 \u0915\u094d\u0937\u093f end\n\u0600a \u200b \u0301x alone\n\n\t\t\n  a\tb\tc';
 const moved = Array.from({ length: 90 }, (_, index) => {
@@ -152,7 +203,25 @@ const copies = [
   ['a\rb', 'plaintext', 'vs', 'a/b', [[1, 1, 2, 2]]] as const, ['# a', 'markdown', 'vs', 'a/b', [[1, 1, 1, 4]]] as const,
 ].map(([text, language, theme, family, selections]) => [text, language, theme, family, selections as [number, number, number, number][]] as const);
 
+const lineNumbers = (text: string) => text.split('\n').map((_line, index) => index + 1);
+const LONG = Array.from({ length: 420 }, (_, index) => ['value', '-1.5', 'some-name', '\u65e5\u672c', '\u{1F468}x', '$a', '==', '3.x'][index % 8] + (index % 5 === 0 ? '' : ' ')).join('');
+const words = [
+  ...['json', ...grammarLanguages()].map((language) => [[...samplesFor(language, null)[0], 'a-b $c @d #e 1.5 x_y z! 10px \u00fcn'].slice(0, 14).join('\n'), language] as const),
+  [CODE, 'typescript'] as const, [SIGNS, 'plaintext'] as const, ['a -1.5.2 b_c d-e $f #g @h 1e5\n\n  \n.5 -.5 --5 5. x', 'plaintext'] as const,
+  ['<p class="a-b">text-more</p><script>const a-b = $c;</script><style>.a-b { --c: d; }</style>', 'html'] as const,
+  [`${LONG}\n<script>${LONG}</script>`, 'html'] as const, [LONG, 'plaintext'] as const,
+  [`${'word'.repeat(300)} ${'word'.repeat(100)}`, 'plaintext'] as const,
+].map(([text, language]) => [text, language, lineNumbers(text)] as const);
+const REPEATED = 'word Word WORD words sword word_\nword.word (word) \u00e4\u00c4 stra\u00dfe STRASSE\n  aaaa aa a\ta  \nI\u0131\u0130i kK\u212a sS\u017f \u{1F468}\u{1F469}\u{1F468}';
+const selected: [number, number, number, number][] = [
+  [1, 1, 1, 5], [1, 5, 1, 1], [1, 6, 1, 10], [1, 2, 1, 4], [1, 1, 2, 5], [1, 1, 1, 1], [2, 1, 2, 5], [2, 5, 2, 6], [2, 18, 2, 19], [2, 21, 2, 27], [3, 3, 3, 4], [3, 3, 3, 5], [3, 4, 3, 6], [3, 1, 3, 3], [3, 11, 3, 12], [3, 1, 3, 4], [4, 1, 4, 2], [4, 4, 4, 5], [4, 6, 4, 7], [4, 10, 4, 11], [4, 14, 4, 16],
+];
+const same = [[false, false], [true, false], [false, true], [true, true]].map(([matchCase, wholeWord]) => [REPEATED, matchCase, wholeWord, selected] as const);
+const REPEATS = Array.from({ length: 700 }, () => 'ab ab').join('\n');
+
 export default {
+  'words': { call: readWords, inputs: words },
+  'same-texts': { call: markSame, inputs: [...same, [REPEATS, false, false, [[1, 1, 1, 3], [600, 4, 600, 6]]] as const, [`${'x'.repeat(201)} ${'x'.repeat(201)}`, false, false, [[1, 1, 1, 201], [1, 1, 1, 202]]] as const] },
   'moved-cursor': { call: moveCursor, inputs: [...moved, ...pressed] },
   'copied': { call: copySelection, inputs: copies },
 };

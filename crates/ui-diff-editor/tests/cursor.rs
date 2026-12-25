@@ -1,12 +1,13 @@
 //! The cursor, by keys and by the mouse, and what a copy takes, against recordings of monaco's own.
 
 use kangentic_port_fixtures::load;
-use kangentic_ui_diff_editor::ranges::{LineRange, Position};
+use kangentic_ui_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
 use kangentic_ui_diff_editor::view::blocks::{between_brackets, between_quotes, bracket_to_go_to};
 use kangentic_ui_diff_editor::view::coloring::Coloring;
 use kangentic_ui_diff_editor::view::copied::{System, copy};
 use kangentic_ui_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
+use kangentic_ui_diff_editor::view::occurrences::{Matching, same_texts, same_words, word_at};
 use kangentic_ui_diff_editor::view::rows::Rows;
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected};
@@ -163,6 +164,64 @@ fn moves_the_cursor_as_monaco_does() {
             answer
         });
         case.assert_returns(&answers.collect::<Vec<_>>());
+    }
+}
+
+fn ends(range: Range) -> [usize; 4] {
+    [
+        range.start.line,
+        range.start.column,
+        range.end.line,
+        range.end.column,
+    ]
+}
+
+#[test]
+fn finds_the_word_at_a_place_and_its_like_as_monaco_does() {
+    for case in load(FOLDER, "words") {
+        let text = Text::new(&case.argument::<String>(0));
+        let coloring = colored(&text, &case.argument::<String>(1), Theme::Dark);
+        let lines: Vec<usize> = case.argument(2);
+        let words = lines.iter().map(|line| {
+            let places = (1..=text.last_column(*line)).map(|column| Position::new(*line, column));
+            places
+                .map(|place| word_at(&text, &coloring, place))
+                .collect::<Vec<_>>()
+        });
+        let words: Vec<Vec<Option<Range>>> = words.collect();
+        let marked = words.iter().map(|words| {
+            let first = words.iter().flatten().next();
+            let found = first.map_or_else(Vec::new, |word| same_words(&text, *word));
+            found.into_iter().map(ends).collect::<Vec<_>>()
+        });
+        let marked: Vec<_> = marked.collect();
+        let columns = |word: &Option<Range>| word.map(|word| [word.start.column, word.end.column]);
+        let words: Vec<Vec<_>> = words
+            .iter()
+            .map(|words| words.iter().map(columns).collect())
+            .collect();
+        case.assert_returns(&json!({ "words": words, "marked": marked }));
+    }
+}
+
+#[test]
+fn finds_the_selected_text_elsewhere_as_monaco_does() {
+    for case in load(FOLDER, "same-texts") {
+        let text = Text::new(&case.argument::<String>(0));
+        let matching = Matching {
+            case: case.argument(1),
+            whole_words: case.argument(2),
+        };
+        let selections: Vec<[usize; 4]> = case.argument(3);
+        let found = selections.into_iter().map(|[anchor_line, anchor, line, column]| {
+            let selection = Selection {
+                anchor: Position::new(anchor_line, anchor),
+                cursor: Position::new(line, column),
+            };
+            let found = same_texts(&text, selection, matching);
+            found.into_iter().map(ends).collect::<Vec<_>>()
+        });
+        case.assert_returns(&found.collect::<Vec<_>>());
     }
 }
 

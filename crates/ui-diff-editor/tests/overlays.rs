@@ -124,6 +124,7 @@ fn draws_behind_and_beside_the_rows_as_monaco_does() {
                     lines: &lines.iter().collect::<Vec<_>>(),
                     selection: Range::new(anchor, cursor),
                     cursor,
+                    current_line: rows.row(cursor.line).line,
                     decorations: &marks_in_view(&marks, &text, &rows, first, last),
                     widths: Widths {
                         half: WIDTH,
