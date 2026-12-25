@@ -14,7 +14,7 @@ use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
 
-use crate::page_stores::{PageStores, STORE_NAMES};
+use crate::page_stores::{PageStores, STORE_NAMES, is_absent_in_original};
 use crate::store_view::{Answer, Arguments, FUNCTION, RigError, StoreView};
 
 /// What zustand gives a listener back, and what the page keeps for as long as it lives.
@@ -280,7 +280,9 @@ impl Page {
                 wasm_bindgen::throw_val(problem);
             }
         }));
-        let hearing = RefCell::new(Some(hearing));
+        let hearing = Rc::new(RefCell::new(Some(hearing)));
+        // A spec that never stops listening throws the function away, and the browser then frees what it holds.
+        std::mem::forget(Rc::clone(&hearing));
         Ok(forever(Closure::<dyn Fn()>::new(move || drop(hearing.take()))))
     }
 }
@@ -309,7 +311,12 @@ fn named(store: &'static str, members: &Object) -> JsValue {
             let is_there = Reflect::has(&members, &key)?;
             match key.as_string() {
                 // What a promise and `JSON.stringify` look for in any object.
-                Some(name) if !is_there && name != "then" && name != "toJSON" => {
+                Some(name)
+                    if !is_there
+                        && name != "then"
+                        && name != "toJSON"
+                        && !is_absent_in_original(store, &name) =>
+                {
                     Err(rig_error(&RigError::NoMember { store, member: name }))
                 }
                 _ => Reflect::get(&members, &key),

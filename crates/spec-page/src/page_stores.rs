@@ -76,6 +76,15 @@ pub const STORE_NAMES: [&str; 20] = [
     "workflow",
 ];
 
+/// Whether the original's store has no such member either, so that a spec reads `undefined` there.
+///
+/// The specs that drop a card on Done wait for `activeTask` to be other than `null`, and in the original only the
+/// board's component has it.
+#[must_use]
+pub fn is_absent_in_original(store: &str, member: &str) -> bool {
+    matches!((store, member), ("board", "activeTask"))
+}
+
 /// The stores of the page. One the app's root has not made yet is `None`.
 #[derive(Clone)]
 pub struct PageStores {
