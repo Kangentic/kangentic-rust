@@ -12,6 +12,7 @@
 pub mod activity_engine;
 pub mod app;
 pub mod shell_pane;
+pub mod system;
 pub mod task_archive;
 pub mod task_branch;
 pub mod task_crud;

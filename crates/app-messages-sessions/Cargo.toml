@@ -18,6 +18,7 @@ sources = [
   "src/main/activity-engine/engine/state-factory.ts",
   "src/main/activity-engine/engine/watchdog.ts",
   "src/main/ipc/handlers/shell-pane.ts",
+  "src/main/ipc/handlers/system.ts",
   "src/main/ipc/handlers/task-archive.ts",
   "src/main/ipc/handlers/task-branch.ts",
   "src/main/ipc/handlers/task-crud.ts",
@@ -26,18 +27,25 @@ sources = [
   "src/main/ipc/handlers/usage-stats.ts",
   "src/main/ipc/handlers/workflows.ts",
 ]
-open = []
+open = [
+  { name = "appBadge", from = "src/main/notifications/app-badge.ts" },
+  { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
+]
 
 [lints]
 workspace = true
 
 [dependencies]
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
+kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
 kangentic-agent-common = { path = "../agent-common" }
 kangentic-agent-core = { path = "../agent-core" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
@@ -47,10 +55,13 @@ kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-dictation = { path = "../dictation" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
