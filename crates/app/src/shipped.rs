@@ -1,0 +1,224 @@
+//! The files an installed app has beside its program. This is the only list of them: one more file is one more
+//! line in `list`.
+//!
+//! The screens, the texts of every language, the sounds and SQLite are inside the program. The models for
+//! dictation and for search are downloaded when a person picks one, as in the original.
+
+use std::path::{Path, PathBuf};
+
+/// `productName` of `tauri.conf.json`, and the name of the folder on Linux. It has no space, because the hook
+/// program's path is part of commands that some agents take apart at spaces.
+const PRODUCT: &str = "KangenticPort";
+
+/// The programs, scripts and pages that the app starts or serves.
+pub const HOOK_PROGRAM: &str = "agent-hook";
+pub const VIEWER_FOLDER: &str = "artifact-viewer";
+
+/// Two builds of `onnxruntime` with one file name, so each has a folder of its own. Neither may stand beside the
+/// program, where Windows would give it to whoever asks first.
+pub const SPEECH_FOLDER: &str = "speech";
+pub const SEARCH_FOLDER: &str = "search";
+
+/// Where the file comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// A program of the workspace, built like the app's own.
+    Built(&'static str),
+    /// A file of the checkout.
+    Checkout(String),
+    /// A file of an npm package that `package-lock.json` names.
+    Npm(String),
+    /// A file that `kangentic-app package` makes, in its own folder.
+    Made(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shipped {
+    pub from: Source,
+    /// Its place in the folder of `folder`, with `/` on every system.
+    pub to: String,
+}
+
+fn shipped(from: Source, to: impl Into<String>) -> Shipped {
+    Shipped { from, to: to.into() }
+}
+
+/// What a package for this system holds. `system` and `processor` are named as in `std::env::consts`.
+pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
+    // As Node names them, which is how the npm packages are named.
+    let processor = match processor {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    let (node_system, speech_system, ending) = match system {
+        "windows" => ("win32", "win", ".exe"),
+        "macos" => ("darwin", "darwin", ""),
+        _ => ("linux", "linux", ""),
+    };
+    let mut files = vec![shipped(
+        Source::Built(HOOK_PROGRAM),
+        format!("{HOOK_PROGRAM}{ending}"),
+    )];
+    // OpenCode loads its plugin as JavaScript, so these stay what the original ships.
+    for plugin in ["kangentic-activity", "kangentic-activity-v2"] {
+        files.push(shipped(
+            Source::Checkout(format!("src/main/agent/adapters/opencode/plugin/{plugin}.mjs")),
+            format!("plugins/opencode/{plugin}.mjs"),
+        ));
+    }
+    for file in ["index.html", "viewer.css", "viewer.js"] {
+        let place = format!("{VIEWER_FOLDER}/{file}");
+        files.push(shipped(Source::Made(place.clone()), place));
+    }
+    let speech: &[&str] = match system {
+        "windows" => &[
+            "sherpa-onnx-c-api.dll",
+            "onnxruntime.dll",
+            "onnxruntime_providers_shared.dll",
+        ],
+        "macos" => &["libsherpa-onnx-c-api.dylib", "libonnxruntime.dylib"],
+        _ => &["libsherpa-onnx-c-api.so", "libonnxruntime.so"],
+    };
+    for file in speech {
+        files.push(shipped(
+            Source::Npm(format!("sherpa-onnx-{speech_system}-{processor}/{file}")),
+            format!("{SPEECH_FOLDER}/{file}"),
+        ));
+    }
+    // Without `dxcompiler.dll` and `dxil.dll`: they serve WebGPU, and the port asks for DirectML or the processor.
+    let search: &[&str] = match system {
+        "windows" => &["onnxruntime.dll", "DirectML.dll"],
+        "macos" => &["libonnxruntime.1.dylib"],
+        _ => &["libonnxruntime.so.1"],
+    };
+    for file in search {
+        files.push(shipped(
+            Source::Npm(format!(
+                "onnxruntime-node/bin/napi-v6/{node_system}/{processor}/{file}"
+            )),
+            format!("{SEARCH_FOLDER}/{file}"),
+        ));
+    }
+    files.push(shipped(Source::Made(NOTICES.to_owned()), NOTICES));
+    files.push(shipped(Source::Checkout("LICENSE".to_owned()), "LICENSE"));
+    files
+}
+
+/// The licenses of everything in the package that others wrote.
+pub const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
+
+/// The folder that holds the files of `list` for the program at `program`: its own folder on Windows and in a
+/// checkout, `Contents/Resources` in an app of macOS, and `lib/KangenticPort` beside a `bin` on Linux.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "`join-all` starts what needs these files")
+)]
+pub fn folder(program: &Path, system: &str) -> PathBuf {
+    let own = program.parent().unwrap_or(Path::new(""));
+    let above = own.parent().unwrap_or(Path::new(""));
+    match system {
+        "macos" if own.ends_with("Contents/MacOS") => above.join("Resources"),
+        "linux" if own.ends_with("bin") => above.join("lib").join(PRODUCT),
+        _ => own.to_path_buf(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kangentic_agent_common::Platform;
+    use kangentic_agent_common::agent::bridge_utils::{agent_hook_program, resolve_plugin_script};
+    use kangentic_agent_common::files::SystemFiles;
+    use kangentic_agents_opencode_goose::opencode::{OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN};
+
+    const SYSTEMS: [(&str, Platform); 3] = [
+        ("windows", Platform::Windows),
+        ("macos", Platform::MacOs),
+        ("linux", Platform::Linux),
+    ];
+
+    /// Each place as the app would open it, with the shipped files in `/app`.
+    fn places(system: &str) -> Vec<String> {
+        let files = list(system, "x86_64").into_iter();
+        files.map(|file| format!("/app/{}", file.to)).collect()
+    }
+
+    #[test]
+    fn has_what_the_app_looks_for_under_the_name_it_looks_for() {
+        for (system, platform) in SYSTEMS {
+            let places = places(system);
+            let holds = |path: &str| places.contains(&path.replace('\\', "/"));
+            let hook = agent_hook_program("/app", platform);
+            assert!(holds(&hook), "{hook}");
+            // No plugin is at any of these places, so it answers with the one an installed app has.
+            for name in [OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN] {
+                let plugin = resolve_plugin_script(&SystemFiles, platform, "/app", "/work", "opencode", name);
+                assert!(holds(&plugin), "{plugin}");
+            }
+            let viewer = kangentic_artifact_store::server::ARTIFACT_VIEWER_FOLDER;
+            assert!(holds(&format!("/app/{viewer}/index.html")));
+        }
+    }
+
+    #[test]
+    fn no_library_stands_beside_the_program_and_no_two_files_share_a_place() {
+        for (system, _) in SYSTEMS {
+            let mut places = places(system);
+            let libraries = [".dll", ".dylib", ".so", ".so.1"];
+            for place in &places {
+                let is_library = libraries.iter().any(|end| place.ends_with(end));
+                assert!(!is_library || place.matches('/').count() == 3, "{place}");
+            }
+            let count = places.len();
+            places.sort();
+            places.dedup();
+            assert_eq!(places.len(), count);
+        }
+    }
+
+    #[test]
+    fn the_files_of_the_checkout_are_there() {
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for file in list("windows", "x86_64") {
+            if let Source::Checkout(path) = file.from {
+                assert!(checkout.join(&path).is_file(), "{path}");
+            }
+        }
+    }
+
+    #[test]
+    fn knows_the_folder_of_each_system() {
+        let folder = |program: &str, system| folder(Path::new(program), system).display().to_string();
+        let slashes = |path: String| path.replace('\\', "/");
+        let installed = "/Users/dev/Applications/KangenticPort.app/Contents";
+        assert_eq!(
+            slashes(folder(&format!("{installed}/MacOS/kangentic-app"), "macos")),
+            format!("{installed}/Resources")
+        );
+        let linux = slashes(folder("/usr/bin/kangentic-app", "linux"));
+        assert_eq!(linux, "/usr/lib/KangenticPort");
+        for (system, _) in SYSTEMS {
+            let built = slashes(folder("/repo/target/debug/kangentic-app", system));
+            assert_eq!(built, "/repo/target/debug");
+        }
+    }
+
+    /// `tauri-build` copies what these files name each time the crate is compiled, so a file that only a package
+    /// needs would break every build without it.
+    #[test]
+    fn the_settings_name_the_product_and_none_of_the_files() {
+        let settings = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+        let main = settings(include_str!("../tauri.conf.json"));
+        assert_eq!(main["productName"], PRODUCT);
+        assert_eq!(main["identifier"], kangentic_app_core::running::APP_ID);
+        let systems = [
+            include_str!("../tauri.macos.conf.json"),
+            include_str!("../tauri.linux.conf.json"),
+        ];
+        for settings in systems.map(settings).iter().chain([&main]) {
+            assert!(settings["bundle"]["resources"].is_null());
+            assert!(settings["bundle"]["externalBin"].is_null());
+        }
+    }
+}

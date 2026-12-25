@@ -12,6 +12,8 @@ pub enum Command {
     Empty,
     /// Builds the screens a program holds: quickly, or as small as they get.
     Screens { small: bool },
+    /// Builds the installer of this system. It can go without Microsoft's C++ runtime, for this computer only.
+    Package { without_runtime: bool },
     /// The process behind the window. A window starts it, and says which build it is.
     Core { build: String },
     /// Asks the core to end.
@@ -21,7 +23,7 @@ pub enum Command {
 impl Command {
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let mut arguments = arguments.peekable();
-        let known = ["live", "screens", "stop", "core", "empty"];
+        let known = ["live", "screens", "package", "stop", "core", "empty"];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         if named.as_deref() == Some("core") {
             return match (arguments.next(), arguments.next()) {
@@ -32,11 +34,12 @@ impl Command {
                 (Some(argument), None) | (_, Some(argument)) => Err(AppError::UnknownArgument { argument }),
             };
         }
-        let (mut pages, mut unfocused, mut small) = (None, false, false);
+        let (mut pages, mut unfocused, mut small, mut without_runtime) = (None, false, false, false);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 ("--unfocused", None | Some("live")) => unfocused = true,
                 ("--small", Some("screens")) => small = true,
+                ("--without-runtime", Some("package")) => without_runtime = true,
                 ("--pages", Some("live")) => {
                     pages = arguments.next_if(|name| !name.starts_with('-'));
                     if pages.is_none() {
@@ -48,6 +51,7 @@ impl Command {
         }
         Ok(match named.as_deref() {
             Some("live") => Self::Live { pages, unfocused },
+            Some("package") => Self::Package { without_runtime },
             Some("stop") => Self::Stop,
             Some("empty") => Self::Empty,
             Some(_) => Self::Screens { small },
@@ -73,6 +77,9 @@ mod tests {
             parse("screens --small").unwrap(),
             Command::Screens { small: true }
         );
+        let package = |without_runtime| Command::Package { without_runtime };
+        assert_eq!(parse("package").unwrap(), package(false));
+        assert_eq!(parse("package --without-runtime").unwrap(), package(true));
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);
         let build = "1f-2e".to_owned();
@@ -92,6 +99,8 @@ mod tests {
             "live --pages",
             "live --pages --unfocused",
             "screens --unfocused",
+            "package --small",
+            "screens --without-runtime",
             "stop --unfocused",
             "live --small",
             "core",

@@ -1,6 +1,6 @@
 {
-  "productName": "Kangentic Port",
-  "identifier": "dev.kangentic.port",
+  "productName": "KangenticPort",
+  "identifier": "com.kangentic.port",
   "build": {
     "frontendDist": "./screens"
   },
@@ -12,6 +12,24 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "createUpdaterArtifacts": false,
+    "useLocalToolsDir": true,
+    "publisher": "Kangentic Port",
+    "category": "DeveloperTool",
+    "shortDescription": "Kangentic Port",
+    "icon": ["icons/icon.ico", "icons/icon.icns", "icons/icon.png"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "installer/one-click.nsh"
+      }
+    }
   }
 }

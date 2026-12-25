@@ -15,7 +15,7 @@ pub enum AppError {
     #[error("cannot tell where to keep the port's data, because {variable} is not set")]
     NoDataHome { variable: &'static str },
     #[error(
-        "unknown argument {argument}. Use nothing, `live [--pages <crate>]`, `screens [--small]` or `stop`, and `--unfocused`"
+        "unknown argument {argument}. Use nothing, `live [--pages <crate>]`, `screens [--small]`, `package [--without-runtime]` or `stop`, and `--unfocused`"
     )]
     UnknownArgument { argument: String },
     #[error("this program is not in a checkout of the repo, so there are no screens to build")]
@@ -24,6 +24,12 @@ pub enum AppError {
     NoTool { path: PathBuf, how: String },
     #[error("{program} did not finish well")]
     ToolFailed { program: &'static str },
+    #[error("the package is not whole: {0}")]
+    NotWhole(String),
+    #[error(
+        "the C++ runtime on this computer is {found}, and the libraries need {wanted}. Install a newer Visual Studio, or build a package for this computer only with `--without-runtime`"
+    )]
+    OldRuntime { found: String, wanted: String },
     #[error("{what}: {source}")]
     Io { what: String, source: io::Error },
     #[error("the window could not be opened: {0}")]

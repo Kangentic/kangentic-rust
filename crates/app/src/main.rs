@@ -5,6 +5,7 @@
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
 //! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
 //! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.
+//! - `cargo run -p kangentic-app -- package` builds the installer of this system, with those screens. See `package.rs`.
 //! - `cargo run -p kangentic-app -- stop` asks the core to end. It goes on when the window closes.
 //!
 //! `--unfocused` opens the window without taking the keyboard from the program in front.
@@ -49,7 +50,11 @@ mod live;
 #[cfg(not(target_family = "wasm"))]
 mod marks;
 #[cfg(not(target_family = "wasm"))]
+mod package;
+#[cfg(not(target_family = "wasm"))]
 mod place;
+#[cfg(not(target_family = "wasm"))]
+mod shipped;
 #[cfg(not(target_family = "wasm"))]
 mod unpacked;
 #[cfg(not(target_family = "wasm"))]
@@ -111,5 +116,6 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
         }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
         Command::Screens { small } => live::build_screens(&place, small),
+        Command::Package { without_runtime } => package::run(&place, without_runtime),
     }
 }

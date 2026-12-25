@@ -102,6 +102,8 @@ kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-run-guard.workspace = true
+# Reads which libraries a program of Windows asks for, before a package goes out without one of them.
+object = { version = "0.41", default-features = false, features = ["pe", "read_core", "std"] }
 sha2.workspace = true
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
 tauri = { version = "2.13", features = ["custom-protocol"] }
@@ -110,9 +112,14 @@ tokio.workspace = true
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]
-tauri-build = "2.8"
+tauri-build = { version = "2.8", features = [] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# The names under which the app looks for what a package holds.
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
+kangentic-app-core = { path = "../app-core" }
+kangentic-artifact-store = { path = "../artifact-store" }
 # The page's link to the core is tested without a browser.
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board = { path = "../ui-stores-board" }

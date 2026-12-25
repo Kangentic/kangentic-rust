@@ -27,6 +27,9 @@ use crate::unpacked::unpack_early;
 
 const MAIN: &str = "main";
 
+/// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
+const TITLE: &str = "Kangentic Port";
+
 /// Zinc 900, which the original's window has until its page is drawn.
 const BACKGROUND: Color = Color(0x18, 0x18, 0x1b, 0xff);
 
@@ -263,10 +266,9 @@ fn show(
     };
     app.add_capability(may_ask)?;
     // The size and the smallest size of the original's window. The page draws the title bar.
-    let name = app.config().product_name.clone().unwrap_or_default();
     let browser = folder_in(guard, browser).map_err(AppError::io("cannot use the browser's folder"))?;
     let window = WebviewWindowBuilder::new(app, MAIN, address)
-        .title(name)
+        .title(TITLE)
         .background_color(BACKGROUND)
         .on_page_load(move |_, page| {
             if page.event() == PageLoadEvent::Started {
