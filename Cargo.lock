@@ -4518,6 +4518,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-box-window"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "kangentic-core-link",
+ "kangentic-run-guard",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "kangentic-browser-driver"
 version = "0.74.0"
 dependencies = [
