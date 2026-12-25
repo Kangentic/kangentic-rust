@@ -49,6 +49,8 @@ mod core;
 #[cfg(not(target_family = "wasm"))]
 mod error;
 #[cfg(not(target_family = "wasm"))]
+mod last_word;
+#[cfg(not(target_family = "wasm"))]
 mod left_out;
 #[cfg(not(target_family = "wasm"))]
 mod live;

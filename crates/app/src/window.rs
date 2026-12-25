@@ -22,6 +22,7 @@ use tauri::{
 use crate::bridge::{Bridge, Heard, TRIES};
 use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
+use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::place::{folder_in, named_data_dir};
@@ -273,7 +274,8 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         terminal_drawn,
         terminal_type,
         terminal_leave,
-        window_close
+        window_close,
+        last_word::window_left
     ];
     let app = tauri::Builder::default()
         .manage(Arc::clone(&behind))
@@ -310,7 +312,8 @@ fn show(
         .permission("allow-terminal-drawn")
         .permission("allow-terminal-type")
         .permission("allow-terminal-leave")
-        .permission("allow-window-close");
+        .permission("allow-window-close")
+        .permission("allow-window-left");
     let (address, may_ask, browser) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
         Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask, "browser"),
@@ -358,6 +361,6 @@ fn show(
     // macOS takes a number there, and no folder.
     #[cfg(target_os = "macos")]
     let window = window.data_store_identifier(crate::place::number_of(&browser));
-    window.build()?;
+    wait_for_last_word(&window.build()?);
     Ok(())
 }
