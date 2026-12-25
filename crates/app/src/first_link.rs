@@ -477,6 +477,7 @@ mod tests {
         assert_eq!(told.count(), 1);
     }
 
+    // runs-here: The `open` that `open_late` calls is this test's own closure, in front of a `FakeCore`.
     #[test]
     fn a_board_that_never_shows_does_not_hold_the_messages_for_ever() {
         let mut page = page(1);
