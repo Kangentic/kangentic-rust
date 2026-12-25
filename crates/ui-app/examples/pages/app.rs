@@ -13,7 +13,8 @@ use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    ArtifactPublishEndedEvent, DesignGuideChangedEvent, LocalArtifactsChangedEvent, PopOutAdoption,
+    ArtifactPublishEndedEvent, BoardConfigGetShortcutsResultItem, DesignGuideChangedEvent,
+    LocalArtifactsChangedEvent, PopOutAdoption,
 };
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, BrowserStorePage};
 use kangentic_ui_app::browser_page::{BrowserPage, ScreenWork};
@@ -51,8 +52,8 @@ use kangentic_ui_windows::terminal::browser::BrowserWindow;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, WindowManagers, WindowViews,
-    WindowsApp, WindowsParts,
+    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput,
+    WindowManagers, WindowViews, WindowsApp, WindowsParts,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -272,6 +273,15 @@ impl WindowViews for Around {
     fn task_detail(&self, _of: BoardTaskDetail) -> Element {
         VNode::empty()
     }
+    fn task_workflow_panel(&self, _of: TaskWorkflowPanelInput) -> Element {
+        VNode::empty()
+    }
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        shortcuts.to_vec()
+    }
 }
 
 impl MainWindowOutside for Around {
@@ -357,6 +367,7 @@ impl WalkedApp {
             )
         };
         let host = AppHost {
+            core: core(),
             window: stores.window.clone(),
             board: stores.board.clone(),
             sessions: stores.sessions.clone(),

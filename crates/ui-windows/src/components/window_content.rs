@@ -6,7 +6,7 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::{Shared, Subscription};
 
 use super::conversation_window::ConversationWindow;
-use super::task_detail_window::{TaskDetailWindow, TaskDetailWindowProps};
+use super::task_detail_window::TaskDetailWindowProps;
 use super::window_title_bar::WindowTitleBar;
 use crate::app::use_windows_app;
 use crate::context::{TaskDetailRenderInput, use_window_manager};
@@ -135,9 +135,7 @@ fn BoardTaskDetailContent(
 ) -> Element {
     let look = (is_focused, is_maximized);
     if let Some(props) = use_board_task_window(&window, look, title_bar_pointer_down, request_close) {
-        return rsx! {
-            TaskDetailWindow { ..props }
-        };
+        return use_windows_app().views.task_detail(props);
     }
     rsx! {
         div { class: "flex h-full w-full flex-col overflow-hidden",

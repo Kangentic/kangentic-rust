@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::page;
 use kangentic_ui_common::tab_focus::PageTimers;
@@ -17,8 +18,8 @@ use kangentic_ui_windows::terminal::browser::BrowserWindow;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
-    AppHost, BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, WindowViews, WindowsParts,
-    use_windows_app_provider, window_managers,
+    AppHost, BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput,
+    WindowViews, WindowsParts, use_windows_app_provider, window_managers,
 };
 use serde_json::Value;
 
@@ -88,6 +89,17 @@ impl WindowViews for NoViews {
     fn task_detail(&self, of: BoardTaskDetail) -> Element {
         rsx! { TaskWindow { of } }
     }
+
+    fn task_workflow_panel(&self, _: TaskWorkflowPanelInput) -> Element {
+        rsx! {}
+    }
+
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        shortcuts.to_vec()
+    }
 }
 
 /// Gives the windows to every component below, and what says the main process's news to them.
@@ -102,6 +114,7 @@ pub fn use_windows(page: &BoardPage) -> Said {
         kangentic_ui_windows::WindowsApp::new(WindowsParts {
             layers: window_managers(),
             host: Rc::new(AppHost {
+                core: page.core.clone(),
                 window: page.window.clone(),
                 board: page.board.clone(),
                 sessions: page.sessions.clone(),

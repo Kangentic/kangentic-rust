@@ -11,16 +11,25 @@ use kangentic_ui_common::portal::Draw;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 
+use crate::components::TaskDetailWindow;
+/// What the window of a task is drawn with.
+pub use crate::components::TaskDetailWindowProps as BoardTaskDetail;
 use crate::store::types::ManagedWindow;
 
-/// The views of other crates. Each method is called while a window is drawn. The two of the Artifacts view draw the real
-/// one, which reads the `ArtifactsApp` of its window. A test puts something plain in its place.
+/// The views of other crates, and the window of a task. Each method is called while a window is drawn. One with a body
+/// draws the real thing, and a test puts something plain in its place.
 pub trait WindowViews {
     /// `useConversationState`, and `ConversationBody` for what it gives. It is a hook.
     fn use_conversation(&self, of: ConversationInput) -> ConversationView;
     /// `CommandTerminalWindow`. It is no hook, so it gives an element with a component of its own.
     fn command_terminal(&self, window: Shared<ManagedWindow>, is_maximized: bool) -> Element;
-    /// `ArtifactsView`, over the body of a task window. It is no hook.
+    /// `TaskDetailWindow`, for the windows of every layer. It is no hook either.
+    fn task_detail(&self, of: BoardTaskDetail) -> Element {
+        rsx! {
+            TaskDetailWindow { ..of }
+        }
+    }
+    /// `ArtifactsView`, over the body of a task window. It is no hook. It reads the `ArtifactsApp` of its window.
     fn artifacts_view(&self, of: ArtifactsViewInput) -> Element {
         rsx! {
             ArtifactsView {

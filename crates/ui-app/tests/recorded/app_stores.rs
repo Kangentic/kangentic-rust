@@ -15,8 +15,8 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, ArtifactPublishEndedEvent, DesignGuideChangedEvent,
-    LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind, PopOutAdoption,
+    ActivityReason, ActivityState, ArtifactPublishEndedEvent, BoardConfigGetShortcutsResultItem,
+    DesignGuideChangedEvent, LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind, PopOutAdoption,
 };
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, StorePage};
 use kangentic_ui_app::frame::FramePage;
@@ -47,8 +47,8 @@ use kangentic_ui_windows::terminal::manager_resize_gate::{
 };
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, OpenWindow, WindowManagers,
-    WindowViews, WindowsApp, WindowsParts,
+    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, OpenWindow, TaskWorkflowPanelInput,
+    WindowManagers, WindowViews, WindowsApp, WindowsParts,
 };
 use serde_json::{Map, Value, json};
 
@@ -154,6 +154,15 @@ impl WindowViews for Around {
     }
     fn task_detail(&self, _of: BoardTaskDetail) -> Element {
         unreachable!("nothing is drawn here")
+    }
+    fn task_workflow_panel(&self, _of: TaskWorkflowPanelInput) -> Element {
+        unreachable!("nothing is drawn here")
+    }
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        shortcuts.to_vec()
     }
 }
 
@@ -300,6 +309,7 @@ impl Scene {
             Rc::clone(&trace),
         );
         let host = AppHost {
+            core: Core::new(Around(Rc::clone(&window), Cell::default())),
             window: stores.window.clone(),
             board: stores.board.clone(),
             sessions: stores.sessions.clone(),

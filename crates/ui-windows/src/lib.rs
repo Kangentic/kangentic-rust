@@ -34,6 +34,6 @@ pub use store::types::{
 pub use store::window_store::{OpenWindow, WindowManager, WindowManagers, window_managers};
 pub use tiling::host_arrangement::{is_host_arranged, window_ids_in_reading_order};
 pub use views::{
-    ArtifactsViewInput, ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput,
-    WindowViews,
+    ArtifactsViewInput, BoardTaskDetail, ConversationBodyLook, ConversationInput, ConversationView,
+    TaskWorkflowPanelInput, WindowViews,
 };
