@@ -448,7 +448,7 @@ const WAITS: Case[] = [
   on('wait', { runs: true, replies: css(0) }, { selector: 'p', timeoutMs: 120, intervalMs: 5000 }),
   on('wait', { runs: true, replies: [{ on: 'DOM.getDocument', afterMs: 3000 }] }, { selector: 'p', timeoutMs: 200 }),
   on('wait', { runs: true, replies: [{ on: 'DOM.getDocument', refuse: 'gone' }] }, { selector: 'p', timeoutMs: 200 }),
-  on('screenshot', shot([{ on: 'Runtime.evaluate', having: 'vite-error-overlay', afterMs: 5000, value: { result: { value: { kind: 'vite', message: 'Late', file: null } } } }], { runs: true })),
+  on('screenshot', shot([{ on: 'Runtime.evaluate', having: 'vite-error-overlay', afterMs: 8000, value: { result: { value: { kind: 'vite', message: 'Late', file: null } } } }], { runs: true })),
 ];
 
 /** A picture in the driver's own folder, or elsewhere. */
