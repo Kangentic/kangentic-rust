@@ -18,6 +18,7 @@ pub mod task_crud;
 pub mod task_parts;
 mod task_update;
 pub mod transcription;
+pub mod transcripts;
 pub mod usage_stats;
 pub mod workflows;
 

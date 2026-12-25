@@ -22,6 +22,7 @@ sources = [
   "src/main/ipc/handlers/task-branch.ts",
   "src/main/ipc/handlers/task-crud.ts",
   "src/main/ipc/handlers/transcription.ts",
+  "src/main/ipc/handlers/transcripts.ts",
   "src/main/ipc/handlers/usage-stats.ts",
   "src/main/ipc/handlers/workflows.ts",
 ]
@@ -35,8 +36,10 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-analytics-push = { path = "../analytics-push" }
+kangentic-app-config = { path = "../app-config" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
 kangentic-db-repositories = { path = "../db-repositories" }
