@@ -219,7 +219,7 @@ pub trait Desktop {
 }
 
 /// The app's messages: the parts that `registerAllIpc` makes for an open project (`src/main/ipc/`), and the phone link
-/// that hangs on them.
+/// that hangs on them. [`MessagesOfApp`](super::messages::MessagesOfApp) is the real one.
 pub trait AppMessages: OpenProject {
     /// `registerAllIpc`. A second window only takes the place of the first.
     ///
@@ -251,6 +251,7 @@ pub trait AppMessages: OpenProject {
 }
 
 /// The server that gives agents their tools (`mcp-http-server.ts`).
+/// [`AgentToolServer`](super::tool_server::AgentToolServer) is the real one.
 pub trait ToolServer {
     /// `startMcpHttpServer`. It answers for a project as long as
     /// [`serves_tools`](crate::program::serves_tools) says so.
@@ -263,6 +264,7 @@ pub trait ToolServer {
 }
 
 /// What only a build for developers has (`src/devtools/main/`).
+/// [`ToolsForDevelopers`](super::developer::ToolsForDevelopers) is the real one.
 pub trait DeveloperTools {
     /// `installDevtools`
     ///

@@ -61,8 +61,8 @@ pub struct TaskParts {
 }
 
 thread_local! {
-    /// The parts that this thread serves.
-    static HERE: RefCell<Weak<TaskParts>> = const { RefCell::new(Weak::new()) };
+    /// The parts that this thread serves. `None` on every thread but the main one.
+    static HERE: RefCell<Option<Weak<TaskParts>>> = const { RefCell::new(None) };
 }
 
 /// The `held` and the `resumes` of a `LiveApp`.
@@ -81,7 +81,7 @@ pub fn tasks_of_app() -> (TasksOfApp, TasksOfAppLanding) {
 impl TasksOfAppLanding {
     /// For the main thread. What was asked before waits until now.
     pub fn serve(self, tasks: Rc<dyn Tasks>, parts: &Rc<TaskParts>) {
-        HERE.set(Rc::downgrade(parts));
+        HERE.set(Some(Rc::downgrade(parts)));
         self.0.serve(tasks, Rc::downgrade(parts));
     }
 }
@@ -110,7 +110,9 @@ impl tools::HeldMessages for TasksOfApp {
         message: HoldTaskMessage,
         admit: &dyn Fn() -> Option<String>,
     ) -> Result<HoldOutcome, ToolError> {
-        if let Some(parts) = HERE.with_borrow(Weak::upgrade) {
+        if let Some(parts) = HERE.with_borrow(Clone::clone) {
+            // The main thread never waits for itself, also when a resume outlives the parts at a quit.
+            let parts = parts.upgrade().ok_or_else(closing)?;
             return parts.held.hold(&message, admit).map_err(tool_error);
         }
         // `admit` stays on this thread, and this thread does nothing but wait, so the main one may ask it back.
@@ -389,6 +391,14 @@ mod tests {
             "Kangentic is closing."
         );
         assert!(resumed.now_or_never().unwrap().is_err());
+    }
+
+    #[test]
+    fn the_main_thread_does_not_wait_for_itself_once_the_app_is_gone() {
+        let World { parts, reach, .. } = world();
+        drop(parts);
+        let held = reach.hold(message("late"), &|| None);
+        assert_eq!(held.unwrap_err().to_string(), "Kangentic is closing.");
     }
 
     #[test]

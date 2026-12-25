@@ -1,7 +1,8 @@
 //! The app around the program: [`RunningApp`] is the real [`ProgramApp`], over the parts of the other crates.
 //!
 //! It decides nothing that the program or a part can decide. What it knows is who does a step, and which part hears of
-//! which other one. The window library and the app's messages stay behind the traits of [`outside`].
+//! which other one. The window library, the messages, the tool
+//! server and the developer tools stay behind the traits of [`outside`]. All but the first have their real type here.
 
 pub mod boot;
 pub mod developer;

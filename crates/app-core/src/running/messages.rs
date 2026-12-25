@@ -145,8 +145,8 @@ impl MessagesOfApp {
         })
     }
 
-    /// Only the first call makes the parts. The app counts as registered from its first moment, also when `make`
-    /// fails.
+    /// Only the first call makes the parts. The app is registered also when `make` fails. The threads that answer
+    /// agents see it registered only once all is made and started: in the original nothing comes between.
     fn register_with(
         &self,
         window: Rc<dyn AppWindow>,
@@ -156,8 +156,8 @@ impl MessagesOfApp {
         let server = server.is_running().then_some(server as Rc<dyn ToolServer>);
         let mut made = Ok(());
         self.registration.register(window, server, |context| {
-            self.registered.set();
             made = make(context).map(|app| self.app.get_or_init(|| app).start());
+            self.registered.set();
         });
         made
     }
@@ -317,6 +317,9 @@ mod tests {
     struct App {
         notes: Notes,
         fails: Cell<bool>,
+        /// Whether other threads saw the app registered when it was started.
+        seen_at_start: Cell<Option<bool>>,
+        registered: Registered,
     }
 
     impl App {
@@ -337,6 +340,7 @@ mod tests {
     impl RegisteredApp for App {
         fn start(&self) {
             self.note("start");
+            self.seen_at_start.set(Some(self.registered.is_set()));
         }
         fn stop_accounts(&self) {
             self.note("stopAccounts");
@@ -396,7 +400,10 @@ mod tests {
                 Box::new(|_, _| panic!("the test brings its own parts")),
             );
             Self {
-                app: Rc::default(),
+                app: Rc::new(App {
+                    registered: registered.clone(),
+                    ..App::default()
+                }),
                 registered,
                 messages,
             }
@@ -413,6 +420,7 @@ mod tests {
             let app = self.app.clone();
             self.messages.register_with(self.window(name), |_| {
                 app.note("make");
+                assert!(!app.registered.is_set());
                 Ok(app.clone())
             })
         }
@@ -429,6 +437,7 @@ mod tests {
         world.register("first").unwrap();
         assert!(world.messages.is_registered() && world.registered.is_set());
         assert_eq!(world.done(), ["make", "start"]);
+        assert_eq!(world.app.seen_at_start.get(), Some(false));
         world.register("second").unwrap();
         world.messages.context().unwrap().flash_frame();
         assert_eq!(world.done(), ["flash second"]);
@@ -441,7 +450,7 @@ mod tests {
             .messages
             .register_with(world.window("first"), |_| Err("no parts".into()));
         assert_eq!(made.unwrap_err().to_string(), "no parts");
-        assert!(world.messages.is_registered());
+        assert!(world.messages.is_registered() && world.registered.is_set());
         // The original makes them once too.
         world.register("second").unwrap();
         assert!(world.done().is_empty());
