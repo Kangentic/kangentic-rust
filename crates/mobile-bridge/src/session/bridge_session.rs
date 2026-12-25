@@ -650,7 +650,7 @@ impl BridgeSession {
             if opened_hold {
                 self.release_rekey_hold(RekeyHoldReleaseReason::SendFailed);
             }
-            // The original throws here, out of a timer or a listener.
+            // The connection just ended on the relay's thread. The original sees that before it sends, and sends nothing.
             tracing::debug!(%error, "[mobile-bridge] a handshake did not leave");
             return false;
         }
