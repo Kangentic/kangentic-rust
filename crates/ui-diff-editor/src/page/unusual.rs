@@ -1,7 +1,7 @@
 //! The boxes around characters that look like others or cannot be seen. A port of `unicodeHighlighter.js`.
 //!
-//! The original has a banner over the text when there are more than a thousand, which its standalone editor never shows,
-//! and a list to choose from behind "Adjust settings", which changes settings that the app forgets again.
+//! Left out: the bar the original puts above a text with more than a thousand of them, where neither draws boxes, and the
+//! list to choose from behind "Adjust settings", which changes settings that the app forgets again.
 
 use std::rc::Weak;
 
