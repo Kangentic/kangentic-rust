@@ -5,4 +5,4 @@ mod input;
 mod listener;
 
 pub use gl::GlSurface;
-pub use input::{Input, InputListener, is_mac};
+pub use input::{Input, InputListener, client_point, is_mac};

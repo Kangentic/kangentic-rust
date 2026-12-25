@@ -6,9 +6,11 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_stores::config::Configs;
 
 /// The parts of a [`KnowledgeGraphApp`].
 pub struct KnowledgeGraphParts {
+    pub configs: Configs,
     /// The one that the terminals of this window count with too.
     pub webgl: WebglAttachments,
 }

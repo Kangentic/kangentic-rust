@@ -59,8 +59,9 @@ pub trait Surface {
     /// Changes what a layer's vertices have. `data` is as long as it was.
     fn write(&mut self, layer: usize, attribute: &'static str, data: &[f32]);
 
-    /// In the screen's own pixels. A drawing goes away when it changes.
-    fn set_size(&mut self, width: u32, height: u32);
+    /// Both in the screen's own pixels. `view` is what the picture is stretched over, and can be larger than the
+    /// canvas by one. A drawing goes away when this changes.
+    fn set_size(&mut self, canvas: (u32, u32), view: (u32, u32));
 
     /// Clears the canvas and draws `passes` in this order. The matrices are column by column.
     fn draw(&mut self, view: &[f32; 16], projection: &[f32; 16], passes: &[Pass<'_>]);

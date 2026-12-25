@@ -1,7 +1,5 @@
-// The map as something to draw, and its camera. The original's hook runs on a page made here: a canvas whose WebGL only
-// counts, a clock and frames that the story moves on, and the few hooks of React it uses. Numbers are rounded to six
-// places, since the last digit of a sine differs between two programs.
-import * as React from 'react';
+// The map as something to draw, and its camera. The original's hook runs on the page of `page.ts`, with a clock and frames
+// that the story moves on. Numbers are rounded to six places, since the last digit of a sine differs between two programs.
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { BufferGeometry, ShaderMaterial } from 'three';
 import {
@@ -12,140 +10,13 @@ import { useKnowledgeGraphScene } from '../../../../src/renderer/components/know
 import type { KnowledgeGraphSceneHandle, RememberedCamera } from '../../../../src/renderer/components/knowledge-graph/useKnowledgeGraphScene';
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from '../../../../src/shared/types';
 import { node } from './graph-data';
+import { Canvas, Drawn } from './page';
 
 type Triple = [number, number, number];
 const round = (value: number): number => Math.round(value * 1e6) / 1e6 + 0;
 const triple = ({ x, y, z }: Vector3): Triple => [round(x), round(y), round(z)];
 const vectors = (points: Triple[]): Vector3[] => points.map((point) => new Vector3(...point));
 const NONE: ViewportInsets = { left: 0, right: 0, top: 0, bottom: 0 };
-
-// ---- the page ------------------------------------------------------------------------------------------------------
-
-class Heard {
-  private listeners: Array<[string, (event: unknown) => void]> = [];
-  addEventListener(name: string, listener: (event: unknown) => void): void { this.listeners.push([name, listener]); }
-  removeEventListener(name: string, listener: (event: unknown) => void): void {
-    const at = this.listeners.findIndex((entry) => entry[0] === name && entry[1] === listener);
-    if (at !== -1) this.listeners.splice(at, 1);
-  }
-  tell(name: string, event: unknown): void {
-    for (const [known, listener] of [...this.listeners]) if (known === name) listener(event);
-  }
-  get count(): number { return this.listeners.length; }
-}
-
-/** A graphics card that draws nothing and notes what it was asked to draw. */
-function graphicsCard(drawn: string[]): unknown {
-  const POINTS = 0;
-  const named = new Map<string, number>([['POINTS', POINTS], ['LINES', 1], ['VERSION', 7938], ['VIEWPORT', 2978], ['SCISSOR_BOX', 3088]]);
-  const number = (name: string): number => {
-    if (!named.has(name)) named.set(name, 100_000 + named.size);
-    return named.get(name) as number;
-  };
-  const known: Record<string, unknown> = {
-    getContextAttributes: () => ({ alpha: true }),
-    getExtension: () => null,
-    getSupportedExtensions: () => [],
-    getParameter: (name: number) => {
-      if (name === number('VERSION')) return 'WebGL 2.0';
-      return name === number('VIEWPORT') || name === number('SCISSOR_BOX') ? [0, 0, 1, 1] : 16;
-    },
-    getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
-    getProgramParameter: (_: unknown, name: number) => (name === number('LINK_STATUS') ? true : 0),
-    getShaderParameter: () => true,
-    getShaderInfoLog: () => '',
-    getProgramInfoLog: () => '',
-    getAttribLocation: () => -1,
-    isContextLost: () => false,
-    drawArrays: (shape: number) => { drawn.push(shape === POINTS ? 'points' : 'lines'); },
-  };
-  return new Proxy(known, {
-    get: (target, name) => {
-      const key = String(name);
-      if (key in target) return target[key];
-      if (/^[A-Z][A-Z0-9_]*$/.test(key)) return number(key);
-      return key.startsWith('create') ? () => ({}) : () => undefined;
-    },
-  });
-}
-
-class Canvas extends Heard {
-  readonly ownerDocument = new Heard();
-  readonly style: Record<string, string> = {};
-  readonly drawn: string[] = [];
-  width = 300;
-  height = 150;
-  isConnected = true;
-  private readonly card = graphicsCard(this.drawn);
-  constructor(readonly around: { clientWidth: number; clientHeight: number }) { super(); }
-  getContext(): unknown { return this.card; }
-  getBoundingClientRect(): object { return { left: 0, top: 0, width: this.around.clientWidth, height: this.around.clientHeight }; }
-  setAttribute(): void {}
-  removeAttribute(): void {}
-}
-
-/** One component, drawn as React does it: every cleanup comes before the first effect. */
-class Drawn<Given, Result> {
-  private hooks: unknown[] = [];
-  private at = 0;
-  private asked = false;
-  private pending: Array<{ layout: boolean; end: () => void; start: () => void }> = [];
-  result: Result | undefined;
-  constructor(private readonly draw: (given: Given) => Result, private given: Given) {}
-
-  private slot<Value>(first: () => Value): { value: Value } {
-    const at = this.at++;
-    this.hooks[at] ??= { value: first() };
-    return this.hooks[at] as { value: Value };
-  }
-
-  private effect(layout: boolean, create: () => void | (() => void), given?: unknown[]): void {
-    const kept = this.slot<{ given?: unknown[]; end?: void | (() => void) } | null>(() => null);
-    if (kept.value && given && kept.value.given?.every((value, index) => Object.is(value, given[index]))) return;
-    const last = kept.value;
-    const next: { given?: unknown[]; end?: void | (() => void) } = { given };
-    kept.value = next;
-    this.pending.push({ layout, end: () => last?.end?.(), start: () => { next.end = create(); } });
-  }
-
-  render(given: Given = this.given): Result {
-    this.given = given;
-    do {
-      this.asked = false;
-      this.at = 0;
-      const hooks = {
-        useRef: (first: unknown) => this.slot(() => ({ current: first })).value,
-        useState: (first: unknown) => {
-          const kept = this.slot(() => first);
-          return [kept.value, (next: unknown) => { kept.value = next; this.asked = true; }];
-        },
-        useCallback: (call: unknown, given: unknown[]) => {
-          const kept = this.slot(() => ({ call, given }));
-          if (!kept.value.given.every((value, index) => Object.is(value, given[index]))) kept.value = { call, given };
-          return kept.value.call;
-        },
-        useEffect: (create: () => void, given?: unknown[]) => this.effect(false, create, given),
-        useLayoutEffect: (create: () => void, given?: unknown[]) => this.effect(true, create, given),
-      };
-      const internals = (React as unknown as Record<string, { H: unknown }>).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-      const before = internals.H;
-      internals.H = hooks;
-      try { this.result = this.draw(given); } finally { internals.H = before; }
-      const pending = this.pending.splice(0);
-      for (const layout of [true, false]) {
-        const turn = pending.filter((effect) => effect.layout === layout);
-        for (const effect of turn) effect.end();
-        for (const effect of turn) effect.start();
-      }
-    } while (this.asked);
-    return this.result as Result;
-  }
-
-  end(): void {
-    for (const hook of this.hooks) (hook as { value?: { end?: () => void } }).value?.end?.();
-    this.hooks = [];
-  }
-}
 
 // ---- the stories ---------------------------------------------------------------------------------------------------
 
@@ -283,7 +154,7 @@ function play(setting: Setting, steps: Step[]): unknown[] {
       camera: triple(live.camera.position),
       projection: live.camera.projectionMatrix.elements.map(round),
       view: live.camera.matrixWorldInverse.elements.map(round),
-      canvas: [canvas.width, canvas.height],
+      canvas: [canvas.width, canvas.height], stretched: canvas.view,
       ...(canvas.drawn.includes('points') && { nodes: uniforms(0) }),
       ...(canvas.drawn.includes('lines') && { links: uniforms(1) }),
       ...(setting.numbers && { numbers: numbersOf(live) }),

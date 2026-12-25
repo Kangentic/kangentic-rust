@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx",
     "src/renderer/components/knowledge-graph/active-clustering.ts",
     "src/renderer/components/knowledge-graph/answer-focus.ts",
     "src/renderer/components/knowledge-graph/color-mode-availability.ts",
@@ -16,6 +17,7 @@ sources = [
     "src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-settings.ts",
     "src/renderer/components/knowledge-graph/use-graph-view.ts",
+    "src/renderer/components/knowledge-graph/useChromeInsets.ts",
     "src/renderer/components/knowledge-graph/useKnowledgeGraphScene.ts",
 ]
 
@@ -25,9 +27,11 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+js-sys.workspace = true
 kangentic-graph-view = { path = "../graph-view" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
@@ -42,16 +46,30 @@ tracing.workspace = true
 [dependencies.web-sys]
 workspace = true
 features = [
+    "CanvasRenderingContext2d",
     "CssStyleDeclaration",
     "Document",
+    "DomRect",
+    "DomTokenList",
     "Element",
+    "Event",
+    "FocusOptions",
     "HtmlCanvasElement",
+    "HtmlElement",
     "KeyboardEvent",
+    "MediaQueryList",
+    "Node",
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
     "Window",
 ]
 
 [dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
+wasm-bindgen.workspace = true

@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use web_sys::{Element, HtmlCanvasElement, MouseEvent, PointerEvent, WheelEvent};
+use web_sys::{Element, Event, HtmlCanvasElement, MouseEvent, PointerEvent, WheelEvent};
 
 use super::listener::Listener;
 use crate::controls::{Area, Pointer, PointerKind, Wheel};
@@ -76,13 +76,14 @@ impl InputListener {
             let canvas = canvas.clone();
             move |event: WheelEvent| {
                 event.prevent_default();
+                let (x, y) = client_point(&event).unwrap_or_default();
                 handle(Input::Wheel(
                     Wheel {
                         delta_y: event.delta_y(),
                         by_line: event.delta_mode() == WheelEvent::DOM_DELTA_LINE,
                         ctrl: event.ctrl_key(),
-                        x: f64::from(event.client_x()),
-                        y: f64::from(event.client_y()),
+                        x,
+                        y,
                     },
                     area_of(&canvas),
                 ));
@@ -113,7 +114,15 @@ impl Drop for InputListener {
     }
 }
 
+/// `clientX` and `clientY` of a mouse or a pointer, with the fraction that `web-sys` cuts off.
+#[must_use]
+pub fn client_point(event: &Event) -> Option<(f64, f64)> {
+    let read = |name: &str| js_sys::Reflect::get(event, &name.into()).ok()?.as_f64();
+    Some((read("clientX")?, read("clientY")?))
+}
+
 fn pointer_of(event: &PointerEvent) -> Pointer {
+    let (x, y) = client_point(event).unwrap_or_default();
     Pointer {
         id: event.pointer_id(),
         kind: match event.pointer_type().as_str() {
@@ -122,8 +131,8 @@ fn pointer_of(event: &PointerEvent) -> Pointer {
             _ => PointerKind::Pen,
         },
         buttons: event.buttons(),
-        x: f64::from(event.client_x()),
-        y: f64::from(event.client_y()),
+        x,
+        y,
     }
 }
 

@@ -737,8 +737,13 @@ impl KnowledgeGraphScene {
         }
         // It can be another one, when the window went to another screen.
         self.pixel_ratio = drawn_pixel_ratio(device_pixel_ratio);
-        let pixels = |length: f64| (length * self.pixel_ratio).floor() as u32;
-        self.surface.set_size(pixels(width), pixels(height));
+        let (across, down) = (width * self.pixel_ratio, height * self.pixel_ratio);
+        // three.js leaves a part of a pixel out of the canvas and rounds the view. At a scale of 125 percent one can
+        // be larger than the other.
+        self.surface.set_size(
+            (across.floor() as u32, down.floor() as u32),
+            (across.round() as u32, down.round() as u32),
+        );
         apply_viewport(&mut self.camera, width, height, insets)
     }
 

@@ -78,3 +78,24 @@ export const progress = (pass: number, percent: number): KnowledgeGraphBuildProg
 export const project = (id: string, name: string, given: Partial<KnowledgeGraphProjectSummary> = {}): KnowledgeGraphProjectSummary => ({
   id, name, conversations: 12, taskRecords: 30, lastActivityMs: null, ...given,
 });
+
+/** Others than those of `digits`, which the camera's recordings have. */
+const digit = (seed: number): number => {
+  const value = Math.sin(seed * 41.337 + 2.9) * 43758.5453;
+  return Math.round((value - Math.floor(value)) * 1000) / 1000;
+};
+const maybe = (seed: number, value: number): number | null => (digit(seed) < 0.25 ? null : value);
+const TITLES = ['Fix the login', 'Fix the login', '', null, 'A title that is longer than the chip lets it be, by far', 'Größe \u{1F680}'];
+
+/** Regions, links, titles and numbers of all kinds, and some of them missing. */
+export const scattered = (count: number, regions: number, links = count): KnowledgeGraphProjection => projection('map', count, regions, {
+  nodes: Array.from({ length: count }, (_, at) => node(`map-${at}`, {
+    x: digit(at * 5), y: digit(at * 5 + 1), z: digit(at * 5 + 2), title: at % 9 < TITLES.length ? TITLES[at % 9] : `Task ${at}`,
+    chunkCount: 1 + Math.floor(digit(at + 900) * 200), clusters: { coarse: 0, balanced: at % regions, fine: (at * 3) % (regions * 2) },
+    costUsd: maybe(at + 100, digit(at + 200) * 40), durationMs: maybe(at + 300, Math.floor(digit(at + 400) * 1e7)),
+    lastActivityMs: maybe(at + 500, 1_700_000_000_000 + Math.floor(digit(at + 600) * 1e10)),
+    outcome: ([null, 'done', 'active'] as const)[at % 3],
+  })),
+  clusterings: [clustering('coarse', 1, 'all'), clustering('balanced', regions, 'Region'), clustering('fine', regions * 2, 'Small')],
+  edges: Array.from({ length: links }, (_, at) => ({ source: at % 7, target: Math.floor(digit(at + 700) * (count + 2)), similarity: 0.9 })),
+});

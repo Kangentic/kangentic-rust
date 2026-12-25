@@ -21,9 +21,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::load;
+use crate::look::Insets;
 
 /// To six places, a half always up, as the recording does it.
-fn round(value: f64) -> f64 {
+pub fn round(value: f64) -> f64 {
     (value * 1e6 + 0.5).floor() / 1e6
 }
 
@@ -43,32 +44,6 @@ fn vector([x, y, z]: Triple) -> Vector3 {
 
 fn triple(vector: Vector3) -> Triple {
     [vector.x, vector.y, vector.z].map(round)
-}
-
-#[derive(Deserialize, Clone, Copy)]
-struct Insets {
-    left: f64,
-    right: f64,
-    top: f64,
-    bottom: f64,
-}
-
-impl From<Insets> for ViewportInsets {
-    fn from(
-        Insets {
-            left,
-            right,
-            top,
-            bottom,
-        }: Insets,
-    ) -> Self {
-        Self {
-            left,
-            right,
-            top,
-            bottom,
-        }
-    }
 }
 
 #[test]
@@ -140,6 +115,7 @@ fn default_views() {
 #[derive(Default)]
 struct Card {
     size: (u32, u32),
+    view: (u32, u32),
     /// `nodes.nodeSize` and the like.
     numbers: BTreeMap<String, Vec<f32>>,
     names: Vec<String>,
@@ -155,6 +131,7 @@ impl Noted {
     fn new(layers: &[Layer<'_>], card: &Rc<RefCell<Card>>) -> Self {
         let mut noted = Card {
             size: card.borrow().size,
+            view: card.borrow().view,
             ..Card::default()
         };
         // The recording has the nodes first.
@@ -182,8 +159,9 @@ impl Surface for Noted {
         numbers.copy_from_slice(data);
     }
 
-    fn set_size(&mut self, width: u32, height: u32) {
-        self.0.borrow_mut().size = (width, height);
+    fn set_size(&mut self, canvas: (u32, u32), view: (u32, u32)) {
+        let mut card = self.0.borrow_mut();
+        (card.size, card.view) = (canvas, view);
     }
 
     fn draw(&mut self, _: &[f32; 16], _: &[f32; 16], passes: &[Pass<'_>]) {
@@ -372,7 +350,8 @@ impl Page<'_> {
         };
         if self.host.is_none() {
             self.seen = None;
-            self.card.borrow_mut().size = NEW_CANVAS;
+            let mut card = self.card.borrow_mut();
+            (card.size, card.view) = (NEW_CANVAS, NEW_CANVAS);
         }
         let host = self.host.get_or_insert_with(|| SceneHost::new(inputs.clone()));
         host.set_inputs(inputs);
@@ -513,7 +492,8 @@ impl Page<'_> {
         shown.insert("camera".into(), json!(triple(scene.camera.position)));
         shown.insert("projection".into(), json!(rounded(&scene.camera.projection.0)));
         shown.insert("view".into(), json!(rounded(&scene.camera.view.0)));
-        shown.insert("canvas".into(), json!([card.size.0, card.size.1]));
+        shown.insert("canvas".into(), json!(card.size));
+        shown.insert("stretched".into(), json!(card.view));
         for layer in ["nodes", "links"] {
             if let Some(uniforms) = card.uniforms.get(layer) {
                 shown.insert(layer.into(), uniforms.clone());

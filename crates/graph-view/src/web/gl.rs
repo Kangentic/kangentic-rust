@@ -160,10 +160,13 @@ impl Surface for GlSurface {
         }
     }
 
-    fn set_size(&mut self, width: u32, height: u32) {
-        self.canvas.set_width(width);
-        self.canvas.set_height(height);
-        self.inner.borrow().gl.viewport(0, 0, width as i32, height as i32);
+    fn set_size(&mut self, canvas: (u32, u32), view: (u32, u32)) {
+        self.canvas.set_width(canvas.0);
+        self.canvas.set_height(canvas.1);
+        self.inner
+            .borrow()
+            .gl
+            .viewport(0, 0, view.0 as i32, view.1 as i32);
     }
 
     fn draw(&mut self, view: &[f32; 16], projection: &[f32; 16], passes: &[Pass<'_>]) {
