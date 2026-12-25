@@ -6,6 +6,9 @@ const WORK_MS = 7;
 /** Turns of the event loop in which everything that waits for no timer is done. */
 const TURNS = 20;
 
+// A recording may watch the turns the original takes. This clock's own are none of them.
+const nextTurn = globalThis.setImmediate;
+
 interface Timer { at: number; run: () => void }
 
 export interface Timeline {
@@ -13,6 +16,8 @@ export interface Timeline {
   /** Runs what is due until `done`, or until no timer is left. */
   run(done?: () => boolean): Promise<void>;
   advance(ms: number): void;
+  /** Milliseconds since it began. */
+  elapsed(): number;
 }
 
 /** `beforeSleep` is told the number of each timer, from 1. */
@@ -40,9 +45,10 @@ export async function onTimeline<Value>(work: (timeline: Timeline) => Promise<Va
   const timeline: Timeline = {
     trace,
     advance: (ms) => { elapsed += ms; },
+    elapsed: () => elapsed,
     async run(done = () => false) {
       for (;;) {
-        for (let turn = 0; turn < TURNS; turn += 1) await new Promise((resolve) => { setImmediate(resolve); });
+        for (let turn = 0; turn < TURNS; turn += 1) await new Promise((resolve) => { nextTurn(resolve); });
         if (done() || timers.length === 0) return;
         const first = timers.reduce((left, right) => (right.at < left.at ? right : left));
         timers.splice(timers.indexOf(first), 1);

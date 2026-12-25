@@ -4,6 +4,7 @@
 
 pub mod agents;
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -74,6 +75,48 @@ impl ProjectDatabases for Shared {
 
 impl WorkerDatabases for Shared {
     fn open_or_fail(&self, project_id: &str) -> Result<Self, WorkerError> {
+        self.open(project_id)
+            .ok_or_else(|| WorkerError::ProjectClosed(project_id.to_owned()))
+    }
+}
+
+/// Several projects by their ids.
+#[derive(Clone, Default)]
+pub struct Projects(Arc<Mutex<HashMap<String, Shared>>>);
+
+impl Projects {
+    pub fn new(ids: &[String]) -> Self {
+        let projects = ids.iter().map(|id| (id.clone(), Shared::project()));
+        Self(Arc::new(Mutex::new(projects.collect())))
+    }
+
+    pub fn of(&self, project_id: &str) -> Shared {
+        self.0.lock().unwrap()[project_id].clone()
+    }
+
+    /// Shuts a project for good.
+    pub fn close(&self, project_id: &str) {
+        let project = self.0.lock().unwrap().remove(project_id);
+        if let Some(project) = project {
+            project.close();
+        }
+    }
+
+    pub fn has(&self, project_id: &str) -> bool {
+        self.0.lock().unwrap().contains_key(project_id)
+    }
+}
+
+impl ProjectDatabases for Projects {
+    type Database = Shared;
+
+    fn open(&self, project_id: &str) -> Option<Shared> {
+        self.0.lock().unwrap().get(project_id).cloned()
+    }
+}
+
+impl WorkerDatabases for Projects {
+    fn open_or_fail(&self, project_id: &str) -> Result<Shared, WorkerError> {
         self.open(project_id)
             .ok_or_else(|| WorkerError::ProjectClosed(project_id.to_owned()))
     }

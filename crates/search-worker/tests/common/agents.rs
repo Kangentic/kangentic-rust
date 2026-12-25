@@ -1,22 +1,32 @@
 //! The agents of `fixtures/record/agents.ts`: their files are in memory, and their lines are entries already.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::pin::Pin;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{
     AgentAdapter, AgentFacts, Asked, Conversation, Feature, ParsedSubagentUsage, ParsedTranscript,
-    ParsedTranscriptWindow, PromptDelivery, SpawnCommandOptions, SubagentSpawnLink,
-    SubagentTranscriptSignature, SubagentUsageTurn, WindowRequest,
+    ParsedTranscriptWindow, PromptDelivery, QueuedUserMessage, RunTranscript, SpawnCommandOptions,
+    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, WindowRequest,
 };
 use kangentic_agent_core::registry::AgentRegistry;
+use kangentic_agent_launch::conversation::{
+    CallWindow, TranscriptPage, TranscriptPageRead, TranscriptPageReadRequest,
+};
+use kangentic_agent_launch::hooks::FileChangeTool;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_search_worker::agents::{Places, WorkerAgents};
 use kangentic_search_worker::archive::{ArchiveFiles, SourceStat};
-use kangentic_shared_types::{AgentCapabilities, Number, PermissionMode};
+use kangentic_shared_types::{
+    AgentCapabilities, Number, PermissionMode, TranscriptPageUnavailableReason, TranscriptToolCounts,
+    TranscriptUsage,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -133,13 +143,49 @@ fn window_of(
     })
 }
 
+fn whole(bytes: &[u8]) -> WindowRequest {
+    WindowRequest {
+        start_byte: 0,
+        max_bytes: bytes.len() as u64,
+        attributed_message_ids: HashSet::<String>::new().into_iter().collect(),
+    }
+}
+
 fn kind_of(place: Option<&CliPlace>) -> Option<&'static str> {
     place.map(|place| if place.is_wsl() { "wsl" } else { "ssh" })
+}
+
+fn question(name: &str, conversation: &Conversation) -> Value {
+    let Conversation {
+        agent_session_id,
+        place,
+        reported_path,
+        ..
+    } = conversation;
+    json!([name, agent_session_id, kind_of(place.as_ref()), reported_path])
 }
 
 fn path_of(conversation: &Conversation) -> String {
     let reported = conversation.reported_path.clone().filter(|path| !path.is_empty());
     reported.unwrap_or_else(|| format!("/t/{}.jsonl", conversation.agent_session_id))
+}
+
+type Heard = Rc<dyn Fn(&str)>;
+
+thread_local! {
+    /// Told the name of each question, so that a test can do something at that moment.
+    static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
+}
+
+pub fn on_asked(heard: impl Fn(&str) + 'static) {
+    HEARD.set(Some(Rc::new(heard)));
+}
+
+pub fn happened(what: &str) {
+    let heard = HEARD.with_borrow(Clone::clone);
+    if let Some(heard) = heard {
+        heard(what);
+    }
 }
 
 /// What the agents share.
@@ -151,7 +197,9 @@ pub struct World {
 
 impl World {
     pub fn ask(&self, question: Value) {
+        let name = question[0].as_str().unwrap().to_owned();
         self.asked.lock().unwrap().push(question);
+        happened(&name);
     }
 
     /// What was asked since the last call.
@@ -229,11 +277,20 @@ fn agent_facts() -> [AgentFacts; 3] {
                 Feature::ParsesTranscriptWindow,
                 Feature::StatsSubagentTranscripts,
                 Feature::ParsesSubagentUsage,
+                Feature::ReadsQueuedUserMessages,
+                Feature::TranscriptUsage,
+                Feature::TranscriptToolCounts,
+                Feature::TranscriptToolResultTokens,
+                Feature::TranscriptToolResultsWritten,
             ],
+            file_change_tools: vec![FileChangeTool {
+                tool: "Edit".to_owned(),
+                path_field: "file_path".to_owned(),
+            }],
             ..plain_facts("claude", "Claude Code", "claude_agent")
         },
         AgentFacts {
-            features: &[Feature::ParsesTranscript],
+            features: &[Feature::ParsesTranscript, Feature::ReadsTranscriptPage],
             ..plain_facts("whole", "The whole", "whole_agent")
         },
         plain_facts("aider", "Aider", "aider"),
@@ -288,18 +345,38 @@ fn subagents_of(contents: &[u8]) -> Result<ParsedSubagentUsage, Caught> {
 
 impl ScriptedAgent {
     fn ask(&self, name: &str, conversation: &Conversation) {
-        let Conversation {
-            agent_session_id,
-            place,
-            reported_path,
-            ..
-        } = conversation;
+        self.world.ask(question(name, conversation));
+    }
+
+    /// What one run used. Only the conversation `used` says so.
+    fn of_run<T: Send + 'static>(
+        &self,
+        feature: Feature,
+        name: &str,
+        run: &RunTranscript,
+        window: CallWindow,
+        tool_use_id: Option<&str>,
+        answer: T,
+    ) -> Option<Asked<Option<T>>> {
+        if !self.has(feature) {
+            return None;
+        }
         self.world.ask(json!([
             name,
-            agent_session_id,
-            kind_of(place.as_ref()),
-            reported_path
+            run.transcript_path,
+            run.agent_session_id,
+            run.cwd,
+            kind_of(run.place.as_ref()),
+            window.since_ms.map(Number::new),
+            window.until_ms.map(Number::new),
+            tool_use_id,
         ]));
+        let answered = match run.agent_session_id.as_deref() {
+            Some("broken") => Err(Caught::named("Error", "no home")),
+            Some("used") => Ok(Some(answer)),
+            _ => Ok(None),
+        };
+        Some(Box::pin(std::future::ready(answered)))
     }
 
     fn subagent_file(&self, conversation: &Conversation) -> (String, Option<Vec<u8>>) {
@@ -336,23 +413,21 @@ impl AgentAdapter for ScriptedAgent {
         if !self.has(Feature::ParsesTranscript) {
             return None;
         }
-        self.ask("parse", &conversation);
-        let path = path_of(&conversation);
-        let Ok(bytes) = self.world.files.bytes(&path) else {
-            return Some(Box::pin(std::future::ready(Ok(ParsedTranscript::default()))));
-        };
-        let whole = WindowRequest {
-            start_byte: 0,
-            max_bytes: bytes.len() as u64,
-            attributed_message_ids: HashSet::<String>::new().into_iter().collect(),
-        };
-        let parsed =
-            window_of(&bytes, &conversation.agent_session_id, whole).map(|window| ParsedTranscript {
+        // What asks may have the answer already, and then never waits for this one.
+        let world = self.world.clone();
+        Some(Box::pin(async move {
+            world.ask(question("parse", &conversation));
+            let path = path_of(&conversation);
+            let Ok(bytes) = world.files.bytes(&path) else {
+                return Ok(ParsedTranscript::default());
+            };
+            let window = window_of(&bytes, &conversation.agent_session_id, whole(&bytes))?;
+            Ok(ParsedTranscript {
                 entries: Arc::new(window.entries),
                 source_path: Some(path),
                 ..ParsedTranscript::default()
-            });
-        Some(Box::pin(std::future::ready(parsed)))
+            })
+        }))
     }
 
     fn parse_transcript_window(
@@ -376,6 +451,133 @@ impl AgentAdapter for ScriptedAgent {
             Err(_) => Ok(ParsedTranscriptWindow::default()),
         };
         Some(Box::pin(std::future::ready(parsed)))
+    }
+
+    fn read_queued_user_messages(
+        &self,
+        conversation: Conversation,
+        start_byte: u64,
+    ) -> Option<Asked<Option<Vec<QueuedUserMessage>>>> {
+        if !self.has(Feature::ReadsQueuedUserMessages) {
+            return None;
+        }
+        self.world.ask(json!([
+            "queued",
+            conversation.agent_session_id,
+            start_byte,
+            kind_of(conversation.place.as_ref()),
+            conversation.reported_path
+        ]));
+        let path = format!("{}.queued", path_of(&conversation));
+        let held = self.world.files.bytes(&path).unwrap_or_else(|_| b"[]".to_vec());
+        let messages: Vec<Value> = serde_json::from_slice(&held).unwrap();
+        let message = |message: &Value| QueuedUserMessage {
+            text: member(message, "text"),
+            ts: member(message, "ts"),
+        };
+        let messages = messages.iter().map(message).collect();
+        Some(Box::pin(std::future::ready(Ok(Some(messages)))))
+    }
+
+    fn read_transcript_page(
+        &self,
+        conversation: Conversation,
+        request: TranscriptPageReadRequest,
+    ) -> Option<Asked<TranscriptPageRead>> {
+        if !self.has(Feature::ReadsTranscriptPage) {
+            return None;
+        }
+        let id = &conversation.agent_session_id;
+        self.world.ask(json!([
+            "page",
+            id,
+            request.direction,
+            request.cursor,
+            request.position,
+            request.until_position,
+            request.max_bytes,
+            request.source_token,
+            request.probe,
+            kind_of(conversation.place.as_ref()),
+            conversation.reported_path
+        ]));
+        let read = match self.world.files.bytes(&path_of(&conversation)) {
+            Err(_) => Ok(TranscriptPageRead::Unavailable(
+                TranscriptPageUnavailableReason::FileMissing,
+            )),
+            Ok(_) if request.source_token.is_some_and(|token| token != "whole:1") => {
+                Ok(TranscriptPageRead::Reset)
+            }
+            Ok(bytes) => window_of(&bytes, id, whole(&bytes)).map(|window| {
+                TranscriptPageRead::Page(TranscriptPage {
+                    source_token: "whole:1".to_owned(),
+                    start_cursor: "start".to_owned(),
+                    end_cursor: "end".to_owned(),
+                    start_position: 0,
+                    end_position: window.total_bytes,
+                    total_position: window.total_bytes,
+                    reached_start: true,
+                    reached_end: true,
+                    entries: window.entries,
+                })
+            }),
+        };
+        Some(Box::pin(std::future::ready(read)))
+    }
+
+    fn transcript_usage(&self, run: RunTranscript) -> Option<Asked<Option<TranscriptUsage>>> {
+        let usage = json!({ "inputTokens": 3, "outputTokens": 4 });
+        let usage = serde_json::from_value(usage).unwrap();
+        let window = CallWindow::default();
+        self.of_run(Feature::TranscriptUsage, "usage", &run, window, None, usage)
+    }
+
+    fn transcript_tool_counts(
+        &self,
+        run: RunTranscript,
+        window: CallWindow,
+    ) -> Option<Asked<Option<TranscriptToolCounts>>> {
+        let counts = json!({ "toolCallCount": 1, "toolBreakdown": [] });
+        let counts = serde_json::from_value(counts).unwrap();
+        self.of_run(
+            Feature::TranscriptToolCounts,
+            "counts",
+            &run,
+            window,
+            None,
+            counts,
+        )
+    }
+
+    fn transcript_tool_result_tokens(
+        &self,
+        run: RunTranscript,
+        window: CallWindow,
+    ) -> Option<Asked<Option<IndexMap<String, Number>>>> {
+        let tokens = IndexMap::from([("Read".to_owned(), Number::new(12.5))]);
+        self.of_run(
+            Feature::TranscriptToolResultTokens,
+            "tokens",
+            &run,
+            window,
+            None,
+            tokens,
+        )
+    }
+
+    fn transcript_tool_results_written(
+        &self,
+        run: RunTranscript,
+        tool_use_id: &str,
+    ) -> Option<Asked<Option<bool>>> {
+        self.of_run(
+            Feature::TranscriptToolResultsWritten,
+            "written",
+            &run,
+            CallWindow::default(),
+            Some(tool_use_id),
+            true,
+        )
     }
 
     fn stat_subagent_transcripts(&self, conversation: &Conversation) -> Option<SubagentTranscriptSignature> {

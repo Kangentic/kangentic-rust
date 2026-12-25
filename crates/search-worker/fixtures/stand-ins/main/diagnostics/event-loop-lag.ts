@@ -9,9 +9,13 @@ export function onTimedWork(next: Listener | null): void {
 /** Every write then counts as part of the work around it. */
 export const isTimingSyncWork = () => true;
 export const recordSyncSpan = () => undefined;
+/** For methods a production build does not have. */
+export const getSyncWorkByLabel = () => ({});
 
 export function timeSyncWork<Value>(label: string, work: () => Value): Value {
-  const value = work();
-  listener?.(label);
-  return value;
+  try {
+    return work();
+  } finally {
+    listener?.(label);
+  }
 }

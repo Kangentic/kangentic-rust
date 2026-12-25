@@ -89,12 +89,40 @@ export function agentsWorld() {
     if (found.bytes.toString() === 'THROW') throw new Error('bad subagents');
     return { directoryPresent: true, sourcePath: '', ...JSON.parse(found.bytes.toString()) as object };
   };
+  // Messages typed while a turn ran are one more file beside it.
+  const readQueuedUserMessages = async (id: string, _cwd: string, startByte: number, place: Place, reported: string | null) => {
+    asked.push(['queued', id, startByte, place?.kind ?? null, reported]);
+    const found = files.get(`${pathOf(id, reported)}.queued`);
+    return found ? JSON.parse(found.bytes.toString()) as Json : [];
+  };
+  // The whole conversation is one page.
+  const readTranscriptPage = async (id: string, _cwd: string, request: Record<string, Json>, place: Place, reported: string | null) => {
+    asked.push(['page', id, ...['direction', 'cursor', 'position', 'untilPosition', 'maxBytes', 'sourceToken'].map((name) => request[name] ?? null), request.probe === true, place?.kind ?? null, reported]);
+    const found = files.get(pathOf(id, reported));
+    if (!found) return { status: 'unavailable', reason: 'file_missing' };
+    if (request.sourceToken !== undefined && request.sourceToken !== 'whole:1') return { status: 'reset' };
+    const { entries, totalBytes } = windowOf(found.bytes, id, 0, found.bytes.length, new Set());
+    return { status: 'ok', page: { sourceToken: 'whole:1', startCursor: 'start', endCursor: 'end', startPosition: 0, endPosition: totalBytes, totalPosition: totalBytes, reachedStart: true, reachedEnd: true, entries } };
+  };
+  // What one run used. Only the conversation `used` says so.
+  type Run = Record<string, Json> & { place?: Place };
+  const ofRun = (name: string, answer: Json) => async ({ transcriptPath, agentSessionId, cwd, place, ...rest }: Run) => {
+    asked.push([name, transcriptPath ?? null, agentSessionId ?? null, cwd ?? null, place?.kind ?? null, rest.sinceMs ?? null, rest.untilMs ?? null, rest.toolUseId ?? null]);
+    if (agentSessionId === 'broken') throw new Error('no home');
+    return agentSessionId === 'used' ? answer : null;
+  };
   const adapters = [
     {
       name: 'claude', sessionType: 'claude_agent', displayName: 'Claude Code', subagentSpawnToolName: ['Task', 'Agent'],
       locateSessionHistoryFile, parseTranscriptWindow, parseTranscript, statSubagentTranscripts, parseSubagentUsage,
+      readQueuedUserMessages,
+      fileChangeTools: [{ tool: 'Edit', pathField: 'file_path' }],
+      transcriptUsage: ofRun('usage', { inputTokens: 3, outputTokens: 4 }),
+      transcriptToolCounts: ofRun('counts', { toolCallCount: 1, toolBreakdown: [] }),
+      transcriptToolResultTokens: ofRun('tokens', { Read: 12.5 }),
+      transcriptToolResultsWritten: ofRun('written', true),
     },
-    { name: 'whole', sessionType: 'whole_agent', displayName: 'The whole', locateSessionHistoryFile, parseTranscript },
+    { name: 'whole', sessionType: 'whole_agent', displayName: 'The whole', locateSessionHistoryFile, parseTranscript, readTranscriptPage },
     { name: 'aider', sessionType: 'aider', displayName: 'Aider', locateSessionHistoryFile },
   ];
   return {

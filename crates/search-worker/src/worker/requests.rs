@@ -84,6 +84,17 @@ pub struct ReadUsage {
 }
 request!(ReadUsage, "usage.read" => Value);
 
+impl UsageRead {
+    /// The name of a read that is none of these.
+    pub(super) fn unknown_name(params: &Value) -> Option<&str> {
+        let name = params["read"].as_str()?;
+        // Without its values a known one fails too, but for another reason.
+        let read = Self::deserialize(&serde_json::json!({ "read": name }));
+        let is_unknown = read.is_err_and(|error| error.to_string().starts_with("unknown variant"));
+        is_unknown.then_some(name)
+    }
+}
+
 /// What each conversation of a task used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

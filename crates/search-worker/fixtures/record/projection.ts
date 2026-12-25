@@ -17,13 +17,13 @@ type Step = [string, ...Json[]];
 const NOW = '2026-12-24T09:08:07.654Z';
 const T = '2026-12-01T00:00:00.000Z';
 const LATER = '2026-12-02T00:00:00.000Z';
-const TAG = 'm@8';
+export const TAG = 'm@8';
 const OTHER_TAG = 'n@8';
-const WIDTH = 8;
+export const WIDTH = 8;
 
-const several = <Item>(count: number, make: (index: number) => Item) => Array.from({ length: count }, (_, index) => make(index));
+export const several = <Item>(count: number, make: (index: number) => Item) => Array.from({ length: count }, (_, index) => make(index));
 const literal = (value: Json) => (value === null || value === undefined ? 'NULL' : typeof value === 'number' ? String(value) : `'${String(value).replaceAll("'", "''")}'`);
-const insert = (table: string, row: Record<string, Json>) => `INSERT OR REPLACE INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(literal).join(', ')})`;
+export const insert = (table: string, row: Record<string, Json>) => `INSERT OR REPLACE INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(literal).join(', ')})`;
 const sql = (...texts: string[]): Step => ['sql', texts.join(';\n')];
 
 /** A unit vector made from the text and the model, so another text or model has another one. */
@@ -49,7 +49,7 @@ const embed = (document: number, seq: number, variant = '', tag = TAG) => [
 const drop = (document: number, seq: number) => `DELETE FROM memory_chunks WHERE id = ${chunkId(document, seq)}; DELETE FROM memory_vec_conversation WHERE rowid = ${chunkId(document, seq)}`;
 
 /** Conversations of `chunks` pieces each, the first `embedded` of them with a vector. */
-const conversations = (documents: number, chunks: number, embedded = chunks): Step => sql(...several(documents, (document) => [
+export const conversations = (documents: number, chunks: number, embedded = chunks): Step => sql(...several(documents, (document) => [
   ...several(chunks, (seq) => chunk(document, seq)), indexed(document, chunks), ...several(embedded, (seq) => embed(document, seq)),
 ]).flat());
 
@@ -57,7 +57,7 @@ const TITLES = [
   'Terminal wheel scroll repaint', 'Fix terminal input lag', 'terminalResize loses rows', 'Terminal scrollback is blank', 'Schema migration for summaries', 'Add schema columns', 'schema_index tuning', 'Schema cleanup',
   'GitHub issues import', 'GitHub pull request state', 'Sync GitHub labels', 'Release notes wording',
 ];
-const board = (documents: number): Step => sql(
+export const board = (documents: number): Step => sql(
   'DELETE FROM swimlanes', insert('swimlanes', { id: 'work', name: 'Work', role: null, position: 0, created_at: T }), insert('swimlanes', { id: 'done', name: 'Done', role: 'done', position: 1, created_at: T }),
   ...several(documents, (document) => [
     ...(document % 7 === 6 ? [] : [insert('tasks', { id: `t${document}`, display_id: document % 5 === 4 ? null : document + 1, title: TITLES[document % TITLES.length], description: 'd', swimlane_id: document % 3 === 0 ? 'done' : 'work', position: document, created_at: T, updated_at: T })]),
@@ -67,11 +67,11 @@ const board = (documents: number): Step => sql(
     })]),
   ]).flat(),
 );
-const summaries = (documents: number, words = 'Fixed the wheel scroll repaint in alt screen mode.', at = T): Step => sql(...several(documents, (document) => insert('memory_task_summaries', { task_id: `t${document}`, summary: `${words} It was number ${document}.`, input_hash: 'h', agent: 'claude', created_at: at })));
+export const summaries = (documents: number, words = 'Fixed the wheel scroll repaint in alt screen mode.', at = T): Step => sql(...several(documents, (document) => insert('memory_task_summaries', { task_id: `t${document}`, summary: `${words} It was number ${document}.`, input_hash: 'h', agent: 'claude', created_at: at })));
 
 const VECTORS: Step = ['vectors'];
 const SUMS: Step = ['query', 'SELECT doc_id, version, model_tag, dimensions, chunk_count, embedded_count, indexed_at, text_bytes, folded_count, hex(full_sum) AS full_sum, prefix_through_seq, prefix_count, prefix_text_bytes, hex(prefix_sum) AS prefix_sum FROM memory_doc_sums ORDER BY doc_id'];
-const width = (dimensions: number) => sql(insert('memory_meta', { key: 'vec_dims', value: String(dimensions) }));
+export const width = (dimensions: number) => sql(insert('memory_meta', { key: 'vec_dims', value: String(dimensions) }));
 
 interface PassOptions { modelTag?: string; dimensions?: number; dutyCycle?: number; scanBatch?: number; abortAt?: number; sqlAt?: [number, string] }
 

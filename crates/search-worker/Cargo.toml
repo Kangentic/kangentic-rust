@@ -21,6 +21,23 @@ sources = [
   "src/main/retrieval/graph/projection-math.ts",
   "src/main/retrieval/graph/region-names.ts",
   "src/main/retrieval/graph/stepwise.ts",
+  "src/main/retrieval/worker/answer-prepare.ts",
+  "src/main/retrieval/worker/archive-methods.ts",
+  "src/main/retrieval/worker/checkpoint-labels.ts",
+  "src/main/retrieval/worker/checkpoint-pacing.ts",
+  "src/main/retrieval/worker/closed-projects.ts",
+  "src/main/retrieval/worker/history-read-queue.ts",
+  "src/main/retrieval/worker/index-methods.ts",
+  "src/main/retrieval/worker/index-status.ts",
+  "src/main/retrieval/worker/methods.ts",
+  "src/main/retrieval/worker/protocol.ts",
+  "src/main/retrieval/worker/transcript-methods.ts",
+  "src/main/retrieval/worker/unpacked-packages.ts",
+]
+open = [
+  { name = "sliceTranscriptWindow", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
+  { name = "TranscriptSync", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
+  { name = "devIndexHandlers", from = "src/devtools/worker/dev-index-methods.ts" },
 ]
 
 [lints]

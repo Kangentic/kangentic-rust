@@ -400,6 +400,12 @@ impl<Host: WorkerHost> Worker<Host> {
                 .await
             }
             ReadUsage::METHOD => {
+                // A closed project is told before a read nobody knows.
+                let named = params["projectId"].as_str().unwrap_or_default();
+                self.host.open_or_fail(named)?;
+                if let Some(unknown) = UsageRead::unknown_name(&params) {
+                    return Err(WorkerError::Read(format!("Unknown usage read: {unknown}")));
+                }
                 answer(params, async |request: ReadUsage| {
                     let database = self.host.open_or_fail(&request.project_id)?;
                     let started = self.tools.clock.now();
