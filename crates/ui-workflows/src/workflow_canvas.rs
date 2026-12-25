@@ -29,7 +29,7 @@ use crate::canvas_card_heights::{MeasuredHeights, estimated_card_height, with_me
 use crate::flow::state::{WorkflowLinkRelation, reseeded};
 use crate::flow::{Flow, FlowCanvas, FlowEdge, FlowEvents, FlowNode, NodeData};
 use crate::motion::motion_reduced;
-use crate::workflow_canvas_context::use_workflow_detail_provider;
+use crate::workflow_canvas_context::{use_board_tasks_provider, use_workflow_detail_provider};
 use crate::workflow_edge::WorkflowEdgeMarkers;
 use crate::workflow_graph::{
     can_block, can_wait, find_task, link_refusal, other_board_done_color, task_label, waiting_of,
@@ -318,6 +318,7 @@ pub fn WorkflowCanvas(
     let density = density.known().unwrap_or(AppConfigCardDensity::Default);
     let language = language_changes();
     use_workflow_detail_provider(&detail);
+    use_board_tasks_provider();
 
     let measured_heights = use_hook(|| Rc::new(RefCell::new(MeasuredHeights::default())));
     let dragging = use_hook(|| Rc::new(Cell::new(false)));
@@ -417,13 +418,17 @@ pub fn WorkflowCanvas(
     })();
     let fit_signature = format!("{}:{}", detail.workflow.id, detail.tasks.len());
     let fitted_for = use_hook(|| Rc::new(RefCell::new(None::<String>)));
+    let was_initialized = use_hook(|| Rc::new(Cell::new(false)));
     use_effect_on((is_initialized, fit_signature), {
         let flow = flow.clone();
         // The original asks its library for the same fit as well, once the cards were measured. One is enough.
         move |(is_initialized, signature)| {
-            if *is_initialized && fitted_for.borrow().as_ref() != Some(signature) {
+            // A card that was just added has no size yet, and the original still takes the cards for measured. So it
+            // fits as soon as the card has one, before the cards are laid out for it, and not again. Kept.
+            let may_fit = was_initialized.replace(*is_initialized) || *is_initialized;
+            if may_fit && fitted_for.borrow().as_ref() != Some(signature) {
                 fitted_for.replace(Some(signature.clone()));
-                flow.fit_view(0.0);
+                flow.fit_when_measured();
             }
         }
     });

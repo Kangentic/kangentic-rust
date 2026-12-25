@@ -3,13 +3,20 @@
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_domain::js;
 use kangentic_ui_workflows::flow::geometry::{
-    Glide, MIN_ZOOM, Rect, Size, Viewport, auto_pan, bezier_path, overlapping_area, viewport_for_bounds,
+    CardPorts, Glide, HandleBounds, MIN_ZOOM, Rect, Size, Viewport, Wheel, auto_pan, bezier_path,
+    closest_handle, ease_in_out, is_in_view, overlapping_area, viewport_for_bounds,
 };
 use kangentic_ui_workflows::workflow_layout::Point;
+use serde::Deserialize;
 use serde_json::json;
 
 fn cases(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
+}
+
+/// As the recording has it: the last digits differ between the two languages.
+fn rounded(Viewport { x, y, zoom }: Viewport) -> [f64; 3] {
+    [x, y, zoom].map(|value| js::round(value * 1e6))
 }
 
 #[test]
@@ -68,10 +75,59 @@ fn a_new_link_bends_from_port_to_pointer() {
 fn a_moving_canvas_takes_the_same_way() {
     for case in cases("flow-glide") {
         let glide = Glide::new(case.argument(0), case.argument(1), case.argument(2));
-        let places = [0.0, 0.1, 0.5, 0.9, 1.0].map(|time| {
-            let Viewport { x, y, zoom } = glide.at(time);
-            [x, y, zoom].map(|value| js::round(value * 1e6))
+        case.assert_returns(&[0.0, 0.1, 0.5, 0.9, 1.0].map(|time| rounded(glide.at(time))));
+    }
+    for case in cases("flow-ease") {
+        case.assert_returns(&ease_in_out(case.argument(0)));
+    }
+}
+
+#[derive(Deserialize)]
+struct RecordedCard {
+    key: String,
+    rect: Rect,
+    handles: Vec<HandleBounds>,
+}
+
+#[test]
+fn a_link_finds_the_closest_port() {
+    for case in cases("flow-closest-port") {
+        let cards: Vec<RecordedCard> = case.argument(1);
+        let ports = cards.iter().map(|card| CardPorts {
+            key: &card.key,
+            rect: card.rect,
+            handles: &card.handles,
         });
-        case.assert_returns(&places);
+        let found = closest_handle(case.argument(0), ports, ("a", None));
+        case.assert_returns(
+            &found.map(|(card, port)| json!({ "card": card, "type": port.handle_type.as_str() })),
+        );
+    }
+}
+
+#[test]
+fn the_wheel_moves_the_canvas_and_zooms_at_the_pointer() {
+    for case in cases("flow-wheel") {
+        let wheel: Wheel = case.argument(0);
+        let viewport: Viewport = case.argument(1);
+        let pointer: Point = case.argument(2);
+        let is_mac: bool = case.argument(3);
+        let after = if wheel.ctrl_key {
+            Viewport::holding(
+                wheel.zoomed(viewport.zoom, is_mac),
+                pointer,
+                viewport.to_canvas(pointer),
+            )
+        } else {
+            wheel.panned(viewport, is_mac)
+        };
+        case.assert_returns(&rounded(after));
+    }
+}
+
+#[test]
+fn a_card_that_shows_in_part_is_in_view() {
+    for case in cases("flow-in-view") {
+        case.assert_returns(&is_in_view(case.argument(0), case.argument(1), case.argument(2)));
     }
 }

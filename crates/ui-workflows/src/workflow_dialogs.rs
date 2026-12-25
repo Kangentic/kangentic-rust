@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Number, Workflow, WorkflowStartedWaiter, WorkflowState, WorkflowSummary, WorkflowTaskPlace,
     WorkflowViewTask,
@@ -254,9 +255,9 @@ pub fn RenameWorkflowDialog(
 ) -> Element {
     let mut value = use_signal(|| name.clone());
     let input = use_element_ref();
-    let can_rename = !value.read().trim().is_empty();
+    let can_rename = !js::trim(&value.read()).is_empty();
     let submit = use_callback(move |()| {
-        let trimmed = value.peek().trim().to_owned();
+        let trimmed = js::trim(&value.peek()).to_owned();
         if trimmed.is_empty() {
             return;
         }

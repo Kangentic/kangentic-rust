@@ -180,6 +180,8 @@ pub struct FlowState {
     /// Cards that were put in the page and not measured since.
     pub(super) unmeasured: RefCell<HashSet<Rc<str>>>,
     gliding: RefCell<Option<Frame>>,
+    /// The cards are shown all together as soon as one of them was measured.
+    is_fit_waiting: Cell<bool>,
     pub(super) canvas_hold: RefCell<Option<CanvasHold>>,
     /// More than one only while fingers are on more than one card.
     pub(super) card_holds: RefCell<Vec<CardHold>>,
@@ -231,6 +233,7 @@ impl Flow {
             background: ElementRef::default(),
             unmeasured: RefCell::default(),
             gliding: RefCell::default(),
+            is_fit_waiting: Cell::default(),
             canvas_hold: RefCell::default(),
             card_holds: RefCell::default(),
             touch_ended_at: Cell::default(),
@@ -357,6 +360,9 @@ impl Flow {
                 }
             }
         }
+        if self.is_fit_waiting.take() {
+            self.fit_view(0.0);
+        }
         if let Some(events) = self.events.get().filter(|_| !heights.is_empty()) {
             events.on_measured.call(heights);
         }
@@ -465,6 +471,16 @@ impl Flow {
         });
         self.stop_gliding();
         self.gliding.replace(frame);
+    }
+
+    /// Shows all cards at once, or when the next card was measured while one has no size yet.
+    pub fn fit_when_measured(&self) {
+        let is_measured = |node: &FlowNode| node.hidden || node.measured.is_some();
+        let are_measured = self.nodes.peek().iter().all(is_measured);
+        self.is_fit_waiting.set(!are_measured);
+        if are_measured {
+            self.fit_view(0.0);
+        }
     }
 
     fn fit(&self, duration_ms: f64) {

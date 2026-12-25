@@ -40,7 +40,7 @@ pub struct WorkflowsParts {
     pub minutes: Rc<MinuteClock>,
     /// Since when each session is in the state it is in. The board has the same one.
     pub reasons: Rc<ReasonStarts>,
-    /// What crates own that are not ported yet.
+    /// What the task that joins the screens gives. See `open.rs`.
     pub others: Rc<dyn WorkflowsOthers>,
 }
 

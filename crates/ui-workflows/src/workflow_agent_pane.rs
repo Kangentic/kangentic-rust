@@ -11,6 +11,7 @@ use kangentic_shared_domain::workflows::{
     awaits_first_agent, workflow_agent_choice, workflow_agent_setup_gap,
 };
 use kangentic_shared_types::{ConfigPatch, Number, SessionStatus};
+use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_board::agent_wait::agent_activity_mark;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::activity_mark::ActivityMark;
@@ -207,11 +208,7 @@ pub fn WorkflowAgentPane(
     let stored_width = use_stored_width();
     let drag_width = use_signal(|| None::<f64>);
     let save_serial = use_hook(|| Rc::new(Cell::new(0_u32)));
-    let life = use_hook(Life::default);
-    use_hook({
-        let life = life.clone();
-        move || Rc::new(life.end_on_drop())
-    });
+    let life = use_life();
     let width = workflow_agent_pane_width(drag_width().or(stored_width));
     let (outer, pane, handle) = (use_element_ref(), use_element_ref(), use_element_ref());
     let resize = PaneResize {

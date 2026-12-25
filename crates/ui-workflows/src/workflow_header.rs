@@ -200,6 +200,78 @@ fn resume_tip(summary: &WorkflowSummary) -> String {
     }
 }
 
+/// Start, Pause or Resume. It is one button whatever the state, so it keeps the keyboard when the state changes.
+#[component]
+fn LifecycleButton(
+    state: WorkflowState,
+    resume_tip: String,
+    /// The agent of the workflow works on its plan.
+    plan_held: bool,
+    has_tasks: bool,
+    onstart: EventHandler<()>,
+    onpause: EventHandler<()>,
+    onresume: EventHandler<()>,
+) -> Element {
+    let refusal = if state != WorkflowState::Draft {
+        None
+    } else if plan_held {
+        Some(refusals::agent_working().show())
+    } else if has_tasks {
+        None
+    } else {
+        Some(t!("This workflow has no tasks yet."))
+    };
+    let is_off = refusal.is_some();
+    let is_running = state == WorkflowState::Running;
+    let label = match state {
+        WorkflowState::Running => t!("Running. Pause workflow"),
+        WorkflowState::Paused => resume_tip,
+        _ => tip_label(is_off, refusal.as_deref(), None).to_owned(),
+    };
+    let name = is_running.then(|| label.clone());
+    let (test_id, look) = match state {
+        WorkflowState::Running => (
+            "workflow-pause",
+            "border-active/40 text-active hover:bg-active/10",
+        ),
+        WorkflowState::Paused => ("workflow-resume", PRIMARY),
+        _ => ("workflow-start", PRIMARY),
+    };
+    rsx! {
+        Tooltip {
+            label,
+            draw: move |tip: Vec<Attribute>| rsx! {
+                button {
+                    r#type: "button",
+                    onclick: move |_| match state {
+                        WorkflowState::Running => onpause.call(()),
+                        WorkflowState::Paused => onresume.call(()),
+                        _ => onstart.call(()),
+                    },
+                    disabled: is_off,
+                    "aria-label": name.clone(),
+                    class: "{BUTTON} {look}",
+                    "data-testid": test_id,
+                    ..tip,
+                    if matches!(state, WorkflowState::Running | WorkflowState::Paused) {
+                        span { class: "inline-flex w-4 shrink-0 justify-center",
+                            if is_running {
+                                ActivityMark { mark: ActivityMarkName::ControlPauseWorking, size: 16.0 }
+                            } else {
+                                Icon { icon: CIRCLE_PLAY, size: 14.0 }
+                            }
+                        }
+                        PauseResumeLabel { is_running }
+                    } else {
+                        Icon { icon: PLAY, size: 12.0, class: "shrink-0" }
+                        span { {t!("Start", context: "workflow action")} }
+                    }
+                }
+            },
+        }
+    }
+}
+
 #[component]
 pub fn WorkflowHeader(
     summary: Option<WorkflowSummary>,
@@ -221,79 +293,8 @@ pub fn WorkflowHeader(
     ondelete: EventHandler<()>,
 ) -> Element {
     let state = summary.as_ref().map(workflow_shown_state);
-    let lifecycle = match state.as_ref().and_then(|state| state.known()) {
-        Some(WorkflowState::Running) => {
-            let label = t!("Running. Pause workflow");
-            rsx! {
-                Tooltip {
-                    label: label.clone(),
-                    draw: move |tip: Vec<Attribute>| rsx! {
-                        button {
-                            r#type: "button",
-                            onclick: move |_| onpause.call(()),
-                            "aria-label": label.clone(),
-                            class: "{BUTTON} border-active/40 text-active hover:bg-active/10",
-                            "data-testid": "workflow-pause",
-                            ..tip,
-                            span { class: "inline-flex w-4 shrink-0 justify-center",
-                                ActivityMark { mark: ActivityMarkName::ControlPauseWorking, size: 16.0 }
-                            }
-                            PauseResumeLabel { is_running: true }
-                        }
-                    },
-                }
-            }
-        }
-        Some(WorkflowState::Paused) => rsx! {
-            Tooltip {
-                label: summary.as_ref().map(resume_tip).unwrap_or_default(),
-                draw: move |tip: Vec<Attribute>| rsx! {
-                    button {
-                        r#type: "button",
-                        onclick: move |_| onresume.call(()),
-                        class: "{BUTTON} {PRIMARY}",
-                        "data-testid": "workflow-resume",
-                        ..tip,
-                        span { class: "inline-flex w-4 shrink-0 justify-center",
-                            Icon { icon: CIRCLE_PLAY, size: 14.0 }
-                        }
-                        PauseResumeLabel { is_running: false }
-                    }
-                },
-            }
-        },
-        Some(WorkflowState::Done) => rsx! {
-            WorkflowStateChip { state: WorkflowState::Done }
-        },
-        Some(WorkflowState::Draft) => {
-            let reason = if plan_held {
-                Some(refusals::agent_working().show())
-            } else if task_count.unwrap_or_default() == 0 {
-                Some(t!("This workflow has no tasks yet."))
-            } else {
-                None
-            };
-            let is_off = reason.is_some();
-            rsx! {
-                Tooltip {
-                    label: tip_label(is_off, reason.as_deref(), None).to_owned(),
-                    draw: move |tip: Vec<Attribute>| rsx! {
-                        button {
-                            r#type: "button",
-                            onclick: move |_| onstart.call(()),
-                            disabled: is_off,
-                            class: "{BUTTON} {PRIMARY}",
-                            "data-testid": "workflow-start",
-                            ..tip,
-                            Icon { icon: PLAY, size: 12.0, class: "shrink-0" }
-                            span { {t!("Start", context: "workflow action")} }
-                        }
-                    },
-                }
-            }
-        }
-        None => rsx! {},
-    };
+    let state = state.as_ref().and_then(|state| state.known());
+    let resume_tip = summary.as_ref().map(resume_tip).unwrap_or_default();
     let find_label = t!("Find a task");
     let actions = rsx! {
         div { class: "relative w-52 shrink-0",
@@ -345,7 +346,19 @@ pub fn WorkflowHeader(
                 }
                 if let Some(summary) = summary {
                     Rule { spaced: true }
-                    {lifecycle}
+                    if state == Some(WorkflowState::Done) {
+                        WorkflowStateChip { state: WorkflowState::Done }
+                    } else if let Some(state) = state {
+                        LifecycleButton {
+                            state,
+                            resume_tip,
+                            plan_held,
+                            has_tasks: task_count.unwrap_or_default() > 0,
+                            onstart,
+                            onpause,
+                            onresume,
+                        }
+                    }
                     HeaderProgressPill { summary }
                 }
             }

@@ -9,6 +9,7 @@ use futures_util::FutureExt;
 use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{
     ConfigPatch, PlanApproval, SwimlaneRole, Task, WorkflowDeleteOptions, WorkflowDetail, WorkflowDraftTask,
@@ -255,7 +256,7 @@ impl Picking {
 
 /// The search as it compares: `#12` finds task 12 too.
 fn trimmed_find(query: &str) -> String {
-    let query = query.trim().to_lowercase();
+    let query = js::trim(query).to_lowercase();
     query.strip_prefix('#').map_or(query.clone(), str::to_owned)
 }
 
@@ -688,6 +689,7 @@ pub fn WorkflowsView() -> Element {
                         done_column_color,
                         visible_keys,
                         actions,
+                        drawn_at: app.board.others.local_time().now,
                     }
                 }
             }

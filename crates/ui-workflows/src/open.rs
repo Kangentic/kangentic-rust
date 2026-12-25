@@ -1,5 +1,5 @@
-//! What these screens take from crates that are not ported yet. `open` in `Cargo.toml` lists the originals, and the
-//! task that joins the screens gives the real ones.
+//! What these screens take from originals that other tasks port. `open` in `Cargo.toml` lists them, and the task that
+//! joins the screens gives the real ones.
 
 use std::cell::Cell;
 use std::rc::Rc;

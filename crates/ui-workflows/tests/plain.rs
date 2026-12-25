@@ -1,14 +1,20 @@
 //! The plain functions beside what the original answers. `fixtures/record.ts` has the inputs.
 
+#[expect(clippy::expect_used, reason = "markup that does not close fails its test")]
+#[path = "../../ui-common/tests/pieces/mod.rs"]
+mod pieces;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
-    AppConfigCardDensity, Number, OrUnknown, SessionStatus, SuspendedBy, WorkflowBoardEnds, WorkflowDetail,
-    WorkflowRouteStep, WorkflowSummary, WorkflowTaskPlace, WorkflowViewLink, WorkflowViewTask,
+    AppConfigCardDensity, Number, OrUnknown, SessionStatus, SuspendedBy, UpdateStatus, WorkflowBoardEnds,
+    WorkflowDetail, WorkflowRouteStep, WorkflowSummary, WorkflowTaskPlace, WorkflowViewLink,
+    WorkflowViewTask,
 };
 use kangentic_ui_board::activity_line::{ActivityLineMark, ActivityLineTone};
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -19,12 +25,15 @@ use kangentic_ui_workflows::plan_step_wait::{controlling_plan_step, plan_step_wa
 use kangentic_ui_workflows::release_notes_sections::{
     parse_release_sections, release_section_counts, section_key_for_heading,
 };
+use kangentic_ui_workflows::update_state::update_state_tip;
 use kangentic_ui_workflows::workflow_aria_labels::{moved_text, node_description, port_label};
 use kangentic_ui_workflows::workflow_breadcrumb::{
     BREADCRUMB_STEP_COUNT, FirstCrumbInput, breadcrumb_name_room, breadcrumb_step_attributes,
     first_crumb_back_target, page_back_target, resolve_first_crumb,
 };
+use kangentic_ui_workflows::workflow_canvas_card::planned_as_task;
 use kangentic_ui_workflows::workflow_graph as graph;
+use kangentic_ui_workflows::workflow_inspector::matches_find;
 use kangentic_ui_workflows::workflow_layout::{
     LaidOutEdge, LayoutTask, Point, edge_id, layout_workflow, smooth_path, transitive_reduction,
 };
@@ -33,6 +42,7 @@ use kangentic_ui_workflows::workflow_progress::{ProgressCounts, progress_shape};
 use kangentic_ui_workflows::workflow_run_span::{
     is_run_span_counting, row_clock, run_span_ms, shown_pause_at,
 };
+use kangentic_ui_workflows::workflow_strip::{CurrentStepStyle, WorkflowStepTrack};
 use kangentic_ui_workflows::workflow_text::{counts_line, progress_bar_title, progress_text, tasks_text};
 use kangentic_ui_workflows::workflow_track::track_stops;
 use serde::Deserialize;
@@ -359,6 +369,43 @@ fn a_track_goes_from_to_do_to_done() {
         let steps: Vec<WorkflowRouteStep> = case.argument(0);
         let ends: Option<WorkflowBoardEnds> = case.argument(1);
         case.assert_returns(&track_stops(&steps, ends.as_ref(), case.argument(2)));
+    }
+}
+
+#[test]
+fn a_card_of_the_board_shows_its_step_as_a_bar() {
+    for case in cases("step-track-bar") {
+        let steps: Rc<Vec<WorkflowRouteStep>> = Rc::new(case.argument(0));
+        let ends: Option<Rc<WorkflowBoardEnds>> = case.argument::<Option<WorkflowBoardEnds>>(1).map(Rc::new);
+        let place: WorkflowTaskPlace = case.argument(2);
+        let html = dioxus_ssr::render_element(rsx! {
+            WorkflowStepTrack { steps, ends, place, current_step: CurrentStepStyle::Bar }
+        });
+        // A style that is not there is written with no value here. A page drops it.
+        let html = html.replace("box-shadow:;", "").replace("opacity:;", "");
+        case.assert_returns(&pieces::pieces(&html));
+    }
+}
+
+#[test]
+fn a_planned_task_is_drawn_as_a_task_with_nothing_done() {
+    for case in cases("planned-as-task") {
+        case.assert_returns(&planned_as_task(&case.argument::<WorkflowViewTask>(0)));
+    }
+}
+
+#[test]
+fn a_find_matches_a_title_or_the_start_of_a_number() {
+    for case in cases("matches-find") {
+        let (query, title): (String, String) = (case.argument(0), case.argument(1));
+        case.assert_returns(&matches_find(&query, &title, case.argument(2)));
+    }
+}
+
+#[test]
+fn the_cloud_says_what_the_updater_does() {
+    for case in cases("update-state-tip") {
+        case.assert_returns(&update_state_tip(&case.argument::<UpdateStatus>(0)));
     }
 }
 

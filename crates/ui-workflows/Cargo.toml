@@ -83,6 +83,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-dialogs = { path = "../ui-dialogs" }

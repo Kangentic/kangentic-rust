@@ -134,6 +134,9 @@ fn set(state: &Value) {
             }
         });
     }
+    if let Some(projects) = state.get("projects").and_then(|fields| fields.get("projects")) {
+        page.projects.set(|state| state.projects = read(projects));
+    }
     if let Some(fields) = state.get("flows") {
         page.workflows.set(|state| fill_workflows(state, fields));
     }

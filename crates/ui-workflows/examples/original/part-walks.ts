@@ -60,6 +60,10 @@ const lists: Walk[] = [
   loaded('the list of some projects', [
     { click: 'workflows-projects' }, { wait: 50 }, { click: 'workflows-projects-row' }, { click: 'workflows-projects-row@1' }, { click: 'workflows-projects-none' }, { click: 'workflows-projects-all' }, { key: 'Escape' },
   ]),
+  loaded('a project of the filter is removed', [
+    { click: 'workflows-projects' }, { wait: 50 }, { click: 'workflows-projects-none' }, { click: 'workflows-projects-row' }, { click: 'workflows-projects-row@1' }, { key: 'Escape' },
+    { set: { projects: { projects: [boards[0], ...boards.slice(2)] } } }, { wait: 50 }, { set: { projects: { projects: boards.slice(2) } } }, { wait: 50 },
+  ]),
   loaded('the list follows the agents', [
     { set: { session: { ...twoRunning, sessionActivity: { 'session-1': 'thinking', 'session-2': 'thinking', 'session-3': 'thinking' }, sessionActivityReason: { 'session-1': reasons.tool, 'session-2': reasons.turn, 'session-3': reasons.subagent } } } }, { wait: 50 },
     { set: { session: { sessions: [], sessionActivity: {}, sessionActivityReason: {} } } }, { wait: 50 },
@@ -134,6 +138,10 @@ const headers: Walk[] = [
   header('one idle task is paused', { summary: waking(paused('task-1', 41, 'auto')) }, [{ hover: 'workflow-resume' }, { wait: 500 }]),
   header('one task was paused by hand', { summary: waking(paused('task-1', 41, 'user')) }, [{ hover: 'workflow-resume' }, { wait: 500 }]),
   header('two tasks are paused', { summary: waking(paused('task-1', 41, 'user'), paused('task-2', 42, 'auto')) }, [{ hover: 'workflow-resume' }, { wait: 500 }]),
+  header('the state changes under the focus', { summary: of('draft') }, [
+    { focus: 'workflow-start' }, { set: { props: { summary: of('running', counted) } } }, { key: 'Enter' }, { set: { props: { summary: of('paused') } } }, { set: { props: { summary: of('running', counted) } } }, { set: { props: { summary: of('done', { doneCount: 5 }) } } },
+  ], 1000, { session: twoRunning }),
+  header('the state changes under the mouse', { summary: of('running', counted) }, [{ hover: 'workflow-pause' }, { wait: 500 }, { set: { props: { summary: of('paused') } } }, { wait: 50 }], 1000, { session: twoRunning }),
   header('the header with no workflow yet', { summary: null, detail: null }),
   header('the header from the monitor', { summary: of('running'), firstCrumb: { kind: 'monitor' } }, [{ click: 'workflow-crumb-origin' }]),
   header('the header in its own window', { summary: of('running'), firstCrumb: null }),
@@ -198,6 +206,7 @@ const panels: Walk[] = [
   panel('the last column cannot be skipped', { detail: drawn({ steps: [step('Planning', 'skipped', { plan: CLAUDE }), step('Executing', 'ahead')] }), selectedTaskKey: 'task-a' }, [{ hover: flip('executing') }, { wait: 500 }, { click: flip('executing') }, { click: flip('planning') }]),
   panel('plans are approved by hand', { detail: drawn(), selectedTaskKey: 'task-a' }, [{ hover: wait('planning') }, { wait: 500 }, { click: wait('planning') }]),
   panel('plans are approved by themselves', { detail: drawn({ planApproval: approval({ set: 'automatic', value: 'automatic' }) }), selectedTaskKey: 'task-a' }, [{ click: wait('planning') }]),
+  panel('a plan approval that is what the column says already', { detail: drawn({ planApproval: approval({ columnValue: 'automatic' }) }), selectedTaskKey: 'task-a' }, [{ click: wait('planning') }]),
   panel('an agent whose plans cannot be approved', { detail: drawn({ planApproval: approval({ canApprove: false, agentName: 'Codex CLI' }) }), selectedTaskKey: 'task-a' }, [{ hover: wait('planning') }, { wait: 500 }, { click: wait('planning') }]),
   panel('plan approval that cannot be set', { detail: drawn(), selectedTaskKey: 'task-a', fixedPlanApproval: true }, [{ click: wait('planning') }]),
   panel('the panel while an agent plans', { detail: drawn(), selectedTaskKey: 'task-b', planHeld: true }, [
@@ -214,6 +223,7 @@ const panels: Walk[] = [
   panel('nothing is left to wait for', { detail: plan([members[2]], []), selectedTaskKey: 'todo-1' }, [{ click: 'workflow-add-blocker' }, { wait: 100 }], { answers: { 'workflows.listJoinCandidates': { ok: [] } } }),
   panel('the panel across boards', { detail: across, selectedTaskKey: 'todo-1' }, [{ hover: 'workflow-route-board' }, { wait: 500 }, { click: 'workflow-add-blocker' }, { wait: 100 }], { answers: found }),
   panel('the panel of a task elsewhere', { detail: across, selectedTaskKey: 'far-1' }, [{ hover: 'workflow-open-task' }, { wait: 500 }]),
+  panel('the panel of a task on a board with no name', { detail: { ...across, projectNames: { [HOME]: 'sample' }, boardEnds: {} }, selectedTaskKey: 'far-1' }, [{ hover: 'workflow-open-task' }, { wait: 500 }, { hover: 'workflow-route-board' }, { wait: 500 }]),
   panel('the panel in a task', { detail: plan(), selectedTaskKey: 'task-1', variant: 'taskDetail' }, [{ hover: 'workflow-open-task' }, { wait: 500 }, { click: 'workflow-open-task' }], { width: 400 }),
   panel('the panel in a task across boards', { detail: across, selectedTaskKey: 'far-1', variant: 'taskDetail' }, [], { width: 400 }),
   panel('the panel in a task of a finished workflow', { detail: plan(members, memberLinks, 'done'), selectedTaskKey: 'task-1', variant: 'taskDetail' }, [{ hover: 'workflow-open-task' }, { wait: 500 }], { width: 400 }),
@@ -240,6 +250,10 @@ const cardMenus: Walk[] = [
   cardMenu('the menu in its own window', {}, [{ key: 'Escape' }], { props: { detached: true } }),
   cardMenu('the menu moves a card', {}, [{ hover: 'context-move-to@1' }, { wait: 500 }, { click: 'context-move-to@1' }, { wait: 100 }], { answers: { 'tasks.move': { error: 'The column is gone' } }, state: { flows: listed({ entries: [] }) } }),
   cardMenu('the workflow keeps a card in its route', {}, [{ hover: 'context-move-to@1' }, { wait: 500 }, { click: 'context-move-to@1' }]),
+  cardMenu('a move to To Do asks about its changes', { task: inWorktree }, [{ click: 'context-move-to' }, { wait: 100 }], {
+    answers: { 'git.checkPendingChanges': { ok: { hasPendingChanges: true, uncommittedFileCount: 2, unpushedCommitCount: 1, currentBranch: 'cost-roll-up' } } },
+    state: { board: { tasks: [inWorktree], swimlanes: LANES, hydrated: true }, flows: listed({ entries: [] }) },
+  }),
   cardMenu('the menu edits a card', {}, [{ click: 'context-edit-task' }, { wait: 50 }]),
   cardMenu('the menu shows the changes', { task: inWorktree }, [{ click: 'context-show-changes' }, { wait: 50 }], { state: { board: { tasks: [inWorktree], swimlanes: LANES, hydrated: true } } }),
   cardMenu('the menu pauses a session', {}, [{ click: 'context-toggle-session' }, { wait: 100 }], { answers: { 'sessions.suspend': { ok: null } } }),

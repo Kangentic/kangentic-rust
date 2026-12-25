@@ -3,6 +3,7 @@
 //! A press on a card moves the card, one on the canvas moves the canvas, and one on a port draws a link. While a
 //! card or the canvas is held, nothing else in the window hears the pointer, as in the original.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
@@ -72,6 +73,8 @@ pub(super) struct CardHold {
 pub(super) struct LinkHold {
     key: Rc<str>,
     handle: HandleBounds,
+    /// Where the line starts on the canvas. It stays there when the card is gone.
+    from_point: Point,
     area: Area,
     start: Point,
     is_drawn: bool,
@@ -484,7 +487,8 @@ impl Flow {
         }
     }
 
-    pub(super) fn wheel(&self, event: &web_sys::Event) {
+    /// `is_zoom_key_held` is about the key on the keyboard. A pinch on a touchpad says Ctrl as well, with no key.
+    pub(super) fn wheel(&self, event: &web_sys::Event, is_zoom_key_held: bool) {
         let (Some(event), Some(renderer)) = (event.dyn_ref::<WheelEvent>(), self.renderer.get()) else {
             return;
         };
@@ -508,6 +512,11 @@ impl Flow {
         let next = if event.ctrl_key() || is_command {
             let pointer = Area::of(&renderer).inside(client_point(event));
             let zoom = wheel.zoomed(viewport.zoom, is_mac);
+            #[expect(clippy::float_cmp, reason = "the library compares them like this")]
+            if is_zoom_key_held && zoom == viewport.zoom {
+                // Nothing changes at the end of the zoom, so what moves the canvas goes on.
+                return;
+            }
             Viewport::holding(zoom, pointer, viewport.to_canvas(pointer))
         } else {
             wheel.panned(viewport, is_mac)
@@ -599,6 +608,11 @@ impl Flow {
                 starts_auto_pan = true;
             }
             if !hold.is_moving && distance(hold.start, pointer) > CLICK_DRAG_THRESHOLD_PX {
+                // The library looks for what it drags only now, and finds no card that has become fixed.
+                if node.as_ref().is_some_and(|node| !node.draggable) {
+                    hold.is_aborted = true;
+                    return None;
+                }
                 hold.is_moving = true;
                 starts = true;
                 // The way to here does not count, so the card does not jump.
@@ -768,6 +782,7 @@ impl Flow {
         };
         self.link.replace(Some(LinkHold {
             key: node.id,
+            from_point: handle.center(node.position),
             handle,
             area,
             start,
@@ -790,7 +805,7 @@ impl Flow {
             return;
         };
         let viewport = self.viewport();
-        let (key, handle, pointer, starts_auto_pan) = {
+        let (key, handle, from_point, pointer, starts_auto_pan) = {
             let mut hold = self.link.borrow_mut();
             let Some(hold) = hold.as_mut() else {
                 return;
@@ -800,11 +815,15 @@ impl Flow {
             }
             hold.is_drawn = true;
             hold.pointer = hold.area.inside(client);
+            if let Some(card) = self.position_of(&hold.key) {
+                hold.from_point = hold.handle.center(card);
+            }
             let starts_auto_pan = !hold.is_auto_panning;
             hold.is_auto_panning = true;
             (
                 Rc::clone(&hold.key),
                 hold.handle.clone(),
+                hold.from_point,
                 hold.pointer,
                 starts_auto_pan,
             )
@@ -836,14 +855,13 @@ impl Flow {
             Some((port, handle.center(node.position), handle.position))
         });
         let snapped = found.as_ref().filter(|_| may_link);
-        let from_card = self.position_of(&key).unwrap_or_default();
         let next = Connection {
             from: PortName {
                 key,
                 id: handle.id.clone(),
                 handle_type: HandleType::Source,
             },
-            from_point: handle.center(from_card),
+            from_point,
             from_side: handle.position,
             pointer,
             to_point: snapped.map_or(pointer, |(_, center, _)| viewport.to_screen(*center)),
@@ -947,14 +965,17 @@ pub(super) fn port_id(key: &str, id: Option<&str>, handle_type: HandleType) -> S
 /// Listens to the canvas until what comes back is dropped.
 pub(super) fn listen(flow: &Flow, renderer: &WebElement) -> Vec<Listener> {
     let target: &EventTarget = renderer.as_ref();
-    let is_space_held = Rc::new(std::cell::Cell::new(false));
+    let is_space_held = Rc::new(Cell::new(false));
+    let is_zoom_key_held = Rc::new(Cell::new(false));
     let press = |name: &'static str| {
         let (flow, is_space_held) = (flow.clone(), Rc::clone(&is_space_held));
         Listener::bubble(target, name, move |event| flow.press(&event, is_space_held.get()))
     };
     let mut listeners = vec![press("mousedown"), press("touchstart"), {
-        let flow = flow.clone();
-        Listener::bubble(target, "wheel", move |event| flow.wheel(&event))
+        let (flow, is_zoom_key_held) = (flow.clone(), Rc::clone(&is_zoom_key_held));
+        Listener::bubble(target, "wheel", move |event| {
+            flow.wheel(&event, is_zoom_key_held.get());
+        })
     }];
     if flow.has_touch_screen {
         listeners.extend(flow.finger_listeners(target, Flow::move_canvas, Flow::release_canvas));
@@ -962,19 +983,27 @@ pub(super) fn listen(flow: &Flow, renderer: &WebElement) -> Vec<Listener> {
     let Some(window) = page::window() else {
         return listeners;
     };
-    let hear = |name: &'static str, does: fn(&web_sys::Event) -> Option<bool>| {
-        let is_space_held = Rc::clone(&is_space_held);
+    let hear = |name: &'static str, held: &Rc<Cell<bool>>, does: fn(&web_sys::Event) -> Option<bool>| {
+        let held = Rc::clone(held);
         Listener::bubble(&window, name, move |event| {
             if let Some(is_held) = does(&event) {
-                is_space_held.set(is_held);
+                held.set(is_held);
             }
         })
     };
     listeners.extend([
-        hear("keydown", hold_space),
-        hear("keyup", |event| is_space(event).then_some(false)),
-        hear("blur", |_| Some(false)),
-        hear("contextmenu", |_| Some(false)),
+        hear("keydown", &is_space_held, hold_space),
+        hear("keyup", &is_space_held, |event| is_space(event).then_some(false)),
+        hear("blur", &is_space_held, |_| Some(false)),
+        hear("contextmenu", &is_space_held, |_| Some(false)),
+        hear("keydown", &is_zoom_key_held, |event| {
+            is_zoom_key(event).then_some(true)
+        }),
+        hear("keyup", &is_zoom_key_held, |event| {
+            is_zoom_key(event).then_some(false)
+        }),
+        hear("blur", &is_zoom_key_held, |_| Some(false)),
+        hear("contextmenu", &is_zoom_key_held, |_| Some(false)),
         {
             let flow = flow.clone();
             Listener::bubble(&window, "resize", move |_| flow.take_size())
@@ -986,6 +1015,14 @@ pub(super) fn listen(flow: &Flow, renderer: &WebElement) -> Vec<Listener> {
 fn is_space(event: &web_sys::Event) -> bool {
     let event = event.dyn_ref::<web_sys::KeyboardEvent>();
     event.is_some_and(|event| event.code() == "Space")
+}
+
+/// Cmd on a Mac, and Ctrl elsewhere.
+fn is_zoom_key(event: &web_sys::Event) -> bool {
+    let is_mac = is_mac_by(|navigator| navigator.platform().ok());
+    let name = if is_mac { "Meta" } else { "Control" };
+    let event = event.dyn_ref::<web_sys::KeyboardEvent>();
+    event.is_some_and(|event| event.key() == name)
 }
 
 /// Space is the canvas's own key, so it does not scroll the page. A button and a field keep it.

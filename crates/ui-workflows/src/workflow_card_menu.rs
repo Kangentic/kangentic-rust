@@ -9,6 +9,7 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{
     Number, Swimlane, SwimlaneRole, Task, TaskMoveInput, WorkflowSummary, WorkflowViewTask,
 };
+use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_board::board_page::{BoardPage, IPC_ERROR_TEXTS, lane_role};
 use kangentic_ui_board::context_menu_placement::Pointer;
 use kangentic_ui_board::task_card_view::use_task_card_view_model;
@@ -30,7 +31,7 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::EXTERNAL_LINK;
 use kangentic_ui_stores::toasts::{Callback as ToastCallback, NewToast};
-use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{InProject, ToastVariant};
 use kangentic_ui_stores_board::{Rows, Shared};
 
@@ -200,11 +201,7 @@ pub fn WorkflowCardMenu(
     let entries = use_store(page.workflows.store(), |state| state.entries.clone());
     // The model of the task as the canvas has it: only its session counts here.
     let view = use_task_card_view_model(&task);
-    let life = use_hook(Life::default);
-    use_hook({
-        let life = life.clone();
-        move || Rc::new(life.end_on_drop())
-    });
+    let life = use_life();
     use_effect_on((on_this_board, project_id.clone(), task_id.clone()), {
         let page = page.clone();
         move |(on_this_board, project_id, task_id)| {

@@ -77,6 +77,7 @@ fn PanelInspector(
     done_column_color: String,
     in_pop_out: bool,
     onremove: Callback<()>,
+    drawn_at: f64,
 ) -> Element {
     let app = use_workflows_app();
     let held = use_reactive(&shown, |shown| shown);
@@ -152,6 +153,7 @@ fn PanelInspector(
             visible_keys: None,
             variant: InspectorPlace::TaskDetail,
             actions,
+            drawn_at,
         }
     }
 }
@@ -236,6 +238,7 @@ pub fn TaskWorkflowPanel(
                     done_column_color,
                     in_pop_out,
                     onremove: move |()| removing.set(true),
+                    drawn_at: app.board.others.local_time().now,
                 }
             }
         } else {

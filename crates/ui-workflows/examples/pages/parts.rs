@@ -231,6 +231,7 @@ fn Header(given: Value, told: Told) -> Element {
 /// The page around the panel: it keeps the picked task, as `WorkflowsView` does.
 #[component]
 fn Inspector(told: Told) -> Element {
+    let page = use_board_page();
     let props = PROPS();
     let Some(detail) = DETAIL() else {
         return VNode::empty();
@@ -280,6 +281,7 @@ fn Inspector(told: Told) -> Element {
                 visible_keys: keys.map(Rc::new),
                 variant: if in_task { InspectorPlace::TaskDetail } else { InspectorPlace::Canvas },
                 actions,
+                drawn_at: page.others.local_time().now,
             }
         }
     }

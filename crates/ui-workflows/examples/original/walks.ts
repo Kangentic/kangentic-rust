@@ -128,6 +128,10 @@ export const walks: Walk[] = [
   canvas('a new task fits all again', { detail: draft() }, [
     { wheel: [0, 300], on: PANE }, { set: { props: { detail: draft([...three, planned('task-4', 'One more')], [['task-1', 'task-2'], ['task-2', 'task-4']]) } } }, { wait: 200 },
   ]),
+  canvas('a tall new task fits all again', { detail: draft() }, [
+    { set: { props: { detail: draft([...three, planned('task-4', 'One more whose name goes on for so long that the card needs every line it has, and then some', { planned: { ...three[0].planned!, key: 'task-4', labels: ['one', 'two', 'three', 'a rather long label', 'and one more of them'] } })], [['task-1', 'task-2'], ['task-3', 'task-4']]) } } },
+    { wait: 100 }, { wait: 300 },
+  ]),
 
   // Moving the canvas.
   canvas('the canvas is dragged', { detail: draft() }, [...drag(PANE, [2, 2], [60, -40], [120, 30]), drop, { click: PANE }]),
@@ -154,6 +158,7 @@ export const walks: Walk[] = [
     { set: { board: { tasks: [{ ...rows[1], title: 'A much longer name, which takes more lines than one on a card as narrow as these are', labels: ['one', 'two', 'three', 'a rather long label', 'and one more of them'] }, rows[2], rows[3]] } } },
     { wait: 200 }, drop, { wait: 200 },
   ]),
+  canvas('a card is fixed while it is pressed', { detail: draft() }, [{ down: face('task-2') }, { set: { props: { editable: false } } }, { moveTo: [30, 20] }, { moveTo: [90, 70] }, drop, { click: face('task-1') }]),
   canvas('a card that cannot be changed is not dragged', { detail: draft(), editable: false }, [...drag(face('task-2'), [30, 20], [90, 70]), drop]),
   canvas('the arrow keys move a card', { detail: draft() }, [
     { click: face('task-2') }, { focus: card('task-2') }, { key: 'ArrowRight' }, { key: 'Shift+ArrowDown' }, { wait: 300 }, { key: 'ArrowUp' }, { wait: 500 }, { key: 'Escape' },
@@ -176,6 +181,9 @@ export const walks: Walk[] = [
   canvas('a link let go on the canvas', { detail: draft(), selectedTaskKey: 'task-2' }, [...drag(out('task-3'), [4, 0]), over('task-1'), { moveTo: [120, 90] }, { wheel: [40, 60], on: PANE }, drop]),
   canvas('a link in a workflow that runs', { detail: started() }, [...drag(out('task-1'), [4, 0]), over('run-3'), over('run-1'), over('run-4'), drop]),
   canvas('a link starts at the other port', { detail: draft() }, [...drag(into('task-3'), [-4, 0]), over('task-1'), over('task-2'), drop]),
+  canvas('the card a link starts at goes away', { detail: draft() }, [
+    ...drag(out('task-3'), [4, 0], [60, 40]), { set: { props: { detail: draft(three.slice(0, 2)) } } }, { wait: 50 }, { moveTo: [90, 60] }, drop,
+  ]),
   canvas('no link while an agent works', { detail: draft(), planHeld: true }, [...drag(out('task-1'), [4, 0]), over('task-3'), drop]),
 
   // Fingers, which are between two pixels as often as not.

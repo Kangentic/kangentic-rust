@@ -30,6 +30,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_port_fixtures::load;
 use kangentic_shared_types::UpdatePhase;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_windows::store::window_store::OpenWindow;
@@ -38,6 +39,7 @@ use kangentic_ui_workflows::show_project_board::show_project_board;
 use kangentic_ui_workflows::update_state::update_needs_attention;
 use kangentic_ui_workflows::workflow_back::{go_to_workflow_back_target, workflows_page_back_blocked};
 use kangentic_ui_workflows::workflow_breadcrumb::WorkflowBackTarget;
+use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use serde_json::{Value, json};
 
 use app::main_process::{Answers, MainProcess};
@@ -193,6 +195,26 @@ fn a_monitor_with_no_window_opens_in_place_of_the_page() {
     });
     assert_eq!((&at["page"], &at["monitor"]), (&json!(false), &json!(true)));
     assert!(!asked.iter().any(|asked| asked[0] == "popOut.focus"), "{asked:?}");
+}
+
+/// Against what the original answers. `fixtures/record/parts.ts` has the inputs.
+#[test]
+fn a_workflow_knows_what_it_was_opened_from() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "workflow-origin") {
+        let [page_open, monitor_open, monitor_out] = [0, 1, 2].map(|place| case.argument::<bool>(place));
+        let mut state = json!({
+            "flowsPage": { "pageOpen": page_open },
+            "monitor": { "monitorOpen": monitor_open },
+        });
+        if monitor_out {
+            state["popOut"] = json!({ "openInstanceKeys": { "monitor": true } });
+        }
+        if case.argument::<Option<String>>(3).is_none() {
+            state["projects"] = json!({ "projects": [], "currentProject": null });
+        }
+        let (origin, _) = in_app(&state, |app| json!(current_workflow_origin(app)));
+        case.assert_returns(&origin);
+    }
 }
 
 #[test]

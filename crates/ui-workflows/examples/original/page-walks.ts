@@ -102,6 +102,10 @@ const drag = (from: string, ...places: [number, number][]): Step[] => [{ down: f
 const yes = (dialog: string): Step => ({ click: `${dialog}-confirm` });
 const agentWorks = { sessions: [...twoRunning.sessions, agent()], sessionActivity: { ...twoRunning.sessionActivity, 'agent-1': 'thinking' }, sessionActivityReason: { ...twoRunning.sessionActivityReason, 'agent-1': reasons.tool } };
 const token = (more = {}) => ({ ...known, taskCount: 3, ...more });
+const toDelete = (key: string): Step[] => [{ rightClick: face(key) }, { wait: 100 }, { click: 'context-delete-task' }, { wait: 50 }];
+/** The workflow of two boards, where the task of the other one is on its board. */
+const farTask = (farDetail['monitor.getTaskDetail'] as { ok: { task: typeof onBoard } }).ok.task;
+const farAcross: WorkflowDetail = { ...across, tasks: across.tasks.map((each) => (each.key === 'far-1' ? { ...each, task: farTask } : each)) };
 const SAVE: Step = { click: 'css:[data-testid="new-task-dialog"] button[type=submit]' };
 const formed = {
   key: 'task-a', title: 'Token table', description: 'Every token, with its color.', project_id: null, existing_task_id: null, route_start_swimlane_id: null,
@@ -168,6 +172,12 @@ const views: Walk[] = [
   view('the menu deletes a task without asking', runs, plan(), [{ rightClick: face('task-1') }, { wait: 50 }, { click: 'context-delete-task' }, { wait: 50 }], {
     state: { config: settings({ ...narrowPane, skipDeleteConfirm: true }), session: { sessions: [] } }, answers: { 'tasks.delete': { error: 'It is in use' } },
   }),
+  view('a task with a session is deleted, and never asked about again', runs, plan(), [...toDelete('task-1'), { click: 'css:[data-testid="delete-task-dialog"] input[type=checkbox]' }, yes('delete-task-dialog'), { wait: 100 }], {
+    answers: { 'sessions.kill': { ok: null }, 'tasks.delete': { ok: null }, 'config.set': { ok: { persisted: true } } },
+  }),
+  view('the session of a task does not end', runs, plan(), [...toDelete('task-1'), yes('delete-task-dialog'), { wait: 100 }], { answers: { 'sessions.kill': { error: 'It is busy' } } }),
+  view('a task of another project is deleted', runs, farAcross, [...toDelete('far-1'), yes('delete-task-dialog'), { wait: 100 }], { answers: { ...farDetail, 'tasks.delete': { ok: null } } }),
+  view('a task of another project is not deleted', runs, farAcross, [...toDelete('far-1'), yes('delete-task-dialog'), { wait: 100 }], { answers: { ...farDetail, 'tasks.delete': { error: 'It is in use' } } }),
   view('a task goes on its board', runs, plan(), [{ rightClick: face('task-1') }, { wait: 50 }, { click: 'workflow-card-menu-open-on-board' }, { wait: 50 }]),
   view('every card names its project', runs, across, [{ wait: 50 }], { answers: farDetail }),
   view('the crumbs lead back', runs, plan(), [{ click: 'workflow-crumb-origin' }, { wait: 50 }]),

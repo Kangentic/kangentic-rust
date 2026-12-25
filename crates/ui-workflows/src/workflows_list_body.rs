@@ -256,7 +256,7 @@ fn WorkflowActivityCell(live: Vec<WorkflowLiveTask>) -> Element {
 #[component]
 fn WorkflowRow(
     entry: Shared<WorkflowListEntry>,
-    shown_state: Option<WorkflowState>,
+    shown_state: WorkflowState,
     names: Names,
     linked: bool,
     now: f64,
@@ -282,7 +282,7 @@ fn WorkflowRow(
         }
     };
     let title = workflow.title.clone();
-    let live = if shown_state == Some(WorkflowState::Running) {
+    let live = if shown_state == WorkflowState::Running {
         live_state.live
     } else {
         Vec::new()
@@ -293,7 +293,7 @@ fn WorkflowRow(
             class: "{ROW_GRID} group/row h-10 cursor-pointer select-none px-3 hover:bg-surface-hover/50 focus-within:bg-surface-hover/50",
             "data-testid": "workflows-row",
             "data-workflow-id": workflow.id.clone(),
-            "data-state": summary_state_text(&entry),
+            "data-state": shown_state.as_str(),
             span { class: "flex min-w-0 items-center gap-2",
                 WorkflowGlyph { color_slot: workflow.color_slot }
                 Tooltip {
@@ -310,9 +310,7 @@ fn WorkflowRow(
                 }
             }
             span { class: "flex min-w-0",
-                if let Some(state) = shown_state {
-                    WorkflowStateChip { state }
-                }
+                WorkflowStateChip { state: shown_state }
             }
             span { class: "min-w-0 {CELL_PROJECTS}",
                 ProjectChips { projects, linked }
@@ -356,10 +354,6 @@ fn WorkflowRow(
             }
         }
     }
-}
-
-fn summary_state_text(entry: &WorkflowListEntry) -> String {
-    workflow_shown_state(&entry.summary).as_str().to_owned()
 }
 
 /// A row of a section, with the state it stands under.
@@ -563,7 +557,7 @@ pub fn WorkflowsListBody() -> Element {
         there.cloned().collect::<Vec<_>>()
     });
     let selected_ids = live_filter.clone().unwrap_or_else(|| all_project_ids.clone());
-    let trimmed_query = query.read().trim().to_lowercase();
+    let trimmed_query = js::trim(&query.read()).to_lowercase();
     let searching = !trimmed_query.is_empty();
     let mut visible: Vec<Shared<WorkflowListEntry>> = entries
         .iter()

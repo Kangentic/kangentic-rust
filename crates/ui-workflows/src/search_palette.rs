@@ -14,10 +14,12 @@ use kangentic_shared_types::{
     Number, PopOutDescriptor, SearchHit, SearchHitConversationMatchKind, SearchHitKind, SearchRequest,
     SearchRequestMode, SearchRequestScope,
 };
+use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlay_entry::use_register_open_overlay;
 use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
 use kangentic_ui_common::page::{self, Timeout, WebEvent, use_element_ref};
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::as_sentence;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
@@ -28,7 +30,7 @@ use kangentic_ui_stores::projects::OpenProjectOutcome;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::BoardView;
-use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
+use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::window::ToastVariant;
 
 use crate::app::{WorkflowsApp, use_workflows_app};
@@ -243,11 +245,7 @@ fn use_search(key: Option<SearchKey>, mut selected: Signal<usize>) -> (Shared<Gr
     let nothing = use_hook(Shared::<Grouped>::default);
     let mut answered = use_signal(|| None::<Answered>);
     let newest = use_hook(|| Rc::new(Cell::new(0_u32)));
-    let life = use_hook(Life::default);
-    use_hook({
-        let life = life.clone();
-        move || Rc::new(life.end_on_drop())
-    });
+    let life = use_life();
     use_effect_on(key.clone(), move |key| {
         let Some(key) = key.clone() else { return };
         let turn = newest.get() + 1;
@@ -343,11 +341,7 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
         });
     let (grouped, is_searching) = use_search(key, selected);
 
-    let life = use_hook(Life::default);
-    use_hook({
-        let life = life.clone();
-        move || Rc::new(life.end_on_drop())
-    });
+    let life = use_life();
     let activate = use_callback({
         let app = app.clone();
         move |hit: Shared<SearchHit>| {
@@ -365,6 +359,7 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
     let has_query = !question.is_empty();
     let ask_row = grouped.flat.len();
     let row_count = ask_row + usize::from(has_query);
+    let drawn_at = app.board.others.local_time().now;
     let ask_graph = use_callback({
         let question = question.clone();
         move |()| {
@@ -509,6 +504,7 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
                                         selected: selected(),
                                         onhover,
                                         onactivate: activate,
+                                        drawn_at,
                                     }
                                 }
                             }
@@ -612,7 +608,14 @@ fn RenderGroup(
     selected: usize,
     onhover: Callback<usize>,
     onactivate: Callback<Shared<SearchHit>>,
+    /// When the palette was drawn. The original draws every row with it, so "5m ago" moves on then.
+    drawn_at: f64,
 ) -> Element {
+    let app = use_workflows_app();
+    let time = LocalTime {
+        now: drawn_at,
+        ..app.board.others.local_time()
+    };
     let rows = grouped
         .flat
         .iter()
@@ -628,6 +631,7 @@ fn RenderGroup(
             ResultRow {
                 key: "{row}",
                 hit: hit.clone(),
+                ago: how_long_ago(hit, &time),
                 row,
                 is_selected: row == selected,
                 onhover,
@@ -699,9 +703,20 @@ fn split_at_match<'a>(parts: &HitParts<'a>) -> Option<[&'a str; 3]> {
     Some([before, matched, after])
 }
 
+/// How long ago a hit was said or done. The other kinds show no time.
+fn how_long_ago(hit: &SearchHit, time: &LocalTime) -> Option<String> {
+    match hit {
+        SearchHit::SessionEvent { event_ts, .. } => Some(time.format_relative_time(*event_ts)),
+        SearchHit::Conversation { turn_ts, .. } => turn_ts.map(|time_ms| time.format_relative_time(time_ms)),
+        _ => None,
+    }
+}
+
 #[component]
 fn ResultRow(
     hit: Shared<SearchHit>,
+    /// From [`how_long_ago`].
+    ago: Option<String>,
     row: usize,
     is_selected: bool,
     onhover: Callback<usize>,
@@ -724,7 +739,7 @@ fn ResultRow(
                 onclick: move |_| onactivate.call(chosen.clone()),
                 onmouseenter: move |_| onhover.call(row),
                 class: "w-full text-left px-3 py-2 flex flex-col gap-1 transition-colors {fill}",
-                ResultRowHeader { hit: hit.clone() }
+                ResultRowHeader { hit: hit.clone(), ago }
                 div { class: "text-xs text-fg-muted truncate",
                     if let Some([before, matched, after]) = split_at_match(&parts) {
                         span { "{before}" }
@@ -750,8 +765,7 @@ fn turn_kind_badge(turn_kind: &str) -> Option<String> {
 }
 
 #[component]
-fn ResultRowHeader(hit: Shared<SearchHit>) -> Element {
-    let time = use_workflows_app().board.others.local_time();
+fn ResultRowHeader(hit: Shared<SearchHit>, ago: Option<String>) -> Element {
     match &*hit {
         SearchHit::Task {
             project_name,
@@ -792,7 +806,6 @@ fn ResultRowHeader(hit: Shared<SearchHit>) -> Element {
         SearchHit::SessionEvent {
             project_name,
             task_title,
-            event_ts,
             ..
         } => rsx! {
             div { class: "flex items-center gap-2 text-xs",
@@ -800,7 +813,7 @@ fn ResultRowHeader(hit: Shared<SearchHit>) -> Element {
                 span { class: "text-fg-disabled", "/" }
                 span { class: "text-fg truncate", "{task_title}" }
                 span { class: "ml-auto text-fg-disabled tabular-nums whitespace-nowrap",
-                    {time.format_relative_time(*event_ts)}
+                    {ago}
                 }
             }
         },
@@ -808,7 +821,6 @@ fn ResultRowHeader(hit: Shared<SearchHit>) -> Element {
             task_id,
             task_title,
             turn_kind,
-            turn_ts,
             match_kind,
             session_active,
             match_count,
@@ -816,7 +828,6 @@ fn ResultRowHeader(hit: Shared<SearchHit>) -> Element {
         } => {
             let match_count = count(*match_count);
             let turn_badge = turn_kind_badge(turn_kind);
-            let turn_time = turn_ts.map(|time_ms| time.format_relative_time(time_ms));
             rsx! {
                 div { class: "flex items-center gap-2 text-xs",
                     Icon { icon: MESSAGE_SQUARE, size: 12.0, class: "flex-shrink-0 text-fg-muted" }
@@ -840,8 +851,8 @@ fn ResultRowHeader(hit: Shared<SearchHit>) -> Element {
                         }
                     }
                     ConversationChip { opens_terminal: *session_active && task_id.is_some() }
-                    if let Some(turn_time) = turn_time {
-                        span { class: "ml-auto text-fg-muted tabular-nums whitespace-nowrap", {turn_time} }
+                    if let Some(ago) = ago {
+                        span { class: "ml-auto text-fg-muted tabular-nums whitespace-nowrap", {ago} }
                     }
                 }
             }

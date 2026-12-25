@@ -11,8 +11,8 @@ use kangentic_ui_board::task_card_view::{
 };
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_stores_board::screen::{BOARD, use_shown};
 
+use crate::workflow_canvas_context::use_board_task;
 use crate::workflow_strip::{ProjectStripLabel, WorkflowCardStrip};
 
 /// A task that is only planned, as the card needs it: a task with nothing done yet.
@@ -108,10 +108,7 @@ pub fn WorkflowCanvasCard(
     ends: Option<Rc<WorkflowBoardEnds>>,
 ) -> Element {
     let task_id = view_task.task.as_ref().map(|task| task.id.clone());
-    let live_task = use_shown(&BOARD, task_id, |board, task_id| {
-        let id = task_id.as_ref()?;
-        board.tasks.iter().rfind(|task| task.id == *id).cloned()
-    });
+    let live_task = use_board_task(task_id);
     let (snapshot_task, steps) = use_memo_with(view_task.clone(), |view_task| {
         let task = view_task.task.clone();
         let task = task.unwrap_or_else(|| planned_as_task(view_task));

@@ -211,11 +211,13 @@ impl Wheel {
 /// The ease of a moving canvas: slow, fast, slow.
 #[must_use]
 pub fn ease_in_out(time: f64) -> f64 {
+    // Multiplied one by one, as the original does: `powi` rounds the last digit another way.
+    let cubed = |value: f64| value * value * value;
     let doubled = time * 2.0;
     if doubled <= 1.0 {
-        doubled.powi(3) / 2.0
+        cubed(doubled) / 2.0
     } else {
-        ((doubled - 2.0).powi(3) + 2.0) / 2.0
+        (cubed(doubled - 2.0) + 2.0) / 2.0
     }
 }
 

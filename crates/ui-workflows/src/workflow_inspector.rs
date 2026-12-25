@@ -6,12 +6,14 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
+use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{normalize_task_plan_approval, refusals, workflow_shown_state};
 use kangentic_shared_types::{
     Number, OrUnknown, PlanApproval, SwimlaneRole, Task, WorkflowBoardEnds, WorkflowDetail,
     WorkflowJoinCandidate, WorkflowJoinCandidatePlace, WorkflowRouteStep, WorkflowRouteStepState,
     WorkflowState, WorkflowStepWaitValue, WorkflowTaskPlace, WorkflowViewTask,
 };
+use kangentic_ui_backlog::asking::use_life;
 use kangentic_ui_board::activity_reason_text::format_activity_reason_text;
 use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_board::task_card_view::use_task_card_view_model;
@@ -25,6 +27,7 @@ use kangentic_ui_common::page::{self, WebEvent, use_element_ref};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverVertical, use_popover_position};
 use kangentic_ui_common::swimlane_icons::{ColumnGlyph, ColumnIcon};
 use kangentic_ui_helpers_text::tooltip::tip_label;
+use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
@@ -34,7 +37,7 @@ use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 use kangentic_ui_stats_accounts::settings::shared::ToggleSwitch;
 use kangentic_ui_stores::workflows::{BlockerCard, summary_of};
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
+use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 
@@ -70,7 +73,12 @@ fn when_held(held: bool, refusal: impl FnOnce() -> Option<String>) -> Option<Str
 }
 
 #[component]
-fn TaskActivityMark(task: Task, size: f64) -> Element {
+fn TaskActivityMark(
+    task: Task,
+    size: f64,
+    /// So a new drawing of the panel says anew how long the agent waits, as in the original.
+    drawn_at: f64,
+) -> Element {
     let view = use_task_card_view_model(&task);
     let page = use_board_page();
     let mark = view.title_mark.mark;
@@ -86,7 +94,11 @@ fn TaskActivityMark(task: Task, size: f64) -> Element {
             .filter(|_| mark.as_str() != "agent-idle");
         let label = waits.map_or_else(
             || t!("Idle", context: "task activity"),
-            |reason| format_activity_reason_text(reason, &page.others.local_time()),
+            |reason| {
+                let mut time = page.others.local_time();
+                time.now = time.now.max(drawn_at);
+                format_activity_reason_text(reason, &time)
+            },
         );
         (label, "inline-flex shrink-0 text-attention")
     } else {
@@ -378,10 +390,24 @@ fn WaitCheckbox(
     }
 }
 
+/// The date a task finished a step, and how long ago that was.
+fn finished_texts(step: &WorkflowRouteStep, time: &LocalTime) -> Option<(String, String)> {
+    let finished_at = step
+        .finished_at
+        .as_ref()
+        .filter(|finished_at| step.state == WorkflowRouteStepState::Done && !finished_at.is_empty())?;
+    Some((
+        time.format_date_time(finished_at),
+        time.format_relative_time(finished_at),
+    ))
+}
+
 /// One column of the route between the ends.
 #[component]
 fn RouteRow(
     step: WorkflowRouteStep,
+    /// From [`finished_texts`].
+    finished: Option<(String, String)>,
     above: Option<&'static str>,
     below: Option<&'static str>,
     refusal: Option<String>,
@@ -390,7 +416,6 @@ fn RouteRow(
     ontoggle: Callback<WorkflowRouteStep>,
     ontogglewait: Callback<WorkflowRouteStep>,
 ) -> Element {
-    let page = use_board_page();
     let on = step.state != WorkflowRouteStepState::Skipped;
     let interactive = refusal.is_none();
     let toggle_label = if on {
@@ -405,17 +430,6 @@ fn RouteRow(
         WorkflowRouteStepState::Current => Some(NodeKind::Current),
         WorkflowRouteStepState::Ahead => Some(NodeKind::Ahead),
     };
-    let finished_at = step
-        .finished_at
-        .clone()
-        .filter(|finished_at| step.state == WorkflowRouteStepState::Done && !finished_at.is_empty());
-    let finished = finished_at.map(|finished_at| {
-        let time = page.others.local_time();
-        (
-            time.format_date_time(&finished_at),
-            time.format_relative_time(&finished_at),
-        )
-    });
     let is_current = step.state == WorkflowRouteStepState::Current;
     let background = is_current.then(|| tint(&color, 10));
     let name_class = if on {
@@ -510,7 +524,13 @@ fn RouteRows(
     ontogglewait: Callback<WorkflowRouteStep>,
     done_column_color: String,
     ends: Option<WorkflowBoardEnds>,
+    drawn_at: f64,
 ) -> Element {
+    let page = use_board_page();
+    let time = LocalTime {
+        now: drawn_at,
+        ..page.others.local_time()
+    };
     let steps = &task.steps;
     let first_on = steps
         .iter()
@@ -536,6 +556,7 @@ fn RouteRows(
             RouteRow {
                 key: "{key}",
                 step: step.clone(),
+                finished: finished_texts(step, &time),
                 above,
                 below,
                 refusal: when_held(held, || step_refusal(&task, index)),
@@ -707,8 +728,9 @@ fn LinkRow(
 }
 
 /// Whether a task is one the user looks for, by a part of its title or by the start of its number.
-fn matches_find(query: &str, title: &str, display_id: Option<Number>) -> bool {
-    let wanted = query.trim().to_lowercase();
+#[must_use]
+pub fn matches_find(query: &str, title: &str, display_id: Option<Number>) -> bool {
+    let wanted = js::trim(query).to_lowercase();
     if wanted.is_empty() || title.to_lowercase().contains(&wanted) {
         return true;
     }
@@ -743,11 +765,7 @@ fn AddBlocker(
         open.set(false);
     });
     let workflows = app.board.workflows.clone();
-    let life = use_hook(Life::default);
-    use_hook({
-        let life = life.clone();
-        move || Rc::new(life.end_on_drop())
-    });
+    let life = use_life();
     let asked = (
         is_open,
         detail.home_project_id.clone(),
@@ -935,7 +953,7 @@ fn AddBlocker(
                 div {
                     class: "px-2.5 py-1.5 text-[13px] text-fg-muted",
                     "data-testid": "workflow-add-blocker-empty",
-                    if wanted.trim().is_empty() {
+                    if js::trim(&wanted).is_empty() {
                         {refusals::no_blocker_candidates().show()}
                     } else {
                         {t!("No task matches.")}
@@ -1004,6 +1022,8 @@ pub fn WorkflowInspector(
     visible_keys: Option<Rc<HashSet<String>>>,
     #[props(default)] variant: InspectorPlace,
     actions: InspectorActions,
+    /// When the component around it was drawn. The original draws the panel with it, so "5m ago" moves on then.
+    drawn_at: f64,
 ) -> Element {
     let is_canvas = variant == InspectorPlace::Canvas;
     let selected = selected_task_key.filter(|key| !key.is_empty());
@@ -1021,6 +1041,7 @@ pub fn WorkflowInspector(
                     done_column_color,
                     variant,
                     actions,
+                    drawn_at,
                 }
             } else {
                 RunOrderPanel { detail, visible_keys, onselecttask: actions.onselecttask }
@@ -1204,6 +1225,7 @@ fn TaskPanel(
     done_column_color: String,
     variant: InspectorPlace,
     actions: InspectorActions,
+    drawn_at: f64,
 ) -> Element {
     let app = use_workflows_app();
     let held = plan_held;
@@ -1301,7 +1323,7 @@ fn TaskPanel(
                 {board_line}
                 div { class: "flex items-center gap-2.5",
                     if let Some(task) = task.task.clone() {
-                        TaskActivityMark { task, size: 16.0 }
+                        TaskActivityMark { task, size: 16.0, drawn_at }
                     }
                     TruncatedName {
                         name: task.title.clone(),
@@ -1349,6 +1371,7 @@ fn TaskPanel(
                     ontogglewait: toggle_wait,
                     done_column_color: done_color,
                     ends,
+                    drawn_at,
                 }
             }
             section { class: if blocking_count > 0 { "px-4 py-3.5 border-b border-edge/60" } else { "px-4 py-3.5 " },
