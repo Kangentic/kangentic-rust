@@ -59,6 +59,8 @@ open = [
   { name = "startCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
   { name = "trackBootWork", from = "src/main/boot-settle.ts" },
   { name = "abortBacklogPromotion", from = "src/main/ipc/handlers/backlog.ts" },
+  { name = "endTaskShellPanes", from = "src/main/shell-pane/shell-pane-service.ts" },
+  { name = "refreshIssueLinkTitles", from = "src/main/issue-links/issue-link-refresh.ts" },
   { name = "captureGitChurn", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "refineTranscriptTokens", from = "src/main/ipc/handlers/session-metrics.ts" },

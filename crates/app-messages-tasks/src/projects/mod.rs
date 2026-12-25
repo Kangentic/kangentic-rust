@@ -3,6 +3,7 @@
 mod delete;
 mod open;
 mod outside;
+mod parts_in_app;
 mod passes_in_app;
 mod recover;
 mod recover_in_app;
@@ -44,6 +45,7 @@ pub use outside::{
     ProjectWindow, ProjectWorktreeRemoval, RecoveryPasses, ResumeListener, ShownProject, Standing,
     TerminalRestores,
 };
+pub use parts_in_app::{AppHosts, AppOpenedParts, BootWork};
 pub use passes_in_app::{AppDeletedParts, AppRecovery, IssueTitles, ProjectSweeps, ToolBreakdownReplays};
 pub use recover::SessionsByProject;
 pub use recover_in_app::{AppStartup, HostAdopter};

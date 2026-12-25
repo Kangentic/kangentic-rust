@@ -4,8 +4,9 @@ use std::collections::HashSet;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
 
-use futures_util::future::LocalBoxFuture;
+use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_accounts::startup::FirstAgent;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_analytics_push::analytics::caught::Caught;
@@ -260,7 +261,14 @@ impl OwnedSweeps for AppSweeps {
         keep_session_ids: HashSet<String>,
     ) -> LocalBoxFuture<'static, Result<usize, Failure>> {
         let (cleanup, ownership) = (self.cleanup.clone(), self.ownership.clone());
-        Box::pin(async move { Ok(cleanup.clean(&ownership, &keep_session_ids).await?) })
+        let mut cleaning: LocalBoxFuture<'static, Result<usize, Failure>> =
+            Box::pin(async move { Ok(cleanup.clean(&ownership, &keep_session_ids).await?) });
+        // It looks for leftovers before this returns, so ahead of the sweep of the spares and of the resume.
+        // Whoever waits for it polls it again, which is when its first wait learns whom to wake.
+        match cleaning.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(cleaned) => Box::pin(ready(cleaned)),
+            Poll::Pending => cleaning,
+        }
     }
 
     fn sweep_spares(&self) {
