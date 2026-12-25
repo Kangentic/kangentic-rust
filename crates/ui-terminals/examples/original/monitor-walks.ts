@@ -130,6 +130,7 @@ const menus: Walk[] = [
   withMenu('a task is not deleted', { config: { config: { skipDeleteConfirm: true } } }, menu('context-delete-task'), { 'tasks.delete': refused }),
   withMenu('a task goes to the backlog', {}, [...menu('context-send-to-backlog'), click('send-to-backlog-dialog-cancel'), ...menu('context-send-to-backlog'), click('send-to-backlog-dialog-confirm'), wait(300)], { 'backlog.demote': { ok: backlogItem } }),
   withMenu('a task goes to the backlog with no question', {}, menu('context-send-to-backlog'), { 'monitor.getTaskDetail': { ok: bundle({ task: task() }) }, 'backlog.demote': refused }),
+  withMenu('a task with a worktree goes to the backlog with no question', { config: { config: { skipDeleteConfirm: true } } }, menu('context-send-to-backlog'), { 'backlog.demote': { ok: backlogItem } }),
   withMenu('a session pauses', { session: { sessions: [session()] } }, menu('context-toggle-session'), { 'sessions.suspend': done }),
   withMenu('a session does not pause', { session: { sessions: [session()] } }, menu('context-toggle-session'), { 'sessions.suspend': refused, 'sessions.reconcile': done }),
   withMenu('the automations of a task pause', {}, menu('context-toggle-automations'), { 'tasks.update': { ok: task({ automations_disabled: true }) } }),
@@ -174,6 +175,20 @@ const pages: Walk[] = [
       'backlog.demote': 'error' in answer ? answer : { ok: backlogItem }, ...(name === 'refresh' && 'error' in answer ? { 'tasks.list': answer } : {}),
     })
   ))),
+  page('Escape on a question leaves it open', {}, [...open, ...menu('context-delete-task'), { key: 'Escape' }, wait(350), { key: 'Escape' }, wait(350)]),
+  // It closes while a change is not answered yet. The board hears of the change all the same.
+  ...[done, refused].flatMap((answer) => {
+    const late = { ...answer, after: 1000 };
+    const says = 'error' in answer ? 'is refused' : 'is made';
+    const closed: Step[] = [click('toggle-monitor'), wait(400), wait(1000)];
+    return [
+      page(`a change of a row ${says} after it closed`, {}, [...open, ...menu(), click('context-archive-task'), ...closed], { 'tasks.move': late }),
+      page(`a delete of a row ${says} after it closed`, { config: { config: { skipDeleteConfirm: true } } }, [...open, ...menu(), click('context-delete-task'), ...closed], { 'tasks.delete': late }),
+      ...['move', 'delete', 'backlog'].map((name) => page(`a task's window asks: ${name}, which ${says} after it closed`, {}, [...withTask, click(`host-${name}`), ...closed], {
+        'tasks.move': late, 'tasks.delete': late, 'backlog.demote': 'error' in answer ? late : { ok: backlogItem, after: 1000 },
+      })),
+    ];
+  }),
   // Where its windows were.
   page('its windows come back', { config: layout }, [...open, wait(300), { key: 'Escape' }, wait(1000)]),
   page('a finished task does not come back', { config: layout, session: { sessions: [] } }, [...open, wait(300), { set: { session: { sessions: [session()] } } }, wait(300)]),

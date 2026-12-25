@@ -6,7 +6,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::page::{is_key, use_document_bubble};
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::{Running, Subscription};
 use kangentic_ui_task_detail::use_task_detail_host;
 use kangentic_ui_windows::{BoardTaskDetail, use_windows_app};
@@ -52,30 +52,32 @@ pub fn TaskWindow(of: BoardTaskDetail) -> Element {
     );
     let task_id = of.task.id.clone();
     let writes = host.actions.clone();
+    // A promise of the original goes on when the window is gone.
+    let screens = Screens::here();
     let write = use_callback(move |name: &'static str| {
         let (play, id) = (play.clone(), task_id.as_str());
         match name {
             "update" => {
                 let input: Value = json!({ "id": id, "title": "Renamed" });
-                spawn(tell(play, name, writes.update_task(read(&input))));
+                screens.spawn(tell(play, name, writes.update_task(read(&input))));
             }
             "delete" => {
-                spawn(tell(play, name, writes.delete_task(id)));
+                screens.spawn(tell(play, name, writes.delete_task(id)));
             }
             "move" => {
                 let input = json!({ "taskId": id, "targetSwimlaneId": "lane-review", "targetPosition": 0 });
-                spawn(tell(play, name, writes.move_task(read(&input), false)));
+                screens.spawn(tell(play, name, writes.move_task(read(&input), false)));
             }
             "unarchive" => {
                 let input = json!({ "id": id, "targetSwimlaneId": "lane-review" });
-                spawn(tell(play, name, writes.unarchive_task(read(&input))));
+                screens.spawn(tell(play, name, writes.unarchive_task(read(&input))));
             }
             "backlog" => {
-                spawn(tell(play, name, writes.send_to_backlog(id)));
+                screens.spawn(tell(play, name, writes.send_to_backlog(id)));
             }
             _ => {
                 let refreshed = writes.refresh();
-                spawn(async move {
+                screens.spawn(async move {
                     refreshed.await;
                     play.hear(json!(["host", name, "done"]));
                 });
