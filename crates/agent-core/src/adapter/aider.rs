@@ -37,8 +37,7 @@ impl AiderAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: AiderAdapter::NAME,
             display_name: AiderAdapter::DISPLAY_NAME,
@@ -50,7 +49,6 @@ impl AiderAgent {
             default_permission: AiderAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(AiderAdapter::REMOTE_CLI_NAME),
             remote_files: None,
-            launch_options: Vec::new(),
             kangentic_mcp: None,
             design_model: None,
             design_effort: None,
@@ -66,7 +64,6 @@ impl AiderAgent {
             requires_agent_session_id_for_verification: Some(
                 AiderAdapter::REQUIRES_AGENT_SESSION_ID_FOR_VERIFICATION,
             ),
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(AiderAdapter::answer_capabilities()),

@@ -20,8 +20,9 @@ use kangentic_shared_types::{
 
 use super::cache::FileSignature;
 use super::resolve::{ResolvedTranscript, Transcripts, agent_name, title_of_task};
-use super::{ConversationStore, TranscriptError, lock, time_of, uuid_of};
+use super::{ConversationStore, TranscriptError, time_of, uuid_of};
 use crate::adapter::unblocked;
+use crate::lock;
 
 /// The entries of a whole task.
 pub type StitchedEntries = Arc<Vec<Arc<TranscriptEntry>>>;
@@ -98,12 +99,6 @@ impl Stitches {
             by_task: IndexMap::new(),
         }
     }
-}
-
-/// `sameEntry(left, right)`: whether two entries are shown the same.
-#[must_use]
-pub fn same_entry(left: &Arc<TranscriptEntry>, right: &Arc<TranscriptEntry>) -> bool {
-    Arc::ptr_eq(left, right) || left == right
 }
 
 /// `stampAgent(entry, agentName)`: an agent's message says which agent wrote it.
@@ -437,11 +432,8 @@ impl Transcripts {
         if !unblocked(move || signatures.iter().all(|file| file.holds(&*files))).await {
             return None;
         }
-        let mut stitches = lock(&self.stitches);
-        // Another reader may have joined a newer list meanwhile, which is not to be put back.
-        if let Some(held) = stitches.by_task.get(task_id).cloned() {
-            self.touch(&mut stitches, task_id, held);
-        }
+        // As in the original, this puts the older list back when another reader joined a newer one meanwhile.
+        self.touch(&mut lock(&self.stitches), task_id, memo.clone());
         Some(memo)
     }
 

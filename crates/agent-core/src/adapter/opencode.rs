@@ -16,9 +16,9 @@ use kangentic_agents_opencode_goose::store::TimeWindow;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer, AgentRemoteExecutionInfo,
-    Number, RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation, SpawnPluginMajor,
-    SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentExecutionServer, AgentLiveTelemetryUnsupported,
+    AgentRemoteExecutionInfo, Number, RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation,
+    SpawnPluginMajor, SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::convert::event_listener;
@@ -52,8 +52,7 @@ impl OpenCodeAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: OpenCodeAdapter::NAME,
             display_name: OpenCodeAdapter::DISPLAY_NAME,
@@ -65,7 +64,6 @@ impl OpenCodeAgent {
             default_permission: OpenCodeAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(OpenCodeAdapter::REMOTE_CLI_NAME),
             remote_files: Some(OpenCodeAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -79,7 +77,6 @@ impl OpenCodeAgent {
             can_verify_slash_submission: Some(OpenCodeAdapter::CAN_VERIFY_SLASH_SUBMISSION),
             can_escalate_on_verification_failure: Some(OpenCodeAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: Some(OpenCodeAdapter::live_telemetry_unsupported()),
             pasted_image_native_extensions: &OpenCodeAdapter::PASTED_IMAGE_NATIVE_EXTENSIONS,
             pasted_image_reference_template: None,
             answer_capabilities: Some(OpenCodeAdapter::ANSWER_CAPABILITIES),
@@ -243,6 +240,10 @@ impl RemoteExecution for OpenCodeAgent {
 
 impl AgentAdapter for OpenCodeAgent {
     detected_by!(invalidate_detection_cache());
+
+    fn live_telemetry_unsupported(&self) -> Option<AgentLiveTelemetryUnsupported> {
+        Some(OpenCodeAdapter::live_telemetry_unsupported())
+    }
 
     fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());

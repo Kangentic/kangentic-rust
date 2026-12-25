@@ -44,8 +44,7 @@ impl KimiAgent {
 
     /// In the original its tools are `shared-folder`, and it reports no background commands, on a computer
     /// without Node.js. The program that brings them here needs none.
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: KimiAdapter::NAME,
             display_name: KimiAdapter::DISPLAY_NAME,
@@ -57,7 +56,6 @@ impl KimiAgent {
             default_permission: KimiAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(KimiAdapter::REMOTE_CLI_NAME),
             remote_files: Some(KimiAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -71,7 +69,6 @@ impl KimiAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: None,
@@ -128,6 +125,7 @@ impl AgentAdapter for KimiAgent {
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
+        options.refuse_unknown_mode("kimiPermissionFlags")?;
         let command = self.adapter.build_command(&spawn_options(options));
         command.map_err(|error| error.caught())
     }
@@ -244,7 +242,8 @@ impl AgentAdapter for KimiAgent {
         window: CallWindow,
     ) -> Option<Asked<Option<TranscriptToolCounts>>> {
         let adapter = self.adapter.clone();
-        let whole = |time_ms: f64| Number::new(time_ms).as_i64();
+        // A whole time is before a bound with a fraction exactly when it is before the next whole number.
+        let whole = |time_ms: f64| Number::new(time_ms.ceil()).as_i64();
         let since_ms = window.since_ms.and_then(whole);
         let until_ms = window.until_ms.and_then(whole);
         Some(blocking(move || {

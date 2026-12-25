@@ -106,6 +106,8 @@ struct FakeMachine {
     files: RefCell<BTreeMap<String, String>>,
     environment: BTreeMap<String, String>,
     unwritable: Vec<&'static str>,
+    /// The CLI has closed the pipe the answer goes to.
+    is_unread: bool,
     steps: RefCell<Vec<String>>,
 }
 
@@ -164,8 +166,12 @@ impl HookMachine for FakeMachine {
         self.change(path, |file| file.push_str(text))
     }
 
-    fn print(&self, answer: &str) {
+    fn print(&self, answer: &str) -> io::Result<()> {
+        if self.is_unread {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
         self.steps.borrow_mut().push(format!("print {answer}"));
+        Ok(())
     }
 }
 
@@ -300,6 +306,65 @@ fn a_plan_is_approved_only_after_its_marker_is_written() {
     };
     machine.run(HookScript::PlanApproval, &arguments, &input);
     assert_eq!(machine.steps(), ["write /s/plan-approval-bridge.error.log"]);
+}
+
+#[test]
+fn a_plan_with_no_events_file_is_approved_without_a_marker() {
+    let (spec, input, decision) = approved_plan();
+    let machine = FakeMachine::with_file("/s/plan-approval.json", &decision);
+    machine.run(
+        HookScript::PlanApproval,
+        &["/s/plan-approval.json", "", &spec],
+        &input,
+    );
+    let steps = machine.steps();
+    assert_eq!(steps.len(), 1, "{steps:?}");
+    assert!(steps[0].starts_with("print {"), "{steps:?}");
+}
+
+#[test]
+fn a_plan_spec_that_cannot_be_read_goes_to_the_error_log() {
+    let (_, input, decision) = approved_plan();
+    let machine = FakeMachine::with_file("/s/plan-approval.json", &decision);
+    machine.run(
+        HookScript::PlanApproval,
+        &["/s/plan-approval.json", "/s/events.jsonl", "bm90IGpzb24="],
+        &input,
+    );
+    assert_eq!(
+        machine.file("/s/plan-approval-bridge.error.log").as_deref(),
+        Some("2025-12-24T00:00:00.123Z The spec is not JSON\n")
+    );
+    assert_eq!(machine.steps(), ["write /s/plan-approval-bridge.error.log"]);
+}
+
+/// The program ends with an error then. A Design agent's edit is refused by it, as nobody has checked it.
+#[test]
+fn an_answer_nobody_reads_is_an_error_and_an_event_is_still_written() {
+    let machine = || FakeMachine {
+        is_unread: true,
+        ..FakeMachine::default()
+    };
+    let (spec, input, _) = answered_case("hook-design-edit");
+    let answered = run_script(
+        &machine(),
+        Platform::Linux,
+        HookScript::DesignEdit,
+        &[spec],
+        &mut input.as_bytes(),
+    );
+    assert_eq!(
+        answered.expect_err("a closed pipe").kind(),
+        io::ErrorKind::BrokenPipe
+    );
+
+    let machine = machine();
+    machine.run(
+        HookScript::Event,
+        &["/s/events.jsonl", "tool_end", REPLY_ALLOW],
+        "{}",
+    );
+    assert_eq!(machine.steps(), ["write /s/events.jsonl"]);
 }
 
 #[test]

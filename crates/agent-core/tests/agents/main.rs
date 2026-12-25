@@ -3,6 +3,7 @@
 
 mod agent_list;
 mod asked_by_commands;
+mod commands;
 mod computer;
 mod connection_check;
 mod registry;

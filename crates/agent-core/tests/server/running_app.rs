@@ -236,6 +236,8 @@ impl FlagWriter for NoFlags {
 pub struct Served {
     pub server: AgentServer,
     pub log: Log,
+    /// Whoever listens to it hears what the agents do.
+    pub changes: broadcast::Sender<SessionChange>,
     pub counted: Counted,
     pub answers: Arc<AnswerSearches>,
     /// Where the last request that got tools for development would save its captures.
@@ -275,11 +277,13 @@ impl Served {
         let search = empty_search(&folder);
         let answers = Arc::clone(&search.answers);
         let (counted, captures) = (Counted::default(), Arc::new(Mutex::new(None)));
-        let parts = parts_of(scene, &world, &desk, search, &counted, &captures);
+        let changes = broadcast::channel(4).0;
+        let parts = parts_of(scene, &world, &desk, search, &counted, &captures, &changes);
         let server = AgentServer::start(parts, &NetworkConfig::default()).await;
         Self {
             server: server.unwrap(),
             log: world.log.clone(),
+            changes,
             counted,
             answers,
             captures,
@@ -319,13 +323,14 @@ fn parts_of(
     search: kangentic_tool_server::search_tools::SearchTools,
     counted: &Counted,
     captures: &Arc<Mutex<Option<Captures>>>,
+    changes: &broadcast::Sender<SessionChange>,
 ) -> AgentServerParts {
     let live = scene.get("sessions").map(|sessions| {
         let running = Arc::new(Running {
             sessions: sessions.clone(),
             has_design_agent: scene["design"] == true,
             log: world.log.clone(),
-            changes: broadcast::channel(4).0,
+            changes: changes.clone(),
         });
         LiveApp {
             sessions: Arc::clone(&running) as _,
@@ -336,6 +341,7 @@ fn parts_of(
         }
     });
     let resolver = Arc::clone(&world.resolver);
+    let fails = scene["projectsFail"] == true;
     let files = Arc::new(MemoryFiles::new(&BTreeMap::new()));
     let config = serde_json::from_value(json!({
         "enabled": scene["noBrowser"] != true, "allowInteraction": true, "allowNavigation": true,
@@ -351,7 +357,12 @@ fn parts_of(
         register
     });
     AgentServerParts {
-        projects: Arc::new(move |project_id| Ok((project_id == OWN).then(|| Arc::clone(&resolver)))),
+        projects: Arc::new(move |project_id| {
+            if fails {
+                return Err(ToolError::new("no such table: projects"));
+            }
+            Ok((project_id == OWN).then(|| Arc::clone(&resolver)))
+        }),
         live_app: Arc::new(move || live.clone()),
         reports: Arc::clone(&world.reports),
         // Never told its file, so it touches no disk.

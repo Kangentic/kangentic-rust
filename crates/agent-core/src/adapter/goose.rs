@@ -42,8 +42,7 @@ impl GooseAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: GooseAdapter::NAME,
             display_name: GooseAdapter::DISPLAY_NAME,
@@ -55,7 +54,6 @@ impl GooseAgent {
             default_permission: GooseAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(GooseAdapter::REMOTE_CLI_NAME),
             remote_files: Some(GooseAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -69,7 +67,6 @@ impl GooseAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: Some(GooseAdapter::PASTED_IMAGE_REFERENCE_TEMPLATE),
             answer_capabilities: Some(GooseAdapter::ANSWER_CAPABILITIES),

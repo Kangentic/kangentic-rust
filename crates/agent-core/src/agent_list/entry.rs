@@ -59,7 +59,7 @@ pub(super) fn declared(adapter: &dyn AgentAdapter) -> AgentDetectionInfo {
         authenticated: None,
         permissions: facts.permissions.clone(),
         default_permission: facts.default_permission.into(),
-        live_telemetry_unsupported: facts.live_telemetry_unsupported.clone(),
+        live_telemetry_unsupported: adapter.live_telemetry_unsupported(),
         reports_rate_limits: facts.has(Feature::ReportsRateLimits).then_some(true),
         pasted_image_native_extensions: listed(
             facts.pasted_image_native_extensions.iter().map(owned).collect(),
@@ -78,7 +78,7 @@ pub(super) fn declared(adapter: &dyn AgentAdapter) -> AgentDetectionInfo {
         publishes_artifacts: Some(facts.has(Feature::ArtifactPublishing)),
         capabilities: None,
         remote_execution: adapter.remote_execution().map(|remote| remote.info()),
-        launch_options: listed(facts.launch_options.clone()),
+        launch_options: listed(adapter.launch_options()),
     }
 }
 

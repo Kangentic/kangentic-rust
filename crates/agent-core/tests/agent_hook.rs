@@ -74,8 +74,8 @@ fn a_status_lands_whole_and_prints_nothing() {
 fn a_design_edit_that_cannot_be_checked_is_refused() {
     let output = run("design-edit-bridge", &[], "{}");
     assert_eq!((output.status.code(), output.stderr.len()), (Some(0), 0));
-    let reply: Value = serde_json::from_slice(&output.stdout).expect("a refusal");
-    assert!(reply.is_object(), "{reply}");
+    let refusal = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Kangentic could not check this edit, so it was refused. You only draw: write in your drawing folder."}}"#;
+    assert_eq!(String::from_utf8_lossy(&output.stdout), refusal);
 }
 
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.
@@ -86,6 +86,7 @@ fn an_unknown_hook_says_so() {
     assert_eq!(output.stderr, b"agent-hook: unknown hook \"no-such-bridge\"\n");
 }
 
+#[derive(Clone)]
 struct Received {
     path: String,
     token: Option<String>,
@@ -140,8 +141,9 @@ fn start_server(answer: impl Fn(&Received, &TcpStream) + Send + Sync + 'static) 
             let (kept, answer) = (Arc::clone(&kept), Arc::clone(&answer));
             std::thread::spawn(move || {
                 if let Some(request) = read_request(&stream) {
+                    // First, because a test reads the list as soon as it has the answer.
+                    kept.lock().expect("the list").push(request.clone());
                     answer(&request, &stream);
-                    kept.lock().expect("the list").push(request);
                 }
             });
         }
@@ -287,7 +289,7 @@ fn the_relay_answers_a_fast_call_while_a_slow_one_runs() {
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.
 #[test]
 fn the_relay_answers_a_failed_call_with_an_error_and_goes_on() {
-    let statuses = Mutex::new(vec![500, 404, 401]);
+    let statuses = Mutex::new(vec![500, 404, 403, 401]);
     let server = start_server(
         move |received, stream| match statuses.lock().expect("the list").pop() {
             Some(status) => respond(stream, status, &format!("refused {TOKEN}")),
@@ -296,14 +298,28 @@ fn the_relay_answers_a_failed_call_with_an_error_and_goes_on() {
     );
     let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
     let mut printed = String::new();
-    for (id, status) in [(1, "HTTP 401"), (2, "HTTP 404"), (3, "HTTP 500")] {
+    for (id, text) in [
+        (
+            1,
+            "HTTP 401. Kangentic refused this session's token. Restart this session so it starts with the current one.",
+        ),
+        (2, "HTTP 403 from Kangentic's MCP server."),
+        (
+            3,
+            "HTTP 404. Kangentic's MCP server is turned off, or this project is not open in it. Turn it on under Settings, MCP Server, then call the tool again.",
+        ),
+        (
+            4,
+            "HTTP 500. Kangentic's MCP server failed on this call. Retry once. If it repeats, tell the user.",
+        ),
+    ] {
         relay.send(&call(id, "tools/list"));
         let answer = relay.answer();
-        assert!(error_message(&answer, id).contains(status), "{answer}");
+        assert_eq!(error_message(&answer, id), text);
         printed.push_str(&answer.to_string());
     }
-    relay.send(&call(4, "tools/list"));
-    assert_eq!(relay.answer()["id"], 4);
+    relay.send(&call(5, "tools/list"));
+    assert_eq!(relay.answer()["id"], 5);
     for secret in [TOKEN, "127.0.0.1", "/mcp/"] {
         assert!(!printed.contains(secret), "{printed}");
     }
@@ -312,14 +328,66 @@ fn the_relay_answers_a_failed_call_with_an_error_and_goes_on() {
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.
 #[test]
 fn the_relay_answers_a_call_to_a_server_that_is_gone() {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
-    let address = listener.local_addr().expect("an address");
-    drop(listener);
-    let mut relay = Relay::start(Some(&format!("http://{address}/mcp/project")));
+    // Not a port that was just given back: the relay's own end can get that one, and then it talks to itself.
+    let mut relay = Relay::start(Some("http://127.0.0.1:1/mcp/project"));
     relay.send(&call("five", "tools/list"));
     let answer = relay.answer();
-    error_message(&answer, "five");
-    assert!(!answer.to_string().contains(&address.to_string()), "{answer}");
+    assert_eq!(
+        error_message(&answer, "five"),
+        "Kangentic's MCP server could not be reached (ECONNREFUSED). Retry in a moment. If it keeps failing, the Kangentic app may be restarting."
+    );
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_prints_an_error_of_the_server_and_no_answer_of_another_kind() {
+    let refused = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"Bad Request"}}"#;
+    let server = start_server(move |received, stream| match id_of(received).as_i64() {
+        Some(1) => respond(stream, 400, refused),
+        _ => respond(stream, 200, r#"{"ok":true}"#),
+    });
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project?probe=1", server.origin)));
+    relay.send(&call(1, "tools/list"));
+    assert_eq!(relay.line(), refused);
+    relay.send(&call(2, "tools/list"));
+    assert_eq!(
+        error_message(&relay.answer(), 2),
+        "Kangentic's answer did not arrive whole. The call may have run there, so check what it changed before calling it again."
+    );
+    assert_eq!(
+        server.received.lock().expect("the list")[0].path,
+        "/mcp/project?probe=1"
+    );
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_leaves_out_a_line_without_its_end() {
+    let server = start_server(echo);
+    let mut relay = Relay::start(Some(&format!("{}/mcp/project", server.origin)));
+    relay.send(&call(1, "tools/list"));
+    assert_eq!(relay.answer()["id"], 1);
+    relay.send_text(&call(2, "tools/list").to_string());
+    assert_eq!(relay.end(), (Some(0), Vec::new()));
+    assert_eq!(server.received.lock().expect("the list").len(), 1);
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_leaves_a_call_unanswered_whose_token_no_header_can_carry() {
+    let server = start_server(echo);
+    let mut child = hook("mcp-relay-bridge")
+        .env("KANGENTIC_MCP_URL", format!("{}/mcp/project", server.origin))
+        .env("KANGENTIC_MCP_TOKEN", "\u{20ac}")
+        .spawn()
+        .expect("the relay starts");
+    let mut input = child.stdin.take().expect("a stdin");
+    writeln!(input, "{}", call(1, "tools/list")).expect("the relay reads");
+    std::thread::sleep(Duration::from_millis(300));
+    drop(input);
+    let output = child.wait_with_output().expect("the relay ends");
+    assert_eq!((output.status.code(), output.stdout.len()), (Some(0), 0));
+    assert!(server.received.lock().expect("the list").is_empty());
 }
 
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.

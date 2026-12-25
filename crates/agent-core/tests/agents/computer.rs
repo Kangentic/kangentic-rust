@@ -53,6 +53,7 @@ use kangentic_agents_copilot_kimi_cursor as copilot_kimi_cursor;
 use kangentic_agents_opencode_goose::spawn as opencode_goose;
 use kangentic_agents_opencode_goose::store::{StoreAccess, SystemDatabases, untimed};
 use kangentic_boards_github_linear::outside::SystemHttp;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 struct NoProcesses;
@@ -86,27 +87,35 @@ impl WslTags for NoTags {
 pub struct Computer {
     pub agents: AgentRegistry,
     /// Holds the home folder and the temporary one, which are deleted with it.
-    _folder: TempDir,
+    folder: TempDir,
 }
 
 impl Computer {
     pub fn new() -> Self {
+        Self::on(Platform::current())
+    }
+
+    /// Its adapters write commands for this system.
+    pub fn on(platform: Platform) -> Self {
         let folder = tempfile::tempdir().expect("a folder");
         let home = folder.path().join("home");
         let temp = folder.path().join("temp");
         for made in [&home, &temp] {
             std::fs::create_dir(made).expect("a folder");
         }
-        let agents = agents(&home.to_string_lossy(), &temp.to_string_lossy());
-        Self {
-            agents,
-            _folder: folder,
-        }
+        let agents = agents(&home.to_string_lossy(), &temp.to_string_lossy(), platform);
+        Self { agents, folder }
+    }
+
+    /// The value with `/home/dev` in place of the home folder.
+    pub fn without_home(&self, value: &Value) -> Value {
+        let home = json!(self.folder.path().join("home")).to_string();
+        let text = value.to_string().replace(home.trim_matches('"'), "/home/dev");
+        serde_json::from_str(&text).expect("the same value")
     }
 }
 
-fn agents(home: &str, temp: &str) -> AgentRegistry {
-    let platform = Platform::current();
+fn agents(home: &str, temp: &str, platform: Platform) -> AgentRegistry {
     let (home, temp) = (home.to_owned(), temp.to_owned());
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let environment: ReadEnvironment = Arc::new(Environment::default);

@@ -220,3 +220,72 @@ passes_on! {
     qwen_code::hooks::HooksError { ; TypeError: Malformed }
     GeminiHooksError { ; TypeError: Malformed }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn denied() -> io::Error {
+        io::ErrorKind::PermissionDenied.into()
+    }
+
+    /// The class and the code a report gets, and whether it is one at all.
+    #[test]
+    fn an_error_has_the_class_and_the_code_of_the_original() {
+        let host = HostCommandError {
+            message: "It failed.".to_owned(),
+            stdout: String::new(),
+            stderr: String::new(),
+            code: None,
+            exit_code: Some(7),
+            killed: true,
+        };
+        let not_started = HostCommandError {
+            code: Some("ENOENT".to_owned()),
+            exit_code: None,
+            ..host.clone()
+        };
+        let text = |code: &str| Some(ErrorCode::Text(code.to_owned()));
+        let folder = ClaudeCommandError::SessionFolder {
+            folder: "/s".to_owned(),
+            source: denied(),
+        };
+        let unreadable = OpenCodeCommandError::VersionUnreadable { seen: String::new() };
+        let not_a_list = ClaudeCommandError::NotAList("allow".to_owned());
+        let cases: [(Caught, &str, Option<ErrorCode>, bool); 8] = [
+            (denied().caught(), "Error", text("EACCES"), false),
+            (
+                ClaudeCommandError::Disk(denied()).caught(),
+                "Error",
+                text("EACCES"),
+                false,
+            ),
+            (folder.caught(), "Error", None, false),
+            (not_a_list.caught(), "TypeError", None, false),
+            (unreadable.caught(), "RefusalError", None, true),
+            (
+                OpenCodeCommandError::NeedsServerFlag.caught(),
+                "Error",
+                None,
+                false,
+            ),
+            (
+                host.caught(),
+                "HostCommandError",
+                Some(ErrorCode::Number(7.into())),
+                false,
+            ),
+            (not_started.caught(), "HostCommandError", text("ENOENT"), false),
+        ];
+        for (caught, name, code, is_refusal) in cases {
+            let error = caught.error();
+            let message = &error.message;
+            assert_eq!(error.name.as_deref(), Some(name), "{message}");
+            assert_eq!(error.code, code, "{message}");
+            assert_eq!(caught.facts().is_user_configuration, is_refusal, "{message}");
+        }
+        assert_eq!(host.caught().facts().killed, Some(true));
+        let cause = folder.caught().cause().map(|cause| cause.error().code.clone());
+        assert_eq!(cause, Some(text("EACCES")));
+    }
+}

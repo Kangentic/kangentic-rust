@@ -15,15 +15,14 @@ use kangentic_agents_antigravity_qwen::spawn::{
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentStartupScreen, StartupScreenFacts,
-    SubmissionContext, SubmissionContextType, TranscriptToolCounts,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLiveTelemetryUnsupported, AgentStartupScreen,
+    StartupScreenFacts, SubmissionContext, SubmissionContextType, TranscriptToolCounts,
 };
 
 use super::convert::{session_event_listener, usage_listener};
 use super::errors::Failure;
 use super::facts::keys;
 use super::run::{blocking, runs_on, waits};
-use super::types::stored_target;
 use super::{
     AgentAdapter, AgentFacts, AnswerRequest, AnswerSessionInput, Asked, ConfiguredModel, Conversation,
     Feature, ParsedTranscript, PromptDelivery, RunTranscript, SettingsChangeSpec, SpawnCommandOptions,
@@ -52,8 +51,7 @@ impl AntigravityAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: AntigravityAdapter::NAME,
             display_name: AntigravityAdapter::DISPLAY_NAME,
@@ -65,7 +63,6 @@ impl AntigravityAgent {
             default_permission: AntigravityAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(AntigravityAdapter::REMOTE_CLI_NAME),
             remote_files: Some(AntigravityAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -81,7 +78,6 @@ impl AntigravityAgent {
                 AntigravityAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE,
             ),
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: Some(AntigravityAdapter::live_telemetry_unsupported()),
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(AntigravityAdapter::answer_capabilities()),
@@ -138,6 +134,10 @@ pub(super) fn spawn_options(options: &SpawnCommandOptions) -> AgentSpawnOptions<
 
 impl AgentAdapter for AntigravityAgent {
     detected_by!(invalidate_detection_cache());
+
+    fn live_telemetry_unsupported(&self) -> Option<AgentLiveTelemetryUnsupported> {
+        Some(AntigravityAdapter::live_telemetry_unsupported())
+    }
 
     fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
@@ -206,7 +206,7 @@ impl AgentAdapter for AntigravityAgent {
                     return false;
                 };
                 let sent_at = sent_at.unwrap_or_else(|| clock.now_ms().into()).get();
-                let target = stored_target(cli_target);
+                let target = cli_target.flatten();
                 adapter.was_submitted(agent_session_id.as_deref(), target.as_ref(), &text, sent_at)
             })
         }))

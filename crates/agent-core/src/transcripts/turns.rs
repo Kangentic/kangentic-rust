@@ -12,6 +12,7 @@ use kangentic_agent_launch::conversation::{TranscriptAnchor, assistant_message_p
 use kangentic_agent_launch::launch::{TurnMessageReading, can_read_turn_user_messages};
 use kangentic_agent_launch::running_work::ConversationFacts;
 use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_remote_link::node_error::file_error;
 use kangentic_shared_content::artifacts::platforms::{artifact_key, find_named_artifact_links};
 use kangentic_shared_types::{
     AssistantMessageTrailEntry, StoredCliTarget, TaskArtifactInput, TranscriptBlock, TranscriptEntry,
@@ -281,8 +282,12 @@ impl TurnReader {
             return Ok(None);
         };
         let files = Arc::clone(self.cache.files());
-        let stat = unblocked(move || files.stat(&path)).await?;
-        Ok(Some(stat.size))
+        let size = unblocked(move || {
+            let stat = files.stat(&path);
+            stat.map(|stat| stat.size)
+                .map_err(|error| file_error(&error, "stat", Some(&path)))
+        });
+        Ok(Some(size.await?))
     }
 
     /// Where a read for the reply of a turn starts. `None` for the end of the file, as without an anchor.

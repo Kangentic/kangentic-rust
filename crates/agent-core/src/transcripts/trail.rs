@@ -17,9 +17,9 @@ use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
 
-use super::lock;
 use super::turns::{MESSAGE_TRAIL_MAX_ENTRIES, ReadFacts, TrailRead};
 use crate::adapter::unblocked;
+use crate::lock;
 
 /// The least time between two reads of a session.
 pub const MESSAGE_TRAIL_MIN_INTERVAL: Duration = Duration::from_millis(300);
@@ -103,7 +103,7 @@ pub trait MessageTrailHost: Send + Sync + 'static {
 struct Trail {
     project_id: String,
     facts: Option<SessionFacts>,
-    /// An id the agent took on while its facts were being looked up.
+    /// An id the agent took on since the read began.
     newer_id: Option<String>,
     cursor: Option<u64>,
     uses_fallback: bool,
@@ -125,8 +125,10 @@ impl Trail {
         }
     }
 
+    /// From here on an id the agent takes on is newer than what the row will say.
     fn begin_read(&mut self) {
         self.is_reading = true;
+        self.newer_id = None;
         self.last_read = Some(Instant::now());
     }
 
@@ -226,8 +228,9 @@ impl<Host: MessageTrailHost> MessageTrailTracker<Host> {
     /// Every session's messages, the oldest first.
     #[must_use]
     pub fn snapshot(&self) -> IndexMap<String, Vec<AssistantMessageTrailEntry>> {
-        let live = self.0.host.session_ids();
+        // The trails first: a session that starts in between is then only missing here, and not forgotten.
         let trails = lock(&self.0.trails).clone();
+        let live = self.0.host.session_ids();
         let mut messages = IndexMap::new();
         for (session_id, trail) in trails {
             if !live.contains(&session_id) {
@@ -444,13 +447,12 @@ impl<Host: MessageTrailHost> Tracker<Host> {
     /// can come later.
     async fn look_up(self: &Arc<Self>, session_id: &str, trail: &SharedTrail) {
         let (project_id, asked_id) = {
-            let mut state = lock(trail);
+            let state = lock(trail);
             let known = state.facts.as_ref().filter(|facts| facts.known_id().is_some());
             if known.is_some_and(SessionFacts::has_path) {
                 return;
             }
             let asked_id = known.and_then(|facts| facts.agent_session_id.clone());
-            state.newer_id = None;
             (state.project_id.clone(), asked_id)
         };
         let (tracker, id) = (Arc::clone(self), session_id.to_owned());

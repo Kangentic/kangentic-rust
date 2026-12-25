@@ -187,7 +187,8 @@ function app(world: World, log: Log): Methods {
     removeSessionFolders: ({ projectPath, sessionIds }: { projectPath: string; sessionIds: string[] }) => later('remove session folders', projectPath, sessionIds),
     resolveEffectiveBaseBranch: (_context: unknown, task: { id: string }, path: string) => ask('base branch', task.id, path),
     readTaskReport: (_context: unknown, ...values: unknown[]) => later('task report', ...values),
-    readTaskRunningWork: async (task: { id: string }, parts: { hasLiveOrStartingSession: (id: string) => boolean; defaultBaseBranchOf: (task: unknown) => unknown }) => ({ live: parts.hasLiveOrStartingSession(task.id), base: parts.defaultBaseBranchOf(task) }),
+    // As the original, it asks for the base only of a worktree that has none of its own.
+    readTaskRunningWork: async (task: Record<'id' | 'worktree_path' | 'resolved_base_branch', string | undefined>, parts: { hasLiveOrStartingSession: (id: string) => boolean; defaultBaseBranchOf: (task: unknown) => unknown }) => ({ live: parts.hasLiveOrStartingSession(task.id!), base: task.worktree_path ? task.resolved_base_branch || parts.defaultBaseBranchOf(task) : null }),
     closeTaskWindows: (project: string, task: string) => ask('close windows', project, task),
     withTaskLock: async (task: string, work: () => Promise<unknown>) => {
       log(['lock', task]);
@@ -302,8 +303,9 @@ const deleteScenes: Scene[] = [
   scene({ ...CLEANS, answers: { 'remove worktree': true, 'prune worktrees': fails('locked') } }, ['onTaskDeleted', WITH_WORKTREE, []]),
   scene({ answers: { kill: fails('dead') } }, ['onTaskDeleted', { ...WITH_WORKTREE, worktree_path: null }, []]),
   scene({ answers: { remove: fails('gone') } }, ['onTaskDeleted', { ...WITH_WORKTREE, worktree_path: null }, []]),
-  ...['end design agent', 'close windows', 'reap', 'remove session folders', 'churn read', 'prepare worktree', 'remove worktree']
+  ...['exit', 'remove by task', 'end design agent', 'close windows', 'reap', 'remove session folders', 'churn read', 'prepare worktree', 'remove worktree']
     .map((name) => scene({ answers: { [name]: fails(`${name} failed`) } }, ['onTaskDeleted', WITH_WORKTREE, []])),
+  ...['session_id', 'worktree_path', 'branch_name'].map((name) => scene({ ...CLEANS, answers: { 'remove worktree': true } }, ['onTaskDeleted', { ...WITH_WORKTREE, [name]: '' }, []])),
   scene({ ...CLEANS, answers: { 'remove worktree': true, 'remove branch': fails('checked out') } }, ['onTaskDeleted', WITH_WORKTREE, []]),
   scene({}, ['onTaskDeleted', { ...WITH_WORKTREE, worktree_path: '/home/dev/.kangentic/worktrees/1', worktree_host: 'host-1' }, []]),
 ];
@@ -340,7 +342,8 @@ const serviceScenes: Scene[] = [
   scene({}, ['onTaskCreated', LINKED, 'To Do', 'c1']),
   scene({ answers: { 'start agent': { $after: 50 } } }, ['onTaskCreated', TASK, 'To Do', 'c1'], ['tick', 50]),
   scene({ answers: { 'start agent': fails('no worktree') } }, ['onTaskCreated', TASK, 'To Do', 'c1']),
-  scene({ answers: { 'live session': true, 'base branch': 'main' } }, ['readTaskRunningWork', TASK], ['readTaskRunningWork', TASK, 'p1'], ['readTaskRunningWork', TASK, 'p2'], ['readTaskRunningWork', TASK, 'gone']),
+  scene({ answers: { 'live session': true, 'base branch': 'main' } }, ...[[], ['p1'], ['p2'], ['gone']].map((owner): Call => ['readTaskRunningWork', WITH_WORKTREE, ...owner]), ['readTaskRunningWork', TASK, 'p2'], ['readTaskRunningWork', { ...WITH_WORKTREE, resolved_base_branch: 'release' }, 'p2'], ['readTaskRunningWork', { ...WITH_WORKTREE, resolved_base_branch: '' }, 'p2']),
+  scene({ answers: { 'task report': fails('no such task'), 'run automation': fails('no such automation') } }, ['readTaskReport', 't1', { commitLimit: 5 }], ['onRunAutomation', 'a1', 't1']),
   scene({ answers: { 'run groups': 'groups', 'task report': 'a report', 'run automation': { ok: true } } }, ['readRunGroups'], ['readTaskReport', 't1', { commitLimit: 5 }], ['onRunAutomation', 'a1', 't1']),
 ];
 

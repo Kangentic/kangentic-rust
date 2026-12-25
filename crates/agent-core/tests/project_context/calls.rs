@@ -229,10 +229,12 @@ fn service_call(context: &Rc<ProjectContext>, method: &str, values: &Values<'_>)
             let task = task(&values.raw(0));
             Answer::later(async move {
                 let work = context.task_running_work(&task, &owner).await?;
-                let Some(TaskWorktreeRead::Read { base_branch, .. }) = work.worktree else {
-                    panic!("the stand-in reads one");
+                let base = match work.worktree {
+                    Some(TaskWorktreeRead::Read { base_branch, .. }) => Some(base_branch),
+                    None => None,
+                    Some(_) => panic!("the stand-in can read it"),
                 };
-                Ok(json!({ "live": work.live_agent, "base": base_branch }))
+                Ok(json!({ "live": work.live_agent, "base": base }))
             })
         }
         _ => return None,

@@ -1,13 +1,16 @@
 //! What each agent declares, and what the registry finds.
 
+use std::io::ErrorKind;
+
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::adapter::{
-    AgentAdapter, AgentFacts, AnswerRequest, Conversation, Feature, GoneConversation, PromptDelivery,
-    RunTranscript, SettingsChangeSpec, WindowRequest,
+    AgentAdapter, AnswerRequest, Conversation, Feature, GoneConversation, PromptDelivery, RunTranscript,
+    SettingsChangeSpec, WindowRequest,
 };
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageReadRequest};
+use kangentic_mcp_server::StartError;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{SubmissionContextType, TranscriptPageDirection};
 use serde_json::{Value, json};
@@ -20,7 +23,8 @@ fn filled<T: serde::Serialize>(list: &[T]) -> Value {
 }
 
 /// The members of the original that are no feature, as its recording shows them. One that is not there is `null`.
-fn declared(facts: &AgentFacts) -> Vec<(&'static str, Value)> {
+fn declared(adapter: &dyn AgentAdapter) -> Vec<(&'static str, Value)> {
+    let facts = adapter.facts();
     let tools: Vec<Value> = facts
         .file_change_tools
         .iter()
@@ -42,7 +46,7 @@ fn declared(facts: &AgentFacts) -> Vec<(&'static str, Value)> {
         ("permissions", json!(facts.permissions)),
         ("defaultPermission", json!(facts.default_permission)),
         ("remoteCliName", json!(facts.remote_cli_name)),
-        ("launchOptions", filled(&facts.launch_options)),
+        ("launchOptions", filled(&adapter.launch_options())),
         ("kangenticMcp", json!(facts.kangentic_mcp)),
         ("designModel", json!(facts.design_model)),
         ("designEffort", json!(facts.design_effort)),
@@ -74,7 +78,7 @@ fn declared(facts: &AgentFacts) -> Vec<(&'static str, Value)> {
         ("fileChangeTools", filled(&tools)),
         (
             "liveTelemetryUnsupported",
-            json!(facts.live_telemetry_unsupported),
+            json!(adapter.live_telemetry_unsupported()),
         ),
         (
             "pastedImageNativeExtensions",
@@ -122,7 +126,7 @@ fn every_agent_declares_what_the_original_does() {
                 ));
             }
         };
-        for (member, port) in declared(facts) {
+        for (member, port) in declared(&**adapter) {
             check(member, recorded.get(member).cloned().unwrap_or_default(), port);
         }
         for feature in Feature::ALL {
@@ -130,6 +134,10 @@ fn every_agent_declares_what_the_original_does() {
             let original = recorded.get(member).is_some_and(|value| *value != json!(false));
             check(member, original.into(), facts.has(*feature).into());
         }
+        // Only an agent whose answer depends on its version has the member, and no version was seen.
+        let keeps_model = recorded.get("resumeKeepsSessionModel") == Some(&json!(true));
+        let port = adapter.resume_keeps_session_model();
+        check("resumeKeepsSessionModel", keeps_model.into(), port.into());
         let turn_end = recorded["runtime"]["reportsTurnEnd"].clone();
         check("reportsTurnEnd", turn_end, facts.reports_turn_end.into());
         if let Some(AgentAccountSupport::KeyFile(keys)) = adapter.accounts() {
@@ -337,7 +345,15 @@ fn the_registry_finds_an_agent_as_the_original_does() {
 fn a_server_that_did_not_start_says_why() {
     let failure = McpServerStartFailure::default();
     assert_eq!(failure.get(), None);
-    failure.record(&"listen EADDRINUSE: address already in use 127.0.0.1:7001");
-    failure.record(&"listen EACCES");
-    assert_eq!(failure.get().as_deref(), Some("listen EACCES"));
+    let refused = |address: &str, kind: ErrorKind| StartError::Listen {
+        address: address.to_owned(),
+        source: kind.into(),
+    };
+    failure.record(&refused("127.0.0.1", ErrorKind::PermissionDenied));
+    failure.record(&refused("127.0.0.1", ErrorKind::AddrInUse));
+    let in_use = "listen EADDRINUSE: address already in use 127.0.0.1";
+    assert_eq!(failure.get().as_deref(), Some(in_use));
+    failure.record(&StartError::UnknownAddress("no.such.host".to_owned()));
+    let unknown = "getaddrinfo ENOTFOUND no.such.host";
+    assert_eq!(failure.get().as_deref(), Some(unknown));
 }

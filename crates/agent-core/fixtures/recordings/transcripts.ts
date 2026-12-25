@@ -76,6 +76,7 @@ async function run(steps: Step[]): Promise<unknown[]> {
   const advance = (milliseconds: number) => mock.timers.setTime(Date.now() + milliseconds);
   let asked: unknown[] = [];
   let [pageBytes, tick] = [900, 0];
+  let shrinkTo: number | null = null;
   const pathOf = (id: string, reported: string | null | undefined) => reported ?? `/s/${id}.jsonl`;
   const ask = (name: string, id: string, place: CliPlace | null | undefined, reported: string | null | undefined, ...rest: unknown[]) => {
     asked.push([name, id, ...rest, ...(place ? [place.kind] : []), ...(reported ? [reported] : [])]);
@@ -92,6 +93,8 @@ async function run(steps: Step[]): Promise<unknown[]> {
   };
   const parseTranscriptWindow: AgentAdapter['parseTranscriptWindow'] = async (id, _cwd, start, bytes, carry, place, reported) => {
     ask('window', id, place, reported, start, bytes);
+    if (shrinkTo !== null) memory().set(pathOf(id, reported), memory().get(pathOf(id, reported))!.subarray(0, shrinkTo));
+    shrinkTo = null;
     return { ...(await parseClaudeTranscriptWindow(pathOf(id, reported), start, bytes, carry)), sourcePath: pathOf(id, reported) };
   };
   const readQueuedUserMessages: AgentAdapter['readQueuedUserMessages'] = async (id, _cwd, start, place, reported) => {
@@ -108,6 +111,9 @@ async function run(steps: Step[]): Promise<unknown[]> {
     agent('whole', whole),
     agent('untimed', { ...whole, transcriptHasTimestamps: false }),
     agent('plain', { parseTranscript, locateSessionHistoryFile }),
+    agent('late', { ...whole, locateSessionHistoryFile: async (id: string) => { ask('locate', id, null, null); return pathOf(id, null); } }),
+    agent('unqueued', { ...whole, readQueuedUserMessages: undefined }),
+    agent('silent', { ...whole, readQueuedUserMessages: async (id: string, _cwd: string, start: number) => { ask('queued', id, null, null, start); return null; } }),
     agent('mute', { locateSessionHistoryFile }),
     agent('placed', { parseTranscript: async (...values: Parameters<NonNullable<typeof parseTranscript>>) => ({ ...(await parseTranscript(...values)), totalPosition: 77 }), locateSessionHistoryFile }),
     agent('broken', {
@@ -180,6 +186,8 @@ async function run(steps: Step[]): Promise<unknown[]> {
     pageBytes: (bytes: number) => { pageBytes = bytes; },
     budget: (bytes: number) => setStitchMemoBudgetForTests(bytes),
     tick: (milliseconds: number) => { tick = milliseconds; },
+    /** The file has only this much left when the next window of it is read. */
+    shrink: (bytes: number) => { shrinkTo = bytes; },
   };
 
   const registered = (agentRegistry as unknown as { adapters: Map<string, AgentAdapter> }).adapters;
@@ -264,6 +272,8 @@ const oneSession: Step[][] = [
     ['archive', 'c1', archived(1)], ['archive', 's2', archived(1, { tail: 3 })], ['session', 's1'], ['session', 's2'], ['saved', 'c1'],
     ['archive', 'c1', archived(1, { fails: true })], ['session', 's1'], ['turns', 'c1', 0, 1], ['session', 's1'],
   ]),
+  // An archive that holds nothing, and a part of the index with no id of the conversation.
+  [session('s1'), ['archive', 'c1', { revision: 1, tail: 1, rows: [{ start: 0, end: 0, entries: [] }] }], chunk(0, { agent_session_id: '' }), chunk(1), ['session', 's1'], ['saved', 'c1'], ['page', { conversationId: 'c1', direction: 'around' }]],
   // Where the row says the conversation is.
   [session('s1', { cli_target: WSL }), session('s2', { transcript_path: '/s/moved.jsonl' }), session('s3', { cli_target: 'no json', task_id: '' }), ['turns', 'c1', 0, 1], ['turns', 'moved', 5, 1], ['turns', 'c3', 0, 1], ['session', 's1'], ['session', 's2'], ['session', 's3']],
   // The agent of a workflow has no session.
@@ -294,6 +304,8 @@ const joined: Step[][] = [
   [task('t1'), session('s1'), ['turns', 'c1', 0, 1], ['task', 's1'], session('s2', { agent_session_id: null }), ['task', 's1'], ['task', 's1'], session('s3', { agent_session_id: 'c1' }), ['task', 's1'], ['sql', "DELETE FROM sessions WHERE id = 's2'"], ['task', 's1'], ['task', 's1']],
   // More revisions than are kept.
   [task('t1'), session('s1'), ...Array.from({ length: 6 }, (_, turn): Step[] => [['turns', 'c1', turn, 1], ['task', 's1']]).flat(), ...[1, 2, 3, 4, 5, 6].map((revision): Step => ['revision', 't1', revision])],
+  // More tasks than are kept.
+  [...Array.from({ length: 66 }, (_, index): Step[] => [task(`t${index}`), session(`s${index}`, { task_id: `t${index}`, started_at: '2026-09-30T11:00:00.000Z' }), ['turns', `c${index}`, index, 1], ['task', `s${index}`]]).flat(), ['held'], ['revision', 't0', 1], ['revision', 't1', 1], ['revision', 't2', 1], ['revision', 't65', 1], ['task', 's0'], ['task', 's65']],
   // The lists of the tasks have a limit in bytes.
   [task('t1'), task('t2'), task('t3'), session('s1'), session('s2', { task_id: 't2' }), session('s3', { task_id: 't3' }), ['turns', 'c1', 0, 4], ['turns', 'c2', 0, 4], ['turns', 'c3', 0, 4], ['budget', 3200], ['held'], ['task', 's1'], ['held'], ['task', 's2'], ['held'], ['task', 's1'], ['task', 's3'], ['held'], ['revision', 't1', 1], ['revision', 't2', 1], ['task', 's2'], ['task', 's1']],
   // A window that moves on, and the extent of each conversation.
@@ -318,6 +330,8 @@ const paged: Step[][] = [
   ]),
   // A timeline, taken again until the file is a quarter larger, another file, or shorter.
   [...inFile, ['turns', 'c1', 0, 40], ['timeline', 'c1'], ['timeline', 's1'], ['turns', 'c1', 40, 5], ['timeline', 'c1'], ['turns', 'c1', 45, 10], ['timeline', 'c1'], ['write', 'c1', ''], ['timeline', 'c1'], ['turns', 'c1', 100, 60], ['timeline', 'c1'], ['write', 'c1', ''], ['turns', 'c1', 0, 30], ['timeline', 'c1'], ['remove', 'c1'], ['timeline', 'c1']],
+  // More timelines than are kept: the first is made anew, and the last is not.
+  [['window', 1500], ...Array.from({ length: 34 }, (_, index): Step[] => [session(`s${index}`, { task_id: '', started_at: '2026-09-30T11:00:00.000Z' }), ['turns', `c${index}`, 0, 30], ['timeline', `c${index}`]]).flat(), ...['c0', 'c33'].flatMap((id): Step[] => [['turns', id, 30, 1], ['timeline', id]])],
   // Times that go back, no times, and a clock that runs out.
   [...inFile, ['turns', 'c1', 0, 30, -1], ['timeline', 'c1']], [...inFile, ['turns', 'c1', 0, 30, 0], ['timeline', 'c1'], ['timeline', 'c1']], [...inFile, ['turns', 'c1', 0, 40], ['tick', 1000], ['timeline', 'c1'], ['tick', 0], ['timeline', 'c1']], [...inFile, ['turns', 'c1', 0, 1], ['timeline', 'c1']],
   ...['untimed', 'plain', 'mute', 'broken', 'gone', 'placed'].map((name): Step[] => [session('s1', { session_type: `${name}_agent` }), ['turns', 'c1', 0, 2], ['timeline', 'c1'], ['timeline', 'nobody']]),
@@ -329,14 +343,19 @@ const paged: Step[][] = [
 const located: Step[][] = [
   // By its time, by the index, by neither, and never.
   [...inFile, ['turns', 'c1', 0, 60], ['locate', { sessionId: 's1', turnUuid: 'user-59' }], ['locate', { sessionId: 's1', turnUuid: 'user-20', turnTs: EPOCH + 20 * 60_000 }], ['locate', { sessionId: 'c1', turnUuid: 'user-0', turnTs: 5 }], ['locate', { sessionId: 's1', turnUuid: 'user-50', turnTs: EPOCH * 2 }], ['locate', { sessionId: 's1', turnUuid: 'assistant-30' }], ['locate', { sessionId: 's1', turnUuid: 'user-10', turnTs: EPOCH + 14 * 60_000 }], ['locate', { sessionId: 's1', turnUuid: 'user-18', turnTs: EPOCH + 14 * 60_000 }],
-    ['locate', { sessionId: 's1', turnUuid: 'nobody', turnTs: EPOCH }], ['locate', { sessionId: 'nobody', turnUuid: 'user-1' }], chunk(0, { turn_uuid_start: 'user-7', ts_start: EPOCH + 7 * 60_000 }), chunk(1, { turn_uuid_start: 'user-8', agent_session_id: null }), chunk(2, { turn_uuid_start: 'user-9', ts_start: null }),
+    ['locate', { sessionId: 's1', turnUuid: 'nobody', turnTs: EPOCH }], ['locate', { sessionId: 'nobody', turnUuid: 'user-1' }], chunk(0, { turn_uuid_start: 'user-7', ts_start: EPOCH + 7 * 60_000 }), chunk(1, { turn_uuid_start: 'user-8', agent_session_id: null }), chunk(2, { turn_uuid_start: 'user-9', ts_start: null }), chunk(3, { turn_uuid_start: 'user-11', agent_session_id: '', ts_start: EPOCH + 11 * 60_000 }),
+    ['locate', { sessionId: 's1', turnUuid: 'user-11' }], ['locate', { sessionId: 's1', turnUuid: 'user-11', chunkId: 4 }],
     ['locate', { sessionId: 's1', turnUuid: 'user-7' }], ['locate', { sessionId: 's1', turnUuid: 'user-9' }], ['locate', { sessionId: 's1', turnUuid: 'user-7', chunkId: 1 }], ['locate', { sessionId: 's1', turnUuid: 'user-7', chunkId: 2 }], ['locate', { sessionId: 's1', turnUuid: 'user-7', chunkId: 99, turnTs: null }], ['sql', 'DROP TABLE memory_chunks'], ['locate', { sessionId: 's1', turnUuid: 'user-7' }], ['locate', { sessionId: 's1', turnUuid: 'user-7', chunkId: 1 }]],
   // Among the conversations of a task: the three newest.
   [task('t1'), ['window', 1500], ...[1, 2, 3, 4].flatMap((number): Step[] => [session(`s${number}`), ['turns', `c${number}`, number * 100, 20]]), session('s5', { agent_session_id: 'c4' }), session('s6', { agent_session_id: null }), ['locate', { sessionId: 's1', turnUuid: 'user-301' }], ['locate', { sessionId: 's1', turnUuid: 'user-201' }], ['locate', { sessionId: 's1', turnUuid: 'user-101' }], ['locate', { sessionId: 's6', turnUuid: 'user-419' }]],
+  // A session of no task.
+  [session('s1', { task_id: '' }), session('s2', { task_id: '' }), ['window', 1500], ['turns', 'c1', 0, 20], ['turns', 'c2', 20, 20], ['locate', { sessionId: 's1', turnUuid: 'user-3' }], ['locate', { sessionId: 's1', turnUuid: 'user-23' }]],
   // Times that say nothing or the wrong place, no times, and an archive.
   [...inFile, ['turns', 'c1', 0, 30, -1], ['locate', { sessionId: 's1', turnUuid: 'user-3', turnTs: EPOCH - 3 * 60_000 }]], [...inFile, ['turns', 'c1', 0, 30, 0], ['locate', { sessionId: 's1', turnUuid: 'user-3', turnTs: EPOCH }]],
   [task('t1'), session('s1', { session_type: 'untimed_agent' }), ['window', 1500], ['turns', 'c1', 0, 30], ['locate', { sessionId: 's1', turnUuid: 'user-3', turnTs: EPOCH }]], [task('t1'), session('s1', { session_type: 'plain_agent' }), ['window', 1500], ['turns', 'c1', 0, 30], ['locate', { sessionId: 's1', turnUuid: 'user-3' }]],
   [task('t1'), session('s1'), ['archive', 'c1', archived(1)], ['locate', { sessionId: 's1', turnUuid: 'a1' }], ['locate', { sessionId: 's1', turnUuid: 'a6' }], ['locate', { sessionId: 's1', turnUuid: 'a9', turnTs: 3 }]],
+  // An agent whose reads fail, without an archive and with one.
+  [task('t1'), session('s1', { session_type: 'broken_agent' }), ['turns', 'c1', 0, 3], ['locate', { sessionId: 's1', turnUuid: 'user-1' }], ['locate', { sessionId: 's1', turnUuid: 'user-1', turnTs: EPOCH }], ['archive', 'c1', archived(1)], ['locate', { sessionId: 's1', turnUuid: 'a3', turnTs: 3 }]],
   // Out of time at each place it looks at the clock.
   ...[7000, 3000, 1000, 90, 95].map((milliseconds): Step[] => [...inFile, ['turns', 'c1', 0, 60], ['tick', milliseconds], ['locate', { sessionId: 's1', turnUuid: 'user-2', turnTs: EPOCH + 40 * 60_000 }]]),
 ];
@@ -352,6 +371,15 @@ const everyRead = (name: string, more: object = {}): Step[] => [['trail', name, 
 const small = turns(0, 5);
 const read: Step[][] = [
   ...['whole', 'untimed', 'plain', 'mute'].flatMap((name): Step[][] => [everyRead(name), [['write', 'c1', conversationText], ...everyRead(name)], [['write', 'moved', conversationText], ...everyRead(name, { transcriptPath: '/s/moved.jsonl', cliTarget: JSON.parse(WSL) })]]),
+  // The file is gone between the question where it is and the one for its size.
+  everyRead('late'),
+  // What the user typed in between cannot be read: a yes could have been taken back.
+  ...['unqueued', 'silent'].map((name): Step[] => [['write', 'c1', conversationText], ...everyRead(name)]),
+  // A file that gets shorter between the question for its size and the read.
+  everyRead('whole').flatMap((step): Step[] => [['write', 'c1', conversationText], ['wide', 'c1', 24], ['shrink', bytesOf(opening)], step]),
+  [['write', 'c1', conversationText], ['shrink', bytesOf(opening)], ['turn', 'whole', since(bytesOf(opening) + 1)], ['write', 'c1', conversationText], ['shrink', bytesOf(opening)], ['reply', 'whole', since(bytesOf(opening) + 1)]],
+  // A file with nothing in it.
+  [['write', 'c1', ''], ...everyRead('whole'), ['reply', 'whole', since(0)]],
   // What is added since the last read, a line that is only half there, and a file that got shorter.
   [['write', 'c1', small], ['trail', 'whole', null], ['trail', 'whole', bytesOf(small) - 1], ['turns', 'c1', 5, 1], ['trail', 'whole', bytesOf(small) - 1], ['append', 'c1', '{"type":"assis'], ['trail', 'whole', bytesOf(small) - 1], ['trail', 'whole', 1_000_000], ['trail', 'plain', 12], ['turn', 'whole', since(1_000_000)], ['reply', 'whole', since(1_000_000)]],
   // The reply of a turn: from its start, of another conversation, at the end, past it, and of no agent's words.

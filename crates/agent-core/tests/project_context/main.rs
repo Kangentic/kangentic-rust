@@ -9,6 +9,7 @@ mod ends;
 mod links;
 mod resolver;
 mod rows;
+mod shared;
 mod threads;
 mod world;
 

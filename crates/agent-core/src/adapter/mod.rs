@@ -20,10 +20,10 @@ use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentExecutionServer, AgentRemoteExecutionInfo, AgentStartupScreen, Number,
-    RemoteServerStatus, ResolvedExecutionTarget, ResumeTranscriptFacts, SessionIdCreation, SessionUsagePatch,
-    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts, SubmissionContextType,
-    TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentExecutionServer, AgentLaunchOptionInfo, AgentLiveTelemetryUnsupported,
+    AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteServerStatus, ResolvedExecutionTarget,
+    ResumeTranscriptFacts, SessionIdCreation, SessionUsagePatch, SpawnFolderTrust, SpawnHookTrust,
+    SpawnPluginMajor, StartupScreenFacts, SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
 };
 
 #[macro_use]
@@ -83,6 +83,16 @@ pub trait AgentAdapter: Send + Sync + 'static {
 
     fn name(&self) -> &'static str {
         self.facts().name
+    }
+
+    /// `launchOptions`, in the language of the app now. Empty for an agent without any.
+    fn launch_options(&self) -> Vec<AgentLaunchOptionInfo> {
+        Vec::new()
+    }
+
+    /// `liveTelemetryUnsupported`, in the language of the app now.
+    fn live_telemetry_unsupported(&self) -> Option<AgentLiveTelemetryUnsupported> {
+        None
     }
 
     // Finding the CLI and what it can do.

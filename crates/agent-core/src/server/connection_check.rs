@@ -139,14 +139,17 @@ impl ConnectionCheck {
         };
         let url = server.url_for_project(question.project_id.unwrap_or(NO_PROJECT_ID));
         let loopback_error = self.loopback_error(&url, &server.token, question.project_id.is_none());
-        if let Some(error) = loopback_error.await {
+        // An error with no text counts as none, as in the original.
+        let is_told = |error: &String| !error.is_empty();
+        if let Some(error) = loopback_error.await.filter(is_told) {
             return Some(error);
         }
         for distro in question.distros {
             if !question.start_stopped_distros && !self.distros.is_running(distro).await {
                 continue;
             }
-            if let Some(error) = self.distro_error(distro, &url, &server.token).await {
+            let distro_error = self.distro_error(distro, &url, &server.token);
+            if let Some(error) = distro_error.await.filter(is_told) {
                 return Some(format!("From {distro}: {error}"));
             }
         }

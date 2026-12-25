@@ -16,8 +16,9 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentStartupScreen, Number, SpawnFolderTrust,
-    SpawnHookTrust, StartupScreenFacts, SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, AgentLaunchOptionInfo, AgentStartupScreen, Number,
+    SpawnFolderTrust, SpawnHookTrust, StartupScreenFacts, SubmissionContextType, TranscriptToolCounts,
+    TranscriptUsage,
 };
 
 use super::run::{blocking, runs_on, waits};
@@ -47,8 +48,7 @@ impl CodexAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         let file_change_tool = |&(tool, path_field): &(&str, &str)| FileChangeTool {
             tool: tool.to_owned(),
             path_field: path_field.to_owned(),
@@ -64,7 +64,6 @@ impl CodexAgent {
             default_permission: CodexAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(CodexAdapter::REMOTE_CLI_NAME),
             remote_files: Some(CodexAdapter::remote_files()),
-            launch_options: CodexAdapter::launch_options(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -84,7 +83,6 @@ impl CodexAgent {
             can_verify_slash_submission: Some(CodexAdapter::CAN_VERIFY_SLASH_SUBMISSION),
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: CodexAdapter::PASTED_IMAGE_NATIVE_EXTENSIONS,
             pasted_image_reference_template: None,
             answer_capabilities: Some(CodexAdapter::answer_capabilities()),
@@ -154,6 +152,10 @@ pub(super) fn spawn_options(options: &SpawnCommandOptions) -> launch::SpawnComma
 impl AgentAdapter for CodexAgent {
     detected_by!(invalidate_detection_cache());
 
+    fn launch_options(&self) -> Vec<AgentLaunchOptionInfo> {
+        CodexAdapter::launch_options()
+    }
+
     fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());
         waits(async move { adapter.discover_capabilities(&cli_path, force_refresh).await })
@@ -166,6 +168,10 @@ impl AgentAdapter for CodexAgent {
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
+        // A `codex exec` has flags for every mode.
+        if !options.non_interactive {
+            options.refuse_unknown_mode("mapPermissionMode")?;
+        }
         Ok(self.adapter.build_command(&spawn_options(options)))
     }
 

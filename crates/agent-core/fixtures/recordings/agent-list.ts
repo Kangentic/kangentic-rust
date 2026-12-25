@@ -29,6 +29,7 @@ export const recordings = {
         claude: { status: 'found', version: '2.1.80', detail: null },
         codex: { status: 'unknown', version: null, detail: 'Host Lab is not connected' },
         agy: { status: 'found', version: null, detail: '' },
+        gemini: { status: 'found', version: '0.64.0', detail: 'a warning' },
         'cursor-agent': { status: 'missing', version: null, detail: 'spawn cursor-agent ENOENT' },
       }],
     ],

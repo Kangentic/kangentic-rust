@@ -399,6 +399,9 @@ const forged: EventInput[] = [
   one('setTypeWhen', { nested: ['n', 'a'], equals: '1', to: 'x' }, context({ n: 1 })),
   one('setTypeWhen', { field: 'a', equals: 1, to: 'x' }, context({ a: 1 })),
   one('setTypeWhen', { field: 'a', equals: '1' }, context({ a: 1 })),
+  // A type that was taken away comes back in its old place.
+  one('setTypeWhen', { field: 'a', equals: '1', to: 'back' }, context({ a: 1, t: 'x' }), [directive('setTypeWhen', { field: 'a', equals: '1' }), directive('extractTool', { field: 't' })]),
+  one('setToolWhen', { whenTool: 'e', nested: ['r'], startsWith: '', to: 'back' }, context({ tool_name: 'e', r: '' }), [directive('setToolWhen', { whenTool: 'e', nested: ['r'], startsWith: '' }), ...detail('d')]),
   one('markSubagentLaunch', { tools: ['Task'] }, context({ tool_name: 'Task' })),
   one('markSubagentLaunch', { tools: 'Task' }, context({ tool_name: 'Task' })),
   one('setToolWhen', { whenTool: 'e', nested: ['r', 't'], startsWith: 'ok', to: 'Exit' }, context({ tool_name: 'e', r: { t: 'ok then' } })),
@@ -464,6 +467,7 @@ const forged: EventInput[] = [
   urls({ actionPath: ['r', 'act'], actions: ['go'] }, { url: 'http://a/1' }),
   urls({ actionPath: ['r', 'act'], allowNoAction: true }, { act: null, url: 'http://a/1' }),
   urls({ titlePath: ['r', 'title'] }, { title: `\ufeff ${long(199)}\u{1F600} `, url: 'http://a/1' }),
+  ...[' \ufeff ', 7, null].map((title) => urls({ titlePath: ['r', 'title'] }, { title, url: 'http://a/1' })),
   one('replyJson', { reply: { decision: 'allow' } }, '{}'),
 ];
 
@@ -571,6 +575,9 @@ const designInputs: Array<[string | undefined, string]> = [
   [encode({ ...posix, tools: {} }), edit('/x')],
   [encode({ ...posix, reply: undefined }), edit('/tmp/a')],
   [encode({ ...posix, reply: 'no' }), edit('/x')],
+  ...(['/', '/tmp/', '/tmp/../srv'].flatMap((folder) => ['/', '/tmp', '/tmp/a', '/srv/a', '/etc/a'].map((file): [string, string] => [encode(design('posix', [folder])), edit(file)]))),
+  ...(['C:\\', 'C:/', 'C:', 'c:\\draw\\', '\\\\server\\share', '\\\\server\\share\\draw'].flatMap((folder) => ['C:\\', 'C:\\draw', 'C:\\draw\\a', 'D:\\draw\\a', '\\\\server\\share\\a', '\\\\SERVER\\share\\draw\\a', '\\\\server\\other\\a', 'draw\\a']
+    .map((file): [string, string] => [encode(design('win32', [folder])), edit(file, 'C:\\')]))),
   ['', edit('/tmp/a')],
   ['####', edit('/tmp/a')],
 ];

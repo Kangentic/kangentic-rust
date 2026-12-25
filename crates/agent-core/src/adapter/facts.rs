@@ -4,8 +4,8 @@ use kangentic_agent_launch::hooks::FileChangeTool;
 use kangentic_agent_launch::launch::RemoteFileDeclaration;
 use kangentic_shared_domain::agent::BackgroundCommandSupport;
 use kangentic_shared_types::{
-    AgentDetectionInfoKangenticMcp, AgentLaunchOptionInfo, AgentLiveTelemetryUnsupported,
-    AgentPermissionEntry, AnswerCapabilities, ExitSequencePause, ExitSequenceStep, PermissionMode,
+    AgentDetectionInfoKangenticMcp, AgentPermissionEntry, AnswerCapabilities, ExitSequencePause,
+    ExitSequenceStep, PermissionMode,
 };
 
 use super::types::{HungTurnSpec, PromptDelivery};
@@ -106,7 +106,8 @@ features! {
     UsageFromOutput = "usageFromOutput",
 }
 
-/// The readonly members of `AgentAdapter`, and the methods that always answer the same.
+/// The readonly members of `AgentAdapter`, and the methods that always answer the same. A member in the language of
+/// the app is a method of [`AgentAdapter`](super::AgentAdapter) instead.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentFacts {
     pub name: &'static str,
@@ -123,7 +124,6 @@ pub struct AgentFacts {
     /// `None` for an agent that does not run on a host.
     pub remote_cli_name: Option<&'static str>,
     pub remote_files: Option<RemoteFileDeclaration>,
-    pub launch_options: Vec<AgentLaunchOptionInfo>,
     /// `None` for an agent without the app's tools.
     pub kangentic_mcp: Option<AgentDetectionInfoKangenticMcp>,
     pub design_model: Option<&'static str>,
@@ -141,7 +141,6 @@ pub struct AgentFacts {
     pub can_verify_slash_submission: Option<bool>,
     pub can_escalate_on_verification_failure: Option<bool>,
     pub requires_agent_session_id_for_verification: Option<bool>,
-    pub live_telemetry_unsupported: Option<AgentLiveTelemetryUnsupported>,
     pub pasted_image_native_extensions: &'static [&'static str],
     pub pasted_image_reference_template: Option<&'static str>,
     pub answer_capabilities: Option<AnswerCapabilities>,

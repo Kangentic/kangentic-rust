@@ -9,7 +9,7 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
-use kangentic_shared_types::AgentCapabilities;
+use kangentic_shared_types::{AgentCapabilities, AgentLiveTelemetryUnsupported};
 
 use super::convert::{model_by_id, permission_entries};
 use super::droid::spawn_options;
@@ -30,7 +30,7 @@ impl WarpAgent {
     #[must_use]
     pub fn new(adapter: WarpAdapter) -> Self {
         Self {
-            facts: Self::declared(&adapter),
+            facts: Self::declared(),
             adapter: Arc::new(adapter),
         }
     }
@@ -41,7 +41,7 @@ impl WarpAgent {
         &self.adapter
     }
 
-    fn declared(adapter: &WarpAdapter) -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: WARP.name,
             display_name: WARP.display_name,
@@ -53,7 +53,6 @@ impl WarpAgent {
             default_permission: WARP.default_permission,
             remote_cli_name: Some(WARP.remote_cli_name),
             remote_files: None,
-            launch_options: Vec::new(),
             kangentic_mcp: Some(WARP.kangentic_mcp),
             design_model: None,
             design_effort: None,
@@ -67,7 +66,6 @@ impl WarpAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: Some(adapter.live_telemetry_unsupported()),
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: None,
@@ -85,6 +83,10 @@ impl WarpAgent {
 
 impl AgentAdapter for WarpAgent {
     detected_by!(detector().invalidate_cache());
+
+    fn live_telemetry_unsupported(&self) -> Option<AgentLiveTelemetryUnsupported> {
+        Some(self.adapter.live_telemetry_unsupported())
+    }
 
     fn discover_capabilities(&self, _cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
         ready(self.adapter.capabilities())

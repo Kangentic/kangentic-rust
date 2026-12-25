@@ -192,7 +192,12 @@ fn node_code(error: &hyper::Error) -> Option<String> {
 ///
 /// `None` is a token no header can carry. The original leaves such a call unanswered.
 async fn post(line: &str, url: &Url, token: &str) -> Option<Posted> {
-    let token = HeaderValue::from_str(token).ok()?;
+    // A header has one byte for each character, as Node writes it.
+    let token: Result<Vec<u8>, _> = token
+        .chars()
+        .map(|character| u8::try_from(u32::from(character)))
+        .collect();
+    let token = HeaderValue::from_bytes(&token.ok()?).ok()?;
     let port = url.port_or_known_default().unwrap_or(80);
     let target = url.query().map_or_else(
         || url.path().to_owned(),
@@ -263,14 +268,6 @@ async fn answer_from(line: &str, url: &Url, token: &str) -> Option<String> {
             );
             error_answer(line, &text)
         }
-    }
-}
-
-/// `relayLine(line, environment)`: the line to print for one line of stdin.
-pub async fn relay_line(line: &str, server: &RelayServer) -> Option<String> {
-    match answer_here(line, server) {
-        Ok(answer) => answer,
-        Err(url) => answer_from(line, &url, &server.token).await,
     }
 }
 

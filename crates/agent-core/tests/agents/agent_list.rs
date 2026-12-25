@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::agent_probe_store::AgentProbeStore;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::SystemClock;
@@ -473,23 +474,29 @@ async fn what_a_cli_cannot_say_is_left_out() {
         capabilities: Err(failed()),
         ..Cli::default()
     };
+    let only_sign_in_fails = Cli {
+        signed_in: Err(failed()),
+        ..Cli::default()
+    };
     let agents = vec![
         (no_sign_in, Some(Cli::default())),
         (plain_facts("nobody-can-tell"), Some(nobody_can_tell)),
         (plain_facts("fails"), Some(fails)),
         (plain_facts("not-installed"), None),
+        (plain_facts("only-sign-in-fails"), Some(only_sign_in_fails)),
     ];
     let mut bench = Bench::new(agents);
     let list = bench.list().await;
     let signed_in: Vec<_> = list.iter().map(|entry| entry.authenticated).collect();
-    assert_eq!(signed_in, [None, Some(None), Some(None), None]);
+    assert_eq!(signed_in, [None, Some(None), Some(None), None, Some(None)]);
     assert_eq!(list[2].capabilities, None);
+    assert_eq!(list[4].capabilities, Some(models(&["fast-1"])));
     assert_eq!(bench.agent("not-installed").cli_reads(), 0);
 
     // A discovery that failed is asked again at the next launch, and not remembered as "no models".
     bench.next_launch();
     bench.list().await;
-    assert_eq!(bench.cli_reads(), [0, 0, 2, 0]);
+    assert_eq!(bench.cli_reads(), [0, 0, 2, 0, 0]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -559,6 +566,63 @@ async fn a_list_that_fails_is_built_again() {
     );
     held(&bench.agent("alpha").now).detection_fails = None;
     assert_eq!(bench.list().await.len(), 1);
+}
+
+/// The original's reads go on when one of them fails, and keep what they find.
+#[tokio::test(start_paused = true)]
+async fn a_failed_detection_ends_no_other_read() {
+    let mut bench = Bench::named(&["slow", "fails", "later"]);
+    held(&bench.agent("slow").now).discovery_takes = Duration::from_secs(2);
+    held(&bench.agent("fails").now).detection_fails = Some(Caught::named("TypeError", "a defect"));
+    assert!(bench.list.list(&overrides(&[]), false).await.is_err());
+    assert_eq!(bench.cli_reads(), [2, 0, 2]);
+
+    held(&bench.agent("fails").now).detection_fails = None;
+    bench.next_launch();
+    bench.list().await;
+    // The store answers for the two that were read.
+    assert_eq!(bench.cli_reads(), [0, 2, 0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn lists_asked_for_at_once_are_one_build_and_a_forced_one_is_another() {
+    let bench = Bench::named(&["alpha"]);
+    held(&bench.agent("alpha").now).discovery_takes = Duration::from_secs(1);
+    let forced = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        held(&bench.agent("alpha").now).cli = Some(signed_out(&["new-3"]));
+        bench.forced().await
+    };
+    let (first, second, forced) = tokio::join!(bench.list(), bench.list(), forced);
+    assert!(Arc::ptr_eq(&first, &second));
+    assert_eq!(first[0].authenticated, Some(Some(true)));
+    assert_eq!(forced[0].authenticated, Some(Some(false)));
+    assert_eq!(bench.cli_reads(), [4]);
+    // The one that was overtaken is not what is kept.
+    assert_eq!(bench.list().await, forced);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_entry_says_where_the_cli_is_and_what_is_wrong_with_its_path() {
+    let bench = Bench::named(&["alpha", "beta"]);
+    let target = json!({
+        "kind": "wsl", "distro": "Ubuntu", "homeLinux": "/home/dev", "env": {},
+        "homeUnc": r"\\wsl.localhost\Ubuntu\home\dev", "uncRoot": r"\\wsl.localhost\Ubuntu",
+    });
+    held(&bench.agent("alpha").now).found = AgentInfo {
+        cli_target: Some(serde_json::from_value(target.clone()).expect("a place")),
+        detection_error: Some("It gave no version.".to_owned()),
+        unsupported_target: true,
+        ..AgentInfo::default()
+    };
+    let list = bench.list().await;
+    assert_eq!(json!(list[0].cli_target), target);
+    assert_eq!(list[0].detection_error.as_deref(), Some("It gave no version."));
+    assert_eq!(
+        (list[0].unsupported_target, list[1].unsupported_target),
+        (Some(true), None)
+    );
+    assert_eq!((&list[1].cli_target, &list[1].detection_error), (&None, &None));
 }
 
 #[tokio::test(start_paused = true)]

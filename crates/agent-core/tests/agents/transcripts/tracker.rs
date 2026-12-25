@@ -448,6 +448,16 @@ async fn an_id_that_comes_during_the_lookup_wins_over_the_row() {
     assert_eq!(board.read().facts.agent_session_id, "forked");
 }
 
+/// The agent says its id right after its first event, and the row still has the one before.
+#[tokio::test(start_paused = true)]
+async fn an_id_that_comes_before_the_lookup_begins_wins_over_the_row() {
+    let board = Board::new(None);
+    board.tracker.on_event("s1", &EventType::Idle.into());
+    board.tracker.on_agent_session_id("s1", "forked");
+    sleep(A_WHILE).await;
+    assert_eq!(board.read().facts.agent_session_id, "forked");
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_read_is_pending_until_the_last_one_landed() {
     let board = Board::new(None);

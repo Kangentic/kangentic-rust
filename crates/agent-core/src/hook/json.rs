@@ -26,9 +26,10 @@ pub enum Json {
     Object(Members),
 }
 
-/// An object's members in the order JavaScript goes through them.
+/// An object's members in the order JavaScript goes through them. `None` is a member that is `undefined`: it is
+/// not shown, and keeps its place for a later value.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Members(IndexMap<Units, Json>);
+pub struct Members(IndexMap<Units, Option<Json>>);
 
 /// The text is not JSON.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -105,28 +106,30 @@ impl Members {
 
     #[must_use]
     pub fn get(&self, key: &[u16]) -> Option<&Json> {
-        self.0.get(key)
+        self.0.get(key)?.as_ref()
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.len() == 0
     }
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.iter().count()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Units, &Json)> {
-        self.0.iter()
+        self.0
+            .iter()
+            .filter_map(|(key, value)| Some((key, value.as_ref()?)))
     }
 
     /// `object[key] = value`. A key that is there keeps its place.
     pub fn insert(&mut self, key: Units, value: Json) {
         let is_new = !self.0.contains_key(&key);
         let index = array_index(&key);
-        self.0.insert(key, value);
+        self.0.insert(key, Some(value));
         if is_new && index.is_some() {
             // Stable, and `None` has to come last.
             self.0
@@ -136,23 +139,24 @@ impl Members {
 
     /// [`Self::insert`] for a name of ours, which is never a number.
     pub fn set(&mut self, name: &str, value: impl Into<Json>) {
-        self.0.insert(units(name), value.into());
+        self.0.insert(units(name), Some(value.into()));
     }
 
     /// `object[name] = undefined`, which `JSON.stringify` then leaves out.
     pub fn unset(&mut self, name: &str) {
-        self.0.shift_remove(units(name).as_slice());
+        self.0.insert(units(name), None);
     }
 
     #[must_use]
     pub fn named(&self, name: &str) -> Option<&Json> {
-        self.0.get(units(name).as_slice())
+        self.get(&units(name))
     }
 }
 
 impl FromIterator<(Units, Json)> for Members {
     fn from_iter<Source: IntoIterator<Item = (Units, Json)>>(members: Source) -> Self {
-        let mut members: IndexMap<Units, Json> = members.into_iter().collect();
+        let members = members.into_iter().map(|(key, value)| (key, Some(value)));
+        let mut members: IndexMap<Units, Option<Json>> = members.collect();
         if members.keys().any(|key| array_index(key).is_some()) {
             members.sort_by_key(|key, _| array_index(key).map_or((1, 0), |index| (0, index)));
         }
@@ -535,11 +539,9 @@ impl Reader<'_> {
     }
 
     fn value(&mut self, depth: usize) -> Result<Json, NotJson> {
-        if depth > DEEPEST {
-            return Err(NotJson);
-        }
         self.skip_space();
         match self.peek().ok_or(NotJson)? {
+            b'{' | b'[' if depth == DEEPEST => Err(NotJson),
             b'{' => self.object(depth),
             b'[' => self.list(depth),
             b'"' => Ok(Json::Text(self.string()?)),
@@ -701,6 +703,7 @@ mod tests {
     fn refuses_json_that_is_too_deep() {
         let nested = |levels: usize| format!("{}{}", "[".repeat(levels), "]".repeat(levels));
         assert!(Json::parse(&nested(DEEPEST)).is_ok());
+        assert_eq!(Json::parse(&nested(DEEPEST + 1)), Err(NotJson));
         assert_eq!(Json::parse(&nested(1_000_000)), Err(NotJson));
     }
 

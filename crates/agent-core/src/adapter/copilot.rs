@@ -42,8 +42,7 @@ impl CopilotAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: CopilotAdapter::NAME,
             display_name: CopilotAdapter::DISPLAY_NAME,
@@ -55,7 +54,6 @@ impl CopilotAgent {
             default_permission: CopilotAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(CopilotAdapter::REMOTE_CLI_NAME),
             remote_files: Some(CopilotAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -71,7 +69,6 @@ impl CopilotAgent {
             requires_agent_session_id_for_verification: Some(
                 CopilotAdapter::NEEDS_AGENT_SESSION_ID_TO_VERIFY,
             ),
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(CopilotAdapter::answer_capabilities()),
@@ -184,6 +181,7 @@ impl AgentAdapter for CopilotAgent {
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
+        options.refuse_unknown_mode("mapPermissionMode")?;
         let command = self.adapter.build_command(&spawn_options(options));
         command.map_err(|error| error.caught())
     }

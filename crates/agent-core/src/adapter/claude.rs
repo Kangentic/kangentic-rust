@@ -44,7 +44,6 @@ use kangentic_shared_types::{
 use super::errors::Failure;
 use super::facts::pause;
 use super::run::{blocking, may_fail, runs_on, waits};
-use super::types::stored_target;
 use super::{
     AgentAdapter, AgentFacts, AnswerRequest, AnswerSessionInput, Asked, BackgroundSession,
     CapabilitiesListener, ConfiguredModel, Conversation, ConversationProof, Feature, GoneConversation,
@@ -78,8 +77,7 @@ impl ClaudeAgent {
     }
 
     /// The facts, which need no adapter.
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: ClaudeAdapter::NAME,
             display_name: ClaudeAdapter::DISPLAY_NAME,
@@ -91,7 +89,6 @@ impl ClaudeAgent {
             default_permission: ClaudeAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(ClaudeAdapter::REMOTE_CLI_NAME),
             remote_files: None,
-            launch_options: Vec::new(),
             kangentic_mcp: Some(ClaudeAdapter::KANGENTIC_MCP),
             design_model: Some(ClaudeAdapter::DESIGN_MODEL),
             design_effort: Some(ClaudeAdapter::DESIGN_EFFORT),
@@ -111,7 +108,6 @@ impl ClaudeAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &ClaudeAdapter::PASTED_IMAGE_NATIVE_EXTENSIONS,
             pasted_image_reference_template: Some(ClaudeAdapter::PASTED_IMAGE_REFERENCE_TEMPLATE),
             answer_capabilities: Some(ClaudeAdapter::answer_capabilities()),
@@ -678,7 +674,7 @@ fn injection(context: SubmissionContext) -> Option<CommandInjection> {
             text,
             agent_session_id,
             cwd,
-            cli_target: stored_target(cli_target),
+            cli_target: cli_target.flatten(),
             transcript_path: transcript_path.flatten(),
             sent_at_ms: sent_at.and_then(Number::as_i64),
             mode: mode.map(|mode| match mode {

@@ -46,8 +46,7 @@ impl GeminiAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: GeminiAdapter::NAME,
             display_name: GeminiAdapter::DISPLAY_NAME,
@@ -59,7 +58,6 @@ impl GeminiAgent {
             default_permission: GeminiAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(GeminiAdapter::REMOTE_CLI_NAME),
             remote_files: Some(GeminiAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -73,7 +71,6 @@ impl GeminiAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: GeminiAdapter::PASTED_IMAGE_NATIVE_EXTENSIONS,
             pasted_image_reference_template: None,
             answer_capabilities: Some(GeminiAdapter::answer_capabilities()),

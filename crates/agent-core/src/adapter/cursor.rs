@@ -6,12 +6,12 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch, FreshSessionAgent};
-use kangentic_agents_copilot_kimi_cursor::AgentServices;
 use kangentic_agents_copilot_kimi_cursor::cursor::CursorAdapter;
+use kangentic_agents_copilot_kimi_cursor::{self as shared, AgentServices};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, SessionIdCreation, SessionUsagePatch,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, PermissionMode, SessionIdCreation, SessionUsagePatch,
 };
 
 use super::convert::usage_model;
@@ -44,8 +44,7 @@ impl CursorAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: CursorAdapter::NAME,
             display_name: CursorAdapter::DISPLAY_NAME,
@@ -57,7 +56,6 @@ impl CursorAgent {
             default_permission: CursorAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(CursorAdapter::REMOTE_CLI_NAME),
             remote_files: Some(CursorAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -71,7 +69,6 @@ impl CursorAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(CursorAdapter::answer_capabilities()),
@@ -96,6 +93,15 @@ impl CursorAgent {
                 Feature::UsageFromOutput,
             ],
         }
+    }
+}
+
+/// The options as Cursor's crate has them. The original starts Cursor on any mode but its three interactive ones as
+/// it does on `dontAsk`, one it does not know included.
+fn own_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
+    shared::SpawnCommandOptions {
+        permission_mode: options.permission_mode.known().unwrap_or(PermissionMode::DontAsk),
+        ..spawn_options(options)
     }
 }
 
@@ -136,11 +142,11 @@ impl AgentAdapter for CursorAgent {
     }
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
-        Ok(self.adapter.build_command(&spawn_options(options)))
+        Ok(self.adapter.build_command(&own_options(options)))
     }
 
     fn build_env(&self, options: &SpawnCommandOptions) -> Result<Option<Variables>, Caught> {
-        Ok(self.adapter.build_env(&spawn_options(options)))
+        Ok(self.adapter.build_env(&own_options(options)))
     }
 
     fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {

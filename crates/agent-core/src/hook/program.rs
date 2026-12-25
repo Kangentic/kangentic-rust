@@ -41,7 +41,10 @@ pub trait HookMachine {
     /// When the file cannot be written.
     fn append(&self, path: &str, text: &str) -> io::Result<()>;
     /// Prints the hook's answer.
-    fn print(&self, answer: &str);
+    ///
+    /// # Errors
+    /// When nobody reads it any more.
+    fn print(&self, answer: &str) -> io::Result<()>;
 }
 
 /// This computer.
@@ -73,10 +76,10 @@ impl HookMachine for SystemHookMachine {
         file.write_all(text.as_bytes())
     }
 
-    fn print(&self, answer: &str) {
+    fn print(&self, answer: &str) -> io::Result<()> {
         let mut output = io::stdout().lock();
-        // A CLI that has closed the pipe wants no answer.
-        let _ = output.write_all(answer.as_bytes()).and_then(|()| output.flush());
+        output.write_all(answer.as_bytes())?;
+        output.flush()
     }
 }
 
@@ -123,7 +126,8 @@ fn report_event(machine: &impl HookMachine, arguments: &[String], input: &str) {
 
     // The reply goes first, whatever happens to the file: the CLI waits for it.
     if let Some(reply) = hook_reply_from(&directives) {
-        machine.print(&reply);
+        // A CLI that has closed the pipe wants no reply. The event is still to be written.
+        let _ = machine.print(&reply);
     }
     if path.is_empty() {
         return;
@@ -154,11 +158,16 @@ fn report_event(machine: &impl HookMachine, arguments: &[String], input: &str) {
 }
 
 /// `plan-approval-bridge.js <decision file> <events file> <spec>`
-fn approve_plan(machine: &impl HookMachine, platform: Platform, arguments: &[String], input: &str) {
+fn approve_plan(
+    machine: &impl HookMachine,
+    platform: Platform,
+    arguments: &[String],
+    input: &str,
+) -> io::Result<()> {
     let argument = |index: usize| arguments.get(index).map_or("", String::as_str);
     let (decision_path, events_path, spec) = (argument(0), argument(1), argument(2));
     if decision_path.is_empty() || spec.is_empty() {
-        return;
+        return Ok(());
     }
     let read_decision = || {
         let text = machine.read(decision_path).unwrap_or_default();
@@ -178,7 +187,7 @@ fn approve_plan(machine: &impl HookMachine, platform: Platform, arguments: &[Str
         Ok(answer)
     });
     match approved {
-        Ok(Some(answer)) => machine.print(&answer.reply),
+        Ok(Some(answer)) => return machine.print(&answer.reply),
         Ok(None) => {}
         Err(message) => {
             let log = platform.join(&[&platform.dirname(decision_path), "plan-approval-bridge.error.log"]);
@@ -187,12 +196,13 @@ fn approve_plan(machine: &impl HookMachine, platform: Platform, arguments: &[Str
             let _ = machine.append(&log, &line);
         }
     }
+    Ok(())
 }
 
-/// Runs one script on an input. The answer is the exit code.
+/// Runs one script on an input.
 ///
 /// # Errors
-/// When the input cannot be read.
+/// When the input cannot be read, or the answer cannot be printed.
 pub fn run_script(
     machine: &impl HookMachine,
     platform: Platform,
@@ -221,7 +231,7 @@ pub fn run_script(
             None
         }
         HookScript::PlanApproval => {
-            approve_plan(machine, platform, arguments, text);
+            approve_plan(machine, platform, arguments, text)?;
             None
         }
         HookScript::BackgroundShellHint => input.and_then(|input| background_shell_hint_reply(first, &input)),
@@ -232,7 +242,7 @@ pub fn run_script(
         HookScript::McpRelay => None,
     };
     if let Some(reply) = reply {
-        machine.print(&reply);
+        machine.print(&reply)?;
     }
     Ok(())
 }

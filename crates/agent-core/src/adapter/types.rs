@@ -13,8 +13,8 @@ use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_types::{
     AgentAccountKind, AgentCallUsage, ConversationGoneAnswer, ConversationGoneRefusal, Is, Number, OrUnknown,
-    PermissionMode, ResolvedExecutionTarget, SessionUsagePatch, StoredCliTarget, SubmissionContext,
-    TranscriptEntry, TranscriptTurnUsage,
+    PermissionMode, ResolvedExecutionTarget, SessionUsagePatch, SubmissionContext, TranscriptEntry,
+    TranscriptTurnUsage,
 };
 
 /// What an adapter answers after it asked the disk, a host or a CLI. It holds all it needs, so it may outlive
@@ -117,9 +117,20 @@ impl SpawnCommandOptions {
         (account.kind == AgentAccountKind::Folder).then_some(account)
     }
 
-    /// The mode, for an agent that gives an unknown one the flags of its `default`, which are none.
+    /// The mode, for an agent whose crate takes only one it knows. Gemini, Droid, Warp and Aider give an unknown one
+    /// the flags of their `default`, which are none. The others handle it before they ask.
     pub(super) fn known_permission_mode(&self) -> PermissionMode {
         self.permission_mode.known().unwrap_or(PermissionMode::Default)
+    }
+
+    /// The error of an agent whose table of flags in the original has no entry for the mode, so that no command
+    /// comes out. `flags` is the function that looks it up.
+    pub(super) fn refuse_unknown_mode(&self, flags: &str) -> Result<(), Caught> {
+        if self.permission_mode.known().is_some() {
+            return Ok(());
+        }
+        let message = format!("{flags}(...) is not iterable (cannot read property undefined)");
+        Err(Caught::named("TypeError", &message))
     }
 }
 
@@ -378,9 +389,4 @@ impl PromptDelivery {
             Self::NoResume => "no-resume",
         }
     }
-}
-
-/// `StoredCliTarget` of a verifier's context, whose two kinds of "none" mean the same to every agent.
-pub(super) fn stored_target(target: Option<Option<StoredCliTarget>>) -> Option<StoredCliTarget> {
-    target.flatten()
 }

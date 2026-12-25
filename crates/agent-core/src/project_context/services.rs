@@ -125,7 +125,13 @@ impl ProjectContext {
         task: &Task,
         owner_project_id: &str,
     ) -> Result<TaskRunningWork, ContextError> {
-        let owner = if owner_project_id == self.project_id {
+        let has_worktree = task.worktree_path.as_deref().is_some_and(|path| !path.is_empty());
+        let has_base = task
+            .resolved_base_branch
+            .as_deref()
+            .is_some_and(|base| !base.is_empty());
+        // Only the search for the base of a worktree needs the folder.
+        let owner = if owner_project_id == self.project_id || !has_worktree || has_base {
             None
         } else {
             self.app.projects.get(owner_project_id)?

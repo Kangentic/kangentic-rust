@@ -31,7 +31,11 @@ const FILES_CHANGED_NS: i128 = 1_767_225_600_000_000_000;
 
 /// Files in memory, the conversations among them.
 #[derive(Default)]
-pub struct Conversations(Mutex<BTreeMap<String, Vec<u8>>>);
+pub struct Conversations {
+    files: Mutex<BTreeMap<String, Vec<u8>>>,
+    /// How long after the recorder's time every file was changed.
+    pub changed_ns: AtomicI64,
+}
 
 /// A recording names every file with `/`, a Windows one too.
 fn key(path: &str) -> String {
@@ -58,11 +62,11 @@ impl Conversations {
     }
 
     pub fn put(&self, id: &str, text: &str) {
-        held(&self.0).insert(Self::path(id), text.into());
+        held(&self.files).insert(Self::path(id), text.into());
     }
 
     pub fn add(&self, id: &str, text: &str) {
-        held(&self.0)
+        held(&self.files)
             .entry(Self::path(id))
             .or_default()
             .extend_from_slice(text.as_bytes());
@@ -70,7 +74,7 @@ impl Conversations {
 
     /// Every file with its text.
     pub fn texts(&self) -> BTreeMap<String, String> {
-        let files = held(&self.0);
+        let files = held(&self.files);
         let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
         files
             .iter()
@@ -78,8 +82,14 @@ impl Conversations {
             .collect()
     }
 
+    fn cut(&self, path: &str, left: usize) {
+        if let Some(bytes) = held(&self.files).get_mut(path) {
+            bytes.truncate(left);
+        }
+    }
+
     pub fn remove(&self, id: &str) {
-        held(&self.0).remove(&Self::path(id));
+        held(&self.files).remove(&Self::path(id));
     }
 }
 
@@ -93,12 +103,12 @@ macro_rules! never {
 
 impl Files for Conversations {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
-        let files = held(&self.0);
+        let files = held(&self.files);
         let bytes = files.get(&key(path)).ok_or(ErrorKind::NotFound)?;
         Ok(FileStat {
             kind: EntryKind::File,
             size: bytes.len() as u64,
-            modified_ns: FILES_CHANGED_NS,
+            modified_ns: FILES_CHANGED_NS + i128::from(self.changed_ns.load(Ordering::SeqCst)),
             inode: 1,
             owner: None,
             mode: None,
@@ -106,12 +116,12 @@ impl Files for Conversations {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        let bytes = held(&self.0).get(&key(path)).cloned();
+        let bytes = held(&self.files).get(&key(path)).cloned();
         bytes.ok_or_else(|| ErrorKind::NotFound.into())
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        held(&self.0).insert(key(path), contents.to_vec());
+        held(&self.files).insert(key(path), contents.to_vec());
         Ok(())
     }
 
@@ -121,7 +131,7 @@ impl Files for Conversations {
 
     fn remove_tree(&self, path: &str) -> io::Result<()> {
         let inside = format!("{}/", key(path));
-        held(&self.0).retain(|file, _| !file.starts_with(&inside));
+        held(&self.files).retain(|file, _| !file.starts_with(&inside));
         Ok(())
     }
 
@@ -129,7 +139,7 @@ impl Files for Conversations {
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
         let name = key(prefix);
         let parent = &name[..=name.rfind('/').unwrap_or_default()];
-        let is_there = held(&self.0).keys().any(|file| file.starts_with(parent));
+        let is_there = held(&self.files).keys().any(|file| file.starts_with(parent));
         if is_there {
             Ok(format!("{prefix}000001"))
         } else {
@@ -179,6 +189,8 @@ pub struct World {
     pub tick_ms: AtomicI64,
     /// The most one page has.
     pub page_bytes: AtomicU64,
+    /// How much a file has left when the next window of it is read.
+    pub shrink_to: Mutex<Option<usize>>,
     pub asked: Mutex<Vec<Value>>,
 }
 
@@ -195,6 +207,7 @@ impl World {
             now_ms: now_ms.into(),
             tick_ms: 0.into(),
             page_bytes: 900.into(),
+            shrink_to: Mutex::default(),
             asked: Mutex::default(),
         })
     }
@@ -266,7 +279,15 @@ pub fn agents(world: &Arc<World>, window_bytes: Option<u64>) -> Vec<Arc<Scripted
         &[Feature::ParsesTranscript],
         &[Feature::ParsesTranscript, Feature::ReadsTranscriptPage],
     );
+    let unqueued = &[
+        Feature::ParsesTranscript,
+        Feature::ParsesTranscriptWindow,
+        Feature::ReadsTranscriptPage,
+    ];
     vec![
+        agent("late", "The late", "late_agent", WHOLE),
+        agent("unqueued", "The unqueued", "unqueued_agent", unqueued),
+        agent("silent", "The silent", "silent_agent", WHOLE),
         agent("whole", "The whole", "whole_agent", WHOLE),
         agent("untimed", "The untimed", "untimed_agent", WHOLE),
         agent("plain", "The plain", "plain_agent", parses),
@@ -305,9 +326,10 @@ impl AgentAdapter for ScriptedAgent {
 
     fn locate_session_history_file(&self, conversation: Conversation) -> Asked<Option<String>> {
         let world = Arc::clone(&self.world);
+        let is_late = self.facts.name == "late";
         Box::pin(async move {
             world.ask("locate", &conversation, &[]);
-            Ok(Some(path_of(&conversation)).filter(|path| world.files.exists(path)))
+            Ok(Some(path_of(&conversation)).filter(|path| is_late || world.files.exists(path)))
         })
     }
 
@@ -336,6 +358,9 @@ impl AgentAdapter for ScriptedAgent {
             let (start, bytes) = (window.start_byte, window.max_bytes);
             world.ask("window", &conversation, &[json!(start), json!(bytes)]);
             let path = path_of(&conversation);
+            if let Some(left) = held(&world.shrink_to).take() {
+                world.files.cut(&path, left);
+            }
             let parsed = transcripts.parse_window(&path, start, bytes, &mut window.attributed_message_ids);
             ParsedTranscriptWindow {
                 entries: parsed.entries,
@@ -354,8 +379,12 @@ impl AgentAdapter for ScriptedAgent {
         conversation: Conversation,
         start_byte: u64,
     ) -> Option<Asked<Option<Vec<QueuedUserMessage>>>> {
+        let is_silent = self.facts.name == "silent";
         self.answer(Feature::ReadsQueuedUserMessages, move |world, _| {
             world.ask("queued", &conversation, &[json!(start_byte)]);
+            if is_silent {
+                return None;
+            }
             let path = path_of(&conversation);
             let zone = jiff::tz::TimeZone::UTC;
             let queued = read_claude_queued_user_messages(&*world.files, Some(&path), start_byte, &zone)?;

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_shared_types::AgentCapabilities;
+use kangentic_shared_types::{AgentCapabilities, AgentLiveTelemetryUnsupported};
 
 use super::claude::{settings_change, spawn_options};
 use super::facts::keys;
@@ -35,8 +35,7 @@ impl OllamaAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: OllamaAdapter::NAME,
             display_name: OllamaAdapter::DISPLAY_NAME,
@@ -48,7 +47,6 @@ impl OllamaAgent {
             default_permission: OllamaAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(OllamaAdapter::REMOTE_CLI_NAME),
             remote_files: None,
-            launch_options: Vec::new(),
             kangentic_mcp: None,
             design_model: None,
             design_effort: None,
@@ -62,7 +60,6 @@ impl OllamaAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: Some(OllamaAdapter::live_telemetry_unsupported()),
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(OllamaAdapter::ANSWER_CAPABILITIES),
@@ -80,6 +77,10 @@ impl OllamaAgent {
 
 impl AgentAdapter for OllamaAgent {
     detected_by!(invalidate_detection_cache());
+
+    fn live_telemetry_unsupported(&self) -> Option<AgentLiveTelemetryUnsupported> {
+        Some(OllamaAdapter::live_telemetry_unsupported())
+    }
 
     fn discover_capabilities(&self, cli_path: &str, _force_refresh: bool) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());

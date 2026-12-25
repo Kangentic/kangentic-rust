@@ -7,10 +7,11 @@
 //!
 //! All but the last run where the search index is, in the search worker.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_db_repositories::RepositoryError;
+use kangentic_remote_link::error::RemoteError;
 use kangentic_search_index::connection::{IndexDatabase, IndexError};
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptPageDirection};
 use serde_json::Value;
@@ -27,7 +28,7 @@ pub use cache::{
 };
 pub use history::{HistoryPageRequest, LocateRequest};
 pub use resolve::{ResolvedTranscript, SavedConversation, TranscriptRecord, Transcripts};
-pub use stitch::{ResolvedTaskTranscript, StitchedEntries, same_entry};
+pub use stitch::{ResolvedTaskTranscript, StitchedEntries};
 pub use trail::{
     MESSAGE_TRAIL_FALLBACK_MIN_INTERVAL, MESSAGE_TRAIL_MAX_SESSIONS, MESSAGE_TRAIL_MIN_INTERVAL,
     MessageTrailHost, MessageTrailTracker, SessionFacts, TrailSession,
@@ -49,7 +50,7 @@ pub enum TranscriptError {
     Repository(#[from] RepositoryError),
     /// The conversation's file could not be asked how large it is.
     #[error(transparent)]
-    Disk(#[from] std::io::Error),
+    Disk(#[from] RemoteError),
     /// The agent's adapter failed.
     #[error(transparent)]
     Adapter(#[from] Caught),
@@ -97,10 +98,6 @@ pub trait ConversationStore: Send + Sync {
         direction: TranscriptPageDirection,
         position: u64,
     ) -> impl Future<Output = Result<Option<ArchivedPage>, Caught>> + Send;
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A size in bytes, as the messages have it.

@@ -15,16 +15,16 @@ use kangentic_shared_domain::conversation::HISTORY_PAGE_BYTES;
 use kangentic_shared_types::{
     Number, SessionRecord, TranscriptEntry, TranscriptHistoryPage, TranscriptLocateResponse,
     TranscriptPageDirection, TranscriptPageResponse, TranscriptPageUnavailableReason as Reason,
-    TranscriptSource, TranscriptSystemSubtype, TranscriptTimelineResponse,
-    TranscriptTimelineResponseOkSample as Sample,
+    TranscriptSource, TranscriptTimelineResponse, TranscriptTimelineResponseOkSample as Sample,
 };
 use rusqlite::{OptionalExtension, params_from_iter};
 
 use super::cache::clamp_entry;
-use super::resolve::{Transcripts, agent_name};
+use super::resolve::{Transcripts, agent_name, earlier_history};
 use super::stitch::stamp_agent;
-use super::{ConversationStore, TranscriptError, lock, number, origin_position, position, time_of, uuid_of};
+use super::{ConversationStore, TranscriptError, number, origin_position, position, time_of, uuid_of};
 use crate::adapter::{Conversation, Feature};
+use crate::lock;
 
 const ARCHIVE_TOKEN_PREFIX: &str = "archive:";
 
@@ -456,7 +456,8 @@ impl Transcripts {
             let mut statement = connection.prepare_cached(sql)?;
             Ok(statement.query_row([chunk_id], turn_facts_of).optional()?)
         });
-        facts.ok().flatten().flatten()
+        let facts = facts.ok().flatten().flatten();
+        facts.filter(|facts| !facts.conversation_id.is_empty())
     }
 
     /// `turnFacts(db, sessionId, turnUuid)`: a chunk starts at the turn a search finds, so its first turn names it.
@@ -594,14 +595,7 @@ impl Transcripts {
         }
 
         // The times are out of order, or there are none: back from the end, page by page.
-        let mut cursor = resolved.entries.iter().find_map(|entry| match entry {
-            TranscriptEntry::System {
-                subtype,
-                earlier_history: Some(history),
-                ..
-            } if *subtype == TranscriptSystemSubtype::Truncated => Some(history.cursor.clone()),
-            _ => None,
-        });
+        let mut cursor = earlier_history(&resolved.entries).map(|history| history.cursor.clone());
         let mut walked = 0;
         while let Some(before) = cursor.take().filter(|cursor| !cursor.is_empty()) {
             if walked >= LOCATE_WALK_MAX_BYTES || is_late() {
@@ -630,10 +624,8 @@ impl Transcripts {
 fn turn_facts_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Option<TurnFacts>> {
     let conversation_id: Option<String> = row.get(0)?;
     let ts: Option<f64> = row.get(1)?;
-    Ok(conversation_id
-        .filter(|id| !id.is_empty())
-        .map(|conversation_id| TurnFacts {
-            conversation_id,
-            ts: ts.map(Number::new),
-        }))
+    Ok(conversation_id.map(|conversation_id| TurnFacts {
+        conversation_id,
+        ts: ts.map(Number::new),
+    }))
 }

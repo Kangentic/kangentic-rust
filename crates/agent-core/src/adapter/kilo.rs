@@ -12,8 +12,8 @@ use kangentic_agent_launch::launch::CreateSessionRequest;
 use kangentic_agents_opencode_goose::spawn::AdapterServices;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentExecutionServer, AgentRemoteExecutionInfo, Number, RemoteServerStatus,
-    ResolvedExecutionTarget, SessionIdCreation, TranscriptToolCounts, TranscriptUsage,
+    AgentCapabilities, AgentExecutionServer, AgentLiveTelemetryUnsupported, AgentRemoteExecutionInfo, Number,
+    RemoteServerStatus, ResolvedExecutionTarget, SessionIdCreation, TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::claude::{exit_steps, spawn_options};
@@ -47,8 +47,7 @@ impl KiloAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: KiloAdapter::NAME,
             display_name: KiloAdapter::DISPLAY_NAME,
@@ -60,7 +59,6 @@ impl KiloAgent {
             default_permission: KiloAdapter::DEFAULT_PERMISSION,
             remote_cli_name: None,
             remote_files: None,
-            launch_options: Vec::new(),
             kangentic_mcp: Some(KiloAdapter::KANGENTIC_MCP),
             design_model: None,
             design_effort: None,
@@ -74,7 +72,6 @@ impl KiloAgent {
             can_verify_slash_submission: Some(KiloAdapter::CAN_VERIFY_SLASH_SUBMISSION),
             can_escalate_on_verification_failure: None,
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: Some(KiloAdapter::live_telemetry_unsupported()),
             pasted_image_native_extensions: &KiloAdapter::PASTED_IMAGE_NATIVE_EXTENSIONS,
             pasted_image_reference_template: None,
             answer_capabilities: Some(KiloAdapter::ANSWER_CAPABILITIES),
@@ -137,6 +134,10 @@ impl RemoteExecution for KiloAgent {
 
 impl AgentAdapter for KiloAgent {
     detected_by!(invalidate_detection_cache());
+
+    fn live_telemetry_unsupported(&self) -> Option<AgentLiveTelemetryUnsupported> {
+        Some(KiloAdapter::live_telemetry_unsupported())
+    }
 
     fn discover_capabilities(&self, cli_path: &str, force_refresh: bool) -> Asked<AgentCapabilities> {
         let (adapter, cli_path) = (self.adapter.clone(), cli_path.to_owned());

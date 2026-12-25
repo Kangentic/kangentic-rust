@@ -120,6 +120,13 @@ struct ArchivedRow {
     entries: Vec<TranscriptEntry>,
 }
 
+impl ArchivedRow {
+    /// `archiveRowLineStart`: `start` is one byte before the row's first line, but for the first row.
+    const fn line_start(&self) -> u64 {
+        if self.start == 0 { 0 } else { self.start + 1 }
+    }
+}
+
 #[derive(Clone, Deserialize)]
 struct Archive {
     revision: i64,
@@ -159,7 +166,7 @@ impl Project {
         let rows = &archive.rows[archive.rows.len().saturating_sub(archive.tail)..];
         let read = Arc::new(ArchivedConversation {
             entries: Arc::new(rows.iter().flat_map(|row| row.entries.clone()).collect()),
-            starts_at: rows[0].start,
+            starts_at: rows[0].line_start(),
             total_bytes: rows[rows.len() - 1].end,
         });
         held(&self.archives).insert(id, (archive, read));
@@ -198,17 +205,35 @@ impl ConversationStore for Project {
             return Ok(None);
         };
         let rows = &archive.rows;
+        let total = rows[rows.len() - 1].end;
+        if total == 0 {
+            return Ok(None);
+        }
         let row = match direction {
-            TranscriptPageDirection::Before => rows.iter().rfind(|row| row.start < position),
-            _ => rows.iter().find(|row| row.end > position),
+            TranscriptPageDirection::Before => rows.iter().rfind(|row| row.line_start() < position),
+            TranscriptPageDirection::After => rows.iter().find(|row| row.end >= position),
+            TranscriptPageDirection::Around => {
+                rows.iter().rfind(|row| row.start <= position).or(rows.first())
+            }
         };
-        Ok(row.map(|row| ArchivedPage {
-            entries: row.entries.clone(),
-            revision: archive.revision,
-            start_position: row.start,
-            end_position: row.end,
-            total_position: rows[rows.len() - 1].end,
-            reached_start: row.start == 0,
+        Ok(row.map(|row| {
+            let (mut start, mut end) = (row.line_start(), row.end);
+            if end < total {
+                end += 1;
+            }
+            match direction {
+                TranscriptPageDirection::Before => end = end.min(position),
+                TranscriptPageDirection::After => start = start.max(position),
+                TranscriptPageDirection::Around => {}
+            }
+            ArchivedPage {
+                entries: row.entries.clone(),
+                revision: archive.revision,
+                start_position: start,
+                end_position: end,
+                total_position: total,
+                reached_start: row.start == 0,
+            }
         }))
     }
 }
@@ -250,6 +275,7 @@ fn change(world: &World, project: &Project, name: &str, values: &Values) -> bool
         "archive" => project.put_archive(values.id(), values.get(1)),
         "pageBytes" => world.page_bytes.store(values.get(0), Ordering::SeqCst),
         "tick" => world.tick_ms.store(values.get(0), Ordering::SeqCst),
+        "shrink" => *held(&world.shrink_to) = Some(values.get(0)),
         // The parser has these from the start.
         "window" | "budget" => {}
         _ => return false,
@@ -644,13 +670,23 @@ async fn the_cache_keeps_the_64_conversations_read_last() {
     assert_eq!(parses.load(Ordering::SeqCst), 65);
     read(1).await;
     assert_eq!(parses.load(Ordering::SeqCst), 66);
+    // The same size at another time is another file.
+    world.files.changed_ns.fetch_add(1, Ordering::SeqCst);
+    read(1).await;
+    assert_eq!(parses.load(Ordering::SeqCst), 67);
     // A file that is gone is not kept, and one that is another size is read again.
     world.files.remove("c64");
     read(64).await;
     read(64).await;
     world.files.add("c0", "another line");
     read(0).await;
-    assert_eq!(parses.load(Ordering::SeqCst), 69);
+    assert_eq!(parses.load(Ordering::SeqCst), 70);
+    // What fails leaves the conversation as it was kept.
+    world.files.add("c0", "a third line");
+    let broken = async || Err(Caught::named("Error", "no such format"));
+    assert!(cache.get("whole_agent", "c0", broken).await.is_err());
+    let kept = cache.signature_of("whole_agent", "c0").expect("the read before");
+    assert_eq!(kept.size, "a lineanother line".len() as u64);
     assert_eq!(cache.signature_of("whole_agent", "c64"), None);
 }
 

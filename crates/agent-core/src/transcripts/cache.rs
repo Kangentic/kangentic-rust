@@ -12,8 +12,9 @@ use kangentic_diagnostics::event_loop_lag::time_sync_work;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, TranscriptBlock, TranscriptEntry};
 
-use super::{Entries, lock, number};
+use super::{Entries, number};
 use crate::adapter::{ParsedTranscript, unblocked};
+use crate::lock;
 
 /// The longest text one entry shows. Longer ones are cut, and say by how much.
 pub const MAX_SPAN_CHARS: usize = 20_000;
@@ -209,8 +210,8 @@ impl TranscriptCache {
         }
         let parsed = parse().await?;
         let entries = time_sync_work("transcript:truncate", || truncate_entries(parsed.entries));
-        let source_path = parsed.source_path.filter(|path| !path.is_empty());
-        let file = match source_path.clone() {
+        let source_path = parsed.source_path;
+        let file = match source_path.clone().filter(|path| !path.is_empty()) {
             Some(path) => {
                 let files = Arc::clone(&self.files);
                 unblocked(move || FileSignature::read(&*files, path)).await

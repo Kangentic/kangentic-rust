@@ -45,8 +45,7 @@ impl QwenAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: QwenAdapter::NAME,
             display_name: QwenAdapter::DISPLAY_NAME,
@@ -58,7 +57,6 @@ impl QwenAgent {
             default_permission: QwenAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(QwenAdapter::REMOTE_CLI_NAME),
             remote_files: Some(QwenAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -72,7 +70,6 @@ impl QwenAgent {
             can_verify_slash_submission: None,
             can_escalate_on_verification_failure: Some(QwenAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(QwenAdapter::answer_capabilities()),

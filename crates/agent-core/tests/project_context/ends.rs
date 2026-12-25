@@ -218,16 +218,23 @@ impl TaskServices for World {
         project_path: &'a str,
     ) -> LocalBoxFuture<'a, TaskRunningWork> {
         let live = self.ask(json!(["live session", task.id])).unwrap();
-        let base = self.ask(json!(["base branch", task.id, project_path])).unwrap();
-        let worktree = TaskWorktreeRead::Read {
-            branch: None,
-            base_branch: base.as_str().unwrap().to_owned(),
-            commits_not_on_base: None,
-            uncommitted_files: 0,
-        };
+        let is_there = |text: &&String| !text.is_empty();
+        let worktree = task.worktree_path.as_ref().filter(is_there).map(|_| {
+            let own = task.resolved_base_branch.clone().filter(|base| is_there(&base));
+            let base_branch = own.unwrap_or_else(|| {
+                let base = self.ask(json!(["base branch", task.id, project_path])).unwrap();
+                base.as_str().unwrap().to_owned()
+            });
+            TaskWorktreeRead::Read {
+                branch: None,
+                base_branch,
+                commits_not_on_base: None,
+                uncommitted_files: 0,
+            }
+        });
         Box::pin(ready(TaskRunningWork {
             live_agent: is_yes(&live),
-            worktree: Some(worktree),
+            worktree,
         }))
     }
 }

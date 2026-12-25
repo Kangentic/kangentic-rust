@@ -8,7 +8,8 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
 use kangentic_shared_types::{AgentDetectionInfo, AgentDetectionInfoHostStatus};
 
-use super::{AgentList, Inventory, InventoryCache, entry, lock};
+use super::{AgentList, Inventory, InventoryCache, entry};
+use crate::lock;
 use crate::registry::AgentRegistry;
 
 /// Asks the host for the CLI with this name.

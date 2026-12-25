@@ -45,8 +45,7 @@ impl GrokAgent {
         &self.adapter
     }
 
-    #[must_use]
-    pub fn declared() -> AgentFacts {
+    fn declared() -> AgentFacts {
         AgentFacts {
             name: GrokAdapter::NAME,
             display_name: GrokAdapter::DISPLAY_NAME,
@@ -58,7 +57,6 @@ impl GrokAgent {
             default_permission: GrokAdapter::DEFAULT_PERMISSION,
             remote_cli_name: Some(GrokAdapter::REMOTE_CLI_NAME),
             remote_files: Some(GrokAdapter::REMOTE_FILES),
-            launch_options: Vec::new(),
             kangentic_mcp: Some(AgentDetectionInfoKangenticMcp::PerSession),
             design_model: None,
             design_effort: None,
@@ -72,7 +70,6 @@ impl GrokAgent {
             can_verify_slash_submission: Some(GrokAdapter::CAN_VERIFY_SLASH_SUBMISSION),
             can_escalate_on_verification_failure: Some(GrokAdapter::CAN_ESCALATE_ON_VERIFICATION_FAILURE),
             requires_agent_session_id_for_verification: None,
-            live_telemetry_unsupported: None,
             pasted_image_native_extensions: &[],
             pasted_image_reference_template: None,
             answer_capabilities: Some(GrokAdapter::answer_capabilities()),

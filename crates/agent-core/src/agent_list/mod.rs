@@ -11,8 +11,9 @@
 //! ([`AgentListHooks::on_changed`]).
 
 use std::collections::{HashMap, HashSet};
+use std::convert::Infallible;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::{BoxFuture, FutureExt};
@@ -31,6 +32,7 @@ use kangentic_tool_server::ToolError;
 use kangentic_tool_server::spawn_override_validation::AgentInventory;
 
 use crate::adapter::AgentAdapter;
+use crate::lock;
 use crate::registry::AgentRegistry;
 
 mod entry;
@@ -169,8 +171,24 @@ fn cli_paths_key(overrides: &CliPathOverrides) -> CliPathsKey {
     key
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+/// Reads several agents. A read that fails ends none of the others, which record what they find. The first error is
+/// the answer, once all have ended.
+async fn read_all<Read, Reading>(
+    adapters: impl IntoIterator<Item = Arc<dyn AgentAdapter>>,
+    concurrency: usize,
+    mut read: impl FnMut(Arc<dyn AgentAdapter>) -> Reading,
+) -> Result<Vec<Read>, Caught>
+where
+    Reading: Future<Output = Result<Read, Caught>>,
+{
+    let reads = map_with_concurrency(adapters, concurrency, |adapter, _| {
+        let reading = read(adapter);
+        async move { Ok::<_, Infallible>(reading.await) }
+    });
+    match reads.await {
+        Ok(reads) => reads.into_iter().collect(),
+        Err(never) => match never {},
+    }
 }
 
 /// What a CLI said about itself just now.
@@ -393,7 +411,7 @@ impl Inner {
         let adapters = self.parts.registry.adapters().cloned();
         let (list, paths) = (&self, &overrides);
         // All at once, some of twelve CLIs ran out of time and were kept with less than they offer.
-        let reads = map_with_concurrency(adapters, LIST_BUILD_CONCURRENCY, |adapter, _| async move {
+        let reads = read_all(adapters, LIST_BUILD_CONCURRENCY, |adapter| async move {
             list.read_agent(&*adapter, paths, force_refresh).await
         })
         .await?;
@@ -470,7 +488,7 @@ impl Inner {
             .into_iter()
             .filter_map(|name| self.parts.registry.get(name).cloned());
         let overrides = &served.cli_path_overrides;
-        let fresh = map_with_concurrency(adapters, IN_USE_READ_CONCURRENCY, |adapter, _| async move {
+        let fresh = read_all(adapters, IN_USE_READ_CONCURRENCY, |adapter| async move {
             let info = self.detect(&*adapter, overrides, false).await?;
             if info.remembered {
                 return Ok(None);

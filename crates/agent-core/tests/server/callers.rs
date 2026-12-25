@@ -61,7 +61,7 @@ async fn each_caller_gets_what_the_original_gives_it() {
             answers.push(answer);
         }
         served.server.close();
-        let listeners = u8::from(served.server.sends().is_some());
+        let listeners = served.changes.receiver_count();
         case.assert_returns(&json!({ "answers": answers, "listeners": listeners }));
     }
 }
@@ -119,6 +119,20 @@ async fn counts_a_client_that_connects() {
             assert_eq!(served.counted.take(), expected, "{caller}: {body}");
         }
     }
+}
+
+/// A request whose projects cannot be read is a failure, and no project that is not there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_whose_projects_cannot_be_read_fails_and_is_reported() {
+    let mut scene = running();
+    scene["projectsFail"] = json!(true);
+    let served = Served::start(&scene).await;
+    let answer = served.post(&format!("{OWN}/own"), HELLO).await;
+    assert_eq!(answer.status, 500, "{}", answer.body);
+    let report = json!({
+        "reporter": "mcp_request", "error": "Error", "tags": { "stage": "request" }, "detailTags": {},
+    });
+    assert_eq!(served.log.take(), [report]);
 }
 
 /// The Knowledge Graph shows the searches of an answer, so they have to carry the chat they are of.

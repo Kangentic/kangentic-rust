@@ -37,7 +37,6 @@ pub fn plain_facts(name: &'static str) -> AgentFacts {
         default_permission: PermissionMode::Default,
         remote_cli_name: None,
         remote_files: None,
-        launch_options: Vec::new(),
         kangentic_mcp: None,
         design_model: None,
         design_effort: None,
@@ -51,7 +50,6 @@ pub fn plain_facts(name: &'static str) -> AgentFacts {
         can_verify_slash_submission: None,
         can_escalate_on_verification_failure: None,
         requires_agent_session_id_for_verification: None,
-        live_telemetry_unsupported: None,
         pasted_image_native_extensions: &[],
         pasted_image_reference_template: None,
         answer_capabilities: None,
@@ -116,6 +114,8 @@ pub struct Situation {
     pub discovery_takes: Duration,
     /// Finding the CLI fails with this.
     pub detection_fails: Option<Caught>,
+    /// Where the CLI was found, and what was wrong with its path. The rest of it is not used.
+    pub found: AgentInfo,
 }
 
 pub struct StandIn {
@@ -135,6 +135,7 @@ impl StandIn {
                 is_in_use: false,
                 discovery_takes: Duration::ZERO,
                 detection_fails: None,
+                found: AgentInfo::default(),
             }),
             heard: Mutex::new(Heard {
                 detections: Vec::new(),
@@ -186,9 +187,9 @@ impl AgentAdapter for StandIn {
             found: version.is_some(),
             path: version.map(|_| override_path.map_or_else(|| self.path(), str::to_owned)),
             version: version.map(str::to_owned),
-            cli_target: None,
-            detection_error: None,
-            unsupported_target: false,
+            cli_target: now.found.cli_target.clone(),
+            detection_error: now.found.detection_error.clone(),
+            unsupported_target: now.found.unsupported_target,
             remembered: version.is_some() && remembered.is_some(),
         };
         Box::pin(async move { Ok(Arc::new(info)) })

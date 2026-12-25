@@ -11,8 +11,8 @@ use kangentic_search_index::connection::IndexDatabase;
 use kangentic_search_index::store::RetrievalStore;
 use kangentic_search_index::types::StoredChunk;
 use kangentic_shared_types::{
-    ConversationExtent, Number, SessionRecord, TranscriptBlock, TranscriptEntry, TranscriptSource,
-    TranscriptSystemSubtype, TranscriptUnavailableReason,
+    ConversationExtent, Number, SessionRecord, TranscriptBlock, TranscriptEarlierHistory, TranscriptEntry,
+    TranscriptSource, TranscriptSystemSubtype, TranscriptUnavailableReason,
 };
 use kangentic_workflow_core::{AgentRecordInput, workflow_agent_session_record};
 use rusqlite::{Connection, OptionalExtension};
@@ -20,8 +20,9 @@ use rusqlite::{Connection, OptionalExtension};
 use super::cache::{TranscriptCache, clamp_span, truncate_entries};
 use super::history::Timelines;
 use super::stitch::{STITCH_MEMO_BYTE_BUDGET, Stitches};
-use super::{ArchivedConversation, ConversationStore, Entries, TranscriptError, lock, number};
+use super::{ArchivedConversation, ConversationStore, Entries, TranscriptError, number};
 use crate::adapter::{AgentAdapter, Conversation, Feature};
+use crate::lock;
 use crate::registry::AgentRegistry;
 
 pub(super) const UNKNOWN_TASK: &str = "(unknown task)";
@@ -336,15 +337,19 @@ fn workflow_agent(
 
 /// The place in the source the entries start at: 0 when they are the whole conversation.
 fn tail_start(entries: &[TranscriptEntry]) -> Number {
-    let notice = entries.iter().find_map(|entry| match entry {
+    earlier_history(entries).map_or(Number::ZERO, |history| history.position)
+}
+
+/// What the notice at the start of a shortened conversation says of the part that was left out.
+pub(super) fn earlier_history(entries: &[TranscriptEntry]) -> Option<&TranscriptEarlierHistory> {
+    entries.iter().find_map(|entry| match entry {
         TranscriptEntry::System {
             subtype,
-            earlier_history: Some(history),
+            earlier_history,
             ..
-        } if *subtype == TranscriptSystemSubtype::Truncated => Some(history.position),
+        } if *subtype == TranscriptSystemSubtype::Truncated => earlier_history.as_ref(),
         _ => None,
-    });
-    notice.unwrap_or(Number::ZERO)
+    })
 }
 
 fn extent_of(

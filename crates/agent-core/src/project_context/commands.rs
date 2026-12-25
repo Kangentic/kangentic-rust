@@ -263,6 +263,69 @@ mod tests {
         assert_eq!(answered(Ok(answer)).unwrap(), expected);
     }
 
+    #[test]
+    fn a_call_says_who_makes_it() {
+        let caller = caller_of(CallFacts {
+            is_agent: true,
+            task_id: Some("t1".to_owned()),
+            session_id: Some("s1".to_owned()),
+            captured_kit: Some(Err("The page is gone.".to_owned())),
+            ..CallFacts::default()
+        });
+        assert_eq!((caller.is_agent, caller.is_phone), (true, false));
+        assert_eq!(
+            (caller.task_id.as_deref(), caller.session_id.as_deref()),
+            (Some("t1"), Some("s1"))
+        );
+        let kit = caller.captured_kit.unwrap();
+        assert!(matches!(&*kit, CapturedKit::Failed { detail } if detail == "The page is gone."));
+        assert!(caller.captured_original.is_none() && caller.picture_folder.is_none());
+    }
+
+    #[derive(Default)]
+    struct Sent(std::sync::Mutex<Vec<(Value, ReportLevel)>>);
+
+    impl ErrorReports for Sent {
+        fn report_handled_error(
+            &self,
+            _: &Caught,
+            details: kangentic_analytics_push::analytics::handled_report::ReportDetails,
+        ) -> bool {
+            self.0.lock().unwrap().push((json!(details.tags), details.level));
+            true
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_failure_is_reported_by_the_command_or_as_an_artifact() {
+        let sent = Arc::new(Sent::default());
+        let sink: Arc<dyn ErrorReports> = sent.clone();
+        let reports = AppCommandReports::new(Arc::clone(&sink), Arc::new(ToolReports::new(&sink)));
+        let error = || CommandError::App("a defect".into());
+        reports.report(&error(), "create_task", Some("notify"), false);
+        reports.report(&error(), "move_task", None, true);
+        reports.report_artifacts(&error(), "save", true);
+        let sent = std::mem::take(&mut *sent.0.lock().unwrap());
+        let of = |index: usize, tag: &str| sent[index].0[tag].as_str().map(str::to_owned);
+        let tags = |index| ["source", "command", "stage"].map(|tag| of(index, tag));
+        let some = |text: &str| Some(text.to_owned());
+        assert_eq!(
+            tags(0),
+            [some("mcp_command"), some("create_task"), some("notify")]
+        );
+        assert_eq!(tags(1), [some("mcp_command"), some("move_task"), None]);
+        assert_eq!(tags(2), [some("artifact_tools"), None, some("save")]);
+        assert!(matches!(sent[0].1, ReportLevel::Error));
+        assert!(matches!(
+            (&sent[1].1, &sent[2].1),
+            (ReportLevel::Warning, ReportLevel::Warning)
+        ));
+    }
+
     fn folder(save: SavePicture) -> Rc<dyn PictureFolder> {
         let facts = CallFacts {
             save_picture: Some(save),
