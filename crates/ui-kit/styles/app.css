@@ -10,3 +10,13 @@
 
 /* assets/activity/activity.css of @kangentic/branding, unchanged: how the activity marks move. */
 @import "./activity.css";
+
+/* What has the keyboard gets a ring in Chromium's own orange in Electron. WebView2 gives it Edge's black and white.
+   The original names no color where it leaves the ring to the browser. The Mac draws both in the system's color. */
+@supports not (font: -apple-system-body) {
+  @layer base {
+    :focus-visible {
+      outline-color: #e59700;
+    }
+  }
+}
