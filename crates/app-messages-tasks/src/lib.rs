@@ -8,6 +8,7 @@
 //!
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 
+pub mod agents_in_app;
 pub mod app;
 pub mod directory_move;
 pub mod git_actions;

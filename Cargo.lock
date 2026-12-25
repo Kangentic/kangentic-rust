@@ -4048,6 +4048,7 @@ dependencies = [
  "kangentic-accounts",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
+ "kangentic-agent-core",
  "kangentic-agent-launch",
  "kangentic-agents-antigravity-qwen",
  "kangentic-analytics-push",

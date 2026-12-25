@@ -17,7 +17,7 @@ use super::sessions::{FakeTasks, Signals};
 use super::world::FakeApp;
 use crate::app::{Failure, OpenProject};
 use crate::directory_move::{CopyProgress, MovedBy};
-use crate::project_relocate::{ProjectRelocation, RelocatedFolders, RelocatingApp};
+use crate::project_relocate::{ProjectRelocation, RelocatedAgents, RelocatedFolders, RelocatingApp};
 use crate::session_resume_controllers::{ResumeInFlight, ResumesInFlight};
 
 impl ProjectWork for FakeApp {
@@ -154,6 +154,24 @@ impl OpenProject for FakeRelocation {
     }
 }
 
+impl RelocatedAgents for FakeApp {
+    fn names(&self) -> Vec<String> {
+        self.quiet("agent-names", "").unwrap_or_default()
+    }
+
+    fn tell(
+        &self,
+        agent: &str,
+        old_path: &str,
+        new_path: &str,
+    ) -> Option<LocalBoxFuture<'static, Result<(), Failure>>> {
+        (agent != "plain").then(|| {
+            let told = self.later("tell-agent", json!([agent, old_path, new_path]));
+            Box::pin(async move { told.await.map(drop) }) as _
+        })
+    }
+}
+
 impl RelocatingApp for FakeRelocation {
     fn update_path(&self, project_id: &str, new_path: &str) -> Result<Project, Failure> {
         self.fake.ask("update-path", json!([project_id, new_path]))?;
@@ -172,22 +190,6 @@ impl RelocatingApp for FakeRelocation {
 
     fn move_progress(&self, progress: &ProjectMoveProgress) {
         self.fake.tell("send", json!(["project:moveProgress", progress]))
-    }
-
-    fn agent_names(&self) -> Vec<String> {
-        self.fake.quiet("agent-names", "").unwrap_or_default()
-    }
-
-    fn tell_agent(
-        &self,
-        agent: &str,
-        old_path: &str,
-        new_path: &str,
-    ) -> Option<LocalBoxFuture<'static, Result<(), Failure>>> {
-        (agent != "plain").then(|| {
-            let told = self.fake.later("tell-agent", json!([agent, old_path, new_path]));
-            Box::pin(async move { told.await.map(drop) }) as _
-        })
     }
 
     fn count_relocation(&self, mode: ProjectRelocateMode) {
@@ -222,6 +224,7 @@ pub(super) fn relocation(fake: &Rc<FakeApp>, signals: &Rc<Signals>, platform: Pl
         work: fake.clone(),
         folders: fake.clone(),
         app: relocating,
+        agents: fake.clone(),
         reports: fake.clone(),
     }
 }

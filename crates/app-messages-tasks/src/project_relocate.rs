@@ -178,19 +178,22 @@ pub trait RelocatingApp {
     /// Sends `IPC.PROJECT_MOVE_PROGRESS` to the main window.
     fn move_progress(&self, progress: &ProjectMoveProgress);
 
-    /// `agentRegistry.list`
-    fn agent_names(&self) -> Vec<String>;
+    /// `trackEvent('project_relocate', { mode })`
+    fn count_relocation(&self, mode: ProjectRelocateMode);
+}
+
+/// `agentRegistry`, as far as a project that gets another folder asks it.
+pub trait RelocatedAgents {
+    /// `list`
+    fn names(&self) -> Vec<String>;
 
     /// The agent's `onProjectRelocated`. `None` for an agent without it.
-    fn tell_agent(
+    fn tell(
         &self,
         agent: &str,
         old_path: &str,
         new_path: &str,
     ) -> Option<LocalBoxFuture<'static, Result<(), Failure>>>;
-
-    /// `trackEvent('project_relocate', { mode })`
-    fn count_relocation(&self, mode: ProjectRelocateMode);
 }
 
 #[derive(Clone)]
@@ -205,6 +208,7 @@ pub struct ProjectRelocation {
     pub work: Rc<dyn ProjectWork>,
     pub folders: Rc<dyn RelocatedFolders>,
     pub app: Rc<dyn RelocatingApp>,
+    pub agents: Rc<dyn RelocatedAgents>,
     pub reports: Rc<dyn Reports>,
 }
 
@@ -442,8 +446,8 @@ impl ProjectRelocation {
     }
 
     async fn tell_agents(&self, old_path: &str, resolved: &str) {
-        for agent in self.app.agent_names() {
-            let Some(told) = self.app.tell_agent(&agent, old_path, resolved) else {
+        for agent in self.agents.names() {
+            let Some(told) = self.agents.tell(&agent, old_path, resolved) else {
                 continue;
             };
             if let Err(error) = told.await {
