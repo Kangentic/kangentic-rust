@@ -25,14 +25,19 @@ sources = [
   "src/main/retrieval/worker/archive-methods.ts",
   "src/main/retrieval/worker/checkpoint-labels.ts",
   "src/main/retrieval/worker/checkpoint-pacing.ts",
+  "src/main/retrieval/worker/checkpoint-runner.ts",
+  "src/main/retrieval/worker/checkpoint-thread/checkpoint-thread-entry.ts",
+  "src/main/retrieval/worker/checkpoint-thread/protocol.ts",
   "src/main/retrieval/worker/closed-projects.ts",
   "src/main/retrieval/worker/history-read-queue.ts",
   "src/main/retrieval/worker/index-methods.ts",
   "src/main/retrieval/worker/index-status.ts",
   "src/main/retrieval/worker/methods.ts",
   "src/main/retrieval/worker/protocol.ts",
+  "src/main/retrieval/worker/retrieval-worker.ts",
   "src/main/retrieval/worker/transcript-methods.ts",
   "src/main/retrieval/worker/unpacked-packages.ts",
+  "src/main/retrieval/worker/worker-app-nap.ts",
 ]
 open = [
   { name = "sliceTranscriptWindow", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
@@ -56,6 +61,7 @@ kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-embeddings = { path = "../embeddings" }
 kangentic-remote-link = { path = "../remote-link" }
 kangentic-search-index = { path = "../search-index" }
@@ -71,6 +77,7 @@ sha1 = "0.11"
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

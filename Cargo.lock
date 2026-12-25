@@ -5053,6 +5053,7 @@ dependencies = [
  "kangentic-app-config",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-diagnostics",
  "kangentic-embeddings",
  "kangentic-port-fixtures",
  "kangentic-remote-link",
@@ -5070,6 +5071,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
