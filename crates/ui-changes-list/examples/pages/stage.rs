@@ -13,9 +13,11 @@ use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::GitActionsAvailable;
 use kangentic_shared_types::{
-    GitCommitGraphCommit, GitDiffFileEntry, GitDiffScope, GitResolveRefResultOkKind, PRChecks, Task,
+    GitCommitGraphCommit, GitDiffFileEntry, GitDiffScope, GitResolveRefResultOkKind, PRChecks,
+    PRMergeReadiness, PRState, Task,
 };
 use kangentic_ui_app::browser_page::{BrowserPage, ScreenWork};
+use kangentic_ui_app::hooks::use_popover_position::place_popover;
 use kangentic_ui_board::browser_page::BrowserFrames;
 use kangentic_ui_changes_list::changes_scope::to_live_scope;
 use kangentic_ui_changes_list::commit_graph_panel::{Commits, LoadedCommits, StaticCommitHistory};
@@ -28,6 +30,7 @@ use kangentic_ui_changes_list::{
 };
 use kangentic_ui_common::outside as common;
 use kangentic_ui_common::page::{self, Listener};
+use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_helpers_board::page::Page as _;
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::datetime::LocalTime;
@@ -484,6 +487,37 @@ pub fn Walks() -> Element {
     }
 }
 
+/// `ui-common`'s example of an app, with the real place of a popover.
+#[derive(Default)]
+struct Window(Example);
+
+impl common::Outside for Window {
+    fn place_popover(
+        &self,
+        trigger: &web_sys::Element,
+        popover: &web_sys::Element,
+        options: PopoverOptions,
+    ) -> PopoverPlacement {
+        place_popover(trigger, popover, options)
+    }
+
+    fn use_link_opener(&self, task_id: Option<&str>) -> common::LinkOpener {
+        self.0.use_link_opener(task_id)
+    }
+
+    fn pr_state_label(&self, state: Option<PRState>, readiness: Option<PRMergeReadiness>) -> String {
+        self.0.pr_state_label(state, readiness)
+    }
+
+    fn pr_merge_readiness_tooltip(
+        &self,
+        state: Option<PRState>,
+        readiness: Option<PRMergeReadiness>,
+    ) -> Option<String> {
+        self.0.pr_merge_readiness_tooltip(state, readiness)
+    }
+}
+
 #[component]
 fn OneWalk(shown: Shown) -> Element {
     let Shown {
@@ -495,7 +529,7 @@ fn OneWalk(shown: Shown) -> Element {
     } = shown;
     let core = Core::new(around.clone());
     use_core_provider(move || core);
-    common::use_outside_provider(|| Rc::new(Example::default()));
+    common::use_outside_provider(|| Rc::new(Window::default()));
     use_outside_provider(move || Rc::new(around));
     use_task_detail_app_provider(move || app.app.clone());
     use_context_provider(|| own);
