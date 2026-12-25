@@ -41,6 +41,8 @@ use crate::view::text::Text;
 use crate::view::wrap::{Breaks, CharacterWidths, Injected, Side as BreakSide, as_float};
 
 /// How wide the marks beside both texts are, and those of one.
+/// Neither side of a viewer counts as less than this: `measureReferenceDomElement`.
+const SMALLEST: f64 = 5.0;
 const OVERVIEW: i64 = 30;
 const ONE_OVERVIEW: i64 = 15;
 /// The least width of a side.
@@ -177,6 +179,8 @@ pub(super) struct State {
     /// The zones that align the texts, as they were last made.
     aligned: Option<LineZones>,
     deleted: Vec<(usize, DrawnDeletedLines)>,
+    /// The deleted lines stay as they are drawn once the original text has its colors.
+    keeps_deleted: bool,
     /// Counts the comparisons and the colorings. One that was overtaken is dropped.
     comparison: u64,
     coloring: u64,
@@ -244,6 +248,12 @@ pub(super) fn at(side: Side) -> usize {
 
 pub(super) const BOTH: [Side; 2] = [Side::Original, Side::Modified];
 
+/// How large the viewer is, in whole pixels.
+fn room_of(element: &web_sys::Element) -> (f64, f64) {
+    let side = |pixels: i32| f64::from(pixels).max(SMALLEST);
+    (side(element.client_width()), side(element.client_height()))
+}
+
 fn coloring(language: LanguageId, theme: Theme) -> Coloring {
     let known = Known {
         json: language.name() == "json",
@@ -286,7 +296,7 @@ impl DiffEditor {
         for child in [&sides[0].outer, &sides[1].outer, &overview.root] {
             root.add(child)?;
         }
-        let rect = root.element.get_bounding_client_rect();
+        let size = room_of(&root.element);
         let inner = Rc::new_cyclic(|itself| Inner {
             state: RefCell::new(State {
                 root,
@@ -297,7 +307,7 @@ impl DiffEditor {
                 options,
                 platform,
                 font,
-                size: (rect.width(), rect.height()),
+                size,
                 split: None,
                 mouse: Mouse::default(),
                 resizing: Resizing::default(),
@@ -315,6 +325,7 @@ impl DiffEditor {
                 cursors: [Cursor::default(); 2],
                 aligned: None,
                 deleted: Vec::new(),
+                keeps_deleted: false,
                 comparison: 0,
                 coloring: 0,
                 is_colored: [false; 2],
@@ -526,11 +537,11 @@ impl State {
     }
 
     pub(super) fn fit(&mut self) -> Result<(), Error> {
-        let rect = self.root.element.get_bounding_client_rect();
-        self.resize((rect.width(), rect.height()))
+        self.resize(room_of(&self.root.element))
     }
 
-    fn resize(&mut self, size: (f64, f64)) -> Result<(), Error> {
+    fn resize(&mut self, (width, height): (f64, f64)) -> Result<(), Error> {
+        let size = (width.max(SMALLEST), height.max(SMALLEST));
         if self.size != size {
             self.see_width(self.size.0, size.0)?;
             self.size = size;
@@ -700,7 +711,17 @@ impl State {
         {
             self.guesses_tabs = true;
         }
+        let has_only_new_look = has_new_look
+            && old
+                == (Options {
+                    theme: old.theme,
+                    ..new.clone()
+                });
         if has_new_look {
+            // Monaco draws the deleted lines again when it hears that the original text is no longer colored, or is
+            // again. It is told only after a piece, so of a text that takes one piece it hears nothing. Then they keep
+            // the classes of the theme before, in the colors of the new one. Kept.
+            self.keeps_deleted = has_only_new_look && self.is_colored[at(Side::Original)];
             styles::install(&document()?, self.options.theme)?;
             self.colors = styles::colors(self.options.theme);
             self.is_colored = [false; 2];
@@ -710,6 +731,11 @@ impl State {
                 side.pane.set_theme(self.options.theme);
                 side.pane.set_space_color(&self.colors.space);
             }
+        }
+        if has_only_new_look {
+            self.wants_frame = true;
+            self.wants_overview = true;
+            return Ok(());
         }
         if folds_changed {
             if !self.options.hides_unchanged {
@@ -1018,6 +1044,7 @@ impl State {
                 self.wants_frame = true;
             }
             if is_more {
+                self.keeps_deleted &= side == Side::Modified;
                 return Ok(true);
             }
             self.note_colored(side)?;
@@ -1030,7 +1057,7 @@ impl State {
         // They are known from now on.
         self.mark_brackets(side);
         self.events.push(Event::Colored(side));
-        if side == Side::Original && !self.is_side_by_side {
+        if side == Side::Original && !std::mem::take(&mut self.keeps_deleted) && !self.is_side_by_side {
             // The deleted lines are drawn from it.
             self.align()?;
         }

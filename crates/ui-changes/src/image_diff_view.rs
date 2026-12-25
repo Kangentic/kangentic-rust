@@ -422,11 +422,9 @@ fn CompositeStage(
             }
         }
     } else {
-        let layer = if is_slider {
-            format!("clip-path: inset(0 0 0 {slider_position}%);")
-        } else {
-            format!("opacity: {};", overlay_opacity / 100.0)
-        };
+        // Two properties, because Dioxus keeps what a new `style` no longer names.
+        let clip_path = is_slider.then(|| format!("inset(0 0 0 {slider_position}%)"));
+        let opacity = (!is_slider).then(|| (overlay_opacity / 100.0).to_string());
         // The space at the end is the original's.
         let after_class = if is_slider {
             "absolute left-0 top-0 block image-diff-checkerboard"
@@ -443,7 +441,8 @@ fn CompositeStage(
             }
             div {
                 class: "absolute inset-0",
-                style: layer,
+                clip_path,
+                opacity,
                 "data-testid": "diff-image-after-layer",
                 img {
                     src: after.data_url(),

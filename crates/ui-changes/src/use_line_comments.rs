@@ -267,7 +267,7 @@ fn place_field(viewer: &DiffEditor, area: &ElementRef, pick: &ActivePick) -> Opt
         height: area.height(),
         pick_top,
         pick_bottom,
-        content_left: editor.left() - area.left() + pixels(viewer.sizes(shown_in).content),
+        content_left: editor.left() - area.left() + pixels(viewer.sizes(shown_in).margin),
     }))
 }
 

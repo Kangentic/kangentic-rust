@@ -103,6 +103,13 @@ export interface Walk {
    * reaches the element that holds the pointer.
    */
   moves?: boolean;
+  /**
+   * An element whose inside is compared elsewhere, by its selector, such as an editor of a library. Of its inside only what
+   * the second selector finds is written down: the class, the place in whole pixels and the text, from the top down.
+   */
+  parts?: Record<string, string>;
+  /** The first look is this many milliseconds later. For an original that loads something first. */
+  starts?: number;
 }
 
 /** What a page gives. Everything crosses as JSON, because one of the two pages is not made of JavaScript. */
@@ -162,10 +169,25 @@ const drawn = (): Element[] => {
   const all = [...(document.querySelector('[data-walk]')?.children ?? []), ...document.querySelectorAll(LAYERS)];
   return [...new Set(all)].sort((one, other) => rank(one) - rank(other));
 };
+/** `parts` of the walk that plays. */
+let parts: Record<string, string> = {};
+const partsWithin = (element: Element) => Object.entries(parts).flatMap(([whole, part]) => [...element.querySelectorAll(whole)].map((found) => ({ found, part })));
+/** What is written down of the inside of those: only what shows of it. */
+const partsShown = (element: Element): string[] => partsWithin(element).flatMap(({ found, part }) => {
+  const frame = found.getBoundingClientRect();
+  return [...found.querySelectorAll(part)].flatMap((inner) => {
+    const { x, y, width, height } = inner.getBoundingClientRect();
+    if (width * height === 0 || y + height <= frame.y || y >= frame.bottom || getComputedStyle(inner).visibility === 'hidden') return [];
+    return [{ x: Math.round(x - frame.x), y: Math.round(y - frame.y), name: inner.getAttribute('class') ?? '', text: plain(inner.textContent ?? '') }];
+  }).sort((one, other) => one.y - other.y || one.x - other.x || (one.name < other.name ? -1 : 1)).map(({ x, y, name, text }) => `part ${x},${y} | ${name} | ${text}`);
+});
 /** The markup of one of those, without the ones inside it. */
 const alone = (element: Element): string => {
   const copy = element.cloneNode(true) as Element;
   for (const layer of copy.querySelectorAll(LAYERS)) layer.remove();
+  for (const { found } of partsWithin(copy)) found.replaceChildren();
+  // Monaco counts its viewers here.
+  for (const counted of copy.querySelectorAll('[data-keybinding-context]')) counted.removeAttribute('data-keybinding-context');
   // React writes the text of one here too, and Dioxus does not.
   for (const field of copy.querySelectorAll('textarea')) field.textContent = '';
   // As the browser writes it, however it was given.
@@ -176,7 +198,8 @@ const alone = (element: Element): string => {
 };
 const within = (element: Element): Element[] => [element, ...element.querySelectorAll('*')].filter((inner) => {
   const layer = inner.closest(LAYERS);
-  return !layer || layer === element || !element.contains(layer);
+  if (layer && layer !== element && element.contains(layer)) return false;
+  return !Object.keys(parts).some((whole) => inner.parentElement?.closest(whole));
 });
 
 const find = (name: string): HTMLElement => {
@@ -226,7 +249,16 @@ const tellTime = () => {
     frames.set(lastWait, call);
     return lastWait;
   };
+  page.requestIdleCallback = (call: IdleRequestCallback) => wait(FRAME_MS, () => call({ didTimeout: false, timeRemaining: () => FRAME_MS }));
+  // It waits for an idle moment, which such a page has after a second at the earliest. In a worker it does not.
+  OffscreenCanvas.prototype.convertToBlob = async function (this: OffscreenCanvas, options) {
+    const { width, height } = this;
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    canvas.getContext('2d')?.drawImage(this, 0, 0);
+    return (await fetch(canvas.toDataURL(options?.type))).blob();
+  };
   page.clearTimeout = forget(window.clearTimeout);
+  page.cancelIdleCallback = forget(window.cancelIdleCallback as (id?: number) => void);
   page.cancelAnimationFrame = forget(window.cancelAnimationFrame as (id?: number) => void);
 };
 const runDue = () => {
@@ -605,7 +637,7 @@ const look = () => {
     }
     // An option of React's has no attribute for what is chosen. The property is what shows here too.
     for (const option of element.querySelectorAll('option')) option.removeAttribute('selected');
-    return pieces(alone(element));
+    return [...pieces(alone(element)), ...partsShown(element)];
   });
   const boxes = all.map((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
@@ -632,6 +664,7 @@ export async function record(walks: Walk[], named = '') {
   const recorded = [];
   for (const walk of walks.filter(({ name }) => name.includes(named))) {
     const steps: unknown[] = [];
+    parts = walk.parts ?? {};
     const see = async (milliseconds: number) => {
       await settle(milliseconds);
       still();
@@ -642,7 +675,7 @@ export async function record(walks: Walk[], named = '') {
     try {
       focused().blur();
       stageOf().show(JSON.stringify(walk));
-      await see(60);
+      await see(walk.starts ?? 60);
       for (const step of walk.steps ?? []) {
         await act(step);
         await see('wait' in step ? step.wait : 60);
