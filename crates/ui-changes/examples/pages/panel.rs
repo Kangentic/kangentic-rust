@@ -161,7 +161,7 @@ impl WindowFocus for GitWindow {
 }
 
 impl GitWorkWindow for GitWindow {
-    fn work_state(&self, input: &GitWorkStateInput) -> Answer<GitWorkState> {
+    fn work_state(&self, input: &GitWorkStateInput) -> Answer<Option<GitWorkState>> {
         self.window.work_state(input)
     }
 
