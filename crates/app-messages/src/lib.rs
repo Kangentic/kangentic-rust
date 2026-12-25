@@ -17,6 +17,7 @@ pub mod board;
 pub mod browser;
 pub mod browser_payload;
 mod called_off;
+pub mod command_terminals;
 mod detached;
 pub mod git_stats_capture;
 pub mod i18n;

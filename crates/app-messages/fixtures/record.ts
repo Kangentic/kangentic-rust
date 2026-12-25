@@ -6,6 +6,7 @@ import board from './record/board';
 import browser from './record/browser';
 import browserPayload from './record/browser-payload';
 import churn from './record/churn';
+import commandTerminals from './record/command-terminals';
 import detailOwnership from './record/detail-ownership';
 import metrics from './record/metrics';
 import notices from './record/notices';
@@ -15,4 +16,4 @@ import small from './record/small';
 import accounts from './record/accounts';
 import '../../agent-launch/fixtures/record/loading-ends';
 
-export default { ...accounts, ...backlog, ...board, ...browser, ...browserPayload, ...churn, ...detailOwnership, ...metrics, ...notices, ...settings, ...small };
+export default { ...accounts, ...backlog, ...board, ...browser, ...browserPayload, ...churn, ...commandTerminals, ...detailOwnership, ...metrics, ...notices, ...settings, ...small };

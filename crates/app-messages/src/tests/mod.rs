@@ -9,6 +9,7 @@ mod board;
 mod browser;
 mod browser_payload;
 mod churn;
+mod command_terminals;
 mod detail_ownership;
 mod disk;
 #[expect(dead_code, reason = "other crates use more of it")]
@@ -18,6 +19,7 @@ mod metrics;
 mod notices;
 mod settings;
 mod small;
+mod terminal_world;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../app-services/src/tests/world.rs"]
 mod world;

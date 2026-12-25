@@ -17,12 +17,14 @@ sources = [
   "src/main/ipc/handlers/board.ts",
   "src/main/ipc/handlers/browser-payload.ts",
   "src/main/ipc/handlers/browser.ts",
+  "src/main/ipc/handlers/command-terminal-restore.ts",
   "src/main/ipc/handlers/git-stats-capture.ts",
   "src/main/ipc/handlers/session-metrics.ts",
   "src/main/ipc/handlers/session-reconcile.ts",
   "src/main/ipc/handlers/strategy-propagation.ts",
   "src/main/ipc/handlers/task-detail-ownership.ts",
   "src/main/ipc/handlers/task-runtime-override.ts",
+  "src/main/ipc/handlers/transient-sessions.ts",
   "src/main/ipc/send-to-renderer.ts",
   "src/main/ipc/task-lifecycle-lock.ts",
   "src/main/notifications/app-badge-display.ts",
@@ -63,17 +65,21 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pty-output = { path = "../pty-output" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
+kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-search-index = { path = "../search-index" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 tokio-util = { version = "0.7", default-features = false }
 tracing.workspace = true
@@ -81,7 +87,7 @@ tracing.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
+kangentic-remote-link = { path = "../remote-link" }
 regex.workspace = true
 tempfile.workspace = true
-thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }
