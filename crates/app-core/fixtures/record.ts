@@ -1,4 +1,5 @@
-// Records what the original does when the app starts, updates itself and shuts down.
+import announcements from './record/announcements';
 import state from './record/state';
+import windows from './record/windows';
 
-export default { ...state };
+export default { ...state, ...windows, ...announcements };

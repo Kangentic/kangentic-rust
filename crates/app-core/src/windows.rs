@@ -1,0 +1,23 @@
+//! What the app's windows look like, where they open, what a page in one may do, and the menus of a right click.
+//!
+//! `devtools.ts` has nothing here: it loads the React DevTools into a build for developers, and the port has no React.
+
+mod app_window;
+mod menu;
+mod open_policy;
+mod permissions;
+mod popup;
+
+pub use app_window::{
+    DEV_PROCESS_APP_ID, DEV_WINDOW_APP_ID, computed_window_title, icon_path, needs_dev_taskbar_identity,
+    pop_out_bounds_change, renderer_index_path, saved_pop_out_bounds, saved_window_bounds,
+    window_background_color,
+};
+pub use menu::{NativeMenus, OpenMenu, TextMenuAction, TextMenuEntry, TextMenuPage, text_menu};
+pub use open_policy::{
+    MAX_LIVE_POPUPS_PER_PANE, PaneOpenPolicy, PopupBounds, PopupParent, PopupShortcut, PopupWebPreferences,
+    PopupWindowOptions, WindowOpenAnswer, WindowOpenDetails, open_external_window,
+    popup_bounds_from_features, popup_shortcut_for_input, popup_window_title_for_url,
+};
+pub use permissions::{is_embedded_browser_permission_allowed, is_first_party_permission_allowed};
+pub use popup::{HardenedPopup, PopupKey, PopupPane, PopupWindow};

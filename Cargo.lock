@@ -4042,12 +4042,20 @@ name = "kangentic-app-core"
 version = "0.74.0"
 dependencies = [
  "futures-util",
+ "indexmap",
+ "jiff",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-agents-antigravity-qwen",
  "kangentic-analytics-push",
  "kangentic-app-config",
+ "kangentic-browser-sessions",
  "kangentic-devtools",
+ "kangentic-i18n",
  "kangentic-port-fixtures",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-sessions",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
@@ -4058,6 +4066,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]

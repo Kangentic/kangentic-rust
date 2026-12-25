@@ -6,10 +6,16 @@
 //! **Two kinds of parts.** The flags and the files are asked from any thread. What holds a timer or a session stays on
 //! the main thread, with the [`Timers`](kangentic_activity_tracking::Timers) of that thread.
 
+pub mod announcements;
 pub mod files;
 pub mod quit;
 pub mod start;
+pub mod web;
+pub mod windows;
 pub mod worktree_task;
+
+#[cfg(test)]
+mod testing;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
