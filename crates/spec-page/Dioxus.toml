@@ -3,3 +3,7 @@ name = "kangentic-spec-page"
 
 [web.app]
 title = "Kangentic Port"
+
+[web.wasm_opt]
+# Any other level takes most of a minute for the whole app, and no package holds this page.
+level = "0"

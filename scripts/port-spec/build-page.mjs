@@ -59,7 +59,9 @@ export function buildPortPage(root, targetFolder) {
   run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
   // `dx` leaves the files of earlier builds there.
   fs.rmSync(built, { recursive: true, force: true });
-  run(dx, ['build', '--web', '--package', PACKAGE, '--release', '--profile', 'wasm-release'], root);
+  // The specs check behavior and not speed, so the page takes the quick profile. `Dioxus.toml` leaves out `wasm-opt`.
+  const profile = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
+  run(dx, ['build', '--web', '--package', PACKAGE, ...profile], root);
   if (!fs.existsSync(path.join(built, 'index.html'))) throw new Error(`dx left no page in ${built}`);
   return built;
 }
