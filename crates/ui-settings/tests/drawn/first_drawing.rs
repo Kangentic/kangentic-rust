@@ -209,6 +209,11 @@ fn the_tabs_about_accounts_and_the_index_are_drawn_the_same() {
 }
 
 #[test]
+fn the_dictation_tab_is_drawn_the_same() {
+    assert_drawn_alike("dictation-tab");
+}
+
+#[test]
 fn the_agent_tab_is_drawn_the_same() {
     assert_drawn_alike("agent-tab");
 }

@@ -7,6 +7,7 @@ import { ANSWERING, CLAUDE_CARD, KEY_CARD, MANUAL, ONE, PLAIN, REFUSED, TWO, acc
 import { AGENTS, CLAUDE, CODEX, OPENCODE } from '../../fixtures/record/agents';
 import { agentTab, starting } from '../../fixtures/record/agent-tab';
 import { configTabs } from '../../fixtures/record/config-tabs';
+import { NEMOTRON, PARAKEET, dictationTab, info, on, progress } from '../../fixtures/record/dictation-tab';
 import { FONTS, lookTabs } from '../../fixtures/record/look-tabs';
 import { DROPPED, LEARNED, REWORDED, noticeTabs } from '../../fixtures/record/notice-tabs';
 import { EDITOR, MINE, PROMPTS, TERMINAL, listTabs } from '../../fixtures/record/list-tabs';
@@ -668,4 +669,94 @@ const graphAndAccounts: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts];
+const ENDPOINT = 'css:input[aria-label="Cloud transcription endpoint"]';
+const DICTATION_INFO = 'dictation.getInfo';
+const BEST = info({ mode: 'accurate' });
+const EVERY_MODEL = info({ mode: 'custom', liveModelId: PARAKEET, modelId: PARAKEET }, [PARAKEET]);
+const CUSTOM = { mode: 'custom', liveModelId: PARAKEET, modelId: PARAKEET };
+const dictation: Walk[] = [
+  {
+    name: 'dictation is switched on and off',
+    draw: 'dictation',
+    answers: { [DICTATION_INFO]: { ok: BEST, after: 100 } },
+    steps: [
+      { click: 'css:[role="switch"][aria-label="Voice dictation"]' }, { wait: 50 }, { wait: 200 }, { click: 'dictation-rebind-cta' }, { wait: 50 },
+      { click: 'setting-row-dictation.autoSubmit' }, { wait: 50 }, { click: 'css:[role="switch"][aria-label="Voice dictation"]' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the tips of the dictation tab',
+    draw: 'dictation',
+    state: given(on()),
+    answers: { [DICTATION_INFO]: { ok: BEST } },
+    steps: [
+      { wait: 50 }, { moveOn: 'dictation-rebind-cta' }, { wait: 600 }, { moveOn: 'css:button[aria-label="About Push-to-talk"]' }, { wait: 600 },
+      { moveOn: 'css:button[aria-label="About Refinement model"]' }, { wait: 600 }, { moveOn: 'dictation-license-link' }, { wait: 600 }, { click: 'dictation-license-link@1' }, { wait: 50 },
+    ],
+  },
+  {
+    name: 'the release buffer',
+    draw: 'dictation',
+    state: given(on()),
+    steps: [{ focus: 'dictation-release-buffer' }, { type: '300' }, { wait: 50 }, { focus: 'dictation-release-buffer' }, { type: '0' }, { wait: 50 }],
+  },
+  {
+    name: 'the models come one after the other',
+    draw: 'dictation',
+    state: given(on()),
+    answers: { [DICTATION_INFO]: { ok: BEST } },
+    steps: [
+      { wait: 50 }, { set: given({ modelProgress: progress(NEMOTRON, { modelDownloadedBytes: 50, modelTotalBytes: 100 }) }) }, { wait: 400 },
+      { answers: { [DICTATION_INFO]: { ok: info({ mode: 'accurate' }, [NEMOTRON]) } } },
+      { set: given({ modelProgress: progress(PARAKEET, { modelDownloadedBytes: 10, modelTotalBytes: 100 }) }) }, { wait: 400 },
+      { set: given({ modelProgress: progress(PARAKEET, { status: 'verifying' }) }) }, { wait: 400 },
+      { set: given({ modelProgress: progress(PARAKEET, { status: 'error', error: 'No space left on device' }) }) }, { wait: 400 },
+      { moveOn: 'css:button[aria-label="About Refinement model"]' }, { wait: 600 }, { set: given({ modelProgress: null }) }, { wait: 1200 },
+    ],
+  },
+  {
+    name: 'a preset, and then the own models',
+    draw: 'dictation',
+    state: given(on()),
+    answers: { [DICTATION_INFO]: { ok: EVERY_MODEL } },
+    steps: [
+      { wait: 50 }, { click: 'dictation-preset-balanced' }, { wait: 100 }, { click: 'dictation-preset-custom' }, { wait: 100 },
+      { choose: ['dictation-live-model-select', NEMOTRON] }, { wait: 100 }, { choose: ['dictation-final-model-select', 'none'] }, { wait: 100 },
+      { choose: ['dictation-language-select', 'de'] }, { wait: 100 }, { click: 'dictation-preset-fast' }, { wait: 100 }, { key: 'ArrowLeft' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the refinement in the cloud',
+    draw: 'dictation',
+    state: given(on(CUSTOM)),
+    answers: { [DICTATION_INFO]: { ok: EVERY_MODEL } },
+    steps: [
+      { wait: 50 }, { choose: ['dictation-final-model-select', 'cloud'] }, { wait: 100 }, { focus: ENDPOINT }, { type: 'https://speech.example.com/v1' }, { wait: 50 },
+      { focus: 'css:input[type="password"]' }, { type: 'a-key' }, { key: 'Enter' }, { wait: 50 },
+      { choose: ['dictation-language-select', 'de'] }, { wait: 100 }, { choose: ['dictation-final-model-select', PARAKEET] }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a dictation that crashed',
+    draw: 'dictation',
+    state: given(on()),
+    answers: { [DICTATION_INFO]: { ok: info({ mode: 'accurate' }, [], { workerUnavailable: true, workerError: 'exit code 3 (SIGSEGV)' }) } },
+    steps: [{ wait: 50 }],
+  },
+  {
+    name: 'a dictation that main says nothing about',
+    draw: 'dictation',
+    state: given(on()),
+    answers: { [DICTATION_INFO]: { error: 'gone' } },
+    steps: [{ wait: 50 }],
+  },
+  {
+    name: 'a dictation with nothing to run',
+    draw: 'dictation',
+    state: given(on({ mode: 'custom', liveModelId: 'none', modelId: 'none' })),
+    answers: { [DICTATION_INFO]: { ok: info({ mode: 'custom', liveModelId: 'none', modelId: 'none' }, [], { liveModels: [], finalModels: [] }) } },
+    steps: [{ wait: 50 }],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...looks(dictationTab), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts, ...dictation];

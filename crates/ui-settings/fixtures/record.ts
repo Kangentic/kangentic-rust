@@ -7,6 +7,7 @@ import { lookTabs } from './record/look-tabs';
 import { noticeTabs } from './record/notice-tabs';
 import { listTabs } from './record/list-tabs';
 import { accountTabs } from './record/account-tabs';
+import { dictationInfo, dictationTab } from './record/dictation-tab';
 import { indexSources } from './record/index-sources';
 import { permissionLabels } from './record/permission-labels';
 import type { TabState } from './record/state';
@@ -28,6 +29,8 @@ export default {
   'notice-tabs': tabs(noticeTabs),
   'list-tabs': tabs(listTabs),
   'account-tabs': tabs(accountTabs),
+  'dictation-tab': tabs(dictationTab),
+  'dictation-info': dictationInfo,
   'index-sources': indexSources,
   'permission-labels': permissionLabels,
 };

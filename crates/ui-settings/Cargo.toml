@@ -29,6 +29,7 @@ sources = [
     "src/renderer/components/settings/tabs/DesignGuideCard.tsx",
     "src/renderer/components/settings/tabs/DesignGuideDialog.tsx",
     "src/renderer/components/settings/tabs/DeveloperTab.tsx",
+    "src/renderer/components/settings/tabs/DictationTab.tsx",
     "src/renderer/components/settings/tabs/GeneralTab.tsx",
     "src/renderer/components/settings/tabs/GitTab.tsx",
     "src/renderer/components/settings/tabs/HotkeysTab.tsx",

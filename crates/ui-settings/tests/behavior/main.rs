@@ -17,6 +17,7 @@ mod desk;
 #[allow(clippy::unwrap_used, reason = "it is of the tests of that crate")]
 #[path = "../../../ui-dialogs/tests/shared/mod.rs"]
 mod dialogs;
+mod dictation_tab;
 mod driver;
 #[path = "../../../ui-board/examples/pages/app/keyboard.rs"]
 mod keyboard;

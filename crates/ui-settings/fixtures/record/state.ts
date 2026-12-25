@@ -2,11 +2,12 @@
 import { useAccountsStore } from '../../../../src/renderer/stores/accounts-store';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
+import { useDictationStore } from '../../../../src/renderer/stores/dictation-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import type { BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
 import type { AgentAccountsCard } from '../../../../src/shared/agent/agent-accounts';
-import type { AgentDetectionInfo, AppConfig, DeepPartial, Project, ShortcutConfig } from '../../../../src/shared/types';
+import type { AgentDetectionInfo, AppConfig, DeepPartial, DictationModelProgress, Project, ShortcutConfig } from '../../../../src/shared/types';
 
 /** One thing left out stays as it is. */
 export interface TabState {
@@ -30,6 +31,8 @@ export interface TabState {
   /** The first drawing has the prompts already. Only a recording does that, through a stand-in for the hook. */
   promptsRead?: boolean;
   accounts?: { cards: AgentAccountsCard[]; loaded: boolean; checked: boolean; usageReads?: number; checkingAccountIds?: string[] };
+  /** How far the download of a dictation model is. */
+  modelProgress?: DictationModelProgress | null;
   /** The computer: Windows on x64, unless a state says another. */
   platform?: string;
   arch?: string;
@@ -59,6 +62,7 @@ export function fill(state: TabState): void {
   });
   if (state.shortcuts) useBoardStore.setState({ shortcuts: state.shortcuts });
   if (state.accounts) useAccountsStore.setState(state.accounts);
+  if (state.modelProgress !== undefined) useDictationStore.setState({ modelProgress: state.modelProgress });
   if (state.platform) runOn(state.platform, state.arch);
   if (state.agents) useConfigStore.setState({ agentList: state.agents, agentListLoaded: true });
 }
@@ -70,7 +74,7 @@ function runOn(platform: string, arch?: string): void {
 
 /** Every store as it is when the app starts, with the settings open. */
 export function startOver(): void {
-  for (const store of [useAccountsStore, useBoardStore, useConfigStore, useProjectStore]) {
+  for (const store of [useAccountsStore, useBoardStore, useConfigStore, useDictationStore, useProjectStore]) {
     (store as { setState: (state: unknown, replace: true) => void }).setState((store as { getInitialState: () => unknown }).getInitialState(), true);
   }
   runOn('win32', 'x64');

@@ -18,6 +18,7 @@ pub mod changes_tab;
 pub mod design_guide_card;
 pub mod design_guide_dialog;
 pub mod developer_tab;
+pub mod dictation_tab;
 pub mod general_tab;
 pub mod git_tab;
 pub mod hotkeys_tab;

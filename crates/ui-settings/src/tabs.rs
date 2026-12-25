@@ -14,6 +14,7 @@ use crate::browser_automation_tab::BrowserAutomationTab;
 use crate::browser_tab::BrowserTab;
 use crate::changes_tab::ChangesTab;
 use crate::developer_tab::DeveloperTab;
+use crate::dictation_tab::DictationTab;
 use crate::general_tab::GeneralTab;
 use crate::git_tab::GitTab;
 use crate::hotkeys_tab::HotkeysTab;
@@ -38,6 +39,7 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         shells,
         fonts,
         project,
+        navigate,
         save_design_guide,
         save_board_prompt,
         ..
@@ -118,6 +120,9 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         SettingsTab::KnowledgeGraph => rsx! {
             KnowledgeGraphTab { global_config }
         },
-        SettingsTab::Dictation | SettingsTab::Mobile | SettingsTab::Ssh => VNode::empty(),
+        SettingsTab::Dictation => rsx! {
+            DictationTab { global_config, onopen_hotkeys: move |()| navigate.call(SettingsTab::Hotkeys) }
+        },
+        SettingsTab::Mobile | SettingsTab::Ssh => VNode::empty(),
     }
 }

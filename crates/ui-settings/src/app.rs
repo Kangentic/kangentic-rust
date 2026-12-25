@@ -11,8 +11,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::ids::IdWindow;
-use kangentic_ui_stores::{Running, Shared};
+use kangentic_ui_stores::{Running, Shared, Store};
 use kangentic_ui_stores_board::board::Board;
 
 use crate::terminal_tab::TerminalColorKey;
@@ -28,6 +29,8 @@ pub struct SettingsTabsParts {
     /// `preview_event_sound` of the one player the window has, which plays the notifications too.
     pub preview_event_sound: Rc<dyn Fn(NotificationEventKey, NotificationSound)>,
     pub board: Board,
+    /// The dictation of this window, for how far a download has got.
+    pub dictation: Store<DictationState>,
     /// Makes the ids of the shortcuts and prompts that are added.
     pub ids: Rc<dyn IdWindow>,
     pub open: Rc<dyn OpenTabParts>,

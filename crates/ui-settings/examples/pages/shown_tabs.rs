@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
-    Call, accounts, agents, analytics, board_config, browser, config, gpu_health, keybindings,
+    Call, accounts, agents, analytics, board_config, browser, config, dictation, gpu_health, keybindings,
     knowledge_graph, language, mcp_server, notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
@@ -85,6 +85,7 @@ methods![
     board_config::SetStopScript,
     browser::ClearStorage,
     config::Get,
+    dictation::GetInfo,
     gpu_health::SetAccelerationAndRestart,
     keybindings::ProbeGlobal,
     knowledge_graph::GetStatus,
@@ -327,6 +328,7 @@ impl ShownTabs {
                     sound => main.tell("play", json!([sound])),
                 })
             },
+            dictation: Store::default(),
             is_dev: said(state, "isDev").unwrap_or_default(),
             is_ephemeral_preview: said(state, "isEphemeralPreview").unwrap_or_default(),
             board,
@@ -412,6 +414,10 @@ impl ShownTabs {
                 let checking = said::<Vec<String>>(accounts, "checkingAccountIds");
                 shown.checking_account_ids = checking.unwrap_or_default().into();
             });
+        }
+        if let Some(progress) = said::<Option<DictationModelProgress>>(state, "modelProgress") {
+            let progress = progress.map(Shared::from);
+            self.tabs.dictation.set(|shown| shown.model_progress = progress);
         }
         if let Some(agents) = said::<Vec<AgentDetectionInfo>>(state, "agents") {
             app.configs.set(|configs| {
