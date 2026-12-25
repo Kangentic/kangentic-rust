@@ -1,7 +1,8 @@
 //! What the artifacts and the first steps take from the other screens.
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{PastedImageCapability, Swimlane};
+use kangentic_artifact_viewer::bridge::messages::local_artifacts::OnImportProgress;
+use kangentic_shared_types::Swimlane;
 use kangentic_ui_app::hooks::use_onboarding_progress::{
     build_swimlane_signature, resolve_auto_spawn_lane, use_onboarding_progress,
 };
@@ -9,13 +10,14 @@ use kangentic_ui_app::hooks::use_terminal::theme::resolve_terminal_background;
 use kangentic_ui_artifacts::app::{AgentTerminal, Elsewhere, Storage};
 use kangentic_ui_artifacts::guest::GuestPage;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
-use kangentic_ui_stores::Shared;
+use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_terminals::context_bar_pill::PILL;
 use kangentic_ui_terminals::elapsed_time::ElapsedTime;
 use web_sys::HtmlTextAreaElement;
 
-use super::app::Links;
-use super::terminals::DrawerTerminal;
+use super::app::{App, Links};
+use super::pop_out::CONFIG;
+use super::terminals::{DrawerTerminal, image_paste};
 use super::to_come::{self, ToCome};
 
 impl Elsewhere for Links {
@@ -35,17 +37,14 @@ impl Elsewhere for Links {
     }
 
     fn agent_terminal(&self, terminal: AgentTerminal) -> Element {
-        let configs = self.app().stores.configs.get();
+        let configs = CONFIG.read();
         let mut agents = configs.agent_list.iter();
         let agent = agents.find(|agent| Some(&agent.name) == terminal.agent_name.as_ref());
         rsx! {
             DrawerTerminal {
                 session_id: terminal.session_id,
                 shell: terminal.shell,
-                paste_image_capability: agent.map(|agent| PastedImageCapability {
-                    pasted_image_native_extensions: agent.pasted_image_native_extensions.clone(),
-                    pasted_image_reference_template: agent.pasted_image_reference_template.clone(),
-                }),
+                paste_image_capability: image_paste(agent),
             }
         }
     }
@@ -61,8 +60,8 @@ impl Elsewhere for Links {
     }
 
     fn terminal_background(&self) -> String {
-        let state = self.app().stores.configs.get();
-        resolve_terminal_background(Some(&state.config.terminal.colors)).to_owned()
+        let colors = &CONFIG.read().config.terminal.colors;
+        resolve_terminal_background(Some(colors)).to_owned()
     }
 
     fn is_arrival_claimed(&self, session_id: &str) -> bool {
@@ -92,6 +91,15 @@ impl Elsewhere for Links {
     fn swimlane_signature(&self, swimlanes: &[Shared<Swimlane>]) -> String {
         build_swimlane_signature(swimlanes)
     }
+}
+
+/// How much of a dropped file is in. The original follows it while one import runs, and the store finds the import
+/// by its id.
+pub fn follow_imports(app: &App) -> Subscription {
+    let artifacts = app.stores.local_artifacts.clone();
+    app.windows.hear(move |push: OnImportProgress| {
+        artifacts.set(|state| state.apply_import_progress(&push.progress));
+    })
 }
 
 /// The page's `localStorage`.

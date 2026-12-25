@@ -29,6 +29,7 @@ use kangentic_ui_knowledge_graph::lazy_knowledge_graph::LazyKnowledgeGraph;
 use kangentic_ui_stats_accounts::stats::lazy_stats_dashboard::LazyStatsDashboard;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::pop_out::PopOutState;
+use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores_board::open::{ArtifactNotesDraft, DiffContent};
 use kangentic_ui_stores_board::pop_out::app::{
     AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges, TaskWindowLayer,
@@ -63,6 +64,7 @@ use super::views::TaskOfWindow;
 
 // What a component below reads of a store that has no signal of its own.
 pub(super) static CONFIG: GlobalSignal<Rc<ConfigState>> = Signal::global(Rc::default);
+static PROJECTS: GlobalSignal<Rc<ProjectsState>> = Signal::global(Rc::default);
 static OPEN_WINDOWS: GlobalSignal<Rc<PopOutState>> = Signal::global(Rc::default);
 static COMMAND_WINDOWS: GlobalSignal<Rc<WindowStoreState>> = Signal::global(Rc::default);
 static TASK_WINDOWS: GlobalSignal<Rc<WindowStoreState>> = Signal::global(Rc::default);
@@ -71,6 +73,7 @@ static TASK_WINDOWS: GlobalSignal<Rc<WindowStoreState>> = Signal::global(Rc::def
 pub fn show_stores(app: &App) -> Vec<Subscription> {
     vec![
         show_store(app.stores.configs.store(), &CONFIG),
+        show_store(app.stores.projects.store(), &PROJECTS),
         show_store(app.stores.pop_outs.store(), &OPEN_WINDOWS),
         show_store(app.windows.layers.command.store(), &COMMAND_WINDOWS),
         show_store(app.windows.layers.monitor.store(), &TASK_WINDOWS),
@@ -154,11 +157,9 @@ impl AppStores for Links {
     }
 
     fn current_project_path(&self) -> Option<String> {
-        let projects = self.app().stores.projects.get();
-        projects
-            .current_project
-            .as_ref()
-            .map(|project| project.path.clone())
+        let projects = PROJECTS.read();
+        let project = projects.current_project.as_ref()?;
+        Some(project.path.clone())
     }
 
     fn config(&self) -> Shared<AppConfig> {

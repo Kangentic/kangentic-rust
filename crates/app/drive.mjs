@@ -1,6 +1,6 @@
 /**
- * Drives the app's real window: ten tasks, one through every column, the backlog, every page of the rail, a change
- * of project, and two restarts. `join-agents` adds the terminal of a real session.
+ * Drives the app's real window: ten tasks, one through every column, the backlog, seven pages of the rail, a change
+ * of project, and two restarts. It does not open Find and Terminal. `join-agents` adds the terminal of a real session.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -69,9 +69,10 @@ function watchPresses() {
 
 /**
  * What the page asks of a core that cannot do it yet. The original leaves two of those answers uncaught at its start,
- * `loadAgentList` and `detectGit` of `App.tsx`, so the page here does too.
+ * `loadAgentList` and `detectGit` of `App.tsx`, so the page here does too. A third is a mistake of the page.
  */
 const REFUSED = 'RefusalError: This part of the app is not available yet.';
+const REFUSED_AT_START = 2;
 
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open() {
@@ -91,12 +92,13 @@ async function open() {
       throw error;
     });
   app = { window, page, thrown: [] };
+  let refused = 0;
   page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
     if (message.method === 'Runtime.exceptionThrown') {
       const { exception, text: words } = message.params.exceptionDetails;
       const thrown = exception?.description ?? words;
-      if (thrown.startsWith(REFUSED)) return;
+      if (thrown.startsWith(REFUSED) && ++refused <= REFUSED_AT_START) return;
       say(`page error: ${thrown}`);
       app.thrown.push(thrown);
     }
@@ -339,7 +341,12 @@ try {
   await openTask(page, third);
   await picture(page, 'task.png');
   await replace(page, `${WINDOW} [data-testid="task-detail-edit-scroll"] input`, 'Task 3, with an accent: é');
-  await replace(page, `${WINDOW} [data-testid="task-description"]`, 'Two lines\nof text');
+  const DESCRIPTION = `${WINDOW} [data-testid="task-description"]`;
+  await replace(page, DESCRIPTION, 'See @read');
+  await page.waitFor(() => document.querySelector('[data-testid="description-mention-menu"]'), undefined, { what: 'the list of files' });
+  await page.press(KEYS.Enter);
+  assert.equal(await page.evaluate((wanted) => document.querySelector(wanted).value, DESCRIPTION), 'See @read', 'Enter belongs to the list while it is open');
+  await replace(page, DESCRIPTION, 'Two lines\nof text');
   await pressNamed(page, WINDOW, 'Save');
   await idOf(page, 'Task 3, with an accent: é');
   say('edited Task 3');
@@ -401,7 +408,7 @@ try {
   }
   await page.press(KEYS.Escape);
   await showBoard(page);
-  say('opened every page of the rail');
+  say('opened seven pages of the rail');
 
   const shown = await board(page);
   say(JSON.stringify(shown, null, 2));

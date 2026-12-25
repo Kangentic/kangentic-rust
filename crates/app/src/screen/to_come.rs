@@ -1,4 +1,5 @@
-//! Everything the page draws or does in place of a screen that has not landed yet, and nothing else.
+//! What the page draws or does in place of a screen that has not landed yet. Three more stand-ins are where they are
+//! used: `line.rs`, `warm_diff` in `pop_out.rs` and `guest_page` in `artifacts.rs`.
 //!
 //! `join-all` puts the real ones here, one after the other, until this file is empty. Each part names its original.
 

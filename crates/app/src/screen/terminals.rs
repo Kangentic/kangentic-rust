@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use dioxus::core::use_drop;
 use dioxus::prelude::*;
-use kangentic_shared_types::{MonitorRowTrack, Number, PastedImageCapability};
+use kangentic_shared_types::{AgentDetectionInfo, MonitorRowTrack, Number, PastedImageCapability};
 use kangentic_ui_app::hooks::use_terminal::{self as app_terminal, ReloadOptions, use_terminal};
 use kangentic_ui_app::hooks::use_terminal_file_drop::{DropTarget, use_terminal_file_drop};
 use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
@@ -218,8 +218,12 @@ fn called(callback: Option<Callback<()>>) -> Option<Rc<dyn Fn()>> {
     callback.map(|callback| Rc::new(move || callback.call(())) as Rc<dyn Fn()>)
 }
 
-pub fn use_refit(pane: Option<HtmlElement>, options: RefitOptions, terminal: RefitTerminal) {
-    use_terminal_refit(pane, options, terminal);
+/// How an agent takes a pasted picture.
+pub fn image_paste(agent: Option<&AgentDetectionInfo>) -> Option<PastedImageCapability> {
+    agent.map(|agent| PastedImageCapability {
+        pasted_image_native_extensions: agent.pasted_image_native_extensions.clone(),
+        pasted_image_reference_template: agent.pasted_image_reference_template.clone(),
+    })
 }
 
 pub fn use_drop_onto(target: DropTarget) -> FileDrop {
@@ -274,7 +278,7 @@ pub fn use_command_pane(options: command::TerminalOptions) -> command::UsedTermi
 
 pub fn use_command_refit(refit: command::TerminalRefit) {
     let (fit, flush) = (refit.terminal.clone(), refit.terminal);
-    use_refit(
+    use_terminal_refit(
         refit.pane,
         RefitOptions {
             immediate_panel_resize: true,
@@ -361,7 +365,7 @@ impl TerminalsOthers for Links {
 
     fn use_terminal_refit(&self, refit: TerminalRefit) {
         let (fit, flush) = (refit.terminal.clone(), refit.terminal);
-        use_refit(
+        use_terminal_refit(
             refit.pane,
             RefitOptions {
                 enabled: refit.enabled,

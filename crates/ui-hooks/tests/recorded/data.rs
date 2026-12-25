@@ -127,7 +127,7 @@ fn usage_adds_up_as_it_did() {
 }
 
 impl GitWorkWindow for FakeWindow {
-    fn work_state(&self, input: &GitWorkStateInput) -> Answer<GitWorkState> {
+    fn work_state(&self, input: &GitWorkStateInput) -> Answer<Option<GitWorkState>> {
         self.call("git.workState", &[json!(input)])
     }
 

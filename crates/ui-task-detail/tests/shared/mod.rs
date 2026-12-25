@@ -214,10 +214,8 @@ impl WindowFocus for FakeWindow {
 }
 
 impl GitWorkWindow for FakeWindow {
-    fn work_state(&self, input: &GitWorkStateInput) -> Answer<GitWorkState> {
-        let asked = self.ask(messages::git::WorkState { input: input.clone() });
-        // The window of `ui-hooks` has no word for a state git could not tell.
-        Box::pin(async { asked.await?.ok_or_else(CaughtError::default) })
+    fn work_state(&self, input: &GitWorkStateInput) -> Answer<Option<GitWorkState>> {
+        Box::pin(self.ask(messages::git::WorkState { input: input.clone() }))
     }
 
     fn subscribe_diff(&self, folder: &str) {

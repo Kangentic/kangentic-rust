@@ -45,9 +45,10 @@ use kangentic_ui_hooks::{ipc_error, pr_state, use_device_pixel_ratio, use_keybin
 use kangentic_ui_sidebar::board_manager::automation_drafts;
 use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 use kangentic_ui_stats_accounts::settings::shared::INPUT_CLASS;
+use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::pr_sign_in::PrSignInState;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::screen::{Screens, show_store};
+use kangentic_ui_stores_board::screen::{BOARD, Screens, show_store};
 use kangentic_ui_windows::terminal::browser::BrowserWindow;
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlTextAreaElement;
@@ -56,11 +57,15 @@ use super::app::is_mac;
 use super::app::{App, Links};
 use super::pop_out::CONFIG;
 
-/// A shared component reads it while it is drawn, and is drawn again when a sign-in is known.
+// A shared component reads them while it is drawn, and is drawn again when one of them changes.
 static PR_SIGN_INS: GlobalSignal<Rc<PrSignInState>> = Signal::global(Rc::default);
+static BACKLOG: GlobalSignal<Rc<BacklogState>> = Signal::global(Rc::default);
 
-pub fn show_sign_ins(app: &App) -> Subscription {
-    show_store(app.stores.pr_sign_ins.store(), &PR_SIGN_INS)
+pub fn show_shared_stores(app: &App) -> [Subscription; 2] {
+    [
+        show_store(app.stores.pr_sign_ins.store(), &PR_SIGN_INS),
+        show_store(app.stores.backlog.store(), &BACKLOG),
+    ]
 }
 
 /// The icons a user can pick, which are part of the program.
@@ -185,8 +190,7 @@ impl Outside for Links {
     }
 
     fn all_existing_labels(&self) -> Vec<String> {
-        let stores = &self.app().stores;
-        let items = LabelledItems::read(&stores.backlog.get(), &stores.board.get());
+        let items = LabelledItems::read(&BACKLOG.read(), &BOARD.read());
         all_existing_labels(&items.label_usage(&CONFIG.read().config))
     }
 
@@ -369,6 +373,7 @@ impl Outside for Links {
             }),
             handle_key: use_callback(move |event: KeyboardEvent| {
                 if keys.on_key(&event.key().to_string()) {
+                    event.prevent_default();
                     page::stop(&event);
                 }
             }),

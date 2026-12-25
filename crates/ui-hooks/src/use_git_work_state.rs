@@ -38,8 +38,8 @@ pub struct GitWorkStateRequest {
 
 /// What this module asks of the main process.
 pub trait GitWorkWindow: HooksWindow + WindowFocus {
-    /// `git.workState`. The call asks, not the first poll.
-    fn work_state(&self, input: &GitWorkStateInput) -> Answer<GitWorkState>;
+    /// `git.workState`. The call asks, not the first poll. `None` when git could not say.
+    fn work_state(&self, input: &GitWorkStateInput) -> Answer<Option<GitWorkState>>;
     /// `git.subscribeDiff`: has the folder watched.
     fn subscribe_diff(&self, folder: &str);
     /// `git.unsubscribeDiff`
@@ -170,7 +170,7 @@ impl GitWorkStates {
             }
             // A host that did not answer keeps what shows. It does not read as clean.
             if let Ok(state) = answer {
-                entry.state.replace(Some(state));
+                entry.state.replace(state);
                 let listeners = entry.listeners.borrow().clone();
                 listeners.into_iter().for_each(|(_, redraw)| redraw());
             }

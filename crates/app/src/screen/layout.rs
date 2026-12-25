@@ -155,8 +155,10 @@ impl Elsewhere for Links {
     }
 
     fn use_sidebar_resize(&self, _: bool, _: f64) -> SidebarResize {
-        // Both are parts of the settings, which the hook reads by itself.
-        let config = use_store(self.app().stores.configs.store(), |state| state.config.clone());
+        // Both are parts of the global settings, which the hook reads by itself. A project's own never count here.
+        let config = use_store(self.app().stores.configs.store(), |state| {
+            state.global_config.clone()
+        });
         let sidebar = use_sidebar_resize(&config);
         SidebarResize {
             is_open: sidebar.open,

@@ -116,6 +116,8 @@ const gitWork: Step[][] = [
   // A read that is asked for while one runs.
   [['show', 'a', checkout()], ['wait', 0], ['changed', '/repo/wt'], ['wait', 3000], ['answer', WORK, work('one')], ['wait', 0], ['answer', WORK, work('two')], ['wait', 5000]],
   [['show', 'a', checkout()], ['wait', 0], ['changed', '/repo/wt'], ['wait', 3000], ['fail', WORK, 'host is away'], ['wait', 1000], ['answer', WORK, work('two')]],
+  // Git could not say, which takes the badge away. A host that is away does not.
+  [...shownA, ['changed', '/repo/wt'], ['wait', 3000], ['answer', WORK, null], ['changed', '/repo/wt'], ['wait', 3000], ['answer', WORK, work('two')], ['changed', '/repo/wt'], ['wait', 3000], ['fail', WORK, 'host is away']],
   // An action of the app: the read that ran before it does not count.
   [...shownA, ['changed', '/repo/wt'], ['wait', 3000], ['refresh', '/repo/wt'], ['answer', WORK, work('before')], ['answer', WORK, work('after')], ['refresh', '/repo'], ['refresh', '/repo/wt'], ['fail', WORK, 'busy'], ['wait', 5000]],
   [['show', 'a', checkout()], ['wait', 0], ['changed', '/repo/wt'], ['wait', 3000], ['refresh', '/repo/wt'], ['answer', WORK, work('before')], ['answer', WORK, work('after')], ['wait', 5000]],

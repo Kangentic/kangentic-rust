@@ -1,15 +1,17 @@
 //! The window as the hooks and dialogs see it: each question goes to the core, and the rest to the stores and the
 //! window layers that are there. No decision is made in it.
 
-use std::cell::OnceCell;
 use std::rc::Rc;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_artifact_viewer::bridge::local_fonts::LocalFontList;
 use kangentic_artifact_viewer::bridge::messages::{
     accounts, analytics, board_config, config, dialog, git, keybindings, mobile, pop_out, projects, sessions,
     shell,
 };
+use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -66,8 +68,9 @@ pub struct PageAround {
     pub arrival: Rc<ArrivalFocus>,
     /// `platform` of the original.
     pub platform: &'static str,
-    /// Set once it is made, which needs this first.
-    pub command: OnceCell<CommandTerminalPage>,
+    pub command: CommandTerminalPage,
+    /// The fonts of this computer that a terminal can use.
+    pub fonts: LocalFontList<WebFonts>,
 }
 
 fn owned(text: Option<&str>) -> Option<String> {
@@ -318,15 +321,11 @@ impl CommandBarWindow for PageAround {
     }
 
     fn reconcile_command_terminal_windows(&self) {
-        if let Some(command) = self.command.get() {
-            reconcile_command_terminal_windows(command, true);
-        }
+        reconcile_command_terminal_windows(&self.command, true);
     }
 
     fn clear_panel_enter_skip(&self) {
-        if let Some(command) = self.command.get() {
-            clear_panel_enter_skip(command);
-        }
+        clear_panel_enter_skip(&self.command);
     }
 
     fn take_prompt_launch(&self) -> Option<Shared<CommandTerminalPromptLaunch>> {
@@ -339,9 +338,7 @@ impl CommandBarWindow for PageAround {
         prompt_id: &str,
         open_panel: Option<OpenPanel>,
     ) {
-        let Some(command) = self.command.get().cloned() else {
-            return;
-        };
+        let command = self.command.clone();
         let (project_id, prompt_id) = (project_id.to_owned(), prompt_id.to_owned());
         // Its first part runs now, as a call does that nobody waits for.
         drop(command.clone().start(async move {
@@ -495,15 +492,9 @@ impl MobileStreamsWindow for PageAround {
 }
 
 impl GitWorkWindow for PageAround {
-    /// A folder that is no checkout has no state, which counts as a failed read here as in the original.
-    fn work_state(&self, input: &GitWorkStateInput) -> Answer<GitWorkState> {
-        let answer = self.ask(git::WorkState { input: input.clone() });
-        Box::pin(async move {
-            answer.await?.ok_or_else(|| CaughtError {
-                message: "there is no git state".to_owned(),
-                ..CaughtError::default()
-            })
-        })
+    asks! {
+        fn work_state(this, input: &GitWorkStateInput) -> Option<GitWorkState>
+            = git::WorkState { input: input.clone() };
     }
 
     fn subscribe_diff(&self, folder: &str) {
@@ -624,9 +615,9 @@ impl SettingsWindow for PageAround {
             = keybindings::ProbeGlobal { combos: combos.to_vec() };
     }
 
-    /// The original asks the page for them. Only the settings tabs do, so `join-all` connects it with those.
+    /// The page lists them, not the core.
     fn available_fonts(&self) -> Answer<Vec<String>> {
-        super::to_come::not_yet()
+        Box::pin(self.fonts.list().map(Ok))
     }
 
     fn track_feature_used(&self, feature: &'static str) {

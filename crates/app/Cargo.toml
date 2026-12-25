@@ -73,12 +73,8 @@ wasm-bindgen-futures.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies.web-sys]
 workspace = true
 features = [
-    "Crypto",
     "CssStyleDeclaration",
     "Document",
-    "DomRect",
-    "DomTokenList",
-    "DragEvent",
     "Element",
     "Event",
     "EventTarget",

@@ -3,10 +3,10 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{AgentDetectionInfo, PastedImageCapability, Session};
+use kangentic_shared_types::Session;
 use kangentic_ui_app::hooks::use_terminal as app_terminal;
 use kangentic_ui_app::hooks::use_terminal_file_drop::DropTarget;
-use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal};
+use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
 use kangentic_ui_app::hooks::use_workflow_agent_working::{select_agent_session, use_workflow_agent_working};
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
@@ -23,17 +23,10 @@ use wasm_bindgen::JsCast as _;
 use web_sys::HtmlElement;
 
 use super::app::Links;
-use super::terminals::{FoundTerminal, use_drop_onto, use_pane, use_refit};
+use super::terminals::{FoundTerminal, image_paste, use_drop_onto, use_pane};
 
 fn shown(pane: &ElementRef) -> Option<HtmlElement> {
     pane.get()?.dyn_into().ok()
-}
-
-fn image_paste(agent: Option<AgentDetectionInfo>) -> Option<PastedImageCapability> {
-    agent.map(|agent| PastedImageCapability {
-        pasted_image_native_extensions: agent.pasted_image_native_extensions,
-        pasted_image_reference_template: agent.pasted_image_reference_template,
-    })
 }
 
 #[component]
@@ -76,7 +69,7 @@ impl WorkflowsOthers for Links {
             colors: Some(options.colors),
             shell_name: options.shell_name,
             release_escape_when_pointer_outside: false,
-            paste_image_capability: image_paste(options.paste_image),
+            paste_image_capability: image_paste(options.paste_image.as_ref()),
             on_scrollback_settled: None,
             may_take_arrival_focus: Some(options.may_take_arrival_focus),
             link_browser: None,
@@ -107,7 +100,7 @@ impl WorkflowsOthers for Links {
     }
 
     fn use_terminal_refit(&self, refit: TerminalRefit) {
-        use_refit(
+        use_terminal_refit(
             shown(&refit.pane),
             RefitOptions {
                 immediate_panel_resize: refit.immediate_panel_resize,
@@ -137,7 +130,7 @@ impl WorkflowsOthers for Links {
         let target = move |()| DropTarget {
             session_id: Some(file_drop.session_id.clone()),
             shell_name: file_drop.shell_name.clone(),
-            paste_image_capability: image_paste(file_drop.paste_image.clone()),
+            paste_image_capability: image_paste(file_drop.paste_image.as_ref()),
             focus: Rc::clone(&file_drop.focus),
             paste: Rc::clone(&file_drop.paste),
         };

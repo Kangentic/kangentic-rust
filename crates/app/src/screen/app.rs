@@ -14,7 +14,9 @@ use std::rc::Rc;
 use dioxus::core::Runtime;
 use dioxus::prelude::*;
 use futures_util::FutureExt as _;
+use kangentic_artifact_viewer::bridge::local_fonts::LocalFontList;
 use kangentic_artifact_viewer::bridge::messages::sessions::SetMounted;
+use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
 use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_devtools_screens::actions::{StoreActions, use_dev_actions_provider};
 use kangentic_devtools_screens::app::{DevtoolsApp, use_devtools_app_provider};
@@ -120,14 +122,14 @@ use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use wasm_bindgen::JsCast as _;
 
 use super::around::PageAround;
-use super::artifacts::PageStorage;
+use super::artifacts::{PageStorage, follow_imports};
 use super::browser::{browser_app, links_of_tasks};
 use super::dictation::provide_dictation;
 use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
 use super::line::session_line;
 use super::only_window::{OnlyWindow, ShownTasks};
-use super::outside::{Catalog, show_sign_ins};
+use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
@@ -776,7 +778,8 @@ impl App {
             frame: frame.clone(),
             arrival,
             platform: ground.platform,
-            command: OnceCell::from(command.clone()),
+            command: command.clone(),
+            fonts: LocalFontList::new(WebFonts::default()),
         });
         let board = board_of(ground, &stores, &main);
         Self(Rc::new(AppParts {
@@ -848,8 +851,9 @@ fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         show_store(app.stores.sessions.store(), &SESSIONS),
         show_store(app.stores.board.store(), &BOARD),
         show_stores(&app),
-        show_sign_ins(&app),
+        show_shared_stores(&app),
         follow_knowledge_graph(&app),
+        follow_imports(&app),
     ));
     let (missed, screens) = (app.clone(), ground.screens.clone());
     ground
@@ -981,7 +985,7 @@ fn provide_hooks_of_forms(app: &App) {
     let stores = &app.stores;
     let shortcuts = use_context_provider(|| Shortcuts {
         config: stores.configs.store().clone(),
-        rebind: Rc::new(RebindCapture::default()),
+        rebind: RebindCapture::page(),
         page: Rc::new(BrowserInput),
         is_mac: is_mac(),
     });

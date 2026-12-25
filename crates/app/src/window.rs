@@ -11,7 +11,7 @@ use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
 use serde::Deserialize;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{
     App, Manager, State, Url, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
@@ -272,6 +272,15 @@ fn show(
             if page.event() == PageLoadEvent::Started {
                 bridge.forget_page();
             }
+        })
+        // With Tauri's own handler, a file dropped on Windows never reaches the page.
+        .disable_drag_drop_handler()
+        // A file dropped where nothing takes it would open in place of the app. Electron never opens one.
+        .on_navigation(|url| url.scheme() != "file")
+        // The page lists the fonts for the terminal's settings. The browser would ask the person first.
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::LocalFonts => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
         })
         .inner_size(1400.0, 900.0)
         .min_inner_size(964.0, 600.0)

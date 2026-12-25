@@ -1,7 +1,7 @@
 //! The page: every screen that has landed, the stores they share, and what they need of each other.
 //!
 //! `app.rs` makes all of it once. Each crate names what it needs of the others in a trait, and a file here answers
-//! each. What has not landed is in `to_come.rs` alone.
+//! each. `to_come.rs` names what has not landed.
 
 mod app;
 mod around;
