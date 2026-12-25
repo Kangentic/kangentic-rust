@@ -256,6 +256,8 @@ pub struct Content {
     user_scrolling: bool,
     preceding: Preceding,
     links: Links,
+    /// `OSC 8` does nothing.
+    ignores_links: bool,
     dirty: Option<Dirty>,
     activity: Activity,
     events: Vec<Event>,
@@ -313,6 +315,21 @@ impl Terminal {
         self.content.scroll_lines(count);
     }
 
+    /// Leaves out the links a program writes, for a reader that could not write them back.
+    pub const fn ignore_links(&mut self) {
+        self.content.ignores_links = true;
+    }
+
+    /// Cuts the lines of the second screen to its width. xterm keeps what a narrower screen no longer shows.
+    pub fn cut_alternate_lines(&mut self) {
+        let columns = self.content.columns;
+        for line in &mut self.content.alternate.buffer.lines {
+            if line.len() > columns {
+                line.resize(columns, &Attributes::default());
+            }
+        }
+    }
+
     /// What happened since the last call.
     pub fn take_events(&mut self) -> Vec<Event> {
         mem::take(&mut self.content.events)
@@ -354,6 +371,7 @@ impl Content {
             user_scrolling: false,
             preceding: Preceding::NONE,
             links: Links::new(),
+            ignores_links: false,
             dirty: None,
             activity: Activity::default(),
             events: Vec::new(),
@@ -400,6 +418,18 @@ impl Content {
     #[must_use]
     pub const fn normal_buffer(&self) -> &Buffer {
         &self.normal.buffer
+    }
+
+    /// The second screen, which is empty while no program uses it.
+    #[must_use]
+    pub const fn alternate_buffer(&self) -> &Buffer {
+        &self.alternate.buffer
+    }
+
+    /// What the next character gets.
+    #[must_use]
+    pub const fn attributes(&self) -> &Attributes {
+        &self.attributes
     }
 
     #[must_use]
@@ -1448,7 +1478,7 @@ impl Content {
                 });
                 self.request_colors(requests.collect());
             }
-            8 => self.set_link(data),
+            8 if !self.ignores_links => self.set_link(data),
             10..=12 => {
                 let targets = [slot::FOREGROUND, slot::BACKGROUND, slot::CURSOR];
                 for (target, text) in targets

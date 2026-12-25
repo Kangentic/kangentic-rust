@@ -5330,6 +5330,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-screen-grid"
+version = "0.74.0"
+dependencies = [
+ "kangentic-port-fixtures",
+ "kangentic-pty-output",
+ "kangentic-terminal-view",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-search-index"
 version = "0.74.0"
 dependencies = [
