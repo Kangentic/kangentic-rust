@@ -105,6 +105,43 @@ impl Request for AskBuild {
     type Answer = String;
 }
 
+/// Asks for everything the first board needs. The window asks it before its page is there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskFirstBoard {}
+
+impl Request for AskFirstBoard {
+    const NAME: &'static str = "firstApp.firstBoard";
+    type Answer = FirstBoard;
+}
+
+/// The page says it when its board can be used, and again to a core that takes the place of another. The core starts
+/// its services then (`core/services.rs`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoardCanBeUsed {}
+
+impl Request for BoardCanBeUsed {
+    const NAME: &'static str = "firstApp.boardCanBeUsed";
+    type Answer = ();
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FirstBoard {
+    /// How many pushes the core had sent before it read any of this. A page that has heard of another one asks
+    /// again, because something may have changed since.
+    pub pushes: u64,
+    pub answers: Vec<Ready>,
+}
+
+/// A message, and its answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ready {
+    pub name: String,
+    pub params: Value,
+    pub answer: Value,
+}
+
 /// Asks the core to end by itself, once what it is writing is written. No page asks for that.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

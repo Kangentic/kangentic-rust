@@ -33,8 +33,7 @@ use self::services::{AfterTheBoard, SERVICES};
 use self::terminals::TaskTerminals;
 use crate::error::AppError;
 use crate::marks::mark;
-use crate::messages::{AskBuild, OpenTerminalOf, StopCore};
-use crate::start_list::BoardCanBeUsed;
+use crate::messages::{AskBuild, BoardCanBeUsed, OpenTerminalOf, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
 pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
@@ -201,9 +200,10 @@ async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::R
         let build = build.clone();
         async move { Ok(build) }
     })?;
-    let after_the_board = AfterTheBoard::start(SERVICES, desk.clone());
+    let after_the_board = Arc::new(AfterTheBoard::start(SERVICES, desk.clone()));
+    let told = Arc::clone(&after_the_board);
     services.answer(move |_, BoardCanBeUsed {}| {
-        after_the_board.board_can_be_used();
+        told.board_can_be_used();
         async { Ok(()) }
     })?;
     let asked = Arc::clone(&stop);
@@ -213,6 +213,7 @@ async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::R
     })?;
     let ended = async {
         stop.notified().await;
+        after_the_board.no_longer();
         // While the claim still holds. After it another core may open the same databases.
         desk.finish().await;
     };

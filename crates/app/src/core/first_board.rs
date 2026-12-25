@@ -8,7 +8,8 @@ use kangentic_core_link::Request;
 
 use super::desk::{Desk, Result};
 use super::{columns, projects, settings, tasks};
-use crate::start_list::{AskFirstBoard, FINISHED_ON_FIRST_BOARD, FirstBoard, Ready};
+use crate::messages::{AskFirstBoard, FirstBoard, Ready};
+use crate::start_list::FINISHED_ON_FIRST_BOARD;
 
 /// The answer the message gets by itself. One that fails is left out, and the page hears why when it asks.
 fn ready<R: Request>(

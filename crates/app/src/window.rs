@@ -17,8 +17,8 @@ use crate::bridge::{Bridge, Heard};
 use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
 use crate::marks::mark;
+use crate::messages::AskFirstBoard;
 use crate::place::{folder_in, named_data_dir};
-use crate::start_list::AskFirstBoard;
 use crate::unpacked::unpack_early;
 
 const MAIN: &str = "main";

@@ -3,8 +3,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::page::{Listener, Timeout, next_frame, window};
-use kangentic_ui_stores_board::{Board, Subscription};
+use kangentic_ui_stores_board::Subscription;
 
 use crate::first_link::{FirstBoardGate, open_late};
 
@@ -23,9 +24,14 @@ struct Ends {
     _patience: Option<Timeout>,
 }
 
-/// Opens the gate once the first board is on the screen, or a person does something, or it takes too long. A board that
-/// could not be read counts as one. It lasts as long as what comes back is kept.
-pub fn open_when_used(board: &Board, gate: FirstBoardGate) -> Subscription {
+/// For the log, when the one message has no first board in it.
+pub fn say_why_there_is_none(why: String) {
+    tracing::warn!(why, "the first board did not come in one message");
+}
+
+/// Opens the gate once the first board is on the screen, or no project is open, or a person does something, or it takes
+/// too long. A board that could not be read counts as one. It lasts as long as what comes back is kept.
+pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 2] {
     let ends = Rc::new(RefCell::new(Ends::default()));
     let open = {
         let ends = Rc::clone(&ends);
@@ -55,11 +61,21 @@ pub fn open_when_used(board: &Board, gate: FirstBoardGate) -> Subscription {
         _patience: patience,
     });
 
+    let nothing_to_draw = Cell::new(Some(open.clone()));
+    let no_project = page.projects.store().subscribe(move |state, _| {
+        if !state.hydrated || state.current_project.is_some() {
+            return;
+        }
+        let Some(open) = nothing_to_draw.take() else {
+            return;
+        };
+        next_frame(move || next_frame(move || drop(open())));
+    });
     let drawn = Cell::new(Some(move || {
         mark("board");
         drop(open());
     }));
-    board.store().subscribe(move |state, _| {
+    let board = page.board.store().subscribe(move |state, _| {
         if !state.hydrated {
             return;
         }
@@ -67,5 +83,6 @@ pub fn open_when_used(board: &Board, gate: FirstBoardGate) -> Subscription {
         mark("board-read");
         // The first frame draws what changed, and the second comes once it is on the screen.
         next_frame(move || next_frame(drawn));
-    })
+    });
+    [no_project, board]
 }

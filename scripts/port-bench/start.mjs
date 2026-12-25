@@ -115,7 +115,8 @@ function freshCopy(program, home, round) {
   return { ...program, executable, coreExecutable: executable };
 }
 
-function readMarks(file) {
+/** The first time of each step. The core of a later window can note one again. */
+export function readMarks(file) {
   if (!fs.existsSync(file)) return {};
   const marks = {};
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
@@ -157,8 +158,13 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile 
       shown.click = await page.waitFor(readClickAnswer, undefined, { what: 'the answer to the first click', everyMs: 20 });
     }
     const { outsidePercent } = end();
+    const marks = readMarks(marksFile);
+    // A core that died, or a debug build, whose core has another name and is ended with its window.
+    if (entry.case.id === 'running' && !warmUp && marks['core-runs'] !== undefined) {
+      throw new Error(`${entry.label}: this start made a new core. Measure a release build.`);
+    }
     const steps = startSteps({
-      spawnedAt: running.spawnedAt, marks: readMarks(marksFile), page: await page.evaluate(readPageSteps), shown,
+      spawnedAt: running.spawnedAt, marks, page: await page.evaluate(readPageSteps), shown,
     });
     const tookForeground = running.tookForeground();
     running.sendToBack();

@@ -11,6 +11,9 @@ use std::thread::{self, JoinHandle};
 use tauri::utils::assets::{AssetKey, AssetsIter, CspHash};
 use tauri::{App, Assets, Context, Wry};
 
+/// The page that measures the web view alone. The screens never ask for it.
+const EMPTY_PAGE: &str = "/empty.html";
+
 /// One file that is being unpacked. `None` when it cannot be.
 type Unpacking = JoinHandle<Option<Vec<u8>>>;
 
@@ -21,11 +24,12 @@ struct UnpackedScreens {
 }
 
 impl UnpackedScreens {
-    /// Starts on every file at once, each on a thread of its own. There are four.
+    /// Starts on every file the page asks for at once, each on a thread of its own. There are four.
     fn start(packed: Box<dyn Assets<Wry>>) -> Self {
         let packed: Arc<dyn Assets<Wry>> = Arc::from(packed);
         let names: Vec<String> = packed.iter().map(|(name, _)| name.into_owned()).collect();
-        let first = names.into_iter().filter_map(|name| {
+        let names = names.into_iter().filter(|name| name != EMPTY_PAGE);
+        let first = names.filter_map(|name| {
             let (packed, key) = (Arc::clone(&packed), AssetKey::from(name.as_str()));
             let unpack = move || packed.get(&key).map(Cow::into_owned);
             // With no thread to be had, the file is unpacked when it is asked for.
@@ -92,7 +96,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    /// Two files, and how often one was unpacked.
+    /// The empty page and two files, and how often one was unpacked.
     struct Packed(Arc<AtomicU32>);
 
     impl Assets<Wry> for Packed {
@@ -106,7 +110,11 @@ mod tests {
         }
 
         fn iter(&self) -> Box<AssetsIter<'_>> {
-            let files: [(&str, &[u8]); 2] = [("/index.html", b"p"), ("/assets/app.wasm", b"w")];
+            let files: [(&str, &[u8]); 3] = [
+                ("/index.html", b"p"),
+                ("/assets/app.wasm", b"w"),
+                (EMPTY_PAGE, b"e"),
+            ];
             Box::new(
                 files
                     .into_iter()

@@ -15,10 +15,8 @@ use kangentic_ui_kit::link::{Answer, CoreLink, Following, Joined, RawUpdate, Ter
 use kangentic_ui_stores_board::board::ARCHIVED_PREVIEW_LIMIT;
 use serde_json::{Value, json};
 
-use crate::messages::AppPushes;
-use crate::start_list::{
-    AskFirstBoard, BoardCanBeUsed, FINISHED_ON_FIRST_BOARD, FirstBoard, Ready, may_ask_early,
-};
+use crate::messages::{AppPushes, AskFirstBoard, BoardCanBeUsed, FirstBoard, Ready};
+use crate::start_list::{FINISHED_ON_FIRST_BOARD, may_ask_early};
 
 /// Work that nobody waits for.
 type Work = Pin<Box<dyn Future<Output = ()>>>;
@@ -218,23 +216,36 @@ pub struct FirstLink<Link> {
 }
 
 impl<Link: CoreLink + 'static> FirstLink<Link> {
-    /// Asks for the first board at once.
-    pub fn new(link: Link, spawn: impl Fn(Work) + 'static) -> Self {
-        let (link, state) = (Rc::new(link), Rc::<State>::default());
-        let (asked, waiting) = (link.request(AskFirstBoard::NAME, json!({})), Rc::clone(&state));
-        spawn(Box::pin(async move {
-            let first = asked.await.ok();
-            let first = first.and_then(|first| serde_json::from_value::<FirstBoard>(first).ok());
-            if let Some(FirstBoard { pushes, answers }) = first
-                && !waiting.is_answered.has_happened.get()
-            {
-                waiting.made_after.set(Some(pushes));
-                waiting.ready.replace(answers);
+    /// Asks for the first board at once. Without an answer nothing is held any more, because there may be no core and
+    /// so no board. `say` hears why.
+    pub fn new(link: Link, spawn: impl Fn(Work) + 'static, say: impl FnOnce(String) + 'static) -> Self {
+        let first = Self {
+            link: Rc::new(link),
+            state: Rc::default(),
+            spawn: Rc::new(spawn),
+        };
+        let asked = first.link.request(AskFirstBoard::NAME, json!({}));
+        let (waiting, gate) = (Rc::clone(&first.state), first.gate());
+        (first.spawn)(Box::pin(async move {
+            let answer = match asked.await {
+                Ok(answer) => serde_json::from_value(answer).map_err(|error| error.to_string()),
+                Err(failure) => Err(failure.message),
+            };
+            match answer {
+                Ok(FirstBoard { pushes, answers }) => {
+                    if !waiting.is_answered.has_happened.get() {
+                        waiting.made_after.set(Some(pushes));
+                        waiting.ready.replace(answers);
+                    }
+                    waiting.is_answered.happen();
+                }
+                Err(why) => {
+                    say(why);
+                    gate.open();
+                }
             }
-            waiting.is_answered.happen();
         }));
-        let spawn = Rc::new(spawn);
-        Self { link, state, spawn }
+        first
     }
 
     pub fn gate(&self) -> FirstBoardGate {
@@ -286,15 +297,21 @@ impl<Link: CoreLink + 'static> CoreLink for FirstLink<Link> {
             return self.link.follow(topic, hear);
         }
         self.state.follows.set(true);
-        let state = Rc::clone(&self.state);
+        let (state, gate) = (Rc::clone(&self.state), self.gate());
         let hear = move |update: RawUpdate| {
             match &update {
                 RawUpdate::Whole { revision, .. } if state.heard_from.get().is_none() => {
                     state.heard_from.set(Some(*revision));
                     state.hears.happen();
                 }
-                // Another core, or something changed.
-                RawUpdate::Whole { .. } | RawUpdate::Change { .. } => state.forget_answers(),
+                RawUpdate::Whole { .. } => {
+                    state.forget_answers();
+                    // It can be another core, which has not heard it.
+                    if state.can_be_used.get() {
+                        (gate.tell_core)();
+                    }
+                }
+                RawUpdate::Change { .. } => state.forget_answers(),
             }
             hear(update);
         };
@@ -311,10 +328,13 @@ const _: () = assert!(FINISHED_ON_FIRST_BOARD == ARCHIVED_PREVIEW_LIMIT);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::messages::AppStarted;
+    use crate::messages::{AppStarted, AskBuild};
     use kangentic_artifact_viewer::bridge::messages::{config, sessions, tasks};
     use kangentic_core_link::Failure;
     use kangentic_ui_kit::link::FakeCore;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::task::Wake;
 
     /// Sends when its answer is waited for, as the window's link does.
     struct Lazy(FakeCore);
@@ -334,11 +354,32 @@ mod tests {
         core: FakeCore,
         link: FirstLink<Lazy>,
         work: Rc<RefCell<Vec<Work>>>,
+        /// Why there was no first board.
+        said: Rc<RefCell<Vec<String>>>,
         _following: Following,
     }
 
     fn poll<T>(work: &mut Pin<Box<dyn Future<Output = T>>>) -> Poll<T> {
         work.as_mut().poll(&mut Context::from_waker(Waker::noop()))
+    }
+
+    /// Counts how often what waits was woken. The page looks at it again only then.
+    #[derive(Default)]
+    struct Woken(AtomicU32);
+
+    impl Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Looks at what still waits, and gives what counts its wakes.
+    fn wait(answer: &mut Answer) -> Arc<Woken> {
+        let woken = Arc::<Woken>::default();
+        let waker = Waker::from(Arc::clone(&woken));
+        let polled = answer.as_mut().poll(&mut Context::from_waker(&waker));
+        assert!(polled.is_pending());
+        woken
     }
 
     /// `pushes` is how many the core had sent when it made the answers.
@@ -358,12 +399,19 @@ mod tests {
         core.publish::<AppPushes>(&AppStarted::default()).unwrap();
         let work = Rc::<RefCell<Vec<Work>>>::default();
         let spawned = Rc::clone(&work);
-        let link = FirstLink::new(Lazy(core.clone()), move |work| spawned.borrow_mut().push(work));
+        let said = Rc::<RefCell<Vec<String>>>::default();
+        let says = Rc::clone(&said);
+        let link = FirstLink::new(
+            Lazy(core.clone()),
+            move |work| spawned.borrow_mut().push(work),
+            move |why| says.borrow_mut().push(why),
+        );
         let following = link.follow(AppPushes::NAME, Box::new(|_| {}));
         Page {
             core,
             link,
             work,
+            said,
             _following: following,
         }
     }
@@ -420,17 +468,67 @@ mod tests {
         told.core.change::<AppPushes>(&push).unwrap();
         assert!(poll(&mut told.ask_tasks()).is_ready());
         assert_eq!(told.asked(), [tasks::List::NAME]);
+
+        // The push comes first, and then answers that were made before it.
+        let mut overtaken = page(1);
+        overtaken.core.change::<AppPushes>(&push).unwrap();
+        overtaken.first_board_arrives();
+        assert!(poll(&mut overtaken.ask_tasks()).is_ready());
+        assert_eq!(overtaken.asked(), [tasks::List::NAME]);
     }
 
     #[test]
-    fn without_the_first_boards_message_the_core_is_asked() {
+    fn what_waits_is_woken_when_its_turn_comes() {
+        let mut page = page(1);
+        let mut listed = page.ask_tasks();
+        let listed_woken = wait(&mut listed);
+        page.first_board_arrives();
+        assert!(listed_woken.0.load(Ordering::Relaxed) > 0);
+
+        let mut first = page.link.request(sessions::List::NAME, json!({}));
+        let mut last = page.link.request(config::Set::NAME, json!({}));
+        let (first_woken, last_woken) = (wait(&mut first), wait(&mut last));
+        page.link.gate().open();
+        let count = |woken: &Woken| woken.0.load(Ordering::Relaxed);
+        assert_eq!((count(&first_woken), count(&last_woken)), (1, 0));
+        assert!(poll(&mut first).is_ready());
+        assert_eq!(count(&last_woken), 1);
+    }
+
+    #[test]
+    fn another_core_hears_too_that_the_board_can_be_used() {
+        let mut page = page(1);
+        page.first_board_arrives();
+        let told = |page: &Page| {
+            let asked = page.core.asked();
+            asked
+                .iter()
+                .filter(|(name, _)| *name == BoardCanBeUsed::NAME)
+                .count()
+        };
+        page.core.publish::<AppPushes>(&AppStarted::default()).unwrap();
+        page.spawned_work_runs();
+        assert_eq!(told(&page), 0, "it cannot be used yet");
+        page.link.gate().open();
+        page.core.publish::<AppPushes>(&AppStarted::default()).unwrap();
+        page.spawned_work_runs();
+        assert_eq!(told(&page), 2);
+    }
+
+    #[test]
+    fn without_the_first_boards_message_the_core_is_asked_and_nothing_is_held() {
         let mut page = page(1);
         page.core
             .answer::<AskFirstBoard>(|_| Err(Failure::new("Error", "it could not be read")));
+        // Its failure is what tells a person that there is no core.
+        let mut build = page.link.request(AskBuild::NAME, json!({}));
         let mut asked = page.ask_tasks();
+        assert!(poll(&mut build).is_pending());
         page.first_board_arrives();
+        assert!(poll(&mut build).is_ready());
         assert!(poll(&mut asked).is_ready());
-        assert_eq!(page.asked(), [tasks::List::NAME]);
+        assert_eq!(page.asked(), [AskBuild::NAME, tasks::List::NAME]);
+        assert_eq!(*page.said.borrow(), ["it could not be read"]);
     }
 
     /// The limit itself: a message nobody put on the list does not reach the core before the board can be used.

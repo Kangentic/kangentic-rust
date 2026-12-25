@@ -53,11 +53,16 @@ impl AfterTheBoard {
     pub fn board_can_be_used(&self) {
         self.can_be_used.notify_one();
     }
+
+    /// The core ends. Services that have not started yet never do.
+    pub fn no_longer(&self) {
+        self.waiting.abort();
+    }
 }
 
 impl Drop for AfterTheBoard {
     fn drop(&mut self) {
-        self.waiting.abort();
+        self.no_longer();
     }
 }
 
@@ -138,6 +143,9 @@ mod tests {
     /// What only the page has. Its questions wait in `first_link.rs`.
     const OF_THE_PAGE: [&str; 4] = ["screen", "root.rs", "first_board.rs", "first_link.rs"];
 
+    /// What starts work, or another program.
+    const STARTS: [&str; 3] = ["spawn(", "spawn_blocking(", "Command::new("];
+
     /// How often each file of `folder` and of the folders in it starts work, by its path from `src`.
     fn count_starts(folder: &Path, inside: &str, found: &mut Vec<(String, usize)>) {
         for entry in fs::read_dir(folder).unwrap() {
@@ -150,7 +158,7 @@ mod tests {
                 count_starts(&path, &format!("{name}/"), found);
             } else if name.ends_with(".rs") {
                 let code = code_of(&path);
-                let count = code.matches("spawn(").count() + code.matches("spawn_blocking(").count();
+                let count = STARTS.iter().map(|start| code.matches(start).count()).sum();
                 if count > 0 {
                     found.push((name, count));
                 }
@@ -164,10 +172,13 @@ mod tests {
         let inner = folder.path().join("core").join("agents");
         fs::create_dir_all(&inner).unwrap();
         fs::write(inner.join("mod.rs"), "thread::spawn(look);").unwrap();
+        fs::write(inner.join("git.rs"), "Command::new(git).output();").unwrap();
         fs::write(inner.join("tests.rs"), "tokio::spawn(look);").unwrap();
         let mut found = Vec::new();
         count_starts(folder.path(), "", &mut found);
-        assert_eq!(found, [("core/agents/mod.rs".to_owned(), 1)]);
+        found.sort();
+        let names = ["core/agents/git.rs", "core/agents/mod.rs"];
+        assert_eq!(found, names.map(|name| (name.to_owned(), 1)));
     }
 
     #[test]

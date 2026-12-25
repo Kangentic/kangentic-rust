@@ -40,7 +40,7 @@ pub fn Root() -> Element {
     let app = use_app_provider(|| match WindowLink::new() {
         Some(window) => {
             close_the_whole_window();
-            let first = FirstLink::new(window, spawn_local);
+            let first = FirstLink::new(window, spawn_local, first_board::say_why_there_is_none);
             gate.set(Some(first.gate()));
             Core::new(first)
         }
@@ -49,7 +49,7 @@ pub fn Root() -> Element {
     // Kept by the page's root, so it lasts as long as the page.
     use_hook(|| {
         let gate = gate.take()?;
-        Some(Rc::new(first_board::open_when_used(&app.page.board, gate)))
+        Some(Rc::new(first_board::open_when_used(&app.page, gate)))
     });
     rsx! {
         Styles {}
