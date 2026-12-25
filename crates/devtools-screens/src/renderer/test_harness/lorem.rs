@@ -106,8 +106,9 @@ pub fn description(random: Random) -> String {
 
 /// `[...items].sort(() => Math.random() - 0.5)`.
 ///
-/// Rust's own sort may panic when the answers contradict each other. This is what V8 does with a short list: it
-/// takes the part that is in order already, and puts each of the rest in its place by halves.
+/// Rust's own sort may panic when the answers contradict each other. This is what the V8 of Node 24 does with a
+/// short list, which is where the recording ran: it takes the part that is in order already, and puts each of the rest
+/// in its place by halves. A newer V8, such as the one in the window of the original, can shuffle in another way.
 fn shuffled<Item: Copy>(items: &[Item], random: Random) -> Vec<Item> {
     let goes_before = || random() - 0.5 < 0.0;
     let mut items = items.to_vec();
