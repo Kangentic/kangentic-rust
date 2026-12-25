@@ -1,6 +1,7 @@
 //! `JSON.parse`, and the checks the original makes on what it gives.
 
 use kangentic_shared_domain::js::in_property_order;
+use kangentic_shared_domain::json_view::{JsonView, without_lone_halves};
 use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
@@ -14,32 +15,6 @@ pub(crate) fn parse(text: &str) -> Option<Value> {
     serde_json::from_str(text)
         .ok()
         .or_else(|| serde_json::from_str(&without_lone_halves(text)?).ok())
-}
-
-/// The text with `\ufffd` for each `\uXXXX` that is half a pair. `None` when it has none.
-fn without_lone_halves(text: &str) -> Option<String> {
-    let unit_at = |at: usize| {
-        let digits = text.get(at..at + 6)?.strip_prefix("\\u")?;
-        u16::from_str_radix(digits, 16).ok()
-    };
-    let mut whole = String::new();
-    let mut copied = 0;
-    let mut at = 0;
-    while let Some(found) = text.get(at..).and_then(|rest| rest.find('\\')) {
-        at += found;
-        at += match (unit_at(at), unit_at(at + 6)) {
-            (Some(0xd800..=0xdbff), Some(0xdc00..=0xdfff)) => 12,
-            (Some(0xd800..=0xdfff), _) => {
-                whole.push_str(&text[copied..at]);
-                whole.push_str("\\ufffd");
-                copied = at + 6;
-                6
-            }
-            // Any other escape. What follows the `\` can be a `\` too.
-            _ => 2,
-        };
-    }
-    (copied > 0).then(|| whole + &text[copied..])
 }
 
 /// [`parse`], for a text that has to hold an object.
@@ -84,24 +59,40 @@ pub(crate) fn number_or_zero(record: &Record, key: &str) -> Number {
 }
 
 /// The value as JavaScript holds it: the keys that look like an index first, and every number an `f64`.
-pub(crate) fn as_javascript_holds_it(value: &Value) -> Value {
+pub(crate) fn as_javascript_holds_it(value: &JsonView<'_>) -> Value {
     match value {
-        Value::Array(items) => items.iter().map(as_javascript_holds_it).collect(),
-        Value::Object(members) => in_property_order(members)
-            .into_iter()
-            .map(|(key, member)| (key.clone(), as_javascript_holds_it(member)))
-            .collect(),
-        Value::Number(number) => number
+        JsonView::List(items) => items.iter().map(as_javascript_holds_it).collect(),
+        JsonView::Object(record) => {
+            let members = record.members();
+            let members: Record = members
+                .map(|(key, member)| (key.to_owned(), as_javascript_holds_it(member)))
+                .collect();
+            if members
+                .keys()
+                .any(|key| key.starts_with(|first: char| first.is_ascii_digit()))
+            {
+                let ordered = in_property_order(&members).into_iter();
+                Value::Object(
+                    ordered
+                        .map(|(key, member)| (key.clone(), member.clone()))
+                        .collect(),
+                )
+            } else {
+                Value::Object(members)
+            }
+        }
+        JsonView::Number(number) => number
             .as_f64()
             .and_then(|number| serde_json::to_value(Number::new(number)).ok())
-            .unwrap_or_else(|| value.clone()),
-        other => other.clone(),
+            .unwrap_or_else(|| value.to_value()),
+        other => other.to_value(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kangentic_shared_domain::json_view::read_json;
     use serde_json::json;
 
     #[test]
@@ -132,8 +123,8 @@ mod tests {
     /// The recordings hold these numbers too, but they are compared by value, and there 1.0 passes for 1.
     #[test]
     fn holds_a_number_as_javascript_does() {
-        let read = parse(r#"{"b":1.0,"2":12345678901234567890,"1":[2.50,1e-7]}"#).unwrap();
         let held = json!({ "1": [2.5, 1e-7], "2": 12_345_678_901_234_567_000.0, "b": 1 });
-        assert_eq!(as_javascript_holds_it(&read), held);
+        let text = r#"{"b":1.0,"2":12345678901234567890,"1":[2.50,1e-7]}"#;
+        assert_eq!(read_json(text, as_javascript_holds_it), Some(held));
     }
 }

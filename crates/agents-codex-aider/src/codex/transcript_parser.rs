@@ -16,15 +16,16 @@ use kangentic_agent_launch::conversation::{
     split_jsonl_lines, stamp_origin,
 };
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::json_view::{JsonView, RecordView, read_record};
 use kangentic_shared_types::{
     Number, RemoteTranscriptSearch, TranscriptBlock, TranscriptEntry, TranscriptTurnUsage,
 };
 use serde_json::{Value, json};
 
 use super::config_toml::codex_home_dir;
-use super::transcript_usage::{codex_turn_usage, is_empty_turn_usage};
+use super::transcript_usage::{is_empty_turn_usage, turn_usage_of};
 use crate::Machine;
-use crate::json::{Record, filled_text, list, object, parse, parse_record, text};
+use crate::json::parse;
 use crate::shared::{js_regex, locked, names_in_order};
 
 /// An entry is named after its line, because a record has no id.
@@ -106,11 +107,9 @@ fn parse_lines(
         entries: Vec::new(),
     };
     for line in lines.iter().filter(|line| !line.text.is_empty()) {
-        let Some(record) = parse_record(line.text) else {
-            continue;
-        };
         let line_number = line.line.unwrap_or(0);
-        let Some(entry) = reader.read_record(&record, line_number) else {
+        let entry = read_record(line.text, |record| reader.read_record(record, line_number));
+        let Some(entry) = entry.flatten() else {
             continue;
         };
         if let (Some(usage), TranscriptEntry::Assistant { .. }) = (&mut reader.usage, &entry) {
@@ -135,11 +134,11 @@ struct Reader<'read> {
 
 impl Reader<'_> {
     /// `parseCodexRecord`. No record makes more than one entry.
-    fn read_record(&mut self, record: &Record, line_number: i64) -> Option<TranscriptEntry> {
-        let payload = object(record, "payload")?;
-        match text(record, "type")? {
+    fn read_record(&mut self, record: &RecordView<'_>, line_number: i64) -> Option<TranscriptEntry> {
+        let payload = record.object("payload")?;
+        match record.text("type")? {
             "turn_context" => {
-                if let Some(model) = filled_text(payload, "model") {
+                if let Some(model) = payload.filled_text("model") {
                     self.model = Some(model.to_owned());
                 }
                 None
@@ -156,13 +155,15 @@ impl Reader<'_> {
         }
     }
 
-    fn time_of(&self, record: &Record) -> Number {
-        let time = text(record, "timestamp").and_then(|text| js::parse_date(text, &self.machine.zone));
+    fn time_of(&self, record: &RecordView<'_>) -> Number {
+        let time = record
+            .text("timestamp")
+            .and_then(|text| js::parse_date(text, &self.machine.zone));
         Number::new(time.unwrap_or_else(|| self.machine.clock.now_ms()) as f64)
     }
 
-    fn entry_of_item(&self, payload: &Record, uuid: String, ts: Number) -> Option<TranscriptEntry> {
-        let call_id = || text(payload, "call_id").unwrap_or_default().to_owned();
+    fn entry_of_item(&self, payload: &RecordView<'_>, uuid: String, ts: Number) -> Option<TranscriptEntry> {
+        let call_id = || payload.text("call_id").unwrap_or_default().to_owned();
         let tool_use = |name: &str, input: Value| {
             vec![TranscriptBlock::ToolUse {
                 id: call_id(),
@@ -171,9 +172,11 @@ impl Reader<'_> {
                 asks_user: None,
             }]
         };
-        let blocks = match text(payload, "type")? {
+        let blocks = match payload.text("type")? {
             "message" => {
-                let role = text(payload, "role").filter(|role| matches!(*role, "user" | "assistant"))?;
+                let role = payload
+                    .text("role")
+                    .filter(|role| matches!(*role, "user" | "assistant"))?;
                 let text = join_content_text(payload.get("content"));
                 if text.is_empty() {
                     return None;
@@ -191,25 +194,25 @@ impl Reader<'_> {
                 vec![TranscriptBlock::Text { text }]
             }
             "reasoning" => {
-                let summary = list(payload, "summary").map_or(&[][..], Vec::as_slice);
+                let summary = payload.list("summary").unwrap_or_default();
                 let thoughts = summary.iter().filter_map(|item| {
-                    let text = filled_text(item.as_object()?, "text")?.to_owned();
+                    let text = item.as_object()?.filled_text("text")?.to_owned();
                     Some(TranscriptBlock::Thinking { text })
                 });
                 thoughts.collect()
             }
             "function_call" => {
                 let input = match payload.get("arguments") {
-                    Some(Value::String(arguments)) => parse(arguments)
+                    Some(JsonView::Text(arguments)) => parse(arguments)
                         .filter(|input| !input.is_null())
-                        .unwrap_or_else(|| arguments.as_str().into()),
+                        .unwrap_or_else(|| (&**arguments).into()),
                     // The original leaves `input` out when there are none. Codex always writes them.
-                    arguments => arguments.cloned().unwrap_or(Value::Null),
+                    arguments => arguments.map_or(Value::Null, JsonView::to_value),
                 };
-                tool_use(text(payload, "name").unwrap_or("function"), input)
+                tool_use(payload.text("name").unwrap_or("function"), input)
             }
             "custom_tool_call" => {
-                let name = text(payload, "name").unwrap_or("tool");
+                let name = payload.text("name").unwrap_or("tool");
                 let input = stringify_output(payload.get("input"));
                 let input = if name == CODEX_PATCH_TOOL {
                     patch_tool_input(input)
@@ -219,8 +222,8 @@ impl Reader<'_> {
                 tool_use(name, input)
             }
             kind @ ("local_shell_call" | "web_search_call") => {
-                let action = payload.get("action").filter(|action| !action.is_null());
-                let input = action.cloned().unwrap_or_else(|| json!({}));
+                let action = payload.get("action").filter(|action| **action != JsonView::Null);
+                let input = action.map_or_else(|| json!({}), JsonView::to_value);
                 tool_use(kind.trim_end_matches("_call"), input)
             }
             "function_call_output" | "custom_tool_call_output" => {
@@ -252,20 +255,27 @@ impl Reader<'_> {
     }
 
     /// `attributeTurnUsage`: once for each response, and only for the session's own thread.
-    fn attribute_usage(&mut self, payload: &Record, line_number: i64) {
+    fn attribute_usage(&mut self, payload: &RecordView<'_>, line_number: i64) {
         let Some(state) = &mut self.usage else {
             return;
         };
-        if text(payload, "thread_id").is_some_and(|thread_id| thread_id != self.agent_session_id) {
+        if payload
+            .text("thread_id")
+            .is_some_and(|thread_id| thread_id != self.agent_session_id)
+        {
             return;
         }
-        let response_id =
-            filled_text(payload, "response_id").map_or_else(|| format!("line-{line_number}"), str::to_owned);
+        let response_id = payload
+            .filled_text("response_id")
+            .map_or_else(|| format!("line-{line_number}"), str::to_owned);
         if !state.seen_responses.insert(response_id) || !state.owns_next_record {
             return;
         }
         // A record without usage still ends its response. Another response's tokens must not land on its entry.
-        let mut owed = codex_turn_usage(payload.get("usage")).unwrap_or(NO_TURN_USAGE);
+        let mut owed = payload
+            .object("usage")
+            .map(turn_usage_of)
+            .unwrap_or(NO_TURN_USAGE);
         if let Some(carried) = state.carried.take() {
             owed.input_tokens += carried.input_tokens;
             owed.output_tokens += carried.output_tokens;
@@ -300,31 +310,31 @@ pub(super) fn is_context_wrapper(text: &str) -> bool {
 }
 
 /// `joinContentText`: a text alone keeps the spaces around it.
-pub(super) fn join_content_text(content: Option<&Value>) -> String {
+pub(super) fn join_content_text(content: Option<&JsonView<'_>>) -> String {
     match content {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Array(parts)) => js::trim(&texts_of(parts).collect::<String>()).to_owned(),
+        Some(JsonView::Text(text)) => text.clone().into_owned(),
+        Some(JsonView::List(parts)) => js::trim(&texts_of(parts).collect::<String>()).to_owned(),
         _ => String::new(),
     }
 }
 
-fn texts_of(items: &[Value]) -> impl Iterator<Item = &str> {
-    items.iter().filter_map(|item| text(item.as_object()?, "text"))
+fn texts_of<'items>(items: &'items [JsonView<'_>]) -> impl Iterator<Item = &'items str> {
+    items.iter().filter_map(|item| item.as_object()?.text("text"))
 }
 
 /// The text of a tool's output: a text, or a list of items that may hold some.
-fn stringify_output(value: Option<&Value>) -> String {
+fn stringify_output(value: Option<&JsonView<'_>>) -> String {
     match value {
-        None | Some(Value::Null) => String::new(),
-        Some(Value::String(text)) => text.clone(),
+        None | Some(JsonView::Null) => String::new(),
+        Some(JsonView::Text(text)) => text.clone().into_owned(),
         Some(value) => {
             let texts: Vec<&str> = value
-                .as_array()
+                .as_list()
                 .into_iter()
                 .flat_map(|items| texts_of(items))
                 .collect();
             if texts.is_empty() {
-                js::stringify_pretty(value)
+                js::stringify_pretty(&value.to_value())
             } else {
                 texts.join("\n")
             }

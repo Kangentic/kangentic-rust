@@ -6,17 +6,17 @@ use indexmap::IndexSet;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{JsonlLine, stamp_origin};
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::json_view::{JsonView, RecordView, read_record};
 use kangentic_shared_types::{
     Number, TranscriptBlock, TranscriptEntry, TranscriptQuestionAnswer, TranscriptSystemSubtype,
     TranscriptToolApproval, TranscriptTurnUsage,
 };
-use serde_json::Value;
 
 use crate::Machine;
 use crate::claude::pasted_content::unwrap_pasted_content;
 use crate::claude::question_tool::CLAUDE_QUESTION_TOOL;
-use crate::claude::thinking_signature::{UnrecognizedThinkingReport, is_narration_signature};
-use crate::json::{self, Record};
+use crate::claude::thinking_signature::{UnrecognizedThinkingReport, is_narration};
+use crate::json;
 
 /// Reads the lines of one conversation.
 pub(super) struct EntryReader<'reader> {
@@ -31,19 +31,17 @@ impl EntryReader<'_> {
     pub(super) fn read(&mut self, lines: &[JsonlLine<'_>], entries: &mut Vec<TranscriptEntry>) {
         for line in lines {
             let first_new = entries.len();
-            if let Some(record) = json::parse_record(line.text) {
-                self.read_record(&record, entries);
-            }
+            read_record(line.text, |record| self.read_record(record, entries));
             stamp_origin(&mut entries[first_new..], self.conversation_id, line.byte);
         }
     }
 
-    fn read_record(&mut self, record: &Record, entries: &mut Vec<TranscriptEntry>) {
-        let uuid = json::text(record, "uuid").unwrap_or("");
+    fn read_record(&mut self, record: &RecordView<'_>, entries: &mut Vec<TranscriptEntry>) {
+        let uuid = record.text("uuid").unwrap_or("");
         // Once for the line, so all its entries have one time.
         let ts = self.time_of(record);
-        match json::text(record, "type") {
-            Some("system") if json::text(record, "subtype") == Some("compact_boundary") => {
+        match record.text("type") {
+            Some("system") if record.text("subtype") == Some("compact_boundary") => {
                 let text = describe_compact_boundary(record);
                 entries.push(system(uuid, ts, TranscriptSystemSubtype::Compaction, text));
             }
@@ -54,16 +52,18 @@ impl EntryReader<'_> {
     }
 
     /// The time of the record, or now when it has none.
-    fn time_of(&self, record: &Record) -> Number {
-        json::text(record, "timestamp")
+    fn time_of(&self, record: &RecordView<'_>) -> Number {
+        record
+            .text("timestamp")
             .and_then(|time| js::parse_date(time, &self.machine.zone))
             .unwrap_or_else(|| self.machine.clock.now_ms())
             .into()
     }
 
-    fn read_assistant(&mut self, record: &Record, uuid: &str, ts: Number) -> Option<TranscriptEntry> {
-        let message = json::object(record, "message")?;
-        let blocks: Vec<TranscriptBlock> = json::list(message, "content")?
+    fn read_assistant(&mut self, record: &RecordView<'_>, uuid: &str, ts: Number) -> Option<TranscriptEntry> {
+        let message = record.object("message")?;
+        let blocks: Vec<TranscriptBlock> = message
+            .list("content")?
             .iter()
             .filter_map(|block| self.read_block(block.as_object()?))
             .collect();
@@ -71,7 +71,7 @@ impl EntryReader<'_> {
             return None;
         }
         // Claude writes one line for each block, and the usage of the whole message on every one.
-        let message_id = json::filled_text(message, "id");
+        let message_id = message.filled_text("id");
         let is_attributed = message_id.is_some_and(|id| self.usage_attributed_message_ids.contains(id));
         let usage = (!is_attributed).then(|| turn_usage_of(message)).flatten();
         if let (Some(_), Some(message_id)) = (&usage, message_id) {
@@ -81,7 +81,7 @@ impl EntryReader<'_> {
             uuid: uuid.to_owned(),
             ts,
             ts_precision: None,
-            model: json::text(message, "model").map(str::to_owned),
+            model: message.text("model").map(str::to_owned),
             agent_name: None,
             usage,
             blocks,
@@ -89,32 +89,32 @@ impl EntryReader<'_> {
         })
     }
 
-    fn read_block(&self, block: &Record) -> Option<TranscriptBlock> {
-        match json::text(block, "type")? {
+    fn read_block(&self, block: &RecordView<'_>) -> Option<TranscriptBlock> {
+        match block.text("type")? {
             "text" => Some(TranscriptBlock::Text {
-                text: json::text(block, "text")?.to_owned(),
+                text: block.text("text")?.to_owned(),
             }),
             "thinking" => {
-                let text = json::filled_text(block, "thinking")?.to_owned();
+                let text = block.filled_text("thinking")?.to_owned();
                 if js::trim(&text).is_empty() {
                     return Some(TranscriptBlock::Thinking { text });
                 }
-                let signature = block.get("signature");
-                if is_narration_signature(signature) {
+                let signature = block.text("signature");
+                if is_narration(signature) {
                     return Some(TranscriptBlock::Text { text });
                 }
-                self.thinking_report.report(signature);
+                self.thinking_report.report_text(signature);
                 Some(TranscriptBlock::Thinking { text })
             }
             "tool_use" => {
-                let name = json::text(block, "name");
+                let name = block.text("name");
                 Some(TranscriptBlock::ToolUse {
-                    id: json::text(block, "id").unwrap_or("").to_owned(),
+                    id: block.text("id").unwrap_or("").to_owned(),
                     name: name.unwrap_or("tool").to_owned(),
                     // Claude writes an input on every call. One without it would have no such key in the original.
                     input: block
                         .get("input")
-                        .map_or(Value::Null, json::as_javascript_holds_it),
+                        .map_or(serde_json::Value::Null, json::as_javascript_holds_it),
                     asks_user: (name == Some(CLAUDE_QUESTION_TOOL)).then_some(true),
                 })
             }
@@ -146,20 +146,20 @@ fn user(uuid: &str, ts: Number, text: String, is_interrupt: bool) -> TranscriptE
     }
 }
 
-fn read_user(record: &Record, uuid: &str, ts: Number, entries: &mut Vec<TranscriptEntry>) {
-    if json::is_true(record, "isMeta") {
+fn read_user(record: &RecordView<'_>, uuid: &str, ts: Number, entries: &mut Vec<TranscriptEntry>) {
+    if record.is_true("isMeta") {
         return;
     }
-    let Some(message) = json::object(record, "message") else {
+    let Some(message) = record.object("message") else {
         return;
     };
     let user_text = match message.get("content") {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Array(blocks)) => {
+        Some(JsonView::Text(text)) => text.clone().into_owned(),
+        Some(JsonView::List(blocks)) => {
             entries.extend(read_tool_results(record, uuid, ts, blocks));
             let texts = blocks
                 .iter()
-                .filter_map(Value::as_object)
+                .filter_map(JsonView::as_object)
                 .filter_map(text_of_block);
             texts.collect::<Vec<_>>().join("\n")
         }
@@ -168,7 +168,7 @@ fn read_user(record: &Record, uuid: &str, ts: Number, entries: &mut Vec<Transcri
     if user_text.is_empty() {
         return;
     }
-    if json::is_true(record, "isCompactSummary") {
+    if record.is_true("isCompactSummary") {
         entries.push(system(uuid, ts, TranscriptSystemSubtype::Compaction, user_text));
         return;
     }
@@ -189,25 +189,30 @@ fn read_user(record: &Record, uuid: &str, ts: Number, entries: &mut Vec<Transcri
     }
 }
 
-fn read_tool_results(record: &Record, uuid: &str, ts: Number, blocks: &[Value]) -> Vec<TranscriptEntry> {
-    let results: Vec<&Record> = blocks
+fn read_tool_results(
+    record: &RecordView<'_>,
+    uuid: &str,
+    ts: Number,
+    blocks: &[JsonView<'_>],
+) -> Vec<TranscriptEntry> {
+    let results: Vec<&RecordView<'_>> = blocks
         .iter()
-        .filter_map(Value::as_object)
-        .filter(|block| json::text(block, "type") == Some("tool_result"))
+        .filter_map(JsonView::as_object)
+        .filter(|block| block.text("type") == Some("tool_result"))
         .collect();
     // The record says once who approved and what came back, so it is said only about a result that is alone.
     let is_alone = results.len() == 1;
     let approval = is_alone.then(|| tool_approval_of(record)).flatten();
-    let returned = json::object(record, "toolUseResult").filter(|_| is_alone);
+    let returned = record.object("toolUseResult").filter(|_| is_alone);
     let plan = returned.and_then(approved_plan_of);
     let answers = returned.and_then(question_answers_of);
-    let entry = |result: &Record| TranscriptEntry::ToolResult {
+    let entry = |result: &RecordView<'_>| TranscriptEntry::ToolResult {
         uuid: uuid.to_owned(),
         ts,
         ts_precision: None,
-        tool_use_id: json::text(result, "tool_use_id").unwrap_or("").to_owned(),
+        tool_use_id: result.text("tool_use_id").unwrap_or("").to_owned(),
         content: stringify_tool_result_content(result.get("content")),
-        is_error: Some(json::is_true(result, "is_error")),
+        is_error: Some(result.is_true("is_error")),
         approval: approval.map(Into::into),
         plan: plan.clone(),
         answers: answers.clone(),
@@ -216,52 +221,52 @@ fn read_tool_results(record: &Record, uuid: &str, ts: Number, blocks: &[Value]) 
     results.into_iter().map(entry).collect()
 }
 
-fn text_of_block(block: &Record) -> Option<&str> {
-    (json::text(block, "type") == Some("text")).then(|| json::text(block, "text"))?
+fn text_of_block<'block>(block: &'block RecordView<'_>) -> Option<&'block str> {
+    (block.text("type") == Some("text")).then(|| block.text("text"))?
 }
 
 /// The line Claude writes when the owner stops it.
 const INTERRUPT_LINE_PREFIX: &str = "[Request interrupted by user";
 
-fn is_interrupt_record(record: &Record, text: &str) -> bool {
-    json::text(record, "interruptedMessageId").is_some()
+fn is_interrupt_record(record: &RecordView<'_>, text: &str) -> bool {
+    record.text("interruptedMessageId").is_some()
         || (text.starts_with(INTERRUPT_LINE_PREFIX) && text.ends_with(']') && !text.contains('\n'))
 }
 
-fn tool_approval_of(record: &Record) -> Option<TranscriptToolApproval> {
-    let decision = json::object(record, "permissionDecision")?;
-    if json::text(decision, "decision") != Some("accept") {
+fn tool_approval_of(record: &RecordView<'_>) -> Option<TranscriptToolApproval> {
+    let decision = record.object("permissionDecision")?;
+    if decision.text("decision") != Some("accept") {
         return None;
     }
-    match json::text(decision, "source")? {
+    match decision.text("source")? {
         "hook" => Some(TranscriptToolApproval::Automatic),
         source => source.starts_with("user").then_some(TranscriptToolApproval::User),
     }
 }
 
-fn approved_plan_of(returned: &Record) -> Option<String> {
-    let plan = json::text(returned, "plan")?;
+fn approved_plan_of(returned: &RecordView<'_>) -> Option<String> {
+    let plan = returned.text("plan")?;
     (!js::trim(plan).is_empty()).then(|| plan.to_owned())
 }
 
 /// What the owner picked in a question box, with each question as it was shown.
-fn question_answers_of(returned: &Record) -> Option<Vec<TranscriptQuestionAnswer>> {
-    let questions = json::list(returned, "questions")?;
-    let given = json::object(returned, "answers")?;
-    let annotations = json::object(returned, "annotations");
-    let answer_to = |asked: &Value| {
+fn question_answers_of(returned: &RecordView<'_>) -> Option<Vec<TranscriptQuestionAnswer>> {
+    let questions = returned.list("questions")?;
+    let given = returned.object("answers")?;
+    let annotations = returned.object("annotations");
+    let answer_to = |asked: &JsonView<'_>| {
         let asked = asked.as_object()?;
-        let question = json::text(asked, "question")?;
-        let answer = json::text(given, question)?;
-        let mut shown = vec![json::text(asked, "header"), Some(question)];
-        for option in json::list(asked, "options").into_iter().flatten() {
+        let question = asked.text("question")?;
+        let answer = given.text(question)?;
+        let mut shown = vec![asked.text("header"), Some(question)];
+        for option in asked.list("options").into_iter().flatten() {
             if let Some(option) = option.as_object() {
-                shown.extend([json::text(option, "label"), json::text(option, "description")]);
+                shown.extend([option.text("label"), option.text("description")]);
             }
         }
         let note = annotations
-            .and_then(|annotations| json::object(annotations, question))
-            .and_then(|annotation| json::text(annotation, "notes"))
+            .and_then(|annotations| annotations.object(question))
+            .and_then(|annotation| annotation.text("notes"))
             .map_or("", js::trim);
         Some(TranscriptQuestionAnswer {
             question: shown.into_iter().flatten().collect::<Vec<_>>().join("\n"),
@@ -276,13 +281,14 @@ fn question_answers_of(returned: &Record) -> Option<Vec<TranscriptQuestionAnswer
     (!answers.is_empty()).then_some(answers)
 }
 
-fn turn_usage_of(message: &Record) -> Option<TranscriptTurnUsage> {
-    let usage = json::object(message, "usage")?;
+fn turn_usage_of(message: &RecordView<'_>) -> Option<TranscriptTurnUsage> {
+    let usage = message.object("usage")?;
+    let tokens = |key| Number::new(usage.number(key).unwrap_or(0.0));
     Some(TranscriptTurnUsage {
-        input_tokens: json::number_or_zero(usage, "input_tokens"),
-        output_tokens: json::number_or_zero(usage, "output_tokens"),
-        cache_creation_input_tokens: json::number_or_zero(usage, "cache_creation_input_tokens"),
-        cache_read_input_tokens: json::number_or_zero(usage, "cache_read_input_tokens"),
+        input_tokens: tokens("input_tokens"),
+        output_tokens: tokens("output_tokens"),
+        cache_creation_input_tokens: tokens("cache_creation_input_tokens"),
+        cache_read_input_tokens: tokens("cache_read_input_tokens"),
     })
 }
 
@@ -308,7 +314,9 @@ fn command_of(text: &str) -> Option<Command> {
         JsRegex::new(source, "")
     });
     let trimmed = js::trim(text);
-    if let Some(name) = NAME.group(trimmed, 1)
+    // The pattern would look at every character for this.
+    if trimmed.contains("<command-name>")
+        && let Some(name) = NAME.group(trimmed, 1)
         && js::trim(&BLOCKS.replace_all(trimmed, "")).is_empty()
     {
         let name = js::trim(name);
@@ -334,16 +342,19 @@ fn command_of(text: &str) -> Option<Command> {
 fn strip_system_reminders(text: &str) -> String {
     static REMINDER: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"<system-reminder>[\s\S]*?<\/system-reminder>", ""));
+    if !text.contains("<system-reminder>") {
+        return js::trim(text).to_owned();
+    }
     js::trim(&REMINDER.replace_all(text, "")).to_owned()
 }
 
-fn describe_compact_boundary(record: &Record) -> String {
-    let content = json::filled_text(record, "content").unwrap_or("Conversation compacted");
-    let Some(details) = json::object(record, "compactMetadata") else {
+fn describe_compact_boundary(record: &RecordView<'_>) -> String {
+    let content = record.filled_text("content").unwrap_or("Conversation compacted");
+    let Some(details) = record.object("compactMetadata") else {
         return content.to_owned();
     };
-    let trigger = json::filled_text(details, "trigger").map(str::to_owned);
-    let tokens = details.get("preTokens").and_then(Value::as_f64);
+    let trigger = details.filled_text("trigger").map(str::to_owned);
+    let tokens = details.get("preTokens").and_then(JsonView::as_f64);
     let tokens = tokens.map(|tokens| format!("{} tokens before compaction", Number::new(tokens)));
     let annotations: Vec<String> = trigger.into_iter().chain(tokens).collect();
     if annotations.is_empty() {
@@ -353,22 +364,22 @@ fn describe_compact_boundary(record: &Record) -> String {
     }
 }
 
-fn stringify_tool_result_content(content: Option<&Value>) -> String {
-    let part = |block: &Value| {
-        if let Value::String(text) = block {
-            return Some(text.clone());
+fn stringify_tool_result_content(content: Option<&JsonView<'_>>) -> String {
+    let part = |block: &JsonView<'_>| {
+        if let JsonView::Text(text) = block {
+            return Some(text.clone().into_owned());
         }
         let block = block.as_object()?;
-        match json::text(block, "type")? {
-            "text" => json::text(block, "text").map(str::to_owned),
+        match block.text("type")? {
+            "text" => block.text("text").map(str::to_owned),
             "image" => Some("[image]".to_owned()),
-            "tool_reference" => Some(format!("[tool_reference: {}]", json::text(block, "tool_name")?)),
+            "tool_reference" => Some(format!("[tool_reference: {}]", block.text("tool_name")?)),
             _ => None,
         }
     };
     match content {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Array(blocks)) => blocks.iter().filter_map(part).collect::<Vec<_>>().join("\n"),
+        Some(JsonView::Text(text)) => text.clone().into_owned(),
+        Some(JsonView::List(blocks)) => blocks.iter().filter_map(part).collect::<Vec<_>>().join("\n"),
         _ => String::new(),
     }
 }

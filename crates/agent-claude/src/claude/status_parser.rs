@@ -9,13 +9,13 @@ use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::json_view::{JsonView, RecordView, read_json};
 use kangentic_shared_types::{
     Number, RateLimitWindow, RateLimitWindowIconKind, SessionStartReport, SessionUsage,
     SessionUsageContextWindow, SessionUsageCost, SessionUsageModel,
 };
-use serde_json::Value;
 
-use crate::json::{self, Record};
+use crate::json;
 
 /// One of the two spans Claude limits usage in.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -85,21 +85,24 @@ pub fn parse_status(raw: &str) -> Option<SessionUsage> {
 /// `None` for a text that is no JSON, and for `null`. Any other value gives a status full of zeros.
 #[must_use]
 pub fn parse_status_with_meta(raw: &str) -> Option<StatusWithMeta> {
-    let parsed = json::parse(raw)?;
-    if parsed.is_null() {
-        return None;
-    }
-    let empty = Record::new();
+    read_json(raw, |parsed| {
+        (*parsed != JsonView::Null).then(|| status_of(parsed))
+    })?
+}
+
+fn status_of(parsed: &JsonView<'_>) -> StatusWithMeta {
+    let empty = RecordView::default();
     let data = parsed.as_object().unwrap_or(&empty);
-    let part = |key| json::object(data, key).unwrap_or(&empty);
+    let part = |key| data.object(key).unwrap_or(&empty);
+    let number_or_zero = |record: &RecordView<'_>, key| Number::new(record.number(key).unwrap_or(0.0));
     let (context, cost, model) = (part("context_window"), part("cost"), part("model"));
 
-    let window_size = json::number_or_zero(context, "context_window_size");
-    let raw_used_percentage = json::number_or_zero(context, "used_percentage");
+    let window_size = number_or_zero(context, "context_window_size");
+    let raw_used_percentage = number_or_zero(context, "used_percentage");
     let (used_tokens, cache_tokens) = match context.get("current_usage") {
         Some(current) if is_truthy(current) => {
             let current = current.as_object().unwrap_or(&empty);
-            let tokens = |key| json::number_or_zero(current, key);
+            let tokens = |key| number_or_zero(current, key);
             let cache_tokens = tokens("cache_creation_input_tokens") + tokens("cache_read_input_tokens");
             (
                 tokens("input_tokens") + tokens("output_tokens") + cache_tokens,
@@ -115,28 +118,28 @@ pub fn parse_status_with_meta(raw: &str) -> Option<StatusWithMeta> {
 
     let limits = part("rate_limits");
     let window = |shape: &RateLimitWindowShape| {
-        let reported = json::object(limits, shape.key)?;
+        let reported = limits.object(shape.key)?;
         Some(shape.used(
-            percentage(json::number_or_zero(reported, "used_percentage").get()),
-            json::number_or_zero(reported, "resets_at"),
+            percentage(number_or_zero(reported, "used_percentage").get()),
+            number_or_zero(reported, "resets_at"),
         ))
     };
     let rate_limits: Vec<RateLimitWindow> = RATE_LIMIT_WINDOWS.iter().filter_map(window).collect();
-    let owned = |record, key| json::text(record, key).map(str::to_owned);
+    let owned = |record: &RecordView<'_>, key| record.text(key).map(str::to_owned);
     let model_id = owned(model, "id").unwrap_or_default();
-    Some(StatusWithMeta {
+    StatusWithMeta {
         usage: SessionUsage {
             context_window: SessionUsageContextWindow {
                 used_percentage: percentage(raw_used_percentage.get()),
                 used_tokens,
                 cache_tokens,
-                total_input_tokens: json::number_or_zero(context, "total_input_tokens"),
-                total_output_tokens: json::number_or_zero(context, "total_output_tokens"),
+                total_input_tokens: number_or_zero(context, "total_input_tokens"),
+                total_output_tokens: number_or_zero(context, "total_output_tokens"),
                 context_window_size: window_size,
             },
             cost: SessionUsageCost {
-                total_cost_usd: json::number_or_zero(cost, "total_cost_usd"),
-                total_duration_ms: json::number_or_zero(cost, "total_duration_ms"),
+                total_cost_usd: number_or_zero(cost, "total_cost_usd"),
+                total_duration_ms: number_or_zero(cost, "total_duration_ms"),
             },
             model: SessionUsageModel {
                 id: model_id.clone(),
@@ -152,17 +155,17 @@ pub fn parse_status_with_meta(raw: &str) -> Option<StatusWithMeta> {
         },
         model_id,
         raw_used_percentage,
-    })
+    }
 }
 
 /// `Boolean(value)`
-fn is_truthy(value: &Value) -> bool {
+fn is_truthy(value: &JsonView<'_>) -> bool {
     match value {
-        Value::Null => false,
-        Value::Bool(is_true) => *is_true,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
+        JsonView::Null => false,
+        JsonView::Bool(is_true) => *is_true,
+        JsonView::Number(number) => number.as_f64() != Some(0.0),
+        JsonView::Text(text) => !text.is_empty(),
+        JsonView::List(_) | JsonView::Object(_) => true,
     }
 }
 

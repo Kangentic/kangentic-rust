@@ -94,14 +94,14 @@ pub fn decode_thinking_signature_kind(signature: &str) -> Option<String> {
     Some(kind.strip_prefix('\u{feff}').unwrap_or(&kind).to_owned())
 }
 
-fn signature_kind(signature: Option<&Value>) -> Option<String> {
-    decode_thinking_signature_kind(signature?.as_str()?)
-}
-
 /// Whether the block with this signature is narration.
 #[must_use]
 pub fn is_narration_signature(signature: Option<&Value>) -> bool {
-    signature_kind(signature).as_deref() == Some(NARRATION_BLOCK_KIND)
+    is_narration(signature.and_then(Value::as_str))
+}
+
+pub(super) fn is_narration(signature: Option<&str>) -> bool {
+    signature.and_then(decode_thinking_signature_kind).as_deref() == Some(NARRATION_BLOCK_KIND)
 }
 
 /// Says once in the log that a thinking block has a text and is no narration.
@@ -113,18 +113,24 @@ pub struct UnrecognizedThinkingReport {
 impl UnrecognizedThinkingReport {
     /// `reportUnrecognizedTextThinking(signature)`
     pub fn report(&self, signature: Option<&Value>) {
+        self.report_text(signature.and_then(Value::as_str));
+    }
+
+    pub(super) fn report_text(&self, signature: Option<&str>) {
         if let Some(warning) = self.warning(signature) {
             tracing::warn!("{warning}");
         }
     }
 
     /// The line for the log, the first time.
-    fn warning(&self, signature: Option<&Value>) -> Option<String> {
+    fn warning(&self, signature: Option<&str>) -> Option<String> {
         if self.is_reported.swap(true, Ordering::Relaxed) {
             return None;
         }
-        let kind = signature_kind(signature).unwrap_or_else(|| "undecodable".to_owned());
-        let length = signature.and_then(Value::as_str).map_or(0, js::length);
+        let kind = signature
+            .and_then(decode_thinking_signature_kind)
+            .unwrap_or_else(|| "undecodable".to_owned());
+        let length = signature.map_or(0, js::length);
         Some(format!(
             "[claude-transcript] A thinking block carries text but its signature is not narration \
              (kind: {kind}, signature length: {length}). It is kept as thinking, so the board trail will not \
@@ -142,6 +148,6 @@ mod tests {
         let report = UnrecognizedThinkingReport::default();
         let warning = report.warning(None).unwrap();
         assert!(warning.contains("(kind: undecodable, signature length: 0). It is kept as thinking, so"));
-        assert_eq!(report.warning(Some(&Value::from("sig"))), None);
+        assert_eq!(report.warning(Some("sig")), None);
     }
 }

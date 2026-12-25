@@ -23,6 +23,7 @@ pub use scan::{
     JsonlWindow, JsonlWindowOptions, MostRecentDirs, RankedEntry, SESSION_SCAN_HEAD_BYTES,
     count_newlines_before, list_most_recent_dirs, list_most_recent_files, parse_jsonl_records,
     read_head_bytes, read_jsonl_window, read_tail_bytes, read_whole_file, stream_jsonl_records,
+    stream_jsonl_views,
 };
 pub use session_start::session_start_of_line;
 pub use submitted::{

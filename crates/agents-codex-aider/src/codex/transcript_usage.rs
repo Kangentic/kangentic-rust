@@ -9,16 +9,17 @@ use std::sync::Mutex;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
-use kangentic_agent_launch::conversation::{CallWindow, for_each_complete_line, stream_jsonl_records};
+use kangentic_agent_launch::conversation::{CallWindow, for_each_complete_line, stream_jsonl_views};
 use kangentic_i18n::compare_text;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::json_view::{JsonView, RecordView, read_record};
 use kangentic_shared_types::{
     Number, PerToolStat, TranscriptToolCounts, TranscriptTurnUsage, TranscriptUsage,
 };
 use serde_json::Value;
 
 use crate::Machine;
-use crate::json::{Record, filled_text, number, object, parse_record, text};
+use crate::json::Record;
 use crate::shared::{Turns, locked};
 
 /// How many rollouts [`CodexResultCursors`] remembers.
@@ -39,28 +40,31 @@ pub fn codex_transcript_usage(machine: &Machine, path: &str) -> Option<Transcrip
     let mut seen_responses = HashSet::new();
     let mut recorded: Option<TranscriptUsage> = None;
     let mut last_total: Option<TranscriptUsage> = None;
-    let is_read_whole = stream_jsonl_records(&*machine.disk, path, |line, _| {
-        let Some(payload) = object(&line, "payload") else {
+    let is_read_whole = stream_jsonl_views(&*machine.disk, path, |line, _| {
+        let Some(payload) = line.object("payload") else {
             return ControlFlow::Continue(());
         };
-        match text(&line, "type") {
+        match line.text("type") {
             Some("session_meta") => {
                 if thread_id.is_none() {
-                    thread_id = text(payload, "id").map(str::to_owned);
+                    thread_id = payload.text("id").map(str::to_owned);
                 }
             }
             Some("token_usage_record") if belongs_to_thread(payload, thread_id.as_deref()) => {
-                let is_new =
-                    filled_text(payload, "response_id").is_none_or(|id| seen_responses.insert(id.to_owned()));
-                if let Some(usage) = object(payload, "usage").filter(|_| is_new) {
+                let is_new = payload
+                    .filled_text("response_id")
+                    .is_none_or(|id| seen_responses.insert(id.to_owned()));
+                if let Some(usage) = payload.object("usage").filter(|_| is_new) {
                     let usage = input_and_output(usage);
                     let sum = recorded.get_or_insert_with(|| last_total.unwrap_or(NOTHING_USED));
                     sum.input_tokens += usage.input_tokens;
                     sum.output_tokens += usage.output_tokens;
                 }
             }
-            Some("event_msg") if text(payload, "type") == Some("token_count") => {
-                let total = object(payload, "info").and_then(|info| object(info, "total_token_usage"));
+            Some("event_msg") if payload.text("type") == Some("token_count") => {
+                let total = payload
+                    .object("info")
+                    .and_then(|info| info.object("total_token_usage"));
                 if let Some(total) = total {
                     last_total = Some(input_and_output(total));
                 }
@@ -77,7 +81,7 @@ const NOTHING_USED: TranscriptUsage = TranscriptUsage {
     output_tokens: Number::ZERO,
 };
 
-fn input_and_output(usage: &Record) -> TranscriptUsage {
+fn input_and_output(usage: &RecordView<'_>) -> TranscriptUsage {
     TranscriptUsage {
         input_tokens: Number::new(number_or_zero(usage, "input_tokens")),
         output_tokens: Number::new(number_or_zero(usage, "output_tokens")),
@@ -85,8 +89,8 @@ fn input_and_output(usage: &Record) -> TranscriptUsage {
 }
 
 /// A record that names no thread is the rollout's own.
-fn belongs_to_thread(payload: &Record, thread_id: Option<&str>) -> bool {
-    match (thread_id, text(payload, "thread_id")) {
+fn belongs_to_thread(payload: &RecordView<'_>, thread_id: Option<&str>) -> bool {
+    match (thread_id, payload.text("thread_id")) {
         (Some(own), Some(named)) => own == named,
         _ => true,
     }
@@ -114,19 +118,21 @@ pub fn codex_hook_tool_name(name: &str, namespace: Option<&str>) -> String {
 const UNHOOKED_TOOLS: [&str; 1] = ["write_stdin"];
 
 /// The id and the hook name of the tool call a line holds.
-fn tool_call_of(line: &Record) -> Option<(&str, String)> {
-    if text(line, "type") != Some("response_item") {
+fn tool_call_of<'line>(line: &'line RecordView<'_>) -> Option<(&'line str, String)> {
+    if line.text("type") != Some("response_item") {
         return None;
     }
-    let payload = object(line, "payload")?;
-    let call_id = filled_text(payload, "call_id")?;
-    match text(payload, "type")? {
+    let payload = line.object("payload")?;
+    let call_id = payload.filled_text("call_id")?;
+    match payload.text("type")? {
         "local_shell_call" => Some((call_id, codex_hook_tool_name("local_shell", None))),
         "function_call" | "custom_tool_call" => {
-            let name = filled_text(payload, "name").filter(|name| !UNHOOKED_TOOLS.contains(name))?;
+            let name = payload
+                .filled_text("name")
+                .filter(|name| !UNHOOKED_TOOLS.contains(name))?;
             Some((
                 call_id,
-                codex_hook_tool_name(name, filled_text(payload, "namespace")),
+                codex_hook_tool_name(name, payload.filled_text("namespace")),
             ))
         }
         _ => None,
@@ -134,8 +140,8 @@ fn tool_call_of(line: &Record) -> Option<(&str, String)> {
 }
 
 /// The time of a line, or `None` when it has none.
-fn line_time_ms(line: &Record, zone: &TimeZone) -> Option<f64> {
-    js::parse_date(text(line, "timestamp")?, zone).map(|time| time as f64)
+fn line_time_ms(line: &RecordView<'_>, zone: &TimeZone) -> Option<f64> {
+    js::parse_date(line.text("timestamp")?, zone).map(|time| time as f64)
 }
 
 /// A call with no time counts only in a window that is still open.
@@ -157,10 +163,10 @@ pub fn codex_transcript_tool_counts(
 ) -> Option<TranscriptToolCounts> {
     let mut seen_calls = HashSet::new();
     let mut counts_by_tool: IndexMap<String, u32> = IndexMap::new();
-    let is_read_whole = stream_jsonl_records(&*machine.disk, path, |line, _| {
-        if let Some((call_id, tool_name)) = tool_call_of(&line)
+    let is_read_whole = stream_jsonl_views(&*machine.disk, path, |line, _| {
+        if let Some((call_id, tool_name)) = tool_call_of(line)
             && !seen_calls.contains(call_id)
-            && is_in_window(line_time_ms(&line, &machine.zone), window)
+            && is_in_window(line_time_ms(line, &machine.zone), window)
         {
             seen_calls.insert(call_id.to_owned());
             *counts_by_tool.entry(tool_name).or_default() += 1;
@@ -197,13 +203,13 @@ pub fn codex_transcript_tool_counts(
 }
 
 /// About four characters to a token. An image in an output says nothing about its tokens, so it counts none.
-fn estimate_output_tokens(output: Option<&Value>) -> u64 {
+fn estimate_output_tokens(output: Option<&JsonView<'_>>) -> u64 {
     let estimate = |text: &str| js::length(text).div_ceil(4) as u64;
     match output {
-        Some(Value::String(output)) => estimate(output),
-        Some(Value::Array(items)) => items
+        Some(JsonView::Text(output)) => estimate(output),
+        Some(JsonView::List(items)) => items
             .iter()
-            .filter_map(|item| text(item.as_object()?, "text"))
+            .filter_map(|item| item.as_object()?.text("text"))
             .map(estimate)
             .sum(),
         _ => 0,
@@ -235,28 +241,29 @@ impl ResultCursor {
     }
 
     fn apply(&mut self, line: &str, zone: &TimeZone) {
-        let Some(line) = parse_record(line) else {
-            return;
-        };
-        if let Some((call_id, tool_name)) = tool_call_of(&line) {
+        read_record(line, |record| self.apply_record(record, zone));
+    }
+
+    fn apply_record(&mut self, line: &RecordView<'_>, zone: &TimeZone) {
+        if let Some((call_id, tool_name)) = tool_call_of(line) {
             self.call_tools.insert(call_id.to_owned(), tool_name);
             return;
         }
-        if text(&line, "type") != Some("response_item") {
+        if line.text("type") != Some("response_item") {
             return;
         }
-        let Some(payload) = object(&line, "payload") else {
+        let Some(payload) = line.object("payload") else {
             return;
         };
         let is_output = matches!(
-            text(payload, "type"),
+            payload.text("type"),
             Some("function_call_output" | "custom_tool_call_output")
         );
-        let call_id = filled_text(payload, "call_id").filter(|_| is_output);
+        let call_id = payload.filled_text("call_id").filter(|_| is_output);
         if let Some(tool_name) = call_id.and_then(|call_id| self.call_tools.remove(call_id)) {
             self.results.push(ResultEstimate {
                 tool_name,
-                time_ms: line_time_ms(&line, zone),
+                time_ms: line_time_ms(line, zone),
                 tokens: estimate_output_tokens(payload.get("output")),
             });
         }
@@ -331,16 +338,27 @@ fn advanced(cursor: ResultCursor, machine: &Machine, path: &str) -> Option<Resul
 #[must_use]
 pub fn codex_turn_usage(usage: Option<&Value>) -> Option<TranscriptTurnUsage> {
     let usage = usage?.as_object()?;
-    let tokens = |key| number_or_zero(usage, key).max(0.0);
+    Some(turn_usage(|key| {
+        usage.get(key).and_then(Value::as_f64).unwrap_or(0.0)
+    }))
+}
+
+/// [`codex_turn_usage`] of a record that was only looked at.
+pub(super) fn turn_usage_of(usage: &RecordView<'_>) -> TranscriptTurnUsage {
+    turn_usage(|key| number_or_zero(usage, key))
+}
+
+fn turn_usage(number_or_zero: impl Fn(&str) -> f64) -> TranscriptTurnUsage {
+    let tokens = |key| number_or_zero(key).max(0.0);
     let input = tokens("input_tokens");
     let cached = tokens("cached_input_tokens").min(input);
     let written = tokens("cache_write_input_tokens").min(input - cached);
-    Some(TranscriptTurnUsage {
+    TranscriptTurnUsage {
         input_tokens: Number::new(input - cached - written),
         output_tokens: Number::new(tokens("output_tokens")),
         cache_creation_input_tokens: Number::new(written),
         cache_read_input_tokens: Number::new(cached),
-    })
+    }
 }
 
 /// `isEmptyTurnUsage(usage)`
@@ -350,6 +368,6 @@ pub fn is_empty_turn_usage(usage: &TranscriptTurnUsage) -> bool {
     input + usage.output_tokens == Number::ZERO
 }
 
-fn number_or_zero(record: &Record, key: &str) -> f64 {
-    number(record, key).unwrap_or(0.0)
+fn number_or_zero(record: &RecordView<'_>, key: &str) -> f64 {
+    record.number(key).unwrap_or(0.0)
 }

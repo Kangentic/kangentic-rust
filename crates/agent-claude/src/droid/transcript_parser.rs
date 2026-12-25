@@ -5,12 +5,13 @@
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::conversation::*;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::json_view::{self, JsonView, RecordView};
 use kangentic_shared_types::{Number, TranscriptBlock, TranscriptEntry};
 use serde_json::Value;
 
 use super::session_id_capture::droid_sessions_dir_for_cwd;
 use crate::Machine;
-use crate::json::{self, Record};
+use crate::json;
 
 /// A message without an id is named by its line, so everything that reads a part of a file counts lines.
 const UUIDS_NUMBER_LINES: bool = true;
@@ -68,34 +69,35 @@ fn parse_lines(machine: &Machine, agent_session_id: &str, lines: &[JsonlLine<'_>
     let mut entries = Vec::new();
     for line in lines {
         let first_new = entries.len();
-        if let Some(record) = json::parse_record(line.text) {
-            let uuid = json::filled_text(&record, "id").map_or_else(
+        json_view::read_record(line.text, |record| {
+            let uuid = record.filled_text("id").map_or_else(
                 || format!("{agent_session_id}:{}", line.line.unwrap_or(0)),
                 str::to_owned,
             );
-            read_record(machine, &record, uuid, &mut entries);
-        }
+            read_record(machine, record, uuid, &mut entries);
+        });
         stamp_origin(&mut entries[first_new..], agent_session_id, line.byte);
     }
     entries
 }
 
-fn read_record(machine: &Machine, record: &Record, uuid: String, entries: &mut Vec<TranscriptEntry>) {
-    if json::text(record, "type") != Some("message") {
+fn read_record(machine: &Machine, record: &RecordView<'_>, uuid: String, entries: &mut Vec<TranscriptEntry>) {
+    if record.text("type") != Some("message") {
         return;
     }
-    let Some(message) = json::object(record, "message") else {
+    let Some(message) = record.object("message") else {
         return;
     };
-    let Some(content) = json::list(message, "content") else {
+    let Some(content) = message.list("content") else {
         return;
     };
-    let ts = json::text(record, "timestamp")
+    let ts = record
+        .text("timestamp")
         .and_then(|time| js::parse_date(time, &machine.zone))
         .unwrap_or_else(|| machine.clock.now_ms())
         .into();
-    let blocks = content.iter().filter_map(Value::as_object);
-    match json::text(message, "role") {
+    let blocks = content.iter().filter_map(JsonView::as_object);
+    match message.text("role") {
         Some("user") => read_user(blocks, &uuid, ts, entries),
         Some("assistant") => {
             let blocks: Vec<TranscriptBlock> = blocks.filter_map(block_of).collect();
@@ -117,28 +119,28 @@ fn read_record(machine: &Machine, record: &Record, uuid: String, entries: &mut V
 }
 
 /// `block.type === 'text' && typeof block.text === 'string'`
-fn text_of(block: &Record) -> Option<&str> {
-    let is_text = json::text(block, "type") == Some("text");
-    json::text(block, "text").filter(|_| is_text)
+fn text_of<'block>(block: &'block RecordView<'_>) -> Option<&'block str> {
+    let is_text = block.text("type") == Some("text");
+    block.text("text").filter(|_| is_text)
 }
 
 /// The results of the tools come first, then what the user wrote.
 fn read_user<'a>(
-    blocks: impl Iterator<Item = &'a Record>,
+    blocks: impl Iterator<Item = &'a RecordView<'a>>,
     uuid: &str,
     ts: Number,
     entries: &mut Vec<TranscriptEntry>,
 ) {
     let mut texts = Vec::new();
     for block in blocks {
-        if json::text(block, "type") == Some("tool_result") {
+        if block.text("type") == Some("tool_result") {
             entries.push(TranscriptEntry::ToolResult {
                 uuid: uuid.to_owned(),
                 ts,
                 ts_precision: None,
-                tool_use_id: json::text(block, "tool_use_id").unwrap_or("").to_owned(),
+                tool_use_id: block.text("tool_use_id").unwrap_or("").to_owned(),
                 content: result_text(block.get("content")),
-                is_error: Some(json::is_true(block, "is_error")),
+                is_error: Some(block.is_true("is_error")),
                 approval: None,
                 plan: None,
                 answers: None,
@@ -159,19 +161,19 @@ fn read_user<'a>(
     }
 }
 
-fn block_of(block: &Record) -> Option<TranscriptBlock> {
-    match json::text(block, "type")? {
+fn block_of(block: &RecordView<'_>) -> Option<TranscriptBlock> {
+    match block.text("type")? {
         "text" => {
-            let text = json::text(block, "text")?.to_owned();
+            let text = block.text("text")?.to_owned();
             Some(TranscriptBlock::Text { text })
         }
         "thinking" => {
-            let text = json::filled_text(block, "thinking")?.to_owned();
+            let text = block.filled_text("thinking")?.to_owned();
             Some(TranscriptBlock::Thinking { text })
         }
         "tool_use" => Some(TranscriptBlock::ToolUse {
-            id: json::text(block, "id").unwrap_or("").to_owned(),
-            name: json::text(block, "name").unwrap_or("tool").to_owned(),
+            id: block.text("id").unwrap_or("").to_owned(),
+            name: block.text("name").unwrap_or("tool").to_owned(),
             // Droid writes an input on every call. One without it would have no such key in the original.
             input: block
                 .get("input")
@@ -183,16 +185,16 @@ fn block_of(block: &Record) -> Option<TranscriptBlock> {
 }
 
 /// A result is a text, or a list of blocks.
-fn result_text(content: Option<&Value>) -> String {
-    let text_of_part = |part: &Value| match part {
-        Value::String(text) => Some(text.clone()),
-        Value::Object(block) if json::text(block, "type") == Some("image") => Some("[image]".to_owned()),
-        Value::Object(block) => text_of(block).map(str::to_owned),
+fn result_text(content: Option<&JsonView<'_>>) -> String {
+    let text_of_part = |part: &JsonView<'_>| match part {
+        JsonView::Text(text) => Some(text.clone().into_owned()),
+        JsonView::Object(block) if block.text("type") == Some("image") => Some("[image]".to_owned()),
+        JsonView::Object(block) => text_of(block).map(str::to_owned),
         _ => None,
     };
     match content {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Array(parts)) => {
+        Some(JsonView::Text(text)) => text.clone().into_owned(),
+        Some(JsonView::List(parts)) => {
             let texts: Vec<String> = parts.iter().filter_map(text_of_part).collect();
             texts.join("\n")
         }

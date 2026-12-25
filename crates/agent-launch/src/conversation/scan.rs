@@ -8,6 +8,7 @@ use std::ops::ControlFlow;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_print::parse_json_line;
 use kangentic_agent_common::files::EntryKind;
+use kangentic_shared_domain::json_view::{RecordView, read_record};
 use serde_json::{Map, Value};
 
 use crate::disk::{Disk, entries_in_order, names_in_order, text_of};
@@ -274,6 +275,24 @@ pub fn stream_jsonl_records(
     path: &str,
     mut on_record: impl FnMut(Map<String, Value>, u64) -> ControlFlow<()>,
 ) -> bool {
+    stream_lines(disk, path, |line, index| match js::parse_json(line) {
+        Some(Value::Object(record)) => on_record(record, index),
+        _ => ControlFlow::Continue(()),
+    })
+}
+
+/// [`stream_jsonl_records`] for a caller that keeps nothing of a record, which copies less.
+pub fn stream_jsonl_views(
+    disk: &dyn Disk,
+    path: &str,
+    mut on_record: impl FnMut(&RecordView<'_>, u64) -> ControlFlow<()>,
+) -> bool {
+    stream_lines(disk, path, |line, index| {
+        read_record(line, |record| on_record(record, index)).unwrap_or(ControlFlow::Continue(()))
+    })
+}
+
+fn stream_lines(disk: &dyn Disk, path: &str, mut read: impl FnMut(&str, u64) -> ControlFlow<()>) -> bool {
     let Ok(file) = disk.open(path) else {
         return false;
     };
@@ -281,10 +300,7 @@ pub fn stream_jsonl_records(
     let mut on_line = |line: &[u8]| {
         let index = line_index;
         line_index += 1;
-        match js::parse_json(&String::from_utf8_lossy(line)) {
-            Some(Value::Object(record)) => on_record(record, index),
-            _ => ControlFlow::Continue(()),
-        }
+        read(&String::from_utf8_lossy(line), index)
     };
     let mut position = 0;
     let mut pending: Vec<u8> = Vec::new();

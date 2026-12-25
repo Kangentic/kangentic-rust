@@ -18,12 +18,11 @@ use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::conversation::{
     CallWindow, JsonlHistory, JsonlWindowOptions, MAX_PARSE_SOURCE_BYTES, ToolCallCursors,
     TranscriptPageRead, TranscriptPageReadRequest, jsonl_earlier_history, prepend_truncation_marker,
-    read_jsonl_history_page, read_jsonl_window, split_jsonl_lines, stream_jsonl_records,
+    read_jsonl_history_page, read_jsonl_window, split_jsonl_lines, stream_jsonl_views,
 };
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptToolCounts, TranscriptUsage};
 
 use crate::Machine;
-use crate::json;
 use crate::turns::{Turns, locked};
 
 use super::thinking_signature::UnrecognizedThinkingReport;
@@ -358,13 +357,13 @@ impl ClaudeTranscripts {
     /// not be read to its end or names none.
     pub fn parse_usage(&self, path: &str) -> Option<TranscriptUsage> {
         let mut usage_by_message_id: IndexMap<String, TranscriptUsage> = IndexMap::new();
-        let read_whole_file = stream_jsonl_records(&*self.machine.disk, path, |record, _| {
-            if json::text(&record, "type") == Some("assistant")
-                && let Some(message) = json::object(&record, "message")
-                && let Some(message_id) = json::filled_text(message, "id")
-                && let Some(usage) = json::object(message, "usage")
+        let read_whole_file = stream_jsonl_views(&*self.machine.disk, path, |record, _| {
+            if record.text("type") == Some("assistant")
+                && let Some(message) = record.object("message")
+                && let Some(message_id) = message.filled_text("id")
+                && let Some(usage) = message.object("usage")
             {
-                let tokens = |key| json::number_or_zero(usage, key);
+                let tokens = |key| Number::new(usage.number(key).unwrap_or(0.0));
                 let used = TranscriptUsage {
                     input_tokens: tokens("input_tokens")
                         + tokens("cache_creation_input_tokens")
