@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_shared_types::{PRChecks, PRMergeReadiness, PRState, Task};
+use kangentic_shared_types::{PRMergeReadiness, PRState};
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::outside::{self as common, LinkOpener};
 use kangentic_ui_common::tooltip::TooltipRow;
@@ -52,17 +52,11 @@ fn cases(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
 }
 
-/// What the parts of other crates answer in a case.
-#[derive(Clone, Copy, Default)]
-struct Around {
-    pr_fixes: usize,
-}
+/// The window around a case.
+#[derive(Clone, Copy)]
+struct Around;
 
 impl Outside for Around {
-    fn pr_fix_count(&self, _: &Task, _: Option<&PRChecks>) -> usize {
-        self.pr_fixes
-    }
-
     fn on_diff_changed(&self, _: Box<dyn Fn()>) -> Subscription {
         Subscription::new(|| {})
     }
@@ -103,7 +97,6 @@ impl common::Outside for Around {
 
 #[derive(Clone, Props)]
 struct DrawnProps {
-    around: Around,
     draw: Rc<dyn Fn() -> Element>,
 }
 
@@ -115,19 +108,15 @@ impl PartialEq for DrawnProps {
 
 #[expect(non_snake_case, reason = "a component")]
 fn Drawn(props: DrawnProps) -> Element {
-    let around = props.around;
     use_core_provider(|| Core::new(FakeCore::default()));
-    common::use_outside_provider(move || Rc::new(around));
-    use_outside_provider(move || Rc::new(around));
+    common::use_outside_provider(|| Rc::new(Around));
+    use_outside_provider(|| Rc::new(Around));
     (props.draw)()
 }
 
 /// What a component draws first, taken apart as the recording is.
-fn drawn_in(around: Around, draw: impl Fn() -> Element + 'static) -> Vec<String> {
-    let props = DrawnProps {
-        around,
-        draw: Rc::new(draw),
-    };
+fn drawn(draw: impl Fn() -> Element + 'static) -> Vec<String> {
+    let props = DrawnProps { draw: Rc::new(draw) };
     let mut page = VirtualDom::new_with_props(Drawn, props);
     page.rebuild_in_place();
     // HTML reads `viewBox` and `viewbox` alike, and React and Dioxus do not write the same one.
@@ -142,8 +131,4 @@ fn drawn_in(around: Around, draw: impl Fn() -> Element + 'static) -> Vec<String>
         .into_iter()
         .map(lower)
         .collect()
-}
-
-fn drawn(draw: impl Fn() -> Element + 'static) -> Vec<String> {
-    drawn_in(Around::default(), draw)
 }

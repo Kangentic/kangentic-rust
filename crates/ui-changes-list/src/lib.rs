@@ -2,7 +2,7 @@
 //! `components/dictation/`. The panel that puts them together and the diff itself are `ui-changes`.
 //!
 //! A module stands for the original's file of the same name, and a component has the original's name and properties.
-//! What another crate has comes through [`outside::Outside`], which whoever starts a window hands over with
+//! What the window has comes through [`outside::Outside`], which whoever starts a window hands over with
 //! [`outside::use_outside_provider`].
 
 pub mod base_kind_icon;

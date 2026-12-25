@@ -13,10 +13,10 @@ use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::GitActionsAvailable;
 use kangentic_shared_types::{
-    GitCommitGraphCommit, GitDiffFileEntry, GitDiffScope, GitResolveRefResultOkKind, PRChecks,
-    PRMergeReadiness, PRState, Task,
+    GitCommitGraphCommit, GitDiffFileEntry, GitDiffScope, GitResolveRefResultOkKind, PRChecks, Task,
 };
-use kangentic_ui_board::browser_page::{BrowserFrames, BrowserPage};
+use kangentic_ui_app::browser_page::{BrowserPage, ScreenWork};
+use kangentic_ui_board::browser_page::BrowserFrames;
 use kangentic_ui_changes_list::changes_scope::to_live_scope;
 use kangentic_ui_changes_list::commit_graph_panel::{Commits, LoadedCommits, StaticCommitHistory};
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
@@ -28,7 +28,7 @@ use kangentic_ui_changes_list::{
 };
 use kangentic_ui_common::outside as common;
 use kangentic_ui_common::page::{self, Listener};
-use kangentic_ui_helpers_board::page::{Page as _, Spawn};
+use kangentic_ui_helpers_board::page::Page as _;
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::use_dictation::DictationPage;
@@ -48,7 +48,6 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::outside::Example;
-use crate::page::WindowPage;
 use crate::shared::{FakeApp, Host};
 use crate::silence::{Silence, window_of};
 
@@ -176,12 +175,6 @@ impl Host for Around {
     fn clear_timer(&self, _: u64) {}
 }
 
-impl Spawn for Around {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        self.screens.spawn(work);
-    }
-}
-
 impl Timers for Around {
     fn now(&self) -> f64 {
         0.0
@@ -216,19 +209,6 @@ fn now() -> f64 {
 }
 
 impl Outside for Around {
-    /// As `usePrChecks.ts` counts them, which `ui-app` ports.
-    fn pr_fix_count(&self, task: &Task, checks: Option<&PRChecks>) -> usize {
-        let task = json!(task);
-        let is_open = [json!(PRState::Open), json!(PRState::Draft)].contains(&task["pr_state"]);
-        if !is_open || task["pr_url"].is_null() || task["pr_number"].is_null() {
-            return 0;
-        }
-        let checks = json!(checks);
-        let checks = checks["checks"].as_array().into_iter().flatten();
-        let failed = checks.filter(|check| check["status"] == "failed").count();
-        failed + usize::from(task["pr_merge_readiness"] == json!(PRMergeReadiness::Conflicting))
-    }
-
     fn on_diff_changed(&self, run: Box<dyn Fn()>) -> Subscription {
         let run: HearsDiff = Rc::from(run);
         self.hears_diff.borrow_mut().push(Rc::clone(&run));
@@ -244,7 +224,7 @@ impl Outside for Around {
     }
 }
 
-type Dictation = (DictationPage<WindowPage>, ChipPositionPage<WindowPage>);
+type Dictation = (DictationPage<BrowserPage>, ChipPositionPage<BrowserPage>);
 
 #[derive(Clone)]
 struct Shown {
@@ -382,8 +362,8 @@ fn show(walk: Option<Walk>) {
     )]
     app.window.now.set(now() as i64);
     let frames = Rc::new(BrowserFrames::here());
-    let mut dictation = window_of(&Rc::<Silence>::default(), WindowPage(BrowserPage), frames);
-    dictation.0.spawner = Rc::new(around.clone());
+    let mut dictation = window_of(&Rc::<Silence>::default(), BrowserPage, frames);
+    dictation.0.spawner = Rc::new(ScreenWork(Screens::here()));
     let turn = *TURN.peek() + 1;
     let shown = Shown {
         app: Rc::new(app),
@@ -475,8 +455,18 @@ fn hear_escape() -> Rc<Option<Listener>> {
     Rc::new(listener)
 }
 
+/// `&theme=light` in the address shows that theme, as in the page of the original.
+fn set_theme() {
+    let search = page::window().and_then(|window| window.location().search().ok());
+    let is_light = search.is_some_and(|search| search.contains("theme=light"));
+    if let Some(root) = page::document().and_then(|document| document.document_element()) {
+        root.set_class_name(if is_light { "theme-light" } else { "theme-night" });
+    }
+}
+
 #[component]
 pub fn Walks() -> Element {
+    use_hook(set_theme);
     use_hook(offer);
     use_hook(hear_escape);
     let shown = SHOWN();
@@ -832,7 +822,7 @@ fn ShownPullRequest() -> Element {
 #[component]
 fn ShownDictation() -> Element {
     let props = PROPS();
-    let chip = use_context::<ChipPositionPage<WindowPage>>();
+    let chip = use_context::<ChipPositionPage<BrowserPage>>();
     let registration = use_hook(|| Rc::new(RefCell::new(None)));
     let keep = Rc::clone(&registration);
     let [left, top, wide] = ["left", "top", "wide"].map(|name| given::<f64>(&props, name));
@@ -855,6 +845,6 @@ fn ShownDictation() -> Element {
                 keep.replace(Some(chip.terminals.register(Some("a"), pane)));
             },
         }
-        WindowDictation::<WindowPage> {}
+        WindowDictation::<BrowserPage> {}
     }
 }

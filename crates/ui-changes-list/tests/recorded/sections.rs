@@ -14,7 +14,7 @@ use kangentic_ui_task_detail::git::use_git_actions::GitActions;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Around, cases, drawn, drawn_in};
+use crate::{cases, drawn};
 
 /// A value of a case's properties. `None` for one that is not there, and for `null`.
 fn part<T: serde::de::DeserializeOwned>(props: &Value, name: &str) -> Option<T> {
@@ -223,10 +223,7 @@ fn shows_the_checks_of_a_pull_request() {
     for case in cases("pull-request-section") {
         let (task, checks): (Task, Option<PRChecks>) = (case.argument(0), case.argument(1));
         let (open, sending): (bool, bool) = (case.argument(2), case.argument(3));
-        let around = Around {
-            pr_fixes: case.argument(4),
-        };
-        let markup = drawn_in(around, move || {
+        case.assert_returns(&drawn(move || {
             rsx! {
                 ChangesPullRequestSection {
                     task: task.clone(),
@@ -237,7 +234,6 @@ fn shows_the_checks_of_a_pull_request() {
                     on_send: |()| {},
                 }
             }
-        });
-        case.assert_returns(&markup);
+        }));
     }
 }

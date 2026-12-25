@@ -6,7 +6,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::git::CommitGraph;
 use kangentic_core_link::Failure;
-use kangentic_shared_types::{GitCommitGraphCommit, GitCommitGraphResult, PRChecks, Task};
+use kangentic_shared_types::{GitCommitGraphCommit, GitCommitGraphResult, Task};
 use kangentic_ui_changes_list::commit_graph_panel::{Commits, LoadedCommits, StaticCommitHistory};
 use kangentic_ui_changes_list::commit_graph_svg::lane_color;
 use kangentic_ui_changes_list::outside::{Outside, use_outside_provider};
@@ -89,10 +89,6 @@ impl Watched {
 }
 
 impl Outside for Watched {
-    fn pr_fix_count(&self, _: &Task, _: Option<&PRChecks>) -> usize {
-        0
-    }
-
     fn on_diff_changed(&self, run: Box<dyn Fn()>) -> Subscription {
         let run: Rc<dyn Fn()> = Rc::from(run);
         self.0.borrow_mut().push(Rc::clone(&run));
@@ -126,7 +122,7 @@ impl PartialEq for StandProps {
 fn Stand(props: StandProps) -> Element {
     let (core, watched, heard) = (props.core.clone(), props.watched.clone(), props.heard.clone());
     use_core_provider(move || core);
-    common::use_outside_provider(|| Rc::new(Around::default()));
+    common::use_outside_provider(|| Rc::new(Around));
     use_outside_provider(move || Rc::new(watched));
     let task = use_hook(|| task(&json!({ "pr_number": 12, "head_sha": "b" })));
     if !props.is_there.get() {

@@ -7,9 +7,6 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "prFixCount", from = "src/renderer/hooks/usePrChecks.ts" },
-]
 sources = [
     "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx",
     "src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx",
@@ -41,6 +38,7 @@ kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-app = { path = "../ui-app" }
 kangentic-ui-common = { path = "../ui-common" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
@@ -70,4 +68,4 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-ui-board = { path = "../ui-board" }
 tracing.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["HtmlTextAreaElement", "KeyboardEvent", "Window"] }
+web-sys = { workspace = true, features = ["HtmlTextAreaElement", "KeyboardEvent", "Location", "Window"] }

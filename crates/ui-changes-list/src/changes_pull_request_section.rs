@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{OrUnknown, PRCheck, PRCheckStatus, PRChecks, PRMergeReadiness, Task};
+use kangentic_ui_app::hooks::use_pr_checks::pr_fix_count;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant};
 use kangentic_ui_common::list_keys::unique_keys;
@@ -15,7 +16,6 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_kit::{Icon, use_core};
 
 use crate::changes_rail_section::{BodyHeight, ChangesRailSection};
-use crate::outside::use_outside;
 
 const BODY_MAX_PX: f64 = 240.0;
 const ROW_CLASS: &str = "group/pr-row w-full flex items-center gap-2 px-2 rounded text-xs text-left hover:bg-surface-hover transition-colors py-1.5 text-fg-secondary hover:text-fg";
@@ -143,7 +143,7 @@ pub fn ChangesPullRequestSection(
     sending: bool,
     on_send: EventHandler<()>,
 ) -> Element {
-    let pr_fixes = use_outside().pr_fix_count(&task, checks.as_ref());
+    let pr_fixes = pr_fix_count(Some(&task), checks.as_ref());
     let sign_in_host = checks
         .as_ref()
         .and_then(|checks| checks.sign_in_required.as_ref())

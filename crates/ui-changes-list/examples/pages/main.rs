@@ -3,7 +3,6 @@
 
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
-mod page;
 #[expect(
     clippy::unwrap_used,
     reason = "the app of the tests, where data that does not read stops the page"

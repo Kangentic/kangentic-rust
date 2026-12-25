@@ -11,7 +11,6 @@ import { ChangesPullRequestSection, ChecksProgressBadge } from '../../../../src/
 import { ChangesRailSection } from '../../../../src/renderer/components/dialogs/task-detail/changes/ChangesRailSection';
 import { CommitSelectionBar } from '../../../../src/renderer/components/dialogs/task-detail/changes/CommitSelectionBar';
 import type { GitActions } from '../../../../src/renderer/components/dialogs/git/useGitActions';
-import { prFixCount } from '../../../../src/renderer/hooks/usePrChecks';
 import { DEFAULT_TASK } from './task';
 import type { GitBranchSummaryResult, GitWorkState, PRCheck, PRChecks, Task } from '../../../../src/shared/types';
 
@@ -95,8 +94,7 @@ export default {
     inputs: [[], [check('1', 'skipped')], mixed, [check('1', 'pending'), check('2', 'passed')], [check('1', 'passed'), check('2', 'skipped')]].flatMap((list) => [[list, true], [list, false]] as [PRCheck[], boolean][]),
   },
   'pull-request-section': {
-    // How many problems there are comes from another crate, so the last input is only for the Rust side.
-    call: (task: Task, given: PRChecks | null, open: boolean, sending: boolean, _fixes: number) =>
+    call: (task: Task, given: PRChecks | null, open: boolean, sending: boolean) =>
       markup(<ChangesPullRequestSection task={task} checks={given} open={open} onToggle={nothing} sending={sending} onSend={nothing} />),
     inputs: ([
       [linked, null, true, false], [linked, checks([]), false, false], [linked, checks(mixed), true, false], [linked, checks(mixed), false, true], [linked, checks([check('1', 'passed')]), true, false],
@@ -106,7 +104,7 @@ export default {
       [{ ...linked, pr_state: 'merged' }, checks(mixed), true, false],
     ] as [Partial<Task>, PRChecks | null, boolean, boolean][]).map(([change, given, open, sending]) => {
       const task = { ...DEFAULT_TASK, ...change } as Task;
-      return [task, given, open, sending, prFixCount(task, given)] as const;
+      return [task, given, open, sending] as const;
     }),
   },
 };
