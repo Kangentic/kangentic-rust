@@ -22,6 +22,10 @@ pub struct Service {
 
 /// The rest of what opening a project does: its clean-up, its fetches, its pull requests and its search.
 pub const OPEN_PROJECT: &str = "the open project";
+/// The process that has the terminals. Only the test container has one.
+pub const TERMINAL_HOST: &str = "the terminals";
+/// Tells the boot settle that the window is there, so that work which can wait begins some time after it.
+pub const BOARD_SHOWN: &str = "the wait for a calm start";
 /// Which servers are GitLab's or Bitbucket's.
 pub const SIGN_INS: &str = "the sign-ins";
 pub const SEARCH_INDEX: &str = "the search index";
@@ -35,6 +39,11 @@ pub const OTHER_PROJECTS: &str = "the other projects";
 
 /// Every service, in the order they start. The parts of the core leave them with `Registry::after_the_board`.
 pub const SERVICES: &[Service] = &[
+    // First, because an agent that comes back needs it.
+    Service {
+        name: TERMINAL_HOST,
+        start: |desk| desk.start_service(TERMINAL_HOST),
+    },
     Service {
         name: SEARCH_INDEX,
         start: |desk| desk.start_service(SEARCH_INDEX),
@@ -58,6 +67,11 @@ pub const SERVICES: &[Service] = &[
     Service {
         name: OTHER_PROJECTS,
         start: |desk| desk.start_service(OTHER_PROJECTS),
+    },
+    // After the one above, which the start is not over without.
+    Service {
+        name: BOARD_SHOWN,
+        start: |desk| desk.start_service(BOARD_SHOWN),
     },
 ];
 

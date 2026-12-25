@@ -20,7 +20,9 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join_all};
 use kangentic_activity_tracking::{Clock, SystemClock, TimerId, Timers};
+use kangentic_app_core::start::BootSettle;
 use kangentic_app_messages::ipc_context::Registration;
+use kangentic_app_messages::register_all::listeners;
 use kangentic_app_messages::register_all::messages::{Answering, Answers, link_failure};
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_app_services::task_write_announce::SenderPage;
@@ -44,7 +46,7 @@ use super::paths::check_paths;
 use super::projects::tools_file;
 use super::pushes::Pushes;
 use super::quit::{LastNumbers, Quit};
-use super::services::{OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
+use super::services::{BOARD_SHOWN, OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
@@ -348,6 +350,19 @@ impl DeskThread {
     }
 }
 
+/// The start of the core, as the sessions tell of it.
+struct StartOfCore(Rc<BootSettle>);
+
+impl listeners::BootSettle for StartOfCore {
+    fn note_agent_starting(&self) {
+        self.0.note_agent_starting();
+    }
+
+    fn settled(&self) -> LocalBoxFuture<'static, ()> {
+        self.0.when_settled()
+    }
+}
+
 /// The body of the thread.
 fn run(
     guard: &RunGuard,
@@ -389,6 +404,7 @@ fn run(
     let work = async {
         let ended = serve(&desk, &handlers, waiting).await;
         desk.quitting.set();
+        desk.boot.dispose();
         // While the timers still run, which the wait for the terminals needs.
         if let Some(quit) = quit {
             quit.end().await;
@@ -419,7 +435,12 @@ fn make(
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
     let folder = desk.databases.paths().config_dir().to_owned();
     let starting = Starting::new(guard, &folder)?;
-    let known = AgentSide::new(&starting, &folder)?;
+    // Before anything can start an agent.
+    desk.boot.begin();
+    let known = AgentSide::new(&starting, &folder, Arc::new(desk.boot.anywhere()))?;
+    // What each agent answered on an earlier start. It is read when somebody asks for the list.
+    let probes = folder.join("agent-probe-cache.json");
+    known.detection.store.enable(&probes.to_string_lossy());
     let server = ServerLater::default();
     let live = match starting.in_box {
         Some(in_box) => Some(LiveAgents::new(
@@ -431,6 +452,10 @@ fn make(
         )?),
         None => None,
     };
+    if let Some(live) = &live {
+        let boot: Rc<dyn listeners::BootSettle> = Rc::new(StartOfCore(Rc::clone(&desk.boot)));
+        listeners::count_starting_agents(live.side.manager.events(), &boot, &OnTheDesk);
+    }
     let none = AgentParts::none(NoAgents);
     let agents = match &live {
         Some(live) => live.parts(none),
@@ -468,17 +493,23 @@ fn make(
     if live.is_some() {
         let (others, waits) = (projects.clone(), Rc::clone(timers));
         let waiting = Rc::clone(&others_wait);
+        let boot = Rc::clone(&desk.boot);
         registry.after_the_board(OTHER_PROJECTS, move || {
+            // The start is not over before it, and never when the core ends first.
+            let work = boot.track_work();
             let wait = waits.after(OTHER_PROJECTS_DELAY, move || {
                 OnTheDesk.spawn(Box::pin(async move {
                     if let Err(error) = others.activate_all().await {
                         tracing::error!("[APP] Failed to activate all projects: {error}");
                     }
+                    drop(work);
                 }));
             });
             waiting.set(Some(wait));
         });
     }
+    let boot = Rc::clone(&desk.boot);
+    registry.after_the_board(BOARD_SHOWN, move || boot.note_window_loaded());
     let first = desk.first_project().map_err(|error| error.to_string());
     let shown = first.map(|first| {
         let shown = projects.show_first(&first.id);

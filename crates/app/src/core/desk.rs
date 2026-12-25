@@ -18,6 +18,7 @@ use kangentic_app_config::databases::{Databases, OpenError, ProjectAccess, SoftD
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
 use kangentic_app_core::quit::ShutdownFlag;
+use kangentic_app_core::start::BootSettle;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
@@ -110,6 +111,8 @@ pub struct Desk {
     pub runtime: Handle,
     /// The timers of this thread.
     pub timers: Rc<Timers>,
+    /// When the start has calmed down.
+    pub boot: Rc<BootSettle>,
     /// Set when the core begins to end.
     pub quitting: Arc<ShutdownFlag>,
 }
@@ -189,6 +192,7 @@ impl Desk {
             open_now: OpenNow::default(),
             workflows: WorkflowsLater::default(),
             runtime,
+            boot: BootSettle::new(Rc::clone(&timers)),
             timers,
             quitting,
         })

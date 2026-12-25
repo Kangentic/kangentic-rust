@@ -102,8 +102,8 @@ impl WslTags for NoWsl {
     }
 }
 
-/// Nobody counts the agents that start with the core yet. `join-all` has `BootSettle` of `app-core` for it.
-struct NothingStarts;
+/// A start that is over, for a worker: only the core itself begins one, as in the original.
+pub struct NothingStarts;
 
 impl BootSettle for NothingStarts {
     fn is_settled(&self) -> bool {
@@ -125,7 +125,8 @@ pub fn home_folder(data_folder: &Path) -> String {
 }
 
 impl AgentSide {
-    pub fn new(starting: &Starting, data_folder: &Path) -> io::Result<Self> {
+    /// `boot` says when the start has calmed down.
+    pub fn new(starting: &Starting, data_folder: &Path, boot: Arc<dyn BootSettle>) -> io::Result<Self> {
         let platform = Platform::current();
         let (off_main, temp) = (Arc::clone(&starting.off_main), starting.temp_directory.clone());
         let SeenByAgents {
@@ -350,7 +351,6 @@ impl AgentSide {
             kilo,
         };
         let registry: Arc<AgentRegistry> = Arc::new(registry.into());
-        let boot = Arc::new(NothingStarts);
         let list = AgentList::new(AgentListParts::new(Arc::clone(&registry), &for_the_list, boot));
         Ok(Self {
             registry,
@@ -446,7 +446,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let starting = Starting::new(&guard, folder.path()).unwrap();
-        let known = AgentSide::new(&starting, folder.path()).unwrap();
+        let known = AgentSide::new(&starting, folder.path(), Arc::new(NothingStarts)).unwrap();
         let agents = BridgedAgents::new(&known.registry, |name| known.adapters.runtime_of(name));
         assert_eq!(agents.names(), known.registry.list());
 

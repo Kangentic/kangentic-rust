@@ -87,6 +87,8 @@ pub struct SessionOutside {
 
 /// The session manager and what it stands on.
 pub struct SessionSide {
+    /// Starts the process with the terminals once the board is there, or with the first message to it.
+    pub host: Arc<UtilityHostTransport>,
     pub manager: Rc<SessionManager>,
     pub hook_node: Arc<HookNode>,
     pub main: MainThread,
@@ -160,7 +162,7 @@ fn start_host(program: &Path, data_dir: &Path) -> io::Result<u32> {
 }
 
 impl SessionSide {
-    /// Has to be called on the desk's thread, inside its `LocalSet`. The host starts here, ahead of the first terminal.
+    /// Has to be called on the desk's thread, inside its `LocalSet`.
     pub fn new(_: TestBox, outside: SessionOutside) -> io::Result<Self> {
         let SessionOutside {
             guard,
@@ -233,7 +235,6 @@ impl SessionSide {
             },
             link.clone(),
         );
-        transport.start();
         let client = PtyHostClient::new(
             transport.clone(),
             Arc::new(SystemClock),
@@ -282,7 +283,7 @@ impl SessionSide {
         );
         let parts = ManagerParts {
             host: client,
-            host_gap: transport,
+            host_gap: transport.clone(),
             report_host_error: Box::new(move |code, error| {
                 host_reports.handled_error(code, error);
             }),
@@ -342,6 +343,7 @@ impl SessionSide {
             Engine::new(owner, timers, EngineOptions::default())
         });
         Ok(Self {
+            host: transport,
             manager,
             hook_node,
             main,

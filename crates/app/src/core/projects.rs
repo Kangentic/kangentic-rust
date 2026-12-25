@@ -323,9 +323,16 @@ fn parts(
             fetches,
             index: Arc::clone(&search.index),
             usage: Arc::clone(&git.usage),
-            boot_work: Rc::new(|work| {
-                tokio::task::spawn_local(work);
-            }),
+            boot_work: {
+                let boot = Rc::clone(&desk.boot);
+                Rc::new(move |work| {
+                    let tracked = boot.track_work();
+                    tokio::task::spawn_local(async move {
+                        work.await;
+                        drop(tracked);
+                    });
+                })
+            },
             uncaught: Rc::new(|error| tracing::error!("[PROJECT_OPEN] {error}")),
         }),
         opened: context.opened.clone(),

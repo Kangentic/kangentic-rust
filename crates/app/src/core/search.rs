@@ -72,7 +72,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::LocalSet;
 
-use super::agents::AgentSide;
+use super::agents::{AgentSide, NothingStarts};
 use super::background_answers::AnswersOfSearch;
 use super::desk::Desk;
 use super::git::GitSide;
@@ -296,7 +296,7 @@ impl WorkerHere {
 
     /// What the worker works with. Made on its own thread.
     fn setup(paths: AppPaths, starting: Starting) -> io::Result<WorkerSetup> {
-        let agents = AgentSide::new(&starting, paths.config_dir())?;
+        let agents = AgentSide::new(&starting, paths.config_dir(), Arc::new(NothingStarts))?;
         Ok(WorkerSetup {
             agents: WorkerAgents {
                 registry: agents.registry,
