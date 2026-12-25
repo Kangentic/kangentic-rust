@@ -7,6 +7,7 @@
     reason = "a case that does not read as expected fails its test"
 )]
 
+mod account_tabs;
 mod agent_tab;
 #[path = "../../examples/pages/board_desk.rs"]
 mod board_desk;

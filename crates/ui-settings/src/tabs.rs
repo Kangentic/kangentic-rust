@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 use kangentic_ui_stats_accounts::settings::app_settings_panel::SettingsTabContext;
 use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
 
+use crate::accounts_tab::AccountsTab;
 use crate::agent_tab::AgentTab;
 use crate::artifacts_tab::ArtifactsTab;
 use crate::behavior_tab::BehaviorTab;
@@ -16,6 +17,7 @@ use crate::developer_tab::DeveloperTab;
 use crate::general_tab::GeneralTab;
 use crate::git_tab::GitTab;
 use crate::hotkeys_tab::HotkeysTab;
+use crate::knowledge_graph_tab::KnowledgeGraphTab;
 use crate::language_tab::LanguageTab;
 use crate::mcp_server_tab::McpServerTab;
 use crate::notifications_tab::NotificationsTab;
@@ -110,10 +112,12 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
                 BoardPromptsTab { project_path: project.path.clone(), onchange: save_board_prompt }
             }
         },
-        SettingsTab::Accounts
-        | SettingsTab::Dictation
-        | SettingsTab::KnowledgeGraph
-        | SettingsTab::Mobile
-        | SettingsTab::Ssh => VNode::empty(),
+        SettingsTab::Accounts => rsx! {
+            AccountsTab { global_config }
+        },
+        SettingsTab::KnowledgeGraph => rsx! {
+            KnowledgeGraphTab { global_config }
+        },
+        SettingsTab::Dictation | SettingsTab::Mobile | SettingsTab::Ssh => VNode::empty(),
     }
 }

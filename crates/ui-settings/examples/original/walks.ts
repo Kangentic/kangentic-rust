@@ -3,6 +3,7 @@
  * looked at once, for its places and styles. The other walks are from the cases of the specs in `tests/ui/`.
  */
 import type { State, Step, Walk } from '../../../../scripts/port-walk';
+import { ANSWERING, CLAUDE_CARD, KEY_CARD, MANUAL, ONE, PLAIN, REFUSED, TWO, account, accountTabs, accounts, card } from '../../fixtures/record/account-tabs';
 import { AGENTS, CLAUDE, CODEX, OPENCODE } from '../../fixtures/record/agents';
 import { agentTab, starting } from '../../fixtures/record/agent-tab';
 import { configTabs } from '../../fixtures/record/config-tabs';
@@ -542,4 +543,129 @@ const lists: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...plain, ...config, ...agent, ...look, ...notice, ...lists];
+const STATUS = {
+  indexingEnabled: true, semantic: 'hybrid', activeBackend: 'DirectML (GPU)',
+  model: { id: 'granite-r2', displayName: 'Granite R2', tier: 'best', approxSizeMb: 110, dimensions: 384, state: 'ready' },
+  sources: { conversations: { count: 1002, percent: 40, minutesLeft: 5 }, tasks: { count: 684, percent: null, minutesLeft: null }, commits: { count: 0, percent: null, minutesLeft: null } },
+  summaries: { written: 200, finishedTasks: 674, skipped: 0, state: 'retrying', retryInMs: 300_000, minutesLeft: null, writtenWith: [], choice: null, awaitingRewrite: 0 },
+  code: { state: 'indexing', files: 1488, passages: 12186, embedded: 4210, minutesLeft: 150 },
+};
+const REBUILD = 'knowledge-graph-rebuild-index';
+const MENU = 'account-menu';
+const accountRow = (id: string) => `css:[data-testid="account-row-${id}"]`;
+const grip = (id: string) => `${accountRow(id)} [aria-label="Reorder"]`;
+const listed = (...cards: object[]) => ({ ok: { cards, checked: true, removedNames: {} } });
+const graphAndAccounts: Walk[] = [
+  {
+    name: 'what the index holds',
+    draw: 'knowledgeGraph',
+    state: given(ANSWERING),
+    answers: { 'knowledgeGraph.getStatus': { ok: STATUS } },
+    steps: [
+      { wait: 200 }, { click: 'setting-row-knowledgeGraph.taskSummaries' }, { wait: 100 }, { click: 'setting-row-knowledgeGraph.sourceCode' }, { wait: 100 },
+      { click: 'embedding-model-bge-small' }, { wait: 100 }, { click: 'knowledge-graph-acceleration-cpu' }, { wait: 100 }, { click: 'embedding-model-license-link' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'what a source of the index is',
+    draw: 'knowledgeGraph',
+    state: given(ANSWERING),
+    steps: [{ moveOn: 'css:[data-testid="index-source-summaries"] button[aria-label^="About "]' }, { wait: 600 }],
+  },
+  {
+    name: 'a model that failed, and one that does not run',
+    draw: 'knowledgeGraph',
+    state: given(ANSWERING),
+    answers: { 'knowledgeGraph.getStatus': { ok: { ...STATUS, semantic: 'error', workerError: 'exit 5', model: { ...STATUS.model, state: 'error' } } } },
+    steps: [
+      { wait: 200 }, { answers: { 'knowledgeGraph.getStatus': { ok: { ...STATUS, model: { ...STATUS.model, state: 'downloading', progress: 0.42 } } } } }, { wait: 1700 },
+    ],
+  },
+  {
+    name: 'the graph and the index are switched',
+    draw: 'knowledgeGraph',
+    state: given(ANSWERING),
+    steps: [
+      { click: 'css:[role="switch"][aria-label="Index"]' }, { wait: 100 }, { click: 'css:[role="switch"][aria-label="Knowledge Graph"]' }, { wait: 100 },
+      { click: 'css:[role="switch"][aria-label="Knowledge Graph"]' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a rebuild asks first',
+    draw: 'knowledgeGraph',
+    state: given(ANSWERING),
+    answers: { 'knowledgeGraph.rebuildPlan': { ok: { summariesToRewrite: 674 }, after: 100 }, 'knowledgeGraph.rebuildIndex': { ok: { summariesToRewrite: 674 }, after: 100 } },
+    steps: [
+      { click: REBUILD }, { wait: 50 }, { wait: 400 }, { click: 'rebuild-confirm-cancel' }, { wait: 300 },
+      { click: REBUILD }, { wait: 400 }, { click: 'rebuild-confirm-confirm' }, { wait: 300 }, { wait: 1500 },
+    ],
+  },
+  {
+    name: 'a rebuild that fails',
+    draw: 'knowledgeGraph',
+    state: given(ANSWERING),
+    answers: { 'knowledgeGraph.rebuildPlan': { error: 'The disk is full' } },
+    steps: [
+      { click: REBUILD }, { wait: 100 }, { answers: { 'knowledgeGraph.rebuildPlan': { ok: { summariesToRewrite: 0 } }, 'knowledgeGraph.rebuildIndex': { error: 'The disk is full' } } },
+      { click: REBUILD }, { wait: 100 }, { wait: 1400 },
+    ],
+  },
+  {
+    name: 'the accounts are switched and removed from their menus',
+    draw: 'accounts',
+    state: given(accounts([CLAUDE_CARD])),
+    steps: [
+      { wait: 50 }, { click: `${accountRow('three')} [data-testid="${MENU}"]` }, { wait: 200 }, { key: 'Escape' }, { wait: 200 },
+      { click: `${accountRow('three')} [data-testid="${MENU}"]` }, { wait: 200 }, { click: 'account-remove' }, { wait: 300 }, { click: 'account-remove-confirm-cancel' }, { wait: 300 },
+      { click: `${accountRow('three')} [data-testid="${MENU}"]` }, { wait: 200 }, { click: 'account-remove' }, { wait: 300 }, { click: 'account-remove-confirm-confirm' }, { wait: 300 },
+      { click: 'text:Manual' }, { wait: 100 }, { click: 'setting-row-accounts.autoSwitchAtLimit' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'an account is switched to, signed in again and tried again',
+    draw: 'accounts',
+    state: given(accounts([card('claude', [ONE, account('claude', 'free'), REFUSED, account('claude', 'three', { status: 'signed-out' })])])),
+    answers: { 'accounts.switchTo': { error: 'The disk is full' }, 'accounts.checkPlan': { error: 'The disk is full' }, 'accounts.startLogin': { ok: { ok: false, reason: 'no-cli' } } },
+    steps: [
+      { wait: 50 }, { click: 'account-switch-to' }, { wait: 200 }, { click: 'account-try-again' }, { wait: 200 },
+      { click: `${accountRow('three')} [data-testid="${MENU}"]` }, { wait: 200 }, { click: 'account-sign-in' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'an account is dragged',
+    draw: 'accounts',
+    state: given({ ...accounts([CLAUDE_CARD]), global: MANUAL }),
+    answers: { 'accounts.list': listed(CLAUDE_CARD), 'accounts.refreshUsage': { ok: null } },
+    steps: [
+      { wait: 200 }, { answers: { 'accounts.list': listed(card('claude', [TWO, ONE])) } },
+      { down: grip('one') }, { moveTo: [0, 12] }, { wait: 100 }, { moveInto: accountRow('two') }, { wait: 300 }, { up: true }, { wait: 1200 },
+    ],
+  },
+  {
+    name: 'an account is moved with the keyboard',
+    draw: 'accounts',
+    state: given({ ...accounts([CLAUDE_CARD]), global: MANUAL }),
+    steps: [
+      { wait: 100 }, { tabTo: grip('one') }, { key: ' ' }, { wait: 300 }, { key: 'ArrowDown' }, { wait: 400 }, { key: ' ' }, { wait: 500 },
+      { key: ' ' }, { wait: 300 }, { key: 'ArrowUp' }, { wait: 400 }, { key: 'Escape' }, { wait: 500 },
+    ],
+  },
+  {
+    name: 'an account is added',
+    draw: 'accounts',
+    state: given(accounts([KEY_CARD, ...PLAIN])),
+    answers: { 'accounts.addKeyFile': { ok: { ok: false, reason: 'no-keys' } }, 'accounts.startLogin': { ok: { ok: false, reason: 'no-cli' } } },
+    steps: [
+      { wait: 50 }, { click: 'accounts-add-codex' }, { wait: 100 }, { answers: { 'accounts.addKeyFile': { error: 'The disk is full' } } }, { click: 'accounts-add-codex' }, { wait: 100 },
+      { click: 'accounts-add-more' }, { wait: 200 }, { key: 'Escape' }, { wait: 200 }, { click: 'accounts-add-more' }, { wait: 200 }, { click: 'accounts-add-droid' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'the usage is read',
+    draw: 'accounts',
+    state: given(accounts([card('claude', [ONE])], { usageReads: 1 })),
+    steps: [{ wait: 50 }, { moveOn: 'accounts-usage-reading' }, { wait: 600 }],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...looks(accountTabs), ...plain, ...config, ...agent, ...look, ...notice, ...lists, ...graphAndAccounts];

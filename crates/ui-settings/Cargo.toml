@@ -17,6 +17,7 @@ open = [
     { name = "useProjectRelocation", from = "src/renderer/hooks/useProjectRelocation.tsx" },
 ]
 sources = [
+    "src/renderer/components/settings/tabs/AccountsTab.tsx",
     "src/renderer/components/settings/tabs/AgentTab.tsx",
     "src/renderer/components/settings/tabs/ArtifactsTab.tsx",
     "src/renderer/components/settings/tabs/BehaviorTab.tsx",
@@ -31,6 +32,7 @@ sources = [
     "src/renderer/components/settings/tabs/GeneralTab.tsx",
     "src/renderer/components/settings/tabs/GitTab.tsx",
     "src/renderer/components/settings/tabs/HotkeysTab.tsx",
+    "src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx",
     "src/renderer/components/settings/tabs/LanguageTab.tsx",
     "src/renderer/components/settings/tabs/McpServerTab.tsx",
     "src/renderer/components/settings/tabs/NotificationSoundPicker.tsx",
@@ -46,6 +48,7 @@ sources = [
     "src/renderer/components/settings/tabs/agent-execution-fields.tsx",
     "src/renderer/components/settings/tabs/agent-launch-option-fields.tsx",
     "src/renderer/components/settings/tabs/answer-agent-rows.tsx",
+    "src/renderer/components/settings/tabs/index-sources.ts",
     "src/renderer/components/settings/tabs/mobile-permission-labels.ts",
 ]
 

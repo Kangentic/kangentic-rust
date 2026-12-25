@@ -1,9 +1,11 @@
 // What the stores of the original hold when a tab is drawn. `examples/pages/shown_tabs.rs` fills the port's the same way.
+import { useAccountsStore } from '../../../../src/renderer/stores/accounts-store';
 import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
 import type { BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
+import type { AgentAccountsCard } from '../../../../src/shared/agent/agent-accounts';
 import type { AgentDetectionInfo, AppConfig, DeepPartial, Project, ShortcutConfig } from '../../../../src/shared/types';
 
 /** One thing left out stays as it is. */
@@ -27,6 +29,10 @@ export interface TabState {
   prompts?: BoardPromptFiles;
   /** The first drawing has the prompts already. Only a recording does that, through a stand-in for the hook. */
   promptsRead?: boolean;
+  accounts?: { cards: AgentAccountsCard[]; loaded: boolean; checked: boolean; usageReads?: number; checkingAccountIds?: string[] };
+  /** The computer: Windows on x64, unless a state says another. */
+  platform?: string;
+  arch?: string;
 }
 
 export const project = (id: string, name: string, more: Partial<Project> = {}): Project => ({
@@ -52,13 +58,21 @@ export function fill(state: TabState): void {
     return { globalConfig: global, config: merged(global, projectOverrides as Record<string, unknown> | null) };
   });
   if (state.shortcuts) useBoardStore.setState({ shortcuts: state.shortcuts });
+  if (state.accounts) useAccountsStore.setState(state.accounts);
+  if (state.platform) runOn(state.platform, state.arch);
   if (state.agents) useConfigStore.setState({ agentList: state.agents, agentListLoaded: true });
+}
+
+/** The walks' stand-in for the bridge has getters here, which an assignment does not reach. */
+function runOn(platform: string, arch?: string): void {
+  for (const [name, value] of Object.entries({ platform, arch })) Object.defineProperty(window.electronAPI, name, { value, configurable: true, writable: true, enumerable: true });
 }
 
 /** Every store as it is when the app starts, with the settings open. */
 export function startOver(): void {
-  for (const store of [useBoardStore, useConfigStore, useProjectStore]) {
+  for (const store of [useAccountsStore, useBoardStore, useConfigStore, useProjectStore]) {
     (store as { setState: (state: unknown, replace: true) => void }).setState((store as { getInitialState: () => unknown }).getInitialState(), true);
   }
+  runOn('win32', 'x64');
   useConfigStore.setState({ settingsOpen: true, systemPrefersDark: false });
 }

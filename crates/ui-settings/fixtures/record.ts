@@ -6,6 +6,8 @@ import { configTabs } from './record/config-tabs';
 import { lookTabs } from './record/look-tabs';
 import { noticeTabs } from './record/notice-tabs';
 import { listTabs } from './record/list-tabs';
+import { accountTabs } from './record/account-tabs';
+import { indexSources } from './record/index-sources';
 import { permissionLabels } from './record/permission-labels';
 import type { TabState } from './record/state';
 import { filledTab } from './record/tab';
@@ -25,5 +27,7 @@ export default {
   'look-tabs': tabs(lookTabs),
   'notice-tabs': tabs(noticeTabs),
   'list-tabs': tabs(listTabs),
+  'account-tabs': tabs(accountTabs),
+  'index-sources': indexSources,
   'permission-labels': permissionLabels,
 };

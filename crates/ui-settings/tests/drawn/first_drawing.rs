@@ -3,7 +3,9 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use jiff::tz::TimeZone;
 use kangentic_port_fixtures::Case;
+use kangentic_ui_hooks::datetime::{LocalTime, Moment};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -123,11 +125,48 @@ fn difference(port: &str, original: &str) -> Option<String> {
     ))
 }
 
+/// What the original drew under UTC, as it is where this test runs: the rows of accounts read the computer's own zone.
+fn in_this_zone(original: String, state: &Value) -> String {
+    fn write<'a>(moment: impl Into<Moment<'a>>) -> [String; 2] {
+        let moment = moment.into();
+        [TimeZone::UTC, TimeZone::system()].map(|zone| {
+            let local = LocalTime {
+                zone,
+                ..LocalTime::now()
+            };
+            local.format_month_day_time(moment)
+        })
+    }
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let cards = list(&state["accounts"]["cards"]);
+    let accounts = cards.iter().flat_map(|card| list(&card["accounts"]));
+    let moments = accounts.flat_map(|account| {
+        let windows = list(&account["lastUsage"]).into_iter();
+        let resets = windows.filter_map(|window| Some(write(window["resetsAt"].as_f64()? * 1000.0)));
+        resets
+            .chain(account["refusedAt"].as_str().map(write))
+            .collect::<Vec<_>>()
+    });
+    // Each once, so that no text is moved twice.
+    let mut moments: Vec<_> = moments.collect();
+    moments.sort();
+    moments.dedup();
+    let marked = moments.iter().enumerate();
+    let marked = marked.fold(original, |text, (index, [utc, _])| {
+        text.replace(utc, &format!("<moment {index}>"))
+    });
+    let written = moments.iter().enumerate();
+    written.fold(marked, |text, (index, [_, here])| {
+        text.replace(&format!("<moment {index}>"), here)
+    })
+}
+
 fn assert_drawn_alike(recording: &str) {
     let mut wrong = Vec::new();
     for (case, original) in load(recording) {
         let (tab, state): (String, Value) = (case.argument(0), case.argument(1));
-        let name = format!("{tab} {state:.300}");
+        let name = format!("{tab} {:.300}", state.to_string());
+        let original = in_this_zone(original, &state);
         let difference = difference(&draw(tab, state), &original);
         wrong.extend(difference.map(|difference| format!("{name}, {difference}")));
     }
@@ -162,6 +201,11 @@ fn the_tabs_about_notifications_and_artifacts_are_drawn_the_same() {
 #[test]
 fn the_tabs_with_a_sortable_list_are_drawn_the_same() {
     assert_drawn_alike("list-tabs");
+}
+
+#[test]
+fn the_tabs_about_accounts_and_the_index_are_drawn_the_same() {
+    assert_drawn_alike("account-tabs");
 }
 
 #[test]

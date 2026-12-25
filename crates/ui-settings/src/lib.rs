@@ -2,6 +2,7 @@
 //!
 //! A component has its original's name and stands in a module named after the original's file.
 
+pub mod accounts_tab;
 pub mod agent_execution_fields;
 pub mod agent_launch_option_fields;
 pub mod agent_tab;
@@ -20,7 +21,9 @@ pub mod developer_tab;
 pub mod general_tab;
 pub mod git_tab;
 pub mod hotkeys_tab;
+pub mod index_sources;
 mod kept_focus;
+pub mod knowledge_graph_tab;
 pub mod language_tab;
 pub mod mcp_server_tab;
 pub mod mobile_permission_labels;

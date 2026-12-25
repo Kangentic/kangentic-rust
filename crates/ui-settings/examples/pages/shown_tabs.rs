@@ -6,13 +6,14 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{
-    Call, agents, analytics, board_config, browser, config, gpu_health, keybindings, language, mcp_server,
-    notifications, shell,
+    Call, accounts, agents, analytics, board_config, browser, config, gpu_health, keybindings,
+    knowledge_graph, language, mcp_server, notifications, shell,
 };
 use kangentic_core_link::{Failure, Request};
 use kangentic_i18n::Locale;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::*;
 use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_common::outside::{
@@ -23,16 +24,21 @@ use kangentic_ui_common::outside::{
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_dialogs::app::DialogPieces;
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
+use kangentic_ui_helpers_board::format_session::format_duration;
 use kangentic_ui_helpers_board::git_branches::GitBranches;
 use kangentic_ui_helpers_board::open::{TimedToastInput, ToastVariant as ShownVariant};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::icon_registry::IconCatalogSource;
+use kangentic_ui_helpers_text::progress_color::progress_color;
 use kangentic_ui_helpers_text::project_probe::ProjectProbes;
+use kangentic_ui_helpers_text::rate_limit_window::window_elapsed_percentage;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
 use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
+use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::drag::provide_drag_help;
+use kangentic_ui_kit::icon::{CALENDAR, CLOCK};
 use kangentic_ui_kit::link::{Answer as CoreAnswer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_settings::app::{
     OpenTabParts, ProjectRelocation, SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider,
@@ -70,6 +76,7 @@ macro_rules! methods {
 }
 
 methods![
+    accounts::AddKeyFile,
     agents::List,
     agents::ProbeExecutionServer,
     analytics::GetClientId,
@@ -80,6 +87,9 @@ methods![
     config::Get,
     gpu_health::SetAccelerationAndRestart,
     keybindings::ProbeGlobal,
+    knowledge_graph::GetStatus,
+    knowledge_graph::RebuildIndex,
+    knowledge_graph::RebuildPlan,
     language::GetInfo,
     mcp_server::CheckConnection,
     notifications::PickSound,
@@ -119,6 +129,7 @@ impl CoreLink for DeskCore {
 /// What other crates have, as the original draws it or as `../original/main.tsx` stands in for it.
 struct Elsewhere {
     main: Rc<MainProcess>,
+    now: Rc<dyn Fn() -> i64>,
     /// The first drawing has the prompts already.
     has_prompts: bool,
 }
@@ -137,6 +148,56 @@ impl OpenParts for Elsewhere {
         rsx! {
             IconPickerDialog { selected_icon, hide_none: true, onselect, onclose }
         }
+    }
+
+    fn rate_limit_icon(&self, kind: RateLimitWindowIconKind) -> Option<IconData> {
+        Some(match kind {
+            RateLimitWindowIconKind::Session => CLOCK,
+            RateLimitWindowIconKind::Period => CALENDAR,
+        })
+    }
+
+    fn rate_limit_track(&self, limit_window: Option<&RateLimitWindow>, now: f64, class: &str) -> Element {
+        let used = limit_window.map_or(0.0, |window| js::round(window.used_percentage.get()));
+        let marker = limit_window.and_then(|window| {
+            let duration = window.window_duration_seconds?.get();
+            window_elapsed_percentage(window.resets_at.get(), duration, now)
+        });
+        rsx! {
+            span { class: "relative h-1.5 bg-surface-hover rounded-full {class}", "data-meter-track": "",
+                span {
+                    class: "block h-full rounded-full transition-[width,background-color] duration-300",
+                    width: "{used.min(100.0)}%",
+                    min_width: (used > 0.0).then_some("2px"),
+                    background_color: progress_color(used),
+                }
+                if let Some(marker) = marker {
+                    span {
+                        "data-testid": "rate-limit-time-marker",
+                        aria_hidden: "true",
+                        class: "absolute inset-y-0 w-px -translate-x-1/2 bg-fg/70",
+                        left: "{marker}%",
+                        span {
+                            aria_hidden: "true",
+                            class: "absolute -top-1 left-1/2 -translate-x-1/2 w-1.5 h-1 bg-fg/70",
+                            clip_path: "polygon(50% 100%, 0 0, 100% 0)",
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// As it is between an hour and a day. The states have no other.
+    fn format_reset_moment(&self, epoch_seconds: f64, now: f64) -> String {
+        format_duration((epoch_seconds.mul_add(1000.0, -now) / 60_000.0).floor() * 60_000.0)
+    }
+
+    fn format_reset_time(&self, epoch_seconds: f64) -> String {
+        #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds is below 2^53")]
+        let now = (self.now)() as f64;
+        let left = format_duration(epoch_seconds.mul_add(1000.0, -now));
+        format!("Resets in {left}")
     }
 }
 
@@ -222,7 +283,7 @@ impl ShownTabs {
         let main = Rc::new(MainProcess::default());
         main.answers.replace(answers);
         let projects = Store::<ProjectsState>::default();
-        let desk = Rc::new(Desk::new(main.clone(), projects.clone(), now));
+        let desk = Rc::new(Desk::new(main.clone(), projects.clone(), now.clone()));
         let configs = Configs::new(Store::default(), desk.clone());
         let toasts = Toasts::new(Store::default(), desk.clone(), configs.clone());
         desk.toasts.replace(Some(toasts.clone()));
@@ -235,6 +296,7 @@ impl ShownTabs {
         };
         let open = Rc::new(Elsewhere {
             main: main.clone(),
+            now,
             has_prompts: said(state, "promptsRead").unwrap_or_default(),
         });
         let sessions = Store::default();
@@ -339,6 +401,18 @@ impl ShownTabs {
                 None => global.clone(),
             };
         });
+        if let Some(accounts) = state.get("accounts") {
+            app.accounts.set(|shown| {
+                shown.cards = said::<Vec<AgentAccountsCard>>(accounts, "cards")
+                    .unwrap_or_default()
+                    .into();
+                shown.loaded = said(accounts, "loaded").unwrap_or_default();
+                shown.checked = said(accounts, "checked").unwrap_or_default();
+                shown.usage_reads = said(accounts, "usageReads").unwrap_or_default();
+                let checking = said::<Vec<String>>(accounts, "checkingAccountIds");
+                shown.checking_account_ids = checking.unwrap_or_default().into();
+            });
+        }
         if let Some(agents) = said::<Vec<AgentDetectionInfo>>(state, "agents") {
             app.configs.set(|configs| {
                 configs.agent_list = agents.into();
