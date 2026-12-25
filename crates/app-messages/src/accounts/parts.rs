@@ -52,7 +52,7 @@ pub trait AccountRows: Send + Sync {
 
 /// The real [`AccountRows`].
 pub struct SavedAccounts<Kept> {
-    pub databases: Databases,
+    pub databases: Arc<Databases>,
     pub stamps: Kept,
 }
 

@@ -9,17 +9,15 @@ mod root;
 mod screen;
 mod start_list;
 
-use std::rc::Rc;
-
 use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_kit::link::FakeCore;
+use kangentic_ui_kit::link::{Core, FakeCore};
 
 pub use root::Root;
 
 /// The stores that [`Root`] made. Call it in a component that is drawn after the root.
 pub fn use_page_stores() -> BoardPage {
     // It gives back the app that is there. Only a page without a root would make one with this core.
-    screen::app::the_app(|| Rc::new(FakeCore::default()))
+    screen::app::the_app(|| Core::new(FakeCore::default()))
         .board
         .clone()
 }

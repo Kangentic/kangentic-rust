@@ -18,10 +18,17 @@ import { registerPopOutHandlers } from '../../../../src/main/ipc/handlers/pop-ou
 import { registerProjectPausedTasksHandlers } from '../../../../src/main/ipc/handlers/project-paused-tasks';
 import { registerProjectHandlers } from '../../../../src/main/ipc/handlers/projects';
 import { registerSearchHandlers } from '../../../../src/main/ipc/handlers/search';
+import { registerSystemHandlers } from '../../../../src/main/ipc/handlers/system';
 import { registerTaskDetailOwnershipHandlers } from '../../../../src/main/ipc/handlers/task-detail-ownership';
 import { registerTaskMoveHandlers } from '../../../../src/main/ipc/handlers/task-move';
+import { registerTaskArchiveHandlers } from '../../../../src/main/ipc/handlers/task-archive';
+import { registerTaskBranchHandlers } from '../../../../src/main/ipc/handlers/task-branch';
+import { registerTaskCrudHandlers } from '../../../../src/main/ipc/handlers/task-crud';
 import { registerTaskRuntimeOverrideHandlers } from '../../../../src/main/ipc/handlers/task-runtime-override';
 import { CommandTerminalStartError, registerTransientSessionHandlers } from '../../../../src/main/ipc/handlers/transient-sessions';
+import { registerTranscriptHandlers } from '../../../../src/main/ipc/handlers/transcripts';
+import { registerUsageStatsHandlers } from '../../../../src/main/ipc/handlers/usage-stats';
+import { registerWorkflowHandlers } from '../../../../src/main/ipc/handlers/workflows';
 import { RemoteHostRemovedError } from '../../../../src/main/remote/remote-launch';
 import { WorkflowRequestError } from '../../../../src/main/workflows/workflow-requests';
 import { RefusalError, SignInRefusedError } from '../../../../src/shared/error-reporting/refusal';
@@ -50,6 +57,13 @@ const FILES: Record<string, Register[]> = {
   'mcp-server': [registerMcpServerHandlers],
   'task-details': [registerTaskDetailOwnershipHandlers],
   'pop-outs': [registerPopOutHandlers],
+  'task-crud': [registerTaskCrudHandlers],
+  'task-archive': [registerTaskArchiveHandlers],
+  'task-branch': [registerTaskBranchHandlers],
+  workflows: [registerWorkflowHandlers],
+  transcripts: [registerTranscriptHandlers],
+  'usage-stats': [registerUsageStatsHandlers],
+  system: [registerSystemHandlers],
 };
 
 /** Stands for any part of the app: every member of it, and every answer, is itself again. */

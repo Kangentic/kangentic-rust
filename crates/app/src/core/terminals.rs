@@ -2,7 +2,7 @@
 //! typed. No program runs behind it: real ones wait for the virtual machine.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use kangentic_core_link::{OpenTerminal, OutputLimits, TerminalOutput, Terminals};
@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
 
+use super::desk::{DeskError, Result};
 use crate::messages::TaskTerminal;
 
 /// 19 seconds of Claude Code, recorded for the original's web demo.
@@ -42,27 +43,28 @@ struct Playing {
     player: JoinHandle<()>,
 }
 
+#[derive(Default)]
 pub struct TaskTerminals {
-    terminals: Arc<Terminals>,
+    /// Of the link, once it serves.
+    terminals: OnceLock<Arc<Terminals>>,
     open: Mutex<HashMap<String, Playing>>,
 }
 
 impl TaskTerminals {
-    pub fn new(terminals: Arc<Terminals>) -> Self {
-        Self {
-            terminals,
-            open: Mutex::default(),
-        }
+    /// Shows the terminals over a link. The first one keeps them.
+    pub fn connect(&self, terminals: Arc<Terminals>) {
+        self.terminals.get_or_init(|| terminals);
     }
 
     /// The task's terminal, which starts now when nobody has asked for it before. It needs a runtime.
-    pub fn open(&self, task_id: &str) -> serde_json::Result<TaskTerminal> {
+    pub fn open(&self, task_id: &str) -> Result<TaskTerminal> {
+        let terminals = self.terminals.get().ok_or(DeskError::NotYet)?;
         let mut open = self.lock();
         if let Some(playing) = open.get(task_id) {
             return Ok(playing.about);
         }
         let recording: Recording = serde_json::from_str(RECORDING)?;
-        let OpenTerminal { id, output, input } = self.terminals.open(OutputLimits::default());
+        let OpenTerminal { id, output, input } = terminals.open(OutputLimits::default());
         let about = TaskTerminal {
             terminal: id,
             columns: recording.cols,
@@ -85,7 +87,9 @@ impl TaskTerminals {
         };
         playing.player.abort();
         playing.output.end();
-        self.terminals.forget(playing.about.terminal);
+        if let Some(terminals) = self.terminals.get() {
+            terminals.forget(playing.about.terminal);
+        }
     }
 
     /// Nothing under this lock can leave the map half written, so a poisoned one is still good.

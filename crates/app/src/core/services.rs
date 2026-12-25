@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::task::AbortHandle;
 
-use super::desk::DeskThread;
+use super::thread::DeskThread;
 use crate::marks::mark;
 
 /// A window that never shows its board does not keep the services from starting for longer than this.
@@ -20,8 +20,33 @@ pub struct Service {
     pub start: fn(&DeskThread),
 }
 
-/// Every service, in the order they start.
-pub const SERVICES: &[Service] = &[];
+/// The rest of what opening a project does: its clean-up, its fetches, its pull requests and its search.
+pub const OPEN_PROJECT: &str = "the open project";
+/// Which servers are GitLab's or Bitbucket's.
+pub const SIGN_INS: &str = "the sign-ins";
+pub const SEARCH_INDEX: &str = "the search index";
+/// The server that agents ask.
+pub const TOOL_SERVER: &str = "the tool server";
+
+/// Every service, in the order they start. The parts of the core leave them with `Registry::after_the_board`.
+pub const SERVICES: &[Service] = &[
+    Service {
+        name: SEARCH_INDEX,
+        start: |desk| desk.start_service(SEARCH_INDEX),
+    },
+    Service {
+        name: OPEN_PROJECT,
+        start: |desk| desk.start_service(OPEN_PROJECT),
+    },
+    Service {
+        name: SIGN_INS,
+        start: |desk| desk.start_service(SIGN_INS),
+    },
+    Service {
+        name: TOOL_SERVER,
+        start: |desk| desk.start_service(TOOL_SERVER),
+    },
+];
 
 /// Starts the services once, when somebody says that the board can be used. They do not start after this is dropped.
 pub struct AfterTheBoard {
@@ -144,21 +169,38 @@ mod tests {
     const OF_THE_PAGE: [&str; 4] = ["screen", "root.rs", "first_board.rs", "first_link.rs"];
 
     /// What starts work, or another program.
-    const STARTS: [&str; 3] = ["spawn(", "spawn_blocking(", "Command::new("];
+    const STARTS: [&str; 4] = ["spawn(", "spawn_local(", "spawn_blocking(", "Command::new("];
+
+    fn starts_in(line: &str) -> usize {
+        STARTS.iter().map(|start| line.matches(start).count()).sum()
+    }
+
+    /// A function can be named like what it stands in for, and that starts nothing.
+    fn is_signature(line: &str) -> bool {
+        let line = line.trim_start();
+        ["fn ", "pub fn ", "async fn "]
+            .iter()
+            .any(|start| line.starts_with(start))
+    }
 
     /// How often each file of `folder` and of the folders in it starts work, by its path from `src`.
     fn count_starts(folder: &Path, inside: &str, found: &mut Vec<(String, usize)>) {
         for entry in fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
             let name = format!("{inside}{}", path.file_name().unwrap().to_string_lossy());
-            if OF_THE_PAGE.contains(&name.as_str()) || name.ends_with("tests.rs") {
+            let is_test = name.ends_with("tests.rs") || name.ends_with("/tests");
+            if is_test || OF_THE_PAGE.contains(&name.as_str()) {
                 continue;
             }
             if path.is_dir() {
                 count_starts(&path, &format!("{name}/"), found);
             } else if name.ends_with(".rs") {
                 let code = code_of(&path);
-                let count = STARTS.iter().map(|start| code.matches(start).count()).sum();
+                let count = code
+                    .lines()
+                    .filter(|line| !is_signature(line))
+                    .map(starts_in)
+                    .sum();
                 if count > 0 {
                     found.push((name, count));
                 }
@@ -174,10 +216,17 @@ mod tests {
         fs::write(inner.join("mod.rs"), "thread::spawn(look);").unwrap();
         fs::write(inner.join("git.rs"), "Command::new(git).output();").unwrap();
         fs::write(inner.join("tests.rs"), "tokio::spawn(look);").unwrap();
+        fs::write(
+            inner.join("local.rs"),
+            "fn spawn(look: Look) {\n    spawn_local(look);\n}",
+        )
+        .unwrap();
+        fs::create_dir(inner.join("tests")).unwrap();
+        fs::write(inner.join("tests").join("one.rs"), "tokio::spawn(look);").unwrap();
         let mut found = Vec::new();
         count_starts(folder.path(), "", &mut found);
         found.sort();
-        let names = ["core/agents/git.rs", "core/agents/mod.rs"];
+        let names = ["core/agents/git.rs", "core/agents/local.rs", "core/agents/mod.rs"];
         assert_eq!(found, names.map(|name| (name.to_owned(), 1)));
     }
 

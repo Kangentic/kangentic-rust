@@ -20,6 +20,7 @@ use kangentic_core_link::Request;
 use kangentic_shared_types::Number;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 mod table;
 
@@ -48,6 +49,38 @@ pub trait Push: Serialize + DeserializeOwned + Send + 'static {
     /// The original's method, which a listener that fails is reported by: `tasks.onAutoMoved`.
     const METHOD: &'static str;
     const CHANNEL: &'static str;
+}
+
+/// A push for whoever has only its channel and its values, as the original's `webContents.send` takes them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PushShape {
+    pub channel: &'static str,
+    /// [`Push::METHOD`]
+    pub method: &'static str,
+    /// The fields of the push, in the order of the values.
+    fields: &'static [&'static str],
+}
+
+impl PushShape {
+    /// The push as JSON. A value that was not given is `null`, as a parameter without one is.
+    #[must_use]
+    pub fn params(&self, values: &[Value]) -> Value {
+        let named = self.fields.iter().enumerate().map(|(index, field)| {
+            let value = values.get(index).cloned().unwrap_or_default();
+            (in_camel_case(field), value)
+        });
+        Value::Object(named.collect())
+    }
+}
+
+/// The name that `serde` gives a field here.
+fn in_camel_case(field: &str) -> String {
+    let mut words = field.trim_start_matches("r#").split('_');
+    let first = words.next().unwrap_or_default().to_owned();
+    words.fold(first, |name, word| {
+        let (initial, rest) = word.split_at(usize::from(!word.is_empty()));
+        name + &initial.to_uppercase() + rest
+    })
 }
 
 impl browser::OnAgentInput {
@@ -118,6 +151,22 @@ macro_rules! messages {
             }
         )*
 
+        /// Every push there is.
+        #[must_use]
+        pub fn pushes() -> Vec<$crate::bridge::messages::PushShape> {
+            use $crate::bridge::messages::Push;
+
+            let mut pushes = Vec::new();
+            $($(#[cfg($condition)])? {
+                $($(pushes.push($crate::bridge::messages::PushShape {
+                    channel: <$module::$push as Push>::CHANNEL,
+                    method: <$module::$push as Push>::METHOD,
+                    fields: &[$(stringify!($push_field)),*],
+                });)*)?
+            })*
+            pushes
+        }
+
         /// Every message as it is written above, for the comparison with the original.
         #[cfg(test)]
         pub(super) fn written() -> Vec<super::tests::Written> {
@@ -153,7 +202,7 @@ mod tests {
 
     use kangentic_port_fixtures::load;
     use serde::Deserialize;
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::*;
 
@@ -195,15 +244,6 @@ mod tests {
         cases
             .filter(|(method, _)| cfg!(debug_assertions) || !method.starts_with("dev."))
             .collect()
-    }
-
-    fn camel(field: &str) -> String {
-        let mut words = field.trim_start_matches("r#").split('_');
-        let first = words.next().unwrap_or_default().to_owned();
-        words.fold(first, |name, word| {
-            let (initial, rest) = word.split_at(1);
-            name + &initial.to_uppercase() + rest
-        })
     }
 
     #[test]
@@ -312,7 +352,7 @@ mod tests {
                 assert_eq!(one.gives, Some("ScrollbackReply"));
                 continue;
             }
-            let names: Vec<_> = one.takes.iter().map(|(name, _)| camel(name)).collect();
+            let names: Vec<_> = one.takes.iter().map(|(name, _)| in_camel_case(name)).collect();
             assert_eq!(
                 names,
                 takes.iter().map(|one| one.name.clone()).collect::<Vec<_>>(),
@@ -363,6 +403,27 @@ mod tests {
             compared > 900 && named_here < 40,
             "{compared} compared, {named_here} named here"
         );
+    }
+
+    #[test]
+    fn makes_a_push_of_its_channel_and_its_values() {
+        let shapes = pushes();
+        let mut channels: Vec<_> = shapes.iter().map(|shape| shape.channel).collect();
+        channels.sort_unstable();
+        channels.dedup();
+        assert_eq!(channels.len(), shapes.len(), "a channel has two pushes");
+
+        let shape = |channel| shapes.iter().find(|shape| shape.channel == channel).unwrap();
+        let moved = shape(tasks::OnAutoMoved::CHANNEL);
+        assert_eq!(moved.method, "tasks.onAutoMoved");
+        let params = moved.params(&[json!("task-1"), json!("lane-2"), json!("Title")]);
+        let read: tasks::OnAutoMoved = serde_json::from_value(params).unwrap();
+        assert_eq!(
+            (read.target_swimlane_id.as_str(), read.project_id),
+            ("lane-2", None)
+        );
+        let changed = shape(projects::OnListChanged::CHANNEL).params(&[]);
+        assert!(serde_json::from_value::<projects::OnListChanged>(changed).is_ok());
     }
 
     #[test]

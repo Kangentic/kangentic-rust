@@ -1,0 +1,304 @@
+//! What the app shows of itself: the Agent Monitor, what a finished task left running, and which window shows a task's
+//! details.
+
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
+use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
+use kangentic_analytics_push::analytics::umami::UmamiProps;
+use kangentic_analytics_push::analytics::usage::AnalyticsFeature;
+use kangentic_app_config::config::app_config;
+use kangentic_app_messages::register_all::renderer_reports::UsageCounts;
+use kangentic_app_messages::task_detail_ownership::{self as details, DetailPages, TaskDetails};
+use kangentic_app_messages_tasks::app::PageEvent;
+use kangentic_app_messages_tasks::leftover_processes::{
+    LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome, ReportedProcesses,
+};
+use kangentic_app_messages_tasks::monitor::{
+    AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
+};
+use kangentic_app_services::app::Failure;
+use kangentic_boards_github_linear::error::BoardError;
+use kangentic_boards_github_linear::monitor::{
+    ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal,
+};
+use kangentic_boards_github_linear::outside::SystemClock;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{
+    RepositoryError, SessionRepository, SwimlaneRepository, TaskRepository, WorkflowRepository,
+};
+use kangentic_pty_output::process_tag::scan::ProcessIdentity;
+use kangentic_shared_types::{
+    ActivityReason, ActivityState, AppConfig, LeftoverStopOutcome, MonitorSnapshot, Number, Project,
+    SessionEvent, SessionRecord, SessionUsage, Swimlane, Task, TaskDetailBundleShortcut, Workflow, ipc,
+};
+use kangentic_workflow_core::WorkflowError;
+use kangentic_workflow_core::app::{Databases, Projects};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+use super::browsers::BrowserSide;
+use super::desk::Desk;
+use super::git::NoUsage;
+use super::no_agents::NoAgents;
+use super::outside::Log;
+use super::parts::Sides;
+use super::pushes::Pushes;
+use super::shared::{AppProjects, AppSettings, MainPage, OnTheDesk, Shared};
+
+/// Made once for the whole app.
+pub struct DiagnosticSide {
+    pub monitor: Rc<MonitorMessages>,
+    pub leftovers: Rc<LeftoverProcessMessages>,
+    pub details: Rc<TaskDetails>,
+}
+
+impl DiagnosticSide {
+    /// Has to be called on the desk's thread.
+    pub fn new(desk: &Desk, shared: &Shared, sides: &Sides<'_>, browsers: &BrowserSide) -> Self {
+        let windows = Rc::new(DetailWindows(desk.pushes.clone()));
+        let cleanup = &sides.board.deletion.cleanup;
+        let settled = desk.pushes.clone();
+        let leftovers = LeftoverProcessMessages::new(LeftoverProcessParts {
+            reports: Rc::clone(&cleanup.leftovers),
+            processes: Rc::new(shared.agents.clone()),
+            removals: Rc::new(cleanup.clone()),
+            settled: Rc::new(move |stopped| {
+                settled.send_on(ipc::LEFTOVER_PROCESSES_STOP_SETTLED, &[json!(stopped)]);
+            }),
+            usage: Arc::new(NoUsage),
+            background: Rc::new(OnTheDesk),
+        });
+        Self {
+            monitor: Rc::new(monitor(desk, shared, sides, browsers)),
+            leftovers: Rc::new(leftovers),
+            details: Rc::new(TaskDetails::new(windows, DetailOwnerRegistry::new())),
+        }
+    }
+
+    /// What has to hear that a page is gone.
+    pub fn page_left(&self) -> impl Fn(u32) + 'static {
+        let (monitor, details) = (self.monitor.clone(), self.details.clone());
+        move |page| {
+            monitor.page_event(page, PageEvent::Destroyed);
+            details.page_event(Number::new(f64::from(page)), details::PageEvent::Closed);
+        }
+    }
+}
+
+/// The monitor, which hears of each change of a board and of a workflow.
+fn monitor(desk: &Desk, shared: &Shared, sides: &Sides<'_>, browsers: &BrowserSide) -> MonitorMessages {
+    let sessions = Arc::new(shared.agents.clone());
+    let window = Rc::new(shared.window.clone());
+    let peeks = track_peeks(sessions.clone(), window.clone(), window.clone(), &OnTheDesk);
+    let monitor = MonitorMessages::new(MonitorParts {
+        reads: Rc::new(AppMonitorReads {
+            projects: Arc::new(shared.projects.clone()),
+            sessions,
+            settings: Arc::new(shared.settings.clone()),
+            browsers: Arc::clone(&browsers.registry),
+            clock: Arc::new(SystemClock),
+        }),
+        peeks: Rc::new(peeks),
+        pushes: window.clone(),
+        window,
+        timers: Rc::clone(&desk.timers),
+        background: Rc::new(OnTheDesk),
+        stamps: Rc::new(SystemStamps),
+        reports: shared.reports.clone(),
+    });
+    let changed = monitor.clone();
+    shared.board.listen(move |_, _| changed.changed());
+    let changed = monitor.clone();
+    sides.workflows.workflows.on_changed(Rc::new(move || {
+        changed.changed();
+        Ok(())
+    }));
+    monitor
+}
+
+/// The error with its text. No caller looks at its class.
+fn unread(error: &WorkflowError) -> BoardError {
+    BoardError::Other(error.to_string())
+}
+
+impl AppProjects {
+    fn read<T>(
+        &self,
+        project_id: &str,
+        read: impl FnOnce(&Connection) -> Result<T, RepositoryError>,
+    ) -> Result<T, BoardError> {
+        let database = Databases::get(self, project_id).map_err(|error| unread(&error))?;
+        read(&database).map_err(|error| BoardError::Other(error.to_string()))
+    }
+}
+
+impl MonitorProjects for AppProjects {
+    fn project(&self, project_id: &str) -> Result<Option<Project>, BoardError> {
+        Projects::get(self, project_id).map_err(|error| unread(&error))
+    }
+
+    fn columns(&self, project_id: &str) -> Result<Vec<Swimlane>, BoardError> {
+        self.read(project_id, |database| {
+            SwimlaneRepository::new(database, &SystemStamps).list()
+        })
+    }
+
+    fn task(&self, project_id: &str, task_id: &str) -> Result<Option<Task>, BoardError> {
+        self.read(project_id, |database| {
+            TaskRepository::new(database, &SystemStamps).get_by_id(task_id)
+        })
+    }
+
+    fn session_record(
+        &self,
+        project_id: &str,
+        session_id: &str,
+    ) -> Result<Option<SessionRecord>, BoardError> {
+        self.read(project_id, |database| {
+            SessionRepository::new(database, &SystemStamps).find_by_any_id(session_id)
+        })
+    }
+
+    fn workflow(&self, project_id: &str, workflow_id: &str) -> Result<Option<Workflow>, BoardError> {
+        let existing = Databases::existing(self, project_id).map_err(|error| unread(&error))?;
+        let Some(database) = existing else {
+            return Ok(None);
+        };
+        WorkflowRepository::new(&database, &SystemStamps, &Log)
+            .get_by_id(workflow_id)
+            .map_err(|error| BoardError::Other(error.to_string()))
+    }
+}
+
+impl ProjectSettings for AppSettings {
+    fn effective_config(&self, project_path: &str) -> AppConfig {
+        app_config(&self.configs.effective_config(Some(Path::new(project_path))))
+    }
+
+    /// What is no shortcut is left out. The original hands it to the page.
+    fn shortcuts(&self, project_path: &str) -> Vec<TaskDetailBundleShortcut> {
+        let entries = self.board_files.shortcuts_for_path(Path::new(project_path));
+        let entries = entries.into_iter().map(Value::Object);
+        entries
+            .filter_map(|entry| serde_json::from_value(entry).ok())
+            .collect()
+    }
+
+    fn default_base_branch(&self, project_path: &str) -> Option<String> {
+        self.board_files
+            .default_base_branch_for_path(Path::new(project_path))
+    }
+}
+
+#[async_trait]
+impl MonitorSessions for NoAgents {
+    fn list(&self) -> Vec<ManagedSession> {
+        Vec::new()
+    }
+
+    fn activity(&self, _session_id: &str) -> Option<ActivityState> {
+        None
+    }
+
+    fn activity_reason(&self, _session_id: &str) -> Option<ActivityReason> {
+        None
+    }
+
+    fn last_event(&self, _session_id: &str) -> Option<SessionEvent> {
+        None
+    }
+
+    fn usage(&self, _session_id: &str) -> Option<SessionUsage> {
+        None
+    }
+
+    async fn output_peek(&self, _session_id: &str) -> Result<Vec<String>, BoardError> {
+        Ok(Vec::new())
+    }
+
+    fn signals(&self) -> UnboundedReceiver<SessionSignal> {
+        unbounded_channel().1
+    }
+}
+
+impl MonitorPushes for MainPage {
+    fn changed(&self, snapshot: &MonitorSnapshot) -> Result<(), Failure> {
+        self.pushes.send_on(ipc::MONITOR_CHANGED, &[json!(snapshot)]);
+        Ok(())
+    }
+
+    fn peeks(&self, peeks: &IndexMap<String, Vec<String>>) {
+        self.pushes.send_on(ipc::MONITOR_PEEK, &[json!(peeks)]);
+    }
+
+    fn notification_clicked(&self, project_id: &str, task_id: &str) {
+        self.pushes
+            .send_on(ipc::NOTIFICATION_CLICKED, &[json!(project_id), json!(task_id)]);
+    }
+}
+
+/// The core ends no process and looks at none. So a Stop answers that it failed, and nothing is known of the others.
+impl ReportedProcesses for NoAgents {
+    fn stop(
+        &self,
+        _process: &ProcessIdentity,
+        _on_late: OnLateOutcome,
+    ) -> LocalBoxFuture<'static, LeftoverStopOutcome> {
+        Box::pin(async { LeftoverStopOutcome::Failed })
+    }
+
+    fn check(&self, processes: Vec<ProcessIdentity>) -> LocalBoxFuture<'static, Vec<Option<bool>>> {
+        Box::pin(async move { vec![None; processes.len()] })
+    }
+}
+
+/// The port sends nothing, so what a page counts or reports ends here.
+impl UsageCounts for NoUsage {
+    fn track_event(&self, _name: &str, _props: UmamiProps) {}
+
+    fn track_feature_used(&self, _feature: AnalyticsFeature) {}
+
+    fn client_id(&self) -> Option<String> {
+        None
+    }
+}
+
+/// The windows, for the details of a task.
+///
+/// A push goes to every window, and each takes only what names a place it has (`TaskDetailHost`). So a detail opens in
+/// the window that has the place. Which details the other windows show is another list for each window, so it is told to
+/// nobody here. `join-all` sends to one window alone.
+struct DetailWindows(Pushes);
+
+impl DetailPages for DetailWindows {
+    fn open(&self) -> Vec<Number> {
+        Vec::new()
+    }
+
+    fn send(&self, _page: Number, channel: &str, values: &[Value]) {
+        self.0.send_on(channel, values);
+    }
+
+    fn has_window(&self, _page: Number) -> bool {
+        true
+    }
+
+    /// The core never brings a window to the front.
+    fn stays_in_background(&self) -> bool {
+        true
+    }
+
+    fn is_minimized(&self, _page: Number) -> bool {
+        false
+    }
+
+    fn restore(&self, _page: Number) {}
+
+    fn focus(&self, _page: Number) {}
+}

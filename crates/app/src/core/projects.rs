@@ -1,114 +1,644 @@
-//! The list of projects and its groups: `ipc/handlers/projects.ts`, without making, moving and deleting one.
+//! The projects in the sidebar: how one is made, opened, moved to another folder and deleted, and which of their tasks
+//! are paused.
+//!
+//! An opened project brings its own things in order as in the original. What would start or bring back an agent is in
+//! `no_agents.rs`. Every folder is one of the test projects: [`AppProjects`] gives out no other, and none is written.
 
-use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
 
-use kangentic_artifact_viewer::bridge::messages::{git, project_groups, projects};
-use kangentic_shared_domain::js;
-use kangentic_shared_types::{
-    GitBranchChoice, GitResolveRefFailure, GitResolveRefResult, Is, Project, ProjectGroup,
+use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_core::project_context::AppAgents;
+use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
+use kangentic_analytics_push::outside as analytics;
+use kangentic_app_config::config::{
+    BoardConfigManager, ConfigManager, DiscoveredContextWindow, RuntimeSettings, app_config,
 };
+use kangentic_app_messages::ipc_context::IpcContext;
+use kangentic_app_messages::register_all::messages::caught;
+use kangentic_app_messages::sessions_in_app::AppTaskSessions;
+use kangentic_app_messages_tasks::app::MainThread;
+use kangentic_app_messages_tasks::directory_move::{DirectoryMover, FolderRenames};
+use kangentic_app_messages_tasks::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
+use kangentic_app_messages_tasks::project_relocate::{AppRelocatedFolders, ProjectRelocation, RelocatingApp};
+use kangentic_app_messages_tasks::projects::{
+    AppDeletedParts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
+    ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _, ToolBreakdownReplays,
+};
+use kangentic_app_messages_tasks::session_resume_controllers::ResumesInFlight;
+use kangentic_app_services::agent_spawn::ProjectVerifiers;
+use kangentic_app_services::app::{Failure, FixedTags, OpenProject as _};
+use kangentic_app_services::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_app_services::hide_project::ProjectWork;
+use kangentic_app_services::owed_message_delivery::OwedMessages;
+use kangentic_app_services::project_create::{
+    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, UsageCounts,
+};
+use kangentic_app_services::project_entry_search::{
+    DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
+};
+use kangentic_app_services::project_folder_removal::{
+    ProjectDeletions, ProjectFolderRemover, SentReports, WorktreeFolders,
+};
+use kangentic_app_services::spare_worktrees::SpareSweeps;
+use kangentic_automations::app::Reports as _;
+use kangentic_automations::{ChokepointReports, SentMessageRuns};
+use kangentic_database::Stamps as _;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
+use kangentic_git_core::error::Cause;
+use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
+use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
+use kangentic_i18n::Text;
+use kangentic_pull_requests::refresh_scheduler::PrRefreshScheduler;
+use kangentic_search_index::calls::{CallTimeout, call};
+use kangentic_search_index::retrieval_client::RetrievalClient;
+use kangentic_search_index::retrieval_service::RetrievalService;
+use kangentic_search_worker::worker::requests::ReplayToolBreakdowns;
+use kangentic_shared_types::{
+    Number, Project, ProjectCreateInput, ProjectGroup, ProjectGroupCreateInput, ProjectMoveProgress,
+    ProjectRelocateMode, ipc,
+};
+use kangentic_transitions::cleanup_worktrees::ProjectWorktrees;
+use kangentic_transitions::resource_cleanup::{CleanupMemory, ReadWorkflow, Uploads};
+use kangentic_workflow_core::Workflows;
+use serde_json::json;
 
-use super::desk::{Desk, DeskError, Result};
+use super::agents::AgentSide;
+use super::desk::Desk;
+use super::git::NoUsage;
+use super::issue_links::{IssueHost, issue_titles};
+use super::outside::Log;
+use super::parts::Sides;
+use super::pushes::Pushes;
+use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Running, Shared, ShownEverywhere};
 
-/// In UTF-16 units. No branch, tag or SHA is longer.
-const MAX_TYPED_REF_LENGTH: usize = 1024;
-
-pub fn list(desk: &Desk, _: projects::List) -> Result<Vec<Project>> {
-    let listed = desk.projects(|projects| projects.list());
-    Ok(desk.softly("project:list", Vec::new(), listed, true))
+/// The projects, made once for the whole app.
+pub struct ProjectSide {
+    pub messages: Rc<ProjectMessages>,
+    pub paused: Rc<PausedTaskMessages>,
+    pub work: ProjectWorkers,
+    deletions: ProjectDeletions,
 }
 
-pub fn current(desk: &Desk, _: projects::GetCurrent) -> Result<Option<Project>> {
-    Ok(desk.softly("project:getCurrent", None, desk.current(), false))
+/// What works on the open project by itself, and takes up a setting once it is saved.
+#[derive(Clone)]
+pub struct ProjectWorkers {
+    pub fetches: GitFetchScheduler,
+    pub pull_requests: PrRefreshScheduler,
+    pub runtime: Rc<dyn RuntimeSettings>,
 }
 
-pub fn open(desk: &Desk, asked: projects::Open) -> Result<()> {
-    desk.open(&asked.id)
-}
-
-pub fn rename(desk: &Desk, asked: projects::Rename) -> Result<Project> {
-    desk.projects(|projects| projects.rename(&asked.id, &asked.name))
-}
-
-pub fn set_default_model(desk: &Desk, asked: projects::SetDefaultModel) -> Result<Project> {
-    desk.projects(|projects| projects.set_default_model(&asked.id, asked.model.as_deref()))
-}
-
-pub fn set_default_effort(desk: &Desk, asked: projects::SetDefaultEffort) -> Result<Project> {
-    desk.projects(|projects| projects.set_default_effort(&asked.id, asked.effort.as_deref()))
-}
-
-pub fn reorder(desk: &Desk, asked: projects::Reorder) -> Result<()> {
-    desk.projects(|projects| projects.reorder(&asked.ids))
-}
-
-pub fn set_group(desk: &Desk, asked: projects::SetGroup) -> Result<()> {
-    desk.projects(|projects| projects.set_group(&asked.project_id, asked.group_id.as_deref()))
-}
-
-pub fn list_groups(desk: &Desk, _: project_groups::List) -> Result<Vec<ProjectGroup>> {
-    let listed = desk.project_groups(|groups| groups.list());
-    Ok(desk.softly("projectGroup:list", Vec::new(), listed, true))
-}
-
-pub fn create_group(desk: &Desk, asked: project_groups::Create) -> Result<ProjectGroup> {
-    desk.project_groups(|groups| groups.create(&asked.input))
-}
-
-pub fn update_group(desk: &Desk, asked: project_groups::Update) -> Result<ProjectGroup> {
-    desk.project_groups(|groups| groups.update(&asked.id, &asked.name))
-}
-
-pub fn delete_group(desk: &Desk, asked: project_groups::Delete) -> Result<()> {
-    desk.project_groups(|groups| groups.delete(&asked.id))
-}
-
-pub fn reorder_groups(desk: &Desk, asked: project_groups::Reorder) -> Result<()> {
-    desk.project_groups(|groups| groups.reorder(&asked.ids))
-}
-
-pub fn set_group_collapsed(desk: &Desk, asked: project_groups::SetCollapsed) -> Result<()> {
-    desk.project_groups(|groups| groups.set_collapsed(&asked.id, asked.collapsed))
-}
-
-/// Whether git has to be asked. Running it is for the task that connects `git-core`. An empty id is the open
-/// project (`branchProjectPath`).
-fn is_git_repo(desk: &Desk, asked: Option<&str>) -> Result<bool> {
-    match desk.about(asked.filter(|id| !id.is_empty())) {
-        Ok(project) => Ok(Path::new(&project.path).join(".git").exists()),
-        Err(DeskError::NoProject) => Ok(false),
-        Err(error) => Err(error),
+impl ProjectSide {
+    pub fn new(desk: &Desk, shared: &Shared, context: &Rc<IpcContext>, sides: &Sides<'_>) -> Self {
+        let paused = Rc::new(paused_tasks_of(desk, shared));
+        let telling = Rc::clone(&paused);
+        shared.board.listen(move |_, _| telling.board_changed());
+        let work = ProjectWorkers {
+            fetches: GitFetchScheduler::new(
+                sides.git.worktrees.clone(),
+                Arc::new(FetchedProject {
+                    open: desk.open_now.clone(),
+                    configs: desk.configs.clone(),
+                }),
+            ),
+            pull_requests: PrRefreshScheduler::new(sides.git.links.clone()),
+            runtime: Rc::new(NothingRuns),
+        };
+        let deletions = ProjectDeletions::new(Platform::current());
+        let parts = parts(desk, shared, context, sides, work.clone(), deletions.clone());
+        Self {
+            deletions,
+            messages: Rc::new(ProjectMessages::new(parts)),
+            paused,
+            work,
+        }
     }
 }
 
-/// `GIT_LIST_BRANCHES`, for a project without git.
-pub fn list_branches(desk: &Desk, asked: git::ListBranches) -> Result<Vec<GitBranchChoice>> {
-    if is_git_repo(desk, asked.project_id.as_deref())? {
-        return Err(DeskError::NotYet);
-    }
-    Ok(Vec::new())
+fn paused_tasks_of(desk: &Desk, shared: &Shared) -> PausedTaskMessages {
+    let pushes = desk.pushes.clone();
+    PausedTaskMessages::new(PausedTaskParts {
+        databases: Arc::clone(&desk.databases),
+        sessions: Rc::new(shared.agents.clone()),
+        window: Rc::new(shared.window.clone()),
+        send: Rc::new(move |paused| pushes.send_on(ipc::PROJECT_PAUSED_TASKS_CHANGED, &[json!(paused)])),
+        timers: Rc::clone(&desk.timers),
+        reports: shared.reports.clone(),
+    })
 }
 
-/// `GIT_RESOLVE_REF`, for a project without git.
-pub fn resolve_ref(desk: &Desk, asked: git::ResolveRef) -> Result<GitResolveRefResult> {
-    let failed = |reason, error: &str| {
-        Ok(GitResolveRefResult::Failed {
-            ok: Is,
-            reason,
-            error: error.to_owned(),
-        })
+impl ProjectSide {
+    /// Makes a project out of a folder, for an agent that asks for one.
+    pub fn creation(&self, desk: &Desk, shared: &Shared, known: &AgentSide) -> ProjectCreation {
+        creation(desk, shared, known, &self.deletions)
+    }
+}
+
+/// `ProjectMcpConfig` of the open project's tool server.
+pub fn tools_file(shared: &Shared, context: &Rc<IpcContext>) -> ProjectMcpConfig {
+    ProjectMcpConfig {
+        settings: Rc::new(shared.settings.clone()),
+        tools: context.clone(),
+        files: Arc::new(SystemFiles),
+        reports: shared.reports.clone(),
+        platform: Platform::current(),
+    }
+}
+
+/// What makes a project. `deletions` is the one that also takes projects away.
+fn creation(
+    desk: &Desk,
+    shared: &Shared,
+    known: &AgentSide,
+    deletions: &ProjectDeletions,
+) -> ProjectCreation {
+    let projects = Rc::new(shared.projects.clone());
+    ProjectCreation {
+        projects: projects.clone(),
+        new_projects: projects.clone(),
+        databases: projects,
+        settings: Rc::new(shared.settings.clone()),
+        overrides: Rc::new(desk.configs.clone()),
+        agents: Rc::new(shared.agents.clone()),
+        first_design_agent: Rc::new(InstalledDesignAgent {
+            projects: Arc::new(shared.projects.clone()),
+            settings: Arc::new(shared.settings.clone()),
+            agents: Arc::new(AppAgents(Arc::clone(&known.registry))),
+            hosting: None,
+        }),
+        remote: None,
+        deletions: deletions.clone(),
+        counts: Rc::new(NoUsage),
+        files: Arc::new(SystemFiles),
+        platform: Platform::current(),
+    }
+}
+
+fn parts(
+    desk: &Desk,
+    shared: &Shared,
+    context: &Rc<IpcContext>,
+    sides: &Sides<'_>,
+    workers: ProjectWorkers,
+    deletions: ProjectDeletions,
+) -> ProjectParts {
+    let platform = Platform::current();
+    let Sides {
+        git,
+        agents: known,
+        board,
+        search,
+        workflows,
+    } = *sides;
+    let agents = Rc::new(shared.agents.clone());
+    let projects = Rc::new(shared.projects.clone());
+    let window = Rc::new(shared.window.clone());
+    let shown = Rc::new(ShownEverywhere {
+        context: Rc::clone(context),
+        open: desk.open_now.clone(),
+    });
+    let spares = SpareSweeps {
+        pool: Rc::new(SpareWorktreePool::new(git.worktrees.clone())),
+        background: Rc::new(OnTheDesk),
+        reports: shared.reports.clone(),
     };
-    if js::trim(&asked.r#ref).is_empty() {
-        return failed(GitResolveRefFailure::Empty, "Type a branch, tag or commit.");
+    let ProjectWorkers {
+        fetches,
+        pull_requests,
+        runtime,
+    } = workers;
+    let work = Rc::new(WorkOnProjects {
+        workflows: Rc::clone(&workflows.workflows),
+        fetches: fetches.clone(),
+        index: Arc::clone(&search.index),
+        board_files: desk.board_files.clone(),
+        opened: context.opened.clone(),
+    });
+    let cleanup = board.deletion.cleanup.clone();
+    let reports_sent = Rc::new(NothingSent(shared.reports.clone()));
+    let relocation = ProjectRelocation {
+        platform,
+        open: shown.clone(),
+        window: window.clone(),
+        sessions: agents.clone(),
+        tasks: Rc::new(AppTaskSessions {
+            locks: shared.locks.clone(),
+            reconcile: board.settings.reconcile.clone(),
+        }),
+        resumes: ResumesInFlight::default(),
+        repos: shared.repos(),
+        work: work.clone(),
+        folders: Rc::new(AppRelocatedFolders {
+            disk: Arc::new(SystemFiles),
+            mover: DirectoryMover {
+                renames: FolderRenames {
+                    disk: Arc::new(SystemFiles),
+                },
+                worktrees: git.worktrees.clone(),
+                clock: Arc::new(SystemClock),
+            },
+            deletions: deletions.clone(),
+            diffs: git.watcher.clone(),
+            worktrees: git.worktrees.clone(),
+            spares: spares.clone(),
+            databases: Arc::clone(&desk.databases),
+        }),
+        app: Rc::new(MovedProject {
+            projects: shared.projects.clone(),
+            shown: Rc::clone(&shown),
+            opened: context.opened.clone(),
+            pushes: desk.pushes.clone(),
+        }),
+        agents: Rc::new(known.registry.as_ref().clone()),
+        reports: shared.reports.clone(),
+        background: Rc::new(OnTheDesk),
+    };
+    let calls = search.calls.clone();
+    ProjectParts {
+        platform,
+        files: Arc::new(SystemFiles),
+        rows: projects,
+        shown,
+        window: window.clone(),
+        sessions: agents.clone(),
+        repos: shared.repos(),
+        soft: Arc::clone(&desk.soft),
+        creation: creation(desk, shared, known, &deletions),
+        relocation,
+        deletions,
+        remover: ProjectFolderRemover {
+            folders: Rc::new(WorktreeFolders {
+                worktrees: git.worktrees.clone(),
+                reaper: Arc::clone(&git.reaper),
+            }),
+            reports: reports_sent.clone(),
+            app: Rc::new(Running),
+            timers: Rc::clone(&desk.timers),
+            platform,
+        },
+        search: ProjectEntrySearch::new(EntrySearchParts {
+            git: Rc::new(OffMainGit {
+                off_main: Arc::clone(&git.off_main),
+                timers: Rc::clone(&desk.timers),
+            }),
+            folders: Rc::new(DiskFolders(Arc::new(SystemFiles))),
+            timers: Rc::clone(&desk.timers),
+            platform,
+        }),
+        mcp: tools_file(shared, context),
+        git: Rc::new(AppProjectGit {
+            worktrees: git.worktrees.clone(),
+            spares: spares.clone(),
+            off_main: Arc::clone(&git.off_main),
+            files: Arc::new(SystemFiles),
+            platform,
+        }),
+        board: Rc::new(AppProjectBoard {
+            board: desk.board_files.clone(),
+            window: Arc::new(desk.pushes.clone()),
+        }),
+        agents: Rc::new(known.registry.as_ref().clone()),
+        work,
+        pull_requests: Rc::new(pull_requests.clone()),
+        deleted: Rc::new(AppDeletedParts {
+            workflows: Rc::clone(&workflows.workflows),
+            cleanup: cleanup.clone(),
+            index: calls.clone(),
+            databases: Arc::clone(&desk.databases),
+        }),
+        started: Rc::new(AppOpenedParts {
+            disk: Arc::new(SystemFiles),
+            platform,
+            runtime,
+            settings: desk.configs.clone(),
+            pull_requests,
+            fetches,
+            index: Arc::clone(&search.index),
+            usage: Arc::clone(&git.usage),
+            boot_work: Rc::new(|work| {
+                tokio::task::spawn_local(work);
+            }),
+            uncaught: Rc::new(|error| eprintln!("[PROJECT_OPEN] {error}")),
+        }),
+        opened: context.opened.clone(),
+        passes: Rc::new(AppRecovery {
+            agents: agents.clone(),
+            sweeps: sweeps(desk, shared, sides),
+            databases: Arc::clone(&desk.databases),
+            spares,
+            board: desk.board_files.clone(),
+            settings: desk.configs.clone(),
+            issue_titles: issue_titles(IssueHost::new(git, board), Arc::clone(&desk.databases)),
+            replays: replays(calls),
+        }),
+        terminals: agents.clone(),
+        hosted_terminals: agents.clone(),
+        hosts: None,
+        held: Rc::clone(&shared.messaging.held),
+        owed: Rc::new(OwedMessages {
+            repos: shared.repos(),
+            sessions: agents.clone(),
+            outcomes: AutoCommandOutcomes {
+                repos: shared.repos(),
+                window,
+                reports: shared.reports.clone(),
+            },
+            sent_runs: Rc::new(SentMessageRuns::new(shared.reports.clone())),
+            messages: agents.clone(),
+        }),
+        verifiers: Rc::new(ProjectVerifiers {
+            repos: shared.repos(),
+            agents,
+            timers: Rc::clone(&desk.timers),
+        }),
+        windows: cleanup.windows,
+        expired: Rc::clone(&shared.expired),
+        announcer: Rc::new(shared.announcer()),
+        app: Rc::new(Running),
+        background: Rc::new(OnTheDesk),
+        reports: shared.reports.clone(),
+        sent_reports: reports_sent,
+        translate: Text::show,
     }
-    if asked.r#ref.encode_utf16().count() > MAX_TYPED_REF_LENGTH {
-        return failed(GitResolveRefFailure::NotABase, "Not a branch, tag or commit SHA.");
+}
+
+/// What brings a project's folders in order. It finds no process of an earlier run, because it asks `NoAgents` for them.
+fn sweeps(desk: &Desk, shared: &Shared, sides: &Sides<'_>) -> ProjectSweeps {
+    let worktrees = &sides.git.worktrees;
+    let projects = shared.projects.clone();
+    let workflows: ReadWorkflow = Rc::new(move |project_id, workflow_id| {
+        let database = projects.databases.existing_project(project_id);
+        let Some(connection) = database.map_err(|error| caught(&error))? else {
+            return Ok(None);
+        };
+        WorkflowRepository::new(&connection, &SystemStamps, &Log)
+            .get_by_id(workflow_id)
+            .map_err(|error| caught(&error))
+    });
+    ProjectSweeps {
+        main: MainThread {
+            timers: Rc::clone(&desk.timers),
+            spawn: Rc::new(|work| {
+                tokio::task::spawn_local(work);
+            }),
+        },
+        cleanup: sides.board.deletion.cleanup.clone(),
+        worktrees: ProjectWorktrees {
+            worktrees: worktrees.clone(),
+            disk: Arc::new(SystemFiles),
+        },
+        git: worktrees.git().clone(),
+        uploads: Uploads {
+            files: Arc::new(analytics::SystemFiles),
+            outside: Arc::new(worktrees.clone()),
+            // No phone uploads anything here.
+            holds_folder: Arc::new(|_| false),
+        },
+        workflows,
+        reports: Arc::new(Log),
+        memory: Rc::new(CleanupMemory::new(SystemStamps.now())),
     }
-    if is_git_repo(desk, asked.project_id.as_deref())? {
-        return Err(DeskError::NotYet);
+}
+
+fn replays(calls: RetrievalClient) -> ToolBreakdownReplays {
+    Rc::new(move |sessions_dir, session_ids| {
+        let request = ReplayToolBreakdowns {
+            sessions_dir: sessions_dir.to_owned(),
+            session_ids: session_ids.to_vec(),
+        };
+        let replaying = call(&calls, &request, CallTimeout::Never);
+        Box::pin(async move { Ok(replaying.await?) })
+    })
+}
+
+impl AppProjects {
+    fn groups<T>(
+        &self,
+        work: impl FnOnce(&ProjectGroupRepository<'_>) -> Result<T, RepositoryError>,
+    ) -> Found<T> {
+        let global = self.databases.global().map_err(RepositoryError::from)?;
+        Ok(work(&ProjectGroupRepository::new(&*global, &SystemStamps))?)
     }
-    failed(
-        GitResolveRefFailure::NotARepo,
-        "This project is not a git repository.",
-    )
+}
+
+impl ProjectRows for AppProjects {
+    fn on_host(&self, host_id: &str) -> Found<Vec<Project>> {
+        self.rows(|projects| projects.list_on_host(host_id))
+    }
+
+    fn last_opened(&self) -> Found<Option<Project>> {
+        self.rows(|projects| projects.get_last_opened())
+    }
+
+    fn update_last_opened(&self, project_id: &str) -> Found<()> {
+        self.rows(|projects| projects.update_last_opened(project_id))
+    }
+
+    fn delete(&self, project_id: &str) -> Found<()> {
+        self.rows(|projects| projects.delete(project_id))
+    }
+
+    fn rename(&self, project_id: &str, name: &str) -> Found<Project> {
+        self.rows(|projects| projects.rename(project_id, name))
+    }
+
+    fn set_default_agent(&self, project_id: &str, agent: &str) -> Found<Project> {
+        self.rows(|projects| projects.set_default_agent(project_id, agent))
+    }
+
+    fn set_default_model(&self, project_id: &str, model: Option<&str>) -> Found<Project> {
+        self.rows(|projects| projects.set_default_model(project_id, model))
+    }
+
+    fn set_default_effort(&self, project_id: &str, effort: Option<&str>) -> Found<Project> {
+        self.rows(|projects| projects.set_default_effort(project_id, effort))
+    }
+
+    fn reorder(&self, project_ids: &[String]) -> Found<()> {
+        self.rows(|projects| projects.reorder(project_ids))
+    }
+
+    fn set_group(&self, project_id: &str, group_id: Option<&str>) -> Found<()> {
+        self.rows(|projects| projects.set_group(project_id, group_id))
+    }
+
+    fn groups(&self) -> Found<Vec<ProjectGroup>> {
+        self.groups(|groups| groups.list())
+    }
+
+    fn create_group(&self, name: &str) -> Found<ProjectGroup> {
+        let input = ProjectGroupCreateInput {
+            name: name.to_owned(),
+        };
+        self.groups(|groups| groups.create(&input))
+    }
+
+    fn update_group(&self, group_id: &str, name: &str) -> Found<ProjectGroup> {
+        self.groups(|groups| groups.update(group_id, name))
+    }
+
+    fn delete_group(&self, group_id: &str) -> Found<()> {
+        self.groups(|groups| groups.delete(group_id))
+    }
+
+    fn reorder_groups(&self, group_ids: &[String]) -> Found<()> {
+        self.groups(|groups| groups.reorder(group_ids))
+    }
+
+    fn set_group_collapsed(&self, group_id: &str, is_collapsed: bool) -> Found<()> {
+        self.groups(|groups| groups.set_collapsed(group_id, is_collapsed))
+    }
+}
+
+impl NewProjects for AppProjects {
+    fn create(&self, input: &ProjectCreateInput) -> Result<Project, Failure> {
+        self.check_folder(&input.path)?;
+        Ok(self.rows(|projects| projects.create(input))?)
+    }
+}
+
+/// The parts of the core that work on a project by themselves.
+struct WorkOnProjects {
+    workflows: Rc<Workflows>,
+    fetches: GitFetchScheduler,
+    index: Arc<RetrievalService>,
+    board_files: BoardConfigManager,
+    opened: OpenedProjects,
+}
+
+impl ProjectWork for WorkOnProjects {
+    fn pause_workflows<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, ()> {
+        Box::pin(self.workflows.pause_workflows_of_project(project_id))
+    }
+
+    fn end_workflow_agents<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, ()> {
+        Box::pin(self.workflows.end_agents_of_project(project_id))
+    }
+
+    fn end_design_agents<'a>(&'a self, _project_id: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn pause_task<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn stop_fetches(&self, project_id: &str) {
+        self.fetches.stop(Some(project_id));
+    }
+
+    fn stop_retrieval(&self, project_id: &str) {
+        self.index.stop(Some(project_id));
+    }
+
+    fn reconcile_embed_worker(&self) {
+        self.index.reconcile_embed_worker();
+    }
+
+    fn detach_board_config(&self) {
+        self.board_files.detach();
+    }
+
+    fn forget_that_it_was_opened(&self, project_id: &str) {
+        self.opened.forget(project_id);
+    }
+
+    fn forget_command_terminal_restore(&self, _project_id: &str) {}
+}
+
+/// Where a project is, for the rest of the core.
+struct MovedProject {
+    projects: AppProjects,
+    shown: Rc<ShownEverywhere>,
+    opened: OpenedProjects,
+    pushes: Pushes,
+}
+
+impl RelocatingApp for MovedProject {
+    fn update_path(&self, project_id: &str, new_path: &str) -> Result<Project, Failure> {
+        self.projects.check_folder(new_path)?;
+        Ok(self
+            .projects
+            .rows(|projects| projects.update_path(project_id, new_path))?)
+    }
+
+    fn set_open_path(&self, new_path: &str) {
+        if let Some(project_id) = self.shown.id() {
+            self.shown.show(&project_id, new_path);
+        }
+    }
+
+    fn forget_recovery(&self, project_id: &str) {
+        self.opened.forget_recovery(project_id);
+    }
+
+    fn move_progress(&self, progress: &ProjectMoveProgress) {
+        self.pushes
+            .send_on(ipc::PROJECT_MOVE_PROGRESS, &[json!(progress)]);
+    }
+
+    /// The port counts no use of anything.
+    fn count_relocation(&self, _mode: ProjectRelocateMode) {}
+}
+
+impl UsageCounts for NoUsage {
+    fn event(&self, _name: &str) {}
+
+    fn milestone(&self, _milestone: OnboardingMilestone) {}
+}
+
+/// Nothing leaves this computer, so no report was sent.
+struct NothingSent(Rc<ChokepointReports>);
+
+impl SentReports for NothingSent {
+    fn report_and_tell(
+        &self,
+        source: &'static str,
+        error: &Failure,
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) -> bool {
+        self.0.report(source, &**error, tags, detail_tags);
+        false
+    }
+}
+
+/// The project whose remotes are fetched.
+struct FetchedProject {
+    open: OpenNow,
+    configs: ConfigManager,
+}
+
+impl AutoFetchApp for FetchedProject {
+    fn current_project_id(&self) -> Option<String> {
+        self.open.id()
+    }
+
+    fn is_auto_fetch_on(&self, project_path: &str) -> Result<bool, Cause> {
+        let settings = self.configs.effective_config(Some(project_path.as_ref()));
+        Ok(app_config(&settings).git.auto_fetch)
+    }
+}
+
+/// The settings of the sessions, of the computer's sleep and of the updates have nobody here who keeps them.
+struct NothingRuns;
+
+impl RuntimeSettings for NothingRuns {
+    fn set_max_concurrent(&self, _limit: Option<Number>) {}
+
+    fn set_shell(&self, _shell: Option<&str>) {}
+
+    fn set_idle_timeout(&self, _minutes: Number) {}
+
+    fn hydrate_discovered_context_windows(&self, _windows: Vec<DiscoveredContextWindow>) {}
+
+    fn apply_stay_awake(&self, _on: bool) {}
+
+    fn apply_auto_update(&self, _on: bool) {}
+
+    fn notify_devtools_refresh(&self) {}
 }

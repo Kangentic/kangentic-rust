@@ -90,8 +90,8 @@ pub use service::{
     AddedTaskInput, DeletedWorkflow, FailedDeletion, LinkEndSelector, LinkedTasks, LinkedTasksInput,
     MAX_WORKFLOW_TASKS, NeverStartedDeletion, PauseOptions, PausedWorkflow, PlanInput, PlanLinkInput,
     PlannedTaskInput, ReleasedWorkflowTask, RemovalDependent, ResumedWorkflow, RunSettingsChange,
-    SentBackTask, StartResult, TaskRoute, TaskRouteInput, ViewTaskInput, WorkflowRemoval, merge_run_settings,
-    run_settings_create_input, workflow_title_key,
+    SentBackTask, StartResult, TaskRoute, TaskRouteInput, TaskToSendBack, ViewTaskInput, WorkflowRemoval,
+    merge_run_settings, run_settings_create_input, workflow_title_key,
 };
 pub use session_refresh::SessionRefresh;
 pub use step::{

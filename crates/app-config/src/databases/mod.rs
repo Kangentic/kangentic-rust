@@ -2,6 +2,7 @@
 
 mod dialog;
 mod errors;
+mod lent;
 mod lock_probe;
 mod open;
 mod small;
@@ -9,6 +10,7 @@ mod soft;
 
 pub use dialog::{DialogWindows, GlobalDatabaseDialog, MessageBox};
 pub use errors::{OpenError, OpenStep, describe_failure};
+pub use lent::{GlobalWork, LentGlobal};
 pub use lock_probe::write_lock_held_elsewhere;
 pub use open::{
     ConnectionClosed, DatabaseConnection, DatabaseHandle, Databases, GlobalWhenNeeded, OpenFailureNotifier,

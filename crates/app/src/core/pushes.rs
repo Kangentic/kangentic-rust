@@ -1,12 +1,18 @@
 //! What the core tells every window by itself.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock};
 
 use kangentic_app_config::config::BoardWindow;
-use kangentic_artifact_viewer::bridge::messages::{Push, board_config, config};
+use kangentic_artifact_viewer::bridge::messages::{Push, PushShape, board_config, config, pushes};
 use kangentic_core_link::SharedState;
+use serde_json::Value;
 
 use crate::messages::{AppPushes, AppStarted, SentPush};
+
+/// By their channels.
+static SHAPES: LazyLock<HashMap<&str, PushShape>> =
+    LazyLock::new(|| pushes().into_iter().map(|shape| (shape.channel, shape)).collect());
 
 /// The line to the windows. A copy is the same line.
 #[derive(Clone)]
@@ -26,17 +32,35 @@ impl Pushes {
 
     pub fn send(&self, push: &impl Push) {
         match SentPush::of(push) {
-            Some(push) => self.0.change(|started| {
-                started.sent += 1;
-                (vec![push], ())
-            }),
+            Some(push) => self.put(push),
             None => eprintln!("[push] a message could not be written"),
         }
+    }
+
+    fn put(&self, push: SentPush) {
+        self.0.change(|started| {
+            started.sent += 1;
+            (vec![push], ())
+        });
     }
 
     /// How many were sent so far. A window that follows hears this number as the state's revision.
     pub fn count(&self) -> u64 {
         self.0.read(|started| started.sent)
+    }
+
+    /// `webContents.send`, for the parts that name a push by its channel.
+    pub fn send_on(&self, channel: &str, values: &[Value]) {
+        let Some(shape) = SHAPES.get(channel) else {
+            eprintln!("[push] no window knows {channel}");
+            return;
+        };
+        let push = SentPush {
+            channel: channel.to_owned(),
+            method: shape.method.to_owned(),
+            params: shape.params(values),
+        };
+        self.put(push);
     }
 
     /// For a window that connects later. Only the start says it, before any window is there.

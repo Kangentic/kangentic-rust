@@ -19,6 +19,13 @@
     {"input":["paused-tasks"],"output":["project:pausedTasks"]},
     {"input":["mcp-server"],"output":["mcpServer:checkConnection"]},
     {"input":["task-details"],"output":["detail:requestOpen","detail:syncOwned"]},
-    {"input":["pop-outs"],"output":["popOut:adopt","popOut:close","popOut:focus","popOut:isOpen","popOut:listOpen","popOut:open","popOut:prewarm"]}
+    {"input":["pop-outs"],"output":["popOut:adopt","popOut:close","popOut:focus","popOut:isOpen","popOut:listOpen","popOut:open","popOut:prewarm"]},
+    {"input":["task-crud"],"output":["task:bulk-delete","task:create","task:delete","task:list","task:resolveIssueLink","task:setDetailViewState","task:update"]},
+    {"input":["task-archive"],"output":["task:bulk-unarchive","task:list-archived","task:list-archived-preview","task:unarchive"]},
+    {"input":["task-branch"],"output":["task:switchBranch","task:updateFromBase"]},
+    {"input":["workflows"],"output":["workflow:addCardBlocker","workflow:addTask","workflow:agentOpen","workflow:agentPause","workflow:agentResume","workflow:create","workflow:delete","workflow:get","workflow:list","workflow:listAll","workflow:listJoinCandidates","workflow:listSupersessions","workflow:pause","workflow:removeTask","workflow:rename","workflow:resume","workflow:setLink","workflow:setPositions","workflow:setRoute","workflow:setTaskPlanApproval","workflow:setWait","workflow:start","workflow:updateTask"]},
+    {"input":["transcripts"],"output":["transcript:get","transcript:listSessions","transcript:locate","transcript:page","transcript:timeline"]},
+    {"input":["usage-stats"],"output":["usage:getDashboardStats"]},
+    {"input":["system"],"output":["agent:list","agent:listCommands","agent:probeExecutionServer","agent:summarize","app:getVersion","clipboard:readImage","clipboard:readSavedImage","clipboard:saveImage","clipboard:writeText","config:get","config:getGlobal","config:getProject","config:getProjectByPath","config:set","config:setProject","config:setProjectByPath","config:setSync","config:syncDefaultToProjects","dialog:selectFile","dialog:selectFolder","git:detect","git:listBranches","git:resolveRef","handoff:list","keybindings:probeGlobal","notification:pickSound","notification:readSound","notification:show","shell:exec","shell:getAvailable","shell:getDefault","shell:openExternal","shell:openPath","shell:showItemInFolder","window:captureRegion","window:close","window:flashFrame","window:isFocused","window:maximize","window:minimize"]}
   ]
 }

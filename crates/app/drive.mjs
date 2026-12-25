@@ -67,13 +67,6 @@ function watchPresses() {
   }).observe(document, { subtree: true, childList: true });
 }
 
-/**
- * What the page asks of a core that cannot do it yet. The original leaves two of those answers uncaught at its start,
- * `loadAgentList` and `detectGit` of `App.tsx`, so the page here does too. A third is a mistake of the page.
- */
-const REFUSED = 'RefusalError: This part of the app is not available yet.';
-const REFUSED_AT_START = 2;
-
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open() {
   const port = await freePort();
@@ -92,13 +85,11 @@ async function open() {
       throw error;
     });
   app = { window, page, thrown: [] };
-  let refused = 0;
   page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
     if (message.method === 'Runtime.exceptionThrown') {
       const { exception, text: words } = message.params.exceptionDetails;
       const thrown = exception?.description ?? words;
-      if (thrown.startsWith(REFUSED) && ++refused <= REFUSED_AT_START) return;
       say(`page error: ${thrown}`);
       app.thrown.push(thrown);
     }
@@ -289,7 +280,7 @@ function stored() {
   return { project, tasks: tasks.map((task) => ({ ...task })), items: items.map((item) => item.title) };
 }
 
-/** Adds a second project beside the first. The core cannot make one yet, and it has to be stopped. */
+/** Adds a second project beside the first. The dialog that picks its folder is not connected yet. The core has to be stopped. */
 function addProject(name) {
   const index = new DatabaseSync(path.join(data, 'index.db'));
   const [first] = index.prepare('SELECT * FROM projects').all();

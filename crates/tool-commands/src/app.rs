@@ -18,12 +18,13 @@ use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_app_config::config::{PriorityLevel, PrunedReferences};
+use kangentic_app_config::databases::LentGlobal;
 use kangentic_artifact_store::design_kit::is_ancestor_of_head;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
-    AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, GlobalDatabase, RepositoryError,
-    TaskRepository, WorkflowHomeLinks,
+    AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, RepositoryError, TaskRepository,
+    WorkflowHomeLinks,
 };
 use kangentic_diagnostics::artifacts::outside::Agents;
 use kangentic_git_core::GitError;
@@ -357,9 +358,9 @@ pub trait TaskChanges {
 /// What the row of a task takes with it when it is deleted.
 #[derive(Clone)]
 pub struct TaskRemoval {
-    pub global: Rc<dyn GlobalDatabase>,
-    pub dev_ports: Rc<DevPortListeners>,
-    pub home_links: Rc<WorkflowHomeLinks>,
+    pub global: Rc<dyn LentGlobal>,
+    pub dev_ports: Arc<DevPortListeners>,
+    pub home_links: Arc<WorkflowHomeLinks>,
 }
 
 impl fmt::Debug for TaskRemoval {
@@ -376,8 +377,10 @@ impl App {
             dev_ports,
             home_links,
         } = &self.task_removal;
-        let ports = DevPortRepository::new(&**global, &*self.stamps, dev_ports, &*self.failure_log);
-        tasks.delete(id, ports, home_links)
+        global.lend(&mut |global| {
+            let ports = DevPortRepository::new(global, &*self.stamps, dev_ports, &*self.failure_log);
+            tasks.delete(id, ports, home_links)
+        })
     }
 }
 

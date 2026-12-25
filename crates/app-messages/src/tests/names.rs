@@ -82,6 +82,27 @@ fn registered(file: &str) -> Vec<&'static str> {
         "mcp-server" => messages::mcp_server(to, &NoPart),
         "task-details" => messages::task_details(to, &NoPart),
         "pop-outs" => messages::pop_outs(to, &NoPart),
+        "task-crud" => messages::task_crud(to, &NoPart),
+        "task-archive" => messages::task_archive(to, &NoPart),
+        "task-branch" => messages::task_branch(to, &NoPart),
+        "workflows" => {
+            messages::workflows(to, &NoPart);
+            messages::workflow_starts(to, &NoPart);
+        }
+        "transcripts" => messages::transcripts(to, &NoPart),
+        "usage-stats" => messages::usage_stats(to, &NoPart),
+        "system" => {
+            messages::settings(to, &NoPart);
+            messages::agents(to, &NoPart);
+            messages::agent_commands(to, &NoPart);
+            messages::shell(to, &NoPart);
+            messages::project_git(to, &NoPart);
+            messages::handoffs(to, &NoPart);
+            messages::dialogs(to, &NoPart);
+            messages::windows(to, &NoPart);
+            messages::notifications(to, &NoPart);
+            messages::clipboard(to, &NoPart);
+        }
         other => panic!("no handlers {other}"),
     }
     names.0.sort_unstable();

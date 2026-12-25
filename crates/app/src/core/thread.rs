@@ -1,0 +1,498 @@
+//! The one thread that everything of the app runs on, as the original's main process does.
+//!
+//! It has a runtime and a [`LocalSet`] of its own, because most handlers are not `Send`. A message is begun when it
+//! comes and runs up to its first wait. Then the next one begins, and the two overlap from there on.
+
+use std::any::Any;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::future::{Future, poll_fn};
+use std::io;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::pin::{Pin, pin};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::Poll;
+use std::thread;
+
+use futures_util::FutureExt;
+use futures_util::future::{LocalBoxFuture, join_all};
+use kangentic_activity_tracking::{Clock, SystemClock, Timers};
+use kangentic_app_messages::ipc_context::Registration;
+use kangentic_app_messages::register_all::messages::{Answering, Answers, link_failure};
+use kangentic_app_services::app::OpenProject as _;
+use kangentic_app_services::task_write_announce::SenderPage;
+use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
+use kangentic_run_guard::RunGuard;
+use tokio::runtime::Handle;
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::LocalSet;
+
+use super::desk::{Desk, DeskError, Result};
+use super::first_board;
+use super::parts::{PartsOfCore, Started};
+use super::paths::check_paths;
+use super::projects::tools_file;
+use super::pushes::Pushes;
+use super::services::{OPEN_PROJECT, TOOL_SERVER};
+use super::shared::Shared;
+use super::terminals::TaskTerminals;
+use super::tools::ServerLater;
+use crate::messages::FirstBoard;
+
+/// What is left of a message after its first wait.
+type Rest = Option<LocalBoxFuture<'static, ()>>;
+type Begin = Box<dyn FnOnce(&Rc<Desk>, &Handlers) -> Rest + Send>;
+
+enum Job {
+    Begin(Begin),
+    /// Closes the databases, says so and ends the thread.
+    End(oneshot::Sender<()>),
+}
+
+type HandlerOf<R> = Rc<dyn Fn(SenderPage, R) -> Answering<<R as Request>::Answer>>;
+
+type OnPageLeft = Box<dyn Fn(u32)>;
+
+type StartOfService = Box<dyn FnOnce()>;
+
+#[derive(Default)]
+struct Handlers {
+    /// By the name of their message. Each is a [`HandlerOf`] that message.
+    by_name: HashMap<&'static str, Box<dyn Any>>,
+    page_left: Vec<OnPageLeft>,
+    at_the_end: Vec<Box<dyn FnOnce()>>,
+    /// What waits for the first board, by its name in `SERVICES`.
+    services: RefCell<HashMap<&'static str, StartOfService>>,
+}
+
+impl Handlers {
+    /// What the handler of a message says to this page. None when nobody here answers it.
+    fn ask<R: Request>(&self, page: SenderPage, asked: R) -> Option<Answering<R::Answer>> {
+        let handler = self.by_name.get(R::NAME)?.downcast_ref::<HandlerOf<R>>()?;
+        Some(handler(page, asked))
+    }
+}
+
+type Registering = Box<dyn FnOnce(&mut Services, &DeskThread) -> std::result::Result<(), LinkError> + Send>;
+
+/// Takes the handlers of the app's parts while they are made on the thread.
+#[derive(Default)]
+pub struct Registry {
+    handlers: Handlers,
+    registering: Vec<Registering>,
+}
+
+impl Answers for Registry {
+    fn answer<R: Request>(&mut self, handler: impl Fn(SenderPage, R) -> Answering<R::Answer> + 'static) {
+        let handler: HandlerOf<R> = Rc::new(handler);
+        self.handlers.by_name.insert(R::NAME, Box::new(handler));
+        // A name that is there twice is refused by `Services`.
+        self.registering.push(Box::new(|services, thread| {
+            let thread = thread.clone();
+            services.answer(move |window, asked: R| thread.message(window, asked))
+        }));
+    }
+}
+
+impl Registry {
+    /// `webContents.once('destroyed')`: `left` hears the number of every page that is gone.
+    pub fn when_a_page_leaves(&mut self, left: impl Fn(u32) + 'static) {
+        self.handlers.page_left.push(Box::new(left));
+    }
+
+    /// `start` runs once the first board can be used. `name` is the one in `SERVICES`.
+    pub fn after_the_board(&mut self, name: &'static str, start: impl FnOnce() + 'static) {
+        self.handlers.services.get_mut().insert(name, Box::new(start));
+    }
+
+    /// `end` runs before the databases are closed.
+    pub fn at_the_end(&mut self, end: impl FnOnce() + 'static) {
+        self.handlers.at_the_end.push(Box::new(end));
+    }
+}
+
+/// The numbers that stand for `webContents.id`. A window keeps its own until it is gone.
+#[derive(Default)]
+struct Pages {
+    ids: HashMap<WindowId, u32>,
+    last: u32,
+    /// The newest one, for the desk.
+    shown: Arc<AtomicU32>,
+}
+
+impl Pages {
+    fn of(&mut self, window: WindowId) -> u32 {
+        *self.ids.entry(window).or_insert_with(|| {
+            self.last += 1;
+            self.shown.store(self.last, Ordering::Relaxed);
+            self.last
+        })
+    }
+}
+
+/// The way to the thread. The thread ends with its last owner.
+#[derive(Clone)]
+pub struct DeskThread {
+    jobs: mpsc::UnboundedSender<Job>,
+    pub pushes: Pushes,
+    pub terminals: Arc<TaskTerminals>,
+    pages: Arc<Mutex<Pages>>,
+    registering: Arc<Mutex<Vec<Registering>>>,
+}
+
+/// The handlers, as the first board's message asks them.
+struct AskHere<'a> {
+    handlers: &'a Handlers,
+    page: SenderPage,
+}
+
+impl first_board::Asks for AskHere<'_> {
+    fn ask<R: Request>(&self, asked: R) -> Option<Answering<R::Answer>> {
+        self.handlers.ask(self.page, asked)
+    }
+}
+
+/// What the thread says once it is ready.
+type Ready = Result<(Pushes, Vec<Registering>)>;
+
+impl DeskThread {
+    /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
+    pub fn start(guard: &RunGuard, runtime: Handle) -> io::Result<Self> {
+        let (jobs, waiting) = mpsc::unbounded_channel::<Job>();
+        let (ready, is_ready) = std::sync::mpsc::channel::<Ready>();
+        let guard = guard.clone();
+        let pages = Pages::default();
+        let shown = Arc::clone(&pages.shown);
+        let terminals = Arc::<TaskTerminals>::default();
+        let playing = Arc::clone(&terminals);
+        thread::Builder::new()
+            .name("desk".to_owned())
+            .spawn(move || run(&guard, runtime, (shown, playing), waiting, &ready))?;
+        let ready = is_ready
+            .recv()
+            .map_err(|_| io::Error::other("the core's thread ended while it started"))?;
+        let (pushes, registering) = ready.map_err(io::Error::other)?;
+        Ok(Self {
+            jobs,
+            pushes,
+            terminals,
+            pages: Arc::new(Mutex::new(pages)),
+            registering: Arc::new(Mutex::new(registering)),
+        })
+    }
+
+    /// Puts the messages that the app's parts answer into `services`. Only the first call has any.
+    pub fn register(&self, services: &mut Services) -> std::result::Result<(), LinkError> {
+        let mut registering = self.registering.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::take(&mut *registering)
+            .into_iter()
+            .try_for_each(|register| register(services, self))?;
+        let thread = self.clone();
+        services.on_window_gone(move |window| thread.window_left(window));
+        Ok(())
+    }
+
+    /// A message for a handler of the [`Registry`].
+    fn message<R: Request>(
+        &self,
+        window: WindowId,
+        asked: R,
+    ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
+        self.answer(self.page_of(window), asked)
+    }
+
+    /// What the handler of a message says to this page.
+    pub fn answer<R: Request>(
+        &self,
+        page: SenderPage,
+        asked: R,
+    ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
+        self.begin(move |desk, handlers| {
+            if let Err(refused) = check_paths(desk.databases.paths().guard(), &asked) {
+                return Some(Box::pin(std::future::ready(Err(refused.into()))));
+            }
+            let answering = handlers.ask(page, asked)?;
+            Some(Box::pin(async move {
+                answering.await.map_err(|error| link_failure(&*error))
+            }))
+        })
+    }
+
+    /// Starts a service of the core. The second time there is nothing to start.
+    pub fn start_service(&self, name: &'static str) {
+        // Nobody waits for it.
+        drop(self.begin(move |_, handlers| {
+            let start = handlers.services.borrow_mut().remove(name);
+            if let Some(start) = start {
+                start();
+            }
+            Some(Box::pin(std::future::ready(Ok(()))))
+        }));
+    }
+
+    /// Everything the first board asks for, read in one piece of work. One that fails is left out, and the page hears why
+    /// when it asks.
+    pub fn first_board(
+        &self,
+        window: WindowId,
+    ) -> impl Future<Output = std::result::Result<FirstBoard, Failure>> + Send + use<> {
+        let page = self.page_of(window);
+        self.begin(move |desk, handlers| {
+            // First, so that a change after it shows.
+            let pushes = desk.pushes.count();
+            let reading = first_board::questions(desk.open_now.id(), &AskHere { handlers, page });
+            Some(Box::pin(async move {
+                let answers = join_all(reading).await.into_iter().flatten().collect();
+                Ok(FirstBoard { pushes, answers })
+            }))
+        })
+    }
+
+    fn page_of(&self, window: WindowId) -> SenderPage {
+        let mut pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
+        SenderPage {
+            id: pages.of(window),
+            is_destroyed: false,
+        }
+    }
+
+    /// Tells those who keep something for a page that it is gone.
+    fn window_left(&self, window: WindowId) {
+        let mut pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
+        // One that asked for nothing here has no number.
+        let Some(page) = pages.ids.remove(&window) else {
+            return;
+        };
+        drop(pages);
+        // Nobody waits for the answer.
+        drop(self.begin(move |_, handlers| {
+            for left in &handlers.page_left {
+                left(page);
+            }
+            Some(Box::pin(std::future::ready(Ok(()))))
+        }));
+    }
+
+    /// The work is in the queue when this returns, so two calls are begun in their order.
+    fn begin<T, W>(&self, work: W) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
+    where
+        T: Send + 'static,
+        W: FnOnce(&Rc<Desk>, &Handlers) -> Option<LocalBoxFuture<'static, std::result::Result<T, Failure>>>
+            + Send
+            + 'static,
+    {
+        let (answer, answered) = oneshot::channel();
+        let queued = self.jobs.send(Job::Begin(Box::new(move |desk, handlers| {
+            // One request that panics is one failed request, as an error in a handler of the original is.
+            let begun = catch_unwind(AssertUnwindSafe(|| work(desk, handlers)));
+            let answering = match begun {
+                Ok(Some(answering)) => AssertUnwindSafe(answering).catch_unwind(),
+                Ok(None) | Err(_) => {
+                    // Fails only when nobody waits for the answer any more, here and below.
+                    let _ = answer.send(Err(DeskError::Broken.into()));
+                    return None;
+                }
+            };
+            Some(Box::pin(async move {
+                let done = answering.await;
+                let _ = answer.send(done.unwrap_or_else(|_| Err(DeskError::Broken.into())));
+            }))
+        })));
+        async move {
+            queued.map_err(|_| Failure::from(DeskError::Stopped))?;
+            answered.await.map_err(|_| Failure::from(DeskError::Stopped))?
+        }
+    }
+
+    /// Work with no wait in it.
+    pub fn ask<T, W>(
+        &self,
+        work: W,
+    ) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
+    where
+        T: Send + 'static,
+        W: FnOnce(&Desk) -> Result<T> + Send + 'static,
+    {
+        self.begin(move |desk, _| {
+            let done = work(desk).map_err(Failure::from);
+            Some(Box::pin(std::future::ready(done)))
+        })
+    }
+
+    /// Returns once everything that was asked before is begun and the databases are closed. What waits for something
+    /// else then is given up, as in a program that ends. What is asked after this is refused.
+    pub async fn finish(&self) {
+        let (closed, is_closed) = oneshot::channel();
+        if self.jobs.send(Job::End(closed)).is_ok() {
+            let _ = is_closed.await;
+        }
+    }
+}
+
+/// The body of the thread.
+fn run(
+    guard: &RunGuard,
+    link: Handle,
+    windows: (Arc<AtomicU32>, Arc<TaskTerminals>),
+    waiting: mpsc::UnboundedReceiver<Job>,
+    ready: &std::sync::mpsc::Sender<Ready>,
+) {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+    let runtime = match runtime {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            let _ = ready.send(Err(error.into()));
+            return;
+        }
+    };
+    let clock = Rc::new(SystemClock::default());
+    let timers = Rc::new(Timers::new(clock.clone()));
+    let local = LocalSet::new();
+    let _runtime = runtime.enter();
+    let made = {
+        let _local = local.enter();
+        make(guard, link, &timers, windows)
+    };
+    let (desk, mut handlers) = match made {
+        Ok((desk, registry)) => {
+            let _ = ready.send(Ok((desk.pushes.clone(), registry.registering)));
+            (desk, registry.handlers)
+        }
+        Err(error) => {
+            let _ = ready.send(Err(error));
+            return;
+        }
+    };
+    let ended = runtime.block_on(with_timers(
+        &local,
+        &timers,
+        &*clock,
+        serve(&desk, &handlers, waiting),
+    ));
+    // First what still waits for something, because it may hold a database.
+    drop(local);
+    for end in std::mem::take(&mut handlers.at_the_end) {
+        end();
+    }
+    drop(handlers);
+    desk.close();
+    drop(desk);
+    if let Some(closed) = ended {
+        // Fails only when nobody waits for it any more.
+        let _ = closed.send(());
+    }
+}
+
+fn make(
+    guard: &RunGuard,
+    link: Handle,
+    timers: &Rc<Timers>,
+    (page, terminals): (Arc<AtomicU32>, Arc<TaskTerminals>),
+) -> Result<(Rc<Desk>, Registry)> {
+    let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
+    let shared = Shared::new(&desk, page, terminals);
+    let registration = Registration::default();
+    let mut started = None;
+    let server = ServerLater::default();
+    let mut config = None;
+    // `join-all` starts the parts from its own `MakeParts`.
+    registration.register(
+        Rc::new(shared.window.clone()),
+        Some(Rc::new(server.clone())),
+        |context| {
+            started = Some(PartsOfCore::new(&desk, &shared, context).map(PartsOfCore::start));
+            config = Some(tools_file(&shared, context));
+        },
+    );
+    let Started {
+        mut registry,
+        projects,
+        tools,
+    } = started.ok_or(DeskError::Broken)??;
+    server.is(&tools.server);
+    let first = desk.first_project().map_err(|error| error.to_string());
+    let shown = first.and_then(|first| {
+        projects
+            .show_first(&first.id)
+            .map_err(|error| error.to_string())?;
+        Ok(first.id)
+    });
+    match shown {
+        Err(why) => desk.pushes.no_project(why),
+        Ok(first) => {
+            let open_now = desk.open_now.clone();
+            registry.after_the_board(OPEN_PROJECT, move || {
+                // A person may have opened another one meanwhile, or closed this one.
+                if open_now.id().as_deref() == Some(&*first)
+                    && let Err(error) = projects.open(&first)
+                {
+                    eprintln!("[start] the project did not open: {error}");
+                }
+            });
+        }
+    }
+    if let Some(config) = config {
+        let desk = Rc::clone(&desk);
+        registry.after_the_board(TOOL_SERVER, move || tools.start(&desk, config));
+    }
+    Ok((desk, registry))
+}
+
+/// Begins one message after the other. Gives back who waits for the end, and nobody when all owners are gone.
+async fn serve(
+    desk: &Rc<Desk>,
+    handlers: &Handlers,
+    mut waiting: mpsc::UnboundedReceiver<Job>,
+) -> Option<oneshot::Sender<()>> {
+    while let Some(job) = waiting.recv().await {
+        let begin = match job {
+            Job::Begin(begin) => begin,
+            Job::End(closed) => return Some(closed),
+        };
+        if let Some(mut rest) = begin(desk, handlers)
+            && poll_once(&mut rest).await.is_pending()
+        {
+            tokio::task::spawn_local(rest);
+        }
+    }
+    None
+}
+
+async fn poll_once(work: &mut LocalBoxFuture<'static, ()>) -> Poll<()> {
+    poll_fn(|context| Poll::Ready(work.as_mut().poll(context))).await
+}
+
+/// Runs `work` and the set, and each timer when its time has come. A timer is set by something that runs here, so it is
+/// enough to look for the next one after each turn.
+async fn with_timers<T>(
+    local: &LocalSet,
+    timers: &Timers,
+    clock: &dyn Clock,
+    work: impl Future<Output = T>,
+) -> T {
+    let mut work = pin!(local.run_until(work));
+    let mut alarm = pin!(tokio::time::sleep(std::time::Duration::ZERO));
+    poll_fn(|context| {
+        loop {
+            {
+                let _local = local.enter();
+                // The panic has written its message to the log. The other timers go on.
+                while catch_unwind(AssertUnwindSafe(|| timers.run_due())).is_err() {}
+            }
+            if let Poll::Ready(done) = work.as_mut().poll(context) {
+                return Poll::Ready(done);
+            }
+            let Some(next) = timers.next_deadline() else {
+                return Poll::Pending;
+            };
+            let wait = next.saturating_sub(clock.elapsed());
+            alarm.as_mut().reset(tokio::time::Instant::now() + wait);
+            if Pin::new(&mut alarm).as_mut().poll(context).is_pending() {
+                return Poll::Pending;
+            }
+        }
+    })
+    .await
+}

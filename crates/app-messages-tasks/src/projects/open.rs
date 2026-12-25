@@ -409,6 +409,35 @@ impl ProjectMessages {
         });
     }
 
+    /// The project, when it can be opened.
+    fn to_open(&self, project_id: &str) -> Result<Project, Failure> {
+        let Some(project) = self.parts.rows.get(project_id)? else {
+            return Err(RefusalError::new(format!("{PROJECT_NOT_FOUND_PREFIX}{project_id}")).into());
+        };
+        if !self.parts.files.exists(&project.path) {
+            let why = format!("{PROJECT_PATH_MISSING_PREFIX}{}", project.path);
+            return Err(RefusalError::new(why).into());
+        }
+        Ok(project)
+    }
+
+    /// Only what a first board reads: the project is the open one, with its database and its board's files. It is not
+    /// in the original, whose window comes first. [`Self::open`] does all the rest, once the board can be used.
+    ///
+    /// # Errors
+    /// Those of [`Self::open`].
+    pub fn show_first(&self, project_id: &str) -> Result<(), Failure> {
+        let project = self.to_open(project_id)?;
+        let parts = &self.parts;
+        parts.shown.show(&project.id, &project.path);
+        // As when it is opened: each question then says why it has no answer.
+        if let Err(error) = parts.open_database(&project.id) {
+            parts.started.uncaught(&error);
+        }
+        parts.board.attach(&project.id, &project.path);
+        Ok(())
+    }
+
     /// `PROJECT_OPEN`: shows the project. What is brought in order the first time follows by itself.
     ///
     /// # Errors
@@ -416,13 +445,7 @@ impl ProjectMessages {
     /// written.
     pub fn open(&self, project_id: &str) -> Result<(), Failure> {
         let parts = &self.parts;
-        let Some(project) = parts.rows.get(project_id)? else {
-            return Err(RefusalError::new(format!("{PROJECT_NOT_FOUND_PREFIX}{project_id}")).into());
-        };
-        if !parts.files.exists(&project.path) {
-            let why = format!("{PROJECT_PATH_MISSING_PREFIX}{}", project.path);
-            return Err(RefusalError::new(why).into());
-        }
+        let project = self.to_open(project_id)?;
         let is_warm = parts.opened.is_recovered(project_id);
         parts.show(&project)?;
         parts.start_schedules(&project);

@@ -1,0 +1,616 @@
+//! Git, the worktrees and the pull requests, and the messages about them.
+
+use std::io;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use futures_util::future::BoxFuture;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
+use kangentic_agent_common::agent::which::ProgramLookup;
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::shared::child_env::process_environment;
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::restart_policy::{
+    UtilityRestartPolicy, UtilityRestartPolicyOptions,
+};
+use kangentic_analytics_push::analytics::umami::UmamiProps;
+use kangentic_analytics_push::analytics::usage::{
+    FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
+};
+use kangentic_analytics_push::outside as analytics;
+use kangentic_app_messages_sessions::system::git::{AppProjectGit, GitMessages};
+use kangentic_app_messages_sessions::task_parts::TaskCounts;
+use kangentic_app_messages_tasks::directory_move::FolderRenames;
+use kangentic_app_messages_tasks::git_actions::{AppTargetActions, GitActionMessages};
+use kangentic_app_messages_tasks::git_diff::{AppCheckouts, GitDiffMessages, GitDiffParts};
+use kangentic_app_services::background_call_sink::BackgroundCallSink;
+use kangentic_app_services::spare_worktrees::worktree_folders_of;
+use kangentic_automations::changes_comments::ChangesComments;
+use kangentic_automations::{AutomationAgent, BackgroundCalls};
+use kangentic_boards_github_linear::github::{GitHubClient, GitHubParts};
+use kangentic_boards_github_linear::outside::{self as boards, SystemHttp};
+use kangentic_boards_github_linear::shared::secrets::SecretVault;
+use kangentic_boards_github_linear::shared::service_parts::ServiceParts;
+use kangentic_boards_jira_gitlab_azure::Programs;
+use kangentic_boards_jira_gitlab_azure::azure_devops::{AzureDevOpsClient, AzureParts};
+use kangentic_boards_jira_gitlab_azure::bitbucket::BitbucketAccounts;
+use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
+use kangentic_database::SystemStamps;
+use kangentic_git_core::diff_watcher::DiffWatcher;
+use kangentic_git_core::diff_watcher::folder_watches::SystemFolderWatches;
+use kangentic_git_core::error::PlainError;
+use kangentic_git_core::git_detector::GitDetector;
+use kangentic_git_core::line_count::line_count_client::{
+    LineCountChild, LineCountEvent, StartedLineCountWorker, line_count_policy_options,
+};
+use kangentic_git_core::line_count::line_count_worker::{LineCountRequest, LineCountWorker};
+use kangentic_git_core::spawn_with_abort::ShellLaunch;
+use kangentic_git_core::zombie_reaper::ZombieReaper;
+use kangentic_git_core::{Git, GitParts};
+use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
+use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
+    WorktreeCopyClient, worktree_copy_policy_options,
+};
+use kangentic_git_worktrees::worktrees::{AppFiles, Worktrees, WorktreesParts};
+use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
+use kangentic_pull_requests::adapters::azure_devops::{AzureDevOpsConnector, AzureDevOpsConnectorParts};
+use kangentic_pull_requests::adapters::bitbucket::{BitbucketConnector, BitbucketConnectorParts};
+use kangentic_pull_requests::adapters::github::{GitHubConnector, GitHubConnectorParts};
+use kangentic_pull_requests::adapters::gitlab::{GitLabConnector, GitLabConnectorParts};
+use kangentic_pull_requests::agent_delivery::AgentDelivery;
+use kangentic_pull_requests::git_actions::action_target::{GitActions, GitActionsParts};
+use kangentic_pull_requests::git_actions::actions::GitActionsReporter;
+use kangentic_pull_requests::git_actions::draft_text::DraftWriter;
+use kangentic_pull_requests::linking::{PrLinks, PrLinksParts};
+use kangentic_pull_requests::registry::{Platforms, PullRequestRegistry, WorktreePullRequests};
+use kangentic_pull_requests::report::PrReporter;
+use kangentic_search_index::calls::RetrievalCalls;
+use kangentic_shared_types::ipc;
+use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+
+use super::desk::Desk;
+use super::outside::{Log, SilentTelemetry};
+use super::programs::OnlyGit;
+use super::pull_requests::PullRequestMessages;
+use super::shared::{Facts, OnTheDesk, Shared};
+use super::tools::files_of;
+
+/// What talks to the services that hold pull requests and issues. The pull requests and the imports share it.
+pub struct ServiceClients {
+    pub services: ServiceParts,
+    pub github: Arc<GitHubClient>,
+    pub azure_devops: Arc<AzureDevOpsClient>,
+    pub gitlab: GitLabAccounts,
+    pub bitbucket: BitbucketAccounts,
+    pub reports: Arc<PrReporter>,
+}
+
+/// Git and the platforms of its remotes, made once for the whole app.
+pub struct GitSide {
+    pub worktrees: Worktrees,
+    pub pull_requests: Arc<PullRequestRegistry>,
+    pub links: PrLinks,
+    pub clients: ServiceClients,
+    /// Says who holds a folder. What it may end is refused by `programs.rs`.
+    pub reaper: Arc<ZombieReaper>,
+    /// Watches the checkouts whose changes a window shows.
+    pub watcher: DiffWatcher,
+    pub usage: Arc<dyn UsageEvents>,
+    /// What counts who uses which part. It is one for the whole app, because each part counts once.
+    pub usage_of_parts: Arc<UsageAnalytics>,
+    /// Starts what the core lets start, for every part that asks.
+    pub off_main: Arc<OffMain>,
+    /// The core's own folder for short-lived files.
+    pub temp_directory: String,
+}
+
+impl ServiceClients {
+    /// Reads the sign-ins, which say which servers are GitLab's or Bitbucket's. Nobody waits for it.
+    pub fn warm(&self) {
+        let (gitlab, bitbucket) = (self.gitlab.clone(), self.bitbucket.clone());
+        tokio::task::spawn_local(async move { tokio::join!(gitlab.warm(), bitbucket.warm()) });
+    }
+}
+
+/// The agent that Settings names for short texts: a commit's message, a task's name. None is installed here.
+#[derive(Clone)]
+pub struct Writers {
+    pub agent: Rc<AutomationAgent>,
+    folders: Rc<AnswerDirectories>,
+    calls: BackgroundCalls,
+}
+
+/// What answers the messages about git.
+pub struct GitHandlers {
+    pub project: Rc<GitMessages>,
+    pub diffs: Rc<GitDiffMessages>,
+    pub actions: Rc<GitActionMessages>,
+    pub pull_requests: Rc<PullRequestMessages>,
+}
+
+fn restart_policy(options: UtilityRestartPolicyOptions) -> UtilityRestartPolicy {
+    UtilityRestartPolicy::new(options, Arc::new(SilentTelemetry), Arc::default())
+}
+
+impl GitSide {
+    pub fn new(desk: &Desk, shared: &Shared) -> io::Result<Self> {
+        let platform = Platform::current();
+        let paths = desk.databases.paths();
+        let data_folder = Path::new(paths.config_dir());
+        // A folder of the core's own, because Git is let at no other file outside the test projects.
+        let texts = data_folder.join("temp");
+        std::fs::create_dir_all(&texts)?;
+        let temp_directory = texts.display().to_string();
+
+        let programs = Arc::new(OnlyGit::new(
+            paths.guard().clone(),
+            texts,
+            Arc::new(SystemProcesses),
+        ));
+        let look_up = only_git(&programs);
+        let off_main = Arc::new(OffMain::new(programs, platform, None));
+        let files = Arc::new(SystemFiles);
+        let clock = Arc::new(SystemClock);
+        let git = Git::new(GitParts {
+            off_main: Arc::clone(&off_main),
+            files: files.clone(),
+            platform,
+            environment: Arc::new(process_environment),
+            current_directory: Arc::new(|| None),
+            look_up: Arc::clone(&look_up),
+            clock: clock.clone(),
+            reports: Arc::new(Log),
+            start_line_count_worker: Arc::new(|| Ok(start_line_counts())),
+            line_count_policy: restart_policy(line_count_policy_options()),
+            resolve_shell_launch: Arc::new(move |command: &str| {
+                let launch = resolve_shell_launch(ShellLaunchTarget::Command(command), platform, || None);
+                ShellLaunch {
+                    file: launch.file,
+                    args: launch.args,
+                    shell: launch.shell,
+                }
+            }),
+        });
+
+        let reaper = Arc::new(ZombieReaper::new(&git, std::process::id()));
+        let watcher = DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches));
+        let disk: Arc<dyn WorktreeDisk> = files.clone();
+        // The two know each other: a worktree asks for the state of its pull request, and a platform for remotes.
+        let of_worktrees = Arc::new(WorktreePullRequests::default());
+        // With no worker the app copies by itself, more slowly. The worker is a program of its own.
+        let copy_client = WorktreeCopyClient::new(
+            Arc::new(|| Err(PlainError::new("the core starts no copy worker"))),
+            restart_policy(worktree_copy_policy_options()),
+            Arc::clone(&disk),
+            platform,
+        );
+        let worktrees = Worktrees::new(WorktreesParts {
+            git: git.clone(),
+            disk: Arc::clone(&disk),
+            pull_requests: of_worktrees.clone(),
+            directory_moves: Arc::new(FolderRenames {
+                disk: Arc::clone(&disk),
+            }),
+            app_files: Arc::new(StateFiles {
+                writer: desk.writer.clone(),
+            }),
+            processes: reaper.clone(),
+            telemetry: Arc::new(SilentTelemetry),
+            copy_client: Arc::new(copy_client),
+            worktree_folders_of,
+        });
+
+        let http = Arc::new(SystemHttp::new().map_err(io::Error::other)?);
+        let secret_files = Arc::new(SecretsOnDisk {
+            writer: desk.writer.clone(),
+        });
+        let services = ServiceParts {
+            http: http.clone(),
+            clock: Arc::new(boards::SystemClock),
+            vault: Arc::new(SecretVault::new(secret_store(secret_files.clone(), data_folder))),
+            files: secret_files,
+            config_folder: data_folder.to_owned(),
+        };
+        let (gitlab, bitbucket) = (GitLabAccounts::new(&services), BitbucketAccounts::new(&services));
+        let commands = Arc::new(Programs::new(Arc::clone(&off_main), look_up));
+        let reports = Arc::new(PrReporter::new(Arc::new(Log)));
+        let remotes = Arc::new(worktrees.clone());
+        let github = Arc::new(GitHubClient::new(GitHubParts {
+            commands: commands.clone(),
+            http: http.clone(),
+            clock: services.clock.clone(),
+            reports: reports.clone(),
+        }));
+        let azure_devops = Arc::new(AzureDevOpsClient::new(AzureParts {
+            commands,
+            http,
+            clock: services.clock.clone(),
+            reports: reports.clone(),
+        }));
+        let platforms = Platforms {
+            github: GitHubConnector::new(GitHubConnectorParts {
+                client: Arc::clone(&github),
+                git: git.clone(),
+                remotes: remotes.clone(),
+                clock: clock.clone(),
+                files: files.clone(),
+                temp_directory: temp_directory.clone(),
+            }),
+            azure_devops: AzureDevOpsConnector::new(AzureDevOpsConnectorParts {
+                client: Arc::clone(&azure_devops),
+                remotes: remotes.clone(),
+                files,
+                temp_directory: temp_directory.clone(),
+            }),
+            gitlab: GitLabConnector::new(GitLabConnectorParts {
+                accounts: gitlab.clone(),
+                git: git.clone(),
+                remotes: remotes.clone(),
+                clock: clock.clone(),
+                reports: reports.clone(),
+            }),
+            bitbucket: BitbucketConnector::new(BitbucketConnectorParts {
+                accounts: bitbucket.clone(),
+                git: git.clone(),
+                remotes: remotes.clone(),
+                clock: clock.clone(),
+                reports: reports.clone(),
+            }),
+        };
+        let pull_requests = Arc::new(PullRequestRegistry::new(
+            platforms,
+            remotes.clone(),
+            Arc::clone(&reports),
+        ));
+        of_worktrees.bind(&pull_requests);
+
+        let usage_of_parts = Arc::new(UsageAnalytics::new(
+            Arc::new(NoUsage),
+            Arc::new(analytics::SystemClock),
+            Arc::new(analytics::SystemFiles),
+            Box::new(NoUsage),
+        ));
+        let (projects, board_files) = (shared.projects.clone(), desk.board_files.clone());
+        let links = PrLinks::new(PrLinksParts {
+            registry: Arc::clone(&pull_requests),
+            remotes,
+            git,
+            clock,
+            databases: Arc::new(shared.projects.clone()),
+            projects: Arc::new(shared.projects.clone()),
+            project_context: Arc::new(move |project_id| projects.context(project_id)),
+            settings: Arc::new(shared.settings.clone()),
+            board_default_base_branch: Arc::new(move |path| {
+                board_files.default_base_branch_for_path(Path::new(path))
+            }),
+            sessions: Arc::new(shared.agents.clone()),
+            announcements: Arc::new(shared.announcements.clone()),
+            locks: Arc::new(shared.locks.clone()),
+            usage: Arc::clone(&usage_of_parts),
+            reports: Arc::clone(&reports),
+        });
+        Ok(Self {
+            worktrees,
+            pull_requests,
+            links,
+            clients: ServiceClients {
+                services,
+                github,
+                azure_devops,
+                gitlab,
+                bitbucket,
+                reports,
+            },
+            reaper,
+            watcher,
+            usage: Arc::new(NoUsage),
+            usage_of_parts,
+            off_main,
+            temp_directory,
+        })
+    }
+
+    /// `index` asks the search worker, which keeps what a diff was about.
+    pub fn handlers(
+        &self,
+        desk: &Desk,
+        shared: &Shared,
+        writers: &Writers,
+        index: Arc<dyn RetrievalCalls>,
+    ) -> GitHandlers {
+        let project = Rc::new(GitMessages {
+            repos: shared.repos(),
+            git: Rc::new(AppProjectGit {
+                detector: Rc::new(GitDetector::new(self.worktrees.git().clone())),
+                worktrees: self.worktrees.clone(),
+            }),
+            reports: shared.reports.clone(),
+        });
+
+        let pushes = desk.pushes.clone();
+        let diffs = Rc::new(GitDiffMessages::new(GitDiffParts {
+            checkouts: Rc::new(AppCheckouts {
+                worktrees: self.worktrees.clone(),
+                pull_requests: Arc::clone(&self.pull_requests),
+                disk: Arc::new(SystemFiles),
+            }),
+            repos: shared.repos(),
+            settings: Rc::new(shared.settings.clone()),
+            index,
+            timers: Rc::clone(&desk.timers),
+            background: Rc::new(OnTheDesk),
+            reports: shared.reports.clone(),
+            watch: GitDiffParts::watching(self.watcher.clone()),
+            tell_changed: Arc::new(move |folder| pushes.send_on(ipc::GIT_DIFF_CHANGED, &[json!(folder)])),
+        }));
+
+        let actions = self.actions(shared, writers);
+        let pull_requests = PullRequestMessages {
+            links: self.links.clone(),
+            agents: actions.agents.clone(),
+            comments: ChangesComments {
+                held: Rc::clone(&shared.messaging.held),
+                host: Rc::new(shared.agents.clone()),
+                paths: Platform::current(),
+            },
+            files: files_of(desk),
+            repos: shared.repos(),
+            announcer: shared.announcer(),
+        };
+        let actions = Rc::new(GitActionMessages {
+            actions: Rc::new(actions),
+            announcer: shared.announcer(),
+        });
+        GitHandlers {
+            project,
+            diffs,
+            actions,
+            pull_requests: Rc::new(pull_requests),
+        }
+    }
+
+    /// Made once, like the rest.
+    pub fn writers(&self, desk: &Desk, shared: &Shared) -> Writers {
+        let agents = Rc::new(shared.agents.clone());
+        let folders = Rc::new(AnswerDirectories::new(
+            Arc::new(SystemFiles),
+            Arc::new(SystemClock),
+            Platform::current(),
+            None,
+            self.temp_directory.clone(),
+        ));
+        let records = BackgroundCallSink {
+            repos: shared.repos(),
+            reports: shared.reports.clone(),
+        };
+        let calls = BackgroundCalls::new(
+            Rc::new(records),
+            Rc::new(OnTheDesk),
+            Rc::new(SystemStamps),
+            Rc::clone(&desk.timers),
+        );
+        let agent = AutomationAgent::new(agents.clone(), agents, folders.clone(), calls.clone());
+        Writers {
+            agent: Rc::new(agent),
+            folders,
+            calls,
+        }
+    }
+
+    fn actions(&self, shared: &Shared, writers: &Writers) -> AppTargetActions {
+        let settings = shared.settings.clone();
+        let actions = GitActions::new(GitActionsParts {
+            links: self.links.clone(),
+            sessions: Arc::new(shared.agents.clone()),
+            default_base_branch: Arc::new(move |path| settings.default_base_branch(path)),
+            worktrees: self.worktrees.clone(),
+            temp_directory: self.temp_directory.clone(),
+            reports: Arc::new(GitActionsReporter::new(Arc::new(Log))),
+            longest_message: MOVE_MESSAGE_MAX_CHARS,
+        });
+        let (agents, background) = (Rc::new(shared.agents.clone()), Rc::new(OnTheDesk));
+        let Writers {
+            agent,
+            folders,
+            calls,
+        } = writers.clone();
+        AppTargetActions {
+            drafts: Rc::new(DraftWriter::new(actions.clone(), agent, folders, calls)),
+            actions,
+            agents: AgentDelivery {
+                messages: Rc::clone(&shared.messaging.messages),
+                held: Rc::clone(&shared.messaging.held),
+                sessions: agents.clone(),
+                terminal: agents.clone(),
+                paste_verifier_of: Rc::new(|_| None),
+                paste_errors: agents,
+                background,
+                error_facts: Rc::new(Facts),
+            },
+        }
+    }
+}
+
+/// Finds Git and nothing else. So `gh` and `az` count as not installed, and nobody tries to start them.
+fn only_git(programs: &OnlyGit) -> ProgramLookup {
+    let git = programs.git().map(|git| git.display().to_string());
+    Arc::new(move |name| {
+        let found: Vec<String> = git.clone().filter(|_| name == "git").into_iter().collect();
+        Box::pin(async move { found })
+    })
+}
+
+/// The worker that counts lines, on the threads of the core and not in a process of its own.
+struct CountsHere {
+    worker: LineCountWorker,
+    events: mpsc::UnboundedSender<LineCountEvent>,
+}
+
+fn start_line_counts() -> StartedLineCountWorker {
+    let (events, receiver) = mpsc::unbounded_channel();
+    let answers = events.clone();
+    let post = Arc::new(move |reply| {
+        // Fails when nobody waits for a count any more.
+        let _ = answers.send(LineCountEvent::Message(reply));
+    });
+    StartedLineCountWorker {
+        child: Arc::new(CountsHere {
+            worker: LineCountWorker::new(Arc::new(SystemFiles), post),
+            events,
+        }),
+        events: receiver,
+        stderr: None,
+    }
+}
+
+impl LineCountChild for CountsHere {
+    fn post(&self, request: LineCountRequest) {
+        if self.worker.receive(request).is_break() {
+            self.kill();
+        }
+    }
+
+    fn kill(&self) {
+        let _ = self.events.send(LineCountEvent::Exit(Some(0)));
+    }
+}
+
+/// The files of the app that a worktree reads and writes.
+struct StateFiles {
+    writer: Arc<dyn kangentic_app_config::outside::SafeWrite>,
+}
+
+impl AppFiles for StateFiles {
+    fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
+        Box::pin(async move {
+            let text = tokio::fs::read(path).await;
+            text.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+                .map_err(|error| DiskError::new(&error, "open", path))
+        })
+    }
+
+    /// The core counts no reads. A write that Windows refuses because of one is tried again.
+    fn open_read_blocking_rename<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
+    }
+
+    fn safe_write_json(&self, path: &str, value: &Value, source: &'static str) -> bool {
+        self.writer.write_json(Path::new(path), value, source)
+    }
+}
+
+/// The files of the saved sign-ins, in the port's own data folder.
+struct SecretsOnDisk {
+    writer: Arc<dyn kangentic_app_config::outside::SafeWrite>,
+}
+
+/// The names a failed write of a sign-in is told under.
+const SECRET_SOURCES: [&str; 6] = [
+    "asana_credential",
+    "bitbucket_credential",
+    "gitlab_credential",
+    "jira_credential",
+    "linear_credential",
+    "trello_credential",
+];
+
+impl boards::SecretFiles for SecretsOnDisk {
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+
+    fn read(&self, path: &Path) -> io::Result<String> {
+        std::fs::read_to_string(path)
+    }
+
+    fn write_json(&self, path: &Path, value: &Value, source: &str) -> bool {
+        let known = SECRET_SOURCES.into_iter().find(|known| *known == source);
+        self.writer.write_json(path, value, known.unwrap_or("credential"))
+    }
+
+    fn copy(&self, from: &Path, to: &Path) -> io::Result<()> {
+        std::fs::copy(from, to).map(drop)
+    }
+
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        match std::fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(windows)]
+fn secret_store(files: Arc<dyn boards::SecretFiles>, data_folder: &Path) -> Arc<dyn boards::SecretStore> {
+    use kangentic_boards_github_linear::windows_secret_store::WindowsSecretStore;
+    Arc::new(WindowsSecretStore::new(files, data_folder))
+}
+
+#[cfg(not(windows))]
+fn secret_store(_files: Arc<dyn boards::SecretFiles>, _data_folder: &Path) -> Arc<dyn boards::SecretStore> {
+    Arc::new(NoSecretStore)
+}
+
+/// The keychains of macOS and Linux are not ported. A store that says it is not ready saves nothing, while one that
+/// only cannot encrypt would have the secret saved in plain text.
+#[cfg_attr(windows, expect(dead_code, reason = "Windows has a store"))]
+struct NoSecretStore;
+
+#[async_trait]
+impl boards::SecretStore for NoSecretStore {
+    fn is_ready(&self) -> bool {
+        false
+    }
+
+    async fn is_available(&self) -> bool {
+        false
+    }
+
+    async fn encrypt(
+        &self,
+        _text: &str,
+    ) -> Result<Vec<u8>, kangentic_boards_github_linear::error::BoardError> {
+        Err(no_secret_store())
+    }
+
+    async fn decrypt(
+        &self,
+        _bytes: &[u8],
+    ) -> Result<boards::DecryptedText, kangentic_boards_github_linear::error::BoardError> {
+        Err(no_secret_store())
+    }
+}
+
+#[cfg_attr(windows, expect(dead_code, reason = "Windows has a store"))]
+fn no_secret_store() -> kangentic_boards_github_linear::error::BoardError {
+    let text = "this computer's secret store is not connected yet";
+    kangentic_boards_github_linear::error::BoardError::Other(text.to_owned())
+}
+
+/// The port counts no use of anything.
+pub struct NoUsage;
+
+impl UsageEvents for NoUsage {
+    fn track_event(&self, _name: &str, _props: Option<UmamiProps>) {}
+
+    fn client_id(&self) -> Option<String> {
+        None
+    }
+}
+
+impl TaskCounts for NoUsage {
+    fn event(&self, _name: &str, _props: UmamiProps) {}
+
+    fn milestone(&self, _step: OnboardingMilestone) {}
+}
+
+impl FlagWriter for NoUsage {
+    fn write(&self, _path: std::path::PathBuf, _text: String) {}
+}

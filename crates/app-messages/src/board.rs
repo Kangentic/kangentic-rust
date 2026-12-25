@@ -222,7 +222,8 @@ impl fmt::Debug for ProfilesOfBoardFiles {
 
 /// A task finds its profile by the id, so one that somebody broke in the file still counts, without what cannot be
 /// read of it.
-pub(crate) fn typed_profiles(profiles: &[Values]) -> Vec<BoardProfile> {
+#[must_use]
+pub fn typed_profiles(profiles: &[Values]) -> Vec<BoardProfile> {
     let typed = |profile: &Values| {
         let text = |name| profile.get(name).and_then(Value::as_str).map(str::to_owned);
         let columns = profile.get("columns").and_then(Value::as_object);

@@ -1,0 +1,159 @@
+//! The issues that tasks link to: where a project's repository is, and what the trackers say of an issue.
+
+use std::collections::HashSet;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use kangentic_agent_launch::issue_links::{
+    IssueLinkHost, IssueLinkStage, IssueLinkTitles, IssueRemote, IssueTitleRefresher,
+};
+use kangentic_analytics_push::analytics::handled_report::{ErrorReports as _, ReportDetails};
+use kangentic_app_config::databases::Databases;
+use kangentic_app_messages::register_all::messages::caught;
+use kangentic_app_messages_tasks::projects::IssueTitles;
+use kangentic_boards_github_linear::board_registry::BoardRegistry;
+use kangentic_boards_github_linear::error::BoardError;
+use kangentic_boards_github_linear::shared::adapter::IssueLookupResult;
+use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{IssueLinkRepository, RepositoryError};
+use kangentic_git_worktrees::Worktrees;
+use kangentic_pull_requests::adapters::azure_devops::remote::AzureRemote;
+use kangentic_pull_requests::adapters::github::remote::GitHubRemote;
+use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_types::ExternalSource;
+
+use super::board::BoardSide;
+use super::git::GitSide;
+use super::outside::Log;
+
+/// The boards, the sign-ins and the remotes, for whoever links an issue.
+#[derive(Clone)]
+pub struct IssueHost {
+    pub boards: Arc<BoardRegistry>,
+    pub gitlab: GitLabAccounts,
+    pub worktrees: Worktrees,
+}
+
+impl IssueHost {
+    pub fn new(git: &GitSide, board: &BoardSide) -> Self {
+        Self {
+            boards: Arc::clone(&board.boards),
+            gitlab: git.clients.gitlab.clone(),
+            worktrees: git.worktrees.clone(),
+        }
+    }
+}
+
+impl IssueLinkHost for IssueHost {
+    type Failure = BoardError;
+
+    fn connected_gitlab_sites(&self) -> Vec<String> {
+        self.gitlab.connected_sites().into_iter().collect()
+    }
+
+    async fn warm_gitlab_sign_ins(&self) -> Result<(), BoardError> {
+        self.gitlab.warm().await;
+        Ok(())
+    }
+
+    async fn primary_remote(&self, project_path: &str) -> Option<IssueRemote> {
+        let urls = self.worktrees.read_remote_urls(project_path).await?;
+        let first = urls.first()?;
+        if let Some(GitHubRemote { host, owner, repo }) = GitHubRemote::parse(first) {
+            return Some(IssueRemote::Github { host, owner, repo });
+        }
+        let AzureRemote { org, project, .. } = AzureRemote::parse(first)?;
+        Some(IssueRemote::AzureDevops {
+            organization: org,
+            project,
+        })
+    }
+
+    async fn get_issue(
+        &self,
+        source: ExternalSource,
+        link: &ParsedIssueLink,
+    ) -> Option<Result<IssueLookupResult, BoardError>> {
+        Some(self.boards.get(source)?.get_issue(link)?.await)
+    }
+
+    fn report(&self, stage: IssueLinkStage, failure: BoardError) {
+        let mut details = ReportDetails::default();
+        let mut tag = |name: &str, value: &str| details.tags.insert(name.to_owned(), value.to_owned());
+        tag("source", "issue_link");
+        match stage {
+            IssueLinkStage::ServersWarm => tag("stage", "servers_warm"),
+            IssueLinkStage::Lookup(tracker) => {
+                tag("stage", "lookup");
+                tag("tracker", tracker.as_str())
+            }
+        };
+        Log.report_handled_error(&caught(&failure), details);
+    }
+}
+
+/// The issue links of one project.
+struct TitlesOf {
+    databases: Arc<Databases>,
+    project_id: String,
+}
+
+impl TitlesOf {
+    /// `None` when the project's database is closed by then.
+    async fn read<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&IssueLinkRepository<'_>) -> Result<T, RepositoryError> + Send + 'static,
+    ) -> Result<Option<T>, TitlesError> {
+        let (databases, project_id) = (Arc::clone(&self.databases), self.project_id.clone());
+        let reading = tokio::task::spawn_blocking(move || {
+            let connection = databases.open_project(&project_id);
+            let done =
+                connection.map(|connection| work(&IssueLinkRepository::new(&connection, &SystemStamps)));
+            done.transpose()
+        });
+        Ok(reading.await??)
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+enum TitlesError {
+    #[error(transparent)]
+    Repository(#[from] RepositoryError),
+    #[error("the thread that reads the links ended: {0}")]
+    Ended(#[from] tokio::task::JoinError),
+}
+
+impl IssueLinkTitles for TitlesOf {
+    type Failure = TitlesError;
+
+    async fn list_untitled(
+        &self,
+        limit: usize,
+        except: HashSet<String>,
+    ) -> Result<Option<Vec<String>>, TitlesError> {
+        self.read(move |links| {
+            let untitled = links.list_untitled(limit, &except)?.into_iter();
+            Ok(untitled.map(|untitled| untitled.link.url).collect())
+        })
+        .await
+    }
+
+    async fn set_title(&self, url: &str, title: &str) -> Result<Option<Vec<String>>, TitlesError> {
+        let (url, title) = (url.to_owned(), title.to_owned());
+        self.read(move |links| links.set_title(&url, &title)).await
+    }
+}
+
+/// `refreshIssueLinkTitles`, with what it remembers until the app ends.
+pub fn issue_titles(host: IssueHost, databases: Arc<Databases>) -> IssueTitles {
+    let refresher = Rc::new(IssueTitleRefresher::new());
+    Rc::new(move |project_id| {
+        let (refresher, host) = (Rc::clone(&refresher), host.clone());
+        let titles = TitlesOf {
+            databases: Arc::clone(&databases),
+            project_id: project_id.to_owned(),
+        };
+        Box::pin(async move { Ok(refresher.refresh(&host, &titles.project_id, &titles).await?) })
+    })
+}

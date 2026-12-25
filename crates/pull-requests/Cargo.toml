@@ -46,12 +46,8 @@ sources = [
     "src/main/pr/shared/remote-url-path.ts",
 ]
 open = [
-    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
-    { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
-    { name = "resolveProjectContext", from = "src/main/ipc/helpers/project-repos.ts" },
     { name = "findLiveSessionInDirectory", from = "src/main/ipc/helpers/task-git.ts" },
     { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-    { name = "MOVE_MESSAGE_MAX_CHARS", from = "src/main/agent/commands/move-message-limit.ts" },
 ]
 
 [lints]

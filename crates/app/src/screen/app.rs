@@ -93,7 +93,7 @@ use kangentic_ui_hooks::use_link_opener;
 use kangentic_ui_hooks::use_mobile_terminal_streams_sync::MobileStreamsPage;
 use kangentic_ui_hooks::use_terminal_resize::TerminalPanelPage;
 use kangentic_ui_kit::drag::provide_drag_help;
-use kangentic_ui_kit::link::{Core, CoreLink, use_core_provider};
+use kangentic_ui_kit::link::{Core, use_core_provider};
 use kangentic_ui_knowledge_graph::app::{
     KnowledgeGraphApp, KnowledgeGraphParts, use_knowledge_graph_app_provider,
 };
@@ -128,7 +128,6 @@ use super::dictation::provide_dictation;
 use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
 use super::line::session_line;
-use super::only_window::{OnlyWindow, ShownTasks};
 use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
@@ -211,18 +210,17 @@ struct Ground {
 }
 
 impl Ground {
-    fn new(core: Rc<dyn CoreLink>) -> Self {
+    fn new(core: Core) -> Self {
         let screens = Screens::here();
         let pushes = Rc::<CorePushes>::default();
         let timers: Rc<dyn Timers> = Rc::new(AppTimers {
             page: PageTimers::default(),
             screens: screens.clone(),
         });
-        let shown = Rc::new(ShownTasks::new(Rc::clone(&pushes), screens.clone()));
         // Nothing gives a second window of the port its descriptor yet, so each page is the main window's.
         let start = WindowStart::read::<&str>(&[]);
         Self {
-            core: Core::new(OnlyWindow { core, shown }),
+            core,
             platform: platform(),
             spawn: Rc::new(ScreenWork(screens.clone())),
             screens,
@@ -821,7 +819,7 @@ impl App {
 }
 
 /// The app that is there, or a new one that follows the core for as long as the page lives.
-pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
+pub fn the_app(connect: impl FnOnce() -> Core) -> App {
     if let Some(app) = APP.peek().clone() {
         return app;
     }
@@ -869,7 +867,7 @@ pub fn use_app() -> App {
 }
 
 /// Gives every component below what the screens ask for. `connect` is called once for the page.
-pub fn use_app_provider(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
+pub fn use_app_provider(connect: impl FnOnce() -> Core) -> App {
     let app = use_hook(|| the_app(connect));
     use_context_provider(|| app.clone());
     use_core_provider(|| app.core.clone());

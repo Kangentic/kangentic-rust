@@ -61,7 +61,8 @@ pub trait TaskStarts {
 /// The starts of the app.
 pub struct AppTaskStarts {
     pub git: TaskGit,
-    pub spawns: AgentSpawns,
+    /// `None` in an app that starts no agent. A task gets its worktree there, and nothing else.
+    pub spawns: Option<AgentSpawns>,
 }
 
 impl TaskStarts for AppTaskStarts {
@@ -106,7 +107,12 @@ impl TaskStarts for AppTaskStarts {
 
     fn spawn(&self, request: SpawnRequest) -> Work<'static, ()> {
         let spawns = self.spawns.clone();
-        Box::pin(async move { spawns.spawn(request).await })
+        Box::pin(async move {
+            match spawns {
+                Some(spawns) => spawns.spawn(request).await,
+                None => Ok(()),
+            }
+        })
     }
 
     fn effective_base_branch(&self, task: &Task, project_path: &str) -> String {

@@ -1,0 +1,344 @@
+//! The messages about projects, asked of the running core over real databases, folders and git. What is expected is what
+//! the handlers of `projects.ts`, `project-relocate.ts` and `project-paused-tasks.ts` do.
+
+use std::path::PathBuf;
+
+use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
+
+use super::git_messages::{fill_repository, git};
+use super::original::until_written;
+use super::*;
+
+impl Desktop {
+    async fn current(&self) -> Project {
+        let current = self.send::<project_messages::GetCurrent>(json!({})).await;
+        current.unwrap().unwrap()
+    }
+
+    /// An empty folder beside the test project.
+    async fn folder(&self, name: &str) -> PathBuf {
+        let folder = Path::new(&self.project_path().await).with_file_name(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    async fn made(&self, name: &str) -> Project {
+        let folder = self.folder(name).await;
+        let input = json!({ "name": name, "path": folder.display().to_string() });
+        self.send::<project_messages::Create>(json!({ "input": input }))
+            .await
+            .unwrap()
+    }
+
+    /// One value of the global database.
+    async fn global(&self, sql: &'static str) -> Option<String> {
+        let read = move |desk: &Desk| {
+            let global = desk.databases.global()?;
+            Ok(global.query_row(sql, [], |row| row.get(0)).unwrap())
+        };
+        self.desk.ask(read).await.unwrap()
+    }
+
+    fn database_file(&self, project: &Project) -> PathBuf {
+        let folder = self.guard.data_dir().join("projects");
+        folder.join(format!("{}.db", project.id))
+    }
+}
+
+fn text(path: &Path) -> String {
+    path.display().to_string()
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn a_folder_is_looked_at_gets_git_and_becomes_a_project() {
+    let desktop = start();
+    let folder = desktop.folder("fresh").await;
+    let asked = json!({ "path": text(&folder) });
+    let probe = desktop.send::<project_messages::ProbePath>(asked.clone()).await;
+    let expected = ProjectPathProbe {
+        exists: true,
+        is_directory: true,
+        is_git_repo: false,
+        is_inside_worktree: false,
+        has_commits: false,
+        current_branch: None,
+        suggested_name: "fresh".to_owned(),
+        already_registered_project_id: None,
+    };
+    assert_eq!(probe.unwrap(), expected);
+
+    let made = desktop.send::<project_messages::EnsureGit>(asked.clone()).await;
+    let ProjectEnsureGitResult { ok, created, error } = made.unwrap();
+    assert_eq!((ok, created, error), (true, true, None));
+    assert!(folder.join(".git").is_dir());
+    let again = desktop.send::<project_messages::EnsureGit>(asked.clone()).await;
+    assert!(!again.unwrap().created, "it has git");
+
+    let project = desktop.made("fresh").await;
+    assert_eq!(
+        desktop
+            .global("SELECT path FROM projects WHERE name = 'fresh'")
+            .await,
+        Some(text(&folder))
+    );
+    let probe = desktop.send::<project_messages::ProbePath>(asked).await.unwrap();
+    assert!(probe.is_git_repo);
+    assert_eq!(probe.already_registered_project_id, Some(project.id));
+}
+
+#[tokio::test]
+async fn a_folder_outside_the_test_projects_never_becomes_one() {
+    let desktop = start();
+    let outside = tempfile::tempdir().unwrap();
+    let path = text(outside.path());
+    let input = json!({ "name": "Outside", "path": path });
+    let made = desktop
+        .send::<project_messages::Create>(json!({ "input": input }))
+        .await;
+    let opened = desktop
+        .send::<project_messages::OpenByPath>(json!({ "path": path, "overrides": null }))
+        .await;
+    let current = desktop.current().await;
+    let moved = desktop
+        .send::<project_messages::Relocate>(json!({ "id": current.id, "newPath": path, "options": null }))
+        .await;
+    let ensured = desktop
+        .send::<project_messages::EnsureGit>(json!({ "path": path }))
+        .await;
+    for refused in [
+        made.unwrap_err(),
+        opened.unwrap_err(),
+        moved.unwrap_err(),
+        ensured.unwrap_err(),
+    ] {
+        assert!(refused.message.contains("is not a project inside"), "{refused}");
+    }
+    assert!(std::fs::read_dir(outside.path()).unwrap().next().is_none());
+    assert_eq!(desktop.current().await, current);
+}
+
+/// The folder of a project that is recorded outside the test projects is not touched when the project is deleted.
+#[tokio::test]
+async fn a_project_that_is_recorded_outside_is_not_deleted() {
+    let desktop = start();
+    let outside = tempfile::tempdir().unwrap();
+    let own = outside.path().join(".kangentic").join("worktrees").join("work");
+    std::fs::create_dir_all(&own).unwrap();
+    let project = desktop.made("other").await;
+    let (id, path) = (project.id.clone(), text(outside.path()));
+    let moved = move |desk: &Desk| desk.projects(|projects| projects.update_path(&id, &path));
+    desktop.desk.ask(moved).await.unwrap();
+    let asked = json!({ "id": project.id });
+    let refused = desktop.send::<project_messages::Delete>(asked).await.unwrap_err();
+    assert!(refused.message.contains("is not a project inside"), "{refused}");
+    assert!(own.is_dir());
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn an_opened_project_is_shown_and_brought_in_order() {
+    let desktop = start();
+    let first = desktop.current().await;
+    let other = desktop.made("other").await;
+    let folder = PathBuf::from(&other.path);
+    git(&folder, &["init", "-q", "-b", "main"]);
+    // Only a database with a task claims the folder of its project.
+    let columns = desktop
+        .send::<swimlanes::List>(json!({ "projectId": other.id }))
+        .await
+        .unwrap();
+    let input = json!({ "title": "one", "description": "", "swimlane_id": columns[0].id });
+    desktop
+        .send::<task_messages::Create>(json!({ "input": input, "projectId": other.id }))
+        .await
+        .unwrap();
+    let asked = json!({ "id": other.id });
+    desktop.send::<project_messages::Open>(asked).await.unwrap();
+    assert_eq!(desktop.current().await.id, other.id);
+    // The board writes its file, the folder says whose it is, and git leaves both out.
+    until_written(&folder.join("kangentic.json"), "columns").await;
+    let marker = folder.join(".kangentic").join("project-owner.json");
+    until_written(&marker, "token").await;
+    let exclude = folder.join(".git").join("info").join("exclude");
+    let excluded = async {
+        while !std::fs::read_to_string(&exclude)
+            .unwrap_or_default()
+            .contains(".kangentic")
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), excluded)
+        .await
+        .unwrap();
+
+    let nobody = json!({ "id": "nobody" });
+    let refused = desktop.send::<project_messages::Open>(nobody).await.unwrap_err();
+    assert_eq!(refused.message, "PROJECT_NOT_FOUND:nobody");
+    std::fs::rename(&first.path, Path::new(&first.path).with_file_name("away")).unwrap();
+    let asked = json!({ "id": first.id });
+    let refused = desktop.send::<project_messages::Open>(asked).await.unwrap_err();
+    assert_eq!(refused.message, format!("PROJECT_PATH_MISSING:{}", first.path));
+    assert_eq!(desktop.current().await.id, other.id);
+
+    // The last one that was open is the one the next start opens.
+    desktop.desk.finish().await;
+    let again = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
+    let current = again
+        .tell::<project_messages::GetCurrent>(message(json!({})))
+        .await;
+    assert_eq!(current.unwrap().unwrap().id, other.id);
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn a_folder_is_opened_as_a_project_of_its_own() {
+    let desktop = start();
+    let folder = desktop.folder("by-path").await;
+    let asked = json!({ "path": text(&folder), "overrides": { "name": "By path" } });
+    let opened = desktop.send::<project_messages::OpenByPath>(asked).await.unwrap();
+    assert_eq!((opened.name.as_str(), opened.path), ("By path", text(&folder)));
+    assert_eq!(desktop.current().await.id, opened.id);
+    let asked = json!({ "path": text(&folder), "overrides": null });
+    let again = desktop.send::<project_messages::OpenByPath>(asked).await.unwrap();
+    assert_eq!((again.id, again.name.as_str()), (opened.id, "By path"));
+    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    assert_eq!(listed.len(), 2);
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn a_moved_project_takes_its_worktree_along() {
+    let desktop = start();
+    let project = desktop.current().await;
+    let from = PathBuf::from(&project.path);
+    fill_repository(&from);
+    let task = desktop.create("work", "Planning").await;
+    desktop.give_worktree(&task, &from).await;
+    let to = from.with_file_name("moved");
+    let asked = json!({ "id": project.id, "newPath": text(&to), "options": { "mode": "move" } });
+    let moved = desktop.send::<project_messages::Relocate>(asked).await.unwrap();
+    assert_eq!((moved.project.path, moved.warnings), (text(&to), Vec::new()));
+    assert!(!from.exists());
+    assert_eq!(desktop.current().await.path, text(&to));
+    let worktree = to.join(".kangentic").join("worktrees").join("work");
+    let tasks = desktop
+        .send::<task_messages::List>(json!({ "swimlaneId": null }))
+        .await
+        .unwrap();
+    assert_eq!(tasks[0].worktree_path, Some(text(&worktree)));
+    assert_eq!(
+        git(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "work",
+        "git knows where it is now"
+    );
+
+    let nowhere = json!({ "id": project.id, "newPath": text(&from), "options": null });
+    let refused = desktop.send::<project_messages::Relocate>(nowhere).await;
+    let why = format!("New project location is not a directory: {}", from.display());
+    assert_eq!(refused.unwrap_err().message, why);
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn a_deleted_project_leaves_the_users_files_and_nothing_of_the_app() {
+    let desktop = start();
+    let project = desktop.current().await;
+    let folder = PathBuf::from(&project.path);
+    fill_repository(&folder);
+    let task = desktop.create("work", "Planning").await;
+    let worktree = desktop.give_worktree(&task, &folder).await;
+    desktop.team_file().await;
+    assert!(desktop.database_file(&project).exists());
+
+    let asked = json!({ "id": project.id });
+    let deleted = desktop.send::<project_messages::Delete>(asked).await.unwrap();
+    assert_eq!(deleted.folder_left, None);
+    assert!(!worktree.exists() && !folder.join(".kangentic").exists());
+    assert!(!folder.join("kangentic.json").exists());
+    assert!(!desktop.database_file(&project).exists());
+    assert_eq!(
+        std::fs::read_to_string(folder.join("changed.txt")).unwrap(),
+        "two\n"
+    );
+    assert_eq!(git(&folder, &["log", "-1", "--format=%s"]), "first");
+    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    assert!(listed.is_empty());
+    let current = desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    assert_eq!(current.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_project_keeps_its_defaults_its_place_and_its_group() {
+    let desktop = start();
+    let first = desktop.current().await;
+    let other = desktop.made("other").await;
+    let ids = json!({ "ids": [other.id, first.id] });
+    desktop.send::<project_messages::Reorder>(ids).await.unwrap();
+    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
+    let listed: Vec<&str> = listed.iter().map(|project| project.id.as_str()).collect();
+    assert_eq!(listed, [&other.id, &first.id]);
+
+    let asked = json!({ "id": first.id, "agentName": "nobody" });
+    let refused = desktop.send::<project_messages::SetDefaultAgent>(asked).await;
+    assert_eq!(refused.unwrap_err().message, "Unknown agent: \"nobody\"");
+    let asked = json!({ "id": first.id, "agentName": "codex" });
+    let changed = desktop.send::<project_messages::SetDefaultAgent>(asked).await;
+    assert_eq!(changed.unwrap().default_agent, "codex");
+
+    let mut groups = Vec::new();
+    for name in ["Work", "Home"] {
+        let asked = json!({ "input": { "name": name } });
+        groups.push(desktop.send::<project_groups::Create>(asked).await.unwrap().id);
+    }
+    let asked = json!({ "id": groups[0], "name": "Office" });
+    desktop.send::<project_groups::Update>(asked).await.unwrap();
+    let asked = json!({ "ids": [groups[1], groups[0]] });
+    desktop.send::<project_groups::Reorder>(asked).await.unwrap();
+    let asked = json!({ "id": groups[0], "collapsed": true });
+    desktop.send::<project_groups::SetCollapsed>(asked).await.unwrap();
+    let listed = desktop.send::<project_groups::List>(json!({})).await.unwrap();
+    let listed: Vec<(&str, bool)> = listed
+        .iter()
+        .map(|group| (group.name.as_str(), group.is_collapsed))
+        .collect();
+    assert_eq!(listed, [("Home", false), ("Office", true)]);
+
+    let asked = json!({ "projectId": first.id, "groupId": groups[0] });
+    desktop.send::<project_messages::SetGroup>(asked).await.unwrap();
+    let asked = json!({ "id": groups[0] });
+    desktop.send::<project_groups::Delete>(asked).await.unwrap();
+    assert_eq!(desktop.current().await.group_id, None);
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn the_files_of_a_project_are_found_by_name() {
+    let desktop = start();
+    let folder = PathBuf::from(desktop.project_path().await);
+    fill_repository(&folder);
+    let input = json!({ "cwd": text(&folder), "query": "chang", "limit": 10 });
+    let found = desktop
+        .send::<project_messages::SearchEntries>(json!({ "input": input }))
+        .await
+        .unwrap();
+    let found: Vec<&str> = found.entries.iter().map(|entry| entry.path.as_str()).collect();
+    assert_eq!(found, ["changed.txt"]);
+}
+
+/// The original counts the sessions it holds, not the rows of the database, and this core holds none.
+#[tokio::test]
+async fn a_row_of_a_paused_session_alone_counts_for_nothing() {
+    let desktop = start();
+    let id = desktop.create("waits", "Planning").await.id;
+    let pause = move |desk: &Desk| {
+        let sql = "INSERT INTO sessions (id, task_id, session_type, command, cwd, status, started_at, suspended_by)
+                   VALUES ('s', ?1, 'claude_agent', 'agent', '.', 'suspended', '2026-12-25T00:00:00.000Z', 'user')";
+        assert_eq!(desk.project(None)?.database().execute(sql, [&id]).unwrap(), 1);
+        Ok(())
+    };
+    desktop.desk.ask(pause).await.unwrap();
+    let paused = desktop.send::<project_messages::PausedTasks>(json!({})).await;
+    assert!(paused.unwrap().is_empty());
+}

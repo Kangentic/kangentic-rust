@@ -1,31 +1,26 @@
 //! Small stand-ins for what `app-config` and `db-repositories` ask of parts of the app that have not landed:
-//! the reports, the guarded write, the file watcher and the files on hosts. `Cargo.toml` lists them as open.
+//! the reports, the file watcher and the files on hosts. `Cargo.toml` lists them as open.
 
 use std::error::Error;
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::thread;
+use std::path::Path;
 use std::time::Duration;
 
-use kangentic_app_config::config::{
-    FileWatching, HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite, WriteFailureNotices,
-    atomic_write_json, is_rename_onto_held_file,
-};
-use kangentic_app_config::disk::{Disk, DiskError, LocalDisk, Syscall};
+use kangentic_agent_common::telemetry::{HandledError, Telemetry};
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::handled_report::{self, ReportDetails};
+use kangentic_analytics_push::analytics::run_state::Tags;
+use kangentic_app_config::config::{FileWatching, HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
+use kangentic_app_config::disk::{Disk, LocalDisk};
 use kangentic_app_config::outside::{
-    ErrorReports, HandledReport, Later, OpenReads, ReportLevel, ReportTags, SafeWrite, ShutdownState,
+    ErrorReports, HandledReport, Later, ReportLevel, ReportTags, ShutdownState,
 };
+use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
+use kangentic_diagnostics::artifacts::domain_report::MessageReports;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tokio::runtime::Handle;
 use tokio::time::Instant;
-
-/// How long to wait before each new try of a rename that Windows refused, because another program holds the
-/// file.
-const RENAME_RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(25), Duration::from_millis(75)];
 
 /// How often a watched file is looked at.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
@@ -53,6 +48,50 @@ impl ErrorReports for Log {
     }
 }
 
+impl handled_report::ErrorReports for Log {
+    fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
+        eprintln!("[report] {error} {:?}", details.tags);
+        true
+    }
+
+    /// The desk answers nothing any more once it closes.
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
+}
+
+impl LaunchReports for Log {
+    fn preflight(&self, failure: PreflightFailure<'_>) {
+        eprintln!("[launch] {}: {}", failure.cause, failure.error);
+    }
+}
+
+/// The port sends no reports, so the site of a new link is told to nobody.
+impl MessageReports for Log {
+    fn is_active(&self) -> bool {
+        false
+    }
+
+    fn report_message(&self, _message: &str, _tags: Tags, _fingerprint: Vec<String>) -> bool {
+        false
+    }
+}
+
+/// The port counts nothing and sends nothing.
+pub struct SilentTelemetry;
+
+impl Telemetry for SilentTelemetry {
+    fn track_event(&self, _name: &str, _properties: Map<String, Value>) {}
+
+    fn report_handled_error(&self, report: HandledError) {
+        eprintln!("[report] {} {:?}", report.message, report.tags);
+    }
+
+    fn redact_event_text(&self, text: &str) -> String {
+        text.to_owned()
+    }
+}
+
 /// The desk answers nothing any more once it closes its databases, so no read ever fails because of that.
 pub struct NotQuitting;
 
@@ -67,71 +106,6 @@ pub struct NoReports;
 
 impl ProjectRoots for NoReports {
     fn remember(&self, _paths: &[&str]) {}
-}
-
-/// `safeWriteJson` of `src/main/safe-write.ts`.
-pub struct GuardedWrite {
-    pub notices: Arc<WriteFailureNotices>,
-}
-
-impl SafeWrite for GuardedWrite {
-    fn write_json(&self, path: &Path, value: &Value, source: &'static str) -> bool {
-        match write_with_retries(path, value) {
-            Ok(()) => {
-                self.notices.worked(source);
-                true
-            }
-            Err(error) => {
-                // The second file is left when the rename failed. When it cannot go either, it is no loss.
-                let _ = fs::remove_file(beside(path));
-                self.notices.failed(&error, source, ReportTags::new());
-                false
-            }
-        }
-    }
-}
-
-/// The file `atomic_write_json` writes first.
-fn beside(path: &Path) -> PathBuf {
-    let mut beside = path.as_os_str().to_owned();
-    beside.push(format!(".tmp.{}", std::process::id()));
-    PathBuf::from(beside)
-}
-
-fn write_with_retries(path: &Path, value: &Value) -> Result<(), DiskError> {
-    let folder = path.parent().unwrap_or(path);
-    LocalDisk.create_folder(folder).map_err(|source| DiskError {
-        syscall: Syscall::Mkdir,
-        path: folder.to_path_buf(),
-        target: None,
-        source,
-    })?;
-    for delay in RENAME_RETRY_DELAYS {
-        match atomic_write_json(&LocalDisk, path, value) {
-            Err(error) if is_rename_onto_held_file(&error) => thread::sleep(delay),
-            settled => return settled,
-        }
-    }
-    atomic_write_json(&LocalDisk, path, value)
-}
-
-/// `src/main/open-reads.ts`, without counting the reads. A check of the settings in the background can read a
-/// file while it is written. Windows then refuses the rename, and the write tries again (`RENAME_RETRY_DELAYS`).
-pub struct NoOpenReads;
-
-impl OpenReads for NoOpenReads {
-    fn read_tracked(&self, path: &Path) -> Later<io::Result<Vec<u8>>> {
-        let path = path.to_path_buf();
-        Box::pin(async move { tokio::fs::read(path).await })
-    }
-
-    fn is_rename_blocked(&self, _path: &Path) -> bool {
-        false
-    }
-
-    fn blocking_rename(&self, _path: &Path) -> Option<Later<()>> {
-        None
-    }
 }
 
 /// Watches a file by looking at its size and time. `FileWatcher` of `src/main/pty/readers/file-watcher.ts`
@@ -204,24 +178,9 @@ impl HostTeamFiles for NoHosts {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use std::fs;
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-
-    #[test]
-    fn a_guarded_write_makes_the_folder_and_says_when_it_fails() {
-        let folder = tempfile::tempdir().unwrap();
-        let writer = GuardedWrite {
-            notices: Arc::new(WriteFailureNotices::new(Arc::new(Log))),
-        };
-        let file = folder.path().join("a").join("config.json");
-        assert!(writer.write_json(&file, &json!({ "one": 1 }), "config"));
-        assert_eq!(fs::read_to_string(&file).unwrap(), "{\n  \"one\": 1\n}\n");
-
-        let below_a_file = file.join("config.json");
-        assert!(!writer.write_json(&below_a_file, &json!({}), "config"));
-        let left: Vec<_> = fs::read_dir(folder.path().join("a")).unwrap().collect();
-        assert_eq!(left.len(), 1, "no second file is left");
-    }
 
     #[tokio::test]
     async fn a_watcher_calls_once_a_change_is_old_enough_and_stops_when_dropped() {

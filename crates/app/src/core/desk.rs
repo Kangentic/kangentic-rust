@@ -1,40 +1,40 @@
-//! The one thread that reads and writes the databases and the settings, as the original's main process does.
+//! What the core's one thread holds: the databases, the settings and the open project.
 //!
-//! What it is asked is done one after the other, so nothing here needs a lock. The board's files are watched by
-//! other threads. They take turns with this one inside [`Databases`].
+//! Nothing here needs a lock. The board's files are watched by other threads. They take turns with this one inside
+//! [`Databases`].
 
-use std::cell::RefCell;
 use std::io;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, mpsc};
-use std::thread;
+use std::rc::Rc;
+use std::sync::Arc;
 
+use kangentic_activity_tracking::Timers;
+use kangentic_agent_common::Platform;
 use kangentic_app_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
-    PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, log_has_details_reason,
-    platform_name, team_not_applied_warning,
+    PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, platform_name,
 };
 use kangentic_app_config::databases::{
-    DatabaseConnection, Databases, OpenError, ProjectAccess, SoftDatabase, SoftlyOptions,
+    DatabaseConnection, Databases, OpenError, ProjectAccess, SoftDatabase,
 };
 use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
+use kangentic_app_services::app::OpenProject;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
-    AttachmentRepository, AutomationRepository, AutomationRunRepository, DevPortListeners, DevPortRepository,
-    LocalAttachmentFiles, ProjectGroupRepository, ProjectRepository, RepositoryError, SwimlaneRepository,
-    TaskRepository, WorkflowHomeLinks,
+    DevPortListeners, ProjectRepository, RepositoryError, SwimlaneRepository, TaskRepository,
+    WorkflowHomeLinks,
 };
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
-use kangentic_shared_types::{Project, ProjectCreateInput, ipc};
+use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
-use tokio::sync::oneshot;
 
-use super::outside::{GuardedWrite, Log, LookingWatcher, NoHosts, NoOpenReads, NoReports, NotQuitting};
+use super::outside::{Log, LookingWatcher, NoHosts, NoReports, NotQuitting};
 use super::pushes::Pushes;
+use super::shared::OpenNow;
 use crate::messages::not_yet;
 
 /// The folder and the name of the project the first start makes.
@@ -91,9 +91,8 @@ impl From<DeskError> for Failure {
 
 pub type Result<T> = std::result::Result<T, DeskError>;
 
-/// A project, and its database.
+/// The database of a project.
 pub struct OpenedProject {
-    pub about: Project,
     database: DatabaseConnection,
 }
 
@@ -109,44 +108,32 @@ impl OpenedProject {
     pub fn columns(&self) -> SwimlaneRepository<'_> {
         SwimlaneRepository::new(&self.database, &SystemStamps)
     }
-
-    pub fn automations(&self) -> AutomationRepository<'_> {
-        AutomationRepository::new(&self.database, &SystemStamps, &Log)
-    }
-
-    pub fn automation_runs(&self) -> AutomationRunRepository<'_> {
-        AutomationRunRepository::new(&self.database, &SystemStamps)
-    }
-
-    pub fn attachments(&self) -> AttachmentRepository<'_> {
-        AttachmentRepository::new(&self.database, &SystemStamps, &LocalAttachmentFiles)
-    }
-
-    pub fn path(&self) -> &Path {
-        Path::new(&self.about.path)
-    }
 }
-
-type Later = Box<dyn FnOnce(&Desk) + Send>;
 
 /// What the thread holds.
 pub struct Desk {
-    databases: Arc<Databases>,
+    pub databases: Arc<Databases>,
     pub configs: ConfigManager,
     pub board_files: BoardConfigManager,
     pub pushes: Pushes,
-    soft: SoftDatabase,
-    dev_ports: DevPortListeners,
-    home_links: WorkflowHomeLinks,
-    /// The id of the open project. Its record is read each time, because a rename changes it.
-    current: RefCell<Option<String>>,
-    /// Work for after the answer that is being made: the original's `setImmediate`.
-    later: RefCell<Vec<Later>>,
+    /// The guarded write of the small files the app keeps.
+    pub writer: Arc<JsonFiles>,
+    /// The files that are read right now, which Windows lets nobody replace.
+    pub open_reads: Arc<OpenReads>,
+    /// `softly`, for what a page asks while it starts.
+    pub soft: Arc<SoftDatabase>,
+    pub dev_ports: Arc<DevPortListeners>,
+    pub home_links: Arc<WorkflowHomeLinks>,
+    /// The open project. Its record is read each time, because a rename changes it.
+    pub open_now: OpenNow,
+    /// The runtime of the link, which has threads of its own.
     pub runtime: Handle,
+    /// The timers of this thread.
+    pub timers: Rc<Timers>,
 }
 
 impl Desk {
-    fn new(guard: &RunGuard, runtime: Handle) -> Result<Self> {
+    pub fn new(guard: &RunGuard, runtime: Handle, timers: Rc<Timers>) -> Result<Self> {
         let data_dir = plain(guard.data_dir());
         let inside = |name: &str| data_dir.join(name).display().to_string();
         let paths = AppPaths::new(&LaunchEnvironment {
@@ -166,14 +153,14 @@ impl Desk {
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
         let telling = pushes.clone();
         notices.set_notifier(Arc::new(move |message| telling.write_failed(message)));
+        let writer = Arc::new(JsonFiles::new(Arc::new(LocalJsonDisk), Arc::clone(&notices)));
+        let open_reads = Arc::new(OpenReads::new(Platform::current(), Arc::new(LocalReads)));
         let configs = ConfigManager::new(
             paths,
             SettingsOutside {
                 disk: Arc::new(LocalDisk),
-                writer: Arc::new(GuardedWrite {
-                    notices: Arc::clone(&notices),
-                }),
-                open_reads: Arc::new(NoOpenReads),
+                writer: writer.clone(),
+                open_reads: open_reads.clone(),
                 notices,
                 now: Arc::new(std::time::Instant::now),
                 timer: Arc::new(|_, _| {}),
@@ -211,26 +198,27 @@ impl Desk {
             configs,
             board_files,
             pushes,
-            soft,
-            dev_ports: DevPortListeners::default(),
-            home_links: WorkflowHomeLinks::default(),
-            current: RefCell::default(),
-            later: RefCell::default(),
+            writer,
+            open_reads,
+            soft: Arc::new(soft),
+            dev_ports: Arc::default(),
+            home_links: Arc::default(),
+            open_now: OpenNow::default(),
             runtime,
+            timers,
         })
     }
 
-    /// Opens the project that was open last, and makes the test project when there is none at all.
-    fn open_last(&self) -> Result<()> {
+    /// The project that was open last. The test project is made when there is none at all.
+    pub fn first_project(&self) -> Result<Project> {
         let last = self.projects(|projects| projects.get_last_opened())?;
-        let about = match last {
-            Some(project) => project,
+        match last {
+            Some(project) => Ok(project),
             None => {
                 let input = test_project(self.databases.paths())?;
-                self.projects(|projects| projects.create(&input))?
+                self.projects(|projects| projects.create(&input))
             }
-        };
-        self.open(&about.id)
+        }
     }
 
     pub fn projects<T>(
@@ -242,31 +230,9 @@ impl Desk {
         Ok(work(&projects)?)
     }
 
-    pub fn project_groups<T>(
-        &self,
-        work: impl FnOnce(&ProjectGroupRepository<'_>) -> std::result::Result<T, RepositoryError>,
-    ) -> Result<T> {
-        let global = self.databases.global()?;
-        Ok(work(&ProjectGroupRepository::new(&*global, &SystemStamps))?)
-    }
-
-    /// `softly`: `fallback` in place of a failure. With `notify` the user has to know of it.
-    pub fn softly<T>(&self, operation: &str, fallback: T, answer: Result<T>, notify: bool) -> T {
-        let options = SoftlyOptions {
-            notify,
-            ..SoftlyOptions::default()
-        };
-        self.soft.softly(operation, fallback, || answer, options)
-    }
-
-    pub fn is_current(&self, id: &str) -> bool {
-        self.current.borrow().as_deref() == Some(id)
-    }
-
     /// The record of the open project.
     pub fn current(&self) -> Result<Option<Project>> {
-        let id = self.current.borrow().clone();
-        match id {
+        match self.open_now.id() {
             Some(id) => self.projects(|projects| projects.get_by_id(&id)),
             None => Ok(None),
         }
@@ -289,82 +255,11 @@ impl Desk {
         let about = self.about(asked)?;
         self.databases.paths().check_project(Path::new(&about.path))?;
         let database = self.databases.project(&about.id)?;
-        Ok(OpenedProject { about, database })
-    }
-
-    /// Deletes the row of a task and what hangs on it.
-    pub fn delete_task(&self, project: &OpenedProject, id: &str) -> Result<()> {
-        let global = self.databases.global_when_needed();
-        let dev_ports = DevPortRepository::new(&global, &SystemStamps, &self.dev_ports, &Log);
-        Ok(project.tasks().delete(id, dev_ports, &self.home_links)?)
-    }
-
-    /// `PROJECT_OPEN`, without what starts agents, fetches or reads pull requests.
-    pub fn open(&self, id: &str) -> Result<()> {
-        let project = self
-            .projects(|projects| projects.get_by_id(id))?
-            .ok_or_else(|| DeskError::Refusal(format!("{}{id}", ipc::PROJECT_NOT_FOUND_PREFIX)))?;
-        let folder = Path::new(&project.path);
-        self.databases.paths().check_project(folder)?;
-        if !folder.exists() {
-            let refusal = format!("{}{}", ipc::PROJECT_PATH_MISSING_PREFIX, project.path);
-            return Err(DeskError::Refusal(refusal));
-        }
-        self.projects(|projects| projects.update_last_opened(id))?;
-        *self.current.borrow_mut() = Some(project.id.clone());
-        self.board_files
-            .attach(&project.id, folder, Arc::new(self.pushes.clone()));
-        self.after_the_answer(move |desk| desk.reconcile_board_files(&project.id));
-        Ok(())
-    }
-
-    /// `deferBoardConfigReconcile`: the board takes over its files, and is written to them.
-    fn reconcile_board_files(&self, project_id: &str) {
-        if !self.is_current(project_id) {
-            return;
-        }
-        let files = &self.board_files;
-        let mut warnings = Vec::new();
-        // No project is on a host, so there is nothing to wait for first.
-        if let Some(reason) = files.team_reconcile_blocked_reason() {
-            warnings.push(team_not_applied_warning(&reason.show()).show());
-        } else {
-            if files.exists() {
-                match files.apply_config_on_open() {
-                    Ok(told) => warnings = told,
-                    Err(error) => {
-                        eprintln!("[PROJECT_OPEN] Deferred board config work failed: {error}");
-                        warnings.push(team_not_applied_warning(&log_has_details_reason().show()).show());
-                        files.send_open_warnings(project_id, warnings);
-                        return;
-                    }
-                }
-            }
-            files.export_from_database();
-        }
-        files.send_open_warnings(project_id, warnings);
-    }
-
-    pub fn after_the_answer(&self, work: impl FnOnce(&Self) + Send + 'static) {
-        self.later.borrow_mut().push(Box::new(work));
-    }
-
-    fn do_what_waits(&self) {
-        loop {
-            let waiting = std::mem::take(&mut *self.later.borrow_mut());
-            if waiting.is_empty() {
-                return;
-            }
-            for work in waiting {
-                // The panic has written its message to the log. The desk goes on, as the original does after
-                // an error that nobody caught.
-                let _ = catch_unwind(AssertUnwindSafe(|| work(self)));
-            }
-        }
+        Ok(OpenedProject { database })
     }
 
     /// Writes what is not written yet, and closes every database.
-    fn close(&self) {
+    pub fn close(&self) {
         self.board_files.detach();
         self.configs.flush_unwritten_project_overrides();
         self.databases.close_all();
@@ -375,7 +270,7 @@ impl Desk {
 ///
 /// The board's files ask for them inside their turn, on this thread or on one of the runtime. That turn already
 /// holds the lock of [`Databases`], so the lookup never waits for a thread that waits for it.
-fn priority_levels(databases: Arc<Databases>, configs: ConfigManager) -> PriorityLevelLookup {
+pub fn priority_levels(databases: Arc<Databases>, configs: ConfigManager) -> PriorityLevelLookup {
     Arc::new(move |project_id| {
         let global = databases.global()?;
         let dev_ports = DevPortListeners::default();
@@ -416,81 +311,5 @@ fn plain(path: &Path) -> PathBuf {
     match text.strip_prefix(r"\\?\") {
         Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
         _ => path.to_path_buf(),
-    }
-}
-
-enum Job {
-    Work(Later),
-    /// Closes the databases, says so and ends the thread.
-    End(oneshot::Sender<()>),
-}
-
-/// The way to the thread. It ends with its last owner.
-#[derive(Clone)]
-pub struct DeskThread {
-    jobs: mpsc::Sender<Job>,
-    pub pushes: Pushes,
-}
-
-impl DeskThread {
-    /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
-    pub fn start(guard: &RunGuard, runtime: Handle) -> io::Result<Self> {
-        let desk = Desk::new(guard, runtime).map_err(io::Error::other)?;
-        if let Err(error) = desk.open_last() {
-            desk.pushes.no_project(error.to_string());
-        }
-        let pushes = desk.pushes.clone();
-        let (jobs, waiting) = mpsc::channel::<Job>();
-        thread::Builder::new().name("desk".to_owned()).spawn(move || {
-            desk.do_what_waits();
-            for job in waiting {
-                match job {
-                    Job::Work(work) => {
-                        work(&desk);
-                        desk.do_what_waits();
-                    }
-                    Job::End(closed) => {
-                        desk.close();
-                        drop(desk);
-                        // Fails only when nobody waits for it any more.
-                        let _ = closed.send(());
-                        return;
-                    }
-                }
-            }
-            desk.close();
-        })?;
-        Ok(Self { jobs, pushes })
-    }
-
-    /// The work is in the queue when this returns, so two calls are done in their order.
-    pub fn ask<T, W>(
-        &self,
-        work: W,
-    ) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
-    where
-        T: Send + 'static,
-        W: FnOnce(&Desk) -> Result<T> + Send + 'static,
-    {
-        let (answer, answered) = oneshot::channel();
-        let queued = self.jobs.send(Job::Work(Box::new(move |desk| {
-            // One request that panics is one failed request, as an error in a handler of the original is.
-            let done = catch_unwind(AssertUnwindSafe(|| work(desk)));
-            // Fails only when nobody waits for the answer any more.
-            let _ = answer.send(done.unwrap_or(Err(DeskError::Broken)));
-        })));
-        async move {
-            queued.map_err(|_| DeskError::Stopped)?;
-            Ok(answered.await.map_err(|_| DeskError::Stopped)??)
-        }
-    }
-
-    /// Returns once everything that was asked before is done and the databases are closed. What is asked after
-    /// this is refused.
-    pub async fn finish(&self) {
-        let (closed, is_closed) = oneshot::channel();
-        if self.jobs.send(Job::End(closed)).is_ok() {
-            let _ = is_closed.await;
-        }
     }
 }

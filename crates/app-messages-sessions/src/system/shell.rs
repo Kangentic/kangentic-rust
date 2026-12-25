@@ -63,7 +63,7 @@ pub struct ShellMessages {
     pub opener: PathOpener,
     pub links: Rc<dyn ExternalLinks>,
     pub files: Arc<dyn Files>,
-    pub off_main: Rc<OffMain>,
+    pub off_main: Arc<OffMain>,
     pub find_helper: FindSpawnHelper,
     pub platform: Platform,
 }

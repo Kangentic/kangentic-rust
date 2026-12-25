@@ -95,6 +95,7 @@ impl FileKey {
 enum Request {
     Copy(FileKey, PathBuf),
     Close(FileKey, oneshot::Sender<()>),
+    End(oneshot::Sender<()>),
 }
 
 /// Who waits for the copy of a database that is under way.
@@ -190,6 +191,15 @@ impl CheckpointRunner {
             let _ = is_closed.await;
         }
     }
+
+    /// Lets go of every database and ends the thread. Whoever asks later copies by itself.
+    pub async fn end(&self) {
+        let Some(requests) = &self.requests else { return };
+        let (closed, is_closed) = oneshot::channel();
+        if requests.send(Request::End(closed)).is_ok() {
+            let _ = is_closed.await;
+        }
+    }
 }
 
 /// The thread: `checkpoint-thread-entry.ts`.
@@ -207,6 +217,11 @@ fn copy_on_request(asked: &Asked) {
             Request::Close(key, closed) => {
                 connections.remove(&key);
                 let _ = closed.send(());
+            }
+            Request::End(closed) => {
+                drop(connections);
+                let _ = closed.send(());
+                return;
             }
         }
     }
@@ -306,6 +321,16 @@ mod tests {
         assert!(!path.exists());
         // Closing one it never opened is nothing.
         runner.close(Path::new("other.db")).await;
+
+        let (path, connection) = database(folder.path());
+        assert!(runner.copy(&path).unwrap().await.unwrap().is_ok());
+        drop(connection);
+        runner.end().await;
+        std::fs::remove_file(&path).unwrap();
+        // The thread may take a moment to be gone, and answers nobody any more.
+        if let Some(copied) = runner.copy(&path) {
+            assert!(copied.await.is_err());
+        }
     }
 
     #[test]

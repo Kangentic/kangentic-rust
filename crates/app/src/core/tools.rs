@@ -1,0 +1,419 @@
+//! The server that gives agents their tools, and what the page asks about it.
+//!
+//! The server is `AgentToolServer` of `kangentic-app-core`, and the parts behind it are those the windows ask, so an agent
+//! and a window change the same board. What needs a running agent is in `no_task_agents.rs`.
+//!
+//! It listens on `127.0.0.1` alone, unless the settings name another address.
+
+use std::cell::OnceCell;
+use std::future::poll_fn;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use jiff::tz::TimeZone;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_core::project_context::{
+    AccountSwitcherNow, AppAccounts, AppAgents, AppCommandReports, AppCommands, AppFiles, AppPullRequests,
+    AppRows, AppTaskEnds, AppTools, CommandParts, ContextApp, RequestResolvers, ToolContexts, app_thread,
+};
+use kangentic_agent_core::registry::AgentRegistry;
+use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
+use kangentic_agent_core::server::{AgentServerParts, CapturePlaces, McpServerAddress};
+use kangentic_agent_core::server_start_failure::McpServerStartFailure;
+use kangentic_analytics_push::analytics::handled_report::ErrorReports;
+use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_core::program::ToolServerAddress;
+use kangentic_app_core::running::outside::ToolServer as _;
+use kangentic_app_core::running::tool_server::{AgentToolServer, Registered};
+use kangentic_app_messages::backlog::outside::IssueServers as _;
+use kangentic_app_messages_sessions::app_thread as desk_thread;
+use kangentic_app_messages_sessions::task_parts::AppTaskStarts;
+use kangentic_app_messages_tasks::agents_in_app::AppConnectionChecks;
+use kangentic_app_messages_tasks::git_diff::GitDiffMessages;
+use kangentic_app_messages_tasks::mcp_server::{McpServerMessages, McpServerParts};
+use kangentic_app_services::app::{OpenProject as _, ToolServer};
+use kangentic_app_services::project_create::ProjectMcpConfig;
+use kangentic_app_services::task_report::TaskReports;
+use kangentic_browser_driver::DiskShotFiles;
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::LocalAttachmentFiles;
+use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_diagnostics::clock::SystemMeasuringClock;
+use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
+use kangentic_pty_host::dev_ports::LoopbackProbe;
+use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
+use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_shared_types::ipc;
+use kangentic_tool_commands::app::{TaskRemoval, ThisDisk};
+use kangentic_tool_server::diagnostics_tools::Diagnostics;
+use kangentic_tool_server::register_project::Registrations;
+use kangentic_tool_server::reports::ToolReports;
+use kangentic_workflow_core::agent_app::McpConnection;
+use serde_json::json;
+use tokio::time::Instant;
+
+use super::accounts::AccountSide;
+use super::artifacts::ArtifactSide;
+use super::board::GitLabServers;
+use super::browsers::BrowserSide;
+use super::conversations::ConversationSide;
+use super::desk::{Desk, DeskError, Result, priority_levels};
+use super::issue_links::IssueHost;
+use super::no_task_agents::{
+    AgentlessServices, ChangedSettings, GuideForTools, PlainMoves, PortsOfTasks, WaitingMessages,
+};
+use super::outside::{Log, NoReports};
+use super::parts::Sides;
+use super::projects::ProjectSide;
+use super::shared::{Facts, OnTheDesk, Shared};
+use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
+
+/// The tool server, for the parts that are made before it. It has no address until it listens.
+#[derive(Clone, Default)]
+pub struct ServerLater(Rc<OnceCell<Rc<AgentToolServer>>>);
+
+impl ServerLater {
+    /// The first one given stays.
+    pub fn is(&self, server: &Rc<AgentToolServer>) {
+        let _ = self.0.set(Rc::clone(server));
+    }
+}
+
+impl ToolServer for ServerLater {
+    fn connection(&self, project_id: &str) -> Option<McpConnection> {
+        ToolServer::connection(&**self.0.get()?, project_id)
+    }
+}
+
+/// The parts that the tools share with the windows.
+pub struct SharedParts<'a> {
+    pub sides: &'a Sides<'a>,
+    pub projects: &'a ProjectSide,
+    pub artifacts: &'a ArtifactSide,
+    pub conversations: &'a ConversationSide,
+    pub accounts: &'a AccountSide,
+    pub browsers: &'a BrowserSide,
+    pub diffs: &'a Rc<GitDiffMessages>,
+}
+
+/// The server and the check of its connection.
+pub struct ToolSide {
+    pub messages: Rc<McpServerMessages>,
+    pub listening: Listening,
+}
+
+/// The one server, and what starts it.
+#[derive(Clone)]
+pub struct Listening {
+    pub server: Rc<AgentToolServer>,
+    registered: Registered,
+}
+
+impl Listening {
+    /// Starts it and goes on at once, because no window waits for it. The open project's file for agents names its
+    /// address as soon as there is one.
+    pub fn start(&self, desk: &Rc<Desk>, config: ProjectMcpConfig) {
+        self.registered.set();
+        let address = ToolServerAddress::from_settings(&desk.configs.load());
+        let mut starting = self.server.start_at(address);
+        let (server, desk) = (Rc::clone(&self.server), Rc::clone(desk));
+        tokio::task::spawn_local(async move {
+            // It serves on the runtime that it is started on. On this thread's own, a long answer to an agent would hold
+            // up every window.
+            let started = poll_fn(|context| {
+                let _runtime = desk.runtime.enter();
+                starting.as_mut().poll(context)
+            });
+            if let Err(error) = started.await {
+                eprintln!("[tools] the server did not start: {error}");
+                server.note_start_failure(&error);
+                return;
+            }
+            if let (Some(id), Some(path)) = (desk.open_now.id(), desk.open_now.path()) {
+                config.sync(&id, &path);
+            }
+        });
+    }
+}
+
+impl ToolSide {
+    /// Has to be called on the desk's thread. `config` writes a project's file for agents.
+    pub fn new(
+        desk: &Rc<Desk>,
+        shared: &Shared,
+        parts: &SharedParts<'_>,
+        config: ProjectMcpConfig,
+    ) -> Result<Self> {
+        let sides = parts.sides;
+        let errors: Arc<dyn ErrorReports> = Arc::new(Log);
+        let reports = Arc::new(ToolReports::new(&errors));
+        let (thread, work) = app_thread();
+        tokio::task::spawn_local(work.serve(context_app(desk, shared, parts, &errors, &reports)));
+        let contexts = ToolContexts {
+            platform: Platform::current(),
+            projects: Arc::new(shared.projects.clone()),
+            databases: Arc::clone(&desk.databases),
+            thread,
+        };
+        let tools = AppTools {
+            contexts: contexts.clone(),
+            settings: desk.configs.clone(),
+            boards: desk.board_files.clone(),
+            roots: Arc::new(NoReports),
+            failure_log: Arc::new(Log),
+            embedder: Arc::new(|| None),
+        };
+        let resolvers = RequestResolvers {
+            contexts,
+            app: Arc::new(tools.clone()),
+            reports: Arc::clone(&reports),
+        };
+        let (new_projects, adding) = desk_thread::app_thread();
+        let adds = Rc::new(NewProjectsHere {
+            creation: parts.projects.creation(desk, shared, sides.agents),
+            config,
+        });
+        let adding = adding.serve(&adds);
+        tokio::task::spawn_local(async move {
+            adding.await;
+            // It is served as long as somebody has it.
+            drop(adds);
+        });
+        let registering = ToolsHere {
+            tools,
+            projects: shared.projects.clone(),
+            worktrees: sides.git.worktrees.clone(),
+            new_projects,
+            pushes: desk.pushes.clone(),
+        };
+        let itself = CoreItself {
+            projects: shared.projects.clone(),
+            worktrees: sides.git.worktrees.clone(),
+            descriptors: DescriptorTable::new(Arc::new(SystemDescriptors::default())),
+            clock: SystemMeasuringClock::default(),
+            started: Instant::now(),
+        };
+        let platform = Platform::current();
+        let server_parts = AgentServerParts {
+            projects: Arc::new(move |project_id| resolvers.of(project_id)),
+            live_app: Arc::new(|| None),
+            reports,
+            usage: Arc::clone(&sides.git.usage_of_parts),
+            clock: Arc::new(SystemClock),
+            agents: Arc::new(sides.agents.list.clone()),
+            registrations: Arc::new(Registrations::new(
+                Arc::new(registering),
+                Arc::new(SystemFiles),
+                Arc::new(LocalDisk),
+                platform,
+            )),
+            search: sides.search.tools.clone(),
+            diagnostics: Arc::new(Diagnostics {
+                files: Arc::new(SystemFiles),
+                clock: Arc::new(SystemClock),
+                app: Arc::new(itself),
+                config_folder: desk.databases.paths().config_dir().display().to_string(),
+                platform,
+                time_zone: TimeZone::system(),
+            }),
+            browser: parts.browsers.parts.clone(),
+            captures: CapturePlaces {
+                shots: Arc::new(DiskShotFiles),
+                files: Arc::new(SystemFiles),
+                hosts: ProjectHosts {
+                    platform,
+                    remote_of_project: Arc::new(|_| Ok(None)),
+                    access: Arc::new(|_| None),
+                },
+                temp_folder: sides.git.temp_directory.clone(),
+            },
+            devtools: None,
+        };
+        let registered = Registered::default();
+        let failure = Arc::<McpServerStartFailure>::default();
+        let server = AgentToolServer::new(server_parts, &desk.configs, &registered, Arc::clone(&failure));
+        Ok(Self {
+            messages: Rc::new(messages(desk, shared, sides, &server, failure)?),
+            listening: Listening { server, registered },
+        })
+    }
+}
+
+/// What the page asks: whether an agent reaches the server.
+fn messages(
+    desk: &Desk,
+    shared: &Shared,
+    sides: &Sides<'_>,
+    server: &Rc<AgentToolServer>,
+    start_failure: Arc<McpServerStartFailure>,
+) -> Result<McpServerMessages> {
+    let http = SystemRelayHttp::new().map_err(|error| DeskError::Refusal(error.to_string()))?;
+    let check = ConnectionCheck {
+        http: Rc::new(http),
+        distros: Arc::clone(&sides.agents.distros),
+        // `programs.rs` refuses it.
+        run_wsl: system_wsl(Arc::clone(&sides.git.off_main)),
+        start_relay: Arc::new(|_, _| Box::new(())),
+        files: Arc::new(SystemFiles),
+        temp_directory: sides.git.temp_directory.clone(),
+        inherited_wslenv: None,
+        platform: Platform::current(),
+    };
+    let (asked, pushes) = (Rc::clone(server), desk.pushes.clone());
+    let checks = AppConnectionChecks {
+        check: Rc::new(check),
+        server: Rc::new(move || {
+            let McpRelayServer { base_url, token } = asked.relay_server()?;
+            Some(McpServerAddress { base_url, token })
+        }),
+        start_failure,
+        agents: AgentRegistry::clone(&sides.agents.registry),
+        platform: Platform::current(),
+        announce: Rc::new(move |error| pushes.send_on(ipc::MCP_SERVER_CONNECTION_FAILED, &[json!(error)])),
+    };
+    Ok(McpServerMessages::new(McpServerParts {
+        settings: Rc::new(shared.settings.clone()),
+        open: Rc::new(shared.projects.open.clone()),
+        sessions: Rc::new(shared.agents.clone()),
+        checks: Rc::new(checks),
+        facts: Rc::new(Facts),
+        background: Rc::new(OnTheDesk),
+        reports: shared.reports.clone(),
+    }))
+}
+
+/// The app as a project's tools have it.
+fn context_app(
+    desk: &Rc<Desk>,
+    shared: &Shared,
+    parts: &SharedParts<'_>,
+    errors: &Arc<dyn ErrorReports>,
+    reports: &Arc<ToolReports>,
+) -> ContextApp {
+    let Sides {
+        git, board, search, ..
+    } = *parts.sides;
+    let index = Arc::new(search.calls.clone());
+    let agents = Rc::new(shared.agents.clone());
+    let servers = GitLabServers(git.clients.gitlab.clone());
+    ContextApp {
+        platform: Platform::current(),
+        projects: Arc::new(shared.projects.clone()),
+        settings: Arc::new(shared.settings.clone()),
+        files: Rc::new(files_of(desk)),
+        announcements: Arc::new(shared.announcements.clone()),
+        domains: Rc::new(ArtifactDomainReports::new(Arc::new(Log), |_| false)),
+        sessions: agents.clone(),
+        rows: Rc::new(AppRows {
+            databases: Rc::new(shared.projects.clone()),
+            stamps: Rc::new(SystemStamps),
+        }),
+        messages: Rc::new(WaitingMessages(Rc::clone(&shared.messaging.held))),
+        approvals: agents,
+        running_agents: Rc::new(ChangedSettings {
+            board: Rc::clone(&board.board),
+            settings: Rc::clone(&board.settings),
+        }),
+        task_work: Rc::new(PlainMoves {
+            desk: Rc::clone(desk),
+            diffs: Rc::clone(parts.diffs),
+        }),
+        task_services: Rc::new(AgentlessServices {
+            starts: Rc::new(AppTaskStarts {
+                git: board.task_git.clone(),
+                spawns: None,
+            }),
+            locks: shared.locks.clone(),
+            reports: TaskReports {
+                repos: shared.repos(),
+                settings: Rc::new(shared.settings.clone()),
+                retrieval: index.clone(),
+                remote_agents: Rc::new(AppAgents(Arc::clone(&parts.sides.agents.registry))),
+                reports: shared.reports.clone(),
+                timers: Rc::clone(&desk.timers),
+                background: Rc::new(OnTheDesk),
+            },
+            git: git.worktrees.git().clone(),
+        }),
+        task_ends: Rc::new(AppTaskEnds {
+            cleanup: Rc::new(board.deletion.cleanup.clone()),
+            worktrees: git.worktrees.clone(),
+        }),
+        task_artifacts: Rc::new(board.artifacts.clone()),
+        task_locks: Arc::new(shared.locks.clone()),
+        pull_requests: Rc::new(AppPullRequests {
+            links: git.links.clone(),
+            registry: Arc::clone(&git.pull_requests),
+        }),
+        retrieval: index,
+        hosts: Arc::new(|_| None),
+        background: Rc::new(OnTheDesk),
+        commands: Rc::new(AppCommands(
+            command_parts(desk, shared, parts, errors, reports).into_app_of_project(),
+        )),
+        priority_levels: Some(priority_levels(Arc::clone(&desk.databases), desk.configs.clone())),
+        issue_link_servers: Rc::new(move || servers.known()),
+        port_forwards: Rc::new(|| None),
+    }
+}
+
+fn command_parts(
+    desk: &Desk,
+    shared: &Shared,
+    parts: &SharedParts<'_>,
+    errors: &Arc<dyn ErrorReports>,
+    reports: &Arc<ToolReports>,
+) -> CommandParts {
+    let Sides {
+        git,
+        board,
+        workflows,
+        agents,
+        ..
+    } = *parts.sides;
+    let accounts = Rc::clone(&parts.accounts.messages);
+    let switcher: AccountSwitcherNow = Rc::new(move || accounts.task_switcher());
+    CommandParts {
+        stamps: Rc::new(SystemStamps),
+        failure_log: Rc::new(Log),
+        databases: Rc::new(shared.projects.clone()),
+        agents: AppAgents(Arc::clone(&agents.registry)),
+        accounts: Rc::new(AppAccounts(switcher)),
+        dev_ports: Rc::new(PortsOfTasks {
+            databases: Arc::clone(&desk.databases),
+            listeners: Arc::clone(&desk.dev_ports),
+        }),
+        port_probe: Rc::new(LoopbackProbe),
+        files: Rc::new(LocalAttachmentFiles),
+        task_removal: TaskRemoval {
+            global: Rc::new(Arc::clone(&desk.databases)),
+            dev_ports: Arc::clone(&desk.dev_ports),
+            home_links: Arc::clone(&desk.home_links),
+        },
+        workflows: Rc::clone(&workflows.workflows) as _,
+        workflow_calls: Rc::clone(&workflows.workflows) as _,
+        workflow_checks: Rc::clone(&workflows.workflows) as _,
+        branches: Rc::new(git.worktrees.clone()),
+        issue_links: Rc::new(IssueHost::new(git, board)),
+        session_files: Rc::new(ThisDisk),
+        usage: Rc::clone(&parts.conversations.stats) as _,
+        artifacts: parts.artifacts.tools.clone(),
+        artifact_rows: Arc::new(shared.projects.clone()),
+        design_guide: Rc::new(GuideForTools(Arc::clone(&parts.artifacts.guide))),
+        reports: Rc::new(AppCommandReports::new(Arc::clone(errors), Arc::clone(reports))),
+    }
+}
+
+/// The settings and the board's files, with the saved prompts in them.
+pub fn files_of(desk: &Desk) -> AppFiles {
+    let pushes = desk.pushes.clone();
+    AppFiles {
+        settings: desk.configs.clone(),
+        boards: desk.board_files.clone(),
+        prompt_windows: Rc::new(move |project_path| {
+            pushes.send_on(ipc::BOARD_CONFIG_PROMPTS_CHANGED, &[json!(project_path)]);
+        }),
+    }
+}

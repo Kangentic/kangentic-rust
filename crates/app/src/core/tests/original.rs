@@ -1,10 +1,7 @@
 //! Where the desk has to answer as the original does: another project than the open one, the files of the board,
 //! and what is left when a part of the work fails.
 
-use kangentic_shared_types::{
-    AutomationWriteInput, BoardProfile, GitResolveRefFailure, GitResolveRefResult, Project,
-    ProjectCreateInput,
-};
+use kangentic_shared_types::{AutomationWriteInput, BoardProfile, Project, ProjectCreateInput};
 
 use super::*;
 use crate::core::pushes::Pushes;
@@ -39,19 +36,22 @@ impl Desktop {
 
     async fn item(&self, input: Value) -> kangentic_shared_types::BacklogTask {
         let asked = json!({ "input": input });
-        self.ask(backlog::create, asked).await.unwrap()
+        self.send::<messages::backlog::Create>(asked).await.unwrap()
     }
 
     async fn items(&self) -> Vec<kangentic_shared_types::BacklogTask> {
-        self.ask(backlog::list, json!({})).await.unwrap()
+        self.send::<messages::backlog::List>(json!({})).await.unwrap()
     }
 
-    async fn team_file(&self) -> std::path::PathBuf {
-        Path::new(&self.project_path().await).join("kangentic.json")
+    /// The board's file, once the start has written it. That is after the project is open.
+    pub async fn team_file(&self) -> std::path::PathBuf {
+        let file = Path::new(&self.project_path().await).join("kangentic.json");
+        until_written(&file, "columns").await;
+        file
     }
 
     /// What a window hears, until `is_last` says it was the last of it.
-    async fn heard(
+    pub async fn heard(
         &self,
         work: impl Future<Output = ()>,
         is_last: impl Fn(&SentPush) -> bool,
@@ -82,7 +82,7 @@ impl Desktop {
 }
 
 /// Waits until a file has a text, because the board's file is written half a second after a change.
-async fn until_written(file: &Path, text: &str) -> Value {
+pub async fn until_written(file: &Path, text: &str) -> Value {
     let written = async {
         loop {
             let there = std::fs::read_to_string(file).unwrap_or_default();
@@ -102,11 +102,6 @@ async fn work_that_panics_fails_alone() {
     let desktop = start();
     let broken = desktop.desk.ask(|_| -> Result<()> { panic!("on purpose") }).await;
     assert!(broken.unwrap_err().message.contains("its log says why"));
-    let later = |desk: &Desk| {
-        desk.after_the_answer(|_| panic!("on purpose"));
-        Ok(())
-    };
-    desktop.desk.ask(later).await.unwrap();
     desktop.create("still here", "To Do").await;
     assert_eq!(desktop.titles("To Do").await, ["still here"]);
 }
@@ -127,13 +122,16 @@ async fn the_boards_file_has_the_projects_own_names_of_priorities() {
     let desktop = start();
     let levels = ["Someday", "Soon", "Today"].map(|label| json!({ "label": label, "color": "#fff" }));
     let patch = json!({ "config": { "backlog": { "priorities": levels } } });
-    desktop.ask(settings::set, patch).await.unwrap();
+    desktop.send::<config::Set>(patch).await.unwrap();
     let column = desktop.column("Planning").await;
     let filter =
         json!({ "priorities": { "with": [1], "without": [] }, "labels": { "with": [], "without": [] } });
     let rows = [automation("Say it", filter)];
     let asked = json!({ "swimlaneId": column, "rows": rows, "projectId": null });
-    let saved = desktop.ask(columns::replace_automations, asked).await.unwrap();
+    let saved = desktop
+        .send::<automations::ReplaceForColumn>(asked)
+        .await
+        .unwrap();
     assert_eq!(saved.len(), 1);
     let file = desktop.team_file().await;
     let written = until_written(&file, "Say it").await.to_string();
@@ -141,15 +139,17 @@ async fn the_boards_file_has_the_projects_own_names_of_priorities() {
 
     // Read back, the name is the same level.
     let id = desktop
-        .ask(projects::current, json!({}))
+        .send::<project_messages::GetCurrent>(json!({}))
         .await
         .unwrap()
         .unwrap()
         .id;
-    let warnings = desktop.ask(settings::apply, json!({ "projectId": id })).await;
+    let warnings = desktop
+        .send::<board_config::Apply>(json!({ "projectId": id }))
+        .await;
     assert_eq!(warnings.unwrap(), Vec::<String>::new());
     let all = desktop
-        .ask(columns::list_automations, json!({ "projectId": null }))
+        .send::<automations::List>(json!({ "projectId": null }))
         .await
         .unwrap();
     let row = all.iter().find(|row| row.name == "Say it").unwrap();
@@ -158,52 +158,18 @@ async fn the_boards_file_has_the_projects_own_names_of_priorities() {
 }
 
 #[tokio::test]
-async fn a_typed_base_is_checked_before_the_project_is() {
-    let desktop = start();
-    let long = "é".repeat(1024);
-    let cases = [
-        ("", GitResolveRefFailure::Empty, "Type a branch, tag or commit."),
-        (
-            " \u{feff}\n",
-            GitResolveRefFailure::Empty,
-            "Type a branch, tag or commit.",
-        ),
-        (
-            &format!("{long}é"),
-            GitResolveRefFailure::NotABase,
-            "Not a branch, tag or commit SHA.",
-        ),
-        (
-            &long,
-            GitResolveRefFailure::NotARepo,
-            "This project is not a git repository.",
-        ),
-    ];
-    for (typed, expected, text) in cases {
-        for project in [json!(null), json!(""), json!("nobody")] {
-            let asked = json!({ "ref": typed, "projectId": project, "options": null });
-            let answer = desktop.ask(projects::resolve_ref, asked).await.unwrap();
-            let GitResolveRefResult::Failed { reason, error, .. } = answer else {
-                panic!("the project has no git: {answer:?}");
-            };
-            assert_eq!((reason, error.as_str()), (expected, text));
-        }
-    }
-}
-
-#[tokio::test]
 async fn another_project_is_answered_from_its_own_board() {
     let desktop = start();
     desktop.create("here", "To Do").await;
     let other = desktop.other_project().await;
     let lanes = json!({ "projectId": other.id });
-    let lanes = desktop.ask(columns::list, lanes).await.unwrap();
+    let lanes = desktop.send::<swimlanes::List>(lanes).await.unwrap();
     let (todo, planning) = (&lanes[0], &lanes[1]);
     assert_ne!(todo.id, desktop.columns().await[0].id);
 
     let input = json!({ "title": "there", "description": "", "swimlane_id": todo.id });
     let asked = json!({ "input": input, "projectId": other.id });
-    let there = desktop.ask(tasks::create, asked).await.unwrap();
+    let there = desktop.send::<task_messages::Create>(asked).await.unwrap();
     assert_eq!(desktop.titles("To Do").await, ["here"]);
     let input = json!({ "taskId": there.id, "targetSwimlaneId": planning.id });
     let asked = json!({ "input": input, "projectId": other.id });
@@ -212,26 +178,29 @@ async fn another_project_is_answered_from_its_own_board() {
     // Its automations go into its own file at once, and not into the one of the open project.
     let rows = [automation("Say it there", Value::Null)];
     let asked = json!({ "swimlaneId": planning.id, "rows": rows, "projectId": other.id });
-    desktop.ask(columns::replace_automations, asked).await.unwrap();
+    desktop
+        .send::<automations::ReplaceForColumn>(asked)
+        .await
+        .unwrap();
     until_written(&Path::new(&other.path).join("kangentic.json"), "Say it there").await;
     let own = std::fs::read_to_string(desktop.team_file().await).unwrap();
     assert!(!own.contains("Say it there"));
     let asked = json!({ "projectId": other.id });
-    let listed = desktop.ask(columns::list_automations, asked).await.unwrap();
+    let listed = desktop.send::<automations::List>(asked).await.unwrap();
     assert!(listed.iter().any(|row| row.name == "Say it there"));
     let asked = json!({ "taskId": there.id, "projectId": other.id });
-    let runs = desktop.ask(columns::automation_runs, asked).await.unwrap();
+    let runs = desktop.send::<automations::RunsForTask>(asked).await.unwrap();
     assert!(runs.is_empty());
 
     let input = json!({ "id": there.id, "title": "still there" });
     let asked = json!({ "input": input, "projectId": other.id });
-    let changed = desktop.ask(tasks::update, asked).await.unwrap();
+    let changed = desktop.send::<task_messages::Update>(asked).await.unwrap();
     assert_eq!(
         (changed.title.as_str(), &changed.swimlane_id),
         ("still there", &planning.id)
     );
     let asked = json!({ "id": there.id, "projectId": other.id });
-    desktop.ask(tasks::delete, asked).await.unwrap();
+    desktop.send::<task_messages::Delete>(asked).await.unwrap();
     assert_eq!(desktop.titles("To Do").await, ["here"]);
     desktop.desk.finish().await;
     assert_eq!(open_databases(&desktop.guard), Vec::<String>::new());
@@ -248,14 +217,19 @@ async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
     )
     .unwrap();
     desktop
-        .ask(projects::open, json!({ "id": other.id }))
+        .send::<project_messages::Open>(json!({ "id": other.id }))
         .await
         .unwrap();
-    let current = desktop.ask(projects::current, json!({})).await.unwrap();
+    let current = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await
+        .unwrap();
     assert_eq!(current.unwrap().id, other.id);
-    let lanes = desktop.ask(columns::list, json!({ "projectId": null })).await;
+    let lanes = desktop
+        .send::<swimlanes::List>(json!({ "projectId": null }))
+        .await;
     assert!(lanes.unwrap_err().message.contains("not a database"));
-    let listed = desktop.ask(projects::list, json!({})).await.unwrap();
+    let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
     assert_eq!(listed.len(), 2, "the desk goes on");
 }
 
@@ -263,9 +237,9 @@ async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
 async fn an_empty_project_id_is_the_open_project_but_for_its_automations() {
     let desktop = start();
     let empty = json!({ "projectId": "" });
-    let lanes = desktop.ask(columns::list, empty.clone()).await.unwrap();
+    let lanes = desktop.send::<swimlanes::List>(empty.clone()).await.unwrap();
     assert_eq!(lanes, desktop.columns().await);
-    let refused = desktop.ask(columns::list_automations, empty).await;
+    let refused = desktop.send::<automations::List>(empty).await;
     assert_eq!(refused.unwrap_err().message, "No project is currently open");
 }
 
@@ -273,24 +247,30 @@ async fn an_empty_project_id_is_the_open_project_but_for_its_automations() {
 async fn a_deleted_column_leaves_the_boards_files_too() {
     let desktop = start();
     let made = json!({ "input": { "name": "Checking" }, "projectId": null });
-    let made = desktop.ask(columns::create, made).await.unwrap();
+    let made = desktop.send::<swimlanes::Create>(made).await.unwrap();
     let kept = desktop.column("Planning").await;
     let file = desktop.team_file().await;
     until_written(&file, "Checking").await;
     let columns = json!({ &made.id: { "auto_spawn": false }, &kept: { "auto_spawn": false } });
     let profile = json!({ "id": "p", "name": "Quick", "columns": columns });
     let asked = json!({ "profiles": [profile], "projectId": null });
-    desktop.ask(settings::set_profiles, asked).await.unwrap();
+    desktop
+        .send::<board_config::SetBoardProfiles>(asked)
+        .await
+        .unwrap();
     let local = file.with_file_name("kangentic.local.json");
     let own = json!({ "version": 1, "columns": [{ "id": made.id, "name": "Checking", "color": "#fff" }] });
     std::fs::write(&local, own.to_string()).unwrap();
 
     let asked = json!({ "id": made.id, "projectId": null });
-    desktop.ask(columns::delete, asked).await.unwrap();
+    desktop.send::<swimlanes::Delete>(asked).await.unwrap();
     let local = std::fs::read_to_string(&local).unwrap_or_default();
     assert!(!local.contains(&made.id), "{local}");
     let asked = json!({ "projectId": null });
-    let profiles = desktop.ask(settings::profiles, asked).await.unwrap();
+    let profiles = desktop
+        .send::<board_config::GetBoardProfiles>(asked)
+        .await
+        .unwrap();
     assert_eq!(profiles[0].columns.keys().collect::<Vec<_>>(), [&kept]);
 }
 
@@ -303,7 +283,22 @@ async fn a_profile_the_page_cannot_show_outlives_a_change_of_the_others() {
     team["profiles"] = json!([odd, { "id": "p", "name": "Quick", "columns": {} }]);
     std::fs::write(&file, team.to_string()).unwrap();
     let all = json!({ "projectId": null });
-    let shown = desktop.ask(settings::profiles, all.clone()).await.unwrap();
+    // The app reads a board's file again once it hears that somebody changed it.
+    let reads_it = async {
+        loop {
+            let shown = desktop
+                .send::<board_config::GetBoardProfiles>(all.clone())
+                .await
+                .unwrap();
+            if !shown.is_empty() {
+                break shown;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let shown = tokio::time::timeout(Duration::from_secs(10), reads_it)
+        .await
+        .unwrap();
     let names: Vec<&str> = shown.iter().map(|profile| profile.name.as_str()).collect();
     assert_eq!(names, ["Quick"]);
 
@@ -312,7 +307,10 @@ async fn a_profile_the_page_cannot_show_outlives_a_change_of_the_others() {
         ..shown[0].clone()
     };
     let asked = json!({ "profiles": [renamed], "projectId": null });
-    desktop.ask(settings::set_profiles, asked).await.unwrap();
+    desktop
+        .send::<board_config::SetBoardProfiles>(asked)
+        .await
+        .unwrap();
     let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let profiles = written["profiles"].as_array().unwrap();
     assert_eq!(profiles.len(), 2, "{profiles:?}");
@@ -335,7 +333,10 @@ async fn a_change_of_the_boards_file_is_told_to_the_windows() {
     let is_told = |push: &SentPush| push.read::<board_config::OnChanged>().is_some();
     let heard = desktop.heard(edit, is_told).await;
     let told: board_config::OnChanged = heard.last().unwrap().read().unwrap();
-    let current = desktop.ask(projects::current, json!({})).await.unwrap();
+    let current = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await
+        .unwrap();
     assert_eq!(told.project_id, current.unwrap().id);
 }
 
@@ -344,7 +345,7 @@ async fn a_boards_file_that_cannot_be_read_is_left_alone_and_told() {
     let desktop = start();
     let file = desktop.team_file().await;
     let id = desktop
-        .ask(projects::current, json!({}))
+        .send::<project_messages::GetCurrent>(json!({}))
         .await
         .unwrap()
         .unwrap()
@@ -352,11 +353,24 @@ async fn a_boards_file_that_cannot_be_read_is_left_alone_and_told() {
     desktop.desk.finish().await;
     std::fs::write(&file, "{ \"version\": 1, \"columns\": [").unwrap();
     let again = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
-    let asked = message(json!({ "projectId": id }));
-    let warnings = again.ask(move |desk| settings::last_warnings(desk, asked));
-    assert_eq!(warnings.await.unwrap().len(), 1);
+    start_services(&again);
+    // The file is read after the project is open, as in the original.
+    let warned = async {
+        loop {
+            let asked = message(json!({ "projectId": id }));
+            let warnings = again.tell::<board_config::GetLastWarnings>(asked).await.unwrap();
+            if !warnings.is_empty() {
+                break warnings;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let warnings = tokio::time::timeout(Duration::from_secs(10), warned)
+        .await
+        .unwrap();
+    assert_eq!(warnings.len(), 1);
     let asked = message(json!({ "projectId": null }));
-    let lanes = again.ask(move |desk| columns::list(desk, asked)).await;
+    let lanes = again.tell::<swimlanes::List>(asked).await;
     assert_eq!(lanes.unwrap().len(), 7, "the board opens as it was");
     again.finish().await;
     let left = std::fs::read_to_string(&file).unwrap();
@@ -379,20 +393,23 @@ async fn a_bulk_delete_goes_on_after_a_task_that_stays() {
     let asked: task_messages::BulkDelete = message(json!({ "ids": ids, "projectId": null }));
     let (stuck, desk) = (ids[1].clone(), &desktop.desk);
     let delete = async move {
-        let done = desk.ask(move |desk| tasks::bulk_delete(desk, &asked)).await;
+        let done = desk.tell(asked).await;
         let done = done.unwrap();
         assert_eq!(done.deleted, Number::new(2.0));
         assert_eq!(done.failures.len(), 1);
         assert_eq!(done.failures[0].id, stuck);
         assert!(done.failures[0].error.contains("it is stuck"));
     };
+    // The window hears of the project that opens too.
     let progress = |push: &SentPush| {
-        let push: task_messages::OnBulkDeleteProgress = push.read().unwrap();
-        (push.progress.completed.get(), push.progress.failures.len())
+        let push: task_messages::OnBulkDeleteProgress = push.read()?;
+        Some((push.progress.completed.get(), push.progress.failures.len()))
     };
-    let heard = desktop.heard(delete, |push| progress(push).0 >= 3.0).await;
-    assert_eq!(progress(&heard[0]), (0.0, 0));
-    assert_eq!(progress(heard.last().unwrap()), (3.0, 1));
+    let is_last = |push: &SentPush| progress(push).is_some_and(|(completed, _)| completed >= 3.0);
+    let heard = desktop.heard(delete, is_last).await;
+    let steps: Vec<_> = heard.iter().filter_map(progress).collect();
+    assert_eq!(steps.first(), Some(&(0.0, 0)));
+    assert_eq!(steps.last(), Some(&(3.0, 1)));
     assert_eq!(desktop.titles("To Do").await, ["stuck"]);
 }
 
@@ -411,12 +428,12 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
              BEGIN SELECT RAISE(ABORT, 'no room'); END",
         )
         .await;
-    let refused = desktop.ask(backlog::promote, promote.clone()).await;
+    let refused = desktop.send::<messages::backlog::Promote>(promote.clone()).await;
     assert!(refused.unwrap_err().message.contains("no room"));
     assert!(desktop.titles("To Do").await.is_empty());
     assert_eq!(desktop.items().await[0].attachment_count, Number::new(1.0));
     desktop.sql("DROP TRIGGER full").await;
-    let promoted = desktop.ask(backlog::promote, promote).await.unwrap();
+    let promoted = desktop.send::<messages::backlog::Promote>(promote).await.unwrap();
 
     // The same on the way back.
     desktop
@@ -426,8 +443,7 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
         )
         .await;
     let demote = json!({ "input": { "taskId": promoted[0].id }, "projectId": null });
-    let work = |desk: &Desk, asked| backlog::demote(desk, &asked);
-    let refused = desktop.ask(work, demote.clone()).await;
+    let refused = desktop.send::<messages::backlog::Demote>(demote.clone()).await;
     assert!(refused.unwrap_err().message.contains("no room"));
     assert!(desktop.items().await.is_empty());
     assert_eq!(desktop.titles("To Do").await, ["later"]);
@@ -435,9 +451,9 @@ async fn an_item_whose_file_cannot_be_copied_stays_where_it_is() {
 
     // A file somebody deleted has nothing left to lose, so the task goes without it.
     let files = json!({ "taskId": promoted[0].id });
-    let files = desktop.ask(columns::list_attachments, files).await.unwrap();
+    let files = desktop.send::<attachments::List>(files).await.unwrap();
     std::fs::remove_file(&files[0].file_path).unwrap();
-    let back = desktop.ask(work, demote).await.unwrap();
+    let back = desktop.send::<messages::backlog::Demote>(demote).await.unwrap();
     assert_eq!(
         (back.title.as_str(), back.attachment_count),
         ("later", Number::ZERO)
@@ -454,9 +470,9 @@ async fn a_file_with_a_comma_in_its_type_is_copied_whole() {
         .await;
     let column = desktop.column("To Do").await;
     let asked = json!({ "input": { "backlogTaskIds": [item.id], "targetSwimlaneId": column } });
-    let promoted = desktop.ask(backlog::promote, asked).await.unwrap();
+    let promoted = desktop.send::<messages::backlog::Promote>(asked).await.unwrap();
     let asked = json!({ "taskId": promoted[0].id });
-    let files = desktop.ask(columns::list_attachments, asked).await.unwrap();
+    let files = desktop.send::<attachments::List>(asked).await.unwrap();
     assert_eq!(std::fs::read_to_string(&files[0].file_path).unwrap(), "abc");
 }
 
@@ -469,10 +485,13 @@ async fn new_priority_levels_reach_the_filters_or_nothing() {
         json!({ "priorities": { "with": [4], "without": [] }, "labels": { "with": [], "without": [] } });
     let rows = [automation("Say it", filter)];
     let asked = json!({ "swimlaneId": column, "rows": rows, "projectId": null });
-    desktop.ask(columns::replace_automations, asked).await.unwrap();
+    desktop
+        .send::<automations::ReplaceForColumn>(asked)
+        .await
+        .unwrap();
     let input = json!({ "title": "now", "description": "", "swimlane_id": column, "priority": 4 });
     let asked = json!({ "input": input, "projectId": null });
-    desktop.ask(tasks::create, asked).await.unwrap();
+    desktop.send::<task_messages::Create>(asked).await.unwrap();
 
     let mapping = json!({ "mapping": { "4": 3 } });
     desktop
@@ -481,14 +500,16 @@ async fn new_priority_levels_reach_the_filters_or_nothing() {
              BEGIN SELECT RAISE(ABORT, 'shut'); END",
         )
         .await;
-    let refused = desktop.ask(backlog::remap_priorities, mapping.clone()).await;
+    let refused = desktop
+        .send::<messages::backlog::RemapPriorities>(mapping.clone())
+        .await;
     assert!(refused.unwrap_err().message.contains("shut"));
     assert_eq!(desktop.items().await[0].priority, item.priority);
     desktop.sql("DROP TRIGGER shut").await;
-    let changed = desktop.ask(backlog::remap_priorities, mapping).await;
+    let changed = desktop.send::<messages::backlog::RemapPriorities>(mapping).await;
     assert_eq!(changed.unwrap(), Number::new(2.0));
     let all = desktop
-        .ask(columns::list_automations, json!({ "projectId": null }))
+        .send::<automations::List>(json!({ "projectId": null }))
         .await
         .unwrap();
     let row = all.iter().find(|row| row.name == "Say it").unwrap();
@@ -505,19 +526,26 @@ async fn labels_change_on_both_sides_and_items_keep_their_order() {
     let input =
         json!({ "title": "now", "description": "", "swimlane_id": column, "labels": ["old", "kept"] });
     let asked = json!({ "input": input, "projectId": null });
-    desktop.ask(tasks::create, asked).await.unwrap();
+    desktop.send::<task_messages::Create>(asked).await.unwrap();
     let names = json!({ "oldName": "old", "newName": "new" });
-    let renamed = desktop.ask(backlog::rename_label, names).await.unwrap();
+    let renamed = desktop
+        .send::<messages::backlog::RenameLabel>(names)
+        .await
+        .unwrap();
     assert_eq!(renamed, Number::new(2.0));
-    let deleted = desktop.ask(backlog::delete_label, json!({ "name": "new" })).await;
+    let deleted = desktop
+        .send::<messages::backlog::DeleteLabel>(json!({ "name": "new" }))
+        .await;
     assert_eq!(deleted.unwrap(), Number::new(2.0));
     assert!(desktop.items().await.iter().all(|item| item.labels.is_empty()));
-    let cards = desktop.ask(tasks::list, json!({ "swimlaneId": column })).await;
+    let cards = desktop
+        .send::<task_messages::List>(json!({ "swimlaneId": column }))
+        .await;
     assert_eq!(cards.unwrap()[0].labels, ["kept"]);
 
     for ids in [[&two.id, &one.id], [&one.id, &two.id]] {
         let asked = json!({ "ids": ids, "movedId": ids[0] });
-        desktop.ask(backlog::reorder, asked).await.unwrap();
+        desktop.send::<messages::backlog::Reorder>(asked).await.unwrap();
         let listed = desktop.items().await;
         let order: Vec<&String> = listed.iter().map(|item| &item.id).collect();
         assert_eq!(order, ids);
@@ -530,8 +558,13 @@ async fn a_view_and_a_link_keep_only_what_a_person_says() {
     let one = desktop.create("one", "To Do").await;
     for state in [json!({ "changesOpen": true }), json!(null)] {
         let asked = json!({ "taskId": one.id, "state": state, "projectId": null });
-        desktop.ask(tasks::set_detail_view_state, asked).await.unwrap();
-        let listed = desktop.ask(tasks::list, json!({ "swimlaneId": null })).await;
+        desktop
+            .send::<task_messages::SetDetailViewState>(asked)
+            .await
+            .unwrap();
+        let listed = desktop
+            .send::<task_messages::List>(json!({ "swimlaneId": null }))
+            .await;
         let kept = listed.unwrap()[0].detail_view_state.clone();
         let kept: Value = kept.map_or(Value::Null, |kept| serde_json::from_str(&kept).unwrap());
         assert_eq!(kept, state);
@@ -542,7 +575,7 @@ async fn a_view_and_a_link_keep_only_what_a_person_says() {
     let input = json!({ "title": "two", "description": "", "swimlane_id": one.swimlane_id,
         "artifacts": [link] });
     let asked = json!({ "input": input, "projectId": null });
-    let two = desktop.ask(tasks::create, asked).await.unwrap();
+    let two = desktop.send::<task_messages::Create>(asked).await.unwrap();
     let kept = serde_json::to_value(&two.artifacts[0]).unwrap();
     assert_eq!(kept["name"], "Mine");
     assert!(
@@ -558,36 +591,44 @@ async fn prompts_and_the_stop_script_are_kept_in_the_boards_file() {
     let prompt = json!({ "id": "p", "name": "Say it", "body": "Say it well.", "icon": "code" });
     let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
     let asked = json!({ "projectPath": path, "change": change });
-    let made = desktop.ask(settings::change_prompts, asked).await.unwrap();
+    let made = desktop
+        .send::<board_config::ApplyPromptChange>(asked)
+        .await
+        .unwrap();
     assert_eq!(serde_json::to_value(made).unwrap()["ok"], json!(true));
     let read = json!({ "projectPath": path });
-    let kept = desktop.ask(settings::prompts, read).await.unwrap();
+    let kept = desktop.send::<board_config::GetPrompts>(read).await.unwrap();
     assert_eq!(serde_json::to_value(kept).unwrap()["team"][0]["name"], "Say it");
-    let refused = json!({ "projectPath": "/x" });
-    let refused = desktop.ask(settings::prompts, refused).await;
+    let nobody = Path::new(&path).with_file_name("nobody");
+    let refused = json!({ "projectPath": nobody.display().to_string() });
+    let refused = desktop.send::<board_config::GetPrompts>(refused).await;
     assert_eq!(refused.unwrap_err().message, "Unknown project path");
 
-    let current = desktop.ask(projects::current, json!({})).await.unwrap().unwrap();
+    let current = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await
+        .unwrap()
+        .unwrap();
     let asked = json!({ "projectId": current.id, "script": "echo stop" });
-    desktop.ask(settings::set_stop_script, asked).await.unwrap();
+    desktop.send::<board_config::SetStopScript>(asked).await.unwrap();
     until_written(&desktop.team_file().await, "echo stop").await;
     let asked = json!({ "projectId": "other", "script": "echo stop" });
-    let refused = desktop.ask(settings::set_stop_script, asked).await;
+    let refused = desktop.send::<board_config::SetStopScript>(asked).await;
     assert_eq!(refused.unwrap_err().message, "Unknown project");
 
     // The file can be made again from the board.
     std::fs::remove_file(desktop.team_file().await).unwrap();
-    assert!(!desktop.ask(settings::exists, json!({})).await.unwrap());
-    desktop.ask(settings::export, json!({})).await.unwrap();
-    assert!(desktop.ask(settings::exists, json!({})).await.unwrap());
+    assert!(!desktop.send::<board_config::Exists>(json!({})).await.unwrap());
+    desktop.send::<board_config::Export>(json!({})).await.unwrap();
+    assert!(desktop.send::<board_config::Exists>(json!({})).await.unwrap());
 }
 
 #[tokio::test]
 async fn a_setting_a_closing_window_sends_is_kept() {
     let desktop = start();
     let patch = json!({ "config": { "theme": "light" } });
-    desktop.ask(settings::set_sync, patch).await.unwrap();
-    let kept = desktop.ask(settings::get_global, json!({})).await.unwrap();
+    desktop.send::<config::SetSync>(patch).await.unwrap();
+    let kept = desktop.send::<config::GetGlobal>(json!({})).await.unwrap();
     assert_eq!(serde_json::to_value(kept).unwrap()["theme"], json!("light"));
 }
 

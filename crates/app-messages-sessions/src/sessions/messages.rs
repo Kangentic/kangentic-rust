@@ -21,8 +21,8 @@ use kangentic_tool_commands::retrieval::SessionSummaries;
 use kangentic_transitions::session_lifecycle::{SessionEnd, SessionRows};
 
 use super::AppSessions;
-use super::parts::{OwnCalls, PauseRequest, ResumeRequest};
-use crate::app::{Failure, SenderPage, TaskBoardChange};
+use super::parts::{OwnCalls, PauseRequest, ResumeRequest, SessionPullRequests};
+use crate::app::{Failure, SenderPage, TaskBoardChange, TaskWriteAnnouncer};
 use crate::task_update::no_change;
 
 /// `markOwnCallIdle`: an agent that waits for one of the app's own tools is not idle for the user.
@@ -331,34 +331,48 @@ impl AppSessions {
         task_id: &str,
         project_id: Option<&str>,
     ) -> Result<TaskResolvePrResult, Failure> {
-        let Some(project_id) = self.project(project_id) else {
-            return Ok(TaskResolvePrResult {
-                task: None,
-                linked: false,
-                reason: PRLinkStatus::ResolverUnavailable,
-                message: Some("No project is open".to_owned()),
-            });
-        };
-        let asked = LinkPrOptions {
-            force: true,
-            ..LinkPrOptions::for_task(Some(&project_id), task_id, PrLookupCaller::Person)
-        };
-        let result = self.parts.pull_requests.link(asked).await;
-        let change = TaskBoardChange {
-            change: BoardChange::TaskUpdated,
-            ids: vec![task_id.to_owned()],
-        };
-        self.parts
-            .announcer
-            .task_write(sender, Some(&project_id), Some(&change));
-        let result = result?;
-        Ok(TaskResolvePrResult {
-            task: result.task,
-            linked: matches!(result.status, PRLinkStatus::Linked | PRLinkStatus::Unchanged),
-            reason: result.status,
-            message: result.message,
-        })
+        let project_id = self.project(project_id);
+        let (links, announcer) = (&*self.parts.pull_requests, &self.parts.announcer);
+        resolve_task_pull_request(links, announcer, sender, task_id, project_id.as_deref()).await
     }
+}
+
+/// `IPC.TASK_RESOLVE_PR` in a project, for an app that has no sessions too.
+///
+/// # Errors
+/// When the task cannot be read or written. The other pages hear of the task then too.
+pub async fn resolve_task_pull_request(
+    links: &dyn SessionPullRequests,
+    announcer: &TaskWriteAnnouncer,
+    sender: Option<SenderPage>,
+    task_id: &str,
+    project_id: Option<&str>,
+) -> Result<TaskResolvePrResult, Failure> {
+    let Some(project_id) = project_id else {
+        return Ok(TaskResolvePrResult {
+            task: None,
+            linked: false,
+            reason: PRLinkStatus::ResolverUnavailable,
+            message: Some("No project is open".to_owned()),
+        });
+    };
+    let asked = LinkPrOptions {
+        force: true,
+        ..LinkPrOptions::for_task(Some(project_id), task_id, PrLookupCaller::Person)
+    };
+    let result = links.link(asked).await;
+    let change = TaskBoardChange {
+        change: BoardChange::TaskUpdated,
+        ids: vec![task_id.to_owned()],
+    };
+    announcer.task_write(sender, Some(project_id), Some(&change));
+    let result = result?;
+    Ok(TaskResolvePrResult {
+        task: result.task,
+        linked: matches!(result.status, PRLinkStatus::Linked | PRLinkStatus::Unchanged),
+        reason: result.status,
+        message: result.message,
+    })
 }
 
 fn given(project_id: Option<&str>) -> Option<&str> {

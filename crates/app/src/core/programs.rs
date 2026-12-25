@@ -1,0 +1,575 @@
+//! The only way for the core to start a program on this computer.
+//!
+//! Git alone starts, and only inside the test projects: its folder, the repository it finds there and every path it is
+//! given are checked with their links resolved. The one path elsewhere is a file with a commit's text, which the core
+//! writes in a folder of its own. Agents, shells, `gh` and PowerShell are refused, and a caller sees that
+//! as a program that could not start.
+//!
+//! Nothing is ended either. The original ends a Git that takes too long. Here its caller hears that it was ended, and
+//! Git runs on to its own end.
+//!
+//! `join-agents` lets more start, and only in the test container, which `port/tasks/test-box.md` makes.
+
+use std::env;
+use std::ffi::OsStr;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions,
+};
+use kangentic_run_guard::{RunGuard, RunRefused};
+use tokio::sync::mpsc::{self, UnboundedSender};
+
+/// Point Git at another repository than the one of its folder, so they never reach it.
+const REPOSITORY_VARIABLES: [&str; 4] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+];
+
+/// The folders Git does not look for a repository in, nor above.
+const CEILING: &str = "GIT_CEILING_DIRECTORIES";
+
+#[derive(Debug, thiserror::Error)]
+enum Refused {
+    #[error("only Git starts outside the test container, and this is {0}")]
+    NotGit(String),
+    #[error("Git starts only in the folder of a project")]
+    NoFolder,
+    #[error("Git may not change the settings of the whole computer")]
+    ComputerSettings,
+    #[error("the repository of {} is outside the test projects", .0.display())]
+    Repository(PathBuf),
+    #[error(transparent)]
+    Outside(#[from] RunRefused),
+}
+
+/// See the module.
+pub struct OnlyGit {
+    guard: RunGuard,
+    /// The program itself. A `git` in a project's folder would be found first on Windows.
+    git: Option<PathBuf>,
+    /// The core's own folder for the texts it hands to Git.
+    texts: PathBuf,
+    start: Arc<dyn Processes>,
+}
+
+impl OnlyGit {
+    pub fn new(guard: RunGuard, texts: PathBuf, start: Arc<dyn Processes>) -> Self {
+        let search = env::var_os("PATH").unwrap_or_default();
+        Self {
+            guard,
+            git: find_git(&search),
+            texts,
+            start,
+        }
+    }
+
+    /// Where Git is, for whoever asks without starting it.
+    pub fn git(&self) -> Option<&Path> {
+        self.git.as_deref()
+    }
+
+    /// What to start in place of what was asked for.
+    fn allowed(
+        &self,
+        command: &str,
+        args: &[String],
+        options: &SpawnOptions,
+    ) -> Result<SpawnOptions, Refused> {
+        let is_git = command == "git" || self.git().is_some_and(|git| git == Path::new(command));
+        if !is_git || options.shell || options.windows_verbatim_arguments {
+            return Err(Refused::NotGit(command.to_owned()));
+        }
+        let mut options = options.clone();
+        for name in REPOSITORY_VARIABLES {
+            options.env.retain(|key, _| !key.eq_ignore_ascii_case(name));
+        }
+        let Some(folder) = options.cwd.clone() else {
+            // It touches no repository.
+            return if args == ["--version"] {
+                Ok(options)
+            } else {
+                Err(Refused::NoFolder)
+            };
+        };
+        let folder = self.guard.check_project(Path::new(&folder))?;
+        self.check_repository(&folder)?;
+        self.check_arguments(&folder, args)?;
+        if let Some(file) = &options.stdin_file {
+            self.guard.check_project(&folder.join(file))?;
+        }
+
+        // Without it, a project that has no repository would be answered from one around the test projects.
+        let mut ceilings = vec![plain(self.guard.test_projects_dir())];
+        let own = options.env.get(CEILING).map(env::split_paths);
+        ceilings.extend(own.into_iter().flatten());
+        let joined = env::join_paths(ceilings).map_err(|_| Refused::NoFolder)?;
+        options
+            .env
+            .insert(CEILING.to_owned(), joined.to_string_lossy().into_owned());
+        Ok(options)
+    }
+
+    /// Every path among the arguments has to be inside the test projects.
+    fn check_arguments(&self, folder: &Path, args: &[String]) -> Result<(), Refused> {
+        let is_config = args.iter().any(|arg| arg == "config");
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            if is_config && matches!(arg.as_str(), "--global" | "--system") {
+                return Err(Refused::ComputerSettings);
+            }
+            // A person's text, which may look like a path.
+            if arg == "-m" {
+                args.next();
+                continue;
+            }
+            let value = match arg.split_once('=') {
+                Some((name, value)) if name.starts_with("--") => value,
+                _ => arg,
+            };
+            let path = Path::new(value);
+            let climbs = path.components().any(|part| part == Component::ParentDir);
+            let is_nothing = matches!(value, "/dev/null" | "NUL");
+            if (path.is_absolute() || climbs) && !is_nothing && !self.is_own_text(path) {
+                self.guard.check_project(&climbed(&folder.join(path)))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether it is a file in the core's own folder, with its links resolved.
+    fn is_own_text(&self, path: &Path) -> bool {
+        let (Ok(file), Ok(texts)) = (fs::canonicalize(path), fs::canonicalize(&self.texts)) else {
+            return false;
+        };
+        file.is_file() && file.starts_with(texts)
+    }
+
+    /// The `.git` that Git finds from `folder` on. A worktree has a file there that names a folder elsewhere.
+    fn check_repository(&self, folder: &Path) -> Result<(), Refused> {
+        let inside = folder
+            .ancestors()
+            .take_while(|&above| above != self.guard.test_projects_dir());
+        for above in inside {
+            let git = above.join(".git");
+            let Ok(about) = fs::metadata(&git) else { continue };
+            let outside = || Refused::Repository(above.to_path_buf());
+            let mut repository = git.clone();
+            if about.is_file() {
+                let text = fs::read_to_string(&git).map_err(|_| outside())?;
+                let named = text.trim().strip_prefix("gitdir:").ok_or_else(outside)?;
+                repository = climbed(&above.join(named.trim()));
+            }
+            self.guard.check_project(&repository).map_err(|_| outside())?;
+            if let Ok(common) = fs::read_to_string(repository.join("commondir")) {
+                let common = climbed(&repository.join(common.trim()));
+                self.guard.check_project(&common).map_err(|_| outside())?;
+            }
+            return Ok(());
+        }
+        Ok(())
+    }
+}
+
+impl Processes for OnlyGit {
+    fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
+        let options = match self.allowed(command, args, options) {
+            Ok(options) => options,
+            Err(refused) => {
+                let error = NodeError {
+                    message: format!("spawn {command} EPERM: {refused}"),
+                    code: Some("EPERM".to_owned()),
+                };
+                return never_started(error);
+            }
+        };
+        let Some(git) = &self.git else {
+            return never_started(NodeError {
+                message: "spawn git ENOENT".to_owned(),
+                code: Some("ENOENT".to_owned()),
+            });
+        };
+        left_alone(self.start.spawn(&git.to_string_lossy(), args, &options))
+    }
+
+    fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
+        match signal {
+            // Only asks whether it is there.
+            None => self.start.signal(target, None),
+            Some(_) => Err(SignalError::NotPermitted),
+        }
+    }
+}
+
+/// The `git` of the search path. Its own folder never counts, nor does one that starts wherever this program does.
+fn find_git(search: &OsStr) -> Option<PathBuf> {
+    let name = if cfg!(windows) { "git.exe" } else { "git" };
+    env::split_paths(search)
+        .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(name))
+        .find(|file| file.is_file())
+}
+
+/// `path` without its `..`, which the guard refuses in a folder that is not there yet.
+fn climbed(path: &Path) -> PathBuf {
+    let mut climbed = PathBuf::new();
+    for part in path.components() {
+        if part == Component::ParentDir {
+            climbed.pop();
+        } else {
+            climbed.push(part);
+        }
+    }
+    climbed
+}
+
+/// Git for Windows does not know the `\\?\` that a resolved path starts with.
+fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+}
+
+fn never_started(error: NodeError) -> Child {
+    let (events, receiver) = mpsc::unbounded_channel();
+    let status = ExitStatus {
+        code: Some(-1),
+        signal: None,
+    };
+    // The receiver is right here, so both arrive.
+    let _ = events.send(ChildEvent::Failed(error));
+    let _ = events.send(ChildEvent::Close(status.clone()));
+    Child {
+        handle: Arc::new(NeverStarted(status)),
+        events: receiver,
+    }
+}
+
+struct NeverStarted(ExitStatus);
+
+impl ChildHandle for NeverStarted {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        self.0.clone()
+    }
+
+    fn write_stdin(&self, _chunk: &[u8]) {}
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        false
+    }
+}
+
+/// A child that nothing here can end.
+struct LeftAlone {
+    child: Arc<dyn ChildHandle>,
+    events: UnboundedSender<ChildEvent>,
+    /// What its caller was told when it wanted the end.
+    given_up: Arc<Mutex<Option<ExitStatus>>>,
+}
+
+fn left_alone(mut child: Child) -> Child {
+    let (events, receiver) = mpsc::unbounded_channel();
+    let given_up = Arc::new(Mutex::new(None::<ExitStatus>));
+    let (telling, is_given_up) = (events.clone(), Arc::clone(&given_up));
+    tokio::spawn(async move {
+        while let Some(event) = child.events.recv().await {
+            let given_up = is_given_up.lock().unwrap_or_else(PoisonError::into_inner);
+            // Its output is still read then, or it would wait for a reader for good.
+            if given_up.is_none() {
+                // Fails when the caller stopped listening, which ends nothing.
+                let _ = telling.send(event);
+            }
+        }
+    });
+    Child {
+        handle: Arc::new(LeftAlone {
+            child: child.handle,
+            events,
+            given_up,
+        }),
+        events: receiver,
+    }
+}
+
+impl ChildHandle for LeftAlone {
+    /// None, so that nobody goes and ends it by its number.
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        let given_up = self.given_up.lock().unwrap_or_else(PoisonError::into_inner);
+        given_up.clone().unwrap_or_else(|| self.child.exit_status())
+    }
+
+    fn write_stdin(&self, chunk: &[u8]) {
+        self.child.write_stdin(chunk);
+    }
+
+    fn end_stdin(&self) {
+        self.child.end_stdin();
+    }
+
+    fn kill(&self, _signal: Signal) -> bool {
+        let mut given_up = self.given_up.lock().unwrap_or_else(PoisonError::into_inner);
+        let ended = self.child.exit_status();
+        if given_up.is_some() || ended.code.is_some() || ended.signal.is_some() {
+            return false;
+        }
+        let status = ExitStatus {
+            code: None,
+            signal: Some("SIGTERM".to_owned()),
+        };
+        *given_up = Some(status.clone());
+        // Nobody may be listening any more.
+        let _ = self.events.send(ChildEvent::Exit(status.clone()));
+        let _ = self.events.send(ChildEvent::Close(status));
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::MutexGuard;
+
+    /// Notes what would start.
+    #[derive(Default)]
+    struct Started {
+        asked: Mutex<Vec<(Vec<String>, SpawnOptions)>>,
+        events: Mutex<Vec<UnboundedSender<ChildEvent>>>,
+        signals: Mutex<Vec<Option<Signal>>>,
+    }
+
+    struct Running;
+
+    impl ChildHandle for Running {
+        fn pid(&self) -> Option<u32> {
+            Some(4)
+        }
+
+        fn exit_status(&self) -> ExitStatus {
+            ExitStatus {
+                code: None,
+                signal: None,
+            }
+        }
+
+        fn write_stdin(&self, _chunk: &[u8]) {}
+
+        fn end_stdin(&self) {}
+
+        fn kill(&self, _signal: Signal) -> bool {
+            panic!("nothing ends a process")
+        }
+    }
+
+    fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+        mutex.lock().unwrap()
+    }
+
+    impl Processes for Started {
+        fn spawn(&self, _command: &str, args: &[String], options: &SpawnOptions) -> Child {
+            lock(&self.asked).push((args.to_vec(), options.clone()));
+            let (events, receiver) = mpsc::unbounded_channel();
+            lock(&self.events).push(events);
+            Child {
+                handle: Arc::new(Running),
+                events: receiver,
+            }
+        }
+
+        fn signal(&self, _target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
+            lock(&self.signals).push(signal);
+            Ok(())
+        }
+    }
+
+    struct Bench {
+        folder: tempfile::TempDir,
+        project: PathBuf,
+        started: Arc<Started>,
+        programs: OnlyGit,
+    }
+
+    fn bench() -> Bench {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let project = plain(&guard.test_projects_dir().join("sample"));
+        fs::create_dir_all(&project).unwrap();
+        let started = Arc::new(Started::default());
+        let mut programs = OnlyGit::new(guard, folder.path().join("texts"), started.clone());
+        programs.git = Some(folder.path().join("git"));
+        Bench {
+            folder,
+            project,
+            started,
+            programs,
+        }
+    }
+
+    impl Bench {
+        /// Whether it started.
+        fn runs(&self, command: &str, folder: Option<&Path>, args: &[&str]) -> bool {
+            let options = SpawnOptions {
+                cwd: folder.map(|folder| folder.display().to_string()),
+                ..SpawnOptions::default()
+            };
+            let before = lock(&self.started.asked).len();
+            let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
+            let mut child = self.programs.spawn(command, &args, &options);
+            let is_started = lock(&self.started.asked).len() > before;
+            if !is_started {
+                let first = child.events.try_recv().unwrap();
+                assert!(matches!(first, ChildEvent::Failed(_)), "{first:?}");
+                assert!(matches!(child.events.try_recv(), Ok(ChildEvent::Close(_))));
+            }
+            is_started
+        }
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn starts_git_in_a_test_project_and_nothing_else() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        assert!(bench.runs("git", project, &["status"]));
+        assert!(bench.runs("git", None, &["--version"]));
+        assert!(!bench.runs("git", None, &["status"]));
+        assert!(!bench.runs("git", Some(bench.folder.path()), &["status"]));
+        for command in ["claude", "gh", "taskkill", "pwsh", "git.cmd", "./git"] {
+            assert!(!bench.runs(command, project, &["--version"]), "{command}");
+        }
+        let line = SpawnOptions {
+            cwd: Some(bench.project.display().to_string()),
+            shell: true,
+            ..SpawnOptions::default()
+        };
+        let mut child = bench.programs.spawn("git", &[], &line);
+        assert!(matches!(child.events.try_recv(), Ok(ChildEvent::Failed(_))));
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn refuses_a_path_outside_the_test_projects_wherever_it_stands() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        let outside = bench.folder.path().join("real").display().to_string();
+        let beside = bench.project.with_file_name("beside").display().to_string();
+        assert!(bench.runs("git", project, &["worktree", "add", &beside]));
+        assert!(bench.runs("git", project, &["worktree", "add", "../beside"]));
+        assert!(bench.runs("git", project, &["log", "main..topic"]));
+        assert!(bench.runs("git", project, &["commit", "-m", &outside]));
+        let git_dir = format!("--git-dir={outside}");
+        for args in [
+            &["-C", outside.as_str(), "status"][..],
+            &["worktree", "add", &outside],
+            &["worktree", "add", "../../../real"],
+            &[&git_dir, "status"],
+            &["config", "--global", "user.name", "somebody"],
+        ] {
+            assert!(!bench.runs("git", project, args), "{args:?}");
+        }
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn a_commit_reads_its_text_from_the_cores_own_folder_alone() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        let texts = bench.folder.path().join("texts");
+        fs::create_dir_all(&texts).unwrap();
+        fs::write(texts.join("message"), "A commit").unwrap();
+        fs::write(bench.folder.path().join("real"), "a secret").unwrap();
+        let commit = |file: PathBuf| {
+            let file = file.display().to_string();
+            bench.runs("git", project, &["commit", "-F", &file])
+        };
+        assert!(commit(texts.join("message")));
+        assert!(!commit(texts.join("not there")));
+        assert!(!commit(texts.join("..").join("real")));
+        let texts = texts.display().to_string();
+        assert!(!bench.runs("git", project, &["-C", &texts, "status"]));
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn refuses_a_repository_that_is_elsewhere() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        let marker = bench.project.join(".git");
+        let real = bench.folder.path().join("real");
+        fs::create_dir_all(real.join("worktrees")).unwrap();
+        fs::write(&marker, format!("gitdir: {}\n", real.join("worktrees").display())).unwrap();
+        assert!(!bench.runs("git", project, &["status"]));
+
+        let own = bench.project.with_file_name("own");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(&marker, "gitdir: ../own").unwrap();
+        assert!(bench.runs("git", project, &["status"]));
+        fs::write(own.join("commondir"), real.display().to_string()).unwrap();
+        assert!(!bench.runs("git", project, &["status"]));
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn git_never_looks_above_the_test_projects() {
+        let bench = bench();
+        let mut options = SpawnOptions {
+            cwd: Some(bench.project.display().to_string()),
+            ..SpawnOptions::default()
+        };
+        options.env.insert("GIT_DIR".to_owned(), "elsewhere".to_owned());
+        options
+            .env
+            .insert(CEILING.to_owned(), bench.project.display().to_string());
+        bench.programs.spawn("git", &["status".to_owned()], &options);
+        let (_, started) = lock(&bench.started.asked).pop().unwrap();
+        assert!(!started.env.contains_key("GIT_DIR"));
+        let ceilings: Vec<PathBuf> = env::split_paths(&started.env[CEILING]).collect();
+        let projects = bench.project.parent().unwrap().to_path_buf();
+        assert_eq!(ceilings, [projects, bench.project.clone()]);
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn one_that_is_to_be_ended_runs_on_and_its_caller_does_not_wait() {
+        let bench = bench();
+        let options = SpawnOptions {
+            cwd: Some(bench.project.display().to_string()),
+            ..SpawnOptions::default()
+        };
+        let mut child = bench.programs.spawn("git", &["fetch".to_owned()], &options);
+        assert_eq!(child.handle.pid(), None);
+        assert!(child.handle.kill(Signal::Kill));
+        assert!(!child.handle.kill(Signal::Kill));
+        assert!(matches!(child.events.recv().await, Some(ChildEvent::Exit(_))));
+        assert!(matches!(child.events.recv().await, Some(ChildEvent::Close(_))));
+        assert_eq!(child.handle.exit_status().signal.as_deref(), Some("SIGTERM"));
+
+        let target = SignalTarget::Process(4);
+        assert!(bench.programs.signal(target, Some(Signal::Kill)).is_err());
+        assert!(bench.programs.signal(target, None).is_ok());
+        assert_eq!(*lock(&bench.started.signals), [None]);
+    }
+
+    #[test]
+    fn finds_git_only_in_whole_paths() {
+        let folder = tempfile::tempdir().unwrap();
+        let name = if cfg!(windows) { "git.exe" } else { "git" };
+        fs::write(folder.path().join(name), "").unwrap();
+        let search = env::join_paths([Path::new("bin"), folder.path()]).unwrap();
+        assert_eq!(find_git(&search), Some(folder.path().join(name)));
+        assert_eq!(find_git(OsStr::new(".")), None);
+    }
+}

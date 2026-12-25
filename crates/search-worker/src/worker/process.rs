@@ -22,14 +22,16 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::utility_process::event_loop_watchdog::{
-    EventLoopWatchdogOptions, start_event_loop_watchdog,
+    EventLoopWatchdog, EventLoopWatchdogOptions, start_event_loop_watchdog,
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_app_config::config::AppPaths;
 use kangentic_app_config::databases::{Databases, ProjectAccess};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_config::platform::{AppNapActivity, system_app_nap};
-use kangentic_database::{Stamps, SystemStamps, set_after_commit_hook, set_transaction_timer};
+use kangentic_database::{
+    Stamps, SystemStamps, set_after_commit_hook, set_transaction_timer, set_write_hold_observer,
+};
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::span_layer::SpanTimingLayer;
 use kangentic_search_index::branch_git::BranchGit;
@@ -86,7 +88,8 @@ pub struct WrongFolder;
 
 /// Answers the app until it says to stop, or is gone. It runs in a [`LocalSet`] on a runtime with one thread.
 ///
-/// What it sets for every connection of the process stays set, as the process ends with it.
+/// What it watches is its own thread, and that ends with it. So it can also run on a thread of the app. It has let go
+/// of the databases once this has returned and the [`LocalSet`] is gone.
 ///
 /// # Errors
 /// When the app names a folder that is not the one of `setup`.
@@ -126,10 +129,27 @@ pub async fn serve(
             ToWorkerMessage::Shutdown => break,
         }
     }
+    running.host.checkpoints.end().await;
     Ok(())
 }
 
+/// What is set for the whole process while a worker runs.
+struct Watching(Option<EventLoopWatchdog>);
+
+impl Drop for Watching {
+    fn drop(&mut self) {
+        set_after_commit_hook(None);
+        set_write_hold_observer(None);
+        set_transaction_timer(None);
+        LagMonitor::global().relay_slow_sync_spans(None);
+        if let Some(watchdog) = self.0.take() {
+            watchdog.stop();
+        }
+    }
+}
+
 struct Running {
+    _watching: Watching,
     host: Arc<ProcessHost>,
     worker: Worker<ProcessHost>,
     development: Option<Rc<dyn DevelopmentMethods>>,
@@ -139,11 +159,11 @@ impl Running {
     /// `initialize(message)`
     fn start(setup: WorkerSetup, app_nap_held: bool, post: Post) -> Rc<Self> {
         let monitor = LagMonitor::global();
-        // It runs for as long as the process does.
-        drop(start_event_loop_watchdog(
+        let watching = Watching(Some(start_event_loop_watchdog(
             EventLoopWatchdogOptions::default(),
             Arc::<LagMonitor>::clone(monitor),
-        ));
+        )));
+        let own_thread = thread::current().id();
         let app_nap = WorkerAppNap::new(
             |reporter, on_state| AppNapActivity::new(system_app_nap(), reporter, Some(on_state)),
             &post,
@@ -164,7 +184,9 @@ impl Running {
         let checkpoints = Arc::new(CheckpointRunner::start());
         let (runner, pacer) = (Arc::clone(&checkpoints), CheckpointPacer::default());
         set_after_commit_hook(Some(Arc::new(move |connection| {
-            checkpoint_after_write(&runner, &pacer, connection, SystemWorkClock.now());
+            if thread::current().id() == own_thread {
+                checkpoint_after_write(&runner, &pacer, connection, SystemWorkClock.now());
+            }
         })));
         let tell = Arc::clone(&post);
         install_write_budget(Some(Arc::new(move |held_ms| {
@@ -230,6 +252,7 @@ impl Running {
         let worker = Worker::new(Arc::clone(&host), tools);
         let development = setup.development.map(|make| make(DevelopmentParts::of(&worker)));
         let running = Rc::new(Self {
+            _watching: watching,
             host,
             worker,
             development,

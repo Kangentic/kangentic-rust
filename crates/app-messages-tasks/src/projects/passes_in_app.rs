@@ -235,11 +235,44 @@ pub type IssueTitles = Rc<dyn Fn(&str) -> LocalBoxFuture<'static, Result<Vec<Str
 pub type ToolBreakdownReplays =
     Rc<dyn Fn(&str, &[String]) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>>>;
 
+/// The passes of an opened project that bring its agents back or start them.
+pub trait AgentPasses {
+    /// `resumeSuspendedSessions`
+    fn resume_suspended(
+        &self,
+        project: &Project,
+        resume: ProjectResume,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
+
+    /// `autoSpawnTasks`
+    fn auto_spawn(
+        &self,
+        project: &Project,
+        spawn: ProjectAutoSpawn,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
+
+    /// `autoSpawnForTask`, for the first agent after an account came back.
+    fn start_first_agent(
+        &self,
+        project_id: &str,
+        agent: FirstAgent,
+        start_path: LaunchStartPath,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
+
+    fn conversation_expired(&self, notice: ConversationExpiredNotice);
+}
+
+/// The real [`AgentPasses`].
+#[derive(Clone)]
+pub struct AppAgentPasses {
+    pub startup: AppStartup,
+    pub autos: AutoSpawns,
+}
+
 /// The real [`RecoveryPasses`].
 #[derive(Clone)]
 pub struct AppRecovery {
-    pub startup: AppStartup,
-    pub autos: AutoSpawns,
+    pub agents: Rc<dyn AgentPasses>,
     pub sweeps: ProjectSweeps,
     pub databases: Arc<Databases>,
     pub spares: SpareSweeps,
@@ -377,6 +410,45 @@ impl RecoveryPasses for AppRecovery {
         project: &Project,
         resume: ProjectResume,
     ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        self.agents.resume_suspended(project, resume)
+    }
+
+    fn auto_spawn(
+        &self,
+        project: &Project,
+        spawn: ProjectAutoSpawn,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        self.agents.auto_spawn(project, spawn)
+    }
+
+    fn start_first_agent(
+        &self,
+        project_id: &str,
+        agent: FirstAgent,
+        start_path: LaunchStartPath,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        self.agents.start_first_agent(project_id, agent, start_path)
+    }
+
+    fn conversation_expired(&self, notice: ConversationExpiredNotice) {
+        self.agents.conversation_expired(notice);
+    }
+
+    fn replay_tool_breakdowns(
+        &self,
+        sessions_folder: &str,
+        session_ids: &[String],
+    ) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>> {
+        (self.replays)(sessions_folder, session_ids)
+    }
+}
+
+impl AgentPasses for AppAgentPasses {
+    fn resume_suspended(
+        &self,
+        project: &Project,
+        resume: ProjectResume,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
         self.startup.resume_suspended(project, resume)
     }
 
@@ -414,13 +486,11 @@ impl RecoveryPasses for AppRecovery {
     fn conversation_expired(&self, notice: ConversationExpiredNotice) {
         self.autos.git.notices.conversation_expired(&notice);
     }
+}
 
-    fn replay_tool_breakdowns(
-        &self,
-        sessions_folder: &str,
-        session_ids: &[String],
-    ) -> LocalBoxFuture<'static, Result<ToolBreakdownReplayResult, Failure>> {
-        (self.replays)(sessions_folder, session_ids)
+impl fmt::Debug for AppAgentPasses {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("AppAgentPasses").finish_non_exhaustive()
     }
 }
 

@@ -195,7 +195,10 @@ impl Workflows {
     }
 
     /// `resolveProjectId`: the project that `selector` names, or the workflow's own.
-    pub(crate) fn resolve_project_id(&self, home_project_id: &str, selector: Option<&str>) -> Result<String> {
+    ///
+    /// # Errors
+    /// When there is none, or the projects cannot be read.
+    pub fn resolve_project_id(&self, home_project_id: &str, selector: Option<&str>) -> Result<String> {
         let Some(selector) = selector.filter(|selector| !js::trim(selector).is_empty()) else {
             return Ok(home_project_id.to_owned());
         };

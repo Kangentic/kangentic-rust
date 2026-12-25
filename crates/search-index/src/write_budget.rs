@@ -5,6 +5,7 @@
 //! somebody else writes too.
 
 use std::sync::{Arc, LazyLock};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use kangentic_app_config::outside::Later;
@@ -119,10 +120,14 @@ pub async fn await_write_turn(database: &impl IndexDatabase, clock: &dyn WorkClo
     }
 }
 
-/// Counts every write of this process from here on, and tells `on_hold` how long each one held the lock, in
-/// milliseconds. Only the search worker does this.
+/// Counts every write of this thread from here on, and tells `on_hold` how long each one held the lock, in
+/// milliseconds. Only the search worker does this, and it writes on one thread.
 pub fn install_write_budget(on_hold: Option<Arc<dyn Fn(f64) + Send + Sync>>) {
+    let own_thread = thread::current().id();
     set_write_hold_observer(Some(Arc::new(move |connection, held| {
+        if thread::current().id() != own_thread {
+            return;
+        }
         let held_ms = held.as_secs_f64() * 1000.0;
         record_write_hold(connection, held_ms, &SystemWorkClock);
         if let Some(on_hold) = &on_hold {

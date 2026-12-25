@@ -55,7 +55,6 @@ open = [
     { name = "hostAccessFor", from = "src/main/remote/host-transfer.ts" },
     { name = "getPortForwardPlan", from = "src/main/remote/port-forward-plan.ts" },
     { name = "resolveShellRemote", from = "src/main/remote/remote-launch.ts" },
-    { name = "resolveShellLaunch", from = "src/main/pty/spawn/shell-launch.ts" },
 ]
 
 [lints]

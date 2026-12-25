@@ -1,0 +1,196 @@
+//! The tools of agents, asked over the network as an agent asks them, with the address that the core writes for agents
+//! into the project. What is expected is what the tools of 0.74.0 do to the board, but that no agent starts.
+
+use kangentic_artifact_viewer::bridge::messages::mcp_server::CheckConnection;
+use kangentic_shared_types::McpConnectionCheck;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpStream;
+
+use super::board_messages::cell;
+use super::git_messages::{fill_repository, git};
+use super::original::until_written;
+use super::*;
+
+/// What an agent knows of the server.
+struct Agent {
+    host: String,
+    path: String,
+    token: String,
+}
+
+impl Agent {
+    /// Reads the file that the core writes for agents.
+    async fn of(desktop: &Desktop) -> Self {
+        let project = desktop.project_path().await;
+        let file = Path::new(&project).join(".kangentic").join("mcp-config.json");
+        let written = until_written(&file, "http://").await;
+        let server = &written["mcpServers"]["kangentic"];
+        let url = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
+        let (host, path) = url.split_once('/').unwrap();
+        Self {
+            host: host.to_owned(),
+            path: format!("/{path}"),
+            token: server["headers"]["X-Kangentic-Token"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        }
+    }
+
+    /// The whole answer to one request.
+    async fn post(&self, token: &str, body: &Value) -> String {
+        let body = body.to_string();
+        let (host, path, length) = (&self.host, &self.path, body.len());
+        let request = format!(
+            "POST {path} HTTP/1.1\r\nHost: {host}\r\nX-Kangentic-Token: {token}\r\nConnection: close\r\n\
+             Accept: application/json, text/event-stream\r\nContent-Type: application/json\r\n\
+             Content-Length: {length}\r\n\r\n{body}"
+        );
+        let asks = async {
+            let mut connection = TcpStream::connect(host).await.unwrap();
+            connection.write_all(request.as_bytes()).await.unwrap();
+            let mut answer = String::new();
+            connection.read_to_string(&mut answer).await.unwrap();
+            answer
+        };
+        tokio::time::timeout(Duration::from_secs(20), asks).await.unwrap()
+    }
+
+    /// The text of a tool's answer, and whether it is an error.
+    async fn call(&self, tool: &str, arguments: Value) -> (String, bool) {
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": tool, "arguments": arguments } });
+        let answer = self.post(&self.token, &body).await;
+        let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+        let answer: Value = serde_json::from_str(body).unwrap_or_else(|_| panic!("{answer}"));
+        let result = &answer["result"];
+        let text = result["content"][0]["text"].as_str();
+        let text = text.unwrap_or_else(|| panic!("{answer}")).to_owned();
+        (text, result["isError"].as_bool().unwrap_or(false))
+    }
+
+    /// The text of an answer that is no error.
+    async fn does(&self, tool: &str, arguments: Value) -> String {
+        let (text, is_error) = self.call(tool, arguments).await;
+        assert!(!is_error, "{tool}: {text}");
+        text
+    }
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_agent_changes_the_board_that_the_windows_see() {
+    let desktop = start();
+    fill_repository(Path::new(&desktop.project_path().await));
+    let agent = Agent::of(&desktop).await;
+
+    let made = json!({ "title": "From an agent", "description": "Its words", "column": "To Do" });
+    agent.does("kangentic_create_task", made).await;
+    assert_eq!(desktop.titles("To Do").await, ["From an agent"]);
+    let number = cell(&desktop, "SELECT CAST(display_id AS TEXT) FROM tasks")
+        .await
+        .unwrap();
+
+    let changed = json!({ "taskId": number, "title": "Another name" });
+    agent.does("kangentic_update_task", changed).await;
+    assert_eq!(desktop.titles("To Do").await, ["Another name"]);
+    let words = cell(&desktop, "SELECT description FROM tasks").await;
+    assert_eq!(words.as_deref(), Some("Its words"));
+
+    let listed = agent
+        .does("kangentic_list_tasks", json!({ "column": "To Do" }))
+        .await;
+    assert!(listed.contains("Another name"), "{listed}");
+
+    let moved = json!({ "taskId": number, "column": "Planning" });
+    agent.does("kangentic_move_task", moved).await;
+    assert_eq!(desktop.titles("Planning").await, ["Another name"]);
+    let origin = cell(
+        &desktop,
+        "SELECT origin FROM task_moves ORDER BY rowid DESC LIMIT 1",
+    )
+    .await;
+    assert_eq!(origin.as_deref(), Some("agent"));
+    assert_eq!(
+        cell(&desktop, "SELECT id FROM sessions").await,
+        None,
+        "no agent starts"
+    );
+
+    agent
+        .does("kangentic_delete_task", json!({ "taskId": number }))
+        .await;
+    assert_eq!(cell(&desktop, "SELECT id FROM tasks").await, None);
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_task_that_an_agent_puts_in_a_working_column_gets_its_worktree() {
+    let desktop = start();
+    fill_repository(Path::new(&desktop.project_path().await));
+    let agent = Agent::of(&desktop).await;
+    let made = json!({ "title": "Work on it", "description": "", "column": "Planning" });
+    agent.does("kangentic_create_task", made).await;
+    let made = async {
+        loop {
+            if let Some(worktree) = cell(&desktop, "SELECT worktree_path FROM tasks").await {
+                break worktree;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let worktree = tokio::time::timeout(Duration::from_secs(20), made).await.unwrap();
+    assert!(Path::new(&worktree).join("changed.txt").is_file());
+    let listed = agent.does("kangentic_list_worktrees", json!({})).await;
+    assert!(listed.contains("work-on-it-"), "{listed}");
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_agent_adds_a_project_only_inside_the_test_folder() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let inside = Path::new(&desktop.project_path().await).with_file_name("added");
+    std::fs::create_dir_all(&inside).unwrap();
+    fill_repository(&inside);
+    let asked = json!({ "path": inside.display().to_string(), "name": "Added" });
+    agent.does("kangentic_register_project", asked).await;
+    let listed = agent.does("kangentic_list_projects", json!({})).await;
+    assert!(listed.contains("Added"), "{listed}");
+    assert!(!git(&inside, &["branch", "--show-current"]).is_empty());
+
+    let outside = tempfile::tempdir().unwrap();
+    let asked = json!({ "path": outside.path().display().to_string(), "name": "Outside" });
+    let (why, is_error) = agent.call("kangentic_register_project", asked).await;
+    assert!(is_error, "{why}");
+    let listed = agent.does("kangentic_list_projects", json!({})).await;
+    assert!(!listed.contains("Outside"), "{listed}");
+    assert!(!outside.path().join(".kangentic").exists());
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn the_page_reaches_the_server_and_a_stranger_does_not() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    assert!(agent.host.starts_with("127.0.0.1:"), "{}", agent.host);
+    let asked = json!({ "options": { "explicit": true } });
+    let checked = desktop.send::<CheckConnection>(asked).await.unwrap();
+    assert!(
+        matches!(checked, McpConnectionCheck::Connected { .. }),
+        "{checked:?}"
+    );
+
+    let listing = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let known = agent.post(&agent.token, &listing).await;
+    assert!(known.starts_with("HTTP/1.1 200") && known.contains("kangentic_create_task"));
+    let refused = agent.post("a guess", &listing).await;
+    assert!(!refused.starts_with("HTTP/1.1 200"), "{refused}");
+    assert!(!refused.contains("kangentic_create_task"), "{refused}");
+
+    desktop.desk.finish().await;
+    assert!(
+        TcpStream::connect(&agent.host).await.is_err(),
+        "it ends with the core"
+    );
+}

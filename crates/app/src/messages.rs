@@ -39,7 +39,7 @@ pub struct AppStarted {
 pub struct SentPush {
     /// The original's channel, on which its page listens: `task:auto-moved`.
     pub channel: String,
-    /// The original's method: `tasks.onAutoMoved`.
+    /// The original's method: `tasks.onAutoMoved`. The rig of `scripts/port-spec/` tells its listeners by it.
     pub method: String,
     pub params: Value,
 }

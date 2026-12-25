@@ -53,14 +53,12 @@ open = [
   { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
   { name = "recordRetrievalWriteHold", from = "src/main/diagnostics/sqlite-busy-holders.ts" },
   { name = "backgroundCallSink", from = "src/main/ipc/helpers/background-call-sink.ts" },
-  { name = "resolveProjectDefaultBaseBranch", from = "src/main/ipc/helpers/default-base-branch.ts" },
   { name = "getProjectRepos", from = "src/main/ipc/helpers/project-repos.ts" },
   { name = "resolveProjectContext", from = "src/main/ipc/helpers/project-repos.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "appMayBeDescheduled", from = "src/main/pty/host/pty-host-report.ts" },
   { name = "resolveShellRemote", from = "src/main/remote/remote-launch.ts" },
   { name = "namesCodeIdentifier", from = "src/main/retrieval/code/code-record.ts" },
-  { name = "codeStatus", from = "src/main/retrieval/code/code-status.ts" },
   { name = "createBranchSizes", from = "src/main/retrieval/code/code-status.ts" },
   { name = "commitSubjectOf", from = "src/main/retrieval/commit/commit-record.ts" },
   { name = "subjectForAgents", from = "src/main/retrieval/commit/commit-record.ts" },
@@ -69,11 +67,9 @@ open = [
   { name = "downloadEmbeddingModel", from = "src/main/retrieval/embedder/embedding-model.ts" },
   { name = "isEmbeddingModelPresent", from = "src/main/retrieval/embedder/embedding-model.ts" },
   { name = "isLocalEmbeddingSupported", from = "src/main/retrieval/embedder/embedding-runtime-support.ts" },
-  { name = "createSummaryScheduler", from = "src/main/retrieval/summary/summary-scheduler.ts" },
   { name = "createTaskChangeTextsReader", from = "src/main/retrieval/summary/summary-sources.ts" },
   { name = "rankChangedFiles", from = "src/main/retrieval/summary/summary-sources.ts" },
   { name = "SummaryStore", from = "src/main/retrieval/summary/summary-store.ts" },
-  { name = "isCheckpointHoldLine", from = "src/main/retrieval/worker/checkpoint-labels.ts" },
 ]
 
 [lints]

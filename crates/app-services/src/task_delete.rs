@@ -6,9 +6,10 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_app_config::config::ConfigManager;
+use kangentic_app_config::databases::LentGlobal;
 use kangentic_artifact_store::service::LocalArtifacts;
 use kangentic_db_repositories::{
-    DevPortListeners, DevPortRepository, GlobalDatabase, RepositoryError, TaskRepository, WorkflowHomeLinks,
+    DevPortListeners, DevPortRepository, RepositoryError, TaskRepository, WorkflowHomeLinks,
 };
 use kangentic_shared_types::Task;
 use kangentic_workflow_core::service_app::TaskRemovals;
@@ -101,7 +102,7 @@ pub struct TaskDeletion {
     pub artifacts: Rc<dyn TaskArtifacts>,
     pub asked: Rc<dyn AskedTaskIds>,
     pub workflows: Rc<dyn WorkflowNews>,
-    pub global: Rc<dyn GlobalDatabase>,
+    pub global: Rc<dyn LentGlobal>,
     pub dev_ports: Arc<DevPortListeners>,
     pub home_links: Arc<WorkflowHomeLinks>,
 }
@@ -162,8 +163,10 @@ impl TaskDeletion {
     fn delete_task_row(&self, connection: &Connection, task_id: &str) -> Result<(), RepositoryError> {
         let repos = &self.cleanup.repos;
         let (stamps, log) = (&*repos.stamps, &*repos.failure_log);
-        let dev_ports = DevPortRepository::new(&*self.global, stamps, &self.dev_ports, log);
-        TaskRepository::new(connection, stamps).delete(task_id, dev_ports, &self.home_links)
+        self.global.lend(&mut |global| {
+            let dev_ports = DevPortRepository::new(global, stamps, &self.dev_ports, log);
+            TaskRepository::new(connection, stamps).delete(task_id, dev_ports, &self.home_links)
+        })
     }
 }
 

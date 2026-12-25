@@ -1,0 +1,147 @@
+//! The Agent Monitor, the processes a finished task left and the window of a task's details, asked of the running core.
+//! What is expected is what the original's handlers do in an app with no agent.
+
+use kangentic_artifact_viewer::bridge::messages::{
+    board_config, leftover_processes, monitor, notifications, task_detail_ownership,
+};
+use kangentic_shared_types::{LeftoverStopOutcome, TaskDetailDestination, TaskDetailHost};
+
+use super::*;
+
+#[tokio::test]
+async fn the_monitor_has_no_rows_without_agents_and_hears_of_a_change_on_a_board() {
+    let desktop = start();
+    let shown = desktop.send::<monitor::GetSnapshot>(json!({})).await.unwrap();
+    assert!(shown.rows.is_empty() && shown.generated_at.ends_with('Z'));
+
+    // Nobody hears of a change before a page shows the monitor, nor after it left.
+    let is_changed = |push: &SentPush| push.read::<monitor::OnChanged>().is_some();
+    let show = async {
+        assert!(
+            desktop
+                .send::<monitor::Subscribe>(json!({}))
+                .await
+                .unwrap()
+                .rows
+                .is_empty()
+        );
+        desktop.create("new", "To Do").await;
+    };
+    let heard = desktop.heard(show, is_changed).await;
+    let told: monitor::OnChanged = heard.last().unwrap().read().unwrap();
+    assert!(told.snapshot.rows.is_empty());
+    desktop.send::<monitor::Unsubscribe>(json!({})).await.unwrap();
+    desktop.desk.finish().await;
+}
+
+#[tokio::test]
+async fn the_details_of_a_task_come_with_what_its_project_says() {
+    let desktop = start();
+    let task = desktop.create("look at me", "To Do").await;
+    let project = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await
+        .unwrap()
+        .unwrap();
+    desktop.team_file().await;
+    let branch = json!({ "branch": "develop" });
+    desktop
+        .send::<board_config::SetDefaultBaseBranch>(branch)
+        .await
+        .unwrap();
+    let shortcuts =
+        json!({ "actions": [{ "id": "s", "label": "Open", "command": "code ." }], "target": "local" });
+    desktop
+        .send::<board_config::SetShortcuts>(shortcuts)
+        .await
+        .unwrap();
+
+    let asked = json!({ "projectId": project.id, "taskId": task.id });
+    let detail = desktop
+        .send::<monitor::GetTaskDetail>(asked.clone())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.task, task);
+    assert_eq!(
+        (&detail.project_id, &detail.project_name),
+        (&project.id, &project.name)
+    );
+    assert_eq!(detail.project_path, project.path);
+    assert_eq!(detail.swimlanes, desktop.columns().await);
+    assert_eq!(detail.config.default_base_branch, "develop");
+    let expected = json!([{ "id": "s", "label": "Open", "command": "code .", "source": "local" }]);
+    assert_eq!(json!(detail.shortcuts), expected);
+
+    for (project_id, task_id) in [(project.id.as_str(), "nobody"), ("nothing", task.id.as_str())] {
+        let asked = json!({ "projectId": project_id, "taskId": task_id });
+        assert!(
+            desktop
+                .send::<monitor::GetTaskDetail>(asked)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    // The main window opens the task as if its notice was clicked.
+    let reveal = async { desktop.send::<monitor::RevealTask>(asked).await.unwrap() };
+    let is_clicked = |push: &SentPush| push.read::<notifications::OnClicked>().is_some();
+    let heard = desktop.heard(reveal, is_clicked).await;
+    let clicked: notifications::OnClicked = heard.last().unwrap().read().unwrap();
+    assert_eq!((clicked.project_id, clicked.task_id), (project.id, task.id));
+    desktop.desk.finish().await;
+}
+
+#[tokio::test]
+async fn a_process_no_report_named_counts_as_ended() {
+    let desktop = start();
+    let stopped = desktop
+        .send::<leftover_processes::Stop>(json!({ "processId": "p" }))
+        .await;
+    assert_eq!(stopped.unwrap(), LeftoverStopOutcome::Ended);
+    let ended = desktop
+        .send::<leftover_processes::Check>(json!({ "processIds": ["p", "q"] }))
+        .await;
+    assert!(ended.unwrap().is_empty());
+    desktop.desk.finish().await;
+}
+
+#[tokio::test]
+async fn the_details_of_a_task_open_where_they_are_asked_for_and_once() {
+    let desktop = start();
+    let asked = json!({ "projectId": "p", "taskId": "t", "host": "board" });
+    let open = async {
+        let destination = desktop
+            .send::<task_detail_ownership::RequestOpen>(asked.clone())
+            .await
+            .unwrap();
+        assert!(matches!(
+            destination,
+            TaskDetailDestination::OpenHere {
+                closed_elsewhere: None,
+                ..
+            }
+        ));
+    };
+    let is_told = |push: &SentPush| push.read::<task_detail_ownership::OnOpenHere>().is_some();
+    let heard = desktop.heard(open, is_told).await;
+    let told: task_detail_ownership::OnOpenHere = heard.last().unwrap().read().unwrap();
+    assert_eq!((told.task_id.as_str(), told.host), ("t", TaskDetailHost::Board));
+
+    // The page says that it shows them now, so the next one who asks is sent there.
+    let shown = json!({ "host": "board", "entries": [{ "projectId": "p", "taskId": "t" }] });
+    desktop
+        .send::<task_detail_ownership::SyncOwned>(shown)
+        .await
+        .unwrap();
+    let again = desktop
+        .send::<task_detail_ownership::RequestOpen>(asked)
+        .await
+        .unwrap();
+    assert!(
+        matches!(again, TaskDetailDestination::FocusedExisting { .. }),
+        "{again:?}"
+    );
+    desktop.desk.finish().await;
+}

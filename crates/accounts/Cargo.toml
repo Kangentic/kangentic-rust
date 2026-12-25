@@ -36,16 +36,12 @@ sources = [
     "src/main/transition-engine/session-startup/timing.ts",
 ]
 open = [
-    { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
     { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
     { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     { name = "McpHttpServerHandle", from = "src/main/agent/mcp-http-server.ts" },
     { name = "appendCallerSession", from = "src/main/agent/mcp-http/caller-url.ts" },
     { name = "isResumeInFlight", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
     { name = "isMoveInFlight", from = "src/main/ipc/handlers/task-move-controllers.ts" },
-    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
     { name = "reportPreflightFailure", from = "src/main/pty/agent-launch-report.ts" },
     { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
     { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },

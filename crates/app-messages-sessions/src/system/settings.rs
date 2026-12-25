@@ -10,7 +10,6 @@ use indexmap::IndexMap;
 use kangentic_accounts::config_changed::AccountsConfigChanges;
 use kangentic_agent_core::agent_list::AgentList;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_agent_launch::plan_approval::{PlanApprovalHost, PlanApprovalWriter};
 use kangentic_app_config::config::{
     BoardConfigManager, ConfigManager, RuntimeSettings, Values, app_config, apply_runtime_config,
 };
@@ -156,26 +155,27 @@ pub trait SettingsFollowers {
 }
 
 /// The running app's own.
-pub struct AppSettingsFollowers<Host> {
+pub struct AppSettingsFollowers {
     pub settings: ConfigManager,
     pub runtime: Rc<dyn RuntimeSettings>,
-    pub plan_approvals: Arc<PlanApprovalWriter<Host>>,
+    /// `PlanApprovalWriter::schedule_refresh`, of every project.
+    pub plan_approvals: Rc<dyn Fn()>,
     pub agent_list: AgentList,
     pub accounts: Arc<AccountsConfigChanges>,
     pub agents: Arc<AgentRegistry>,
     pub tools_file: Rc<ProjectMcpConfig>,
-    pub retrieval: Rc<RetrievalService>,
+    pub retrieval: Arc<RetrievalService>,
     pub pull_requests: PrRefreshScheduler,
     pub fetches: GitFetchScheduler,
 }
 
-impl<Host: PlanApprovalHost> SettingsFollowers for AppSettingsFollowers<Host> {
+impl SettingsFollowers for AppSettingsFollowers {
     fn apply_runtime(&self, project_path: Option<&str>) {
         apply_runtime_config(&*self.runtime, &self.settings, project_path.map(Path::new));
     }
 
     fn refresh_plan_approvals(&self) {
-        self.plan_approvals.schedule_refresh(None);
+        (self.plan_approvals)();
     }
 
     fn forget_agent_list(&self) {
@@ -213,7 +213,7 @@ impl<Host: PlanApprovalHost> SettingsFollowers for AppSettingsFollowers<Host> {
     }
 }
 
-impl<Host> fmt::Debug for AppSettingsFollowers<Host> {
+impl fmt::Debug for AppSettingsFollowers {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("AppSettingsFollowers")

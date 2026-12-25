@@ -17,7 +17,7 @@ pub use pause::{PauseOptions, PausedWorkflow, ResumedWorkflow};
 pub use plan::{MAX_WORKFLOW_TASKS, PlanInput, PlanLinkInput, PlannedTaskInput};
 pub use removal::{
     DeletedWorkflow, FailedDeletion, NeverStartedDeletion, ReleasedWorkflowTask, RemovalDependent,
-    SentBackTask, WorkflowRemoval, workflow_title_key,
+    SentBackTask, TaskToSendBack, WorkflowRemoval, workflow_title_key,
 };
 pub use run_settings::{RunSettingsChange, merge_run_settings, run_settings_create_input};
 pub use screen_edit::ViewTaskInput;

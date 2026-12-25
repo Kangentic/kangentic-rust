@@ -27,7 +27,7 @@ use kangentic_app_config::config::{
 use kangentic_artifact_store::listeners::Listening;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::{Stamps, global_in_memory, project_in_memory};
-use kangentic_db_repositories::{DevPortListeners, FailureLog, SoftAccess, WorkflowHomeLinks};
+use kangentic_db_repositories::{FailureLog, SoftAccess};
 use kangentic_i18n::Locale;
 use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
@@ -739,8 +739,8 @@ impl TestApp {
         let removal = TaskRemoval {
             // The original makes this one as the first task is deleted. It takes ids of its own.
             global: Rc::new(global_in_memory(&TestStamps::default()).unwrap()),
-            dev_ports: Rc::new(DevPortListeners::default()),
-            home_links: Rc::new(WorkflowHomeLinks::default()),
+            dev_ports: Arc::default(),
+            home_links: Arc::default(),
         };
         let app = |project_id, path: &str, remote: Option<ProjectRemote>, artifacts| App {
             files: Rc::new(disk.clone()),

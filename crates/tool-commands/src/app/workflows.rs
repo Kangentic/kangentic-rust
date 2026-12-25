@@ -10,6 +10,8 @@ use kangentic_workflow_core::{
     ResumedWorkflow, SentBackTask, StartResult, TaskRouteInput, WorkflowRemoval, WorkflowView, Workflows,
 };
 
+pub use kangentic_workflow_core::TaskToSendBack as SendBack;
+
 use crate::error::CommandError;
 
 /// The workflows of every project, as an agent changes them. `home` is the project a workflow belongs to.
@@ -262,16 +264,7 @@ impl WorkflowCalls for Workflows {
     }
 }
 
-/// A task in progress that can go back to To Do.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SendBack {
-    pub project_id: String,
-    pub task: Task,
-    /// The name of the To Do column of its board.
-    pub todo_name: String,
-}
-
-/// What `kangentic-workflow-core` works out before it acts, and does not give to other crates yet.
+/// What `kangentic-workflow-core` works out before it acts.
 pub trait WorkflowChecks {
     /// `planStart`: the tasks in progress that a start sends back to To Do.
     ///
@@ -296,4 +289,27 @@ pub trait WorkflowChecks {
     /// # Errors
     /// When there is none.
     fn project_id(&self, home: &str, selector: &str) -> Result<String, CommandError>;
+}
+
+impl WorkflowChecks for Workflows {
+    fn start_resets(
+        &self,
+        home: &str,
+        workflow_id: &str,
+    ) -> Result<Vec<WorkflowStartedWaiter>, CommandError> {
+        Ok(self.tasks_a_start_resets(home, workflow_id)?)
+    }
+
+    fn send_back(
+        &self,
+        home: &str,
+        workflow_id: &str,
+        task: &LinkEndSelector,
+    ) -> Result<SendBack, CommandError> {
+        Ok(self.task_to_send_back(home, workflow_id, task)?)
+    }
+
+    fn project_id(&self, home: &str, selector: &str) -> Result<String, CommandError> {
+        Ok(self.resolve_project_id(home, Some(selector))?)
+    }
 }

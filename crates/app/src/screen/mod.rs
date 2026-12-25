@@ -14,7 +14,6 @@ mod heard;
 mod keyboard;
 mod layout;
 mod line;
-mod only_window;
 mod others;
 mod outside;
 mod pieces;

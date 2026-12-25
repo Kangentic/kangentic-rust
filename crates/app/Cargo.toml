@@ -12,9 +12,6 @@ build = "build.rs"
 sources = []
 # What the core does in a small way, and the page in `screen/to_come.rs`, until the crate with the original lands.
 open = [
-    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-    { name = "readFileTracked", from = "src/main/open-reads.ts" },
-    { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
     { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
     { name = "DiffViewer", from = "src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx" },
@@ -95,20 +92,62 @@ features = [
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+jiff.workspace = true
+kangentic-accounts = { path = "../accounts" }
+kangentic-activity-tracking = { path = "../activity-tracking" }
+kangentic-agent-claude = { path = "../agent-claude" }
+kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
+kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
 kangentic-agent-launch = { path = "../agent-launch" }
+kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
+kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
+kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" }
+kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
+kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
+kangentic-app-core = { path = "../app-core" }
+kangentic-app-messages = { path = "../app-messages" }
+kangentic-app-messages-sessions = { path = "../app-messages-sessions" }
+kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
+kangentic-app-services = { path = "../app-services" }
+kangentic-artifact-store = { path = "../artifact-store" }
 kangentic-automations = { path = "../automations" }
+kangentic-boards-github-linear = { path = "../boards-github-linear" }
+kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
+kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-embeddings = { path = "../embeddings" }
+kangentic-git-core = { path = "../git-core" }
+kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-host = { path = "../pty-host" }
+kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
+kangentic-pty-output = { path = "../pty-output" }
+kangentic-pty-sessions = { path = "../pty-sessions" }
+kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }
 kangentic-run-guard.workspace = true
+kangentic-search-index = { path = "../search-index" }
+kangentic-search-worker = { path = "../search-worker" }
+kangentic-tool-commands = { path = "../tool-commands" }
+kangentic-tool-server = { path = "../tool-server" }
+kangentic-transitions = { path = "../transitions" }
+kangentic-workflow-core = { path = "../workflow-core" }
 # Reads which libraries a program of Windows asks for, before a package goes out without one of them.
 object = { version = "0.41", default-features = false, features = ["pe", "read_core", "std"] }
+rusqlite.workspace = true
 sha2.workspace = true
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
 tauri = { version = "2.13", features = ["custom-protocol"] }
 thiserror.workspace = true
 tokio.workspace = true
+tokio-util = "0.7"
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]

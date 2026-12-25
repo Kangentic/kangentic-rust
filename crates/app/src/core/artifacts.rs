@@ -1,0 +1,503 @@
+//! The Artifacts view: what a task's folder of artifacts holds, the server that shows them, and the design guide.
+
+use std::collections::HashSet;
+use std::io;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_analytics_push::mobile_bridge::uploads::sweep::SweepOutside;
+use kangentic_app_messages::register_all::messages::caught;
+use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
+use kangentic_app_messages_tasks::app::{PageEvent, RaisedWindow};
+use kangentic_app_messages_tasks::directory_move::FolderRenames;
+use kangentic_app_messages_tasks::local_artifacts::{
+    AppArtifacts, ArtifactParts, ArtifactWindows, LocalArtifactMessages, SenderPages,
+};
+use kangentic_app_services::clipboard_image::PastedImages;
+use kangentic_artifact_store::actions::ArtifactActions;
+use kangentic_artifact_store::answer_turns::AnswerTurns;
+use kangentic_artifact_store::builds::ArtifactBuilds;
+use kangentic_artifact_store::delivery::{ArtifactDeliveries, DeliveryParts};
+use kangentic_artifact_store::delivery_order::DeliveryOrder;
+use kangentic_artifact_store::design_kit::KitLocks;
+use kangentic_artifact_store::error::{ArtifactError, Result};
+use kangentic_artifact_store::files::local::{LocalDisk, PatientDisk};
+use kangentic_artifact_store::live_link_guests::LiveLinkGuests;
+use kangentic_artifact_store::notes_relay::{NotesRelay, relay_reporter};
+use kangentic_artifact_store::originals::claude::ClaudeLayoutReports;
+use kangentic_artifact_store::originals::conversions::FileConversions;
+use kangentic_artifact_store::originals::link::LinkOriginals;
+use kangentic_artifact_store::outside::{self as store, HeldFor, Machine, ProjectArtifactIndex, ViewWindows};
+use kangentic_artifact_store::pictures::{ArtifactPictures, CaptureOrder, PicturePngs};
+use kangentic_artifact_store::publish::build::PublishBuilder;
+use kangentic_artifact_store::publish::buttons::PublishButtonsShown;
+use kangentic_artifact_store::publish::publisher::ArtifactPublisher;
+use kangentic_artifact_store::publish::wiring::{AppPublishHost, AppPublishParts};
+use kangentic_artifact_store::server::site::ViewerFolder;
+use kangentic_artifact_store::server::{ARTIFACT_VIEWER_FOLDER, ArtifactServers};
+use kangentic_artifact_store::service::LocalArtifacts;
+use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
+use kangentic_diagnostics::artifacts::design_agent_prompt::DesignAgentBriefs;
+use kangentic_diagnostics::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_diagnostics::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
+use kangentic_diagnostics::picture::{
+    ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
+};
+use kangentic_git_core::design_serve::DesignServes;
+use kangentic_git_worktrees::disk::DiskError;
+use kangentic_git_worktrees::worktrees::{DirectoryMoves, Worktrees};
+use kangentic_mobile_protocol::crypto::random::SystemRandom;
+use kangentic_pty_sessions::registry::is_synthetic_session_event;
+use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_shared_types::{ArtifactImportProgress, ipc};
+use kangentic_tool_commands::app::{ArtifactTools, ViewerPictures};
+use serde_json::{Value, json};
+
+use super::git::GitSide;
+use super::no_design_agent::{NoClipboard, NoDesignAgent, NoHiddenPages};
+use super::outside::Log;
+use super::shared::{Announcer, MainPage, OnTheDesk, Shared};
+
+/// The artifacts, once for the whole app.
+pub struct ArtifactSide {
+    pub messages: Rc<LocalArtifactMessages>,
+    pub guide: Arc<DesignGuideStore>,
+    /// The same artifacts, for the agents' tools.
+    pub tools: ArtifactTools,
+    servers: Arc<ArtifactServers>,
+    gone: GonePages,
+}
+
+/// The clock and the random bytes of this computer.
+fn machine() -> Machine {
+    Machine {
+        clock: Arc::new(SystemClock),
+        random: Arc::new(SystemRandom),
+    }
+}
+
+impl ArtifactSide {
+    /// Has to be called on the desk's thread.
+    pub fn new(shared: &Shared, git: &GitSide, artifacts: &LocalArtifacts) -> Self {
+        let platform = Platform::current();
+        let log = Arc::new(Log);
+        let databases = Arc::new(shared.projects.clone());
+        let settings = Arc::new(shared.settings.clone());
+        let announcements = Arc::new(shared.announcements.clone());
+        let sessions = Arc::new(shared.agents.clone());
+        let designer = Arc::new(NoDesignAgent);
+        let locks = Arc::new(shared.locks.clone());
+        let pages = Arc::new(NoHiddenPages);
+        let (order, captures) = (DeliveryOrder::default(), Arc::<CaptureOrder>::default());
+        let (briefs, buttons) = (
+            Arc::<DesignAgentBriefs>::default(),
+            Arc::<PublishButtonsShown>::default(),
+        );
+        let servers = Arc::new(ArtifactServers::new(
+            viewer_folder(platform),
+            machine(),
+            log.clone(),
+        ));
+        let threads = Arc::new(PictureThreads::new(
+            Arc::new(PictureWorker {
+                decoder: Arc::new(NoHeifDecoder),
+            }),
+            PICTURE_THREAD_TIMEOUT,
+            ENCODE_TIMEOUT,
+        ));
+
+        // A link asks the publisher whether it is its own, and the publisher has the links tell the board.
+        let publisher_later = Arc::<OnceLock<Weak<ArtifactPublisher>>>::default();
+        let asked = Arc::clone(&publisher_later);
+        let links = Arc::new(ArtifactLinks::new(ArtifactLinksParts {
+            databases: databases.clone(),
+            projects: databases.clone(),
+            sessions: sessions.clone(),
+            announcements: announcements.clone(),
+            domain_reports: Arc::new(ArtifactDomainReports::new(log.clone(), |_| false)),
+            is_publish_link: Box::new(move |session_id, url| {
+                let publisher = asked.get().and_then(Weak::upgrade);
+                publisher.is_some_and(|publisher| publisher.is_publish_link(session_id, url))
+            }),
+            reports: log.clone(),
+        }));
+        let announcing = Arc::clone(&links);
+        let host = AppPublishHost::new(AppPublishParts {
+            sessions: sessions.clone(),
+            databases: databases.clone(),
+            terminals: designer.clone(),
+            windows: announcements.clone(),
+            buttons: Arc::clone(&buttons),
+            briefs: Arc::clone(&briefs),
+            artifacts: artifacts.clone(),
+            announce: Box::new(move |project_id, task_id| announcing.announce_changed(project_id, task_id)),
+            machine: machine(),
+            reports: log.clone(),
+            messages: log.clone(),
+        });
+        let publisher = ArtifactPublisher::new(Arc::new(host), order.clone());
+        // Nobody else sets it.
+        let _ = publisher_later.set(Arc::downgrade(&publisher));
+
+        let builds = Arc::<ArtifactBuilds>::default();
+        let serves = Arc::new(DesignServes::new(log.clone()));
+        let deliveries = ArtifactDeliveries::new(DeliveryParts {
+            order: order.clone(),
+            artifacts: artifacts.clone(),
+            builds: Arc::clone(&builds),
+            answers: Arc::new(AnswerTurns::new(
+                designer.clone(),
+                announcements.clone(),
+                is_synthetic_session_event,
+            )),
+            agents: designer.clone(),
+            sessions: sessions.clone(),
+            terminals: designer.clone(),
+            held: Arc::new(HeldOnTheDesk::new(&shared.messaging.held)),
+            files: designer.clone(),
+            images: Arc::new(PastedOnThisComputer(git.temp_directory.clone())),
+            serves: serves.clone(),
+            databases: databases.clone(),
+            settings: settings.clone(),
+            briefs,
+            guides: Arc::new(DesignGuideDeliveries::new(
+                databases.clone(),
+                sessions,
+                Box::new(|_| {
+                    Ok(GuideConversation {
+                        id: None,
+                        reports_compaction: false,
+                    })
+                }),
+                log.clone(),
+            )),
+            machine: machine(),
+            reports: log.clone(),
+        });
+        let actions = ArtifactActions {
+            artifacts: artifacts.clone(),
+            servers: Arc::clone(&servers),
+            locks: locks.clone(),
+            machine: machine(),
+        };
+        let work = AppArtifacts {
+            actions: actions.clone(),
+            databases: databases.clone(),
+            pictures: Arc::new(ArtifactPictures::new(
+                pages.clone(),
+                captures.clone(),
+                log.clone(),
+            )),
+            pngs: Arc::new(PicturePngs::new(Arc::clone(&threads), log.clone())),
+            deliveries,
+            publisher,
+            builder: PublishBuilder::new(pages.clone(), captures, machine()),
+            links: Arc::new(LinkOriginals::new(
+                pages.clone(),
+                PicturePngs::new(Arc::clone(&threads), log.clone()),
+                ClaudeLayoutReports::new(log.clone()),
+            )),
+            conversions: Arc::new(FileConversions::new(platform, threads, log.clone())),
+            disk: Arc::new(SystemFiles),
+        };
+        let actions = Arc::new(actions);
+        let tools = ArtifactTools {
+            builds,
+            kit_locks: Arc::<KitLocks>::default(),
+            conversions: Arc::clone(&work.conversions),
+            disk: Arc::new(SystemFiles),
+            // The commands take the index of their own project in place of this one.
+            index: Arc::new(ProjectArtifactIndex {
+                databases: databases.clone(),
+                project_id: String::new(),
+            }),
+            pictures: Rc::new(ViewerPictures {
+                actions: Arc::clone(&actions),
+                pictures: Arc::clone(&work.pictures),
+                pngs: Arc::clone(&work.pngs),
+            }),
+            served_builds: Rc::new(DesignServes::clone(&serves)),
+            notes_relay: Rc::new(NotesRelay {
+                designer: designer.clone(),
+                projects: databases.clone(),
+                databases: databases.clone(),
+                artifacts: artifacts.clone(),
+                deliveries: Arc::clone(&work.deliveries),
+                reporter: relay_reporter(log),
+            }),
+            actions,
+        };
+        let gone = GonePages::default();
+        let messages = LocalArtifactMessages::new(
+            ArtifactParts {
+                work: Arc::new(work),
+                designer,
+                order,
+                projects: databases.clone(),
+                databases,
+                locks,
+                pages: Arc::new(ImportingPages {
+                    gone: gone.clone(),
+                    windows: shared.announcements.clone(),
+                }),
+                clock: Arc::new(SystemClock),
+                platform,
+                changed: artifacts.changed().clone(),
+                announce: Arc::new(move |project_id, task_id| links.announce_changed(project_id, task_id)),
+            },
+            ArtifactWindows {
+                views: announcements.clone(),
+                viewers: pages,
+                guests: Arc::<LiveLinkGuests>::default(),
+                buttons,
+                clipboard: Rc::new(NoClipboard),
+                main_window: Rc::new(shared.window.clone()),
+                announcements: announcements.clone(),
+                background: Rc::new(OnTheDesk),
+            },
+        );
+        Self {
+            messages: Rc::new(messages),
+            guide: Arc::new(DesignGuideStore::new(settings, announcements)),
+            tools,
+            servers,
+            gone,
+        }
+    }
+
+    /// What has to hear that a page is gone.
+    pub fn page_left(&self) -> impl Fn(u32) + 'static {
+        let (messages, gone) = (Rc::clone(&self.messages), self.gone.clone());
+        move |page| {
+            gone.add(page);
+            messages.page_event(page, PageEvent::Destroyed);
+        }
+    }
+
+    /// Closes the server.
+    pub fn ending(&self) -> impl FnOnce() + 'static {
+        let servers = Arc::clone(&self.servers);
+        move || servers.close()
+    }
+}
+
+/// The saved artifacts of every project. All of them are on this computer.
+pub fn local_artifacts(worktrees: &Worktrees) -> LocalArtifacts {
+    let platform = Platform::current();
+    LocalArtifacts::new(
+        ProjectHosts {
+            platform,
+            remote_of_project: Arc::new(|_| Ok(None)),
+            access: Arc::new(|_| None),
+        },
+        LocalDisk {
+            disk: Arc::new(SystemFiles),
+            patient: Arc::new(PatientFiles {
+                worktrees: worktrees.clone(),
+                moves: FolderRenames {
+                    disk: Arc::new(SystemFiles),
+                },
+            }),
+            platform,
+            machine: machine(),
+        },
+        Arc::new(Log),
+    )
+}
+
+/// `TRANSIENT_RETRY_DELAYS_MS`
+const RENAME_DELAYS: [Duration; 3] = [
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+];
+
+/// Moves and deletes that wait for a program that has the file open.
+struct PatientFiles {
+    worktrees: Worktrees,
+    moves: FolderRenames,
+}
+
+#[async_trait]
+impl PatientDisk for PatientFiles {
+    async fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        let mut delays = RENAME_DELAYS.iter();
+        loop {
+            let Err(error) = tokio::fs::rename(from, to).await else {
+                return Ok(());
+            };
+            let code = DiskError::new(&error, "rename", from);
+            let delay = delays.next().filter(|_| self.moves.is_transient(code.code()));
+            match delay {
+                Some(delay) => tokio::time::sleep(*delay).await,
+                None => return Err(error),
+            }
+        }
+    }
+
+    async fn delete_tree(&self, path: &str) -> io::Result<()> {
+        let deleted = SweepOutside::delete_tree(&self.worktrees, path.as_ref()).await;
+        deleted.map(drop).map_err(io::Error::other)
+    }
+}
+
+/// The folder of the viewer page, beside the program. The server answers without it, but not for that page.
+fn viewer_folder(platform: Platform) -> ViewerFolder {
+    let program = std::env::current_exe().ok();
+    let folder = program.as_deref().and_then(|program| program.parent());
+    let folder: Option<PathBuf> = folder.map(|folder| folder.join(ARTIFACT_VIEWER_FOLDER));
+    ViewerFolder {
+        root: folder.map(|folder| folder.display().to_string()),
+        platform,
+        files: Arc::new(SystemFiles),
+    }
+}
+
+/// The library that reads HEIC files is not picked yet, so each of them is one that cannot be read.
+struct NoHeifDecoder;
+
+impl HeifDecoder for NoHeifDecoder {
+    fn images<'a>(&self, _bytes: &'a [u8]) -> Option<Vec<Box<dyn HeifImage + 'a>>> {
+        None
+    }
+}
+
+/// The pages that are gone. No number is given twice.
+#[derive(Clone, Default)]
+struct GonePages(Arc<Mutex<HashSet<u32>>>);
+
+impl GonePages {
+    fn add(&self, page: u32) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(page);
+    }
+
+    fn has(&self, page: u32) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&page)
+    }
+}
+
+/// How far a file is goes to every window, because a push has no single receiver here. Each import has an id of its own,
+/// and a window that did not start it does not know the id.
+struct ImportingPages {
+    gone: GonePages,
+    windows: Announcer,
+}
+
+impl SenderPages for ImportingPages {
+    fn is_gone(&self, page_id: u32) -> bool {
+        self.gone.has(page_id)
+    }
+
+    fn import_progress(&self, _page_id: u32, progress: &ArtifactImportProgress) {
+        self.windows
+            .broadcast(ipc::ARTIFACTS_IMPORT_PROGRESS, json!(progress));
+    }
+}
+
+/// The core does not know which of its windows a person can see.
+impl ViewWindows for Announcer {
+    fn broadcast(&self, channel: &str, event: Value) {
+        self.pushes.send_on(channel, &[event]);
+    }
+
+    fn is_on_screen(&self, _window_id: u32) -> bool {
+        false
+    }
+}
+
+/// The core never brings a window to the front. A window that hears of a request does it itself.
+impl RaisedWindow for MainPage {
+    fn stays_in_background(&self) -> bool {
+        true
+    }
+
+    fn is_minimized(&self) -> bool {
+        false
+    }
+
+    fn restore(&self) {}
+
+    fn focus(&self) {}
+}
+
+/// The pictures somebody pasted. They are in the core's own folder for short-lived files.
+struct PastedOnThisComputer(String);
+
+impl PastedOnThisComputer {
+    fn pictures(&self) -> PastedImages {
+        PastedImages::new(Arc::new(SystemFiles), Platform::current(), &self.0)
+    }
+}
+
+#[async_trait]
+impl store::PastedImages for PastedOnThisComputer {
+    fn is_pasted_image(&self, path: &str) -> bool {
+        self.pictures().is_pasted_image(path)
+    }
+
+    async fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let (folder, path) = (self.0.clone(), path.to_owned());
+        let read = tokio::task::spawn_blocking(move || Self(folder).pictures().read(&path));
+        read.await.ok().flatten()
+    }
+}
+
+/// The messages that wait for an agent live on the desk's thread, and are asked from any.
+struct HeldOnTheDesk(AppThread<HeldMessages>);
+
+impl HeldOnTheDesk {
+    fn new(held: &Rc<HeldMessages>) -> Self {
+        let (thread, jobs) = app_thread();
+        tokio::task::spawn_local(jobs.serve(held));
+        Self(thread)
+    }
+}
+
+impl store::HeldMessages for HeldOnTheDesk {
+    fn hold(&self, held_for: &HeldFor, message: &str) -> Result<String> {
+        let message = HoldTaskMessage {
+            project_id: held_for.project_id.clone(),
+            task_id: held_for.task_id.clone(),
+            message: message.to_owned(),
+            sent_to_session: held_for.sent_to_session.clone(),
+            ..HoldTaskMessage::default()
+        };
+        let held = self.0.ask(move |held| {
+            let held = held.hold(&message, None);
+            held.map_err(|error| ArtifactError::from(caught(&*error)))
+        });
+        match held {
+            Some(Ok(HoldOutcome::Held { row_id, .. })) => Ok(row_id),
+            Some(Ok(HoldOutcome::Refused { error })) => Err(ArtifactError::Refused(error)),
+            Some(Err(error)) => Err(error),
+            None => Err(ArtifactError::Refused("Kangentic is closing.".to_owned())),
+        }
+    }
+
+    fn hand_over(&self, held_for: &HeldFor) {
+        let HeldFor {
+            project_id,
+            task_id,
+            sent_to_session,
+        } = held_for.clone();
+        self.0
+            .tell(move |held| held.hand_over(&project_id, &task_id, sent_to_session.as_deref()));
+    }
+
+    fn is_claimed(&self, task_id: &str, row_id: &str) -> bool {
+        let (task_id, row_id) = (task_id.to_owned(), row_id.to_owned());
+        let is_claimed = self.0.ask(move |held| held.is_row_claimed(&task_id, &row_id));
+        is_claimed.unwrap_or(false)
+    }
+}

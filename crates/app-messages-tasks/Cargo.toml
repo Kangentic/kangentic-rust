@@ -35,7 +35,6 @@ sources = [
   "src/main/ipc/handlers/task-move.ts",
 ]
 open = [
-  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "applySuspendDbWrites", from = "src/main/ipc/handlers/session-reconcile.ts" },
   { name = "captureSessionMetrics", from = "src/main/ipc/handlers/session-metrics.ts" },
   { name = "captureWorkflowAgentUsage", from = "src/main/ipc/handlers/session-metrics.ts" },
@@ -44,7 +43,6 @@ open = [
   { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
   { name = "previewStaysInBackground", from = "src/main/background-preview.ts" },
   { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-  { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
   { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
   { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
   { name = "PreparedAnswer", from = "src/main/retrieval/worker/answer-prepare.ts" },
@@ -57,7 +55,6 @@ open = [
   { name = "trackBootWork", from = "src/main/boot-settle.ts" },
   { name = "abortBacklogPromotion", from = "src/main/ipc/handlers/backlog.ts" },
   { name = "endTaskShellPanes", from = "src/main/shell-pane/shell-pane-service.ts" },
-  { name = "refreshIssueLinkTitles", from = "src/main/issue-links/issue-link-refresh.ts" },
   { name = "captureGitChurn", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "resolveDefaultBaseBranch", from = "src/main/ipc/handlers/git-stats-capture.ts" },
   { name = "refineTranscriptTokens", from = "src/main/ipc/handlers/session-metrics.ts" },

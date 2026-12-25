@@ -68,6 +68,15 @@ pub struct NeverStartedDeletion {
     pub failed: Vec<FailedDeletion>,
 }
 
+/// A task in progress that can go back to To Do, for whoever asks before it acts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskToSendBack {
+    pub project_id: String,
+    pub task: Task,
+    /// The name of the To Do column of its board.
+    pub todo_name: String,
+}
+
 /// A task that can go back to To Do.
 pub(crate) struct SendBack {
     pub(crate) workflow: Workflow,
@@ -221,6 +230,24 @@ impl Workflows {
             workflow,
             on_board,
             todo,
+        })
+    }
+
+    /// `resolveSendBack` for whoever asks before it acts.
+    ///
+    /// # Errors
+    /// Why the task cannot go back, or when a database fails.
+    pub fn task_to_send_back(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+        task: &LinkEndSelector,
+    ) -> Result<TaskToSendBack> {
+        let SendBack { on_board, todo, .. } = self.resolve_send_back(home_project_id, workflow_id, task)?;
+        Ok(TaskToSendBack {
+            project_id: on_board.project_id,
+            task: on_board.task,
+            todo_name: todo.name,
         })
     }
 

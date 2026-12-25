@@ -46,7 +46,10 @@ pub use outside::{
     TerminalRestores,
 };
 pub use parts_in_app::{AppHosts, AppOpenedParts, BootWork};
-pub use passes_in_app::{AppDeletedParts, AppRecovery, IssueTitles, ProjectSweeps, ToolBreakdownReplays};
+pub use passes_in_app::{
+    AgentPasses, AppAgentPasses, AppDeletedParts, AppRecovery, IssueTitles, ProjectSweeps,
+    ToolBreakdownReplays,
+};
 pub use recover::SessionsByProject;
 pub use recover_in_app::{AppStartup, HostAdopter};
 

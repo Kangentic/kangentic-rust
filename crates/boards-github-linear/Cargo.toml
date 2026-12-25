@@ -105,11 +105,6 @@ open = [
     { name = "WorkflowRepository", from = "src/main/db/repositories/workflow-repository.ts" },
     { name = "browserPaneRegistry", from = "src/main/browser/browser-pane-registry.ts" },
     { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-    { name = "AzureDevOpsAdapter", from = "src/main/boards/adapters/azure-devops/index.ts" },
-    { name = "AsanaAdapter", from = "src/main/boards/adapters/asana/index.ts" },
-    { name = "JiraAdapter", from = "src/main/boards/adapters/jira/index.ts" },
-    { name = "GitLabAdapter", from = "src/main/boards/adapters/gitlab/index.ts" },
-    { name = "BitbucketAdapter", from = "src/main/boards/adapters/bitbucket/index.ts" },
     { name = "PRLookupCaller", from = "src/main/pr/shared/pr-connector.ts" },
 ]
 

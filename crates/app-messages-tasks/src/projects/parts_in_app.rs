@@ -76,7 +76,13 @@ impl OpenedProjectParts for AppOpenedParts {
     }
 
     fn start_index(&self, project: &Project) {
-        self.index.start_for_project(project);
+        // The project's database is opened right after this call, by a task of this thread. The original starts both on
+        // one thread, so its index never sees a database that is not made yet. This one has threads of its own.
+        let (index, project) = (Arc::clone(&self.index), project.clone());
+        tokio::task::spawn_local(async move {
+            tokio::task::yield_now().await;
+            index.start_for_project(&project);
+        });
     }
 
     fn run_boot_work(&self, work: LocalBoxFuture<'static, ()>) {

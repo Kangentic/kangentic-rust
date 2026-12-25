@@ -80,22 +80,23 @@ pub trait PromotedStarts {
 /// The real steps.
 #[derive(Clone)]
 pub struct AgentStarts {
-    pub spawns: AgentSpawns,
+    /// `None` in an app that starts no agent. A task gets its worktree there, and nothing else.
+    pub spawns: Option<AgentSpawns>,
     pub git: TaskGit,
 }
 
 impl PromotedStarts for AgentStarts {
     fn progress(&self, task_id: &str) -> OnProgress {
-        self.spawns.progress.callback(task_id)
+        self.git.progress.callback(task_id)
     }
 
     fn clear_progress(&self, task_id: &str) {
-        self.spawns.progress.clear(task_id);
+        self.git.progress.clear(task_id);
     }
 
     fn worktree(&self, start: &PromotedStart) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let (git, start) = (self.git.clone(), start.clone());
-        let rows = self.spawns.engines.repos.rows(&start.project_id);
+        let rows = self.git.repos.rows(&start.project_id);
         Box::pin(async move {
             let stop = TokenOf::from(&start.signal);
             let options = EnsureOptions {
@@ -129,7 +130,12 @@ impl PromotedStarts for AgentStarts {
 
     fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let spawns = self.spawns.clone();
-        Box::pin(async move { spawns.spawn(request).await })
+        Box::pin(async move {
+            match spawns {
+                Some(spawns) => spawns.spawn(request).await,
+                None => Ok(()),
+            }
+        })
     }
 
     fn blocked(&self, task: &Task, step: SpawnFailureStep, error: &(dyn Error + 'static), project_id: &str) {

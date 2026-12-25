@@ -29,7 +29,8 @@ use crate::quit::clean_up::StepError;
 pub struct Registered(Arc<AtomicBool>);
 
 impl Registered {
-    pub(super) fn set(&self) {
+    /// From here on the server answers for the projects.
+    pub fn set(&self) {
         self.0.store(true, Ordering::Release);
     }
 
@@ -142,7 +143,8 @@ impl AgentToolServer {
         self.running.borrow().is_some()
     }
 
-    fn start_at(&self, address: ToolServerAddress) -> Later<()> {
+    /// Starts it without a [`Program`]. It fails when it cannot listen.
+    pub fn start_at(&self, address: ToolServerAddress) -> Later<()> {
         let starting = (self.start)(NetworkConfig {
             bind_address: address.bind_address,
             callback_host: address.callback_host,

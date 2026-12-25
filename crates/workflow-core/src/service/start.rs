@@ -158,6 +158,18 @@ impl Workflows {
         Ok(plan)
     }
 
+    /// `planStart`, for whoever asks before it acts: the tasks in progress that a start sends back to To Do.
+    ///
+    /// # Errors
+    /// Why the workflow cannot start, or when a database fails.
+    pub fn tasks_a_start_resets(
+        &self,
+        home_project_id: &str,
+        workflow_id: &str,
+    ) -> Result<Vec<WorkflowStartedWaiter>> {
+        Ok(self.check_start(home_project_id, workflow_id)?.resets)
+    }
+
     /// Whether one planned task can start. Answers with it when it is done already.
     fn check_planned_start(
         &self,

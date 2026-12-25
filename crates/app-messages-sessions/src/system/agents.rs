@@ -209,7 +209,7 @@ pub trait InstalledAgentsNews {
     fn installed_agents_changed(&self);
 }
 
-impl InstalledAgentsNews for AccountsConfigChanges {
+impl InstalledAgentsNews for Arc<AccountsConfigChanges> {
     fn installed_agents_changed(&self) {
         self.note_installed_agents_changed();
     }

@@ -5,7 +5,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Update;
 use kangentic_ui_kit::link::{Core, Following};
 use kangentic_ui_stores_board::Subscription;
@@ -71,18 +70,6 @@ impl CorePushes {
             }
         });
         self.following.replace(Some(following));
-    }
-
-    /// Tells the page one push that the page itself makes.
-    pub fn tell<P: Push>(&self, push: &P) {
-        match serde_json::to_value(push) {
-            Ok(params) => self.listeners.tell(&SentPush {
-                channel: P::CHANNEL.to_owned(),
-                method: P::METHOD.to_owned(),
-                params,
-            }),
-            Err(error) => tracing::error!(method = P::METHOD, %error, "a push could not be written"),
-        }
     }
 }
 

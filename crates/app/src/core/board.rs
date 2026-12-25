@@ -1,0 +1,307 @@
+//! The columns, the backlog, the imports and the end of a task, and the messages about them.
+
+use std::io;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_app_config::databases::Databases;
+use kangentic_app_messages::attachments::AttachmentOpener;
+use kangentic_app_messages::auto_spawn_reconcile::AutoSpawnReconcile;
+use kangentic_app_messages::backlog::outside::{AgentStarts, IssueServers, SettingsWithSources};
+use kangentic_app_messages::backlog::{BacklogMessages, ImportParts, Promotions};
+use kangentic_app_messages::board::BoardMessages;
+use kangentic_app_messages::git_stats_capture::{GitStatsCapture, GitStatsParts};
+use kangentic_app_messages::register_all::messages::BoardConnections;
+use kangentic_app_messages::send_to_renderer::PushLog;
+use kangentic_app_messages::session_metrics::{SessionMetrics, SessionMetricsParts};
+use kangentic_app_messages::session_reconcile::{SessionReconcile, SessionReconcileParts};
+use kangentic_app_messages::strategy_propagation::StrategyPropagation;
+use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_app_messages::task_runtime_override::TaskSettings;
+use kangentic_app_services::agent_spawn::ProjectVerifiers;
+use kangentic_app_services::app::Failure;
+use kangentic_app_services::attachment_open::OpenableAttachment;
+use kangentic_app_services::leftover_process_reports::{
+    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
+};
+use kangentic_app_services::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
+use kangentic_app_services::task_delete::TaskDeletion;
+use kangentic_app_services::task_git::TaskGit;
+use kangentic_app_services::task_windows::TaskWindows;
+use kangentic_artifact_store::service::LocalArtifacts;
+use kangentic_boards_github_linear::board_registry::BoardRegistry;
+use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
+use kangentic_browser_sessions::annotation_drafts::{self, AnnotationDrafts};
+use kangentic_database::SystemStamps;
+use kangentic_git_worktrees::worktrees::Worktrees;
+use kangentic_search_index::calls::RetrievalCalls;
+use kangentic_shared_domain::issue_links::IssueLinkServers;
+use kangentic_transitions::session_disk::SessionDisk;
+use kangentic_workflow_core::AgentEfforts;
+use serde_json::Value;
+
+use super::artifacts::local_artifacts;
+use super::desk::Desk;
+use super::git::GitSide;
+use super::imports::Imports;
+use super::no_agents::NoPanes;
+use super::shared::{OnTheDesk, Running, Shared};
+use super::task_side::task_git;
+
+/// The board and what a task leaves behind, made once for the whole app.
+pub struct BoardSide {
+    pub board: Rc<BoardMessages>,
+    pub backlog: Rc<BacklogMessages>,
+    pub settings: Rc<TaskSettings>,
+    pub connections: Rc<BoardConnections>,
+    /// What takes a task away, for every part that does.
+    pub deletion: Rc<TaskDeletion>,
+    pub boards: Arc<BoardRegistry>,
+    pub task_git: TaskGit,
+    /// Where the artifacts of every task are kept.
+    pub artifacts: LocalArtifacts,
+}
+
+impl BoardSide {
+    pub fn new(
+        desk: &Desk,
+        shared: &Shared,
+        git: &GitSide,
+        index: Arc<dyn RetrievalCalls>,
+    ) -> io::Result<Self> {
+        let imports = Imports::new(&git.clients).map_err(io::Error::other)?;
+        let churn = GitStatsCapture::new(GitStatsParts {
+            git: Rc::new(git.worktrees.git().clone()),
+            repos: shared.repos(),
+            reports: shared.reports.clone(),
+            background: Rc::new(OnTheDesk),
+            timers: Rc::clone(&desk.timers),
+        });
+        let passes = Rc::clone(&shared.messaging.passes);
+        let task_git = task_git(desk, shared, git);
+        let settings = task_settings_of(desk, shared, &churn, index, &task_git);
+        let artifacts = local_artifacts(&git.worktrees);
+        let deletion = Rc::new(deletion(desk, shared, &git.worktrees, churn, &artifacts));
+        let agents = Rc::new(shared.agents.clone());
+        let window = Rc::new(shared.window.clone());
+        let locks = Rc::new(shared.locks.clone());
+        let opener: Rc<dyn AttachmentOpener> = Rc::new(NotOpened);
+        let propagation = StrategyPropagation {
+            auto_spawn: AutoSpawnReconcile {
+                sessions: agents.clone(),
+                repos: shared.repos(),
+                reconcile: settings.reconcile.clone(),
+                locks: locks.clone(),
+                starts: agents.clone(),
+                typed: agents.clone(),
+                passes: Rc::clone(&passes),
+                window: window.clone(),
+                reports: shared.reports.clone(),
+                background: Rc::new(OnTheDesk),
+            },
+            settings: settings.clone(),
+            window: window.clone(),
+            background: Rc::new(OnTheDesk),
+            timers: Rc::clone(&desk.timers),
+        };
+        let board = BoardMessages {
+            repos: shared.repos(),
+            announcer: shared.announcer(),
+            opener: Rc::clone(&opener),
+            files: Rc::new(desk.board_files.clone()),
+            propagation,
+            plan_approvals: agents.clone(),
+            reruns: agents.clone(),
+            windows: window.clone(),
+        };
+        let backlog = BacklogMessages {
+            repos: shared.repos(),
+            announcer: shared.announcer(),
+            opener,
+            locks,
+            promotions: Promotions::default(),
+            starts: Rc::new(AgentStarts {
+                spawns: None,
+                git: task_git.clone(),
+            }),
+            ends: deletion.clone(),
+            pull_requests: Rc::new(git.links.clone()),
+            window,
+            push_log: Rc::new(NoPushLog),
+            workflows: Rc::new(shared.workflows.clone()),
+            typed_messages: agents,
+            deliveries: passes,
+            servers: Rc::new(GitLabServers(git.clients.gitlab.clone())),
+            background: Rc::new(OnTheDesk),
+            import: ImportParts {
+                boards: Arc::clone(&imports.boards),
+                parsers: imports.parsers,
+                overrides: Arc::new(SettingsWithSources(Arc::new(desk.configs.clone()))),
+                clock: git.clients.services.clock.clone(),
+                imported: Arc::<Databases>::clone(&desk.databases),
+                settings: Rc::new(shared.settings.clone()),
+            },
+            reconciles: TaskLifecycleLocks::default(),
+        };
+        Ok(Self {
+            board: Rc::new(board),
+            backlog: Rc::new(backlog),
+            settings: Rc::new(settings),
+            connections: Rc::new(imports.connections),
+            deletion,
+            boards: imports.boards,
+            task_git,
+            artifacts,
+        })
+    }
+}
+
+/// What changes the settings of a task whose agent runs.
+fn task_settings_of(
+    desk: &Desk,
+    shared: &Shared,
+    churn: &Rc<GitStatsCapture>,
+    index: Arc<dyn RetrievalCalls>,
+    task_git: &TaskGit,
+) -> TaskSettings {
+    let agents = Rc::new(shared.agents.clone());
+    let profiles = Rc::clone(&task_git.profiles);
+    let metrics = SessionMetrics::new(SessionMetricsParts {
+        sessions: agents.clone(),
+        repos: shared.repos(),
+        agents: agents.clone(),
+        worker: index,
+        efforts: Rc::new(AgentEfforts::default()),
+        reports: shared.reports.clone(),
+        background: Rc::new(OnTheDesk),
+        timers: Rc::clone(&desk.timers),
+    });
+    let reconcile = SessionReconcile::new(SessionReconcileParts {
+        sessions: agents.clone(),
+        repos: shared.repos(),
+        metrics,
+        churn: Rc::clone(churn),
+        board: Rc::new(shared.settings.clone()),
+        profiles: profiles.clone(),
+        settings: Rc::new(shared.settings.clone()),
+        browser: Rc::new(NoPanes),
+        progress: Rc::clone(&task_git.progress),
+        resumes: agents.clone(),
+        verifiers: ProjectVerifiers {
+            repos: shared.repos(),
+            agents: agents.clone(),
+            timers: Rc::clone(&desk.timers),
+        },
+        messages: agents.clone(),
+        reports: shared.reports.clone(),
+    });
+    TaskSettings {
+        sessions: agents.clone(),
+        repos: shared.repos(),
+        profiles,
+        agents,
+        reconcile,
+        recaps: Rc::clone(&shared.messaging.recaps),
+        locks: Rc::new(shared.locks.clone()),
+        announcer: shared.announcer(),
+    }
+}
+
+/// What takes a task away: its terminal, its worktree and branch, its files and its row.
+fn deletion(
+    desk: &Desk,
+    shared: &Shared,
+    worktrees: &Worktrees,
+    churn: Rc<GitStatsCapture>,
+    artifacts: &LocalArtifacts,
+) -> TaskDeletion {
+    let platform = Platform::current();
+    let agents = Rc::new(shared.agents.clone());
+    let trees = Rc::new(worktrees.clone());
+    let drafts = AnnotationDrafts::new(Arc::new(annotation_drafts::LocalDisk), desk.runtime.clone());
+    let cleanup = TaskCleanup {
+        repos: shared.repos(),
+        settings: Rc::new(shared.settings.clone()),
+        agents: agents.clone(),
+        accounts: Rc::new(AccountStops(None)),
+        disk: SessionDisk {
+            files: Arc::new(SystemFiles),
+            platform,
+        },
+        stop_scripts: agents.clone(),
+        previews: None,
+        sessions: agents.clone(),
+        design_agents: agents,
+        drafts: Rc::new(drafts),
+        windows: TaskWindows {
+            pop_outs: Rc::new(NoPanes),
+            browsers: Rc::new(NoPanes),
+            reports: shared.reports.clone(),
+        },
+        main_window: Rc::new(shared.window.clone()),
+        leftovers: LeftoverProcessReports::new(
+            Rc::clone(&desk.timers),
+            Rc::new(SystemStamps),
+            shared.reports.clone(),
+            REPORT_QUIET,
+            REPORT_MAX_WAIT,
+        ),
+        worktrees: trees.clone(),
+        folders: trees,
+        locks: Rc::new(shared.locks.clone()),
+        churn,
+        timers: Rc::clone(&desk.timers),
+        background: Rc::new(OnTheDesk),
+        platform,
+        reports: shared.reports.clone(),
+        app: Rc::new(Running),
+        retries: Rc::new(DoneRemovalRetries::default()),
+    };
+    TaskDeletion {
+        cleanup,
+        artifacts: Rc::new(artifacts.clone()),
+        asked: Rc::new(desk.configs.clone()),
+        workflows: Rc::new(shared.workflows.clone()),
+        global: Rc::new(Arc::clone(&desk.databases)),
+        dev_ports: Arc::clone(&desk.dev_ports),
+        home_links: Arc::clone(&desk.home_links),
+    }
+}
+
+/// Opening an attachment starts the program for its kind of file, so it waits for the test container.
+struct NotOpened;
+
+impl AttachmentOpener for NotOpened {
+    fn open(&self, _: OpenableAttachment<'_>) -> LocalBoxFuture<'static, Result<String, Failure>> {
+        Box::pin(async { Ok("The core opens no files in other programs yet".to_owned()) })
+    }
+}
+
+/// The original writes down each push for its developers' tools.
+pub struct NoPushLog;
+
+impl PushLog for NoPushLog {
+    fn record(&self, _channel: &str, _values: Vec<Value>, _is_dropped: bool) {}
+}
+
+/// `issue-link-servers.ts`
+pub struct GitLabServers(pub GitLabAccounts);
+
+impl IssueServers for GitLabServers {
+    fn known(&self) -> IssueLinkServers {
+        IssueLinkServers {
+            gitlab: self.0.connected_sites().into_iter().collect(),
+        }
+    }
+
+    fn ready(&self) -> LocalBoxFuture<'static, IssueLinkServers> {
+        let servers = Self(self.0.clone());
+        Box::pin(async move {
+            servers.0.warm().await;
+            servers.known()
+        })
+    }
+}
