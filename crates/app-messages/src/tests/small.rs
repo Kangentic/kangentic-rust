@@ -1,5 +1,6 @@
 //! `fixtures/record/small.ts`
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -20,6 +21,7 @@ use super::cases;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::i18n::{read_language_info, save_language_for_restart};
+use crate::main_thread::MainThread;
 use crate::send_to_renderer::{PushLog, Renderer, send_to_renderer};
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
 
@@ -204,4 +206,42 @@ fn a_language_is_saved_for_the_restart() {
             }
         });
     }
+}
+
+struct Counter(Cell<u32>);
+
+#[test]
+fn another_thread_reaches_the_app_on_its_own() {
+    fn add(counter: &Rc<Counter>) -> u32 {
+        counter.0.set(counter.0.get() + 1);
+        counter.0.get()
+    }
+    fn from_another_thread(bench: &Bench, main: MainThread<Counter>) -> u32 {
+        let asked = std::thread::spawn(move || {
+            main.tell(|counter| {
+                add(counter);
+            });
+            main.ask(0, add)
+        });
+        while !asked.is_finished() {
+            bench.settle();
+            std::thread::yield_now();
+        }
+        asked.join().unwrap()
+    }
+    let bench = Bench::new();
+    let counter = Rc::new(Counter(Cell::new(1)));
+    let main = MainThread::of(&counter, &*bench);
+    assert_eq!(
+        main.ask(0, add),
+        2,
+        "on the thread of the app it is asked directly"
+    );
+    assert_eq!(from_another_thread(&bench, main.clone()), 4);
+    drop(counter);
+    assert_eq!(
+        from_another_thread(&bench, main),
+        0,
+        "an app that is gone answers nothing"
+    );
 }

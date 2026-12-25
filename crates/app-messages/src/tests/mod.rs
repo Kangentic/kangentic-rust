@@ -1,7 +1,8 @@
 //! The port against the recordings of the original.
 
+mod account_world;
+mod accounts;
 mod backlog;
-#[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
 mod board;
@@ -10,6 +11,9 @@ mod browser_payload;
 mod churn;
 mod detail_ownership;
 mod disk;
+#[expect(dead_code, reason = "other crates use more of it")]
+#[path = "../../../agent-launch/tests/recordings/fake_disk.rs"]
+mod fake_disk;
 mod metrics;
 mod notices;
 mod settings;

@@ -34,7 +34,11 @@ impl<App> Clone for MainThread<App> {
 impl<App: 'static> MainThread<App> {
     /// Must be called on the thread of `app`. There is one of each type.
     pub(crate) fn of(app: &Rc<App>, background: &dyn Background) -> Self {
-        let app = Rc::downgrade(app);
+        Self::of_weak(Rc::downgrade(app), background)
+    }
+
+    /// The same for an `app` that is still being made. It has to be made before anybody is asked.
+    pub(crate) fn of_weak(app: Weak<App>, background: &dyn Background) -> Self {
         HERE.with_borrow_mut(|here| here.insert(TypeId::of::<App>(), app.clone()));
         let (sender, mut jobs) = mpsc::unbounded_channel::<Job<App>>();
         background.spawn(Box::pin(async move {

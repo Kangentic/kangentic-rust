@@ -7,9 +7,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
+open = [{ name = "whenBootSettled", from = "src/main/boot-settle.ts" }]
 sources = [
   "src/main/i18n/language-handlers.ts",
   "src/main/i18n/main-i18n.ts",
+  "src/main/ipc/handlers/accounts.ts",
   "src/main/ipc/handlers/auto-spawn-reconcile.ts",
   "src/main/ipc/handlers/backlog.ts",
   "src/main/ipc/handlers/board.ts",
@@ -38,8 +40,10 @@ base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-accounts = { path = "../accounts" }
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
 kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
@@ -57,6 +61,7 @@ kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
@@ -79,4 +84,4 @@ kangentic-port-fixtures.workspace = true
 regex.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }

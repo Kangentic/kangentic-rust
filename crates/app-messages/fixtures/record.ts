@@ -11,6 +11,8 @@ import metrics from './record/metrics';
 import notices from './record/notices';
 import settings from './record/settings';
 import small from './record/small';
+// The last one, because the cards of all recordings have one count.
+import accounts from './record/accounts';
 import '../../agent-launch/fixtures/record/loading-ends';
 
-export default { ...backlog, ...board, ...browser, ...browserPayload, ...churn, ...detailOwnership, ...metrics, ...notices, ...settings, ...small };
+export default { ...accounts, ...backlog, ...board, ...browser, ...browserPayload, ...churn, ...detailOwnership, ...metrics, ...notices, ...settings, ...small };
