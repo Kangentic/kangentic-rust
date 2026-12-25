@@ -20,7 +20,7 @@ use kangentic_mobile_protocol::events::payloads::PermissionWaitKind;
 use kangentic_pty_host::protocol::SeedFrame;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::events::{Events, ManagerEvent, TurnEnded};
-use kangentic_pty_sessions::manager::MobileTerminals;
+use kangentic_pty_sessions::manager::{CommandTerminalEnd, MobileTerminals};
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_search_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::{
@@ -292,7 +292,7 @@ impl World {
         found.cloned().unwrap_or(Value::Null)
     }
 
-    fn list<T: DeserializeOwned>(&self, path: &[&str]) -> Asked<Vec<T>> {
+    pub(super) fn list<T: DeserializeOwned>(&self, path: &[&str]) -> Asked<Vec<T>> {
         let rows = or_gone(self.fact(path))?;
         Ok(if rows.is_null() { Vec::new() } else { read(&rows) })
     }
@@ -604,6 +604,15 @@ impl PhoneSessions for World {
         self.names("ending", session_id)
     }
 
+    fn end_command_terminal(&self, session_id: &str) -> CommandTerminalEnd {
+        self.log.note(json!({ "endsTerminal": session_id }));
+        match self.fact(&["ends", session_id]).as_str() {
+            Some("ended") => CommandTerminalEnd::Ended,
+            Some("not-command-terminal") => CommandTerminalEnd::NotCommandTerminal,
+            _ => CommandTerminalEnd::NotFound,
+        }
+    }
+
     fn is_writable(&self, session_id: &str) -> bool {
         self.names("writable", session_id)
     }
@@ -781,7 +790,12 @@ impl PhonePullRequests for World {
 
 impl PhoneReports for World {
     fn failed(&self, error: &(dyn std::error::Error + 'static), tags: FixedTags<'_>) {
-        let name = caught_error(error, &PlainFacts).error().name.clone();
+        let caught = caught_error(error, &PlainFacts);
+        // The real one sends no refusal.
+        if caught.facts().is_user_configuration {
+            return;
+        }
+        let name = caught.error().name.clone();
         let tags: Value = tags.iter().copied().collect();
         self.log.note(json!({ "report": name, "tags": tags }));
     }

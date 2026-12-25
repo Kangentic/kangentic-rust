@@ -55,7 +55,7 @@ fn level(name: &Value) -> Option<MobileAccessLevel> {
         .map(|name| MobileAccessLevel::from_wire(name).unwrap())
 }
 
-fn run(store: &RosterStore, step: &[Value]) -> Value {
+fn take_step(store: &RosterStore, step: &[Value]) -> Value {
     let identity = identity();
     let text = |at: usize| step[at].as_str().unwrap();
     let result: Result<PairedDeviceRoster, RosterError> = match text(0) {
@@ -101,7 +101,7 @@ fn roster() {
         let reports = Arc::new(KeptReports::default());
         let store = store(&disk, &reports);
         let steps: Vec<Vec<Value>> = case.argument(1);
-        let answers: Vec<Value> = steps.iter().map(|step| run(&store, step)).collect();
+        let answers: Vec<Value> = steps.iter().map(|step| take_step(&store, step)).collect();
         case.assert_returns(&json!({
             "answers": answers,
             "reports": reports.all(),

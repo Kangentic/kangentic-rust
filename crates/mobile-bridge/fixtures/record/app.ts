@@ -1,6 +1,6 @@
 // The made-up app the handlers run in, and the list of what they did. The stand-ins read it.
 import type {
-  ActivityReason, ActivityState, AppConfig, BacklogTask, GitDiffFilesResult, GitFileContentResult, Project, ProjectGroup, QueueSnapshot, Session,
+  ActivityReason, ActivityState, AppConfig, BacklogTask, CommandTerminalHistoryEntry, GitDiffFilesResult, GitFileContentResult, Project, ProjectGroup, QueueSnapshot, Session,
   GitPendingChangesResult, SessionSummary, SessionUsage, Swimlane, Task, Workflow, WorkflowSummary,
 } from '../../../../src/shared/types';
 
@@ -79,6 +79,10 @@ export interface World {
   runningSteps?: string[];
   /** Whether the computer has a real key store. It has one when this is not given. */
   secure?: boolean | Gone;
+  /** By project: the ended conversations of the Command Terminals. Without any the app has no record of them yet. */
+  earlier?: Record<string, CommandTerminalHistoryEntry[] | Gone>;
+  /** By session: what the end of a Command Terminal answers. One that is not here is not found. */
+  ends?: Record<string, string>;
   /** The file of the push registrations. */
   files?: Record<string, string>;
 }

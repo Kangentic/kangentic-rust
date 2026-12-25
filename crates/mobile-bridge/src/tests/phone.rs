@@ -241,6 +241,7 @@ pub(super) fn app_of(
         actions: PhoneActions {
             tasks: world.clone(),
             messages: world.clone(),
+            terminals: world.clone(),
             tools: world.clone(),
             uploads: acting::uploads(&world.log, disk, world.worker(), runtime.clone()),
         },
@@ -472,12 +473,17 @@ impl Stage {
     }
 }
 
-fn run(fixture: &str) {
+fn play_scripts(fixture: &str) {
     for case in cases(fixture) {
         let mut stage = Stage::new(case.argument(0), &case.argument::<Vec<String>>(1), case.files());
         let lines = LogLines {
             log: Arc::clone(&stage.log),
-            starts: &["Phone ", "read-stream/subscribe ", "move-task "],
+            starts: &[
+                "Phone ",
+                "read-stream/subscribe ",
+                "move-task ",
+                "Command Terminal ",
+            ],
         };
         tracing::subscriber::with_default(lines, || {
             for step in case.argument::<Vec<Vec<Value>>>(2) {
@@ -494,97 +500,102 @@ fn run(fixture: &str) {
 
 #[test]
 fn boards() {
-    run("read-board");
+    play_scripts("read-board");
 }
 
 #[test]
 fn workflow_facts() {
-    run("workflow-facts");
+    play_scripts("workflow-facts");
 }
 
 #[test]
 fn diffs() {
-    run("read-diff");
+    play_scripts("read-diff");
 }
 
 #[test]
 fn pull_request_checks() {
-    run("pull-request-checks");
+    play_scripts("pull-request-checks");
 }
 
 #[test]
 fn opening_a_session() {
-    run("read-stream-seed");
+    play_scripts("read-stream-seed");
 }
 
 #[test]
 fn screens_that_are_too_long() {
-    run("read-stream-shrink");
+    play_scripts("read-stream-shrink");
 }
 
 #[test]
 fn following_a_session() {
-    run("read-stream-feed");
+    play_scripts("read-stream-feed");
 }
 
 #[test]
 fn conversations() {
-    run("read-stream-transcript");
+    play_scripts("read-stream-transcript");
 }
 
 #[test]
 fn the_end_of_a_session() {
-    run("read-stream-end");
+    play_scripts("read-stream-end");
 }
 
 #[test]
 fn keys_and_sizes() {
-    run("interactive-terminal");
+    play_scripts("interactive-terminal");
 }
 
 #[test]
 fn answers_to_a_question() {
-    run("answer-permission-prompt");
+    play_scripts("answer-permission-prompt");
 }
 
 #[test]
 fn messages() {
-    run("send-user-message");
+    play_scripts("send-user-message");
 }
 
 #[test]
 fn moves() {
-    run("move-task");
+    play_scripts("move-task");
 }
 
 #[test]
 fn moves_that_would_lose_work() {
-    run("move-unsaved-work");
+    play_scripts("move-unsaved-work");
 }
 
 #[test]
 fn starts() {
-    run("start-session");
+    play_scripts("start-session");
 }
 
 #[test]
 fn pauses() {
-    run("pause-session");
+    play_scripts("pause-session");
+}
+
+#[test]
+fn command_terminals() {
+    play_scripts("command-terminal");
 }
 
 #[test]
 fn board_tools() {
-    run("board-tool");
+    play_scripts("board-tool");
 }
 
 #[test]
 fn push_registrations() {
-    run("register-push");
+    play_scripts("register-push");
 }
 
 #[test]
 fn uploads() {
-    run("upload-attachment");
+    play_scripts("upload-attachment");
 }
 
 #[test]

@@ -14,6 +14,7 @@ sources = [
     "src/main/mobile-bridge/handlers/answer-permission-prompt.ts",
     "src/main/mobile-bridge/handlers/board-tool-allowlist.ts",
     "src/main/mobile-bridge/handlers/board-tool.ts",
+    "src/main/mobile-bridge/handlers/command-terminal.ts",
     "src/main/mobile-bridge/handlers/index.ts",
     "src/main/mobile-bridge/handlers/interactive-terminal.ts",
     "src/main/mobile-bridge/handlers/known-project.ts",
@@ -50,24 +51,11 @@ sources = [
     "src/main/mobile-bridge/spawn-progress-feed.ts",
 ]
 open = [
-    # Comes in as `RemoteExecutionAgents` of search-index.
-    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
     # Passed in: the folder of the settings.
     { name = "PATHS", from = "src/main/config/paths.ts" },
     # Both come in through `GuardedWrites` of analytics-push.
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
-    # `Conversation` is what a phone needs of it.
-    { name = "ResolvedTaskTranscript", from = "src/main/agent/transcript-service.ts" },
-    # These six come in through `PhoneTasks`.
-    { name = "handleTaskMove", from = "src/main/ipc/handlers/task-move.ts" },
-    { name = "startTaskSession", from = "src/main/ipc/handlers/session-start.ts" },
-    { name = "openTaskSession", from = "src/main/ipc/handlers/session-start.ts" },
-    { name = "pauseTaskSession", from = "src/main/ipc/handlers/session-pause.ts" },
-    { name = "probePendingChanges", from = "src/main/ipc/handlers/git-diff.ts" },
-    { name = "probeKeptBranch", from = "src/main/ipc/handlers/git-diff.ts" },
-    # Comes in through `PhoneTools`.
-    { name = "buildCommandContextForProject", from = "src/main/agent/mcp-project-context.ts" },
 ]
 
 [lints]
@@ -79,9 +67,11 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking = { path = "../activity-tracking" }
 kangentic-agent-common = { path = "../agent-common" }
+kangentic-agent-core = { path = "../agent-core" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
 kangentic-app-messages = { path = "../app-messages" }
+kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
 kangentic-app-services = { path = "../app-services" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }

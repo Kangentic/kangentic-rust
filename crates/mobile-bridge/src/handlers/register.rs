@@ -11,6 +11,7 @@ use serde_json::Value;
 use super::answer_permission_prompt::answer_permission_prompt;
 use super::board_tool::board_tool;
 use super::board_tool_allowlist::BoardToolAccess;
+use super::command_terminal::command_terminal;
 use super::interactive_terminal::interactive_terminal;
 use super::move_task::move_task;
 use super::pause_session::pause_session;
@@ -44,7 +45,7 @@ pub struct HandlerParts {
 type Handle = fn(PhoneApp, String, Value) -> Handling;
 
 /// The verbs that need no more than the app, the phone's id and what it sent.
-const PLAIN_VERBS: [(CapabilityVerb, Handle); 6] = [
+const PLAIN_VERBS: [(CapabilityVerb, Handle); 7] = [
     (CapabilityVerb::MoveTask, |app, _, payload| {
         async move { move_task(&app, &payload).await }.boxed_local()
     }),
@@ -59,6 +60,9 @@ const PLAIN_VERBS: [(CapabilityVerb, Handle); 6] = [
     }),
     (CapabilityVerb::BoardToolWrite, |app, device_id, payload| {
         async move { board_tool(&app, &device_id, BoardToolAccess::Mutate, &payload).await }.boxed_local()
+    }),
+    (CapabilityVerb::CommandTerminal, |app, _, payload| {
+        async move { command_terminal(&app, &payload).await }.boxed_local()
     }),
     (CapabilityVerb::UploadAttachment, |app, device_id, payload| {
         async move { upload_attachment(&app, &device_id, &payload).await }.boxed_local()

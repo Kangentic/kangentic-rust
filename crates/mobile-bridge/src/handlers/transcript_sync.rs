@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_mobile_protocol::events::payloads::{
     TranscriptEntry as EntryWire, TranscriptEventPayload, TranscriptUpsert,
 };
@@ -27,6 +28,17 @@ pub struct Conversation<'a> {
     pub entries: &'a [Arc<TranscriptEntry>],
     pub source: TranscriptSource,
     pub degraded: bool,
+}
+
+impl<'a> From<&'a ResolvedTaskTranscript> for Conversation<'a> {
+    fn from(resolved: &'a ResolvedTaskTranscript) -> Self {
+        Self {
+            revision: resolved.revision,
+            entries: &resolved.entries,
+            source: resolved.source,
+            degraded: resolved.degraded,
+        }
+    }
 }
 
 impl Conversation<'_> {

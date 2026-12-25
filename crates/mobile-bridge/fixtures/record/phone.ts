@@ -11,6 +11,7 @@ import { BoardEventBus, type BoardChange } from '../../../../src/main/mobile-bri
 import { CapabilityRouter, mobileVerbReporter, type CapabilityHandler } from '../../../../src/main/mobile-bridge/capability-router';
 import { handleAnswerPermissionPrompt } from '../../../../src/main/mobile-bridge/handlers/answer-permission-prompt';
 import { handleBoardTool } from '../../../../src/main/mobile-bridge/handlers/board-tool';
+import { handleCommandTerminal } from '../../../../src/main/mobile-bridge/handlers/command-terminal';
 import { handleInteractiveTerminal } from '../../../../src/main/mobile-bridge/handlers/interactive-terminal';
 import { handleMoveTask } from '../../../../src/main/mobile-bridge/handlers/move-task';
 import { handlePauseSession } from '../../../../src/main/mobile-bridge/handlers/pause-session';
@@ -33,7 +34,7 @@ import { UploadStore } from '../../../../src/main/mobile-bridge/uploads/upload-s
 import { PRResolverTransientError, PRResolverUnavailableError, PRSignInRequiredError } from '../../../../src/main/pr/shared/pr-errors';
 import { clearSpawnProgress, createProgressCallback, getInFlightSpawnProgress } from '../../../../src/main/transition-engine/spawn-progress';
 import { isUserConfigurationError } from '../../../../src/shared/error-reporting/user-configuration-error';
-import { app, later, note, orGone, textOf, type Text, type World } from './app';
+import { app, later, note, orGone, rowsOf, textOf, type Text, type World } from './app';
 
 export type Step = [string, unknown?, unknown?, unknown?];
 
@@ -126,6 +127,10 @@ const terminals = {
   bracketedPasteMode: (id: string) => app.world.bracketed?.[id] ?? null,
   getSessionPathContext: () => ({ shell: 'bash', commandCwd: '/work', cliTarget: null, projectId: 'p1' }),
   getSessionAgentName: () => undefined,
+  endCommandTerminal: (id: string) => {
+    note({ endsTerminal: id });
+    return app.world.ends?.[id] ?? 'not-found';
+  },
   write: (id: string, data: string, origin: string) => note({ writes: data, to: id, as: origin }),
   getDimensions: (id: string) => app.world.sizes?.[id] ?? null,
   getLastDesktopDimensions: (id: string) => app.world.desktopSizes?.[id] ?? null,
@@ -188,13 +193,20 @@ export function makeContext() {
     boardEvents,
     sessionManager,
     terminalSubmit,
+    get commandTerminalHistory() {
+      const { earlier } = app.world;
+      return earlier && { list: async (projectId: string) => {
+        note({ earlierOf: projectId });
+        return rowsOf(projectId, earlier);
+      } };
+    },
     get currentProjectId() { return app.world.openProject ?? null; },
   } as never;
   return { sessionManager, boardEvents, context };
 }
 
 /** What a log line has to begin with to be noted. */
-const LOGGED = ['[mobile-bridge] Phone ', '[mobile-bridge] read-stream/subscribe ', '[mobile-bridge] move-task '];
+const LOGGED = ['[mobile-bridge] Phone ', '[mobile-bridge] read-stream/subscribe ', '[mobile-bridge] move-task ', '[mobile-bridge] Command Terminal '];
 
 export async function runPhone(world: World, granted: string[], steps: Step[]): Promise<unknown> {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: START_MS });
@@ -267,6 +279,7 @@ export async function runPhone(world: World, granted: string[], steps: Step[]): 
     'board-tool-read': (request) => handleBoardTool(request, phone, context, uploads),
     'board-tool-write': (request) => handleBoardTool(request, phone, context, uploads),
     'register-push': async (request) => handleRegisterPush(request, phone, registrations),
+    'command-terminal': (request) => handleCommandTerminal(request, context),
     'upload-attachment': (request) => handleUploadAttachment(request, phone, context, uploads),
   };
   for (const [verb, handler] of Object.entries(handlers)) router.register(verb as CapabilityVerb, handler);

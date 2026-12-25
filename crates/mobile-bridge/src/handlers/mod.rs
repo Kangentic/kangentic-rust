@@ -4,6 +4,7 @@ mod after_answer;
 pub mod answer_permission_prompt;
 pub mod board_tool;
 pub mod board_tool_allowlist;
+pub mod command_terminal;
 pub mod interactive_terminal;
 pub mod known_project;
 pub mod move_task;

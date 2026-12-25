@@ -1,31 +1,217 @@
 //! The real app behind the traits of [`phone_tasks`](crate::phone_tasks). Nothing is decided here.
 
+use std::cell::Cell;
+use std::future::{Future, ready};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
 
 use futures_util::FutureExt;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, place_from_stored};
 use kangentic_agent_common::platform::Platform;
+use kangentic_agent_core::project_context::{AppOfProject, ContextApp, ProjectContext};
+use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::uploads::paste::{
     PastePlace, PasteSessions, Pasting, SessionPathContext,
 };
 use kangentic_analytics_push::outside::BoxError;
+use kangentic_app_messages::command_terminals::{CommandTerminals, StartCommandTerminalInput};
+use kangentic_app_messages_tasks::git_diff::{GitDiffMessages, ProbeOptions};
+use kangentic_app_messages_tasks::session_pause::{PauseOptions, SessionPauses};
+use kangentic_app_messages_tasks::session_start::{self, SessionStarts, TaskOpen};
+use kangentic_app_messages_tasks::task_move::{MoveOptions, MoveRequest, TaskMover};
 use kangentic_app_services::app::OpenProject;
+use kangentic_app_services::command_terminal_history::CommandTerminalHistory;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
+use kangentic_git_worktrees::local_only_commits::LocalBranch;
+use kangentic_mobile_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_pty_lifecycle::terminal_submit::{TerminalSubmit, TypedOrigin};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::typing::paste_engine::{PasteEngine, PasteOnlyOptions, PasteOptions};
-use kangentic_shared_types::{PastedImageCapability, StoredCliTarget};
-use kangentic_tool_commands::CommandContext;
+use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
+use kangentic_shared_types::{
+    CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability, SpawnTransientSessionInput,
+    SpawnTransientSessionResult, StoredCliTarget,
+};
+use kangentic_tool_commands::{Caller, CommandContext};
 use kangentic_workflow_core::agent_app::Background;
+use kangentic_workflow_core::service_app;
 use tokio::sync::oneshot;
 
 use crate::app::Asked;
 use crate::home::Home;
-use crate::phone_tasks::{Held, MessageToHold, PhoneMessages, PhoneTools, ToolCall, ToolRun, Work};
+use crate::phone_tasks::{
+    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals, PhoneTools,
+    TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
+};
 
 /// Who types, for the log of the terminal.
 const SOURCE: &str = "mobile-bridge";
+
+/// Work whose first part is done now, as when an `async` function of the original is called.
+fn begun<Answer: 'static>(work: impl Future<Output = Asked<Answer>> + 'static) -> Work<Answer> {
+    let mut work = work.boxed_local();
+    // Whoever waits for the rest polls it again, which is when it learns whom to wake.
+    match work.poll_unpin(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => ready(answer).boxed_local(),
+        Poll::Pending => work,
+    }
+}
+
+/// The board, over the messages the windows send about tasks.
+pub struct DesktopTasks {
+    pub mover: TaskMover,
+    pub starts: SessionStarts,
+    pub pauses: SessionPauses,
+    pub checkouts: Rc<GitDiffMessages>,
+}
+
+/// A phone gives no password, so git never asks for one.
+fn probe_options(probe: UnsavedWorkProbe) -> ProbeOptions {
+    let options = ProbeOptions {
+        auto_cleanup: probe.auto_cleanup,
+        owner: probe.owner,
+        non_interactive: true,
+        ..ProbeOptions::default()
+    };
+    let Some(pull_request) = probe.pull_request else {
+        return options;
+    };
+    ProbeOptions {
+        pr_number: pull_request.number,
+        pr_state: pull_request.state.and_then(|state| state.known()),
+        pr_url: pull_request.url,
+        pr_head_shas: pull_request.head_shas,
+        ..options
+    }
+}
+
+impl PhoneTasks for DesktopTasks {
+    fn move_task(&self, asked: PhoneMove, on_committed: Box<dyn FnOnce()>) -> Work<()> {
+        let on_committed = Cell::new(Some(on_committed));
+        self.mover.move_task(MoveRequest {
+            input: asked.input,
+            origin: WorkflowMoveOrigin::Mobile,
+            project_id: Some(asked.project_id),
+            project_path: Some(Some(asked.project_path)),
+            options: MoveOptions {
+                on_committed: Some(Rc::new(move || {
+                    if let Some(on_committed) = on_committed.take() {
+                        on_committed();
+                    }
+                    Ok(())
+                })),
+                ..MoveOptions::default()
+            },
+        })
+    }
+
+    fn start(&self, project_id: &str, task_id: &str) -> Work<TaskStart> {
+        let starts = self.starts.clone();
+        let (project_id, task_id) = (project_id.to_owned(), task_id.to_owned());
+        begun(async move {
+            Ok(match starts.start(&project_id, &task_id).await? {
+                session_start::TaskStart::Live => TaskStart {
+                    outcome: StartSessionOutcome::Live,
+                    settled: None,
+                },
+                session_start::TaskStart::Starting { settled } => TaskStart {
+                    outcome: StartSessionOutcome::Starting,
+                    settled: Some(settled),
+                },
+            })
+        })
+    }
+
+    fn open(&self, project_id: &str, task_id: &str) -> Work<TaskStart> {
+        let starts = self.starts.clone();
+        let (project_id, task_id) = (project_id.to_owned(), task_id.to_owned());
+        begun(async move {
+            let (outcome, settled) = match starts.open(&project_id, &task_id).await {
+                TaskOpen::NotEligible => (StartSessionOutcome::NotEligible, None),
+                TaskOpen::Live => (StartSessionOutcome::Live, None),
+                TaskOpen::Starting { settled } => (StartSessionOutcome::Starting, Some(settled)),
+            };
+            Ok(TaskStart {
+                outcome,
+                settled: settled.map(|settled| settled.map(Ok).boxed_local()),
+            })
+        })
+    }
+
+    fn pause(&self, project_id: &str, task_id: &str, on_accepted: Box<dyn FnOnce()>) -> Work<PauseOutcome> {
+        let pauses = self.pauses.clone();
+        let (project_id, task_id) = (project_id.to_owned(), task_id.to_owned());
+        begun(async move {
+            let options = PauseOptions {
+                project_id: Some(&project_id),
+                on_accepted: Some(Box::new(move || {
+                    on_accepted();
+                    Ok(())
+                })),
+                ..PauseOptions::default()
+            };
+            Ok(match pauses.pause(&task_id, options).await? {
+                service_app::PauseOutcome::NotLive => PauseOutcome::NotLive,
+                service_app::PauseOutcome::Declined => PauseOutcome::Declined,
+                service_app::PauseOutcome::Paused => PauseOutcome::Paused,
+            })
+        })
+    }
+
+    fn unsaved_in_worktree(&self, worktree: &str, probe: UnsavedWorkProbe) -> Work<GitPendingChangesResult> {
+        let (checkouts, worktree) = (Rc::clone(&self.checkouts), worktree.to_owned());
+        begun(async move {
+            let options = probe_options(probe);
+            Ok(checkouts.probe_pending_changes(&worktree, &options).await)
+        })
+    }
+
+    fn unsaved_on_branch(
+        &self,
+        project_path: &str,
+        branch: LocalBranch,
+        probe: UnsavedWorkProbe,
+    ) -> Work<GitPendingChangesResult> {
+        let (checkouts, project_path) = (Rc::clone(&self.checkouts), project_path.to_owned());
+        begun(async move {
+            let options = probe_options(probe);
+            Ok(checkouts
+                .probe_kept_branch(&project_path, &branch, &options)
+                .await)
+        })
+    }
+}
+
+pub struct DesktopTerminals {
+    pub terminals: Rc<CommandTerminals>,
+    pub history: Rc<CommandTerminalHistory>,
+}
+
+impl PhoneTerminals for DesktopTerminals {
+    fn start(&self, project_id: &str, agent_session_id: Option<&str>) -> Work<SpawnTransientSessionResult> {
+        let terminals = Rc::clone(&self.terminals);
+        let input = StartCommandTerminalInput {
+            asked: SpawnTransientSessionInput {
+                project_id: project_id.to_owned(),
+                board_prompt_id: None,
+                slot: None,
+                branch: None,
+                cols: None,
+                rows: None,
+                resume_agent_session_id: agent_session_id.map(str::to_owned),
+            },
+            unattended: true,
+        };
+        begun(async move { terminals.start(input, None).await })
+    }
+
+    fn earlier(&self, project_id: &str) -> Work<Vec<CommandTerminalHistoryEntry>> {
+        let (history, project_id) = (Rc::clone(&self.history), project_id.to_owned());
+        begun(async move { history.list(&project_id).await })
+    }
+}
 
 pub struct DesktopMessages {
     pub held: Rc<HeldMessages>,
@@ -55,21 +241,28 @@ impl PhoneMessages for DesktopMessages {
             leading_packets,
             ..PasteOptions::default()
         };
-        async move {
+        begun(async move {
             let submitted = terminal.submit_content(&session_id, &text, TypedOrigin::Person, options);
             Ok(submitted.await.map_err(Caught::from)?)
-        }
-        .boxed_local()
+        })
     }
 }
 
-/// What the app knows of an agent by its name: what its CLI does with a pasted image.
-pub type PastedImagesOf = Box<dyn Fn(&str) -> Option<PastedImageCapability>>;
+/// What an agent's CLI does with a pasted image. `None` for an agent nobody knows.
+fn pasted_images_of(agents: &AgentRegistry, agent: &str) -> Option<PastedImageCapability> {
+    let facts = agents.get(agent)?.facts();
+    let native = facts.pasted_image_native_extensions;
+    Some(PastedImageCapability {
+        pasted_image_native_extensions: (!native.is_empty())
+            .then(|| native.iter().copied().map(str::to_owned).collect()),
+        pasted_image_reference_template: facts.pasted_image_reference_template.map(str::to_owned),
+    })
+}
 
 struct PasteParts {
     sessions: Rc<SessionManager>,
     terminal: Rc<TerminalSubmit<PasteEngine>>,
-    pasted_images_of: PastedImagesOf,
+    agents: Arc<AgentRegistry>,
     background: Rc<dyn Background>,
 }
 
@@ -91,14 +284,14 @@ impl DesktopPaste {
     pub fn new(
         sessions: Rc<SessionManager>,
         terminal: Rc<TerminalSubmit<PasteEngine>>,
-        pasted_images_of: PastedImagesOf,
+        agents: Arc<AgentRegistry>,
         background: Rc<dyn Background>,
     ) -> Self {
         let runs = Rc::clone(&background);
         let parts = Rc::new(PasteParts {
             sessions,
             terminal,
-            pasted_images_of,
+            agents,
             background,
         });
         let home = Home::new(&parts, &*runs);
@@ -148,7 +341,7 @@ impl PasteSessions for DesktopPaste {
         let session_id = session_id.to_owned();
         self.home.ask(move |parts| {
             let agent = parts.sessions.sessions().session_agent_name(&session_id)?;
-            (parts.pasted_images_of)(&agent)
+            pasted_images_of(&parts.agents, &agent)
         })?
     }
 
@@ -196,12 +389,11 @@ impl PasteSessions for DesktopPaste {
     }
 }
 
-/// `buildCommandContextForProject`: what a tool gets to work with, or `None` when there is no such project.
-pub type ContextOf = Box<dyn Fn(&str) -> Asked<Option<CommandContext>>>;
-
 pub struct DesktopTools {
     pub open: Rc<dyn OpenProject>,
-    pub context_of: ContextOf,
+    pub contexts: ContextApp,
+    /// The same as the tool server has.
+    pub app_of: AppOfProject,
 }
 
 impl PhoneTools for DesktopTools {
@@ -210,11 +402,18 @@ impl PhoneTools for DesktopTools {
     }
 
     fn of_project(&self, project_id: &str) -> Asked<Option<ToolRun>> {
-        let Some(mut context) = (self.context_of)(project_id)? else {
+        let Some(project) = ProjectContext::of(self.contexts.clone(), project_id)? else {
             return Ok(None);
         };
+        let mut context = CommandContext {
+            project_id: project_id.to_owned(),
+            app: (self.app_of)(project),
+            caller: Caller {
+                is_phone: true,
+                ..Caller::default()
+            },
+        };
         let run = move |call: ToolCall| -> Work<_> {
-            context.caller.is_phone = true;
             context.caller.staged_attachments = call.attachments.into();
             async move {
                 match kangentic_tool_commands::run(&call.tool, &call.params, &context).await {

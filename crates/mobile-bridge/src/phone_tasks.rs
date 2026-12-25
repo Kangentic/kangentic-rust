@@ -10,7 +10,10 @@ use kangentic_analytics_push::mobile_bridge::uploads::store::UploadStore;
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
 use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
 use kangentic_mobile_protocol::wire::payloads::StartSessionOutcome;
-use kangentic_shared_types::{GitPendingChangesResult, Number, OrUnknown, PRState, TaskMoveInput};
+use kangentic_shared_types::{
+    CommandTerminalHistoryEntry, GitPendingChangesResult, Number, OrUnknown, PRState,
+    SpawnTransientSessionResult, TaskMoveInput,
+};
 use kangentic_tool_commands::{CommandResponse, StagedAttachment};
 use serde_json::{Map, Value};
 
@@ -114,6 +117,16 @@ pub trait PhoneMessages {
     fn submit(&self, session_id: &str, text: &str, leading_packets: Vec<String>) -> Work<()>;
 }
 
+/// The agents that run at the root of a project and on no task.
+pub trait PhoneTerminals {
+    /// Starts one with nobody at the desk, so nothing of it may ask or wait long. With the id of a conversation
+    /// it goes on with that one.
+    fn start(&self, project_id: &str, agent_session_id: Option<&str>) -> Work<SpawnTransientSessionResult>;
+
+    /// The ended conversations that can go on, the newest first.
+    fn earlier(&self, project_id: &str) -> Work<Vec<CommandTerminalHistoryEntry>>;
+}
+
 /// One call of a board tool.
 #[derive(Debug, Clone)]
 pub struct ToolCall {
@@ -151,6 +164,7 @@ pub struct PhoneUploads {
 pub struct PhoneActions {
     pub tasks: Rc<dyn PhoneTasks>,
     pub messages: Rc<dyn PhoneMessages>,
+    pub terminals: Rc<dyn PhoneTerminals>,
     pub tools: Rc<dyn PhoneTools>,
     pub uploads: PhoneUploads,
 }

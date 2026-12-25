@@ -531,7 +531,7 @@ const LOGGED: [&str; 6] = [
     "screen unlocked: ",
 ];
 
-fn run(fixture: &str) {
+fn play_scripts(fixture: &str) {
     for case in cases(fixture) {
         let mut stage = Stage::new(case.argument(0), case.argument(2), case.files(), None);
         let lines = LogLines {
@@ -554,17 +554,17 @@ fn run(fixture: &str) {
 
 #[test]
 fn links() {
-    run("service-links");
+    play_scripts("service-links");
 }
 
 #[test]
 fn pairings() {
-    run("service-pairing");
+    play_scripts("service-pairing");
 }
 
 #[test]
 fn notifications() {
-    run("service-push");
+    play_scripts("service-push");
 }
 
 /// The recorder has `__KANGENTIC_DEV__` off, as a build for users has.

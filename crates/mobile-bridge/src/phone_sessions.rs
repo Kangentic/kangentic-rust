@@ -11,7 +11,9 @@ use kangentic_mobile_protocol::events::payloads::PermissionWaitKind;
 use kangentic_pty_host::protocol::{SeedFrame, WriteOrigin};
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::events::Events;
-use kangentic_pty_sessions::manager::{MobileTerminals, SessionManager};
+use kangentic_pty_sessions::manager::{
+    CommandTerminalEnd, EndCommandTerminal, MobileTerminals, SessionManager,
+};
 use kangentic_shared_types::{ActivityReason, ActivityState, PtyResizeOrigin, Session, SessionUsage};
 
 use crate::app::Asked;
@@ -52,6 +54,9 @@ pub trait PhoneSessions {
 
     /// Whether the app is ending it. What it prints then is not for a phone.
     fn is_ending(&self, session_id: &str) -> bool;
+
+    /// Ends a Command Terminal for good. The session of a task is left as it is.
+    fn end_command_terminal(&self, session_id: &str) -> CommandTerminalEnd;
 
     fn is_writable(&self, session_id: &str) -> bool;
 
@@ -140,6 +145,10 @@ impl PhoneSessions for SessionManager {
 
     fn is_ending(&self, session_id: &str) -> bool {
         self.sessions().is_session_teardown_in_flight(session_id)
+    }
+
+    fn end_command_terminal(&self, session_id: &str) -> CommandTerminalEnd {
+        Self::end_command_terminal(self, session_id, EndCommandTerminal::default())
     }
 
     fn is_writable(&self, session_id: &str) -> bool {

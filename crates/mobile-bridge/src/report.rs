@@ -4,12 +4,14 @@ use std::error::Error;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_analytics_push::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
 use kangentic_analytics_push::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
 use kangentic_analytics_push::mobile_bridge::transport::relay_client::{RelayClientError, RelayDialError};
+use kangentic_app_messages::command_terminals::CommandTerminalStartError;
 use kangentic_automations::app::{ErrorFacts, FixedTags};
 use kangentic_mobile_protocol::wire::PayloadError;
 use kangentic_mobile_protocol::wire::framing::EncodeError;
@@ -26,6 +28,20 @@ impl MobileBridgeReporter {
     pub fn new(reports: Arc<dyn ErrorReports>) -> Self {
         Self(ChokepointReporter::new("mobile_bridge", reports))
     }
+}
+
+/// An error whose class says that the user has to change something. No report is sent of it.
+fn user_configuration(name: &str, error: &(dyn Error + 'static)) -> Caught {
+    let facts = Facts {
+        error: CaughtError {
+            name: Some(name.to_owned()),
+            message: error.to_string(),
+            ..CaughtError::default()
+        },
+        is_user_configuration: true,
+        ..Facts::default()
+    };
+    Caught::new(facts, None)
 }
 
 /// A failure of the rest of the app as the error reports read it. `facts` knows every other class.
@@ -49,6 +65,12 @@ pub fn caught_error(error: &(dyn Error + 'static), facts: &dyn ErrorFacts) -> Ca
     }
     if let Some(RelayClientError::InvalidUrl(_)) = error.downcast_ref() {
         return Caught::named("TypeError", &error.to_string());
+    }
+    if error.is::<AgentCliNotFoundError>() {
+        return user_configuration(AgentCliNotFoundError::NAME, error);
+    }
+    if let Some(refused) = error.downcast_ref::<CommandTerminalStartError>() {
+        return Caught::named(refused.name(), &refused.to_string());
     }
     if error.is::<RefusalError>() {
         return caught(&Failure::named(RefusalError::NAME, &error.to_string()));

@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::uploads::paste::{
     PastePlace, PasteSessions, Pasting, SessionPathContext,
@@ -14,10 +15,14 @@ use kangentic_analytics_push::mobile_bridge::uploads::store::{
     HostCopying, ProjectHosts, UploadStore, UploadStoreParts,
 };
 use kangentic_analytics_push::outside::Clock;
+use kangentic_app_messages::command_terminals::CommandTerminalStartError;
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
 use kangentic_mobile_protocol::crypto::random::{RandomError, RandomSource};
 use kangentic_mobile_protocol::wire::payloads::StartSessionOutcome;
-use kangentic_shared_types::{GitPendingChangesResult, PastedImageCapability, StoredCliTarget};
+use kangentic_shared_types::{
+    CommandTerminalHistoryEntry, GitPendingChangesResult, PastedImageCapability, SpawnTransientSessionResult,
+    StoredCliTarget,
+};
 use kangentic_tool_commands::CommandResponse;
 use kangentic_workflow_core::app::Projects;
 use serde_json::{Map, Value, json};
@@ -26,8 +31,8 @@ use tokio::runtime::Handle;
 use super::world::{Worker, World, or_gone, read};
 use crate::app::Asked;
 use crate::phone_tasks::{
-    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTools, PhoneUploads,
-    TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
+    Held, MessageToHold, PauseOutcome, PhoneMessages, PhoneMove, PhoneTasks, PhoneTerminals, PhoneTools,
+    PhoneUploads, TaskStart, ToolCall, ToolRun, UnsavedWorkProbe, Work,
 };
 use crate::testing::{Log, MemoryDisk};
 
@@ -172,6 +177,53 @@ fn terminal_answer(fails: bool) -> Result<(), Caught> {
         return Err(Caught::named("TypeError", "the terminal is gone"));
     }
     Ok(())
+}
+
+/// The recording gives the code and the text of the original's error.
+fn refusal(refused: &Value) -> CommandTerminalStartError {
+    let text = refused[1].as_str().unwrap().to_owned();
+    let error = match refused[0].as_str().unwrap() {
+        "unknown-project" => CommandTerminalStartError::UnknownProject,
+        "command-terminal-limit" => CommandTerminalStartError::Limit,
+        "slot-taken" => CommandTerminalStartError::SlotTaken("slot-1".to_owned()),
+        "spawn-failed" => CommandTerminalStartError::SpawnFailed(text.clone()),
+        "conversation-gone" => CommandTerminalStartError::ConversationGone(text.clone().leak()),
+        "conversation-open" => CommandTerminalStartError::ConversationOpen,
+        code => panic!("no such refusal: {code}"),
+    };
+    assert_eq!(error.to_string(), text);
+    error
+}
+
+impl PhoneTerminals for World {
+    fn start(&self, project_id: &str, agent_session_id: Option<&str>) -> Work<SpawnTransientSessionResult> {
+        let mut input = json!({ "projectId": project_id, "unattended": true });
+        if let Some(agent_session_id) = agent_session_id {
+            input["resumeAgentSessionId"] = agent_session_id.into();
+        }
+        self.log.note(json!({ "startsTerminal": input }));
+        let outcome = self.given();
+        async {
+            let outcome = outcome.await?;
+            if let Some(display_name) = outcome["missing"].as_str() {
+                return Err(AgentCliNotFoundError::new("claude", display_name).into());
+            }
+            if let Some(refused) = outcome.get("refused") {
+                return Err(refusal(refused).into());
+            }
+            Ok(read(&outcome))
+        }
+        .boxed_local()
+    }
+
+    fn earlier(&self, project_id: &str) -> Work<Vec<CommandTerminalHistoryEntry>> {
+        // A script without any has an app that keeps no record yet.
+        if !self.fact(&["earlier"]).is_null() {
+            self.log.note(json!({ "earlierOf": project_id }));
+        }
+        let entries = self.list(&["earlier", project_id]);
+        async { entries }.boxed_local()
+    }
 }
 
 impl PhoneTools for World {

@@ -7,5 +7,6 @@ import service from './record/service';
 import session from './record/session';
 import stream from './record/stream';
 import tasks from './record/tasks';
+import terminals from './record/terminals';
 
-export default { ...base, ...board, ...feeds, ...mappers, ...service, ...session, ...stream, ...tasks };
+export default { ...base, ...board, ...feeds, ...mappers, ...service, ...session, ...stream, ...tasks, ...terminals };
