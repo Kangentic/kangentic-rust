@@ -13,12 +13,13 @@ use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::launch::facts::is_user_setup_failure_class;
 use kangentic_pty_sessions::reports::output_class::{LaunchOutputClass, line_too_long_sentence};
 use kangentic_shared_content::error_reporting::refusal::is_refusal;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{LaunchStartPath, Session, SessionStatus, StartBlockedReason, SuspendedBy};
 use kangentic_transitions::session_lifecycle::SessionRows;
 use kangentic_workflow_core::service_app::PauseOutcome;
 
+use super::AppSessions;
 use super::parts::{NothingStarted, PauseRequest, ResumeRequest, StartedAgent};
-use super::{AppSessions, short};
 use crate::app::{Failure, ProjectRepos};
 use crate::task_parts::Work;
 
@@ -185,7 +186,7 @@ impl AppSessions {
     ) -> Result<(), Failure> {
         let repos = self.parts.repos.of(Some(project_id))?;
         if repos.sessions().mark_agent_never_ran(session_id)? {
-            let (session, task) = (short(session_id), short(task_id));
+            let (session, task) = (js::first_units(session_id, 8), js::first_units(task_id, 8));
             tracing::info!(
                 "[AGENT-LAUNCH] session={session} task={task} ended {what}, so a resume of it starts fresh"
             );
@@ -430,7 +431,7 @@ impl AppSessions {
                 app.notify_never_started(&launch);
                 return;
             }
-            let session = short(&launch.session_id);
+            let session = js::first_units(&launch.session_id, 8);
             tracing::warn!("[AGENT-LAUNCH] session={session} retrying on a fresh PTY");
             app.try_again(launch, note_retry).await;
         });

@@ -319,7 +319,12 @@ impl TaskArchiveMessages {
         shared: &SharedTask,
         lane: Swimlane,
     ) -> Result<(), Failure> {
-        let (message, short_id) = (restore.message, js::first_units(restore.task_id, 8));
+        let message = restore.message;
+        // Only the message for several tasks says which one it was.
+        let which = match restore.column {
+            Column::Before(_) => format!(" for task {}", js::first_units(restore.task_id, 8)),
+            Column::Now => String::new(),
+        };
         let blocked = |step, error: &Failure| {
             let (task, start) = (shared.borrow().clone(), LaunchStartPath::Board);
             self.notices
@@ -330,7 +335,7 @@ impl TaskArchiveMessages {
             .starts
             .ensure_worktree(&place.context, shared, Some(on_progress.clone()));
         if let Err(error) = made.await {
-            tracing::error!("[{message}] Worktree creation failed for task {short_id}: {error}");
+            tracing::error!("[{message}] Worktree creation failed{which}: {error}");
             blocked(SpawnFailureStep::Worktree, &error);
             return Ok(());
         }
@@ -339,7 +344,7 @@ impl TaskArchiveMessages {
             .starts
             .ensure_branch(&place.context, &task, Some(on_progress));
         if let Err(error) = checked_out.await {
-            tracing::error!("[{message}] Branch checkout failed for task {short_id}: {error}");
+            tracing::error!("[{message}] Branch checkout failed{which}: {error}");
             blocked(SpawnFailureStep::Checkout, &error);
             return Ok(());
         }

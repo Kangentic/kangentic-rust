@@ -72,7 +72,9 @@ impl<App: 'static> AppThread<App> {
         })
     }
 
-    /// Waits for the answer. `None` when the app is not there yet, or no longer.
+    /// Waits for the answer. `None` when the app is no longer there.
+    ///
+    /// Before the app is served, another thread waits until it is. The app's own thread cannot, and gets `None`.
     pub fn ask<Answer: Send + 'static>(
         &self,
         work: impl FnOnce(&Rc<App>) -> Answer + Send + 'static,
@@ -89,7 +91,8 @@ impl<App: 'static> AppThread<App> {
         told.recv().ok()
     }
 
-    /// Does not wait. What is told comes in the order it was told in.
+    /// Does not wait. What is told comes in the order it was told in. Before the app is served, what its own thread
+    /// tells is lost.
     pub fn tell(&self, work: impl FnOnce(&Rc<App>) + Send + 'static) {
         if thread::current().id() == self.thread {
             if let Some(app) = self.here() {

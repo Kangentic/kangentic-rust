@@ -155,12 +155,13 @@ impl AgentCommandMessages {
         }
     }
 
-    /// `accessSync(path, R_OK)` fails. On Windows it only asks whether the file is there.
+    /// `accessSync(path, R_OK)` fails. On Windows it only asks whether the file is there. Elsewhere it passes a
+    /// folder, which cannot be read as a file.
     fn is_out_of_reach(&self, error: &io::Error) -> bool {
         match error.kind() {
             io::ErrorKind::NotFound => true,
-            io::ErrorKind::PermissionDenied => !self.platform.is_windows(),
-            _ => false,
+            io::ErrorKind::IsADirectory => false,
+            _ => !self.platform.is_windows(),
         }
     }
 

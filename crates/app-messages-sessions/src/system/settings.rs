@@ -247,6 +247,8 @@ pub struct SettingsMessages {
     pub badge: Rc<dyn AppBadge>,
     pub windows: Rc<dyn Broadcasts>,
     pub shortcuts: Rc<dyn GlobalShortcuts>,
+    /// `__KANGENTIC_DEV__`: whether the relay on this computer may be chosen.
+    pub is_dev_build: bool,
 }
 
 /// Whether the settings that were sent change a section. A section is an object, and `null` changes nothing.
@@ -262,7 +264,8 @@ impl SettingsMessages {
     /// `IPC.CONFIG_GET`: the settings of a project, with what its own files say, and of the open one without an id.
     ///
     /// # Errors
-    /// A refusal for a project that is not there, and when the projects cannot be read.
+    /// A refusal for a project that is not there, and when the projects cannot be read. When `git` is `null` and
+    /// the project's files have only a stop script, the original has no branch to keep and fails, and so does this.
     pub fn get(&self, project_id: Option<&str>) -> Result<Arc<Values>, Failure> {
         let other = project_id.filter(|id| !id.is_empty() && self.repos.open.id().as_deref() != Some(id));
         let (project_path, board_branch) = if let Some(id) = other {
@@ -281,6 +284,12 @@ impl SettingsMessages {
         }
         let mut config = Arc::unwrap_or_clone(config);
         let git = config.entry("git").or_insert_with(|| json!({}));
+        if git.is_null() {
+            if board_branch.is_none() {
+                return Err("Cannot read properties of null (reading 'defaultBaseBranch')".into());
+            }
+            *git = json!({});
+        }
         if let Value::Object(git) = git {
             if let Some(branch) = board_branch {
                 git.insert("defaultBaseBranch".to_owned(), json!(branch));
@@ -300,8 +309,7 @@ impl SettingsMessages {
     #[must_use]
     pub fn set(&self, config: &Values) -> ConfigSetResult {
         let persisted = self.settings.save(config);
-        let project_path = self.repos.open.path();
-        self.followers.apply_runtime(project_path.as_deref());
+        self.followers.apply_runtime(self.open_path().as_deref());
         if changes(config, "agent") {
             self.followers.refresh_plan_approvals();
             self.followers.forget_agent_list();
@@ -319,7 +327,7 @@ impl SettingsMessages {
             let bridge = effective.mobile_bridge.as_ref();
             self.bridge.reconcile(WantedMobileBridge {
                 enabled: bridge.and_then(|bridge| bridge.enabled).unwrap_or(false),
-                relay_url: resolve_relay_url(bridge, false),
+                relay_url: resolve_relay_url(bridge, self.is_dev_build),
             });
         }
         if changes(config, "notifications") {

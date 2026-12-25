@@ -229,7 +229,8 @@ impl<Window: DictationWindow<Message = DictationText>> TranscriptionMessages<Win
     #[must_use]
     pub fn new(parts: TranscriptionParts) -> Self {
         // The original's owners and its service are the same object to both.
-        let owners = Arc::new(SessionOwners::new(as_sessions(&parts.service)));
+        let sessions: Arc<dyn DictationSessions> = parts.service.clone();
+        let owners = Arc::new(SessionOwners::new(sessions));
         let (heard, progress) = (owners.clone(), parts.model_progress.clone());
         parts.service.listen(Box::new(move |event| match event {
             ServiceEvent::Partial {
@@ -400,11 +401,6 @@ impl<Window: DictationWindow<Message = DictationText>> TranscriptionMessages<Win
         let sent = self.parts.terminal.submit(session_id, &text, options);
         Ok(sent.await.is_ok())
     }
-}
-
-/// The same service, for the owners.
-fn as_sessions(service: &Arc<dyn Transcriber>) -> Arc<dyn DictationSessions> {
-    service.clone()
 }
 
 impl fmt::Debug for TranscriptionParts {

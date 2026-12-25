@@ -15,8 +15,8 @@
 //! | `SESSION_COPY_FILE_TO_HOST` | `kangentic_app_services`' `SessionFiles` |
 //! | `SESSION_GET_TASK_REPORT`, `SESSION_GET_TASK_ROUTE`, `SESSION_GET_TASK_LAST_MESSAGE` | its `TaskReports` |
 //! | `TASK_PR_CHECKS`, `TASK_PR_SEND_CHECKS` | `kangentic_pull_requests`' `PrLinks` and `AgentDelivery` |
-//! | `TASK_CHANGES_COMMENT` | `kangentic_automations`' `ChangesComments` |
-//! | `TASK_SEND_BOARD_PROMPT` | `kangentic_agent_launch`'s `send_board_prompt_to_task` |
+//! | `TASK_CHANGES_COMMENT` | `kangentic_automations`' `ChangesComments`, with the project of `ProjectRepos::context` |
+//! | `TASK_SEND_BOARD_PROMPT` | `kangentic_agent_launch`'s `send_board_prompt_to_task`, with a `PromptSendHost` |
 
 mod exit;
 mod failed_launch;
@@ -285,11 +285,6 @@ impl AppSessions {
         let project_id = self.parts.sessions.project_of(session_id);
         project_id.filter(|id| !id.is_empty())
     }
-}
-
-/// The start of an id, for the log.
-fn short(id: &str) -> &str {
-    id.get(..8).unwrap_or(id)
 }
 
 impl fmt::Debug for SessionParts {

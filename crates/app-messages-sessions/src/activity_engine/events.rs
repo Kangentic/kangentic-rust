@@ -202,7 +202,7 @@ impl SessionState {
         pending.position(|pending| pending.id.as_deref() == tool_id)
     }
 
-    /// Forgets one tool call that did not end the usual way. Gives back whether it ran.
+    /// Forgets one tool call that did not end the usual way.
     pub(super) fn drop_pending_tool(&mut self, tool_id: &str) {
         if let Some(index) = self.pending_tool_index(Some(tool_id)) {
             self.pending_tools.remove(index);

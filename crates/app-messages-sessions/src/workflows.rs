@@ -7,6 +7,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_pty_sessions::events::{EventKind, Events, ManagerEvent, Subscription};
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{
@@ -18,6 +19,7 @@ use kangentic_shared_types::{
 use kangentic_workflow_core::{
     AgentGrid, PauseOptions, ReleasedWorkflowTask, TaskOnBoard, ViewTaskInput, WorkflowError, Workflows,
 };
+use serde::Deserialize;
 use serde_json::Value;
 
 /// Who a pause or a resume is said to come from.
@@ -348,8 +350,20 @@ fn grid_size(value: &Value) -> Option<Number> {
     size.map(Number::new)
 }
 
-fn place_on_canvas(position: &Value) -> Option<WorkflowCanvasPosition> {
-    serde_json::from_value(position.clone()).ok()
+/// Where the page put the cards. The last entry of a card counts, and one that names no place leaves the card where
+/// it is.
+fn places_on_canvas(positions: &[Value]) -> Answer<Vec<WorkflowCanvasPosition>> {
+    let mut places = IndexMap::new();
+    for position in positions {
+        if position.is_null() {
+            return Err(WorkflowError::App(
+                "Cannot read properties of null (reading 'key')".into(),
+            ));
+        }
+        let key = position.get("key").and_then(Value::as_str);
+        places.insert(key, WorkflowCanvasPosition::deserialize(position).ok());
+    }
+    Ok(places.into_values().flatten().collect())
 }
 
 /// The size of the terminal a page has for the agent, as far as it says one.
@@ -400,14 +414,15 @@ impl WorkflowMessages {
         self.workflows.rename(place, title)
     }
 
-    /// `IPC.WORKFLOW_SET_TASK_PLAN_APPROVAL`
+    /// `IPC.WORKFLOW_SET_TASK_PLAN_APPROVAL`. `null` follows the workflow, and a value that is missing is refused.
     pub fn set_task_plan_approval(
         &self,
         place: WorkflowPlace<'_>,
         key: &str,
-        plan_approval: &Value,
+        plan_approval: Option<&Value>,
     ) -> Answer<()> {
-        let approval = serde_json::from_value(plan_approval.clone()).map_err(|_| {
+        let approval = plan_approval.and_then(|value| Option::deserialize(value).ok());
+        let approval = approval.ok_or_else(|| {
             let reason = refusals::plan_approval_value();
             WorkflowError::Request(reason.english().to_string())
         })?;
@@ -516,12 +531,11 @@ impl WorkflowMessages {
         self.workflows.set_wait(place, key, column_ids)
     }
 
-    /// `IPC.WORKFLOW_SET_POSITIONS`
-    pub fn set_positions(&self, place: WorkflowPlace<'_>, positions: &Value) -> Answer<()> {
+    /// `IPC.WORKFLOW_SET_POSITIONS`. `null` clears them, and a list that is missing is refused.
+    pub fn set_positions(&self, place: WorkflowPlace<'_>, positions: Option<&Value>) -> Answer<()> {
         let positions = match positions {
-            Value::Null => None,
-            // What is no place counts for no card.
-            Value::Array(positions) => Some(positions.iter().filter_map(place_on_canvas).collect::<Vec<_>>()),
+            Some(Value::Null) => None,
+            Some(Value::Array(positions)) => Some(places_on_canvas(positions)?),
             _ => {
                 let reason = "Card places must be a list, or null to clear them.";
                 return Err(WorkflowError::Request(reason.to_owned()));

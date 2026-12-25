@@ -221,7 +221,8 @@ impl Engine {
             self.host
                 .on_turn_started(session_id, Number::new(now), TurnStartCause::Idle);
         }
-        // The callback may have changed the state, its activity too.
+        // The callback may have changed the state, its activity too, and taken its time.
+        let now = self.now();
         let reason = {
             let mut state = session.borrow_mut();
             let reason = state.reason(now);

@@ -119,6 +119,17 @@ fn links_pull_request(input: &TaskUpdateInput) -> bool {
     url.is_some_and(|url| !js::trim(url).is_empty()) || number.is_some_and(|number| number.get().is_finite())
 }
 
+/// Whether JavaScript takes a value for true.
+fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
 /// The tasks of one call that are deleted, as far as they are.
 struct Deleting {
     total: usize,
@@ -148,8 +159,9 @@ impl TaskCrudMessages {
         let project = self.repos.context(project_id)?;
         // Refuses too when the project's database does not open.
         drop(self.repos.of(project.project_id.as_deref())?);
-        let id = project.project_id.clone().unwrap_or_default();
-        Ok((project, id))
+        // An empty id names no project, and the rows are then those of the open one.
+        let id = project.project_id.clone().or_else(|| self.repos.open.id());
+        Ok((project, id.unwrap_or_default()))
     }
 
     fn announce(
@@ -229,7 +241,8 @@ impl TaskCrudMessages {
             apply_profile_to_lane(lane.as_ref(), profile.as_ref(), None).map(std::borrow::Cow::into_owned)
         };
         let shared: SharedTask = Rc::new(RefCell::new(task.clone()));
-        if let Some(lane) = lane.filter(|lane| lane.auto_spawn && path.is_some()) {
+        let starts = |lane: &Swimlane| lane.auto_spawn && path.is_some() && project.project_id.is_some();
+        if let Some(lane) = lane.filter(starts) {
             let _lock = self.locks.lock(&task.id).await;
             self.start(project, project_id, &shared, lane).await;
             self.progress.clear(&task.id);
@@ -259,13 +272,14 @@ impl TaskCrudMessages {
             tracing::error!("[TASK_CREATE] Branch checkout failed: {error}");
             return blocked(SpawnFailureStep::Checkout, &error);
         }
-        let agent = task
-            .agent_override
-            .clone()
-            .or_else(|| lane.agent_override.clone());
+        let (chosen, of_lane) = (task.agent_override.clone(), lane.agent_override.clone());
         let request = SpawnRequest::new(project_id, project.project_path.as_deref(), task, lane);
         if let Err(error) = self.starts.spawn(request).await {
             tracing::error!("[TASK_CREATE] Failed to start session: {error}");
+            let agent = self
+                .agent_now(project_id, &shared.borrow().id)
+                .or(chosen)
+                .or(of_lane);
             let agent = agent.unwrap_or_else(|| "default".to_owned());
             let props = [("agent", agent.as_str()), ("reason", "create_spawn")];
             let props = props.map(|(name, value)| (name.to_owned(), value.into()));
@@ -278,6 +292,12 @@ impl TaskCrudMessages {
                 already_counted: true,
             });
         }
+    }
+
+    /// The agent of a task as it is stored now. Its first start writes down the one it took.
+    fn agent_now(&self, project_id: &str, task_id: &str) -> Option<String> {
+        let repos = self.repos.kept(project_id).ok()?;
+        repos.tasks().get_by_id(task_id).ok()??.agent_override
     }
 
     /// `IPC.TASK_UPDATE`
@@ -295,6 +315,7 @@ impl TaskCrudMessages {
         let previous = existing.as_ref().map(|task| task.description.as_str());
         check_description(input.description.as_deref(), previous)?;
         if let (Some(true), Some(existing)) = (input.automations_disabled, &existing)
+            && project.project_id.is_some()
             && let Some(refusal) = self.workflows.hold_refusal(existing, &id)
         {
             return Err(RefusalError::new(refusal).into());
@@ -425,7 +446,7 @@ impl TaskCrudMessages {
         let Some(database) = self.repos.databases.existing(&project_id)? else {
             return Ok(());
         };
-        let state = state.filter(|state| !state.is_null()).map(js::stringify);
+        let state = state.filter(|state| is_truthy(state)).map(js::stringify);
         TaskRepository::new(&database, &*self.repos.stamps)
             .set_detail_view_state(task_id, state.as_deref())?;
         Ok(())
