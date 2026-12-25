@@ -211,6 +211,24 @@ fn shown(shortcut: &Values) -> Option<BoardConfigGetShortcutsResultItem> {
     })
 }
 
+/// A profile with its members in the order of the file, and with those the window never saw. The original's window
+/// hands back the object it got, and a team commits the file, so a save moves none of its lines.
+fn as_filed(mut profile: Values, there: &[Values]) -> Values {
+    let Some(filed) = there.iter().find(|filed| filed.get("id") == profile.get("id")) else {
+        return profile;
+    };
+    let mut ordered = Values::default();
+    for (name, value) in filed {
+        let member = match name.as_str() {
+            "id" | "name" | "description" | "columns" => profile.shift_remove(name),
+            _ => Some(value.clone()),
+        };
+        ordered.extend(member.map(|member| (name.clone(), member)));
+    }
+    ordered.extend(profile);
+    ordered
+}
+
 /// The messages of `registerBoardHandlers` about `kangentic.json`.
 fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     use messages::board_config::*;
@@ -231,9 +249,13 @@ fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     });
     now(to, part, |part, _, asked: SetBoardProfiles| {
         let project_id = asked.project_id.as_deref();
-        let mut profiles: Vec<Values> = retyped(asked.profiles)?;
-        // The window never saw these, so it did not delete them.
         let mut there = part.board_profiles(project_id)?;
+        let profiles: Vec<Values> = retyped(asked.profiles)?;
+        let mut profiles: Vec<Values> = profiles
+            .into_iter()
+            .map(|profile| as_filed(profile, &there))
+            .collect();
+        // The window never saw these, so it did not delete them.
         there.retain(|entry| read::<BoardProfile>(entry).is_none());
         profiles.append(&mut there);
         part.set_board_profiles(profiles, project_id)

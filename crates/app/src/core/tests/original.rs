@@ -284,7 +284,8 @@ async fn a_profile_the_page_cannot_show_outlives_a_change_of_the_others() {
     let file = desktop.team_file().await;
     let mut team: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let odd = json!({ "id": "odd", "name": 7, "columns": {} });
-    team["profiles"] = json!([odd, { "id": "p", "name": "Quick", "columns": {} }]);
+    team["profiles"] =
+        json!([odd, { "id": "p", "name": "Quick", "description": "Small", "ours": 1, "columns": {} }]);
     std::fs::write(&file, team.to_string()).unwrap();
     let all = json!({ "projectId": null });
     // The app reads a board's file again once it hears that somebody changed it.
@@ -319,6 +320,9 @@ async fn a_profile_the_page_cannot_show_outlives_a_change_of_the_others() {
     let profiles = written["profiles"].as_array().unwrap();
     assert_eq!(profiles.len(), 2, "{profiles:?}");
     assert_eq!(profiles[0]["name"], "Quicker");
+    // As the original does, whose window hands back the object it got.
+    let keys: Vec<&String> = profiles[0].as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["id", "name", "description", "ours", "columns"]);
     assert_eq!(profiles[1], odd);
 }
 
