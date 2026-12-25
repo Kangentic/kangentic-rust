@@ -7,41 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "IconPickerDialog", from = "src/renderer/components/dialogs/IconPickerDialog.tsx" },
-    { name = "AccountsTab", from = "src/renderer/components/settings/tabs/AccountsTab.tsx" },
-    { name = "AgentTab", from = "src/renderer/components/settings/tabs/AgentTab.tsx" },
-    { name = "ArtifactsTab", from = "src/renderer/components/settings/tabs/ArtifactsTab.tsx" },
-    { name = "BehaviorTab", from = "src/renderer/components/settings/tabs/BehaviorTab.tsx" },
-    { name = "BoardPromptsTab", from = "src/renderer/components/settings/tabs/BoardPromptsTab.tsx" },
-    { name = "BoardTab", from = "src/renderer/components/settings/tabs/BoardTab.tsx" },
-    { name = "BrowserAutomationTab", from = "src/renderer/components/settings/tabs/BrowserAutomationTab.tsx" },
-    { name = "BrowserTab", from = "src/renderer/components/settings/tabs/BrowserTab.tsx" },
-    { name = "ChangesTab", from = "src/renderer/components/settings/tabs/ChangesTab.tsx" },
-    { name = "DeveloperTab", from = "src/renderer/components/settings/tabs/DeveloperTab.tsx" },
-    { name = "DictationTab", from = "src/renderer/components/settings/tabs/DictationTab.tsx" },
-    { name = "GeneralTab", from = "src/renderer/components/settings/tabs/GeneralTab.tsx" },
-    { name = "GitTab", from = "src/renderer/components/settings/tabs/GitTab.tsx" },
-    { name = "HotkeysTab", from = "src/renderer/components/settings/tabs/HotkeysTab.tsx" },
-    { name = "KnowledgeGraphTab", from = "src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx" },
-    { name = "LanguageTab", from = "src/renderer/components/settings/tabs/LanguageTab.tsx" },
-    { name = "McpServerTab", from = "src/renderer/components/settings/tabs/McpServerTab.tsx" },
-    { name = "MobileDevicesTab", from = "src/renderer/components/settings/tabs/MobileDevicesTab.tsx" },
-    { name = "NotificationsTab", from = "src/renderer/components/settings/tabs/NotificationsTab.tsx" },
-    { name = "PerformanceTab", from = "src/renderer/components/settings/tabs/PerformanceTab.tsx" },
-    { name = "PrivacyTab", from = "src/renderer/components/settings/tabs/PrivacyTab.tsx" },
-    { name = "ShortcutsTab", from = "src/renderer/components/settings/tabs/ShortcutsTab.tsx" },
-    { name = "SshTab", from = "src/renderer/components/settings/tabs/SshTab.tsx" },
-    { name = "TaskTab", from = "src/renderer/components/settings/tabs/TaskTab.tsx" },
-    { name = "TerminalTab", from = "src/renderer/components/settings/tabs/TerminalTab.tsx" },
-    { name = "ThemeTab", from = "src/renderer/components/settings/tabs/ThemeTab.tsx" },
-    { name = "WorkflowsTab", from = "src/renderer/components/settings/tabs/WorkflowsTab.tsx" },
-    { name = "RATE_LIMIT_ICON, RateLimitTrack, formatResetMoment, formatResetTime", from = "src/renderer/components/terminal/rate-limit-meter.tsx" },
-    { name = "usePopoverPosition", from = "src/renderer/hooks/usePopoverPosition.ts" },
-    { name = "buildTerminalTheme", from = "src/renderer/hooks/useTerminal.ts" },
-    { name = "useValuePulse", from = "src/renderer/hooks/useValuePulse.ts" },
-    { name = "useWindowResizing", from = "src/renderer/hooks/useWindowResizing.ts" },
-]
+open = []
 sources = [
     "src/renderer/components/settings/accounts/AccountLoginDialog.tsx",
     "src/renderer/components/settings/accounts/AccountRow.tsx",

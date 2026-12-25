@@ -41,20 +41,7 @@ sources = [
     "src/renderer/monaco-error-funnel.ts",
     "src/renderer/monacoConfig.ts",
 ]
-open = [
-    { name = "DevtoolsBootstrap", from = "src/devtools/renderer/install.tsx" },
-    { name = "TestHarness", from = "src/devtools/renderer/TestHarness.tsx" },
-    { name = "handleArtifactsChanged", from = "src/renderer/components/artifacts/artifacts-first-save.ts" },
-    { name = "receiveDesignGuideChanged", from = "src/renderer/components/artifacts/design-guide-toast.ts" },
-    { name = "toastPublishEnded", from = "src/renderer/components/artifacts/publish-toasts.ts" },
-    { name = "readNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
-    { name = "reopenCommandTerminalPanelAfterRestart", from = "src/renderer/components/command-bar/reopen-panel.ts" },
-    { name = "agentWaitKind", from = "src/renderer/components/board/agent-wait.ts" },
-    { name = "ActivityDebugOverlay", from = "src/renderer/components/debug/ActivityDebugOverlay.tsx" },
-    { name = "AppLayout", from = "src/renderer/components/layout/AppLayout.tsx" },
-    { name = "activateLocale", from = "src/renderer/i18n/index.ts" },
-    { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
-]
+open = []
 
 [lints]
 workspace = true

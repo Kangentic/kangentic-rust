@@ -8,13 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 open = [
-    { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-    { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
-    { name = "useTaskBoardFacts", from = "src/renderer/hooks/useTaskBoardFacts.ts" },
-    { name = "useWorkflowAgentWorking", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
-    { name = "ReportedError", from = "src/renderer/components/settings/shared.tsx" },
-    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
 ]
 sources = [
     "src/renderer/components/dialogs/AddProjectDialogs.tsx",

@@ -1,5 +1,6 @@
 /**
- * Drives the app's real window: ten tasks, one through every column, the backlog, a terminal, and two restarts.
+ * Drives the app's real window: ten tasks, one through every column, the backlog, every page of the rail, a change
+ * of project, and two restarts. `join-agents` adds the terminal of a real session.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -11,6 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,6 +28,16 @@ const pictures = path.resolve(process.argv[3] ?? home);
 const data = path.join(home, 'data');
 fs.mkdirSync(data);
 const env = { ...process.env, KANGENTIC_DATA_DIR: data };
+/** The buttons of the rail that show a page, and a text of each. The settings lie over the page before them. */
+const RAIL = {
+  'agent-monitor-button': 'Agent Monitor',
+  'knowledge-graph-button': 'Knowledge Graph',
+  'usage-stats-button': 'About these numbers',
+  'app-rail-workflows': 'Create your first workflow',
+  'update-available-button': 'Older releases on GitHub',
+  'announcements-button': 'Product news shows up here',
+  'settings-button': 'Project location',
+};
 const COLUMNS = ['To Do', 'Planning', 'Executing', 'Code Review', 'Testing', 'Merge', 'Done'];
 
 const say = (text) => console.log(text);
@@ -55,6 +67,12 @@ function watchPresses() {
   }).observe(document, { subtree: true, childList: true });
 }
 
+/**
+ * What the page asks of a core that cannot do it yet. The original leaves two of those answers uncaught at its start,
+ * `loadAgentList` and `detectGit` of `App.tsx`, so the page here does too.
+ */
+const REFUSED = 'RefusalError: This part of the app is not available yet.';
+
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open() {
   const port = await freePort();
@@ -72,10 +90,16 @@ async function open() {
       window.kill();
       throw error;
     });
-  app = { window, page };
+  app = { window, page, thrown: [] };
   page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
-    if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
+    if (message.method === 'Runtime.exceptionThrown') {
+      const { exception, text: words } = message.params.exceptionDetails;
+      const thrown = exception?.description ?? words;
+      if (thrown.startsWith(REFUSED)) return;
+      say(`page error: ${thrown}`);
+      app.thrown.push(thrown);
+    }
     if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
       say(`page ${message.params.type}: ${message.params.args.map((argument) => argument.value ?? argument.description).join(' ')}`);
     }
@@ -89,16 +113,20 @@ async function open() {
   // The browser can drop a press that comes before it has drawn the page once, and the elements are there earlier.
   await page.waitFor(() => performance.getEntriesByName('first-contentful-paint').length, undefined, { timeoutMs: 60_000, what: 'the first paint' });
   say(`the board is there ${Math.round(performance.now() - started)} ms after the start`);
+  // The first start of a version shows what is new in it, over the board.
+  if (await page.evaluate(() => !!document.querySelector('[data-testid="updates-page"]'))) await showBoard(page);
   return app;
 }
 
 /** Closes the window as its cross does, and waits until its process has ended. */
-async function close({ window, page }) {
+async function close({ window, page, thrown }) {
   const ended = window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
   await page.evaluate(() => { setTimeout(() => window.close(), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();
   assert.equal(code, 0, 'the window closes by itself');
+  // A panic is one, and after it nothing that the page shows is to be trusted.
+  assert.deepEqual(thrown, [], 'nothing threw in the page');
   app = null;
 }
 
@@ -117,6 +145,8 @@ const center = (page, selector) => page.waitFor((wanted) => {
 }, selector, { what: selector });
 
 const press = async (page, selector) => page.click(await center(page, selector));
+/** Scrolls until this is in view, as the Done column is not after a start. */
+const bringIn = (page, selector) => page.evaluate((wanted) => document.querySelector(wanted).scrollIntoView({ behavior: 'instant', inline: 'center' }), selector);
 const gone = (page, selector) => page.waitFor((wanted) => !document.querySelector(wanted), selector, { what: `${selector} to go` });
 const write = (page, text) => page.send('Input.insertText', { text });
 const idOf = (page, title) => page.waitFor(
@@ -131,6 +161,33 @@ const settled = (page, id, column) => page.waitFor(
   { id, column }, { what: `the card in ${column}` },
 );
 
+/** Presses the button with this text inside `selector`. */
+async function pressNamed(page, selector, text) {
+  await page.waitFor(({ selector: wanted, text: name }) => {
+    const button = [...document.querySelectorAll(`${wanted} button, ${wanted} [role="menuitem"]`)].find((one) => one.innerText.trim() === name);
+    document.querySelector('[data-drive]')?.removeAttribute('data-drive');
+    button?.setAttribute('data-drive', '');
+    return !!button;
+  }, { selector, text }, { what: `the button ${text}` });
+  await press(page, '[data-drive]');
+}
+
+const WINDOW = '[data-testid="task-detail-dialog"]';
+
+/** Opens a task's window. A task with no agent shows its form at once. */
+async function openTask(page, id) {
+  await press(page, `[data-task-id="${id}"]`);
+  await page.waitFor((wanted) => document.querySelector(`${wanted} [data-testid="task-detail-edit-scroll"]`), WINDOW, { what: "the task's form" });
+}
+
+async function showBoard(page) {
+  await press(page, '[data-testid="app-rail-projects"]');
+  await page.waitFor(() => {
+    const board = document.querySelector('[data-board-lanes]')?.getBoundingClientRect();
+    return board?.width > 0 && !document.querySelector('[data-testid="updates-page"]');
+  }, undefined, { what: 'the board in front' });
+}
+
 const showView = (page, view) => press(page, `[data-testid="view-toggle-${view}"]`);
 const backlog = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="backlog-view"] [data-testid="backlog-row-menu-btn"]')].map((button) => button.closest('tr').innerText.trim()));
 
@@ -141,11 +198,13 @@ async function replace(page, selector, text) {
 }
 
 async function drag(page, id, target) {
-  // A card held near the edge of the window scrolls the board, so both ends go in the middle first.
+  // A card held near the edge of the board scrolls it, so both ends go in the middle first.
   await page.evaluate((selectors) => {
     const [from, to] = selectors.map((selector) => document.querySelector(selector).getBoundingClientRect());
     const middle = (from.left + from.right + to.left + to.right) / 4;
-    document.querySelector('[data-board-lanes]').parentElement.scrollBy({ left: middle - window.innerWidth / 2, behavior: 'instant' });
+    const board = document.querySelector('[data-board-lanes]').parentElement;
+    const { left, width } = board.getBoundingClientRect();
+    board.scrollBy({ left: middle - (left + width / 2), behavior: 'instant' });
   }, [`[data-task-id="${id}"]`, target]);
   const from = await center(page, `[data-task-id="${id}"]`);
   const to = await center(page, target);
@@ -166,7 +225,7 @@ async function dragTo(page, id, column) {
 
 /** Gives a card the keyboard with Tab, as a person does. */
 async function tabTo(page, id) {
-  await press(page, 'input[type="text"]');
+  await press(page, 'input[placeholder="Search board..."]');
   for (let turn = 0; turn < 80; turn += 1) {
     await page.press(KEYS.Tab);
     if (await page.evaluate((wanted) => document.activeElement?.dataset.taskId === wanted, id)) return;
@@ -215,27 +274,6 @@ async function picture(page, file, clip) {
   return bytes;
 }
 
-/** The terminal without its cursor and its scroll bar, once two pictures in a row are the same. */
-async function terminalPicture(page, file) {
-  // A toast lies over a part of it until its time is up.
-  await page.waitFor(() => !document.querySelector('[data-testid="toast"]'), undefined, { timeoutMs: 30_000, what: 'the toasts to go' });
-  // It takes the keyboard when it opens, so a blur before that does nothing.
-  await page.waitFor(() => document.activeElement?.closest('[data-testid="terminal-session-pane"]'), undefined, { what: 'the terminal to have the keyboard' });
-  await page.evaluate(() => document.activeElement.blur());
-  await page.mouse('mouseMoved', { x: 2, y: 2 });
-  await sleep(1000);
-  const { x, y, width, height } = await center(page, '[data-testid="terminal-session-pane"]');
-  const clip = { x: x - width / 2, y: y - height / 2, width, height };
-  let last = null;
-  for (let turn = 0; turn < 40; turn += 1) {
-    await sleep(250);
-    const next = await picture(page, file, clip);
-    if (next === last) return next;
-    last = next;
-  }
-  throw new Error('the terminal never came to rest');
-}
-
 /** What the core wrote, read without the app. */
 function stored() {
   const index = new DatabaseSync(path.join(data, 'index.db'), { readOnly: true });
@@ -247,6 +285,24 @@ function stored() {
   const items = database.prepare('SELECT title FROM backlog_tasks').all();
   database.close();
   return { project, tasks: tasks.map((task) => ({ ...task })), items: items.map((item) => item.title) };
+}
+
+/** Adds a second project beside the first. The core cannot make one yet, and it has to be stopped. */
+function addProject(name) {
+  const index = new DatabaseSync(path.join(data, 'index.db'));
+  const [first] = index.prepare('SELECT * FROM projects').all();
+  const folder = path.join(path.dirname(first.path), 'second-project');
+  fs.cpSync(first.path, folder, { recursive: true, filter: (from) => path.basename(from) !== '.kangentic' });
+  const project = { ...first, id: randomUUID(), name, path: folder, position: first.position + 1 };
+  const columns = Object.keys(project);
+  index.prepare(`INSERT INTO projects (${columns}) VALUES (${columns.map(() => '?')})`).run(...Object.values(project));
+  index.close();
+  return { first: first.id, second: project.id };
+}
+
+async function openProject(page, id) {
+  await press(page, `[data-testid="project-row-${id}"]`);
+  await page.waitFor((wanted) => document.querySelector(`[data-testid="project-row-${wanted}"]`)?.dataset.active === 'true', id, { what: 'the other project' });
 }
 
 const stopCore = () => execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim();
@@ -280,30 +336,23 @@ try {
 
   const third = await idOf(page, 'Task 3');
   await dragTo(page, third, 'Executing');
-  await press(page, `[data-task-id="${third}"]`);
-  await replace(page, '[data-testid="task-title"]', 'Task 3, with an accent: é');
-  await replace(page, '[data-testid="task-description"]', 'Two lines\nof text');
-  await press(page, '[data-testid="save-task"]');
+  await openTask(page, third);
+  await picture(page, 'task.png');
+  await replace(page, `${WINDOW} [data-testid="task-detail-edit-scroll"] input`, 'Task 3, with an accent: é');
+  await replace(page, `${WINDOW} [data-testid="task-description"]`, 'Two lines\nof text');
+  await pressNamed(page, WINDOW, 'Save');
   await idOf(page, 'Task 3, with an accent: é');
   say('edited Task 3');
 
-  await press(page, '[data-testid="terminal-session-pane"] canvas');
-  await sleep(1500);
-  await page.type('hello');
-  await page.press(KEYS.Backspace);
-  await page.type('p');
-  await page.press(KEYS.Enter);
-  await page.type('second');
-  const before = await terminalPicture(page, 'terminal.png');
-  await picture(page, 'task.png');
-  await press(page, '[data-testid="close-window"]');
-  await gone(page, '[data-testid="task-window"]');
+  if (await page.evaluate((wanted) => !!document.querySelector(wanted), WINDOW)) await press(page, '[data-testid="task-detail-close"]');
+  await gone(page, WINDOW);
 
   const tenth = await idOf(page, 'Task 10');
-  await press(page, `[data-task-id="${tenth}"]`);
-  await press(page, '[data-testid="delete-task"]');
+  await openTask(page, tenth);
+  await pressNamed(page, WINDOW, 'Delete');
+  await pressNamed(page, '[data-base-dialog]', 'Delete');
   await gone(page, `[data-task-id="${tenth}"]`);
-  await gone(page, '[data-testid="task-window"]');
+  await gone(page, WINDOW);
   say('deleted Task 10');
 
   const [fourth, seventh] = [await idOf(page, 'Task 4'), await idOf(page, 'Task 7')];
@@ -344,6 +393,16 @@ try {
   assert.equal(await columnOf(page, wanted), 'To Do');
   say('made two backlog items and moved one to the board');
 
+  for (const [button, there] of Object.entries(RAIL)) {
+    await press(page, `[data-testid="${button}"]`);
+    await page.waitFor((text) => document.body.innerText.includes(text), there, { what: `"${there}" after ${button}` });
+    await sleep(300);
+    await picture(page, `${button}.png`);
+  }
+  await page.press(KEYS.Escape);
+  await showBoard(page);
+  say('opened every page of the rail');
+
   const shown = await board(page);
   say(JSON.stringify(shown, null, 2));
   await picture(page, 'board-dark.png');
@@ -354,9 +413,7 @@ try {
   await close(app);
   ({ page } = await open());
   assert.deepEqual(await board(page), shown, 'the board after the window was closed');
-  await press(page, `[data-task-id="${third}"]`);
-  assert.ok(await terminalPicture(page, 'terminal-again.png') === before, 'the terminal after the window was closed');
-  say('closed the window and opened it: the same board and the same terminal');
+  say('closed the window and opened it: the same board');
 
   await close(app);
   say(stopCore());
@@ -365,10 +422,36 @@ try {
   assert.deepEqual(onDisk.items, ['Kept for later']);
   assert.deepEqual(onDisk.tasks.filter((task) => task.finished).map((task) => task.title), ['Task 1']);
   assert.ok(onDisk.tasks.some((task) => task.title === 'Task 3, with an accent: é' && task.description === 'Two lines\nof text' && task.column === 'Executing'));
-  await open();
-  assert.deepEqual(await board(app.page), shown, 'the board after the core was stopped');
+  const projects = addProject('Second project');
+  ({ page } = await open());
+  assert.deepEqual(await board(page), shown, 'the board after the core was stopped');
   say('stopped the core as well: the same board from the disk');
-  assert.equal(await columnOf(app.page, first), 'Done');
+  assert.equal(await columnOf(page, first), 'Done');
+
+  const FINISHED = '[data-testid="completed-tasks-dialog"]';
+  await bringIn(page, '[data-testid="expand-completed-btn"]');
+  await press(page, '[data-testid="expand-completed-btn"]');
+  await page.waitFor((wanted) => document.querySelector(wanted)?.innerText.includes('Task 1'), FINISHED, { what: 'the finished tasks' });
+  await sleep(500);
+  await picture(page, 'finished-tasks.png');
+  await page.press(KEYS.Escape);
+  await gone(page, FINISHED);
+  await bringIn(page, '[data-swimlane-name="To Do"]');
+
+  await openProject(page, projects.second);
+  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7 && !document.querySelector('[data-task-id]'), undefined, { what: 'the empty board of the second project' });
+  await press(page, '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]');
+  await page.waitFor(() => document.activeElement?.placeholder === 'Task title', undefined, { what: 'the title to have the keyboard' });
+  await write(page, 'Task of the second project');
+  await press(page, '[data-testid="new-task-dialog"] button[type="submit"]');
+  await idOf(page, 'Task of the second project');
+  await picture(page, 'second-project.png');
+  await openProject(page, projects.first);
+  await idOf(page, 'Task 2');
+  assert.deepEqual(await board(page), shown, 'the board after the change of project');
+  await openProject(page, projects.second);
+  await idOf(page, 'Task of the second project');
+  say('changed to another project and back: each has its own board');
   await close(app);
 } catch (error) {
   if (app) {

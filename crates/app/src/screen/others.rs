@@ -1,347 +1,49 @@
-//! What the board asks of screens that are not ported yet: small, but drawn as the original draws it before
-//! anybody clicks. A dialog that is missing says so. Each part goes when the crate with the real one lands.
+//! What the board asks of the other screens.
 
-use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, current_scope_id};
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::board_config;
-use kangentic_core_link::Update;
-use kangentic_i18n::t;
-use kangentic_shared_content::artifacts::local_artifacts::pair_links_with_copies;
-use kangentic_shared_content::artifacts::task_artifacts::list_artifacts;
-use kangentic_shared_content::automations::final_line_match::condition_kinds_as_stored;
-use kangentic_shared_content::automations::manifest::{AutomationColumnFacts, can_column_run};
-use kangentic_shared_content::board::prompts::{BoardPrompt, resolve_board_prompts};
-use kangentic_shared_domain::sessions::{QueuePlace, queue_place_of};
+use kangentic_artifact_viewer::bridge::messages::monitor::RevealTask;
+use kangentic_shared_content::automations::manifest::AutomationColumnFacts;
+use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_types::{
-    AutomationTrigger, BoardPromptFiles, ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task,
-    WorkflowBoardEnds, WorkflowColumnEnd, WorkflowRouteStep, WorkflowRouteStepState, WorkflowTaskPlace,
-    WorkflowViewLink, WorkflowViewTask,
+    ColumnAutomation, ImportSource, Number, OrUnknown, Swimlane, Task, WorkflowViewLink, WorkflowViewTask,
 };
+use kangentic_ui_app::hooks::use_now::use_now;
+use kangentic_ui_app::hooks::use_project_board_prompts::use_project_board_prompts;
+use kangentic_ui_app::hooks::use_queue_place::{HeldQueuePlace, use_queue_place};
+use kangentic_ui_artifacts::artifacts::artifacts_chip::ArtifactsCardChip;
 use kangentic_ui_backlog::import_popover::ImportPopover;
 use kangentic_ui_backlog::manage_labels::labels_popover::LabelsPopover;
 use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
-use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_board::card_strip::CardStrip;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
-use kangentic_ui_common::activity_mark::ActivityMark;
-use kangentic_ui_common::icon_slot::IconSlot;
-use kangentic_ui_common::link_pill_classes::{CARD_REST_CLASS, CARD_SLOT_CLASS};
-use kangentic_ui_common::marks::ActivityMarkName;
-use kangentic_ui_common::page::{Timeout, use_escape};
-use kangentic_ui_common::pill::{PillShape, PillSize};
-use kangentic_ui_common::stack_chevron::StackChevron;
+use kangentic_ui_command_terminal::use_command_terminal_control::{
+    CommandTerminalControlMark, use_command_terminal_control,
+};
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
-use kangentic_ui_common::{Pill, Tooltip};
 use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, use_close_form};
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
-use kangentic_ui_hooks::datetime::LocalTime;
-use kangentic_ui_hooks::session_update_coalescer::ReloadKey;
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{LOADER_CIRCLE, WALLPAPER, WORKFLOW};
-use kangentic_ui_kit::link::use_core;
+use kangentic_ui_sidebar::board_manager::automation_drafts::{runnable_automation_counts, to_draft};
+use kangentic_ui_sidebar::board_manager::board_manager_dialog::BoardManagerDialog;
+use kangentic_ui_sidebar::completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
-use kangentic_ui_stores_board::screen::{Life, SESSIONS, Screens, use_effect_on, use_shown};
-use kangentic_ui_stores_board::sessions::{
-    CommandTerminalTone, CompletedTab as Tab, CompletedViewRequest, select_command_terminal_summary,
+use kangentic_ui_stores_board::sessions::CompletedTab as Tab;
+use kangentic_ui_task_detail::open_completed_task::open_completed_task;
+use kangentic_ui_terminals::resync_board_after_monitor_write::resync_board_after_monitor_write;
+use kangentic_ui_workflows::workflow_graph::{can_block, can_wait, workflow_color};
+use kangentic_ui_workflows::workflow_layout::transitive_reduction;
+use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
+use kangentic_ui_workflows::workflow_strip::{
+    CurrentStepStyle, WorkflowCardStrip as StripOfCard, WorkflowGlyph, WorkflowStripLabel,
 };
 
-use crate::messages::{AppPushes, NOT_YET};
+use super::app::Links;
 
-/// The board's stand-ins for screens to come.
-#[derive(Default)]
-pub struct Others {
-    /// Set once the page is made, which needs this first.
-    pub page: RefCell<Option<BoardPage>>,
-}
-
-/// The time, which moves every `tick_ms` while `is_on`.
-pub fn use_clock(tick_ms: u32, is_on: bool) -> f64 {
-    let mut now = use_signal(|| LocalTime::now().now);
-    // Each new time sets the next timer.
-    use_effect_on((is_on, now()), move |(is_on, _)| {
-        let delay = i32::try_from(tick_ms).unwrap_or(i32::MAX);
-        let next = is_on.then(|| Timeout::new(delay, move || now.set(LocalTime::now().now)));
-        next.flatten()
-    });
-    now()
-}
-
-/// The prompts as they were read, and of which project.
-type ReadPrompts = Option<(String, BoardPromptFiles)>;
-
-/// `useProjectBoardPromptFiles`. A shut menu reads once. An open one reads as it opens and hears of changes.
-fn use_prompt_files(project_path: Option<&str>, is_on: bool) -> Option<BoardPromptFiles> {
-    let core = use_core();
-    let mut read: Signal<ReadPrompts> = use_signal(|| None);
-    let path = project_path.filter(|path| !path.is_empty()).map(str::to_owned);
-    use_effect_on((path.clone(), is_on), move |(path, is_on)| {
-        let (path, is_on) = (path.clone()?, *is_on);
-        let (screens, scope) = (Screens::here(), current_scope_id());
-        let life = Life::default();
-        let newest = Rc::new(Cell::new(0_u32));
-        let read_prompts = {
-            let (core, path, life) = (core.clone(), path.clone(), life.clone());
-            move || {
-                let asked = newest.get() + 1;
-                newest.set(asked);
-                let (core, path) = (core.clone(), path.clone());
-                let (life, newest) = (life.clone(), newest.clone());
-                screens.spawn(async move {
-                    let project_path = path.clone();
-                    let message = board_config::GetPrompts { project_path };
-                    let answer = core.request(&message).await;
-                    if life.is_over() || newest.get() != asked {
-                        return;
-                    }
-                    match answer {
-                        Ok(files) => {
-                            let now = Some((path, files));
-                            // The work belongs to no component, and the signal to this one, which is still there.
-                            Runtime::current().in_scope(scope, || {
-                                if *read.peek() != now {
-                                    read.set(now);
-                                }
-                            });
-                        }
-                        Err(error) => tracing::warn!("the prompts were not read: {error:?}"),
-                    }
-                });
-            }
-        };
-        let is_known = read.peek().as_ref().is_some_and(|(known, _)| *known == path);
-        // The core tells what it has as soon as somebody hears it, so that is the first read.
-        let following = is_on.then(|| {
-            let read_prompts = read_prompts.clone();
-            core.follow::<AppPushes>(move |update| {
-                let is_about_prompts = match &update {
-                    Update::Whole { .. } => true,
-                    Update::Change { change, .. } => {
-                        let changed = change.read::<board_config::OnPromptsChanged>();
-                        changed.is_some_and(|changed| changed.project_path == path)
-                            || change.read::<board_config::OnChanged>().is_some()
-                            || change.read::<board_config::OnLocalApplied>().is_some()
-                    }
-                };
-                if is_about_prompts {
-                    read_prompts();
-                }
-            })
-        });
-        if !is_on && !is_known {
-            read_prompts();
-        }
-        Some((following, life.end_on_drop()))
-    });
-    let read = read.read();
-    let (known, files) = read.as_ref()?;
-    (Some(known) == path.as_ref()).then(|| files.clone())
-}
-
-const UNCOLORED: &str = "var(--color-fg-faint)";
-
-struct TrackStop {
-    column: WorkflowColumnEnd,
-    /// `todo`, `done` or none.
-    end: Option<&'static str>,
-    state: WorkflowRouteStepState,
-}
-
-/// `trackStops`
-fn track_stops(
-    steps: &[WorkflowRouteStep],
-    ends: &WorkflowBoardEnds,
-    place: WorkflowTaskPlace,
-) -> Vec<TrackStop> {
-    let mut stops = Vec::new();
-    if let Some(todo) = &ends.todo {
-        let is_there = matches!(place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo);
-        stops.push(TrackStop {
-            column: todo.clone(),
-            end: Some("todo"),
-            state: if is_there {
-                WorkflowRouteStepState::Current
-            } else {
-                WorkflowRouteStepState::Done
-            },
-        });
-    }
-    let visited = steps
-        .iter()
-        .filter(|step| step.state != WorkflowRouteStepState::Skipped);
-    stops.extend(visited.map(|step| TrackStop {
-        column: WorkflowColumnEnd {
-            swimlane_id: step.swimlane_id.clone(),
-            name: step.name.clone(),
-            color: step.color.clone(),
-            icon: step.icon.clone(),
-        },
-        end: None,
-        state: step.state,
-    }));
-    if let Some(done) = &ends.done {
-        let is_there = place == WorkflowTaskPlace::Done;
-        stops.push(TrackStop {
-            column: done.clone(),
-            end: Some("done"),
-            state: if is_there {
-                WorkflowRouteStepState::Current
-            } else {
-                WorkflowRouteStepState::Ahead
-            },
-        });
-    }
-    stops
-}
-
-/// `WorkflowStepTrack` with bars alone.
-#[component]
-fn WorkflowStepTrack(strip: WorkflowCardStrip) -> Element {
-    let bars = track_stops(&strip.steps, &strip.ends, strip.place)
-        .into_iter()
-        .map(|stop| {
-            let color = stop.column.color.as_deref().unwrap_or(UNCOLORED);
-            let name = stop.column.name.as_str();
-            let (label, state, class, style) = match stop.state {
-                WorkflowRouteStepState::Current => (
-                    t!("{stopName}: now", stopName = name),
-                    "current",
-                    "block w-[15px] h-[6px] rounded-[3px]",
-                    format!(
-                        "background:{color};box-shadow:0 0 0 2px color-mix(in srgb, {color} 18%, transparent)"
-                    ),
-                ),
-                WorkflowRouteStepState::Done => (
-                    t!("{stopName}: done", stopName = name),
-                    "done",
-                    "block w-[11px] h-[4px] rounded-[2px]",
-                    format!("background:{UNCOLORED};opacity:0.55"),
-                ),
-                _ => (
-                    t!("{stopName}: next", stopName = name),
-                    "ahead",
-                    "block w-[11px] h-[4px] rounded-[2px]",
-                    format!("background:color-mix(in srgb, {color} 45%, transparent)"),
-                ),
-            };
-            let end = stop.end;
-            let key = stop.column.swimlane_id;
-            rsx! {
-                Tooltip {
-                    key: "{key}",
-                    label: label.clone(),
-                    draw: move |tip: Vec<Attribute>| rsx! {
-                        i {
-                            role: "img",
-                            aria_label: "{label}",
-                            "data-step-state": state,
-                            "data-step-end": end,
-                            class,
-                            style: "{style}",
-                            ..tip,
-                        }
-                    },
-                }
-            }
-        });
-    rsx! {
-        span { class: "inline-flex items-center gap-0.5 shrink-0", "data-testid": "workflow-step-track",
-            {bars}
-        }
-    }
-}
-
-/// Whether a column runs a row that is on: `canRunRow`.
-fn can_run_row(row: &ColumnAutomation, column: &AutomationColumnFacts) -> bool {
-    let (Some(kind), Some(trigger)) = (row.r#type.known(), row.trigger.known()) else {
-        return false;
-    };
-    let kinds = condition_kinds_as_stored(
-        &row.trigger,
-        row.condition.as_deref(),
-        row.final_line.as_deref(),
-        Some(&row.text_match_source),
-    );
-    can_column_run(kind, column, trigger, Some(kinds.text_match_source)).is_ok()
-}
-
-/// `is_lone_link`: the one artifact there is a link, which opens in the browser and has no tip.
-#[component]
-fn ArtifactsChip(names: Vec<String>, is_lone_link: bool, test_id: &'static str) -> Element {
-    let count = names.len();
-    let Some(first) = names.first().cloned() else {
-        return VNode::empty();
-    };
-    let tip = if count > 1 {
-        t!(
-            "{count, plural, one {# artifact} other {# artifacts}}",
-            count = count
-        )
-    } else if is_lone_link {
-        String::new()
-    } else {
-        t!("Show artifacts")
-    };
-    let has_menu = count > 1;
-    rsx! {
-        span { class: CARD_SLOT_CLASS,
-            Tooltip {
-                label: tip,
-                draw: move |tip: Vec<Attribute>| {
-                    let mut attributes = tip;
-                    attributes.push(Attribute::new("data-testid", test_id, None, false));
-                    attributes.push(Attribute::new("data-artifact-count", count.to_string(), None, false));
-                    if has_menu {
-                        attributes.push(Attribute::new("aria-expanded", "false", None, false));
-                        attributes.push(Attribute::new("aria-haspopup", "menu", None, false));
-                    }
-                    rsx! {
-                        Pill {
-                            shape: PillShape::Square,
-                            size: PillSize::Card,
-                            onclick: |event: MouseEvent| event.stop_propagation(),
-                            class: "w-full min-w-0 transition-colors {CARD_REST_CLASS}",
-                            attributes,
-                            Icon { icon: WALLPAPER, size: 13.0, class: "flex-shrink-0" }
-                            span { class: "min-w-0 truncate", "{first}" }
-                            if has_menu {
-                                StackChevron {}
-                            }
-                        }
-                    }
-                },
-            }
-        }
-    }
-}
-
-/// Stands where a dialog comes that is not ported yet. It closes as that one does.
-#[component]
-fn DialogToCome(onclose: EventHandler<()>) -> Element {
-    use_escape(true, move |_| onclose.call(()));
-    rsx! {
-        div {
-            class: "fixed inset-0 bg-black/60 flex items-center justify-center z-50",
-            "data-testid": "not-available-dialog",
-            onclick: move |_| onclose.call(()),
-            div {
-                class: "rounded-lg border border-edge bg-surface-raised px-6 py-5 text-sm text-fg-muted shadow-xl",
-                role: "dialog",
-                onclick: |event| event.stop_propagation(),
-                {NOT_YET}
-            }
-        }
-    }
-}
-
-/// The form for a new task, which `crates/ui-dialogs` has.
+/// The form asks before it throws away what was typed, however it is closed.
 #[component]
 fn NewTask(swimlane_id: String, onclose: EventHandler<()>) -> Element {
     let close = use_close_form(move || onclose.call(()));
@@ -350,143 +52,79 @@ fn NewTask(swimlane_id: String, onclose: EventHandler<()>) -> Element {
     }
 }
 
-impl BoardOthers for Others {
-    fn local_time(&self) -> LocalTime {
-        LocalTime::now()
-    }
-
+impl BoardOthers for Links {
     fn use_now(&self, tick_ms: u32, is_on: bool) -> f64 {
-        use_clock(tick_ms, is_on)
+        use_now(tick_ms, is_on) as f64
     }
 
     fn use_queue_place(&self, session_id: Option<&str>) -> Option<QueuedPlace> {
-        use_shown(&SESSIONS, session_id.map(str::to_owned), |state, session_id| {
-            let place = queue_place_of(&state.queue_snapshot, session_id.as_deref()?)?;
-            Some(match place {
-                QueuePlace::Column { position, line, .. } => QueuedPlace {
-                    position: Number::from(position as f64),
-                    column_name: Some(line.column_name.clone()),
-                },
-                QueuePlace::Global { position, .. } => QueuedPlace {
-                    position: Number::from(position as f64),
-                    column_name: None,
-                },
-            })
+        let (position, column_name) = match use_queue_place(session_id)? {
+            HeldQueuePlace::Column { position, line, .. } => (position, Some(line.column_name)),
+            HeldQueuePlace::Global { position, .. } => (position, None),
+        };
+        Some(QueuedPlace {
+            position: Number::from(position as f64),
+            column_name,
         })
     }
 
     fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
-        let files = use_prompt_files(project_path, is_on);
-        let resolve = |files| resolve_board_prompts(&files, kangentic_i18n::language());
-        Rc::new(files.map_or_else(Vec::new, resolve))
+        Rc::new(use_project_board_prompts(project_path, is_on))
     }
 
-    fn reveal_task(&self, _: &str, _: &str) {}
+    fn reveal_task(&self, project_id: &str, task_id: &str) {
+        drop(self.app().frame.ask(RevealTask {
+            project_id: project_id.to_owned(),
+            task_id: task_id.to_owned(),
+        }));
+    }
 
     fn artifacts_card_chip(&self, task: Shared<Task>, test_id: &'static str) -> Element {
-        let addresses: Vec<&str> = task.artifacts.iter().map(|link| link.url.as_str()).collect();
-        let copies = task.local_artifacts.as_deref().unwrap_or_default();
-        let own = pair_links_with_copies(&addresses, copies).own_cards;
-        let is_lone_link = own.is_empty() && task.artifacts.len() == 1;
-        let own = own.into_iter().map(|artifact| artifact.name.clone());
-        // Without the names of accounts, which come with the accounts themselves.
-        let links = list_artifacts(&task.artifacts, None);
-        let names: Vec<String> = own.chain(links.into_iter().map(|link| link.name)).collect();
-        rsx! {
-            ArtifactsChip { names, is_lone_link, test_id }
-        }
+        rsx! { ArtifactsCardChip { task, test_id } }
     }
 
     fn workflow_card_strip(&self, strip: WorkflowCardStrip) -> Element {
         rsx! {
-            CardStrip { "data-testid": "workflow-card-strip",
-                {strip.leading.clone()}
-                WorkflowStepTrack { strip }
+            StripOfCard {
+                leading: Some(strip.leading),
+                steps: strip.steps,
+                ends: Some(strip.ends),
+                place: strip.place,
+                current_step: CurrentStepStyle::Bar,
             }
         }
     }
 
     fn workflow_glyph(&self, color_slot: Number) -> Element {
-        let color = self.workflow_color(color_slot);
         rsx! {
-            Icon { icon: WORKFLOW, size: 12.0, stroke_width: 2.0, class: "shrink-0", style: "color: {color}" }
+            WorkflowGlyph { color_slot }
         }
     }
 
     fn workflow_strip_label(&self, icon: Element, label: String, class: &'static str) -> Element {
         rsx! {
-            span { class: "inline-flex items-center text-xs min-w-0 {class}",
-                span { class: "inline-flex shrink-0", {icon} }
-                Tooltip {
-                    label: label.clone(),
-                    draw: move |tip: Vec<Attribute>| rsx! {
-                        span { class: "truncate", ..tip, "{label}" }
-                    },
-                }
-            }
+            WorkflowStripLabel { icon, label, class }
         }
     }
 
     fn workflow_color(&self, color_slot: Number) -> String {
-        // Whole names: Tailwind leaves a color out of the styles when no source names it.
-        let color = match color_slot.get().round() {
-            2.0 => "var(--color-chart-2)",
-            3.0 => "var(--color-chart-3)",
-            4.0 => "var(--color-chart-4)",
-            5.0 => "var(--color-chart-5)",
-            slot if slot >= 6.0 => "var(--color-chart-6)",
-            _ => "var(--color-chart-1)",
-        };
-        color.to_owned()
+        workflow_color(color_slot)
     }
 
     fn can_block(&self, task: &WorkflowViewTask) -> bool {
-        task.place != WorkflowTaskPlace::Done
+        can_block(task)
     }
 
     fn can_wait(&self, task: &WorkflowViewTask) -> bool {
-        matches!(task.place, WorkflowTaskPlace::Planned | WorkflowTaskPlace::Todo)
+        can_wait(task)
     }
 
     fn transitive_reduction(&self, keys: &[String], links: &[WorkflowViewLink]) -> Vec<WorkflowViewLink> {
-        let is_known = |key: &String| keys.contains(key);
-        let valid = links.iter().filter(|link| {
-            is_known(&link.blocker_key) && is_known(&link.blocked_key) && link.blocker_key != link.blocked_key
-        });
-        let valid: Vec<&WorkflowViewLink> = valid.collect();
-        let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
-        for link in &valid {
-            next.entry(&link.blocker_key).or_default().push(&link.blocked_key);
-        }
-        let after = |key: &str| next.get(key).cloned().unwrap_or_default();
-        let is_said_already = |from: &str, to: &str| {
-            let mut waiting: Vec<&str> = after(from).into_iter().filter(|middle| *middle != to).collect();
-            let mut seen = HashSet::new();
-            while let Some(current) = waiting.pop() {
-                if current == to {
-                    return true;
-                }
-                if seen.insert(current) {
-                    waiting.extend(after(current));
-                }
-            }
-            false
-        };
-        let mut seen = HashSet::new();
-        valid
-            .into_iter()
-            .filter(|link| seen.insert((link.blocker_key.clone(), link.blocked_key.clone())))
-            .filter(|link| !is_said_already(&link.blocker_key, &link.blocked_key))
-            .cloned()
-            .collect()
+        transitive_reduction(keys, links)
     }
 
-    /// No page here has the Agent Monitor.
     fn current_workflow_origin(&self) -> Option<WorkflowOrigin> {
-        let page = self.page.borrow().clone()?;
-        let is_there = page.workflows_page.get().page_open;
-        let project_id = page.project_id().filter(|_| !is_there)?;
-        Some(WorkflowOrigin::Board { project_id })
+        current_workflow_origin(&self.app().workflows)
     }
 
     fn priorities_popover(&self, collapse: ToolbarControlCollapse, label_hidden: bool) -> Element {
@@ -508,40 +146,7 @@ impl BoardOthers for Others {
     }
 
     fn use_command_terminal_control(&self, panel_open: bool) -> CommandTerminalControl {
-        let page = self.page.borrow().clone();
-        let project_id = page.and_then(|page| page.project_id());
-        let (tone, count, opening) = use_shown(&SESSIONS, project_id, |state, project_id| {
-            let summary = select_command_terminal_summary(
-                &state.sessions,
-                &state.session_activity,
-                project_id.as_deref(),
-            );
-            (summary.tone, summary.count, state.command_bar_opening)
-        });
-        let tip = match (opening, panel_open, count, tone) {
-            (true, ..) => t!("Resuming terminals..."),
-            (_, true, ..) => t!("Hide Command Terminal"),
-            (_, _, 0, _) => t!("No terminals running"),
-            (.., CommandTerminalTone::Thinking) => t!(
-                "{count, plural, one {# Command Terminal running (working)} other {# Command Terminals running (working)}}",
-                count = count
-            ),
-            (.., CommandTerminalTone::Idle) => t!(
-                "{count, plural, one {# Command Terminal running (needs you)} other {# Command Terminals running (needs you)}}",
-                count = count
-            ),
-            (.., CommandTerminalTone::Rest) => t!(
-                "{count, plural, one {# Command Terminal running (resting)} other {# Command Terminals running (resting)}}",
-                count = count
-            ),
-        };
-        CommandTerminalControl {
-            tone,
-            count,
-            opening,
-            tip,
-            keys: (!panel_open && !opening).then(|| "commandBar.toggle".to_owned()),
-        }
+        use_command_terminal_control(panel_open)
     }
 
     fn command_terminal_control_mark(
@@ -550,61 +155,21 @@ impl BoardOthers for Others {
         size: f64,
         test_id_prefix: &'static str,
     ) -> Element {
-        let (mark, tone, class) = match control.tone {
-            CommandTerminalTone::Thinking => (ActivityMarkName::TerminalWorking, "thinking", "text-active"),
-            CommandTerminalTone::Idle => (ActivityMarkName::TerminalIdle, "idle", "text-attention"),
-            CommandTerminalTone::Rest => (ActivityMarkName::TerminalIdle, "rest", ""),
-        };
         rsx! {
-            IconSlot { size, class: "shrink-0",
-                if control.opening {
-                    Icon {
-                        icon: LOADER_CIRCLE,
-                        size: size - 2.0,
-                        class: "animate-spin",
-                        "data-testid": "{test_id_prefix}-opening",
-                    }
-                } else {
-                    ActivityMark {
-                        mark,
-                        size,
-                        class,
-                        "data-testid": "{test_id_prefix}-icon",
-                        "data-activity": tone,
-                        "data-plus": "false",
-                    }
-                }
-            }
+            CommandTerminalControlMark { control: control.clone(), size, test_id_prefix }
         }
     }
 
     fn open_completed_task(&self, task_id: &str, tab: CompletedTab) {
-        let Some(page) = self.page.borrow().clone() else {
-            return;
+        let tab = match tab {
+            CompletedTab::Conversation => Tab::Conversation,
+            CompletedTab::Changes => Tab::Changes,
         };
-        let request = CompletedViewRequest {
-            task_id: task_id.to_owned(),
-            tab: match tab {
-                CompletedTab::Conversation => Tab::Conversation,
-                CompletedTab::Changes => Tab::Changes,
-            },
-            conversation_tab: None,
-        };
-        page.sessions.set(|state| state.request_completed_view(request));
-        page.open_detail(task_id, false);
+        open_completed_task(&self.app().detail, task_id, tab);
     }
 
-    /// No page here has another project's board to forget.
     fn resync_board_after_monitor_write(&self, project_id: &str) {
-        let page = self.page.borrow().clone();
-        let Some(page) = page.filter(|page| page.project_id().as_deref() == Some(project_id)) else {
-            return;
-        };
-        let (board, backlog) = (page.board.clone(), page.backlog.clone());
-        page.session_updates
-            .enqueue_reload(ReloadKey::Board, move || drop(board.load_board()));
-        page.session_updates
-            .enqueue_reload(ReloadKey::Backlog, move || drop(backlog.load_backlog()));
+        resync_board_after_monitor_write(&self.app().board, project_id);
     }
 
     fn task_changes_dialog(&self, task: Shared<Task>, onclose: EventHandler<()>) -> Element {
@@ -616,11 +181,13 @@ impl BoardOthers for Others {
     }
 
     fn completed_tasks_dialog(&self, onclose: EventHandler<()>) -> Element {
-        rsx! { DialogToCome { onclose } }
+        rsx! { CompletedTasksDialog { onclose } }
     }
 
-    fn board_manager_dialog(&self, _: Option<&str>, onclose: EventHandler<()>) -> Element {
-        rsx! { DialogToCome { onclose } }
+    fn board_manager_dialog(&self, initial_id: Option<&str>, onclose: EventHandler<()>) -> Element {
+        rsx! {
+            BoardManagerDialog { initial_column_id: initial_id.map(str::to_owned), onclose }
+        }
     }
 
     fn runnable_automation_counts(
@@ -630,24 +197,15 @@ impl BoardOthers for Others {
         reports_turn_end: Option<bool>,
         reports_user_messages: Option<bool>,
     ) -> AutomationCounts {
-        let column = AutomationColumnFacts {
-            auto_spawn: lane.auto_spawn,
-            role: lane.role.as_ref().and_then(OrUnknown::known),
-            reports_turn_end,
-            reports_user_messages,
-        };
-        let mut counts = AutomationCounts::default();
-        let running = automations
-            .iter()
-            .filter(|automation| automation.enabled && can_run_row(automation, &column));
-        for automation in running {
-            match automation.trigger {
-                OrUnknown::Known(AutomationTrigger::Enter) => counts.enter += 1,
-                OrUnknown::Known(AutomationTrigger::TurnEnd) => counts.turn_end += 1,
-                OrUnknown::Known(AutomationTrigger::Exit) => counts.exit += 1,
-                OrUnknown::Unknown(_) => {}
-            }
-        }
-        counts
+        let drafts: Vec<_> = automations.iter().filter_map(|row| to_draft(row)).collect();
+        runnable_automation_counts(
+            &drafts,
+            &AutomationColumnFacts {
+                auto_spawn: lane.auto_spawn,
+                role: lane.role.as_ref().and_then(OrUnknown::known),
+                reports_turn_end,
+                reports_user_messages,
+            },
+        )
     }
 }

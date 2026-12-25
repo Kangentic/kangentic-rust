@@ -142,7 +142,7 @@ pub struct TerminalPageParts {
     pub mounted: Rc<MountedTerminals>,
     pub captures: Rc<TerminalCaptures>,
     /// The terminals on the page, for the tools of the people who write the app.
-    pub grids: TerminalGrids<WebTerminal>,
+    pub grids: Rc<TerminalGrids<WebTerminal>>,
     /// The elements that draw each session.
     pub anchors: TerminalAnchors<BrowserElement>,
     pub tip_slot: Rc<TipSlot>,

@@ -1,33 +1,45 @@
-//! What the dialogs ask of screens that are not ported yet, drawn as the originals draw it.
-
-use std::cell::RefCell;
+//! What the dialogs, the settings, the sidebar and the accounts ask of the other screens.
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{GitResolveRefResultOkKind, Swimlane, SwimlaneRole};
-use kangentic_ui_dialogs::app::{DialogsApp, Elsewhere, Pieces, SelectField, TaskBoardFacts};
-use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_kit::Icon;
-use kangentic_ui_kit::icon::{CHEVRON_DOWN, GIT_BRANCH, GIT_COMMIT_HORIZONTAL, MILESTONE};
-use kangentic_ui_stats_accounts::settings::shared::ReportedError;
-use kangentic_ui_stores_board::Shared;
+use kangentic_shared_types::{
+    GitResolveRefResultOkKind, RateLimitWindow, RateLimitWindowIconKind, TerminalColorOverrides,
+};
+use kangentic_terminal_view::draw::color::{Color, Theme};
+use kangentic_ui_app::hooks::use_now::use_now;
+use kangentic_ui_app::hooks::use_task_board_facts::use_task_board_facts;
+use kangentic_ui_app::hooks::use_terminal::theme::build_terminal_theme;
+use kangentic_ui_app::hooks::use_window_resizing::use_window_resizing;
+use kangentic_ui_app::hooks::use_workflow_agent_working::use_workflow_agent_working;
+use kangentic_ui_changes_list::base_kind_icon::BaseKindIcon;
+use kangentic_ui_command_terminal::command_terminal_icon::CommandTerminalIcon;
+use kangentic_ui_common::page::ElementRef;
+use kangentic_ui_dialogs::app::{Elsewhere, Pieces, SelectField, TaskBoardFacts};
+use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
+use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_kit::icon::IconData;
+use kangentic_ui_settings::tabs::settings_tab;
+use kangentic_ui_sidebar::app as sidebar;
+use kangentic_ui_stats_accounts::app::OpenParts;
+use kangentic_ui_stats_accounts::settings::app_settings_panel::SettingsTabContext;
+use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
+use kangentic_ui_stats_accounts::settings::shared::{ReportedError, Select, SelectOption};
 use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
+use kangentic_ui_stores_board::sessions::CommandTerminalTone;
+use kangentic_ui_terminals::rate_limit_meter::{
+    self, RateLimitTrack, format_reset_moment, format_reset_time,
+};
 
-use super::others::use_clock;
-use crate::messages::NOT_YET;
+use super::app::Links;
+use super::terminals::use_pulse;
+use super::to_come::ToCome;
 
 /// `BaseKindIcon`, `ReportedError` and `Select`.
 pub struct AppPieces;
 
 impl Pieces for AppPieces {
     fn base_kind_icon(&self, kind: GitResolveRefResultOkKind, size: f64, shows_branch: bool) -> Element {
-        let icon = match kind {
-            GitResolveRefResultOkKind::Tag => MILESTONE,
-            GitResolveRefResultOkKind::Commit => GIT_COMMIT_HORIZONTAL,
-            GitResolveRefResultOkKind::Branch if shows_branch => GIT_BRANCH,
-            GitResolveRefResultOkKind::Branch => return VNode::empty(),
-        };
         rsx! {
-            Icon { icon, size, class: "shrink-0" }
+            BaseKindIcon { kind, size, show_branch: shows_branch }
         }
     }
 
@@ -36,89 +48,111 @@ impl Pieces for AppPieces {
     }
 
     fn select(&self, field: SelectField) -> Element {
-        let faded = if field.disabled { " opacity-60" } else { "" };
+        let options = field.options.into_iter();
         rsx! {
-            div { class: "{field.wrapper_class}{faded}",
-                select {
-                    disabled: field.disabled,
-                    onchange: move |event| field.onchange.call(event.value()),
-                    class: field.class,
-                    ..field.attributes,
-                    {field.options}
-                }
-                Icon {
-                    icon: CHEVRON_DOWN,
-                    size: 16.0,
-                    class: "absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none",
-                }
+            Select {
+                value: field.value,
+                options: options.map(|(value, text)| SelectOption::new(value, text)).collect::<Vec<_>>(),
+                onchange: field.onchange,
+                disabled: field.disabled,
+                class: field.class,
+                wrapper_class: field.wrapper_class,
+                attributes: field.attributes,
             }
         }
     }
 }
 
-/// `useNow`, `useTaskBoardFacts`, `useWorkflowAgentWorking` and `ChangesPanel`.
-#[derive(Default)]
-pub struct AppElsewhere {
-    /// Set once the dialogs' stores are made, which need this first.
-    pub app: RefCell<Option<DialogsApp>>,
-}
-
-impl Elsewhere for AppElsewhere {
+impl Elsewhere for Links {
     fn use_now(&self, tick_ms: u32) -> f64 {
-        use_clock(tick_ms, true)
+        use_now(tick_ms, true) as f64
     }
 
-    /// Another project's facts never arrive, since this window opens one project.
-    #[expect(clippy::expect_used, reason = "the page sets it before it draws anything")]
     fn use_task_board_facts(&self, project_id: Option<&str>) -> TaskBoardFacts {
-        let app = self.app.borrow().clone().expect("the dialogs have their stores");
-        let (open_project, projects) = use_store(app.projects.store(), |state| {
-            (state.current_project.clone(), state.projects.clone())
-        });
-        let (swimlanes, board_profiles) = use_store(app.board.store(), |state| {
-            (state.swimlanes.clone(), state.board_profiles.clone())
-        });
-        let (open_config, global_config) = use_store(app.configs.store(), |state| {
-            (state.config.clone(), state.global_config.clone())
-        });
-        let is_open_board =
-            project_id.is_none_or(|id| open_project.as_ref().is_some_and(|project| project.id == id));
-        let config = if is_open_board { open_config } else { global_config };
-        let is_todo = |lane: &&Shared<Swimlane>| lane.role == Some(SwimlaneRole::Todo.into());
+        let facts = use_task_board_facts(project_id);
         TaskBoardFacts {
-            project: if is_open_board {
-                open_project
-            } else {
-                let mut projects = projects.iter();
-                projects
-                    .find(|project| Some(project.id.as_str()) == project_id)
-                    .cloned()
-            },
-            todo_lane: swimlanes.iter().filter(|_| is_open_board).find(is_todo).cloned(),
-            board_profiles: if is_open_board {
-                board_profiles
-            } else {
-                Shared::default()
-            },
-            default_base_branch: config.git.default_base_branch.clone(),
-            worktrees_enabled: config.git.worktrees_enabled,
-            agent_execution: config.agent.execution.clone(),
-            permission_mode: config.agent.permission_mode.clone(),
-            is_open_board,
-            is_loading: !is_open_board,
+            project: facts.project,
+            todo_lane: facts.todo_lane,
+            board_profiles: facts.board_profiles,
+            default_base_branch: facts.default_base_branch,
+            worktrees_enabled: facts.worktrees_enabled,
+            agent_execution: facts.agent_execution,
+            permission_mode: facts.permission_mode,
+            is_open_board: facts.is_open_board,
+            is_loading: facts.loading,
         }
     }
 
-    /// No agent starts yet.
-    fn use_workflow_agent_working(&self, _: Option<&str>) -> bool {
-        false
+    fn use_workflow_agent_working(&self, workflow_id: Option<&str>) -> bool {
+        use_workflow_agent_working(workflow_id)
     }
 
     fn changes_panel(&self, _: ChangesPanel, _: String) -> Element {
         rsx! {
-            div { class: "flex h-full items-center justify-center text-sm text-fg-muted",
-                {NOT_YET}
-            }
+            ToCome {}
         }
+    }
+}
+
+impl sidebar::Elsewhere for Links {
+    fn command_terminal_icon(&self, tone: CommandTerminalTone, size: f64, test_id: String) -> Element {
+        rsx! {
+            CommandTerminalIcon { tone, size, test_id }
+        }
+    }
+}
+
+/// The two classes the accounts give a bar.
+fn track_class(class: &str) -> &'static str {
+    match class {
+        "w-full" => "w-full",
+        _ => "min-w-[40px] flex-1",
+    }
+}
+
+impl OpenParts for Links {
+    fn use_value_pulse(&self, value: &str, reset_key: &str) -> ElementRef {
+        use_pulse(value.to_owned(), reset_key.to_owned())
+    }
+
+    fn use_window_resizing(&self) -> bool {
+        use_window_resizing(200)
+    }
+
+    fn icon_picker(
+        &self,
+        selected_icon: String,
+        onselect: Callback<Option<String>>,
+        onclose: Callback<()>,
+    ) -> Element {
+        rsx! {
+            IconPickerDialog { selected_icon: Some(selected_icon), onselect, onclose, hide_none: true }
+        }
+    }
+
+    fn settings_tab(&self, tab: SettingsTab, context: SettingsTabContext) -> Element {
+        settings_tab(tab, context)
+    }
+
+    fn rate_limit_icon(&self, kind: RateLimitWindowIconKind) -> Option<IconData> {
+        Some(rate_limit_meter::rate_limit_icon(&kind.into()))
+    }
+
+    fn rate_limit_track(&self, limit_window: Option<&RateLimitWindow>, now: f64, class: &str) -> Element {
+        rsx! {
+            RateLimitTrack { limit_window: limit_window.cloned(), now, class: track_class(class) }
+        }
+    }
+
+    fn format_reset_moment(&self, epoch_seconds: f64, now: f64) -> String {
+        format_reset_moment(epoch_seconds, now)
+    }
+
+    fn format_reset_time(&self, epoch_seconds: f64) -> String {
+        format_reset_time(epoch_seconds, &LocalTime::now())
+    }
+
+    fn terminal_theme(&self, colors: &TerminalColorOverrides) -> Theme {
+        build_terminal_theme(Some(colors)).drawn(Color::parse)
     }
 }

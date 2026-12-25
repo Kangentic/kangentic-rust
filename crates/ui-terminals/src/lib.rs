@@ -36,7 +36,7 @@ pub mod resync_board_after_monitor_write;
 mod scroller;
 pub mod shell_pane;
 pub mod terminal_find_bar;
-mod terminal_look;
+pub mod terminal_look;
 pub mod terminal_panel;
 pub mod terminal_tab;
 pub mod terminals_page;

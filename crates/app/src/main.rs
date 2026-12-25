@@ -3,7 +3,8 @@
 //! - `cargo run -p kangentic-app` opens the window with the screens that are inside the program.
 //! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
-//! - `cargo run -p kangentic-app -- screens` builds the screens a release program holds.
+//! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
+//! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.
 //! - `cargo run -p kangentic-app -- stop` asks the core to end. It goes on when the window closes.
 //!
 //! `--unfocused` opens the window without taking the keyboard from the program in front.
@@ -109,6 +110,6 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             Ok(std::process::ExitCode::SUCCESS)
         }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
-        Command::Screens => live::build_screens(&place),
+        Command::Screens { small } => live::build_screens(&place, small),
     }
 }

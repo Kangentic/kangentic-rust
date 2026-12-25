@@ -35,19 +35,7 @@ sources = [
     "src/renderer/stores/workflow-store.ts",
     "src/renderer/stores/workflows-page-store.ts",
 ]
-open = [
-    { name = "ArtifactNotesDraft", from = "src/renderer/components/artifacts/view/artifact-notes-model.ts" },
-    { name = "LeftoverStopState", from = "src/renderer/lib/leftover-processes.ts" },
-    { name = "asSentence", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "claimArrivalFocus", from = "src/renderer/utils/terminal-arrival-focus.ts" },
-    { name = "describeAccountSwitchResult", from = "src/renderer/lib/account-toasts.ts" },
-    { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "describePlanStillRefused", from = "src/renderer/lib/account-toasts.ts" },
-    { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "openTaskFromNotification", from = "src/renderer/utils/open-task-from-notification.ts" },
-    { name = "reportRendererFailure", from = "src/renderer/utils/renderer-failure.ts" },
-    { name = "workflowsWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-]
+open = []
 
 [lints]
 workspace = true

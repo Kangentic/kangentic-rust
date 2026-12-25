@@ -10,8 +10,8 @@ pub enum Command {
     Live { pages: Option<String>, unfocused: bool },
     /// The window with an empty page, which shows how long the browser alone takes to open.
     Empty,
-    /// Builds the screens a release program holds.
-    Screens,
+    /// Builds the screens a program holds: quickly, or as small as they get.
+    Screens { small: bool },
     /// The process behind the window. A window starts it, and says which build it is.
     Core { build: String },
     /// Asks the core to end.
@@ -32,10 +32,11 @@ impl Command {
                 (Some(argument), None) | (_, Some(argument)) => Err(AppError::UnknownArgument { argument }),
             };
         }
-        let (mut pages, mut unfocused) = (None, false);
+        let (mut pages, mut unfocused, mut small) = (None, false, false);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 ("--unfocused", None | Some("live")) => unfocused = true,
+                ("--small", Some("screens")) => small = true,
                 ("--pages", Some("live")) => {
                     pages = arguments.next_if(|name| !name.starts_with('-'));
                     if pages.is_none() {
@@ -49,7 +50,7 @@ impl Command {
             Some("live") => Self::Live { pages, unfocused },
             Some("stop") => Self::Stop,
             Some("empty") => Self::Empty,
-            Some(_) => Self::Screens,
+            Some(_) => Self::Screens { small },
             None => Self::Open { unfocused },
         })
     }
@@ -67,7 +68,11 @@ mod tests {
     fn knows_its_commands() {
         assert_eq!(parse("").unwrap(), Command::Open { unfocused: false });
         assert_eq!(parse("--unfocused").unwrap(), Command::Open { unfocused: true });
-        assert_eq!(parse("screens").unwrap(), Command::Screens);
+        assert_eq!(parse("screens").unwrap(), Command::Screens { small: false });
+        assert_eq!(
+            parse("screens --small").unwrap(),
+            Command::Screens { small: true }
+        );
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);
         let build = "1f-2e".to_owned();
@@ -88,6 +93,7 @@ mod tests {
             "live --pages --unfocused",
             "screens --unfocused",
             "stop --unfocused",
+            "live --small",
             "core",
             "core --help",
             "core 1f-2e --unfocused",

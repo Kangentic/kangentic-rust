@@ -674,7 +674,7 @@ impl NewTaskForm {
 }
 
 /// The parts of the Branch field's hint.
-fn drawn_hint(parts: Vec<HintPart>) -> Element {
+pub fn drawn_hint(parts: Vec<HintPart>) -> Element {
     rsx! {
         for part in parts {
             match part {

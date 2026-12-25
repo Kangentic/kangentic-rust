@@ -419,7 +419,9 @@ impl Pieces for FakePieces {
                     onchange: move |event| field.onchange.call(event.value()),
                     class: field.class,
                     ..field.attributes,
-                    {field.options}
+                    for (value, text) in field.options {
+                        option { selected: value == field.value, value, {text} }
+                    }
                 }
                 Icon {
                     icon: CHEVRON_DOWN,

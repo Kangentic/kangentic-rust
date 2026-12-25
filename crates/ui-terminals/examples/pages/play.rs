@@ -383,7 +383,7 @@ pub fn use_played_file_drop(
         file_drag_active: play.is("fileDrag"),
         hovering_overlay: false,
         handle_overlay_drag_enter: use_callback(|_| {}),
-        handle_overlay_drag_leave: use_callback(|()| {}),
+        handle_overlay_drag_leave: use_callback(|_| {}),
         handle_overlay_drag_over: use_callback(|_| {}),
         handle_overlay_drop: use_callback(|_| {}),
     }

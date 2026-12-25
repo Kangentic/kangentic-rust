@@ -45,16 +45,7 @@ sources = [
     "src/renderer/components/terminal/rate-limit-meter.tsx",
     "src/renderer/components/terminal/useContextBarFold.ts",
 ]
-open = [
-    { name = "useValuePulse", from = "src/renderer/hooks/useValuePulse.ts" },
-    { name = "useTerminalFileDrop", from = "src/renderer/hooks/useTerminalFileDrop.ts" },
-    { name = "useTerminal", from = "src/renderer/hooks/useTerminal.ts" },
-    { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
-    { name = "ProjectStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowGlyph", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowStepTrack", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-]
+open = []
 
 [lints]
 workspace = true

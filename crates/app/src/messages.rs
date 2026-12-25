@@ -1,10 +1,11 @@
 //! What the page and the core say to each other beside the messages of the original, which are in
 //! `kangentic-artifact-viewer`. Both programs of this crate use it.
 
+#[cfg(any(not(target_family = "wasm"), test))]
 use kangentic_artifact_viewer::bridge::messages::Push;
 #[cfg(not(target_family = "wasm"))]
-use kangentic_core_link::Failure;
-use kangentic_core_link::{Request, TerminalId, Topic};
+use kangentic_core_link::{Failure, TerminalId};
+use kangentic_core_link::{Request, Topic};
 #[cfg(not(target_family = "wasm"))]
 use kangentic_shared_types::{Swimlane, SwimlaneRole};
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,8 @@ pub struct AppStarted {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SentPush {
+    /// The original's channel, on which its page listens: `task:auto-moved`.
+    pub channel: String,
     /// The original's method: `tasks.onAutoMoved`.
     pub method: String,
     pub params: Value,
@@ -47,13 +50,14 @@ impl SentPush {
     pub fn of<P: Push>(push: &P) -> Option<Self> {
         let params = serde_json::to_value(push).ok()?;
         Some(Self {
+            channel: P::CHANNEL.to_owned(),
             method: P::METHOD.to_owned(),
             params,
         })
     }
 
     /// The push, when it is a `P`.
-    #[cfg(any(target_family = "wasm", test))]
+    #[cfg(test)]
     pub fn read<P: Push>(&self) -> Option<P> {
         if self.method != P::METHOD {
             return None;
@@ -76,18 +80,22 @@ pub fn is_done(column: &Swimlane) -> bool {
     column.role.as_ref().and_then(|role| role.known()) == Some(SwimlaneRole::Done)
 }
 
-/// The terminal of one task. The core starts its recording the first time somebody asks.
+/// The terminal of one task. The core starts its recording the first time somebody asks. No page asks: its
+/// terminals are those of the sessions, and the core runs none yet.
+#[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenTerminalOf {
     pub task_id: String,
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl Request for OpenTerminalOf {
     const NAME: &'static str = "firstApp.openTerminal";
     type Answer = TaskTerminal;
 }
 
+#[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskTerminal {
@@ -165,6 +173,8 @@ mod tests {
             warnings: vec!["one".to_owned()],
         })
         .unwrap();
+        // The page listens on the channel.
+        assert_eq!(sent.channel, "boardConfig:warnings");
         let read: board_config::OnWarnings = sent.read().unwrap();
         assert_eq!((read.project_id.as_str(), read.warnings.len()), ("p", 1));
         assert!(sent.read::<config::OnChanged>().is_none());

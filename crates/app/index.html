@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kangentic Port</title>
+    <script>
+      // The original's own lines. They run before the page is drawn once, and the program loads after that, so a
+      // light theme never starts with a dark page.
+      (function() {
+        try {
+          var t = localStorage.getItem('kng-resolved-theme');
+          if (t && t !== 'dark') document.documentElement.classList.add('theme-' + t);
+        } catch(e) {}
+      })();
+    </script>
   </head>
   <body class="bg-surface text-fg overflow-hidden">
     <div id="main"></div>

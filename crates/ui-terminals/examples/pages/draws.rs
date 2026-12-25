@@ -167,7 +167,7 @@ fn Drop(given: Given) -> Element {
         file_drag_active: props.get("fileDragActive"),
         hovering_overlay: props.get("hoveringOverlay"),
         handle_overlay_drag_enter: use_callback(|_| {}),
-        handle_overlay_drag_leave: use_callback(|()| {}),
+        handle_overlay_drag_leave: use_callback(|_| {}),
         handle_overlay_drag_over: use_callback(|_| {}),
         handle_overlay_drop: use_callback(|_| {}),
     };

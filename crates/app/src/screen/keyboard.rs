@@ -1,12 +1,18 @@
-//! Whether the keyboard moved the focus to where it is, for the drags: `KeyboardIntent` on the page's events.
-//! `ui-kit`'s drag ends a drag by itself, so only the way the focus came is asked of it.
+//! What the drags of the page need of the keyboard: whether it moved the focus to where it is, which is
+//! `KeyboardIntent` on the page's events, and what a screen reader says of a drag. `ui-kit`'s drag ends a drag by
+//! itself, so only the way the focus came is asked of the intent.
 
 use std::rc::Rc;
 
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_common::tab_focus::PageTimers;
+use kangentic_ui_helpers_board::dnd_accessibility::{
+    DragOver, drag_cancelled_text, drag_dropped_text, drag_instructions, drag_moved_text, drag_started_text,
+    sortable_role_description,
+};
 use kangentic_ui_helpers_text::intent_keyboard_sensor::{FocusTarget, KeyboardActivation, KeyboardIntent};
 use kangentic_ui_helpers_text::registration::Registration;
+use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
 use wasm_bindgen::JsCast;
 use web_sys::{Element, Event, KeyboardEvent};
 
@@ -62,8 +68,43 @@ impl FocusWay {
         }
     }
 
-    pub fn was_by_keyboard(&self, element: &Element) -> bool {
+    fn was_by_keyboard(&self, element: &Element) -> bool {
         let element = PageElement(element.clone());
         self.intent.activation(&element, Some(&element), "") == KeyboardActivation::AskLibrary
+    }
+}
+
+pub struct Help(pub FocusWay);
+
+fn place(over: Option<&Over>) -> Option<DragOver> {
+    over.map(|over| match &over.place {
+        Some(place) => DragOver::ListItem {
+            index: place.index,
+            total: place.total,
+        },
+        None => DragOver::Area,
+    })
+}
+
+impl DragHelp for Help {
+    fn instructions(&self) -> String {
+        drag_instructions()
+    }
+
+    fn role_description(&self) -> String {
+        sortable_role_description()
+    }
+
+    fn announce(&self, news: &DragNews) -> String {
+        match news {
+            DragNews::PickedUp => drag_started_text(),
+            DragNews::Over(over) => drag_moved_text(place(over.as_ref())),
+            DragNews::Dropped(over) => drag_dropped_text(place(over.as_ref())),
+            DragNews::Cancelled => drag_cancelled_text(),
+        }
+    }
+
+    fn reached_by_keyboard(&self, element: &Element) -> bool {
+        self.0.was_by_keyboard(element)
     }
 }

@@ -5,13 +5,17 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 use kangentic_core_link::{Failure, Request, TerminalId};
 use kangentic_run_guard::RunGuard;
+use kangentic_shared_types::ipc;
 use serde::Deserialize;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{App, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    App, Manager, State, Url, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+};
 
 use crate::bridge::{Bridge, Heard};
 use crate::core::{CoreProgram, find_core};
@@ -64,6 +68,34 @@ struct Asked {
     params: String,
 }
 
+/// What the page asks of its own window. The core has no window, so this program answers, as the original's main
+/// process does. None for everything else.
+fn answer_for_window(window: &Window, name: &str, params: &str) -> Option<Result<String, String>> {
+    let done = || "null".to_owned();
+    let answer = match name {
+        ipc::WINDOW_MINIMIZE => window.minimize().map(|()| done()),
+        ipc::WINDOW_MAXIMIZE => window
+            .is_maximized()
+            .and_then(|maximized| {
+                if maximized {
+                    window.unmaximize()
+                } else {
+                    window.maximize()
+                }
+            })
+            .map(|()| done()),
+        ipc::WINDOW_CLOSE => window.close().map(|()| done()),
+        ipc::WINDOW_IS_FOCUSED => window.is_focused().map(|focused| focused.to_string()),
+        ipc::WINDOW_FLASH_FRAME => {
+            let asked = serde_json::from_str::<FlashFrame>(params).ok()?;
+            let kind = asked.flash.then_some(UserAttentionType::Critical);
+            window.request_user_attention(kind).map(|()| done())
+        }
+        _ => return None,
+    };
+    Some(answer.map_err(|error| error.to_string()))
+}
+
 /// `core_request`. Tauri would start an ordinary command that waits on any of its threads, and two messages
 /// could change places. This one queues its message before the next command is looked at.
 fn request(bridge: &Bridge, invoke: Invoke) {
@@ -73,6 +105,15 @@ fn request(bridge: &Bridge, invoke: Invoke) {
     };
     match asked {
         Ok(Asked { name, params }) => {
+            if let Some(answer) =
+                answer_for_window(&invoke.message.webview_ref().window_ref(), &name, &params)
+            {
+                match answer {
+                    Ok(json) => invoke.resolver.resolve(json),
+                    Err(why) => invoke.resolver.reject(refusal(&Failure::new("Error", why))),
+                }
+                return;
+            }
             let answer = bridge.request(name, params);
             invoke.resolver.respond_async(async move {
                 answer
@@ -221,8 +262,7 @@ fn show(
         }
     };
     app.add_capability(may_ask)?;
-    // The size and the smallest size of the original's window. Its own title bar belongs to a later task, so
-    // this one has the system's.
+    // The size and the smallest size of the original's window. The page draws the title bar.
     let name = app.config().product_name.clone().unwrap_or_default();
     let browser = folder_in(guard, browser).map_err(AppError::io("cannot use the browser's folder"))?;
     let window = WebviewWindowBuilder::new(app, MAIN, address)
@@ -238,6 +278,14 @@ fn show(
         .focused(!unfocused)
         .additional_browser_args(BROWSER_ARGUMENTS)
         .data_directory(browser.clone());
+    #[cfg(not(target_os = "macos"))]
+    let window = window.decorations(false);
+    // The system keeps its three buttons there, over the page.
+    #[cfg(target_os = "macos")]
+    let window = window
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(12.0, 12.0));
     // macOS takes a number there, and no folder.
     #[cfg(target_os = "macos")]
     let window = window.data_store_identifier(crate::place::number_of(&browser));

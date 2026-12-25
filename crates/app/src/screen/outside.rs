@@ -1,46 +1,70 @@
-//! What the shared components ask of the app, answered from the stores of the page.
+//! What the shared components ask of the app, answered from its stores.
 
 use std::rc::Rc;
 
+use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
+use kangentic_artifact_viewer::bridge::messages::projects::SearchEntries;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, LinkClickTarget, PRMergeReadiness,
-    PRState,
+    AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, PRMergeReadiness, PRState,
+    ProjectSearchEntry, RendererErrorContext,
 };
-use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_common::messages::open_external;
+use kangentic_ui_app::browser_page::deep_stack;
+use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
+use kangentic_ui_app::hooks::use_popover_position;
+use kangentic_ui_app::hooks::use_terminal::theme::{
+    resolve_terminal_background, resolve_terminal_foreground,
+};
+use kangentic_ui_app::hooks::{use_spinner_wait, use_suggestion_menu};
+use kangentic_ui_app::index;
 use kangentic_ui_common::outside::{
-    KeybindingOptions, LinkOpener, Outside, PrCardLook, PrPillFit, PrPillForm, PrPillLook,
-    SuggestionMenuOptions, SuggestionMenuState,
+    DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, PrCardLook,
+    PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions, SuggestionMenuState,
+    TemplateSegment, TemplateVariableTrigger, TerminalColors,
 };
-use kangentic_ui_common::page::{self, Timeout, use_element_ref};
-use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement, use_popover_position};
+use kangentic_ui_common::page::{self, ElementRef};
+use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::tooltip::TooltipRow;
-use kangentic_ui_helpers_board::keybindings::{ClickModifiers, format_combo_segments};
+use kangentic_ui_helpers_board::keybindings::ClickModifiers;
 use kangentic_ui_helpers_board::open::{FailureFields, TimedToastInput, Toasts as _};
+use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
 use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
-use kangentic_ui_helpers_text::link_open::plan_link_actions;
-use kangentic_ui_helpers_text::spinner_wait::SpinnerWaits;
-use kangentic_ui_hooks::input::{InputEvent, InputTarget};
-use kangentic_ui_hooks::ipc_error;
+use kangentic_ui_helpers_text::link_open::LinkTarget;
+use kangentic_ui_hooks::input::{BrowserInput, InputEvent, InputTarget};
 use kangentic_ui_hooks::pr_pill_fit::{self, PrPillFitInput};
-use kangentic_ui_hooks::pr_state;
 use kangentic_ui_hooks::use_all_existing_labels::all_existing_labels;
-use kangentic_ui_hooks::use_keybinding;
+use kangentic_ui_hooks::use_description_mentions::{
+    MentionField, MentionInputs, MentionPage, use_description_mentions,
+};
 use kangentic_ui_hooks::use_label_usage::LabelledItems;
-use kangentic_ui_kit::link::use_core;
+use kangentic_ui_hooks::{ipc_error, pr_state, use_device_pixel_ratio, use_keybinding, use_link_opener};
+use kangentic_ui_sidebar::board_manager::automation_drafts;
 use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
 use kangentic_ui_stats_accounts::settings::shared::INPUT_CLASS;
-use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
+use kangentic_ui_stores::pr_sign_in::PrSignInState;
+use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::screen::{Screens, show_store};
+use kangentic_ui_windows::terminal::browser::BrowserWindow;
+use wasm_bindgen::JsCast as _;
+use web_sys::HtmlTextAreaElement;
 
-use super::popover;
-use super::terminal::is_mac;
+use super::app::is_mac;
+use super::app::{App, Links};
+use super::pop_out::CONFIG;
 
-struct Catalog;
+/// A shared component reads it while it is drawn, and is drawn again when a sign-in is known.
+static PR_SIGN_INS: GlobalSignal<Rc<PrSignInState>> = Signal::global(Rc::default);
+
+pub fn show_sign_ins(app: &App) -> Subscription {
+    show_store(app.stores.pr_sign_ins.store(), &PR_SIGN_INS)
+}
+
+/// The icons a user can pick, which are part of the program.
+pub struct Catalog;
 
 impl IconCatalogSource for Catalog {
     fn load(&self) -> LocalBoxFuture<'static, Result<String, CaughtError>> {
@@ -48,28 +72,43 @@ impl IconCatalogSource for Catalog {
     }
 }
 
-pub struct AppOutside {
-    pub page: BoardPage,
+/// The text field a menu of files belongs to.
+struct Field {
+    textarea: ElementRef,
+    onchange: Callback<String>,
 }
 
-/// A spinner that waits, taken out of the shared wait when the component goes.
-struct Waiting {
-    _timer: Option<Timeout>,
+fn text_area(of: &ElementRef) -> Option<HtmlTextAreaElement> {
+    of.get()?.dyn_into().ok()
 }
 
-impl Drop for Waiting {
-    fn drop(&mut self) {
-        SpinnerWaits::page().end(page::now());
+impl MentionField for Field {
+    fn change(&self, text: &str) {
+        self.onchange.call(text.to_owned());
+    }
+
+    fn focus(&self) {
+        if let Some(area) = text_area(&self.textarea) {
+            // Fails only for a field that is on its way out.
+            let _ = area.focus();
+        }
+    }
+
+    fn set_cursor(&self, place: usize) {
+        let place = u32::try_from(place).unwrap_or(u32::MAX);
+        if let Some(area) = text_area(&self.textarea) {
+            let _ = area.set_selection_range(place, place);
+        }
     }
 }
 
-impl Outside for AppOutside {
+impl Outside for Links {
     fn is_mac(&self) -> bool {
         is_mac()
     }
 
     fn effective_combo(&self, action_id: &str) -> String {
-        use_keybinding::combo_of(&self.page.configs.get(), action_id)
+        use_keybinding::combo_of(&CONFIG.read(), action_id)
     }
 
     fn use_keybinding(
@@ -99,8 +138,12 @@ impl Outside for AppOutside {
         use_keybinding::use_keybinding(action_id, pressed, options);
     }
 
+    fn overlay_gate(&self) -> OverlayGate {
+        self.app().windows.overlays.clone()
+    }
+
     fn add_toast(&self, toast: TimedToastInput) {
-        self.page.add_toast(toast);
+        self.app().board.add_toast(toast);
     }
 
     fn describe_ipc_error(&self, error: &CaughtError) -> String {
@@ -120,98 +163,39 @@ impl Outside for AppOutside {
         tracing::warn!(area, operation, "a request failed: {}", error.message);
     }
 
-    fn use_spinner_wait(&self) -> bool {
-        let mut has_waited = use_signal(|| SpinnerWaits::page().remaining_ms(page::now()) <= 0.0);
-        use_effect_on((), move |()| {
-            let remaining = SpinnerWaits::page().begin(page::now());
-            #[expect(clippy::cast_possible_truncation, reason = "at most 200 milliseconds")]
-            let timer = Timeout::new(remaining.ceil() as i32, move || has_waited.set(true));
-            Some(Waiting { _timer: timer })
-        });
-        has_waited()
+    fn report_boundary_error(&self, error: &CapturedError, tags: &RendererErrorContext) {
+        let reporting = ErrorReporting::new(Rc::new(NoErrorService));
+        index::report_boundary_error(&reporting, error, tags, &deep_stack());
     }
 
-    fn use_suggestion_menu(&self, options: SuggestionMenuOptions) -> SuggestionMenuState {
-        let mut highlight = use_signal(|| None::<usize>);
-        let popover = use_element_ref();
-        let placement = use_popover_position(
-            &options.anchor,
-            &popover,
-            options.open,
-            PopoverOptions::UNDER_FIELD,
-        );
-        let handle_menu_key = use_callback(move |event: KeyboardEvent| {
-            let count = options.item_count;
-            match event.key() {
-                Key::Escape if options.open => {
-                    page::stop(&event);
-                    options.ondismiss.call(());
-                    highlight.set(None);
-                }
-                Key::ArrowDown if count > 0 => {
-                    event.prevent_default();
-                    options.onreopen.call(());
-                    let next = highlight().map_or(0, |place| (place + 1).min(count - 1));
-                    highlight.set(Some(next));
-                }
-                Key::ArrowUp if count > 0 => {
-                    event.prevent_default();
-                    let next = highlight().map_or(0, |place| place.saturating_sub(1));
-                    highlight.set(Some(next));
-                }
-                Key::Enter if options.open && highlight().is_some_and(|place| place < count) => {
-                    event.prevent_default();
-                    if let Some(place) = highlight() {
-                        options.onchoose.call(place);
-                    }
-                    highlight.set(None);
-                }
-                _ => return false,
-            }
-            true
-        });
-        SuggestionMenuState {
-            highlight: highlight(),
-            set_highlight: use_callback(move |place| highlight.set(place)),
-            popover,
-            placement,
-            handle_menu_key,
-        }
+    fn no_terminal_is_focused(&self) {
+        self.app().terminals.focused.sync(&IndexSet::new());
     }
 
-    fn open_task_detail_in_edit(&self, task_id: &str) {
-        self.page.open_detail(task_id, true);
-    }
-
-    fn input_class(&self) -> &'static str {
-        INPUT_CLASS
-    }
-
-    fn automation_config(&self) -> Option<AppConfigAutomation> {
-        self.page.configs.get().global_config.automation.clone()
-    }
-
-    fn info_tip(&self, label: &str, text: &str) -> Element {
-        rsx! {
-            InfoTip { label, text }
-        }
+    fn device_pixel_ratio(&self) -> f64 {
+        use_device_pixel_ratio::use_device_pixel_ratio()
     }
 
     fn priorities(&self) -> Vec<AppConfigBacklogPriority> {
-        self.page.configs.get().config.backlog.priorities.clone()
+        CONFIG.read().config.backlog.priorities.clone()
     }
 
     fn label_colors(&self) -> IndexMap<String, String> {
-        self.page.configs.get().config.backlog.label_colors.clone()
+        CONFIG.read().config.backlog.label_colors.clone()
     }
 
     fn all_existing_labels(&self) -> Vec<String> {
-        let items = LabelledItems::read(&self.page.backlog.get(), &self.page.board.get());
-        all_existing_labels(&items.label_usage(&self.page.configs.get().config))
+        let stores = &self.app().stores;
+        let items = LabelledItems::read(&stores.backlog.get(), &stores.board.get());
+        all_existing_labels(&items.label_usage(&CONFIG.read().config))
     }
 
     fn icon_catalog(&self) -> Rc<dyn IconCatalogSource> {
         Rc::new(Catalog)
+    }
+
+    fn use_spinner_wait(&self) -> bool {
+        use_spinner_wait::use_spinner_wait()
     }
 
     fn place_popover(
@@ -220,21 +204,24 @@ impl Outside for AppOutside {
         popover: &web_sys::Element,
         options: PopoverOptions,
     ) -> PopoverPlacement {
-        popover::place_popover(trigger, popover, options)
+        use_popover_position::place_popover(trigger, popover, options)
     }
 
-    fn use_link_opener(&self, _: Option<&str>) -> LinkOpener {
-        let core = use_core();
-        let actions = plan_link_actions(LinkClickTarget::Default, false, false).actions();
-        let rows = actions.into_iter().map(|action| TooltipRow {
-            id: Some("default-browser".to_owned()),
-            label: action.target.label().show(),
-            keys: format_combo_segments(action.combo, is_mac()),
+    fn use_suggestion_menu(&self, options: SuggestionMenuOptions) -> SuggestionMenuState {
+        use_suggestion_menu::use_suggestion_menu(options)
+    }
+
+    fn use_link_opener(&self, task_id: Option<&str>) -> LinkOpener {
+        let opener = use_link_opener::use_link_opener(&self.app().task_links, task_id);
+        let rows = opener.rows().into_iter().map(|row| TooltipRow {
+            id: Some(link_target_id(row.id).to_owned()),
+            label: row.label,
+            keys: row.keys,
             ..TooltipRow::default()
         });
         LinkOpener {
             rows: rows.collect(),
-            open: use_callback(move |(url, _): (String, ClickModifiers)| open_external(&core, url)),
+            open: use_callback(move |(url, click): (String, ClickModifiers)| opener.open(&url, &click)),
         }
     }
 
@@ -285,11 +272,136 @@ impl Outside for AppOutside {
         }
     }
 
+    fn missing_pr_sign_in(&self, pr_url: &str) -> Option<String> {
+        PR_SIGN_INS.read().missing_by_url.get(pr_url).cloned().flatten()
+    }
+
+    fn request_pr_sign_in(&self, pr_url: &str) {
+        self.app().stores.pr_sign_ins.request(pr_url);
+    }
+
+    fn recheck_pr_sign_in(&self, pr_url: &str) {
+        self.app().stores.pr_sign_ins.recheck(pr_url);
+    }
+
+    fn open_task_detail_in_edit(&self, task_id: &str) {
+        self.app().board.open_detail(task_id, true);
+    }
+
+    fn terminal_colors(&self) -> TerminalColors {
+        let config = CONFIG.read();
+        let colors = Some(&config.config.terminal.colors);
+        TerminalColors {
+            background: resolve_terminal_background(colors).to_owned(),
+            foreground: resolve_terminal_foreground(colors).to_owned(),
+        }
+    }
+
+    fn input_class(&self) -> &'static str {
+        INPUT_CLASS
+    }
+
     fn agent_list(&self) -> Vec<AgentDetectionInfo> {
-        self.page.configs.get().agent_list.to_vec()
+        CONFIG.read().agent_list.to_vec()
+    }
+
+    fn automation_config(&self) -> Option<AppConfigAutomation> {
+        CONFIG.read().global_config.automation.clone()
     }
 
     fn current_project_id(&self) -> Option<String> {
-        self.page.project_id()
+        self.app().stores.project_id()
+    }
+
+    fn template_variable_trigger(
+        &self,
+        value: &str,
+        start: usize,
+        end: usize,
+    ) -> Option<TemplateVariableTrigger> {
+        automation_drafts::detect_template_variable_trigger(value, start, end)
+    }
+
+    fn splice_at_range(&self, value: &str, start: usize, end: usize, inserted: &str) -> SplicedText {
+        automation_drafts::splice_at_range(value, start, end, inserted)
+    }
+
+    fn split_template_segments(&self, value: &str) -> Vec<TemplateSegment> {
+        automation_drafts::split_template_segments(value)
+    }
+
+    fn use_description_mentions(&self, options: DescriptionMentionsOptions) -> DescriptionMentions {
+        let page = use_hook(|| self.mention_page());
+        let textarea = options.textarea.clone();
+        let inputs = MentionInputs {
+            value: options.value,
+            search_cwd: options.search_folder,
+            disabled: options.disabled,
+            field: Rc::new(Field {
+                textarea: textarea.clone(),
+                onchange: options.onchange,
+            }),
+        };
+        let mentions = use_description_mentions(&page, inputs);
+        let menu = mentions.menu();
+        let (follows, keys, moves, picks) = (
+            mentions.clone(),
+            mentions.clone(),
+            mentions.clone(),
+            mentions.clone(),
+        );
+        DescriptionMentions {
+            menu_open: menu.is_open,
+            items: menu.items.iter().map(|entry| (**entry).clone()).collect(),
+            is_loading: menu.is_loading,
+            helper_text: menu.helper_text.show(),
+            active_index: menu.active_index,
+            follow_field: use_callback(move |()| {
+                let Some(area) = text_area(&textarea) else {
+                    return;
+                };
+                let place = |place: Result<Option<u32>, _>| place.ok().flatten().unwrap_or(0) as usize;
+                follows.on_selection(
+                    &area.value(),
+                    place(area.selection_start()),
+                    place(area.selection_end()),
+                );
+            }),
+            handle_key: use_callback(move |event: KeyboardEvent| {
+                if keys.on_key(&event.key().to_string()) {
+                    page::stop(&event);
+                }
+            }),
+            set_active_index: use_callback(move |index| moves.set_active_index(index)),
+            select_item: use_callback(move |entry: ProjectSearchEntry| picks.select_item(&entry)),
+            reset: use_callback(move |()| mentions.reset()),
+        }
+    }
+
+    fn info_tip(&self, label: &str, text: &str) -> Element {
+        rsx! {
+            InfoTip { label, text }
+        }
+    }
+}
+
+const fn link_target_id(target: LinkTarget) -> &'static str {
+    match target {
+        LinkTarget::DefaultBrowser => "default-browser",
+        LinkTarget::KangenticBrowser => "kangentic-browser",
+    }
+}
+
+impl Links {
+    fn mention_page(&self) -> MentionPage {
+        let app = self.app();
+        let frame = app.frame.clone();
+        MentionPage {
+            search: Rc::new(move |input| Box::pin(frame.ask(SearchEntries { input }))),
+            timers: Rc::clone(&app.windows.timers),
+            frames: Rc::new(BrowserWindow),
+            spawn: app.around.clone(),
+            page: Rc::new(BrowserInput),
+        }
     }
 }

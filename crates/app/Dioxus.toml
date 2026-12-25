@@ -3,3 +3,7 @@ name = "kangentic-app"
 
 [web.app]
 title = "Kangentic Port"
+
+[web.wasm_opt]
+# Any other level takes most of a minute for the whole app. `screens --small` asks for `z`.
+level = "0"

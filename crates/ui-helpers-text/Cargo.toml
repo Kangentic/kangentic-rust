@@ -7,28 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "agentWaitKind", from = "src/renderer/components/board/agent-wait.ts" },
-    { name = "resyncBoardAfterMonitorWrite", from = "src/renderer/components/monitor/resync-board-after-monitor-write.ts" },
-    { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
-    { name = "asSentence", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "describeIpcError", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "ipcErrorWasReported", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "isBoardDragActive", from = "src/renderer/lib/session-update-coalescer.ts" },
-    { name = "onBoardDragEnd", from = "src/renderer/lib/session-update-coalescer.ts" },
-    { name = "isPopOutWindow", from = "src/renderer/pop-out/read-descriptor.ts" },
-    { name = "useAgentDriveStore", from = "src/renderer/stores/agent-drive-store.ts" },
-    { name = "useBoardStore", from = "src/renderer/stores/board-store.ts" },
-    { name = "useConfigStore", from = "src/renderer/stores/config-store.ts" },
-    { name = "usePopOutStore", from = "src/renderer/stores/pop-out-store.ts" },
-    { name = "useProjectStore", from = "src/renderer/stores/project-store.ts" },
-    { name = "useSessionStore", from = "src/renderer/stores/session-store.ts" },
-    { name = "useToastStore", from = "src/renderer/stores/toast-store.ts" },
-    { name = "useWorkflowStore", from = "src/renderer/stores/workflow-store.ts" },
-    { name = "useWorkflowsPageStore", from = "src/renderer/stores/workflows-page-store.ts" },
-    { name = "WindowState", from = "src/renderer/window-manager/store/types.ts" },
-]
+open = []
 sources = [
     "src/renderer/addons/fit-addon.ts",
     "src/renderer/utils/hmr-resync-scheduler.ts",

@@ -74,9 +74,11 @@ impl DialogsApp {
     }
 }
 
-/// A dropdown of the settings, with its options as `option` elements. The chosen one carries `selected`, so with
-/// none the browser shows the first, as React does for a value no option has.
+/// A dropdown of the settings. For a value no option has, the browser shows the first.
 pub struct SelectField {
+    pub value: String,
+    /// Each option's value and its text.
+    pub options: Vec<(String, String)>,
     pub disabled: bool,
     pub onchange: EventHandler<String>,
     /// Of the `select` itself.
@@ -85,7 +87,6 @@ pub struct SelectField {
     pub wrapper_class: &'static str,
     /// Go on the `select`, a tip's among them.
     pub attributes: Vec<Attribute>,
-    pub options: Element,
 }
 
 /// The components other crates own that a field draws. The fields stand on screens that have no [`DialogsApp`].

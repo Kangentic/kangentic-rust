@@ -9,22 +9,11 @@ publish.workspace = true
 [package.metadata.port]
 open = [
     { name = "ALLOW_POPUPS_ATTRIBUTE", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "ElapsedTime", from = "src/renderer/components/terminal/ElapsedTime.tsx" },
-    { name = "FileDropOverlay", from = "src/renderer/components/terminal/FileDropOverlay.tsx" },
     { name = "PLUGINS_ATTRIBUTE", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "TerminalFindBar", from = "src/renderer/components/terminal/TerminalFindBar.tsx" },
     { name = "WebviewElement", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "buildSwimlaneSignature", from = "src/renderer/hooks/useOnboardingProgress.ts" },
     { name = "captureGuestFrame", from = "src/renderer/components/browser/guest-capture.ts" },
     { name = "fitTextarea", from = "src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx" },
     { name = "getPathForFile", from = "src/preload/preload.ts" },
-    { name = "pill", from = "src/renderer/components/terminal/context-bar-pill.ts" },
-    { name = "resolveAutoSpawnLane", from = "src/renderer/hooks/useOnboardingProgress.ts" },
-    { name = "resolveTerminalBackground", from = "src/renderer/hooks/useTerminal.ts" },
-    { name = "useOnboardingProgress", from = "src/renderer/hooks/useOnboardingProgress.ts" },
-    { name = "useTerminal", from = "src/renderer/hooks/useTerminal.ts" },
-    { name = "useTerminalFileDrop", from = "src/renderer/hooks/useTerminalFileDrop.ts" },
-    { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
 ]
 sources = [
     "src/renderer/components/artifacts/ArtifactsChip.tsx",

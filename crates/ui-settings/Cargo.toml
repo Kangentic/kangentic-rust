@@ -7,13 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "DevToolsSections", from = "src/devtools/renderer/DevToolsSections.tsx" },
-    { name = "TERMINAL_DEFAULT_COLORS", from = "src/renderer/hooks/useTerminal.ts" },
-    { name = "toLiveScope", from = "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts" },
-    { name = "useProjectBoardPromptFiles", from = "src/renderer/hooks/useProjectBoardPrompts.ts" },
-    { name = "useProjectRelocation", from = "src/renderer/hooks/useProjectRelocation.tsx" },
-]
+open = []
 sources = [
     "src/renderer/components/settings/tabs/AccountsTab.tsx",
     "src/renderer/components/settings/tabs/AgentTab.tsx",

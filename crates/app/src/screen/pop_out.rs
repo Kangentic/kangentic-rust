@@ -1,0 +1,706 @@
+//! What the windows of the system need of the page: its stores, the windows inside it, and the screens they show.
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
+use kangentic_artifact_viewer::bridge::messages::{config, knowledge_graph, pop_out};
+use kangentic_i18n::t;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_domain::pop_out::pop_out_surface;
+use kangentic_shared_types::*;
+use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
+use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
+use kangentic_ui_command_terminal::command_terminal_browser_host::{
+    CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
+};
+use kangentic_ui_command_terminal::command_terminal_layer::{
+    CommandTerminalHost, CommandTerminalLayer, use_close_command_window_on_removal,
+};
+use kangentic_ui_common::Tooltip;
+use kangentic_ui_common::centered_spinner::CenteredSpinner;
+use kangentic_ui_common::error_boundary::ErrorBoundary;
+use kangentic_ui_common::page::{ElementRef, mounted, use_element_ref};
+use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_conversation::layout::toast_container::ToastContainer;
+use kangentic_ui_knowledge_graph::knowledge_graph_detail_layer::KnowledgeGraphDetailLayer;
+use kangentic_ui_knowledge_graph::lazy_knowledge_graph::LazyKnowledgeGraph;
+use kangentic_ui_stats_accounts::stats::lazy_stats_dashboard::LazyStatsDashboard;
+use kangentic_ui_stores::config::ConfigState;
+use kangentic_ui_stores::pop_out::PopOutState;
+use kangentic_ui_stores_board::open::{ArtifactNotesDraft, DiffContent};
+use kangentic_ui_stores_board::pop_out::app::{
+    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges, TaskWindowLayer,
+    TaskWindows,
+};
+use kangentic_ui_stores_board::screen::show_store;
+use kangentic_ui_stores_board::sessions::SessionWindow;
+use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
+use kangentic_ui_stores_board::{Ids, Shared, Subscription};
+use kangentic_ui_task_detail::completed::completed_changes_empty::CompletedChangesEmpty;
+use kangentic_ui_task_detail::completed::completed_changes_tab;
+use kangentic_ui_task_detail::completed::use_task_report;
+use kangentic_ui_terminals::lazy_monitor::LazyMonitor;
+use kangentic_ui_terminals::monitor_detail_layer::MonitorDetailLayer;
+use kangentic_ui_terminals::shell_pane::ShellPane;
+use kangentic_ui_terminals::use_monitor_detail_ownership::use_monitor_detail_ownership;
+use kangentic_ui_windows::bridge::use_detail_ownership_sync::{DetailOwnership, use_detail_ownership_sync};
+use kangentic_ui_windows::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
+use kangentic_ui_windows::store::geometry::ContainerSize;
+use kangentic_ui_windows::store::monitor_anchor::{monitor_detail_anchor, parse_monitor_anchor};
+use kangentic_ui_windows::store::window_store::{OpenWindow, WindowStoreState};
+use kangentic_ui_windows::{TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions};
+use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
+use kangentic_ui_workflows::workflows_detail_layer::WorkflowsDetailLayer;
+use kangentic_ui_workflows::workflows_page_body::WorkflowsPageBody;
+use serde_json::{Map, Value, json};
+
+use super::app::{App, Links, use_app};
+use super::dictation::WindowDictation;
+use super::to_come::{ToCome, not_yet};
+use super::views::TaskOfWindow;
+
+// What a component below reads of a store that has no signal of its own.
+pub(super) static CONFIG: GlobalSignal<Rc<ConfigState>> = Signal::global(Rc::default);
+static OPEN_WINDOWS: GlobalSignal<Rc<PopOutState>> = Signal::global(Rc::default);
+static COMMAND_WINDOWS: GlobalSignal<Rc<WindowStoreState>> = Signal::global(Rc::default);
+static TASK_WINDOWS: GlobalSignal<Rc<WindowStoreState>> = Signal::global(Rc::default);
+
+/// Follows the stores the components read, for as long as what comes back is kept.
+pub fn show_stores(app: &App) -> Vec<Subscription> {
+    vec![
+        show_store(app.stores.configs.store(), &CONFIG),
+        show_store(app.stores.pop_outs.store(), &OPEN_WINDOWS),
+        show_store(app.windows.layers.command.store(), &COMMAND_WINDOWS),
+        show_store(app.windows.layers.monitor.store(), &TASK_WINDOWS),
+    ]
+}
+
+/// Functions that go to the window of the stores as they are.
+macro_rules! of_the_stores {
+    ($($trait:ident { $(fn $name:ident($($argument:ident: $kind:ty),*) $(-> $answer:ty)?;)* })*) => {
+        $(impl $trait for Links {
+            $(fn $name(&self, $($argument: $kind),*) $(-> $answer)? {
+                $trait::$name(&*self.app().stores.window, $($argument),*)
+            })*
+        })*
+    };
+}
+
+of_the_stores! {
+    Window {
+        fn spawn(work: LocalBoxFuture<'static, ()>);
+        fn now() -> i64;
+        fn current_project() -> Option<OpenProject>;
+        fn add_toast(toast: Toast);
+        fn report_failure(area: &'static str, operation: &'static str, error: &CaughtError);
+        fn describe_error(error: &CaughtError) -> String;
+        fn failure_text(error: &CaughtError, reason_fallback: Option<&str>) -> FailureText;
+        fn as_sentence(reason: &str) -> String;
+    }
+    SessionWindow {
+        fn spawn_transient(input: SpawnTransientSessionInput) -> Answer<SpawnTransientSessionResult>;
+        fn kill_transient(session_id: &str, respawn: bool) -> Answer<()>;
+        fn set_transient_branch(session_id: &str, branch: &str) -> Answer<()>;
+        fn inject_settings(input: SessionInjectSettingsInput) -> Answer<SessionInjectSettingsResult>;
+        fn start_shell(project_id: &str, owner: &ShellPaneOwner) -> Answer<Session>;
+        fn worktree_head(path: &str) -> Answer<GitWorktreeHeadResult>;
+        fn save_detail_view_state(task_id: &str, state: &TaskDetailViewState, project_id: Option<&str>) -> Answer<()>;
+        fn crashed_surfaces() -> Answer<IndexMap<String, BrowserCrashKind>>;
+        fn offscreen_surfaces() -> Answer<Vec<BrowserOffscreenSurface>>;
+        fn upsert_session(session: &Shared<Session>);
+        fn claim_arrival_focus(session_id: &str);
+        fn is_task_popped_out(project_id: &str, task_id: &str) -> bool;
+        fn read_notes_draft(saved: &Value) -> ArtifactNotesDraft;
+        fn set_timer(delay_ms: u32, ring: Box<dyn FnOnce()>) -> u64;
+        fn clear_timer(timer: u64);
+    }
+}
+
+/// The four pushes the original's knowledge graph store hears by itself, until what comes back is dropped.
+pub fn follow_knowledge_graph(app: &App) -> Vec<Subscription> {
+    let graph = || app.stores.knowledge_graph.clone();
+    let (streams, builds, changes, configs) = (graph(), graph(), graph(), graph());
+    vec![
+        app.windows
+            .hear(move |push: knowledge_graph::OnAnswerStream| streams.apply_answer_stream(push.event)),
+        app.windows
+            .hear(move |push: knowledge_graph::OnGraphBuildProgress| {
+                builds.apply_build_progress(&push.project_id, push.progress);
+            }),
+        app.windows
+            .hear(move |push: knowledge_graph::OnGraphChanged| changes.apply_graph_changed(&push.project_id)),
+        app.windows
+            .hear(move |_: config::OnChanged| configs.apply_config_changed()),
+    ]
+}
+
+impl AppStores for Links {
+    fn load_projects(&self) {
+        drop(self.app().stores.projects.load_projects());
+    }
+
+    fn load_current_project(&self) -> LocalBoxFuture<'static, ()> {
+        Box::pin(self.app().stores.projects.load_current())
+    }
+
+    fn set_current_project(&self, project: Project) {
+        let project = Shared::new(project);
+        self.app()
+            .stores
+            .projects
+            .set(|state| state.current_project = Some(project));
+    }
+
+    fn current_project_path(&self) -> Option<String> {
+        let projects = self.app().stores.projects.get();
+        projects
+            .current_project
+            .as_ref()
+            .map(|project| project.path.clone())
+    }
+
+    fn config(&self) -> Shared<AppConfig> {
+        CONFIG.read().config.clone()
+    }
+
+    fn is_config_loaded(&self) -> bool {
+        CONFIG.read().config_loaded
+    }
+
+    fn on_config_change(&self, listener: Box<dyn Fn()>) -> Subscription {
+        self.app()
+            .stores
+            .configs
+            .store()
+            .subscribe(move |_, _| listener())
+    }
+
+    fn load_config(&self) -> Answer<()> {
+        Box::pin(self.app().stores.configs.load_config())
+    }
+
+    fn load_agent_list(&self) -> Answer<()> {
+        Box::pin(self.app().stores.configs.load_agent_list(None))
+    }
+
+    fn set_diff_view_mode(&self, mode: AppConfigDiffViewMode) {
+        drop(
+            self.app()
+                .stores
+                .configs
+                .update_config(ConfigPatch(Map::from_iter([(
+                    "diffViewMode".to_owned(),
+                    json!(mode),
+                )]))),
+        );
+    }
+
+    fn open_pop_outs(&self) -> Ids {
+        OPEN_WINDOWS.read().open_instance_keys.clone()
+    }
+
+    fn set_open_pop_outs(&self, keys: Vec<String>) {
+        self.app().stores.pop_outs.set(|state| state.set_open(keys));
+    }
+
+    fn sync_sessions(&self) -> Answer<bool> {
+        let synced = self.app().stores.replica.sync_sessions();
+        Box::pin(async move { Ok(synced.await) })
+    }
+
+    fn sync_queue_snapshot(&self) {
+        drop(self.app().stores.replica.sync_queue_snapshot());
+    }
+
+    fn remove_session(&self, session_id: &str) {
+        self.app().stores.replica.remove_session(session_id);
+    }
+
+    fn mark_session_exited(&self, session_id: &str, exit_code: Number) {
+        self.app().stores.replica.update_session(session_id, |session| {
+            session.status = SessionStatus::Exited;
+            session.exit_code = Some(exit_code);
+        });
+    }
+
+    fn mark_first_output(&self, session_id: &str) {
+        self.app().stores.replica.mark_first_output(session_id);
+    }
+
+    fn update_activity(&self, session_id: &str, state: ActivityState, reason: ActivityReason) {
+        self.app()
+            .stores
+            .replica
+            .update_activity(session_id, state, Some(reason));
+    }
+
+    fn update_message_trail(&self, session_id: &str, entries: Vec<AssistantMessageTrailEntry>) {
+        self.app()
+            .stores
+            .replica
+            .update_message_trail(session_id, entries);
+    }
+
+    fn set_queue_snapshot(&self, snapshot: QueueSnapshot) {
+        let snapshot = Shared::new(snapshot);
+        self.app()
+            .stores
+            .replica
+            .set(|state| state.queue_snapshot = snapshot);
+    }
+
+    fn set_spawn_progress(&self, task_id: &str, label: Option<&str>) {
+        self.app().stores.replica.set_spawn_progress(task_id, label);
+    }
+
+    /// The original gathers the changes of one moment to draw the page once. Here a page is drawn once anyway.
+    fn enqueue_session_update(&self, update: Box<dyn FnOnce()>) {
+        update();
+    }
+
+    fn enqueue_usage(&self, session_id: &str, usage: SessionUsage) {
+        self.app().main.updates.enqueue_usage(session_id, usage);
+    }
+
+    fn enqueue_event(&self, session_id: &str, event: SessionEvent) {
+        self.app().main.updates.enqueue_event(session_id, event);
+    }
+
+    fn open_monitor(&self) {
+        self.app().stores.monitor.open();
+    }
+
+    fn hydrate_monitor_view(&self, view: &MonitorView) {
+        // A view is an object, so it always has fields.
+        let saved = serde_json::to_value(view).unwrap_or_default();
+        self.app()
+            .stores
+            .monitor
+            .set(|state| state.hydrate_view(saved.as_object()));
+    }
+
+    fn apply_monitor_activity(&self, session_id: &str, state: ActivityState, reason: ActivityReason) {
+        self.app()
+            .stores
+            .monitor
+            .apply_activity(session_id, state, Some(reason));
+    }
+
+    fn apply_monitor_snapshot(&self, snapshot: MonitorSnapshot) {
+        self.app().stores.monitor.apply_snapshot(snapshot);
+    }
+
+    fn load_monitor_snapshot(&self) {
+        drop(self.app().stores.monitor.load_snapshot());
+    }
+
+    fn open_knowledge_graph(&self) {
+        self.app().stores.knowledge_graph.open(None);
+    }
+
+    fn close_knowledge_graph(&self) {
+        self.app().stores.knowledge_graph.close();
+    }
+
+    fn open_usage_dashboard(&self) {
+        self.app().stores.usage_dashboard.open();
+    }
+
+    fn load_all_workflows(&self) {
+        drop(self.app().stores.workflows.load_all_workflows());
+    }
+
+    fn load_watched_workflows(&self) {
+        drop(self.app().stores.workflows.load_watched_details());
+    }
+
+    fn handle_workflow_changed(&self, event: &WorkflowChangedEvent) {
+        self.app().stores.workflows.handle_changed(event);
+    }
+
+    fn is_workflow_watched(&self, workflow_id: &str) -> bool {
+        let workflows = self.app().stores.workflows.get();
+        workflows.watched_details.contains_key(workflow_id)
+    }
+
+    fn has_watched_workflows(&self) -> bool {
+        !self.app().stores.workflows.get().watched_details.is_empty()
+    }
+
+    fn open_workflows_page(&self) {
+        self.app().stores.workflows_page.open();
+    }
+
+    fn open_workflow(&self, home_project_id: &str, workflow_id: &str) {
+        self.app()
+            .stores
+            .workflows_page
+            .open_workflow(home_project_id, workflow_id, None, None);
+    }
+
+    fn apply_publish_ended(&self, event: &ArtifactPublishEndedEvent) {
+        self.app()
+            .stores
+            .local_artifacts
+            .set(|state| state.apply_publish_ended(event));
+    }
+
+    fn apply_build_ended(&self, event: &ArtifactBuildEndedEvent) {
+        self.app()
+            .stores
+            .local_artifacts
+            .set(|state| state.apply_build_ended(event));
+    }
+
+    fn load_known_artifact_tasks(&self) {
+        drop(self.app().stores.local_artifacts.load_known_tasks());
+    }
+
+    fn handle_artifacts_changed(&self, event: &LocalArtifactsChangedEvent) {
+        handle_artifacts_changed(&self.app().artifacts, event);
+    }
+}
+
+impl TaskWindows for Links {
+    fn command_terminal_slots(&self) -> Vec<String> {
+        let state = COMMAND_WINDOWS.read();
+        state
+            .windows
+            .values()
+            .map(|window| window.anchor.clone())
+            .collect()
+    }
+
+    fn has_task_window(&self) -> bool {
+        !TASK_WINDOWS.read().windows.is_empty()
+    }
+
+    fn task_anchor(&self, project_id: &str, task_id: &str) -> String {
+        monitor_detail_anchor(project_id, task_id)
+    }
+
+    fn is_anchor_open(&self, anchor: &str) -> bool {
+        let state = self.app().windows.layers.monitor.get();
+        state.windows.values().any(|window| window.anchor == anchor)
+    }
+
+    fn open_task_window(&self, anchor: &str, title: &str) -> String {
+        self.app().windows.layers.monitor.open_window(OpenWindow {
+            anchor: anchor.to_owned(),
+            title: title.to_owned(),
+            skip_enter_animation: true,
+            ..OpenWindow::default()
+        })
+    }
+
+    fn maximize_task_window(&self, window_id: &str) {
+        self.app().windows.layers.monitor.maximize_window(window_id);
+    }
+
+    fn first_task_window(&self) -> Option<String> {
+        self.app()
+            .windows
+            .layers
+            .monitor
+            .get()
+            .windows
+            .keys()
+            .next()
+            .cloned()
+    }
+
+    fn request_window_close(&self, window_id: &str) {
+        self.app().windows.layers.closers.request_close(window_id);
+    }
+
+    fn use_task_pop_out_sync(&self) {
+        let app = &self.app().windows;
+        let ownership =
+            DetailOwnership::new(app.layers.monitor.clone(), TaskDetailHost::TaskPopOut, |anchor| {
+                let detail = parse_monitor_anchor(anchor)?;
+                Some(TaskDetailOwnershipSyncOwnedEntry {
+                    project_id: detail.project_id.to_owned(),
+                    task_id: detail.task_id.to_owned(),
+                })
+            });
+        use_detail_ownership_sync(app, ownership);
+    }
+
+    fn use_monitor_detail_ownership(&self) {
+        use_monitor_detail_ownership();
+    }
+
+    fn use_workflows_detail_ownership(&self) {
+        use_workflows_detail_ownership();
+    }
+
+    fn use_close_command_window_on_removal(&self) {
+        use_close_command_window_on_removal(&self.app().command);
+    }
+}
+
+/// The one task that fills a window of the system.
+#[component]
+fn TaskLayer(layer: TaskWindowLayer) -> Element {
+    let manager = use_app().windows.layers.monitor.clone();
+    let host = use_element_ref();
+    let mut is_there = use_signal(|| false);
+    let request_close = layer.request_close;
+    let render_task_detail = use_callback(move |input: TaskDetailRenderInput| {
+        rsx! {
+            for input in [input] {
+                TaskOfWindow { key: "{input.window_id}", input, request_close }
+            }
+        }
+    });
+    let place = {
+        let host: ElementRef = host.clone();
+        move |event: MountedEvent| {
+            host.set(mounted(&event));
+            is_there.set(true);
+        }
+    };
+    rsx! {
+        div { class: "absolute inset-0", "data-window-layer-root": "", onmounted: place,
+            if is_there() {
+                WindowManagerLayer {
+                    manager,
+                    layer: WindowManagerLayerOptions {
+                        min_size: ContainerSize {
+                            width: DEFAULT_MIN_WIDTH_PX,
+                            height: DEFAULT_MIN_HEIGHT_PX,
+                        },
+                        should_park_on_close: None,
+                        render_task_detail: Some(render_task_detail),
+                        reveal_task_detail: None,
+                        host_arranged: false,
+                        owns_os_window: layer.owns_os_window,
+                    },
+                    portal_host_id: layer.portal_host_id,
+                    portal_host: host.clone(),
+                    overlay_test_id: layer.overlay_test_id,
+                    overlay_class_name: layer.overlay_class,
+                }
+            }
+        }
+    }
+}
+
+/// `openChangesFileWindow`
+fn open_changes_file_window(app: &App, params: PopOutChangesFileParams) {
+    let asked = app.windows.ask(pop_out::Open {
+        descriptor: PopOutDescriptor::ChangesFile(params),
+        seed: None,
+    });
+    let window = app.stores.window.clone();
+    let told = async move {
+        let toast = match asked.await {
+            Ok(true) => return,
+            Ok(false) => {
+                let most = pop_out_surface(PopOutKind::ChangesFile).max_instances;
+                let message = t!(
+                    "{maxInstances, plural, one {# file diff window is open. Close it to open another.} other {# file diff windows are open. Close one to open another.}}",
+                    maxInstances = most.unwrap_or_default()
+                );
+                Toast::new(ToastVariant::Info, t!("Window limit reached"), message)
+            }
+            Err(error) => {
+                let fallback = t!("The window could not be created.");
+                let failure = window.failure_text(&error, Some(&fallback));
+                let title = t!("Couldn't open file diff");
+                Toast {
+                    reported: Some(failure.reported),
+                    ..Toast::new(ToastVariant::Error, title, failure.message)
+                }
+            }
+        };
+        Window::add_toast(&*window, toast);
+    };
+    Window::spawn(&*app.stores.window, Box::pin(told));
+}
+
+impl AppScreens for Links {
+    fn tooltip(&self, label: String, draw: DrawTrigger) -> Element {
+        rsx! {
+            Tooltip { label, draw: move |tip: Vec<Attribute>| draw(tip) }
+        }
+    }
+
+    fn centered_spinner(&self, class: Option<&'static str>, test_id: Option<&'static str>) -> Element {
+        let test_id = test_id.map(str::to_owned);
+        rsx! {
+            CenteredSpinner { class: class.unwrap_or("h-full"), test_id }
+        }
+    }
+
+    fn error_boundary(&self, children: Element) -> Element {
+        rsx! {
+            ErrorBoundary { {children} }
+        }
+    }
+
+    fn panel_error_boundary(&self, panel: &'static str, message: String, children: Element) -> Element {
+        rsx! {
+            PanelErrorBoundary { panel, message, {children} }
+        }
+    }
+
+    fn toast_container(&self, bottom_offset_px: u32) -> Element {
+        rsx! {
+            ToastContainer { bottom_offset_px }
+        }
+    }
+
+    fn window_dictation(&self) -> Element {
+        rsx! {
+            WindowDictation {}
+        }
+    }
+
+    fn stats_dashboard(&self) -> Element {
+        rsx! {
+            LazyStatsDashboard {}
+        }
+    }
+
+    fn shell_pane(&self, session_id: String) -> Element {
+        rsx! {
+            ShellPane { session_id }
+        }
+    }
+
+    fn browser_pane(&self, pane: BrowserPane) -> Element {
+        rsx! {
+            BrowserPaneScreen {
+                session_id: pane.session_id,
+                task_id: pane.task_id,
+                cwd: pane.cwd,
+                project_id: pane.project_id,
+            }
+        }
+    }
+
+    fn monitor(&self) -> Element {
+        rsx! {
+            LazyMonitor {}
+        }
+    }
+
+    fn monitor_detail_layer(&self, left_inset_class: &'static str) -> Element {
+        rsx! {
+            MonitorDetailLayer { left_inset_class }
+        }
+    }
+
+    fn knowledge_graph(&self) -> Element {
+        rsx! {
+            LazyKnowledgeGraph {}
+        }
+    }
+
+    fn knowledge_graph_detail_layer(
+        &self,
+        bottom_inset_class: &'static str,
+        left_inset_class: &'static str,
+    ) -> Element {
+        rsx! {
+            KnowledgeGraphDetailLayer { bottom_inset_class, left_inset_class }
+        }
+    }
+
+    fn workflows_page_body(&self) -> Element {
+        rsx! {
+            WorkflowsPageBody {}
+        }
+    }
+
+    fn workflows_detail_layer(&self, inset_class: &'static str) -> Element {
+        rsx! {
+            WorkflowsDetailLayer { inset_class }
+        }
+    }
+
+    fn command_terminal_layer(&self, on_hide: Callback) -> Element {
+        rsx! {
+            CommandTerminalLayer { onhide: on_hide, host: CommandTerminalHost::Window }
+        }
+    }
+
+    fn command_terminal_browser_bridge(&self, scope_project_id: String) -> Element {
+        rsx! {
+            CommandTerminalBrowserBridge { scope_project_id: Some(scope_project_id) }
+        }
+    }
+
+    fn command_terminal_browser_host(&self, scope_project_id: String) -> Element {
+        rsx! {
+            CommandTerminalBrowserHost { scope_project_id: Some(scope_project_id) }
+        }
+    }
+
+    fn task_window_layer(&self, layer: TaskWindowLayer) -> Element {
+        rsx! {
+            TaskLayer { layer }
+        }
+    }
+
+    fn changes_panel(&self, _: ChangesPanel) -> Element {
+        rsx! {
+            ToCome {}
+        }
+    }
+
+    fn completed_changes_empty(&self, reason: GitTaskChangesEmptyReason) -> Element {
+        rsx! {
+            CompletedChangesEmpty { reason }
+        }
+    }
+
+    fn completed_changes_entity_id(&self, task_id: &str) -> String {
+        completed_changes_tab::completed_changes_entity_id(task_id)
+    }
+
+    fn use_task_changes(&self, project_id: &str, task_id: &str) -> TaskChanges {
+        let (read, _) = use_task_report::use_task_changes(project_id, task_id);
+        TaskChanges {
+            changes: read.changes,
+            is_loading: read.is_loading,
+            error: read.error,
+        }
+    }
+
+    fn diff_viewer(&self, _: DiffViewer) -> Element {
+        rsx! {
+            ToCome {}
+        }
+    }
+
+    fn warm_diff(&self, _: &'static str, _: &'static str, on_drawn: Callback) -> Element {
+        // There is nothing to warm yet, and the window waits for this call.
+        use_effect(move || on_drawn.call(()));
+        VNode::empty()
+    }
+
+    fn diff_content_from_seed(&self, _: &Value, _: &str) -> Option<DiffContent> {
+        None
+    }
+
+    fn is_same_diff_content(&self, first: &DiffContent, second: &DiffContent) -> bool {
+        first == second
+    }
+
+    fn fetch_diff_content(
+        &self,
+        _: GitFileContentInput,
+        _: bool,
+        _: Option<Shared<DiffContent>>,
+    ) -> Answer<DiffContent> {
+        not_yet()
+    }
+
+    fn open_changes_file_window(&self, params: PopOutChangesFileParams) {
+        open_changes_file_window(self.app(), params);
+    }
+}

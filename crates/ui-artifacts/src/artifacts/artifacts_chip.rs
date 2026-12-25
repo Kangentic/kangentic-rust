@@ -51,7 +51,7 @@ pub fn only_artifact_id(links: &[TaskArtifact], local_artifacts: &[LocalArtifact
         .map(|artifact| artifact.id.clone())
 }
 
-fn local_of(task: &Task) -> &[LocalArtifactSummary] {
+pub fn local_of(task: &Task) -> &[LocalArtifactSummary] {
     task.local_artifacts.as_deref().unwrap_or_default()
 }
 

@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  The original's whole window with what the port's first start shows: one project, and one task in To Do.
+  `?theme=light` gives the other theme, and `?projects=2` a second, empty project.
+
+    node scripts/port-walk-serve.mjs <port> # --kangentic-no-activity-hold
+    http://localhost:<port>/crates/app/examples/original/index.html
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>The original's window</title>
+    <!-- What the original's UI tests put in place of Electron. -->
+    <script src="/tests/ui/mock-electron-api.js"></script>
+    <script>
+      const asked = new URLSearchParams(location.search);
+      localStorage.clear();
+      document.documentElement.classList.toggle('theme-light', asked.get('theme') === 'light');
+      window.__mockPreConfigure((state) => {
+        const at = new Date().toISOString();
+        const names = ['Test project', 'Second project'].slice(0, asked.get('projects') === '2' ? 2 : 1);
+        names.forEach((name, position) => {
+          const id = `project-${position + 1}`;
+          state.projects.push({ id, name, path: `/mock/${id}`, github_url: null, default_agent: 'claude', group_id: null, position, last_opened: at, created_at: at });
+        });
+        state.DEFAULT_SWIMLANES.forEach((lane, position) => {
+          state.swimlanes.push({ ...lane, id: `lane-${position}`, position, created_at: at });
+        });
+        state.tasks.push({
+          id: 'task-1', display_id: 1, title: 'Task 1', description: '', swimlane_id: 'lane-0', position: 0, agent: null,
+          session_id: null, worktree_path: null, branch_name: null, pr_number: null, pr_url: null, base_branch: null,
+          use_worktree: null, labels: [], priority: 0, attachment_count: 0, archived_at: null, created_at: at, updated_at: at,
+        });
+        // The mock differs here from `DEFAULT_CONFIG`, which the port starts with.
+        state.config.sidebar = { width: 400 };
+        state.config.showTaskNumbers = true;
+        state.config.lastWhatsNewShownVersion = '0.74.0';
+        state.config.theme = asked.get('theme') === 'light' ? 'light' : 'dark';
+        return { currentProjectId: 'project-1' };
+      });
+      window.electronAPI.app.getVersion = async () => '0.74.0';
+    </script>
+  </head>
+  <body class="bg-surface text-fg overflow-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/renderer/index.tsx"></script>
+  </body>
+</html>

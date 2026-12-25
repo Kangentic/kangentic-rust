@@ -14,7 +14,7 @@ use crate::terminals_page::use_terminals_page;
 
 /// `config.terminal`, as far as it is about the look.
 #[derive(Clone, PartialEq)]
-pub(crate) struct TerminalLook {
+pub struct TerminalLook {
     pub font_family: String,
     pub font_size: Number,
     pub line_height: Option<Number>,
@@ -22,7 +22,7 @@ pub(crate) struct TerminalLook {
     pub colors: TerminalColorOverrides,
 }
 
-pub(crate) fn use_terminal_look() -> TerminalLook {
+pub fn use_terminal_look() -> TerminalLook {
     use_store(use_terminals_page().configs.store(), |state| {
         let terminal = &state.config.terminal;
         TerminalLook {
@@ -36,7 +36,7 @@ pub(crate) fn use_terminal_look() -> TerminalLook {
 }
 
 /// `mayTakeArrivalFocus` for the terminal of this session.
-pub(crate) fn use_may_focus_on_arrival(session_id: &str) -> MayTakeArrivalFocus {
+pub fn use_may_focus_on_arrival(session_id: &str) -> MayTakeArrivalFocus {
     let (page, session_id) = (use_terminals_page(), session_id.to_owned());
     Rc::new(move |site, element| {
         page.terminals()
@@ -46,12 +46,12 @@ pub(crate) fn use_may_focus_on_arrival(session_id: &str) -> MayTakeArrivalFocus 
 
 /// The element a terminal is built in: `terminalRef`. What is drawn from it is drawn again once it is in the page.
 #[derive(Clone, PartialEq)]
-pub(crate) struct PaneElement {
+pub struct PaneElement {
     pub element: ElementRef,
     mounted: Signal<bool>,
 }
 
-pub(crate) fn use_pane_element() -> PaneElement {
+pub fn use_pane_element() -> PaneElement {
     PaneElement {
         element: use_element_ref(),
         mounted: use_signal(|| false),

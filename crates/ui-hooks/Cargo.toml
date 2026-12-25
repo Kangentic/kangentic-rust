@@ -7,18 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "TooltipRow", from = "src/renderer/components/Tooltip.tsx" },
-    { name = "reconcileCommandTerminalWindows", from = "src/renderer/components/command-bar/CommandTerminalLayer.tsx" },
-    { name = "clearPanelEnterSkip", from = "src/renderer/components/command-bar/reopen-panel.ts" },
-    { name = "groupSidebarProjects", from = "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts" },
-    { name = "sidebarVisualOrder", from = "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts" },
-    { name = "onWorkspaceRestored", from = "src/renderer/window-manager/persistence/restore-workspace.ts" },
-    { name = "isLayerMounted", from = "src/renderer/window-manager/store/layer-mount-registry.ts" },
-    { name = "isWindowDormant", from = "src/renderer/window-manager/store/types.ts" },
-    { name = "boardWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "commandWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-]
+open = []
 sources = [
     "src/renderer/audio/audio-capture.ts",
     "src/renderer/audio/pcm-worklet.js",

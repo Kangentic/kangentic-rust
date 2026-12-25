@@ -1,0 +1,123 @@
+//! What the Browser panes and the links of a task need of the rest of the page.
+
+use std::rc::Rc;
+
+use kangentic_shared_types::SessionStatus;
+use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
+use kangentic_ui_app::terminal_page::SessionLine;
+use kangentic_ui_app::{AppStores, TerminalPage};
+use kangentic_ui_browser::app::{BrowserApp, BrowserParts};
+use kangentic_ui_browser::capture_composite::PageCanvas;
+use kangentic_ui_browser::pane_keyboard::PagePaneKeyboard;
+use kangentic_ui_command_terminal::command_terminal_page::CommandTerminalPage;
+use kangentic_ui_common::messages::open_external;
+use kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets;
+use kangentic_ui_helpers_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
+use kangentic_ui_hooks::use_dictation::DictationActions;
+use kangentic_ui_hooks::use_link_opener;
+use kangentic_ui_kit::link::Core;
+use kangentic_ui_stores::ids::IdWindow;
+use kangentic_ui_stores::sessions::DetailOptions;
+use kangentic_ui_windows::WindowsApp;
+
+use super::to_come::NoWebviews;
+
+/// The browser of a task, as a link finds it that knows only the task.
+struct Panes(AppStores);
+
+impl TaskBrowserStores for Panes {
+    fn is_pop_out_window(&self) -> bool {
+        false
+    }
+
+    fn is_browser_enabled(&self) -> bool {
+        self.0
+            .configs
+            .get()
+            .config
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.enabled)
+            != Some(false)
+    }
+
+    fn has_open_project(&self) -> bool {
+        self.0.project_id().is_some()
+    }
+
+    fn running_session_project_id(&self, task_id: &str) -> Option<String> {
+        let sessions = self.0.replica.get();
+        let session = sessions.session_by_task_id.get(task_id)?;
+        (session.status == SessionStatus::Running).then(|| session.project_id.clone())
+    }
+
+    fn is_popped_out(&self, instance_key: &str) -> bool {
+        self.0.pop_outs.get().open_instance_keys.contains(instance_key)
+    }
+
+    fn set_detail_task_id(&self, task_id: &str) {
+        self.0
+            .replica
+            .set_detail_task_id(Some(task_id), DetailOptions::default());
+    }
+}
+
+/// How the links of a task open.
+pub fn links_of_tasks(
+    core: Core,
+    stores: &AppStores,
+    command: &CommandTerminalPage,
+    is_mac: bool,
+) -> use_link_opener::Links {
+    let parts = &stores.window.parts;
+    use_link_opener::Links {
+        browsers: TaskLinkBrowsers::new(
+            Rc::new(Panes(stores.clone())),
+            Rc::new(command.clone()),
+            Rc::clone(&parts.timers),
+            Rc::clone(&parts.spawn),
+            Rc::clone(&parts.failures),
+        ),
+        config: stores.configs.store().clone(),
+        sessions: stores.replica.store().clone(),
+        pop_outs: stores.pop_outs.store().clone(),
+        projects: stores.projects.store().clone(),
+        open_external: Rc::new(move |url| open_external(&core, url.to_owned())),
+        is_mac,
+    }
+}
+
+pub fn browser_app(
+    stores: &AppStores,
+    windows: &WindowsApp,
+    terminals: &TerminalPage,
+    targets: BrowserNavigationTargets,
+    dictation: DictationActions<BrowserPage>,
+    platform: &str,
+) -> BrowserApp {
+    let line: Rc<dyn SessionLine> = Rc::clone(&terminals.line);
+    let ids = stores.window.clone();
+    BrowserApp::new(BrowserParts {
+        core: windows.core.clone(),
+        pushes: Rc::clone(&windows.pushes),
+        timers: Rc::clone(&windows.timers),
+        window: stores.window.clone(),
+        sessions: stores.sessions.clone(),
+        drives: stores.agent_drive.clone(),
+        toasts: stores.toasts.clone(),
+        closing: Rc::clone(&windows.closing),
+        targets,
+        keyboard: Rc::new(PagePaneKeyboard {
+            page: BrowserPage,
+            dictation,
+            to_element: BrowserElement,
+        }),
+        last_focused: Rc::clone(&terminals.last_focused),
+        write_to_session: Box::new(move |session_id, data| line.write(session_id, data)),
+        webviews: Rc::new(NoWebviews),
+        canvas: Rc::new(PageCanvas),
+        create_id: Box::new(move || ids.new_id()),
+        is_windows: platform == "win32",
+        is_pop_out: false,
+    })
+}

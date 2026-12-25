@@ -23,7 +23,7 @@ pub struct FileDrop {
     pub file_drag_active: bool,
     pub hovering_overlay: bool,
     pub handle_overlay_drag_enter: Callback<DragEvent>,
-    pub handle_overlay_drag_leave: Callback<()>,
+    pub handle_overlay_drag_leave: Callback<DragEvent>,
     pub handle_overlay_drag_over: Callback<DragEvent>,
     pub handle_overlay_drop: Callback<DragEvent>,
 }

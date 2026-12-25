@@ -51,33 +51,7 @@ sources = [
     "src/renderer/components/debug/ActivityDebugOverlay.tsx",
     "src/renderer/components/debug/ActivityTimeline.tsx",
 ]
-open = [
-    { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
-    { name = "useProjectBoardPrompts", from = "src/renderer/hooks/useProjectBoardPrompts.ts" },
-    { name = "useQueuePlace", from = "src/renderer/hooks/useQueuePlace.ts" },
-    { name = "ArtifactsCardChip", from = "src/renderer/components/artifacts/ArtifactsChip.tsx" },
-    { name = "ImportPopover", from = "src/renderer/components/backlog/ImportPopover.tsx" },
-    { name = "LabelsPopover", from = "src/renderer/components/backlog/manage-labels/LabelsPopover.tsx" },
-    { name = "PrioritiesPopover", from = "src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx" },
-    { name = "CommandTerminalControlMark", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
-    { name = "useCommandTerminalControl", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
-    { name = "NewTaskDialog", from = "src/renderer/components/dialogs/NewTaskDialog.tsx" },
-    { name = "TaskChangesDialog", from = "src/renderer/components/dialogs/TaskChangesDialog.tsx" },
-    { name = "BoardManagerDialog", from = "src/renderer/components/dialogs/BoardManagerDialog.tsx" },
-    { name = "CompletedTasksDialog", from = "src/renderer/components/dialogs/CompletedTasksDialog.tsx" },
-    { name = "runnableAutomationCounts", from = "src/renderer/components/dialogs/board-manager/automation-drafts.ts" },
-    { name = "toDraft", from = "src/renderer/components/dialogs/board-manager/automation-drafts.ts" },
-    { name = "openCompletedTask", from = "src/renderer/components/dialogs/task-detail/open-completed-task.ts" },
-    { name = "resyncBoardAfterMonitorWrite", from = "src/renderer/components/monitor/resync-board-after-monitor-write.ts" },
-    { name = "WorkflowCardStrip", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowGlyph", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "workflowColor", from = "src/renderer/components/workflows/workflow-graph.ts" },
-    { name = "canBlock", from = "src/renderer/components/workflows/workflow-graph.ts" },
-    { name = "canWait", from = "src/renderer/components/workflows/workflow-graph.ts" },
-    { name = "transitiveReduction", from = "src/renderer/components/workflows/workflow-layout.ts" },
-    { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
-]
+open = []
 
 [lints]
 workspace = true

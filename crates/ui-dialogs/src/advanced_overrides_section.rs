@@ -265,26 +265,25 @@ pub fn AdvancedOverridesSection(
             Attribute::new("data-testid", "task-profile-select", None, false),
         ];
         attributes.extend(tip);
+        let mut options = vec![(String::new(), t!("Default", context: "profile option"))];
+        options.extend(
+            board_profiles
+                .iter()
+                .map(|profile| (profile.id.clone(), profile.name.clone())),
+        );
+        options.extend(
+            removed_profile
+                .iter()
+                .map(|id| (id.clone(), t!("Removed profile"))),
+        );
         elsewhere.select(SelectField {
+            value: chosen.clone(),
+            options,
             disabled: !has_profiles,
             onchange: pick_profile,
             class: FIELD_SELECT_CLASS,
             wrapper_class: "relative flex-1 min-w-0",
             attributes,
-            options: rsx! {
-                option { value: "", selected: chosen.is_empty(), {t!("Default", context: "profile option")} }
-                for profile in board_profiles.iter() {
-                    option {
-                        key: "{profile.id}",
-                        value: profile.id.clone(),
-                        selected: profile.id == chosen,
-                        {profile.name.clone()}
-                    }
-                }
-                if let Some(id) = &removed_profile {
-                    option { value: id.clone(), selected: true, {t!("Removed profile")} }
-                }
-            },
         })
     };
     let agent_options: Vec<_> = agents

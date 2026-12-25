@@ -1,18 +1,19 @@
-//! The root of the screens. `ui-app` puts the app here.
+//! The root of the screens: the styles, and the app over the core of this window.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use js_sys::{Promise, Reflect};
+use kangentic_ui_app::index;
 use kangentic_ui_kit::Styles;
-use kangentic_ui_kit::link::{Core, FakeCore, WindowLink};
+use kangentic_ui_kit::link::{FakeCore, WindowLink};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::first_board;
 use crate::first_link::FirstLink;
-use crate::screen::{AppFrame, use_app_provider};
+use crate::screen::use_app_provider;
 
 #[wasm_bindgen]
 extern "C" {
@@ -42,17 +43,17 @@ pub fn Root() -> Element {
             close_the_whole_window();
             let first = FirstLink::new(window, spawn_local, first_board::say_why_there_is_none);
             gate.set(Some(first.gate()));
-            Core::new(first)
+            Rc::new(first)
         }
-        None => Core::new(FakeCore::default()),
+        None => Rc::new(FakeCore::default()),
     });
     // Kept by the page's root, so it lasts as long as the page.
     use_hook(|| {
         let gate = gate.take()?;
-        Some(Rc::new(first_board::open_when_used(&app.page, gate)))
+        Some(Rc::new(first_board::open_when_used(&app.board, gate)))
     });
     rsx! {
         Styles {}
-        AppFrame {}
+        index::Root {}
     }
 }

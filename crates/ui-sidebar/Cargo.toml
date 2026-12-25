@@ -50,10 +50,7 @@ sources = [
     "src/renderer/i18n/catalogs.ts",
     "src/renderer/i18n/index.ts",
 ]
-open = [
-    { name = "CommandTerminalIcon", from = "src/renderer/components/command-bar/CommandTerminalIcon.tsx" },
-    { name = "openCompletedTask", from = "src/renderer/components/dialogs/task-detail/open-completed-task.ts" },
-]
+open = []
 
 [lints]
 workspace = true

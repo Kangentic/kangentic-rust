@@ -40,26 +40,7 @@ sources = [
     "src/renderer/components/command-bar/useRailTerminalMenuActions.ts",
 ]
 open = [
-    { name = "usePromptSender", from = "src/renderer/hooks/usePromptSender.ts" },
-    { name = "closeBrowserForTask", from = "src/renderer/components/browser/close-browser.ts" },
-    { name = "commandTerminalSummaryLabel", from = "src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx" },
-    { name = "useGitActions", from = "src/renderer/components/dialogs/git/useGitActions.tsx" },
-    { name = "GitMenuItems", from = "src/renderer/components/dialogs/git/GitMenuItems.tsx" },
-    { name = "changesBadgeKind", from = "src/renderer/components/dialogs/git/git-badge.tsx" },
-    { name = "useChangesFacts", from = "src/renderer/components/dialogs/git/git-badge.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-    { name = "CommandPalettePopover", from = "src/renderer/components/dialogs/task-detail/CommandPalettePopover.tsx" },
-    { name = "useHeaderPillOverflow", from = "src/renderer/components/dialogs/task-detail/useHeaderPillOverflow.ts" },
-    { name = "useTaskSplitResize", from = "src/renderer/hooks/useTaskSplitResize.ts" },
-    { name = "useTerminal", from = "src/renderer/hooks/useTerminal.ts" },
-    { name = "useTerminalFileDrop", from = "src/renderer/hooks/useTerminalFileDrop.ts" },
-    { name = "useTerminalRefit", from = "src/renderer/hooks/useTerminalRefit.ts" },
-    { name = "ContextBar", from = "src/renderer/components/terminal/ContextBar.tsx" },
-    { name = "FileDropOverlay", from = "src/renderer/components/terminal/FileDropOverlay.tsx" },
-    { name = "TerminalFindBar", from = "src/renderer/components/terminal/TerminalFindBar.tsx" },
-    { name = "ShellPane", from = "src/renderer/components/shell-pane/ShellPane.tsx" },
-    { name = "BrowserPane", from = "src/renderer/components/browser/BrowserPane.tsx" },
-    { name = "browserBadgeKind", from = "src/renderer/components/browser/browser-badge-kind.ts" },
 ]
 
 [lints]

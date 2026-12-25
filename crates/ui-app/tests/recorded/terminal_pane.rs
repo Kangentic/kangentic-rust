@@ -589,7 +589,7 @@ fn terminal_page(window: &Rc<FakeWindow>) -> TerminalPage {
             drop(mounts.call::<Value>("sessions.setMounted", &[json!(sessions)]));
         }),
         captures: Rc::default(),
-        grids: TerminalGrids::new(Rc::clone(&trace)),
+        grids: Rc::new(TerminalGrids::new(Rc::clone(&trace))),
         anchors: TerminalAnchors::default(),
         tip_slot: Rc::default(),
         last_focused: Rc::default(),

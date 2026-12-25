@@ -63,37 +63,7 @@ sources = [
 partial = [
     { path = "src/renderer/utils/dnd-sensor-options.ts", left = "KEYBOARD_SENSOR_OPTIONS hands over a function of the drag library" },
 ]
-open = [
-    { name = "WebviewElement", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "groupSidebarProjects", from = "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts" },
-    { name = "sidebarVisualOrder", from = "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts" },
-    { name = "isAppPageShowing", from = "src/renderer/hooks/useCrossProjectPage.ts" },
-    { name = "isCrossProjectPageShowing", from = "src/renderer/hooks/useCrossProjectPage.ts" },
-    { name = "formatClockTime", from = "src/renderer/lib/datetime.ts" },
-    { name = "ipcFailureToastFields", from = "src/renderer/lib/ipc-error.ts" },
-    { name = "isPopOutWindow", from = "src/renderer/pop-out/read-descriptor.ts" },
-    { name = "useBoardStore", from = "src/renderer/stores/board-store.ts" },
-    { name = "useConfigStore", from = "src/renderer/stores/config-store.ts" },
-    { name = "usePopOutStore", from = "src/renderer/stores/pop-out-store.ts" },
-    { name = "usePrSignInStore", from = "src/renderer/stores/pr-sign-in-store.ts" },
-    { name = "useProjectStore", from = "src/renderer/stores/project-store.ts" },
-    { name = "useSessionStore", from = "src/renderer/stores/session-store.ts" },
-    { name = "shownActivitySessionId", from = "src/renderer/stores/session-store/design-agent-session.ts" },
-    { name = "findSessionForTask", from = "src/renderer/stores/session-store/session-index.ts" },
-    { name = "TransientSessionEntry", from = "src/renderer/stores/session-store/transient-session-slice.ts" },
-    { name = "PersistentToastInput", from = "src/renderer/stores/toast-store.ts" },
-    { name = "TimedToastInput", from = "src/renderer/stores/toast-store.ts" },
-    { name = "useToastStore", from = "src/renderer/stores/toast-store.ts" },
-    { name = "isLayerMounted", from = "src/renderer/window-manager/store/layer-mount-registry.ts" },
-    { name = "ManagedWindow", from = "src/renderer/window-manager/store/types.ts" },
-    { name = "isWindowDormant", from = "src/renderer/window-manager/store/types.ts" },
-    { name = "allWindowManagers", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "boardWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "commandWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "knowledgeGraphWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "monitorWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-    { name = "workflowsWindowManager", from = "src/renderer/window-manager/store/window-store.ts" },
-]
+open = []
 
 [lints]
 workspace = true

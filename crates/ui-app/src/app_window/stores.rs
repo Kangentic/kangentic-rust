@@ -61,6 +61,8 @@ pub struct Stores {
     pub pop_outs: PopOuts,
     pub pr_sign_ins: PrSignIns,
     pub projects: Projects,
+    /// The one the monitor and the sessions were made with.
+    pub reasons: Rc<ReasonStarts>,
     /// The session store: its list, and what keeps it in step with the main process.
     pub replica: SessionReplica,
     /// The same store: a task's panels, and the Command Terminals.
@@ -129,8 +131,9 @@ impl AppStores {
             leftover_processes: LeftoverProcesses::new(Store::default(), window.clone()),
             local_artifacts: LocalArtifacts::new(Store::default(), window.clone()),
             mobile: Mobile::new(Store::default(), window.clone()),
-            monitor: Monitor::new(Store::default(), window.clone(), reasons),
+            monitor: Monitor::new(Store::default(), window.clone(), reasons.clone()),
             pr_sign_ins: PrSignIns::new(Store::default(), window.clone()),
+            reasons,
             replica,
             sessions,
             ssh_hosts: SshHosts::new(Store::default(), window.clone(), projects.clone()),

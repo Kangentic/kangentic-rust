@@ -18,7 +18,7 @@ pub fn FileDropOverlay(drop: FileDrop) -> Element {
             class: "absolute inset-0 z-20 rounded {look}",
             pointer_events: if drop.file_drag_active { "auto" } else { "none" },
             ondragenter: move |event| drop.handle_overlay_drag_enter.call(event),
-            ondragleave: move |_| drop.handle_overlay_drag_leave.call(()),
+            ondragleave: move |event| drop.handle_overlay_drag_leave.call(event),
             ondragover: move |event| drop.handle_overlay_drag_over.call(event),
             ondrop: move |event| drop.handle_overlay_drop.call(event),
             if drop.hovering_overlay {

@@ -10,40 +10,15 @@ build = "build.rs"
 # `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
 [package.metadata.port]
 sources = []
-# What the core and the page do in a small way until the crate with the original lands.
+# What the core does in a small way, and the page in `screen/to_come.rs`, until the crate with the original lands.
 open = [
     { name = "safeWriteJson", from = "src/main/safe-write.ts" },
     { name = "readFileTracked", from = "src/main/open-reads.ts" },
     { name = "openReadBlockingRename", from = "src/main/open-reads.ts" },
     { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
-    { name = "useNow", from = "src/renderer/hooks/useNow.ts" },
-    { name = "useProjectBoardPrompts", from = "src/renderer/hooks/useProjectBoardPrompts.ts" },
-    { name = "useQueuePlace", from = "src/renderer/hooks/useQueuePlace.ts" },
-    { name = "usePopoverPosition", from = "src/renderer/hooks/usePopoverPosition.ts" },
-    { name = "useSpinnerWait", from = "src/renderer/hooks/useSpinnerWait.ts" },
-    { name = "useSuggestionMenu", from = "src/renderer/hooks/useSuggestionMenu.ts" },
-    { name = "useTaskBoardFacts", from = "src/renderer/hooks/useTaskBoardFacts.ts" },
-    { name = "useWorkflowAgentWorking", from = "src/renderer/hooks/useWorkflowAgentWorking.ts" },
-    { name = "ArtifactsCardChip", from = "src/renderer/components/artifacts/ArtifactsChip.tsx" },
-    { name = "useCommandTerminalControl", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
-    { name = "CommandTerminalControlMark", from = "src/renderer/components/command-bar/useCommandTerminalControl.tsx" },
-    { name = "BoardManagerDialog", from = "src/renderer/components/dialogs/BoardManagerDialog.tsx" },
-    { name = "CompletedTasksDialog", from = "src/renderer/components/dialogs/CompletedTasksDialog.tsx" },
-    { name = "runnableAutomationCounts", from = "src/renderer/components/dialogs/board-manager/automation-drafts.ts" },
-    { name = "openCompletedTask", from = "src/renderer/components/dialogs/task-detail/open-completed-task.ts" },
-    { name = "resyncBoardAfterMonitorWrite", from = "src/renderer/components/monitor/resync-board-after-monitor-write.ts" },
-    { name = "WorkflowCardStrip", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowGlyph", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "WorkflowStripLabel", from = "src/renderer/components/workflows/WorkflowStrip.tsx" },
-    { name = "workflowColor", from = "src/renderer/components/workflows/workflow-graph.ts" },
-    { name = "canBlock", from = "src/renderer/components/workflows/workflow-graph.ts" },
-    { name = "canWait", from = "src/renderer/components/workflows/workflow-graph.ts" },
-    { name = "transitiveReduction", from = "src/renderer/components/workflows/workflow-layout.ts" },
-    { name = "currentWorkflowOrigin", from = "src/renderer/components/workflows/workflow-origin.ts" },
-    { name = "BaseKindIcon", from = "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx" },
     { name = "ChangesPanel", from = "src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx" },
-    { name = "Select", from = "src/renderer/components/settings/shared.tsx" },
-    { name = "ToastContainer", from = "src/renderer/components/layout/ToastContainer.tsx" },
+    { name = "DiffViewer", from = "src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx" },
+    { name = "fitTextarea", from = "src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx" },
 ]
 
 [lints]
@@ -64,19 +39,32 @@ serde_json.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-devtools-screens = { path = "../devtools-screens" }
 kangentic-terminal-view = { path = "../terminal-view" }
+kangentic-ui-app = { path = "../ui-app" }
+kangentic-ui-artifacts = { path = "../ui-artifacts" }
 kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-board = { path = "../ui-board" }
+kangentic-ui-browser = { path = "../ui-browser" }
+kangentic-ui-changes-list = { path = "../ui-changes-list" }
+kangentic-ui-command-terminal = { path = "../ui-command-terminal" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-conversation = { path = "../ui-conversation" }
 kangentic-ui-dialogs = { path = "../ui-dialogs" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-knowledge-graph = { path = "../ui-knowledge-graph" }
+kangentic-ui-settings = { path = "../ui-settings" }
+kangentic-ui-sidebar = { path = "../ui-sidebar" }
 kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
 kangentic-ui-stores = { path = "../ui-stores" }
 kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-task-detail = { path = "../ui-task-detail" }
+kangentic-ui-terminals = { path = "../ui-terminals" }
+kangentic-ui-windows = { path = "../ui-windows" }
+kangentic-ui-workflows = { path = "../ui-workflows" }
 js-sys.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
@@ -90,11 +78,15 @@ features = [
     "Document",
     "DomRect",
     "DomTokenList",
+    "DragEvent",
     "Element",
     "Event",
     "EventTarget",
+    "File",
     "HtmlElement",
+    "HtmlTextAreaElement",
     "KeyboardEvent",
+    "MediaQueryList",
     "Navigator",
     "Node",
     "Performance",
