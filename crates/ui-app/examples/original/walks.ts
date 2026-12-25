@@ -1,6 +1,7 @@
 /** What a user does with the hooks of the app, from the cases of `tests/ui/`. `scripts/port-walk.ts` plays them. */
-import type { State, Step, Walk } from '../../../../scripts/port-walk';
+import type { Answers, State, Step, Walk } from '../../../../scripts/port-walk';
 
+type Answer = Answers[string];
 const act = (name: string, value: unknown = null): Step => ({ set: { act: [name, value] } });
 const print = (text: string, session = 's1'): Step => ({ set: { prints: [[session, text]] } });
 const read = act('read');
@@ -140,7 +141,9 @@ const relocations: Walk[] = [
 
 const png = { name: 'shot.png', type: 'image/png', base64: 'aGk=' };
 const text = { name: 'my notes.txt', type: 'text/plain', base64: 'aGk=' };
-const drop = (name: string, steps: Step[], props = {}): Walk => ({ name: `drop: ${name}`, draw: 'drop', props: { sessionId: 's1', shellName: 'pwsh', ...props }, steps });
+const drop = (name: string, steps: Step[], props = {}, onHost: Answer = { ok: null }): Walk => ({
+  name: `drop: ${name}`, draw: 'drop', props: { sessionId: 's1', shellName: 'pwsh', ...props }, steps, answers: { 'sessions.copyFileToHost': onHost },
+});
 const window_ = (type: string): Step => ({ set: { fire: { kind: 'DragEvent', type, init: { bubbles: true, cancelable: true }, file: 'a.txt' } } });
 const drops: Walk[] = [
   drop('a file comes over the window and goes', [window_('dragenter'), window_('dragover'), window_('dragleave'), { wait: 300 }]),
@@ -151,6 +154,8 @@ const drops: Walk[] = [
   drop('an agent that reads pictures', [{ drop: [png], on: 'overlay' }, { wait: 300 }], { capability: { pastedImageNativeExtensions: ['.png'] } }),
   drop('an agent with a way to name them', [{ drop: [png, text], on: 'overlay' }, { wait: 300 }], { capability: { pastedImageReferenceTemplate: '@{path}' } }),
   drop('the terminal takes nothing', [{ drop: [png], on: 'overlay' }, { wait: 300 }], { takes: false }),
+  drop('on another computer', [{ drop: [png, text], on: 'overlay' }, { wait: 300 }], {}, { ok: { path: '/srv/up loads/file', shellName: 'bash' } }),
+  drop('a computer that is not reached', [{ drop: [png], on: 'overlay' }, { wait: 300 }], {}, { error: 'No way to the host' }),
 ];
 
 // ---- a terminal in its pane ----
