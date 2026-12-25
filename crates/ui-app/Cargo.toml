@@ -13,6 +13,7 @@ sources = [
     "src/renderer/hooks/useNow.ts",
     "src/renderer/hooks/useOnboardingProgress.ts",
     "src/renderer/hooks/usePopoverPosition.ts",
+    "src/renderer/hooks/usePortaledMenuDismiss.ts",
     "src/renderer/hooks/usePrChecks.ts",
     "src/renderer/hooks/useProjectBoardPrompts.ts",
     "src/renderer/hooks/useProjectRelocation.tsx",
@@ -27,6 +28,7 @@ sources = [
     "src/renderer/hooks/useSuggestionMenu.ts",
     "src/renderer/hooks/useTaskBoardFacts.ts",
     "src/renderer/hooks/useTaskSplitResize.ts",
+    "src/renderer/hooks/useTerminal.ts",
     "src/renderer/hooks/useTerminalFileDrop.ts",
     "src/renderer/hooks/useTerminalRefit.ts",
     "src/renderer/hooks/useUpdateToasts.ts",
@@ -124,5 +126,7 @@ features = [
 ]
 
 [dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true

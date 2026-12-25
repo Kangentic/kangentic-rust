@@ -40,6 +40,18 @@ pub struct ReloadOptions {
 }
 
 impl ReloadOptions {
+    /// For a program that has its new size already.
+    pub const KEEP_SIZE: Self = Self {
+        skip_resize: true,
+        skip_focus: false,
+        is_reissue: false,
+    };
+    /// For a terminal that has to stay without the keyboard.
+    pub const KEEP_KEYBOARD: Self = Self {
+        skip_resize: false,
+        skip_focus: true,
+        is_reissue: false,
+    };
     /// Neither the size nor the keyboard: for one that the user did not ask for.
     pub(super) const QUIET: Self = Self {
         skip_resize: true,

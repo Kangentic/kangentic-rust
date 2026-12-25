@@ -12,6 +12,8 @@ mod errors;
 mod fakes;
 mod hooks;
 mod index;
+#[path = "../shared/messages.rs"]
+mod messages;
 mod onboarding;
 #[path = "../../../ui-common/tests/pieces/mod.rs"]
 mod pieces;

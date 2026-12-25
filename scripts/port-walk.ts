@@ -276,6 +276,8 @@ class WatchedSizes {
       return [madeOf(ResizeObserverEntry, {
         target: element, contentRect: new DOMRect(0, 0, width, height),
         contentBoxSize: sizeOf(width, height), borderBoxSize: sizeOf(offsetWidth, offsetHeight),
+        // A terminal's canvas is made this large.
+        devicePixelContentBoxSize: sizeOf(Math.round(width * devicePixelRatio), Math.round(height * devicePixelRatio)),
       })];
     });
     if (entries.length > 0) this.call(entries, this as unknown as ResizeObserver);

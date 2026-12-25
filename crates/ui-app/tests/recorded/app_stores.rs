@@ -2,9 +2,8 @@
 //! lines mean.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::rc::Rc;
-use std::sync::LazyLock;
 
 use dioxus::prelude::*;
 use futures_util::FutureExt;
@@ -16,8 +15,8 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, ArtifactPublishEndedEvent, DesignGuideChangedEvent,
-    LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind, PopOutAdoption, ipc,
+    ActivityReason, ActivityState, ArtifactPublishEndedEvent, DesignGuideChangedEvent,
+    LocalArtifactsChangedEvent, OrUnknown, PermissionWaitKind, PopOutAdoption,
 };
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, StorePage};
 use kangentic_ui_app::frame::FramePage;
@@ -52,75 +51,8 @@ use kangentic_ui_windows::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::messages::{MESSAGES, Message, settings_of};
 use crate::play::{FakeWindow, plain, play, read};
-
-/// A message of the main process: what the original calls it, and its parameters in their order.
-struct Message {
-    method: String,
-    parameters: Vec<String>,
-}
-
-fn camel_case(name: &str) -> String {
-    let mut words = name.trim_start_matches("r#").split('_');
-    let first = words.next().unwrap().to_owned();
-    words.fold(first, |text, word| {
-        let (start, rest) = word.split_at(1);
-        text + &start.to_uppercase() + rest
-    })
-}
-
-/// The names of `a: A, b: B<C, D>`.
-fn parameters(fields: &str) -> Vec<String> {
-    let (mut depth, mut names, mut field) = (0, Vec::new(), String::new());
-    for letter in fields.chars().chain([',']) {
-        match letter {
-            '<' | '(' => depth += 1,
-            '>' | ')' => depth -= 1,
-            _ => {}
-        }
-        if letter != ',' || depth > 0 {
-            field.push(letter);
-            continue;
-        }
-        if let Some((name, _)) = std::mem::take(&mut field).split_once(':') {
-            names.push(camel_case(name.trim()));
-        }
-    }
-    names
-}
-
-/// Every message, by its channel, read from the list the app has.
-static MESSAGES: LazyLock<HashMap<&str, Message>> = LazyLock::new(|| {
-    let table = include_str!("../../../artifact-viewer/src/bridge/messages/table.rs");
-    let is_code = |line: &&str| !line.trim_start().starts_with("//") && !line.trim_start().starts_with('#');
-    let table = table.lines().filter(is_code).collect::<Vec<_>>().join(" ");
-    let channels: HashMap<&str, &str> = ipc::ALL.iter().copied().collect();
-    let mut messages = HashMap::new();
-    for group in table.split("pub mod ").skip(1) {
-        let (head, body) = group.split_once('{').unwrap();
-        let group = head.split('"').nth(1).unwrap();
-        let entries: Vec<&str> = body.split("\" = ").collect();
-        for pair in entries.windows(2) {
-            let method = pair[0].rsplit('"').next().unwrap();
-            let (channel, rest) = pair[1].split_once('{').unwrap();
-            let fields = rest.split('}').next().unwrap();
-            let message = Message {
-                method: format!("{group}.{method}"),
-                parameters: parameters(fields),
-            };
-            messages.insert(channels[channel.trim()], message);
-        }
-    }
-    messages
-});
-
-/// The settings a step names, over the defaults.
-fn settings_of(patch: &Value) -> Value {
-    let Value::Object(defaults) = json!(AppConfig::default()) else {
-        unreachable!("the settings are an object")
-    };
-    deep_merge_config(defaults, patch.as_object().unwrap()).into()
-}
 
 /// The page, the main process and the rest of the app.
 struct Around(Rc<FakeWindow>, Cell<u32>);
