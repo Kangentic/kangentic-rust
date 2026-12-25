@@ -37,6 +37,7 @@ features = [
     "Event",
     "EventTarget",
     "HtmlCollection",
+    "FocusOptions",
     "HtmlElement",
     "KeyboardEvent",
     "Location",

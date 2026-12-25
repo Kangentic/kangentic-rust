@@ -6,9 +6,9 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    AddEventListenerOptions, CssStyleDeclaration, Document, Element, Event, EventTarget, HtmlElement, Node,
-    PointerEvent, ResizeObserver, ResizeObserverEntry, ScrollBehavior, ScrollIntoViewOptions,
-    ScrollLogicalPosition, ScrollToOptions, Window,
+    AddEventListenerOptions, CssStyleDeclaration, Document, Element, Event, EventTarget, FocusOptions,
+    HtmlElement, Node, PointerEvent, ResizeObserver, ResizeObserverEntry, ScrollBehavior,
+    ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
 };
 
 use crate::page_timers;
@@ -258,6 +258,28 @@ pub(crate) fn focus_first(element: &Element) -> bool {
     };
     let target = target.and_then(|target| target.dyn_into::<HtmlElement>().ok());
     target.is_some_and(|target| target.focus().is_ok())
+}
+
+/// What has the keyboard, when that is the element or something in it.
+pub(crate) fn focus_in(element: &Element) -> Option<HtmlElement> {
+    let active = document()?.active_element()?;
+    let is_inside = element.contains(Some(&active));
+    is_inside.then(|| active.dyn_into().ok()).flatten()
+}
+
+/// The keyboard stays with the element, or is taken from it. Nothing scrolls for it.
+pub(crate) fn set_focus(element: &HtmlElement, has_it: bool) {
+    if has_focus(element) == has_it {
+        return;
+    }
+    let options = FocusOptions::new();
+    options.set_prevent_scroll(true);
+    // Fails only for an element that is gone, and that one has no keyboard to keep.
+    let _ = if has_it {
+        element.focus_with_options(&options)
+    } else {
+        element.blur()
+    };
 }
 
 pub(crate) fn clear_selection() {

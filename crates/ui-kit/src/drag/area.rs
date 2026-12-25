@@ -579,6 +579,11 @@ impl Drag {
         {
             self.give_focus_back(&ended.id);
         }
+        // React leaves an item that goes up where it is and moves the others, and it moves one that goes down. An element
+        // that moves loses the keyboard. Here it can be either of them that moves.
+        if let (Some(held), Some(went_up)) = (&ended.held_focus, ended.went_up) {
+            dom::set_focus(held, went_up);
+        }
         self.start_motion(&ended.id);
     }
 
