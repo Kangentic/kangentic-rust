@@ -78,6 +78,8 @@ impl Outside for TerminalOutside {
 }
 
 pub struct MovingOthers {
+    /// The page is a window of its own, with no board.
+    pub is_pop_out: bool,
     pub board: Rc<dyn BoardOthers>,
     pub time: Rc<PageTime>,
 }
@@ -93,6 +95,10 @@ macro_rules! of_the_board {
 impl BoardOthers for MovingOthers {
     fn local_time(&self) -> LocalTime {
         self.time.here()
+    }
+
+    fn is_pop_out_window(&self) -> bool {
+        self.is_pop_out
     }
 
     fn use_now(&self, tick_ms: u32, is_on: bool) -> f64 {
@@ -117,7 +123,6 @@ impl BoardOthers for MovingOthers {
     of_the_board! {
         fn use_queue_place(session_id: Option<&str>) -> Option<QueuedPlace>;
         fn use_project_board_prompts(project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>>;
-        fn is_pop_out_window() -> bool;
         fn reveal_task(project_id: &str, task_id: &str);
         fn artifacts_card_chip(task: Shared<Task>, test_id: &'static str) -> Element;
         fn workflow_card_strip(strip: WorkflowCardStrip) -> Element;

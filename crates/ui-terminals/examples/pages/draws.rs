@@ -1,15 +1,22 @@
 //! The components from their JSON props: `fixtures/record/draw.ts` is this for the original. The tests and the walks
 //! draw with it.
 
+use std::future::ready;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::PopOutTaskParams;
-use kangentic_shared_types::RateLimitWindow;
+use indexmap::IndexMap;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::{
+    PopOutTaskParams, RateLimitWindow, Task, TaskDetailBundleConfig, TaskMoveInput, TaskUnarchiveInput,
+    TaskUpdateInput,
+};
 use kangentic_ui_common::page::use_element_ref;
 use kangentic_ui_common::popover_position::PopoverVertical;
-use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::sessions::PaneViewMode;
+use kangentic_ui_stores_board::{Rows, Running, Shared, start};
+use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
+use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
 use kangentic_ui_terminals::activity_log::ActivityLog;
 use kangentic_ui_terminals::by_tool_table::ByToolTable;
 use kangentic_ui_terminals::context_bar::ContextBar;
@@ -202,6 +209,76 @@ fn picker(props: &Given, told: &Told) -> Element {
     }
 }
 
+/// Does nothing. A bar of a task writes nothing through its host.
+struct NoActions;
+
+impl TaskDetailActions for NoActions {
+    fn update_task(&self, _: TaskUpdateInput) -> Running<Result<Shared<Task>, CaughtError>> {
+        nothing()
+    }
+
+    fn delete_task(&self, _: &str) -> Running<Result<(), CaughtError>> {
+        nothing()
+    }
+
+    fn move_task(&self, _: TaskMoveInput, _: bool) -> Running<Result<bool, CaughtError>> {
+        nothing()
+    }
+
+    fn unarchive_task(&self, _: TaskUnarchiveInput) -> Running<Result<bool, CaughtError>> {
+        nothing()
+    }
+
+    fn send_to_backlog(&self, _: &str) -> Running<Result<(), CaughtError>> {
+        nothing()
+    }
+
+    fn archive_task(&self, _: &str) {}
+
+    fn update_attachment_count(&self, _: &str, _: i32) {}
+
+    fn refresh(&self) -> Running<()> {
+        start(drop, ready(()))
+    }
+
+    fn is_move_confirm_pending(&self) -> bool {
+        false
+    }
+
+    fn open_column_manager(&self, _: &str) {}
+
+    fn use_live_task_title(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
+fn nothing<Answer: 'static>() -> Running<Result<Answer, CaughtError>> {
+    start(drop, ready(Err(CaughtError::default())))
+}
+
+/// The host of the drawn task, as far as the props say.
+fn host(props: &Given) -> TaskDetailHost {
+    let host = Given(props.0["host"].clone());
+    TaskDetailHost {
+        project_id: host.or("projectId", String::new()),
+        project_path: String::new(),
+        default_agent: host.get("defaultAgent"),
+        swimlanes: host.or("swimlanes", Rows::default()),
+        shortcuts: Shared::default(),
+        config: Rc::new(TaskDetailBundleConfig {
+            label_colors: IndexMap::new(),
+            default_base_branch: String::new(),
+            worktrees_enabled: false,
+            agent_execution: IndexMap::new(),
+            browser_enabled: false,
+        }),
+        shortcuts_suppressed: false,
+        can_open_conversation: false,
+        has_column_manager: false,
+        actions: Rc::new(NoActions),
+    }
+}
+
 /// A component by its name.
 pub fn whole(component: &str, props: &Given) -> Element {
     let told = use_context::<Told>();
@@ -260,7 +337,11 @@ pub fn whole(component: &str, props: &Given) -> Element {
         },
         "PreSpawnContextBar" => rsx! { PreSpawnContextBar { task_id: props.get::<String>("taskId") } },
         "ProfilePicker" => rsx! { ProfilePicker { task_id: props.get::<String>("taskId") } },
-        "QueuedContextBar" => rsx! { QueuedContextBar { task: props.get("task") } },
+        "QueuedContextBar" => rsx! {
+            TaskDetailHostProvider { value: host(props),
+                QueuedContextBar { task: props.get("task") }
+            }
+        },
         "RateLimitTrack" => match props.get::<Option<String>>("className").as_deref() {
             Some("w-24") => rsx! {
                 RateLimitTrack { limit_window: props.get::<Option<RateLimitWindow>>("limitWindow"), now: props.get::<f64>("now"), class: "w-24" }

@@ -4,10 +4,11 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::page::{is_key, use_document_bubble};
-use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_terminals::open::{AwayTaskDetailHost, Written};
+use kangentic_ui_stores_board::{Running, Subscription};
+use kangentic_ui_task_detail::use_task_detail_host;
 use kangentic_ui_windows::{BoardTaskDetail, use_windows_app};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -18,7 +19,11 @@ use super::play::TerminalPlay;
 const WRITES: [&str; 6] = ["update", "delete", "move", "unarchive", "backlog", "refresh"];
 
 /// Tells how a write ended.
-async fn tell<T: Serialize>(play: Rc<TerminalPlay>, name: &'static str, write: Written<T>) {
+async fn tell<T: Serialize>(
+    play: Rc<TerminalPlay>,
+    name: &'static str,
+    write: Running<Result<T, CaughtError>>,
+) {
     play.hear(match write.await {
         Ok(_) => json!(["host", name, "done"]),
         Err(error) => json!(["host", name, error.message]),
@@ -27,10 +32,7 @@ async fn tell<T: Serialize>(play: Rc<TerminalPlay>, name: &'static str, write: W
 
 #[component]
 pub fn TaskWindow(of: BoardTaskDetail) -> Element {
-    let (host, play) = (
-        use_context::<Signal<AwayTaskDetailHost>>(),
-        use_context::<Rc<TerminalPlay>>(),
-    );
+    let (host, play) = (use_task_detail_host(), use_context::<Rc<TerminalPlay>>());
     let app = use_windows_app();
     let request_close = of.request_close;
     use_effect_on(of.window_id.clone(), move |window_id| {
@@ -39,7 +41,6 @@ pub fn TaskWindow(of: BoardTaskDetail) -> Element {
         closers.register(&window_id, move || request_close.call(()));
         Subscription::new(move || closers.unregister(&window_id))
     });
-    let host = host();
     use_document_bubble(
         of.is_focused && !host.shortcuts_suppressed,
         "keydown",
@@ -50,7 +51,7 @@ pub fn TaskWindow(of: BoardTaskDetail) -> Element {
         },
     );
     let task_id = of.task.id.clone();
-    let writes = host.writes.clone();
+    let writes = host.actions.clone();
     let write = use_callback(move |name: &'static str| {
         let (play, id) = (play.clone(), task_id.as_str());
         match name {
@@ -63,7 +64,7 @@ pub fn TaskWindow(of: BoardTaskDetail) -> Element {
             }
             "move" => {
                 let input = json!({ "taskId": id, "targetSwimlaneId": "lane-review", "targetPosition": 0 });
-                spawn(tell(play, name, writes.move_task(read(&input))));
+                spawn(tell(play, name, writes.move_task(read(&input), false)));
             }
             "unarchive" => {
                 let input = json!({ "id": id, "targetSwimlaneId": "lane-review" });
@@ -87,8 +88,8 @@ pub fn TaskWindow(of: BoardTaskDetail) -> Element {
         of.is_maximized,
         of.initial_edit,
         host.shortcuts_suppressed,
-        host.bundle.project_id,
-        host.bundle.swimlanes.len(),
+        host.project_id,
+        host.swimlanes.len(),
     ]);
     let title_bar_pointer_down = of.title_bar_pointer_down;
     rsx! {

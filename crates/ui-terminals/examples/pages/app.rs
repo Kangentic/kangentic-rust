@@ -16,6 +16,8 @@ mod moving;
 pub mod play;
 #[path = "../../../ui-stores-board/examples/pages/quiet_app.rs"]
 mod quiet_app;
+#[path = "real.rs"]
+mod real;
 #[path = "strips.rs"]
 mod strips;
 #[path = "task_window.rs"]
@@ -50,8 +52,7 @@ use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_stores_board::{Board, SessionState, Sessions, Store};
 use kangentic_ui_terminals::open::{
-    AwayTaskDetailHost, FileDrop, TaskDetailHostFields, TerminalHandle, TerminalOptions, TerminalRefit,
-    TerminalsOthers, UsedTerminal,
+    FileDrop, TerminalHandle, TerminalOptions, TerminalRefit, TerminalsOthers, UsedTerminal,
 };
 use kangentic_ui_terminals::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
 use serde_json::{Value, json};
@@ -67,6 +68,7 @@ use draws::Told;
 use moving::{MovingOthers, TerminalOutside};
 use play::{TerminalPlay, use_played_file_drop, use_played_refit, use_played_terminal};
 use quiet_app::quiet_app;
+use real::use_real_terminal;
 use strips::{ProjectLabel, StepTrack, StripLabel};
 use windows::use_windows;
 
@@ -81,7 +83,8 @@ const PULSE_CLASS: &str = "animate-value-update";
 
 /// What crates own that are not ported yet.
 struct Others {
-    host: TaskDetailHostFields,
+    /// Whether the terminals are real ones.
+    has_real_terminals: bool,
     play: Rc<TerminalPlay>,
 }
 
@@ -123,16 +126,6 @@ impl TerminalsOthers for Others {
         element
     }
 
-    fn use_task_detail_host(&self) -> TaskDetailHostFields {
-        self.host.clone()
-    }
-
-    fn task_detail_host(&self, host: AwayTaskDetailHost, children: Element) -> Element {
-        rsx! {
-            AwayHost { host, {children} }
-        }
-    }
-
     fn project_strip_label(&self, name: &str, test_id: &'static str) -> Element {
         rsx! {
             ProjectLabel { name, test_id }
@@ -158,7 +151,11 @@ impl TerminalsOthers for Others {
     }
 
     fn use_terminal(&self, options: TerminalOptions) -> UsedTerminal {
-        use_played_terminal(&self.play, options)
+        if self.has_real_terminals {
+            use_real_terminal(options)
+        } else {
+            use_played_terminal(&self.play, options)
+        }
     }
 
     fn use_terminal_refit(&self, refit: TerminalRefit) {
@@ -186,16 +183,6 @@ impl TerminalsOthers for Others {
             .hear(json!(["may focus", session_id, site, element.is_some()]));
         self.play.may_focus()
     }
-}
-
-/// Gives the host to the task window below, as `TaskDetailHostProvider` does.
-#[component]
-fn AwayHost(host: AwayTaskDetailHost, children: Element) -> Element {
-    let mut given = use_context_provider(|| Signal::new(host.clone()));
-    if *given.peek() != host {
-        given.set(host);
-    }
-    children
 }
 
 /// Takes a field out of a part of the data, for a store the board's app does not fill.
@@ -246,18 +233,8 @@ pub fn fill_monitor(state: &mut MonitorState, data: &Value) {
     }
 }
 
-/// The host of the drawn task. A recording has it among the props.
-fn host(data: &Value) -> TaskDetailHostFields {
-    let host = &data["props"]["host"];
-    TaskDetailHostFields {
-        project_id: host["projectId"].as_str().unwrap_or_default().to_owned(),
-        default_agent: read(&host["defaultAgent"]),
-        swimlanes: host.get("swimlanes").map(read).unwrap_or_default(),
-    }
-}
-
 /// The page of the board's app over the same stores, with what they ask heard by a walk.
-fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core) -> BoardPage {
+fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core, is_pop_out: bool) -> BoardPage {
     let configs = Configs::new(board.configs.store().clone(), asks.clone());
     BoardPage::new(BoardParts {
         core,
@@ -279,6 +256,7 @@ fn asked_page(board: &BoardPage, asks: &Rc<Asks>, core: Core) -> BoardPage {
         pop_outs: board.pop_outs.clone(),
         session_updates: board.session_updates.clone(),
         others: Rc::new(MovingOthers {
+            is_pop_out,
             board: board.others.clone(),
             time: asks.time.clone(),
         }),
@@ -328,7 +306,9 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
     });
     use_context_provider(|| Told(main.clone()));
     let core = use_core_provider(|| Core::new(AskedCore(main.clone())));
-    let board_page = use_board_page_provider(|| asked_page(&of_the_board, &asks, core));
+    let board_page = use_board_page_provider(|| {
+        asked_page(&of_the_board, &asks, core, data["isPopOutWindow"] == json!(true))
+    });
     // For the button that moves the shell to a window of its own.
     use_pop_out_app_provider(quiet_app);
     let play = use_context_provider(|| Rc::new(TerminalPlay::new(main.clone(), data["terminal"].clone())));
@@ -356,7 +336,7 @@ pub fn use_terminals_app(data: &Value, now: Option<LocalTime>, main: &Rc<MainPro
             platform: "win32",
             find_bars: TerminalFindRegistry::default(),
             terminals: Rc::new(Others {
-                host: host(data),
+                has_real_terminals: data["terminal"]["isReal"] == json!(true),
                 play,
             }),
             board_page,

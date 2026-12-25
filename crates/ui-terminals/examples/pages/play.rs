@@ -28,7 +28,7 @@ const REPLAY_MS: i32 = 50;
 type Numbered<Call> = (usize, Rc<Call>);
 
 /// Some calls by number, of which each can leave.
-struct Calls<Call: ?Sized> {
+pub(super) struct Calls<Call: ?Sized> {
     all: Rc<RefCell<Vec<Numbered<Call>>>>,
     last: Cell<usize>,
 }
@@ -44,7 +44,7 @@ impl<Call: ?Sized> Default for Calls<Call> {
 
 impl<Call: ?Sized + 'static> Calls<Call> {
     /// Drop what comes back to leave.
-    fn add(&self, call: Rc<Call>) -> impl FnOnce() + 'static {
+    pub(super) fn add(&self, call: Rc<Call>) -> impl FnOnce() + 'static {
         let number = self.last.get() + 1;
         self.last.set(number);
         self.all.borrow_mut().push((number, call));
@@ -59,7 +59,7 @@ impl<Call: ?Sized + 'static> Calls<Call> {
         }
     }
 
-    fn now(&self) -> Vec<Rc<Call>> {
+    pub(super) fn now(&self) -> Vec<Rc<Call>> {
         self.all
             .borrow()
             .iter()
@@ -301,9 +301,9 @@ impl TerminalFind for PlayedFind {
     }
 }
 
-/// `useTerminal`
-pub fn use_played_terminal(play: &Rc<TerminalPlay>, options: TerminalOptions) -> UsedTerminal {
-    let shape = json!([
+/// What another terminal has to be built for when it changes.
+pub(super) fn shape_of(options: &TerminalOptions) -> Value {
+    json!([
         options.session_id,
         options.font_family,
         options.font_size,
@@ -312,17 +312,24 @@ pub fn use_played_terminal(play: &Rc<TerminalPlay>, options: TerminalOptions) ->
         options.colors,
         options.shell_name,
         options.release_escape_when_pointer_outside,
-    ]);
+    ])
+}
+
+/// Another number for each other shape.
+pub(super) fn use_made_with(shape: Value) -> u64 {
+    let made = use_hook(|| Rc::new(RefCell::new((shape.clone(), 0_u64))));
+    let mut made = made.borrow_mut();
+    if made.0 != shape {
+        *made = (shape, made.1 + 1);
+    }
+    made.1
+}
+
+/// `useTerminal`
+pub fn use_played_terminal(play: &Rc<TerminalPlay>, options: TerminalOptions) -> UsedTerminal {
+    let made_with = use_made_with(shape_of(&options));
     let latest = use_hook(|| Rc::new(RefCell::new(options.clone())));
     latest.replace(options);
-    let made = use_hook(|| Rc::new(RefCell::new((shape.clone(), 0_u64))));
-    let made_with = {
-        let mut made = made.borrow_mut();
-        if made.0 != shape {
-            *made = (shape, made.1 + 1);
-        }
-        made.1
-    };
     let terminal = use_hook(|| {
         TerminalHandle::new(Played {
             play: Rc::clone(play),

@@ -11,15 +11,16 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_known_models::use_model_display_names;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, use_shown};
+use kangentic_ui_task_detail::use_task_detail_host;
 
 use crate::context_bar_pill::{PILL, PLAIN_CONTEXT_BAR_CLASS};
 use crate::terminals_page::use_terminals_page;
 
-/// The bar of a task that waits for its turn. It changes nothing.
+/// The bar of a task that waits for its turn. It changes nothing, and stands in a `TaskDetailHostProvider`.
 #[component]
 pub fn QueuedContextBar(task: Shared<Task>) -> Element {
     let page = use_terminals_page();
-    let host = page.terminals().use_task_detail_host();
+    let host = use_task_detail_host();
     let agent = task.agent.clone().or(host.default_agent);
     let agent = agent.unwrap_or_else(|| DEFAULT_AGENT.to_owned());
     let lane = host.swimlanes.iter().find(|lane| lane.id == task.swimlane_id);
