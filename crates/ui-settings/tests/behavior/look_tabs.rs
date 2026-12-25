@@ -1,6 +1,8 @@
 //! The Theme, Terminal and Hotkeys tabs: `theme-swatch-grid.spec.ts`, `hotkeys-settings.spec.ts`, and the cases of
 //! `settings-panel.spec.ts` about the terminal. Pointing, typing in a box for a combo and the menus are in the walks.
 
+use std::collections::HashSet;
+
 use kangentic_shared_types::{NAMED_THEMES, Number, ThemeMode};
 use serde_json::{Value, json};
 
@@ -357,8 +359,7 @@ fn every_combo_that_can_change_is_probed_once() {
         (1, &json!("keybindings.probeGlobal"))
     );
     let combos = asked[0][1][0].as_array().cloned().unwrap_or_default();
-    let mut unique = combos.clone();
-    unique.dedup();
+    let unique: HashSet<_> = combos.iter().filter_map(Value::as_str).collect();
     assert_eq!(unique.len(), combos.len());
     assert!(combos.contains(&json!("Mod+Shift+G")) && !combos.contains(&json!("")));
     // And again when a hotkey changed.
@@ -442,4 +443,37 @@ fn the_keys_of_developers_show_in_a_development_build() {
     assert!(page.find("hotkey-group-Developer").is_none());
     let page = TabPage::open("hotkeys", json!({ "isDev": true }), json!({}));
     assert!(page.find("hotkey-group-Developer").is_some());
+}
+
+#[test]
+fn one_hotkey_is_reset_and_the_others_stay() {
+    let mut page = hotkeys(
+        json!({ SIDEBAR: "Mod+Shift+G", "commandBar.toggle": "F9" }),
+        json!({}),
+    );
+    page.asked();
+    page.click(&format!("hotkey-reset-{SIDEBAR}"));
+    let left = json!({ "hotkeyOverrides": { "commandBar.toggle": "F9" } });
+    assert_eq!(page.asked()[0], saved(left));
+}
+
+#[test]
+fn a_picked_theme_that_is_not_saved_yet_outlives_the_panel() {
+    let mut page = TabPage::open("theme", open_project(), not_kept());
+    page.click(&tile("clay"));
+    page.close();
+    assert_eq!(shown(&page), "clay");
+}
+
+/// The original leaves the text alone when it says the same number.
+#[test]
+fn a_size_keeps_its_zeros_until_it_is_another_size() {
+    let mut page = terminal(json!({}), false);
+    page.type_in(SIZE, "014");
+    page.leave(SIZE);
+    assert_eq!(value(&page, SIZE), "014");
+    size_becomes(&mut page, 18.0);
+    assert_eq!(value(&page, SIZE), "18");
+    size_becomes(&mut page, 14.0);
+    assert_eq!(value(&page, SIZE), "14");
 }

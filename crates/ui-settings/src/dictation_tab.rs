@@ -37,7 +37,7 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use serde_json::json;
 
 use crate::app::use_settings_tabs_app;
-use crate::tile::{change, choice, glyph, ids, saves, tile};
+use crate::tile::{change, choice, glyph, ids, saves, tile, typed};
 
 const LIVE_MODEL_DESCRIPTION: Message =
     msg!("Preview while you speak: streaming is instant, chunked is accurate.");
@@ -181,11 +181,10 @@ fn model_line(
 
 /// What main is asked about, with nothing left out.
 fn asked_config(chosen: &DictationConfig) -> DictationConfig {
-    let engine_mode = chosen.engine_mode.clone();
     let language = chosen.language.clone();
     DictationConfig {
         enabled: Some(chosen.enabled.unwrap_or(false)),
-        engine_mode: Some(engine_mode.unwrap_or_else(|| DictationEngineMode::Auto.into())),
+        engine_mode: chosen.engine_mode.clone(),
         mode: chosen.mode.clone(),
         model_id: Some(chosen.model_id.clone().flatten()),
         live_model_id: Some(chosen.live_model_id.clone().flatten()),
@@ -243,10 +242,11 @@ pub fn DictationTab(global_config: Shared<AppConfig>, onopen_hotkeys: EventHandl
     let dictation = global_config.dictation.clone().unwrap_or_default();
     let enabled = dictation.enabled.unwrap_or(false);
     let progress = use_store(&tabs.dictation, |state| state.model_progress.clone());
-    // Only what main is asked about: another setting asks nothing.
+    // Only what main is asked about: another setting asks nothing. No engine and the one it stands for are the same.
+    let engine_mode = dictation.engine_mode.clone();
     let chosen = DictationConfig {
         enabled: dictation.enabled,
-        engine_mode: dictation.engine_mode.clone(),
+        engine_mode: Some(engine_mode.unwrap_or_else(|| DictationEngineMode::Auto.into())),
         mode: dictation.mode.clone(),
         model_id: dictation.model_id.clone(),
         live_model_id: dictation.live_model_id.clone(),
@@ -319,8 +319,9 @@ pub fn DictationTab(global_config: Shared<AppConfig>, onopen_hotkeys: EventHandl
                                 max: "500",
                                 step: "50",
                                 value: release_buffer.to_string(),
-                                oninput: move |event| {
-                                    let milliseconds = event.value().parse().unwrap_or(0.0);
+                                oninput: move |event: FormEvent| {
+                                    let milliseconds = typed(&event, &release_buffer.to_string());
+                                    let milliseconds = milliseconds.parse().unwrap_or(0.0);
                                     update_global.save(change("dictation.releaseBufferMs", Number::new(milliseconds)));
                                 },
                                 aria_label: t!("Release buffer"),

@@ -355,3 +355,18 @@ fn each_choice_saves_what_it_says() {
         }
     }
 }
+
+#[test]
+fn the_settings_follow_a_project_that_was_moved() {
+    let state = with(open_project(), json!({ "settingsPath": super::BETA }));
+    let mut page = TabPage::open("general", state, json!({}));
+    page.inside(|tabs| {
+        let mut moved = (*tabs.app.projects.get().projects[1]).clone();
+        moved.path = "D:\\two".to_owned();
+        let relocated = tabs.main.relocated.borrow().expect("a callback");
+        relocated.call(moved.into());
+    });
+    let configs = page.tabs().app.configs.get();
+    assert_eq!(configs.project_settings_path.as_deref(), Some("D:\\two"));
+    assert_eq!(configs.project_settings_initial_tab.as_deref(), Some("general"));
+}

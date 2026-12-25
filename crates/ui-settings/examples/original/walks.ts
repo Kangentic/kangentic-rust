@@ -268,6 +268,18 @@ const agent: Walk[] = [
     ],
   },
   {
+    name: 'what is typed and not saved goes away',
+    draw: 'agent',
+    state: given(starting('opencode', { overrides: { agent: { execution: { opencode: { mode: 'remote', workingDirectory: '/srv' } }, cliPaths: { opencode: 'C:\\old' } } } })),
+    answers: { 'config.set': { error: 'The disk is full' }, 'config.setProjectOverridesByPath': { error: 'The disk is full' }, 'agents.list': { ok: AGENTS } },
+    steps: [
+      ...['agent-cli-path-opencode', 'execution-server-url-opencode', 'execution-server-username-opencode', 'execution-server-password-opencode', 'execution-working-directory-opencode']
+        .flatMap((field): Step[] => [{ click: field }, { type: 'x' }, { wait: 100 }]),
+      // One that takes a while to be saved.
+      { answers: { 'config.setProjectOverridesByPath': { ok: { persisted: true }, after: 200 } } }, { click: 'agent-cli-path-opencode' }, { type: 'C:\\new' }, { wait: 50 }, { wait: 300 },
+    ],
+  },
+  {
     name: 'the command that signs in is copied',
     draw: 'agent',
     state: given(starting('opencode', { agents: [{ ...OPENCODE, found: true, authenticated: false }] })),
@@ -339,6 +351,14 @@ const look: Walk[] = [
     ],
   },
   {
+    name: 'a size with a zero before it',
+    draw: 'terminal',
+    steps: [
+      { click: SIZE }, { type: '014' }, { wait: 50 }, { press: 'page' }, { wait: 50 }, { set: { global: { terminal: { fontSize: 20 } } } }, { wait: 50 },
+      { click: SIZE }, { type: '016' }, { wait: 50 }, { press: 'page' }, { wait: 50 },
+    ],
+  },
+  {
     name: 'the font, the shell and the cursor',
     draw: 'terminal',
     state: given({ shells: [{ name: 'PowerShell 7', path: 'C:\\pwsh.exe' }], fonts: FONTS } as TabState),
@@ -379,7 +399,7 @@ const look: Walk[] = [
   {
     name: 'a hotkey is bound again',
     draw: 'hotkeys',
-    state: IN_DEVELOPMENT,
+    state: { ...given({ global: { hotkeyOverrides: { 'session.cycleNext': 'F9' } } }), ...IN_DEVELOPMENT },
     answers: { 'keybindings.probeGlobal': { ok: { 'Mod+Shift+G': 'taken' } } },
     steps: [
       { wait: 50 }, { click: BOX }, { wait: 50 }, { key: 'Escape' }, { wait: 50 },
@@ -496,6 +516,14 @@ const lists: Walk[] = [
     ],
   },
   {
+    name: 'a shortcut that is not saved yet changes its scope',
+    draw: 'shortcuts',
+    state: given({ ...OPEN, shortcuts: [EDITOR, MINE] }),
+    steps: [
+      { click: 'add-shortcut' }, { wait: 100 }, { click: 'text:Personal' }, { wait: 100 }, { click: 'text:Team' }, { wait: 100 }, { key: 'ArrowRight' }, { wait: 100 },
+    ],
+  },
+  {
     name: 'the icon of a shortcut',
     draw: 'shortcuts',
     state: THREE,
@@ -556,6 +584,15 @@ const lists: Walk[] = [
       { wait: 100 }, { tabTo: 'board-prompt-name-starter:review-board' }, { key: 'Enter' }, { wait: 100 }, { click: 'board-prompt-body' }, { type: 'Check the board.' }, { wait: 50 }, { click: 'text:Personal' }, { wait: 100 },
       { click: 'board-prompt-name' }, { type: '' }, { key: 'Enter' }, { wait: 100 }, { click: BOARD_ROW }, { wait: 100 },
       { click: 'board-prompt-name' }, { type: 'Right-size models' }, { key: 'Enter' }, { wait: 100 }, { click: 'board-prompt-name' }, { type: 'Mine' }, { key: 'Enter' }, { wait: 100 }, { click: BOARD_ROW }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the icon of a prompt',
+    draw: 'boardPrompts',
+    state: given(OPEN),
+    steps: [
+      { wait: 100 }, { click: BOARD_ROW }, { wait: 100 }, { click: 'board-prompt-icon' }, { wait: 600 }, { type: 'rocket' }, { wait: 300 },
+      { click: 'css:[aria-label="Rocket"]' }, { wait: 300 },
     ],
   },
   {
@@ -745,6 +782,13 @@ const dictation: Walk[] = [
     steps: [{ focus: 'dictation-release-buffer' }, { type: '300' }, { wait: 50 }, { focus: 'dictation-release-buffer' }, { type: '0' }, { wait: 50 }],
   },
   {
+    name: 'a release buffer that is not saved',
+    draw: 'dictation',
+    state: given(on()),
+    answers: { 'config.set': { error: 'The disk is full' } },
+    steps: [{ focus: 'dictation-release-buffer' }, { type: '300' }, { wait: 100 }],
+  },
+  {
     name: 'the models come one after the other',
     draw: 'dictation',
     state: given(on()),
@@ -834,6 +878,15 @@ const mobile: Walk[] = [
       { focus: 'mobile-relay-url-input' }, { type: 'wss://relay.mock.dev' }, { wait: 50 }, { focus: 'mobile-relay-test-connection' }, { wait: 100 },
       { focus: 'mobile-relay-url-input' }, { type: '' }, { wait: 50 }, { focus: 'mobile-relay-mode-custom' }, { wait: 100 },
       { click: 'mobile-relay-mode-hosted' }, { wait: 100 }, { focus: 'mobile-relay-url-input' }, { focus: 'mobile-relay-mode-hosted' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'Enter saves the address of the relay',
+    draw: 'mobile',
+    ...paired([], { relayMode: 'custom', relayUrl: '' }),
+    steps: [
+      { wait: 50 }, { focus: 'mobile-relay-url-input' }, { type: 'http://relay.mock.dev' }, { key: 'Enter' }, { wait: 100 },
+      { focus: 'mobile-relay-url-input' }, { type: 'wss://relay.mock.dev' }, { key: 'Enter' }, { wait: 100 },
     ],
   },
   {

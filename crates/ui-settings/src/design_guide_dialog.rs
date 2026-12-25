@@ -12,6 +12,7 @@ use kangentic_shared_content::artifacts::design_guide_changes::{
 };
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::{DesignGuideChange, DesignGuideEdit};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::pill::{Pill, PillSize};
 use kangentic_ui_common::segmented_control::{SegmentedControl, SegmentedControlOption};
 use kangentic_ui_common::template_text_field::TemplateTextField;
@@ -99,11 +100,13 @@ pub fn DesignGuideDialog(
         test_id: Some(test_id.to_owned()),
         ..SegmentedControlOption::new(value, label)
     };
-    let rows = entries.into_iter().map(|entry| {
+    // Settings written by hand can hold an id twice.
+    let keys = unique_keys(entries.iter().map(|entry| entry.id.as_str()));
+    let rows = entries.into_iter().zip(keys).map(|(entry, key)| {
         let id = entry.id.clone();
         let age = entry.at.as_deref().map(|at| age_of(&app, at)).unwrap_or_default();
         rsx! {
-            div { key: "{entry.id}", class: "flex flex-col gap-1.5", "data-testid": "design-guide-change",
+            div { key: "{key}", class: "flex flex-col gap-1.5", "data-testid": "design-guide-change",
                 div { class: "flex items-center gap-2",
                     span { class: "min-w-0 flex-1 text-xs text-fg-muted", {age} }
                     Tooltip {

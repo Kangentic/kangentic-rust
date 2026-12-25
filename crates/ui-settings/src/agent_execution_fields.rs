@@ -6,7 +6,7 @@ use kangentic_i18n::t;
 use kangentic_shared_types::{
     AgentDetectionInfo, AgentExecutionServer, AgentExecutionServerAuth, AgentProjectExecution,
     AgentProjectExecutionMode, AgentRemoteExecutionInfoAuthKind, AppConfig, OrUnknown, RemoteServerStatus,
-    Secret,
+    SecretValue,
 };
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;
@@ -19,8 +19,9 @@ use kangentic_ui_stats_accounts::settings::setting_scope::{SettingScope, use_sco
 use kangentic_ui_stats_accounts::settings::settings_card::{CardChoiceRow, CardRow, CardTile};
 use kangentic_ui_stats_accounts::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores::Shared;
+use serde_json::json;
 
-use crate::tile::{change, choice, filled, tile};
+use crate::tile::{change, choice, filled, tile, typed};
 
 /// What the server said to the last test, at the end of the line of its address.
 fn probe_status(status: RemoteServerStatus) -> Element {
@@ -71,10 +72,11 @@ pub fn AgentExecutionFields(
         mode: AgentProjectExecutionMode::Local.into(),
         working_directory: None,
     });
-    let (username, password) = match &server.auth {
-        AgentExecutionServerAuth::Basic { username, password } => (username.clone(), password.0.clone()),
-        _ => (String::new(), String::new()),
-    };
+    // One that a hand edit left without its name or its password shows the other, and is saved without it.
+    let stored = Some(json!(server.auth)).filter(|auth| auth["kind"] == "basic");
+    let auth = stored.unwrap_or_else(|| json!({ "kind": "basic", "username": "", "password": "" }));
+    let part = |name: &str| auth[name].as_str().map(str::to_owned);
+    let (username, password) = (part("username"), part("password"));
     // The maps are saved whole, with what the other agents have.
     let save_server = {
         let (servers, name) = (servers.clone(), name.clone());
@@ -94,12 +96,14 @@ pub fn AgentExecutionFields(
     };
     let save_auth = {
         let (save_server, server) = (save_server.clone(), server.clone());
-        move |username: String, password: String| {
+        let auth = SecretValue(auth);
+        move |part: &str, event: &FormEvent, shown: Option<&str>| {
+            let SecretValue(mut auth) = auth.clone();
+            auth[part] = json!(shown.map_or_else(|| event.value(), |shown| typed(event, shown)));
+            let auth = serde_json::from_value(auth.clone())
+                .unwrap_or(AgentExecutionServerAuth::Unknown(SecretValue(auth)));
             save_server(AgentExecutionServer {
-                auth: AgentExecutionServerAuth::Basic {
-                    username,
-                    password: Secret(password),
-                },
+                auth,
                 ..server.clone()
             });
         }
@@ -136,6 +140,7 @@ pub fn AgentExecutionFields(
     let execution = setting_props!("agent.executionMode");
     let directory = setting_props!("agent.executionWorkingDirectory");
     let url = server.url.clone().unwrap_or_default();
+    let working_directory = usage.working_directory.clone().unwrap_or_default();
     rsx! {
         CardChoiceRow {
             search_id: execution.search_id,
@@ -158,9 +163,9 @@ pub fn AgentExecutionFields(
                         r#type: "text",
                         value: url.clone(),
                         oninput: {
-                            let (save_server, server) = (save_server.clone(), server.clone());
+                            let (save_server, server, url) = (save_server.clone(), server.clone(), url.clone());
                             move |event: FormEvent| save_server(AgentExecutionServer {
-                                url: filled(event.value()),
+                                url: filled(typed(&event, &url)),
                                 ..server.clone()
                             })
                         },
@@ -193,8 +198,9 @@ pub fn AgentExecutionFields(
                             r#type: "text",
                             value: username.clone(),
                             oninput: {
-                                let (save_auth, password) = (save_auth.clone(), password.clone());
-                                move |event: FormEvent| save_auth(event.value(), password.clone())
+                                let save_auth = save_auth.clone();
+                                let username = username.clone();
+                                move |event: FormEvent| save_auth("username", &event, username.as_deref())
                             },
                             placeholder: t!("Username"),
                             class: "{INPUT_CLASS} flex-1",
@@ -204,8 +210,9 @@ pub fn AgentExecutionFields(
                             r#type: "password",
                             value: password.clone(),
                             oninput: {
-                                let (save_auth, username) = (save_auth.clone(), username.clone());
-                                move |event: FormEvent| save_auth(username.clone(), event.value())
+                                let save_auth = save_auth.clone();
+                                let password = password.clone();
+                                move |event: FormEvent| save_auth("password", &event, password.as_deref())
                             },
                             placeholder: t!("Password"),
                             class: "{INPUT_CLASS} flex-1",
@@ -223,11 +230,11 @@ pub fn AgentExecutionFields(
                 },
                 input {
                     r#type: "text",
-                    value: usage.working_directory.clone().unwrap_or_default(),
+                    value: working_directory.clone(),
                     oninput: {
                         let usage = usage.clone();
                         move |event: FormEvent| save_usage(AgentProjectExecution {
-                            working_directory: filled(event.value()),
+                            working_directory: filled(typed(&event, &working_directory)),
                             ..usage.clone()
                         })
                     },

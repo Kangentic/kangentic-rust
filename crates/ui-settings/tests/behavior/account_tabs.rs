@@ -109,6 +109,17 @@ fn a_model_that_is_not_there_yet_says_how_far_it_is() {
             "Downloading",
             "42%, bge small",
         ),
+        (
+            json!({ "state": "downloading", "progress": 0.429 }),
+            "Downloading",
+            "42%, bge small",
+        ),
+        (
+            json!({ "state": "downloading", "progress": 1.2 }),
+            "Downloading",
+            "100%, bge small",
+        ),
+        (json!({ "state": "downloading" }), "Downloading", "0%, bge small"),
         (json!({ "state": "absent" }), "Downloading", "0%, bge small"),
         (json!({ "state": "error" }), "Download failed", "bge small"),
     ] {
@@ -338,6 +349,10 @@ fn a_model_that_does_not_run_says_why() {
         note(json!({ "semantic": "lexical" })),
         "Vector search is unavailable on this platform - showing keyword matches."
     );
+    assert_eq!(
+        note(json!({ "semantic": "lexical", "vecError": "no such module: vec0" })),
+        "Vector search is unavailable - showing keyword matches. (no such module: vec0)"
+    );
 }
 
 fn account(agent: &str, id: &str, more: Value) -> Value {
@@ -522,4 +537,52 @@ fn a_key_of_the_environment_gets_one_line() {
     let page = accounts(json!([with(two_accounts(), overrides)]));
     let line = text(&page, "accounts-override-line");
     assert!(line.starts_with("FIRST_KEY overrides these accounts."));
+}
+
+#[test]
+fn a_ready_model_with_no_backend_named_says_its_size_alone() {
+    let page = graph(json!({}), status(json!({}), json!({ "activeBackend": null })));
+    assert_eq!(text(&page, "embedding-model-ready"), "bge small, 33 MB");
+}
+
+#[test]
+fn a_status_that_comes_after_the_index_went_off_is_not_shown() {
+    let state = json!({ "agents": [claude()], "global": { "knowledgeGraph": { "enabled": true, "indexingEnabled": true } } });
+    let mut page = TabPage::open("knowledgeGraph", state, json!({}));
+    let indexing = |on: bool| json!({ "global": { "knowledgeGraph": { "indexingEnabled": on } } });
+    page.inside(|tabs| tabs.fill(&indexing(false)));
+    page.inside(|tabs| tabs.fill(&indexing(true)));
+    // Two wait now, and the first one that asked is the first that hears.
+    let late = status(json!({}), everything());
+    page.inside(|tabs| tabs.main.release(STATUS, late.clone()));
+    assert_eq!(text(&page, "index-source-conversations-value"), "");
+    page.inside(|tabs| tabs.main.release(STATUS, late));
+    assert_eq!(text(&page, "index-source-conversations-value"), "1,002");
+}
+
+#[test]
+fn removing_an_account_asks_first_and_names_it_when_it_has_a_name() {
+    for (email, question) in [
+        (
+            json!("two@example.com"),
+            "two@example.com will be removed from the account list.",
+        ),
+        (Value::Null, "This account will be removed from the account list."),
+    ] {
+        let listed = json!([
+            account("claude", "one", json!({})),
+            account("claude", "two", json!({ "email": email }))
+        ]);
+        let mut page = accounts(json!([card("claude", listed, json!({}))]));
+        page.click("account-menu@1");
+        page.click("account-remove");
+        assert!(
+            text(&page, "account-remove-confirm").contains(question),
+            "{question}"
+        );
+        page.asked();
+        page.click("account-remove-confirm-confirm");
+        assert_eq!(page.asked()[0], json!(["accounts.remove", ["two"]]));
+        assert!(page.find("account-remove-confirm").is_none());
+    }
 }

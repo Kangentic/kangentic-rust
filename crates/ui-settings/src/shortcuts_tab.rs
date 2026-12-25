@@ -609,7 +609,8 @@ pub fn ShortcutsTab() -> Element {
     };
     let items = shown.iter().filter(is_listed);
     let items: Vec<DragId> = items.map(|row| row.id.as_str().into()).collect();
-    use_kept_focus(&items);
+    let order: Vec<DragId> = shown.iter().map(|row| row.id.as_str().into()).collect();
+    use_kept_focus(&order);
     let rows: Vec<Element> = shown
         .iter()
         .map(|row| {

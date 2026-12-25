@@ -63,7 +63,6 @@ indexmap.workspace = true
 jiff.workspace = true
 # What these screens ask the main process: its messages stand there, one type for each method.
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
-kangentic-core-link = { path = "../core-link" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-shared-content = { path = "../shared-content" }
@@ -88,7 +87,7 @@ wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["Clipboard", "Document", "Element", "EventTarget", "HtmlElement", "KeyboardEvent", "Navigator", "Node", "Window"]
+features = ["Clipboard", "Document", "Element", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Navigator", "Node", "Window"]
 
 [dev-dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
@@ -96,4 +95,5 @@ dioxus-html = { version = "=0.7.10", default-features = false, features = ["seri
 dioxus-ssr.workspace = true
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 js-sys.workspace = true
+kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true

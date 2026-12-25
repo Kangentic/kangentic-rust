@@ -29,7 +29,7 @@ pub fn DesignGuideCard(artifacts: Option<ArtifactsConfig>, onsave: Callback<Desi
     let app = use_stats_accounts_app();
     let mut expanded = use_signal(|| false);
     let mut confirm_reset = use_signal(|| false);
-    // An entry that a hand edit broke is gone since the settings were read.
+    // One entry that a hand edit broke takes the others with it when the settings are read. The original drops only it.
     let stored = artifacts.and_then(|artifacts| artifacts.design_guide_changes);
     let stored = Rc::new(stored.unwrap_or_default());
     let entries = guide_diff(&DEFAULT_DESIGN_GUIDE_RULES, &stored);

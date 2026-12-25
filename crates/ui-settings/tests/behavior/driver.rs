@@ -25,6 +25,7 @@ const NOW: i64 = 1_793_610_300_000;
 
 type Shown = Rc<RefCell<Option<ShownTabs>>>;
 type Closed = Rc<Cell<Option<Signal<bool>>>>;
+type Search = Rc<Cell<Option<Signal<String>>>>;
 
 #[derive(Clone, Props)]
 struct RootProps {
@@ -33,6 +34,7 @@ struct RootProps {
     answers: Answers,
     shown: Shown,
     closed: Closed,
+    search: Search,
 }
 
 impl PartialEq for RootProps {
@@ -49,15 +51,18 @@ fn Root(props: RootProps) -> Element {
         answers,
         shown,
         closed,
+        search,
     } = props;
     let is_closed = use_signal(|| false);
     closed.set(Some(is_closed));
+    let searched = use_signal(String::new);
+    search.set(Some(searched));
     let tabs = use_hook(|| ShownTabs::new(&state, answers, Rc::new(|| NOW)));
     tabs.provide();
     shown.replace(Some(tabs));
     rsx! {
         if !is_closed() {
-            OneTab { tab, state }
+            OneTab { tab, state, search: searched() }
         }
     }
 }
@@ -98,22 +103,29 @@ pub struct TabPage {
     dom: VirtualDom,
     shown: Shown,
     closed: Closed,
+    search: Search,
 }
 
 impl TabPage {
     pub fn open(tab: &str, state: Value, answers: Value) -> Self {
         set_event_converter(Box::new(SerializedHtmlEventConverter));
-        let (shown, closed) = (Shown::default(), Closed::default());
+        let (shown, closed, search) = (Shown::default(), Closed::default(), Search::default());
         let props = RootProps {
             tab: tab.to_owned(),
             state,
             answers: serde_json::from_value(answers).expect("answers"),
             shown: shown.clone(),
             closed: closed.clone(),
+            search: search.clone(),
         };
         let mut dom = VirtualDom::new_with_props(Root, props);
         dom.rebuild_in_place();
-        let mut page = Self { dom, shown, closed };
+        let mut page = Self {
+            dom,
+            shown,
+            closed,
+            search,
+        };
         page.settle();
         page
     }
@@ -133,6 +145,12 @@ impl TabPage {
     pub fn close(&mut self) {
         let mut closed = self.closed.get().expect("a page");
         self.inside(|_| closed.set(true));
+    }
+
+    /// The user looks for something in the panel.
+    pub fn search(&mut self, query: &str) {
+        let mut searched = self.search.get().expect("a page");
+        self.inside(|_| searched.set(query.to_owned()));
     }
 
     /// Something of the app changes meanwhile.

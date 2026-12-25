@@ -419,6 +419,10 @@ fn an_agent_with_the_same_permissions_writes_none() {
             .any(|asked| asked[0] == "config.setProjectOverridesByPath"),
         "{asked:?}"
     );
+    assert!(
+        asked.contains(&json!(["projects.setDefaultAgent", ["two", "kimi"]])),
+        "{asked:?}"
+    );
 }
 
 /// The answer comes when the settings show another project, or no longer show at all.
@@ -501,4 +505,68 @@ fn a_target_that_is_no_project_has_no_starts_to_change() {
     assert!(page.get("project-default-agent").is_disabled());
     assert_eq!(value(&page, "project-default-model"), "");
     assert_eq!(value(&page, "project-default-effort"), "");
+}
+
+#[test]
+fn a_copied_command_still_says_so_when_its_agent_comes_back() {
+    const COPY: &str = "agent-tab-copy-login-kimi";
+    let kimi = json!([agent("kimi", json!({ "authenticated": false }))]);
+    let mut page = TabPage::open("agent", starting("kimi", kimi.clone()), json!({}));
+    page.click(COPY);
+    page.inside(|tabs| tabs.fill(&json!({ "agents": [] })));
+    assert!(page.find(COPY).is_none());
+    page.inside(|tabs| tabs.fill(&json!({ "agents": kimi })));
+    assert_eq!(page.get(COPY).text, "Copied!");
+}
+
+#[test]
+fn a_sign_in_with_a_part_missing_shows_the_other() {
+    for (auth, username, password) in [
+        (json!({ "kind": "basic", "username": "dev" }), Some("dev"), None),
+        (
+            json!({ "kind": "basic", "password": "secret" }),
+            None,
+            Some("secret"),
+        ),
+    ] {
+        let mut page = opencode(json!({}));
+        page.click("execution-mode-opencode-remote");
+        let servers = |auth: Value| json!({ "opencode": { "url": "http://10.0.0.5:4096", "auth": auth } });
+        let stored = servers(auth.clone());
+        let global = json!({ "agent": { "executionServers": stored } });
+        page.inside(|tabs| tabs.fill(&json!({ "global": global })));
+        let shown = |name: &str| {
+            let field = page.get(&format!("execution-server-{name}-opencode"));
+            field.attribute("value").map(str::to_owned)
+        };
+        assert_eq!(shown("username").as_deref(), username);
+        assert_eq!(shown("password").as_deref(), password);
+        page.asked();
+        let there = if username.is_some() {
+            "username"
+        } else {
+            "password"
+        };
+        page.type_in(&format!("execution-server-{there}-opencode"), "new");
+        let mut kept = auth;
+        kept[there] = json!("new");
+        assert_eq!(
+            page.asked()[0],
+            saved(json!({ "agent": { "executionServers": servers(kept) } }))
+        );
+    }
+}
+
+#[test]
+fn a_change_of_where_an_agent_runs_keeps_its_folder() {
+    let mut page = opencode(json!({}));
+    page.click("execution-mode-opencode-remote");
+    page.type_in("execution-working-directory-opencode", "/home/dev/one");
+    page.asked();
+    page.click("execution-mode-opencode-local");
+    let usage = json!({ "mode": "local", "workingDirectory": "/home/dev/one" });
+    assert_eq!(
+        page.asked()[0],
+        saved_in_alpha(json!({ "agent": { "execution": { "opencode": usage } } }))
+    );
 }

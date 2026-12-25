@@ -44,13 +44,13 @@ fn each_switch_saves_its_own_part() {
     let mut page = notices(json!({}), json!({}));
     page.click("notify-channel-onAgentCrash-toast");
     page.click("notify-channel-onAgentCrash-desktop");
-    let asked = page.asked();
-    let part = |channel: &str| {
-        asked
-            .iter()
-            .any(|ask| ask[1][0]["notifications"][channel]["onAgentCrash"].is_boolean())
-    };
-    assert_eq!((asked.len(), part("toasts"), part("desktop")), (2, true, true));
+    assert_eq!(
+        page.asked(),
+        [
+            saved_notice(json!({ "toasts": { "onAgentCrash": false } })),
+            saved_notice(json!({ "desktop": { "onAgentCrash": false } })),
+        ]
+    );
 }
 
 #[test]
@@ -338,4 +338,29 @@ fn a_reset_asks_first() {
     page.click("design-guide-expand");
     assert!(page.find("design-guide-dialog-field").is_some());
     assert!(page.find("design-guide-view").is_none());
+}
+
+#[test]
+fn the_number_of_toasts_and_their_seconds_are_saved() {
+    let mut page = notices(
+        json!({ "toasts": { "maxCount": 5, "durationSeconds": 4 } }),
+        json!({}),
+    );
+    page.click("notify-toast-max-count-increment");
+    page.click("notify-toast-duration-decrement");
+    assert_eq!(
+        page.asked(),
+        [
+            saved_notice(json!({ "toasts": { "maxCount": 6 } })),
+            saved_notice(json!({ "toasts": { "durationSeconds": 3 } })),
+        ]
+    );
+}
+
+#[test]
+fn a_change_written_twice_by_hand_shows_twice() {
+    let change = |text: &str| json!({ "id": "added-1", "at": null, "text": text, "after": null });
+    let mut page = artifacts(json!({ "designGuideChanges": [change(REWORDED), change(LEARNED)] }));
+    page.click("design-guide-expand");
+    assert_eq!(count(&page), 2);
 }

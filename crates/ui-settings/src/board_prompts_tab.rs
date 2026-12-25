@@ -21,6 +21,7 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
+use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::overlay_popover::OverlayPopover;
 use kangentic_ui_common::page::{self, use_element_ref, use_escape, use_outside_press};
 use kangentic_ui_common::popover_position::{PopoverOptions, use_popover_position};
@@ -784,16 +785,19 @@ pub fn BoardPromptsTab(project_path: String, onchange: SavePrompt) -> Element {
     let new_editor = (draft.is_some() && !is_listed).then(draw_editor);
     let items: Vec<DragId> = prompts.iter().map(|prompt| prompt.id.as_str().into()).collect();
     use_kept_focus(&items);
+    // The two files can hold one id each.
+    let keys = unique_keys(prompts.iter().map(|prompt| prompt.id.as_str()));
     let rows: Vec<Element> = prompts
         .iter()
+        .zip(keys)
         .enumerate()
-        .map(|(index, prompt)| {
+        .map(|(index, (prompt, key))| {
             let is_open = is_open(prompt);
             let (toggles, copies, removes) = (editor.clone(), editor.clone(), editor.clone());
             let (toggled, copied, removed) = (prompt.clone(), prompt.clone(), prompt.clone());
             rsx! {
                 SavedItemRow {
-                    key: "{prompt.id}",
+                    key: "{key}",
                     sortable_id: prompt.id.clone(),
                     name: prompt.name.clone(),
                     glyph: rsx! {

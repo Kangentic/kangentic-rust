@@ -510,3 +510,106 @@ fn a_failure_after_the_panel_closed_still_shows() {
     page.close();
     assert_eq!(page.toasts().len(), 1);
 }
+
+#[test]
+fn a_save_waits_for_the_one_before_it() {
+    let mut page = shortcuts(json!([shortcut("alpha", "Alpha", "echo")]));
+    hold(&mut page, SET_SHORTCUTS);
+    page.click("shortcut-summary-alpha");
+    fill(&mut page, COMMAND, "echo one");
+    fill(&mut page, COMMAND, "echo two");
+    let sent = page.asked();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0][1][0][0]["command"], "echo one");
+    page.inside(|tabs| tabs.main.release(SET_SHORTCUTS, Value::Null));
+    let sent = page.asked();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0][1][0][0]["command"], "echo two");
+    assert_eq!(value(&page, COMMAND), "echo two");
+}
+
+#[test]
+fn a_copy_with_no_command_waits_for_one() {
+    let mut page = shortcuts(json!([
+        shortcut("blank", "New Action", ""),
+        shortcut("omega", "Omega", "ls")
+    ]));
+    page.click("shortcut-duplicate-blank");
+    assert_eq!(rows(&page, "shortcut"), ["blank", "omega", "id-1"]);
+    assert_eq!(value(&page, LABEL), "New Action copy");
+    assert!(page.asked().is_empty());
+    fill(&mut page, COMMAND, "echo");
+    assert_eq!(
+        labels(&page),
+        json!([["New Action", "Omega", "New Action copy"], []])
+    );
+}
+
+#[test]
+fn a_label_of_spaces_is_no_label() {
+    let mut page = shortcuts(json!([]));
+    page.click("add-shortcut");
+    page.type_in(LABEL, "  ");
+    fill(&mut page, COMMAND, "echo");
+    assert!(page.asked().is_empty());
+}
+
+#[test]
+fn a_new_one_for_the_team_stands_above_the_personal_ones() {
+    let mine = json!({ "id": "mine", "label": "Mine", "command": "wt", "source": "local" });
+    let mut page = shortcuts(json!([mine]));
+    page.click("add-shortcut");
+    assert_eq!(rows(&page, "shortcut"), ["id-1", "mine"]);
+    page.click("text:Personal");
+    assert_eq!(rows(&page, "shortcut"), ["mine", "id-1"]);
+}
+
+/// Both rows open together, as the original's do.
+#[test]
+fn a_prompt_with_the_id_of_another_has_a_row_of_its_own() {
+    let own = |name: &str| json!({ "id": "same", "name": name, "message": format!("Say {name}.") });
+    let files = json!({ "team": [own("Ours")], "local": [own("Mine")] });
+    let state = with(open_project(), json!({ "prompts": files }));
+    let mut page = TabPage::open("boardPrompts", state, json!({}));
+    let same = |page: &TabPage| {
+        let rows = rows(page, "board-prompt").into_iter();
+        rows.filter(|id| id == "same").count()
+    };
+    assert_eq!(same(&page), 2);
+    page.click("board-prompt-summary-same");
+    assert!(page.find(&format!("{NAME}@1")).is_some());
+    page.click("board-prompt-summary-same");
+    assert!(page.find(NAME).is_none());
+    assert_eq!(same(&page), 2);
+}
+
+#[test]
+fn a_new_prompt_that_was_refused_is_sent_again() {
+    let mut page = TabPage::open(
+        "boardPrompts",
+        open_project(),
+        json!({ APPLY: { "error": "The board file is not writable." } }),
+    );
+    add(&mut page, "Weekly review", "Look at the week.");
+    let refused = page.asked();
+    assert_eq!(refused[0][1][1]["kind"], "create", "{refused:?}");
+    assert!(page.find("board-prompt-editor-new").is_some());
+    page.inside(|tabs| tabs.main.answers.borrow_mut().clear());
+    page.leave(BODY);
+    assert_eq!(changes(&page)[0]["kind"], "create");
+    assert_eq!(tag(&page, "id-1"), "team");
+}
+
+#[test]
+fn a_copy_that_was_refused_leaves_the_open_prompt_open() {
+    let mut page = TabPage::open(
+        "boardPrompts",
+        open_project(),
+        json!({ APPLY: { "error": "The board file is not writable." } }),
+    );
+    page.click(&format!("board-prompt-summary-{REVIEW_BOARD}"));
+    let body = value(&page, BODY);
+    page.click(&format!("board-prompt-duplicate-{RIGHT_SIZE}"));
+    assert_eq!(rows(&page, "board-prompt"), STARTERS);
+    assert_eq!(value(&page, BODY), body);
+}

@@ -48,6 +48,10 @@ use kangentic_ui_stats_accounts::app::{
     OpenParts, StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
 use kangentic_ui_stats_accounts::settings::app_settings_panel::{SettingsContent, SettingsTabContext};
+use kangentic_ui_stats_accounts::settings::settings_registry::registry_of;
+use kangentic_ui_stats_accounts::settings::settings_search::{
+    SettingsSearchProvider, compute_search_results,
+};
 use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
 use kangentic_ui_stores::accounts::Accounts;
 use kangentic_ui_stores::config::Configs;
@@ -225,8 +229,9 @@ impl OpenTabParts for Elsewhere {
         use_prompt_files(&self.main, self.has_prompts)
     }
 
-    fn use_project_relocation(&self, _: Callback<Shared<Project>>) -> ProjectRelocation {
+    fn use_project_relocation(&self, onrelocated: Callback<Shared<Project>>) -> ProjectRelocation {
         let main = self.main.clone();
+        main.relocated.replace(Some(onrelocated));
         ProjectRelocation {
             request_move: use_callback(move |project: Shared<Project>| {
                 main.tell("move", json!([project.id]));
@@ -523,9 +528,9 @@ impl ShownTabs {
     }
 }
 
-/// One tab, as the settings panel draws it.
+/// One tab, as the settings panel draws it. With a `search` it is the only tab that has something to find.
 #[component]
-pub fn OneTab(tab: String, state: Value) -> Element {
+pub fn OneTab(tab: String, state: Value, #[props(default)] search: String) -> Element {
     let shells = use_hook(|| Rc::new(said::<Vec<_>>(&state, "shells").unwrap_or_default()));
     let fonts = use_hook(|| Rc::new(said::<Vec<String>>(&state, "fonts").unwrap_or_default()));
     let main = use_context::<Rc<MainProcess>>();
@@ -535,15 +540,18 @@ pub fn OneTab(tab: String, state: Value) -> Element {
     let Some(active_tab) = SettingsTab::from_id(&tab) else {
         return rsx! { "There is no such tab" };
     };
+    let found = compute_search_results(&search, registry_of(false));
     rsx! {
-        SettingsContent {
-            active_tab,
-            is_searching: false,
-            search_query: "",
-            matching_tabs: Vec::new(),
-            navigate_to_tab,
-            shells,
-            fonts,
+        SettingsSearchProvider { query: search.clone(), matching_ids: found.matching_ids,
+            SettingsContent {
+                active_tab,
+                is_searching: !search.is_empty(),
+                search_query: search,
+                matching_tabs: vec![active_tab],
+                navigate_to_tab,
+                shells,
+                fonts,
+            }
         }
     }
 }

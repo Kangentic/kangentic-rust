@@ -561,6 +561,7 @@ fn DeviceRow(device: MobilePairedDevice, phones: Phones) -> Element {
     let app = use_stats_accounts_app();
     let mobile = use_settings_tabs_app().mobile.clone();
     let device = use_memo(use_reactive!(|device| device));
+    let time = LocalTime::at(app.window.now() as f64);
     let pick_access_level = move |level: MobileAccessLevel| {
         let device = device.peek();
         if level == MobileAccessLevel::Custom {
@@ -599,7 +600,6 @@ fn DeviceRow(device: MobilePairedDevice, phones: Phones) -> Element {
     let is_custom = access_level == MobileAccessLevel::Custom;
     let since = device.connection_state_since.clone();
     let since = since.filter(|since| !since.is_empty());
-    let time = LocalTime::now();
     let allowed_count = device.capabilities.len();
     let total_count = MobileCapabilityVerb::ALL.len();
     rsx! {

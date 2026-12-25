@@ -168,19 +168,24 @@ fn is_at(size: f64, value: f64) -> bool {
 #[component]
 fn FontSizeField(value: f64, default_size: f64, oncommit: EventHandler<f64>) -> Element {
     let draft = use_hook(|| Rc::new(RefCell::new(None::<FontSizeDraft>)));
+    // What stood in the field when it was left. React writes no number over a text that says the same one, such as `014`.
+    let left = use_hook(|| Rc::new(RefCell::new(None::<String>)));
     let redraw = use_hook(schedule_update);
     let range_message_id: Rc<str> = use_hook(|| format!("font-size-range-{}", current_scope_id().0).into());
     // A setting that changed from outside ends the draft.
     draft.borrow_mut().take_if(|draft| {
         !is_at(draft.seen_value, value) && !draft.pending_values.iter().any(|size| is_at(*size, value))
     });
+    left.borrow_mut()
+        .take_if(|text| !text.parse().is_ok_and(|size| is_at(size, value)));
     let typed = draft.borrow().as_ref().map(|draft| draft.text.clone());
     let out_of_range = typed
         .as_ref()
         .is_some_and(|text| !text.is_empty() && size_in_range(text).is_none());
     let on_input = {
-        let (draft, redraw) = (Rc::clone(&draft), redraw.clone());
+        let (draft, left, redraw) = (Rc::clone(&draft), Rc::clone(&left), redraw.clone());
         move |event: FormEvent| {
+            left.take();
             let text = event.value();
             let committed = size_in_range(&text);
             let in_flight = draft.borrow_mut().take();
@@ -201,13 +206,16 @@ fn FontSizeField(value: f64, default_size: f64, oncommit: EventHandler<f64>) -> 
             }
         }
     };
+    let shown = typed.or_else(|| left.borrow().clone());
     rsx! {
         input {
             r#type: "number",
-            value: typed.unwrap_or_else(|| value.to_string()),
+            value: shown.unwrap_or_else(|| value.to_string()),
             oninput: on_input,
             onblur: move |_| {
-                draft.take();
+                if let Some(draft) = draft.take() {
+                    left.replace(Some(draft.text));
+                }
                 redraw();
             },
             min: "{TERMINAL_FONT_SIZE_MIN}",

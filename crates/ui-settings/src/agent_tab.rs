@@ -34,7 +34,7 @@ use wasm_bindgen_futures::JsFuture;
 use crate::agent_execution_fields::AgentExecutionFields;
 use crate::agent_launch_option_fields::AgentLaunchOptionFields;
 use crate::rich::with_parts;
-use crate::tile::{change, change_at, filled, glyph, ids, tile};
+use crate::tile::{change, change_at, filled, glyph, ids, tile, typed};
 use crate::toast::watch_save;
 use crate::wait::after;
 
@@ -195,17 +195,14 @@ fn is_signed_out(agent: &AgentDetectionInfo) -> bool {
 
 /// The command that signs in, to copy.
 #[component]
-fn LoginLine(agent_name: String, command: &'static str) -> Element {
-    let mut copied = use_signal(|| false);
-    let mut timer = use_hook(|| CopyValue::new(None::<Timeout>));
+fn LoginLine(agent_name: String, command: &'static str, copied: bool, oncopied: EventHandler<()>) -> Element {
     let copy = move |_| {
         if let Some(window) = page::window() {
             let written = window.navigator().clipboard().write_text(command);
             // The original shows it as copied whether or not it was.
             spawn(async move { drop(JsFuture::from(written).await) });
         }
-        copied.set(true);
-        timer.set(Timeout::new(COPIED_MS, move || copied.show(false)));
+        oncopied.call(());
     };
     let line = t!(
         "Run <0>{loginCommand}</0> in your terminal to authenticate.",
@@ -225,7 +222,7 @@ fn LoginLine(agent_name: String, command: &'static str) -> Element {
                 "aria-label": t!("Copy \"{loginCommand}\" to clipboard", loginCommand = command),
                 "data-testid": "agent-tab-copy-login-{agent_name}",
                 Icon { icon: COPY, size: 11.0 }
-                if copied() {
+                if copied {
                     {t!("Copied!")}
                 } else {
                     {t!("Copy", context: "verb")}
@@ -243,6 +240,8 @@ fn CliPathRow(
     wsl_agents: Vec<String>,
     refreshing: bool,
     onrefresh: EventHandler<()>,
+    copied: bool,
+    oncopied: EventHandler<()>,
 ) -> Element {
     let update_project = use_scoped_update(SettingScope::Project);
     let setting = setting_props!("agent.cliPaths");
@@ -271,9 +270,10 @@ fn CliPathRow(
         .filter(|error| !error.is_empty() && !agent.found && agent.unsupported_target != Some(true));
     let login = agent_login_command(Some(&name)).filter(|_| is_signed_out(&agent));
     let save = {
-        let name = name.clone();
+        let (name, value) = (name.clone(), value.clone());
         move |event: FormEvent| {
-            update_project.save(change_at(&["agent", "cliPaths", &name], filled(event.value())));
+            let path = filled(typed(&event, &value));
+            update_project.save(change_at(&["agent", "cliPaths", &name], path));
         }
     };
     rsx! {
@@ -318,7 +318,7 @@ fn CliPathRow(
                 ReportedError { error, test_id: "agent-cli-detail-{name}" }
             }
             if let Some(command) = login {
-                LoginLine { agent_name: name.clone(), command }
+                LoginLine { agent_name: name.clone(), command, copied, oncopied }
             }
         }
     }
@@ -523,8 +523,16 @@ pub fn AgentTab(
             }
         }));
     });
+    // Of the tab and not of the row, which a new look for the agents can take away for a while.
+    let mut copied_agent = use_signal(|| None::<String>);
+    let mut copied_timer = use_hook(|| CopyValue::new(None::<Timeout>));
+    let copied = use_callback(move |name: String| {
+        copied_agent.set(Some(name));
+        copied_timer.set(Timeout::new(COPIED_MS, move || copied_agent.show(None)));
+    });
     let shown = agents.iter().filter(|listed| listed.name == agent).cloned();
     let rows = shown.map(|agent| {
+        let name = agent.name.clone();
         rsx! {
             Fragment { key: "{agent.name}",
                 CliPathRow {
@@ -533,6 +541,8 @@ pub fn AgentTab(
                     wsl_agents: wsl_agents.clone(),
                     refreshing: refreshing(),
                     onrefresh: refresh,
+                    copied: copied_agent.read().as_ref() == Some(&agent.name),
+                    oncopied: move |()| copied.call(name.clone()),
                 }
                 AgentExecutionFields {
                     agent: agent.clone(),

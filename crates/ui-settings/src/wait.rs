@@ -8,7 +8,7 @@ use std::task::{Poll, Waker};
 use kangentic_ui_common::page::Timeout;
 
 /// Calls back every so many milliseconds until it is dropped: `setInterval`. With no page it never does.
-pub struct Every(Rc<RefCell<Option<Timeout>>>);
+pub(crate) struct Every(Rc<RefCell<Option<Timeout>>>);
 
 impl Every {
     #[must_use = "it is called off when it is dropped"]

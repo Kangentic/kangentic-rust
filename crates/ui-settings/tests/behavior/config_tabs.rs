@@ -239,7 +239,7 @@ fn another_language_asks_first_and_the_same_one_does_not() {
 }
 
 #[test]
-fn the_question_stands_until_the_restart_is_over() {
+fn a_second_yes_closes_the_question_and_restarts_nothing() {
     let mut page = languages(json!({}));
     choose_french(&mut page);
     page.click(RESTART_NOW);
@@ -248,6 +248,7 @@ fn the_question_stands_until_the_restart_is_over() {
     // One restart at a time.
     page.click(RESTART_NOW);
     assert!(page.asked().is_empty());
+    assert!(page.find(QUESTION).is_none());
 
     let failed = json!({ "language.setLanguageAndRestart": { "error": "It failed" } });
     let mut page = languages(failed);
@@ -612,4 +613,50 @@ fn a_field_that_was_left_saves_nothing_and_one_being_written_saves_when_the_pane
     let kept =
         json!(["config.setProjectOverridesByPath", [ALPHA, { "git": { "initScript": "npm run lint" } }]]);
     assert_eq!(page.asked(), [kept]);
+}
+
+#[test]
+fn a_stop_script_that_comes_late_is_not_of_the_next_project() {
+    let mut page = git(json!({}));
+    assert_eq!(page.asked(), [json!(["config.get", ["one"]])]);
+    page.inside(|tabs| tabs.app.configs.open_project_settings(BETA, "Beta", None));
+    assert_eq!(page.asked(), [json!(["config.get", ["two"]])]);
+    // Both wait, and the first one that asked is the first that hears.
+    let first = project_config(json!("of the first"))["ok"].clone();
+    page.inside(|tabs| tabs.main.release("config.get", first));
+    assert!(page.get(STOP_SCRIPT).is_disabled());
+    assert_eq!(value(&page, STOP_SCRIPT), "");
+    let second = project_config(json!("of the second"))["ok"].clone();
+    page.inside(|tabs| tabs.main.release("config.get", second));
+    assert_eq!(value(&page, STOP_SCRIPT), "of the second");
+}
+
+#[test]
+fn the_connection_is_checked_again_when_a_search_shows_it_again() {
+    let mut page = mcp(json!({ "ok": { "connected": true } }));
+    page.search("connection");
+    page.asked();
+    assert!(page.find(TEST).is_some());
+    page.search("how it works");
+    assert!(page.find(TEST).is_none());
+    assert!(page.asked().is_empty());
+    answer(&mut page, json!({}));
+    page.search("connection");
+    assert_eq!(
+        page.asked(),
+        [json!(["mcpServer.checkConnection", [{ "explicit": false }]])]
+    );
+    // The last answer stays until the next one.
+    assert_eq!(page.get(STATUS).text, "Connected");
+    assert!(page.get(TEST).is_disabled());
+}
+
+#[test]
+fn the_question_about_the_graphics_closes_after_a_restart() {
+    let answers = json!({ "gpuHealth.setAccelerationAndRestart": { "ok": null } });
+    let mut page = TabPage::open("performance", json!({}), answers);
+    page.click(GRAPHICS);
+    page.click(RESTART);
+    assert!(page.find(RESTART).is_none());
+    assert!(page.toasts().is_empty());
 }

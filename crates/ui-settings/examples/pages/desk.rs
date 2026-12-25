@@ -8,6 +8,7 @@ use std::future::{poll_fn, ready};
 use std::rc::Rc;
 use std::task::{Poll, Waker};
 
+use dioxus::prelude::Callback;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
@@ -35,7 +36,7 @@ use kangentic_ui_stores::ssh::SshWindow;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
-use kangentic_ui_stores::{Store, Subscription};
+use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_stores_board::pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::Screens;
 use serde::de::DeserializeOwned;
@@ -111,6 +112,8 @@ pub struct MainProcess {
     pub files: RefCell<BoardFiles>,
     /// Reads of the files that wait for [`MainProcess::release`].
     pub held: RefCell<HashSet<&'static str>>,
+    /// What the General tab does once a project was moved.
+    pub relocated: RefCell<Option<Callback<Shared<Project>>>>,
     /// The failures that were reported. The same one is reported once.
     reported: RefCell<HashSet<String>>,
     late: Rc<Late>,

@@ -637,3 +637,92 @@ fn an_edit_takes_a_key_file_too() {
     assert_eq!(value(&page, "ssh-edit-key-path"), "");
     assert_eq!(text(&page, "ssh-edit-error"), "Not a key");
 }
+
+#[test]
+fn what_comes_after_cancel_does_not_touch_the_next_form() {
+    // A host that is added late.
+    let mut page = ssh(&[], json!({}));
+    to_sign_in(&mut page);
+    hold(&page, "ssh.addHost");
+    page.click("ssh-add-submit");
+    page.click("ssh-add-cancel");
+    fill_details(&mut page, "Next", "next");
+    release(&mut page, "ssh.addHost", host(json!({})));
+    assert_eq!(value(&page, "ssh-add-name"), "Next");
+    assert!(!page.get("ssh-add-continue").is_disabled());
+
+    // One that is refused late.
+    let mut page = ssh(&[], json!({}));
+    to_sign_in(&mut page);
+    hold(&page, "ssh.addHost");
+    page.click("ssh-add-submit");
+    page.click("ssh-add-cancel");
+    fill_details(&mut page, "Next", "next");
+    page.inside(|tabs| tabs.main.refuse("ssh.addHost", "Permission denied."));
+    assert!(!is_there(&page, "ssh-add-error"));
+
+    // A key file that is checked late.
+    let mut page = ssh(&[], json!({}));
+    to_sign_in(&mut page);
+    page.click("ssh-signin-key-file");
+    hold(&page, "ssh.checkKeyFile");
+    page.click("ssh-add-key-choose");
+    page.click("ssh-add-cancel");
+    to_sign_in(&mut page);
+    page.click("ssh-signin-key-file");
+    release(&mut page, "ssh.checkKeyFile", Value::Null);
+    assert_eq!(value(&page, "ssh-add-key-path"), "");
+}
+
+#[test]
+fn a_new_address_out_of_reach_keeps_the_edit() {
+    let mut page = editing(json!({ "ssh.probeHostKey": { "error": "no route to host" } }));
+    page.click("ssh-edit-signin-password");
+    page.type_in("ssh-edit-password", "pw");
+    page.type_in(EDIT_ADDRESS, "dev@lab2.example.test");
+    page.click(SAVE);
+    assert_eq!(text(&page, "ssh-edit-error"), "No route to host");
+    assert_eq!(value(&page, "ssh-edit-password"), "");
+    assert_eq!(value(&page, EDIT_ADDRESS), "dev@lab2.example.test");
+    assert!(!is_there(&page, "ssh-edit-trust"));
+}
+
+#[test]
+fn an_edit_sends_how_to_sign_in_only_when_it_was_chosen() {
+    let mut page = editing(json!({}));
+    page.click("ssh-edit-signin-config");
+    page.click(SAVE);
+    let input = json!({ "name": "Lab", "destination": ADDRESS, "signIn": { "method": "config" } });
+    assert_eq!(did(&page), [update(input)]);
+
+    let mut page = editing(json!({}));
+    page.click("ssh-edit-signin-key-file");
+    page.type_in("ssh-edit-key-path", " /home/dev/.ssh/id ");
+    page.click(SAVE);
+    let sign_in = json!({ "method": "key-file", "keyFilePath": "/home/dev/.ssh/id" });
+    let input = json!({ "name": "Lab", "destination": ADDRESS, "signIn": sign_in });
+    assert_eq!(did(&page), [update(input)]);
+}
+
+#[test]
+fn a_host_that_cannot_be_removed_or_cleared_says_so_on_its_row() {
+    for (button, confirm, question) in [
+        (
+            "ssh-host-remove",
+            "ssh-remove-host-confirm-confirm",
+            "ssh.removeHost",
+        ),
+        (
+            "ssh-host-clear-data",
+            "ssh-clear-data-confirm-confirm",
+            "ssh.clearHostData",
+        ),
+    ] {
+        let hosts = [host(json!({ "projectCount": 1 }))];
+        let mut page = ssh(&hosts, json!({ question: { "error": "the disk is full" } }));
+        page.click(button);
+        page.click(confirm);
+        assert_eq!(text(&page, "ssh-host-row-error"), "The disk is full");
+        assert!(!is_there(&page, confirm));
+    }
+}

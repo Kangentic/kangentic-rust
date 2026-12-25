@@ -49,5 +49,7 @@ export const agentTab: [string, TabState][] = [
   ['agent', server({ url: null, auth: { kind: 'none' } })],
   ['agent', server({ url: 'http://10.0.0.5:4096', auth: { kind: 'basic', username: 'dev', password: 'secret' } }, { mode: 'remote', workingDirectory: '/home/dev/one' })],
   ['agent', server({ url: 'http://10.0.0.5:4096', auth: { kind: 'bearerEnv', envVarName: 'TOKEN' } }, { mode: 'local', workingDirectory: '/home/dev/one' })],
+  // Written by hand, with no password.
+  ['agent', server({ url: 'http://10.0.0.5:4096', auth: { kind: 'basic', username: 'dev' } })],
   ['agent', starting('qwen', { agents: [REMOTE], overrides: { agent: { execution: { qwen: { mode: 'remote', workingDirectory: null } } } } })],
 ];

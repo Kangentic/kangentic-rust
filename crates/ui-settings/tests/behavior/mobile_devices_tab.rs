@@ -446,8 +446,10 @@ fn a_row_shows_the_key_the_connection_and_the_day() {
     assert_eq!(text(&page, "mobile-device-fingerprint"), "a1b2 c3d4 e5f6 0789");
     assert_eq!(text(&page, "mobile-device-connection"), "Connected");
     let since = page.get("mobile-device-connection-since");
-    assert!(since.text.starts_with("since "));
-    assert!(since.attribute("aria-description").is_some());
+    // The hour is of the zone of this computer. It is another day than the one of `NOW`, so the day shows.
+    assert!(since.text.starts_with("since 1/"), "{}", since.text);
+    let whole = since.attribute("aria-description").unwrap_or_default();
+    assert!(whole.contains("2026"), "{whole}");
     assert!(text(&page, "mobile-device-row").contains("Paired Jan 1, 2026"));
 }
 
@@ -673,4 +675,31 @@ fn a_phone_is_revoked_after_a_question() {
     assert_eq!(did(&page), [json!(["mobile.revokeDevice", [PIXEL]])]);
     assert!(!says(&page, question));
     assert!(says(&page, "No devices paired yet."));
+}
+
+#[test]
+fn a_pairing_that_cannot_be_called_off_keeps_its_code() {
+    let mut page = mobile(
+        json!({}),
+        &[],
+        json!({ "mobile.cancelPairing": { "error": "stub rejection" } }),
+    );
+    page.click(START);
+    page.click("text:Cancel");
+    assert!(page.find("mobile-pair-qr").is_some());
+}
+
+#[test]
+fn a_permission_this_version_does_not_know_is_counted_and_dropped_by_a_save() {
+    let mut verbs: Vec<&str> = VIEW.to_vec();
+    verbs.push("fly");
+    let newer = json!({ "capabilities": verbs, "accessLevel": "custom" });
+    let mut page = mobile(json!({}), &[phone(PIXEL, "Pixel 9", newer)], json!({}));
+    assert_eq!(text(&page, "mobile-device-permission-count"), "6/14");
+    page.click("mobile-device-edit");
+    page.click("edit-phone-save");
+    assert_eq!(
+        did(&page),
+        [json!(["mobile.setDeviceCapabilities", [PIXEL, VIEW]])]
+    );
 }

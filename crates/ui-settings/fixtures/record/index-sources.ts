@@ -54,6 +54,8 @@ export const indexSources = {
     summaries(true, { written: 148, state: 'writing', minutesLeft: 3 }), summaries(true, { written: 148, state: 'writing' }),
     summaries(true, { written: 674, writtenWith: [{ ...sonnet, count: 674 }] }), summaries(true, { written: 674, choice: opus, writtenWith: [{ ...sonnet, count: 674 }] }),
     summaries(true, { written: 674, choice: { ...sonnet, effort: null }, writtenWith: [{ ...sonnet, count: 674 }] }), summaries(true, { written: 674, choice: null, writtenWith: [{ ...sonnet, count: 674 }] }),
+    summaries(true, { written: 674, writtenWith: [{ agent: 'codex', model: null, effort: null, count: 674 }] }), summaries(true, { finishedTasks: 0, state: 'retrying', retryInMs: 60_000 }),
+    summaries(true, { ...REWRITING, awaitingRewrite: 700 }),
     summaries(true, REWRITING), summaries(true, { ...REWRITING, state: 'idle' }), summaries(true, { ...REWRITING, choice: null }), summaries(true, { ...REWRITING, writtenWith: [] }),
     ...[5 * 60_000, 60_000, 1, null, 90_000].map((retryInMs) => summaries(true, { written: 200, state: 'retrying', retryInMs })),
     summaries(true, { finishedTasks: 673, written: 670, skipped: 3 }), summaries(true, { finishedTasks: 412, written: 300 }), summaries(true, { finishedTasks: 1094, written: 997, skipped: 1008 }),

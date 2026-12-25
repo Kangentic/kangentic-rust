@@ -64,4 +64,5 @@ export const accountTabs: [string, TabState][] = [
   ['accounts', accounts([card('claude', [ONE], { unsupportedTarget: true })])],
   ['accounts', accounts([{ ...CLAUDE_CARD, overrides: [{ variable: 'FIRST_KEY', source: 'environment' }, { variable: 'SECOND_KEY', source: 'environment' }] }])],
   ['accounts', { ...accounts([CLAUDE_CARD, card('codex', [account('codex', 'five'), account('codex', 'six')]), card('gemini', [account('gemini', 'seven'), account('gemini', 'eight')])]), global: { agent: { accounts: { autoSwitchAtLimit: false } } } }],
+  ['accounts', accounts([CLAUDE_CARD, card('codex', [account('codex', 'five'), account('codex', 'six')])])],
 ];

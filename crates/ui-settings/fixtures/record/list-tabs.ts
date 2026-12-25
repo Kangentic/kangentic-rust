@@ -21,4 +21,6 @@ export const listTabs: [string, TabState][] = [
   ['boardPrompts', OPEN],
   ['boardPrompts', read({ team: [], local: [] })],
   ['boardPrompts', read(PROMPTS)],
+  // Both files were written by hand, with one id.
+  ['boardPrompts', read({ team: [own('same', 'Ours')], local: [own('same', 'Mine')] })],
 ];

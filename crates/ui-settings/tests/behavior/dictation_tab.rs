@@ -386,3 +386,48 @@ fn the_switch_shows_the_rest_and_the_rest_is_saved() {
     page.click("dictation-rebind-cta");
     assert_eq!(page.asked(), [json!(["navigate", ["hotkeys"]])]);
 }
+
+#[test]
+fn no_engine_and_the_one_it_stands_for_ask_once() {
+    let mut page = dictating(json!({ "engineMode": null }), best(&[]));
+    assert_eq!(asks_for_info(&page)[0]["engineMode"], "auto");
+    page.inside(|tabs| tabs.fill(&json!({ "global": { "dictation": { "engineMode": "auto" } } })));
+    assert!(asks_for_info(&page).is_empty());
+}
+
+#[test]
+fn the_share_of_a_download_is_a_whole_percent_up_to_100() {
+    let mut page = dictating(json!({}), best(&[]));
+    for (bytes, total, percent) in [(429, 1000, 42), (1200, 1000, 100), (5, 0, 0)] {
+        let progress = json!({
+            "modelId": NEMOTRON, "status": "downloading", "modelDownloadedBytes": bytes, "modelTotalBytes": total,
+        });
+        download(&mut page, progress);
+        assert_eq!(text(&page, LIVE_VALUE), format!("{}, {percent}%", name(NEMOTRON)));
+    }
+}
+
+#[test]
+fn main_is_asked_again_when_a_download_ends() {
+    let mut page = dictating(json!({}), best(&[]));
+    downloading(&mut page, NEMOTRON, 50);
+    page.asked();
+    page.inside(|tabs| tabs.fill(&json!({ "modelProgress": null })));
+    assert_eq!(asks_for_info(&page).len(), 1);
+}
+
+#[test]
+fn the_cloud_shows_what_is_stored() {
+    let remote = json!({ "url": "https://speech.example.com/v1", "apiKey": "a-key", "model": "whisper" });
+    let settings =
+        json!({ "mode": "custom", "engineMode": "remote", "liveModelId": NEMOTRON, "remote": remote });
+    let page = dictating(settings, best(&[]));
+    for (label, stored) in [
+        ("endpoint", "https://speech.example.com/v1"),
+        ("API key", "a-key"),
+        ("model", "whisper"),
+    ] {
+        let field = page.get(&format!("aria-label=Cloud transcription {label}"));
+        assert_eq!(field.attribute("value"), Some(stored));
+    }
+}

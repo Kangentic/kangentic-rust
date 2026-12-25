@@ -2,11 +2,13 @@
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{ConfigPatch, Number};
+use kangentic_ui_common::page::WebEvent as _;
 use kangentic_ui_common::segmented_control::SegmentedControlOption;
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stats_accounts::settings::setting_scope::ScopedUpdate;
 use serde::Serialize;
 use serde_json::{Map, Value};
+use wasm_bindgen::JsCast as _;
 
 /// A part of a card for one setting, with its texts: `<CardToggleRow {...settingProps('id')} ... />`.
 macro_rules! tile {
@@ -86,6 +88,18 @@ pub(crate) fn choice<Of>(
 )]
 pub(crate) fn whole(number: Number) -> i64 {
     number.get() as i64
+}
+
+/// What was typed in a field that shows `saved`, the text of the settings. React puts that text back after each
+/// letter, and the new one shows once it is saved. One that is not saved never shows.
+pub(crate) fn typed(event: &FormEvent, saved: &str) -> String {
+    let text = event.value();
+    let field = event.web().and_then(|event| event.target());
+    let field = field.and_then(|field| field.dyn_into::<web_sys::HtmlInputElement>().ok());
+    if let Some(field) = field.filter(|_| text != saved) {
+        field.set_value(saved);
+    }
+    text
 }
 
 /// Empty text is no value.
