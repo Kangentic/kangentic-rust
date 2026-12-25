@@ -6,10 +6,15 @@ use std::rc::Rc;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
+use dioxus_html::SerializedFormData;
 use futures_util::FutureExt as _;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
+
+use crate::send::send;
+
+mod send;
 
 type Reports = Rc<RefCell<Vec<(&'static str, &'static str)>>>;
 
@@ -37,6 +42,16 @@ fn a_picker_whose_icons_do_not_load_says_so() {
     let first = dioxus_ssr::render(&page);
     assert!(first.contains("icon-picker-loading"), "{first}");
     assert!(!first.contains("icon-picker-failed"), "{first}");
+
+    // An empty list while the icons are on their way is not "No icons match".
+    let typed = SerializedFormData::new("rock".to_owned(), Vec::new());
+    send(&page, ("placeholder", "Search icons..."), "input", typed);
+    page.render_immediate(&mut NoOpMutations);
+    let searched = dioxus_ssr::render(&page);
+    assert!(searched.contains("value=\"rock\""), "{searched}");
+    assert!(searched.contains("icon-picker-loading"), "{searched}");
+    assert!(!searched.contains("No icons match"), "{searched}");
+    assert!(!searched.contains("icon-picker-failed"), "{searched}");
 
     // Until nothing is left to do: the effects, the load, and what it changes.
     while page.wait_for_work().now_or_never().is_some() {

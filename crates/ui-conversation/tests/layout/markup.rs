@@ -113,6 +113,25 @@ fn draws_the_title_bar_of_a_mac() {
     });
 }
 
+/// "title bar displays Kangentic branding" of `tests/ui/app.spec.ts`, whose page is a development build.
+#[test]
+fn only_a_development_build_says_so_in_the_title_bar() {
+    for is_dev in [true, false] {
+        let app = app(Build {
+            is_dev,
+            ..Build::default()
+        });
+        let drawn = first_drawing(app, || rsx! { TitleBar {} }).join("\n");
+        assert!(drawn.contains("Kangentic"), "{drawn}");
+        assert_eq!(
+            drawn.contains("data-testid=titlebar-dev-badge"),
+            is_dev,
+            "{drawn}"
+        );
+        assert_eq!(drawn.contains("(dev)"), is_dev, "{drawn}");
+    }
+}
+
 #[component]
 fn Breaks() -> Element {
     Err(std::io::Error::other("It broke"))?

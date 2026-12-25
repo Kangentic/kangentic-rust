@@ -6047,6 +6047,7 @@ name = "kangentic-ui-dialogs"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-html",
  "dioxus-ssr",
  "futures-util",
  "indexmap",
@@ -6260,6 +6261,7 @@ name = "kangentic-ui-sidebar"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-html",
  "dioxus-ssr",
  "futures-util",
  "indexmap",

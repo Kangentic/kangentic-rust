@@ -948,7 +948,9 @@ pub fn FirstMessageDialog(
                 label { class: "flex flex-col gap-1",
                     span { class: SETTING_LABEL_CLASS, {t!("Name")} }
                     input {
-                        readonly: true,
+                        // As React writes it. Dioxus takes `readonly` away for any value but "true", and matches that
+                        // name by its case. The page does not.
+                        "readOnly": "",
                         "data-testid": "first-message-name",
                         value: t!("Send first message"),
                         class: "{FIELD_CONTROL_CLASS} text-fg-muted",

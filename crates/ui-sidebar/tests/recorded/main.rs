@@ -13,6 +13,8 @@ mod conditions;
 mod drawn;
 mod manager;
 mod markup;
+#[path = "../../../ui-dialogs/tests/send/mod.rs"]
+mod send;
 #[path = "../shared/mod.rs"]
 mod shared;
 mod sidebar_drop;
