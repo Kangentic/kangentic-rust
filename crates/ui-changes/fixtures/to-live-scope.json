@@ -1,0 +1,9 @@
+{
+  "sources": ["src/renderer/components/dialogs/task-detail/changes/changes-pick-diff.ts","src/renderer/components/dialogs/task-detail/changes/changes-scope.ts","src/renderer/components/dialogs/task-detail/changes/diff-content.ts","src/renderer/components/dialogs/task-detail/changes/diff-render-options.ts","src/renderer/components/dialogs/task-detail/changes/file-status.ts","src/renderer/components/dialogs/task-detail/changes/open-file-window.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/read-as-data-url.ts","src/renderer/stores/config-store.ts","src/renderer/stores/hmr-store-pin.ts","src/renderer/stores/project-cache.ts","src/renderer/stores/toast-store.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/renderer-failure.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/model-id.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/git/image-preview.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":["staged"],"output":"working"},
+    {"input":["working"],"output":"working"},
+    {"input":["branch"],"output":"branch"},
+    {"input":[{"$js":"undefined"}],"output":"working"}
+  ]
+}

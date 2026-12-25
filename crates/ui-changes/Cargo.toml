@@ -1,0 +1,65 @@
+[package]
+name = "kangentic-ui-changes"
+description = "The Changes panel: its files, its diffs, its pictures and its commit graph, and dictation's parts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/task-detail/changes/changes-pick-diff.ts",
+    "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts",
+    "src/renderer/components/dialogs/task-detail/changes/diff-content.ts",
+    "src/renderer/components/dialogs/task-detail/changes/diff-render-options.ts",
+    "src/renderer/components/dialogs/task-detail/changes/file-status.ts",
+    "src/renderer/components/dialogs/task-detail/changes/markdown-preview-highlight.ts",
+    "src/renderer/components/dialogs/task-detail/changes/open-file-window.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
+kangentic-core-link = { path = "../core-link" }
+kangentic-i18n = { path = "../i18n" }
+kangentic-shared-content = { path = "../shared-content" }
+kangentic-shared-domain = { path = "../shared-domain" }
+kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-diff-editor = { path = "../ui-diff-editor" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
+kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-task-detail = { path = "../ui-task-detail" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlImageElement",
+    "Node",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true

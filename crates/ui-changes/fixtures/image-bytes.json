@@ -1,0 +1,14 @@
+{
+  "sources": ["src/renderer/components/dialogs/task-detail/changes/changes-pick-diff.ts","src/renderer/components/dialogs/task-detail/changes/changes-scope.ts","src/renderer/components/dialogs/task-detail/changes/diff-content.ts","src/renderer/components/dialogs/task-detail/changes/diff-render-options.ts","src/renderer/components/dialogs/task-detail/changes/file-status.ts","src/renderer/components/dialogs/task-detail/changes/open-file-window.ts","src/renderer/lib/ipc-error.ts","src/renderer/lib/read-as-data-url.ts","src/renderer/stores/config-store.ts","src/renderer/stores/hmr-store-pin.ts","src/renderer/stores/project-cache.ts","src/renderer/stores/toast-store.ts","src/renderer/utils/command-terminal-panel.ts","src/renderer/utils/renderer-failure.ts","src/shared/agent/agent-accounts.ts","src/shared/agent/model-id.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/config/object-utils.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/git/image-preview.ts","src/shared/ipc-channels.ts","src/shared/pop-out/pop-out-arg.ts","src/shared/pop-out/pop-out.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts"],
+  "cases": [
+    {"input":[{"text":{"original":"before\n","modified":"after\n","language":"typescript"},"image":null}],"output":0},
+    {"input":[{"text":{"original":"before\n","modified":"c","language":"typescript"},"image":null}],"output":0},
+    {"input":[{"text":{"original":"c","modified":"after\n","language":"typescript"},"image":null}],"output":0},
+    {"input":[{"text":{"original":"before\n","modified":"after\n","language":"xml"},"image":null}],"output":0},
+    {"input":[{"text":{"original":"before\n","modified":"after\n","language":"typescript"},"image":{"original":null,"modified":null,"fingerprints":{}}}],"output":0},
+    {"input":[{"text":{"original":"","modified":"","language":"plaintext"},"image":{"original":{"kind":"image","size":6,"dataUrl":"data:a","width":10,"height":20},"modified":null,"fingerprints":{"original":"file:4:1:racy"}}}],"output":6},
+    {"input":[{"text":{"original":"","modified":"","language":"plaintext"},"image":{"original":{"kind":"image","size":6,"dataUrl":"data:a","width":10,"height":20},"modified":null,"fingerprints":{"original":"file:4:1"}}}],"output":6},
+    {"input":[{"text":{"original":"","modified":"","language":"plaintext"},"image":{"original":{"kind":"image","size":6,"dataUrl":"data:a","width":10,"height":20},"modified":{"kind":"too-large","size":1},"fingerprints":{}}}],"output":6},
+    {"input":[{"text":{"original":"","modified":"","language":"plaintext"},"image":{"original":{"kind":"image","size":6,"dataUrl":"data:a","width":10,"height":20},"modified":{"kind":"image","size":6,"dataUrl":"data:b","width":10,"height":20},"fingerprints":{}}}],"output":12}
+  ]
+}
