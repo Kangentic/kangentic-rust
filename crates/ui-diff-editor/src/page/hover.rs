@@ -82,7 +82,7 @@ fn is_on(element: &Element, across: f64, down: f64) -> bool {
         && (rect.top() + EDGE..=rect.bottom() - EDGE).contains(&down)
 }
 
-fn window_size() -> Result<(f64, f64), Error> {
+pub(super) fn window_size() -> Result<(f64, f64), Error> {
     let window = window()?;
     let size = |value: wasm_bindgen::JsValue| value.as_f64().ok_or(Error::Missing("size"));
     Ok((size(window.inner_width()?)?, size(window.inner_height()?)?))

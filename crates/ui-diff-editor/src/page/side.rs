@@ -39,6 +39,8 @@ pub(super) const USUAL_ORDER: usize = 10_000;
 pub(super) enum Maker {
     Changes,
     Folds,
+    /// The room for the find widget.
+    Find,
 }
 
 /// Room between two lines that shows something of its own.

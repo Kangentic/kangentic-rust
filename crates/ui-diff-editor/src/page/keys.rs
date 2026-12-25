@@ -3,15 +3,16 @@
 
 use web_sys::{ClipboardEvent, FocusEvent, KeyboardEvent};
 
-use super::diff::{BOTH, Side, State};
+use super::diff::{BOTH, Side, State, at};
 use super::document;
+use super::find::key_of;
 use super::font::Platform;
 use super::listen::Order;
 use super::{Error, side::SideView};
 use crate::ranges::Range;
 use crate::view::copied::System;
 use crate::view::cursor::Move;
-use crate::view::keys::{Command, Key, command_of};
+use crate::view::keys::{Command, Place, command_of};
 use crate::view::pane::ROW_HEIGHT;
 use crate::view::scroll::Reveal;
 
@@ -48,7 +49,7 @@ impl State {
                 Order::Usual,
                 move |state, event: &KeyboardEvent| {
                     let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
-                    state.key_down(side, event);
+                    state.key_down(side, event)?;
                     if is_held {
                         Ok(())
                     } else {
@@ -87,26 +88,36 @@ impl State {
         Ok(())
     }
 
-    fn key_down(&mut self, side: Side, event: &KeyboardEvent) {
-        let key = Key {
-            code: event.key_code(),
-            ctrl: event.ctrl_key(),
-            shift: event.shift_key(),
-            alt: event.alt_key(),
-            meta: event.meta_key(),
+    pub(super) fn key_down(&mut self, side: Side, event: &KeyboardEvent) -> Result<(), Error> {
+        let place = if self.finding[at(side)].find.is_open() {
+            Place::TextWithFind
+        } else {
+            Place::Text
         };
-        let command = command_of(key, self.platform.system());
+        let command = command_of(key_of(event), self.platform.system(), place);
         let has_selection = !self.pane(side).selection().range().is_empty();
         let Some(command) = command.filter(|command| *command != Command::LetGo || has_selection) else {
-            return;
+            return Ok(());
         };
         event.prevent_default();
         event.stop_propagation();
-        self.run(side, command);
+        self.run(side, command)
     }
 
-    fn run(&mut self, side: Side, command: Command) {
+    pub(super) fn run(&mut self, side: Side, command: Command) -> Result<(), Error> {
         self.wants_frame = true;
+        if self.run_find(side, command)? {
+            return Ok(());
+        }
+        let before = self.pane(side).selection();
+        self.move_by(side, command);
+        if self.pane(side).selection() != before {
+            self.see_move(side);
+        }
+        Ok(())
+    }
+
+    fn move_by(&mut self, side: Side, command: Command) {
         let view = self.side(side);
         let pane = &mut view.pane;
         let page = pane.page_rows();
@@ -132,7 +143,7 @@ impl State {
             Command::SelectNextLine => pane.select_next_line(),
             Command::LetGo => pane.let_go(),
             Command::GoToBracket => pane.go_to_bracket(),
-            Command::Nothing => return,
+            _ => return,
         }
         view.show_cursor();
     }

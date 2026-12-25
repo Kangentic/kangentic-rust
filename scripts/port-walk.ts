@@ -469,13 +469,19 @@ const mouseOn = (target: Element, what: 'down' | 'move' | 'up', button: number, 
 let heldButton = 0;
 let movedTo: [number, number] = [0, 0];
 
+/** Some libraries, such as Monaco, read only this old number of a key. */
+const numberOf = (key: string): number => {
+  const named: Record<string, number> = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 };
+  if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase().charCodeAt(0);
+  return /^F\d+$/.test(key) ? 111 + Number(key.slice(1)) : (named[key] ?? 0);
+};
 const pressKey = (combo: string, repeat: boolean) => {
   const names = combo.split('+');
   const key = names.pop() ?? '';
   const target = focused();
   const code = key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key;
   const goesOn = target.dispatchEvent(new KeyboardEvent('keydown', {
-    key, code, bubbles: true, cancelable: true, repeat, ctrlKey: names.includes('Mod'), shiftKey: names.includes('Shift'), altKey: names.includes('Alt'),
+    key, code, keyCode: numberOf(key), bubbles: true, cancelable: true, repeat, ctrlKey: names.includes('Mod'), shiftKey: names.includes('Shift'), altKey: names.includes('Alt'),
   }));
   // What a browser does with a key nothing kept from it.
   if (goesOn && key === 'Enter' && names.length === 0) {

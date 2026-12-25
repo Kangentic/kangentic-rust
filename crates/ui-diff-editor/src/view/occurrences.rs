@@ -169,21 +169,30 @@ pub struct Matching {
 #[must_use]
 pub fn same_texts(text: &Text, selection: Selection, matching: Matching) -> Vec<Range> {
     let own = selection.range();
-    let line = (own.start.line == own.end.line && !own.is_empty() && !text.is_huge()).then(|| {
-        let line = text.line(own.start.line);
-        &line[own.start.column - 1..own.end.column - 1]
-    });
-    let Some(selected) = line.filter(|units| units.len() <= LONGEST_SELECTION) else {
-        return Vec::new();
-    };
-    if selected.iter().all(|unit| is_blank(*unit)) {
+    if own.start.line != own.end.line || own.is_empty() {
         return Vec::new();
     }
-    let search = Search::new(&content(text, own), matching.case, matching.whole_words);
+    places_beside(text, selection, &content(text, own), matching)
+}
+
+/// Every place a text stands but the selection, which has to be within a line.
+pub(super) fn places_beside(
+    text: &Text,
+    selection: Selection,
+    searched: &str,
+    matching: Matching,
+) -> Vec<Range> {
+    let own = selection.range();
+    let is_blank_only = searched.encode_utf16().all(is_blank);
+    let is_long = searched.encode_utf16().count() > LONGEST_SELECTION;
+    if own.start.line != own.end.line || text.is_huge() || is_blank_only || is_long {
+        return Vec::new();
+    }
+    let search = Search::new(searched, matching.case, matching.whole_words);
     let mut found = search.map_or_else(Vec::new, |search| search.all(text, MOST_MATCHES));
     found.retain(|range| {
         let order = (range.start, range.end).cmp(&(own.start, own.end));
-        order.is_gt() || (order.is_lt() && range.end <= own.start)
+        order.is_gt() || (order.is_lt() && (own.is_empty() || range.end <= own.start))
     });
     found
 }

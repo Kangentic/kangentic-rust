@@ -2,6 +2,8 @@
 
 mod compare;
 mod cursor;
+mod find;
+mod find_history;
 mod layout;
 mod lines;
 mod overlays;

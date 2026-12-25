@@ -6,13 +6,16 @@
 
 use std::rc::{Rc, Weak};
 
+use wasm_bindgen::JsCast;
+use web_sys::{Element, HtmlElement};
+
 use super::diff::{BOTH, Side, State, act, at};
 use super::side::SideView;
 use super::timer::Timer;
 use super::{Error, document};
 use crate::ranges::Range;
 use crate::view::cursor::Selection;
-use crate::view::occurrences::{Matching, same_texts, same_words, word_to_mark};
+use crate::view::occurrences::{same_words, word_to_mark};
 use crate::view::overlays::{Decoration, Look, RulerColor};
 use crate::view::pane::Owner;
 
@@ -37,6 +40,29 @@ fn marks(ranges: Vec<Range>, look: Look) -> Vec<Decoration> {
     ranges.into_iter().map(mark).collect()
 }
 
+impl SideView {
+    /// Whether the focus is in the text or in something over it, such as the find widget.
+    fn holds_focus(&self) -> bool {
+        self.focused().is_some()
+    }
+
+    /// What has the focus in it.
+    fn focused(&self) -> Option<Element> {
+        let focused = document().ok()?.active_element()?;
+        self.editor.element.contains(Some(&focused)).then_some(focused)
+    }
+
+    pub(super) fn let_go_of_focus(&self) {
+        if let Some(focused) = self
+            .focused()
+            .and_then(|focused| focused.dyn_into::<HtmlElement>().ok())
+        {
+            // Nothing depends on an answer.
+            focused.blur().ok();
+        }
+    }
+}
+
 impl State {
     fn after(&self, wait: i32, side: Side, run: fn(&mut Self, Side)) -> Result<Option<Timer>, Error> {
         let itself = Weak::clone(&self.itself);
@@ -57,7 +83,7 @@ impl State {
         Ok(())
     }
 
-    /// Hears that a text got the focus or lost it.
+    /// Hears that a text or something over it got the focus or lost it.
     pub(super) fn mark_for_focus(&mut self, side: Side) -> Result<(), Error> {
         self.marking[at(side)].brackets = self.after(REST, side, Self::mark_brackets)?;
         if self.side(side).is_focused {
@@ -69,11 +95,9 @@ impl State {
     }
 
     /// Takes the marks of words away once the focus is in neither text, nor in anything over it.
-    pub(super) fn see_focus_leave(&mut self, side: Side) -> Result<(), Error> {
+    fn see_focus_leave(&mut self, side: Side) -> Result<(), Error> {
         self.marking[at(side)].leaving = self.after(0, side, |state, _| {
-            let focused = document().ok().and_then(|page| page.active_element());
-            let has_focus = |view: &SideView| view.editor.element.contains(focused.as_deref());
-            if !state.sides.iter().any(has_focus) {
+            if !state.sides.iter().any(SideView::holds_focus) {
                 state.unmark_words();
             }
         })?;
@@ -89,7 +113,7 @@ impl State {
     /// Frames the brackets at the cursor or around it, in the text with the focus.
     pub(super) fn mark_brackets(&mut self, side: Side) {
         let view = self.side(side);
-        let found = view.pane.matching_brackets().filter(|_| view.is_focused);
+        let found = view.pane.matching_brackets().filter(|_| view.holds_focus());
         let found = found.map_or_else(Vec::new, |(brackets, touches)| {
             marks(
                 brackets.to_vec(),
@@ -138,9 +162,12 @@ impl State {
         self.side(side).pane.mark(Owner::Words, marks(found, look));
     }
 
-    fn mark_same_texts(&mut self, side: Side) {
-        let pane = &mut self.side(side).pane;
-        let found = same_texts(pane.text(), pane.selection(), Matching::default());
+    pub(super) fn mark_same_texts(&mut self, side: Side) {
+        let view = &mut self.sides[at(side)];
+        let found = self.finding[at(side)]
+            .find
+            .same_texts(&view.pane, view.is_focused);
+        let pane = &mut view.pane;
         let look = Look {
             class: Some("selectionHighlight".into()),
             ..Look::default()

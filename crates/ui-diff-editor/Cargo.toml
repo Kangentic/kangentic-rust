@@ -47,6 +47,7 @@ features = [
   "HtmlCollection",
   "HtmlElement",
   "HtmlHeadElement",
+  "HtmlTextAreaElement",
   "KeyboardEvent",
   "MessageChannel",
   "MessagePort",

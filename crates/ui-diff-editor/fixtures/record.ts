@@ -1,5 +1,7 @@
 // What monaco-editor 0.58 answers, for the port to be tested against. scripts/port-record.mjs runs this.
 import cursor from './cursor';
+import find from './find';
+import history from './history';
 import keys from './keys';
 import layout from './layout';
 import lines from './lines';
@@ -96,6 +98,8 @@ const outOfTime = [
 export default {
   ...tokens,
   ...cursor,
+  ...find,
+  ...history,
   ...keys,
   ...lines,
   ...layout,

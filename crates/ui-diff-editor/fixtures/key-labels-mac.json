@@ -1,0 +1,15 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["toggleFindCaseSensitive"],"output":" (⌥⌘C)"},
+    {"input":["toggleFindWholeWord"],"output":" (⌥⌘W)"},
+    {"input":["toggleFindRegex"],"output":" (⌥⌘R)"},
+    {"input":["editor.action.previousMatchFindAction"],"output":" (⇧Enter)"},
+    {"input":["editor.action.nextMatchFindAction"],"output":" (Enter)"},
+    {"input":["toggleFindInSelection"],"output":" (⌥⌘L)"},
+    {"input":["closeFindWidget"],"output":" (Escape)"},
+    {"input":["togglePreserveCase"],"output":" (⌥⌘P)"},
+    {"input":["editor.action.replaceOne"],"output":" (Enter)"},
+    {"input":["editor.action.replaceAll"],"output":" (⌘Enter)"}
+  ]
+}

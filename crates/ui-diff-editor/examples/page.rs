@@ -9,7 +9,9 @@ use std::rc::Rc;
 
 use js_sys::{Array, Function, Reflect};
 use kangentic_ui_diff_editor::compare::Algorithm;
-use kangentic_ui_diff_editor::page::{DiffEditor, Error, Event, Hint, Note, Options, SavedView, Side};
+use kangentic_ui_diff_editor::page::{
+    DiffEditor, Error, Event, FindMemory, Hint, Note, Options, SavedView, Side,
+};
 use kangentic_ui_diff_editor::ranges::{Position, Range};
 use kangentic_ui_diff_editor::tokens::{LanguageId, Theme};
 use kangentic_ui_diff_editor::view::overlays::{Decoration, Look};
@@ -88,7 +90,9 @@ impl Shown {
             told.call1(&JsValue::NULL, &format!("{event:?}").into()).ok();
         };
         let texts = (original, modified);
-        let editor = DiffEditor::mount(parent, texts, LanguageId::new(language), options, handler)?;
+        let language = LanguageId::new(language);
+        let memory = FindMemory::default();
+        let editor = DiffEditor::mount(parent, texts, language, options, &memory, handler)?;
         Ok(Self(editor, RefCell::new(None)))
     }
 

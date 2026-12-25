@@ -56,6 +56,20 @@ import hoverBox from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui
 import editorHover from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/hover/browser/hover.css?raw';
 // @ts-expect-error the same
 import stickyLines from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/stickyScroll/browser/stickyScroll.css?raw';
+// @ts-expect-error the same
+import inputBox from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/inputbox/inputBox.css?raw';
+// @ts-expect-error the same
+import findInput from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/findinput/findInput.css?raw';
+// @ts-expect-error the same
+import toggle from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/toggle/toggle.css?raw';
+// @ts-expect-error the same
+import contextView from '../../../node_modules/monaco-editor/esm/vs/base/browser/ui/contextview/contextview.css?raw';
+// @ts-expect-error the same
+import hints from '../../../node_modules/monaco-editor/esm/vs/platform/hover/browser/hover.css?raw';
+// @ts-expect-error the same
+import findWidget from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findWidget.css?raw';
+// @ts-expect-error the same
+import findOptions from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findOptionsWidget.css?raw';
 // @ts-expect-error monaco has no types for its own modules
 import * as monaco from '../../../node_modules/monaco-editor/esm/vs/editor/editor.main.js';
 // @ts-expect-error the same
@@ -63,8 +77,9 @@ import { StandaloneServices } from '../../../node_modules/monaco-editor/esm/vs/e
 // @ts-expect-error the same
 import { IStandaloneThemeService } from '../../../node_modules/monaco-editor/esm/vs/editor/standalone/common/standaloneTheme.js';
 
-/** Parts and looks this viewer does not have: high contrast, checks of the code, moved blocks, buttons in the middle. */
-const LEFT_OUT = /monaco-(?:component|menu|aria)|verbosity-|\.marker\b|status-bar|\.action|code-link|tokenized-source|monaco-hover (?:h\d|ul|ol|li|hr|\.code|button|\.monaco|\[role)|hoverHighlight|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|sticky-widget(?:\.peek| \.sticky-line-number \.codicon)|ime-text-area|edit-context-composition/;
+/** Parts and looks this viewer does not have: high contrast, checks of the code, moved blocks, buttons in the middle,
+ * and of the find widget and the hints what neither ever shows. */
+const LEFT_OUT = /monaco-(?:menu|aria)|verbosity-|\.marker\b|status-bar|\.action|code-link|tokenized-source|monaco-hover (?:h\d|ul|ol|li|hr|\.code|button|\.monaco|\[role)|hoverHighlight|colorpicker-(?!color-decoration)|hc-black|hc-light|squiggly|[mM]oved|\.arrow-revert|editorCanvas|\.debug|orthogonal|horizontal\b.*sash|\.gutter\b(?!-)|(?<!workbench-hover\.)compact|diff-hidden-lines-disclosure|noModifications|symbolHighlight|smooth|cursor-phase|cursor-expand|underline|block-outline|\.mac\b|enable-user-select|scra\b|::-ms-clear|relative-current|\.mwh|lines-decorations|codicon-modifier|sticky-widget(?:\.peek| \.sticky-line-number \.codicon)|ime-text-area|edit-context-composition|highlight-[01]\b|monaco-findInput-highlight|custom-toggle\.monaco-checkbox|checkbox-|action-bar|\[popover\]|context-view\.fixed|button\.wide|\.locked\b|workbench-hover (?:a|hr|code)\b|managed-hover|hover-pointer\.(?:left|right)|reduce-motion|ibwrapper > input\b|monaco-editor\.(?:findM|currentF|findS)/;
 /** What a theme's own rules have beyond that: guides between brackets, quick fixes, hovers, and the colors of text,
  * which `Theme::style_sheet` has. */
 const LEFT_OUT_OF_THEME = /bracket-indent-guide|\.monaco-editor \.(vertical|horizontal-)|^:root|quickfix|\bhr\b|monaco-hover|\.mtk|inlineSuggest|ghost-text|parameter-hints|suggest|rename|peekview|reference-zone|action-widget|codelens/i;
@@ -77,6 +92,11 @@ const DRAWN = [
 ];
 /** Those that are drawn more or less transparent: `decorationsOverviewRuler.js` and `overviewRulerFeature.js`. */
 const TRANSPARENT = [['editorCursor.foreground', 0.7], ['diffEditor.insertedTextBackground', 2], ['diffEditor.removedTextBackground', 2]] as const;
+/** Those the find widget has in the styles of its elements. */
+const OF_ELEMENTS = [
+  'input-background', 'input-foreground', 'input-border', 'inputValidation-errorBackground', 'inputValidation-errorForeground', 'inputValidation-errorBorder',
+  'inputOption-activeBorder', 'inputOption-activeForeground', 'inputOption-activeBackground',
+].map((name) => `--vscode-${name}`);
 /** The signs in use. */
 const SIGNS = ['diff-insert', 'diff-remove', 'fold', 'unfold', 'light-bulb', 'copy', 'chevron-right', 'chevron-down', 'arrow-up', 'arrow-down', 'close', 'selection', 'case-sensitive', 'whole-word', 'regex', 'widget-close', 'find-selection', 'find-previous-match', 'find-next-match'];
 
@@ -103,7 +123,7 @@ function kept(rule: string): string[] {
   return selectors.length > 0 ? [`${selectors.join(', ')} ${rule.slice(at)}`] : [];
 }
 
-const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets, wordMarks, bracketBoxes, hoverBox, editorHover, stickyLines];
+const FILES: string[] = [pageFont, mouseCursor, colorSquares, editor, editContext, diffEditor, scrollbars, sash, viewLines, currentLine, decorations, glyphMargin, indentGuides, lineNumbers, linesDecorations, margin, marginDecorations, scrollDecoration, selections, viewCursors, wordWrapIndicator, overlayWidgets, wordMarks, bracketBoxes, hoverBox, editorHover, stickyLines, inputBox, findInput, toggle, contextView, hints, findWidget, findOptions];
 
 function shared(): string[] {
   const own = FILES.flatMap(rulesOf).flatMap(kept);
@@ -119,7 +139,7 @@ function themed(theme: string): string[] {
   monaco.editor.setTheme(theme);
   const service = StandaloneServices.get(IStandaloneThemeService);
   const rules = rulesOf(service._themeCSS).flatMap(kept).filter((rule) => !LEFT_OUT_OF_THEME.test(rule.slice(0, rule.indexOf('{'))));
-  const reads = new Set([...shared(), ...rules].join('\n').match(/var\(--vscode-[\w-]+/g)?.map((name) => name.slice(4)));
+  const reads = new Set([...OF_ELEMENTS, ...([...shared(), ...rules].join('\n').match(/var\(--vscode-[\w-]+/g)?.map((name) => name.slice(4)) ?? [])]);
   return rules.map((rule) => rule.replace(/(--vscode-[\w-]+): [^;]+; ?/g, (whole, name: string) => (reads.has(name) ? whole : '')));
 }
 

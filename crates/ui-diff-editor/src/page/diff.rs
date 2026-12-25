@@ -9,6 +9,7 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::{Element, EventTarget, MouseEvent, ResizeObserver, ResizeObserverEntry, WheelEvent};
 
 use super::app::Spot;
+use super::find::{FindMemory, Finding};
 use super::folds::{Barred, Folding};
 use super::font::{FontStyle, Platform};
 use super::hover::Hovering;
@@ -22,6 +23,7 @@ use super::ruler::Canvas;
 use super::side::{Maker, SideView, ViewZone};
 use super::styles::{self, Colors};
 use super::timer::{Frame, Timer};
+use super::tip::Tip;
 use super::{Error, document, now};
 use crate::compare::{Algorithm, CompareOptions, compare_texts, normalized};
 use crate::ranges::{Change, LinesDiff, Position, Range};
@@ -172,6 +174,10 @@ pub(super) struct State {
     pub folding: Option<Folding>,
     pub marking: [Marking; 2],
     pub hovering: [Hovering; 2],
+    pub finding: [Finding; 2],
+    pub memory: FindMemory,
+    /// The hint of a button of a find widget.
+    pub tip: Option<Tip>,
     /// The text and the selection whose word was marked last.
     pub marked_word: Option<(Side, Selection)>,
     /// The cursors as they were last looked at.
@@ -262,12 +268,13 @@ fn coloring(language: LanguageId, theme: Theme) -> Coloring {
 }
 
 impl DiffEditor {
-    /// Shows two texts in an element, as large as it is.
+    /// Shows two texts in an element, as large as it is. All viewers of an app get the same `memory`.
     pub fn mount(
         parent: &Element,
         (original, modified): (&str, &str),
         language: LanguageId,
         options: Options,
+        memory: &FindMemory,
         told: impl Fn(Event) + 'static,
     ) -> Result<Self, Error> {
         styles::install(&document()?, options.theme)?;
@@ -321,6 +328,9 @@ impl DiffEditor {
                 folding: None,
                 marking: Default::default(),
                 hovering: Default::default(),
+                finding: BOTH.map(|_| Finding::new(memory)),
+                memory: memory.clone(),
+                tip: None,
                 marked_word: None,
                 cursors: [Cursor::default(); 2],
                 aligned: None,
@@ -407,6 +417,8 @@ impl Drop for DiffEditor {
             state.stop_selecting();
             // What it took from the page while it was dragged goes back.
             state.stop_splitting().ok();
+            state.finding = BOTH.map(|_| Finding::new(&state.memory));
+            state.tip = None;
             state.frame = None;
             state.comparison += 1;
             state.coloring += 1;
@@ -660,6 +672,7 @@ impl State {
             self.follow_scrolls()?;
             self.side(side).place_zones();
             self.follow_scrolls()?;
+            self.fit_find(side)?;
         }
         self.sash.pixels("left", sash_left - 2.0);
         self.sash.pixels("height", height);
@@ -753,11 +766,14 @@ impl State {
     /// Puts other texts in the place of the ones shown, as the app does: it takes the old ones away first. So nothing
     /// is left of the last comparison, of what was folded and scrolled, and of the zones the app added.
     fn replace(&mut self, texts: &[String; 2], language: LanguageId) -> Result<(), Error> {
+        // The original takes both texts out of the page, with what lies over them.
+        for side in &self.sides {
+            side.let_go_of_focus();
+        }
         for (side, text) in self.sides.iter_mut().zip(texts) {
             side.pane.replace(text, coloring(language, self.options.theme));
             side.forget_reveal();
             side.remove_zones(|_| true);
-            side.input.element.blur().ok();
         }
         for side in BOTH {
             self.stop_hovering(side)?;
@@ -772,6 +788,7 @@ impl State {
         self.forget_fold_bars();
         self.forget_marking();
         self.cursors = self.cursors_now();
+        self.find_in_new_texts()?;
         self.is_colored = [false; 2];
         self.stays_inline = false;
         self.color();
@@ -1124,6 +1141,7 @@ impl State {
                 widths_are_open |= drawn.widths_are_open;
                 if drawn.has_new_size {
                     self.show_bars(side)?;
+                    self.bring_find_zone_later(side)?;
                 }
             }
             if !self.follow_scrolls()? {
@@ -1201,6 +1219,7 @@ impl State {
     /// Returns whether anything did.
     pub(super) fn follow_scrolls(&mut self) -> Result<bool, Error> {
         let mut has_moved = false;
+        let before = self.seen;
         // Where one of the two ends earlier, the other has to come back to that.
         for _ in 0..4 {
             let mut is_moving = false;
@@ -1232,6 +1251,14 @@ impl State {
             has_moved = true;
         }
         self.wants_frame |= has_moved;
+        for side in [Side::Modified, Side::Original] {
+            let (old, new) = (before[at(side)], self.seen[at(side)]);
+            if old.1 != new.1 {
+                self.bring_find_zone(side, None)?;
+            } else if old.0 != new.0 {
+                self.bring_find_zone_later(side)?;
+            }
+        }
         Ok(has_moved)
     }
 

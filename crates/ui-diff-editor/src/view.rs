@@ -8,6 +8,8 @@ pub mod colorize;
 pub mod copied;
 pub mod cursor;
 pub mod deleted;
+pub mod find;
+pub mod find_history;
 pub mod folds;
 mod graphemes;
 pub mod guides;

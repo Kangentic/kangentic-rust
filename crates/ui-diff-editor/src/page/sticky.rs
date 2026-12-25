@@ -308,7 +308,7 @@ impl State {
                         sticky.focused = None;
                         sticky.is_pressed = false;
                     }
-                    state.see_focus_leave(side)
+                    state.mark_for_focus(side)
                 },
             )?;
             self.listen(

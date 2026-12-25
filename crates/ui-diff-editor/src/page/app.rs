@@ -49,6 +49,8 @@ struct SavedSide {
     across: i64,
     first: Position,
     distance: i64,
+    /// How far down it is scrolled, when the room of its find widget is in view.
+    find_zone_at: Option<i64>,
 }
 
 /// Where the reader was. It fits other texts too, as those after a change of the file.
@@ -66,7 +68,7 @@ fn top_of(pane: &Pane, place: Position) -> i64 {
 
 impl SavedSide {
     /// `ViewModel.saveState`
-    fn of(pane: &Pane) -> Self {
+    fn of(pane: &Pane, shows_find_zone: bool) -> Self {
         let (across, down) = pane.scroll_position();
         let rows = pane.rows();
         let row = pane.layout().row_at(usize::try_from(down).unwrap_or(0));
@@ -76,6 +78,7 @@ impl SavedSide {
             across,
             first,
             distance: down - i64::try_from(pane.layout().top(row)).unwrap_or(0),
+            find_zone_at: shows_find_zone.then_some(down),
         }
     }
 }
@@ -98,6 +101,9 @@ impl State {
         for (side, own) in BOTH.into_iter().zip(saved.sides) {
             self.side(side).pane.select(own.selection);
             self.follow_cursors()?;
+            if let Some(down) = own.find_zone_at {
+                self.bring_find_zone(side, Some(down))?;
+            }
             let pane = self.pane(side);
             let first = pane.text().valid(own.first);
             let down = top_of(pane, first) + own.distance;
@@ -267,7 +273,7 @@ impl DiffEditor {
     #[must_use]
     pub fn save_view(&self) -> SavedView {
         self.with(|state| SavedView {
-            sides: BOTH.map(|side| SavedSide::of(state.pane(side))),
+            sides: BOTH.map(|side| SavedSide::of(state.pane(side), state.shows_find_zone(side))),
             folds: state.folds.saved(),
         })
     }

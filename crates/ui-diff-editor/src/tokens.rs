@@ -19,7 +19,7 @@ pub use languages::{Language, LanguageId, languages};
 pub use lexer::{Stack, Stuck};
 pub use theme::{StyledToken, Theme, TokenStyle, TokenType};
 
-pub(crate) use js_regex::JsRegex;
+pub(crate) use js_regex::{JsRegex, escape};
 use languages::Support;
 use lexer::{Collector, Lexer};
 

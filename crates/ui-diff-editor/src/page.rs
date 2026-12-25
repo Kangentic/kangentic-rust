@@ -3,6 +3,8 @@
 mod app;
 mod bar;
 mod diff;
+mod find;
+mod find_widget;
 mod folds;
 mod font;
 mod hover;
@@ -14,6 +16,7 @@ mod measure;
 mod mouse;
 mod node;
 mod pace;
+mod pattern;
 mod resize;
 mod ruler;
 mod side;
@@ -21,9 +24,11 @@ mod sticky;
 mod styles;
 mod target;
 mod timer;
+mod tip;
 
 pub use app::{LinePlace, Note, SavedView, Spot};
 pub use diff::{DiffEditor, Event, Options, Side};
+pub use find::FindMemory;
 pub use hover::Hint;
 
 /// Why the viewer cannot be shown.

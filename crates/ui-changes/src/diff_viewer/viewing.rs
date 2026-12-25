@@ -9,7 +9,7 @@ use dioxus::core::{Runtime, current_scope_id};
 use dioxus::prelude::*;
 use kangentic_shared_types::GitBlameLine;
 use kangentic_ui_common::page::{ElementRef, Frame, Listener, Timeout};
-use kangentic_ui_diff_editor::page::{DiffEditor, Event, Hint, Note, Options, Side};
+use kangentic_ui_diff_editor::page::{DiffEditor, Event, FindMemory, Hint, Note, Options, Side};
 use kangentic_ui_diff_editor::ranges::{LineRange, Position};
 use kangentic_ui_diff_editor::tokens::LanguageId;
 use kangentic_ui_helpers_board::diff_scroll_memory::{
@@ -24,6 +24,9 @@ use crate::diff_viewer_snapshot::{
     DiffViewerSnapshot, DiffViewerSnapshotState, read_viewer, snapshot_diff_viewer,
 };
 use crate::use_line_comments::{CommentEvents, EditorSlot};
+
+/// How the reader searches, and for what. The original has it in the storage of monaco, for all viewers.
+static FIND_MEMORY: GlobalSignal<FindMemory> = Signal::global(FindMemory::default);
 
 /// A longer text gets its colors while it shows, not before.
 const COLORED_FIRST_LINES: usize = 1000;
@@ -244,6 +247,7 @@ impl Viewing {
             (&text.original, &text.modified),
             LanguageId::new(&text.language),
             options,
+            &FIND_MEMORY.peek(),
             told,
         );
         let editor = match mounted {

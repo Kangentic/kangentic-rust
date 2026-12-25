@@ -27,7 +27,7 @@ use crate::view::wrap::as_float;
 const LEFT_BUTTON: i16 = 0;
 const MIDDLE_BUTTON: i16 = 1;
 /// Until the bar between the texts lights up under the mouse, in milliseconds.
-const HOVER_WAIT: i32 = 300;
+pub(super) const HOVER_WAIT: i32 = 300;
 
 /// Hears all moves of a pointer until it is let go: `GlobalPointerMoveMonitor`.
 pub(super) struct Watch {
@@ -137,13 +137,65 @@ struct Sliding {
     _watch: Watch,
 }
 
+/// Something that makes a part wider, while it is being dragged.
+pub(super) struct Grip {
+    /// Makes the pointer keep its look wherever it goes.
+    look: Node,
+    _listeners: Vec<Listener>,
+}
+
+impl Grip {
+    /// `moved` hears where the mouse is across the window, and `ended` has to let go of this.
+    pub(super) fn new(
+        inner: &Weak<Inner>,
+        platform: Platform,
+        moved: impl Fn(&mut State, f64) -> Result<(), Error> + Copy + 'static,
+        ended: impl Fn(&mut State) -> Result<(), Error> + Copy + 'static,
+    ) -> Result<Self, Error> {
+        let look = Node::new("style", "")?;
+        let pointer = if platform == Platform::Mac {
+            "col-resize"
+        } else {
+            "ew-resize"
+        };
+        look.element
+            .set_text_content(Some(&format!("* {{ cursor: {pointer} !important; }}")));
+        let head = document()?.head().ok_or(Error::Missing("head"))?;
+        let window = window()?;
+        let (on_move, on_end) = (Weak::clone(inner), Weak::clone(inner));
+        let listeners = vec![
+            Listener::new(&window, "mousemove", Order::Usual, move |event: &MouseEvent| {
+                stop(event);
+                let across = f64::from(event.client_x());
+                act(&on_move, move |state| moved(state, across));
+            })?,
+            Listener::new(&window, "mouseup", Order::Usual, move |event: &MouseEvent| {
+                stop(event);
+                act(&on_end, ended);
+            })?,
+        ];
+        head.append_child(&look.element)?;
+        for_each_frame(|frame| frame.class_list().add_1("pointer-events-disabled").ok())?;
+        Ok(Self {
+            look,
+            _listeners: listeners,
+        })
+    }
+}
+
+impl Drop for Grip {
+    fn drop(&mut self) {
+        self.look.element.remove();
+        // Only a page that is gone has none.
+        for_each_frame(|frame| frame.class_list().remove_1("pointer-events-disabled").ok()).ok();
+    }
+}
+
 /// The bar between the texts, while it is being dragged.
 struct Splitting {
     from: f64,
     sash_left: f64,
-    /// Makes the pointer keep its look wherever it goes.
-    look: Node,
-    _listeners: Vec<Listener>,
+    _grip: Grip,
 }
 
 #[derive(Default)]
@@ -161,7 +213,7 @@ fn target_of(event: &PageEvent) -> Option<Element> {
     event.target()?.dyn_into().ok()
 }
 
-fn stop(event: &MouseEvent) {
+pub(super) fn stop(event: &PageEvent) {
     event.prevent_default();
     event.stop_propagation();
 }
@@ -483,11 +535,16 @@ impl State {
     /// Takes a press, and scrolls to the cursor when it `follows`.
     fn press(&mut self, side: Side, press: Press, follows: bool) {
         let view = self.side(side);
+        let before = view.pane.selection();
         let shown = view.pane.press(press);
+        let has_moved = view.pane.selection() != before;
         if follows && shown != Shown::No {
             let cursor = view.pane.cursor_in_rows();
             let range = Range::new(cursor, cursor);
             view.reveal(range, Reveal::Near, true, shown == Shown::DownAndAcross);
+        }
+        if has_moved {
+            self.see_move(side);
         }
         self.wants_frame = true;
     }
@@ -748,36 +805,12 @@ impl State {
 
     fn start_splitting(&mut self, event: &MouseEvent) -> Result<(), Error> {
         stop(event);
-        let look = Node::new("style", "")?;
-        let pointer = if self.platform == Platform::Mac {
-            "col-resize"
-        } else {
-            "ew-resize"
-        };
-        look.element
-            .set_text_content(Some(&format!("* {{ cursor: {pointer} !important; }}")));
-        let head = document()?.head().ok_or(Error::Missing("head"))?;
-        head.append_child(&look.element)?;
+        let grip = Grip::new(&self.itself, self.platform, Self::split_at, Self::stop_splitting)?;
         self.sash.element.class_list().add_1("active")?;
-        for_each_frame(|frame| frame.class_list().add_1("pointer-events-disabled").ok())?;
-        let window = window()?;
-        let (moved, ended) = (Weak::clone(&self.itself), Weak::clone(&self.itself));
-        let listeners = vec![
-            Listener::new(&window, "mousemove", Order::Usual, move |event: &MouseEvent| {
-                stop(event);
-                let across = f64::from(event.client_x());
-                act(&moved, move |state| state.split_at(across));
-            })?,
-            Listener::new(&window, "mouseup", Order::Usual, move |event: &MouseEvent| {
-                stop(event);
-                act(&ended, Self::stop_splitting);
-            })?,
-        ];
         self.mouse.splitting = Some(Splitting {
             from: f64::from(event.client_x()),
             sash_left: self.sash_left(),
-            look,
-            _listeners: listeners,
+            _grip: grip,
         });
         Ok(())
     }
@@ -792,10 +825,8 @@ impl State {
     }
 
     pub(super) fn stop_splitting(&mut self) -> Result<(), Error> {
-        if let Some(splitting) = self.mouse.splitting.take() {
-            splitting.look.element.remove();
+        if self.mouse.splitting.take().is_some() {
             self.sash.element.class_list().remove_1("active")?;
-            for_each_frame(|frame| frame.class_list().remove_1("pointer-events-disabled").ok())?;
         }
         Ok(())
     }
