@@ -68,13 +68,18 @@ fn drawn(html: &str) -> Vec<String> {
         .collect()
 }
 
-/// An id that no person chose is its place among them: React's `useId` and `ui-common` make up others.
+/// An id that no person chose is its place among them: React's `useId`, `ui-common` and the drag make up others.
 fn with_numbered_ids(piece: &str, made_up: &mut Vec<String>) -> String {
     let parts = piece.split(" | ").map(|part| {
         let given = part
             .strip_prefix("id=")
-            .or_else(|| part.strip_prefix("aria-controls="));
-        let Some(id) = given.filter(|id| id.starts_with("_R_") || id.starts_with("card-group-")) else {
+            .or_else(|| part.strip_prefix("aria-controls="))
+            .or_else(|| part.strip_prefix("aria-describedby="));
+        let Some(id) = given.filter(|id| {
+            ["_R_", "card-group-", "DndDescribedBy-"]
+                .iter()
+                .any(|start| id.starts_with(start))
+        }) else {
             return part.to_owned();
         };
         let place = made_up.iter().position(|known| known == id).unwrap_or_else(|| {
@@ -86,9 +91,21 @@ fn with_numbered_ids(piece: &str, made_up: &mut Vec<String>) -> String {
     parts.collect::<Vec<_>>().join(" | ")
 }
 
+/// The markup without the help of a drag, which the original draws only after its first drawing. The walks compare it.
+fn without_drag_help(html: &str) -> String {
+    let mut html = html.to_owned();
+    for start in ["<div id=\"DndDescribedBy", "<div id=\"DndLiveRegion"] {
+        while let Some(from) = html.find(start) {
+            let to = html[from..].find("</div>").expect("a closed tag") + "</div>".len();
+            html.replace_range(from..from + to, "");
+        }
+    }
+    html
+}
+
 /// Where the two first differ, with what stands before it.
 fn difference(port: &str, original: &str) -> Option<String> {
-    let (port, original) = (drawn(port), drawn(original));
+    let (port, original) = (drawn(&without_drag_help(port)), drawn(original));
     let count = port.len().max(original.len());
     let at = (0..count).find(|index| port.get(*index) != original.get(*index))?;
     let show = |pieces: &[String]| -> String {
@@ -140,6 +157,11 @@ fn the_tabs_about_looks_and_keys_are_drawn_the_same() {
 #[test]
 fn the_tabs_about_notifications_and_artifacts_are_drawn_the_same() {
     assert_drawn_alike("notice-tabs");
+}
+
+#[test]
+fn the_tabs_with_a_sortable_list_are_drawn_the_same() {
+    assert_drawn_alike("list-tabs");
 }
 
 #[test]

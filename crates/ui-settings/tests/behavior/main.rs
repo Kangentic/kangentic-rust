@@ -8,6 +8,8 @@
 )]
 
 mod agent_tab;
+#[path = "../../examples/pages/board_desk.rs"]
+mod board_desk;
 mod config_tabs;
 #[path = "../../examples/pages/desk.rs"]
 mod desk;
@@ -15,6 +17,9 @@ mod desk;
 #[path = "../../../ui-dialogs/tests/shared/mod.rs"]
 mod dialogs;
 mod driver;
+#[path = "../../../ui-board/examples/pages/app/keyboard.rs"]
+mod keyboard;
+mod list_tabs;
 mod look_tabs;
 mod notice_tabs;
 #[path = "../../../ui-common/examples/pages/outside.rs"]

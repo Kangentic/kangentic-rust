@@ -5,6 +5,7 @@ import { agentTab } from './record/agent-tab';
 import { configTabs } from './record/config-tabs';
 import { lookTabs } from './record/look-tabs';
 import { noticeTabs } from './record/notice-tabs';
+import { listTabs } from './record/list-tabs';
 import { permissionLabels } from './record/permission-labels';
 import type { TabState } from './record/state';
 import { filledTab } from './record/tab';
@@ -23,5 +24,6 @@ export default {
   'agent-tab': tabs(agentTab),
   'look-tabs': tabs(lookTabs),
   'notice-tabs': tabs(noticeTabs),
+  'list-tabs': tabs(listTabs),
   'permission-labels': permissionLabels,
 };

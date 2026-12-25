@@ -1,8 +1,10 @@
 // What the stores of the original hold when a tab is drawn. `examples/pages/shown_tabs.rs` fills the port's the same way.
+import { useBoardStore } from '../../../../src/renderer/stores/board-store';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { deepMergeConfig } from '../../../../src/shared/config/object-utils';
-import type { AgentDetectionInfo, AppConfig, DeepPartial, Project } from '../../../../src/shared/types';
+import type { BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
+import type { AgentDetectionInfo, AppConfig, DeepPartial, Project, ShortcutConfig } from '../../../../src/shared/types';
 
 /** One thing left out stays as it is. */
 export interface TabState {
@@ -19,6 +21,12 @@ export interface TabState {
   shells?: unknown[];
   fonts?: string[];
   systemPrefersDark?: boolean;
+  /** Those of both board files. A hand-written one may lack its id. */
+  shortcuts?: (ShortcutConfig & { source: 'team' | 'local' })[];
+  /** What the board files hold. */
+  prompts?: BoardPromptFiles;
+  /** The first drawing has the prompts already. Only a recording does that, through a stand-in for the hook. */
+  promptsRead?: boolean;
 }
 
 export const project = (id: string, name: string, more: Partial<Project> = {}): Project => ({
@@ -43,12 +51,13 @@ export function fill(state: TabState): void {
     const global = merged(globalConfig, state.global ?? null);
     return { globalConfig: global, config: merged(global, projectOverrides as Record<string, unknown> | null) };
   });
+  if (state.shortcuts) useBoardStore.setState({ shortcuts: state.shortcuts });
   if (state.agents) useConfigStore.setState({ agentList: state.agents, agentListLoaded: true });
 }
 
 /** Every store as it is when the app starts, with the settings open. */
 export function startOver(): void {
-  for (const store of [useConfigStore, useProjectStore]) {
+  for (const store of [useBoardStore, useConfigStore, useProjectStore]) {
     (store as { setState: (state: unknown, replace: true) => void }).setState((store as { getInitialState: () => unknown }).getInitialState(), true);
   }
   useConfigStore.setState({ settingsOpen: true, systemPrefersDark: false });

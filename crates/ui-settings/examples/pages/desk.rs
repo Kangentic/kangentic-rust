@@ -39,6 +39,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use super::board_desk::BoardFiles;
+
 /// An answer, so many milliseconds after it was asked for.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Given {
@@ -103,6 +105,9 @@ pub struct MainProcess {
     pub global: RefCell<AppConfig>,
     /// By the path of the project.
     pub overrides: RefCell<HashMap<String, ConfigPatch>>,
+    pub files: RefCell<BoardFiles>,
+    /// Reads of the files that wait for [`MainProcess::release`].
+    pub held: RefCell<HashSet<&'static str>>,
     /// The failures that were reported. The same one is reported once.
     reported: RefCell<HashSet<String>>,
     late: Rc<Late>,
@@ -138,17 +143,39 @@ impl MainProcess {
 
     /// Answers a question, and writes it down.
     pub fn ask(&self, name: &'static str, given: Value) -> Answer<Value> {
-        self.tell(name, given);
-        self.say(name).unwrap_or_else(|| {
-            let late = self.late.clone();
-            Box::pin(poll_fn(move |context| {
-                if let Some(answer) = late.answers.borrow_mut().remove(name) {
-                    return Poll::Ready(Ok(answer));
-                }
-                late.waiting.borrow_mut().push(context.waker().clone());
-                Poll::Pending
-            }))
-        })
+        self.tell(name, given.clone());
+        if let Some(answer) = self.say(name) {
+            return answer;
+        }
+        if self.held.borrow().contains(name) {
+            return self.wait(name);
+        }
+        match self.change_files(name, &given) {
+            Some(answer) => Box::pin(ready(Ok(answer))),
+            None => self.wait(name),
+        }
+    }
+
+    /// Answers a question that every tab asks by itself, which is not written down.
+    pub fn read(&self, name: &'static str, answer: Value) -> Answer<Value> {
+        if let Some(answer) = self.say(name) {
+            answer
+        } else if self.held.borrow().contains(name) {
+            self.wait(name)
+        } else {
+            Box::pin(ready(Ok(answer)))
+        }
+    }
+
+    fn wait(&self, name: &'static str) -> Answer<Value> {
+        let late = self.late.clone();
+        Box::pin(poll_fn(move |context| {
+            if let Some(answer) = late.answers.borrow_mut().remove(name) {
+                return Poll::Ready(Ok(answer));
+            }
+            late.waiting.borrow_mut().push(context.waker().clone());
+            Poll::Pending
+        }))
     }
 
     /// Answers one question that is still waiting.

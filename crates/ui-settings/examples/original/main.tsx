@@ -15,6 +15,8 @@ import { activateLocale } from '../../../../src/renderer/i18n';
 import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { useProjectStore } from '../../../../src/renderer/stores/project-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
+import { applyBoardPromptChange, type BoardPromptChange, type BoardPromptFiles } from '../../../../src/shared/board/board-prompts';
+import { translateText } from '../../../../src/renderer/i18n/translate';
 import { invalidateGitBranchesCache } from '../../../../src/renderer/utils/git-branches';
 import { invalidateProjectProbeCache } from '../../../../src/renderer/utils/project-probe';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
@@ -39,6 +41,14 @@ let answers: Answers = {};
 /** What main keeps, as `MainProcess` of `../pages/desk.rs` does. */
 let global: Plain = {};
 const overrides = new Map<string, Plain>();
+/** The board files, as `BoardFiles` of `../pages/board_desk.rs` keeps them. */
+let shortcuts: { team: Plain[]; local: Plain[] } = { team: [], local: [] };
+let prompts: BoardPromptFiles = { team: [], local: [] };
+let ids = 0;
+crypto.randomUUID = () => `id-${++ids}` as ReturnType<typeof crypto.randomUUID>;
+const pushPrompts = () => {
+  for (const hear of listeners.get('boardConfig.onPromptsChanged') ?? []) hear(useConfigStore.getState().projectSettingsPath);
+};
 /** Who listens to what main sends by itself, by the name of the method that began it. */
 const listeners = new Map<string, Set<(...given: unknown[]) => void>>();
 
@@ -50,11 +60,19 @@ const merged = (base: Plain, over: Plain) => deepMergeConfig(base as never, over
 const KEPT: Record<string, (...given: never[]) => unknown> = {
   'config.set': (patch: Plain) => { global = deepMerge(global, patch, { replaceFlatMaps: false, dictionaryPaths: REPLACED_WHOLE }); return { persisted: true }; },
   'localArtifacts.saveDesignGuide': ({ changes }: Plain) => { global = deepMerge(global, { artifacts: { designGuideChanges: changes } }); return { persisted: true }; },
+  'boardConfig.setShortcuts': (rows: Plain[], target: 'team' | 'local') => { shortcuts[target] = rows; },
+  'boardConfig.applyPromptChange': (_path: string, change: BoardPromptChange) => {
+    const result = applyBoardPromptChange(prompts, change, translateText);
+    if (result.ok) { prompts = result.files; pushPrompts(); }
+    return result;
+  },
   'config.setProjectOverridesByPath': (path: string, own: Plain) => { overrides.set(path, own); return { persisted: true }; },
 };
 const READ: Record<string, (...given: never[]) => unknown> = {
   'config.get': () => merged(global, overrides.get(useProjectStore.getState().currentProject?.path ?? '') ?? {}),
   'config.getGlobal': () => global,
+  'boardConfig.getShortcuts': () => (['team', 'local'] as const).flatMap((source) => shortcuts[source].map((row) => ({ ...row, source }))),
+  'boardConfig.getPrompts': () => prompts,
   'config.getProjectOverridesByPath': (path: string) => overrides.get(path) ?? null,
 };
 
@@ -93,6 +111,11 @@ function fillAll(state: TabState) {
   global = structuredClone(useConfigStore.getState().globalConfig) as unknown as Plain;
   const { projectSettingsPath, projectOverrides } = useConfigStore.getState();
   if (projectSettingsPath && projectOverrides) overrides.set(projectSettingsPath, structuredClone(projectOverrides) as unknown as Plain);
+  if (state.shortcuts) {
+    const from = (wanted: string) => state.shortcuts!.filter(({ source }) => source === wanted).map(({ source: _source, ...row }) => row as unknown as Plain);
+    shortcuts = { team: from('team'), local: from('local') };
+  }
+  if (state.prompts) { prompts = state.prompts; pushPrompts(); }
   const { push } = state as { push?: [string, unknown][] };
   for (const [name, told] of push ?? []) for (const hear of listeners.get(name) ?? []) hear(told);
 }
@@ -101,6 +124,9 @@ function clear() {
   startOver();
   (useToastStore as unknown as { setState: (state: unknown, replace: true) => void }).setState(useToastStore.getInitialState(), true);
   overrides.clear();
+  shortcuts = { team: [], local: [] };
+  prompts = { team: [], local: [] };
+  ids = 0;
   invalidateGitBranchesCache();
   invalidateProjectProbeCache();
   resetRendererFailureReports();

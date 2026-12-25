@@ -8,6 +8,7 @@ import { agentTab, starting } from '../../fixtures/record/agent-tab';
 import { configTabs } from '../../fixtures/record/config-tabs';
 import { FONTS, lookTabs } from '../../fixtures/record/look-tabs';
 import { DROPPED, LEARNED, REWORDED, noticeTabs } from '../../fixtures/record/notice-tabs';
+import { EDITOR, MINE, PROMPTS, TERMINAL, listTabs } from '../../fixtures/record/list-tabs';
 import { plainTabs } from '../../fixtures/record/plain-tabs';
 import { OPEN, PROJECTS, project, type TabState } from '../../fixtures/record/state';
 
@@ -423,4 +424,122 @@ const notice: Walk[] = [
   },
 ];
 
-export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...plain, ...config, ...agent, ...look, ...notice];
+const THREE = given({ ...OPEN, shortcuts: [EDITOR, TERMINAL, MINE] });
+const NO_IDS = given({ ...OPEN, shortcuts: [EDITOR, { ...TERMINAL, id: 'editor' }, { label: 'Loose', command: 'echo loose', source: 'team' }] });
+const BOARD_ROW = 'board-prompt-summary-starter:review-board';
+const lists: Walk[] = [
+  {
+    name: 'a shortcut is changed',
+    draw: 'shortcuts',
+    state: THREE,
+    steps: [
+      { click: 'shortcut-summary-editor' }, { wait: 100 }, { click: 'shortcut-label' }, { type: 'Open the editor' }, { key: 'Enter' }, { wait: 100 },
+      { click: 'shortcut-command' }, { type: 'code --wait' }, { wait: 100 }, { key: 'Enter' }, { wait: 100 },
+      { click: 'shortcut-variable-trigger' }, { wait: 200 }, { key: 'Escape' }, { wait: 200 }, { moveOn: 'text:Personal' }, { wait: 600 }, { click: 'text:Personal' }, { wait: 100 },
+      { click: 'shortcut-duplicate-editor' }, { wait: 100 }, { click: 'shortcut-summary-id-1' }, { wait: 100 }, { click: 'shortcut-delete-editor' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a shortcut is added',
+    draw: 'shortcuts',
+    state: THREE,
+    steps: [
+      { click: 'add-shortcut' }, { wait: 100 }, { type: 'Half done' }, { click: 'shortcut-command' }, { wait: 50 }, { click: 'add-shortcut' }, { wait: 100 },
+      { click: 'css:[data-testid^="shortcut-summary-id-"]' }, { wait: 100 }, { click: 'shortcut-command' }, { type: 'echo' }, { wait: 50 }, { key: 'Enter' }, { wait: 100 },
+      { click: 'shortcut-command' }, { type: '' }, { key: 'Enter' }, { wait: 100 }, { click: 'shortcut-summary-terminal' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the icon of a shortcut',
+    draw: 'shortcuts',
+    state: THREE,
+    steps: [
+      { click: 'shortcut-summary-editor' }, { wait: 100 }, { moveOn: 'shortcut-icon' }, { wait: 600 }, { click: 'shortcut-icon' }, { wait: 600 }, { type: 'rocket' }, { wait: 300 },
+      { click: 'css:[aria-label="Rocket"]' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'shortcuts written by hand',
+    draw: 'shortcuts',
+    state: NO_IDS,
+    steps: [{ click: 'shortcut-summary-id-2' }, { wait: 100 }, { click: 'shortcut-command' }, { type: 'echo two' }, { key: 'Enter' }, { wait: 100 }],
+  },
+  {
+    name: 'shortcuts that cannot be written',
+    draw: 'shortcuts',
+    state: THREE,
+    answers: { 'boardConfig.setShortcuts': { error: 'The file could not be read.' } },
+    steps: [
+      { click: 'shortcut-summary-editor' }, { wait: 100 }, { click: 'text:Personal' }, { wait: 100 },
+      { answers: { 'boardConfig.setShortcuts': { ok: null } } }, { click: 'shortcut-label' }, { press: 'page' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a shortcut is dragged',
+    draw: 'shortcuts',
+    state: THREE,
+    steps: [
+      { down: 'shortcut-grip-mine' }, { moveTo: [0, -12] }, { wait: 100 }, { moveInto: 'shortcut-row-editor' }, { wait: 300 }, { up: true }, { wait: 400 },
+      { key: 'Enter' }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'a shortcut is moved by keys',
+    draw: 'shortcuts',
+    state: THREE,
+    steps: [
+      { tabTo: 'shortcut-grip-editor' }, { wait: 50 }, { key: 'Space' }, { wait: 100 }, { key: 'ArrowDown' }, { wait: 300 }, { key: 'Space' }, { wait: 400 },
+      { key: 'Space' }, { wait: 100 }, { key: 'ArrowUp' }, { wait: 300 }, { key: 'Escape' }, { wait: 400 },
+    ],
+  },
+  {
+    name: 'a prompt is added, copied and removed',
+    draw: 'boardPrompts',
+    state: given(OPEN),
+    steps: [
+      { wait: 100 }, { click: 'board-prompt-new' }, { wait: 100 }, { type: 'Weekly review' }, { click: 'board-prompt-body' }, { wait: 50 }, { type: 'Look at the week.' }, { click: 'board-prompt-name' }, { wait: 100 },
+      { click: 'board-prompt-duplicate-id-1' }, { wait: 100 }, { click: 'board-prompt-delete-id-2' }, { wait: 300 }, { click: 'board-prompt-delete-confirm-cancel' }, { wait: 300 },
+      { click: 'board-prompt-delete-id-2' }, { wait: 300 }, { click: 'board-prompt-delete-confirm-confirm' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'a starter is changed',
+    draw: 'boardPrompts',
+    state: given(OPEN),
+    steps: [
+      { wait: 100 }, { tabTo: 'board-prompt-name-starter:review-board' }, { key: 'Enter' }, { wait: 100 }, { click: 'board-prompt-body' }, { type: 'Check the board.' }, { wait: 50 }, { click: 'text:Personal' }, { wait: 100 },
+      { click: 'board-prompt-name' }, { type: '' }, { key: 'Enter' }, { wait: 100 }, { click: BOARD_ROW }, { wait: 100 },
+      { click: 'board-prompt-name' }, { type: 'Right-size models' }, { key: 'Enter' }, { wait: 100 }, { click: 'board-prompt-name' }, { type: 'Mine' }, { key: 'Enter' }, { wait: 100 }, { click: BOARD_ROW }, { wait: 100 },
+    ],
+  },
+  {
+    name: 'the presets',
+    draw: 'boardPrompts',
+    state: given({ ...OPEN, prompts: PROMPTS }),
+    steps: [
+      { wait: 100 }, { click: 'board-prompt-presets' }, { wait: 200 }, { click: 'board-prompt-preset-review-board' }, { wait: 200 }, { key: 'Escape' }, { wait: 200 },
+      { click: 'board-prompt-presets' }, { wait: 200 }, { press: 'page' }, { wait: 200 }, { click: 'board-prompt-presets' }, { wait: 200 }, { click: 'board-prompt-preset-review-backlog' }, { wait: 300 },
+    ],
+  },
+  {
+    name: 'a prompt is dragged',
+    draw: 'boardPrompts',
+    state: given(OPEN),
+    steps: [
+      { wait: 100 }, { down: 'board-prompt-grip-starter:review-backlog' }, { moveTo: [0, -12] }, { wait: 100 }, { moveInto: 'board-prompt-row-starter:review-board' }, { wait: 300 }, { up: true }, { wait: 400 },
+      { answers: { 'boardConfig.applyPromptChange': { error: 'The board file is not writable.' } } },
+      { down: 'board-prompt-grip-starter:review-board' }, { moveTo: [0, -12] }, { wait: 100 }, { moveInto: 'board-prompt-row-starter:review-backlog' }, { wait: 300 }, { up: true }, { wait: 400 },
+    ],
+  },
+  {
+    name: 'prompts that cannot be written or read',
+    draw: 'boardPrompts',
+    state: given(OPEN),
+    answers: { 'boardConfig.applyPromptChange': { after: 100, ok: { ok: false, reason: 'stale' } } },
+    steps: [
+      { wait: 100 }, { click: BOARD_ROW }, { wait: 100 }, { click: 'board-prompt-body' }, { type: 'Another text.' }, { click: 'text:Personal' }, { wait: 50 }, { wait: 300 },
+    ],
+  },
+];
+
+export const walks: Walk[] = [...looks(plainTabs), ...looks(configTabs), ...looks(agentTab), ...looks(lookTabs), ...looks(noticeTabs), ...looks(listTabs), ...plain, ...config, ...agent, ...look, ...notice, ...lists];

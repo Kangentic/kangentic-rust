@@ -22,6 +22,7 @@ use kangentic_ui_common::outside::{
 };
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_dialogs::app::DialogPieces;
+use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 use kangentic_ui_helpers_board::git_branches::GitBranches;
 use kangentic_ui_helpers_board::open::{TimedToastInput, ToastVariant as ShownVariant};
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
@@ -31,6 +32,7 @@ use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
 use kangentic_ui_hooks::use_branch_settings::BranchSettingsPage;
+use kangentic_ui_kit::drag::provide_drag_help;
 use kangentic_ui_kit::link::{Answer as CoreAnswer, Core, CoreLink, Following, RawUpdate, use_core_provider};
 use kangentic_ui_settings::app::{
     OpenTabParts, ProjectRelocation, SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider,
@@ -50,11 +52,14 @@ use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, Store};
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::board::Board;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::board_desk::{Help, use_prompt_files};
 use super::desk::{Answers, Desk, MainProcess, merged};
 use super::dialogs::{FakePieces, StillPage};
+use super::keyboard::FocusWay;
 use super::outside::Example;
 
 macro_rules! methods {
@@ -69,6 +74,7 @@ methods![
     agents::ProbeExecutionServer,
     analytics::GetClientId,
     board_config::SetDefaultBaseBranch,
+    board_config::SetShortcuts,
     board_config::SetStopScript,
     browser::ClearStorage,
     config::Get,
@@ -111,17 +117,36 @@ impl CoreLink for DeskCore {
 }
 
 /// What other crates have, as the original draws it or as `../original/main.tsx` stands in for it.
-struct Elsewhere(Rc<MainProcess>);
+struct Elsewhere {
+    main: Rc<MainProcess>,
+    /// The first drawing has the prompts already.
+    has_prompts: bool,
+}
 
 impl OpenParts for Elsewhere {
     fn settings_tab(&self, tab: SettingsTab, settings: SettingsTabContext) -> Element {
         settings_tab(tab, settings)
     }
+
+    fn icon_picker(
+        &self,
+        selected_icon: String,
+        onselect: Callback<Option<String>>,
+        onclose: Callback<()>,
+    ) -> Element {
+        rsx! {
+            IconPickerDialog { selected_icon, hide_none: true, onselect, onclose }
+        }
+    }
 }
 
 impl OpenTabParts for Elsewhere {
+    fn use_project_board_prompt_files(&self, _: &str) -> Option<Shared<BoardPromptFiles>> {
+        use_prompt_files(&self.main, self.has_prompts)
+    }
+
     fn use_project_relocation(&self, _: Callback<Shared<Project>>) -> ProjectRelocation {
-        let main = self.0.clone();
+        let main = self.main.clone();
         ProjectRelocation {
             request_move: use_callback(move |project: Shared<Project>| {
                 main.tell("move", json!([project.id]));
@@ -131,7 +156,7 @@ impl OpenTabParts for Elsewhere {
     }
 
     fn use_language_restart(&self) -> Callback<Locale, Running<()>> {
-        let main = self.0.clone();
+        let main = self.main.clone();
         use_callback(move |locale: Locale| {
             let answer = main.ask("restart", json!([locale.code()]));
             go_on(async move { drop(answer.await) })
@@ -208,15 +233,20 @@ impl ShownTabs {
             probes: ProjectProbes::new(desk.clone(), still, desk.clone()),
             base_refs: BaseRefs::new(desk.clone()),
         };
-        let open = Rc::new(Elsewhere(main.clone()));
+        let open = Rc::new(Elsewhere {
+            main: main.clone(),
+            has_prompts: said(state, "promptsRead").unwrap_or_default(),
+        });
+        let sessions = Store::default();
+        let board = Board::new(Store::default(), sessions.clone(), desk.clone());
         let app = StatsAccountsApp::new(StatsAccountsParts {
             dashboard: UsageDashboard::new(Store::default(), desk.clone(), configs.clone()),
             projects: Projects::new(projects, desk.clone(), configs.clone()),
-            sessions: Store::default(),
+            sessions,
             accounts: Accounts::new(Store::default(), desk.clone()),
             toasts,
             configs,
-            window: desk,
+            window: desk.clone(),
             open: open.clone(),
         });
         app.configs.set(|configs| configs.settings_open = true);
@@ -237,6 +267,8 @@ impl ShownTabs {
             },
             is_dev: said(state, "isDev").unwrap_or_default(),
             is_ephemeral_preview: said(state, "isEphemeralPreview").unwrap_or_default(),
+            board,
+            ids: desk,
             open,
         });
         let outside = Rc::new(Around {
@@ -276,6 +308,16 @@ impl ShownTabs {
             self.main.global.replace(next.clone());
             app.configs.set(|configs| configs.global_config = next.into());
         }
+        if let Some(rows) = said::<Vec<Value>>(state, "shortcuts") {
+            self.main.keep_shortcuts(&rows);
+            if let Some(shortcuts) = said::<Vec<BoardConfigGetShortcutsResultItem>>(state, "shortcuts") {
+                self.tabs.board.set(|board| board.shortcuts = shortcuts.into());
+            }
+        }
+        if let Some(prompts) = said::<BoardPromptFiles>(state, "prompts") {
+            self.main.files.borrow_mut().prompts = prompts;
+            self.main.push_prompts();
+        }
         if let Some(prefers) = said::<bool>(state, "systemPrefersDark") {
             app.configs.set(|configs| configs.system_prefers_dark = prefers);
         }
@@ -309,6 +351,7 @@ impl ShownTabs {
     pub fn provide(&self) {
         use_context_provider(|| self.main.clone());
         use_outside_provider(|| self.outside.clone());
+        provide_drag_help(use_hook(|| Rc::new(Help(FocusWay::follow()))));
         use_core_provider(|| Core::new(DeskCore(self.main.clone())));
         use_context_provider(|| self.branches.clone());
         use_context_provider(|| self.branches.base_refs.clone());

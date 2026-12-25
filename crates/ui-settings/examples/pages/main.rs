@@ -1,10 +1,13 @@
 //! `ui-settings`'s example pages. `../original/main.tsx` is the same stage made of the original's tabs, and
 //! `scripts/port-walk.ts` plays `../original/walks.ts` on both.
 
+mod board_desk;
 mod desk;
 #[allow(clippy::unwrap_used, reason = "it is of the tests of that crate")]
 #[path = "../../../ui-dialogs/tests/shared/mod.rs"]
 mod dialogs;
+#[path = "../../../ui-board/examples/pages/app/keyboard.rs"]
+mod keyboard;
 #[path = "../../../ui-common/examples/pages/outside.rs"]
 mod outside;
 mod shown_tabs;

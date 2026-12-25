@@ -7,11 +7,13 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::Locale;
 use kangentic_shared_types::{
-    AppConfig, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
+    AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
 };
 use kangentic_ui_backlog::asking::go_on;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::{Running, Shared};
+use kangentic_ui_stores_board::board::Board;
 
 use crate::terminal_tab::TerminalColorKey;
 
@@ -25,6 +27,9 @@ pub struct SettingsTabsParts {
     pub is_ephemeral_preview: bool,
     /// `preview_event_sound` of the one player the window has, which plays the notifications too.
     pub preview_event_sound: Rc<dyn Fn(NotificationEventKey, NotificationSound)>,
+    pub board: Board,
+    /// Makes the ids of the shortcuts and prompts that are added.
+    pub ids: Rc<dyn IdWindow>,
     pub open: Rc<dyn OpenTabParts>,
 }
 
@@ -83,6 +88,10 @@ pub trait OpenTabParts {
             dialog: VNode::empty(),
         }
     }
+
+    /// `useProjectBoardPromptFiles`: the prompts in the files of the project with this path, and `None` until
+    /// they are read. The files keep their identity as long as nothing in them changed.
+    fn use_project_board_prompt_files(&self, project_path: &str) -> Option<Shared<BoardPromptFiles>>;
 
     /// `useLanguageRestart`: starts the app again in this language. It is over when that failed.
     fn use_language_restart(&self) -> Callback<Locale, Running<()>> {

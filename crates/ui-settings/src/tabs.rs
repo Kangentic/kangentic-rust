@@ -7,6 +7,7 @@ use kangentic_ui_stats_accounts::settings::settings_tabs::SettingsTab;
 use crate::agent_tab::AgentTab;
 use crate::artifacts_tab::ArtifactsTab;
 use crate::behavior_tab::BehaviorTab;
+use crate::board_prompts_tab::BoardPromptsTab;
 use crate::board_tab::BoardTab;
 use crate::browser_automation_tab::BrowserAutomationTab;
 use crate::browser_tab::BrowserTab;
@@ -20,6 +21,7 @@ use crate::mcp_server_tab::McpServerTab;
 use crate::notifications_tab::NotificationsTab;
 use crate::performance_tab::PerformanceTab;
 use crate::privacy_tab::PrivacyTab;
+use crate::shortcuts_tab::ShortcutsTab;
 use crate::task_tab::TaskTab;
 use crate::terminal_tab::TerminalTab;
 use crate::theme_tab::ThemeTab;
@@ -33,7 +35,9 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         agent_list,
         shells,
         fonts,
+        project,
         save_design_guide,
+        save_board_prompt,
         ..
     } = settings;
     match tab {
@@ -97,9 +101,16 @@ pub fn settings_tab(tab: SettingsTab, settings: SettingsTabContext) -> Element {
         SettingsTab::Artifacts => rsx! {
             ArtifactsTab { global_config, onsave_design_guide: save_design_guide }
         },
-        SettingsTab::Shortcuts
-        | SettingsTab::BoardPrompts
-        | SettingsTab::Accounts
+        SettingsTab::Shortcuts => rsx! {
+            ShortcutsTab {}
+        },
+        // The panel draws this tab anew for another project.
+        SettingsTab::BoardPrompts => rsx! {
+            if let Some(project) = project {
+                BoardPromptsTab { project_path: project.path.clone(), onchange: save_board_prompt }
+            }
+        },
+        SettingsTab::Accounts
         | SettingsTab::Dictation
         | SettingsTab::KnowledgeGraph
         | SettingsTab::Mobile
