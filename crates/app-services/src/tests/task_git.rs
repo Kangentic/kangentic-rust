@@ -46,6 +46,7 @@ use crate::task_git::outside::{
     Creation, EarlyStart, Held, LockRequest, OnFetchOutcome, OnProgress, OnWaitProgress, ProjectWorktrees,
     SpareClaims, SpareRequest, TakenSpare, TaskWorktrees, Told, Work,
 };
+use crate::task_git::system::BRIEF;
 use crate::task_git::{
     CheckoutOptions, EnsureOptions, InitScriptMode, LaunchEarly, SharedTask, Spares, TaskGit,
 };
@@ -365,7 +366,7 @@ impl TaskWorktrees for FakeWorktrees {
         args: &'a [&'a str],
         signal: Option<CancellationToken>,
     ) -> Work<'a, String> {
-        let asked = json!([args.join(" "), worktree_path, 5000, signal.is_some()]);
+        let asked = json!([args.join(" "), worktree_path, BRIEF.as_millis(), signal.is_some()]);
         let said = self.work("git-briefly", asked);
         Box::pin(async move { Ok(said.await?.as_str().unwrap_or_default().to_owned()) })
     }
@@ -747,9 +748,9 @@ impl App {
         let fake = self.fake.clone();
         Rc::new(move |path| {
             let (fake, cwd) = (fake.clone(), path.to_owned());
-            let launched = fake.later("launch", json!([path]));
             Box::pin(async move {
-                let launched = launched
+                let launched = fake
+                    .later("launch", json!([cwd]))
                     .await
                     .map_err(|error| Box::new(failed(error)) as Failure)?;
                 let Some(session_id) = launched.as_str().map(str::to_owned) else {

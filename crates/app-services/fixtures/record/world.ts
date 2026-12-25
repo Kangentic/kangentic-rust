@@ -80,6 +80,14 @@ export function openDatabases(world: World): void {
   }
 }
 
+/** Removes a project, which closes its database. Who still has the database hears what better-sqlite3 says then, in a
+ *  plain error, because `steps.ts` takes a TypeError for a mistake of the recorder. */
+export function closeDatabase(projectId: string): void {
+  const refuse = () => { throw new Error('The database connection is not open'); };
+  Object.assign(projectDbs.get(projectId)!, { prepare: refuse, exec: refuse, pragma: refuse, transaction: refuse });
+  projectDbs.delete(projectId);
+}
+
 interface Reporter { report: (error: unknown, options?: { tags?: object; detailTags?: object }) => unknown }
 
 export const reportsTo = (log: Log, source: string): Reporter['report'] => (error, options) => {

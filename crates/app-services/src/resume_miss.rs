@@ -78,6 +78,7 @@ impl ResumeMisses {
         let project = self.repos.projects.get(project_id)?;
 
         let _lock = self.locks.lock(task_id).await;
+        drop(self.repos.of(Some(project_id))?);
         let rows = self.repos.rows(project_id);
         let latest = rows.sessions(|sessions| sessions.get_latest_for_task(task_id))?;
         // A newer one means that a person started the task meanwhile.

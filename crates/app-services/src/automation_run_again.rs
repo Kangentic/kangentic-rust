@@ -122,12 +122,7 @@ impl AutomationsAgain {
             None
         };
         let lock = self.locks.lock(task_id).await;
-        let task = self
-            .engines
-            .repos
-            .of(Some(project_id))?
-            .tasks()
-            .get_by_id(task_id)?;
+        let task = self.engines.repos.kept(project_id)?.tasks().get_by_id(task_id)?;
         let Some(task) = task else {
             return Ok(failed(TASK_IS_GONE));
         };

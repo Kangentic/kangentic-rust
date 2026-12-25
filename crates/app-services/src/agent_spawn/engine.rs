@@ -229,7 +229,10 @@ impl ProjectVerifiers {
 
 impl InjectionVerifiers for ProjectVerifiers {
     fn for_agent(&self, project_id: &str, agent: Option<&str>, task_id: &str) -> Option<CommandVerifier> {
-        self.resolve(project_id, agent, task_id).unwrap_or_else(|error| {
+        // After a start of the app, this can be the first to open the project.
+        let opened = self.repos.of(Some(project_id)).map(drop);
+        let verifier = opened.and_then(|()| self.resolve(project_id, agent, task_id));
+        verifier.unwrap_or_else(|error| {
             tracing::error!("[spawnAgent] A message's delivery cannot be looked up: {error}");
             None
         })
@@ -470,7 +473,7 @@ impl AutomationRunner for RowRunner {
     }
 
     fn apply_parked_revision(&self, run_id: &str) {
-        match self.repos.of(Some(&self.project_id)) {
+        match self.repos.kept(&self.project_id) {
             Ok(repos) => {
                 let sent_runs = &self.runner.sent_runs;
                 sent_runs.apply_parked(&repos.automation_runs(), run_id);

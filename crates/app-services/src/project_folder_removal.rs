@@ -24,8 +24,12 @@ pub trait ProjectFolders {
     /// `deleteRemovedWorktreesNow`: whether a link stayed in one of the worktrees set aside before.
     fn delete_removed_worktrees<'a>(&'a self, project_path: &'a str) -> LocalBoxFuture<'a, bool>;
 
-    /// `clearWorktreeLinks`, tried once: whether no link is left in the worktree.
-    fn clear_links<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, bool>;
+    /// `clearWorktreeLinks`: whether no link is left in the worktree.
+    fn clear_links<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        tries: &'a RemoveWithRetryOptions,
+    ) -> LocalBoxFuture<'a, bool>;
 
     fn exists(&self, path: &str) -> bool;
 
@@ -51,11 +55,12 @@ impl ProjectFolders for WorktreeFolders {
         Box::pin(self.worktrees.delete_removed_worktrees_now(project_path))
     }
 
-    fn clear_links<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(async move {
-            let once = RemoveWithRetryOptions::once();
-            self.worktrees.clear_worktree_links(worktree_path, &once).await
-        })
+    fn clear_links<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        tries: &'a RemoveWithRetryOptions,
+    ) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move { self.worktrees.clear_worktree_links(worktree_path, tries).await })
     }
 
     fn exists(&self, path: &str) -> bool {
@@ -123,8 +128,9 @@ impl ProjectFolderRemover {
         let folder = self.platform.join(&[&removal.project_path, ".kangentic"]);
         let has_link = self.folders.delete_removed_worktrees(&removal.project_path).await;
         let mut are_links_cleared = removal.worktree_paths_listed && !has_link;
+        let once = RemoveWithRetryOptions::once();
         for worktree_path in &removal.worktree_paths {
-            are_links_cleared &= self.folders.clear_links(worktree_path).await;
+            are_links_cleared &= self.folders.clear_links(worktree_path, &once).await;
         }
         if !self.folders.exists(&folder) {
             return None;

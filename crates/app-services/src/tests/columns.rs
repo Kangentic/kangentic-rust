@@ -265,6 +265,20 @@ impl From<Report> for InjectionReport {
     }
 }
 
+/// The report of a message as the original writes it.
+pub(super) fn as_recorded(report: &InjectionReport) -> Value {
+    let mut recorded = json!({
+        "taskId": report.task_id, "sessionId": report.session_id, "commands": report.commands,
+        "outcome": report.outcome, "unconfirmedCommands": report.unconfirmed_commands,
+        "discardedDraft": report.discarded_draft, "interruptedTurn": report.interrupted_turn,
+        "escalated": report.escalated, "textReachedAgent": report.text_reached_agent,
+    });
+    if let Some(reason) = &report.reason {
+        recorded["reason"] = json!(reason);
+    }
+    recorded
+}
+
 fn nothing_or(result: Result<(), Failure>) -> Answer {
     match result {
         Ok(()) => Answer::Nothing,
@@ -456,15 +470,6 @@ fn fills_in_the_report_of_a_paste() {
         };
         let report = report_of_paste("t", &message, &sent);
         assert_eq!(sent_report(&report), sent);
-        let mut recorded = json!({
-            "taskId": report.task_id, "sessionId": report.session_id, "commands": report.commands,
-            "outcome": report.outcome, "unconfirmedCommands": report.unconfirmed_commands,
-            "discardedDraft": report.discarded_draft, "interruptedTurn": report.interrupted_turn,
-            "escalated": report.escalated, "textReachedAgent": report.text_reached_agent,
-        });
-        if let Some(reason) = report.reason {
-            recorded["reason"] = json!(reason);
-        }
-        case.assert_returns(&sorted(recorded));
+        case.assert_returns(&sorted(as_recorded(&report)));
     }
 }

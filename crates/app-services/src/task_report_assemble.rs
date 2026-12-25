@@ -275,10 +275,12 @@ fn split_of(bands: Option<&[Band<'_>]>, start_ms: f64, end_ms: f64) -> TaskRepor
     let split = bands.map(|bands| {
         let mut split = Split::default();
         for band in bands.iter().take_while(|band| band.start_ms < end_ms) {
-            let overlap_ms = end_ms.min(band.end_ms) - start_ms.max(band.start_ms);
-            if overlap_ms > 0.0 {
-                split.add(band.kind, overlap_ms);
+            let overlap_ms = smaller(end_ms, band.end_ms) - larger(start_ms, band.start_ms);
+            // As in the original, a time that is no number is not left out.
+            if overlap_ms <= 0.0 {
+                continue;
             }
+            split.add(band.kind, overlap_ms);
         }
         split
     });

@@ -237,7 +237,7 @@ impl TaskCleanup {
         let Some(project_path) = given(project_path.as_deref()) else {
             return Ok(());
         };
-        if let Err(error) = self.drafts.discard(project_path, &task.id).await {
+        if let Err(error) = self.drafts.discard(project_path, &task.id, true).await {
             self.report("annotation_draft_remove", &*error);
             tracing::warn!(
                 "[CLEANUP] Failed to remove annotation draft for task {}: {error}",
@@ -300,7 +300,9 @@ impl TaskCleanup {
         removal: &WorktreeRemovalOptions,
     ) -> Result<bool, WorktreeError> {
         let remover = self.worktrees.remover(project_path).await?;
-        self.worktrees.prepare(worktree_path).await;
+        self.worktrees
+            .prepare(worktree_path, WorktreeRemovalProfile::Moderate)
+            .await;
         let label = format!("cleanup-worktree:{}", short(&task.id));
         let _held = self.worktrees.lock_in_background(project_path, label).await?;
         let removed = remover.remove(worktree_path, removal).await?;
@@ -390,7 +392,9 @@ impl TaskCleanup {
             return Ok(WorktreeEnd::MovedAside);
         }
         drop(held);
-        self.worktrees.prepare(worktree_path).await;
+        self.worktrees
+            .prepare(worktree_path, WorktreeRemovalProfile::Moderate)
+            .await;
         let removal = WorktreeRemovalOptions {
             profile: WorktreeRemovalProfile::Moderate,
             caller: Some(deletion.caller.unwrap_or(WorktreeRemovalCaller::DoneFallback)),

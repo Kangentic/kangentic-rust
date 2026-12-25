@@ -89,6 +89,22 @@ pub fn referenced_worktree_folders(database: &dyn OwnerDatabase) -> Result<HashS
     Ok(worktree_folders_of(&tasks))
 }
 
+/// `inputs` of `spareHooksFor`: a project on a host has no spares, and its settings are not read.
+pub(crate) fn inputs_of(
+    is_on_host: bool,
+    git: impl FnOnce() -> Result<AppConfigGit, Cause>,
+    branch_of_board: impl FnOnce() -> Option<String>,
+) -> Result<Option<SpareInputs>, Cause> {
+    if is_on_host {
+        return Ok(None);
+    }
+    let git = git()?;
+    let of_settings = git.default_base_branch.clone();
+    Ok(spare_inputs(git, || {
+        first_named(branch_of_board(), || of_settings)
+    }))
+}
+
 /// `spareHooksFor`: what the pool asks about a project. Each call blocks.
 pub struct SpareHooks {
     pub worktrees: Worktrees,
@@ -100,19 +116,14 @@ pub struct SpareHooks {
 
 impl SpareProjectHooks for SpareHooks {
     fn inputs(&self) -> Result<Option<SpareInputs>, Cause> {
-        if self
-            .worktrees
-            .remote_worktree_backend_for(&self.project_path)
-            .is_some()
-        {
-            return Ok(None);
-        }
         let project = Path::new(&self.project_path);
-        let git = app_config(&self.settings.effective_config(Some(project))).git;
-        let of_settings = git.default_base_branch.clone();
-        Ok(spare_inputs(git, || {
-            first_named(self.board.default_base_branch_for_path(project), || of_settings)
-        }))
+        inputs_of(
+            self.worktrees
+                .remote_worktree_backend_for(&self.project_path)
+                .is_some(),
+            || Ok(app_config(&self.settings.effective_config(Some(project))).git),
+            || self.board.default_base_branch_for_path(project),
+        )
     }
 
     fn referenced_folders(&self) -> Result<HashSet<String>, Cause> {

@@ -71,8 +71,6 @@ sources = [
 open = [
   { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
   { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-  { name = "translateText", from = "src/main/i18n/main-i18n.ts" },
-  { name = "broadcast", from = "src/main/pop-out/window-broadcast.ts" },
   { name = "TaskReapReportHold", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "holdOutcomeAfterReap", from = "src/main/pty/task-reap-failure-report.ts" },
   { name = "LaterReapOutcome", from = "src/main/pty/task-reap-failure-report.ts" },

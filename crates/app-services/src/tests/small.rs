@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
@@ -642,14 +643,15 @@ fn words_a_worktree_that_was_not_made() {
 }
 
 struct RecordedWorktree {
-    exists: bool,
+    files: Vec<String>,
     work: Option<WorktreeWork>,
     asked: RefCell<Vec<Value>>,
 }
 
 impl WorktreeLook for RecordedWorktree {
-    fn exists(&self, _: &str) -> bool {
-        self.exists
+    fn exists(&self, path: &str) -> bool {
+        let holds = |file: &String| Path::new(file).starts_with(path);
+        self.files.iter().any(holds)
     }
 
     fn work<'a>(
@@ -676,7 +678,7 @@ fn reads_what_a_reset_would_lose() {
         let task: Task = case.argument(0);
         let work: Option<Work> = case.argument(1);
         let worktree = RecordedWorktree {
-            exists: !case.argument::<Vec<String>>(2).is_empty(),
+            files: case.argument(2),
             work: work.map(|work| WorktreeWork {
                 branch: work.branch,
                 commits_not_on_base: work.commits_not_on_base,

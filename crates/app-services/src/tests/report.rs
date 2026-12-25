@@ -108,6 +108,7 @@ fn options_of(options: &Value) -> TaskReportReadOptions {
 fn call((fake, reports): &(Rc<FakeApp>, TaskReports), method: &str, values: &Values<'_>) -> Answer {
     match method {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
+        "close" => fake.close(&values.text(0)),
         "report" => {
             let (reports, project, task) = (reports.clone(), values.text(0), values.text(1));
             let options = options_of(&values.get(2));

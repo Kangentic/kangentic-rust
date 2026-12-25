@@ -37,6 +37,7 @@ use kangentic_automations::{AbortController, AbortSignal};
 use kangentic_database::Stamps;
 use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
+use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_remote_hosts::host_script::HostScriptRunner;
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls};
@@ -50,6 +51,9 @@ use kangentic_shared_types::{
 use kangentic_transitions::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
 use kangentic_transitions::cleanup_outside::SessionEnds;
 use kangentic_transitions::expired_recap_sources::GitRuns;
+use kangentic_transitions::terminal_submit_scheduler::{
+    InjectionReport, ReportOutcome, ScheduleKeystrokesOptions,
+};
 use kangentic_transitions::transition_engine::{
     AgentStart, FreshConversation, LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation,
     SpawnCommandOptions, StartAccounts, StartCli, StartHosts, StartSessions,
@@ -63,7 +67,7 @@ use super::bench::Bench;
 use super::world::FakeApp;
 use crate::agent_spawn::{CommitReads, FinalReplies, OpenBoard, ResumeControllers, StartGit};
 use crate::app::{Agents, Failure, ServiceAgent, SessionPathContext, Sessions};
-use crate::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
+use crate::owed_message_delivery::{BackgroundMessages, KeystrokeScheduler, OnMessageOutcome};
 
 thread_local! {
     /// The app of the list that runs, for the stand-ins that have to be `Send` and so cannot hold it.
@@ -101,9 +105,13 @@ struct FakeAgent {
 }
 
 impl FakeAgent {
-    fn look_for(&self) -> LocalBoxFuture<'static, Result<AgentInfo, Failure>> {
+    fn look_for(
+        &self,
+        path_of_settings: Option<&str>,
+    ) -> LocalBoxFuture<'static, Result<AgentInfo, Failure>> {
         let path = format!("/usr/bin/{}", self.name);
-        let looking = self.fake.later("detect", json!([self.name]));
+        let asked = std::iter::once(self.name.as_str()).chain(path_of_settings);
+        let looking = self.fake.later("detect", asked.collect());
         Box::pin(async {
             looking.await?;
             Ok(AgentInfo {
@@ -198,8 +206,8 @@ impl LaunchAgent for FakeAgent {
         Some(&self.name)
     }
 
-    fn detect<'a>(&'a self, _: Option<&'a str>) -> Asked<'a, AgentInfo> {
-        let looking = self.look_for();
+    fn detect<'a>(&'a self, path_of_settings: Option<&'a str>) -> Asked<'a, AgentInfo> {
+        let looking = self.look_for(path_of_settings);
         Box::pin(async { looking.await.map_err(|error| failed(&error)) })
     }
 
@@ -217,15 +225,19 @@ impl LaunchAgent for FakeAgent {
 
     fn build_command(&self, options: &SpawnCommandOptions) -> Result<String, Caught> {
         let kind = if options.resume { "resume" } else { "new" };
-        let question = json!([
-            self.name,
-            kind,
-            options.session_id,
-            options.prompt,
-            options.model,
-            options.effort,
-            options.permission_mode
-        ]);
+        let mut question = vec![
+            json!(self.name),
+            json!(kind),
+            json!(options.session_id),
+            json!(options.prompt),
+            json!(options.model),
+            json!(options.effort),
+            json!(options.permission_mode),
+        ];
+        if let Some(url) = &options.mcp_server_url {
+            question.extend([json!(url), json!(options.mcp_server_token)]);
+        }
+        let question = Value::Array(question);
         let built = self.fake.ask("build", question);
         built.map_err(|error| failed(&error))?;
         Ok(format!("{} run", self.name))
@@ -267,8 +279,11 @@ impl AnswerAgent for FakeAgent {
         false
     }
 
-    fn detect<'a>(&'a self, _: Option<&'a str>) -> LocalBoxFuture<'a, Result<AgentInfo, Failure>> {
-        self.look_for()
+    fn detect<'a>(
+        &'a self,
+        path_of_settings: Option<&'a str>,
+    ) -> LocalBoxFuture<'a, Result<AgentInfo, Failure>> {
+        self.look_for(path_of_settings)
     }
 
     fn discover_capabilities<'a>(
@@ -530,7 +545,7 @@ impl AgentSessions for Outside {
     }
 
     fn queues_paste_mid_turn(&self, _: &str) -> bool {
-        false
+        self.fake.quiet("queues-mid-turn", "").unwrap_or_default()
     }
 
     fn is_in_bracketed_paste_mode(&self, _: &str) -> bool {
@@ -930,6 +945,46 @@ impl PromptVarsHost for Outside {
 
     fn design_guide(&self, _: Option<&str>) -> Option<String> {
         None
+    }
+}
+
+/// It tells at once that the keys arrived.
+impl KeystrokeScheduler for Outside {
+    fn schedule(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        command: InjectionCommand,
+        options: ScheduleKeystrokesOptions,
+    ) {
+        let InjectionCommand { text, verify, .. } = command;
+        let verify = match verify {
+            InjectionVerifyMode::Submitted => "submitted",
+            _ => "another",
+        };
+        let (mode, has_verifier) = (options.mode.unwrap(), options.verifier.is_some());
+        let question = json!([
+            task_id,
+            session_id,
+            [[text, verify]],
+            mode,
+            has_verifier,
+            options.freshly_spawned
+        ]);
+        self.fake.tell::<()>("schedule", question);
+        options.on_outcome.unwrap()(InjectionReport {
+            task_id: task_id.to_owned(),
+            session_id: session_id.to_owned(),
+            commands: vec![text],
+            outcome: ReportOutcome::Confirmed,
+            unconfirmed_commands: Vec::new(),
+            discarded_draft: None,
+            interrupted_turn: false,
+            escalated: false,
+            reason: None,
+            text_reached_agent: true,
+            reached_permission_prompt: false,
+        });
     }
 }
 

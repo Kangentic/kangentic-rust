@@ -61,8 +61,13 @@ impl DesignAgentEnds for Arc<DesignAgents> {
 }
 
 impl DraftRemoval for AnnotationDrafts {
-    fn discard(&self, project_path: &str, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        let discarding = Self::discard(self, Path::new(project_path), task_id, true);
+    fn discard(
+        &self,
+        project_path: &str,
+        task_id: &str,
+        retire: bool,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        let discarding = Self::discard(self, Path::new(project_path), task_id, retire);
         Box::pin(async move { Ok(discarding?.await?) })
     }
 }
@@ -142,8 +147,12 @@ impl RemovableWorktrees for Worktrees {
         })
     }
 
-    fn prepare<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, ()> {
-        Box::pin(self.prepare_worktree_for_removal(worktree_path, WorktreeRemovalProfile::Moderate, None))
+    fn prepare<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        profile: WorktreeRemovalProfile,
+    ) -> LocalBoxFuture<'a, ()> {
+        Box::pin(self.prepare_worktree_for_removal(worktree_path, profile, None))
     }
 
     fn remover<'a>(&'a self, project_path: &'a str) -> Work<'a, Rc<dyn WorktreeRemover>> {

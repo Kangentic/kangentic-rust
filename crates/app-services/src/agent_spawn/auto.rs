@@ -158,6 +158,8 @@ impl EarlyLauncher {
             ..SpawnOverrides::default()
         };
         let stop = Stop::of(&self.signal);
+        // The original asks here whether a host runs the project, and the setup script starts before the answer.
+        tokio::task::yield_now().await;
         let started = engine.starts.start_early(EarlyRequest {
             task: &task,
             worktree_path,

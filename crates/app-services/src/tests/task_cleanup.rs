@@ -189,8 +189,13 @@ impl DesignAgentEnds for Ending {
 }
 
 impl DraftRemoval for Ending {
-    fn discard(&self, project_path: &str, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        self.done("discard-draft", json!([project_path, task_id, true]))
+    fn discard(
+        &self,
+        project_path: &str,
+        task_id: &str,
+        retire: bool,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        self.done("discard-draft", json!([project_path, task_id, retire]))
     }
 }
 
@@ -300,8 +305,12 @@ impl RemovableWorktrees for Ending {
         self.certain("wait-creation", json!([worktree_path]))
     }
 
-    fn prepare<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, ()> {
-        self.certain("prepare", json!([worktree_path, "moderate"]))
+    fn prepare<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        profile: WorktreeRemovalProfile,
+    ) -> LocalBoxFuture<'a, ()> {
+        self.certain("prepare", json!([worktree_path, name_of(profile)]))
     }
 
     fn remover<'a>(&'a self, project_path: &'a str) -> Work<'a, Rc<dyn WorktreeRemover>> {
@@ -329,13 +338,17 @@ struct Remover {
     path: String,
 }
 
+fn name_of(profile: WorktreeRemovalProfile) -> &'static str {
+    match profile {
+        WorktreeRemovalProfile::Thorough => "thorough",
+        WorktreeRemovalProfile::Moderate => "moderate",
+        WorktreeRemovalProfile::Fast => "fast",
+    }
+}
+
 impl WorktreeRemover for Remover {
     fn remove<'a>(&'a self, worktree_path: &'a str, options: &'a WorktreeRemovalOptions) -> Work<'a, bool> {
-        let profile = match options.profile {
-            WorktreeRemovalProfile::Thorough => "thorough",
-            WorktreeRemovalProfile::Moderate => "moderate",
-            WorktreeRemovalProfile::Fast => "fast",
-        };
+        let profile = name_of(options.profile);
         let removing = self.worktrees.work(
             "remove-worktree",
             json!([
@@ -640,6 +653,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
         "sql" => fake.execute("p", &values.text(0)),
+        "close" => fake.close("p"),
         "look" => return Answer::Now(Ok(app.look())),
         "reap" => return app.reap(values),
         "late" => {

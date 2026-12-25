@@ -136,7 +136,7 @@ impl TaskDeletion {
                 return Ok(false);
             }
             if let Some(task) = &task {
-                repos.of(Some(&meant))?.attachments().delete_by_task_id(task_id)?;
+                repos.kept(&meant)?.attachments().delete_by_task_id(task_id)?;
                 let project = ProjectOfTask {
                     id: project_id,
                     path: project_path,

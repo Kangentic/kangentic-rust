@@ -52,7 +52,7 @@ import { scenarios, type Call, type Log, type Methods } from '../../../automatio
 import { EXECUTING, PLANNING, row, session as sessionRow, task as taskRow, TESTS, TO_DO } from '../../../db-repositories/fixtures/record/harness';
 import { session } from './small';
 import { standInGit } from './task_git';
-import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from './world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from './world';
 
 interface AgentFacts {
   /** Whether its input box takes a first message, once it runs. */
@@ -140,14 +140,15 @@ function app(world: World, all: Log): Methods {
       ...(facts.tools ? { kangenticMcp: {}, kangenticMcpMissesFirstTurn: facts.tools === 'late' } : {}),
       ...(facts.verifies ? { getSubmissionVerifier: () => async () => true } : {}),
       ...(facts.answers ? { answerFromContext: async () => String(await fake.later('answer', name)) } : {}),
-      detect: async () => {
-        await fake.later('detect', name);
+      detect: async (override?: string | null) => {
+        await fake.later('detect', name, ...(override ? [override] : []));
         return { found: true, path: `/usr/bin/${name}`, version: null };
       },
       ensureTrust: async () => undefined,
       locateSessionHistoryFile: async (id: string, cwd: string, place: { kind: string } | null, transcript: string | null) => (await fake.later('history', name, id, cwd, place?.kind ?? null, transcript)) ?? null,
       buildCommand: (options: SpawnCommandOptions) => {
-        fake.ask('build', name, options.resume ? 'resume' : 'new', options.sessionId ?? null, options.prompt ?? null, options.model ?? null, options.effort ?? null, options.permissionMode);
+        const tools = options.mcpServerUrl === undefined ? [] : [options.mcpServerUrl, options.mcpServerToken];
+        fake.ask('build', name, options.resume ? 'resume' : 'new', options.sessionId ?? null, options.prompt ?? null, options.model ?? null, options.effort ?? null, options.permissionMode, ...tools);
         return `${name} run`;
       },
       buildEnv: () => null,
@@ -176,7 +177,7 @@ function app(world: World, all: Log): Methods {
     agentStartPending: () => fake.quiet('starting') ?? false,
     getSessionAgentName: () => 'claude',
     getSessionCommandCwd: () => '/p',
-    pasteQueuesMidTurn: () => false,
+    pasteQueuesMidTurn: () => fake.quiet('queues-mid-turn') ?? false,
     bracketedPasteMode: () => fake.quiet('bracketed') ?? true,
     getActivityCache: () => Object.fromEntries([...live.keys()].map((id) => [id, 'idle'])),
     isTurnHeldByBackgroundWork: () => false,
@@ -223,7 +224,14 @@ function app(world: World, all: Log): Methods {
       getDefaultBaseBranchForPath: () => fake.quiet('board-branch') ?? 'trunk',
       getBoardProfiles: (path?: string) => fake.ask('profiles', path ?? null) ?? [],
     },
-    terminalSubmitScheduler: { hasPending: () => false, awaitIdle: async () => 'idle' },
+    terminalSubmitScheduler: {
+      hasPending: () => false,
+      awaitIdle: async () => 'idle',
+      scheduleKeystrokes: (taskId: string, sessionId: string, commands: Array<{ text: string; verify: string }>, options: { mode: string; verifier: unknown; freshlySpawned?: boolean; onOutcome: (report: unknown) => void }) => {
+        log(['schedule', taskId, sessionId, commands.map(({ text, verify }) => [text, verify]), options.mode, Boolean(options.verifier), options.freshlySpawned === true]);
+        options.onOutcome({ ...reportOf(sessionId, commands.map(({ text }) => text), 'confirmed'), textReachedAgent: true });
+      },
+    },
     terminalSubmit: {
       submitContent: async (sessionId: string, text: string, options: { source: string; bracketed?: boolean; retryEnter?: boolean; signal?: AbortSignal; onEntered?: () => void }) => {
         await fake.later('paste', sessionId, text, options.source, options.bracketed === true, options.retryEnter === false);
@@ -231,9 +239,12 @@ function app(world: World, all: Log): Methods {
       },
     },
   });
+  const tools = fake.quiet('tools');
+  Object.assign(context, { mcpServerHandle: tools ? { urlForProject: (id: string) => `${String(tools)}/${id}`, token: 'secret' } : null });
   Object.assign(context, { sessionManager: manager, projectRepo: { ...context.projectRepo, list: () => world.projects ?? [] } });
   const stopFlush = held.registerHeldMessageFlush(context);
 
+  const deliverMessage = deliverAgentMessageInBackground;
   const sent: Array<{ sessionId: string; onOutcome: (report: unknown) => void }> = [];
   const resumes: AbortController[] = [];
   const git = standInGit(fake, log);
@@ -290,6 +301,13 @@ function app(world: World, all: Log): Methods {
     reportPreflightFailure, withTaskLock, registerResumeController, releaseResumeController, isShuttingDown, runGitCommand, workflowOfTask, isUnderWorkflowRecovery,
   }));
 
+  // The clock of the recorder does not reach this one.
+  const { timeout } = AbortSignal;
+  AbortSignal.timeout = (milliseconds: number) => {
+    const controller = new AbortController();
+    setTimeout(() => { controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')); }, milliseconds);
+    return controller.signal;
+  };
   const caller = new AbortController();
   let early: EarlyAgentHandle | null = null;
   const repos = () => getProjectRepos(context, 'p');
@@ -316,7 +334,9 @@ function app(world: World, all: Log): Methods {
       Object.assign(agentRegistry, { adapters: registered });
       Reflect.deleteProperty(devPortRepository, 'getByTaskId');
       Reflect.deleteProperty(retrievalClient, 'call');
+      AbortSignal.timeout = timeout;
     },
+    close: () => { closeDatabase('p'); },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     sql: (statement: string) => { projectDbs.get('p')!.exec(statement); },
     look: () => short({
@@ -364,10 +384,44 @@ function app(world: World, all: Log): Methods {
     recap: (id: string) => recaps.recapKindOf(id),
     'recap-ends': (id: string, proceed: boolean) => { recaps.forgetRecapSession(id, proceed); },
     outcome: (index: number, outcome: string, more: object = {}) => {
-      sent[index].onOutcome({ taskId: TASK, sessionId: sent[index].sessionId, commands: ['What was sent'], outcome, unconfirmedCommands: outcome === 'confirmed' ? [] : ['What was sent'], discardedDraft: null, interruptedTurn: false, escalated: false, ...more });
+      sent[index].onOutcome({ ...reportOf(sent[index].sessionId, ['What was sent'], outcome), ...more });
+    },
+    // The original's own, which every other list has a stand-in for.
+    message: (sessionId: string, message: string, mode: 'immediate' | 'deferred', isNew: boolean) => {
+      deliverMessage(context, { taskId: TASK, sessionId, message, mode, verifier: null, ...(isNew ? { freshlySpawned: true } : {}), onOutcome: (report) => { log(['told', { ...report, textReachedAgent: report.textReachedAgent !== false }]); } });
+    },
+    // What `turn-end-runner.ts` asks of the engine once a turn has ended.
+    'turn-ends': async (agentReply: string | null, holdMoves: string | null, only: string[] | null) => {
+      const { engine } = engineOf('/p');
+      const [task, column] = [repos().tasks.getById(TASK)!, laneOf(EXECUTING)!];
+      const listed = repos().automations.getForTrigger(EXECUTING, 'turn_end');
+      const { signal } = caller;
+      const vars = engine.resolveGroupTemplateVars(task, column, 'turn_end', { agentReply });
+      const asked = listed.filter((one) => one.condition);
+      const checked = await engine.checkConditions(engine.conditionCheckInput(task, column, 'turn_end', asked, vars, { agentReply }), { signal }, engine.conditionCheckCall(task, column));
+      const summary = await engine.executeTransition(task, column, 'turn_end', {
+        signal,
+        onlyIds: new Set(only ?? listed.map((one) => one.id)),
+        agentReply,
+        conditionAnswers: new Map(checked.ok ? checked.answers : []),
+        conditionUnavailableReason: checked.ok ? undefined : checked.reason,
+        conditionUnavailableCallId: checked.ok ? null : checked.callId ?? null,
+        deliverToAgent: async (message, mode) => { log(['deliver', message, mode]); },
+        moveTask: (move) => moveTaskFromRow(context, { projectId: 'p', projectPath: '/p', task, fromColumn: column, move, fromTurnEndGroup: true }),
+        showNotification: (notification) => showAutomationNotification(context, notification),
+        onProgress: (label) => { log(['progress', label]); },
+        holdMoves: holdMoves ?? undefined,
+        releaseHeldMoves: new Set<string>(),
+      });
+      return { checked: checked.ok ? [...checked.answers] : checked.reason, held: summary.heldMoveRowId ?? null, outcomes: summary.outcomes.map((one) => [one.name, one.status, one.detail]) };
     },
   };
 }
+
+/** What became of a message, as the scheduler tells it. */
+const reportOf = (sessionId: string, commands: string[], outcome: string) => ({
+  taskId: TASK, sessionId, commands, outcome, unconfirmedCommands: outcome === 'confirmed' ? [] : commands, discardedDraft: null, interruptedTurn: false, escalated: false,
+});
 
 const now = (name: string, answer: unknown): Call => ['now', name, answer];
 const sql = (statement: string): Call => ['sql', statement];
@@ -417,6 +471,12 @@ const RERUNS: Array<[World, Call[]]> = [
   // It fails.
   [given([card(), tells('row')], { notify: throws('No window') }), [again(), look]],
   [given([card(), tells('row'), "CREATE TRIGGER keep BEFORE INSERT ON automation_runs BEGIN SELECT RAISE(ABORT, 'The runs are kept'); END"]), [again()]],
+  [given([card(), tells('row', { condition: 'It is Friday' })], { agents: { claude: { answers: true } }, config: { automation: { agent: 'claude' } }, answer: after(400_000, 'C1: yes - it is') }), [again(), ['tick', 299_999], ['tick', 100_001], look]],
+  // It has five minutes.
+  ...[299_999, 300_001].map((wait): [World, Call[]] => [
+    given([card(), auto('row', 'move_to_column', { column: 'Tests' }, { trigger: 'turn_end' })], { move: after(wait, throws('It is held')) }), [again(), ['tick', 299_999], ['tick', 1], ['tick', 1], look],
+  ]),
+  [given([card(), tells('row')], { 'lock-task': after(20) }), [again(), ['close'], ['tick', 20]]],
   // What the agent said last, for a row of its turn's end.
   [given([...works, turnEnd({})], { ...running, 'final-reply': 'All *good*' }), [again(), look]],
   [given([...works, turnEnd({})], running), [again()]],
@@ -544,6 +604,8 @@ const TYPED: Array<[World, Call[]]> = [
   [given(long(), boxed), [spawn(), look]],
   [given([...long(), says('sent', 'Look')], boxed), [hold(), spawn(), look]],
   [given([...long(), says('sent', '/review')], boxed), [spawn(), look]],
+  // The row of an older version starts the agent.
+  [given([...long(), auto('legacy', 'spawn_agent' as AutomationType, { agent: 'claude', promptTemplate: 'Work on {{title}}: {{description}}' }), says('sent', 'Look', { position: 1 })], boxed), [spawn(), look]],
   [given(long(), { ...boxed, bracketed: false }), [spawn()]],
   [given(long(), { ...boxed, paste: throws('It is busy') }), [hold(), spawn(), look]],
   [given(long(), { ...boxed, ready: false }), [spawn(), look]],
@@ -589,7 +651,22 @@ const RECAPS: Array<[World, Call[]]> = [
   [given([card(), paused(), isolated(), says('sent', 'Look')], { commits: COMMITS, agents: { claude: { typesResumePrompt: true } } }), [spawn(), look]],
   [given([card(), paused(), isolated(), says('sent', '/review')], { commits: COMMITS, agents: { claude: { typesResumePrompt: true } } }), [spawn(), ['outcome', 0, 'failed'], look]],
   [given([card(), paused(), isolated()], { commits: COMMITS, agents: { claude: { typesResumePrompt: true } } }), [spawn(), ['outcome', 0, 'confirmed']]],
+  // The recap was not sent, and a command is no place for it.
+  [given([card(), paused(), isolated(), says('empty', '{{prUrl}}'), says('sent', '/review', { position: 1 })], { commits: COMMITS, agents: { claude: { typesResumePrompt: true } } }), [spawn({ continuation: 'Go on' }), look]],
+  [given([card(), paused(), isolated(), says('empty', '{{prUrl}}'), says('sent', '/review', { position: 1 })], { commits: COMMITS, agents: { claude: { typesResumePrompt: true } } }), [hold(), spawn(), look]],
   [given([card(), paused(), isolated()], { commits: after(5_000, COMMITS) }), [spawn(), ['tick', 3_000]]],
+  // None for a conversation that does not go on: in a column that starts anew, in one of its own, and with another agent.
+  [given([card(), paused(), isolated(), lane("session_spawn_strategy = 'always_spawn_new'")], { commits: COMMITS }), [spawn(), look]],
+  [given([card(), paused(), isolated(), lane("session_target = 'isolated'")], { commits: COMMITS }), [spawn(), look]],
+  [given([card({ agent: 'claude' }), paused(), isolated(), lane("agent_override = 'codex'")], { commits: COMMITS }), [spawn(), look]],
+  // The conversation is gone, so the agent starts over.
+  [given([card(), lost(), isolated(), says('sent', 'Look')], { commits: COMMITS }), [hold(), spawn(), look]],
+  [given([card(), lost(), isolated(), says('sent', '/review')], { commits: COMMITS }), [hold(), spawn(), look]],
+  [given([card(), lost(), isolated()], { commits: COMMITS }), [spawn({ continuation: 'Go on' }), look]],
+  // The commits are looked for in the task's worktree.
+  [given([card({ worktree_path: '/p/.kangentic/worktrees/12' }), paused(), isolated()], { commits: COMMITS }), [spawn()]],
+  // The project is removed before a message was heard of.
+  [given([card(), paused(), isolated(), says('sent', '/review')], { commits: COMMITS }), [spawn(), ['recap-ends', made(9), true], ['close'], ['outcome', 0, 'confirmed']]],
 ];
 
 const codex = lane("agent_override = 'codex', handoff_context = 1");
@@ -624,6 +701,9 @@ const HANDOFFS: Array<[World, Call[]]> = [
   [given(worked(), { agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [spawn(), look]],
   [given([...worked(), lane('first_message_enabled = 0')], { agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [spawn(), look]],
   [given([...worked(), lane('first_message_enabled = 0'), says('sent', '/review')], { turn: 'exited', agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [spawn(), look]],
+  // The project is removed before a message was heard of.
+  [given([...worked(), says('sent', '/review')], { spawns: 'queued' }), [spawn(), ['close'], ['outcome', 0, 'cancelled', { textReachedAgent: false }]]],
+  [given([...worked(), says('sent', '/review')]), [spawn(), ['close'], ['outcome', 0, 'failed', { textReachedAgent: false }]]],
   ...['history', 'detect', 'spawn'].map((step): [World, Call[]] => [given([...worked(), says('sent', 'Look')], { [step]: after(20) }), [hold(), spawn({ signal: true }), ['abort'], ['tick', 20], look]]),
 ];
 
@@ -646,6 +726,9 @@ const EARLY: Array<[World, Call[]]> = [
   [given([card()], { ...boxed, detect: after(20) }), [early({ signal: true }), ['abort'], ['tick', 20]]],
   [given([card(), says('sent', 'Look')], boxed), [early(), here, spawn({ to: PLANNING }), look]],
   [given([card(), says('sent', 'Look')], boxed), [hold(), early(), here, spawn(), look]],
+  // What the settings and the app's tools say of the start.
+  [given([card()], { ...boxed, tools: 'http://127.0.0.1:1/mcp', config: { agent: { cliPaths: { claude: '/opt/claude' } } } }), [early(), here, spawn(), spawn()]],
+  [given([card()], { tools: 'http://127.0.0.1:1/mcp', config: { agent: { cliPaths: { claude: '/opt/claude' } } } }), [spawn()]],
   // The setup script of a new worktree.
   [given([], setup({ initScript: ' npm ci ' })), [['mode', '/p'], ['mode', null], ['mode', ''], ['setup-note', '/p', '/w']]],
   [given([], setup({ initScript: ' ' })), [['mode', '/p']]],
@@ -660,6 +743,9 @@ const AUTOS: Array<[World, Call[]]> = [
   [given([card(), says('sent', 'Look')], { ensure: tree, ...setup({ initScript: 'npm ci' }) }), [start(), look]],
   [given([card(), says('sent', 'Look')], { ensure: tree, ...setup({ initScript: 'npm ci', holdPromptForInitScript: false }), script: after(50), 'in-flight': { $by: { [HOME]: true } } }), [start(), look, ['tick', 50]]],
   [given([card({ worktree_path: HOME })], { ensure: { skipped: true, reason: 'reused' }, lock: { $each: [null, after(20)] } }), [start(), ['tick', 20]]],
+  // The agent has started when its task leaves the column, or its start is called off.
+  [given([card()], { ensure: tree, ...setup({ initScript: 'npm ci' }), script: after(50) }), [start(), sql(`UPDATE tasks SET swimlane_id = '${PLANNING}'`), ['tick', 50], look]],
+  [given([card()], { ensure: tree, ...setup({ initScript: 'npm ci' }), script: after(50) }), [start(), ['abort-resume'], ['tick', 50], look]],
   // It is not for this task any more.
   [given([card()], {}, { projects: [] }), [start()]],
   [given([card()]), [start({}, 'gone'), start({}, PLANNING), start({}, TO_DO)]],
@@ -677,6 +763,30 @@ const AUTOS: Array<[World, Call[]]> = [
   ...[{}, { agent_override: 'codex' }].map((values): [World, Call[]] => [given([card(values)], { ensure: after(20, tree) }), [start(), sql('ALTER TABLE swimlanes RENAME TO lanes'), ['tick', 20]]]),
 ];
 
+const message = (text: string, mode: 'immediate' | 'deferred' = 'immediate', isNew = false): Call => ['message', 's', text, mode, isNew];
+const LINES = 'Look\nand tell';
+const MESSAGES: Array<[World, Call[]]> = [
+  [given(works, running), [message('Look'), message('Look', 'deferred', true)]],
+  // A message of more than one line is pasted: once the turn is over, or into it.
+  ...[{}, { 'queues-mid-turn': true }].map((queues): [World, Call[]] => [given(works, { ...running, ...queues }), [message(LINES), message(LINES, 'deferred'), message(LINES, 'immediate', true)]]),
+  [given(works, { ...running, paste: throws('It is busy') }), [message(LINES)]],
+  [given(works, { ...running, turn: after(20) }), [message(LINES), ['supersede'], ['tick', 20]]],
+  [given(works), [message(LINES)]],
+];
+
+const ended = (reply: string | null = null, holdMoves: string | null = null, only: string[] | null = null): Call => ['turn-ends', reply, holdMoves, only];
+const atEnd = (id: string, position: number, values: Record<string, unknown> = {}) => tells(id, { trigger: 'turn_end', position, ...values });
+const asks = { agents: { claude: { answers: true } }, config: { automation: { agent: 'claude' } } };
+const toTests = auto('move', 'move_to_column', { column: 'Tests', message: 'Go on' }, { trigger: 'turn_end', position: 9 });
+const TURN_ENDS: Array<[World, Call[]]> = [
+  [given([...works, atEnd('one', 0), atEnd('two', 1), toTests], running), [ended('All good'), look]],
+  [given([...works, atEnd('one', 0), atEnd('two', 1), toTests], running), [ended(null, 'Work goes on.', ['two', 'move']), look]],
+  [given([...works, auto('row', 'send_message', { message: 'You said {{agentReply}}', mode: 'deferred' }, { trigger: 'turn_end' })], running), [ended('All good'), look]],
+  [given([...works, atEnd('one', 0, { condition: 'It is {{title}}' }), atEnd('two', 1, { condition: 'It is Friday' }), toTests], { ...running, ...asks, answer: 'C1: yes - it is\nC2: no - it is not' }), [ended('All good'), look]],
+  [given([...works, atEnd('one', 0, { condition: 'It is Friday' }), atEnd('two', 1)], { ...running, config: { automation: { agent: null } } }), [ended('All good'), look]],
+  [given([...works, toTests], { ...running, move: throws('The task left Executing before it could be moved.') }), [ended(), look]],
+];
+
 const linux = (list: Array<[World, Call[]]>) => ({ ...scenarios(app, list), platform: 'linux' as const, files: { '/p/.git/HEAD': '' } });
 export default {
   'automations-again': linux(RERUNS),
@@ -687,4 +797,6 @@ export default {
   'agent-handoffs': linux(HANDOFFS),
   'early-agents': linux(EARLY),
   'auto-starts': linux(AUTOS),
+  'agent-messages': linux(MESSAGES),
+  'turn-end-rows': linux(TURN_ENDS),
 };

@@ -60,7 +60,11 @@ impl AutoCommandOutcomes {
     pub fn report(&self, task: MessagedTask<'_>, report: &InjectionReport) -> Result<(), Failure> {
         let state = state_of(report);
         let command = report.commands.join(" | ");
-        let recorded = self.repos.of(task.project_id).and_then(|repos| {
+        let repos = match self.repos.meant(task.project_id) {
+            Some(project_id) => self.repos.kept(&project_id),
+            None => self.repos.of(None),
+        };
+        let recorded = repos.and_then(|repos| {
             let error = report.reason.as_deref();
             Ok(repos
                 .tasks()

@@ -36,6 +36,11 @@ pub struct PathOpener {
     pub reports: Rc<dyn Reports>,
 }
 
+fn report_refusal(reports: &dyn Reports, error: &Failure) {
+    let tags = [("area", "system"), ("step", "open_path_rejected")];
+    reports.report(HANDLER_STEP, &**error, &tags, &[]);
+}
+
 impl PathOpener {
     /// `openPathBounded`: an empty text when it opened, or did not say so in time.
     pub async fn open(
@@ -54,8 +59,7 @@ impl PathOpener {
             Either::Left((opened, _)) => {
                 self.timers.clear(timer);
                 opened.unwrap_or_else(|error| {
-                    let tags = [("area", "system"), ("step", "open_path_rejected")];
-                    self.reports.report(HANDLER_STEP, &*error, &tags, &[]);
+                    report_refusal(&*self.reports, &error);
                     let message = error.to_string();
                     if message.is_empty() {
                         "The file could not be opened.".to_owned()
@@ -65,10 +69,12 @@ impl PathOpener {
                 })
             }
             Either::Right((_, opening)) => {
+                let reports = self.reports.clone();
                 self.background.spawn(Box::pin(async move {
-                    // A failure this late has nobody to tell.
-                    if let (Ok(late), Some(on_late_outcome)) = (opening.await, on_late_outcome) {
-                        on_late_outcome(late);
+                    match (opening.await, on_late_outcome) {
+                        (Ok(late), Some(on_late_outcome)) => on_late_outcome(late),
+                        (Ok(_), None) => {}
+                        (Err(error), _) => report_refusal(&*reports, &error),
                     }
                 }));
                 String::new()

@@ -25,7 +25,7 @@ import type { Session, StoredCliTarget } from '../../../../src/shared/types';
 import { scenarios, type Call, type Log } from '../../../automations/fixtures/record/steps';
 import { row, session as sessionRow, task as taskRow } from '../../../db-repositories/fixtures/record/harness';
 import { session } from './small';
-import { contextOf, Fake, openDatabases, replace, type World } from './world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from './world';
 
 type Listener = (...values: unknown[]) => void;
 interface AgentFacts { background?: boolean; stops?: boolean; resumes?: boolean }
@@ -131,6 +131,7 @@ function app(world: World, log: Log) {
     // From here on the app answers this.
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     sql: (projectId: string, statement: string) => { projectDbs.get(projectId)!.exec(statement); },
+    close: closeDatabase,
     rows: () => projectDbs.get('p')!.prepare('SELECT * FROM command_terminal_history ORDER BY agent_session_id').all(),
     removed: (sessionId: string, one: Session | null) => emit('session-removed', sessionId, one ?? undefined),
     changed: (sessionId: string, one: Session | null) => emit('session-changed', sessionId, one ?? undefined),
@@ -319,6 +320,19 @@ const HISTORY: Array<[World, Call[]]> = [
   ]],
   // A row that cannot be deleted or closed.
   [{ sql: { p: [stored('gone'), stored('open-ended', { ended_at: null }), refuse('UPDATE'), refuse('DELETE')] }, answers: { available: { $by: { 'open-ended': true } } } }, [begin, ['list', 'p'], ['rows']]],
+  // A look that fails ends the list at once, and what the others find is remembered.
+  [{ sql: { p: [stored('one'), stored('two'), stored('gone')] }, answers: { available: { $by: { one: { $throws: 'No disk' }, two: { $after: 100, $value: true }, gone: { $after: 100, $value: false } } } } }, [
+    begin, ['list', 'p'], ['tick', 100], now('available', true), ['list', 'p'],
+  ]],
+  // The project is removed while the list looks.
+  [{ sql: { p: [stored('gone'), stored('open-ended', { ended_at: null })] }, answers: { available: { $by: { gone: { $after: 100, $value: false }, 'open-ended': { $after: 100, $value: true } } } } }, [
+    begin, ['list', 'p'], ['close', 'p'], ['tick', 100],
+  ]],
+  // What is being resumed, or held by a terminal whose agent has ended, is not idle.
+  [{ sql: { p: [stored('one'), stored('two')] }, answers: { available: true } }, [
+    begin, ['claim', 'p', 'one'], ['list', 'p'], ['rename', 'p', 'one', 'x'], ['remove', 'p', 'one'], live(one), ['conversation', 's1', 'p', 'two'],
+    live(terminal('s1', { agentSessionId: 'two', status: 'exited' })), ['list', 'p'], ['rename', 'p', 'two', 'x'], ['remove', 'p', 'two'], ['rows'],
+  ]],
   // Every write fails.
   [{ sql: { p: [refuse('INSERT'), refuse('UPDATE')] } }, [begin, live(one), ...everyWrite]],
   [{ sql: { p: [stored('one', { touched_at: null, ended_at: null }), refuse('UPDATE')] } }, [begin, live(one), ...everyWrite, ['rows']]],

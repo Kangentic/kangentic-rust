@@ -4,7 +4,7 @@ import * as report from '../../../../src/main/ipc/helpers/task-report';
 import { retrievalClient } from '../../../../src/main/retrieval/retrieval-client';
 import { scenarios, type Call, type Log } from '../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, DONE, EXECUTING, PLANNING, row, session, task, TESTS, TO_DO } from '../../../db-repositories/fixtures/record/harness';
-import { contextOf, Fake, openDatabases, type World } from './world';
+import { closeDatabase, contextOf, Fake, openDatabases, type World } from './world';
 
 function app(world: World, log: Log) {
   const fake = new Fake(world, log);
@@ -30,6 +30,7 @@ function app(world: World, log: Log) {
     },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     report: (projectId: string, taskId: string, options?: report.TaskReportReadOptions) => report.readTaskReport(context, projectId, taskId, options ?? {}),
+    close: closeDatabase,
     route: (projectId: string, taskId: string) => report.readTaskRoute(context, projectId, taskId),
     message: (projectId: string, taskId: string) => report.readTaskLastMessage(projectId, taskId),
   };
@@ -50,7 +51,7 @@ function chance(seed: number) {
 
 const START = Date.parse('2026-12-20T08:00:00.000Z');
 const at = (minute: number) => new Date(START + minute * 60_000).toISOString();
-const TOOLS = JSON.stringify([{ name: 'Read', count: 3, totalMs: 40 }, { name: 'Bash', count: 1, totalMs: 900 }]);
+const TOOLS = JSON.stringify([{ toolName: 'Read', callCount: 3, totalDurationMs: 40, interruptedCount: 0 }, { toolName: 'Bash', callCount: 1, totalDurationMs: 900, interruptedCount: 1, waitedCount: 1 }]);
 const COLUMNS = [TO_DO, PLANNING, EXECUTING, CODE_REVIEW, TESTS, DONE, 'a column that is gone'];
 const MODELS: Array<[string | null, string | null]> = [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5-20260101[1m]', 'Sonnet 5.5 (1M context)'], ['gpt-6', null], [null, 'Named only'], [null, null], ['', '']];
 
@@ -118,7 +119,23 @@ function madeByChance(seed: number): [World, Call[]] {
 const [quick, none] = [{ $by: { 'usage.taskConversations': [], 'task.knowledge': {}, 'summary.forTask': null } }, { p: [task('t', { display_id: 1 })] }];
 const settings = (knowledgeGraph: unknown): Call => ['now', 'knowledge-graph', knowledgeGraph];
 const after = (milliseconds: number, value: unknown) => ({ $after: milliseconds, $value: value });
+/** One run from the first of these milliseconds to the last. The task went to the next column at each of them. */
+const through = (...moments: number[]): Record<string, string[]> => ({ p: [
+  task('t', { display_id: 1, created_at: at(0) }),
+  ...moments.slice(0, -1).map((when, index) => row('task_moves', { id: `m${index}`, task_id: 't', to_swimlane_id: [PLANNING, EXECUTING, CODE_REVIEW, TESTS][index], origin: 'user', at: new Date(START + when).toISOString() })),
+  session('s', 't', { status: 'exited', total_cost_usd: 1, tool_breakdown: TOOLS, started_at: at(0), exited_at: new Date(START + moments.at(-1)!).toISOString() }),
+] });
 const READS: Array<[World, Call[]]> = [
+  // A run was in a column when it spent 10 seconds there. Without such a column, in the one where it was longest.
+  ...[through(0, 20_000, 29_999, 39_999), through(0, 3_000, 11_000), through(0, 8_000, 16_000)].map((sql): [World, Call[]] => [{ sql, answers: { index: quick } }, [['report', 'p', 't']]]),
+  // The project is removed while the index answers.
+  [{ sql: none, answers: { index: { $by: { 'usage.taskConversations': after(100, []), 'task.knowledge': {}, 'summary.forTask': null } } } }, [['report', 'p', 't'], ['close', 'p'], ['tick', 100]]],
+  // The run ended at a time that is no date.
+  [{ sql: { p: [
+    task('t', { display_id: 1 }), row('task_moves', { id: 'm0', task_id: 't', to_swimlane_id: PLANNING, origin: 'user', at: at(0) }), row('task_moves', { id: 'm1', task_id: 't', to_swimlane_id: TO_DO, origin: 'user', at: at(1) }),
+    session('s', 't', { status: 'exited', total_cost_usd: 1, started_at: at(0), exited_at: 'soon' }),
+    row('session_activity_intervals', { session_id: 's', task_id: 't', disposition: 'active', state: 'thinking', previous_state: 'idle', enter_trigger: 'x', started_ms: START, started_at: at(0), ended_ms: START + 1000, duration_ms: 1000, recorded_at: at(0) }),
+  ] }, answers: { index: quick } }, [['report', 'p', 't'], ['route', 'p', 't']]],
   // Whether the index is asked, and why there is no summary.
   [{ sql: none, answers: { index: quick } }, [
     ['report', 'p', 't'], settings({}), ['report', 'p', 't'], settings({ enabled: true }), ['report', 'p', 't'], settings({ enabled: true, taskSummaries: false }), ['report', 'p', 't'],

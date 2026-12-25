@@ -11,6 +11,7 @@ use kangentic_db_repositories::{
 };
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_transitions::project_rows::ProjectRows;
+use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases, Projects};
 use rusqlite::Connection;
 
@@ -61,6 +62,15 @@ impl ProjectRepos {
         })
     }
 
+    /// The tables that the original keeps from before a wait. A project that was removed meanwhile has none, and
+    /// [`ProjectRepos::of`] would make it a new database.
+    ///
+    /// # Errors
+    /// When the project's database was closed since.
+    pub(crate) fn kept(&self, project_id: &str) -> Result<Repos<'_>, Failure> {
+        Ok(self.when_open(project_id).ok_or(WorkflowError::DatabaseClosed)?)
+    }
+
     /// The tables of a project whose database is open: `getOpenProjectDb`.
     pub(crate) fn when_open(&self, project_id: &str) -> Option<Repos<'_>> {
         Some(Repos {
@@ -69,7 +79,8 @@ impl ProjectRepos {
         })
     }
 
-    /// The rows of a project, for `kangentic-transitions`.
+    /// The rows of a project whose database is open, for `kangentic-transitions`. They never open it, as with
+    /// [`ProjectRepos::kept`].
     #[must_use]
     pub fn rows(&self, project_id: &str) -> Rc<dyn ProjectRows> {
         Rc::new(RowsOf {
@@ -108,7 +119,8 @@ impl ProjectRows for RowsOf {
         &self,
         work: &mut dyn FnMut(&Connection, &dyn Stamps) -> Result<(), RepositoryError>,
     ) -> Result<(), RepositoryError> {
-        let database = self.repos.databases.get(&self.project_id);
+        let database = self.repos.databases.open(&self.project_id);
+        let database = database.ok_or(WorkflowError::DatabaseClosed);
         let database = database.map_err(|error| RepositoryError::Failed(error.to_string()))?;
         work(&database, &*self.repos.stamps)
     }

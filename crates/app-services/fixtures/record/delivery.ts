@@ -17,7 +17,7 @@ import type { PerToolStat, Task } from '../../../../src/shared/types';
 import { scenarios, sorted, type Call, type Log } from '../../../automations/fixtures/record/steps';
 import { row, session as sessionRow, task as taskRow } from '../../../db-repositories/fixtures/record/harness';
 import { task } from '../../../transitions/fixtures/recordings/rows';
-import { contextOf, Fake, openDatabases, replace, reportsTo, type World } from './world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from './world';
 
 type Fate = carry.CarryingFate;
 type Entry = LeftoverProcessEntry;
@@ -85,6 +85,7 @@ function app(world: World, log: Log) {
       .prepare("SELECT id, tool_breakdown FROM sessions WHERE tool_breakdown LIKE '%:1,%' ORDER BY id").all(),
     saved: () => (getProjectRepos(context, 'p').tasks as unknown as { db: { prepare: (sql: string) => { all: () => unknown } } }).db
       .prepare("SELECT key, value FROM schema_meta WHERE key LIKE 'tool_breakdown%' ORDER BY key").all(),
+    close: closeDatabase,
     'sweep-at-open': (projectPath: string) => spares.sweepSpareWorktreesAtOpen(context, { projectPath } as VerifiedOwnership, tasks),
     'discard-spares': (projectPath: string, withTasks: boolean) => spares.discardProjectSpares(context, projectPath, withTasks ? tasks : null),
   };
@@ -161,6 +162,8 @@ const LOOK: Call[] = [['breakdowns'], ['saved']];
 const REPAIRS: Array<[World, Call[]]> = [
   [{ sql: { p: RECORDS }, answers: { replay: { breakdowns: { s1: [stat(1)], s2: [stat(1, { callCount: 3 }), stat(1, { toolName: 'Read', waitedCount: 1 })], s4: [stat(1)] }, unreadable: [] } } }, [['repair', 'p'], ...LOOK, ['repair', 'p']]],
   [{ sql: { p: RECORDS }, answers: { replay: { $each: [{ breakdowns: { s1: [stat(1)] }, unreadable: ['s3', 's2'] }, { breakdowns: { s2: [stat(1)] }, unreadable: [] }] } } }, [['repair', 'p'], ...LOOK, ['repair', 'p'], ...LOOK]],
+  // The project is removed while the logs are read.
+  [{ sql: { p: RECORDS }, answers: { replay: { $after: 100, $value: { breakdowns: { s1: [stat(1)] }, unreadable: [] } } } }, [['repair', 'p'], ['close', 'p'], ['tick', 100]]],
   ...['not JSON', '{"s1":1}', '["s1",2]', '[]'].map((list): [World, Call[]] => [
     { sql: { p: [...RECORDS, saved('tool_breakdown_duration_repair_retry', list)] }, answers: { replay: { breakdowns: {}, unreadable: [] } } }, [['repair', 'p'], ['saved']],
   ]),
@@ -178,6 +181,7 @@ const known = { tasks: placed.slice(0, 2), archived: placed.slice(2), git: GIT }
 const SPARES: Array<[World, Call[]]> = [
   [{ answers: known }, [['sweep-at-open', '/p'], ['discard-spares', '/p', true], ['discard-spares', '/p', false]]],
   [{ answers: { ...known, 'board-branch': 'develop', 'sweep-spares': { $throws: 'The folder is held' } } }, [['sweep-at-open', '/p'], ['discard-spares', '/p', true]]],
+  [{ answers: { ...known, remote: true } }, [['sweep-at-open', '/p'], ['discard-spares', '/p', true]]],
   [{ answers: { git: { $throws: 'The settings cannot be read' }, tasks: { $throws: 'The rows cannot be read' } } }, [['sweep-at-open', '/p'], ['discard-spares', '/p', true], ['discard-spares', '/p', false]]],
 ];
 
@@ -212,7 +216,7 @@ export default {
     call: captureName, now: '2026-12-23T09:08:07.654Z', platform,
     inputs: [
       ['/tmp/shot one.png'], ['/tmp/..hidden'], ['/tmp/...'], ['/tmp/a:b*c?.txt'], ['/tmp/caf\u00e9 \u4e2d\u6587 \u0661.md'], ['/tmp/\u{1F680}x.png'], ['/tmp/ spaced '], [`/tmp/${'a'.repeat(130)}.png`],
-      [`/tmp/${'\u{20000}'.repeat(61)}`], ['C:\\Users\\dev\\shot.png'], ['/'], ['/tmp/e\u0301.txt'],
+      [`/tmp/${'\u{20000}'.repeat(61)}`], [`/tmp/${'\u{20000}'.repeat(60)}x`], ['C:\\Users\\dev\\shot.png'], ['/'], ['/tmp/e\u0301.txt'],
     ],
   }])),
 };

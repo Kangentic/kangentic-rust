@@ -9,7 +9,7 @@ use kangentic_automations::AbortSignal;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_git_core::worktree_head::WorktreeHead;
 use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
-use kangentic_git_worktrees::worktree_removal::WorktreeRemovalOptions;
+use kangentic_git_worktrees::worktree_removal::{WorktreeRemovalOptions, WorktreeRemovalProfile};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_transitions::cleanup_outside::{EndedTask, LateEntries, SessionEnds};
@@ -106,9 +106,14 @@ pub trait DesignAgentEnds {
     ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
-/// `discardAnnotationDraft(projectPath, taskId, { retire: true })`
+/// `discardAnnotationDraft(projectPath, taskId, { retire })`
 pub trait DraftRemoval {
-    fn discard(&self, project_path: &str, task_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+    fn discard(
+        &self,
+        project_path: &str,
+        task_id: &str,
+        retire: bool,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
 /// `waitForChurnRead`: a count of changed lines that still runs holds files of the folder open.
@@ -144,8 +149,12 @@ pub trait RemovableWorktrees {
     /// `waitForWorktreeCreation`
     fn wait_for_creation<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, ()>;
 
-    /// `prepareWorktreeForRemoval(worktreePath, 'moderate')`
-    fn prepare<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, ()>;
+    /// `prepareWorktreeForRemoval`
+    fn prepare<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        profile: WorktreeRemovalProfile,
+    ) -> LocalBoxFuture<'a, ()>;
 
     /// `new WorktreeManager(projectPath)`
     fn remover<'a>(&'a self, project_path: &'a str) -> Work<'a, Rc<dyn WorktreeRemover>>;

@@ -245,7 +245,7 @@ impl TaskReports {
             (None, None, None)
         };
 
-        let repos = self.repos.of(Some(project_id))?;
+        let repos = self.repos.kept(project_id)?;
         let merge = |groups: Vec<Vec<_>>| merge_tool_breakdowns(&groups);
         Ok(assemble_task_report(TaskReportInput {
             sessions,

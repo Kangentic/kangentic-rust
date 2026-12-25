@@ -142,7 +142,7 @@ impl ReturnRecapSources for RecapSources {
     }
 
     fn column_name(&self, swimlane_id: &str) -> Option<String> {
-        let repos = self.repos.of(Some(&self.project_id)).ok()?;
+        let repos = self.repos.kept(&self.project_id).ok()?;
         let column = repos.swimlanes().get_by_id(swimlane_id).ok()??;
         Some(column.name)
     }
@@ -163,7 +163,7 @@ pub(super) fn was_delivered(report: &InjectionReport) -> bool {
 
 impl SpawnRun {
     pub(super) fn repos(&self) -> Result<Repos<'_>, Failure> {
-        self.app.repos_of(&self.request.project_id)
+        self.app.engines.repos.kept(&self.request.project_id)
     }
 
     pub(super) fn task_now(&self) -> Result<Option<Task>, Failure> {
@@ -253,7 +253,7 @@ impl SpawnRun {
                 if !proceeds {
                     return dropped();
                 }
-                let task = repos.of(Some(&project_id))?.tasks().get_by_id(&task_id)?;
+                let task = repos.kept(&project_id)?.tasks().get_by_id(&task_id)?;
                 match task.and_then(|task| task.session_id) {
                     Some(session_id) => send(false, Some(session_id)),
                     None => dropped(),

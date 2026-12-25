@@ -7,6 +7,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_database::{Stamps, write_transaction};
 use kangentic_db_repositories::SessionRepository;
+use kangentic_workflow_core::WorkflowError;
 use kangentic_workflow_core::app::{Database, Databases};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -63,8 +64,10 @@ pub struct ToolBreakdownRepair {
 }
 
 impl ToolBreakdownRepair {
-    fn database(&self, project_id: &str) -> Result<Database, Failure> {
-        Ok(self.databases.get(project_id)?)
+    /// The database as it was at the start. A project that was removed meanwhile gets no new one.
+    fn kept(&self, project_id: &str) -> Result<Database, Failure> {
+        let database = self.databases.open(project_id);
+        Ok(database.ok_or(WorkflowError::DatabaseClosed)?)
     }
 
     /// `repairToolBreakdownDurations`
@@ -78,7 +81,7 @@ impl ToolBreakdownRepair {
         replay: ToolBreakdownReplay<'_>,
     ) -> Result<ToolBreakdownRepairResult, Failure> {
         let record_ids = {
-            let database = self.database(project_id)?;
+            let database = self.databases.get(project_id)?;
             if tool_breakdown_repair_ran(&database)? {
                 return Ok(ToolBreakdownRepairResult {
                     completed: true,
@@ -140,7 +143,7 @@ impl ToolBreakdownRepair {
         replay: ToolBreakdownReplay<'_>,
     ) -> Result<(usize, Vec<String>), Failure> {
         let replayed = replay(sessions_folder, batch).await?;
-        let database = self.database(project_id)?;
+        let database = self.kept(project_id)?;
         let patched = write_transaction(&database, |connection| {
             let sessions = SessionRepository::new(connection, &*self.stamps);
             let mut patched = 0;
@@ -158,7 +161,7 @@ impl ToolBreakdownRepair {
 
     /// Writes down that it is done, or which sessions to try again.
     fn finish(&self, project_id: &str, unreadable: &[String]) -> Result<(), Failure> {
-        let database = self.database(project_id)?;
+        let database = self.kept(project_id)?;
         if !unreadable.is_empty() {
             let ids = serde_json::to_string(unreadable)?;
             database.execute(SAVE_KEY, [TOOL_BREAKDOWN_REPAIR_RETRY, &ids])?;

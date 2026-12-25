@@ -576,6 +576,7 @@ pub(super) fn history_of(fake: &Rc<FakeApp>, events: Rc<dyn SessionEvents>) -> R
         stamps: fake.bench.clone(),
         app: fake.clone(),
         reports: fake.clone(),
+        background: fake.bench.clone(),
         timers: fake.bench.timers.clone(),
         locale: Rc::new(|| Locale::En),
     })
@@ -727,6 +728,7 @@ fn call(app: &Terminals, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
         "sql" => fake.execute(&values.text(0), &values.text(1)),
+        "close" => fake.close(&values.text(0)),
         "rows" => {
             let query = "SELECT * FROM command_terminal_history ORDER BY agent_session_id";
             return Answer::Now(Ok(fake.rows("p", query)));

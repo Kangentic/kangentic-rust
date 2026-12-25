@@ -2,9 +2,11 @@
 //! the rows and the messages that are held are the real ones.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliTargets;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
@@ -18,16 +20,18 @@ use kangentic_agent_launch::plan_approval::PlanApprovalSpawns;
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
 use kangentic_automations::adapters::{RunScriptAdapter, WebhookAdapter};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldTaskMessage};
+use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{
-    AgentMessages, MessageParts, RecapKind, RecapTurns, TurnEndPasses, TypedMessages,
+    AgentMessages, ColumnEngine, EngineCheck, EngineRun, EngineSubject, MessageParts, MoveFromRow, RecapKind,
+    RecapTurns, TurnEndPasses, TypedMessages,
 };
 use kangentic_automations::{
     AbortController, AbortSignal, AutomationAgent, AutomationFailureNotices, AutomationRegistry,
-    AutomationRunner, BackgroundCalls, ConditionChecks, SentMessageRuns,
+    AutomationRunner, BackgroundCalls, ConditionChecks, SentMessageRuns, show_automation_notification,
 };
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
-use kangentic_shared_types::{LaunchStartPath, SessionStatus, Swimlane};
+use kangentic_shared_types::{AutomationTrigger, LaunchStartPath, SessionStatus, Swimlane, Task};
 use kangentic_transitions::early_agent::EarlyAgentHandle;
 use kangentic_transitions::session_disk::SessionDisk;
 use kangentic_transitions::spawn_progress::SpawnProgress;
@@ -36,7 +40,7 @@ use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
 
 use super::bench::{Answer, Bench, Values, replay};
-use super::columns::Report;
+use super::columns::{Report, as_recorded};
 use super::fake_disk::FakeDisk;
 use super::start_world::{
     APP, FakeGit, FakeUsage, FakeWorker, NoPrograms, NoReports, NoTags, NoWebhooks, Outside,
@@ -54,7 +58,7 @@ use crate::app::Failure;
 use crate::auto_command_outcome::AutoCommandOutcomes;
 use crate::automation_run_again::AutomationsAgain;
 use crate::background_call_sink::BackgroundCallSink;
-use crate::owed_message_delivery::OwedMessages;
+use crate::owed_message_delivery::{BackgroundMessages, MessagesInBackground, OwedMessages};
 use crate::pending_conversation_expired::PendingConversationExpired;
 use crate::task_git::notices::SpawnNotices;
 use crate::task_git::{InitScriptMode, TaskGit};
@@ -373,12 +377,14 @@ impl App {
         }
     }
 
+    fn task(&self) -> Task {
+        let repos = self.fake().repos();
+        let repos = repos.of(Some("p")).unwrap();
+        repos.tasks().get_by_id(TASK).unwrap().unwrap()
+    }
+
     fn spawn(&self, options: Options) -> Answer {
-        let task = {
-            let repos = self.fake().repos();
-            let repos = repos.of(Some("p")).unwrap();
-            repos.tasks().get_by_id(TASK).unwrap().unwrap()
-        };
+        let task = self.task();
         let to_lane = self.lane(options.to.as_deref().unwrap_or(EXECUTING));
         let from = options.from.clone().unwrap_or_else(|| TO_DO.to_owned());
         let request = SpawnRequest {
@@ -474,6 +480,115 @@ impl App {
         super::world::short(Value::Object(Map::from_iter(tables)))
     }
 
+    /// Sends a message with the real one, which every other list has a stand-in for.
+    fn message(&self, values: &Values<'_>) {
+        let messages = MessagesInBackground {
+            scheduler: self.outside.clone(),
+            messages: self.spawns.typing.clone(),
+        };
+        let message = AgentMessage {
+            task_id: TASK.to_owned(),
+            session_id: values.text(0),
+            message: values.text(1),
+            mode: values.get(2),
+            verifier: None,
+            freshly_spawned: values.get(3),
+        };
+        let telling = self.fake().clone();
+        let on_outcome = move |report| {
+            telling.tell::<()>("told", json!([as_recorded(&report)]));
+            Ok(())
+        };
+        messages.send(message, Rc::new(on_outcome));
+    }
+
+    /// What the end of a turn asks of the engine.
+    fn end_turn(
+        &self,
+        reply: Option<String>,
+        hold_moves: Option<String>,
+        only: Option<Vec<String>>,
+    ) -> Answer {
+        let rows = {
+            let repos = self.fake().repos();
+            let repos = repos.of(Some("p")).unwrap();
+            let rows = repos
+                .automations()
+                .get_for_trigger(EXECUTING, AutomationTrigger::TurnEnd);
+            rows.unwrap()
+        };
+        let subject = EngineSubject {
+            project_id: "p".to_owned(),
+            project_path: Some("/p".to_owned()),
+            task: Rc::new(self.task()),
+            column: Rc::new(self.lane(EXECUTING)),
+        };
+        let only_ids = only.unwrap_or_else(|| rows.iter().map(|row| row.id.clone()).collect());
+        let check = EngineCheck {
+            subject: subject.clone(),
+            rows: rows.into_iter().filter(|row| row.condition.is_some()).collect(),
+            extra: Vec::new(),
+            agent_reply: reply.clone(),
+            signal: self.caller.signal().clone(),
+        };
+        let (delivering, progress, moving) = (self.fake().clone(), self.fake().clone(), self.fake().clone());
+        let (notices, moved) = (self.outside.clone(), subject.clone());
+        let run = EngineRun {
+            subject,
+            signal: self.caller.signal().clone(),
+            only_ids: only_ids.into_iter().collect(),
+            agent_reply: reply,
+            user_message: None,
+            reports_user_messages: None,
+            condition_answers: IndexMap::new(),
+            condition_unavailable_reason: None,
+            condition_unavailable_call_id: None,
+            deliver_to_agent: Rc::new(move |delivery| {
+                delivering.tell::<()>("deliver", json!([delivery.message, delivery.mode]));
+                Box::pin(async { Ok(None) })
+            }),
+            move_task: Rc::new(move |request| {
+                let moved = MoveFromRow {
+                    project_id: moved.project_id.clone(),
+                    project_path: moved.project_path.clone(),
+                    task: (*moved.task).clone(),
+                    from_column: (*moved.column).clone(),
+                    request,
+                    from_turn_end_group: true,
+                };
+                move_task(&moving, &moved)
+            }),
+            show_notification: Rc::new(move |input| show_automation_notification(&*notices, &input)),
+            on_progress: Rc::new(move |label| progress.tell("progress", json!([label]))),
+            hold_moves,
+            release_held_moves: HashSet::new(),
+        };
+        let engines = self.spawns.engines.clone();
+        self.later(async move {
+            let checked = engines.check(check).await?;
+            let run = match &checked {
+                Ok(answers) => EngineRun {
+                    condition_answers: answers.answers.clone(),
+                    ..run
+                },
+                Err(gap) => EngineRun {
+                    condition_unavailable_reason: Some(gap.reason.clone()),
+                    condition_unavailable_call_id: gap.call_id.clone(),
+                    ..run
+                },
+            };
+            let summary = engines.run(run).await?;
+            let checked = match checked {
+                Ok(answers) => json!(answers.answers.iter().collect::<Vec<_>>()),
+                Err(gap) => json!(gap.reason),
+            };
+            let outcomes = summary.outcomes.iter();
+            let outcomes = outcomes.map(|one| json!([one.name, one.status, one.detail]));
+            let outcomes: Vec<Value> = outcomes.collect();
+            Ok(json!({ "checked": checked, "held": summary.held_move_row_id, "outcomes": outcomes }))
+        })
+    }
+
     /// What became of a message.
     fn report_outcome(&self, values: &Values<'_>) -> Answer {
         let (session_id, on_outcome) = self.outside.sent(values.get(0));
@@ -507,6 +622,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     match method {
         "now" => fake.now_answers(&values.text(0), values.get(1)),
         "sql" => fake.execute("p", &values.text(0)),
+        "close" => fake.close("p"),
         "look" => return Answer::Now(Ok(app.look())),
         "again" => {
             let (again, project_id, automation_id) = (app.again.clone(), values.text(0), values.text(1));
@@ -567,6 +683,8 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         }
         "recap-ends" => spawns.recaps.forget(&values.text(0), values.get(1)),
         "outcome" => return app.report_outcome(values),
+        "message" => app.message(values),
+        "turn-ends" => return app.end_turn(optional(0), optional(1), values.get(2)),
         other => panic!("no method {other}"),
     }
     Answer::Nothing
@@ -605,6 +723,16 @@ fn hands_a_task_to_another_agent() {
 #[test]
 fn starts_an_agent_during_the_setup_script() {
     replay("early-agents", app, call);
+}
+
+#[test]
+fn sends_a_message_in_the_background() {
+    replay("agent-messages", app, call);
+}
+
+#[test]
+fn runs_the_rows_of_a_turn_that_ended() {
+    replay("turn-end-rows", app, call);
 }
 
 #[test]

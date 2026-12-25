@@ -36,11 +36,11 @@ use crate::exit_message_carry::{
     CarriedExitMessage, CarriedExitMessages, CarriedTo, CarryingFate, MessageHolder, carry_exit_message,
 };
 use crate::exit_message_delivery::deliver_through;
-use crate::leftover_process_reports::{
-    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, RETAINED_PROCESS_IDS, ReapInFlight,
-};
+use crate::leftover_process_reports::{LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight};
 use crate::session_file_delivery::capture_name;
-use crate::spare_worktrees::{SparePool, SpareSweeps, is_unplaced, spare_inputs, worktree_folders_of};
+use crate::spare_worktrees::{
+    SparePool, SpareSweeps, inputs_of, is_unplaced, spare_inputs, worktree_folders_of,
+};
 use crate::tool_breakdown_repair::ToolBreakdownRepair;
 
 impl MessageHolder for FakeApp {
@@ -95,7 +95,9 @@ impl SparePool for FakeApp {
 
 /// What a project says of its spares, or why it cannot.
 struct KnownProject {
-    inputs: Result<Option<SpareInputs>, String>,
+    is_on_host: bool,
+    git: Result<AppConfigGit, String>,
+    branch_of_board: Option<String>,
     tasks: Result<Vec<Task>, String>,
 }
 
@@ -115,13 +117,9 @@ impl KnownProject {
                 .unwrap_or_default()
         };
         Self {
-            inputs: read("git").map(|git| {
-                let git: AppConfigGit = serde_json::from_value(git).unwrap();
-                let of_settings = git.default_base_branch.clone();
-                spare_inputs(git, || {
-                    first_named(fake.quiet("board-branch", ""), || of_settings)
-                })
-            }),
+            is_on_host: fake.quiet("remote", "").unwrap_or_default(),
+            git: read("git").map(|git| serde_json::from_value(git).unwrap()),
+            branch_of_board: fake.quiet("board-branch", ""),
             tasks: read("tasks").and_then(|tasks| {
                 let mut tasks = rows(tasks);
                 tasks.extend(rows(read("archived")?));
@@ -152,7 +150,11 @@ impl OwnerDatabase for KnownProject {
 impl SpareProjectHooks for KnownProject {
     fn inputs(&self) -> Result<Option<SpareInputs>, Cause> {
         let failed = |message: &String| Arc::new(PlainError::new(message.clone())) as Cause;
-        self.inputs.as_ref().map_err(failed).cloned()
+        inputs_of(
+            self.is_on_host,
+            || self.git.as_ref().map_err(failed).cloned(),
+            || self.branch_of_board.clone(),
+        )
     }
 
     fn referenced_folders(&self) -> Result<HashSet<String>, Cause> {
@@ -397,6 +399,7 @@ fn call(app: &Delivery, method: &str, values: &Values<'_>) -> Answer {
                 .publish(&window, &entries, &HashMap::new(), true, project.as_deref());
         }
         "repair" => return repair(app, values.text(0)),
+        "close" => fake.close(&values.text(0)),
         "breakdowns" => {
             let query =
                 "SELECT id, tool_breakdown FROM sessions WHERE tool_breakdown LIKE '%:1,%' ORDER BY id";
@@ -469,12 +472,12 @@ fn names_the_copy_of_a_file() {
     }
 }
 
-/// The original forgets the oldest one past this many.
+/// The original forgets the oldest one past 500 (`MAX_RETAINED_PROCESS_IDS`).
 #[test]
 fn keeps_only_the_newest_ids_of_processes() {
     let bench = Bench::new();
     let app = app(&bench, World::default());
-    let entries: Vec<LeftoverEntry> = (0..=u32::try_from(RETAINED_PROCESS_IDS).unwrap())
+    let entries: Vec<LeftoverEntry> = (0..=500)
         .map(|pid| LeftoverEntry {
             task_id: "t".to_owned(),
             pid,
@@ -489,6 +492,6 @@ fn keeps_only_the_newest_ids_of_processes() {
     app.reports
         .add(Rc::new(|_| Ok(())), &entries, &HashMap::new(), true, Some("/p"));
     let left = app.reports.left_in_worktree("/p", "t");
-    assert_eq!(left.len(), RETAINED_PROCESS_IDS);
+    assert_eq!(left.len(), 500);
     assert_eq!(left[0].pid, 1);
 }

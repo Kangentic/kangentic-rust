@@ -8,7 +8,7 @@ mod drift;
 pub mod notices;
 pub mod outside;
 mod spare;
-mod system;
+pub(crate) mod system;
 mod worktree;
 
 use std::cell::RefCell;

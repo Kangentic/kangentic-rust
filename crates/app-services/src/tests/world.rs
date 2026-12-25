@@ -63,6 +63,8 @@ pub(super) struct FakeApp {
     projects: Vec<ProjectOf>,
     window_gone: bool,
     databases: IndexMap<String, Rc<Connection>>,
+    /// The projects that were removed.
+    closed: RefCell<Vec<String>>,
     answers: RefCell<Map<String, Value>>,
     /// What the last look for leftovers was asked with.
     pub(super) reaped: RefCell<Option<ReapRequest>>,
@@ -134,6 +136,7 @@ impl FakeApp {
             projects: world.projects,
             window_gone: world.window_gone,
             databases,
+            closed: RefCell::default(),
             answers: RefCell::new(world.answers),
             reaped: RefCell::default(),
         })
@@ -236,6 +239,15 @@ impl FakeApp {
 
     pub(super) fn execute(&self, project: &str, statement: &str) {
         self.databases[project].execute_batch(statement).unwrap();
+    }
+
+    /// Removes a project, which closes its database.
+    pub(super) fn close(&self, project: &str) {
+        self.closed.borrow_mut().push(project.to_owned());
+    }
+
+    fn is_closed(&self, project: &str) -> bool {
+        self.closed.borrow().iter().any(|closed| closed == project)
     }
 }
 
@@ -426,6 +438,10 @@ impl Projects for FakeApp {
 
 impl Databases for FakeApp {
     fn get(&self, project_id: &str) -> Result<Database, WorkflowError> {
+        assert!(
+            !self.is_closed(project_id),
+            "the removed project {project_id} would get a new database"
+        );
         self.open(project_id).ok_or(WorkflowError::DatabaseClosed)
     }
 
@@ -434,7 +450,8 @@ impl Databases for FakeApp {
     }
 
     fn open(&self, project_id: &str) -> Option<Database> {
-        self.databases.get(project_id).map(hold)
+        let database = self.databases.get(project_id);
+        database.filter(|_| !self.is_closed(project_id)).map(hold)
     }
 
     fn peek(

@@ -265,7 +265,8 @@ impl SpawnRun {
     fn column_text(&self, task: &Task) -> Result<ColumnText, Failure> {
         let request = &self.request;
         let message = if can_task_run_automations(task.automations_disabled).is_ok() {
-            let rows = self.repos()?.automations().list_for_column(&request.to_lane.id)?;
+            let repos = self.app.repos_of(&request.project_id)?;
+            let rows = repos.automations().list_for_column(&request.to_lane.id)?;
             resolve_column_message(&rows, Some(task), &Guards)
         } else {
             None
@@ -389,7 +390,7 @@ impl SpawnRun {
         let (project_id, task) = (self.request.project_id.clone(), task.clone());
         Rc::new(move |report| {
             to_card(report.clone())?;
-            let now = repos.of(Some(&project_id))?.tasks().get_by_id(&task.id)?;
+            let now = repos.kept(&project_id)?.tasks().get_by_id(&task.id)?;
             let has_stayed = now.is_some_and(|now| now.swimlane_id == task.swimlane_id);
             let sent = sent_report(&report);
             held.hold_undelivered_opening(Some(&project_id), &task.id, &text, &sent, has_stayed)

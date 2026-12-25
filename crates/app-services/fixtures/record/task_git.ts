@@ -420,6 +420,7 @@ const SPARES: Array<[GitWorld, Call[]]> = [
   [pooled({ claim: spare, 'copy-files': after(100, undefined), 'link-folders': null, script: throws('It failed') }), [ensure({ signal: true }), ['abort'], ['tick', 100]]],
   [pooled({ claim: spare, script: throws('It failed'), discard: throws('It stays') }), [ensure()]],
   [pooled({ claim: spare }), [['sql', keep], ensure()]],
+  [pooled({ claim: spare, launch: 'early' }), [['sql', keep], ensure({ mode: 'hold-prompt' })]],
 ];
 
 const reused = (answers: Record<string, unknown> = {}, values: Record<string, unknown> = {}) => given({ ensure: skipped('reused'), 'git-briefly': '3\t1\n', resolves: true, ...answers }, { ...WITH_WORKTREE, ...values });

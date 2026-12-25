@@ -241,7 +241,8 @@ impl LeftoverSweep for ProjectLeftoverSweep {
             &cleanup.main_window,
             entries,
             &titles.collect(),
-            self.is_stopping_enabled(),
+            // The sweep's only caller always says true, whatever the setting is by now.
+            true,
             Some(&self.project_path),
         );
     }

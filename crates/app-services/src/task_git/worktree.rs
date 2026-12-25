@@ -270,9 +270,9 @@ impl TaskGit {
         }
         // The creation goes on by itself, and ends for nobody once the caller was let go.
         let (tell, ended) = oneshot::channel();
-        self.background.spawn(Box::pin(async move {
+        crate::detach(&*self.background, async move {
             let _ = tell.send(start.run(&worktree_path).await);
-        }));
+        });
         first_of(before_script, ended).await
     }
 
@@ -532,7 +532,7 @@ impl WorktreeStart {
     pub(super) fn launch(&self, launch: &LaunchEarly, worktree_path: &str) -> Launch {
         let (tell, starting) = oneshot::channel();
         let (launching, short_id) = (launch(worktree_path), self.short_id());
-        self.git.background.spawn(Box::pin(async move {
+        crate::detach(&*self.git.background, async move {
             let started = launching.await.unwrap_or_else(|error| {
                 if !is_abort(&*error) {
                     tracing::warn!("[INIT-SCRIPT] Early agent launch failed for task {short_id}: {error}");
@@ -540,7 +540,7 @@ impl WorktreeStart {
                 None
             });
             let _ = tell.send(started);
-        }));
+        });
         Launch {
             starting: Some(starting),
             started: None,

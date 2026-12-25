@@ -17,6 +17,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
 use kangentic_app_config::config::Values as SettingValues;
+use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectOpenByPathOverrides, ProjectSearchEntriesInput,
@@ -125,9 +126,16 @@ impl ProjectFolders for FakeFolders {
         Box::pin(async { deleted.await.unwrap() == json!(true) })
     }
 
-    fn clear_links<'a>(&'a self, worktree_path: &'a str) -> LocalBoxFuture<'a, bool> {
-        // `WorktreeFolders` tries once, as `RemoveWithRetryOptions::once` says.
-        let cleared = self.0.later("clear-links", json!([worktree_path, [0], 0]));
+    fn clear_links<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        tries: &'a RemoveWithRetryOptions,
+    ) -> LocalBoxFuture<'a, bool> {
+        let delays: Vec<_> = tries.delays.iter().map(Duration::as_millis).collect();
+        let cleared = self.0.later(
+            "clear-links",
+            json!([worktree_path, delays, tries.inner_max_retries]),
+        );
         Box::pin(async { cleared.await.unwrap() != json!(false) })
     }
 

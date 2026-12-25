@@ -28,7 +28,7 @@ use super::outside::{
 };
 
 /// How long the count of the commits between a branch and its base may take.
-const BRIEF: Duration = Duration::from_secs(5);
+pub(crate) const BRIEF: Duration = Duration::from_secs(5);
 
 enum Telling {
     Progress(String),

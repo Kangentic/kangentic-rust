@@ -174,17 +174,18 @@ fn stops_waiting_for_a_program_and_shows_a_file_that_fails_later() {
     assert_eq!(opening.answer().as_deref(), Some(""));
     assert_eq!(opening.after(4000.0), [json!(["show", STORED])]);
 
-    for late in [json!(""), json!({ "$throws": "It broke" })] {
-        let answer = if late == json!("") {
-            json!({ "$after": 9000, "$value": "" })
-        } else {
-            json!({ "$after": 9000, "$value": { "$throws": "It broke" } })
-        };
-        let opening = Opening::new(answer);
+    let tags = json!({ "area": "system", "step": "open_path_rejected" });
+    let refused = json!(["report", "handler_step", "It broke", tags, {}]);
+    let cases = [
+        (json!(""), Vec::new()),
+        (json!({ "$throws": "It broke" }), vec![refused]),
+    ];
+    for (late, heard) in cases {
+        let opening = Opening::new(json!({ "$after": 9000, "$value": late }));
         opening.open(Platform::Linux, "report.pdf");
         assert!(opening.after(5000.0).is_empty());
         assert_eq!(opening.answer().as_deref(), Some(""));
-        assert!(opening.after(5000.0).is_empty());
+        assert_eq!(opening.after(5000.0), heard);
     }
 }
 

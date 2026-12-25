@@ -24,6 +24,8 @@ use kangentic_shared_types::{
     CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, EventType, OrUnknown, PromptReason,
     Session, SessionEvent, SessionStatus, SessionUsage,
 };
+use kangentic_workflow_core::WorkflowError;
+use kangentic_workflow_core::agent_app::Background;
 use kangentic_workflow_core::app::{Database, Databases};
 
 use crate::app::{AgentSessionReport, Failure, HANDLER_STEP, Listening, Reports, SessionEvents, Sessions};
@@ -128,6 +130,7 @@ pub struct CommandTerminalHistoryParts {
     pub stamps: Rc<dyn Stamps>,
     pub app: Rc<dyn TerminalHistoryApp>,
     pub reports: Rc<dyn Reports>,
+    pub background: Rc<dyn Background>,
     pub timers: Rc<Timers>,
     /// The language the user reads.
     pub locale: Rc<dyn Fn() -> Locale>,
@@ -215,10 +218,31 @@ impl CommandTerminalHistory {
         step: &str,
         action: impl FnOnce(&CommandTerminalHistoryRepository<'_>) -> Written,
     ) {
-        let Some(database) = self.table(project_id) else {
-            return;
-        };
-        if let Err(error) = action(&self.repository(&database)) {
+        if let Some(database) = self.table(project_id) {
+            self.write_to(&database, step, action);
+        }
+    }
+
+    /// Writes to the table that `list` has kept. A project that was removed meanwhile gets no new one.
+    fn write_kept(
+        &self,
+        project_id: &str,
+        step: &str,
+        action: impl FnOnce(&CommandTerminalHistoryRepository<'_>) -> Written,
+    ) {
+        match self.parts.databases.open(project_id) {
+            Some(database) => self.write_to(&database, step, action),
+            None => self.report("history_write", step, &WorkflowError::DatabaseClosed.into()),
+        }
+    }
+
+    fn write_to(
+        &self,
+        database: &Database,
+        step: &str,
+        action: impl FnOnce(&CommandTerminalHistoryRepository<'_>) -> Written,
+    ) {
+        if let Err(error) = action(&self.repository(database)) {
             self.report("history_write", step, &error.into());
         }
     }
@@ -417,7 +441,10 @@ impl CommandTerminalHistory {
     ///
     /// # Errors
     /// When nobody can say whether the agent still has a conversation.
-    pub async fn list(&self, project_id: &str) -> Result<Vec<CommandTerminalHistoryEntry>, Failure> {
+    pub async fn list(
+        self: &Rc<Self>,
+        project_id: &str,
+    ) -> Result<Vec<CommandTerminalHistoryEntry>, Failure> {
         let app = &self.parts.app;
         let Some(database) = self.table(project_id) else {
             return Ok(Vec::new());
@@ -434,26 +461,38 @@ impl CommandTerminalHistory {
                 return Ok(Vec::new());
             }
         };
-        let checks = rows.iter().enumerate().map(async |(index, row)| {
-            if live.contains(&row.agent_session_id) {
-                return Ok((index, false));
-            }
-            let is_available = self.available_for_list(row).await?;
-            Ok::<_, Failure>((index, is_available))
-        });
-        // A look that fails stops none of the others, and what they found is kept.
-        let checked: Vec<_> = stream::iter(checks)
-            .buffer_unordered(AVAILABILITY_CHECKS_AT_ONCE)
-            .collect()
-            .await;
-        let availability: BTreeMap<usize, bool> = checked.into_iter().collect::<Result<_, _>>()?;
+        let checks: Vec<_> = rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let (this, row) = (self.clone(), row.clone());
+                let is_live = live.contains(&row.agent_session_id);
+                async move {
+                    let is_available = !is_live && this.available_for_list(&row).await?;
+                    Ok::<_, Failure>((index, is_available))
+                }
+            })
+            .collect();
+        let mut checks = stream::iter(checks).buffer_unordered(AVAILABILITY_CHECKS_AT_ONCE);
+        let mut availability = BTreeMap::new();
+        while let Some(checked) = checks.next().await {
+            match checked {
+                Ok((index, is_available)) => availability.insert(index, is_available),
+                Err(error) => {
+                    // The others go on, and what they find is remembered.
+                    let rest = async move { while checks.next().await.is_some() {} };
+                    crate::detach(&*self.parts.background, rest);
+                    return Err(error);
+                }
+            };
+        }
         let mut entries = Vec::new();
         for (row, is_available) in rows.into_iter().zip(availability.into_values()) {
             if live.contains(&row.agent_session_id) {
                 continue;
             }
             if !is_available {
-                self.write(project_id, "drop", |table| table.delete(&row.agent_session_id));
+                self.write_kept(project_id, "drop", |table| table.delete(&row.agent_session_id));
                 app.conversation_ended(project_id, &row.agent_session_id);
                 continue;
             }
@@ -461,7 +500,7 @@ impl CommandTerminalHistory {
                 Some(ended_at) => ended_at,
                 None => {
                     let ended_at = row.updated_at;
-                    self.write(project_id, "backfill", |table| {
+                    self.write_kept(project_id, "backfill", |table| {
                         table.mark_ended(&row.agent_session_id, Some(&ended_at))
                     });
                     ended_at

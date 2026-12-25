@@ -266,11 +266,18 @@ impl SessionFiles {
 static NOT_IN_A_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[^\p{L}\p{N}._ -]").expect("a valid pattern"));
 
+const CAPTURE_NAME_UNITS: usize = 120;
+
 /// `captureName`: a name of its own that starts with the time.
 pub(crate) fn capture_name(platform: Platform, local_path: &str, now_ms: f64) -> String {
     let name = platform.basename(local_path);
     let safe = replace_unsafe(name);
-    let named = js::last_units(safe.trim_start_matches('.'), 120);
+    let whole = safe.trim_start_matches('.');
+    let named = js::last_units(whole, CAPTURE_NAME_UNITS);
+    // The original keeps the second half of a letter that the cut goes through, and a file name cannot hold it.
+    if named.len() < whole.len() && js::length(named) < CAPTURE_NAME_UNITS {
+        return format!("{now_ms}-\u{FFFD}{}", js::trim_end(named));
+    }
     let named = js::trim(named);
     format!("{now_ms}-{}", if named.is_empty() { "file" } else { named })
 }

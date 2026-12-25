@@ -38,7 +38,7 @@ import type { Session, Task } from '../../../../src/shared/types';
 import { scenarios, type Call, type Log, type Methods } from '../../../automations/fixtures/record/steps';
 import { DONE, EXECUTING, row, session as sessionRow, task as taskRow } from '../../../db-repositories/fixtures/record/harness';
 import { session } from './small';
-import { contextOf, Fake, openDatabases, replace, type World } from './world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from './world';
 
 interface CleanupWorld extends World { files?: Record<string, string> }
 type Entry = LeftoverProcessEntry;
@@ -197,6 +197,7 @@ function app(world: CleanupWorld, log: Log): Methods {
     },
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     sql: (statement: string) => { db!.exec(statement); },
+    close: () => { closeDatabase('p'); },
     look: () => [
       db!.prepare('SELECT id, session_id, worktree_path, worktree_folder, branch_name, resolved_base_branch, head_sha, worktree_skip_reason FROM tasks ORDER BY id').all(),
       db!.prepare('SELECT id FROM sessions ORDER BY id').all(), db!.prepare('SELECT id FROM task_attachments').all(),
@@ -216,7 +217,7 @@ function app(world: CleanupWorld, log: Log): Methods {
     schedule: (path: string | null, taskId: string, steps: number[] | null, reapLeftRunning: boolean) => { cleanup.scheduleDoneWorktreeRemovalRetry(context, path, taskId, steps ?? undefined, { reapLeftRunning }); },
     'sweep-enabled': (path: string) => sweep(path).stoppingEnabled(),
     'sweep-distros': (path: string, taskIds: string[]) => sweep(path).wslDistrosOf(taskIds),
-    'sweep-report': (path: string, entries: Entry[], titles: Record<string, string>) => { sweep(path).onReport(entries, new Map(Object.entries(titles)), sweep(path).stoppingEnabled()); },
+    'sweep-report': (path: string, entries: Entry[], titles: Record<string, string>) => { sweep(path).onReport(entries, new Map(Object.entries(titles)), true); },
     'sweep-keep': (path: string, entries: Entry[]) => { sweep(path).onKept(entries); },
     removed: (path: string, knowsClis: boolean) => cleanup.notifyAdaptersWorktreeRemoved(path, knowsClis ? (projectPath) => (fake.ask('cli-paths-of', projectPath) ?? null) as never : undefined),
     'sweep-trust': () => cleanup.sweepAdaptersRemovedFolderTrust(),
@@ -370,6 +371,7 @@ const RETRIES: Array<[CleanupWorld, Call[]]> = [
   [given({}, { worktree_path: '' }), [retry()]],
   [given(), [['sql', "DELETE FROM tasks; DELETE FROM swimlanes WHERE role = 'done'"], retry()]],
   [given({ 'move-aside': true }), [['sql', keep], retry()]],
+  [given({ 'move-aside': true, 'lock-task': after(10) }), [retry(), ['close'], ['tick', 10]]],
   // A program that was left in the worktree, and may be gone since.
   [given({ 'remove-worktree': false, reap: [left(1), left(2)] }), [reap(), retry(), now('check-processes', [false, null]), retry(), now('check-processes', [false, true]), retry(), retry({ reapLeftRunning: true })]],
   [given({ 'remove-worktree': false, 'check-processes': [true] }), [['sweep-keep', '/app', [left(1), stoppedOne, left(2, { place: 'project' })]], retry(), retry({}, 'b')]],
@@ -415,6 +417,7 @@ const DELETED: Array<[CleanupWorld, Call[]]> = [
   [given({ 'asked-ids': ['gone'] }), [remove('gone'), remove('gone', false), look]],
   [given({ 'end-design-agent': throws('It will not end') }), [remove(), look]],
   [given({ head, 'lock-task': after(10) }), [remove(), ['sql', 'DELETE FROM tasks'], ['tick', 10], look]],
+  [given({ head, 'lock-task': after(10) }), [remove(), ['close'], ['tick', 10]]],
   [given({ head }), [['sql', "CREATE TRIGGER stay BEFORE DELETE ON tasks BEGIN SELECT RAISE(ABORT, 'The rows are kept'); END"], remove(), look]],
   [given({}, {}, { open: { id: null, path: null } }), [remove(TASK, null, null), remove(TASK, null, 'nowhere')]],
   [given({ 'asked-ids': ['a', 'b', 'a', 'c'] }), [['drain', []], ['drain', ['x']], ['drain', ['a', 'c']], now('asked-ids', []), ['drain', ['a']]]],

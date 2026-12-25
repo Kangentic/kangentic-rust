@@ -29,11 +29,34 @@ pub trait BackgroundMessages {
     fn send(&self, message: AgentMessage, on_outcome: OnMessageOutcome);
 }
 
+/// `scheduleKeystrokes`
+pub trait KeystrokeScheduler {
+    fn schedule(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        command: InjectionCommand,
+        options: ScheduleKeystrokesOptions,
+    );
+}
+
+impl KeystrokeScheduler for TerminalSubmitScheduler {
+    fn schedule(
+        &self,
+        task_id: &str,
+        session_id: &str,
+        command: InjectionCommand,
+        options: ScheduleKeystrokesOptions,
+    ) {
+        self.schedule_keystrokes(task_id, session_id, &[command], options);
+    }
+}
+
 /// `deliverAgentMessageInBackground` with everything its report says. The one of `kangentic-automations` leaves out
 /// what a card shows: the command, the draft that was lost and the restart.
 #[derive(Clone)]
 pub struct MessagesInBackground {
-    pub scheduler: Rc<TerminalSubmitScheduler>,
+    pub scheduler: Rc<dyn KeystrokeScheduler>,
     pub messages: Rc<AgentMessages>,
 }
 
@@ -125,8 +148,7 @@ impl BackgroundMessages for MessagesInBackground {
             })),
             ..ScheduleKeystrokesOptions::default()
         };
-        self.scheduler
-            .schedule_keystrokes(&task_id, &session_id, &[command], options);
+        self.scheduler.schedule(&task_id, &session_id, command, options);
     }
 }
 
@@ -232,7 +254,7 @@ impl OwedMessages {
         let (repos, project_id, task_id) = (self.repos.clone(), project_id.to_owned(), task_id.to_owned());
         Rc::new(move |report| {
             let is_owed = {
-                let repos = repos.of(Some(&project_id))?;
+                let repos = repos.kept(&project_id)?;
                 let task = repos.tasks().get_by_id(&task_id)?;
                 let swimlane_id = task.as_ref().map(|task| task.swimlane_id.as_str());
                 is_still_owed(&repos.sessions(), &report, swimlane_id)?
