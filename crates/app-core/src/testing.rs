@@ -9,6 +9,7 @@ use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt as _, StreamExt as _};
 use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_pty_lifecycle::main_thread::Tasks;
+use serde_json::Value;
 
 /// A clock that moves when the test says so.
 pub struct ManualClock {
@@ -97,5 +98,27 @@ impl Tasks for QueuedTasks {
 
     fn off_main(&self, work: Box<dyn FnOnce() + Send>) {
         work();
+    }
+}
+
+/// What the original returned in each case of a recording, for a test that compares only a part of it. A value that is
+/// `undefined` is `null`, and as the member of an object it is missing.
+pub fn recorded_outputs(recording: &str) -> Vec<Value> {
+    let file = format!("{}/fixtures/{recording}.json", env!("CARGO_MANIFEST_DIR"));
+    let recording: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let cases = recording["cases"].as_array().unwrap();
+    cases.iter().map(|case| plain(&case["output"])).collect()
+}
+
+fn plain(recorded: &Value) -> Value {
+    let is_undefined = |value: &Value| value["$js"] == "undefined";
+    match recorded {
+        undefined if is_undefined(undefined) => Value::Null,
+        Value::Array(items) => items.iter().map(plain).collect(),
+        Value::Object(members) => {
+            let there = members.iter().filter(|(_, value)| !is_undefined(value));
+            Value::Object(there.map(|(name, value)| (name.clone(), plain(value))).collect())
+        }
+        other => other.clone(),
     }
 }

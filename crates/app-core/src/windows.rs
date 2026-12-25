@@ -3,7 +3,9 @@
 //! `devtools.ts` has nothing here: it loads the React DevTools into a build for developers, and the port has no React.
 
 mod app_window;
+mod guest;
 mod menu;
+mod message_box;
 mod open_policy;
 mod permissions;
 mod popup;
@@ -13,7 +15,12 @@ pub use app_window::{
     pop_out_bounds_change, renderer_index_path, saved_pop_out_bounds, saved_window_bounds,
     window_background_color,
 };
+pub use guest::{
+    GuestNews, GuestRules, PaneGuest, PaneHost, PanePopups, PointerInput, PopupApp, SideButton,
+    agent_input_sender, guest_key, pane_start_address, viewport_override_sender,
+};
 pub use menu::{NativeMenus, OpenMenu, TextMenuAction, TextMenuEntry, TextMenuPage, text_menu};
+pub use message_box::{MessageBox, MessageKind};
 pub use open_policy::{
     MAX_LIVE_POPUPS_PER_PANE, PaneOpenPolicy, PopupBounds, PopupParent, PopupShortcut, PopupWebPreferences,
     PopupWindowOptions, WindowOpenAnswer, WindowOpenDetails, open_external_window,

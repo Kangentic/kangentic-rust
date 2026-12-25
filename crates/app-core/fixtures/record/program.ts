@@ -11,7 +11,7 @@ type Notes = unknown[];
 type Listener = (...values: never[]) => unknown;
 
 /** What the parts of the app answer in this run. */
-export interface World {
+interface World {
   /** The parts that throw, by the name they are noted with. */
   throws?: string[];
   config?: Record<string, unknown>;
@@ -578,7 +578,7 @@ const guestStories: Array<[GuestSettings, Action[]]> = [
   [{}, [['page', 'zoom-changed', 'in'], ['page', 'zoom-changed', 'out'], ['page', 'zoom-changed', 'out'], ['page', 'did-navigate', 'https://a.example/x'], ['page', 'close'], ['page', 'destroyed']]],
   [{}, [['budget'], ...Array.from({ length: 4 }, (): Action => ['grant']), ['budget'], ['opened'], ['popup closed'], ['popup closed'], ['budget']]],
   [{}, [['opened'], ['refused', { provider: 'Google', signInUrl: 'https://accounts.google.com/' }], ['refused', { provider: 'Google', signInUrl: 'javascript:alert(1)' }]]],
-  [{}, [['agent input', true], ['agent input', false], ['viewport', { mechanism: 'emulated', requested: { width: 1, height: 2 }, measured: { width: 3, height: 4 }, deviceScaleFactor: 2, zoomBefore: 1, sessionId: 's', appliedAt: 't' }], ['viewport', null], ['host gone'], ['agent input', true], ['viewport', null], ['gone'], ['agent input', true]]],
+  [{}, [['agent input', true], ['agent input', false], ['viewport', { mechanism: 'device-emulation', requested: { width: 1, height: 2 }, measured: { width: 3, height: 4 }, deviceScaleFactor: 2, zoomBefore: 1, sessionId: 's', appliedAt: 't' }], ['viewport', null], ['host gone'], ['agent input', true], ['viewport', null], ['gone'], ['agent input', true]]],
 ];
 
 const graphics: World[] = [
