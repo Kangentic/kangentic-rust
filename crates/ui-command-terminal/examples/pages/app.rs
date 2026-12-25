@@ -6,10 +6,11 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
-use kangentic_shared_types::GitResolveRefResultOkKind;
+use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, GitResolveRefResultOkKind};
 use kangentic_ui_command_terminal::command_terminal_page::{
     CommandTerminalPage, command_terminal_memory, use_command_terminal_page_provider,
 };
+use kangentic_ui_command_terminal::command_terminal_shortcuts::runnable_shortcuts;
 use kangentic_ui_command_terminal::command_terminal_window::CommandTerminalWindow;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::page;
@@ -36,7 +37,7 @@ use kangentic_ui_windows::terminal::browser::BrowserWindow;
 use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, WindowManagers, WindowViews,
+    ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers, WindowViews,
     use_windows_app_provider,
 };
 use serde_json::json;
@@ -70,8 +71,15 @@ impl WindowViews for Views {
         }
     }
 
-    fn task_detail(&self, _: BoardTaskDetail) -> Element {
+    fn task_workflow_panel(&self, _: TaskWorkflowPanelInput) -> Element {
         panic!("there is no task here")
+    }
+
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        runnable_shortcuts(shortcuts)
     }
 }
 

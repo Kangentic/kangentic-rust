@@ -60,7 +60,7 @@ impl WindowViews for Views {
             "task": of.task.id,
         });
         if let Some(motion) = of.motion {
-            given["motion"] = json!(motion);
+            given["motion"] = json!(format!("{motion:?}").to_lowercase());
         }
         let given = sorted(given).to_string();
         rsx! {

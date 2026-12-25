@@ -5,24 +5,40 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, ConversationTabRequest, Task};
+use kangentic_ui_artifacts::artifacts::view::artifact_agent_drawer;
+use kangentic_ui_artifacts::artifacts::view::artifacts_view::{ArtifactsView, ArtifactsViewMotion};
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 
-use crate::components::task_panels::ArtifactsMotion;
 use crate::store::types::ManagedWindow;
 
-/// The views of other crates. Each method is called while a window is drawn.
+/// The views of other crates. Each method is called while a window is drawn. The two of the Artifacts view draw the real
+/// one, which reads the `ArtifactsApp` of its window. A test puts something plain in its place.
 pub trait WindowViews {
     /// `useConversationState`, and `ConversationBody` for what it gives. It is a hook.
     fn use_conversation(&self, of: ConversationInput) -> ConversationView;
     /// `CommandTerminalWindow`. It is no hook, so it gives an element with a component of its own.
     fn command_terminal(&self, window: Shared<ManagedWindow>, is_maximized: bool) -> Element;
     /// `ArtifactsView`, over the body of a task window. It is no hook.
-    fn artifacts_view(&self, of: ArtifactsViewInput) -> Element;
+    fn artifacts_view(&self, of: ArtifactsViewInput) -> Element {
+        rsx! {
+            ArtifactsView {
+                task: (*of.task).clone(),
+                project_id: of.project_id,
+                showing: of.showing,
+                owns_keys: of.owns_keys,
+                onshowagent: of.on_show_agent,
+                motion: of.motion,
+                onmotionend: of.on_motion_end,
+            }
+        }
+    }
     /// `useDrawerMayHoldTaskSession`: whether the agent drawer of the Artifacts view can show the terminal of the
     /// task. It is a hook, called on each draw, with no project while the view is away.
-    fn use_drawer_may_hold_task_session(&self, project_id: Option<&str>, task_id: &str) -> bool;
+    fn use_drawer_may_hold_task_session(&self, project_id: Option<&str>, task_id: &str) -> bool {
+        artifact_agent_drawer::use_drawer_may_hold_task_session(project_id, task_id)
+    }
     /// `TaskWorkflowPanel`, at the right of a task window. It is no hook.
     fn task_workflow_panel(&self, of: TaskWorkflowPanelInput) -> Element;
     /// `runnableShortcuts`: the shortcuts with something to run.
@@ -85,7 +101,7 @@ pub struct ArtifactsViewInput {
     /// The person puts the view away.
     pub on_show_agent: Callback<()>,
     /// The slide it makes now, up or away.
-    pub motion: Option<ArtifactsMotion>,
+    pub motion: Option<ArtifactsViewMotion>,
     pub on_motion_end: Callback<()>,
 }
 

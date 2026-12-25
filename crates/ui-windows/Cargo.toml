@@ -59,14 +59,11 @@ sources = [
 ]
 # WindowViews has a method for each.
 open = [
-    { name = "ArtifactsView", from = "src/renderer/components/artifacts/view/ArtifactsView.tsx" },
-    { name = "ArtifactsViewMotion", from = "src/renderer/components/artifacts/view/ArtifactsView.tsx" },
     { name = "CommandTerminalWindow", from = "src/renderer/components/command-bar/CommandTerminalWindow.tsx" },
     { name = "ConversationBody", from = "src/renderer/components/conversation/ConversationBody.tsx" },
     { name = "TaskWorkflowPanel", from = "src/renderer/components/workflows/TaskWorkflowPanel.tsx" },
     { name = "runnableShortcuts", from = "src/renderer/components/command-bar/command-terminal-shortcuts.ts" },
     { name = "useConversationState", from = "src/renderer/components/conversation/use-conversation-state.ts" },
-    { name = "useDrawerMayHoldTaskSession", from = "src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx" },
 ]
 
 [lints]
@@ -83,6 +80,7 @@ kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+kangentic-ui-artifacts = { path = "../ui-artifacts" }
 kangentic-ui-backlog = { path = "../ui-backlog" }
 kangentic-ui-board = { path = "../ui-board" }
 kangentic-ui-browser = { path = "../ui-browser" }

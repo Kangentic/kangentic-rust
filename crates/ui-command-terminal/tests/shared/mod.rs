@@ -28,6 +28,7 @@ use kangentic_shared_types::*;
 use kangentic_ui_command_terminal::command_terminal_page::{
     CommandTerminalMemory, CommandTerminalPage, CommandTerminalParts,
 };
+use kangentic_ui_command_terminal::command_terminal_shortcuts::runnable_shortcuts;
 use kangentic_ui_command_terminal::elsewhere::CommandTerminalOthers;
 use kangentic_ui_helpers_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
@@ -53,7 +54,7 @@ use kangentic_ui_stores_board::{Sessions, Shared, Store};
 use kangentic_ui_windows::terminal::browser::PageElement;
 use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
 use kangentic_ui_windows::{
-    BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, WindowManagers, WindowViews,
+    ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers, WindowViews,
     WindowsApp, WindowsHost, WindowsParts,
 };
 use serde::de::DeserializeOwned;
@@ -396,6 +397,7 @@ impl WindowsHost for FakeWindow {
         self.page().sessions.set_browser_open(owner_key, open, options);
     }
 
+    fn close_browser_for_task(&self, _: &str, _: &str) {}
     fn save_workspace_for_project(&self, _: &str, _: SerializedWorkspace) {}
     fn flush_workspace_for_project(&self, _: &str, _: SerializedWorkspace) {}
 }
@@ -412,8 +414,15 @@ impl WindowViews for NoViews {
         VNode::empty()
     }
 
-    fn task_detail(&self, _: BoardTaskDetail) -> Element {
+    fn task_workflow_panel(&self, _: TaskWorkflowPanelInput) -> Element {
         VNode::empty()
+    }
+
+    fn runnable_shortcuts(
+        &self,
+        shortcuts: &[BoardConfigGetShortcutsResultItem],
+    ) -> Vec<BoardConfigGetShortcutsResultItem> {
+        runnable_shortcuts(shortcuts)
     }
 }
 

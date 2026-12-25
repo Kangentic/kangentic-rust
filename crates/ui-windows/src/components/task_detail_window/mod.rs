@@ -22,6 +22,7 @@ use kangentic_shared_types::{
     BoardConfigGetShortcutsResultItem, BrowserCrashKind, PopOutDescriptor, PopOutTaskDetailParams,
     PopOutTaskParams, SessionDisplayState, SessionTarget, ShellPaneOwner, Swimlane, SwimlaneRole, Task,
 };
+use kangentic_ui_artifacts::artifacts::view::artifacts_view::ArtifactsViewMotion;
 use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::dialogs::dialog_footer_actions::DialogFooterActions;
 use kangentic_ui_common::outside::use_outside;
@@ -60,7 +61,7 @@ use self::keys::{KeyActions, TakenKeys, use_escape, use_task_window_keys};
 use self::links::{LinkPlace, open_in_pop_out, use_task_link_browser};
 use self::questions::{UnsavedAnswers, questions};
 use self::title_bar::EditTitleBar;
-use super::task_panels::{ArtifactsMotion, TaskPanel, TaskPanels, WindowNow};
+use super::task_panels::{TaskPanel, TaskPanels, WindowNow};
 use super::title_bar_press::is_interactive;
 use super::unsaved_edits::{Leaving, UnsavedEdits};
 use crate::app::use_windows_app;
@@ -121,7 +122,7 @@ struct ShownPanels {
     description_open: bool,
     workflow_open: bool,
     form_over_artifacts: bool,
-    artifacts_motion: Option<ArtifactsMotion>,
+    artifacts_motion: Option<ArtifactsViewMotion>,
 }
 
 /// `useTaskDisplayKind`, as the window opens.

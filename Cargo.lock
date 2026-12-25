@@ -5828,6 +5828,7 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-ui-artifacts",
  "kangentic-ui-backlog",
  "kangentic-ui-board",
  "kangentic-ui-browser",

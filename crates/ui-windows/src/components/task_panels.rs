@@ -10,23 +10,16 @@ use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use kangentic_shared_types::ShellPaneOwner;
+use kangentic_ui_artifacts::artifacts::view::artifacts_view::ArtifactsViewMotion;
 use kangentic_ui_helpers_text::page::{TimerId, Timers};
 use kangentic_ui_stores_board::sessions::select_shell_pane_open;
 use kangentic_ui_stores_board::{SessionState, Sessions, Store, Subscription, state};
-use serde::Serialize;
+use serde::Serializer;
 
 use crate::dnd::gesture_page::{GesturePage, change_layout};
 
 /// A slide ends by itself after this long, for when the browser never says that it ended.
 const ARTIFACTS_MOTION_FALLBACK_MS: f64 = 400.0;
-
-/// A slide of the Artifacts view that the user asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ArtifactsMotion {
-    Enter,
-    Exit,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskPanel {
@@ -55,7 +48,21 @@ state! {
         workflow_open: bool = WorkflowOpen "workflowPanelOpen",
         /// The edit form, or the body of a To Do task, stays in front of an open Artifacts view.
         form_over_artifacts: bool = FormOverArtifacts "formOverArtifacts",
-        artifacts_motion: Option<ArtifactsMotion> = ArtifactsMotion "artifactsMotion",
+        /// The slide that the user asked for.
+        #[serde(serialize_with = "motion_name")]
+        artifacts_motion: Option<ArtifactsViewMotion> = ArtifactsMotion "artifactsMotion",
+    }
+}
+
+/// The name that the original has for a slide.
+fn motion_name<S: Serializer>(
+    motion: &Option<ArtifactsViewMotion>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match motion {
+        Some(ArtifactsViewMotion::Enter) => serializer.serialize_some("enter"),
+        Some(ArtifactsViewMotion::Exit) => serializer.serialize_some("exit"),
+        None => serializer.serialize_none(),
     }
 }
 
@@ -81,7 +88,7 @@ impl WindowNow {
 /// What the wait for the end of a slide depends on. Another value starts it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Slide {
-    motion: ArtifactsMotion,
+    motion: ArtifactsViewMotion,
     is_open: bool,
     is_shown: bool,
     is_focused: bool,
@@ -262,18 +269,18 @@ impl TaskPanels {
         self.0.own.set(|own| own.workflow_open = false);
     }
 
-    fn move_artifacts(&self, motion: Option<ArtifactsMotion>) {
+    fn move_artifacts(&self, motion: Option<ArtifactsViewMotion>) {
         self.0.own.set(|own| own.artifacts_motion = motion);
     }
 
     fn toggle_artifacts(&self, now: &WindowNow) {
-        if self.0.own.get().artifacts_motion == Some(ArtifactsMotion::Exit) {
+        if self.0.own.get().artifacts_motion == Some(ArtifactsViewMotion::Exit) {
             // It was sliding away, and stays.
             self.move_artifacts(None);
             return;
         }
         if self.shows_artifacts(now) {
-            self.move_artifacts(Some(ArtifactsMotion::Exit));
+            self.move_artifacts(Some(ArtifactsViewMotion::Exit));
             return;
         }
         let now = now.clone();
@@ -282,13 +289,13 @@ impl TaskPanels {
             if now.form_covers_artifacts(&panels.0.own.get()) {
                 panels.show_artifacts_over_form();
                 if is_open {
-                    panels.move_artifacts(Some(ArtifactsMotion::Enter));
+                    panels.move_artifacts(Some(ArtifactsViewMotion::Enter));
                     return;
                 }
             }
             if !is_open {
                 panels.close_all_but(TaskPanel::Artifacts, &now);
-                panels.move_artifacts(Some(ArtifactsMotion::Enter));
+                panels.move_artifacts(Some(ArtifactsViewMotion::Enter));
             }
             panels.set_open(TaskPanel::Artifacts, !is_open, &now);
         });
@@ -297,7 +304,7 @@ impl TaskPanels {
     /// The slide of the Artifacts view ended. One that slid away closes now.
     pub fn finish_artifacts_motion(&self, now: &WindowNow) {
         let motion = self.0.own.get().artifacts_motion;
-        if motion == Some(ArtifactsMotion::Exit) && self.is_open(TaskPanel::Artifacts, now) {
+        if motion == Some(ArtifactsViewMotion::Exit) && self.is_open(TaskPanel::Artifacts, now) {
             let focuses = self.shows_artifacts(now) && now.is_focused && !now.drawer_may_hold_session;
             self.0.focuses_terminal.set(focuses);
             self.change_layout(|panels| panels.0.sessions.toggle_artifacts_open(&panels.0.task_id));

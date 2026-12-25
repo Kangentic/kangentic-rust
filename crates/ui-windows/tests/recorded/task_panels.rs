@@ -222,10 +222,13 @@ impl TaskWindow {
     fn look(&self, now: &WindowNow) {
         let own = self.panels.own().get();
         let shows_artifacts = self.panels.shows_artifacts(now);
+        let motion = own
+            .artifacts_motion
+            .map(|motion| format!("{motion:?}").to_lowercase());
         let look = json!({
             "description": (!now.is_editing).then_some(own.description_open),
             "workflow": own.workflow_open,
-            "artifacts": shows_artifacts.then(|| json!({ "motion": own.artifacts_motion })),
+            "artifacts": shows_artifacts.then(|| json!({ "motion": motion })),
         });
         note(&self.lines, json!(["look", look]));
     }
