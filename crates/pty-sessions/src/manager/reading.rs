@@ -391,6 +391,14 @@ impl SessionManager {
         self.without_hidden(self.telemetry.activity_cache())
     }
 
+    /// One session's part of [`Self::activity_cache`].
+    pub(super) fn shown_activity(&self, session_id: &str) -> Option<ActivityState> {
+        if self.is_hidden(session_id) {
+            return None;
+        }
+        self.telemetry.session_activity(session_id)
+    }
+
     #[must_use]
     pub fn events_cache(&self) -> IndexMap<String, Vec<SessionEvent>> {
         self.without_hidden(self.telemetry.events_cache())

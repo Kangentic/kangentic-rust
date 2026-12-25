@@ -426,9 +426,8 @@ impl SessionManager {
         let manager = self.clone();
         async move {
             let answer = answer.await?;
-            let activities = manager.activity_cache();
             for session_id in session_ids {
-                let activity = activities.get(&session_id).copied();
+                let activity = manager.shown_activity(&session_id);
                 if let Some(activity) = activity.filter(|activity| is_active(Some(*activity))) {
                     manager.post(HostCommand::SetActivity { session_id, activity });
                 }

@@ -445,7 +445,7 @@ impl SafePointReader for SessionManager {
     }
 
     fn activity(&self, session_id: &str) -> Option<ActivityState> {
-        self.activity_cache().get(session_id).copied()
+        self.shown_activity(session_id)
     }
 }
 

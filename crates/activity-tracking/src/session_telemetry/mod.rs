@@ -358,15 +358,12 @@ impl SessionTelemetry {
         }
         let timeout_ms = minutes * 60_000.0;
         let now = self.timers.now_ms();
-        // Pausing one session can remove others and add new ones. The sweep passes over the first kind and
-        // visits the second.
         let mut visited = HashSet::new();
-        while let Some(session_id) = self
-            .engine
-            .session_ids()
-            .into_iter()
-            .find(|session_id| visited.insert(session_id.clone()))
-        {
+        let mut to_visit = self.engine.session_ids().into_iter();
+        while let Some(session_id) = to_visit.next() {
+            if !visited.insert(session_id.clone()) {
+                continue;
+            }
             let Some(state) = self.engine.state(&session_id) else {
                 continue;
             };
@@ -390,6 +387,9 @@ impl SessionTelemetry {
             if now - idle_start > timeout_ms {
                 self.host.request_suspend(&session_id);
                 self.host.on_idle_timeout(&session_id);
+                // Pausing one session can remove others and add new ones. The sweep passes over the first
+                // kind and visits the second.
+                to_visit = self.engine.session_ids().into_iter();
             }
         }
     }
@@ -1199,6 +1199,12 @@ impl SessionTelemetry {
     #[must_use]
     pub fn usage_cache(&self) -> IndexMap<String, SessionUsage> {
         self.usage.borrow().usage_cache().clone()
+    }
+
+    /// One session's part of [`Self::usage_cache`].
+    #[must_use]
+    pub fn usage_of_session(&self, session_id: &str) -> Option<SessionUsage> {
+        self.usage.borrow().session_usage(session_id).cloned()
     }
 
     #[must_use]

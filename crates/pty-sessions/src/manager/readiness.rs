@@ -43,7 +43,7 @@ impl SessionManager {
         self.hidden.borrow_mut().remove(session_id);
         self.session_changed(&session);
         if !self.telemetry.restart_idle_clock(session_id)
-            && let Some(activity) = self.telemetry.activity_cache().get(session_id).copied()
+            && let Some(activity) = self.telemetry.session_activity(session_id)
         {
             self.emit(&ManagerEvent::Activity {
                 session_id: session_id.to_owned(),
@@ -51,7 +51,7 @@ impl SessionManager {
                 reason: self.activity_reason(session_id),
             });
         }
-        let usage = self.telemetry.usage_cache().get(session_id).cloned();
+        let usage = self.telemetry.usage_of_session(session_id);
         if let Some(usage) = usage {
             self.emit(&ManagerEvent::Usage {
                 session_id: session_id.to_owned(),
