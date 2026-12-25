@@ -19,7 +19,10 @@ pub use guest::{
     GuestNews, GuestRules, PaneGuest, PaneHost, PanePopups, PointerInput, PopupApp, SideButton,
     agent_input_sender, guest_key, pane_start_address, viewport_override_sender,
 };
-pub use menu::{NativeMenus, OpenMenu, TextMenuAction, TextMenuEntry, TextMenuPage, text_menu};
+pub use menu::{
+    ImageMenuAction, ImageMenuEntry, NativeMenus, OpenMenu, TextMenuAction, TextMenuEntry, TextMenuPage,
+    image_menu, text_menu,
+};
 pub use message_box::{MessageBox, MessageKind};
 pub use open_policy::{
     MAX_LIVE_POPUPS_PER_PANE, PaneOpenPolicy, PopupBounds, PopupParent, PopupShortcut, PopupWebPreferences,

@@ -38,6 +38,21 @@ pub enum DeveloperFlagKey {
     StallProfiler,
 }
 
+impl DeveloperFlagKey {
+    /// Its name in the settings.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ActivityDebugOverlay => "activityDebugOverlay",
+            Self::PersistConsoleLogs => "persistConsoleLogs",
+            Self::RecordIpcTraffic => "recordIpcTraffic",
+            Self::PreviewInspectionServer => "previewInspectionServer",
+            Self::PreviewEvalEnabled => "previewEvalEnabled",
+            Self::StallProfiler => "stallProfiler",
+        }
+    }
+}
+
 /// `defaultDeveloperFlag(key, isDevBuild, isEphemeralPreview)`: the value of a switch nobody set.
 #[must_use]
 pub fn default_developer_flag(key: DeveloperFlagKey, is_dev_build: bool, is_ephemeral_preview: bool) -> bool {

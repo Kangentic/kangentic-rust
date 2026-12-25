@@ -152,6 +152,57 @@ impl TextMenuAction {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageMenuAction {
+    /// The picture at `srcURL`. One that cannot be read is not copied, and nobody hears of it.
+    CopyImage,
+    Copy,
+    SelectAll,
+}
+
+impl ImageMenuAction {
+    /// The script that does it in the page. The picture is copied by the app.
+    #[must_use]
+    pub const fn script(self) -> Option<&'static str> {
+        match self {
+            Self::CopyImage => None,
+            Self::Copy => Some("document.execCommand('copy')"),
+            Self::SelectAll => Some("document.execCommand('selectAll')"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImageMenuEntry {
+    Item {
+        action: ImageMenuAction,
+        label: String,
+        /// As the window library writes it.
+        accelerator: Option<&'static str>,
+    },
+    Separator,
+}
+
+/// The menu over a picture in the main window, which the app shows as [`NativeMenuKind::Image`]. All of it is enabled.
+#[must_use]
+pub fn image_menu() -> [ImageMenuEntry; 4] {
+    let item = |action, label, accelerator| ImageMenuEntry::Item {
+        action,
+        label,
+        accelerator,
+    };
+    [
+        item(ImageMenuAction::CopyImage, t!("Copy Image"), None),
+        item(
+            ImageMenuAction::Copy,
+            t!("Copy", context: "Action"),
+            Some("CmdOrCtrl+C"),
+        ),
+        ImageMenuEntry::Separator,
+        item(ImageMenuAction::SelectAll, t!("Select All"), Some("CmdOrCtrl+A")),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,6 +270,31 @@ mod tests {
             let closed = self.closed.lock().unwrap().take();
             closed.unwrap()();
         }
+    }
+
+    /// The words and scripts of `createWindow` in `index.ts`.
+    #[test]
+    fn a_picture_has_its_own_menu() {
+        let entries: Vec<Value> = image_menu()
+            .into_iter()
+            .map(|entry| match entry {
+                ImageMenuEntry::Separator => json!("separator"),
+                ImageMenuEntry::Item {
+                    action,
+                    label,
+                    accelerator,
+                } => json!([label, accelerator, action.script()]),
+            })
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                json!(["Copy Image", null, null]),
+                json!(["Copy", "CmdOrCtrl+C", "document.execCommand('copy')"]),
+                json!("separator"),
+                json!(["Select All", "CmdOrCtrl+A", "document.execCommand('selectAll')"]),
+            ]
+        );
     }
 
     #[test]

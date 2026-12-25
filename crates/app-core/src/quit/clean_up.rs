@@ -30,27 +30,9 @@ use super::QuitCause;
 /// Why a step failed. It ends in the log.
 pub type StepError = Box<dyn std::error::Error>;
 
-macro_rules! steps {
-    ($($(#[$note:meta])* $step:ident = $name:literal,)+) => {
-        /// A part of the app that ends by itself, in the order of the clean-up.
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum CleanUpStep {
-            $($(#[$note])* $step,)+
-        }
-
-        impl CleanUpStep {
-            /// Its name in the log.
-            #[must_use]
-            pub const fn name(self) -> &'static str {
-                match self {
-                    $(Self::$step => $name,)+
-                }
-            }
-        }
-    };
-}
-
 steps! {
+    /// A part of the app that ends by itself, in the order of the clean-up.
+    CleanUpStep:
     /// Writes the project settings that are only in memory. The first, so that no other step can cost the user one.
     FlushProjectSettings = "flushProjectSettings",
     /// The timers and workers of the app: `clearPendingTimers` of `index.ts`.

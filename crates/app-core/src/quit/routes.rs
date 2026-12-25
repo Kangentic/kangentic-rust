@@ -60,24 +60,21 @@ enum Drain {
 
 /// `createBeforeQuitHandler(dependencies)`
 pub struct BeforeQuit {
-    app: Rc<dyn WindowQuitApp>,
     tasks: Rc<dyn Tasks>,
     drain: Rc<Cell<Drain>>,
 }
 
 impl BeforeQuit {
     #[must_use]
-    pub fn new(app: Rc<dyn WindowQuitApp>, tasks: Rc<dyn Tasks>) -> Self {
+    pub fn new(tasks: Rc<dyn Tasks>) -> Self {
         Self {
-            app,
             tasks,
             drain: Rc::new(Cell::new(Drain::Idle)),
         }
     }
 
     /// The app is about to quit.
-    pub fn before_quit(&self) -> QuitAnswer {
-        let app = &self.app;
+    pub fn before_quit(&self, app: &Rc<dyn WindowQuitApp>) -> QuitAnswer {
         let cleaned_up_now = app.perform_shutdown(!app.is_os_initiated_shutdown());
         match self.drain.get() {
             Drain::Complete => return QuitAnswer::GoOn,
@@ -265,10 +262,11 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "before-quit") {
             let app = App::new(case.argument(0));
             let tasks = Rc::new(QueuedTasks::default());
-            let handler = BeforeQuit::new(app.clone(), tasks.clone());
+            let handler = BeforeQuit::new(tasks.clone());
+            let asked: Rc<dyn WindowQuitApp> = app.clone();
             for step in case.argument::<Vec<String>>(1) {
                 if step == "quit" {
-                    if handler.before_quit() == QuitAnswer::Hold {
+                    if handler.before_quit(&asked) == QuitAnswer::Hold {
                         app.note("hold");
                     }
                 } else {

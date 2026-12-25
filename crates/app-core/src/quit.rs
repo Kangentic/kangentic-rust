@@ -10,6 +10,7 @@ use kangentic_app_config::outside::ShutdownState;
 
 use crate::lock;
 
+pub mod app_parts;
 pub mod clean_up;
 pub mod exit_drain;
 pub mod failsafe;
