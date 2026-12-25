@@ -1,12 +1,16 @@
 //! What the engine knows of one session, and the parts of it that are derived (`shapes.ts`,
 //! `state-factory.ts`, `predicate.ts` and `counter-snapshot.ts`).
 
+use std::collections::VecDeque;
+use std::fmt::Write as _;
+use std::sync::Arc;
+
 use indexmap::{IndexMap, IndexSet};
 use kangentic_activity_tracking::EngineState;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshotCompensationCounters,
-    ActivityStatsSnapshotRecentPtyChunk, ActivityStatsSnapshotRecentTransition, Number, OrUnknown,
-    PermissionWaitKind,
+    ActivityStatsSnapshotRecentPtyChunk, ActivityStatsSnapshotRecentTransition,
+    ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, Number, OrUnknown, PermissionWaitKind,
 };
 
 /// How many transitions a session keeps.
@@ -82,7 +86,7 @@ pub(super) struct SessionState {
     pub(super) shell_hold_since: Option<f64>,
     pub(super) idle_hint_pending: bool,
     pub(super) retry_failure_pending: bool,
-    pub(super) recent_transitions: Vec<ActivityStatsSnapshotRecentTransition>,
+    pub(super) recent_transitions: VecDeque<Arc<ActivityStatsSnapshotRecentTransition>>,
     pub(super) compensation: ActivityStatsSnapshotCompensationCounters,
     pub(super) recent_pty_chunks: Vec<ActivityStatsSnapshotRecentPtyChunk>,
 }
@@ -123,7 +127,7 @@ impl Default for SessionState {
             shell_hold_since: None,
             idle_hint_pending: false,
             retry_failure_pending: false,
-            recent_transitions: Vec::new(),
+            recent_transitions: VecDeque::new(),
             compensation: ActivityStatsSnapshotCompensationCounters {
                 stale_thinking: Number::ZERO,
                 bg_shell_hatch: Number::ZERO,
@@ -147,16 +151,14 @@ pub(super) fn count(counter: &mut Number) {
     *counter += Number::new(1.0);
 }
 
-/// `sameReasonShape`: a change inside a reason, such as one more tool, is not worth telling.
-pub(super) fn is_same_shape(previous: &ActivityReason, next: &ActivityReason) -> bool {
-    match (previous, next) {
-        (
-            ActivityReason::Permission {
-                wait_kind: previous, ..
-            },
-            ActivityReason::Permission { wait_kind: next, .. },
-        ) => previous == next,
-        _ => std::mem::discriminant(previous) == std::mem::discriminant(next),
+pub(super) const fn kind_of(reason: &ActivityReason) -> ReasonKind {
+    match reason {
+        ActivityReason::Idle { .. } => ReasonKind::Idle,
+        ActivityReason::Permission { .. } => ReasonKind::Permission,
+        ActivityReason::Tool { .. } => ReasonKind::Tool,
+        ActivityReason::Subagent { .. } => ReasonKind::Subagent,
+        ActivityReason::BackgroundShell { .. } => ReasonKind::BackgroundShell,
+        ActivityReason::TurnActive => ReasonKind::TurnActive,
     }
 }
 
@@ -188,34 +190,64 @@ impl SessionState {
             && !self.permission_pending
     }
 
+    /// The kind of [`Self::reason_for`], which copies no text.
+    fn reason_kind_for(&self, activity: ActivityState) -> ReasonKind {
+        match activity {
+            ActivityState::Permission => ReasonKind::Permission,
+            ActivityState::Idle => ReasonKind::Idle,
+            ActivityState::Thinking if self.pending_tool_count > 0 => ReasonKind::Tool,
+            ActivityState::Thinking if self.subagent_depth > 0 => ReasonKind::Subagent,
+            ActivityState::Thinking if self.holding_shells() > 0 => ReasonKind::BackgroundShell,
+            ActivityState::Thinking => ReasonKind::TurnActive,
+        }
+    }
+
+    pub(super) fn reason_kind(&self) -> ReasonKind {
+        self.reason_kind_for(self.activity)
+    }
+
+    /// The original reads an empty text as none.
+    fn wait_kind(&self) -> Option<&OrUnknown<PermissionWaitKind>> {
+        let reported = self.permission_wait_kind.as_ref();
+        reported.filter(|kind| !kind.as_str().is_empty())
+    }
+
     /// `deriveReasonForActivity`
     pub(super) fn reason_for(&self, activity: ActivityState, now: f64) -> ActivityReason {
         let since = Number::new(self.needs_user_since.unwrap_or(now));
-        match activity {
-            ActivityState::Permission => {
-                let reported = self.permission_wait_kind.clone();
-                ActivityReason::Permission {
-                    since,
-                    wait_kind: reported.filter(|kind| !kind.as_str().is_empty()),
-                }
-            }
-            ActivityState::Idle => ActivityReason::Idle {
+        match self.reason_kind_for(activity) {
+            ReasonKind::Permission => ActivityReason::Permission {
+                since,
+                wait_kind: self.wait_kind().cloned(),
+            },
+            ReasonKind::Idle => ActivityReason::Idle {
                 since,
                 in_own_call: None,
                 stopped: None,
             },
-            ActivityState::Thinking if self.pending_tool_count > 0 => ActivityReason::Tool {
+            ReasonKind::Tool => ActivityReason::Tool {
                 pending_count: self.pending_tool_count.into(),
                 current_tool: self.current_tool.clone(),
             },
-            ActivityState::Thinking if self.subagent_depth > 0 => ActivityReason::Subagent {
+            ReasonKind::Subagent => ActivityReason::Subagent {
                 depth: self.subagent_depth.into(),
             },
-            ActivityState::Thinking if self.holding_shells() > 0 => ActivityReason::BackgroundShell {
+            ReasonKind::BackgroundShell => ActivityReason::BackgroundShell {
                 count: self.holding_shells().into(),
                 ids: self.shells.iter().cloned().collect(),
             },
-            ActivityState::Thinking => ActivityReason::TurnActive,
+            ReasonKind::TurnActive => ActivityReason::TurnActive,
+        }
+    }
+
+    /// `sameReasonShape`, for the reason of now: a change inside a reason, such as one more tool, is not worth
+    /// telling.
+    pub(super) fn has_shape_of(&self, previous: &ActivityReason) -> bool {
+        match previous {
+            ActivityReason::Permission { wait_kind, .. } => {
+                self.reason_kind() == ReasonKind::Permission && wait_kind.as_ref() == self.wait_kind()
+            }
+            _ => self.reason_kind() == kind_of(previous),
         }
     }
 
@@ -225,11 +257,11 @@ impl SessionState {
     }
 
     /// `isHeldByBackgroundWork`: the agent ended its turn, and a background shell goes on.
-    pub(super) fn is_held_by_background_work(&self, now: f64) -> bool {
+    pub(super) fn is_held_by_background_work(&self) -> bool {
         self.activity == ActivityState::Thinking
             && self.turn_end_source == Some(TurnEndSource::Stop)
             && !self.turn_active
-            && matches!(self.reason(now), ActivityReason::BackgroundShell { .. })
+            && self.reason_kind() == ReasonKind::BackgroundShell
     }
 
     /// Forgets every open tool call.
@@ -281,9 +313,10 @@ impl SessionState {
     }
 
     pub(super) fn record(&mut self, transition: ActivityStatsSnapshotRecentTransition) {
-        self.recent_transitions.push(transition);
-        let extra = self.recent_transitions.len().saturating_sub(RECENT_TRANSITIONS);
-        self.recent_transitions.drain(..extra);
+        if self.recent_transitions.len() >= RECENT_TRANSITIONS {
+            self.recent_transitions.pop_front();
+        }
+        self.recent_transitions.push_back(Arc::new(transition));
     }
 
     /// `markPtyChunk`
@@ -350,15 +383,21 @@ impl Counters {
             ("turn", self.turn_active, after.turn_active),
             ("perm", self.permission_pending, after.permission_pending),
         ];
-        let counted = counted
-            .into_iter()
-            .filter(|(_, before, after)| before != after)
-            .map(|(name, before, after)| format!("{name} {:+}", i64::from(after) - i64::from(before)));
-        let flags = flags
-            .into_iter()
-            .filter(|(_, before, after)| before != after)
-            .map(|(name, _, after)| format!("{name} {}", if after { "yes" } else { "no" }));
-        let parts: Vec<String> = counted.chain(flags).collect();
-        (!parts.is_empty()).then(|| parts.join(", "))
+        let mut changes = String::new();
+        let mut separator = "";
+        // Writing to a text cannot fail.
+        for (name, before, after) in counted.into_iter().filter(|(_, before, after)| before != after) {
+            let _ = write!(
+                changes,
+                "{separator}{name} {:+}",
+                i64::from(after) - i64::from(before)
+            );
+            separator = ", ";
+        }
+        for (name, _, after) in flags.into_iter().filter(|(_, before, after)| before != after) {
+            let _ = write!(changes, "{separator}{name} {}", if after { "yes" } else { "no" });
+            separator = ", ";
+        }
+        (!changes.is_empty()).then_some(changes)
     }
 }

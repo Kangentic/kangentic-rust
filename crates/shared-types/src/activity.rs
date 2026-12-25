@@ -1,5 +1,7 @@
 //! Session events, and what an agent is doing.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::json::required;
@@ -174,7 +176,8 @@ pub struct ActivityStatsSnapshot {
     /// True while the session is held `thinking` through a live `turn_retrying` retry (a transient
     /// StopFailure error the agent is auto-retrying mid-turn).
     pub retry_failure_pending: bool,
-    pub recent_transitions: Vec<ActivityStatsSnapshotRecentTransition>,
+    /// Shared with the engine that keeps them, so a snapshot copies none.
+    pub recent_transitions: Vec<Arc<ActivityStatsSnapshotRecentTransition>>,
     /// Monotonic per-session tally of recovery / compensation events.
     pub compensation_counters: ActivityStatsSnapshotCompensationCounters,
     /// Bucketed PTY-chunk arrivals over the last ~120 seconds (100ms buckets).

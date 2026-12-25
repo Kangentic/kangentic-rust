@@ -4216,6 +4216,7 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-speed-kit",
  "kangentic-tool-commands",
  "kangentic-transitions",
  "kangentic-workflow-core",

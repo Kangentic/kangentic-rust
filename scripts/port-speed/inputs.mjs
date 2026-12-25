@@ -332,6 +332,25 @@ function sessionActivity() {
   return Array.from({ length: 20 }, (_, session) => ({ id: `session-${session}`, held: events(session, 0, 500), next: events(session, 500, 20), usage: usage(session) }));
 }
 
+/** One turn of 20 agents: a prompt, tool calls, a question, a subagent, a background shell and the end. */
+function agentTurns() {
+  const turn = (session) => {
+    const id = (call) => `toolu_${String(session).padStart(4, '0')}${String(call).padStart(20, '0')}`;
+    const call = (number, tool) => [{ type: 'tool_start', tool, toolId: id(number), detail: `src/file-${number}.ts` }, { type: 'tool_end', tool, toolId: id(number) }];
+    const [ask, answered] = call(5, 'Bash');
+    const [launch] = call(7, 'Bash');
+    const shell = `b${String(session).padStart(6, '0')}`;
+    const subagentId = `a${String(session).padStart(16, '0')}`;
+    return [
+      { type: 'prompt' }, ...call(1, 'Read'), ...call(2, 'Grep'), ...call(3, 'Edit'), ...call(4, 'Edit'),
+      ask, { type: 'idle', tool: 'Bash', detail: 'permission' }, answered,
+      { type: 'subagent_start', detail: 'Explore', subagentId }, ...call(6, 'Read').map((event) => ({ ...event, subagentId })), { type: 'subagent_stop', detail: 'Explore', subagentId },
+      launch, { type: 'background_shell_start', detail: shell, toolId: id(7) }, { type: 'background_shell_end', detail: shell }, { type: 'idle' },
+    ].map((event, index) => ({ ts: 1_770_000_000_000 + index * 900, ...event }));
+  };
+  return Array.from({ length: 20 }, (_, session) => ({ id: `session-${session}`, events: turn(session) }));
+}
+
 /** 12 projects as the app's database holds them. The first is the caller's. */
 const projectRows = () => Array.from({ length: 12 }, (_, index) => ({
   id: index === 0 ? 'aaaaaaaa-0000-4000-8000-000000000001' : `bbbbbbbb-0000-4000-8000-${String(index).padStart(12, '0')}`,
@@ -348,6 +367,7 @@ const MAKERS = {
   'mcp-server': ({ write }, { root }) => { write('app-servers.json', fs.readFileSync(path.join(root, 'crates/mcp-server/fixtures/app-servers.json'), 'utf8')); write('calls.json', taskCalls()); },
   'tool-server': ({ write }) => write('projects.json', projectRows()),
   'activity-tracking': ({ write }) => write('sessions.json', sessionActivity()),
+  'app-messages-sessions': ({ write }) => write('turns.json', agentTurns()),
   'app-config': ({ write }) => { for (const [name, value] of Object.entries(settingsFiles())) write(name, `${JSON.stringify(value, null, 2)}\n`); },
   'git-core': ({ write, folder }, { git }) => {
     const repository = path.join(folder, 'repository');

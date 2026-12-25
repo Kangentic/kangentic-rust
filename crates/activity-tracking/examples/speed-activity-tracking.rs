@@ -1,5 +1,5 @@
 //! The port's half of `node scripts/port-speed.mjs activity-tracking`. The engine that decides whether an agent
-//! works has not landed, so on both sides one that does nothing stands in for it.
+//! works is measured in the part `app-messages-sessions`, so on both sides one that does nothing stands in for it.
 #![expect(clippy::unwrap_used, reason = "a measuring program")]
 
 use std::path::PathBuf;

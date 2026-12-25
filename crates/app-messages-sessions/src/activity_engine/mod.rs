@@ -12,6 +12,7 @@ mod watchdog;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::fmt::{self, Display, Formatter};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -23,8 +24,8 @@ use kangentic_activity_tracking::{
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshot, ActivityStatsSnapshotRecentTransition,
-    ActivityStatsSnapshotRecentTransitionReasonKind, AgentTool, EventType, IdleReason, Number, OrUnknown,
-    SessionEvent,
+    ActivityStatsSnapshotRecentTransitionReasonKind as ReasonKind, AgentTool, EventType, IdleReason, Number,
+    OrUnknown, SessionEvent,
 };
 
 pub use events::is_turn_initiating_event;
@@ -84,7 +85,8 @@ pub struct Engine {
     timers: Rc<Timers>,
     options: EngineOptions,
     sessions: RefCell<IndexMap<String, Session>>,
-    armed: RefCell<HashMap<String, TimerId>>,
+    /// The timer of each session, when it has one. An id stays here for the next timer.
+    armed: RefCell<HashMap<Rc<str>, Option<TimerId>>>,
     is_disposed: Cell<bool>,
 }
 
@@ -118,7 +120,7 @@ impl Engine {
             return;
         }
         let session = self.session_or_new(session_id);
-        self.change(session_id, &session, "event:bg-shells-adopted", |state| {
+        self.change(session_id, &session, &"event:bg-shells-adopted", |state| {
             state.anonymous_shell_count = state.anonymous_shell_count.saturating_add(count);
         });
     }
@@ -140,6 +142,9 @@ impl Engine {
     }
 
     fn session_or_new(&self, session_id: &str) -> Session {
+        if let Some(session) = self.session(session_id) {
+            return session;
+        }
         let mut sessions = self.sessions.borrow_mut();
         sessions.entry(session_id.to_owned()).or_default().clone()
     }
@@ -149,7 +154,7 @@ impl Engine {
         &self,
         session_id: &str,
         session: &Session,
-        trigger: &str,
+        trigger: &dyn Display,
         change: impl FnOnce(&mut SessionState),
     ) {
         let delta = changed_by(session, change);
@@ -163,7 +168,7 @@ impl Engine {
             .on_turn_started(session_id, Number::new(now), TurnStartCause::PlanApproval);
     }
 
-    fn reevaluate(&self, session_id: &str, session: &Session, trigger: &str, delta: Option<String>) {
+    fn reevaluate(&self, session_id: &str, session: &Session, trigger: &dyn Display, delta: Option<String>) {
         let activity = session.borrow().derived_activity();
         let becomes_idle =
             activity == ActivityState::Idle && session.borrow().activity == ActivityState::Thinking;
@@ -188,7 +193,7 @@ impl Engine {
         session_id: &str,
         session: &Session,
         activity: ActivityState,
-        trigger: &str,
+        trigger: &dyn Display,
         delta: Option<String>,
     ) {
         let now = self.now();
@@ -226,7 +231,13 @@ impl Engine {
         let reason = {
             let mut state = session.borrow_mut();
             let reason = state.reason(now);
-            state.record(transition(now, (from, activity), &reason, trigger, delta));
+            state.record(transition(
+                now,
+                (from, activity),
+                state::kind_of(&reason),
+                trigger,
+                delta,
+            ));
             state.last_pushed_reason = Some(reason.clone());
             reason
         };
@@ -248,7 +259,7 @@ impl Engine {
         let turn = {
             let mut state = session.borrow_mut();
             let is_reported = state.held_turn_end_serial == Some(state.work_serial);
-            if is_reported || !state.is_held_by_background_work(self.now()) {
+            if is_reported || !state.is_held_by_background_work() {
                 return;
             }
             state.held_turn_end_serial = Some(state.work_serial);
@@ -260,11 +271,11 @@ impl Engine {
     fn report_changed_reason(&self, session_id: &str, session: &Session) {
         let (activity, reason) = {
             let mut state = session.borrow_mut();
-            let reason = state.reason(self.now());
             let last = state.last_pushed_reason.as_ref();
-            if last.is_some_and(|last| state::is_same_shape(last, &reason)) {
+            if last.is_some_and(|last| state.has_shape_of(last)) {
                 return;
             }
+            let reason = state.reason(self.now());
             state.last_pushed_reason = Some(reason.clone());
             (state.activity, reason)
         };
@@ -306,18 +317,21 @@ impl Engine {
             delay_ms
         };
         let delay = Duration::try_from_secs_f64(delay_ms / 1000.0).unwrap_or_default();
-        let (this, id) = (self.this.clone(), session_id.to_owned());
+        let mut armed = self.armed.borrow_mut();
+        let known = armed.get_key_value(session_id).map(|(id, _)| Rc::clone(id));
+        let id = known.unwrap_or_else(|| Rc::from(session_id));
+        let (this, timed) = (self.this.clone(), Rc::clone(&id));
         let timer = self.timers.after(delay, move || {
             if let Some(engine) = this.upgrade() {
-                engine.tick(&id);
+                engine.tick(&timed);
             }
         });
         // As in the original, a timer that is replaced here still runs. `is_held` can bring that about.
-        self.armed.borrow_mut().insert(session_id.to_owned(), timer);
+        armed.insert(id, Some(timer));
     }
 
     fn clear_timer(&self, session_id: &str) {
-        let timer = self.armed.borrow_mut().remove(session_id);
+        let timer = self.armed.borrow_mut().get_mut(session_id).and_then(Option::take);
         if let Some(timer) = timer {
             self.timers.clear(timer);
         }
@@ -325,7 +339,9 @@ impl Engine {
 
     /// `onTick`
     fn tick(&self, session_id: &str) {
-        self.armed.borrow_mut().remove(session_id);
+        if let Some(timer) = self.armed.borrow_mut().get_mut(session_id) {
+            *timer = None;
+        }
         let Some(session) = self.live_session(session_id) else {
             return;
         };
@@ -334,7 +350,13 @@ impl Engine {
         if pending_idle_at.is_some_and(|idle_at| now >= idle_at) {
             session.borrow_mut().pending_idle_at = None;
             if session.borrow().derived_activity() == ActivityState::Idle {
-                self.commit(session_id, &session, ActivityState::Idle, "timer:stability", None);
+                self.commit(
+                    session_id,
+                    &session,
+                    ActivityState::Idle,
+                    &"timer:stability",
+                    None,
+                );
             } else {
                 self.schedule(session_id, &session);
             }
@@ -372,7 +394,7 @@ impl Engine {
             session.borrow_mut().pending_idle_at = Some(self.now() + window);
             self.schedule(session_id, session);
         } else {
-            self.commit(session_id, session, ActivityState::Idle, hold.trigger(), delta);
+            self.commit(session_id, session, ActivityState::Idle, &hold.trigger(), delta);
         }
     }
 
@@ -399,15 +421,15 @@ impl Engine {
             before.changes_to(state.counters())
         };
         if is_retrying {
-            self.reevaluate(session_id, session, &trigger_of(event), delta);
+            self.reevaluate(session_id, session, &EventTrigger(event), delta);
         } else if event.r#type == EventType::Interrupted {
-            self.commit(session_id, session, ActivityState::Idle, "interrupted", delta);
+            self.commit(session_id, session, ActivityState::Idle, &"interrupted", delta);
         } else {
             self.commit(
                 session_id,
                 session,
                 ActivityState::Idle,
-                &trigger_of(event),
+                &EventTrigger(event),
                 delta,
             );
         }
@@ -431,45 +453,37 @@ fn ended_turn(state: &SessionState) -> EndedTurn {
 fn transition(
     now: f64,
     (from, to): (ActivityState, ActivityState),
-    reason: &ActivityReason,
-    trigger: &str,
+    reason_kind: ReasonKind,
+    trigger: &dyn Display,
     delta: Option<String>,
 ) -> ActivityStatsSnapshotRecentTransition {
     ActivityStatsSnapshotRecentTransition {
         ts: Number::new(now),
         from,
         to,
-        reason_kind: reason_kind(reason),
-        trigger: trigger.to_owned(),
+        reason_kind,
+        trigger: trigger.to_string(),
         counter_delta: delta,
     }
 }
 
-const fn reason_kind(reason: &ActivityReason) -> ActivityStatsSnapshotRecentTransitionReasonKind {
-    use ActivityStatsSnapshotRecentTransitionReasonKind as Kind;
-    match reason {
-        ActivityReason::Idle { .. } => Kind::Idle,
-        ActivityReason::Permission { .. } => Kind::Permission,
-        ActivityReason::Tool { .. } => Kind::Tool,
-        ActivityReason::Subagent { .. } => Kind::Subagent,
-        ActivityReason::BackgroundShell { .. } => Kind::BackgroundShell,
-        ActivityReason::TurnActive => Kind::TurnActive,
-    }
-}
-
 /// Records a step that changed the counters and not the activity.
-fn record_step(state: &mut SessionState, now: f64, trigger: &str, delta: Option<String>) {
+fn record_step(state: &mut SessionState, now: f64, trigger: &dyn Display, delta: Option<String>) {
     let activity = state.activity;
-    let reason = state.reason(now);
-    state.record(transition(now, (activity, activity), &reason, trigger, delta));
+    let reason = state.reason_kind();
+    state.record(transition(now, (activity, activity), reason, trigger, delta));
 }
 
-/// `eventTrigger`
-fn trigger_of(event: &SessionEvent) -> String {
-    let kind = event.r#type.as_str();
-    match event.detail.as_deref() {
-        None | Some("") => format!("event:{kind}"),
-        Some(detail) => format!("event:{kind}:{detail}"),
+/// `eventTrigger`. It is only written out for a step that is recorded.
+struct EventTrigger<'event>(&'event SessionEvent);
+
+impl Display for EventTrigger<'_> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let kind = self.0.r#type.as_str();
+        match self.0.detail.as_deref() {
+            None | Some("") => write!(formatter, "event:{kind}"),
+            Some(detail) => write!(formatter, "event:{kind}:{detail}"),
+        }
     }
 }
 
@@ -596,7 +610,7 @@ impl TurnEngine for Engine {
             }
             _ => {
                 let delta = before.changes_to(session.borrow().counters());
-                self.reevaluate(session_id, &session, &trigger_of(event), delta);
+                self.reevaluate(session_id, &session, &EventTrigger(event), delta);
             }
         }
     }
@@ -653,6 +667,7 @@ impl ActivityEngine for Engine {
 
     fn delete_session(&self, session_id: &str) {
         self.clear_timer(session_id);
+        self.armed.borrow_mut().remove(session_id);
         self.sessions.borrow_mut().shift_remove(session_id);
     }
 
@@ -660,7 +675,7 @@ impl ActivityEngine for Engine {
         if self.is_disposed.replace(true) {
             return;
         }
-        for (_, timer) in self.armed.take() {
+        for timer in self.armed.take().into_values().flatten() {
             self.timers.clear(timer);
         }
         self.sessions.borrow_mut().clear();
@@ -694,7 +709,7 @@ impl ActivityEngine for Engine {
             session_id,
             &session,
             ActivityState::Thinking,
-            "force-thinking",
+            &"force-thinking",
             delta,
         );
     }
@@ -726,9 +741,9 @@ impl ActivityEngine for Engine {
             count(&mut state.compensation.force_idle);
         });
         if keep_background_shells {
-            self.reevaluate(session_id, &session, "force-idle", delta);
+            self.reevaluate(session_id, &session, &"force-idle", delta);
         } else {
-            self.commit(session_id, &session, ActivityState::Idle, "force-idle", delta);
+            self.commit(session_id, &session, ActivityState::Idle, &"force-idle", delta);
         }
     }
 
@@ -808,7 +823,7 @@ impl ActivityEngine for Engine {
         self.reevaluate(
             session_id,
             &session,
-            &format!("event:bg-shell-ended:{ended_by}"),
+            &format_args!("event:bg-shell-ended:{ended_by}"),
             delta,
         );
     }
@@ -858,7 +873,7 @@ impl ActivityEngine for Engine {
             "[activity-engine] background shells marked as services for {session_id}: {}",
             told.join(", ")
         );
-        self.reevaluate(session_id, &session, "event:bg-shell-service:mcp", delta);
+        self.reevaluate(session_id, &session, &"event:bg-shell-service:mcp", delta);
         Some(outcomes)
     }
 
@@ -871,7 +886,7 @@ impl ActivityEngine for Engine {
             self.change(
                 session_id,
                 &session,
-                "event:permission-rejected:transcript",
+                &"event:permission-rejected:transcript",
                 |state| {
                     state.clear_permission_wait();
                     state.drop_pending_tool(tool_id);
@@ -883,8 +898,7 @@ impl ActivityEngine for Engine {
     fn is_turn_held_by_background_work(&self, session_id: &str) -> bool {
         self.session(session_id).is_some_and(|session| {
             let state = session.borrow();
-            state.is_held_by_background_work(self.now())
-                && state.held_turn_end_serial == Some(state.work_serial)
+            state.is_held_by_background_work() && state.held_turn_end_serial == Some(state.work_serial)
         })
     }
 
@@ -919,7 +933,7 @@ impl ActivityEngine for Engine {
             needs_user_since: state.needs_user_since.map(Number::new),
             idle_hint_pending: state.idle_hint_pending,
             retry_failure_pending: state.retry_failure_pending,
-            recent_transitions: state.recent_transitions.clone(),
+            recent_transitions: state.recent_transitions.iter().cloned().collect(),
             compensation_counters: state.compensation.clone(),
             recent_pty_chunks: state.recent_pty_chunks.clone(),
         })

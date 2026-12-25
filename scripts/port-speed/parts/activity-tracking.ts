@@ -1,5 +1,5 @@
 // The original's half of the part `activity-tracking`: what comes in while 20 agents work. The engine that decides
-// whether an agent works is not in the port yet, so on both sides one that does nothing stands in for it.
+// whether an agent works is measured in the part `app-messages-sessions`, so here one that does nothing stands in for it.
 import { ActivityEngine } from '../../../src/main/activity-engine/engine';
 import { SessionTelemetry } from '../../../src/main/activity-engine/session-telemetry';
 import type { SessionEvent, SessionUsage } from '../../../src/shared/types';
