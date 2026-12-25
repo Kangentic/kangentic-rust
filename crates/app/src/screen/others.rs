@@ -10,7 +10,10 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::board_config;
 use kangentic_core_link::Update;
 use kangentic_i18n::t;
-use kangentic_shared_content::artifacts::task_artifacts::artifact_display_name;
+use kangentic_shared_content::artifacts::local_artifacts::pair_links_with_copies;
+use kangentic_shared_content::artifacts::task_artifacts::list_artifacts;
+use kangentic_shared_content::automations::final_line_match::condition_kinds_as_stored;
+use kangentic_shared_content::automations::manifest::{AutomationColumnFacts, can_column_run};
 use kangentic_shared_content::board::prompts::{BoardPrompt, resolve_board_prompts};
 use kangentic_shared_domain::sessions::{QueuePlace, queue_place_of};
 use kangentic_shared_types::{
@@ -255,8 +258,23 @@ fn WorkflowStepTrack(strip: WorkflowCardStrip) -> Element {
     }
 }
 
+/// Whether a column runs a row that is on: `canRunRow`.
+fn can_run_row(row: &ColumnAutomation, column: &AutomationColumnFacts) -> bool {
+    let (Some(kind), Some(trigger)) = (row.r#type.known(), row.trigger.known()) else {
+        return false;
+    };
+    let kinds = condition_kinds_as_stored(
+        &row.trigger,
+        row.condition.as_deref(),
+        row.final_line.as_deref(),
+        Some(&row.text_match_source),
+    );
+    can_column_run(kind, column, trigger, Some(kinds.text_match_source)).is_ok()
+}
+
+/// `is_lone_link`: the one artifact there is a link, which opens in the browser and has no tip.
 #[component]
-fn ArtifactsChip(names: Vec<String>, test_id: &'static str) -> Element {
+fn ArtifactsChip(names: Vec<String>, is_lone_link: bool, test_id: &'static str) -> Element {
     let count = names.len();
     let Some(first) = names.first().cloned() else {
         return VNode::empty();
@@ -266,6 +284,8 @@ fn ArtifactsChip(names: Vec<String>, test_id: &'static str) -> Element {
             "{count, plural, one {# artifact} other {# artifacts}}",
             count = count
         )
+    } else if is_lone_link {
+        String::new()
     } else {
         t!("Show artifacts")
     };
@@ -357,24 +377,23 @@ impl BoardOthers for Others {
 
     fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
         let files = use_prompt_files(project_path, is_on);
-        let language = kangentic_i18n::language();
-        use_memo(use_reactive!(|(files, language)| {
-            Rc::new(files.map_or_else(Vec::new, |files| resolve_board_prompts(&files, language)))
-        }))()
+        let resolve = |files| resolve_board_prompts(&files, kangentic_i18n::language());
+        Rc::new(files.map_or_else(Vec::new, resolve))
     }
 
     fn reveal_task(&self, _: &str, _: &str) {}
 
     fn artifacts_card_chip(&self, task: Shared<Task>, test_id: &'static str) -> Element {
-        let own = task
-            .local_artifacts
-            .iter()
-            .flatten()
-            .map(|artifact| artifact.name.clone());
-        let links = task.artifacts.iter().map(artifact_display_name);
-        let names: Vec<String> = own.chain(links).collect();
+        let addresses: Vec<&str> = task.artifacts.iter().map(|link| link.url.as_str()).collect();
+        let copies = task.local_artifacts.as_deref().unwrap_or_default();
+        let own = pair_links_with_copies(&addresses, copies).own_cards;
+        let is_lone_link = own.is_empty() && task.artifacts.len() == 1;
+        let own = own.into_iter().map(|artifact| artifact.name.clone());
+        // Without the names of accounts, which come with the accounts themselves.
+        let links = list_artifacts(&task.artifacts, None);
+        let names: Vec<String> = own.chain(links.into_iter().map(|link| link.name)).collect();
         rsx! {
-            ArtifactsChip { names, test_id }
+            ArtifactsChip { names, is_lone_link, test_id }
         }
     }
 
@@ -604,16 +623,24 @@ impl BoardOthers for Others {
         rsx! { DialogToCome { onclose } }
     }
 
-    /// Every enabled one, as if each could run.
     fn runnable_automation_counts(
         &self,
         automations: &[&ColumnAutomation],
-        _: &Swimlane,
-        _: Option<bool>,
-        _: Option<bool>,
+        lane: &Swimlane,
+        reports_turn_end: Option<bool>,
+        reports_user_messages: Option<bool>,
     ) -> AutomationCounts {
+        let column = AutomationColumnFacts {
+            auto_spawn: lane.auto_spawn,
+            role: lane.role.as_ref().and_then(OrUnknown::known),
+            reports_turn_end,
+            reports_user_messages,
+        };
         let mut counts = AutomationCounts::default();
-        for automation in automations.iter().filter(|automation| automation.enabled) {
+        let running = automations
+            .iter()
+            .filter(|automation| automation.enabled && can_run_row(automation, &column));
+        for automation in running {
             match automation.trigger {
                 OrUnknown::Known(AutomationTrigger::Enter) => counts.enter += 1,
                 OrUnknown::Known(AutomationTrigger::TurnEnd) => counts.turn_end += 1,

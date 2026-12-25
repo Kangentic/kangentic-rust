@@ -15,7 +15,7 @@ use kangentic_app_config::config::{
 };
 use kangentic_app_config::disk::{Disk, DiskError, LocalDisk, Syscall};
 use kangentic_app_config::outside::{
-    ErrorReports, HandledReport, Later, OpenReads, ReportLevel, ReportTags, SafeWrite,
+    ErrorReports, HandledReport, Later, OpenReads, ReportLevel, ReportTags, SafeWrite, ShutdownState,
 };
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -50,6 +50,15 @@ impl ErrorReports for Log {
 
     fn send(&self, report: HandledReport) {
         eprintln!("[report] {} {:?}", report.message, report.tags);
+    }
+}
+
+/// The desk answers nothing any more once it closes its databases, so no read ever fails because of that.
+pub struct NotQuitting;
+
+impl ShutdownState for NotQuitting {
+    fn is_shutting_down(&self) -> bool {
+        false
     }
 }
 
@@ -106,8 +115,8 @@ fn write_with_retries(path: &Path, value: &Value) -> Result<(), DiskError> {
     atomic_write_json(&LocalDisk, path, value)
 }
 
-/// `src/main/open-reads.ts`, for a process that reads its settings on the thread that writes them. So no read
-/// is ever under way when a rename starts.
+/// `src/main/open-reads.ts`, without counting the reads. A check of the settings in the background can read a
+/// file while it is written. Windows then refuses the rename, and the write tries again (`RENAME_RETRY_DELAYS`).
 pub struct NoOpenReads;
 
 impl OpenReads for NoOpenReads {
@@ -154,12 +163,9 @@ impl FileWatching for LookingWatcher {
             loop {
                 let wait = changed_at.map_or(LOOK_EVERY, |_| debounce.min(LOOK_EVERY));
                 tokio::time::sleep(wait).await;
-                let now = tokio::fs::metadata(&file).await.ok().and_then(|metadata| {
-                    Some(kangentic_app_config::disk::FileStamp {
-                        modified: metadata.modified().ok()?,
-                        size: metadata.len(),
-                    })
-                });
+                let looked = file.clone();
+                let look = tokio::task::spawn_blocking(move || LocalDisk.stamp(&looked).ok());
+                let now = look.await.ok().flatten();
                 if now != seen {
                     seen = now;
                     changed_at = Some(Instant::now());

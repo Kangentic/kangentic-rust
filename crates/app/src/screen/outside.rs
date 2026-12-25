@@ -38,6 +38,7 @@ use kangentic_ui_stats_accounts::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 
 use super::popover;
+use super::terminal::is_mac;
 
 struct Catalog;
 
@@ -63,6 +64,10 @@ impl Drop for Waiting {
 }
 
 impl Outside for AppOutside {
+    fn is_mac(&self) -> bool {
+        is_mac()
+    }
+
     fn effective_combo(&self, action_id: &str) -> String {
         use_keybinding::combo_of(&self.page.configs.get(), action_id)
     }
@@ -224,7 +229,7 @@ impl Outside for AppOutside {
         let rows = actions.into_iter().map(|action| TooltipRow {
             id: Some("default-browser".to_owned()),
             label: action.target.label().show(),
-            keys: format_combo_segments(action.combo, false),
+            keys: format_combo_segments(action.combo, is_mac()),
             ..TooltipRow::default()
         });
         LinkOpener {

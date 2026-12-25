@@ -41,9 +41,9 @@ pub fn list(desk: &Desk, _: messages::List) -> Result<Vec<BacklogTask>> {
     Ok(items(&desk.project(None)?).list()?)
 }
 
-pub fn create(desk: &Desk, messages::Create { input }: messages::Create) -> Result<BacklogTask> {
+pub fn create(desk: &Desk, messages::Create { mut input }: messages::Create) -> Result<BacklogTask> {
     let project = desk.project(None)?;
-    let pending = input.pending_attachments.clone().unwrap_or_default();
+    let pending = input.pending_attachments.take().unwrap_or_default();
     // Nobody is signed in to a server of their own yet.
     let item = items(&project).create(input, &IssueLinkServers::default())?;
     let pending = pending.iter().map(|file| NewAttachment {
@@ -54,9 +54,9 @@ pub fn create(desk: &Desk, messages::Create { input }: messages::Create) -> Resu
     with_files(&project, item, &pending.collect::<Vec<_>>())
 }
 
-pub fn update(desk: &Desk, messages::Update { input }: messages::Update) -> Result<BacklogTask> {
+pub fn update(desk: &Desk, messages::Update { mut input }: messages::Update) -> Result<BacklogTask> {
     let project = desk.project(None)?;
-    let pending = input.pending_attachments.clone().unwrap_or_default();
+    let pending = input.pending_attachments.take().unwrap_or_default();
     let item = items(&project).update(input)?;
     let pending = pending.iter().map(|file| NewAttachment {
         filename: &file.filename,
@@ -129,9 +129,9 @@ fn after_no_copy(file_path: &str, filename: &str, error: RepositoryError) -> Res
     Ok(())
 }
 
-/// The base64 part of a `data:` address.
+/// The base64 part of a `data:` address. The media type before it can hold a comma, and base64 holds none.
 fn base64_of(data_url: &str) -> &str {
-    data_url.split_once(',').map_or("", |(_, data)| data)
+    data_url.rsplit_once(',').map_or("", |(_, data)| data)
 }
 
 /// Puts items on the board, each in a task of its own. One whose files cannot be copied stays in the backlog.
@@ -183,8 +183,9 @@ pub fn promote(desk: &Desk, messages::Promote { input }: messages::Promote) -> R
 }
 
 /// Takes a task off the board and puts it in the backlog. No task is in a workflow yet, which the original refuses.
-pub fn demote(desk: &Desk, messages::Demote { input, project_id }: messages::Demote) -> Result<BacklogTask> {
-    let project = desk.project(project_id.as_deref())?;
+pub fn demote(desk: &Desk, asked: &messages::Demote) -> Result<BacklogTask> {
+    let project = desk.project(asked.project_id.as_deref())?;
+    let input = asked.input.clone();
     let own_files = project.attachments();
     let id = &input.task_id;
     let Some(task) = project.tasks().get_by_id(id)? else {

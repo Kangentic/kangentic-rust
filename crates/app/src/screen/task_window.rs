@@ -10,7 +10,7 @@ use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_kit::{Icon, icon};
 use kangentic_ui_stores::sessions::DetailOptions;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_shown};
+use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, use_shown};
 use serde_json::json;
 
 use super::terminal::TerminalPane;
@@ -134,10 +134,12 @@ fn OpenTask(task: Shared<Task>) -> Element {
     let id = task.id.clone();
     // The original trims a new task's fields, and saves an edit as it was typed.
     let is_changed = *title.read() != task.title || *description.read() != task.description;
+    let screens = use_hook(Screens::here);
     let on_save = {
         let (page, id) = (page.clone(), id.clone());
+        // The window can close before the core has answered, and a failure is still told then.
         move |_| {
-            spawn(save(page.clone(), id.clone(), title(), description()));
+            screens.spawn(save(page.clone(), id.clone(), title(), description()));
         }
     };
     let on_delete = {

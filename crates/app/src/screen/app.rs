@@ -54,6 +54,7 @@ use super::others::Others;
 use super::outside::AppOutside;
 use super::pieces::{AppElsewhere, AppPieces};
 use super::pushes;
+use super::terminal::is_mac;
 use super::window::AppWindow;
 
 static APP: GlobalSignal<Option<App>> = Signal::global(|| None);
@@ -260,7 +261,7 @@ pub fn use_app_provider(connect: impl FnOnce() -> Core) -> App {
         config: page.configs.store().clone(),
         rebind: Rc::new(RebindCapture::default()),
         page: Rc::new(BrowserInput),
-        is_mac: false,
+        is_mac: is_mac(),
     });
     use_outside_provider(|| Rc::new(AppOutside { page: page.clone() }));
     use_context_provider(|| app.recheck.clone());

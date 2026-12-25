@@ -130,7 +130,6 @@ fn ToastCard(toast: Shared<Toast>) -> Element {
                             onclick: move |event| {
                                 event.stop_propagation();
                                 action.on_click.run();
-                                close.call(());
                             },
                             "{action.label}"
                         }

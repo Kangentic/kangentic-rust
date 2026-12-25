@@ -93,13 +93,10 @@ features = [
     "Element",
     "Event",
     "EventTarget",
-    "HtmlCollection",
     "HtmlElement",
     "KeyboardEvent",
-    "MediaQueryList",
     "Navigator",
     "Node",
-    "NodeList",
     "Storage",
     "Window",
 ]

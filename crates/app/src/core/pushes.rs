@@ -39,10 +39,15 @@ impl Pushes {
         });
     }
 
-    pub fn write_failed(&self, message: &str) {
-        self.send(&config::OnWriteFailed {
-            message: message.to_owned(),
-        });
+    /// False when no window is there to hear it.
+    pub fn write_failed(&self, message: &str) -> bool {
+        let is_heard = self.0.is_followed();
+        if is_heard {
+            self.send(&config::OnWriteFailed {
+                message: message.to_owned(),
+            });
+        }
+        is_heard
     }
 }
 

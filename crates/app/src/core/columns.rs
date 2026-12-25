@@ -73,6 +73,10 @@ pub fn reorder(desk: &Desk, asked: swimlanes::Reorder) -> Result<()> {
 }
 
 pub fn list_automations(desk: &Desk, asked: automations::List) -> Result<Vec<ColumnAutomation>> {
+    // The original takes an empty id for the open project in the list of columns, and not here.
+    if asked.project_id.as_deref() == Some("") {
+        return Err(DeskError::NoProject);
+    }
     match listed(desk, asked.project_id.as_deref())? {
         Some(project) => Ok(project.automations().list_all()?),
         None => Ok(Vec::new()),

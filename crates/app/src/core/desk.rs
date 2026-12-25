@@ -5,15 +5,19 @@
 
 use std::cell::RefCell;
 use std::io;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::thread;
 
 use kangentic_app_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
-    SettingsOutside, WriteFailureNotices, log_has_details_reason, platform_name, team_not_applied_warning,
+    PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, log_has_details_reason,
+    platform_name, team_not_applied_warning,
 };
-use kangentic_app_config::databases::{DatabaseConnection, Databases, OpenError, ProjectAccess};
+use kangentic_app_config::databases::{
+    DatabaseConnection, Databases, OpenError, ProjectAccess, SoftDatabase, SoftlyOptions,
+};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
@@ -28,7 +32,7 @@ use kangentic_shared_types::{Project, ProjectCreateInput, ipc};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
-use super::outside::{GuardedWrite, Log, LookingWatcher, NoHosts, NoOpenReads, NoReports};
+use super::outside::{GuardedWrite, Log, LookingWatcher, NoHosts, NoOpenReads, NoReports, NotQuitting};
 use super::pushes::Pushes;
 use crate::messages::not_yet;
 
@@ -57,6 +61,9 @@ pub enum DeskError {
     /// Something in the message needs a part of the app that has not landed.
     #[error("this part of the app is not available yet")]
     NotYet,
+    /// The work panicked. The log has the message.
+    #[error("the core could not finish this, and its log says why")]
+    Broken,
     #[error("the core has stopped")]
     Stopped,
 }
@@ -127,6 +134,7 @@ pub struct Desk {
     pub configs: ConfigManager,
     pub board_files: BoardConfigManager,
     pub pushes: Pushes,
+    soft: SoftDatabase,
     dev_ports: DevPortListeners,
     home_links: WorkflowHomeLinks,
     /// The id of the open project. Its record is read each time, because a rename changes it.
@@ -156,10 +164,7 @@ impl Desk {
         let pushes = Pushes::default();
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
         let telling = pushes.clone();
-        notices.set_notifier(Arc::new(move |message| {
-            telling.write_failed(message);
-            true
-        }));
+        notices.set_notifier(Arc::new(move |message| telling.write_failed(message)));
         let configs = ConfigManager::new(
             paths,
             SettingsOutside {
@@ -175,6 +180,11 @@ impl Desk {
                 runtime: runtime.clone(),
             },
         );
+        let soft = SoftDatabase::new(Arc::new(Log), Arc::new(NotQuitting));
+        // The dialog of a database that cannot be read is not ported yet.
+        soft.set_failure_notifier(Arc::new(|error, operation| {
+            eprintln!("[db] {operation}: {error}");
+        }));
         let named = |names: &[&str]| names.iter().find_map(|name| std::env::var(name).ok());
         let board_files = BoardConfigManager::new(BoardConfigOutside {
             databases: Arc::clone(&databases),
@@ -185,7 +195,7 @@ impl Desk {
             watcher: Arc::new(LookingWatcher {
                 runtime: runtime.clone(),
             }),
-            priority_levels: None,
+            priority_levels: Some(priority_levels(Arc::clone(&databases), configs.clone())),
             unique_name: Arc::new(|base: &str, taken: &[String]| {
                 let taken: Vec<&str> = taken.iter().map(String::as_str).collect();
                 unique_name(base, &taken, now_ms)
@@ -200,6 +210,7 @@ impl Desk {
             configs,
             board_files,
             pushes,
+            soft,
             dev_ports: DevPortListeners::default(),
             home_links: WorkflowHomeLinks::default(),
             current: RefCell::default(),
@@ -236,6 +247,15 @@ impl Desk {
     ) -> Result<T> {
         let global = self.databases.global()?;
         Ok(work(&ProjectGroupRepository::new(&*global, &SystemStamps))?)
+    }
+
+    /// `softly`: `fallback` in place of a failure. With `notify` the user has to know of it.
+    pub fn softly<T>(&self, operation: &str, fallback: T, answer: Result<T>, notify: bool) -> T {
+        let options = SoftlyOptions {
+            notify,
+            ..SoftlyOptions::default()
+        };
+        self.soft.softly(operation, fallback, || answer, options)
     }
 
     pub fn is_current(&self, id: &str) -> bool {
@@ -337,7 +357,9 @@ impl Desk {
                 return;
             }
             for work in waiting {
-                work(self);
+                // The panic has written its message to the log. The desk goes on, as the original does after
+                // an error that nobody caught.
+                let _ = catch_unwind(AssertUnwindSafe(|| work(self)));
             }
         }
     }
@@ -348,6 +370,24 @@ impl Desk {
         self.configs.flush_unwritten_project_overrides();
         self.databases.close_all();
     }
+}
+
+/// The names of a project's priorities, lowest first, as its own settings have them.
+///
+/// The board's files ask for them inside their turn, on this thread or on one of the runtime. That turn already
+/// holds the lock of [`Databases`], so the lookup never waits for a thread that waits for it.
+fn priority_levels(databases: Arc<Databases>, configs: ConfigManager) -> PriorityLevelLookup {
+    Arc::new(move |project_id| {
+        let global = databases.global()?;
+        let dev_ports = DevPortListeners::default();
+        let projects = ProjectRepository::new(&*global, &SystemStamps, &dev_ports, &NoReports, &Log);
+        let Some(project) = projects.get_by_id(project_id)? else {
+            return Ok(None);
+        };
+        let settings = app_config(&configs.effective_config(Some(Path::new(&project.path))));
+        let labels = settings.backlog.priorities.into_iter().map(|level| level.label);
+        Ok(Some(labels.collect()))
+    })
 }
 
 fn now_ms() -> f64 {
@@ -435,8 +475,10 @@ impl DeskThread {
     {
         let (answer, answered) = oneshot::channel();
         let queued = self.jobs.send(Job::Work(Box::new(move |desk| {
+            // One request that panics is one failed request, as an error in a handler of the original is.
+            let done = catch_unwind(AssertUnwindSafe(|| work(desk)));
             // Fails only when nobody waits for the answer any more.
-            let _ = answer.send(work(desk));
+            let _ = answer.send(done.unwrap_or(Err(DeskError::Broken)));
         })));
         async move {
             queued.map_err(|_| DeskError::Stopped)?;

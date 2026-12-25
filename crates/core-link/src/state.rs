@@ -75,6 +75,12 @@ impl<T: Topic> SharedState<T> {
         look(&self.lock().state)
     }
 
+    /// Whether any window follows it now.
+    #[must_use]
+    pub fn is_followed(&self) -> bool {
+        self.changes.receiver_count() > 0
+    }
+
     fn lock(&self) -> MutexGuard<'_, Current<T>> {
         self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -139,6 +145,16 @@ mod tests {
         };
         assert_eq!((revision, change.get()), (3, "4"));
         assert_eq!(counter.read(|state| *state), 7);
+    }
+
+    #[test]
+    fn is_followed_while_somebody_hears_it() {
+        let counter = SharedState::<Counter>::new(0);
+        assert!(!counter.is_followed());
+        let joined = counter.join().unwrap();
+        assert!(counter.is_followed());
+        drop(joined);
+        assert!(!counter.is_followed());
     }
 
     #[test]

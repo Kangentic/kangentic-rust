@@ -3,26 +3,23 @@
 use std::path::Path;
 
 use kangentic_artifact_viewer::bridge::messages::{git, project_groups, projects};
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     GitBranchChoice, GitResolveRefFailure, GitResolveRefResult, Is, Project, ProjectGroup,
 };
 
 use super::desk::{Desk, DeskError, Result};
 
-/// `softly`: an empty answer in place of a failure.
-fn softly<T: Default>(what: &str, answer: Result<T>) -> T {
-    answer.unwrap_or_else(|error| {
-        eprintln!("[db] {what}: {error}");
-        T::default()
-    })
-}
+/// In UTF-16 units. No branch, tag or SHA is longer.
+const MAX_TYPED_REF_LENGTH: usize = 1024;
 
 pub fn list(desk: &Desk, _: projects::List) -> Result<Vec<Project>> {
-    Ok(softly("project:list", desk.projects(|projects| projects.list())))
+    let listed = desk.projects(|projects| projects.list());
+    Ok(desk.softly("project:list", Vec::new(), listed, true))
 }
 
 pub fn current(desk: &Desk, _: projects::GetCurrent) -> Result<Option<Project>> {
-    Ok(softly("project:getCurrent", desk.current()))
+    Ok(desk.softly("project:getCurrent", None, desk.current(), false))
 }
 
 pub fn open(desk: &Desk, asked: projects::Open) -> Result<()> {
@@ -50,10 +47,8 @@ pub fn set_group(desk: &Desk, asked: projects::SetGroup) -> Result<()> {
 }
 
 pub fn list_groups(desk: &Desk, _: project_groups::List) -> Result<Vec<ProjectGroup>> {
-    Ok(softly(
-        "projectGroup:list",
-        desk.project_groups(|groups| groups.list()),
-    ))
+    let listed = desk.project_groups(|groups| groups.list());
+    Ok(desk.softly("projectGroup:list", Vec::new(), listed, true))
 }
 
 pub fn create_group(desk: &Desk, asked: project_groups::Create) -> Result<ProjectGroup> {
@@ -76,9 +71,10 @@ pub fn set_group_collapsed(desk: &Desk, asked: project_groups::SetCollapsed) -> 
     desk.project_groups(|groups| groups.set_collapsed(&asked.id, asked.collapsed))
 }
 
-/// Whether git has to be asked. Running it is for the task that connects `git-core`.
+/// Whether git has to be asked. Running it is for the task that connects `git-core`. An empty id is the open
+/// project (`branchProjectPath`).
 fn is_git_repo(desk: &Desk, asked: Option<&str>) -> Result<bool> {
-    match desk.about(asked) {
+    match desk.about(asked.filter(|id| !id.is_empty())) {
         Ok(project) => Ok(Path::new(&project.path).join(".git").exists()),
         Err(DeskError::NoProject) => Ok(false),
         Err(error) => Err(error),
@@ -95,12 +91,24 @@ pub fn list_branches(desk: &Desk, asked: git::ListBranches) -> Result<Vec<GitBra
 
 /// `GIT_RESOLVE_REF`, for a project without git.
 pub fn resolve_ref(desk: &Desk, asked: git::ResolveRef) -> Result<GitResolveRefResult> {
+    let failed = |reason, error: &str| {
+        Ok(GitResolveRefResult::Failed {
+            ok: Is,
+            reason,
+            error: error.to_owned(),
+        })
+    };
+    if js::trim(&asked.r#ref).is_empty() {
+        return failed(GitResolveRefFailure::Empty, "Type a branch, tag or commit.");
+    }
+    if asked.r#ref.encode_utf16().count() > MAX_TYPED_REF_LENGTH {
+        return failed(GitResolveRefFailure::NotABase, "Not a branch, tag or commit SHA.");
+    }
     if is_git_repo(desk, asked.project_id.as_deref())? {
         return Err(DeskError::NotYet);
     }
-    Ok(GitResolveRefResult::Failed {
-        ok: Is,
-        reason: GitResolveRefFailure::NotARepo,
-        error: "This project is not a git repository.".to_owned(),
-    })
+    failed(
+        GitResolveRefFailure::NotARepo,
+        "This project is not a git repository.",
+    )
 }

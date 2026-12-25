@@ -61,16 +61,15 @@ pub fn list_archived_preview(
     Ok(desk.project(None)?.tasks().list_archived_preview(asked.limit)?)
 }
 
-pub fn create(desk: &Desk, messages::Create { input, project_id }: messages::Create) -> Result<Task> {
+pub fn create(desk: &Desk, asked: messages::Create) -> Result<Task> {
+    let messages::Create {
+        mut input,
+        project_id,
+    } = asked;
     let project = desk.project(project_id.as_deref())?;
-    let TaskCreateInput {
-        artifacts,
-        pending_attachments,
-        ..
-    } = input.clone();
+    let pending_attachments = input.pending_attachments.take();
     let input = TaskCreateInput {
-        artifacts: artifacts.map(chosen),
-        pending_attachments: None,
+        artifacts: input.artifacts.take().map(chosen),
         artifact_source: None,
         ..input
     };

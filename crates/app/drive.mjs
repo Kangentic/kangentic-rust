@@ -35,7 +35,7 @@ let app = null;
 
 /**
  * Runs in the page from its first moment, and writes down where each press lands and when "Add task" is another
- * element. The first press after a first start was lost twice, so far with no cause.
+ * element. The first press after a first start was lost three times, before the script waited for the first paint.
  */
 function watchPresses() {
   if (window.pressLog) return;
@@ -86,6 +86,8 @@ async function open() {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchPresses})()` });
   await page.evaluate(watchPresses);
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+  // The browser can drop a press that comes before it has drawn the page once, and the elements are there earlier.
+  await page.waitFor(() => performance.getEntriesByName('first-contentful-paint').length, undefined, { timeoutMs: 60_000, what: 'the first paint' });
   say(`the board is there ${Math.round(performance.now() - started)} ms after the start`);
   return app;
 }
@@ -193,6 +195,7 @@ async function expectOrder(page, order) {
   assert.deepEqual(cards, order, 'the order after the core has answered');
 }
 
+const MOD = process.platform === 'darwin' ? 4 : 2;
 const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
   Space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
@@ -201,6 +204,9 @@ const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
   Backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
   Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
+  // 2 is Ctrl, 4 is Cmd and 8 is Shift.
+  Find: { key: 'f', code: 'KeyF', keyCode: 70, modifiers: MOD },
+  SwitchView: { key: 'B', code: 'KeyB', keyCode: 66, modifiers: MOD + 8 },
 };
 
 async function picture(page, file, clip) {
@@ -306,6 +312,14 @@ try {
   await dragByKeyboard(page, fourth, KEYS.ArrowDown);
   await expectOrder(page, [7, 5, 4, 6, 8, 9]);
   say('changed the order in To Do by mouse and by keyboard');
+
+  await page.press(KEYS.Find);
+  await page.waitFor(() => document.activeElement?.matches('[data-testid="board-search"], [data-testid="board-search"] *'), undefined, { what: 'the search to have the keyboard' });
+  await page.press(KEYS.SwitchView);
+  await page.waitFor(() => document.querySelector('[data-testid="backlog-view"]'), undefined, { what: 'the backlog' });
+  await page.press(KEYS.SwitchView);
+  await page.waitFor(() => document.querySelector('[data-board-lanes]'), undefined, { what: 'the board again' });
+  say('found the search and the backlog by keyboard');
 
   await showView(page, 'backlog');
   for (const title of ['Kept for later', 'Wanted now']) {

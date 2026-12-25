@@ -13,6 +13,7 @@ use kangentic_terminal_view::draw::scene::CursorShape;
 use kangentic_terminal_view::input::Platform;
 use kangentic_terminal_view::model::CursorStyle;
 use kangentic_terminal_view::web::{Event, Options, Terminal};
+use kangentic_ui_helpers_board::keybindings::is_mac_platform;
 use kangentic_ui_kit::link::{Joined, TerminalUpdate};
 use kangentic_ui_kit::{Core, use_core};
 
@@ -174,6 +175,11 @@ fn handle(pane: &Weak<Pane>, terminal: &Terminal, event: Event) {
         Event::Ask(ask) => terminal.answer(&ask, None),
         _ => {}
     }
+}
+
+/// `isMacPlatform` for the computer this page runs on.
+pub(super) fn is_mac() -> bool {
+    is_mac_platform(platform().1)
 }
 
 fn platform() -> (Platform, &'static str) {

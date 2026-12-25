@@ -1,6 +1,8 @@
 //! The frame around the board: the part of `AppLayout` whose screens are ported. The title bar, the rail, the
 //! sidebar, the terminal panel and the status bar come with `ui-app` and `ui-sidebar`.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use kangentic_ui_backlog::backlog_dialogs::BacklogDialogs;
 use kangentic_ui_backlog::backlog_view::BacklogView;
@@ -8,18 +10,30 @@ use kangentic_ui_board::board_page::use_board_page;
 use kangentic_ui_board::host_degraded_strip::HostDegradedStrip;
 use kangentic_ui_board::kanban_board::KanbanBoard;
 use kangentic_ui_board::view_toggle::ViewToggle;
+use kangentic_ui_hooks::input::InputEvent;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::use_core;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::board::BoardView;
-use kangentic_ui_stores_board::screen::{BOARD, use_shown};
+use kangentic_ui_stores_board::screen::{BOARD, Screens, use_shown};
+use wasm_bindgen::JsCast;
 
 use super::pushes::TROUBLE;
 use super::task_window::TaskWindow;
 use super::toasts::ToastList;
 use crate::messages::{AskBuild, NOT_YET};
+
+/// `isEditableTarget`, for a key that was not pressed in a text field.
+fn is_outside_a_field(event: &dyn InputEvent) -> bool {
+    let target = event.page_event().and_then(web_sys::Event::target);
+    let Some(element) = target.and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else {
+        return true;
+    };
+    let is_field = matches!(element.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT");
+    !element.is_content_editable() && !is_field
+}
 
 #[component]
 pub fn AppFrame() -> Element {
@@ -39,6 +53,52 @@ pub fn AppFrame() -> Element {
             ..KeybindingOptions::default()
         },
     );
+    use_keybinding(
+        "view.toggleBoardBacklog",
+        {
+            let board = page.board.clone();
+            move |_| {
+                board.set_active_view(if is_board {
+                    BoardView::Backlog
+                } else {
+                    BoardView::Board
+                });
+            }
+        },
+        KeybindingOptions {
+            enabled: project.is_some(),
+            stop_propagation: false,
+            ..KeybindingOptions::default()
+        },
+    );
+    let toasts = page.toasts.clone();
+    let not_yet = use_callback(move |()| {
+        toasts.add_toast(NewToast::timed(
+            ToastVariant::Info,
+            "Not available yet".to_owned(),
+            NOT_YET.to_owned(),
+        ));
+    });
+    let screens = use_hook(Screens::here);
+    use_keybinding(
+        "search.plainFind",
+        {
+            let board = page.board.clone();
+            move |_| {
+                if is_board {
+                    board.set(|state| state.request_board_search_focus());
+                } else {
+                    // The search over everything is not ported yet.
+                    let _here = screens.enter();
+                    not_yet.call(());
+                }
+            }
+        },
+        KeybindingOptions {
+            when: Some(Rc::new(is_outside_a_field)),
+            ..KeybindingOptions::default()
+        },
+    );
     // What is followed says nothing when there is no core. An answer does.
     let is_there = use_resource(move || {
         let core = core.clone();
@@ -49,14 +109,6 @@ pub fn AppFrame() -> Element {
         _ => None,
     };
     let trouble = TROUBLE().or(no_core.filter(|_| project.is_none()));
-    let toasts = page.toasts.clone();
-    let not_yet = use_callback(move |()| {
-        toasts.add_toast(NewToast::timed(
-            ToastVariant::Info,
-            "Not available yet".to_owned(),
-            NOT_YET.to_owned(),
-        ));
-    });
     rsx! {
         div { class: "h-screen flex flex-col bg-surface",
             div { class: "flex flex-1 min-w-0 min-h-0", "data-dismiss-layer": "board",

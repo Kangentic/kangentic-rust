@@ -127,10 +127,15 @@ pub fn sync_default(desk: &Desk, asked: config::SyncDefaultToProjects) -> Result
     Ok(count(written))
 }
 
+/// An entry of a board's file by its type.
+fn read<T: DeserializeOwned>(entry: Values) -> serde_json::Result<T> {
+    serde_json::from_value(Value::Object(entry))
+}
+
 /// Entries of a board's file by their type. One with another shape, which only a hand edit leaves, is left
 /// out. The original hands it on as it is.
 fn typed<T: DeserializeOwned>(what: &str, entries: Vec<Values>) -> Vec<T> {
-    let read = |entry| match serde_json::from_value(Value::Object(entry)) {
+    let read = |entry| match read(entry) {
         Ok(entry) => Some(entry),
         Err(error) => {
             eprintln!("[BOARD_CONFIG] {what} that cannot be read is left out: {error}");
@@ -191,7 +196,13 @@ pub fn profiles(desk: &Desk, asked: board_config::GetBoardProfiles) -> Result<Ve
 
 pub fn set_profiles(desk: &Desk, asked: board_config::SetBoardProfiles) -> Result<()> {
     let path = elsewhere(desk, asked.project_id.as_deref())?;
-    let profiles = members(&asked.profiles)?;
+    let mut profiles = members(&asked.profiles)?;
+    // The page never saw the ones that [`profiles`] left out, so it cannot have deleted them.
+    let there = desk.board_files.board_profiles(path.as_deref());
+    let unseen = there
+        .into_iter()
+        .filter(|entry| read::<BoardProfile>(entry.clone()).is_err());
+    profiles.extend(unseen);
     Ok(desk.board_files.set_board_profiles(profiles, path.as_deref())?)
 }
 

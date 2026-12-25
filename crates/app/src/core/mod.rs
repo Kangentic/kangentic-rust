@@ -99,7 +99,6 @@ fn answer_from_the_desk(services: &mut Services, desk: &DeskThread) -> std::resu
     on(services, desk, backlog::delete_label)?;
     on(services, desk, backlog::remap_priorities)?;
     on(services, desk, backlog::promote)?;
-    on(services, desk, backlog::demote)?;
     on(services, desk, backlog::list_attachments)?;
     on(services, desk, backlog::add_attachment)?;
     on(services, desk, backlog::remove_attachment)?;
@@ -166,6 +165,12 @@ fn answer_with_terminals(
             playing.close(id);
         }
         Ok(done)
+    })?;
+    let playing = Arc::clone(&terminals);
+    on(services, desk, move |desk, asked: messages::backlog::Demote| {
+        let item = backlog::demote(desk, &asked)?;
+        playing.close(&asked.input.task_id);
+        Ok(item)
     })?;
     on(services, desk, move |desk, OpenTerminalOf { task_id }| {
         if desk.project(None)?.tasks().get_by_id(&task_id)?.is_none() {
