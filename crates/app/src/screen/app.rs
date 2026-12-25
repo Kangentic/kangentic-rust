@@ -821,7 +821,7 @@ impl App {
 }
 
 /// The app that is there, or a new one that follows the core for as long as the page lives.
-fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
+pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
     if let Some(app) = APP.peek().clone() {
         return app;
     }

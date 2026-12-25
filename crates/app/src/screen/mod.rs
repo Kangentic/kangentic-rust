@@ -27,4 +27,6 @@ mod to_come;
 mod views;
 mod workflows;
 
+#[cfg(feature = "spec-page")]
+pub use app::the_app;
 pub use app::use_app_provider;
