@@ -64,4 +64,7 @@ pub trait Surface {
 
     /// Clears the canvas and draws `passes` in this order. The matrices are column by column.
     fn draw(&mut self, view: &[f32; 16], projection: &[f32; 16], passes: &[Pass<'_>]);
+
+    /// Gives the canvas's place among the browser's few back at once. Nothing draws on it again.
+    fn lose_context(&self);
 }

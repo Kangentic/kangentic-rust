@@ -1,6 +1,9 @@
 //! The port beside what `fixtures/record.ts` recorded of the original.
 
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
+
 mod logic;
+mod scene;
 
 use kangentic_port_fixtures::Case;
 

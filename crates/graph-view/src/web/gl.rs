@@ -123,13 +123,6 @@ impl GlSurface {
             _listeners: listeners,
         })
     }
-
-    /// Gives the canvas's place among the browser's few back at once. Nothing draws on it again.
-    pub fn lose_context(&self) {
-        if let Ok(Some(extension)) = self.inner.borrow().gl.get_extension("WEBGL_lose_context") {
-            extension.unchecked_into::<WebglLoseContext>().lose_context();
-        }
-    }
 }
 
 impl Drop for GlSurface {
@@ -206,6 +199,12 @@ impl Surface for GlSurface {
             gl.draw_arrays(shape, 0, layer.vertices as i32);
         }
         gl.bind_vertex_array(None);
+    }
+
+    fn lose_context(&self) {
+        if let Ok(Some(extension)) = self.inner.borrow().gl.get_extension("WEBGL_lose_context") {
+            extension.unchecked_into::<WebglLoseContext>().lose_context();
+        }
     }
 }
 

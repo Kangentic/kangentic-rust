@@ -12,9 +12,11 @@ sources = [
     "src/renderer/components/knowledge-graph/answer-focus.ts",
     "src/renderer/components/knowledge-graph/color-mode-availability.ts",
     "src/renderer/components/knowledge-graph/compose-islands.ts",
+    "src/renderer/components/knowledge-graph/knowledge-graph-scene.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts",
     "src/renderer/components/knowledge-graph/open-knowledge-graph-settings.ts",
     "src/renderer/components/knowledge-graph/use-graph-view.ts",
+    "src/renderer/components/knowledge-graph/useKnowledgeGraphScene.ts",
 ]
 
 [lints]
@@ -23,23 +25,31 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+kangentic-graph-view = { path = "../graph-view" }
 kangentic-i18n = { path = "../i18n" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-types = { path = "../shared-types" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-hooks = { path = "../ui-hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores = { path = "../ui-stores" }
+kangentic-ui-stores-board = { path = "../ui-stores-board" }
 kangentic-ui-windows = { path = "../ui-windows" }
 serde.workspace = true
+tracing.workspace = true
 
 [dependencies.web-sys]
 workspace = true
 features = [
+    "CssStyleDeclaration",
     "Document",
     "Element",
+    "HtmlCanvasElement",
+    "KeyboardEvent",
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
+    "Window",
 ]
 
 [dev-dependencies]
