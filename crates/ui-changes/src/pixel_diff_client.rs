@@ -338,3 +338,7 @@ pub fn use_pixel_diff(
         _ => PixelDiffState::Pending,
     }
 }
+
+#[cfg(test)]
+#[path = "pixel_diff_client_tests.rs"]
+mod tests;
