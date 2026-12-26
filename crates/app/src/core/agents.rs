@@ -64,6 +64,7 @@ use kangentic_boards_github_linear::outside::SystemHttp;
 use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
 use kangentic_tool_server::caller_url::url_names_task_session_caller;
 
+use super::hosts::{AgentsWithTranscripts, HostTranscripts, host_transcripts};
 use super::own_homes::OwnHomes;
 use super::starting::{SeenByAgents, Starting};
 use super::wsl::{RunRelays, SystemWslTags, run_wsl};
@@ -90,6 +91,8 @@ pub struct AgentSide {
     pub adapters: KnownAdapters,
     /// The variables that name the home of an agent's own account.
     pub homes: OwnHomes,
+    /// Where each agent keeps its conversations on a host.
+    pub on_hosts: Arc<HostTranscripts>,
 }
 
 /// A start that is over, for a worker: only the core itself begins one, as in the original.
@@ -313,23 +316,42 @@ impl AgentSide {
         };
 
         let for_the_list = detection.clone();
+        let aider = Arc::new(AiderAgent::new(AiderServices {
+            machine: codex_machine,
+            detection: detection.clone(),
+            runs: runs.clone(),
+            hook,
+            tails,
+        }));
+        let cursor = Arc::new(CursorAgent::new(services.clone()));
+        let copilot = Arc::new(CopilotAgent::new(services));
+        let goose = Arc::new(GooseAgent::new(stored));
+        let on_hosts = Arc::new(host_transcripts(&AgentsWithTranscripts {
+            claude: &claude,
+            codex: &codex,
+            gemini: &gemini,
+            aider: &aider,
+            cursor: &cursor,
+            copilot: &copilot,
+            qwen: &qwen,
+            droid: &droid,
+            grok: &grok,
+            antigravity: &antigravity,
+            kimi: &kimi,
+            opencode: &opencode,
+            goose: &goose,
+        }));
         let registry = BuiltInAgents {
             claude,
             codex,
             gemini,
-            aider: Arc::new(AiderAgent::new(AiderServices {
-                machine: codex_machine,
-                detection: detection.clone(),
-                runs: runs.clone(),
-                hook,
-                tails,
-            })),
-            cursor: Arc::new(CursorAgent::new(services.clone())),
+            aider,
+            cursor,
             warp: Arc::new(WarpAgent::new(WarpAdapter::new(
                 claude_machine,
                 detection.clone(),
             ))),
-            copilot: Arc::new(CopilotAgent::new(services)),
+            copilot,
             opencode,
             qwen,
             kimi,
@@ -341,7 +363,7 @@ impl AgentSide {
             ))),
             grok,
             antigravity,
-            goose: Arc::new(GooseAgent::new(stored)),
+            goose,
             kilo,
         };
         let registry: Arc<AgentRegistry> = Arc::new(registry.into());
@@ -357,6 +379,7 @@ impl AgentSide {
             relays,
             detection: for_the_list,
             adapters,
+            on_hosts,
         })
     }
 }

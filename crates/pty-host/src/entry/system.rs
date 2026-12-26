@@ -94,10 +94,18 @@ pub async fn run_system_host<G: Grid + 'static>(
     run_host(guard, outbox, parts).await
 }
 
-fn remote_parts() -> RemoteParts {
+/// What starts the `ssh` of this computer, and the variables it gets. It has to be called inside a tokio runtime.
+#[must_use]
+pub fn ssh_programs() -> (Arc<dyn SshStarter>, ProgramEnv) {
     let stop = stop_tree(Arc::new(SystemProcesses), Platform::current(), Handle::current());
-    let programs: Arc<dyn SshStarter> = Arc::new(SystemPrograms::new(stop));
-    let env: ProgramEnv = Arc::new(|| child_process_env([]));
+    (
+        Arc::new(SystemPrograms::new(stop)),
+        Arc::new(|| child_process_env([])),
+    )
+}
+
+fn remote_parts() -> RemoteParts {
+    let (programs, env) = ssh_programs();
     RemoteParts {
         connect_to: ssh_connection(Arc::clone(&programs), Arc::clone(&env)),
         programs,

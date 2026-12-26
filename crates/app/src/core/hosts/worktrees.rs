@@ -1,0 +1,199 @@
+//! The worktrees of a project on a host, as `git-worktrees` asks for them. The work is `HostWorktrees`.
+
+use std::sync::Arc;
+
+use futures_util::future::ready;
+use kangentic_agent_common::shared::abort_utils::AbortError;
+use kangentic_git_worktrees::error::WorktreeError;
+use kangentic_git_worktrees::remote_worktree::{
+    RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
+    RemoteWorktreeRemoval, RemoteWorktreeResolver, WorktreeNotOursError, WorktreeOwner,
+};
+use kangentic_git_worktrees::worktree_manager::{
+    CreationOptions, EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSkip,
+};
+use kangentic_remote_hosts::error::HostError;
+use kangentic_remote_hosts::remote_worktrees::{self as host, HostWorktrees};
+use kangentic_shared_types::Task;
+use tokio_util::sync::CancellationToken;
+
+use super::HostsLater;
+
+struct OnHost(HostWorktrees);
+
+/// The projects cannot be read, so nobody knows where the worktree is. That is never "on this computer".
+struct UnknownPlace(HostError);
+
+/// The original's errors are told apart by their names.
+fn failure(error: HostError, signal: Option<&CancellationToken>) -> WorktreeError {
+    if signal.is_some_and(CancellationToken::is_cancelled) {
+        return WorktreeError::Aborted(AbortError);
+    }
+    if error.name() == host::WORKTREE_NOT_OURS_ERROR_NAME {
+        return WorktreeError::NotOurs(WorktreeNotOursError::new(error.message()));
+    }
+    WorktreeError::Outside(Arc::new(error))
+}
+
+fn owner_there(owner: &WorktreeOwner) -> host::WorktreeOwner {
+    host::WorktreeOwner {
+        id: owner.id.clone(),
+        branch: owner.branch.clone(),
+    }
+}
+
+const fn removal(removal: host::RemoteWorktreeRemoval) -> RemoteWorktreeRemoval {
+    match removal {
+        host::RemoteWorktreeRemoval::Removed => RemoteWorktreeRemoval::Removed,
+        host::RemoteWorktreeRemoval::NotOurs => RemoteWorktreeRemoval::NotOurs,
+        host::RemoteWorktreeRemoval::Failed => RemoteWorktreeRemoval::Failed,
+    }
+}
+
+const fn ownership(ownership: host::RemoteWorktreeOwnership) -> RemoteWorktreeOwnership {
+    match ownership {
+        host::RemoteWorktreeOwnership::Ours => RemoteWorktreeOwnership::Ours,
+        host::RemoteWorktreeOwnership::NotOurs => RemoteWorktreeOwnership::NotOurs,
+        host::RemoteWorktreeOwnership::Gone => RemoteWorktreeOwnership::Gone,
+    }
+}
+
+fn ensured(result: host::EnsureWorktreeResult) -> EnsureWorktreeResult {
+    match result {
+        host::EnsureWorktreeResult::Created(created) => EnsureWorktreeResult::Created(WorktreeCreateResult {
+            worktree_path: created.worktree_path,
+            branch_name: created.branch_name,
+            worktree_folder: created.worktree_folder,
+            base_branch: created.base_branch,
+            fork_point_sha: created.fork_point_sha,
+        }),
+        host::EnsureWorktreeResult::Reused => EnsureWorktreeResult::Skipped(WorktreeSkip::Reused),
+        host::EnsureWorktreeResult::Skipped(reason) => {
+            EnsureWorktreeResult::Skipped(WorktreeSkip::Because(reason))
+        }
+    }
+}
+
+impl RemoteWorktreeBackend for OnHost {
+    fn ensure_worktree<'a>(
+        &'a self,
+        task: &'a Task,
+        git_config: &'a WorktreeGitConfig,
+        options: CreationOptions<'a>,
+    ) -> RemoteWorktreeAnswer<'a, EnsureWorktreeResult> {
+        Box::pin(async move {
+            let config = host::WorktreeGitConfig {
+                worktrees_enabled: git_config.worktrees_enabled,
+                default_base_branch: &git_config.default_base_branch,
+            };
+            let signal = options.signal;
+            let is_stopped = move || {
+                let is_stopped = signal.is_some_and(CancellationToken::is_cancelled);
+                is_stopped.then(|| HostError::new("The operation was aborted"))
+            };
+            let made = self
+                .0
+                .ensure_worktree(task, config, options.on_progress, Some(&is_stopped))
+                .await;
+            made.map(ensured).map_err(|error| failure(error, signal))
+        })
+    }
+
+    fn remove_worktree<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        owner: &'a WorktreeOwner,
+    ) -> RemoteWorktreeAnswer<'a, RemoteWorktreeRemoval> {
+        Box::pin(async move {
+            let owner = owner_there(owner);
+            Ok(removal(self.0.remove_worktree(worktree_path, &owner).await))
+        })
+    }
+
+    fn worktree_ownership<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        owner: &'a WorktreeOwner,
+    ) -> RemoteWorktreeAnswer<'a, RemoteWorktreeOwnership> {
+        Box::pin(async move {
+            let owner = owner_there(owner);
+            let whose = self.0.worktree_ownership(worktree_path, &owner).await;
+            whose.map(ownership).map_err(|error| failure(error, None))
+        })
+    }
+
+    fn pending_changes<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        owner: Option<&'a WorktreeOwner>,
+    ) -> RemoteWorktreeAnswer<'a, RemotePendingChanges> {
+        Box::pin(async move {
+            let owner = owner.map(owner_there);
+            let changes = self.0.pending_changes(worktree_path, owner.as_ref()).await;
+            let changes = changes.map_err(|error| failure(error, None))?;
+            Ok(RemotePendingChanges {
+                uncommitted_file_count: changes.uncommitted_file_count,
+                current_branch: changes.current_branch,
+            })
+        })
+    }
+}
+
+impl UnknownPlace {
+    fn refuse<T: Send + 'static>(&self) -> RemoteWorktreeAnswer<'static, T> {
+        Box::pin(ready(Err(failure(self.0.clone(), None))))
+    }
+}
+
+impl RemoteWorktreeBackend for UnknownPlace {
+    fn ensure_worktree<'a>(
+        &'a self,
+        _: &'a Task,
+        _: &'a WorktreeGitConfig,
+        _: CreationOptions<'a>,
+    ) -> RemoteWorktreeAnswer<'a, EnsureWorktreeResult> {
+        self.refuse()
+    }
+
+    fn remove_worktree<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a WorktreeOwner,
+    ) -> RemoteWorktreeAnswer<'a, RemoteWorktreeRemoval> {
+        self.refuse()
+    }
+
+    fn worktree_ownership<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a WorktreeOwner,
+    ) -> RemoteWorktreeAnswer<'a, RemoteWorktreeOwnership> {
+        self.refuse()
+    }
+
+    fn pending_changes<'a>(
+        &'a self,
+        _: &'a str,
+        _: Option<&'a WorktreeOwner>,
+    ) -> RemoteWorktreeAnswer<'a, RemotePendingChanges> {
+        self.refuse()
+    }
+}
+
+/// Tells for each project whether its worktrees are on a host.
+pub fn resolver(hosts: HostsLater) -> RemoteWorktreeResolver {
+    Arc::new(move |project_path| {
+        let found = match hosts.get() {
+            Some(hosting) => hosting.worktrees.worktrees_of(project_path),
+            None => match hosts.remote_of(project_path) {
+                Ok(None) => Ok(None),
+                Ok(Some(_)) => Err(super::no_hosting()),
+                Err(error) => Err(error),
+            },
+        };
+        match found {
+            Ok(worktrees) => worktrees.map(|there| Arc::new(OnHost(there)) as Arc<dyn RemoteWorktreeBackend>),
+            Err(error) => Some(Arc::new(UnknownPlace(error))),
+        }
+    })
+}

@@ -54,6 +54,7 @@ use kangentic_workflow_core::Workflows;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
+use super::hosts::HostsLater;
 use super::live_sessions::SessionsAfar;
 use super::live_typing::Later;
 use super::no_task_agents::PortsOfTasks;
@@ -153,6 +154,7 @@ pub struct DesignAppParts {
     pub settings: AppSettings,
     pub worktrees: Worktrees,
     pub artifacts: LocalArtifacts,
+    pub hosts: HostsLater,
     pub ports: PortsOfTasks,
     /// The search worker, which counts what an agent wrote.
     pub index: Arc<dyn RetrievalCalls>,

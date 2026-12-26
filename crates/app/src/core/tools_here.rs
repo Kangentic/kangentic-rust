@@ -15,6 +15,7 @@ use kangentic_agent_core::project_context::AppTools;
 use kangentic_app_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_app_messages::register_all::messages::caught;
 use kangentic_app_messages_sessions::app_thread::AppThread;
+use kangentic_app_services::app::Failure;
 use kangentic_app_services::project_create::{ProjectCreation, ProjectMcpConfig};
 use kangentic_app_services::project_setup::ensure_local_ignores;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
@@ -24,8 +25,8 @@ use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::worktree_list::{AgentPaths, projects_to_list};
 use kangentic_search_index::types::Embedder;
 use kangentic_shared_types::{
-    AppConfig, ProcessMetrics, ProcessMetricsVersions, Project, ProjectOpenByPathOverrides, ProjectRemote,
-    ProjectWorktrees, ipc,
+    AppConfig, ProcessMetrics, ProcessMetricsProcess, ProcessMetricsVersions, Project, ProjectCreateInput,
+    ProjectOpenByPathOverrides, ProjectRemote, ProjectWorktrees, ipc,
 };
 use kangentic_tool_server::diagnostics_tools::{BaseRefs, RunningApp};
 use kangentic_tool_server::project_resolver::ToolApp;
@@ -37,7 +38,7 @@ use rusqlite::Connection;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
-use super::process_list::ProcessesOfTheApp;
+use super::hosts::HostsLater;
 use super::pushes::Pushes;
 use super::search::PathsOfAgents;
 use super::shared::AppProjects;
@@ -54,6 +55,7 @@ pub struct ToolsHere {
     pub projects: AppProjects,
     pub worktrees: Worktrees,
     pub new_projects: AppThread<NewProjectsHere>,
+    pub hosts: HostsLater,
     pub pushes: Pushes,
 }
 
@@ -63,6 +65,25 @@ fn tool_error(error: &WorkflowError) -> ToolError {
 
 fn closing() -> ToolError {
     ToolError::refused("Kangentic is closing.".to_owned())
+}
+
+impl ToolsHere {
+    /// Adds a project on the desk's thread.
+    fn add(
+        &self,
+        make: impl AsyncFnOnce(&ProjectCreation) -> Result<Project, Failure> + Send + 'static,
+    ) -> BoxFuture<'static, Result<Project, ToolError>> {
+        let (tell, told) = oneshot::channel();
+        self.new_projects.tell(move |here: &Rc<NewProjectsHere>| {
+            let here = Rc::clone(here);
+            tokio::task::spawn_local(async move {
+                let made = make(&here.creation).await;
+                // Nobody waits any more when this fails.
+                let _ = tell.send(made.map_err(|error| ToolError(caught(&*error))));
+            });
+        });
+        Box::pin(async move { told.await.unwrap_or_else(|_| Err(closing())) })
+    }
 }
 
 impl ToolApp for ToolsHere {
@@ -111,9 +132,9 @@ impl RegistrationApp for ToolsHere {
         listed.map_err(|error| tool_error(&error))
     }
 
-    /// #104 has the SSH hosts.
     fn hosts(&self) -> Option<Arc<dyn RegistrationHosts>> {
-        None
+        self.hosts.get()?;
+        Some(Arc::new(self.hosts.clone()))
     }
 
     fn is_git_repo<'a>(&'a self, folder: &'a str) -> BoxFuture<'a, bool> {
@@ -151,29 +172,31 @@ impl RegistrationApp for ToolsHere {
         if let Err(refused) = self.projects.check_folder(folder) {
             return Box::pin(std::future::ready(Err(tool_error(&refused))));
         }
-        let (tell, told) = oneshot::channel();
         let (path, name) = (folder.to_owned(), name.to_owned());
-        self.new_projects.tell(move |here: &Rc<NewProjectsHere>| {
-            let here = Rc::clone(here);
-            tokio::task::spawn_local(async move {
-                let named = ProjectOpenByPathOverrides {
-                    name: Some(name),
-                    default_agent: None,
-                };
-                let made = here.creation.register_local(&path, Some(&named)).await;
-                // Nobody waits any more when this fails.
-                let _ = tell.send(made.map_err(|error| ToolError(caught(&*error))));
-            });
-        });
-        Box::pin(async move { told.await.unwrap_or_else(|_| Err(closing())) })
+        self.add(async move |creation| {
+            let named = ProjectOpenByPathOverrides {
+                name: Some(name),
+                default_agent: None,
+            };
+            creation.register_local(&path, Some(&named)).await
+        })
     }
 
     fn create_on_host<'a>(
         &'a self,
-        _name: &'a str,
-        _remote: ProjectRemote,
+        name: &'a str,
+        remote: ProjectRemote,
     ) -> BoxFuture<'a, Result<Project, ToolError>> {
-        Box::pin(async { Err(ToolError::refused("The core has no SSH hosts yet".to_owned())) })
+        let asked = ProjectCreateInput {
+            name: name.to_owned(),
+            path: String::new(),
+            remote: Some(Some(remote)),
+            github_url: None,
+            default_agent: None,
+            default_model: None,
+            default_effort: None,
+        };
+        self.add(async move |creation| creation.create(&asked).await)
     }
 
     fn ensure_local_ignores<'a>(&'a self, folder: &'a str) -> BoxFuture<'a, ()> {

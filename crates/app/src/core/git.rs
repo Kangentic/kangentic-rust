@@ -185,6 +185,8 @@ impl GitSide {
             }),
         });
 
+        git.set_remote_git_resolver(Some(desk.hosts.git()));
+
         let reaper = Arc::new(ZombieReaper::new(&git, std::process::id()));
         let watcher = DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches));
         let disk: Arc<dyn WorktreeDisk> = files.clone();
@@ -213,6 +215,7 @@ impl GitSide {
             copy_client: copies.clone(),
             worktree_folders_of,
         });
+        worktrees.set_remote_worktree_resolver(Some(desk.hosts.worktrees()));
 
         let http = Arc::new(SystemHttp::new().map_err(io::Error::other)?);
         let secret_files = Arc::new(SecretsOnDisk {

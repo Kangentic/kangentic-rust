@@ -17,6 +17,7 @@ use kangentic_workflow_core::app::{Databases, Projects};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
+use super::hosts::HostsLater;
 use super::live_sessions::SessionsAfar;
 use super::own_homes::OwnHomes;
 use super::shared::AppProjects;
@@ -26,6 +27,7 @@ pub fn shell_panes(
     sessions: &SessionsAfar,
     homes: &OwnHomes,
     projects: &AppProjects,
+    hosts: &HostsLater,
     runtime: Handle,
 ) -> ShellPaneService {
     ShellPaneService::new(
@@ -33,7 +35,10 @@ pub fn shell_panes(
             sessions: sessions.clone(),
             homes: homes.clone(),
         }),
-        Arc::new(projects.clone()),
+        Arc::new(Places {
+            projects: projects.clone(),
+            hosts: hosts.clone(),
+        }),
         Arc::new(projects.clone()),
         Arc::new(SystemFiles),
         runtime,
@@ -128,13 +133,20 @@ impl ShellSessions for ShellsHere {
     }
 }
 
-impl ShellPlaces for AppProjects {
+struct Places {
+    projects: AppProjects,
+    hosts: HostsLater,
+}
+
+impl ShellPlaces for Places {
     fn project_path(&self, project_id: &str) -> Result<Option<String>, Caught> {
-        self.context_path(project_id).map_err(|error| known(&error))
+        self.projects
+            .context_path(project_id)
+            .map_err(|error| known(&error))
     }
 
     fn task(&self, project_id: &str, task_id: &str) -> Result<Option<ShellTask>, Caught> {
-        let connection = Databases::get(self, project_id).map_err(|error| known(&error))?;
+        let connection = Databases::get(&self.projects, project_id).map_err(|error| known(&error))?;
         let task = TaskRepository::new(&connection, &SystemStamps).get_by_id(task_id);
         let task = task.map_err(|error| known(&error))?;
         Ok(task.map(|task| ShellTask {
@@ -143,9 +155,12 @@ impl ShellPlaces for AppProjects {
         }))
     }
 
-    /// The core connects to no host yet.
-    fn shell_remote(&self, _project_path: &str, _cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
-        Box::pin(async { Ok(None) })
+    fn shell_remote(&self, project_path: &str, cwd: &str) -> Later<Result<Option<SpawnRemote>, Caught>> {
+        let (hosts, project_path, cwd) = (self.hosts.clone(), project_path.to_owned(), cwd.to_owned());
+        Box::pin(async move {
+            let place = hosts.shell_remote(&project_path, &cwd).await;
+            place.map_err(|error| known(&error))
+        })
     }
 }
 

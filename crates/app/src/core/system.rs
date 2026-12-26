@@ -13,7 +13,7 @@ use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_app_messages_sessions::system::Broadcasts;
 use kangentic_app_messages_sessions::system::agent_commands::AgentCommandMessages;
 use kangentic_app_messages_sessions::system::agents::{
-    AgentMessages, AppAgentCatalog, AppNamingAgent, follow_agent_list,
+    AgentHosts, AgentMessages, AppAgentCatalog, AppNamingAgent, follow_agent_list,
 };
 use kangentic_app_messages_sessions::system::handoffs::HandoffMessages;
 use kangentic_app_messages_sessions::system::settings::{
@@ -80,7 +80,10 @@ impl SystemSide {
                 list: sides.agents.list.clone(),
                 registry: Arc::clone(&sides.agents.registry),
             }),
-            hosts: None,
+            hosts: desk
+                .hosts
+                .get()
+                .map(|hosting| Rc::new(hosting) as Rc<dyn AgentHosts>),
             naming: Rc::new(AppNamingAgent {
                 agent: Rc::clone(&writers.agent),
                 settings,

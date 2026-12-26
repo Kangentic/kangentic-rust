@@ -47,7 +47,7 @@ use super::live_typing::{Later, milliseconds};
 use super::no_task_agents::PortsOfTasks;
 use super::outside::Log;
 use super::shared::Shared;
-use super::spawns::{LiveStarts, not_on_a_host};
+use super::spawns::LiveStarts;
 
 /// What [`DesignAgentSide::new`] is made of.
 pub struct DesignAgentsFrom<'a> {
@@ -99,7 +99,7 @@ impl DesignAgentSide {
             typed: Rc::clone(&live.typing.typed),
             owner: Rc::clone(&owner),
             files: Rc::new(SessionFiles {
-                hosts: not_on_a_host(),
+                hosts: desk.hosts.project_hosts(),
                 disk: Arc::new(SystemFiles),
                 rules: Rc::new(CaptureRules),
                 sessions: live.app.clone(),
@@ -121,7 +121,8 @@ impl DesignAgentSide {
             projects: shared.projects.clone(),
             settings: shared.settings.clone(),
             worktrees: from.git.worktrees.clone(),
-            artifacts: local_artifacts(&from.git.worktrees),
+            artifacts: local_artifacts(&from.git.worktrees, desk.hosts.project_hosts()),
+            hosts: desk.hosts.clone(),
             ports: PortsOfTasks {
                 databases: Arc::clone(&desk.databases),
                 listeners: Arc::clone(&desk.dev_ports),

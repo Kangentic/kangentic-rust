@@ -23,21 +23,23 @@ use kangentic_app_messages::command_terminals::CommandTerminals;
 use kangentic_app_messages::ipc_context::IpcContext;
 use kangentic_app_messages::register_all::messages::caught;
 use kangentic_app_messages::sessions_in_app::AppTaskSessions;
+use kangentic_app_messages_sessions::ssh_hosts::{AppHostedProjects, HostProjects};
 use kangentic_app_messages_tasks::app::MainThread;
 use kangentic_app_messages_tasks::directory_move::{DirectoryMover, FolderRenames};
 use kangentic_app_messages_tasks::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
 use kangentic_app_messages_tasks::project_relocate::{AppRelocatedFolders, ProjectRelocation, RelocatingApp};
 use kangentic_app_messages_tasks::projects::{
-    AppDeletedParts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
-    ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _, ToolBreakdownReplays,
+    AppDeletedParts, AppHosts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
+    ProjectHosts, ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _,
+    ToolBreakdownReplays,
 };
 use kangentic_app_services::agent_spawn::ProjectVerifiers;
 use kangentic_app_services::app::{Failure, FixedTags, OpenProject as _};
 use kangentic_app_services::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_app_services::hide_project::ProjectWork;
+use kangentic_app_services::hide_project::{HideProject, ProjectWork};
 use kangentic_app_services::owed_message_delivery::OwedMessages;
 use kangentic_app_services::project_create::{
-    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, UsageCounts,
+    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects, UsageCounts,
 };
 use kangentic_app_services::project_entry_search::{
     DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
@@ -87,6 +89,8 @@ pub struct ProjectSide {
     pub messages: Rc<ProjectMessages>,
     pub paused: Rc<PausedTaskMessages>,
     pub work: ProjectWorkers,
+    /// What the hosts do with the projects on them.
+    pub of_hosts: Rc<HostProjects>,
     deletions: ProjectDeletions,
 }
 
@@ -116,9 +120,33 @@ impl ProjectSide {
         };
         let deletions = ProjectDeletions::new(Platform::current());
         let parts = parts(desk, shared, context, sides, work.clone(), deletions.clone());
+        let hiding = HideProject {
+            work: Rc::clone(&parts.work),
+            pull_requests: Rc::clone(&parts.pull_requests),
+            sessions: Rc::clone(&shared.agents.sessions),
+            open: Rc::new(ShownEverywhere {
+                context: Rc::clone(context),
+                open: desk.open_now.clone(),
+            }),
+            windows: parts.windows.clone(),
+            expired: Rc::clone(&parts.expired),
+            reports: Rc::clone(&parts.reports),
+        };
+        let messages = ProjectMessages::new(parts);
         Self {
             deletions,
-            messages: Rc::new(ProjectMessages::new(parts)),
+            of_hosts: Rc::new(HostProjects {
+                projects: Rc::new(AppHostedProjects {
+                    messages: messages.clone(),
+                    rows: Rc::new(shared.projects.clone()),
+                    hiding,
+                }),
+                repos: shared.repos(),
+                sessions: Rc::clone(&shared.agents.sessions),
+                window: Rc::new(shared.window.clone()),
+                background: Rc::new(OnTheDesk),
+            }),
+            messages: Rc::new(messages),
             paused,
             work,
         }
@@ -174,9 +202,12 @@ fn creation(
             projects: Arc::new(shared.projects.clone()),
             settings: Arc::new(shared.settings.clone()),
             agents: Arc::new(AppAgents(Arc::clone(&known.registry))),
-            hosting: None,
+            hosting: desk.hosts.get(),
         }),
-        remote: None,
+        remote: desk
+            .hosts
+            .get()
+            .map(|_| Rc::new(desk.hosts.clone()) as Rc<dyn RemoteProjects>),
         deletions: deletions.clone(),
         counts: Rc::new(NoUsage),
         files: Arc::new(SystemFiles),
@@ -356,7 +387,15 @@ fn parts(
         }),
         terminals: Rc::clone(&agents.terminal_restores),
         hosted_terminals: Rc::clone(&agents.hosted_terminals),
-        hosts: None,
+        hosts: desk.hosts.get().map(|hosting| {
+            Rc::new(AppHosts {
+                hosting,
+                admin: desk.hosts.admin(),
+                databases: Arc::clone(&desk.databases),
+                dev_ports: Arc::clone(&desk.dev_ports),
+                failure_log: Arc::new(Log),
+            }) as Rc<dyn ProjectHosts>
+        }),
         held: Rc::clone(&shared.messaging.held),
         owed: Rc::new(OwedMessages {
             repos: shared.repos(),

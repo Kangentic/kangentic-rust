@@ -16,6 +16,7 @@ use kangentic_git_core::design_serve::{Answer, DesignServes, ReleaseOutput};
 use kangentic_git_core::error::Cause;
 use kangentic_pty_host::dev_ports::{self, DevPortRange, LoopbackProbe};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
+use kangentic_remote_hosts::host_transfer::{HostAccess as _, ServiceAccess};
 use kangentic_shared_types::{AppConfigDevServer, BoardServeConfig, SpawnRemote, SpawnSessionInput};
 use kangentic_workflow_core::app::{Databases, Projects};
 
@@ -47,7 +48,14 @@ fn told(error: impl Error + 'static) -> Cause {
     cause(super::design_app::failed(&error))
 }
 
-/// No project is on another computer here.
+struct PortsOnHost(ServiceAccess);
+
+impl HostPorts for PortsOnHost {
+    fn listening_ports(&self) -> Answer<'_, Vec<u16>> {
+        Box::pin(self.0.listening_ports().map(|ports| ports.map_err(cause)))
+    }
+}
+
 impl DesignServeApp for DesignApp {
     fn serve_for_path(&self, project_path: &str) -> Result<Option<BoardServeConfig>, Cause> {
         Ok(self
@@ -114,24 +122,34 @@ impl DesignServeApp for DesignApp {
         dev_ports::release_dev_port_for_task(&self.0.ports, ledger_key);
     }
 
-    fn host_of_project(&self, _project_id: &str) -> Option<String> {
-        None
+    fn host_of_project(&self, project_id: &str) -> Option<String> {
+        let found = self.0.hosts.get()?.forwards.host_of_project(project_id);
+        found.unwrap_or_else(|error| {
+            tracing::error!("[remote] the projects cannot be read: {error}");
+            None
+        })
     }
 
     fn sync_port_forwards(&self) -> Answer<'_, ()> {
-        Box::pin(async { Ok(()) })
+        Box::pin(async {
+            if let Some(hosting) = self.0.hosts.get() {
+                hosting.forwards.sync_now().await;
+            }
+            Ok(())
+        })
     }
 
-    fn host_access_for(&self, _host_id: &str) -> Option<Arc<dyn HostPorts>> {
-        None
+    fn host_access_for(&self, host_id: &str) -> Option<Arc<dyn HostPorts>> {
+        Some(Arc::new(PortsOnHost(self.0.hosts.access(host_id)?)))
     }
 
     fn resolve_shell_remote<'a>(
         &'a self,
-        _project_path: &'a str,
-        _cwd: &'a str,
+        project_path: &'a str,
+        cwd: &'a str,
     ) -> Answer<'a, Option<SpawnRemote>> {
-        Box::pin(async { Ok(None) })
+        let asking = self.0.hosts.shell_remote(project_path, cwd);
+        Box::pin(asking.map(|place| place.map_err(cause)))
     }
 
     fn shell(&self) -> Answer<'_, String> {

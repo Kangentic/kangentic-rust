@@ -388,14 +388,10 @@ impl AgentsOfArtifacts {
 }
 
 /// The saved artifacts of every project. All of them are on this computer.
-pub fn local_artifacts(worktrees: &Worktrees) -> LocalArtifacts {
+pub fn local_artifacts(worktrees: &Worktrees, hosts: ProjectHosts) -> LocalArtifacts {
     let platform = Platform::current();
     LocalArtifacts::new(
-        ProjectHosts {
-            platform,
-            remote_of_project: Arc::new(|_| Ok(None)),
-            access: Arc::new(|_| None),
-        },
+        hosts,
         LocalDisk {
             disk: Arc::new(SystemFiles),
             patient: Arc::new(PatientFiles {

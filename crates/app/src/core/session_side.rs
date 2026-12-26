@@ -57,6 +57,7 @@ use kangentic_pty_sessions::reports::session_manager_reporter;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReporter;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
 use kangentic_pull_requests::registry::PullRequestRegistry;
+use kangentic_remote_hosts::host_file_sync::HostFileSyncs;
 use kangentic_run_guard::{RunGuard, TestBox};
 use tokio::runtime::Handle;
 
@@ -83,6 +84,8 @@ pub struct SessionOutside {
     pub config_dir: PathBuf,
     /// Made after the sessions as well.
     pub server: ServerLater,
+    /// The files that a start has changed on a host.
+    pub host_files: HostFileSyncs,
     pub quitting: Arc<ShutdownFlag>,
     pub crashes: Arc<UtilityCrashRun>,
     /// Opened here, because the runs in a distro are answered by what the sessions there are.
@@ -179,6 +182,7 @@ impl SessionSide {
             pull_requests,
             config_dir,
             server,
+            host_files,
             quitting,
             crashes,
             relays,
@@ -280,8 +284,13 @@ impl SessionSide {
         let holds = Rc::new(CommandHolds {
             plan_approvals: Arc::default(),
             reporter: Arc::clone(&reporter),
-            // No session is on a host, so no file waits to be sent to one.
-            settle_host_files: Box::new(|_| {}),
+            settle_host_files: {
+                let runtime = link.clone();
+                Box::new(move |session_id| {
+                    let _inside = runtime.enter();
+                    drop(host_files.settle(session_id));
+                })
+            },
         });
         let reaps = TaskReapReporter::new(
             main.clone(),

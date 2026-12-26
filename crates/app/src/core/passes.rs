@@ -2,7 +2,7 @@
 //! container, because only there an agent starts.
 //!
 //! The rules are in `kangentic-accounts::startup`. Here its questions go to the sessions, the settings and the locks of
-//! this core. No host is connected, so none gives an agent back.
+//! this core.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -18,6 +18,7 @@ use kangentic_accounts::startup::{
 };
 use kangentic_activity_tracking::IntervalSweep;
 use kangentic_agent_common::clock::SystemClock;
+use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::ErrorReports;
 use kangentic_app_config::config::app_config;
@@ -33,11 +34,7 @@ use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_sessions::manager::StartInput;
 use kangentic_pty_sessions::registry::SuspendedPlaceholderInput;
 use kangentic_pty_sessions::reports::launch::{self, LaunchReporter};
-use kangentic_remote_hosts::rejoin_sessions::{
-    AgentOfRecord, RecordAdopterHost, RemoteSessionAdoption, SessionOutputPaths,
-};
 use kangentic_remote_hosts::report::RemoteReporters;
-use kangentic_remote_link::Later;
 use kangentic_search_index::calls::RetrievalCalls;
 use kangentic_shared_types::{AppConfig, LaunchStartPath, OrUnknown, Session};
 use kangentic_tool_server::caller_url::append_caller_session;
@@ -46,6 +43,7 @@ use kangentic_transitions::expired_recap_sources::ExpiredRecapSources;
 use kangentic_transitions::transition_engine::LaunchAgent;
 
 use super::git::{GitSide, NoUsage};
+use super::hosts::{HostsLater, TakesBack};
 use super::live::LiveAgents;
 use super::live_sessions::LiveSessions;
 use super::outside::Log;
@@ -58,6 +56,8 @@ pub struct PassesFrom<'a> {
     pub context: &'a Rc<IpcContext>,
     pub live: &'a LiveAgents,
     pub started: &'a LiveStarts,
+    pub registry: &'a Arc<AgentRegistry>,
+    pub hosts: &'a HostsLater,
     pub git: &'a GitSide,
     pub index: Arc<dyn RetrievalCalls>,
     pub moves: &'a Rc<TaskMover>,
@@ -86,8 +86,8 @@ pub fn agent_passes(shared: &Shared, from: &PassesFrom<'_>) -> Rc<dyn AgentPasse
                 .boxed_local()
             }),
             adopter: HostAdopter {
-                host: Arc::new(NoHostGivesBack),
-                resolver: None,
+                host: Arc::new(TakesBack::new(from.registry, &from.live.sessions)),
+                resolver: from.hosts.get().map(|hosting| hosting.launches.clone()),
                 reporter: Arc::new(RemoteReporters::new(&reports)),
             },
         },
@@ -258,28 +258,5 @@ impl StartupApp for AroundStart {
 
     fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String> {
         append_caller_session(server_url, session_id)
-    }
-}
-
-/// Nobody asks it, because there is no resolver of hosts.
-struct NoHostGivesBack;
-
-impl RecordAdopterHost for NoHostGivesBack {
-    fn agent_by_session_type(&self, _session_type: &str) -> Option<AgentOfRecord> {
-        None
-    }
-
-    fn session_output_paths(&self, session_directory: &str) -> SessionOutputPaths {
-        kangentic_transitions::session_paths::session_output_paths(
-            kangentic_agent_common::Platform::current(),
-            session_directory,
-        )
-    }
-
-    fn adopt_remote_session(
-        &self,
-        _adoption: RemoteSessionAdoption,
-    ) -> Later<kangentic_remote_hosts::error::Result<Option<Session>>> {
-        Box::pin(async { Ok(None) })
     }
 }

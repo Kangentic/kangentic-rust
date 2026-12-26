@@ -27,7 +27,7 @@ mod diagnostics;
 mod elsewhere;
 mod first_board;
 mod git;
-mod import_scripts;
+mod hosts;
 mod imports;
 mod intervals;
 mod issue_links;

@@ -60,7 +60,7 @@ use super::live::LiveAgents;
 use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{MainPage, OnTheDesk, Shared};
-use super::spawns::{LiveStarts, StartSide, not_on_a_host};
+use super::spawns::{LiveStarts, StartSide};
 use super::workflows::WorkflowsLater;
 use super::wsl::SystemWslTags;
 use crate::window_messages::WindowCall;
@@ -126,7 +126,7 @@ impl SessionMessagesSide {
                 background: Rc::new(OnTheDesk),
             },
             files: SessionFiles {
-                hosts: not_on_a_host(),
+                hosts: desk.hosts.project_hosts(),
                 disk: Arc::new(SystemFiles),
                 rules: Rc::new(CaptureRules),
                 sessions: live.app.clone(),

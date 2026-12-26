@@ -14,8 +14,9 @@ use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{self, ReportDetails};
 use kangentic_analytics_push::analytics::run_state::Tags;
-use kangentic_app_config::config::{FileWatching, HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
-use kangentic_app_config::outside::{ErrorReports, HandledReport, Later, ReportLevel, ReportTags};
+use kangentic_app_config::config::FileWatching;
+use kangentic_app_config::disk::{Disk, LocalDisk};
+use kangentic_app_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_messages::main_thread::MainThread as DeskThread;
 use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
@@ -190,28 +191,6 @@ impl FileWatching for DeskWatcher {
             is_closed,
             files: self.files.clone(),
         })
-    }
-}
-
-/// Every project is on this computer.
-pub struct NoHosts;
-
-impl HostTeamFiles for NoHosts {
-    fn place_of(&self, _project: &Path) -> Option<HostTeamFile> {
-        None
-    }
-
-    fn read(&self, _place: &HostTeamFile) -> Later<HostTeamRead> {
-        Box::pin(async { HostTeamRead::Unreachable(None) })
-    }
-
-    fn write(
-        &self,
-        _place: &HostTeamFile,
-        _content: String,
-        _expected: Option<String>,
-    ) -> Later<HostTeamWrite> {
-        Box::pin(async { HostTeamWrite::Failed(None) })
     }
 }
 

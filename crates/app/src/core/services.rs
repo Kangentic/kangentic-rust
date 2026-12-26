@@ -25,6 +25,8 @@ pub struct Service {
 pub const OPEN_PROJECT: &str = "the open project";
 /// The process that has the terminals. Only the test container has one.
 pub const TERMINAL_HOST: &str = "the terminals";
+/// The connections to the computers of the user. Only the test container makes any.
+pub const HOSTS: &str = "the hosts";
 /// Which servers are GitLab's or Bitbucket's.
 pub const SIGN_INS: &str = "the sign-ins";
 pub const SEARCH_INDEX: &str = "the search index";
@@ -41,6 +43,10 @@ pub const SERVICES: &[Service] = &[
     Service {
         name: TERMINAL_HOST,
         start: |desk| desk.start_service(TERMINAL_HOST),
+    },
+    Service {
+        name: HOSTS,
+        start: |desk| desk.start_service(HOSTS),
     },
     Service {
         name: SEARCH_INDEX,

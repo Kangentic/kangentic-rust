@@ -40,9 +40,7 @@ use kangentic_app_services::command_terminal_leftovers::{
     CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, ReapReportHold,
 };
 use kangentic_app_services::project_repos::ProjectRepos;
-use kangentic_app_services::remote_command_terminals::{
-    RemoteCommandTerminalParts, RemoteCommandTerminals, TerminalHosts,
-};
+use kangentic_app_services::remote_command_terminals::{RemoteCommandTerminalParts, RemoteCommandTerminals};
 use kangentic_app_services::spawn_failure::LaunchReports;
 use kangentic_app_services::task_cleanup::AccountStops;
 use kangentic_app_services::task_cleanup::outside::ReapCaller;
@@ -55,9 +53,6 @@ use kangentic_i18n::language;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReportHold;
-use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::remote_launch::{LaunchAgent, RemoteLaunch};
-use kangentic_remote_link::protocol::messages::HelperSessionRecord;
 use kangentic_search_index::retrieval_service::RetrievalService;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
@@ -74,6 +69,7 @@ use super::board::BoardSide;
 use super::browsers::BrowserSide;
 use super::desk::Desk;
 use super::git::{GitSide, Writers};
+use super::hosts::HostsLater;
 use super::live::LiveAgents;
 use super::live_sessions::HeldReport;
 use super::naming::TerminalNames;
@@ -160,7 +156,7 @@ impl CommandTerminalSide {
         });
         let remotes = RemoteCommandTerminals::new(RemoteCommandTerminalParts {
             repos: shared.repos(),
-            hosts: Rc::new(NoTerminalHosts),
+            hosts: Rc::new(desk.hosts.clone()),
             sessions: live.app.clone(),
             agents: agents.clone(),
             history: Rc::clone(&history),
@@ -211,7 +207,10 @@ impl CommandTerminalSide {
             repos: shared.repos(),
             sessions: live.app.clone(),
             agents,
-            clis: Rc::new(Clis(Rc::clone(&starts.hosts))),
+            clis: Rc::new(Clis {
+                starts: Rc::clone(&starts.hosts),
+                hosts: desk.hosts.clone(),
+            }),
             hosts: Rc::clone(&starts.hosts),
             accounts: Rc::clone(&starts.accounts),
             background_stops: Rc::new(AccountStops(Arc::clone(&shared.agents.accounts))),
@@ -479,49 +478,33 @@ impl TerminalIndex for Index {
 }
 
 /// `resolveSpawnCli`, for a terminal.
-struct Clis(Rc<dyn StartHosts>);
+struct Clis {
+    starts: Rc<dyn StartHosts>,
+    hosts: HostsLater,
+}
 
 impl TerminalClis for Clis {
     fn find<'a>(&'a self, search: CliSearch<'a>) -> LocalBoxFuture<'a, Result<Option<StartCli>, Failure>> {
         let project = Some(search.project_path);
         Box::pin(async move {
-            if search.require_remote && !self.0.runs_on_host(project, search.cwd, search.agent).await? {
+            if search.require_remote
+                && !self
+                    .starts
+                    .runs_on_host(project, search.cwd, search.agent)
+                    .await?
+            {
                 let refusal = "The project host is not available. Reconnect it and try again.";
                 return Err(RefusalError::new(refusal).into());
             }
-            let found = self.0.find_cli(project, search.cwd, search.agent, search.chosen);
+            let found = self
+                .starts
+                .find_cli(project, search.cwd, search.agent, search.chosen);
             Ok(found.await?)
         })
     }
 
-    /// The core connects to no host.
-    fn link_state(&self, _host_id: &str) -> Option<SshHostConnectionState> {
-        None
-    }
-}
-
-/// The core connects to no host, so none has a terminal of ours.
-struct NoTerminalHosts;
-
-impl TerminalHosts for NoTerminalHosts {
-    fn is_connected(&self, _host_id: &str) -> bool {
-        false
-    }
-
-    fn sessions(
-        &self,
-        _host_id: &str,
-    ) -> LocalBoxFuture<'static, Result<Vec<HelperSessionRecord>, HostError>> {
-        Box::pin(async { Err(HostError::new("the core is connected to no host")) })
-    }
-
-    fn resolve_launch<'a>(
-        &'a self,
-        _project_path: &'a str,
-        _cwd: &'a str,
-        _agent: LaunchAgent<'a>,
-    ) -> LocalBoxFuture<'a, Result<Option<RemoteLaunch>, HostError>> {
-        Box::pin(async { Ok(None) })
+    fn link_state(&self, host_id: &str) -> Option<SshHostConnectionState> {
+        self.hosts.link_state(host_id)
     }
 }
 

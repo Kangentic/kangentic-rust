@@ -45,7 +45,6 @@ use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_pty_host::dev_ports::LoopbackProbe;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_search_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
 use kangentic_tool_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
@@ -240,6 +239,7 @@ impl ToolSide {
             projects: shared.projects.clone(),
             worktrees: sides.git.worktrees.clone(),
             new_projects,
+            hosts: desk.hosts.clone(),
             pushes: desk.pushes.clone(),
         };
         let itself = Arc::new(CoreItself {
@@ -279,11 +279,7 @@ impl ToolSide {
             captures: CapturePlaces {
                 shots: Arc::new(DiskShotFiles),
                 files: Arc::new(SystemFiles),
-                hosts: ProjectHosts {
-                    platform,
-                    remote_of_project: Arc::new(|_| Ok(None)),
-                    access: Arc::new(|_| None),
-                },
+                hosts: desk.hosts.project_hosts(),
                 temp_folder: sides.git.temp_directory.clone(),
             },
             devtools: desk.developer.tools_of_agents(),
@@ -471,14 +467,17 @@ fn context_app(
             registry: Arc::clone(&git.pull_requests),
         }),
         retrieval: index,
-        hosts: Arc::new(|_| None),
+        hosts: desk.hosts.project_hosts().access,
         background: Rc::new(OnTheDesk),
         commands: Rc::new(AppCommands(
             command_parts(desk, shared, parts, errors, reports).into_app_of_project(),
         )),
         priority_levels: Some(priority_levels(Arc::clone(&desk.databases), desk.configs.clone())),
         issue_link_servers: Rc::new(move || servers.known()),
-        port_forwards: Rc::new(|| None),
+        port_forwards: {
+            let hosts = desk.hosts.clone();
+            Rc::new(move || Some(hosts.get()?.forwards.clone()))
+        },
     }
 }
 

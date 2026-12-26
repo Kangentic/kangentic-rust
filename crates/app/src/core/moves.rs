@@ -57,7 +57,7 @@ use super::live_typing::{Later, TokenOf};
 use super::no_agents::NO_SESSION;
 use super::prompt_host::PromptHost;
 use super::shared::{MainPage, OnTheDesk, Shared};
-use super::spawns::{StartSide, not_on_a_host};
+use super::spawns::StartSide;
 use super::workflows::WorkflowSide;
 
 /// Makes the mover. The app has one, because it knows which moves are under way.
@@ -127,7 +127,7 @@ pub fn mover(
                 gitlab,
             }),
             repos: shared.repos(),
-            hosts: not_on_a_host(),
+            hosts: desk.hosts.project_hosts(),
             disk: Arc::new(SystemFiles),
         }),
         restarts: Rc::new(Resends(reconcile.clone())),
