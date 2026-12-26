@@ -193,8 +193,12 @@ impl CoreLink for WindowLink {
 
 type Hear = Box<dyn FnMut(TerminalUpdate)>;
 
-/// A page's end of one terminal. Calls to the window can overtake each other, so there is one at a time, and
-/// what is typed meanwhile goes together in the next.
+/// What the window is asked, with the text that goes with it.
+type Call = (&'static str, Option<String>);
+
+/// A page's end of one terminal. Calls to the window can overtake each other, so what is typed goes one call at a time,
+/// and what is typed meanwhile goes together in the next. The note that output is drawn has a line of its own, because
+/// no key may wait for its answer.
 #[derive(Default)]
 struct Ends {
     /// The window's number for it, once it is known.
@@ -202,40 +206,61 @@ struct Ends {
     typed: RefCell<String>,
     is_drawn: Cell<bool>,
     has_left: Cell<bool>,
-    is_sending: Cell<bool>,
+    is_typing: Cell<bool>,
+    is_noting: Cell<bool>,
     /// Empty while it is called, and once the page left.
     hear: Cell<Option<Hear>>,
 }
 
 impl Ends {
     fn send(self: &Rc<Self>) {
+        self.send_on(|ends| &ends.is_typing, Self::next_typed);
+        self.send_on(|ends| &ends.is_noting, Self::next_drawn);
+    }
+
+    fn send_on(self: &Rc<Self>, is_busy: fn(&Self) -> &Cell<bool>, next: fn(&Self) -> Option<Call>) {
         let number = self.number.borrow().clone();
-        let Some(number) = number.filter(|_| !self.is_sending.replace(true)) else {
+        let Some(number) = number.filter(|_| !is_busy(self).get()) else {
             return;
         };
+        let Some(first) = next(self) else {
+            return;
+        };
+        is_busy(self).set(true);
         let ends = self.clone();
         spawn_local(async move {
-            while let Some((command, text)) = ends.next() {
+            let mut asked = Some(first);
+            while let Some((command, text)) = asked {
                 let mut members = vec![("number", number.clone())];
                 members.extend(text.map(|text| ("text", text.into())));
                 if let Err(error) = call(command, &members).await {
                     tracing::error!(command, %error, "the window refused a call about a terminal");
                 }
+                asked = next(&ends);
             }
-            ends.is_sending.set(false);
+            is_busy(&ends).set(false);
+            if ends.has_left.get() {
+                // The leaving waited for the note that went last.
+                ends.send();
+            }
         });
     }
 
-    fn next(&self) -> Option<(&'static str, Option<String>)> {
+    fn next_typed(&self) -> Option<Call> {
         let typed = std::mem::take(&mut *self.typed.borrow_mut());
         if !typed.is_empty() {
             return Some(("terminal_type", Some(typed)));
         }
-        if self.has_left.get() {
+        if self.has_left.get() && !self.is_noting.get() {
             // There is nothing to send after this.
             return self.number.take().map(|_| ("terminal_leave", None));
         }
-        self.is_drawn.replace(false).then_some(("terminal_drawn", None))
+        None
+    }
+
+    fn next_drawn(&self) -> Option<Call> {
+        let is_told = !self.has_left.get() && self.is_drawn.replace(false);
+        is_told.then_some(("terminal_drawn", None))
     }
 }
 
