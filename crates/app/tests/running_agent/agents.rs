@@ -1,6 +1,6 @@
 //! What the app does to an agent, or to what one left, without its task being moved: the pause of an agent that waited
-//! too long, unless its task is open in a window, Stop on a process that an agent left, and the failed checks of a pull
-//! request that are typed into an agent.
+//! too long, unless its task is open in a window, Stop on a process that an agent left, the failed checks of a pull
+//! request that are typed into an agent, and a terminal that comes back when the process with the terminals is gone.
 //!
 //! The expected answers are those of `checkIdleTimeouts` in `session-telemetry.ts`, `leftover-processes.ts` and
 //! `failed-checks-delivery.ts` of 0.74.0.
@@ -8,6 +8,8 @@
 #[cfg(unix)]
 use kangentic_artifact_viewer::bridge::messages::leftover_processes;
 use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
+#[cfg(unix)]
+use kangentic_core_link::{JoinFrom, SnapshotOf};
 #[cfg(unix)]
 use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, PrChecksSendResultOutcome,
@@ -43,6 +45,131 @@ fn session_of(core: &AgentRun, project_id: &str, task_id: &str) -> Option<(Strin
     database
         .query_row(sql, [task_id], |row| Ok((row.get(0)?, row.get(1)?)))
         .ok()
+}
+
+/// The Command Terminals that run, as the core lists them.
+#[cfg(unix)]
+async fn terminals(core: &AgentRun) -> Vec<Value> {
+    let sessions = core.send::<sessions::List>(json!({})).await;
+    let sessions = serde_json::to_value(sessions).unwrap();
+    let sessions = sessions.as_array().unwrap().iter();
+    sessions
+        .filter(|one| one["transient"] == json!(true) && one["status"] == json!("running"))
+        .cloned()
+        .collect()
+}
+
+/// The first answer of `look` that is one.
+#[cfg(unix)]
+async fn found<T>(what: &str, look: impl AsyncFn() -> Option<T>) -> T {
+    let looking = async {
+        loop {
+            if let Some(found) = look().await {
+                break found;
+            }
+            sleep(Duration::from_millis(200)).await;
+        }
+    };
+    let found = timeout(NEXT_WRITE, looking).await;
+    found.unwrap_or_else(|_| panic!("never: {what}"))
+}
+
+/// The processes with the terminals of this core. Each core of a test works in a folder of its own.
+#[cfg(unix)]
+fn hosts_of(core: &AgentRun) -> Vec<String> {
+    let data = fs::canonicalize(core.folder.path().join("data")).unwrap();
+    let processes = fs::read_dir("/proc").unwrap().filter_map(Result::ok);
+    let is_host = |process: &Path| {
+        let command = fs::read_to_string(process.join("cmdline")).unwrap_or_default();
+        command.split('\0').nth(1) == Some("terminals")
+            && fs::read_link(process.join("cwd")).is_ok_and(|folder| folder == data)
+    };
+    processes
+        .filter(|process| is_host(&process.path()))
+        .map(|process| process.file_name().into_string().unwrap())
+        .collect()
+}
+
+/// Types as a page does, straight into the process with the terminals.
+#[cfg(unix)]
+async fn type_into(core: &AgentRun, session_id: &str, typed: &str) {
+    let guard = RunGuard::new(&core.folder.path().join("data")).unwrap();
+    let window = Window::connect(&guard, Role::Terminals).await.unwrap();
+    let asked = SnapshotOf {
+        session_id: session_id.to_owned(),
+        settle: false,
+    };
+    let place = window.request(&asked).await.unwrap().place.unwrap();
+    let joined = window
+        .join_terminal(place.terminal, JoinFrom::Offset(place.offset))
+        .await;
+    let (_view, input) = joined.unwrap();
+    input.send(typed.as_bytes()).await.unwrap();
+    until("it has been read", LIMIT, || core.has_read(typed.trim_end())).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_is_gone() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    // The agent keeps its conversations in the folder that is named after the project's path.
+    let kept_in = project
+        .path
+        .replace(|sign: char| !sign.is_ascii_alphanumeric(), "-");
+    let agent = core.folder.path().join("claude.js");
+    let text = fs::read_to_string(&agent).unwrap();
+    fs::write(&agent, text.replace("'w'", &json!(kept_in).to_string())).unwrap();
+
+    let input = json!({ "projectId": project.id, "slot": "slot-2" });
+    core.send::<sessions::SpawnTransient>(json!({ "input": input }))
+        .await;
+    let before = found("the terminal has a conversation", async || {
+        let [terminal] = &terminals(&core).await[..] else {
+            return None;
+        };
+        terminal["agentSessionId"].is_string().then(|| terminal.clone())
+    })
+    .await;
+    // A conversation nobody wrote in is not worth keeping.
+    type_into(&core, before["id"].as_str().unwrap(), "hello\r").await;
+    found("what was typed counts", async || {
+        let terminals = terminals(&core).await;
+        terminals
+            .iter()
+            .any(|one| one["hasUserInput"] == json!(true))
+            .then_some(())
+    })
+    .await;
+
+    let hosts = hosts_of(&core);
+    assert_eq!(hosts.len(), 1, "{hosts:?}");
+    let killed = Command::new("kill").args(["-KILL", &hosts[0]]).status().unwrap();
+    assert!(killed.success());
+
+    let after = found("the terminal is back", async || {
+        let terminals = terminals(&core).await;
+        terminals.into_iter().find(|one| one["id"] != before["id"])
+    })
+    .await;
+    for field in ["commandTerminalSlot", "taskId"] {
+        assert_eq!(after[field], before[field], "{field}");
+    }
+    let conversation = before["agentSessionId"].as_str().unwrap();
+    until("the agent goes on with its conversation", LIMIT, || {
+        let starts = fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
+        starts.contains(&format!("--resume {conversation}"))
+    })
+    .await;
+    assert_eq!(terminals(&core).await.len(), 1);
+    let others = hosts_of(&core);
+    assert!(others.len() == 1 && others != hosts, "{others:?}");
+    let asked = json!({ "projectId": project.id });
+    let earlier = core.send::<sessions::ListCommandTerminalHistory>(asked).await;
+    let earlier = serde_json::to_string(&earlier).unwrap();
+    assert!(!earlier.contains(conversation), "{earlier}");
+    core.finish_run().await;
 }
 
 #[tokio::test]
