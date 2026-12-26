@@ -372,8 +372,8 @@ fn store_object(page: &Rc<Page>) -> Object {
     object
 }
 
-/// Shows the stores on the window. Call it once, where the screens run.
-pub fn show(stores: &PageStores, failures: &Rc<RendererFailures>, is_resizing: impl Fn() -> bool + 'static) {
+/// Shows the stores on the window, and `modules` with the ones of `test_modules.rs`. Call it once, where the screens run.
+pub fn show(stores: &PageStores, modules: &Object, failures: &Rc<RendererFailures>) {
     let screens = Screens::here();
     let all = Object::new();
     for view in stores.views() {
@@ -393,6 +393,6 @@ pub fn show(stores: &PageStores, failures: &Rc<RendererFailures>, is_resizing: i
     }
     if let Some(window) = web_sys::window() {
         put(&window, "__zustandStores", &all);
-        test_modules::show(&window, failures, is_resizing);
+        test_modules::show(&window, modules, failures);
     }
 }

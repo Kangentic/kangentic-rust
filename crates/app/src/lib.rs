@@ -21,6 +21,7 @@ mod window_arguments;
 use std::rc::Rc;
 
 use kangentic_ui_app::app_window::AppStores;
+use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_kit::link::FakeCore;
 
 pub use root::{Root, launch};
@@ -34,9 +35,18 @@ pub fn use_page_stores() -> AppStores {
         .clone()
 }
 
-/// Whether a window is being resized by hand right now: `isManagerResizeInProgress`. Call it as [`use_page_stores`],
-/// and ask what it gives back as often as you like.
-pub fn use_resize_in_progress() -> impl Fn() -> bool {
+/// What holds the page's terminals still, for the tests that ask it. Call it as [`use_page_stores`].
+pub fn use_page_terminals() -> PageTerminals {
     let app = screen::app::the_app(|| Rc::new(FakeCore::default()));
-    move || app.terminals.resize_gate.is_in_progress()
+    PageTerminals {
+        webgl: app.terminals.webgl.clone(),
+        is_resizing: Box::new(move || app.terminals.resize_gate.is_in_progress()),
+    }
+}
+
+pub struct PageTerminals {
+    /// Who draws with WebGL, and how many more may.
+    pub webgl: WebglAttachments,
+    /// Whether a window is being resized by hand right now: `isManagerResizeInProgress`.
+    pub is_resizing: Box<dyn Fn() -> bool>,
 }

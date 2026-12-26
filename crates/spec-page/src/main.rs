@@ -5,14 +5,19 @@ mod page {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use dioxus::prelude::*;
-    use js_sys::{Array, Function, JSON, Reflect};
-    use kangentic_app::{COMPUTER_ARGUMENT_PREFIX, Root, WINDOW_ARGUMENTS, launch, use_page_stores, use_resize_in_progress};
+    use js_sys::{Array, Function, JSON, Object, Reflect};
+    use kangentic_app::{
+        COMPUTER_ARGUMENT_PREFIX, PageTerminals, Root, WINDOW_ARGUMENTS, launch, use_page_stores,
+        use_page_terminals,
+    };
     use kangentic_shared_domain::i18n::LOCALE_ARGUMENT_PREFIX;
     use kangentic_shared_domain::pop_out::{POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX};
     use kangentic_spec_page::on_window;
     use kangentic_spec_page::page_stores::PageStores;
     use kangentic_ui_app::app_window::AppStores;
-    use wasm_bindgen::{JsCast as _, JsValue};
+    use kangentic_ui_stores::project_cache::ProjectCache;
+    use serde::Serialize;
+    use wasm_bindgen::{JsCast as _, JsValue, closure::Closure};
 
     fn stores(page: &AppStores) -> PageStores {
         PageStores {
@@ -48,9 +53,71 @@ mod page {
     #[component]
     fn Stores() -> Element {
         let page = use_page_stores();
-        let is_resizing = use_resize_in_progress();
-        use_hook(|| on_window::show(&stores(&page), &page.window.parts.failures, is_resizing));
+        let terminals = use_page_terminals();
+        use_hook(|| {
+            let modules = test_modules(terminals, page.configs.project_cache().clone());
+            on_window::show(&stores(&page), &modules, &page.window.parts.failures);
+        });
         rsx! {}
+    }
+
+    /// A plain object, which takes any new name.
+    fn object<const COUNT: usize>(members: [(&str, JsValue); COUNT]) -> Object {
+        let object = Object::new();
+        for (name, member) in members {
+            let _ = Reflect::set(&object, &name.into(), &member);
+        }
+        object
+    }
+
+    fn told<T: Serialize>(value: &T) -> JsValue {
+        let text = serde_json::to_string(value).unwrap_or_default();
+        JSON::parse(&text).unwrap_or(JsValue::NULL)
+    }
+
+    /// The parts of the original's `__kangenticTestModules` that need the app's own. `test_modules.rs` adds the others.
+    /// A case that asks for another module, or for another function of these, fails at that name.
+    fn test_modules(terminals: PageTerminals, projects: ProjectCache) -> Object {
+        let PageTerminals { webgl, is_resizing } = terminals;
+        let is_resizing = Closure::<dyn Fn() -> bool>::new(is_resizing).into_js_value();
+        let report = {
+            let webgl = webgl.clone();
+            Closure::<dyn Fn() -> JsValue>::new(move || told(&webgl.report())).into_js_value()
+        };
+        let reserve = Closure::<dyn Fn(String) -> JsValue>::new(move |key: String| {
+            let reserved = webgl.reserve_context(&key);
+            Closure::once_into_js(move || drop(reserved))
+        })
+        .into_js_value();
+        let is_warm = {
+            let projects = projects.clone();
+            Closure::<dyn Fn(String) -> bool>::new(move |id: String| projects.is_warm(&id)).into_js_value()
+        };
+        // Of what is kept of a project the cases read its settings alone.
+        let snapshot = Closure::<dyn Fn(String) -> JsValue>::new(move |id: String| {
+            projects.snapshot(&id).map_or(JsValue::NULL, |snapshot| {
+                object([("config", told(&*snapshot.config))]).into()
+            })
+        })
+        .into_js_value();
+        object([
+            (
+                "managerResizeGate",
+                object([("isManagerResizeInProgress", is_resizing)]).into(),
+            ),
+            (
+                "terminalWebgl",
+                object([
+                    ("getTerminalRendererReport", report),
+                    ("reserveWebglContext", reserve),
+                ])
+                .into(),
+            ),
+            (
+                "projectCache",
+                object([("isWarmProject", is_warm), ("getProjectSnapshot", snapshot)]).into(),
+            ),
+        ])
     }
 
     /// What `window.electronAPI[group]` has under a name, and what it answers when that is a function.
