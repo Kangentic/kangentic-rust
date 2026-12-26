@@ -12,7 +12,12 @@ import { report } from '../stored.mjs';
 const PRELOAD = path.join(import.meta.dirname, '..', 'original-outside.cjs');
 /** `AGENTS.md`: analytics and Sentry stay off in every build of the port. */
 const QUIET = 'the port sends no analytics and no error reports';
-const KNOWN = [[/analytics\.kangentic\.com/, QUIET], [/sentry\.io/, QUIET]];
+/** Its search for name servers, its test for IPv6, and its own updates. The page of the port runs in a browser here too. */
+const CHROMIUM = 'Chromium asks this for itself';
+const KNOWN = [
+  [/analytics\.kangentic\.com/, QUIET], [/sentry\.io/, QUIET],
+  [/:53$/, CHROMIUM], [/2001:4860:4860::8888:443$/, CHROMIUM], [/\.gvt1\.com$/, CHROMIUM],
+];
 /** The original reads three of these as "do not send", and as a test it asks for no news. */
 const NOT_TOLD = { NODE_ENV: 'production', KANGENTIC_TELEMETRY: undefined, KANGENTIC_ERROR_REPORTING: undefined, KANGENTIC_ANNOUNCEMENTS_URL: undefined };
 
@@ -25,8 +30,8 @@ const FEATURES = [
   ['GitHub issues', 'backlog.importReconcile', [{ source: 'github_issues', repository: 'example/example', state: 'open' }]],
   ['Linear', 'backlog.linear.setApiKey', [{ apiKey: 'lin_api_box' }]],
   ['Linear, a sign-in', 'backlog.linear.signIn', []],
-  ['Trello', 'backlog.trello.connect', [{ apiKey: 'box', token: 'box' }]],
-  ['Asana', 'backlog.asana.setPat', [{ pat: 'box' }]],
+  ['Trello', 'backlog.trello.connect', [{ kind: 'own-key', apiKey: 'box', token: 'box' }]],
+  ['Asana', 'backlog.asana.setPat', [{ token: 'box' }]],
   ['Jira', 'backlog.jira.detectSite', ['example.atlassian.net']],
   ['GitLab', 'backlog.gitlab.detectServer', ['https://gitlab.com/example']],
   ['GitLab, a token', 'backlog.gitlab.connectToken', [{ site: 'https://gitlab.com', token: 'box' }]],
