@@ -2,8 +2,10 @@
 //!
 //! For each logic edit `dx` compiles every crate that changed since it started, whether the last edit
 //! touched it or not. That is 2.5 s for a large screen crate. This passes every call on, and skips a
-//! repeat whose sources, libraries and arguments are the ones of the last time. It also writes down what
-//! `left_out` says.
+//! repeat whose sources, libraries and arguments are the ones of the last time. It compiles the others
+//! `side_by_side`, and writes down what `left_out` says.
+
+mod side_by_side;
 
 use std::env;
 use std::ffi::OsString;
@@ -13,6 +15,7 @@ use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::left_out;
+use side_by_side::Library;
 
 /// Holds the path of the real compiler.
 pub const REAL: &str = "KANGENTIC_LIVE_RUSTC";
@@ -25,40 +28,46 @@ pub fn is_called_as_compiler() -> bool {
 }
 
 pub fn run() -> ExitCode {
-    let started = SystemTime::now();
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
-    if let Err(error) = write_left_out(&arguments) {
+    let live_folder = live_folder();
+    if let Some(Err(error)) = live_folder
+        .as_deref()
+        .map(|folder| left_out::write_down(&arguments, folder))
+    {
         eprintln!("some logic edits will not show, because a file could not be written: {error}");
     }
     // Cargo hands every compiler it starts a job server, and decides itself what is out of date.
     let from_cargo = env::var_os("CARGO_MAKEFLAGS").is_some();
     let repeat = Repeat::from_arguments(&arguments).filter(|_| !from_cargo);
-    if repeat.as_ref().is_some_and(Repeat::is_done) {
-        return ExitCode::SUCCESS;
-    }
-    let real = env::var_os(REAL).unwrap_or_default();
-    match Command::new(&real).args(&arguments).status() {
-        Ok(status) => {
-            if let (true, Some(repeat)) = (status.success(), &repeat) {
-                repeat.remember(started);
+    let real = PathBuf::from(env::var_os(REAL).unwrap_or_default());
+    let code = match (repeat, live_folder) {
+        (Some(repeat), Some(live_folder)) => {
+            let _turn = side_by_side::turn(&live_folder);
+            if repeat.is_done() {
+                return ExitCode::SUCCESS;
             }
-            let code = status.code().and_then(|code| u8::try_from(code).ok());
-            code.map_or(ExitCode::FAILURE, ExitCode::from)
+            side_by_side::run(Library::from_dx(repeat, arguments), &live_folder, &real)
         }
+        _ => pass_on(&real, &arguments),
+    };
+    let code = code.and_then(|code| u8::try_from(code).ok());
+    code.map_or(ExitCode::FAILURE, ExitCode::from)
+}
+
+fn pass_on(real: &Path, arguments: &[OsString]) -> Option<i32> {
+    match Command::new(real).args(arguments).status() {
+        Ok(status) => status.code(),
         Err(error) => {
-            eprintln!("{} did not start: {error}", Path::new(&real).display());
-            ExitCode::FAILURE
+            eprintln!("{} did not start: {error}", real.display());
+            None
         }
     }
 }
 
 /// This program is in `<live folder>/bin`.
-fn write_left_out(arguments: &[OsString]) -> std::io::Result<()> {
-    let program = env::current_exe()?;
-    match program.parent().and_then(Path::parent) {
-        Some(live_folder) => left_out::write_down(arguments, live_folder),
-        None => Ok(()),
-    }
+fn live_folder() -> Option<PathBuf> {
+    let program = env::current_exe().ok()?;
+    program.parent().and_then(Path::parent).map(Path::to_owned)
 }
 
 /// A library compile that may come again.
@@ -121,6 +130,15 @@ impl Repeat {
         sources_in(&listed).chain(libraries).map(read).collect()
     }
 
+    /// The inputs, when none was saved since `moment`.
+    fn inputs_before(&self, moment: SystemTime) -> Option<Vec<(PathBuf, u64, SystemTime)>> {
+        let inputs = self.inputs()?;
+        inputs
+            .iter()
+            .all(|(_, _, changed)| *changed < moment)
+            .then_some(inputs)
+    }
+
     fn text(&self, inputs: &[(PathBuf, u64, SystemTime)]) -> String {
         let lines = inputs.iter().map(|(file, length, changed)| {
             let changed = changed.duration_since(UNIX_EPOCH).unwrap_or_default();
@@ -140,11 +158,8 @@ impl Repeat {
 
     /// A file saved while the compiler ran may not be in the result, so then nothing is written down.
     fn remember(&self, started: SystemTime) {
-        let inputs = self
-            .inputs()
-            .filter(|inputs| inputs.iter().all(|(_, _, changed)| *changed < started));
         // Without the note the crate is compiled again the next time, which is slow and never wrong.
-        let _ = match inputs {
+        let _ = match self.inputs_before(started) {
             Some(inputs) => fs::write(self.note(), self.text(&inputs)),
             None => fs::remove_file(self.note()),
         };

@@ -22,10 +22,10 @@ pub const NAMES: &str = "KANGENTIC_LIVE_LEFT_OUT";
 const ARGUMENTS_FOLDER: &str = "DX_RUSTC";
 
 /// Is in the output's name of each empty crate, and in no other.
-const MARK: &str = "extra-filename=-left-out";
+pub const MARK: &str = "extra-filename=-left-out";
 
 /// How `dx` ends the name of a library's file.
-const ENDING: &str = ".lib.json";
+pub const ENDING: &str = ".lib.json";
 
 /// What cargo says about the workspace.
 #[derive(Deserialize)]
@@ -124,6 +124,14 @@ fn file_of(name: &str) -> String {
     format!("{name}{ENDING}")
 }
 
+/// In the live folder. Says where `dx` keeps the arguments, because it does not say so when it asks for a patch.
+const KEPT: &str = "kept-arguments.txt";
+
+/// The folder with a file of arguments for each crate of the page `dx` serves now.
+pub fn kept_folder(live_folder: &Path) -> Option<PathBuf> {
+    fs::read_to_string(live_folder.join(KEPT)).ok().map(PathBuf::from)
+}
+
 /// Called for each compile, and does its work with the one of the page itself, which is the last.
 pub fn write_down(arguments: &[OsString], live_folder: &Path) -> io::Result<()> {
     let is_page = arguments
@@ -135,6 +143,7 @@ pub fn write_down(arguments: &[OsString], live_folder: &Path) -> io::Result<()> 
     if !is_page {
         return Ok(());
     }
+    fs::write(live_folder.join(KEPT), folder.to_string_lossy().as_bytes())?;
     let environment: Vec<(String, String)> = std::env::vars_os()
         .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
         .collect();
