@@ -9,6 +9,7 @@ use tokio::net::TcpStream;
 
 use super::agents::found;
 use super::between_agents::tell_hooks;
+use super::task_window::say_in;
 use super::*;
 
 /// The way to the tools that a program has, which one session of an agent calls its own.
@@ -168,14 +169,20 @@ async fn an_agent_steers_another_through_the_tools() {
     assert!(nobody.is_err(), "{nobody:?}");
 
     // What the tools read of an agent that runs.
-    for tool in [
-        "kangentic_get_session_history",
-        "kangentic_get_transcript",
-        "kangentic_get_session_files",
-        "kangentic_get_session_events",
+    let live = serde_json::to_value(core.send::<sessions::List>(json!({})).await).unwrap();
+    let mut live = live.as_array().unwrap().iter();
+    let session = live.find(|one| one["taskId"] == json!(other.id)).unwrap();
+    let conversation = session["agentSessionId"].as_str().unwrap();
+    let written = conversations.join(format!("{conversation}.jsonl"));
+    say_in(&written, 1, "assistant", "The door is blue now.");
+    for (tool, words) in [
+        ("kangentic_get_session_history", "The door is blue now."),
+        ("kangentic_get_transcript", "The door is blue now."),
+        ("kangentic_get_session_files", session["id"].as_str().unwrap()),
+        ("kangentic_get_session_events", "mock turn"),
     ] {
         let read = agent.does(tool, json!({ "taskId": other.id })).await;
-        assert!(!read.is_empty(), "{tool}");
+        assert!(read.contains(words), "{tool}: {read}");
     }
 
     core.send::<sessions::Suspend>(json!({ "taskId": other.id, "projectId": null }))

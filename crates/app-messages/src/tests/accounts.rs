@@ -136,6 +136,7 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
         clock,
         reports: Arc::new(reports),
         boot_settled: Arc::new(boot_settled),
+        homes_settled: Arc::new(|| Box::pin(async {})),
         platform: Platform::Linux,
         config_dir: "/config".to_owned(),
     };

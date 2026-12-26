@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use kangentic_browser_pane::{PaneSystem, Rect, WindowHandle, WindowThread, browser_panes};
+use kangentic_browser_pane::{PaneSystem, Rect, WindowHandle, WindowThread, browser_panes_drawn};
 use kangentic_core_link::Request as _;
 use kangentic_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
 use kangentic_run_guard::RunGuard;
@@ -21,8 +21,12 @@ use crate::window_messages::PanesSaid;
 pub const PANES_FOLDER: &str = "panes";
 
 /// The browser that draws the panes. This is the one line that names it.
-pub fn panes_in(thread: Arc<dyn WindowThread>, folder: PathBuf) -> Arc<dyn PaneSystem> {
-    browser_panes(thread, folder)
+pub fn panes_in(
+    thread: Arc<dyn WindowThread>,
+    folder: PathBuf,
+    without_graphics_card: bool,
+) -> Arc<dyn PaneSystem> {
+    browser_panes_drawn(thread, folder, without_graphics_card)
 }
 
 struct ThreadOfWindows(AppHandle);
@@ -43,7 +47,7 @@ impl WindowThread for NoWindows {
 
 /// What the core knows of the panes by itself: whether this computer can show one, and which data they have kept.
 pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
-    panes_in(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER))
+    panes_in(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER), false)
 }
 
 /// The line back to the core.
@@ -143,11 +147,15 @@ fn own_pages(app: &AppHandle) -> kangentic_pane_link::OwnPages {
 }
 
 impl WindowPanes {
-    /// No browser starts before the first pane.
-    pub fn new(app: &AppHandle, pages: &Arc<Pages>, folder: PathBuf) -> Self {
+    /// No browser starts before the first pane. It draws as the windows do, which is settled when the program starts.
+    pub fn new(app: &AppHandle, pages: &Arc<Pages>, folder: PathBuf, without_graphics_card: bool) -> Self {
         let handles = pages.handles.clone();
         let server = PaneServer::new(
-            panes_in(Arc::new(ThreadOfWindows(app.clone())), folder),
+            panes_in(
+                Arc::new(ThreadOfWindows(app.clone())),
+                folder,
+                without_graphics_card,
+            ),
             Arc::new(move |window| handles.get(window)),
             Arc::new(ToCore(Arc::downgrade(pages))),
             pages.main.runtime.inner().clone(),

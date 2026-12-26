@@ -18,7 +18,7 @@ use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
-use kangentic_agent_common::shared::child_env::{Environment, process_environment};
+use kangentic_agent_common::shared::child_env::{Environment, process_environment, variable};
 use kangentic_agent_common::shared::child_tree_stop::ChildTrees;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -96,6 +96,8 @@ pub struct SessionSide {
     pub manager: Rc<SessionManager>,
     pub hook_node: Arc<HookNode>,
     pub main: MainThread,
+    /// Starts the host, and has it start the programs of the other parts. A service does it.
+    pub begin: Rc<dyn Fn()>,
     /// The one of the app, which what types has too.
     pub keys: Rc<AutomatedKeys>,
     pub reporter: Arc<ChokepointReporter>,
@@ -148,16 +150,19 @@ impl Network for SystemNetwork {
 
 /// None when the user turned the watcher of the background shells off.
 fn shell_output_files(environment: &Environment) -> Option<Rc<dyn OutputFiles>> {
-    let watcher = environment.get(SHELL_WATCHER_VARIABLE).map(String::as_str);
+    let watcher = variable(environment, SHELL_WATCHER_VARIABLE, Platform::current());
     watches_background_shells(watcher).then(|| Rc::new(SystemOutputFiles) as Rc<dyn OutputFiles>)
 }
 
-/// Starts the host: this program again, with another word. It ends once the core lets go of it.
+/// Starts the host: this program again, with another word. It ends once the core lets go of it. It gets the variables
+/// that the core has by now, for the programs that it starts itself.
 fn start_host(program: &Path, data_dir: &Path) -> io::Result<u32> {
     let mut command = Command::new(program);
     command
         .arg("terminals")
         .current_dir(data_dir)
+        .env_clear()
+        .envs(process_environment())
         .env(DATA_DIR, data_dir);
     Ok(start_detached(&mut command)?.pid)
 }
@@ -251,11 +256,17 @@ impl SessionSide {
         let find_program = look_up_on_path(files.clone(), Arc::clone(&environment), platform);
         let reporter = Arc::new(session_manager_reporter(log.clone()));
         let keys = Rc::<AutomatedKeys>::default();
-        // What another part starts runs in the host too, so that the core's own thread starts nothing.
         let programs = client.programs();
-        off_main.set_executor(Some(programs.executor()));
-        off_main.set_cli_spawner(Some(programs.cli_spawner()));
         off_main.set_pty_spawner(Some(programs.pty_spawner()));
+        // What another part starts runs in the host too, so that the core's own thread starts nothing. Only from here
+        // on: Git for a page's first question would start the host with the variables from before the login shell.
+        let (executor, cli_spawner) = (programs.executor(), programs.cli_spawner());
+        let (starts, host) = (Arc::clone(&off_main), Arc::clone(&transport));
+        let begin = move || {
+            starts.set_executor(Some(executor.clone()));
+            starts.set_cli_spawner(Some(cli_spawner.clone()));
+            host.start();
+        };
         let launches = LaunchReporter::new(LaunchParts {
             main: main.clone(),
             errors: log.clone(),
@@ -344,6 +355,7 @@ impl SessionSide {
         });
         Ok(Self {
             host: transport,
+            begin: Rc::new(begin),
             manager,
             hook_node,
             main,
@@ -369,5 +381,8 @@ mod tests {
         assert!(watches(None));
         assert!(watches(Some("1")));
         assert!(!watches(Some("0")));
+        // Windows takes a name in any case.
+        let lower = Environment::from([(SHELL_WATCHER_VARIABLE.to_lowercase(), "0".to_owned())]);
+        assert_eq!(shell_output_files(&lower).is_some(), !cfg!(windows));
     }
 }

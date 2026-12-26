@@ -1,7 +1,12 @@
 //! The variables that name the home of an agent's own account, and what the user's login shell sets.
 //!
 //! The original changes `process.env` as it starts. `change_process_environment` is that here, so each part of the core
-//! that reads the variables later sees the same ones, and so does each program it starts.
+//! that reads the variables later sees the same ones. A program gets them only when it is started with
+//! `process_environment`, because the variables that the system keeps for this process do not change.
+//!
+//! The original waits for the login shell before it opens its window. Here the board does not wait, and
+//! [`OwnHomes::settled`] holds what comes after it: the services, a look for an agent's program, a plain shell, the
+//! accounts and the search's worker.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,7 +19,9 @@ use kangentic_agent_common::shared::child_env::{change_process_environment, proc
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
+use kangentic_app_core::running::take_shell;
 use kangentic_app_core::shell_env::{ShellEnv, restore_shell_env};
+use tokio::sync::OnceCell;
 
 #[derive(Clone)]
 pub struct OwnHomes {
@@ -22,16 +29,35 @@ pub struct OwnHomes {
     pub inherited: Arc<Mutex<InheritedHomes>>,
     accounts_root: String,
     variables: Arc<[HomeVariables]>,
+    login_shell: Arc<LoginShell>,
+}
+
+/// The one question to the user's login shell.
+struct LoginShell {
+    /// Starts it. None where the core may start no such program.
+    off_main: Option<Arc<OffMain>>,
+    answered: OnceCell<()>,
 }
 
 impl OwnHomes {
     /// `dropInheritedAccountHomes`. An app that a session's terminal started has the home of that session's account.
-    pub fn at_the_start(registry: &AgentRegistry, data_folder: &Path) -> Self {
+    ///
+    /// `login_shell` starts the shell. No other part has the same one, because theirs start programs in the terminals'
+    /// process, which has to begin with what the shell says.
+    pub fn at_the_start(
+        registry: &AgentRegistry,
+        data_folder: &Path,
+        login_shell: Option<Arc<OffMain>>,
+    ) -> Self {
         let platform = Platform::current();
         let homes = Self {
             inherited: Arc::default(),
             accounts_root: accounts_root_of(platform, &data_folder.to_string_lossy()),
             variables: home_variables(registry),
+            login_shell: Arc::new(LoginShell {
+                off_main: login_shell,
+                answered: OnceCell::new(),
+            }),
         };
         change_process_environment(|environment| {
             homes.lock().drop_account_homes(
@@ -49,8 +75,26 @@ impl OwnHomes {
         self.inherited.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Whether nobody has to wait for the login shell.
+    pub fn are_settled(&self) -> bool {
+        self.login_shell.off_main.is_none() || self.login_shell.answered.initialized()
+    }
+
+    /// Comes back once the variables are the ones the app goes on with. The first to ask has the login shell asked, and
+    /// all others wait for the same answer. A shell that fails or takes too long changes nothing.
+    pub async fn settled(&self) {
+        let Some(off_main) = &self.login_shell.off_main else {
+            return;
+        };
+        let answer = self.login_shell.answered.get_or_init(|| async {
+            let shell = self.ask_login_shell(off_main).await;
+            self.adopt(shell);
+        });
+        answer.await;
+    }
+
     /// `restoreShellEnv`, which does nothing on Windows.
-    pub async fn ask_login_shell(&self, off_main: &OffMain) -> ShellEnv {
+    async fn ask_login_shell(&self, off_main: &OffMain) -> ShellEnv {
         let names = folder_home_variable_names(&self.variables);
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let run = |program: String, arguments: Vec<String>, options| async move {
@@ -69,19 +113,18 @@ impl OwnHomes {
     }
 
     /// `process.env.PATH = merged` and `adoptShellHomeVariables`.
-    pub fn adopt(&self, shell: ShellEnv) {
+    fn adopt(&self, shell: ShellEnv) {
         change_process_environment(|environment| {
-            if let Some(path) = shell.path {
-                environment.insert("PATH".to_owned(), path);
-            }
-            self.lock().adopt_shell_homes(
-                &SystemFiles,
-                Platform::current(),
-                environment,
-                &shell.variables,
-                &self.accounts_root,
-                &self.variables,
-            );
+            take_shell(environment, shell, |environment, variables| {
+                self.lock().adopt_shell_homes(
+                    &SystemFiles,
+                    Platform::current(),
+                    environment,
+                    variables,
+                    &self.accounts_root,
+                    &self.variables,
+                );
+            });
         });
     }
 }

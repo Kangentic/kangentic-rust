@@ -26,6 +26,8 @@ pub struct Starting {
     pub in_box: Option<TestBox>,
     /// Starts what the core lets start, for every part that asks.
     pub off_main: Arc<OffMain>,
+    /// Starts the user's login shell, and nothing else.
+    pub login_shell: Option<Arc<OffMain>>,
     pub look_up: ProgramLookup,
     /// The core's own folder for short-lived files.
     pub temp_directory: String,
@@ -59,6 +61,11 @@ impl Starting {
                     platform,
                     None,
                 )),
+                login_shell: Some(Arc::new(OffMain::new(
+                    Developer::times_starts(Arc::new(SystemProcesses)),
+                    platform,
+                    None,
+                ))),
                 look_up: Arc::clone(&look_up),
                 temp_directory,
                 agents: SeenByAgents {
@@ -79,6 +86,7 @@ impl Starting {
         Ok(Self {
             in_box,
             off_main: Arc::new(OffMain::new(Arc::new(Elsewhere(programs)), platform, None)),
+            login_shell: None,
             look_up,
             temp_directory,
             agents: SeenByAgents {

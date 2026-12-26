@@ -158,8 +158,12 @@ pub trait RetrievalApp: Send + Sync {
 /// Whether another process holds a database the app writes to.
 pub type WriteLockProbe = Arc<dyn Fn() -> Result<bool, Caught> + Send + Sync>;
 
+/// What the first worker waits for. None when it may start now.
+pub type WaitBeforeWorker = Arc<dyn Fn() -> Option<Later<()>> + Send + Sync>;
+
 pub struct RetrievalClientParts {
     pub launcher: Arc<dyn RetrievalWorkerLauncher>,
+    pub wait_before: WaitBeforeWorker,
     /// Made with [`retrieval_policy_options`]. What hears of a crash from it must not call the client.
     pub restart_policy: UtilityRestartPolicy,
     pub clock: Arc<dyn Clock>,
@@ -1023,13 +1027,16 @@ impl RetrievalEvents for RetrievalClient {
 impl RetrievalCalls for RetrievalClient {
     /// The request is on its way when this returns, whether or not anyone waits for the answer.
     fn send(&self, method: &'static str, params: Value, timeout: CallTimeout) -> Later<Answer> {
-        let mut state = lock(&self.0.state);
-        if !self.0.ensure_started(&mut state) {
-            let reason = self.0.unavailable_reason(&state);
-            let error = unavailable(reason.as_deref().unwrap_or("The retrieval worker is unavailable"));
-            return Box::pin(std::future::ready(Err(error)));
+        if let Some(wait) = (self.0.parts.wait_before)() {
+            let client = self.clone();
+            let asked = self.0.runtime.spawn(async move {
+                wait.await;
+                client.send_now(method, params, timeout).await
+            });
+            let ended = |_| Err(unavailable("The retrieval worker was shut down"));
+            return Box::pin(async move { asked.await.unwrap_or_else(ended) });
         }
-        self.0.ask(&mut state, method, params, timeout)
+        self.send_now(method, params, timeout)
     }
 
     fn notify_running(&self, method: &'static str, params: Value) {
@@ -1042,5 +1049,17 @@ impl RetrievalCalls for RetrievalClient {
     fn unavailable_reason(&self) -> Option<String> {
         let state = lock(&self.0.state);
         self.0.unavailable_reason(&state)
+    }
+}
+
+impl RetrievalClient {
+    fn send_now(&self, method: &'static str, params: Value, timeout: CallTimeout) -> Later<Answer> {
+        let mut state = lock(&self.0.state);
+        if !self.0.ensure_started(&mut state) {
+            let reason = self.0.unavailable_reason(&state);
+            let error = unavailable(reason.as_deref().unwrap_or("The retrieval worker is unavailable"));
+            return Box::pin(std::future::ready(Err(error)));
+        }
+        self.0.ask(&mut state, method, params, timeout)
     }
 }

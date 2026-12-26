@@ -114,6 +114,7 @@ const bars: Step[][] = [
   [['mount'], ['open'], ['wait', 149], ['open'], ['wait', 1], ['press'], ['fail', RESTORE, 'gone']],
   [['mount'], ['open'], ['wait', 200], ['close'], ['answer', RESTORE, true]],
   [['mount'], ['open'], ['close'], ['wait', 200], ['open'], ['answer', RESTORE, true], ['answer', RESTORE, true]],
+  [['mount'], ['press'], ['wait', 200], ['hide'], ['press'], ['wait', 200], ['answer', RESTORE, true], ['answer', RESTORE, true]],
   // Another project while it waits, and back.
   [['mount'], ['open'], ['wait', 150], ['project', 'b'], ['answer', RESTORE, true], ['open'], ['project', 'a'], ['open'], ['answer', RESTORE, true], ['answer', RESTORE, true]],
   [...opened, ['reveal', 'a', 's1'], ['project', 'b'], ['reveal', 'b', 's2'], ['visible', true], ['project', 'c'], ['project', null]],

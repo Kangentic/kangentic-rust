@@ -17,11 +17,13 @@ use kangentic_agent_common::utility_process::restart_policy::{
 use kangentic_analytics_push::analytics::caught::Caught as ReportedError;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics_push::analytics::usage::FirstRunAfterUpdate;
+use kangentic_app_config::outside::Later;
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_search_index::retrieval_client::{
     CHECKPOINT_HOLD_MAX, INTERACTIVE_TIMEOUT, READY_TIMEOUT, RetrievalApp, RetrievalClient,
     RetrievalClientParts, RetrievalEvent, RetrievalEvents, RetrievalWorkerEvent, RetrievalWorkerLauncher,
-    RetrievalWorkerProcess, StartedRetrievalWorker, WriteLockProbe, retrieval_policy_options,
+    RetrievalWorkerProcess, StartedRetrievalWorker, WaitBeforeWorker, WriteLockProbe,
+    retrieval_policy_options,
 };
 use kangentic_search_index::worker_messages::{ToWorkerMessage, write_hold_message_for};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -277,6 +279,10 @@ impl Setup {
     }
 
     fn with_policy(max_crashes: usize, backoff_ms: Vec<i64>) -> Self {
+        Self::with_wait(max_crashes, backoff_ms, Arc::new(|| None))
+    }
+
+    fn with_wait(max_crashes: usize, backoff_ms: Vec<i64>, wait_before: WaitBeforeWorker) -> Self {
         let clock = Arc::new(TestClock {
             start: Instant::now(),
             held_ms: AtomicI64::new(0),
@@ -299,6 +305,7 @@ impl Setup {
         });
         let parts = RetrievalClientParts {
             launcher: Arc::clone(&launcher) as _,
+            wait_before,
             restart_policy: policy.clone(),
             clock: Arc::clone(&clock) as _,
             reports: Arc::clone(&reports) as _,
@@ -449,6 +456,34 @@ async fn holds_a_call_until_the_worker_is_ready() {
     let requests = setup.worker().sent("request");
     let methods: Vec<&Value> = requests.iter().map(|request| &request["method"]).collect();
     assert_eq!(methods, ["second", "fourth", "first", "third", "fifth"]);
+}
+
+/// Not in the original, which has asked the login shell before anything can call.
+#[tokio::test(start_paused = true)]
+async fn starts_no_worker_before_it_may_and_loses_no_call() {
+    let may_start = Arc::new(tokio::sync::Semaphore::new(0));
+    let told = Arc::clone(&may_start);
+    let wait: WaitBeforeWorker = Arc::new(move || {
+        let told = Arc::clone(&told);
+        let waits = told.available_permits() == 0;
+        waits.then(|| -> Later<()> { Box::pin(async move { drop(told.acquire().await) }) })
+    });
+    let setup = Setup::with_wait(20, vec![0], wait);
+    // Nobody waits for the first one.
+    drop(setup.client.send("first", json!({}), CallTimeout::Never));
+    let answer = setup.ask().await;
+    assert_eq!(setup.started(), 0);
+
+    may_start.add_permits(1);
+    settle().await;
+    assert_eq!(setup.started(), 1);
+    let worker = setup.worker();
+    worker.is_ready().await;
+    assert_eq!(worker.sent("request").len(), 2);
+    let last = worker.sent("request").pop().unwrap();
+    assert_eq!(last["method"], METHOD);
+    worker.answers(json!([])).await;
+    assert_eq!(answer.await.unwrap(), Ok(json!([])));
 }
 
 #[tokio::test(start_paused = true)]

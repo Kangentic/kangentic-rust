@@ -1,5 +1,6 @@
 //! What the core does by itself: watching, fetching, searching, looking for agents. All of it begins once the board
-//! can be used, so none of it makes the start longer. How to add one: `.claude/rules/rust-start.md`.
+//! can be used, so none of it makes the start longer. It also waits for the user's login shell, because what a service
+//! starts gets the variables that the shell sets. How to add one: `.claude/rules/rust-start.md`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,7 +75,12 @@ pub struct AfterTheBoard {
 }
 
 impl AfterTheBoard {
-    pub fn start(services: &'static [Service], desk: DeskThread) -> Self {
+    /// `variables` ends once the variables are the ones the core goes on with. It is not asked before the board.
+    pub fn start(
+        services: &'static [Service],
+        desk: DeskThread,
+        variables: impl Future<Output = ()> + Send + 'static,
+    ) -> Self {
         let can_be_used = Arc::new(Notify::new());
         let told = Arc::clone(&can_be_used);
         let waiting = tokio::spawn(async move {
@@ -83,6 +89,7 @@ impl AfterTheBoard {
                     "[start] no window has said that its board can be used, so the services start now"
                 );
             }
+            variables.await;
             mark("core-services-start");
             for service in services {
                 tracing::info!("[start] {}", service.name);
@@ -122,6 +129,7 @@ mod tests {
 
     use kangentic_run_guard::RunGuard;
     use tokio::runtime::Handle;
+    use tokio::sync::oneshot;
 
     /// A desk, whose databases are open. The folder goes when it is dropped.
     fn desk() -> (DeskThread, tempfile::TempDir) {
@@ -137,7 +145,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_service_starts_when_the_board_can_be_used_and_only_once() {
+    async fn a_service_starts_when_the_board_can_be_used_and_the_login_shell_has_answered_and_only_once() {
         static STARTED: AtomicU32 = AtomicU32::new(0);
         const COUNTS: &[Service] = &[Service {
             name: "counts",
@@ -146,11 +154,16 @@ mod tests {
             },
         }];
         let (desk, _folder) = desk();
-        let services = AfterTheBoard::start(COUNTS, desk.clone());
+        let (answered, answer) = oneshot::channel::<()>();
+        let login_shell = async move { answer.await.unwrap() };
+        let services = AfterTheBoard::start(COUNTS, desk.clone(), login_shell);
         let_others_run().await;
         assert_eq!(STARTED.load(Ordering::Relaxed), 0);
         services.board_can_be_used();
         services.board_can_be_used();
+        let_others_run().await;
+        assert_eq!(STARTED.load(Ordering::Relaxed), 0);
+        answered.send(()).unwrap();
         let_others_run().await;
         assert_eq!(STARTED.load(Ordering::Relaxed), 1);
         desk.finish().await;
@@ -166,7 +179,7 @@ mod tests {
             },
         }];
         let (desk, _folder) = desk();
-        let services = AfterTheBoard::start(COUNTS, desk.clone());
+        let services = AfterTheBoard::start(COUNTS, desk.clone(), async {});
         tokio::time::sleep(PATIENCE - Duration::from_millis(1)).await;
         assert_eq!(STARTED.load(Ordering::Relaxed), 0);
         tokio::time::sleep(Duration::from_millis(2)).await;
@@ -174,7 +187,7 @@ mod tests {
         drop(services);
 
         // A core that ends first starts none.
-        drop(AfterTheBoard::start(COUNTS, desk.clone()));
+        drop(AfterTheBoard::start(COUNTS, desk.clone(), async {}));
         tokio::time::sleep(PATIENCE * 2).await;
         assert_eq!(STARTED.load(Ordering::Relaxed), 1);
         desk.finish().await;

@@ -148,7 +148,9 @@ async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::R
     })?;
     let first_board = desk.clone();
     services.answer(move |window, AskFirstBoard {}| first_board.first_board(window))?;
-    let after_the_board = Arc::new(AfterTheBoard::start(SERVICES, desk.clone()));
+    let homes = desk.homes.clone();
+    let login_shell = async move { homes.settled().await };
+    let after_the_board = Arc::new(AfterTheBoard::start(SERVICES, desk.clone(), login_shell));
     let told = Arc::clone(&after_the_board);
     services.answer(move |_, BoardCanBeUsed {}| {
         told.board_can_be_used();

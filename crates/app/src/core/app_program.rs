@@ -17,7 +17,6 @@ use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agents_antigravity_qwen::pop_out::{MessageTarget, Rect, SavedBounds};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::crash_notice::CrashNoticeHolder;
@@ -147,8 +146,6 @@ pub struct ProgramFrom<'a> {
     pub workflows: Rc<Workflows>,
     /// Only with agents, so only in the test container.
     pub agents: Option<AgentsOfProgram>,
-    /// Asked for its variables where the core may start it.
-    pub login_shell: Option<Arc<OffMain>>,
     pub homes: OwnHomes,
     pub awake: Awake,
     pub browsers: BrowserUpkeep,
@@ -188,7 +185,6 @@ struct CoreApp {
     messages: ProjectMessages,
     workflows: Rc<Workflows>,
     agents: Option<AgentsOfProgram>,
-    login_shell: Option<Arc<OffMain>>,
     homes: OwnHomes,
     awake: Awake,
     browsers: BrowserUpkeep,
@@ -743,16 +739,16 @@ impl ProgramApp for CoreApp {
         true
     }
 
+    /// Whoever asked first has taken what the shell says (`own_homes.rs`), so nothing is left for the program.
     fn restore_shell_env(&self) -> kangentic_app_core::program::Later<ShellEnv> {
-        let Some(off_main) = self.login_shell.clone() else {
-            return done(Ok(ShellEnv::default()));
-        };
         let homes = self.homes.clone();
-        Box::pin(async move { Ok(homes.ask_login_shell(&off_main).await) })
+        Box::pin(async move {
+            homes.settled().await;
+            Ok(ShellEnv::default())
+        })
     }
 
-    fn adopt_shell_env(&self, shell: ShellEnv) -> Result<(), StepError> {
-        self.homes.adopt(shell);
+    fn adopt_shell_env(&self, _: ShellEnv) -> Result<(), StepError> {
         Ok(())
     }
 
@@ -1034,7 +1030,6 @@ impl AppProgram {
             messages: from.projects,
             workflows: from.workflows,
             agents: from.agents,
-            login_shell: from.login_shell,
             homes: from.homes,
             awake: from.awake,
             browsers: from.browsers,

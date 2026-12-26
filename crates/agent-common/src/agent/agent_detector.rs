@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 
 use tokio::time::Instant;
@@ -99,6 +100,9 @@ impl AgentDetectorConfig {
 /// Hears that a CLI the app had only remembered was found for real.
 pub type FirstLiveDetectionListener = Arc<dyn Fn() + Send + Sync>;
 
+/// Comes back once `PATH` and the agents' homes are the ones the app goes on with.
+pub type WaitBeforeDetection = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
+
 /// Hears the path of a CLI that was replaced.
 pub type CliReplacedListener = Arc<dyn Fn(&str) + Send + Sync>;
 
@@ -117,6 +121,7 @@ pub struct DetectionServices {
     pub program_wait: Duration,
     pub program_poll: Duration,
     first_live: Mutex<Option<FirstLiveDetectionListener>>,
+    wait_before: Mutex<Option<WaitBeforeDetection>>,
 }
 
 impl DetectionServices {
@@ -144,12 +149,18 @@ impl DetectionServices {
             program_wait: PROGRAM_WAIT,
             program_poll: PROGRAM_POLL,
             first_live: Mutex::default(),
+            wait_before: Mutex::default(),
         }
     }
 
     /// `setFirstLiveDetectionListener(listener)`
     pub fn set_first_live_detection_listener(&self, listener: Option<FirstLiveDetectionListener>) {
         *lock(&self.first_live) = listener;
+    }
+
+    /// Every detection waits for it. The original has its variables before anything can ask for one.
+    pub fn set_wait_before_detection(&self, wait: Option<WaitBeforeDetection>) {
+        *lock(&self.wait_before) = wait;
     }
 
     fn tell_first_live_detection(&self) {
@@ -245,6 +256,10 @@ impl AgentDetector {
     /// `detect(overridePath, options)`. Callers at the same time share one detection, and one that nobody
     /// waits for any more still ends. Has to be called inside a tokio runtime.
     pub async fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Arc<AgentInfo> {
+        let wait = lock(&self.detector.services.wait_before).clone();
+        if let Some(wait) = wait {
+            wait().await;
+        }
         let key = override_path.unwrap_or_default();
         let detected = self.detector.detect(key, options.allow_remembered).await;
         Arc::clone(&detected.info)

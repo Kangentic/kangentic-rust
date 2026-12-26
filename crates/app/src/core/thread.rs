@@ -50,6 +50,7 @@ use super::live::LiveAgents;
 use super::log::Records;
 use super::news::{News, NewsFrom};
 use super::no_agents::NoAgents;
+use super::own_homes::OwnHomes;
 use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
 use super::program_answers;
@@ -175,6 +176,8 @@ pub struct DeskThread {
     window: WindowLink,
     /// Whether agents run in this core, which is only in the test container.
     pub has_sessions: bool,
+    /// The variables of the core.
+    pub homes: OwnHomes,
     /// Asks the core to end.
     pub stop: Arc<Notify>,
     records: Records,
@@ -200,6 +203,7 @@ struct Begun {
     window: WindowLink,
     registering: Vec<Registering>,
     has_sessions: bool,
+    homes: OwnHomes,
 }
 
 type Ready = Result<Begun>;
@@ -237,6 +241,7 @@ impl DeskThread {
             pushes: begun.pushes,
             window: begun.window,
             has_sessions: begun.has_sessions,
+            homes: begun.homes,
             stop,
             records: records.clone(),
             pages: Arc::new(Mutex::new(pages)),
@@ -536,12 +541,14 @@ fn run(
             registry,
             program,
             has_sessions,
+            homes,
         }) => {
             let _ = ready.send(Ok(Begun {
                 pushes: desk.pushes.clone(),
                 window: desk.window.clone(),
                 registering: registry.registering,
                 has_sessions,
+                homes,
             }));
             (desk, registry.handlers, program)
         }
@@ -583,6 +590,7 @@ struct Made {
     registry: Registry,
     program: Rc<AppProgram>,
     has_sessions: bool,
+    homes: OwnHomes,
 }
 
 fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) -> Result<Made> {
@@ -605,6 +613,12 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     // What each agent answered on an earlier start. It is read when somebody asks for the list.
     let probes = folder.join("agent-probe-cache.json");
     known.detection.store.enable(&probes.to_string_lossy());
+    // A start of an agent looks for its program first, so its account and its files wait too.
+    let homes = known.homes.clone();
+    known.detection.set_wait_before_detection(Some(Arc::new(move || {
+        let homes = homes.clone();
+        Box::pin(async move { homes.settled().await })
+    })));
     let server = ServerLater::default();
     let live = match starting.in_box {
         Some(in_box) => Some(LiveAgents::new(
@@ -695,7 +709,6 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         projects: projects.clone(),
         workflows,
         agents,
-        login_shell: starting.in_box.map(|_| Arc::clone(&starting.off_main)),
         homes: known.homes.clone(),
         awake,
         quit: Quit::new(
@@ -760,6 +773,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         registry,
         program,
         has_sessions,
+        homes: known.homes,
     })
 }
 

@@ -491,6 +491,8 @@ const finds: Array<[Props, Step[]]> = [
   [{ colors: { background: 'tomato' } }, [...shown, ['find', 'y', 'older'], ['opens'], data(alternate), wait(1), ['opens'], ['answer', 'sessions.openHistoryView', 'opened'], data('\x1b[?1049l'), wait(1), ['props', { colors: { background: '#111111' } }], ['closes'], ['answer', 'sessions.closeHistoryView', null], data(alternate), wait(1), ['closes'], ['props', {}]]],
   [{}, [...shown, data(alternate), wait(1), ['opens'], ['answer', 'sessions.openHistoryView', 'unsupported'], ['closes'], ['opens'], ['fail', 'sessions.openHistoryView', GONE], ['opens'], data(`\x1b[?1049l`), wait(1), data(alternate), wait(1), ['answer', 'sessions.openHistoryView', 'did-not-open'], ['opens'], unmount, ['answer', 'sessions.openHistoryView', 'opened']]],
   [{ session: null }, [go, init, ['opens'], ['closes'], ['find', 'z', 'older']]],
+  // Closed, and opened again.
+  [{}, [...shown, ['listens'], ['find', 'x', 'older'], ['results', 2, 5], ['clears'], ['results', -1, 0], ['find', 'x', 'older'], ['results', 2, 5], ['find', 'x', 'older'], ['find', 'x', 'newer'], ['results', 1, 5], ['leaves']]],
 ];
 
 export default {

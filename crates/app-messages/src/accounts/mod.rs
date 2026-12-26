@@ -520,6 +520,7 @@ impl AccountMessages {
     /// # Errors
     /// When the accounts cannot be read, as for every message here that can fail and says no more.
     pub async fn list(&self) -> Result<AgentAccountsList, Failure> {
+        (self.outside.homes_settled)().await;
         Ok(self.service.list_for_tab().await?)
     }
 
@@ -534,6 +535,7 @@ impl AccountMessages {
                 None,
             ));
         };
+        (self.outside.homes_settled)().await;
         let mut created = None;
         match self.try_login(request, &mut created).await {
             Ok(started) => Ok(started),

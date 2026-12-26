@@ -71,7 +71,7 @@ if (args[0] === 'app-server') {{
     console.log(JSON.stringify({{ id, ...answer }}));
   }});
 }} else if (args[0] === 'create-chat') {{
-  console.log('00000000-0000-4000-8000-000000000000');
+  console.log(require('node:crypto').randomUUID());
 }} else if ({is_kilo} && args.includes('--version')) {{
   console.log('7.8.40');
 }} else {{
@@ -95,6 +95,13 @@ fn starts(core: &AgentRun) -> Vec<Start> {
     // The last line can be half written.
     let starts = starts.lines().map_while(|line| serde_json::from_str(line).ok());
     starts.collect()
+}
+
+/// The conversation that a start names after `option`, in one word with it or in the next.
+fn conversation_of(args: &[String], option: &str) -> Option<String> {
+    let at = args.iter().position(|one| one.starts_with(option))?;
+    let named = args[at].split_once('=').map(|(_, id)| id.to_owned());
+    named.or_else(|| args.get(at + 1).cloned())
 }
 
 /// The commands under a name, wherever the agent's file has it.
@@ -153,7 +160,7 @@ impl Turn {
 }
 
 /// Runs a hook's commands and gives back what they wrote, for the message of a test that fails.
-fn run_hook(agent: &str, project: &Path, start: &Start, commands: &[String], payload: &Value) -> String {
+fn run_hook(agent: &str, project: &Path, start: &Start, commands: &[String], payload: &str) -> String {
     let mut said = String::new();
     for command in commands {
         let mut process = if agent == "antigravity" {
@@ -177,18 +184,18 @@ fn run_hook(agent: &str, project: &Path, start: &Start, commands: &[String], pay
             .spawn();
         let mut process = process.unwrap_or_else(|error| panic!("{command}: {error}"));
         // A command that reads nothing can be gone already.
-        let _ = process
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(payload.to_string().as_bytes());
+        let _ = process.stdin.take().unwrap().write_all(payload.as_bytes());
         let output = process.wait_with_output().unwrap();
         said += &format!("{command}\n{output:?}\n");
     }
     said
 }
 
-/// Runs an agent from its start until it has come back from Done. `goes_on` is what its command then holds.
+/// The conversation of every payload here, where the agent's start named none.
+const CONVERSATION: &str = "00000000-0000-4000-8000-000000000000";
+
+/// Runs an agent from its start until it has come back from Done. `goes_on` is what its command then holds. When the
+/// first start holds it too, both have to name one conversation.
 async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
     let test_box = TestBox::here().unwrap();
     let mut core = AgentRun::begin_as(test_box, agent, |folder, _| write_mock(folder, agent)).await;
@@ -208,6 +215,7 @@ async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
         running.next().map(|one| one["id"].as_str().unwrap().to_owned())
     };
     let id = session().await.unwrap();
+    let begun = goes_on.and_then(|option| conversation_of(&start.args, option));
     let is_now = async |expected: &str| {
         let looking = async {
             loop {
@@ -244,18 +252,26 @@ async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
                 "{agent} has no hook {name}: {:?}",
                 start.args
             );
-            let said = run_hook(agent, &folder, &start, &commands, payload);
             let tool = (event == "tool_start").then(|| turn.tool_name());
+            // An earlier turn has events of the same kind.
+            let count = async || {
+                let events = core.send::<sessions::GetEvents>(json!({ "sessionId": id })).await;
+                let events = serde_json::to_value(events).unwrap();
+                let events = events.as_array().unwrap().iter();
+                let same = events.filter(|one| {
+                    one["type"] == json!(event) && tool.as_ref().is_none_or(|tool| one["tool"] == *tool)
+                });
+                same.count()
+            };
+            let before = count().await;
+            // An agent tells its hooks of the conversation that it was started with.
+            let mut payload = payload.to_string();
+            if let Some(begun) = &begun {
+                payload = payload.replace(CONVERSATION, begun);
+            }
+            let said = run_hook(agent, &folder, &start, &commands, &payload);
             let arriving = async {
-                loop {
-                    let events = core.send::<sessions::GetEvents>(json!({ "sessionId": id })).await;
-                    let events = serde_json::to_value(events).unwrap();
-                    let mut events = events.as_array().unwrap().iter();
-                    if events.any(|one| {
-                        one["type"] == json!(event) && tool.as_ref().is_none_or(|tool| one["tool"] == *tool)
-                    }) {
-                        break;
-                    }
+                while count().await <= before {
                     sleep(Duration::from_millis(100)).await;
                 }
             };
@@ -285,6 +301,9 @@ async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
             back.iter().any(|one| one.starts_with(goes_on)),
             "{agent}: {back:?}"
         );
+        if begun.is_some() {
+            assert_eq!(conversation_of(&back, goes_on), begun, "{agent}: {back:?}");
+        }
     }
     core.finish_run().await;
 }
@@ -337,8 +356,7 @@ async fn goose_runs_whole() {
 
 /// What Gemini, Qwen, Droid and Codex say to a hook.
 fn payload(event: &str, more: Value) -> Value {
-    let mut payload =
-        json!({ "session_id": "00000000-0000-4000-8000-000000000000", "hook_event_name": event });
+    let mut payload = json!({ "session_id": CONVERSATION, "hook_event_name": event });
     let more: serde_json::Map<String, Value> = serde_json::from_value(more).unwrap();
     payload.as_object_mut().unwrap().extend(more);
     payload
@@ -413,7 +431,7 @@ async fn codex_runs_whole() {
 #[ignore = "needs the VM"]
 async fn copilot_runs_whole() {
     let said = |more: Value| {
-        let mut payload = json!({ "sessionId": "00000000-0000-4000-8000-000000000000", "timestamp": 1 });
+        let mut payload = json!({ "sessionId": CONVERSATION, "timestamp": 1 });
         let more: serde_json::Map<String, Value> = serde_json::from_value(more).unwrap();
         payload.as_object_mut().unwrap().extend(more);
         payload
@@ -474,8 +492,7 @@ async fn antigravity_runs_whole() {
 #[ignore = "needs the VM"]
 async fn grok_runs_whole() {
     let said = |event: &str, more: Value| {
-        let mut payload =
-            json!({ "sessionId": "00000000-0000-4000-8000-000000000000", "hookEventName": event });
+        let mut payload = json!({ "sessionId": CONVERSATION, "hookEventName": event });
         let more: serde_json::Map<String, Value> = serde_json::from_value(more).unwrap();
         payload.as_object_mut().unwrap().extend(more);
         payload

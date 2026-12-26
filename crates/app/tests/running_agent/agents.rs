@@ -349,6 +349,20 @@ async fn the_sidebar_hears_that_an_agent_is_paused_and_that_it_runs_again() {
     core.send::<sessions::Resume>(asked).await;
     let told = heard(&mut pushes, projects::OnPausedTasksChanged::METHOD).await;
     assert_eq!(told["pausedTasks"], json!({}));
+
+    // A paused card that is deleted counts no more.
+    let asked = json!({ "taskId": task.id, "projectId": null });
+    core.send::<sessions::Suspend>(asked).await;
+    let told = heard(&mut pushes, projects::OnPausedTasksChanged::METHOD).await;
+    assert_eq!(
+        told["pausedTasks"][&project.id][0]["taskId"],
+        json!(task.id),
+        "{told}"
+    );
+    core.send::<tasks::Delete>(json!({ "id": task.id, "projectId": null }))
+        .await;
+    let told = heard(&mut pushes, projects::OnPausedTasksChanged::METHOD).await;
+    assert_eq!(told["pausedTasks"], json!({}));
     core.finish_run().await;
 }
 
@@ -370,7 +384,7 @@ async fn the_window_hears_that_agents_do_not_reach_the_tools_once_an_agent_has_s
     core.working_task().await;
     let told = heard(&mut pushes, mcp_server::OnConnectionFailed::METHOD).await;
     let why = told["payload"]["error"].as_str().unwrap();
-    assert!(!why.is_empty());
+    assert!(why.contains("192.0.2.1"), "{why}");
     // The settings say the same when they are asked.
     let checked = core
         .send::<mcp_server::CheckConnection>(json!({ "options": null }))
@@ -480,7 +494,9 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
 
     // Nothing of these is typed, and only the interrupt ends the turn.
     let read = fs::read_to_string(&core.read).unwrap();
+    let settling = Duration::from_secs(1);
     core.send::<sessions::ResetTerminal>(of_session.clone()).await;
+    sleep(settling).await;
     assert_ne!(reason().await["kind"], json!("idle"));
     core.send::<sessions::NotifyUserInterrupt>(of_session.clone())
         .await;
@@ -488,6 +504,7 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
         (reason().await["kind"] == json!("idle")).then_some(())
     })
     .await;
+    sleep(settling).await;
     assert_eq!(fs::read_to_string(&core.read).unwrap(), read);
     let told = core.send::<sessions::GetEvents>(of_session.clone()).await;
     let told = serde_json::to_string(&told).unwrap();

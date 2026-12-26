@@ -114,6 +114,13 @@ impl AccountSide {
                 let boot = desk.boot.anywhere();
                 Arc::new(move || Box::pin(boot.clone().wait()))
             },
+            homes_settled: {
+                let homes = sides.agents.homes.clone();
+                Arc::new(move || {
+                    let homes = homes.clone();
+                    Box::pin(async move { homes.settled().await })
+                })
+            },
             platform,
             config_dir: data_folder.display().to_string(),
         };

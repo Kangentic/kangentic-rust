@@ -18,17 +18,32 @@ use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
 use super::live_sessions::SessionsAfar;
+use super::own_homes::OwnHomes;
 use super::shared::AppProjects;
 
 /// The service of the core. It works on threads of its own.
-pub fn shell_panes(sessions: &SessionsAfar, projects: &AppProjects, runtime: Handle) -> ShellPaneService {
+pub fn shell_panes(
+    sessions: &SessionsAfar,
+    homes: &OwnHomes,
+    projects: &AppProjects,
+    runtime: Handle,
+) -> ShellPaneService {
     ShellPaneService::new(
-        Arc::new(sessions.clone()),
+        Arc::new(ShellsHere {
+            sessions: sessions.clone(),
+            homes: homes.clone(),
+        }),
         Arc::new(projects.clone()),
         Arc::new(projects.clone()),
         Arc::new(SystemFiles),
         runtime,
     )
+}
+
+struct ShellsHere {
+    sessions: SessionsAfar,
+    /// A shell gets the variables of the core as it starts.
+    homes: OwnHomes,
 }
 
 /// The sessions are gone, so the core ends.
@@ -40,21 +55,25 @@ fn ended() -> Caught {
     })
 }
 
-impl ShellSessions for SessionsAfar {
+impl ShellSessions for ShellsHere {
     fn list(&self) -> Vec<Session> {
-        self.0.ask(|manager| manager.list_sessions()).unwrap_or_default()
+        self.sessions
+            .0
+            .ask(|manager| manager.list_sessions())
+            .unwrap_or_default()
     }
 
     fn live_shell_pane(&self, project_id: &str, owner: &ShellPaneOwner) -> Option<Session> {
         let (project_id, owner) = (project_id.to_owned(), owner.clone());
-        self.0
+        self.sessions
+            .0
             .ask(move |manager| manager.live_shell_pane(&project_id, &owner))
             .flatten()
     }
 
     fn shell_panes_of_task(&self, task_id: &str) -> Vec<String> {
         let task_id = task_id.to_owned();
-        let shells = self.0.ask(move |manager| {
+        let shells = self.sessions.0.ask(move |manager| {
             let shells = manager.shell_panes_of_task(&task_id);
             shells.iter().map(|shell| shell.id.clone()).collect()
         });
@@ -63,7 +82,7 @@ impl ShellSessions for SessionsAfar {
 
     fn shell_panes_of(&self, owner: &ShellPaneOwner, project_id: &str) -> Vec<String> {
         let (owner, project_id) = (owner.clone(), project_id.to_owned());
-        let shells = self.0.ask(move |manager| {
+        let shells = self.sessions.0.ask(move |manager| {
             let shells = manager.shell_panes(&owner, Some(&project_id));
             shells.iter().map(|shell| shell.id.clone()).collect()
         });
@@ -71,25 +90,29 @@ impl ShellSessions for SessionsAfar {
     }
 
     fn spawn(&self, input: SpawnSessionInput) -> Later<Result<Session, Caught>> {
-        let (answer, answered) = oneshot::channel();
-        self.0.tell(move |manager| {
-            let starting = manager.spawn(input);
-            tokio::task::spawn_local(async move {
-                let started = starting.await.map_err(|error| {
-                    let failure = CaughtFailure::from(error);
-                    Box::new(failure.error().clone())
+        let (sessions, homes) = (self.sessions.clone(), self.homes.clone());
+        Box::pin(async move {
+            homes.settled().await;
+            let (answer, answered) = oneshot::channel();
+            sessions.0.tell(move |manager| {
+                let starting = manager.spawn(input);
+                tokio::task::spawn_local(async move {
+                    let started = starting.await.map_err(|error| {
+                        let failure = CaughtFailure::from(error);
+                        Box::new(failure.error().clone())
+                    });
+                    // Nobody waits any more when this fails.
+                    let _ = answer.send(started);
                 });
-                // Nobody waits any more when this fails.
-                let _ = answer.send(started);
             });
-        });
-        Box::pin(async move { answered.await.unwrap_or_else(|_| Err(ended())) })
+            answered.await.unwrap_or_else(|_| Err(ended()))
+        })
     }
 
     fn end_shell_pane(&self, session_id: &str) -> Later<Result<(), Caught>> {
         let (answer, answered) = oneshot::channel();
         let session_id = session_id.to_owned();
-        self.0.tell(move |manager| {
+        self.sessions.0.tell(move |manager| {
             let ending = manager.end_shell_pane(&session_id);
             tokio::task::spawn_local(async move {
                 ending.await;

@@ -347,7 +347,7 @@ impl AgentSide {
         let registry: Arc<AgentRegistry> = Arc::new(registry.into());
         let list = AgentList::new(AgentListParts::new(Arc::clone(&registry), &for_the_list, boot));
         Ok(Self {
-            homes: OwnHomes::at_the_start(&registry, data_folder),
+            homes: OwnHomes::at_the_start(&registry, data_folder, starting.login_shell.clone()),
             registry,
             list,
             targets,

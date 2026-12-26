@@ -86,6 +86,22 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
 
     let task = core.working_task().await;
     agent_of(&core, &project, &task).await;
+    // An agent in a turn would move only at its end.
+    found("the agent has ended its first turn", async || {
+        let id = session_of(&core, &project.id, &task);
+        let events = core.send::<sessions::GetEvents>(json!({ "sessionId": id })).await;
+        let events = serde_json::to_value(events).unwrap();
+        events
+            .as_array()?
+            .iter()
+            .find(|one| one["type"] == json!("idle"))?;
+        let activity = core
+            .send::<sessions::GetActivity>(json!({ "projectId": null }))
+            .await;
+        let activity = serde_json::to_value(activity).unwrap();
+        (activity[&id] == json!("idle")).then_some(())
+    })
+    .await;
     let homes = || fs::read_to_string(core.folder.path().join("homes.txt")).unwrap_or_default();
     let before = homes().lines().count();
     let starts = || fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
@@ -95,7 +111,6 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
         let running = live.find(|one| one["status"] == json!("running"))?.clone();
         Some(running["accountId"].clone())
     };
-    sleep(Duration::from_secs(4)).await;
 
     // The owner picks the other one than it runs on: an agent that waits moves at once.
     let is_on_first = found("the agent runs", account_now).await == first["id"];
@@ -148,20 +163,34 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
     core.finish_run().await;
 }
 
-/// `dropInheritedAccountHomes`, `restoreShellEnv` and `adoptShellHomeVariables`. Windows asks no login shell.
+/// Writes down the variables of each start in a terminal, in a file of its own.
+#[cfg(unix)]
+const SEEN: &str = r#"if (process.stdin.isTTY) {
+  const { mkdirSync, renameSync, writeFileSync } = require('node:fs');
+  const file = require('node:path').join(__dirname, 'seen', process.pid + '.json');
+  mkdirSync(require('node:path').dirname(file), { recursive: true });
+  writeFileSync(file + '.part', JSON.stringify(process.env));
+  renameSync(file + '.part', file);
+}"#;
+
+/// `dropInheritedAccountHomes`, `restoreShellEnv` and `adoptShellHomeVariables`. Windows asks no login shell. The shell
+/// takes its time, and neither the agent that comes back with its project nor one that is started meanwhile may be ahead
+/// of it.
 #[cfg(unix)]
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_account() {
     let test_box = TestBox::here().unwrap();
     let mut core = AgentRun::begin(test_box).await;
-    core.finish_run().await;
+    core.working_task().await;
     let folder = core.folder.path().to_owned();
-    let line = "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'seen.json'), JSON.stringify(process.env));";
-    also_in_the_agent(&core, line);
+    let conversations = folder.join("home/.claude/projects/w");
+    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    core.finish_run().await;
+    also_in_the_agent(&core, &SEEN.replace('\n', " "));
     // Starts as the app starts it: `-ilc <command>`, with hardly a variable.
     let shell = folder.join("login-shell");
-    let text = "#!/bin/sh\necho hello of an rc file\nexport CLAUDE_CONFIG_DIR=\"$(dirname \"$0\")/own-claude\"\n\
+    let text = "#!/bin/sh\necho hello of an rc file\nsleep 3\nexport CLAUDE_CONFIG_DIR=\"$(dirname \"$0\")/own-claude\"\n\
         export PATH=/opt/of-the-shell:/usr/bin:/bin\neval \"$2\"\n";
     fs::write(&shell, text).unwrap();
     assert!(
@@ -178,20 +207,28 @@ async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_a
         ("SHELL", shell.as_os_str()),
     ];
     (core.process, core.window) = AgentRun::start_with(test_box, &folder, &variables).await;
-    let log = || fs::read_to_string(&core.log).unwrap();
-    until("the login shell has answered", LIMIT, || {
-        log().contains("Using CLAUDE_CONFIG_DIR from the login shell")
-    })
-    .await;
-    assert!(log().contains("Ignoring an inherited CLAUDE_CONFIG_DIR"));
-
     core.working_task().await;
-    let seen = folder.join("seen.json");
-    until("the agent runs", LIMIT, || seen.exists()).await;
-    let seen: Value = serde_json::from_str(&fs::read_to_string(&seen).unwrap()).unwrap();
-    assert_eq!(seen["CLAUDE_CONFIG_DIR"], json!(folder.join("own-claude")));
-    let path = seen["PATH"].as_str().unwrap();
-    assert!(path.split(':').any(|part| part == "/opt/of-the-shell"), "{path}");
+    let seen = || -> Vec<PathBuf> {
+        let files = fs::read_dir(folder.join("seen")).into_iter().flatten();
+        let files = files.map(|file| file.unwrap().path());
+        files
+            .filter(|file| file.extension().is_some_and(|kind| kind == "json"))
+            .collect()
+    };
+    until("both agents run", LIMIT, || seen().len() == 2).await;
+    for seen in seen() {
+        let seen: Value = serde_json::from_str(&fs::read_to_string(&seen).unwrap()).unwrap();
+        assert_eq!(seen["CLAUDE_CONFIG_DIR"], json!(folder.join("own-claude")));
+        let path = seen["PATH"].as_str().unwrap();
+        assert!(path.split(':').any(|part| part == "/opt/of-the-shell"), "{path}");
+    }
+    let log = fs::read_to_string(&core.log).unwrap();
+    assert!(log.contains("Ignoring an inherited CLAUDE_CONFIG_DIR"));
+    assert_eq!(
+        log.matches("Using CLAUDE_CONFIG_DIR from the login shell")
+            .count(),
+        1
+    );
     core.finish_run().await;
 }
 
@@ -376,6 +413,9 @@ async fn a_tool_starts_a_task_and_an_agent_reads_the_shell_beside_it() {
 
 /// Answers as `claude --print --output-format stream-json` does.
 const ANSWERER: &str = r#"if (process.argv.includes('--print')) {
+  if (process.argv.includes('--input-format')) {
+    require('node:fs').appendFileSync(require('node:path').join(__dirname, 'chats.txt'), 'one ');
+  }
   const say = (record) => console.log(JSON.stringify(record));
   const answer = () => {
     const text = 'The door is blue.';
@@ -428,12 +468,16 @@ async fn a_question_of_search_is_answered_by_the_agent_that_was_chosen() {
 
     let chosen = json!({ "knowledgeGraph": { "agent": "claude", "model": "sonnet" } });
     core.send::<config::Set>(json!({ "config": chosen })).await;
-    // Alone, and in a chat, whose agent stays for the next question.
+    let chats = || fs::read_to_string(core.folder.path().join("chats.txt")).unwrap_or_default();
+    let mut started = Vec::new();
     for context in [Value::Null, json!({ "chatId": "c" }), json!({ "chatId": "c" })] {
         let answer = ask(context).await;
         assert_eq!(answer["answer"], json!("The door is blue."), "{answer}");
         assert_eq!(answer["agentName"], json!("Claude Code"), "{answer}");
+        started.push(chats());
     }
+    // The agent of a chat stays for the next question.
+    assert!(!started[1].is_empty() && started[1] == started[2], "{started:?}");
     let asked = fs::read_to_string(core.folder.path().join("asked.txt")).unwrap();
     assert!(asked.contains("What color is the door?"), "{asked}");
     core.send::<knowledge_graph::EndChat>(json!({ "chatId": "c" }))

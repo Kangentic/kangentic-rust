@@ -230,6 +230,9 @@ pub struct AccountOutside {
     pub reports: Arc<AccountReports>,
     /// `whenBootSettled`: the start of the app is over.
     pub boot_settled: Arc<dyn Fn() -> Later<()> + Send + Sync>,
+    /// The variables that name the agents' homes are the ones the app goes on with. The original has them before its
+    /// window opens.
+    pub homes_settled: Arc<dyn Fn() -> Later<()> + Send + Sync>,
     pub platform: Platform,
     pub config_dir: String,
 }

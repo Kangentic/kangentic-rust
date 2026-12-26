@@ -170,13 +170,22 @@ function installCore(table, shapes, makeFill) {
     return value.kind === 'thinking' ? { ...value, kind: 'turn-active' } : value;
   }
 
+  /**
+   * A session that a spec removes. `remove` of `src/main/pty/session-manager.ts` and the mock's own removal send it as
+   * ended. Anywhere else the original reads a session without a status as one that runs, so nothing is put in there.
+   */
+  function asRemoved(method, value) {
+    const isSession = method === 'sessions.onRemoved' && value !== null && typeof value === 'object';
+    return isSession && value.status === undefined ? { ...value, status: 'exited' } : value;
+  }
+
   function hearPush(method, names) {
     const { api, name, there } = groupAndMethod(method);
     if (!there) return;
     api[name]((...values) => {
       const params = {};
       names.forEach((parameter, index) => {
-        let value = filled(values[index], shapes.pushes[method]?.[index]);
+        let value = filled(asRemoved(method, values[index]), shapes.pushes[method]?.[index]);
         if (value === undefined) {
           // The original's own type says that it is there, and the port reads it so.
           const missing = shapes.missing[method]?.[index];

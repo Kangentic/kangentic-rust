@@ -330,10 +330,11 @@ fn show(
     // Read here, because the window opens before there is a core.
     let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
     let settings = settings.as_deref();
+    let without_graphics_card = draws_without_graphics_card(settings);
     let opening = pages.open_like(Opening {
         address,
         browser,
-        browser_arguments: browser_arguments(draws_without_graphics_card(settings)),
+        browser_arguments: browser_arguments(without_graphics_card),
         unfocused,
     });
     let displays = as_displays(&desks(app.handle())?);
@@ -399,7 +400,8 @@ fn show(
         let folder = folder_in(guard, PANES_FOLDER)
             .map_err(AppError::io("cannot use the folder of the browser panes"))?;
         // There is one main window, so this is the first time.
-        let _ = pages.panes.set(WindowPanes::new(app.handle(), pages, folder));
+        let panes = WindowPanes::new(app.handle(), pages, folder, without_graphics_card);
+        let _ = pages.panes.set(panes);
         watch(&window, None, pages)?;
         tell_paths(&window)?;
     }

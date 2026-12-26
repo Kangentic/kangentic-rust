@@ -381,7 +381,7 @@ fn pick_of_text(entries: &[TextMenuEntry], index: usize, click: &Value, page: &d
 }
 
 /// `process.env.PATH = path`, and the homes the shell names.
-fn take_shell(
+pub fn take_shell(
     environment: &mut Environment,
     shell: ShellEnv,
     adopt_homes: impl FnOnce(&mut Environment, &Environment),

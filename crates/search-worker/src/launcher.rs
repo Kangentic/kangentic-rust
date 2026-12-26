@@ -10,6 +10,7 @@ use std::process::{ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_search_index::retrieval_client::{
     RetrievalWorkerEvent, RetrievalWorkerLauncher, RetrievalWorkerProcess, StartedRetrievalWorker,
 };
@@ -43,6 +44,9 @@ impl RetrievalWorkerLauncher for SearchWorkerProgram {
         let mut command = Command::new(&self.program);
         command
             .args(&self.arguments)
+            // The homes of the agents may not be the ones this process was started with.
+            .env_clear()
+            .envs(process_environment())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

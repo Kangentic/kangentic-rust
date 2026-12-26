@@ -19,7 +19,7 @@ use kangentic_analytics_push::analytics::usage::FirstRunAfterUpdate;
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_app_config::config::AppPaths;
 use kangentic_app_config::config::platform_name;
-use kangentic_app_config::outside::caught_error;
+use kangentic_app_config::outside::{Later, caught_error};
 use kangentic_app_messages_tasks::search::{
     AnswerSessions, AppAnswerers, GraphWindows, ReportStep, SearchMessageParts, SearchMessages,
 };
@@ -112,6 +112,14 @@ impl SearchSide {
         let client = RetrievalClient::new(
             RetrievalClientParts {
                 launcher: workers.search,
+                wait_before: {
+                    let homes = agents.homes.clone();
+                    Arc::new(move || {
+                        let homes = homes.clone();
+                        let is_waited_for = !homes.are_settled();
+                        is_waited_for.then(|| -> Later<()> { Box::pin(async move { homes.settled().await }) })
+                    })
+                },
                 restart_policy: UtilityRestartPolicy::new(
                     retrieval_policy_options(),
                     Arc::new(SilentTelemetry),
