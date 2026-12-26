@@ -34,16 +34,17 @@ pub(super) fn is_program(path: &str) -> bool {
         .is_ok_and(|metadata| metadata.file_attributes() & FILE_ATTRIBUTE_DIRECTORY == 0)
 }
 
+/// Shows no console, also where [`SpawnOptions::windows_hide`](super::SpawnOptions) is off. A few git runs of the
+/// original leave it off, and use the console the app was started from. This app has none, so Windows would open
+/// a terminal window for each of them.
+///
 /// Node also hides the first window of a program that has windows, which Rust cannot ask for.
-pub(super) const fn creation_flags(hide: bool, detached: bool) -> u32 {
-    let console = if hide { CREATE_NO_WINDOW } else { 0 };
-    let group = if detached {
+pub(super) const fn creation_flags(detached: bool) -> u32 {
+    if detached {
         DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     } else {
-        0
-    };
-    // Windows ignores the first when it is told to give no console at all.
-    console | group
+        CREATE_NO_WINDOW
+    }
 }
 
 fn open(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> Result<OwnedHandle, SignalError> {
@@ -148,5 +149,11 @@ mod tests {
     fn measures_a_process() {
         assert!(SystemProcesses.private_kilobytes(std::process::id()).unwrap() > 100);
         assert_eq!(SystemProcesses.private_kilobytes(0x7FFF_FFF0), None);
+    }
+
+    #[test]
+    fn no_program_gets_a_console_that_shows() {
+        assert_eq!(creation_flags(false), CREATE_NO_WINDOW);
+        assert_eq!(creation_flags(true), DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
 }

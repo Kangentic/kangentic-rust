@@ -193,7 +193,7 @@ fn program(launch: &launch::Launch<'_>, options: &SpawnOptions) -> Result<Comman
             program.raw_arg(&*launch::quote_windows_argument(arg));
         }
     }
-    program.creation_flags(windows::creation_flags(options.windows_hide, options.detached));
+    program.creation_flags(windows::creation_flags(options.detached));
     Ok(program)
 }
 
