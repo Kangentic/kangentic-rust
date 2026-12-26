@@ -3,7 +3,7 @@
 //!
 //! The expected answers are those of `steering-tools.ts`, `turn-wait-tools.ts` and `background-shell-tools.ts` of 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::sessions;
+use kangentic_artifact_viewer::bridge::messages::{config, sessions};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
@@ -219,5 +219,35 @@ async fn an_agent_steers_another_through_the_tools() {
             .contains(&outcome_of(&waited)),
         "{waited}"
     );
+    core.finish_run().await;
+}
+
+/// `sendToDesignAgent`: the task's own agent asks, and the Design agent starts for it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_design_agent_of_a_task_starts_for_its_first_message() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let task = core.working_task().await;
+    let conversations = core.folder.path().join("home/.claude/projects/w");
+    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    let session = session_of(&core, &project.id, &task);
+    let agent = Caller::of(Path::new(&project.path), Some(&session)).await;
+
+    let message = json!({ "agent": "design", "message": "Draw the door." });
+    let refused = agent
+        .call("kangentic_send_session_message", message.clone())
+        .await;
+    let refused = refused.unwrap_err();
+    assert!(refused.starts_with("No Design agent is set"), "{refused}");
+
+    let designer = json!({ "artifacts": { "designAgent": { "agent": "claude" } } });
+    core.send::<config::Set>(json!({ "config": designer })).await;
+    let answer = agent.does("kangentic_send_session_message", message).await;
+    assert!(answer.contains("Design agent is starting"), "{answer}");
+    until("the Design agent has the message", LIMIT, || {
+        core.has_read("Draw the door.")
+    })
+    .await;
     core.finish_run().await;
 }
