@@ -4,7 +4,7 @@
 //! thread, so a question goes there, to [`OnDesk`], and its answer comes back.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
@@ -38,6 +38,7 @@ use kangentic_diagnostics::artifacts::outside::{
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_pty_sessions::manager::{DataTapHold, SessionManager, StartInput};
 use kangentic_pty_sessions::reports::launch::{LaunchReporter, PreflightFailure};
+use kangentic_remote_hosts::remote_host_service::EndSessions;
 use kangentic_search_index::calls::{CallTimeout, RetrievalCalls, call};
 use kangentic_search_index::remote_targets::collect_remote_targets;
 use kangentic_search_worker::agents::WorkerAgents;
@@ -475,9 +476,18 @@ impl SpawnPlaces for DesignApp {
         }))
     }
 
-    /// The core knows no host yet, so no session was left on one.
-    async fn end_session_left_running(&self, _host: &str, _project: &str, _session: &str) -> Result<()> {
-        Ok(())
+    async fn end_session_left_running(&self, host: &str, project: &str, session: &str) -> Result<()> {
+        // None in a core without agents, which left none on a host either.
+        let Some(hosting) = self.0.hosts.get() else {
+            return Ok(());
+        };
+        let only = EndSessions {
+            only: Some(HashSet::from([session.to_owned()])),
+            ..EndSessions::default()
+        };
+        let projects = HashSet::from([project.to_owned()]);
+        let ending = hosting.service.end_sessions_left_running(host, &projects, &only);
+        ending.await.map(drop).map_err(|error| failed(&error))
     }
 }
 
