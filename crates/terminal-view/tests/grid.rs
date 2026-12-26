@@ -23,7 +23,7 @@ fn line_text(line: &Line, columns: usize, content: &Content) -> String {
     }
     text.push('|');
     let mut last = "0 0".to_owned();
-    for (column, cell) in line.cells().iter().enumerate() {
+    for (column, cell) in line.cells().enumerate() {
         let mut attributes = format!("{:x} {:x}", cell.fg, cell.bg);
         if cell.bg & bg_flag::HAS_EXTENDED != 0 {
             let extended = line.extended(column);

@@ -54,14 +54,11 @@ impl GridLine for ScreenLine<'_> {
         self.0.width(column) as usize
     }
     fn style(&self, column: usize) -> Style {
-        self.0
-            .cells()
-            .get(column)
-            .map_or_else(Style::default, |cell| Style {
-                fg: cell.fg,
-                bg: cell.bg,
-                extended: self.0.extended(column).underline,
-            })
+        self.0.cell(column).map_or_else(Style::default, |cell| Style {
+            fg: cell.fg,
+            bg: cell.bg,
+            extended: self.0.extended(column).underline,
+        })
     }
     fn push_text(&self, column: usize, text: &mut String) {
         self.0.push_text(column, text);

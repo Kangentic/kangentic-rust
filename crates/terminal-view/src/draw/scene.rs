@@ -317,7 +317,7 @@ impl Scene {
             let is_cursor_row = is_cursor_there && line_number == cursor_line;
             let mut cursor_end = 0;
             let mut is_changed = false;
-            for (column, cell) in line.cells().iter().enumerate().take(columns) {
+            for (column, cell) in line.cells().enumerate().take(columns) {
                 let code = self.code(line, column, cell.content);
                 let ext = if cell.bg & bg_flag::HAS_EXTENDED != 0 {
                     let extended = line.extended(column);

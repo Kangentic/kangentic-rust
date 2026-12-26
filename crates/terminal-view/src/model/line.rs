@@ -62,6 +62,13 @@ pub struct Cell {
     pub bg: u32,
 }
 
+/// A cell nobody has written to, on a line that was cleared in no color.
+const BLANK: Cell = Cell {
+    content: 1 << content::WIDTH_SHIFT,
+    fg: 0,
+    bg: 0,
+};
+
 /// Values for the few columns that need one, in column order. An entry can outlive its cell, so it is
 /// read only when the cell's own bits say it has one.
 #[derive(Clone, Debug)]
@@ -94,9 +101,12 @@ impl<T> Sparse<T> {
     }
 }
 
+/// Most lines end long before the last column, and a terminal keeps thousands of them. So a line holds its cells only
+/// up to the last one written, and the ones after it are [`BLANK`].
 #[derive(Clone, Debug)]
 pub struct Line {
     cells: Vec<Cell>,
+    columns: usize,
     combined: Sparse<String>,
     extended: Sparse<Extended>,
     /// The line continues the one above it.
@@ -107,7 +117,8 @@ impl Line {
     #[must_use]
     pub fn new(columns: usize, attributes: &Attributes, is_wrapped: bool) -> Self {
         let mut line = Self {
-            cells: vec![Cell::default(); columns],
+            cells: Vec::new(),
+            columns,
             combined: Sparse::new(),
             extended: Sparse::new(),
             is_wrapped,
@@ -117,22 +128,54 @@ impl Line {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.cells.len()
+    pub const fn len(&self) -> usize {
+        self.columns
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.cells.is_empty()
+    pub const fn is_empty(&self) -> bool {
+        self.columns == 0
+    }
+
+    /// All of them, the blank ones included.
+    pub fn cells(&self) -> impl Iterator<Item = &Cell> {
+        let blank = self.columns - self.cells.len();
+        self.cells.iter().chain(std::iter::repeat_n(&BLANK, blank))
     }
 
     #[must_use]
-    pub fn cells(&self) -> &[Cell] {
-        &self.cells
+    pub fn cell(&self, column: usize) -> Option<&Cell> {
+        let blank = (column < self.columns).then_some(&BLANK);
+        self.cells.get(column).or(blank)
     }
 
     fn content(&self, column: usize) -> u32 {
-        self.cells.get(column).map_or(0, |cell| cell.content)
+        self.cell(column).map_or(0, |cell| cell.content)
+    }
+
+    fn make_room(&mut self, count: usize) {
+        if count > self.cells.capacity() {
+            let room = (2 * self.cells.capacity()).min(self.columns).max(count);
+            self.cells.reserve_exact(room - self.cells.len());
+        }
+    }
+
+    /// Makes the first `count` cells ones that can be written.
+    fn hold(&mut self, count: usize) {
+        if count > self.cells.len() {
+            self.make_room(count);
+            self.cells.resize(count, BLANK);
+        }
+    }
+
+    fn put(&mut self, column: usize, cell: Cell) {
+        if column >= self.cells.len() {
+            if cell == BLANK {
+                return;
+            }
+            self.hold(column + 1);
+        }
+        self.cells[column] = cell;
     }
 
     #[must_use]
@@ -197,14 +240,15 @@ impl Line {
 
     /// Writes one cell. A column past the end is ignored, as a write past a typed array is.
     pub fn set(&mut self, column: usize, code: u32, width: u32, attributes: &Attributes) {
-        let Some(cell) = self.cells.get_mut(column) else {
+        if column >= self.columns {
             return;
-        };
-        *cell = Cell {
+        }
+        let cell = Cell {
             content: code | (width << content::WIDTH_SHIFT),
             fg: attributes.fg,
             bg: attributes.bg,
         };
+        self.put(column, cell);
         if attributes.bg & bg_flag::HAS_EXTENDED != 0 {
             self.extended.set(column, attributes.extended);
         }
@@ -216,9 +260,11 @@ impl Line {
 
     /// Joins a combining character to the one already in the cell.
     pub fn add_codepoint(&mut self, column: usize, code: char, width: u32) {
-        let Some(cell) = self.cells.get_mut(column) else {
+        if column >= self.columns {
             return;
-        };
+        }
+        self.hold(column + 1);
+        let cell = &mut self.cells[column];
         if cell.content & content::IS_COMBINED != 0 {
             // In place, because a program can join any number of them to one cell.
             if let Some(text) = self.combined.get_mut(column) {
@@ -238,7 +284,7 @@ impl Line {
     }
 
     fn move_within(&mut self, from: usize, to: usize) {
-        let cell = self.cells[from];
+        let cell = self.cell(from).copied().unwrap_or_default();
         if cell.content & content::IS_COMBINED != 0 {
             let text = self.combined.get(from).cloned().unwrap_or_default();
             self.combined.set(to, text);
@@ -247,7 +293,7 @@ impl Line {
             let extended = self.extended.get(from).copied().unwrap_or_default();
             self.extended.set(to, extended);
         }
-        self.cells[to] = cell;
+        self.put(to, cell);
     }
 
     pub fn insert_cells(&mut self, column: usize, count: usize, attributes: &Attributes) {
@@ -319,8 +365,8 @@ impl Line {
 
     pub fn resize(&mut self, columns: usize, attributes: &Attributes) {
         let length = self.len();
+        self.columns = columns;
         if columns > length {
-            self.cells.resize(columns, Cell::default());
             for column in length..columns {
                 self.set_blank(column, attributes);
             }
@@ -338,6 +384,19 @@ impl Line {
         if !respect_protect {
             self.combined.0.clear();
             self.extended.0.clear();
+            self.cells.clear();
+            let blank = Cell {
+                fg: attributes.fg,
+                bg: attributes.bg,
+                ..BLANK
+            };
+            if blank == BLANK {
+                return;
+            }
+            if blank.bg & bg_flag::HAS_EXTENDED == 0 {
+                self.cells.resize(self.columns, blank);
+                return;
+            }
         }
         for column in 0..self.len() {
             if !respect_protect || !self.is_protected(column) {
@@ -346,9 +405,13 @@ impl Line {
         }
     }
 
-    /// Makes this a blank line of `columns` cells, in the memory it already has.
+    /// Makes this a blank line of `columns` cells, in the memory it already has. What its text did not need goes, or
+    /// each line would end up as long as the longest one that was ever in its place.
     pub(super) fn recycle(&mut self, columns: usize, attributes: &Attributes, is_wrapped: bool) {
-        self.cells.resize(columns, Cell::default());
+        if self.cells.capacity() > 2 * self.cells.len() {
+            self.cells.shrink_to_fit();
+        }
+        self.columns = columns;
         self.fill(attributes, false);
         self.is_wrapped = is_wrapped;
     }
@@ -361,19 +424,25 @@ impl Line {
         room: usize,
         attributes: &Attributes,
     ) -> usize {
-        let cells = self.cells.get_mut(column..).unwrap_or_default();
-        let mut written = 0;
-        for (cell, code) in cells.iter_mut().zip(run).take(room) {
-            if !matches!(code, ' '..='~') {
-                break;
-            }
-            *cell = Cell {
-                content: u32::from(*code) | (1 << content::WIDTH_SHIFT),
-                fg: attributes.fg,
-                bg: attributes.bg,
-            };
-            written += 1;
+        let room = room.min(self.columns.saturating_sub(column));
+        let plain = run.iter().take(room).take_while(|code| matches!(code, ' '..='~'));
+        let written = plain.count();
+        if written == 0 {
+            return 0;
         }
+        self.hold(column);
+        self.make_room(column + written);
+        let printed = |code: &char| Cell {
+            content: u32::from(*code) | (1 << content::WIDTH_SHIFT),
+            fg: attributes.fg,
+            bg: attributes.bg,
+        };
+        let there = &mut self.cells[column..];
+        let (over, after) = run[..written].split_at(written.min(there.len()));
+        for (cell, code) in there.iter_mut().zip(over) {
+            *cell = printed(code);
+        }
+        self.cells.extend(after.iter().map(printed));
         if attributes.bg & bg_flag::HAS_EXTENDED != 0 {
             (column..column + written).for_each(|index| self.extended.set(index, attributes.extended));
         }
@@ -401,10 +470,10 @@ impl Line {
 
     /// Copies one cell from another line. A column past either end is ignored.
     pub(super) fn copy_cell_from(&mut self, source: &Self, from: usize, to: usize) {
-        let (Some(cell), Some(target)) = (source.cells.get(from), self.cells.get_mut(to)) else {
+        let Some(cell) = source.cell(from).filter(|_| to < self.columns) else {
             return;
         };
-        *target = *cell;
+        self.put(to, *cell);
         if cell.content & content::IS_COMBINED != 0 {
             self.combined
                 .set(to, source.combined.get(from).cloned().unwrap_or_default());
@@ -439,5 +508,39 @@ impl Line {
             column += (self.width(column) as usize).max(1);
         }
         text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_holds_no_more_than_its_text() {
+        let plain = Attributes::default();
+        let mut line = Line::new(200, &plain, false);
+        assert_eq!((line.len(), line.cells.capacity()), (200, 0));
+        let text: Vec<char> = "x".repeat(150).chars().collect();
+        assert_eq!(line.write_ascii(0, &text, 200, &plain), 150);
+        assert_eq!(line.cells.capacity(), 150);
+        assert_eq!(line.cells().count(), 200);
+        assert_eq!(
+            (line.width(199), line.width(200)),
+            (1, 0),
+            "a blank cell, and none"
+        );
+
+        // Its place goes to a short line, and that one leaves it to another.
+        line.recycle(200, &plain, false);
+        line.write_ascii(0, &text[..10], 200, &plain);
+        line.recycle(200, &plain, false);
+        assert_eq!(line.cells.capacity(), 10);
+
+        let red = Attributes {
+            bg: color::PALETTE_16 | 1,
+            ..plain
+        };
+        line.recycle(200, &red, false);
+        assert_eq!(line.cells().filter(|cell| cell.bg == red.bg).count(), 200);
     }
 }
