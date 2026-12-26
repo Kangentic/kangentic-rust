@@ -40,18 +40,31 @@ export function foldersOf(home) {
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
+/**
+ * What the mock agent needs around it. By itself it ends after two minutes, and never shows what it was told, so a
+ * check could not see that a message arrived.
+ */
+export function aroundMock(script) {
+  return `const later = setTimeout;
+globalThis.setTimeout = (work, wait, ...given) => later(work, wait === 120000 ? 3600000 : wait, ...given);
+${script}
+require(${JSON.stringify(path.join(ROOT, 'tests', 'fixtures', 'mock-claude.js'))});
+if (process.stdin.isTTY && !process.argv.includes('--version')) {
+  process.stdin.on('data', (told) => process.stdout.write('\\x1b[14;1H\\x1b[2KTOLD ' + String(told).replace(/[^ -~]/g, ' ')));
+}
+`;
+}
+
 /** An agent that lives until it is ended, plays a turn for each line it gets, and writes down how it was started. */
 function writeAgent(home) {
   const { starts } = foldersOf(home);
   const agent = path.join(home, 'claude.js');
   fs.writeFileSync(agent, `#!/usr/bin/env node
-process.env.MOCK_CLAUDE_TUI_REPAINT = '1';
+${aroundMock(`process.env.MOCK_CLAUDE_TUI_REPAINT = '1';
 process.env.MOCK_CLAUDE_TURN_END = '1';
 process.env.MOCK_CLAUDE_TURN_ON_INPUT = '1';
 process.env.MOCK_CLAUDE_TRANSCRIPT_FOLDER = 'mock';
-require('node:fs').appendFileSync(${JSON.stringify(starts)}, JSON.stringify(process.argv.slice(2)) + '\\n');
-require(${JSON.stringify(path.join(ROOT, 'tests', 'fixtures', 'mock-claude.js'))});
-`, { mode: 0o755 });
+require('node:fs').appendFileSync(${JSON.stringify(starts)}, JSON.stringify(process.argv.slice(2)) + '\\n');`)}`, { mode: 0o755 });
   return agent;
 }
 

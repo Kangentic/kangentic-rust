@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openSshServer, SSH_PASSWORD } from '../../port-box/sshd.mjs';
 import { sleep } from '../../port-bench/cdp.mjs';
-import { foldersOf, git, makeHome, makeProject, openOnce, openProject, ROOT, startProgram } from '../program.mjs';
+import { aroundMock, foldersOf, git, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
 import { calm, report, reportLeft, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer } from '../tool-server.mjs';
@@ -33,14 +33,20 @@ function furnishHost() {
   const program = path.join(HOST_HOME, '.local', 'bin', 'claude');
   fs.mkdirSync(path.dirname(program), { recursive: true });
   fs.writeFileSync(program, `#!${process.execPath}
-process.env.MOCK_CLAUDE_TUI_REPAINT = '1';
-process.env.MOCK_CLAUDE_TURN_END = '1';
-process.env.MOCK_CLAUDE_TURN_ON_INPUT = '1';
+${aroundMock(`process.env.MOCK_CLAUDE_TUI_REPAINT = '1';
 if (!process.argv.includes('--version')) {
   require('node:fs').appendFileSync(${JSON.stringify(HOST_STARTS)}, JSON.stringify({ pid: process.pid, folder: process.cwd(), words: process.argv.slice(2), environment: process.env }) + '\\n');
-}
-require(${JSON.stringify(path.join(ROOT, 'tests', 'fixtures', 'mock-claude.js'))});
-`, { mode: 0o755 });
+  // A turn, told by the hooks of the settings it was started with, as the real one tells it.
+  const settings = process.argv[process.argv.indexOf('--settings') + 1];
+  const tell = (name) => {
+    const { hooks } = JSON.parse(require('node:fs').readFileSync(settings, 'utf8'));
+    const input = JSON.stringify({ hook_event_name: name, session_id: 'mock', cwd: process.cwd(), prompt: 'mock turn' });
+    for (const { hooks: all } of hooks[name] ?? []) for (const { command } of all) require('node:child_process').spawnSync('sh', ['-c', command], { input });
+  };
+  const turn = (wait) => later(() => { tell('UserPromptSubmit'); later(() => tell('Stop'), 500); }, wait);
+  turn(1500);
+  process.stdin.on('data', (told) => { if (/[\\r\\n]/.test(told)) turn(0); });
+}`)}`, { mode: 0o755 });
   // The host's own sign-in shell has to find it.
   for (const name of ['.profile', '.bash_profile']) fs.writeFileSync(path.join(HOST_HOME, name), 'export PATH="$HOME/.local/bin:$PATH"\nexport ONLY_ON_HOST=yes\n');
   fs.mkdirSync(path.join(HOST_PROJECT, 'src'), { recursive: true });
@@ -89,7 +95,7 @@ async function play(kind, { home, folder, server, say }) {
   const said = {};
   let program;
   const ask = (group, method, ...given) => program.page.evaluate(
-    ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value }), (error) => ({ refused: error.message })),
+    ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value: value ?? null }), (error) => ({ refused: error.message })),
     [group, method, given],
   );
   const host = async () => (await ask('ssh', 'listHosts')).value[0];
@@ -149,9 +155,10 @@ async function play(kind, { home, folder, server, say }) {
     said['the session'] = await mine();
     const [{ id: sessionId }] = await mine();
     await until('the first words of the agent', async () => /MOCK_CLAUDE/.test((await ask('sessions', 'getScrollback', sessionId)).value ?? ''), 30_000);
-    await sleep(2_000);
+    const activity = async () => Object.values((await ask('sessions', 'getActivity', far.id)).value ?? {});
+    await until('the end of its first turn', async () => (await activity()).includes('idle'), 20_000).catch(() => undefined);
     said['its conversation'] = await ask('transcripts', 'listSessions', task.id, far.id);
-    said['its activity'] = Object.values((await ask('sessions', 'getActivity', far.id)).value ?? {});
+    said['its activity'] = await activity();
 
     // Git answers for the folder on the host.
     const there = agent.folder;

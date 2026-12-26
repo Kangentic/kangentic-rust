@@ -104,8 +104,10 @@ export function stored(home) {
 /** Folders of Chromium inside the original's data folder, the logs, and the port's own running state. */
 const LEFT_OUT = /^data\/(core|logs|crashes|Cache|Code Cache|GPUCache|DawnGraphiteCache|DawnWebGPUCache|blob_storage|Local Storage|Session Storage|Shared Dictionary|Network|Partitions|WebStorage|IndexedDB|databases|Crashpad|sentry|shared_proto_db|VideoDecodeStats)$|^user\/\.(cache|config|pki|local)$/;
 
+/** Lengths of time that can be 0 in one run and a millisecond in the next, and those a clock that was set back made. */
+const ANY_LENGTH = /^waitedMs$|^duration_ms$/;
 /** Numbers that are a length of time or a moment, by the name of their field. */
-const TIMED = /(?:^|_)(?:duration|started|ended|mtime)_ms$|(?:duration|total|active|waiting|runtime|rangeStart|rangeEnd|generatedAt|started|ended|mtime)Ms$|^msSince|^uptimeSeconds$/;
+const TIMED = /(?:^|_)(?:duration|started|ended|mtime)_ms$|(?:duration|total|active|waited|waiting|runtime|rangeStart|rangeEnd|generatedAt|started|ended|mtime)Ms$|^msSince|^uptimeSeconds$/;
 
 /** Takes out what differs between two runs of one program: ids by their first place, times, ports and tokens. */
 export function plain(value) {
@@ -115,7 +117,8 @@ export function plain(value) {
     .replace(/\b[0-9a-f]{64}\b/g, '<token>')
     // The first part of an id, as a message shows a session.
     .replace(/\bsession [0-9a-f]{8}\b(?!-)/g, 'session <id>')
-    .replace(/("(?:waited|active|waiting|total|duration)Ms\\?": )[1-9]\d*/g, '$1"<ms>"')
+    .replace(/("waitedMs\\?": )\d+/g, '$1"<ms>"')
+    .replace(/("(?:active|waiting|total|duration)Ms\\?": ?)[1-9]\d*/g, '$1"<ms>"')
     // Moments since 1970, in milliseconds and in nanoseconds, and where a file is on the disk.
     .replace(/\b1[789]\d{11}(\d{6})?\b/g, '<ms>')
     .replace(/((?:device|inode)":")\d+/g, '$1<number>')
@@ -127,7 +130,7 @@ export function plain(value) {
   const walk = (one, name) => {
     if (typeof one === 'string') return /^(device|inode)$/.test(name) ? '<number>' : name === 'uploadId' ? '<id>' : inText(one);
     // A length of 0 stays: it says that nothing was counted.
-    if (typeof one === 'number') return (one > 0 && TIMED.test(name)) || (one > 1.7e12 && one < 2e12) ? '<ms>' : one;
+    if (typeof one === 'number') return ANY_LENGTH.test(name) || (one > 0 && TIMED.test(name)) || (one > 1.7e12 && one < 2e12) ? '<ms>' : one;
     if (Array.isArray(one)) return one.map((item) => walk(item, name));
     if (one === null || typeof one !== 'object') return one;
     return Object.fromEntries(Object.entries(one).filter(([, item]) => item !== undefined).map(([key, item]) => [inText(key), walk(item, key)]));

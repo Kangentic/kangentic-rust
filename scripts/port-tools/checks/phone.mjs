@@ -122,6 +122,7 @@ async function play(kind, { home, folder, protocol, work }) {
     program = await startProgram(kind, home, options);
     await until('the phone after a restart', async () => (await mobile('listDevices')).value?.length === 1);
     await phone.connect(relay.url);
+    await until('the phone as connected again', async () => (await devices())[0].connectionState === 'connected');
     said['after a restart'] = [await devices(), (await phone.ask('read-board', {})).ok];
     said['device, revoked'] = await mobile('revokeDevice', phone.id);
     await until('the goodbye', () => phone.isRevoked || !phone.isConnected());
@@ -141,6 +142,8 @@ async function play(kind, { home, folder, protocol, work }) {
   }
   const { index, files } = stored(home);
   const own = Object.fromEntries(Object.entries(files).filter(([name]) => /mobile|roster|identity|push/i.test(name)));
+  // Keys of its own, which each program makes anew.
+  for (const file of Object.values(own)) if (typeof file?.encrypted === 'string') file.encrypted = typeof file.encrypted;
   return { said, stored: { index, own } };
 }
 

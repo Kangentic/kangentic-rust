@@ -34,7 +34,18 @@ function openFeed() {
   });
 }
 
-async function play(kind, home, folder) {
+/** The boxes around the terminal that is shown, from the inside out, and the face it is drawn in. */
+const measureTerminal = () => {
+  const screen = [...document.querySelectorAll('.xterm-screen, [data-terminal-screen], canvas')].find((one) => one.getBoundingClientRect().width > 200);
+  const boxes = [];
+  for (let one = screen; one && one !== document.body; one = one.parentElement) {
+    const { width, height } = one.getBoundingClientRect();
+    boxes.push(`${one.tagName.toLowerCase()}.${String(one.className).split(' ').slice(0, 3).join('.')} ${width}x${height}`);
+  }
+  return { page: `${window.innerWidth}x${window.innerHeight} at ${window.devicePixelRatio}`, boxes: boxes.slice(0, 9) };
+};
+
+async function play(kind, home, folder, say) {
   forgetToolServer(folder);
   const feed = await openFeed();
   const said = {};
@@ -56,6 +67,7 @@ async function play(kind, home, folder) {
     await until('a running session', async () => (await ask('sessions', 'list')).value.some(({ status }) => status === 'running'));
     await sleep(3_000);
     said['awake: while an agent runs'] = await holds();
+    say(`NOTE    ${kind}: the terminal ${JSON.stringify(await program.page.evaluate(measureTerminal))}`);
     await ask('config', 'set', { stayAwake: false });
     await sleep(1_500);
     said['awake: switched off'] = await holds();
@@ -85,7 +97,7 @@ async function play(kind, home, folder) {
   return said;
 }
 
-export async function checkSystem({ work, count }) {
+export async function checkSystem({ work, say, count }) {
   const base = path.join(work, 'system-base');
   const home = path.join(work, 'system-home');
   makeHome(home, { stayAwake: true, developer: { persistConsoleLogs: true } });
@@ -96,7 +108,7 @@ export async function checkSystem({ work, count }) {
   for (const kind of ['original', 'port']) {
     fs.rmSync(home, { recursive: true, force: true });
     fs.cpSync(base, home, { recursive: true });
-    results[kind] = await play(kind, home, folder);
+    results[kind] = await play(kind, home, folder, say);
   }
   fs.writeFileSync(path.join(work, 'system.json'), JSON.stringify(results, null, 1));
   const { original, port } = results;
