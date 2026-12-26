@@ -244,6 +244,7 @@ export const gestureRecordings = {
       [floating, small, [['down', 'e', 500, 400], ['up', 500, 400, { pointerId: 2 }], ['move', 520, 400], ['up', 520, 400]]],
       // The gate finds the button up, and the window goes away.
       [floating, small, [['down', 'e', 500, 400], ['move', 540, 400], ['gate', 'pointermove', up], ['up', 540, 400]]],
+      [floating, small, [['down', 'e', 500, 400], ['move', 540, 400], ['gate', 'pointermove', up], ['down', 'e', 540, 400], ['move', 510, 400], ['up', 510, 400]]],
       [floating, small, [['down', 'sw', 500, 400], ['move', 540, 400], ['gate', 'pointerup', up], ['wait', 5], ['move', 600, 400]]],
       [floating, small, [['down', 'e', 500, 400], ['move', 540, 400], ['leave']]],
       [floating, small, [['down', 'e', 500, 400], ['leave']]],
@@ -283,6 +284,8 @@ export const gestureRecordings = {
       [pair, 'left', small, [['down', 66, 300, { button: 2 }], ['move', 90, 300], ['up', 90, 300]]],
       [pair, 'left', small, [['down', 66, 300], ['down', 70, 300], ['move', 90, 300, { pointerId: 2 }], ['up', 90, 300, { pointerId: 2 }], ['up', 90, 300]]],
       [pair, 'bottom', small, [['down', 600, 836], ['move', 600, 700], ['gate', 'pointermove', up], ['dragged'], ['up', 600, 700]]],
+      // And takes the next drag.
+      [[...pair, part], 'right', small, [['down', 960, 300], ['move', 1080, 300], ['gate', 'pointermove', up], ['draw'], ['down', 1080, 300], ['move', 1140, 300], ['up', 1140, 300], ['draw'], ['dragged']]],
       [pair, 'top', small, [['down', 600, 42], ['move', 600, 200], ['leave']]],
     ],
   },
