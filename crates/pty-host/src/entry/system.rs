@@ -26,7 +26,9 @@ use kangentic_pty_output::process_tag::readers::system::system_reader;
 use kangentic_pty_output::process_tag::readers::tool::SystemTools;
 use kangentic_pty_output::process_tag::reap::TaggedReaper;
 use kangentic_remote_hosts::host_router::ssh_connection;
+use kangentic_remote_link::helper::helper_server::{CoreEvents, PtyCore};
 use kangentic_remote_link::process::{ProgramEnv, ProgramStarter as SshStarter};
+use kangentic_remote_link::protocol::messages::PtyEvent;
 use kangentic_remote_link::system_programs::SystemPrograms;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::js;
@@ -37,17 +39,18 @@ use super::log::{HostLog, tell_of_crashes};
 use super::ssh_programs::stop_tree;
 use super::{CoreWiring, HostEnd, HostParts, RemoteParts, run_host};
 use crate::core::agent::TerminalAgent;
+use crate::core::handle::PtyHostCore;
 use crate::core::{
     CoreDeps, CoreParts, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses, TraceTerminal,
 };
-use crate::handled_errors::HostHandledErrors;
+use crate::handled_errors::{EmitEvent, HostHandledErrors};
 use crate::host_link::Outbox;
 use crate::processes::process_table::HostProcessTable;
 #[cfg(windows)]
 use crate::processes::process_table::{ListWindows, list_windows_processes};
 use crate::protocol::{FromHost, HostEvent};
 use crate::spawn::cli_runs::PinRun;
-use crate::spawn::service::SpawnService;
+use crate::spawn::service::{LocalSpawnService, SpawnService};
 use crate::spawn::starter::ProgramStarter;
 use crate::spawn::worker_service::WorkerSpawnService;
 use crate::system_terminals::SystemTerminals;
@@ -92,6 +95,69 @@ pub async fn run_system_host<G: Grid + 'static>(
         remote: remote_parts(),
     };
     run_host(guard, outbox, parts).await
+}
+
+/// The core of the program on an SSH host, with real terminals and programs. `tell` takes what it says.
+///
+/// As in the original it has less than the core of the app's own host: it keeps no transcript, starts programs on its
+/// own thread, and nobody hears that a reap has left its line. Its windows are the app's, behind the link, so each has
+/// a port.
+///
+/// # Errors
+/// The system gave no thread.
+pub fn core_on_a_host<G: Grid + 'static>(
+    tell: CoreEvents,
+    coalesce: Duration,
+    make_screens: impl FnOnce() -> ScreenParts<G> + Send + 'static,
+) -> std::io::Result<Arc<dyn PtyCore>> {
+    let emit: EmitEvent = Arc::new(move |event| tell(PtyEvent::from(&event)));
+    let core = PtyHostCore::start(move || parts_on_a_host(emit, coalesce, make_screens()))?;
+    Ok(Arc::new(core))
+}
+
+fn parts_on_a_host<G>(emit: EmitEvent, coalesce: Duration, screens: ScreenParts<G>) -> CoreParts<G> {
+    let monitor = Arc::clone(LagMonitor::global());
+    let measuring: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
+    let errors = Arc::new(HostHandledErrors::new(Arc::clone(&emit)));
+    let starter = ProgramStarter::system(None, Arc::clone(&monitor));
+    let own = Arc::clone(&starter.own);
+    let programs: Rc<dyn SpawnService> = Rc::new(LocalSpawnService::new(
+        Arc::clone(&emit),
+        Arc::new(|_| None),
+        starter,
+    ));
+    let table = Rc::new(process_table(&programs, &errors));
+    let agent_of = screens.agent_of;
+    let deps = CoreDeps {
+        platform: Platform::current(),
+        clock: Arc::new(SystemClock),
+        emit,
+        errors,
+        resolve_agent: Box::new(move |_, name| agent_of(name.filter(|name| !name.is_empty())?)),
+        transcripts: None,
+        coalesce,
+        terminals: Box::new(SystemTerminals),
+        windows: None,
+        own,
+        load_orphan_api: None,
+        list_processes: HostProcessTable::lister(&table),
+        list_before_kill: None,
+        programs,
+        create_reaper: Some(Box::new(|surroundings| Some(reaper(surroundings)))),
+        batch_started: Arc::new(|_| {}),
+        is_alive: Rc::new(|pid| is_process_alive(&SystemProcesses, pid)),
+        own_pids: own_pids(),
+        monitor,
+        probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring), false)),
+        probe_clock: measuring,
+        trace: None,
+    };
+    CoreParts {
+        new_grid: screens.new_grid,
+        drafts: screens.drafts,
+        create_app_nap: None,
+        deps,
+    }
 }
 
 /// What starts the `ssh` of this computer, and the variables it gets. It has to be called inside a tokio runtime.
@@ -172,7 +238,7 @@ fn core_parts<G>(
         create_reaper: Some(Box::new(|surroundings| Some(reaper(surroundings)))),
         batch_started: Arc::new(move |method| on_batch.post(FromHost::BatchStarted(method))),
         is_alive: Rc::new(|pid| is_process_alive(&SystemProcesses, pid)),
-        own_pids: std::iter::once(std::process::id()).chain(parent_pid()).collect(),
+        own_pids: own_pids(),
         monitor,
         probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring), is_development)),
         probe_clock: measuring,
@@ -278,6 +344,11 @@ fn process_table(programs: &Rc<dyn SpawnService>, errors: &Arc<HostHandledErrors
         Box::new(move || programs.list_processes()),
         Arc::clone(errors),
     )
+}
+
+/// This process and the one that started it.
+fn own_pids() -> Vec<u32> {
+    std::iter::once(std::process::id()).chain(parent_pid()).collect()
 }
 
 /// `process.ppid`

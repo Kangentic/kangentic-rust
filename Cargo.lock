@@ -5513,6 +5513,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-host-program"
+version = "0.74.0"
+dependencies = [
+ "kangentic-agent-bridge",
+ "kangentic-agents-copilot-kimi-cursor",
+ "kangentic-pty-host",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-sessions",
+ "kangentic-remote-link",
+ "kangentic-run-guard",
+ "kangentic-screen-grid",
+ "kangentic-shared-types",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-i18n"
 version = "0.74.0"
 dependencies = [

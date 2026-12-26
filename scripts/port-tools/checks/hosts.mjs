@@ -4,13 +4,17 @@
  *
  * The container is its own host. The app has a home folder of its own, and what signs in over SSH has `/home/dev`, so a
  * folder or a variable of "this computer" that reaches the host shows.
+ *
+ * It plays three times: the original, the port with its own program on the host, and the port with the one of 0.74.0
+ * there, which a user who moves over already has.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { openSshServer, SSH_PASSWORD } from '../../port-box/sshd.mjs';
 import { sleep } from '../../port-bench/cdp.mjs';
-import { aroundMock, foldersOf, git, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
+import { packHostProgram } from '../../port-host-asset.mjs';
+import { aroundMock, foldersOf, git, makeHome, makeProject, openOnce, openProject, portProgram, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
 import { calm, report, reportLeft, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer } from '../tool-server.mjs';
@@ -20,6 +24,33 @@ const HOST_PROJECT = path.join(HOST_HOME, 'work', 'Far');
 const HOST_STARTS = path.join(HOST_HOME, 'agent-starts.jsonl');
 /** What one program leaves on the host, which the next one must not find. */
 const LEFT_ON_HOST = ['.ssh', '.kangentic', '.claude', '.claude.json', '.local', 'work', 'agent-starts.jsonl'];
+
+const PROGRAM_FILES = 'files of the program';
+/** The play of the port with its own program on the host. */
+const OWN = 'port with its own program there';
+/** Where the port looks for the programs of hosts first. Without it, it takes the one of 0.74.0 from the checkout. */
+const OWN_PROGRAM = path.join(path.dirname(portProgram()), 'host');
+
+/** Packs it without what a debugger reads, as a release has it. Gives its size and what it asks of a host. */
+function packOwnProgram(work) {
+  const program = path.join(work, 'kangentic-host');
+  const run = (name, ...words) => {
+    const { status, stdout, stderr, error } = spawnSync(name, words, { encoding: 'utf8' });
+    if (status !== 0) throw new Error(`${name}: ${error?.message ?? stderr}`);
+    return stdout;
+  };
+  run('strip', '-o', program, path.join(path.dirname(portProgram()), 'kangentic-host'));
+  const { size } = packHostProgram({ program, folder: OWN_PROGRAM, arch: process.arch });
+  const libraries = run('ldd', program).trim().split('\n').map((line) => line.trim().split(' ')[0]);
+  return `${(size / 1e6).toFixed(1)} MB packed, from a debug build. It loads ${libraries.join(', ')}`;
+}
+
+/** What was played, without the files that only Node or the script of 0.74.0 bring along. The two that the app starts stay. */
+function withoutInsides({ said, host, ...rest }) {
+  const isShown = (name) => !/\/(node|app)\//.test(name) || /\/(node\/bin\/node|app\/host\.js)$/.test(name);
+  const files = (names) => names?.filter(isShown);
+  return { ...rest, said: { ...said, [PROGRAM_FILES]: files(said[PROGRAM_FILES]) }, host: files(host) };
+}
 
 /** Ends the program of the host with its agents, and takes away all that is there. */
 function emptyHost() {
@@ -172,7 +203,7 @@ async function play(kind, { home, folder, server, say }) {
     said['folders that are not there'] = await ask('ssh', 'listDirectories', hostId, '~/nothing');
     said['a folder'] = await ask('ssh', 'probeRemoteFolder', hostId, HOST_PROJECT);
     said['a folder outside of the home'] = await ask('ssh', 'probeRemoteFolder', hostId, '/etc');
-    said['files of the program'] = filesOnHost(path.join(HOST_HOME, '.kangentic', 'host')).filter((name) => !name.includes('node_modules/') && !name.startsWith('run/'));
+    said[PROGRAM_FILES] = filesOnHost(path.join(HOST_HOME, '.kangentic', 'host')).filter((name) => !name.includes('node_modules/') && !name.startsWith('run/'));
 
     const { value: far } = await ask('projects', 'create', { name: 'Far', path: '', remote: { hostId, path: HOST_PROJECT } });
     said['the project'] = far;
@@ -333,26 +364,34 @@ export async function checkHosts({ work, say, count }) {
   fs.rmSync(base, { recursive: true, force: true });
   fs.cpSync(home, base, { recursive: true });
   const results = {};
-  for (const kind of ['original', 'port']) {
+  for (const name of ['original', 'port', OWN]) {
+    const kind = name === 'original' ? 'original' : 'port';
     fs.rmSync(home, { recursive: true, force: true });
     fs.cpSync(base, home, { recursive: true });
     const { projects } = foldersOf(home);
     emptyHost();
     fs.mkdirSync(path.join(HOST_HOME, '.ssh'), { recursive: true, mode: 0o700 });
     furnishHost();
-    const server = await openSshServer({ folder: path.join(work, `sshd-${kind}`) });
+    const server = await openSshServer({ folder: path.join(work, `sshd-${Object.keys(results).length}`) });
     try {
-      results[kind] = await play(kind, { home, folder: path.join(projects, 'Harbor'), server, say });
+      if (name === OWN) say(`NOTE    the port's own program for a host: ${packOwnProgram(work)}`);
+      results[name] = await play(kind, { home, folder: path.join(projects, 'Harbor'), server, say });
     } finally {
       await server.cut();
       emptyHost();
+      fs.rmSync(OWN_PROGRAM, { recursive: true, force: true });
     }
   }
   fs.writeFileSync(path.join(work, 'hosts.json'), JSON.stringify(results, null, 1));
-  const { original, port } = results;
-  for (const [kind, { left, taskSession }] of Object.entries(results)) say(`NOTE    ${kind}, changes of its agents: ${timesOf(left, taskSession)}`);
-  const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
-  for (const what of all) count(report(`hosts: ${what}`, settled(original.said[what] ?? null), settled(port.said[what] ?? null)));
-  reportLeft('hosts, left here', settled(byAgent(original.left, original.taskSession)), settled(byAgent(port.left, port.taskSession))).forEach(count);
-  count(report('hosts, left there', settled(original.host), settled(port.host)));
+  for (const [name, { left, taskSession }] of Object.entries(results)) say(`NOTE    ${name}, changes of its agents: ${timesOf(left, taskSession)}`);
+  const { original, ...ports } = results;
+  for (const [name, port] of Object.entries(ports)) {
+    const group = name === OWN ? 'hosts, own program' : 'hosts';
+    const shown = name === OWN ? withoutInsides : (played) => played;
+    const [expected, actual] = [shown(original), shown(port)];
+    const all = new Set([...Object.keys(expected.said), ...Object.keys(actual.said)]);
+    for (const what of all) count(report(`${group}: ${what}`, settled(expected.said[what] ?? null), settled(actual.said[what] ?? null)));
+    reportLeft(`${group}, left here`, settled(byAgent(expected.left, expected.taskSession)), settled(byAgent(actual.left, actual.taskSession))).forEach(count);
+    count(report(`${group}, left there`, settled(expected.host), settled(actual.host)));
+  }
 }
