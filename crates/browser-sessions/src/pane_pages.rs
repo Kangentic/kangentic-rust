@@ -89,6 +89,7 @@ impl PanePages {
             // This browser's own names no Electron to take out.
             user_agent: None,
             start_scripts: vec![guest_page_script()],
+            shows_dialogs: false,
         };
         let pane = self.panes.create(&profile, setup).await;
         let pane = pane.map_err(|error: PaneError| CommandError::new(error.to_string()))?;

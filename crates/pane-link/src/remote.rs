@@ -92,6 +92,7 @@ impl Shared {
             place: setup.place,
             user_agent: setup.user_agent,
             start_scripts: setup.start_scripts,
+            shows_dialogs: setup.shows_dialogs,
         };
         self.take(setup.client, |call, pane| ask(call, pane, opening))
     }

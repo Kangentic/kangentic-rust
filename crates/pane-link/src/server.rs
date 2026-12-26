@@ -267,6 +267,7 @@ impl PaneServer {
             client: served.client(pane),
             user_agent: opening.user_agent,
             start_scripts: opening.start_scripts,
+            shows_dialogs: opening.shows_dialogs,
         })
     }
 

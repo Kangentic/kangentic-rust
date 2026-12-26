@@ -95,6 +95,7 @@ pub struct Opening {
     pub place: Place,
     pub user_agent: Option<String>,
     pub start_scripts: Vec<String>,
+    pub shows_dialogs: bool,
 }
 
 /// The methods of a `Pane`.
