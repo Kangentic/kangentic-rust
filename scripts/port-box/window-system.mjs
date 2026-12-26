@@ -274,6 +274,18 @@ await check('the arrow down opens the prompts and stands on the first one', asyn
   x('key', 'Escape');
   await until('the button again', async () => await focused() === 'board-prompts-picker');
 });
+await check('the arrow keys mark the row they reach, also after the mouse', async () => {
+  const picker = await onScreen('[data-testid="board-prompts-picker"]');
+  x('mousemove', picker.x, picker.y, 'click', 1);
+  const row = () => page.evaluate(() => ({ name: document.activeElement?.dataset.testid ?? '', isMarked: document.activeElement?.matches(':focus-visible') }));
+  await until('the menu', async () => /^board-prompt-option-/.test((await row()).name));
+  const first = await row();
+  x('key', 'Down');
+  await until('the next row', async () => (await row()).name !== first.name);
+  const next = await row();
+  x('key', 'Escape');
+  assert.deepEqual([first.isMarked, next.isMarked], [false, true]);
+});
 await check('Paste of the menu puts the text in', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end('from another program');

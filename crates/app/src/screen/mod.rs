@@ -14,6 +14,7 @@ mod dictation;
 #[cfg(feature = "spec-page")]
 mod element_panes;
 mod file_paths;
+mod focus_mark;
 mod frame;
 mod given_files;
 mod guest_page;
