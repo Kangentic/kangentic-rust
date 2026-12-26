@@ -115,6 +115,9 @@ export function plain(value) {
   const inText = (text) => text
     .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:<port>')
     .replace(/\b[0-9a-f]{64}\b/g, '<token>')
+    // A script of the original, and the one program the port has for all of them. What each is given is compared.
+    .replace(/node "[^"]*\/\.vite\/build\/([\w-]+)\.js"/g, '<hook> $1')
+    .replace(/"[^"]*\/agent-hook" ([\w-]+)/g, '<hook> $1')
     // The first part of an id, as a message shows a session.
     .replace(/\bsession [0-9a-f]{8}\b(?!-)/g, 'session <id>')
     .replace(/("waitedMs\\?": )\d+/g, '$1"<ms>"')
@@ -129,6 +132,9 @@ export function plain(value) {
     });
   const walk = (one, name) => {
     if (typeof one === 'string') return /^(device|inode)$/.test(name) ? '<number>' : name === 'uploadId' ? '<id>' : inText(one);
+    // The container has no graphics card. Without one the original draws cells of 8.43 pixels, and with one they are 8
+    // wide, as the port's always are. So it has fewer columns there.
+    if (name === 'last_pty_cols' && one > 0) return '<columns>';
     // A length of 0 stays: it says that nothing was counted.
     if (typeof one === 'number') return ANY_LENGTH.test(name) || (one > 0 && TIMED.test(name)) || (one > 1.7e12 && one < 2e12) ? '<ms>' : one;
     if (Array.isArray(one)) return one.map((item) => walk(item, name));

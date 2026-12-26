@@ -59,6 +59,19 @@ if (!process.argv.includes('--version')) {
   git(HOST_PROJECT, 'commit', '-q', '-m', 'start');
 }
 
+/** Takes out what each run makes anew: keys, commits, the end of a branch's name and the short id of a project. */
+function settled(value) {
+  const text = JSON.stringify(value)
+    .replace(/-----BEGIN OPENSSH PRIVATE KEY-----.*?-----END OPENSSH PRIVATE KEY-----/g, '<private key>')
+    .replace(/ssh-ed25519 [\w+/=]+/g, 'ssh-ed25519 <key>')
+    .replace(/SHA256:[\w+/]{43}/g, 'SHA256:<fingerprint>')
+    .replace(/works-afar-[0-9a-f]{8}\b/g, 'works-afar-<id>')
+    .replace(/Project: Far \([0-9a-f]{8}\)/g, 'Project: Far (<id>)')
+    .replace(/\b[0-9a-f]{40}\b/g, '<commit>')
+    .replace(/"hash":"[0-9a-f]{7}"/g, '"hash":"<commit>"');
+  return calm(JSON.parse(text));
+}
+
 const agentStarts = () => (fs.existsSync(HOST_STARTS) ? fs.readFileSync(HOST_STARTS, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
 const isAlive = (pid) => {
   try {
@@ -195,6 +208,8 @@ async function play(kind, { home, folder, server, say }) {
     await until('the link of the session', async () => (await mine()).every(({ remoteLink }) => remoteLink !== 'reconnecting' && remoteLink !== 'connecting'));
     await ask('sessions', 'write', sessionId, 'after the cut\r');
     await until('an answer after the cut', async () => (await ask('sessions', 'getScrollback', sessionId)).value.includes('after the cut'), 30_000);
+    // Its turn is over before the quit, so that both programs have read its end by then.
+    await sleep(4_000);
     said['back: the agent is the same'] = isAlive(agent.pid) && agentStarts().length === 1;
 
     // A quit leaves the agent running, and the next start takes it back.
@@ -279,7 +294,7 @@ export async function checkHosts({ work, say, count }) {
   fs.writeFileSync(path.join(work, 'hosts.json'), JSON.stringify(results, null, 1));
   const { original, port } = results;
   const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
-  for (const what of all) count(report(`hosts: ${what}`, calm(original.said[what] ?? null), calm(port.said[what] ?? null)));
-  reportLeft('hosts, left here', original.left, port.left).forEach(count);
+  for (const what of all) count(report(`hosts: ${what}`, settled(original.said[what] ?? null), settled(port.said[what] ?? null)));
+  reportLeft('hosts, left here', settled(original.left), settled(port.left)).forEach(count);
   count(report('hosts, left there', original.host, port.host));
 }

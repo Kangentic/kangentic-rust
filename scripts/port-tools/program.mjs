@@ -185,7 +185,8 @@ async function startPort(environment) {
   const window = await startBoxWindow(executable, environment);
   const said = keepOutput(window.child);
   const server = await startServer({ folder: path.join(ROOT, 'crates', 'app', 'screens') });
-  const browser = await chromium.launch();
+  // Without its scrollbars a terminal would have a column more than in the original.
+  const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
   const context = await browser.newContext({ viewport });
   const close = async () => {
     await browser.close();

@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { sleep } from '../../port-bench/cdp.mjs';
 import { foldersOf, makeHome, makeProject, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
 import { calm, readDatabase, report, reportLeft, stored } from '../stored.mjs';
@@ -43,7 +44,8 @@ function lookup(home, project) {
 
 /**
  * A call: the tool, its input or what gives it from what is there by then, and the task whose agent asks when it is not
- * just any agent. `until` waits for a row instead, and `listAs` lists what the agent of that task is offered.
+ * just any agent. `until` waits for a row instead, `rest` lets started work end, and `listAs` lists what the agent of
+ * that task is offered.
  */
 const CALLS = [
   // The board as it is, and tasks.
@@ -234,6 +236,8 @@ const CALLS = [
   ['save_workflow', { title: 'A live one', tasks: ['first', 'second', 'third'].map((key) => ({ key, title: `Live ${key}`, ...ONE_COLUMN })), links: [{ blocker: 'first', blocked: 'second' }] }],
   ['start_workflow', { workflow: 'A live one' }],
   { until: "SELECT count(*) >= 2 FROM sessions WHERE status = 'running'" },
+  // An agent that is sent away before its first turn has never run, and starts anew later.
+  { rest: 6_000 },
   ['get_workflow', { workflow: 'A live one' }],
   ['list_workflows', {}],
   ['start_workflow', { workflow: 'A live one' }],
@@ -246,16 +250,16 @@ const CALLS = [
   ['request_project_access', { workflow: 'A live one', readProject: 'Lantern' }],
   ['send_workflow_task_to_todo', ({ task }) => ({ workflow: 'A live one', task: task('Live first') })],
   ['pause_workflow', { workflow: 'A live one' }],
-  { until: "SELECT count(*) = 0 FROM sessions WHERE status = 'running'" },
+  { rest: 4_000 },
   ['get_workflow', { workflow: 'A live one' }],
   ['send_workflow_task_to_todo', ({ task }) => ({ workflow: 'A live one', task: task('Live first') })],
   ['remove_from_workflow', ({ task }) => ({ workflow: 'A live one', task: task('Live third') })],
   ['resume_task', ({ task }) => ({ taskId: task('Live third'), message: 'Go on.' })],
   ['resume_workflow', { workflow: 'A live one' }],
-  { until: "SELECT count(*) >= 1 FROM sessions WHERE status = 'running'" },
+  { rest: 6_000 },
   ['get_workflow', { workflow: 'A live one' }],
   ['pause_workflow', { workflow: 'A live one' }],
-  { until: "SELECT count(*) = 0 FROM sessions WHERE status = 'running'" },
+  { rest: 4_000 },
   ['delete_workflow', { workflow: 'A live one', deleteNeverStarted: true }],
   ['list_tasks', {}],
   // The rest.
@@ -348,6 +352,10 @@ async function play(kind, home, folders, say) {
     for (const call of CALLS) {
       if (call.until) {
         await until(call.until, () => there.count(call.until) > 0, 30_000).catch((error) => say(`NOTE    ${kind}: ${error.message}`));
+        continue;
+      }
+      if (call.rest) {
+        await sleep(call.rest);
         continue;
       }
       if (call.listAs) {

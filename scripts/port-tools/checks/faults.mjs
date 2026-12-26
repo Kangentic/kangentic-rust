@@ -132,6 +132,9 @@ const CASES = {
         said[`locked ${what}`] = await asked;
       }
       said['afterwards'] = [outcome(await createTask(ask, id, 'Afterwards')), await titles(ask)];
+      // The search goes on once the lock is gone.
+      const marked = () => rowsOf(databaseOf(home, id)).memory_meta.length > 0;
+      said['the search has marked its index'] = await until('its mark', marked, 60_000).then(Boolean, (error) => error.message);
     } finally {
       await program.close();
     }
@@ -223,6 +226,8 @@ const CASES = {
           order: await titles(ask),
         };
       }
+      const kept = () => rowsOf(databaseOf(home, id)).transcript_archive_state.length > 0;
+      said['the conversation is kept'] = await until('the kept conversation', kept, 60_000).then(Boolean, (error) => error.message);
       const rows = rowsOf(databaseOf(home, id));
       said['no time of its own is negative'] = Object.entries(rows).flatMap(([table, all]) => all.flatMap((row) => Object.entries(row).filter(([name, value]) => /(_ms|duration|seconds)$/.test(name) && value < 0).map(([name]) => `${table}.${name}`)));
     } finally {

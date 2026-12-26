@@ -169,6 +169,23 @@ function saveLayouts(home, index) {
   return settings;
 }
 
+/** Two agents come back at the same moment, and either may be the first. So what they left goes by their tasks. */
+function byTask(left) {
+  const { Harbor } = left.projects;
+  const taskAt = (id) => Harbor.tasks.findIndex((task) => task.id === id);
+  const sessions = Harbor.sessions.toSorted((one, other) => taskAt(one.task_id) - taskAt(other.task_id));
+  const sessionAt = (id) => sessions.findIndex(({ agent_session_id: own }) => own === id);
+  const usage = Harbor.usage_history.toSorted((one, other) => sessionAt(one.conversation_id) - sessionAt(other.conversation_id));
+  const starts = left.files['starts.jsonl'];
+  const resumed = (words) => (words.includes('--resume') ? 1 + sessionAt(words[words.indexOf('--resume') + 1]) : 0);
+  const agents = starts.agents.toSorted((one, other) => resumed(one) - resumed(other));
+  return {
+    ...left,
+    projects: { ...left.projects, Harbor: { ...Harbor, sessions, usage_history: usage } },
+    files: { ...left.files, 'starts.jsonl': { ...starts, agents } },
+  };
+}
+
 /** Every setting of `before` that is another one or gone in `after`, with its value there. */
 function changedSettings(before, after, place = '') {
   if (before === null || typeof before !== 'object' || after === null || typeof after !== 'object') {
@@ -238,7 +255,7 @@ export async function checkMovedOver({ work, say, count }) {
   const back = results['port, then the original'];
   for (const what of Object.keys(original.seen)) count(report(`moved over: ${what}`, calm(original.seen[what]), calm(port.seen[what])));
   for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(withoutLayout(what, twice.seen[what])), calm(withoutLayout(what, back.seen[what]))));
-  reportLeft('left behind', original.left, port.left).forEach(count);
+  reportLeft('left behind', byTask(original.left), byTask(port.left)).forEach(count);
   count(report('ended by itself', original.ended, port.ended));
   const changed = (one) => calm(changedSettings(settingsBefore, one.settings));
   say(`NOTE    settings that the original changed: ${JSON.stringify(changed(original))}`);

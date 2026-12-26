@@ -42,7 +42,9 @@ const measureTerminal = () => {
     const { width, height } = one.getBoundingClientRect();
     boxes.push(`${one.tagName.toLowerCase()}.${String(one.className).split(' ').slice(0, 3).join('.')} ${width}x${height}`);
   }
-  return { page: `${window.innerWidth}x${window.innerHeight} at ${window.devicePixelRatio}`, boxes: boxes.slice(0, 9) };
+  const viewport = screen?.closest('.xterm')?.querySelector('.xterm-viewport');
+  const scrollbar = viewport ? viewport.offsetWidth - viewport.clientWidth : null;
+  return { page: `${window.innerWidth}x${window.innerHeight} at ${window.devicePixelRatio}`, scrollbar, boxes: boxes.slice(0, 9) };
 };
 
 async function play(kind, home, folder, say) {
