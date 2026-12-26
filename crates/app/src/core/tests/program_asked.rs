@@ -78,6 +78,7 @@ fn crashes(logs: &Path) -> Vec<(String, String)> {
     crashes
 }
 
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test]
 async fn a_page_that_crashed_is_written_down_and_loads_again() {
     let folder = tempfile::tempdir().unwrap();

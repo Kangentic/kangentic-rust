@@ -277,6 +277,7 @@ mod tests {
         (found, asked.into_inner())
     }
 
+    // runs-here: each core is a task of this test, and the only process is git, in a temp folder.
     #[tokio::test]
     async fn a_window_that_opens_ends_up_on_a_core_of_its_own_build() {
         let folder = tempfile::tempdir().unwrap();

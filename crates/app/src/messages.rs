@@ -72,13 +72,11 @@ impl SentPush {
     }
 }
 
-/// What a person reads where a part is missing. It is in no catalog, since the finished app never says it.
-pub const NOT_YET: &str = "This part of the app is not available yet.";
-
-/// The answer to everything that no crate on `main` can do yet.
+/// The answer to everything that no crate on `main` can do yet. Its text is in no catalog, since the finished app never
+/// says it.
 #[cfg(not(target_family = "wasm"))]
 pub fn not_yet() -> Failure {
-    Failure::new("RefusalError", NOT_YET)
+    Failure::new("RefusalError", "This part of the app is not available yet.")
 }
 
 /// Which build of this program the core is. A window of another build starts it again.

@@ -86,6 +86,7 @@ fn start(sessions: &Rc<Sessions>, agent: &Agent) -> Rc<SessionIdManager> {
     manager
 }
 
+// runs-here: the search is a closure of this test, and nothing starts.
 #[tokio::test]
 async fn a_search_hears_of_its_session_from_the_thread_of_the_sessions() {
     let sessions = Rc::<Sessions>::default();
@@ -118,6 +119,7 @@ async fn a_search_hears_of_its_session_from_the_thread_of_the_sessions() {
 }
 
 /// The threads of a runtime that ends are waited for, so a search that went on would hold up the quit.
+// runs-here: the search is a closure of this test, and nothing starts.
 #[test]
 fn a_search_ends_with_the_sessions() {
     let sessions = Rc::<Sessions>::default();

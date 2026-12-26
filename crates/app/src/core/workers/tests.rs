@@ -142,6 +142,7 @@ impl RetrievalWorkerProcess for Posts {
     }
 }
 
+// runs-here: it only makes the parts of a worker, and none is started
 #[test]
 fn the_worker_finds_the_folder_of_the_core() {
     let folder = tempfile::tempdir().unwrap();

@@ -194,6 +194,7 @@ mod tests {
         assert_eq!(found, HashSet::from([1, 2, 8, 9]));
     }
 
+    // runs-here: it only compares texts.
     #[test]
     fn each_kind_has_the_word_of_electron() {
         let kind = |program: &str, arguments: &[&str]| {
