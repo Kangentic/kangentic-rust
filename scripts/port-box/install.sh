@@ -49,6 +49,21 @@ check_sandbox() {
   say "the sandbox of Chromium is $about"
 }
 
+# Opens the engines of dictation and of search from where they lie, with every name they ask for, as the app does when a
+# person uses one. They are no modules of Node, and it says so once such a file is open.
+check_engines() {
+  local engine place said
+  for engine in libsherpa-onnx-c-api.so libonnxruntime.so.1; do
+    place=$(files | grep "/$engine\$" || true)
+    [ -f "$place" ] || fail "the package has not one $engine: $place"
+    said=$(runuser -u dev -- node -e '
+      try { process.dlopen({ exports: {} }, process.argv[1], os.constants.dlopen.RTLD_NOW); } catch (error) { console.log(error.message); }
+    ' "$place" 2>&1 || true)
+    [[ "$said" == *'did not self-register'* ]] || fail "$place does not open: $said"
+  done
+  say 'the engines of dictation and of search open'
+}
+
 check_gone() {
   local left=''
   while read -r file; do
@@ -97,6 +112,7 @@ fi
 if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --install "$package"; fi
 say "installed $name again, with no network"
 check_sandbox
+check_engines
 files > /tmp/files.txt
 
 cat > /tmp/drive.sh <<'DRIVE'
