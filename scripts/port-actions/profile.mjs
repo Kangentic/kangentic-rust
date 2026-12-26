@@ -28,19 +28,42 @@ function readCalls() {
   return window.__portActionsCalls ?? [];
 }
 
-/** The names of the profile's functions with their own time, the largest first, inside one span of page time. */
-export function busiest(profile, fromMicros, toMicros, limit = 15) {
-  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
-  const own = new Map();
+function nameOf({ callFrame: { functionName, url } }) {
+  return `${functionName || '(no name)'}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
+}
+
+/** Add up the samples inside one span of page time by the names `namesOf` gives for each, the largest first. */
+function addUp(profile, fromMicros, toMicros, limit, namesOf) {
+  const times = new Map();
   let at = profile.startTime;
   profile.samples.forEach((sample, index) => {
     at += profile.timeDeltas[index];
     if (at < fromMicros || at > toMicros) return;
-    const { functionName, url } = nodes.get(sample).callFrame;
-    const name = `${functionName || '(no name)'}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
-    own.set(name, (own.get(name) ?? 0) + (profile.timeDeltas[index + 1] ?? 0) / 1000);
+    for (const name of namesOf(sample)) times.set(name, (times.get(name) ?? 0) + (profile.timeDeltas[index + 1] ?? 0) / 1000);
   });
-  return [...own].sort((left, right) => right[1] - left[1]).slice(0, limit).map(([name, milliseconds]) => ({ name, milliseconds: Number(milliseconds.toFixed(1)) }));
+  return [...times].sort((left, right) => right[1] - left[1]).slice(0, limit).map(([name, milliseconds]) => ({ name, milliseconds: Number(milliseconds.toFixed(1)) }));
+}
+
+/** The names of the profile's functions with their own time, the largest first, inside one span of page time. */
+export function busiest(profile, fromMicros, toMicros, limit = 15) {
+  const names = new Map(profile.nodes.map((node) => [node.id, [nameOf(node)]]));
+  return addUp(profile, fromMicros, toMicros, limit, (sample) => names.get(sample));
+}
+
+/** The same with the time of all that each one called. A function that calls itself counts once. */
+export function busiestWithCallees(profile, fromMicros, toMicros, limit = 80) {
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const callers = new Map(profile.nodes.flatMap((node) => (node.children ?? []).map((child) => [child, node.id])));
+  const stacks = new Map();
+  const stackOf = (sample) => {
+    if (!stacks.has(sample)) {
+      const names = new Set();
+      for (let at = sample; at !== undefined; at = callers.get(at)) names.add(nameOf(nodes.get(at)));
+      stacks.set(sample, names);
+    }
+    return stacks.get(sample);
+  };
+  return addUp(profile, fromMicros, toMicros, limit, stackOf);
 }
 
 /** Follow the page from now on. `mark` keeps the span of one action, and `end` says what filled each. */
@@ -63,6 +86,7 @@ export async function followPage(page) {
       return marks.map((mark) => ({
         ...mark,
         busiest: busiest(profile, micros(mark.pressedAt), micros(mark.shownAt)),
+        busiestWithCallees: busiestWithCallees(profile, micros(mark.pressedAt), micros(mark.shownAt)),
         calls: calls.filter((call) => call.sentAt >= mark.pressedAt && call.sentAt <= mark.shownAt).map((call) => ({
           name: call.name,
           sentAfter: Math.round(call.sentAt - mark.pressedAt),
