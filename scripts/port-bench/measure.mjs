@@ -5,13 +5,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sleep } from './cdp.mjs';
-import { drawsAtFullRate, droppedShare, median, summarizeFrames } from './numbers.mjs';
+import { gesturesOn } from './gestures.mjs';
+import { droppedShare, median } from './numbers.mjs';
 import {
-  BLOCK_COLORS, followBlock, framesBetween, installProbes, pageNow, placeOf, readKeyAt, readTextAt, readWatch,
-  startFrameLog, stopFrameLog, stopWatch, waitForBoard, waitForFirstPaint, watchForBlock, watchForSwap, watchForText,
+  BLOCK_COLORS, installProbes, pageNow, readKeyAt, readTextAt, stopWatch, waitForBoard, waitForFirstPaint, watchForSwap,
+  watchForText,
 } from './page-probes.mjs';
 import { homeFolders, processOptions, startProgram } from './programs.mjs';
-import { AGENT_LANE, CHANGED_TEXT, DRAG_LANES, SEARCH_WORD } from './seed.mjs';
+import { CHANGED_TEXT, DRAG_LANES, SEARCH_WORD } from './seed.mjs';
 import { minimizeWindows, startWindow } from './system.mjs';
 
 const BOARD_TIMEOUT_MS = 60_000;
@@ -19,15 +20,7 @@ const SETTLE_MS = 5000;
 const WINDOW_MS = 5000;
 /** The browser gives memory back some time after its window is gone. */
 const MINIMIZED_MS = 15_000;
-const KEYS_PER_RUN = 30;
-const KEY_GAP_MS = 90;
-const DRAG_STEP_MS = 16;
-const DRAG_STEPS = 75;
-/** For a drag that only moves a card. */
-const QUICK_DRAG_STEPS = 12;
 const FLOOD_BYTES = 10 * 1024 * 1024;
-const LETTER = { key: 'x', code: 'KeyX', keyCode: 88, text: 'x' };
-const ERASE = { key: 'Backspace', code: 'Backspace', keyCode: 8 };
 const FLOOD = { key: 'F', code: 'KeyF', keyCode: 70, text: 'F', modifiers: 8 };
 
 /** The numbers, in the order of the results table. `unit` goes behind the value. */
@@ -68,6 +61,9 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   });
   const { page } = running;
   const openWindow = () => startWindow(() => running.root, running.options);
+  const {
+    place, dragCard, timeKeys, timeDrags, startAgents, waitForSwap,
+  } = gesturesOn({ page, screen, refreshMs, openWindow });
   const put = (id, value, outsidePercent, { slowPage = false, ...detail } = {}) => {
     values[id] = { value, outsidePercent, slowPage, detail };
     say(`  ${id}: ${value.toFixed(1)} (outside ${outsidePercent.toFixed(0)}%${slowPage ? ', the page drew slowly' : ''})`);
@@ -85,106 +81,8 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
       say(`  ${ids.join(', ')}: not measured, ${error.message.split('\n')[0]}${shot ? ` (${picture})` : ''}`);
     }
   };
-  const place = async (selector, what, scroll = false) => (
-    page.waitFor(placeOf, { selector, scroll }, { what: what ?? selector })
-  );
-
-  const drawsFully = async () => {
-    await page.evaluate(startFrameLog);
-    const start = await page.evaluate(pageNow);
-    await sleep(500);
-    const end = await page.evaluate(pageNow);
-    await page.evaluate(stopFrameLog);
-    const frames = summarizeFrames(await page.evaluate(framesBetween, { start, end }), refreshMs);
-    return frames !== null && drawsAtFullRate(frames.usualGapMs, refreshMs);
-  };
-
-  /**
-   * Take a number that counts frames. The page has to draw at the display's rate before and after,
-   * while nothing else happens. When it did not, the number is taken again. The third try counts
-   * whatever the rate, and is marked: a program too slow for the display would otherwise lose its
-   * number, or keep only its best one.
-   */
-  const atFullRate = async (work) => {
-    for (let tries = 1; ; tries += 1) {
-      const isLastTry = tries === 3;
-      const drewBefore = await drawsFully();
-      if (drewBefore || isLastTry) {
-        const result = await work();
-        const drewAfter = await drawsFully();
-        if ((drewBefore && drewAfter) || isLastTry) return { ...result, slowPage: !(drewBefore && drewAfter) };
-      }
-      await sleep(1000);
-    }
-  };
-
-  /** Drag a card to a lane with trusted mouse events, as scripts/drag-perf-rig.mjs does. */
-  const dragCard = async (taskId, lane, steps = DRAG_STEPS) => {
-    const from = await place(screen.cardOf(taskId), 'the card', true);
-    const target = await place(screen.lane(lane), `the ${lane} column`);
-    const to = { x: target.x, y: target.top + Math.min(120, target.height / 2) };
-    const start = await page.evaluate(pageNow);
-    await page.mouse('mouseMoved', from);
-    await page.mouse('mousePressed', from, 1);
-    for (let step = 1; step <= steps; step += 1) {
-      const share = step / steps;
-      await page.mouse('mouseMoved', {
-        x: from.x + 12 * Math.min(1, share * 20) + (to.x - from.x - 12) * share,
-        y: from.y + (to.y - from.y) * share + Math.sin(share * Math.PI * 2) * 20,
-      }, 1);
-      await sleep(DRAG_STEP_MS);
-    }
-    await page.mouse('mouseReleased', to);
-    await page.waitFor(({ card, dragging }) => (
-      !document.querySelector(dragging) && Boolean(document.querySelector(card))
-    ), { card: screen.cardInLane(taskId, lane), dragging: screen.dragging }, { timeoutMs: 5000, what: `the card in ${lane}` });
-    const end = await page.evaluate(pageNow);
-    return { start, end };
-  };
-
-  const waitForSwap = async (timeoutMs) => {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      const result = await page.evaluate(readWatch);
-      if (result) return result;
-      await sleep(4);
-    }
-    await page.evaluate(stopWatch);
-    throw new Error('the answer to a key never showed');
-  };
-
-  /** Focus the terminal on screen and find the block in it. */
-  const focusTerminal = async () => {
-    await page.click(await place(screen.terminal, 'a terminal'));
-    await page.evaluate(watchForBlock);
-    for (let tries = 0; tries < 20; tries += 1) {
-      await page.press(tries % 2 === 0 ? LETTER : ERASE);
-      await sleep(150);
-      if (await page.evaluate(readWatch)) break;
-    }
-    if (!(await page.evaluate(readWatch))) {
-      await page.evaluate(stopWatch);
-      throw new Error('the pixel probe did not find the terminal\'s block');
-    }
-    await page.evaluate(followBlock);
-    await page.press(LETTER);
-    await sleep(500);
-  };
-
   const measureKeys = async (id) => {
-    const { times, outsidePercent, slowPage } = await atFullRate(async () => {
-      await focusTerminal();
-      const end = openWindow();
-      const taken = [];
-      for (let index = 0; index < KEYS_PER_RUN; index += 1) {
-        await page.evaluate(watchForSwap);
-        await page.press(index % 2 === 0 ? ERASE : LETTER);
-        taken.push((await waitForSwap(5000)).milliseconds);
-        // Not a whole number of frames, so the keys do not all fall at the same point of one.
-        await sleep(KEY_GAP_MS + (index % 7));
-      }
-      return { times: taken, outsidePercent: end().outsidePercent };
-    });
+    const { times, outsidePercent, slowPage } = await timeKeys();
     put(id, median(times), outsidePercent, { slowPage, slowest: Math.max(...times) });
   };
 
@@ -201,16 +99,6 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
     const detail = { agentMegabytes: used.agentBytes / 1024 / 1024, agentCorePercent: used.agentCorePercent, processes: used.programCount, parts: used.programParts, agentParts: used.agentParts };
     put(memoryId, used.programBytes / 1024 / 1024, used.outsidePercent, detail);
     put(cpuId, used.programCorePercent, used.outsidePercent, detail);
-  };
-
-  const startAgents = async (taskIds, total) => {
-    for (const taskId of taskIds) {
-      const drag = () => dragCard(taskId, AGENT_LANE, QUICK_DRAG_STEPS);
-      await drag().catch(drag);
-    }
-    await page.waitFor(({ tab, count }) => document.querySelectorAll(tab).length >= count,
-      { tab: screen.terminalTab, count: total }, { timeoutMs: 20_000, what: `${total} terminals` });
-    await sleep(3000);
   };
 
   const measureMinimized = async () => {
@@ -276,17 +164,7 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
       const [card] = seeded.cards[home0];
       // The first drags after a start run slow while the program compiles its code.
       for (const lane of [away, home0]) await dragCard(card, lane);
-      const { drags, outsidePercent, slowPage } = await atFullRate(async () => {
-        await page.evaluate(startFrameLog);
-        const end = openWindow();
-        const taken = [];
-        for (const lane of [away, home0, away, home0]) {
-          taken.push(summarizeFrames(await page.evaluate(framesBetween, await dragCard(card, lane)), refreshMs));
-        }
-        const { outsidePercent: outside } = end();
-        await page.evaluate(stopFrameLog);
-        return { drags: taken, outsidePercent: outside };
-      });
+      const { drags, outsidePercent, slowPage } = await timeDrags(card, home0, away);
       put('framesDropped', droppedShare(drags), outsidePercent, { slowPage });
       put('longestFrame', Math.max(...drags.map((drag) => drag.longestGapMs)), outsidePercent, { slowPage });
     });

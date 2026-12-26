@@ -13,7 +13,11 @@
  * While the file PORT_BENCH_MODE_FILE holds "busy" it redraws its lines ten times a second, as an
  * agent that streams an answer does. It writes status.json and events.jsonl beside `--settings`, as
  * tests/fixtures/mock-claude-perf.js does, so the app's own status pipeline runs too.
+ *
+ * With PORT_BENCH_RUN_HOOKS it leaves both files to the commands in `--settings` instead, and runs those as Claude Code
+ * does: one tool call every few seconds, with its two hooks and the status line. Beside them it notes the last redraw.
  */
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -40,7 +44,9 @@ if (args.includes('--help') || args.includes('-h')) {
 
 const settingsIndex = args.indexOf('--settings');
 const sessionFolder = settingsIndex === -1 ? null : path.dirname(args[settingsIndex + 1]);
+const sessionId = args[args.indexOf('--session-id') + 1] ?? '';
 const modeFile = process.env.PORT_BENCH_MODE_FILE;
+const runsHooks = Boolean(process.env.PORT_BENCH_RUN_HOOKS);
 const answerDelayMs = Number(process.env.PORT_BENCH_ANSWER_DELAY_MS ?? 0);
 const floodBytes = Number(process.env.PORT_BENCH_FLOOD_BYTES ?? 20 * 1024 * 1024);
 
@@ -50,6 +56,9 @@ const BLOCK_ROWS = 2;
 const BLOCK_COLUMNS = 8;
 const REDRAW_MS = 100;
 const STATUS_MS = 1000;
+/** Between two tool calls of an agent that works. */
+const TOOL_CALL_MS = 5000;
+const TOOL_RUNS_MS = 500;
 
 let color = 0;
 let typed = '';
@@ -113,10 +122,9 @@ function isBusy() {
   }
 }
 
-function writeStatus() {
-  if (sessionFolder === null) return;
+function statusNow() {
   const usedTokens = 64_000 + step * 40;
-  const status = {
+  return {
     model: { id: 'claude-haiku-4-5-20251001', display_name: 'Haiku 4.5' },
     context_window: {
       used_percentage: Math.min(95, usedTokens / 2000),
@@ -125,10 +133,61 @@ function writeStatus() {
     },
     cost: { total_cost_usd: step * 0.0007, total_duration_ms: step * REDRAW_MS },
   };
+}
+
+function writeStatus() {
+  if (sessionFolder === null) return;
+  const status = statusNow();
   const event = { ts: Date.now(), type: step % 2 === 0 ? 'tool_start' : 'tool_end', tool: 'Read' };
   try {
     fs.writeFileSync(path.join(sessionFolder, 'status.json'), JSON.stringify(status));
     fs.appendFileSync(path.join(sessionFolder, 'events.jsonl'), `${JSON.stringify(event)}\n`);
+  } catch {
+    // The session folder can be gone while the app shuts down.
+  }
+}
+
+/** Runs one command of the settings the way Claude Code does: in a shell, with what happened as JSON on its input. */
+function runCommand(command, input) {
+  const child = spawn(command, { shell: true, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+  // It can end before it has read everything.
+  child.on('error', () => {});
+  child.stdin.on('error', () => {});
+  child.stdin.end(JSON.stringify(input));
+}
+
+function runHooks(settings, event, about = {}) {
+  const tool = about.tool_name ?? '';
+  for (const { matcher, hooks } of settings.hooks?.[event] ?? []) {
+    if (matcher && matcher !== '*' && !new RegExp(`^(?:${matcher})$`).test(tool)) continue;
+    for (const { command } of hooks) runCommand(command, { session_id: sessionId, cwd: process.cwd(), hook_event_name: event, ...about });
+  }
+}
+
+/** One tool call: the hook before it, the hook after it, and the status line. */
+function callTool(settings) {
+  const about = { tool_name: 'Read', tool_input: { file_path: `src/renderer/file-${step}.ts` }, tool_use_id: `toolu_${step}` };
+  runHooks(settings, 'PreToolUse', about);
+  setTimeout(() => {
+    runHooks(settings, 'PostToolUse', { ...about, tool_response: { type: 'text' } });
+    if (settings.statusLine) runCommand(settings.statusLine.command, { session_id: sessionId, cwd: process.cwd(), ...statusNow() });
+  }, TOOL_RUNS_MS);
+}
+
+function startHooks() {
+  const settings = JSON.parse(fs.readFileSync(args[settingsIndex + 1], 'utf8'));
+  runHooks(settings, 'SessionStart', { source: 'startup' });
+  runHooks(settings, 'UserPromptSubmit', { prompt: 'go' });
+  // Not all agents at the same moment.
+  setTimeout(() => setInterval(() => { if (busy) callTool(settings); }, TOOL_CALL_MS), Math.random() * TOOL_CALL_MS);
+}
+
+/** For the ladder, which compares it with what the terminal shows in the end. */
+function writeNote() {
+  const note = path.join(sessionFolder, 'bench-note.json');
+  try {
+    fs.writeFileSync(`${note}.new`, JSON.stringify({ step, rows: process.stdout.rows || 40, at: Date.now() }));
+    fs.renameSync(`${note}.new`, note);
   } catch {
     // The session folder can be gone while the app shuts down.
   }
@@ -147,8 +206,10 @@ setInterval(() => {
 }, REDRAW_MS);
 setInterval(() => {
   busy = isBusy();
-  if (busy) writeStatus();
+  if (runsHooks && sessionFolder !== null) writeNote();
+  else if (busy) writeStatus();
 }, STATUS_MS);
+if (runsHooks && sessionFolder !== null) startHooks();
 
 if (process.stdin.isTTY) process.stdin.setRawMode(true);
 process.stdin.on('data', (chunk) => {

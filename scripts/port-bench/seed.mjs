@@ -25,6 +25,8 @@ export const DRAG_LANES = ['To Do', 'Executing'];
 /** One task's description holds this word, and nothing else does. */
 export const SEARCH_WORD = 'zebrafinch';
 
+const MOCK_AGENT = path.join(repositoryRoot, 'scripts', 'port-bench', 'mock-terminal-agent.cmd');
+
 const LARGE_FILE = 'src/a-large-file.ts';
 const LARGE_FILE_LINES = 12_000;
 const OTHER_CHANGED_FILES = 150;
@@ -46,7 +48,7 @@ const settings = {
     cooldownSeconds: 60,
   },
   git: { worktreesEnabled: false, autoFetch: false },
-  agent: { permissionMode: 'acceptEdits', maxConcurrentSessions: 20, cliPaths: {} },
+  agent: { permissionMode: 'acceptEdits', cliPaths: {} },
 };
 
 function fileLine(index, isChanged) {
@@ -90,13 +92,14 @@ export function copyHome(from, to) {
 }
 
 /** Make the home folder and return the ids the measurements use. */
-export async function seedHome(program, home, logFile, count = 100) {
+export async function seedHome(program, home, logFile, count = 100, { mostAgents = 20, agent = MOCK_AGENT } = {}) {
   const lanes = cardsPerLane(count);
   const folders = homeFolders(home);
   for (const folder of [folders.project, folders.temporary, path.join(folders.user, 'AppData', 'Roaming'), path.join(folders.user, 'AppData', 'Local')]) {
     fs.mkdirSync(folder, { recursive: true });
   }
-  settings.agent.cliPaths.claude = path.join(repositoryRoot, 'scripts', 'port-bench', 'mock-terminal-agent.cmd');
+  settings.agent.cliPaths.claude = agent;
+  settings.agent.maxConcurrentSessions = mostAgents;
   fs.writeFileSync(folders.settings, JSON.stringify(settings));
   fs.writeFileSync(folders.modeFile, 'quiet');
   makeProject(home);
