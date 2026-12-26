@@ -1,6 +1,7 @@
 //! What stands between the stores and the screens, in a page with no browser.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_stores_board::screen::{
@@ -61,6 +62,63 @@ fn a_screen_is_drawn_again_only_when_its_part_changed() {
     store.set(|state| state.release_shell_pane_mount("shell"));
     settle(&mut dom);
     assert_eq!(dioxus_ssr::render(&dom), "1");
+}
+
+/// Another store with the same type of state, as the two of the windows are.
+static OTHER: GlobalSignal<Rc<SessionState>> = Signal::global(Rc::default);
+
+#[component]
+fn Shell(id: String) -> Element {
+    let is_there = use_shown(&SESSIONS, id.clone(), |state, id| {
+        state.mounted_shell_panes.contains_key(id)
+    });
+    hear(format!("{id} {is_there}"));
+    rsx! {}
+}
+
+#[component]
+fn Shells() -> Element {
+    let has_second = use_shown(&OTHER, (), |state, ()| state.command_bar_visible);
+    rsx! {
+        Shell { id: "one" }
+        if has_second {
+            Shell { id: "two" }
+        }
+    }
+}
+
+#[test]
+fn only_the_readers_of_a_part_are_drawn_and_one_that_went_hears_nothing() {
+    let mut dom = VirtualDom::new(Shells);
+    let (store, other) = (Store::<SessionState>::default(), Store::<SessionState>::default());
+    let _shows = dom.in_scope(ScopeId::ROOT, || {
+        (show_store(&store, &SESSIONS), show_store(&other, &OTHER))
+    });
+    dom.rebuild_in_place();
+    assert_eq!(heard(), ["one false"]);
+
+    other.set(|state| state.command_bar_visible = true);
+    settle(&mut dom);
+    assert_eq!(heard(), ["two false"]);
+
+    store.set(|state| state.register_shell_pane_mount("two"));
+    settle(&mut dom);
+    assert_eq!(heard(), ["two true"]);
+
+    // Two changes before the page has its turn are one drawing.
+    store.set(|state| state.register_shell_pane_mount("one"));
+    store.set(|state| state.release_shell_pane_mount("two"));
+    settle(&mut dom);
+    assert_eq!(heard(), ["one true", "two false"]);
+
+    // In one turn the reader goes, and what it read changes.
+    other.set(|state| state.command_bar_visible = false);
+    store.set(|state| state.register_shell_pane_mount("two"));
+    settle(&mut dom);
+    let _ = heard();
+    store.set(|state| state.release_shell_pane_mount("two"));
+    settle(&mut dom);
+    assert_eq!(heard(), [""; 0]);
 }
 
 #[component]

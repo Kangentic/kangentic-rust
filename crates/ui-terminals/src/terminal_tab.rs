@@ -15,7 +15,7 @@ use kangentic_ui_helpers_text::terminal_links::link_targets::TerminalLinkBrowser
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_effect_on, use_picked, use_shown};
+use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::SessionState;
 
 use crate::file_drop_overlay::FileDropOverlay;
@@ -41,45 +41,30 @@ pub(crate) fn session_of<'a>(state: &'a SessionState, session_id: &str) -> Optio
     state.sessions.iter().find(|session| session.id == session_id)
 }
 
-/// What the text over a terminal is made of. The text itself follows the language, so it is made at each drawing.
-#[derive(Clone, PartialEq)]
-struct OverlayFacts {
-    pending_command: Option<String>,
-    session: Option<Shared<Session>>,
-    task: Option<Shared<Task>>,
-    swimlane: Option<Shared<Swimlane>>,
-}
-
-/// The label of `useTerminalOverlay`.
+/// The label of `useTerminalOverlay`. The text follows the language, so it is made at each drawing.
 fn use_overlay_label(task_id: &str, session_id: &str) -> String {
     let of = (task_id.to_owned(), session_id.to_owned());
-    let facts = use_picked(of, |(task_id, session_id)| {
-        let (sessions, board) = (SESSIONS.read(), BOARD.read());
+    let (pending_command, session) = use_shown(&SESSIONS, of, |state, (task_id, session_id)| {
+        let pending_command = state.pending_command_label.get(task_id).cloned();
+        (pending_command, session_of(state, session_id).cloned())
+    });
+    let (task, swimlane) = use_shown(&BOARD, session_id.to_owned(), |state, session_id| {
         let has_session = |task: &&Shared<Task>| task.session_id.as_deref() == Some(session_id.as_str());
-        let task = board.tasks.iter().find(has_session);
+        let task = state.tasks.iter().find(has_session);
         let is_lane = |lane: &&Shared<Swimlane>| task.is_some_and(|task| task.swimlane_id == lane.id);
-        OverlayFacts {
-            pending_command: sessions.pending_command_label.get(task_id).cloned(),
-            session: session_of(&sessions, session_id).cloned(),
-            swimlane: board.swimlanes.iter().find(is_lane).cloned(),
-            task: task.cloned(),
-        }
+        (task.cloned(), state.swimlanes.iter().find(is_lane).cloned())
     });
     let one = |label: String| IndexMap::from([(task_id.to_owned(), label)]);
-    let sessions: Vec<Session> = facts
-        .session
-        .iter()
-        .map(|session| Session::clone(session))
-        .collect();
-    let tasks: Vec<Task> = facts.task.iter().map(|task| Task::clone(task)).collect();
-    let swimlanes: Vec<Swimlane> = facts.swimlane.iter().map(|lane| Swimlane::clone(lane)).collect();
+    let sessions: Vec<Session> = session.iter().map(|session| Session::clone(session)).collect();
+    let tasks: Vec<Task> = task.iter().map(|task| Task::clone(task)).collect();
+    let swimlanes: Vec<Swimlane> = swimlane.iter().map(|lane| Swimlane::clone(lane)).collect();
     let state = TaskSessions {
         sessions: &sessions,
         session_by_task_id: &IndexMap::new(),
         session_usage: &IndexMap::new(),
         session_activity: &IndexMap::new(),
         spawn_progress: &IndexMap::new(),
-        pending_command_label: &facts.pending_command.map(one).unwrap_or_default(),
+        pending_command_label: &pending_command.map(one).unwrap_or_default(),
     };
     terminal_overlay_label(&state, &tasks, &swimlanes, task_id, session_id)
 }

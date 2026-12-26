@@ -7,10 +7,15 @@
 //! ```
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
-use dioxus::core::{Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect, spawn_forever};
+use dioxus::core::{
+    ReactiveContext, Runtime, RuntimeGuard, current_scope_id, has_context, queue_effect, schedule_update,
+    spawn_forever,
+};
 use dioxus::prelude::*;
+use futures_util::StreamExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
@@ -71,12 +76,145 @@ pub fn show_store<S: State>(store: &Store<S>, shown: &'static GlobalSignal<Rc<S>
 }
 
 /// One part of a shown state. The component is drawn again only when `pick` gives another value.
+///
+/// Hundreds of components read one state, and every news of an agent changes it. So one task hears of the change and
+/// asks each reader, where a memo for each of them would wake a task of its own.
 pub fn use_shown<S: 'static, Of: Clone + PartialEq + 'static, Part: Clone + PartialEq + 'static>(
     shown: &'static GlobalSignal<Rc<S>>,
     of: Of,
     pick: impl Fn(&S, &Of) -> Part + 'static,
 ) -> Part {
-    use_picked(of, move |of| pick(&shown.read(), of))
+    let reader = use_hook(|| {
+        let reader = Rc::new(PartReader {
+            pick: RefCell::new(None),
+            drawn: RefCell::new(None),
+            redraw: schedule_update(),
+        });
+        let weak = Rc::downgrade(&reader);
+        let readers = readers_of(shown);
+        Rc::new((reader, readers.add(weak)))
+    });
+    let reader = &reader.0;
+    let part = pick(&shown.peek(), &of);
+    reader
+        .pick
+        .replace(Some(Rc::new(move |state: &S| pick(state, &of))));
+    reader.drawn.replace(Some(part.clone()));
+    part
+}
+
+/// A component that reads a part of a shown state.
+trait Reader<S> {
+    /// Draws the component again when its part is another one than it drew.
+    fn hear(&self, state: &S);
+}
+
+type Pick<S, Part> = Rc<dyn Fn(&S) -> Part>;
+type AnyReader<S> = Weak<dyn Reader<S>>;
+
+struct PartReader<S, Part> {
+    /// Of the last drawing.
+    pick: RefCell<Option<Pick<S, Part>>>,
+    drawn: RefCell<Option<Part>>,
+    redraw: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl<S, Part: PartialEq> Reader<S> for PartReader<S, Part> {
+    fn hear(&self, state: &S) {
+        let pick = self.pick.borrow().clone();
+        let part = pick.map(|pick| pick(state));
+        if part != *self.drawn.borrow() {
+            (self.redraw)();
+        }
+    }
+}
+
+/// All that read one shown state, in the order they came.
+struct Readers<S>(Rc<ReaderList<S>>);
+
+struct ReaderList<S> {
+    readers: RefCell<Vec<(u64, AnyReader<S>)>>,
+    next: Cell<u64>,
+}
+
+impl<S> Clone for Readers<S> {
+    fn clone(&self) -> Self {
+        Self(Rc::clone(&self.0))
+    }
+}
+
+impl<S: 'static> Readers<S> {
+    /// Reads until what comes back is dropped.
+    fn add(&self, reader: AnyReader<S>) -> Subscription {
+        let id = self.0.next.get();
+        self.0.next.set(id + 1);
+        self.0.readers.borrow_mut().push((id, reader));
+        let list = Rc::downgrade(&self.0);
+        Subscription::new(move || {
+            if let Some(list) = list.upgrade() {
+                let mut readers = list.readers.borrow_mut();
+                if let Ok(place) = readers.binary_search_by_key(&id, |(known, _)| *known) {
+                    readers.remove(place);
+                }
+            }
+        })
+    }
+
+    fn tell(&self, state: &S) {
+        // Nothing is borrowed while they look.
+        let readers: Vec<_> = self
+            .0
+            .readers
+            .borrow()
+            .iter()
+            .map(|(_, reader)| reader.clone())
+            .collect();
+        for reader in readers.iter().filter_map(Weak::upgrade) {
+            reader.hear(state);
+        }
+    }
+}
+
+/// Those of each shown state with this type. Two stores can have one, such as those of the windows.
+struct AllReaders<S>(Rc<RefCell<Vec<ReadersOfOne<S>>>>);
+
+type ReadersOfOne<S> = (*const GlobalSignal<Rc<S>>, Readers<S>);
+
+impl<S> Clone for AllReaders<S> {
+    fn clone(&self) -> Self {
+        Self(Rc::clone(&self.0))
+    }
+}
+
+/// The readers of one shown state, on this page. The first one starts the task that tells them.
+fn readers_of<S: 'static>(shown: &'static GlobalSignal<Rc<S>>) -> Readers<S> {
+    let runtime = Runtime::current();
+    let all = runtime.in_scope(ScopeId::ROOT, || {
+        has_context::<AllReaders<S>>().unwrap_or_else(|| provide_context(AllReaders(Rc::default())))
+    });
+    let of_this = |(known, readers): &ReadersOfOne<S>| std::ptr::eq(*known, shown).then(|| readers.clone());
+    let known = all.0.borrow().iter().find_map(of_this);
+    known.unwrap_or_else(|| {
+        let readers = Readers(Rc::new(ReaderList {
+            readers: RefCell::default(),
+            next: Cell::new(0),
+        }));
+        all.0
+            .borrow_mut()
+            .push((std::ptr::from_ref(shown), readers.clone()));
+        let told = readers.clone();
+        runtime.in_scope(ScopeId::ROOT, || {
+            let (changes, mut changed) = ReactiveContext::new();
+            let now = move || changes.reset_and_run_in(|| Rc::clone(&shown.read()));
+            now();
+            spawn_forever(async move {
+                while changed.next().await.is_some() {
+                    told.tell(&now());
+                }
+            });
+        });
+        readers
+    })
 }
 
 /// What `pick` reads from signals. The component is drawn again only when it gives another value.
