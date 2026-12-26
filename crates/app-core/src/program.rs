@@ -73,7 +73,7 @@ pub struct ProgramParts {
     pub shutdown: Arc<ShutdownFlag>,
     pub quit_cause: Arc<QuitCause>,
     pub gate: Arc<StartupGate>,
-    pub startup_timer: Rc<StartupTimer>,
+    pub startup_timer: Arc<StartupTimer>,
     pub boot_settle: Rc<BootSettle>,
     pub webgl: Rc<WebglAvailabilityGate>,
     /// `prReporter`
@@ -115,7 +115,7 @@ pub struct Program {
     shutdown: Arc<ShutdownFlag>,
     quit_cause: Arc<QuitCause>,
     gate: Arc<StartupGate>,
-    startup_timer: Rc<StartupTimer>,
+    startup_timer: Arc<StartupTimer>,
     boot_settle: Rc<BootSettle>,
     webgl: Rc<WebglAvailabilityGate>,
     pull_request_reports: Rc<ChokepointReporter>,

@@ -15,6 +15,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_run_guard::{RunGuard, TestBox};
 
 use super::agents::home_folder;
+use super::developer::Developer;
 use super::elsewhere::Elsewhere;
 use super::programs::OnlyGit;
 
@@ -53,7 +54,11 @@ impl Starting {
             let home = std::env::home_dir().ok_or_else(|| io::Error::other("there is no home folder"))?;
             return Ok(Self {
                 in_box,
-                off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
+                off_main: Arc::new(OffMain::new(
+                    Developer::times_starts(Arc::new(SystemProcesses)),
+                    platform,
+                    None,
+                )),
                 look_up: Arc::clone(&look_up),
                 temp_directory,
                 agents: SeenByAgents {
@@ -63,7 +68,11 @@ impl Starting {
                 },
             });
         }
-        let programs = Arc::new(OnlyGit::new(guard.clone(), texts, Arc::new(SystemProcesses)));
+        let programs = Arc::new(OnlyGit::new(
+            guard.clone(),
+            texts,
+            Developer::times_starts(Arc::new(SystemProcesses)),
+        ));
         let look_up = only_git(&programs);
         let home = home_folder(data_folder);
         std::fs::create_dir_all(&home)?;

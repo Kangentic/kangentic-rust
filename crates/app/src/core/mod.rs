@@ -22,6 +22,7 @@ mod design_store;
 mod desk;
 mod desktop;
 mod desktop_side;
+mod developer;
 mod diagnostics;
 mod elsewhere;
 mod first_board;

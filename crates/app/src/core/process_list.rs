@@ -128,6 +128,32 @@ fn entry_of(process: &Process, processors: f64) -> ProcessMetricsProcess {
     }
 }
 
+#[cfg(feature = "devtools")]
+impl ProcessesOfTheApp {
+    /// The seconds that each process has used since it started, by what it is told by in the original.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a time in milliseconds is far below 2^53"
+    )]
+    pub fn processor_times(&self) -> indexmap::IndexMap<String, f64> {
+        let listed = self.list();
+        let system = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let seconds = |entry: &ProcessMetricsProcess| {
+            let pid = entry.pid.get();
+            let process = system
+                .processes()
+                .values()
+                .find(|process| f64::from(process.pid().as_u32()) == pid)?;
+            Some(process.accumulated_cpu_time() as f64 / 1000.0)
+        };
+        let named = listed.iter().filter_map(|entry| {
+            let name = entry.name.clone().unwrap_or_else(|| entry.pid.to_string());
+            Some((format!("{}:{name}", entry.r#type), seconds(entry)?))
+        });
+        named.collect()
+    }
+}
+
 impl AppProcesses for ProcessesOfTheApp {
     fn list(&self) -> Vec<ProcessMetricsProcess> {
         let Ok(own_program) = std::env::current_exe() else {

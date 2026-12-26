@@ -112,10 +112,10 @@ impl PreviewGit {
         let ceilings = ceilings.join(if self.platform.is_windows() { ";" } else { ":" });
         let own = env.iter().map(|(name, value)| (*name, Some(*value)));
         let env = child_process_env_over(&self.environment, own.chain([(CEILING, Some(&*ceilings))]));
-        let args: Vec<String> = (["-C", repository].iter().chain(args))
-            .map(|argument| (*argument).to_owned())
-            .collect();
+        let args: Vec<String> = args.iter().map(|argument| (*argument).to_owned()).collect();
+        // The original names the folder with `-C`, which the guard around the port's git refuses.
         let options = ExecOptions {
+            cwd: Some(repository.to_owned()),
             env: Some(env),
             ..ExecOptions::default()
         };
@@ -266,7 +266,12 @@ impl PreviewClones {
         let mut attempt = 1;
         loop {
             let off_main = &self.parts.git.off_main;
-            let cloned = off_main.exec_file_async("git", &args, ExecOptions::default());
+            // Both folders are named in full. The guard around the port's git asks for one to start in.
+            let options = ExecOptions {
+                cwd: Some(worktree.to_owned()),
+                ..ExecOptions::default()
+            };
+            let cloned = off_main.exec_file_async("git", &args, options);
             let Err(error) = cloned.await else {
                 return Ok(());
             };

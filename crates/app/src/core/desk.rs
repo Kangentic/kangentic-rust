@@ -36,6 +36,7 @@ use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::developer::Developer;
 use super::outside::{DeskWatcher, Log, NoHosts, NoReports, WatchedFiles};
 use super::paths::plain;
 use super::pushes::Pushes;
@@ -132,6 +133,8 @@ pub struct Desk {
     pub quitting: Arc<ShutdownFlag>,
     /// The crashes of all the processes that the core starts.
     pub crashes: Arc<UtilityCrashRun>,
+    /// Empty in a build that is no developer's.
+    pub developer: Developer,
 }
 
 /// Where the core and its workers keep the app's files. All of them ask here, so they agree.
@@ -234,6 +237,7 @@ impl Desk {
             stay_awake: Arc::default(),
             quitting,
             crashes: Arc::default(),
+            developer: Developer::default(),
         })
     }
 

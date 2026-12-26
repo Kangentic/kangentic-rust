@@ -12,8 +12,20 @@ use super::git_messages::{fill_repository, git};
 use super::original::until_written;
 use super::*;
 
+/// The whole answer to one request, once the server hangs up.
+pub async fn asked_over_http(host: &str, request: &str) -> String {
+    let asks = async {
+        let mut connection = TcpStream::connect(host).await.unwrap();
+        connection.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        connection.read_to_string(&mut answer).await.unwrap();
+        answer
+    };
+    tokio::time::timeout(Duration::from_secs(20), asks).await.unwrap()
+}
+
 /// What an agent knows of the server.
-struct Agent {
+pub struct Agent {
     host: String,
     path: String,
     token: String,
@@ -21,7 +33,7 @@ struct Agent {
 
 impl Agent {
     /// Reads the file that the core writes for agents.
-    async fn of(desktop: &Desktop) -> Self {
+    pub async fn of(desktop: &Desktop) -> Self {
         let project = desktop.project_path().await;
         let file = Path::new(&project).join(".kangentic").join("mcp-config.json");
         let written = until_written(&file, "http://").await;
@@ -47,31 +59,29 @@ impl Agent {
              Accept: application/json, text/event-stream\r\nContent-Type: application/json\r\n\
              Content-Length: {length}\r\n\r\n{body}"
         );
-        let asks = async {
-            let mut connection = TcpStream::connect(host).await.unwrap();
-            connection.write_all(request.as_bytes()).await.unwrap();
-            let mut answer = String::new();
-            connection.read_to_string(&mut answer).await.unwrap();
-            answer
-        };
-        tokio::time::timeout(Duration::from_secs(20), asks).await.unwrap()
+        asked_over_http(host, &request).await
+    }
+
+    /// The result of one method.
+    pub async fn asks(&self, method: &str, params: Value) -> Value {
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let answer = self.post(&self.token, &body).await;
+        let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+        let mut answer: Value = serde_json::from_str(body).unwrap_or_else(|_| panic!("{answer}"));
+        answer["result"].take()
     }
 
     /// The text of a tool's answer, and whether it is an error.
     async fn call(&self, tool: &str, arguments: Value) -> (String, bool) {
-        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": { "name": tool, "arguments": arguments } });
-        let answer = self.post(&self.token, &body).await;
-        let (_, body) = answer.split_once("\r\n\r\n").unwrap();
-        let answer: Value = serde_json::from_str(body).unwrap_or_else(|_| panic!("{answer}"));
-        let result = &answer["result"];
+        let params = json!({ "name": tool, "arguments": arguments });
+        let result = self.asks("tools/call", params).await;
         let text = result["content"][0]["text"].as_str();
-        let text = text.unwrap_or_else(|| panic!("{answer}")).to_owned();
+        let text = text.unwrap_or_else(|| panic!("{result}")).to_owned();
         (text, result["isError"].as_bool().unwrap_or(false))
     }
 
     /// The text of an answer that is no error.
-    async fn does(&self, tool: &str, arguments: Value) -> String {
+    pub async fn does(&self, tool: &str, arguments: Value) -> String {
         let (text, is_error) = self.call(tool, arguments).await;
         assert!(!is_error, "{tool}: {text}");
         text

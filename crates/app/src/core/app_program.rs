@@ -74,6 +74,7 @@ use super::browsers::BrowserUpkeep;
 use super::database_dialog::tell_of_failures;
 use super::desk::Desk;
 use super::desktop::Desktop;
+use super::developer::Developer;
 use super::git::NoUsage;
 use super::log::Records;
 use super::news::News;
@@ -185,6 +186,7 @@ struct CoreApp {
     browsers: BrowserUpkeep,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
+    developer: Developer,
     /// The two timers that look for news have begun, with the first window.
     follows_updates: Cell<bool>,
     follows_announcements: Cell<bool>,
@@ -578,6 +580,8 @@ impl ProgramApp for CoreApp {
             Step::SetGlobalDatabaseFailureNotifier => (self.tells_of_database_failures)(),
             Step::ArmWindowReload => self.crash_notices.arm_window_reload(),
             Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
+            Step::InstallDevtools => self.developer.install(program)?,
+            Step::QuitDevtools => self.developer.quit(),
             Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
             // The core did it as it started, or the window's program did it.
             Step::StartEventLoopLagMonitor
@@ -609,14 +613,11 @@ impl ProgramApp for CoreApp {
             | Step::NoteAppBlur
             | Step::NoteAppFocus
             | Step::ReportPtyHostStall
-            // Only the original's builds for developers have it. `port/results/join-all.md` says what is missing.
-            | Step::InstallDevtools
             // `SERVICES` has it.
             | Step::StartSignInKeepAlive
             // The window's program closes them with the main window.
             | Step::DestroyPopOuts
             // `at_the_end` of `thread.rs` ends these.
-            | Step::QuitDevtools
             | Step::StopPullRequestRefresh
             | Step::StopGitFetch
             | Step::StopSignInKeepAlive
@@ -899,20 +900,20 @@ impl ProgramApp for CoreApp {
         [String::new(), String::new()]
     }
 
-    fn preview_task_label(&self, _folder: &str) -> Option<String> {
-        None
+    fn preview_task_label(&self, folder: &str) -> Option<String> {
+        self.developer.preview_task_label(folder)
     }
 
-    fn register_preview_tools(&self, _folder: &str) -> Result<(), StepError> {
-        Ok(())
+    fn register_preview_tools(&self, folder: &str) -> Result<(), StepError> {
+        self.developer.register_preview_tools(folder)
     }
 
-    fn create_preview_clone(&self, _folder: &str) -> kangentic_app_core::program::Later<String> {
-        done(Err("the port has no previews".into()))
+    fn create_preview_clone(&self, folder: &str) -> kangentic_app_core::program::Later<String> {
+        self.developer.create_preview_clone(folder)
     }
 
-    fn fill_preview_clone(&self, _path: &str) -> kangentic_app_core::program::Later<()> {
-        done(Ok(()))
+    fn fill_preview_clone(&self, path: &str) -> kangentic_app_core::program::Later<()> {
+        self.developer.fill_preview_clone(path)
     }
 
     fn session_totals(&self) -> SessionTotals {
@@ -1024,6 +1025,7 @@ impl AppProgram {
             browsers: from.browsers,
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),
+            developer: desk.developer.clone(),
             follows_updates: Cell::default(),
             follows_announcements: Cell::default(),
             uptime,
@@ -1049,6 +1051,8 @@ impl AppProgram {
         let is_dev = facts.is_dev;
         let began = Instant::now();
         let since = move || began.elapsed().as_secs_f64() * 1000.0;
+        let startup_timer = Arc::new(StartupTimer::new(!is_dev, 0.0, Box::new(since)));
+        desk.developer.times_the_start(&startup_timer);
         let program = Program::new(ProgramParts {
             app: Rc::clone(&app) as Rc<dyn ProgramApp>,
             facts,
@@ -1059,7 +1063,7 @@ impl AppProgram {
             shutdown: Arc::clone(&desk.quitting),
             quit_cause: from.quit_cause,
             gate: Arc::<StartupGate>::default(),
-            startup_timer: Rc::new(StartupTimer::new(!is_dev, 0.0, Box::new(since))),
+            startup_timer,
             boot_settle: Rc::clone(&desk.boot),
             webgl: webgl.gate,
             pull_request_reports: Rc::new(ChokepointReporter::new("pr", Arc::new(Log))),

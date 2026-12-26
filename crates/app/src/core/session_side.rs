@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_activity_tracking::CommandReader;
 use kangentic_activity_tracking::background_shell::SystemOutputFiles;
-use kangentic_activity_tracking::{CommandReader, SystemClock as TraceClock, TraceFiles, TraceRecorder};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
 use kangentic_agent_common::agent::which::look_up_on_path;
@@ -55,12 +55,12 @@ use kangentic_pty_sessions::reports::launch::{LaunchParts, LaunchReporter, descr
 use kangentic_pty_sessions::reports::network::{LookupError, Network, NetworkCheck};
 use kangentic_pty_sessions::reports::session_manager_reporter;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReporter;
-use kangentic_pty_sessions::terminal_trace::TerminalTrace;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
 use kangentic_pull_requests::registry::PullRequestRegistry;
 use kangentic_run_guard::{RunGuard, TestBox};
 use tokio::runtime::Handle;
 
+use super::developer::TracesOfSessions;
 use super::git::NoUsage;
 use super::live_typing::Later;
 use super::outside::{Log, LogUntilQuit, SilentTelemetry};
@@ -71,6 +71,7 @@ use crate::place::DATA_DIR;
 /// What the sessions take of the rest of the core.
 pub struct SessionOutside {
     pub guard: RunGuard,
+    pub traces: TracesOfSessions,
     /// The runtime with threads of its own. The talk with the host goes on there while this thread is busy.
     pub link: Handle,
     pub main: MainThread,
@@ -123,15 +124,6 @@ impl CommandReader for GitCommands {
     }
 }
 
-/// The recorder writes only in a build for developers, and this one is none.
-struct NoTraces;
-
-impl TraceFiles for NoTraces {
-    fn append_with_rotation(&self, _: &Path, _: String, _: u64) {}
-    fn reset_rotation(&self, _: &Path) {}
-    fn delete(&self, _: &Path) {}
-}
-
 struct SystemNetwork;
 
 impl Network for SystemNetwork {
@@ -168,6 +160,7 @@ impl SessionSide {
     pub fn new(_: TestBox, outside: SessionOutside) -> io::Result<Self> {
         let SessionOutside {
             guard,
+            traces,
             link,
             main,
             off_main,
@@ -303,12 +296,8 @@ impl SessionSide {
             reaps: Rc::clone(&reaps),
             history_views: HistoryViewReports::new(log),
             keys: Rc::clone(&keys),
-            trace: Rc::new(TerminalTrace::new(false)),
-            traces: Rc::new(TraceRecorder::new(
-                Rc::new(TraceClock::default()),
-                Rc::new(NoTraces),
-                false,
-            )),
+            trace: traces.trace,
+            traces: traces.recorder,
             shells: Rc::new(ShellResolver::new(
                 find_program,
                 Arc::clone(&off_main),
@@ -331,7 +320,7 @@ impl SessionSide {
             commands: Rc::new(GitCommands(pull_requests)),
             processes,
             shell_output_files: Rc::new(SystemOutputFiles),
-            debug_snapshots: None,
+            debug_snapshots: traces.snapshots,
             platform,
             arch: node_arch(),
             home,

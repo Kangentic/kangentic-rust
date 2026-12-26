@@ -183,9 +183,8 @@ async fn tells_git_what_the_original_does() {
             let ExecCommand::File { file, args } = request.command else {
                 panic!("a line of the shell")
             };
-            let [option, folder, args @ ..] = &args[..] else {
-                panic!("no folder")
-            };
+            // The original names the folder with `-C`, and the port starts git in it.
+            let folder = &request.options.cwd.unwrap();
             let environment = request.options.env.unwrap();
             let variable = |name| variable(&environment, name, Platform::current());
             let ceiling = match variable("GIT_CEILING_DIRECTORIES").unwrap() {
@@ -196,7 +195,7 @@ async fn tells_git_what_the_original_does() {
             let place = folder.replace(&executor_root, "");
             executor_told.lock().unwrap().push(json!([
                 file,
-                option,
+                "-C",
                 place,
                 args,
                 variable("GIT_AUTHOR_DATE"),

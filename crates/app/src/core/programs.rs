@@ -39,7 +39,13 @@ const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
 /// The variables of Git that the port sets. Any other one can name a repository, a setting or a program, so none reaches
 /// it.
-const OWN_VARIABLES: [&str; 2] = [CEILING, "GIT_TERMINAL_PROMPT"];
+const OWN_VARIABLES: [&str; 4] = [
+    CEILING,
+    "GIT_TERMINAL_PROMPT",
+    // The commits that a preview fills itself with are some days old.
+    "GIT_AUTHOR_DATE",
+    "GIT_COMMITTER_DATE",
+];
 
 /// The kinds of remote that Git may talk to, whatever its settings say.
 const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
@@ -48,7 +54,7 @@ const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
 const PROGRAM_OPTIONS: [&str; 5] = ["upload-pack", "receive-pack", "exec", "exec-path", "config-env"];
 
 /// The options before the command that point Git at another repository than the one of its folder, or whose value is the
-/// next argument. Only the previews of the developer tools send one (`-C`), and this core has none.
+/// next argument. No part of the core sends one.
 const PLACE_OPTIONS: [&str; 6] = [
     "-C",
     "--git-dir",
@@ -59,7 +65,14 @@ const PLACE_OPTIONS: [&str; 6] = [
 ];
 
 /// The settings that the port hands to Git for one run.
-const OWN_SETTINGS: [&str; 3] = ["core.quotepath", "core.longpaths", "checkout.workers"];
+const OWN_SETTINGS: [&str; 5] = [
+    "core.quotepath",
+    "core.longpaths",
+    "checkout.workers",
+    // Who the commits are by that a preview fills itself with.
+    "user.name",
+    "user.email",
+];
 
 #[derive(Debug, thiserror::Error)]
 enum Refused {

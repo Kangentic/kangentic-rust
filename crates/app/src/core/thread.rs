@@ -343,6 +343,23 @@ impl DeskThread {
         names.await.unwrap()
     }
 
+    /// What a preview says to one of its own messages. No other core knows them.
+    #[cfg(all(test, feature = "devtools"))]
+    pub fn ask_as_a_preview<R: Request>(
+        &self,
+        page: SenderPage,
+        asked: R,
+    ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
+        self.begin(move |desk, _| {
+            let mut registry = Registry::default();
+            desk.developer.answer_as_a_preview(&mut registry);
+            let answering = registry.handlers.ask(page, asked)?;
+            Some(Box::pin(async move {
+                answering.await.map_err(|error| link_failure(&*error))
+            }))
+        })
+    }
+
     /// Starts a service of the core. The second time there is nothing to start.
     pub fn start_service(&self, name: &'static str) {
         // Nobody waits for it.
@@ -577,6 +594,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     let settings_existed = guard.data_dir().join(SETTINGS_FILE).exists();
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
     records.follow(&desk);
+    desk.developer.begin(&desk, &records, &stop);
     desk.pushes.write_down(Arc::clone(&records.diagnostics));
     keep_the_first_version(&desk, settings_existed);
     let folder = desk.databases.paths().config_dir().to_owned();
@@ -699,6 +717,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     program_answers::answer(&mut registry, &program, &news);
     let shows = Rc::clone(&program);
     registry.when_started_again(move || shows.second_start());
+    desk.developer.answer(&mut registry);
     let begins = Rc::clone(&program);
     registry.after_the_board(PROGRAM, move || begins.start());
     let first = desk.first_project().map_err(|error| error.to_string());

@@ -21,6 +21,8 @@ use kangentic_search_worker::worker::process::{WorkerSetup, run_search_worker};
 use kangentic_shared_types::Number;
 use serde_json::Value;
 
+use kangentic_search_worker::worker::development::MakeDevelopmentMethods;
+
 use super::agents::{AgentSide, NothingStarts};
 use super::desk::{Desk, app_paths};
 use super::starting::Starting;
@@ -90,6 +92,18 @@ pub fn become_embed_worker() -> ! {
     run_embed_worker(open_onnx_model())
 }
 
+/// What only a build for developers can ask the index.
+#[cfg(feature = "devtools")]
+#[expect(clippy::unnecessary_wraps, reason = "any other build has none")]
+fn development() -> Option<MakeDevelopmentMethods> {
+    Some(Box::new(developer::methods))
+}
+
+#[cfg(not(feature = "devtools"))]
+fn development() -> Option<MakeDevelopmentMethods> {
+    None
+}
+
 fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
     let paths = app_paths(guard)?;
     let folder = paths.config_dir().to_owned();
@@ -98,11 +112,6 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
         Ok((starting, agents))
     });
     let (starting, agents) = started.map_err(AppError::io("the search cannot open its data folder"))?;
-    #[cfg(feature = "devtools")]
-    let development: Option<kangentic_search_worker::worker::development::MakeDevelopmentMethods> =
-        Some(Box::new(developer::methods));
-    #[cfg(not(feature = "devtools"))]
-    let development = None;
     Ok(WorkerSetup {
         agents: WorkerAgents {
             registry: agents.registry,
@@ -113,7 +122,7 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
         off_main: starting.off_main,
         platform: Platform::current(),
         is_development: IS_DEV,
-        development,
+        development: development(),
     })
 }
 

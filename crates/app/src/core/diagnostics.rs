@@ -9,7 +9,6 @@ use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agents_antigravity_qwen::pop_out::MessageTarget as _;
-use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::AnalyticsFeature;
 use kangentic_app_config::config::app_config;
@@ -86,7 +85,7 @@ impl DiagnosticSide {
             _browsers: browsers.registry.on_membership_change(changed),
             monitor,
             leftovers: Rc::new(leftovers),
-            details: Rc::new(TaskDetails::new(windows, DetailOwnerRegistry::new())),
+            details: Rc::new(TaskDetails::new(windows, desk.developer.detail_owners())),
         }
     }
 

@@ -122,6 +122,18 @@ pub struct ToolSide {
     pub listening: Listening,
     /// `None` where no agent runs.
     pub steering: Option<SteeringSide>,
+    /// The core as its own tools see it.
+    #[cfg_attr(
+        not(feature = "devtools"),
+        expect(dead_code, reason = "only the tools for developers ask it")
+    )]
+    pub itself: Arc<CoreItself>,
+    /// The commands of each project.
+    #[cfg_attr(
+        not(feature = "devtools"),
+        expect(dead_code, reason = "only the tools for developers ask it")
+    )]
+    pub contexts: ToolContexts,
 }
 
 /// The one server, and what starts it.
@@ -186,6 +198,7 @@ impl ToolSide {
             failure_log: Arc::new(Log),
             embedder: Arc::new(move || engine.embedder()),
         };
+        let of_projects = contexts.clone();
         let resolvers = RequestResolvers {
             contexts,
             app: Arc::new(tools.clone()),
@@ -209,14 +222,14 @@ impl ToolSide {
             new_projects,
             pushes: desk.pushes.clone(),
         };
-        let itself = CoreItself {
+        let itself = Arc::new(CoreItself {
             projects: shared.projects.clone(),
             worktrees: sides.git.worktrees.clone(),
             descriptors: DescriptorTable::new(Arc::new(SystemDescriptors::default())),
             clock: SystemMeasuringClock::default(),
             started: Instant::now(),
             processes: ProcessesOfTheApp::default(),
-        };
+        });
         let platform = Platform::current();
         let steering = steering(desk, shared, parts);
         let live_app = steering.as_ref().map(|steering| steering.app.clone());
@@ -237,7 +250,7 @@ impl ToolSide {
             diagnostics: Arc::new(Diagnostics {
                 files: Arc::new(SystemFiles),
                 clock: Arc::new(SystemClock),
-                app: Arc::new(itself),
+                app: itself.clone(),
                 config_folder: desk.databases.paths().config_dir().display().to_string(),
                 platform,
                 time_zone: TimeZone::system(),
@@ -253,7 +266,7 @@ impl ToolSide {
                 },
                 temp_folder: sides.git.temp_directory.clone(),
             },
-            devtools: None,
+            devtools: desk.developer.tools_of_agents(),
         };
         let registered = Registered::default();
         let failure = Arc::<McpServerStartFailure>::default();
@@ -262,6 +275,8 @@ impl ToolSide {
             messages: Rc::new(messages(desk, shared, sides, &server, failure)?),
             listening: Listening { server, registered },
             steering,
+            itself,
+            contexts: of_projects,
         })
     }
 }

@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_agents_opencode_goose::task_detail::{DetailOwnerRegistry, OwnedDetail};
+use kangentic_agents_opencode_goose::task_detail::{DetailOwnerRegistry, OwnedDetail, RegistrySnapshot};
 use kangentic_shared_types::{Number, TaskDetailDestination, TaskDetailHost, TaskDetailOwner, ipc};
 use serde_json::{Value, json};
 
@@ -70,6 +70,12 @@ impl TaskDetails {
     pub fn owner_of(&self, project_id: &str, task_id: &str) -> Option<TaskDetailOwner> {
         let detail = OwnedDetail::new(project_id, task_id);
         self.owners.borrow().owner_of(&detail)
+    }
+
+    /// `detailOwnerRegistry.snapshot()`, for the tools for developers.
+    #[must_use]
+    pub fn snapshot(&self) -> RegistrySnapshot {
+        self.owners.borrow().snapshot()
     }
 
     /// `DETAIL_REQUEST_OPEN`: where the detail opens. The page it opens in is told so, after the page that has it now

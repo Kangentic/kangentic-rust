@@ -369,7 +369,7 @@ async fn fills_again_when_the_marker_was_not_written() {
     let resets = Arc::new(AtomicUsize::default());
     let counted = Arc::clone(&resets);
     rig.answer(move |args| {
-        assert_eq!(args[2..], ["reset", "--hard", "HEAD"]);
+        assert_eq!(args, ["reset", "--hard", "HEAD"]);
         counted.fetch_add(1, Ordering::SeqCst);
         Ok(())
     });

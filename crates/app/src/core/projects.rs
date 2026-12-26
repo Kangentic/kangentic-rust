@@ -71,6 +71,7 @@ use serde_json::json;
 
 use super::agents::AgentSide;
 use super::desk::Desk;
+use super::developer::Developer;
 use super::git::NoUsage;
 use super::issue_links::{IssueHost, issue_titles};
 use super::outside::Log;
@@ -679,6 +680,7 @@ impl AutoFetchApp for FetchedProject {
 /// The settings of the sessions have nobody here who keeps them.
 #[derive(Default)]
 pub struct NothingRuns {
+    developer: Developer,
     auto_update: Rc<AutoUpdateSetting>,
     stay_awake: Arc<StayAwake>,
 }
@@ -686,6 +688,7 @@ pub struct NothingRuns {
 impl NothingRuns {
     pub fn new(desk: &Desk) -> Self {
         Self {
+            developer: desk.developer.clone(),
             auto_update: Rc::clone(&desk.auto_update),
             stay_awake: Arc::clone(&desk.stay_awake),
         }
@@ -709,5 +712,7 @@ impl RuntimeSettings for NothingRuns {
         self.auto_update.apply(on);
     }
 
-    fn notify_devtools_refresh(&self) {}
+    fn notify_devtools_refresh(&self) {
+        self.developer.refresh();
+    }
 }

@@ -88,6 +88,17 @@ pub struct ArtifactSide {
     pub answers: Arc<AnswerTurns>,
     /// Sends a message to a Design agent, for another agent.
     pub gateway: Option<Arc<DesignAgentGateway>>,
+    /// What draws a saved artifact.
+    #[cfg_attr(
+        not(feature = "devtools"),
+        expect(dead_code, reason = "only the tools for developers ask it")
+    )]
+    pub pictures: Arc<ArtifactPictures>,
+    #[cfg_attr(
+        not(feature = "devtools"),
+        expect(dead_code, reason = "only the tools for developers ask it")
+    )]
+    pub pngs: Arc<PicturePngs>,
     servers: Arc<ArtifactServers>,
     gone: GonePages,
 }
@@ -269,6 +280,7 @@ impl ArtifactSide {
             }),
             actions,
         };
+        let (pictures, pngs) = (Arc::clone(&work.pictures), Arc::clone(&work.pngs));
         let gone = GonePages::default();
         let messages = LocalArtifactMessages::new(
             ArtifactParts {
@@ -306,6 +318,8 @@ impl ArtifactSide {
             publisher,
             answers,
             gateway,
+            pictures,
+            pngs,
             servers,
             gone,
         }

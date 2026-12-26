@@ -270,7 +270,7 @@ fn deletion(
             platform,
         },
         stop_scripts: Rc::clone(&agents.stop_scripts),
-        previews: None,
+        previews: desk.developer.previews(),
         sessions: Rc::clone(&agents.cleanup),
         design_agents: Rc::clone(&agents.design_agents),
         drafts: Rc::new(drafts),

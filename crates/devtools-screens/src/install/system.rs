@@ -5,7 +5,6 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
-use kangentic_devtools::MainPage;
 use kangentic_devtools::lag::host::LagJournalHost;
 use kangentic_devtools::lag::journal::{LagJournalLaunchFacts, LagJournalOptions, lag_journal_directory};
 use kangentic_devtools::lag::stall_profiler::StallProfiler;
@@ -117,15 +116,18 @@ fn node_architecture(architecture: &str) -> &str {
 /// The parts, made by the app.
 pub struct SystemMachinery {
     pub launch: Launch,
-    pub page: MainPage,
+    /// Attaches to the page of the main window or lets go of it. The page can also come later.
+    pub attach: Box<dyn Fn(bool) + Send + Sync>,
     pub terminals: TerminalRecorders,
     pub journal: Arc<LagJournalHost>,
     /// It writes below [`stall_profile_directory`](kangentic_devtools::lag::stall_profiler::stall_profile_directory).
     pub stall_profiler: Arc<StallProfiler>,
     pub server: InspectionServer,
     pub lockfiles: Lockfiles,
-    /// The runtime the journal, the profiler and the server run in. The profiler watches this one.
+    /// The runtime the journal and the profiler run in. The profiler watches this one.
     pub runtime: Handle,
+    /// The runtime the server answers on. On the one that is watched, a long answer would count as a stall of the app.
+    pub server_runtime: Handle,
 }
 
 impl Machinery for SystemMachinery {
@@ -163,7 +165,7 @@ impl Machinery for SystemMachinery {
     }
 
     fn start_server(&self) -> Option<u16> {
-        let _entered = self.runtime.enter();
+        let _entered = self.server_runtime.enter();
         self.server.start()
     }
 
@@ -187,15 +189,11 @@ impl Machinery for SystemMachinery {
     }
 
     fn attach_page(&self) {
-        if let Some(page) = (self.page)() {
-            page.attach();
-        }
+        (self.attach)(true);
     }
 
     fn detach_page(&self) {
-        if let Some(page) = (self.page)() {
-            page.detach();
-        }
+        (self.attach)(false);
     }
 }
 

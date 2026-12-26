@@ -71,8 +71,8 @@ impl WorkerHere {
             off_main: starting.off_main,
             platform: Platform::current(),
             // It would time the work of the other threads too, and tell it as its own.
-            is_development: false,
-            development: None,
+            is_development: IS_DEV,
+            development: super::development(),
         })
     }
 }
