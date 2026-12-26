@@ -368,12 +368,29 @@ fn opens_only_web_pages_in_a_pane() {
     assert_eq!(checked, 5);
 }
 
+// runs-here: it only names a key.
+#[test]
+fn the_cmd_key_of_a_pane_reaches_the_shortcuts() {
+    let key = guest_key(&KeyPress {
+        virtual_key: 0x52,
+        control: false,
+        shift: false,
+        alt: false,
+        meta: true,
+        is_repeat: false,
+    });
+    assert!(key.meta && !key.control);
+    assert!(AppShortcuts.matches_combo(&key, "Mod+R", true));
+    assert!(!AppShortcuts.matches_combo(&key, "Mod+R", false));
+}
+
 fn press(virtual_key: u32, control: bool, shift: bool) -> GuestKeyInput {
     guest_key(&KeyPress {
         virtual_key,
         control,
         shift,
         alt: false,
+        meta: false,
         is_repeat: false,
     })
 }

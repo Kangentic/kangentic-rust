@@ -178,7 +178,7 @@ pub fn guest_key(press: &KeyPress) -> GuestKeyInput {
         key,
         code,
         control: press.control,
-        meta: false,
+        meta: press.meta,
         shift: press.shift,
         alt: press.alt,
         is_composing: false,
