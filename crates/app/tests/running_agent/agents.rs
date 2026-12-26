@@ -523,3 +523,94 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
     assert_eq!(report["conversations"], json!([]), "{report}");
     core.finish_run().await;
 }
+
+/// What the core asks of the window's program, as JSON (`window_messages.rs` of the app).
+struct WindowAsks;
+
+impl Topic for WindowAsks {
+    const NAME: &'static str = "window.asks";
+    type State = Value;
+    type Change = Value;
+}
+
+/// `link-path-service.ts`: Ctrl and a click on a path show the file in its folder, and a path that leads nowhere does not.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_path_that_an_agent_printed_is_shown_in_its_folder() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let task = core.working_task().await;
+    let session = found("the task has a running session", async || {
+        let listed = core.send::<sessions::List>(json!({})).await;
+        let listed = serde_json::to_value(listed).unwrap();
+        let mut listed = listed.as_array().unwrap().iter();
+        listed
+            .find(|one| one["taskId"] == json!(task.id) && one["status"] == json!("running"))
+            .map(|one| one["id"].as_str().unwrap().to_owned())
+    })
+    .await;
+    let file = Path::new(&project.path).join("door.txt");
+    fs::write(&file, "a door").unwrap();
+    let printed = json!(["door.txt", "window.txt"]);
+    let asked = json!({ "sessionId": session, "printedPaths": printed });
+    assert_eq!(
+        core.send::<sessions::ResolveLinkPaths>(asked).await,
+        [true, false]
+    );
+
+    let mut asks = core.window.follow::<WindowAsks>().await.unwrap();
+    assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+    for (name, is_there) in [("window.txt", false), ("door.txt", true)] {
+        let asked = json!({ "sessionId": session, "printedPath": name });
+        assert_eq!(core.send::<sessions::RevealLinkPath>(asked).await, is_there);
+    }
+    let shown = async {
+        loop {
+            if let Update::Change { change, .. } = asks.next().await.unwrap()
+                && change["call"]["do"] == json!("revealPath")
+            {
+                break change["call"]["with"].clone();
+            }
+        }
+    };
+    assert_eq!(timeout(LIMIT, shown).await.unwrap(), json!(file));
+    core.finish_run().await;
+}
+
+/// `sweepAdaptersRemovedFolderTrust` of `index.ts`, a minute after the start. Only a folder that Kangentic makes is
+/// taken out, and only when it is gone.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_minute_after_the_start_the_trust_of_folders_that_are_gone_is_taken_away() {
+    let write = |folder: &Path, read: &Path| {
+        let home = folder.join("home");
+        let worktrees = folder.join("door/.kangentic/worktrees");
+        let (gone, there) = (worktrees.join("gone-1"), worktrees.join("there-2"));
+        fs::create_dir_all(&there).unwrap();
+        let own = folder.join("a folder of a person");
+        let trusted = json!({ "hasTrustDialogAccepted": true });
+        let claude = json!({ "projects": {
+            gone.to_str().unwrap(): trusted, there.to_str().unwrap(): trusted, own.to_str().unwrap(): trusted,
+        } });
+        fs::write(home.join(".claude.json"), claude.to_string()).unwrap();
+        let codex: String = [&gone, &there, &own]
+            .map(|path| format!("[projects.{}]\ntrust_level = \"trusted\"\n\n", json!(path)))
+            .concat();
+        fs::create_dir_all(home.join(".codex")).unwrap();
+        fs::write(home.join(".codex/config.toml"), codex).unwrap();
+        write_agent(folder, read)
+    };
+    let mut core = AgentRun::begin_as(TestBox::here().unwrap(), "claude", write).await;
+    for file in ["home/.claude.json", "home/.codex/config.toml"] {
+        let file = core.folder.path().join(file);
+        let known = || fs::read_to_string(&file).unwrap();
+        until("the folder that is gone is forgotten", NEXT_LOOK, || {
+            !known().contains("gone-1")
+        })
+        .await;
+        let known = known();
+        assert!(known.contains("there-2"), "{known}");
+        assert!(known.contains("a folder of a person"), "{known}");
+    }
+    core.finish_run().await;
+}

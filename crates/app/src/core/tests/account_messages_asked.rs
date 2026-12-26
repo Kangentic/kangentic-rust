@@ -7,6 +7,7 @@ use kangentic_db_repositories::{AgentAccountInsert, AgentAccountRepository};
 use kangentic_shared_types::AgentAccount;
 
 use super::*;
+use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowCall, WindowStands};
 
 impl Desktop {
     async fn add_account(&self, email: &str) -> AgentAccount {
@@ -109,4 +110,62 @@ async fn a_sign_in_without_the_agents_program_leaves_no_account_behind() {
     let refused = refused.unwrap_err().message;
     assert!(refused.contains("no window"), "{refused}");
     desktop.desk.finish().await;
+}
+
+/// `ACCOUNTS_ADD_KEY_FILE`: the dialog is the window's, and what is picked there becomes the account.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn the_window_asks_for_the_file_of_keys_of_a_new_account() {
+    let folder = tempfile::tempdir().unwrap();
+    let keys = folder.path().join("work.env");
+    std::fs::write(&keys, "ANTHROPIC_API_KEY=made-up\n").unwrap();
+    let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let mut asks = window.follow::<WindowAsks>().await.unwrap();
+    assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+    let (page, now) = (None, Standing::default());
+    window.request(&WindowStands { page, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+
+    // A dialog that is closed gives no file, and no account.
+    for picked in [Vec::new(), vec![keys.display().to_string()]] {
+        let asked: accounts::AddKeyFile = message(json!({ "agent": "aider" }));
+        let dialog = async {
+            loop {
+                let Update::Change { change, .. } = asks.next().await.unwrap() else {
+                    panic!("the line starts over");
+                };
+                let pick = match change.call {
+                    WindowCall::PickPath(pick) => Some(pick),
+                    _ => None,
+                };
+                let answer = Ok(pick.as_ref().map_or(Value::Null, |_| json!(picked)));
+                let id = change.id;
+                window.request(&WindowAnswer { id, answer }).await.unwrap();
+                if let Some(pick) = pick {
+                    break pick;
+                }
+            }
+        };
+        let both = async { tokio::join!(window.request(&asked), dialog) };
+        let (added, pick) = tokio::time::timeout(Duration::from_secs(30), both).await.unwrap();
+        assert!(!pick.folder && pick.title.is_none() && pick.filter.is_none());
+        let added = json!(added.unwrap());
+        if picked.is_empty() {
+            assert_eq!(added, Value::Null);
+        } else {
+            assert_eq!(added["ok"], true, "{added}");
+            assert_eq!(added["account"]["agent"], "aider", "{added}");
+            assert_eq!(
+                added["account"]["keyNames"],
+                json!(["ANTHROPIC_API_KEY"]),
+                "{added}"
+            );
+        }
+    }
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
 }
