@@ -32,8 +32,8 @@ use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
 use super::menus::OpenMenus;
-use super::page::PageOfTheWindow;
-use super::sessions::SessionsForTools;
+use super::page::{FolderOfTheApp, PageOfTheWindow};
+use super::sessions::{SessionsForTools, as_the_other};
 use crate::core::shared::OpenNow;
 use crate::core::tools_here::CoreItself;
 use crate::core::window_link::WindowLink;
@@ -59,11 +59,6 @@ impl OnDesk {
     }
 }
 
-/// The entry as the tools have it. Both have the same fields.
-fn entry_for_tools(entry: &impl serde::Serialize) -> Option<TerminalTraceEvent> {
-    serde_json::from_value(serde_json::to_value(entry).ok()?).ok()
-}
-
 /// The trace of the terminals, for the listeners of the tools.
 pub struct TraceAfar(pub AppThread<OnDesk>);
 
@@ -71,7 +66,7 @@ impl TraceForTools for TraceAfar {
     fn add_listener(&self, listener: TerminalTraceListener) {
         self.0.tell(move |here| {
             let heard = here.trace.listen(move |entry| {
-                if let Some(entry) = entry_for_tools(&**entry) {
+                if let Ok(entry) = as_the_other(&**entry) {
                     listener(&entry);
                 }
             });
@@ -100,6 +95,7 @@ pub struct RunningCore {
     pub settings: ConfigManager,
     pub facts: ProgramFacts,
     pub open: OpenNow,
+    pub folder: FolderOfTheApp,
     pub sessions: Option<Arc<SessionsForTools>>,
     pub context: AppContext,
     pub itself: Arc<CoreItself>,
@@ -127,7 +123,7 @@ impl InspectedApp for RunningCore {
     }
 
     fn project_root(&self) -> Option<String> {
-        self.open.path()
+        self.folder.path()
     }
 
     fn project_id(&self) -> Option<String> {
@@ -215,7 +211,7 @@ impl InspectedApp for RunningCore {
         let id = session_id.map(str::to_owned);
         let read = self.desk.ask(move |here| {
             let entries = here.trace.read(id.as_deref()).into_iter();
-            entries.filter_map(|entry| entry_for_tools(&*entry)).collect()
+            entries.filter_map(|entry| as_the_other(&*entry).ok()).collect()
         });
         read.unwrap_or_default()
     }

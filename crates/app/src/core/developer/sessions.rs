@@ -29,7 +29,7 @@ use crate::core::live_sessions::SessionsAfar;
 type Asked<T> = LocalBoxFuture<'static, Result<T, HostRequestError>>;
 
 /// The same value as another crate has it. The names of the fields are the same.
-fn as_the_other<T: DeserializeOwned>(value: &impl Serialize) -> Result<T, String> {
+pub fn as_the_other<T: DeserializeOwned>(value: &impl Serialize) -> Result<T, String> {
     let value = serde_json::to_value(value).map_err(|error| error.to_string())?;
     serde_json::from_value(value).map_err(|error| error.to_string())
 }
@@ -141,7 +141,7 @@ impl InspectedSessions for SessionsForTools {
         let id = session_id.to_owned();
         self.sessions
             .0
-            .tell(move |manager| manager.telemetry().ingest_events(&id, vec![event], false));
+            .tell(move |manager| manager.telemetry().ingest_events(&id, vec![event], true));
         Ok(())
     }
 

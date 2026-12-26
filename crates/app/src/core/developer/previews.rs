@@ -28,6 +28,7 @@ use kangentic_tool_server::diagnostics_tools::RunningApp as _;
 use kangentic_workflow_core::app::Projects as _;
 
 use super::sessions::SessionsForTools;
+use crate::core::process_list::parent_of_the_core;
 use crate::core::tools_here::CoreItself;
 
 pub fn lockfiles() -> Lockfiles {
@@ -110,7 +111,7 @@ impl WorktreePreviews for StopsOfPreviews {
             clock: Arc::new(SystemClock),
             platform: Platform::current(),
             own_pid: std::process::id(),
-            parent_pid: None,
+            parent_pid: parent_of_the_core(),
             listing: listing.map(|sessions| Arc::new(sessions) as Arc<dyn ProcessListing>),
             bounds: PreviewStopBounds::default(),
         };

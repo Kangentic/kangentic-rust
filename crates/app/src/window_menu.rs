@@ -188,6 +188,18 @@ mod for_tools {
         Ok(0)
     }
 
+    /// On Windows `is_focused` of the window library can be false while the page has the keyboard: the web view takes the focus
+    /// from the window, and which of the two messages comes last decides.
+    #[cfg(windows)]
+    fn is_in_front(page: &WebviewWindow) -> tauri::Result<bool> {
+        Ok(crate::window_calls::is_in_front(handle_of(page)?))
+    }
+
+    #[cfg(not(windows))]
+    fn is_in_front(page: &WebviewWindow) -> tauri::Result<bool> {
+        page.is_focused()
+    }
+
     pub fn popup(
         page: &WebviewWindow,
         menu: &Menu<Wry>,
@@ -203,7 +215,7 @@ mod for_tools {
         };
         // A person's click brings the window to the front before its menu opens. So a menu behind other windows is a tool's,
         // and showing it would take the keyboard from whoever works in front.
-        let is_shown = page.is_focused()?;
+        let is_shown = is_in_front(page)?;
         if is_shown {
             set_open(Some(handle_of(page)?));
         }

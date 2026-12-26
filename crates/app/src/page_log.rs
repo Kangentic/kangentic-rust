@@ -25,6 +25,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::console;
 
+use crate::dev::IS_DEV;
 use crate::messages::PageLogged;
 
 #[wasm_bindgen]
@@ -156,11 +157,7 @@ struct PageLog;
 
 impl PageLog {
     fn writes(metadata: &Metadata<'_>) -> bool {
-        let least = if cfg!(debug_assertions) {
-            Level::DEBUG
-        } else {
-            Level::INFO
-        };
+        let least = if IS_DEV { Level::DEBUG } else { Level::INFO };
         metadata.is_event() && *metadata.level() <= least
     }
 

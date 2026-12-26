@@ -28,7 +28,7 @@ use tauri::{AppHandle, Manager, State, Theme, UserAttentionType, WebviewWindow};
 use tokio::sync::oneshot;
 
 #[cfg(all(windows, feature = "devtools"))]
-pub use self::system::end_menu;
+pub use self::system::{end_menu, is_in_front};
 
 use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};

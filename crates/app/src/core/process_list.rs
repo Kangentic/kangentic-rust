@@ -128,6 +128,19 @@ fn entry_of(process: &Process, processors: f64) -> ProcessMetricsProcess {
     }
 }
 
+/// `process.ppid`
+#[cfg(feature = "devtools")]
+pub fn parent_of_the_core() -> Option<u32> {
+    let own = Pid::from_u32(std::process::id());
+    let mut system = System::new();
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[own]),
+        false,
+        ProcessRefreshKind::nothing(),
+    );
+    system.process(own)?.parent().map(Pid::as_u32)
+}
+
 #[cfg(feature = "devtools")]
 impl ProcessesOfTheApp {
     /// The seconds that each process has used since it started, by what it is told by in the original.

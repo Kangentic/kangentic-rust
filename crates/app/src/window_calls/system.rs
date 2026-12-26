@@ -8,7 +8,7 @@ pub use on_windows::{capture, show_notice};
 #[cfg(all(windows, test))]
 pub use quietly::NoneActivated;
 #[cfg(all(windows, feature = "devtools"))]
-pub use quietly::end_menu;
+pub use quietly::{end_menu, is_in_front};
 #[cfg(windows)]
 pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
 
@@ -40,6 +40,16 @@ mod quietly {
         let window = HWND(window as *mut std::ffi::c_void);
         // SAFETY: the message carries no pointer. Windows refuses a window that is gone.
         unsafe { PostMessageW(Some(window), WM_CANCELMODE, WPARAM(0), LPARAM(0)) }
+    }
+
+    /// Whether a person works in this window of the system.
+    #[cfg(feature = "devtools")]
+    pub fn is_in_front(window: isize) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+        // SAFETY: it takes nothing and gives a number, which is only compared.
+        let front = unsafe { GetForegroundWindow() };
+        !front.is_invalid() && front.0 as isize == window
     }
 
     /// While it is there, no window of this thread is activated.

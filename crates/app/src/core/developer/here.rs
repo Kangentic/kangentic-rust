@@ -47,7 +47,7 @@ use super::census::census;
 use super::context::{CommandsOfAgents, JarsOfPanes, StartOfWorkflowAgents, TimerLater, TimesOfTheApp};
 use super::inspected::{OnDesk, RunningCore, TraceAfar};
 use super::menus::{self, OpenMenus};
-use super::page::{self, PageOfTheWindow};
+use super::page::{self, FolderOfTheApp, PageOfTheWindow};
 use super::previews::{self, StopsOfPreviews, ToolsLater};
 use super::seeds::{self, AppForSeeds, ArtifactsForSeeds, IndexForSeeds, PreviewFiller};
 use super::sessions::SessionsForTools;
@@ -207,13 +207,11 @@ impl Developer {
             log: Arc::new(Log),
         };
         let page = Arc::<PageOfTheWindow>::default();
-        page::follow(
-            &page,
-            &from.shared.desktop,
-            &desk.window,
-            &desk.open_now,
-            &desk.runtime,
-        );
+        let folder = FolderOfTheApp {
+            started_for: facts.launch.folder.clone(),
+            open: desk.open_now.clone(),
+        };
+        page::follow(&page, &from.shared.desktop, &desk.window, &folder, &desk.runtime);
         let sessions = self.0.sessions.get().cloned();
         let app = RunningCore {
             page: Arc::clone(&page),
@@ -221,6 +219,7 @@ impl Developer {
             settings: desk.configs.clone(),
             facts: facts.clone(),
             open: desk.open_now.clone(),
+            folder,
             sessions: sessions.clone().map(Arc::new),
             context: AppContext {
                 data: data.clone(),

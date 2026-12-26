@@ -57,6 +57,7 @@ use web_sys::HtmlTextAreaElement;
 use super::app::is_mac;
 use super::app::{App, Links};
 use super::pop_out::CONFIG;
+use crate::dev::IS_DEV;
 
 // A shared component reads them while it is drawn, and is drawn again when one of them changes.
 static PR_SIGN_INS: GlobalSignal<Rc<PrSignInState>> = Signal::global(Rc::default);
@@ -111,6 +112,10 @@ impl MentionField for Field {
 impl Outside for Links {
     fn is_mac(&self) -> bool {
         is_mac()
+    }
+
+    fn can_restart_app(&self) -> bool {
+        IS_DEV
     }
 
     fn effective_combo(&self, action_id: &str) -> String {

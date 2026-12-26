@@ -266,6 +266,10 @@ impl Pane for OwnPage {
             events: sender,
         };
         held(&self.shared.listeners).insert(number, listener);
+        if self.say.is_closed() {
+            // The line has ended, and nobody else would take it out again. Dropping `events` does.
+            return Reply::ready(Err(PaneError::Closed));
+        }
         Reply::ready(Ok(events))
     }
 
