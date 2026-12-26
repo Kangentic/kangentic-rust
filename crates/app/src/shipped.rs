@@ -11,7 +11,7 @@ use crate::place::{checkout_around, original_program};
 
 /// `productName` of `tauri.conf.json`, and the name of the folder on Linux. It has no space, because the hook
 /// program's path is part of commands that some agents take apart at spaces.
-const PRODUCT: &str = "KangenticPort";
+pub const PRODUCT: &str = "KangenticPort";
 
 /// The programs, scripts and pages that the app starts or serves.
 pub const HOOK_PROGRAM: &str = "agent-hook";

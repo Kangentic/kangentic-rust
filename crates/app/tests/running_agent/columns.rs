@@ -242,6 +242,63 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     core.finish_run().await;
 }
 
+/// What the core asks of the window's program, as JSON.
+struct WindowAsks;
+
+impl Topic for WindowAsks {
+    const NAME: &'static str = "window.asks";
+    type State = Value;
+    type Change = Value;
+}
+
+/// The title and the text of the next notice of the system that the window is asked for.
+async fn next_notice(asks: &mut Follower<WindowAsks>) -> (Value, Value) {
+    let asking = async {
+        loop {
+            if let Update::Change { change, .. } = asks.next().await.unwrap()
+                && change["call"]["do"] == json!("showNotice")
+            {
+                let notice = &change["call"]["with"];
+                break (notice["title"].clone(), notice["body"].clone());
+            }
+        }
+    };
+    timeout(LIMIT, asking).await.unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_notify_me_row_and_an_agent_that_waits_each_ask_the_window_for_a_notice() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let desktop = json!({ "onAgentIdle": true });
+    core.set(json!({ "notifications": { "desktop": desktop, "cooldownSeconds": 0 } }))
+        .await;
+    let project = core.project().await;
+    let notice = json!({ "title": "Here", "body": "{{title}}" });
+    let message = json!({ "message": "Look at {{title}}" });
+    let rows = [
+        row("Notice", "notify", "enter", notice),
+        row("Message", "send_message", "enter", message),
+    ];
+    core.give_rows("Code Review", &rows).await;
+    let task = core.new_task(TITLE).await;
+    core.move_to(&task, "Executing").await;
+    core.agent_with("--session-id").await;
+
+    let mut asks = core.window.follow::<WindowAsks>().await.unwrap();
+    core.move_to(&task, "Code Review").await;
+    let mut notices = vec![next_notice(&mut asks).await, next_notice(&mut asks).await];
+    // The agent can have ended its first turn before it moves.
+    notices.sort_by_key(|(title, _)| *title != json!("Here"));
+    let of_the_row = (json!("Here"), json!(TITLE));
+    let of_the_agent = (
+        json!("Agent went idle"),
+        json!(format!("{TITLE} - {}", project.name)),
+    );
+    assert_eq!(notices, [of_the_row, of_the_agent]);
+    core.finish_run().await;
+}
+
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_column_gives_its_message_and_settings_to_a_new_agent_and_to_one_that_runs() {

@@ -214,3 +214,7 @@ tokio = { workspace = true, features = ["test-util"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 junction = "1"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The version of notify-rust. A test plays the desktop that shows the notices.
+zbus = { version = "6.8", default-features = false, features = ["default-rt", "service"] }

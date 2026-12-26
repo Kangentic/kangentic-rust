@@ -4572,6 +4572,7 @@ dependencies = [
  "webkit2gtk",
  "webview2-com",
  "windows 0.62.2",
+ "zbus 6.8.0",
 ]
 
 [[package]]

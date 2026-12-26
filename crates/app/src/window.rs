@@ -62,7 +62,7 @@ use crate::window_rest::rest_while_minimized;
 mod waiting;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
-const TITLE: &str = "Kangentic Port";
+pub const TITLE: &str = "Kangentic Port";
 
 /// The board is there long before, and the core's own services start as late when no page says so.
 #[cfg(windows)]

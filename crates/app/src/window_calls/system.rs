@@ -147,7 +147,7 @@ mod on_windows {
         Ok(end)
     }
 
-    fn toast_of(notice: &ShownNotice) -> Result<ToastNotification, Error> {
+    pub(super) fn toast_of(notice: &ShownNotice) -> Result<ToastNotification, Error> {
         let page = XmlDocument::new()?;
         page.LoadXml(&HSTRING::from(xml_of(notice)))?;
         let toast = ToastNotification::CreateToastNotification(&page)?;
@@ -231,6 +231,7 @@ mod elsewhere {
     use tauri::WebviewWindow;
 
     use super::{Error, NoticeEnd, Place, ShownNotice};
+    use crate::window::TITLE;
 
     /// Only Windows has a program ask for that.
     pub fn let_another_program_come_to_the_front() {}
@@ -239,10 +240,16 @@ mod elsewhere {
         // It waits for the person on a thread of its own.
         let waiting = tokio::task::spawn_blocking(move || {
             let mut shown = Notification::new();
-            shown.summary(&notice.title).body(&notice.body);
+            shown.appname(TITLE).summary(&notice.title).body(&notice.body);
             #[cfg(target_os = "linux")]
-            if notice.silent == Some(true) {
-                shown.hint(notify_rust::Hint::SuppressSound(true));
+            {
+                // The desktop takes the app's picture from there.
+                shown.hint(notify_rust::Hint::DesktopEntry(
+                    crate::shipped::PRODUCT.to_owned(),
+                ));
+                if notice.silent == Some(true) {
+                    shown.hint(notify_rust::Hint::SuppressSound(true));
+                }
             }
             if cfg!(target_os = "linux") {
                 // Without an action the desktop never says that it was clicked.
@@ -298,5 +305,175 @@ mod tests {
         assert!(xml.contains("silent"));
         notice.silent = None;
         assert!(!on_windows::xml_of(&notice).contains("silent"));
+    }
+
+    // runs-here: it goes to the list of Windows without a sound or a popup, and is taken out again
+    #[test]
+    fn windows_takes_a_notice_of_an_app_that_no_shortcut_names() {
+        use kangentic_app_core::windows::DEV_PROCESS_APP_ID;
+        use windows::UI::Notifications::ToastNotificationManager;
+        use windows::core::HSTRING;
+
+        let id = format!("test-{}", std::process::id());
+        let toast = on_windows::toast_of(&ShownNotice {
+            title: "A test of the port".to_owned(),
+            body: "It goes by itself".to_owned(),
+            silent: Some(true),
+            id: Some(id.clone()),
+            group: "tests".to_owned(),
+        })
+        .unwrap();
+        toast.SetSuppressPopup(true).unwrap();
+        let app = HSTRING::from(DEV_PROCESS_APP_ID);
+        ToastNotificationManager::CreateToastNotifierWithId(&app)
+            .unwrap()
+            .Show(&toast)
+            .unwrap();
+        let history = ToastNotificationManager::History().unwrap();
+        let is_listed = || {
+            let listed = history.GetHistoryWithId(&app).unwrap();
+            listed.into_iter().any(|toast| toast.Tag().unwrap() == *id)
+        };
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !is_listed() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(is_listed());
+        history
+            .RemoveGroupedTagWithId(&HSTRING::from(&id), &HSTRING::from("tests"), &app)
+            .unwrap();
+    }
+}
+
+/// A desktop of its own, whose service for notices does what a person does.
+#[cfg(all(test, target_os = "linux"))]
+mod on_a_desktop {
+    use std::collections::HashMap;
+    use std::process::Command;
+
+    use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+    use zbus::object_server::SignalEmitter;
+    use zbus::zvariant::OwnedValue;
+
+    use super::*;
+
+    const OWN_DESKTOP: &str = "KANGENTIC_TEST_DESKTOP";
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct Shown {
+        app: String,
+        title: String,
+        body: String,
+        actions: Vec<String>,
+        is_silent: bool,
+        entry: String,
+    }
+
+    struct Service(UnboundedSender<Shown>);
+
+    #[zbus::interface(name = "org.freedesktop.Notifications")]
+    impl Service {
+        #[expect(clippy::too_many_arguments, reason = "the desktops agreed on them")]
+        async fn notify(
+            &self,
+            app: String,
+            _replaces: u32,
+            _icon: String,
+            title: String,
+            body: String,
+            actions: Vec<String>,
+            hints: HashMap<String, OwnedValue>,
+            _timeout: i32,
+            #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+        ) -> u32 {
+            let entry = hints
+                .get("desktop-entry")
+                .and_then(|entry| entry.downcast_ref::<String>().ok());
+            let is_silent = hints
+                .get("suppress-sound")
+                .and_then(|silent| silent.downcast_ref::<bool>().ok());
+            let is_clicked = title == "Click me";
+            self.0
+                .send(Shown {
+                    app,
+                    title,
+                    body,
+                    actions,
+                    is_silent: is_silent.unwrap_or_default(),
+                    entry: entry.unwrap_or_default(),
+                })
+                .unwrap();
+            let emitter = emitter.into_owned();
+            // After the answer, as a person is slower than it.
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                let says = async {
+                    if is_clicked {
+                        Self::action_invoked(&emitter, 7, "default").await
+                    } else {
+                        Self::notification_closed(&emitter, 7, 2).await
+                    }
+                };
+                zbus::block_on(says).unwrap();
+            });
+            7
+        }
+
+        fn get_capabilities(&self) -> Vec<String> {
+            vec!["actions".to_owned(), "body".to_owned()]
+        }
+
+        #[zbus(signal)]
+        async fn action_invoked(emitter: &SignalEmitter<'_>, id: u32, action: &str) -> zbus::Result<()>;
+
+        #[zbus(signal)]
+        async fn notification_closed(emitter: &SignalEmitter<'_>, id: u32, reason: u32) -> zbus::Result<()>;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs the VM"]
+    async fn a_desktop_shows_a_notice_and_says_whether_it_was_clicked() {
+        if std::env::var_os(OWN_DESKTOP).is_none() {
+            let test = "window_calls::system::on_a_desktop::a_desktop_shows_a_notice_and_says_whether_it_was_clicked";
+            let ran = Command::new("dbus-run-session")
+                .arg("--")
+                .arg(std::env::current_exe().unwrap())
+                .args([test, "--exact", "--ignored", "--nocapture"])
+                .env(OWN_DESKTOP, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&ran.stdout);
+            let why = String::from_utf8_lossy(&ran.stderr);
+            assert!(ran.status.success() && said.contains("1 passed"), "{said}{why}");
+            return;
+        }
+        let (tell, mut told) = unbounded_channel();
+        let _service = zbus::connection::Builder::session()
+            .name("org.freedesktop.Notifications")
+            .serve_at("/org/freedesktop/Notifications", Service(tell))
+            .build()
+            .await
+            .unwrap();
+        let notice = |title: &str, silent| ShownNotice {
+            title: title.to_owned(),
+            body: "It waits for you".to_owned(),
+            silent,
+            id: Some("one".to_owned()),
+            group: "tasks".to_owned(),
+        };
+        let shown = |title: &str, is_silent| Shown {
+            app: "Kangentic Port".to_owned(),
+            title: title.to_owned(),
+            body: "It waits for you".to_owned(),
+            actions: vec!["default".to_owned(), "default".to_owned()],
+            is_silent,
+            entry: "KangenticPort".to_owned(),
+        };
+        let end = show_notice(notice("Click me", Some(true)), "").await.unwrap();
+        assert_eq!(end, NoticeEnd::Clicked);
+        assert_eq!(told.recv().await.unwrap(), shown("Click me", true));
+        let end = show_notice(notice("Put me away", None), "").await.unwrap();
+        assert_eq!(end, NoticeEnd::Closed);
+        assert_eq!(told.recv().await.unwrap(), shown("Put me away", false));
     }
 }
