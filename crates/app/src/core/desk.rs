@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::utility_process::restart_policy::UtilityCrashRun;
 use kangentic_app_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
     PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, platform_name,
@@ -124,19 +125,26 @@ pub struct Desk {
     pub auto_update: Rc<AutoUpdateSetting>,
     /// Set when the core begins to end.
     pub quitting: Arc<ShutdownFlag>,
+    /// The crashes of all the processes that the core starts.
+    pub crashes: Arc<UtilityCrashRun>,
+}
+
+/// Where the core and its workers keep the app's files. All of them ask here, so they agree.
+pub fn app_paths(guard: &RunGuard) -> std::result::Result<AppPaths, RunRefused> {
+    let data_dir = plain(guard.data_dir());
+    let inside = |name: &str| data_dir.join(name).display().to_string();
+    AppPaths::new(&LaunchEnvironment {
+        arguments: Vec::new(),
+        data_dir: Some(data_dir.display().to_string()),
+        // Only the folder of downloaded models hangs off these. It stays in the port's folder too.
+        app_data: Some(inside("app-data")),
+        home: inside("home"),
+    })
 }
 
 impl Desk {
     pub fn new(guard: &RunGuard, runtime: Handle, timers: Rc<Timers>) -> Result<Self> {
-        let data_dir = plain(guard.data_dir());
-        let inside = |name: &str| data_dir.join(name).display().to_string();
-        let paths = AppPaths::new(&LaunchEnvironment {
-            arguments: Vec::new(),
-            data_dir: Some(data_dir.display().to_string()),
-            // Only the folder of downloaded models hangs off these. It stays in the port's folder too.
-            app_data: Some(inside("app-data")),
-            home: inside("home"),
-        })?;
+        let paths = app_paths(guard)?;
         let databases = Arc::new(Databases::new(
             paths.clone(),
             Arc::new(LocalDisk),
@@ -208,6 +216,7 @@ impl Desk {
             timers,
             auto_update: Rc::default(),
             quitting,
+            crashes: Arc::default(),
         })
     }
 

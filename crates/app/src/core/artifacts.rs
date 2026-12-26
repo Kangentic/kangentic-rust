@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 use std::io;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::time::Duration;
@@ -39,8 +38,8 @@ use kangentic_artifact_store::publish::build::PublishBuilder;
 use kangentic_artifact_store::publish::buttons::PublishButtonsShown;
 use kangentic_artifact_store::publish::publisher::ArtifactPublisher;
 use kangentic_artifact_store::publish::wiring::{AppPublishHost, AppPublishParts};
+use kangentic_artifact_store::server::ArtifactServers;
 use kangentic_artifact_store::server::site::ViewerFolder;
-use kangentic_artifact_store::server::{ARTIFACT_VIEWER_FOLDER, ArtifactServers};
 use kangentic_artifact_store::service::LocalArtifacts;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_diagnostics::artifacts::design_agent::send::DesignAgentGateway;
@@ -68,6 +67,7 @@ use super::no_design_agent::{NoDesignAgent, NoHiddenPages};
 use super::outside::Log;
 use super::own_files::OwnFiles;
 use super::shared::{Announcer, MainPage, OnTheDesk, Shared};
+use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 
 /// The artifacts, once for the whole app.
 pub struct ArtifactSide {
@@ -429,9 +429,9 @@ impl PatientDisk for PatientFiles {
 
 /// The folder of the viewer page, beside the program. The server answers without it, but not for that page.
 fn viewer_folder(platform: Platform) -> ViewerFolder {
-    let program = std::env::current_exe().ok();
-    let folder = program.as_deref().and_then(|program| program.parent());
-    let folder: Option<PathBuf> = folder.map(|folder| folder.join(ARTIFACT_VIEWER_FOLDER));
+    let folder = beside_this_program()
+        .map(|folder| folder.join(VIEWER_FOLDER))
+        .ok();
     ViewerFolder {
         root: folder.map(|folder| folder.display().to_string()),
         platform,

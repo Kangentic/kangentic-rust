@@ -6,6 +6,7 @@
 //!
 //! In the test container they have its home folder, its variables and its programs (`starting.rs`).
 
+use std::env::consts::EXE_SUFFIX;
 use std::io;
 use std::path::Path;
 use std::pin::Pin;
@@ -65,6 +66,7 @@ use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
 use kangentic_tool_server::caller_url::url_names_task_session_caller;
 
 use super::starting::{SeenByAgents, Starting};
+use crate::shipped::{HOOK_PROGRAM, beside_this_program};
 
 /// `SESSION_ID_CAPTURE_CEILING_MS`, which the terminals have as a number with a fraction.
 const SESSION_ID_CAPTURE_CEILING_MS: i64 = 5 * 60_000;
@@ -166,12 +168,13 @@ impl AgentSide {
             &temp,
         ));
         let tails = Arc::new(TranscriptTailCache::default());
-        let program = std::env::current_exe()?.with_file_name(if cfg!(windows) {
-            "agent-hook.exe"
-        } else {
-            "agent-hook"
-        });
+        let shipped = beside_this_program()?;
+        let program = shipped.join(format!("{HOOK_PROGRAM}{EXE_SUFFIX}"));
         let hook = AgentHook::new(&program.to_string_lossy(), platform);
+        let plugins = opencode_goose::PluginFolders {
+            program: shipped.display().to_string(),
+            working: std::env::current_dir()?.display().to_string(),
+        };
         let zone = TimeZone::system();
 
         let claude_machine = kangentic_agent_claude::Machine {
@@ -228,7 +231,7 @@ impl AgentSide {
             http: Arc::new(SystemHttp::new().map_err(io::Error::other)?),
             hook: hook.clone(),
             start_hook_inbox: Arc::new(|_, _| Box::new(())),
-            plugins: opencode_goose::PluginFolders::default(),
+            plugins,
             platform,
             environment: environment.clone(),
             home: home.clone(),

@@ -24,6 +24,7 @@ use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::shared::child_tree_stop::ChildTrees;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::restart_policy::UtilityCrashRun;
 use kangentic_agent_core::hook::Bridges;
 use kangentic_agent_launch::hooks::HookNode;
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
@@ -83,6 +84,7 @@ pub struct SessionOutside {
     /// Made after the sessions as well.
     pub server: ServerLater,
     pub quitting: Arc<ShutdownFlag>,
+    pub crashes: Arc<UtilityCrashRun>,
 }
 
 /// The session manager and what it stands on.
@@ -173,6 +175,7 @@ impl SessionSide {
             config_dir,
             server,
             quitting,
+            crashes,
         } = outside;
         let log = Arc::new(LogUntilQuit(Arc::clone(&quitting)));
         let platform = Platform::current();
@@ -221,7 +224,7 @@ impl SessionSide {
                 descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
                 trees: ChildTrees::new(Arc::clone(&processes), platform),
                 telemetry: Arc::new(SilentTelemetry),
-                crash_run: Arc::default(),
+                crash_run: crashes,
                 home_directory: home.clone(),
                 platform,
                 // The host has no terminal of its own, so its errors are seen here or nowhere.

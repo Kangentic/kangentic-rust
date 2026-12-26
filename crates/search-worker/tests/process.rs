@@ -205,13 +205,14 @@ fn the_tool_calls_of_old_sessions_are_counted_from_their_logs() {
 
 const WORKER: &str = "the_worker_itself";
 
-fn launch_real_worker(folder: &Path) -> StartedRetrievalWorker {
+fn launch_real_worker(folder: &Path, kills: bool) -> StartedRetrievalWorker {
     let arguments = ["--exact", WORKER, "--ignored", "--nocapture"].map(Into::into);
     let program = SearchWorkerProgram {
         program: std::env::current_exe().unwrap(),
         // The test program takes it for the name of one more test.
         arguments: arguments.into_iter().chain([folder.into()]).collect(),
         runtime: tokio::runtime::Handle::current(),
+        kills,
     };
     program.launch().unwrap()
 }
@@ -238,7 +239,7 @@ async fn a_real_worker_answers_and_ends() {
     let folder = tempfile::tempdir().unwrap();
     let app = owner(folder.path());
     app.project("p").unwrap();
-    let mut worker = launch_real_worker(folder.path());
+    let mut worker = launch_real_worker(folder.path(), true);
     assert_eq!(next_event(&mut worker).await, RetrievalWorkerEvent::Spawned);
     worker.process.post(init(app.paths()));
     worker
@@ -271,7 +272,7 @@ async fn a_real_worker_answers_and_ends() {
 #[ignore = "needs the VM"]
 async fn a_real_worker_refuses_another_folder_and_can_be_killed() {
     let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let mut worker = launch_real_worker(folder.path());
+    let mut worker = launch_real_worker(folder.path(), true);
     assert_eq!(next_event(&mut worker).await, RetrievalWorkerEvent::Spawned);
     worker.process.post(init(&paths(other.path())));
     assert_eq!(
@@ -279,11 +280,20 @@ async fn a_real_worker_refuses_another_folder_and_can_be_killed() {
         RetrievalWorkerEvent::Exited(Some(1))
     );
 
-    let mut worker = launch_real_worker(folder.path());
+    let mut worker = launch_real_worker(folder.path(), true);
     worker.process.kill();
     assert_eq!(next_event(&mut worker).await, RetrievalWorkerEvent::Spawned);
     assert!(matches!(
         next_event(&mut worker).await,
         RetrievalWorkerEvent::Exited(Some(_))
     ));
+
+    // Where nothing may be killed, a closed input ends it.
+    let mut worker = launch_real_worker(folder.path(), false);
+    worker.process.kill();
+    assert_eq!(next_event(&mut worker).await, RetrievalWorkerEvent::Spawned);
+    assert_eq!(
+        next_event(&mut worker).await,
+        RetrievalWorkerEvent::Exited(Some(0))
+    );
 }

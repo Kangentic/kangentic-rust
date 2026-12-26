@@ -33,6 +33,8 @@ pub struct SearchWorkerProgram {
     pub arguments: Vec<OsString>,
     /// What passes the messages on. The app starts a worker again from any thread.
     pub runtime: Handle,
+    /// Whether a worker that hangs is killed. Without it its input is closed, and then it ends itself.
+    pub kills: bool,
 }
 
 impl RetrievalWorkerLauncher for SearchWorkerProgram {
@@ -44,7 +46,7 @@ impl RetrievalWorkerLauncher for SearchWorkerProgram {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true);
+            .kill_on_drop(self.kills);
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -66,7 +68,8 @@ impl RetrievalWorkerLauncher for SearchWorkerProgram {
         let _ = events.send(RetrievalWorkerEvent::Spawned);
         let process = Arc::new(RealProcess {
             child: Mutex::new(child),
-            messages,
+            messages: Mutex::new(Some(messages)),
+            kills: self.kills,
         });
         tokio::spawn(write_messages(input, waiting));
         tokio::spawn(read_messages(output, end_of(Arc::clone(&process)), events));
@@ -80,15 +83,23 @@ impl RetrievalWorkerLauncher for SearchWorkerProgram {
 
 struct RealProcess {
     child: Mutex<Child>,
-    messages: mpsc::UnboundedSender<ToWorkerMessage>,
+    /// The worker's input closes once this is gone and what waits is written.
+    messages: Mutex<Option<mpsc::UnboundedSender<ToWorkerMessage>>>,
+    kills: bool,
 }
 
 impl RetrievalWorkerProcess for RealProcess {
     fn post(&self, message: ToWorkerMessage) {
-        let _ = self.messages.send(message);
+        if let Some(messages) = &*lock(&self.messages) {
+            let _ = messages.send(message);
+        }
     }
 
     fn kill(&self) {
+        lock(&self.messages).take();
+        if !self.kills {
+            return;
+        }
         // It fails for a process that has ended.
         let _ = lock(&self.child).start_kill();
     }

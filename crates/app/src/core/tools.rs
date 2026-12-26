@@ -46,6 +46,7 @@ use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors
 use kangentic_pty_host::dev_ports::LoopbackProbe;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_search_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::ipc;
 use kangentic_tool_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
 use kangentic_tool_server::diagnostics_tools::Diagnostics;
@@ -174,13 +175,14 @@ impl ToolSide {
             databases: Arc::clone(&desk.databases),
             thread,
         };
+        let engine = Arc::clone(&sides.search.engine);
         let tools = AppTools {
             contexts: contexts.clone(),
             settings: desk.configs.clone(),
             boards: desk.board_files.clone(),
             roots: Arc::new(NoReports),
             failure_log: Arc::new(Log),
-            embedder: Arc::new(|| None),
+            embedder: Arc::new(move || engine.embedder()),
         };
         let resolvers = RequestResolvers {
             contexts,

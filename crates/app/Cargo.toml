@@ -125,7 +125,9 @@ kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-devtools = { path = "../devtools" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
+kangentic-devtools-screens = { path = "../devtools-screens" }
 kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-dictation = { path = "../dictation" }
 kangentic-embeddings = { path = "../embeddings" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }

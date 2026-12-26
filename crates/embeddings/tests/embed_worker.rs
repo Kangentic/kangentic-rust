@@ -89,12 +89,13 @@ async fn next(worker: &mut StartedEmbedWorker) -> EmbedWorkerEvent {
     event.await.unwrap().unwrap()
 }
 
-fn launch_real_worker() -> StartedEmbedWorker {
+fn launch_real_worker(kills: bool) -> StartedEmbedWorker {
     let program = EmbedWorkerProgram {
         program: std::env::current_exe().unwrap(),
         arguments: ["--exact", WORKER, "--ignored", "--nocapture"]
             .map(Into::into)
             .into(),
+        kills,
     };
     program.launch().unwrap()
 }
@@ -111,7 +112,7 @@ fn the_worker_itself() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the VM"]
 async fn a_real_worker_answers_and_ends() {
-    let mut worker = launch_real_worker();
+    let mut worker = launch_real_worker(true);
     assert!(worker.process.id().is_some());
     worker.process.send(EmbedRequest::Embed {
         id: 7,
@@ -128,7 +129,7 @@ async fn a_real_worker_answers_and_ends() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the VM"]
 async fn a_real_worker_without_the_library_ends_with_an_error() {
-    let mut worker = launch_real_worker();
+    let mut worker = launch_real_worker(true);
     worker.process.send(EmbedRequest::Init(EmbedInit {
         model_id: "test-model".to_owned(),
         model_dir: "no such folder".into(),
@@ -144,10 +145,14 @@ async fn a_real_worker_without_the_library_ends_with_an_error() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the VM"]
 async fn a_real_worker_can_be_killed() {
-    let mut worker = launch_real_worker();
+    let mut worker = launch_real_worker(true);
     worker.process.kill();
     assert!(matches!(
         next(&mut worker).await,
         EmbedWorkerEvent::Exited(Some(_))
     ));
+    // Where nothing may be killed, a closed input ends it.
+    let mut worker = launch_real_worker(false);
+    worker.process.kill();
+    assert_eq!(next(&mut worker).await, EmbedWorkerEvent::Exited(Some(0)));
 }

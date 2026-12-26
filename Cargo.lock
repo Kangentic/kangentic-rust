@@ -4486,6 +4486,7 @@ dependencies = [
  "kangentic-devtools",
  "kangentic-devtools-screens",
  "kangentic-diagnostics",
+ "kangentic-dictation",
  "kangentic-embeddings",
  "kangentic-git-core",
  "kangentic-git-worktrees",

@@ -47,6 +47,8 @@ pub trait EmbedWorkerProcess: Send + Sync {
 pub struct EmbedWorkerProgram {
     pub program: PathBuf,
     pub arguments: Vec<OsString>,
+    /// Whether a worker that hangs is killed. Without it its input is closed, and then it ends itself.
+    pub kills: bool,
 }
 
 impl EmbedWorkerLauncher for EmbedWorkerProgram {
@@ -57,7 +59,7 @@ impl EmbedWorkerLauncher for EmbedWorkerProgram {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true);
+            .kill_on_drop(self.kills);
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -78,7 +80,8 @@ impl EmbedWorkerLauncher for EmbedWorkerProgram {
         let process = Arc::new(RealProcess {
             id: child.id(),
             child: Mutex::new(child),
-            requests,
+            requests: Mutex::new(Some(requests)),
+            kills: self.kills,
         });
         tokio::spawn(write_requests(input, waiting));
         tokio::spawn(read_replies(output, events, Arc::clone(&process)));
@@ -93,7 +96,9 @@ impl EmbedWorkerLauncher for EmbedWorkerProgram {
 struct RealProcess {
     id: Option<u32>,
     child: Mutex<Child>,
-    requests: mpsc::UnboundedSender<EmbedRequest>,
+    /// The worker's input closes once this is gone and what waits is written.
+    requests: Mutex<Option<mpsc::UnboundedSender<EmbedRequest>>>,
+    kills: bool,
 }
 
 impl EmbedWorkerProcess for RealProcess {
@@ -102,10 +107,16 @@ impl EmbedWorkerProcess for RealProcess {
     }
 
     fn send(&self, request: EmbedRequest) {
-        let _ = self.requests.send(request);
+        if let Some(requests) = &*lock(&self.requests) {
+            let _ = requests.send(request);
+        }
     }
 
     fn kill(&self) {
+        lock(&self.requests).take();
+        if !self.kills {
+            return;
+        }
         // It fails for a process that has ended.
         let _ = lock(&self.child).start_kill();
     }

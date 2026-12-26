@@ -77,6 +77,7 @@ mod turn_ends;
 mod upkeep;
 mod window_link;
 mod window_place;
+mod workers;
 mod workflow_agents;
 mod workflow_plan;
 mod workflows;
@@ -90,6 +91,7 @@ use tokio::runtime::Handle;
 
 pub use self::app_program::is_test;
 pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
+pub use self::workers::{become_embed_worker, become_search_worker};
 
 use self::log::Records;
 use self::services::{AfterTheBoard, SERVICES};

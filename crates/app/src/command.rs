@@ -2,6 +2,10 @@
 
 use crate::error::AppError;
 
+/// The words the core starts its workers with.
+pub const SEARCH_WORKER: &str = "search-worker";
+pub const EMBED_WORKER: &str = "embed-worker";
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     /// The window, with the screens inside the program.
@@ -18,6 +22,10 @@ pub enum Command {
     Core { build: String },
     /// The process that has the terminals. The core starts it.
     Terminals,
+    /// The process that reads and writes the search index. The core starts it.
+    SearchWorker,
+    /// The process that holds the model of the search by meaning. The core starts it.
+    EmbedWorker,
     /// Asks the core to end.
     Stop,
 }
@@ -25,7 +33,17 @@ pub enum Command {
 impl Command {
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let mut arguments = arguments.peekable();
-        let known = ["live", "screens", "package", "stop", "core", "empty", "terminals"];
+        let known = [
+            "live",
+            "screens",
+            "package",
+            "stop",
+            "core",
+            "empty",
+            "terminals",
+            SEARCH_WORKER,
+            EMBED_WORKER,
+        ];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         if named.as_deref() == Some("core") {
             return match (arguments.next(), arguments.next()) {
@@ -57,6 +75,8 @@ impl Command {
             Some("stop") => Self::Stop,
             Some("empty") => Self::Empty,
             Some("terminals") => Self::Terminals,
+            Some(SEARCH_WORKER) => Self::SearchWorker,
+            Some(EMBED_WORKER) => Self::EmbedWorker,
             Some(_) => Self::Screens { small },
             None => Self::Open { unfocused },
         })
@@ -86,6 +106,8 @@ mod tests {
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);
         assert_eq!(parse("terminals").unwrap(), Command::Terminals);
+        assert_eq!(parse("search-worker").unwrap(), Command::SearchWorker);
+        assert_eq!(parse("embed-worker").unwrap(), Command::EmbedWorker);
         let build = "1f-2e".to_owned();
         assert_eq!(parse("core 1f-2e").unwrap(), Command::Core { build });
         let live = Command::Live {
@@ -107,6 +129,7 @@ mod tests {
             "screens --without-runtime",
             "stop --unfocused",
             "terminals --unfocused",
+            "embed-worker --unfocused",
             "live --small",
             "core",
             "core --help",

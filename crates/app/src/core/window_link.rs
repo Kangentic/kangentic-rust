@@ -114,6 +114,10 @@ impl WindowLink {
         self.inner().standing.get(&page).copied()
     }
 
+    pub fn is_any_focused(&self) -> bool {
+        self.inner().standing.values().any(|standing| standing.focused)
+    }
+
     /// The pages of the windows beside the main one.
     pub fn pages_beside(&self) -> Vec<u32> {
         self.inner().standing.keys().filter_map(|page| *page).collect()

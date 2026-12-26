@@ -1,37 +1,38 @@
 //! The search and the Knowledge Graph: the worker that keeps the index, the service that says what it reads, and the
 //! messages that ask them.
 //!
-//! The worker runs its own loop on a thread of the core. In the original it is a process of its own. It finds and opens
-//! the databases by itself all the same, and the client talks to it through the same messages.
-//!
-//! Nothing is searched by meaning. That needs a second worker with a model that is downloaded first. No agent answers
-//! questions or writes summaries either, because that starts its program.
+//! The index is read and written by a process of its own, and a second one holds the model of the search by meaning
+//! (`workers.rs`). Each starts with the first thing it is asked. A model is downloaded when a person turns that search
+//! on.
 
 use std::io;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread;
-use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_analytics_push::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_analytics_push::analytics::usage::FirstRunAfterUpdate;
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_app_config::config::AppPaths;
-use kangentic_app_config::outside::Later;
+use kangentic_app_config::config::platform_name;
+use kangentic_app_config::outside::caught_error;
 use kangentic_app_messages_tasks::search::{
     AnswerSessions, AppAnswerers, GraphWindows, ReportStep, SearchMessageParts, SearchMessages,
 };
 use kangentic_app_services::app::HANDLER_STEP;
 use kangentic_app_services::task_write_announce::TaskBoardChange;
 use kangentic_database::SystemStamps;
+use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_dictation::models::{Downloader, NodeHttp, SystemDisk};
 use kangentic_embeddings::code::BranchCodeStatus;
+use kangentic_embeddings::embedder::ModelsOnDisk;
+use kangentic_embeddings::embedder::WorkerEmbedStore;
+use kangentic_embeddings::embedder::{CentralEmbedEngine, EmbedEngineParts, EmbedPacing};
+use kangentic_embeddings::embedder::{EmbedClientParts, EmbedClients};
 use kangentic_embeddings::summary::pass::summary_passes;
 use kangentic_embeddings::summary::pass_store::WorkerSummaryStore;
 use kangentic_embeddings::summary::scheduler::{
@@ -42,37 +43,28 @@ use kangentic_git_worktrees::worktree_list::AgentPaths;
 use kangentic_remote_hosts::host_paths;
 use kangentic_search_index::answer_run::AnswerRuns;
 use kangentic_search_index::answer_session_pool::TempRunDirectories;
-use kangentic_search_index::app::{Caught, KnownProjects};
+use kangentic_search_index::app::KnownProjects;
 use kangentic_search_index::branch_git::BranchGit;
+use kangentic_search_index::checkpoint_driver::CheckpointDriver;
 use kangentic_search_index::graph_facade::GraphService;
 use kangentic_search_index::retrieval_client::{
-    RetrievalApp, RetrievalClient, RetrievalClientParts, RetrievalWorkerEvent, RetrievalWorkerLauncher,
-    RetrievalWorkerProcess, StartedRetrievalWorker, retrieval_policy_options,
+    RetrievalApp, RetrievalClient, RetrievalClientParts, retrieval_policy_options,
 };
 use kangentic_search_index::retrieval_queries::RetrievalQueries;
 use kangentic_search_index::retrieval_service::{
-    BoardListener, BoardNews, EmbedEngine, EmbedEngineState, EmbeddingModels, OnDownloadProgress,
-    RetrievalService, RetrievalServiceParts,
+    BoardListener, BoardNews, RetrievalService, RetrievalServiceParts,
 };
-use kangentic_search_index::types::Embedder;
-use kangentic_search_index::worker_messages::ToWorkerMessage;
 use kangentic_search_worker::agents::WorkerAgents;
 use kangentic_search_worker::worker::checkpoints::is_checkpoint_hold_line;
-use kangentic_search_worker::worker::phones::{PhoneSync, PhoneTranscripts};
-use kangentic_search_worker::worker::process::{WorkerSetup, serve};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
     KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, Number, ProjectRemote, ValueLocation, ipc,
 };
 use kangentic_tool_server::answer_searches::AnswerSearches;
 use kangentic_tool_server::search_tools::SearchTools;
 use kangentic_transitions::session_paths::session_output_paths;
-use serde_json::{Value, json};
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
-use tokio::task::LocalSet;
+use serde_json::json;
 
-use super::agents::{AgentSide, NothingStarts};
+use super::agents::AgentSide;
 use super::background_answers::AnswersOfSearch;
 use super::desk::Desk;
 use super::git::GitSide;
@@ -80,9 +72,9 @@ use super::outside::{Log, SilentTelemetry};
 use super::pushes::Pushes;
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
-
-/// How long the end of the core waits for the worker to let go of the databases.
-const WORKER_END: Duration = Duration::from_secs(3);
+use super::window_link::WindowLink;
+use super::workers::Workers;
+use crate::shipped::{SEARCH_FOLDER, libraries, node_processor};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -96,7 +88,11 @@ pub struct SearchSide {
     pub messages: Rc<SearchMessages>,
     /// The same search, for the agents' tools.
     pub tools: SearchTools,
-    worker: Arc<WorkerHere>,
+    /// Has the search by meaning, for all who write to the index.
+    pub engine: Arc<CentralEmbedEngine>,
+    wait: Arc<dyn Fn() + Send + Sync>,
+    /// Has the worker copy the write-ahead log.
+    _checkpoints: CheckpointDriver,
 }
 
 impl SearchSide {
@@ -106,26 +102,22 @@ impl SearchSide {
         starting: &Starting,
         (git, agents): (&GitSide, &AgentSide),
         answers: AnswersOfSearch,
-    ) -> Self {
+    ) -> io::Result<Self> {
         let platform = Platform::current();
         let runtime = desk.runtime.clone();
         let paths = desk.databases.paths();
-        let worker = Arc::new(WorkerHere {
-            paths: paths.clone(),
-            starting: starting.clone(),
-            ends: Mutex::default(),
-        });
+        let workers = Workers::new(desk, starting)?;
         let client = RetrievalClient::new(
             RetrievalClientParts {
-                launcher: worker.clone(),
+                launcher: workers.search,
                 restart_policy: UtilityRestartPolicy::new(
                     retrieval_policy_options(),
                     Arc::new(SilentTelemetry),
-                    Arc::default(),
+                    Arc::clone(&desk.crashes),
                 ),
                 clock: Arc::new(SystemClock),
                 reports: Arc::new(Log),
-                app: Arc::new(AroundTheWorker),
+                app: Arc::new(AroundTheWorker(shared.desktop.link.clone())),
                 projects_dir: paths.projects_dir().display().to_string(),
                 home_directory: starting.agents.home.clone(),
                 platform,
@@ -134,7 +126,19 @@ impl SearchSide {
             },
             runtime.clone(),
         );
+        let databases = Arc::clone(&desk.databases);
+        client.set_write_lock_probe(Some(Arc::new(move || {
+            databases
+                .another_connection_holds_write_lock()
+                .map_err(|error| Box::new(caught_error(&error)))
+        })));
         let calls = Arc::new(client.clone());
+        let checkpoints = CheckpointDriver::attach(
+            calls.clone(),
+            &client,
+            Arc::clone(&desk.databases) as _,
+            runtime.clone(),
+        );
         let graph = Arc::new(GraphService::new(calls.clone(), &client, runtime.clone()));
         // The port counts no use of anything.
         let queries = RetrievalQueries::new(calls.clone(), Arc::new(|| {}));
@@ -155,7 +159,34 @@ impl SearchSide {
             .listen(move |project_id, change| listeners.tell(project_id, change));
         let branch_git = Arc::new(BranchGit::new(Arc::clone(&git.off_main)));
         let of_branches = shared.settings.clone();
-        let models = Arc::new(NoModels);
+        let models = models(paths);
+        let clients = EmbedClients::new(EmbedClientParts {
+            launcher: workers.embed,
+            telemetry: Arc::new(SilentTelemetry),
+            crash_run: Arc::clone(&desk.crashes),
+            clock: Arc::new(SystemClock),
+            memory: Arc::new(SystemProcesses),
+            reports: Arc::new(Log),
+            models_dir: paths.embedding_models_dir(),
+            // Without the library this computer is not supported, so nobody asks for a client.
+            library_dir: libraries(SEARCH_FOLDER)?.unwrap_or_default(),
+            home_directory: starting.agents.home.clone(),
+            platform,
+            is_packaged: !cfg!(debug_assertions),
+        });
+        let engine = {
+            let _inside = runtime.enter();
+            Arc::new(CentralEmbedEngine::new(EmbedEngineParts {
+                settings: settings.clone(),
+                projects: Arc::clone(&projects),
+                models: models.clone(),
+                store: Arc::new(WorkerEmbedStore(calls.clone())),
+                create_client: Box::new(move |model, acceleration| {
+                    Arc::new(clients.client(model, acceleration))
+                }),
+                pacing: EmbedPacing::default(),
+            }))
+        };
         let index = RetrievalService::new(
             RetrievalServiceParts {
                 calls: calls.clone(),
@@ -170,7 +201,7 @@ impl SearchSide {
                     registry: agents.registry.clone(),
                     places: agents.targets.clone(),
                 }),
-                embed_engine: models.clone(),
+                embed_engine: engine.clone(),
                 embedding_models: models.clone(),
                 code_status: Arc::new(BranchCodeStatus::new(
                     branch_git,
@@ -243,23 +274,25 @@ impl SearchSide {
             now_ms: Arc::new(|| Number::from(SystemClock.now_ms())),
             background: Rc::new(OnTheDesk),
         });
-        Self {
+        Ok(Self {
             calls: client,
             index,
             messages: Rc::new(messages),
             tools,
-            worker,
-        }
+            engine,
+            wait: workers.wait,
+            _checkpoints: checkpoints,
+        })
     }
 
     /// Ends the worker and waits until it has closed its databases.
     pub fn ending(&self) -> impl FnOnce() + use<> {
         let (index, calls) = (Arc::clone(&self.index), self.calls.clone());
-        let worker = Arc::clone(&self.worker);
+        let wait = Arc::clone(&self.wait);
         move || {
             index.dispose();
             calls.dispose();
-            worker.wait();
+            wait();
         }
     }
 }
@@ -278,113 +311,26 @@ fn report_step() -> ReportStep {
     })
 }
 
-/// Starts the worker on a thread of the core.
-struct WorkerHere {
-    paths: AppPaths,
-    starting: Starting,
-    /// One for each worker that was started. It hears nothing, and fails once its thread has ended.
-    ends: Mutex<Vec<Receiver<()>>>,
+/// The models of the folder of the app's own, and where they are downloaded from.
+fn models(paths: &AppPaths) -> Arc<ModelsOnDisk> {
+    let disk = Arc::new(SystemDisk);
+    let downloader = Downloader::new(disk.clone(), Arc::new(NodeHttp::default()));
+    Arc::new(ModelsOnDisk::new(
+        disk,
+        downloader,
+        paths.embedding_models_dir(),
+        platform_name(),
+        node_processor(std::env::consts::ARCH),
+    ))
 }
 
-impl WorkerHere {
-    fn wait(&self) {
-        for end in std::mem::take(&mut *lock(&self.ends)) {
-            // One that takes longer holds its database until the program ends.
-            let _ = end.recv_timeout(WORKER_END);
-        }
-    }
-
-    /// What the worker works with. Made on its own thread.
-    fn setup(paths: AppPaths, starting: Starting) -> io::Result<WorkerSetup> {
-        let agents = AgentSide::new(&starting, paths.config_dir(), Arc::new(NothingStarts))?;
-        Ok(WorkerSetup {
-            agents: WorkerAgents {
-                registry: agents.registry,
-                places: agents.targets,
-            },
-            paths,
-            phones: Arc::new(NoPhones),
-            off_main: starting.off_main,
-            platform: Platform::current(),
-            // It would time the work of the core's other threads too, and tell it as its own.
-            is_development: false,
-            development: None,
-        })
-    }
-}
-
-type Events = UnboundedSender<RetrievalWorkerEvent>;
-
-impl RetrievalWorkerLauncher for WorkerHere {
-    fn launch(&self) -> io::Result<StartedRetrievalWorker> {
-        let (messages, received) = unbounded_channel();
-        let (events, heard) = unbounded_channel();
-        let (ended, end) = channel::<()>();
-        let (paths, starting) = (self.paths.clone(), self.starting.clone());
-        thread::Builder::new().name("search".to_owned()).spawn(move || {
-            let setup = move || Self::setup(paths, starting);
-            run_worker(setup, received, &events, ended);
-        })?;
-        lock(&self.ends).push(end);
-        Ok(StartedRetrievalWorker {
-            process: Arc::new(Posts(Mutex::new(Some(messages)))),
-            events: heard,
-            // What it would print goes to the core's own log.
-            stderr: None,
-        })
-    }
-}
-
-/// The body of the worker's thread. `_ended` falls with it, after the databases are closed.
-fn run_worker(
-    setup: impl FnOnce() -> io::Result<WorkerSetup>,
-    received: UnboundedReceiver<ToWorkerMessage>,
-    events: &Events,
-    _ended: Sender<()>,
-) {
-    // Fails, as below, only when the client does not listen any more.
-    let _ = events.send(RetrievalWorkerEvent::Spawned);
-    let post = events.clone();
-    let work = move || -> Result<(), String> {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
-        let runtime = runtime.map_err(|error| error.to_string())?;
-        let setup = setup().map_err(|error| error.to_string())?;
-        let post = Arc::new(move |message| {
-            let _ = post.send(RetrievalWorkerEvent::Message(message));
-        });
-        let served = LocalSet::new().block_on(&runtime, serve(setup, received, post));
-        served.map_err(|error| error.to_string())
-    };
-    // A panic ends the worker alone, and the client starts another, as with a process.
-    let ended = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("it panicked".to_owned()));
-    if let Err(error) = &ended {
-        tracing::error!("[retrieval-worker] {error}");
-    }
-    let _ = events.send(RetrievalWorkerEvent::Exited(Some(i64::from(ended.is_err()))));
-}
-
-/// The way to the worker. With none it has nothing more to hear, and ends.
-struct Posts(Mutex<Option<UnboundedSender<ToWorkerMessage>>>);
-
-impl RetrievalWorkerProcess for Posts {
-    fn post(&self, message: ToWorkerMessage) {
-        if let Some(messages) = &*lock(&self.0) {
-            let _ = messages.send(message);
-        }
-    }
-
-    /// A thread cannot be ended from outside, so the worker ends after the step it is in.
-    fn kill(&self) {
-        lock(&self.0).take();
-    }
-}
-
-/// The core has no window to be in front, and the system lets it run.
-struct AroundTheWorker;
+/// The app around the worker with the index.
+struct AroundTheWorker(WindowLink);
 
 impl RetrievalApp for AroundTheWorker {
+    /// `app_focused`: whether any window of the app has the keyboard.
     fn is_unfocused(&self) -> bool {
-        false
+        !self.0.is_any_focused()
     }
 
     fn may_be_descheduled(&self) -> bool {
@@ -397,30 +343,12 @@ impl RetrievalApp for AroundTheWorker {
         FirstRunAfterUpdate::Unknown
     }
 
-    fn record_sync_span(&self, _label: &str, _ms: f64) {}
+    fn record_sync_span(&self, label: &str, ms: f64) {
+        LagMonitor::global().record_relayed_sync_span(label, ms);
+    }
 
+    /// Only an error report says how long it was, and the port sends none.
     fn record_write_hold(&self, _held_ms: f64) {}
-}
-
-/// No phone is paired with the core, so nobody asks for these. `join-all` connects the link to the phones.
-struct NoPhones;
-
-impl PhoneTranscripts for NoPhones {
-    fn window(&self, _: &ResolvedTaskTranscript, _: Option<Number>, _: Option<Number>) -> Value {
-        Value::Null
-    }
-
-    fn new_sync(&self) -> Box<dyn PhoneSync> {
-        Box::new(Self)
-    }
-}
-
-impl PhoneSync for NoPhones {
-    fn seed(&mut self, _conversation: &ResolvedTaskTranscript) {}
-
-    fn diff(&mut self, _conversation: &ResolvedTaskTranscript) -> Vec<Value> {
-        Vec::new()
-    }
 }
 
 /// Those who follow every board from threads of their own.
@@ -445,50 +373,6 @@ impl BoardNews for BoardListeners {
     fn listen(&self, listener: BoardListener) {
         lock(&self.0).push(listener);
     }
-}
-
-/// This computer counts as one that no model runs on, so the settings offer none and nothing is downloaded.
-struct NoModels;
-
-impl EmbeddingModels for NoModels {
-    fn is_supported(&self) -> bool {
-        false
-    }
-
-    fn is_present(&self, _model: &EmbeddingModelDef) -> bool {
-        false
-    }
-
-    fn download(&self, _: &'static EmbeddingModelDef, _: OnDownloadProgress) -> Later<Result<(), Caught>> {
-        let error = CaughtError {
-            name: Some("Error".to_owned()),
-            message: "The core runs no embedding model yet".to_owned(),
-            ..CaughtError::default()
-        };
-        Box::pin(async move { Err(Box::new(error)) })
-    }
-}
-
-impl EmbedEngine for NoModels {
-    fn attach(&self) {}
-
-    fn set_on_records_embedded(&self, _listener: Arc<dyn Fn(&str) + Send + Sync>) {}
-
-    fn mark_dirty(&self, _project_id: &str) {}
-
-    fn embedder(&self) -> Option<Arc<dyn Embedder>> {
-        None
-    }
-
-    fn reconcile(&self) {}
-
-    fn prewarm(&self) {}
-
-    fn state(&self) -> EmbedEngineState {
-        EmbedEngineState::default()
-    }
-
-    fn dispose(&self) {}
 }
 
 /// Tells every window.

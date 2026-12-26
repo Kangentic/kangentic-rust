@@ -5,6 +5,9 @@
 //! dictation and for search are downloaded when a person picks one, as in the original.
 
 use std::path::{Path, PathBuf};
+use std::{env, io};
+
+use crate::place::checkout_around;
 
 /// `productName` of `tauri.conf.json`, and the name of the folder on Linux. It has no space, because the hook
 /// program's path is part of commands that some agents take apart at spaces.
@@ -46,11 +49,7 @@ fn shipped(from: Source, to: impl Into<String>) -> Shipped {
 /// What a package for this system holds. `system` and `processor` are named as in `std::env::consts`.
 pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
     // As Node names them, which is how the npm packages are named.
-    let processor = match processor {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => other,
-    };
+    let processor = node_processor(processor);
     let (node_system, speech_system, ending) = match system {
         "windows" => ("win32", "win", ".exe"),
         "macos" => ("darwin", "darwin", ""),
@@ -119,10 +118,6 @@ pub const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
 
 /// The folder that holds the files of `list` for the program at `program`: its own folder on Windows and in a
 /// checkout, `Contents/Resources` in an app of macOS, and `lib/KangenticPort` beside a `bin` on Linux.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "`join-all` starts what needs these files")
-)]
 pub fn folder(program: &Path, system: &str) -> PathBuf {
     let own = program.parent().unwrap_or(Path::new(""));
     let above = own.parent().unwrap_or(Path::new(""));
@@ -130,6 +125,52 @@ pub fn folder(program: &Path, system: &str) -> PathBuf {
         "macos" if own.ends_with("Contents/MacOS") => above.join("Resources"),
         "linux" if own.ends_with("bin") => above.join("lib").join(PRODUCT),
         _ => own.to_path_buf(),
+    }
+}
+
+/// [`folder`] for the program that runs.
+pub fn beside_this_program() -> io::Result<PathBuf> {
+    Ok(folder(&env::current_exe()?, env::consts::OS))
+}
+
+/// Where the libraries of `SPEECH_FOLDER` or `SEARCH_FOLDER` are: beside an installed program, and in the npm package
+/// they come from in a checkout. None where this system has none of them, or the packages are not installed.
+pub fn libraries(name: &str) -> io::Result<Option<PathBuf>> {
+    let program = env::current_exe()?;
+    let installed = folder(&program, env::consts::OS).join(name);
+    if installed.is_dir() {
+        return Ok(Some(installed));
+    }
+    let Some(checkout) = checkout_around(&program) else {
+        return Ok(None);
+    };
+    // A worktree can be without packages of its own, and stands inside the checkout that has them.
+    let package = npm_folder(name, env::consts::OS, env::consts::ARCH);
+    let found = package.and_then(|package| {
+        let mut places = checkout
+            .ancestors()
+            .map(|above| above.join("node_modules").join(&package));
+        places.find(|place| place.is_dir())
+    });
+    Ok(found)
+}
+
+/// The folder of the libraries inside `node_modules`.
+fn npm_folder(name: &str, system: &str, processor: &str) -> Option<PathBuf> {
+    let files = list(system, processor);
+    let library = files.iter().find(|file| Path::new(&file.to).starts_with(name))?;
+    match &library.from {
+        Source::Npm(file) => Some(Path::new(file).parent()?.to_path_buf()),
+        _ => None,
+    }
+}
+
+/// The name Node has for this processor, which the original asks for.
+pub fn node_processor(processor: &str) -> &str {
+    match processor {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
     }
 }
 
@@ -252,6 +293,23 @@ mod tests {
             let built = slashes(folder("/repo/target/debug/kangentic-app", system));
             assert_eq!(built, "/repo/target/debug");
         }
+    }
+
+    #[test]
+    fn a_checkout_has_the_libraries_in_the_packages_they_come_from() {
+        let found = |name, system, processor| {
+            let folder = npm_folder(name, system, processor)?;
+            Some(folder.display().to_string().replace('\\', "/"))
+        };
+        assert_eq!(
+            found(SEARCH_FOLDER, "windows", "x86_64"),
+            Some("onnxruntime-node/bin/napi-v6/win32/x64".to_owned())
+        );
+        assert_eq!(
+            found(SPEECH_FOLDER, "linux", "aarch64"),
+            Some("sherpa-onnx-linux-arm64".to_owned())
+        );
+        assert_eq!(found(SEARCH_FOLDER, "macos", "x86_64"), None);
     }
 
     /// `tauri-build` copies what these files name each time the crate is compiled, so a file that only a package

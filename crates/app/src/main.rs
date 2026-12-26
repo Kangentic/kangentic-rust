@@ -121,6 +121,8 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             ended
         }
         Command::Terminals => terminal_host::run(kangentic_run_guard::TestBox::here()?, &guard),
+        Command::SearchWorker => core::become_search_worker(&guard),
+        Command::EmbedWorker => core::become_embed_worker(),
         Command::Stop => {
             let was_there = tauri::async_runtime::block_on(core::stop_core(&guard))?;
             println!(
