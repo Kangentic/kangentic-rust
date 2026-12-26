@@ -3,7 +3,7 @@
 //! Whoever starts the app gives one type that does all of it, with no decision in it. A test gives a fake.
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use serde::Serialize;
 
 /// What the main process answers. The message leaves when the function is called, not when somebody awaits
@@ -123,6 +123,16 @@ pub trait Window {
 
     /// `reportRendererFailure`: tells error reporting where an action failed.
     fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError);
+    /// `reportRendererFailure` with fixed facts beside the error. A window that sends no facts reports the rest.
+    fn report_failure_with(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+        _contexts: HandledErrorContexts,
+    ) {
+        self.report_failure(area, operation, error);
+    }
     /// `describeIpcError`.
     fn describe_error(&self, error: &CaughtError) -> String;
     /// `ipcFailureToastFields`. `reason_fallback` stands in for an error with no text of its own.

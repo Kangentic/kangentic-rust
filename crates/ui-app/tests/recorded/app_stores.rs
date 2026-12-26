@@ -267,6 +267,7 @@ type Seen = BTreeMap<&'static str, Map<String, Value>>;
 pub struct Scene {
     pub window: Rc<FakeWindow>,
     pub app: MainWindow,
+    pub failures: Rc<RendererFailures>,
     before: RefCell<Seen>,
 }
 
@@ -347,7 +348,7 @@ impl Scene {
                 Rc::clone(&window) as _,
                 Rc::clone(&window) as _,
             ),
-            webgl: WebglAttachments::new(Rc::clone(&window) as _, trace, failures),
+            webgl: WebglAttachments::new(Rc::clone(&window) as _, trace, Rc::clone(&failures)),
             stores,
             windows,
             page: Rc::clone(&around) as _,
@@ -356,7 +357,12 @@ impl Scene {
             is_ephemeral_preview: false,
         });
         let before = RefCell::new(seen(&app));
-        Self { window, app, before }
+        Self {
+            window,
+            app,
+            failures,
+            before,
+        }
     }
 
     /// What the hooks of the window work with.

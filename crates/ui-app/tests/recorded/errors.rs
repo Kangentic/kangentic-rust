@@ -21,8 +21,10 @@ use kangentic_ui_app::error_reporting::{
 use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::window::Window as _;
 use serde_json::{Value, json};
 
+use crate::app_stores::Scene;
 use crate::check;
 use crate::window::{Log, Window, hearing_errors};
 
@@ -115,6 +117,24 @@ fn a_failure_reaches_the_service_only_when_reporting_is_on() {
         ..Service::default()
     });
     assert!(!starts(&refusing, true, main()));
+}
+
+/// `ArtifactViewerFrame.tsx` hands its report `{ viewer_page: { error_code } }`.
+#[test]
+fn the_window_sends_the_facts_beside_a_failure() {
+    let scene = Scene::new();
+    let sent = Rc::new(RefCell::new(Vec::new()));
+    let sink = Rc::clone(&sent);
+    scene.failures.set_sink(Some(Rc::new(move |failure| {
+        sink.borrow_mut().push(json!(failure.contexts));
+    })));
+    let facts = json!({ "viewer_page": { "error_code": -102 } });
+    let failure = error("Error", "The artifact viewer page did not load");
+    let window = &scene.app.stores.window;
+    let contexts = serde_json::from_value(facts.clone()).unwrap();
+    window.report_failure_with("artifacts", "viewer_page_load", &failure, contexts);
+    window.report_failure("board", "load", &failure);
+    assert_eq!(*sent.borrow(), [facts, json!({})]);
 }
 
 #[test]

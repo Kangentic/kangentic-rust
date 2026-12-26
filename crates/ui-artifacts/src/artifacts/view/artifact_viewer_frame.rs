@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use kangentic_i18n::{language, t};
 use kangentic_shared_content::artifacts::viewer_protocol::{
     ARTIFACT_VIEWER_PARTITION, VIEWER_GLOBAL, ViewerEvent, ViewerInsets, ViewerLabels, ViewerMark,
@@ -11,7 +12,7 @@ use kangentic_shared_content::artifacts::viewer_protocol::{
     ViewerTheme, ViewerThemeColors, ViewerTool, ViewerToolKeys, ViewerViewKey, ViewerViewState,
     ViewerZoomKey,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
     ArtifactBoardSize, ArtifactPickedElement, Number, ViewerVersionRef, ViewerVersionRefOriginal,
 };
@@ -900,11 +901,12 @@ pub fn ArtifactViewerFrame(
                 let error = CaughtError {
                     name: Some("Error".to_owned()),
                     message: "The artifact viewer page did not load".to_owned(),
-                    code: Some(ErrorCode::Number(Number::from(code.unwrap_or_default()))),
                     ..CaughtError::default()
                 };
+                let facts = IndexMap::from([("error_code".to_owned(), code.unwrap_or_default().into())]);
+                let contexts = HandledErrorContexts::from([("viewer_page".to_owned(), facts)]);
                 let ids = &viewer.app.ids;
-                ids.report_failure("artifacts", "viewer_page_load", &error);
+                ids.report_failure_with("artifacts", "viewer_page_load", &error, contexts);
             }
             _ => {}
         }

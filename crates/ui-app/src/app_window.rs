@@ -259,9 +259,19 @@ impl Window for AppWindow {
     }
 
     fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
+        self.report_failure_with(area, operation, error, HandledErrorContexts::new());
+    }
+
+    fn report_failure_with(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+        contexts: HandledErrorContexts,
+    ) {
         self.parts
             .failures
-            .report_renderer_failure(area, operation, error, HandledErrorContexts::new());
+            .report_renderer_failure(area, operation, error, contexts);
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {
