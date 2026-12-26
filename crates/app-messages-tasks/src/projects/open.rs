@@ -421,8 +421,9 @@ impl ProjectMessages {
         Ok(project)
     }
 
-    /// Only what a first board reads: the project is the open one, with its database and its board's files. It is not
-    /// in the original, whose window comes first. [`Self::open`] does all the rest, once the board can be used.
+    /// Only what a first board reads: the project is the open one, with its database and its board's files, which are
+    /// applied. It is not in the original, whose window comes first. [`Self::open`] does all the rest, once the board can
+    /// be used.
     ///
     /// # Errors
     /// Those of [`Self::open`].
@@ -435,6 +436,16 @@ impl ProjectMessages {
             parts.started.uncaught(&error);
         }
         parts.board.attach(&project.id, &project.path);
+        // The original is done with it before its page asks for the columns. The files can have changed while no program
+        // ran, and nothing tells the page when a column gets another id. A host's file has not been read yet.
+        if host_of(&project).is_none()
+            && parts.board.blocked_reason().is_none()
+            && parts.board.exists()
+            && let Err(error) = parts.board.apply_on_open()
+        {
+            // `open` does it again, and shows and reports what is wrong.
+            tracing::warn!("[BOARD_CONFIG] The first board has its old columns: {error}");
+        }
         Ok(())
     }
 
