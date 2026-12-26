@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use kangentic_accounts::config_changed::AccountsConfigChanges;
@@ -28,8 +28,8 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use super::account_world::{
-    Agents, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts, Terminals, Time, Watches,
-    boot_settled, use_app,
+    Agents, HeldRefreshes, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts, Terminals,
+    Time, Watches, boot_settled, lock, use_app,
 };
 use super::bench::{Answer, Bench, NOW, Values, sorted};
 use super::board::{quiet_when_nothing, said, soon};
@@ -95,7 +95,7 @@ struct App {
     terminals: Terminals,
     watches: Watches,
     disk: Arc<FakeDisk>,
-    refreshing: Arc<AtomicUsize>,
+    held: HeldRefreshes,
     time: Time,
 }
 
@@ -106,7 +106,7 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
     use_app(Some(fake.clone()));
     let statements: Option<String> = fake.quiet("account-rows", "");
     let rows = Arc::new(Rows::new(time.clone(), &statements.unwrap_or_default()));
-    let (disk, refreshing) = (Arc::new(FakeDisk::of(case)), Arc::new(AtomicUsize::new(0)));
+    let (disk, held) = (Arc::new(FakeDisk::of(case)), HeldRefreshes::default());
     let writer = Arc::new(JsonOn(disk.clone()));
     let clock = Arc::new(time.clone());
     let host = FolderHost {
@@ -127,7 +127,7 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
         settings: here.clone(),
         homes: Arc::new(Homes {
             folders: AccountFolders::new(host, Handle::current()),
-            refreshing: refreshing.clone(),
+            held: held.clone(),
         }),
         machine: here.clone(),
         writer,
@@ -188,7 +188,7 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
         terminals,
         watches,
         disk,
-        refreshing,
+        held,
         time,
     }
 }
@@ -379,26 +379,39 @@ struct Happened {
 }
 
 /// Lets everything that can go on do so, on the runtime, on the threads that refresh folders, and in the app.
+///
+/// A refresh of the original works on a disk in memory, on its one thread, so it always ends at the same point among
+/// the other answers. Here it runs on a thread that takes as long as the computer likes. So its answer is held until
+/// nothing else happens, and the one asked for first is let go, one at a time. The recording of the sign-in that the
+/// clock cancels has the scheduled read get to the new row before the sign-in removes it, and this gives that order.
 async fn settle(app: &App, happened: &Rc<RefCell<Happened>>) {
     let mut quiet_rounds = 0;
-    while quiet_rounds < 25 {
+    loop {
         for _ in 0..10 {
             tokio::task::yield_now().await;
         }
         app.fake.bench.settle();
         let mut happened = happened.borrow_mut();
         let events = app.fake.bench.events();
-        let is_refreshing = app.refreshing.load(Ordering::SeqCst) > 0;
-        quiet_rounds = if events.is_empty() && !is_refreshing {
-            quiet_rounds + 1
-        } else {
-            0
-        };
+        quiet_rounds = if events.is_empty() { quiet_rounds + 1 } else { 0 };
         for event in events {
             let event = happened.names.named(event);
             happened.events.push(event);
         }
-        if is_refreshing {
+        if quiet_rounds < 25 {
+            continue;
+        }
+        let mut held = lock(&app.held);
+        let Some(oldest) = held.front() else {
+            break;
+        };
+        if oldest.is_done.load(Ordering::SeqCst) {
+            if let Some(oldest) = held.pop_front() {
+                let _unheard = oldest.answer.send(());
+            }
+            quiet_rounds = 0;
+        } else {
+            // Not an await: the paused clock of the runtime would move on by itself.
             std::thread::sleep(Duration::from_micros(100));
         }
     }

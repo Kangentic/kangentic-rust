@@ -2,11 +2,11 @@
 //! `fixtures/record/accounts.ts` make them.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicI64, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use futures_util::future::LocalBoxFuture;
@@ -564,10 +564,20 @@ impl OpenReads for NothingRead {
     }
 }
 
+/// A refresh of a folder whose answer is still held.
+pub(super) struct HeldRefresh {
+    /// Its thread has ended.
+    pub(super) is_done: Arc<AtomicBool>,
+    pub(super) answer: oneshot::Sender<()>,
+}
+
+/// The refreshes that are held, the one asked for first at the front.
+pub(super) type HeldRefreshes = Arc<Mutex<VecDeque<HeldRefresh>>>;
+
 /// The folders of the accounts, whose refreshes run on threads of their own.
 pub(super) struct Homes {
     pub(super) folders: AccountFolders,
-    pub(super) refreshing: Arc<AtomicUsize>,
+    pub(super) held: HeldRefreshes,
 }
 
 impl AccountHomes for Homes {
@@ -576,12 +586,17 @@ impl AccountHomes for Homes {
     }
 
     fn provision(&self, input: ProvisionInput) -> Later<Result<AccountFolderReport, FolderError>> {
-        let refreshing = self.refreshing.clone();
-        refreshing.fetch_add(1, Ordering::SeqCst);
+        let is_done = Arc::new(AtomicBool::new(false));
+        let (answer, answered) = oneshot::channel();
+        lock(&self.held).push_back(HeldRefresh {
+            is_done: is_done.clone(),
+            answer,
+        });
         let refreshed = self.folders.provision(input);
         Box::pin(async move {
             let report = refreshed.await;
-            refreshing.fetch_sub(1, Ordering::SeqCst);
+            is_done.store(true, Ordering::SeqCst);
+            let _opened = answered.await;
             report
         })
     }
