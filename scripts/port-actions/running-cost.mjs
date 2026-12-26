@@ -15,6 +15,7 @@ const SYSTEM_PROCESS_INFORMATION = 5;
 const STATUS_INFO_LENGTH_MISMATCH = 0xc0000004;
 /** Where SYSTEM_PROCESS_INFORMATION and its SYSTEM_THREAD_INFORMATION keep the counts, on 64-bit Windows. */
 const THREAD_COUNT = 4;
+const PROCESS_CREATED = 32;
 const PROCESS_ID = 80;
 const WRITE_OPERATIONS = 216;
 const WRITTEN_BYTES = 240;
@@ -27,6 +28,7 @@ const THREAD_SWITCHES = 64;
 let listProcesses = null;
 let buffer = Buffer.alloc(4 * 1024 * 1024);
 
+/** The counts of each process. Its key holds its start too, because the system gives the number of an ended one away again. */
 function readCounts(pids) {
   if (process.platform === 'linux') return readLinuxCounts(pids);
   if (!listProcesses) {
@@ -49,7 +51,7 @@ function readCounts(pids) {
         const thread = offset + THREADS + index * THREAD_BYTES;
         threads.set(`${buffer.readBigUInt64LE(thread + THREAD_ID)}:${buffer.readBigInt64LE(thread + THREAD_CREATED)}`, buffer.readUInt32LE(thread + THREAD_SWITCHES));
       }
-      counts.set(pid, {
+      counts.set(`${pid}:${buffer.readBigInt64LE(offset + PROCESS_CREATED)}`, {
         writes: Number(buffer.readBigInt64LE(offset + WRITE_OPERATIONS)),
         writtenBytes: Number(buffer.readBigInt64LE(offset + WRITTEN_BYTES)),
         threads,
@@ -61,21 +63,33 @@ function readCounts(pids) {
   }
 }
 
-/** The same from `/proc`. A process that ended since the list was read is left out. */
+/** What `read` gives, or null when its process or thread has ended since the list was read. */
+function unlessEnded(read) {
+  try {
+    return read();
+  } catch (error) {
+    if (!['ENOENT', 'ESRCH'].includes(error.code)) throw error;
+    return null;
+  }
+}
+
+/** The same from `/proc`. */
 function readLinuxCounts(pids) {
   const counts = new Map();
   for (const pid of pids) {
-    try {
+    unlessEnded(() => {
       const io = fs.readFileSync(`/proc/${pid}/io`, 'utf8');
       const field = (name) => Number(new RegExp(`^${name}: (\\d+)$`, 'm').exec(io)?.[1] ?? 0);
-      const threads = new Map(fs.readdirSync(`/proc/${pid}/task`).map((thread) => {
-        const status = fs.readFileSync(`/proc/${pid}/task/${thread}/status`, 'utf8');
-        return [thread, [...status.matchAll(/ctxt_switches:\s+(\d+)/g)].reduce((sum, match) => sum + Number(match[1]), 0)];
-      }));
-      counts.set(pid, { writes: field('syscw'), writtenBytes: field('wchar'), diskBytes: field('write_bytes'), threads });
-    } catch (error) {
-      if (!['ENOENT', 'ESRCH'].includes(error.code)) throw error;
-    }
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+      // The name can hold spaces, so count from the bracket that ends it. That is field 2, and the start is field 22.
+      const startedAt = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
+      const threads = new Map();
+      for (const thread of fs.readdirSync(`/proc/${pid}/task`)) {
+        const status = unlessEnded(() => fs.readFileSync(`/proc/${pid}/task/${thread}/status`, 'utf8'));
+        if (status !== null) threads.set(thread, [...status.matchAll(/ctxt_switches:\s+(\d+)/g)].reduce((sum, match) => sum + Number(match[1]), 0));
+      }
+      counts.set(`${pid}:${startedAt}`, { writes: field('syscw'), writtenBytes: field('wchar'), diskBytes: field('write_bytes'), threads });
+    });
   }
   return counts;
 }
@@ -83,8 +97,8 @@ function readLinuxCounts(pids) {
 /** What a set of processes added between two readings. A process or thread that is new counts whole. */
 export function countsSince(before, after) {
   const total = { writes: 0, writtenBytes: 0, diskBytes: 0, switches: 0 };
-  for (const [pid, now] of after) {
-    const then = before.get(pid);
+  for (const [key, now] of after) {
+    const then = before.get(key);
     total.writes += now.writes - (then?.writes ?? 0);
     total.writtenBytes += now.writtenBytes - (then?.writtenBytes ?? 0);
     total.diskBytes += (now.diskBytes ?? 0) - (then?.diskBytes ?? 0);

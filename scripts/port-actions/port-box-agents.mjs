@@ -11,7 +11,7 @@
 // found is in dist/port-actions/agents. It needs the Linux side of scripts/port-bench (`box-window.mjs`,
 // `system-linux.mjs`, `gestures.mjs`).
 //
-// The name of this file has to hold "port-box": another run asks for the command line of the process that made a
+// The name of this file has to hold "port-box", because another run asks for the command line of the process that made a
 // container, and takes the container away when it does not find that word (`isAlive` in scripts/port-box/docker.mjs).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -27,6 +27,8 @@ import { memoryGate } from '../port-memory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FOUND = '/box/out/agents';
+/** The Linux side of the bench. agents.mjs cannot start without it. */
+const LINUX_SIDE = ['box-window.mjs', 'system-linux.mjs', 'gestures.mjs'];
 
 const { values: options } = parseArgs({
   options: {
@@ -41,12 +43,16 @@ const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 
 async function main() {
   const runs = Number(options.runs);
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs has to be a whole number above 0');
+  const waitMinutes = Number(options['wait-minutes']);
+  if (!(waitMinutes > 0)) throw new Error('--wait-minutes has to be a number above 0');
+  const missing = LINUX_SIDE.filter((name) => !fs.existsSync(path.join(ROOT, 'scripts', 'port-bench', name)));
+  if (missing.length > 0) throw new Error(`scripts/port-bench has no ${missing.join(', ')} yet`);
   if (!fs.existsSync(path.join(options.screens, 'index.html'))) throw new Error(`${options.screens} holds no page. Build it first: cargo run -p kangentic-app -- screens`);
   if (git('status', '--porcelain', '--untracked-files=no') !== '') throw new Error('Commit first. The container gets the last commit');
 
-  const givesUpAt = Date.now() + Number(options['wait-minutes']) * 60_000;
+  const givesUpAt = Date.now() + waitMinutes * 60_000;
   const pause = (milliseconds) => {
-    if (Date.now() > givesUpAt) throw new Error(`Its turn did not come within ${options['wait-minutes']} minutes`);
+    if (Date.now() > givesUpAt) throw new Error(`Its turn did not come within ${waitMinutes} minutes`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
   };
   const machine = openMachine();

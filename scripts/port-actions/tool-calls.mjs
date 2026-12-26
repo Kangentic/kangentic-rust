@@ -17,7 +17,7 @@ const CALLERS = 20;
 const CALLS_OF_EACH = 20;
 
 /** The server of the program that has the project open. */
-export async function toolServer(project) {
+async function toolServer(project) {
   const file = path.join(project, '.kangentic', 'mcp-config.json');
   for (let tries = 0; tries < 100; tries += 1) {
     if (fs.existsSync(file)) {

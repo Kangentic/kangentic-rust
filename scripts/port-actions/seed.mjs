@@ -1,7 +1,7 @@
 /**
  * The data both programs start from: the bench's own project of 100 tasks with its large change, two more
- * projects, a finished task with a long conversation, and a second home whose conversations are not in the
- * search index yet. Electron 0.74.0 writes all of it, and no session in it can start an agent: each one
+ * projects, a finished task with a long conversation, and finished tasks that get theirs only in the starts that
+ * watch the search index. Electron 0.74.0 writes all of it, and no session in it can start an agent: each one
  * has ended, and its task is in Done.
  */
 import { execFileSync } from 'node:child_process';
@@ -21,7 +21,7 @@ const UNREAD_CONVERSATIONS = 25;
 const UNREAD_TURNS = 5000;
 /** Only the long conversation's last message holds this word. */
 export const LAST_WORDS = 'quokkaharbor';
-export const CONVERSATION_TITLE = 'A finished task with a long conversation';
+const CONVERSATION_TITLE = 'A finished task with a long conversation';
 /** After the board shows, the first-run work and the search index still have to finish. */
 const FINISH_WORK_MS = 20_000;
 
@@ -138,10 +138,10 @@ async function withProgram(program, home, logFile, use) {
 }
 
 /**
- * Make `home`, and `unreadHome` with the conversations no program has read yet. Both have to be put back to
- * the path `home` has now, because the databases name the projects by their whole path.
+ * Make `home`, and `template` as a copy of it. Each start gets the copy back at the path `home` has now, because the
+ * databases name the projects by their whole path. `unread` says what `addUnreadConversations` puts into it.
  */
-export async function seedActions(electron, home, unreadHome, logFile) {
+export async function seedActions(electron, home, template, logFile) {
   const bench = await seedHome(electron, home, logFile, 100);
   const other = makeRepository(home, 'bench-500');
   const column = makeRepository(home, 'bench-column');
@@ -166,7 +166,7 @@ export async function seedActions(electron, home, unreadHome, logFile) {
 
   // Once more, so the index holds the long conversation and no measured start pays for it.
   await withProgram(electron, home, logFile, () => sleep(FINISH_WORK_MS));
-  fs.cpSync(home, unreadHome, { recursive: true });
+  fs.cpSync(home, template, { recursive: true });
   return {
     projects: {
       bench: { id: seeded.first.id, path: project, count: 100, cards: bench.cards },
