@@ -30,20 +30,29 @@ pub type BuildEngine =
 
 /// Runs the worker on this process's own input and output. It ends the process.
 ///
-/// Call it on a runtime with several threads, from `block_on`: a streaming engine decodes on the
-/// calling thread. The process must have the speech library's folder and nothing else on its output.
+/// Call it from `block_on` of a runtime with one thread. As in the original, a streaming engine decodes on that
+/// thread, so a watchdog of the runtime sees when a decode holds it. Every other decode has a thread of its own.
+/// Nothing else may write to the process's output.
 pub async fn run_worker(parts: EngineParts) -> Infallible {
     let (requests, received) = mpsc::unbounded_channel();
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {
             let Ok(line) = line else { break };
-            // A line this worker cannot read is dropped, as in the original.
-            if let Ok(request) = serde_json::from_str(&line)
-                && requests.send(request).is_err()
-            {
-                break;
+            match serde_json::from_str(&line) {
+                // At once, even while a decode holds the other thread: outside the test container nothing else ends
+                // this process.
+                Ok(WorkerRequest::Shutdown) => break,
+                Ok(request) => {
+                    if requests.send(request).is_err() {
+                        break;
+                    }
+                }
+                // A line this worker cannot read is dropped, as in the original.
+                Err(_) => {}
             }
         }
+        // The app said so, or is gone.
+        std::process::exit(0)
     });
     let post: Post = Arc::new(|reply| {
         if let Ok(mut line) = serde_json::to_vec(&reply) {

@@ -16,18 +16,19 @@ async fn next(worker: &mut StartedWorker) -> WorkerEvent {
     event.await.unwrap().unwrap()
 }
 
-fn launch_real_worker() -> StartedWorker {
+fn launch_real_worker(kills: bool) -> StartedWorker {
     let program = WorkerProgram {
         program: std::env::current_exe().unwrap(),
         arguments: ["--exact", WORKER, "--ignored", "--nocapture"]
             .map(Into::into)
             .into(),
+        kills,
     };
     program.launch().unwrap()
 }
 
 /// What the program below runs as the worker. Among the other tests it does nothing.
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 #[ignore = "needs the VM"]
 async fn the_worker_itself() {
     if std::env::args().any(|argument| argument == WORKER) {
@@ -42,7 +43,7 @@ async fn the_worker_itself() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the VM"]
 async fn a_real_worker_answers_and_ends() {
-    let mut worker = launch_real_worker();
+    let mut worker = launch_real_worker(false);
     assert!(worker.process.id().is_some());
 
     worker.process.send(WorkerRequest::Finalize {
@@ -62,7 +63,16 @@ async fn a_real_worker_answers_and_ends() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the VM"]
 async fn a_real_worker_can_be_killed() {
-    let mut worker = launch_real_worker();
+    let mut worker = launch_real_worker(true);
     worker.process.kill();
     assert!(matches!(next(&mut worker).await, WorkerEvent::Exited(Some(_))));
+}
+
+/// Outside the test container nothing is killed.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the VM"]
+async fn a_real_worker_ends_itself_once_its_input_closes() {
+    let mut worker = launch_real_worker(false);
+    worker.process.kill();
+    assert_eq!(next(&mut worker).await, WorkerEvent::Exited(Some(0)));
 }

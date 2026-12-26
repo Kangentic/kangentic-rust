@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -22,6 +22,8 @@ const EXIT_CHECK: Duration = Duration::from_millis(20);
 pub struct WorkerProgram {
     pub program: PathBuf,
     pub arguments: Vec<OsString>,
+    /// Whether a worker is killed. Without it its input is closed, and then it ends itself.
+    pub kills: bool,
 }
 
 impl WorkerLauncher for WorkerProgram {
@@ -32,7 +34,7 @@ impl WorkerLauncher for WorkerProgram {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true);
+            .kill_on_drop(self.kills);
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -53,7 +55,8 @@ impl WorkerLauncher for WorkerProgram {
         let process = Arc::new(RealProcess {
             id: child.id(),
             child: Mutex::new(child),
-            requests,
+            requests: Mutex::new(Some(requests)),
+            kills: self.kills,
         });
         tokio::spawn(write_requests(input, waiting));
         tokio::spawn(read_replies(output, events, Arc::clone(&process)));
@@ -68,13 +71,9 @@ impl WorkerLauncher for WorkerProgram {
 struct RealProcess {
     id: Option<u32>,
     child: Mutex<Child>,
-    requests: mpsc::UnboundedSender<WorkerRequest>,
-}
-
-impl RealProcess {
-    fn child(&self) -> MutexGuard<'_, Child> {
-        lock(&self.child)
-    }
+    /// The worker's input closes once this is gone and what waits is written.
+    requests: Mutex<Option<mpsc::UnboundedSender<WorkerRequest>>>,
+    kills: bool,
 }
 
 impl WorkerProcess for RealProcess {
@@ -83,12 +82,18 @@ impl WorkerProcess for RealProcess {
     }
 
     fn send(&self, request: WorkerRequest) {
-        let _ = self.requests.send(request);
+        if let Some(requests) = &*lock(&self.requests) {
+            let _ = requests.send(request);
+        }
     }
 
     fn kill(&self) {
+        lock(&self.requests).take();
+        if !self.kills {
+            return;
+        }
         // It fails for a process that has ended.
-        let _ = self.child().start_kill();
+        let _ = lock(&self.child).start_kill();
     }
 }
 
@@ -118,7 +123,7 @@ async fn read_replies(
     }
     let exit_code = loop {
         // The lock goes before the wait, so a kill never waits for it.
-        let status = process.child().try_wait();
+        let status = lock(&process.child).try_wait();
         match status {
             Ok(Some(status)) => break exit_code(status),
             Ok(None) => tokio::time::sleep(EXIT_CHECK).await,
