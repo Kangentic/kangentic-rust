@@ -117,9 +117,10 @@ impl Request for PageHears {
 }
 
 /// A line that a page wrote to its console, for the core's log. `level` is the browser's word for it.
+// Not `expect`: only `lib.rs` lacks the page's log. `main.rs` has it with the feature too.
 #[cfg_attr(
     feature = "spec-page",
-    expect(dead_code, reason = "that page has no core to log to")
+    allow(dead_code, reason = "that page has no core to log to")
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageLogged {
