@@ -150,6 +150,17 @@ async function play(kind, { home, folder, protocol, work }) {
   return { said, stored: { index, own } };
 }
 
+/** The status line of each agent of the project, as Claude writes it after a turn. */
+function tellUsage(folder) {
+  const sessions = path.join(folder, '.kangentic', 'sessions');
+  for (const id of fs.readdirSync(sessions)) {
+    const file = path.join(sessions, id, 'status.json');
+    if (!fs.existsSync(file)) continue;
+    const usage = { model: { id: 'mock', display_name: 'Mock' }, cost: { total_cost_usd: 0.5, total_duration_ms: 1000 }, context_window: { context_window_size: 1000, used_percentage: 10 } };
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), ...usage }));
+  }
+}
+
 /** Every verb as a phone uses it, and then with nothing, with a wrong kind and with ids nobody has. */
 async function askEverything(phone, said, project, folder) {
   const ask = async (what, verb, payload) => {
@@ -181,6 +192,10 @@ async function askEverything(phone, said, project, folder) {
     const { payload } = await phone.ask('read-stream', { sessionId: session, action: 'subscribe' });
     return payload?.scrollback && payload;
   });
+  // The mock agent tells its usage once, as it starts, which can be before the phone listens or after. So it is told once more.
+  const seenBefore = phone.events.length;
+  tellUsage(folder);
+  await until('the usage on the phone', () => phone.events.slice(seenBefore).some(({ kind, payload }) => kind === 'activity' && payload?.type === 'usage'));
   // The text is that of a mock agent, drawn at a size and a moment that differ from start to start.
   said['read-stream: subscribe'] = Object.fromEntries(Object.entries(stream).map(([key, value]) => [key, ['scrollback', 'usage', 'activity'].includes(key) ? typeof value : value]));
   await ask('a window of the conversation', 'read-stream', { sessionId: session, action: 'transcript-window', limit: 5 });

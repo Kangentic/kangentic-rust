@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { sleep } from '../../port-bench/cdp.mjs';
 import { foldersOf, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, report, reportLeft, rowsOf, stored } from '../stored.mjs';
+import { calm, readDatabase, report, reportLeft, rowsOf, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer, textOf } from '../tool-server.mjs';
 
 const PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'original-outside.cjs');
@@ -166,18 +166,29 @@ async function fill(home, folders) {
 const conversationsOf = (home) => path.join(home, 'user', '.claude', 'projects');
 const slugOf = (folder) => folder.replace(/[^a-zA-Z0-9]/g, '-');
 
-/** The paused agent of `RENAMED` as an older version left it: it ran in a folder of another name, and spoke there. */
-function renameFolder(home, folder) {
+/** The database of the project in `folder`. */
+function databaseOf(home, folder) {
   const { data } = foldersOf(home);
   const { projects } = rowsOf(path.join(data, 'index.db'));
-  const database = new DatabaseSync(path.join(data, 'projects', `${projects.find(({ path: own }) => own === folder).id}.db`));
+  return path.join(data, 'projects', `${projects.find(({ path: own }) => own === folder).id}.db`);
+}
+
+/** The agents that task has had, for a reader who asks why one did not come back. */
+const agentsOfRenamed = (home, folder) => readDatabase(databaseOf(home, folder), (database) => database.prepare(`SELECT s.status, s.suspended_by, s.exit_code, s.cwd,
+  s.started_at, s.agent_session_id FROM sessions s JOIN tasks t ON t.id = s.task_id WHERE t.title = ? ORDER BY s.started_at`).all(RENAMED));
+
+/** The paused agent of `RENAMED` as an older version left it: it ran in a folder of another name, and spoke there. */
+function renameFolder(home, folder) {
+  const database = new DatabaseSync(databaseOf(home, folder));
   const { id, worktree_path: now } = database.prepare('SELECT id, worktree_path FROM tasks WHERE title = ?').get(RENAMED);
   const before = path.join(path.dirname(now), 'an-older-name');
   database.prepare('UPDATE sessions SET cwd = ? WHERE task_id = ?').run(before, id);
-  const { agent_session_id: conversation } = database.prepare('SELECT agent_session_id FROM sessions WHERE task_id = ?').get(id);
+  const { agent_session_id: conversation } = database.prepare('SELECT agent_session_id FROM sessions WHERE task_id = ? ORDER BY started_at DESC').get(id);
   database.close();
   const place = path.join(conversationsOf(home), slugOf(before));
   fs.mkdirSync(place, { recursive: true });
+  // The mock agent has written it under the name of now, and there it would need no move.
+  fs.rmSync(path.join(conversationsOf(home), slugOf(now), `${conversation}.jsonl`), { force: true });
   const line = { type: 'user', uuid: '00000000-0000-4000-8000-0000000000bb', parentUuid: null, sessionId: conversation, cwd: before, timestamp: '2026-01-02T03:04:05.000Z', message: { role: 'user', content: 'Said before the folder got its name.' } };
   fs.writeFileSync(path.join(place, `${conversation}.jsonl`), `${JSON.stringify(line)}\n`);
 }
@@ -212,7 +223,8 @@ function saveLayouts(home, index) {
 }
 
 /**
- * Two agents come back at the same moment, and either may be the first. So what they left goes by their tasks. The window
+ * Two agents come back at the same moment, and either may be the first. So what they left goes by their tasks, and so does
+ * what was kept of conversations, one after the other as each was found. The window
  * shows the first one and gives it its height, so the heights are compared without their agents.
  */
 function byTask(left) {
@@ -222,12 +234,13 @@ function byTask(left) {
   const sessions = Harbor.sessions.toSorted((one, other) => taskAt(one.task_id) - taskAt(other.task_id)).map(({ last_pty_rows: _, ...session }) => session);
   const sessionAt = (id) => sessions.findIndex(({ agent_session_id: own }) => own === id);
   const usage = Harbor.usage_history.toSorted((one, other) => sessionAt(one.conversation_id) - sessionAt(other.conversation_id));
+  const kept = Harbor.transcript_archive_state.toSorted((one, other) => sessionAt(one.agent_session_id) - sessionAt(other.agent_session_id));
   const starts = left.files['starts.jsonl'];
   const resumed = (words) => (words.includes('--resume') ? 1 + sessionAt(words[words.indexOf('--resume') + 1]) : 0);
   const agents = starts.agents.toSorted((one, other) => resumed(one) - resumed(other));
   return {
     ...left,
-    projects: { ...left.projects, Harbor: { ...Harbor, sessions, heights, usage_history: usage } },
+    projects: { ...left.projects, Harbor: { ...Harbor, sessions, heights, usage_history: usage, transcript_archive_state: kept } },
     files: { ...left.files, 'starts.jsonl': { ...starts, agents } },
   };
 }
@@ -244,6 +257,7 @@ async function look(kind, home, folders) {
   for (const folder of folders) forgetToolServer(folder);
   const program = await startProgram(kind, home, { preload: PRELOAD });
   let ended;
+  let renamed;
   let seen;
   try {
     const projects = await program.page.evaluate(() => window.electronAPI.projects.list());
@@ -254,11 +268,12 @@ async function look(kind, home, folders) {
     await sleep(3_000);
     seen = { projects, running, ...await program.page.evaluate(readAll, projects) };
     await openProject(program, folders[0]);
+    renamed = agentsOfRenamed(home, folders[0]);
     seen['a conversation from before its folder was renamed'] = await resumeRenamed(program, home);
   } finally {
     ended = await program.close();
   }
-  return { seen, ended, left: stored(home), settings: JSON.parse(fs.readFileSync(foldersOf(home).config, 'utf8')) };
+  return { seen, ended, agentsOfRenamed: renamed, left: stored(home), settings: JSON.parse(fs.readFileSync(foldersOf(home).config, 'utf8')) };
 }
 
 export async function checkMovedOver({ work, say, count }) {
@@ -275,6 +290,7 @@ export async function checkMovedOver({ work, say, count }) {
   fs.writeFileSync(path.join(folders[1], '.kangentic', 'config.json'), JSON.stringify(OLDER_PROJECT_SETTINGS, null, 2));
   fs.writeFileSync(path.join(folders[1], 'kangentic.json'), JSON.stringify(OLDER_BOARD, null, 2));
   await fill(home, folders);
+  say(`NOTE    the agents of the renamed folder, as the original left them: ${JSON.stringify(agentsOfRenamed(home, folders[0]))}`);
   renameFolder(home, folders[0]);
 
   const after = stored(home);
@@ -304,6 +320,7 @@ export async function checkMovedOver({ work, say, count }) {
   // Two programs that both refuse, or both leave the conversation where it was, would be equal too.
   const renamed = original.seen['a conversation from before its folder was renamed'];
   say(`NOTE    the renamed folder in the original: ${JSON.stringify(renamed)}`);
+  say(`NOTE    its agents before that: ${JSON.stringify(original.agentsOfRenamed)}`);
   count(report('moved over: the original resumed it and took its conversation along', { answer: 'running', moved: true },
     { answer: renamed.answer, moved: JSON.stringify(renamed.before) !== JSON.stringify(renamed.after) }));
   const back = results['port, then the original'];
