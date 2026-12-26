@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-chromium-pane"
-description = "The browser pane drawn by a Chromium of the app's own, for Linux"
+description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -70,6 +70,17 @@ kangentic-run-guard = { workspace = true, optional = true }
 # X11 without a C library, so without unsafe code here.
 x11rb = { version = "0.14", features = ["shape"] }
 
+# Chromium runs inside the app there, and its view is a child of the app's window.
+[target.'cfg(target_os = "macos")'.dependencies]
+# Its reader of the processes of a Mac.
+kangentic-pty-output = { path = "../pty-output" }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSGraphics", "NSMenu", "NSResponder", "NSView", "NSWindow", "objc2-quartz-core", "objc2-core-foundation"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFDate", "CFRunLoop"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGPath"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry", "NSString", "NSThread", "objc2-core-foundation"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "objc2-core-foundation", "objc2-core-graphics"] }
+
 [dev-dependencies]
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
@@ -93,3 +104,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Com",
   "Win32_System_ProcessStatus",
 ] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGraphicsContext"] }
+tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
