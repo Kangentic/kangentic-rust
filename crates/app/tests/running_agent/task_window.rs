@@ -15,7 +15,7 @@ type Kept = (String, bool);
 
 /// The answers of `gh` in the recordings of `crates/pull-requests`, and what the original made of them.
 #[cfg(unix)]
-fn recorded(name: &str) -> (String, Value) {
+pub(super) fn recorded(name: &str) -> (String, Value) {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../pull-requests/fixtures/{name}.json"));
     let recording: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let case = &recording["cases"][0];
@@ -25,7 +25,7 @@ fn recorded(name: &str) -> (String, Value) {
 
 /// A `gh` in the first folder of the path that answers for pull request 7, and refuses all else.
 #[cfg(unix)]
-fn write_gh(folder: &Path, pull_request: &str, checks: &str) {
+pub(super) fn write_gh(folder: &Path, pull_request: &str, checks: &str) {
     use std::os::unix::fs::PermissionsExt as _;
     let (pull_request, checks) = (json!(pull_request), json!(checks));
     let text = format!(
@@ -211,7 +211,7 @@ impl AgentRun {
     }
 }
 
-fn git_in(folder: &str, words: &[&str]) {
+pub(super) fn git_in(folder: &str, words: &[&str]) {
     let git = Command::new("git")
         .args(["-c", "user.name=test", "-c", "user.email=test@example.invalid"])
         .args(words)

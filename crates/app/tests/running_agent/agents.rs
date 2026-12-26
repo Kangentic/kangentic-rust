@@ -1,0 +1,244 @@
+//! What the app does to an agent, or to what one left, without its task being moved: the pause of an agent that waited
+//! too long, unless its task is open in a window, Stop on a process that an agent left, and the failed checks of a pull
+//! request that are typed into an agent.
+//!
+//! The expected answers are those of `checkIdleTimeouts` in `session-telemetry.ts`, `leftover-processes.ts` and
+//! `failed-checks-delivery.ts` of 0.74.0.
+
+#[cfg(unix)]
+use kangentic_artifact_viewer::bridge::messages::leftover_processes;
+use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
+#[cfg(unix)]
+use kangentic_shared_types::{
+    LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, PrChecksSendResultOutcome,
+};
+
+use super::columns::heard;
+#[cfg(unix)]
+use super::task_window::{git_in, recorded, write_gh};
+use super::*;
+
+/// A look for agents that wait comes each minute.
+const NEXT_LOOK: Duration = Duration::from_secs(90);
+
+/// Puts a line of its own before those of the agent's program.
+#[cfg(unix)]
+fn also_in_the_agent(core: &AgentRun, line: &str) {
+    let agent = core.folder.path().join("claude.js");
+    let text = fs::read_to_string(&agent).unwrap();
+    let (first, rest) = text.split_once('\n').unwrap();
+    fs::write(&agent, format!("{first}\n{line}\n{rest}")).unwrap();
+}
+
+#[cfg(unix)]
+fn runs(process_id: u64) -> bool {
+    fs::read(format!("/proc/{process_id}/cmdline")).is_ok_and(|command| !command.is_empty())
+}
+
+/// The state of a task's newest session, and who paused it.
+fn session_of(core: &AgentRun, project_id: &str, task_id: &str) -> Option<(String, Option<String>)> {
+    let file = core.folder.path().join(format!("data/projects/{project_id}.db"));
+    let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let sql = "SELECT status, suspended_by FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";
+    database
+        .query_row(sql, [task_id], |row| Ok((row.get(0)?, row.get(1)?)))
+        .ok()
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_that_waits_is_paused_unless_its_task_is_open_in_a_window() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let agent = json!({ "agent": { "idleTimeoutEnabled": true, "idleTimeoutMinutes": 0.1 } });
+    core.send::<config::Set>(json!({ "config": agent })).await;
+
+    let open = core.working_task().await;
+    let shows = json!({ "host": "board", "entries": [{ "projectId": project.id, "taskId": open.id }] });
+    core.send::<task_detail_ownership::SyncOwned>(shows).await;
+    let closed = core.working_task().await;
+    let running = Some(("running".to_owned(), None));
+    until("both agents run", LIMIT, || {
+        [&open, &closed]
+            .iter()
+            .all(|task| session_of(&core, &project.id, &task.id) == running)
+    })
+    .await;
+
+    let paused = Some(("suspended".to_owned(), Some("auto".to_owned())));
+    until("the one that no window shows is paused", NEXT_LOOK, || {
+        session_of(&core, &project.id, &closed.id) == paused
+    })
+    .await;
+    let told = heard(&mut pushes, sessions::OnIdleTimeout::METHOD).await;
+    assert_eq!(told["taskId"], json!(closed.id));
+    // The same look passed over the other one.
+    assert_eq!(session_of(&core, &project.id, &open.id), running);
+    let live = core.send::<sessions::List>(json!({})).await;
+    let live = serde_json::to_value(live).unwrap();
+    let is_running = |task: &Task| {
+        let sessions = live.as_array().unwrap();
+        sessions
+            .iter()
+            .any(|one| one["taskId"] == json!(task.id) && one["status"] == json!("running"))
+    };
+    assert!(is_running(&open) && !is_running(&closed), "{live}");
+    core.finish_run().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_process_that_an_agent_left_is_reported_and_stop_ends_it() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    // The app stops nothing by itself then, and reports what it left.
+    core.send::<config::Set>(json!({ "config": { "stopLeftoverProcesses": false } }))
+        .await;
+    let left = core.folder.path().join("left.json");
+    let line = format!(
+        "process.env.MOCK_CLAUDE_FAST_DETACH_RESULT_FILE = {};",
+        json!(left)
+    );
+    also_in_the_agent(&core, &line);
+
+    let task = core.working_task().await;
+    until("the agent has left a process", LIMIT, || left.exists()).await;
+    let record: Value = serde_json::from_str(&fs::read_to_string(&left).unwrap()).unwrap();
+    assert_eq!(record["tag"], json!(task.id));
+    let process_id = record["survivorPid"].as_u64().unwrap();
+    assert!(runs(process_id));
+
+    let input = json!({ "taskId": task.id, "targetSwimlaneId": core.column("Done").await });
+    core.send::<tasks::Move>(json!({ "input": input, "projectId": null }))
+        .await;
+    let report = heard(&mut pushes, leftover_processes::OnReport::METHOD).await["report"].clone();
+    let report: LeftoverProcessReport = serde_json::from_value(report).unwrap();
+    assert!(!report.stopping_enabled);
+    let [row] = &report.processes[..] else {
+        unreachable!("{report:?}")
+    };
+    assert_eq!(serde_json::to_value(row.pid).unwrap(), json!(process_id));
+    assert_eq!((&row.task_id, &row.task_title), (&task.id, &task.title));
+    assert_eq!((row.outcome, row.reason), (LeftoverProcessOutcome::Kept, None));
+
+    let check = async || {
+        let asked = json!({ "processIds": [row.id, "one that nobody reported"] });
+        core.send::<leftover_processes::Check>(asked).await
+    };
+    let stop = async |id: &str| {
+        core.send::<leftover_processes::Stop>(json!({ "processId": id }))
+            .await
+    };
+    assert_eq!(check().await, Vec::<String>::new());
+    // Only what was reported can be stopped, and never by its number.
+    assert_eq!(stop(&process_id.to_string()).await, LeftoverStopOutcome::Ended);
+    assert!(runs(process_id));
+
+    assert_eq!(stop(&row.id).await, LeftoverStopOutcome::Stopped);
+    until("the process has ended", LIMIT, || !runs(process_id)).await;
+    assert_eq!(check().await, vec![row.id.clone()]);
+    assert_eq!(stop(&row.id).await, LeftoverStopOutcome::Ended);
+    core.finish_run().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_failed_checks_of_a_pull_request_are_typed_into_the_agent() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let ((pull_request, found), (checks, _)) = (recorded("github-pull-request"), recorded("github-checks"));
+    write_gh(core.folder.path(), &pull_request, &checks);
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    // Nobody answers there, so nothing of this reaches the real host.
+    for words in [
+        &["init", "--quiet"][..],
+        &["config", "http.proxy", "http://127.0.0.1:9"],
+        &["remote", "add", "origin", "https://github.com/owner/repo.git"],
+    ] {
+        git_in(&project.path, words);
+    }
+    let task = core.working_task().await;
+    let input = json!({ "id": task.id, "pr_url": found["url"], "pr_number": found["number"] });
+    core.send::<tasks::Update>(json!({ "input": input, "projectId": null }))
+        .await;
+    let conversations = core.folder.path().join("home/.claude/projects/w");
+    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+
+    let sent = core
+        .send::<tasks::SendPrChecks>(json!({ "taskId": task.id, "projectId": null }))
+        .await;
+    assert_eq!(sent.outcome, PrChecksSendResultOutcome::Sent);
+    // `lint` alone: a later run of each other check that failed has passed.
+    assert_eq!(serde_json::to_value(sent.count).unwrap(), json!(1));
+    let read = || fs::read_to_string(&core.read).unwrap_or_default();
+    until("the agent has read them", LIMIT, || {
+        read().contains("</failed_check>")
+    })
+    .await;
+    let read = read();
+    assert!(
+        read.contains("PR #7 ") && read.contains("1 failed check."),
+        "{read}"
+    );
+    assert_eq!(read.matches("<failed_check name=\"lint\">").count(), 1, "{read}");
+    core.finish_run().await;
+}
+
+/// `project-paused-tasks.ts`: nobody asks for the count again, so the core has to tell of it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_sidebar_hears_that_an_agent_is_paused_and_that_it_runs_again() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    assert!(core.send::<projects::PausedTasks>(json!({})).await.is_empty());
+    let task = core.working_task().await;
+    let conversations = core.folder.path().join("home/.claude/projects/w");
+    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+
+    let asked = json!({ "taskId": task.id, "projectId": null });
+    core.send::<sessions::Suspend>(asked.clone()).await;
+    let told = heard(&mut pushes, projects::OnPausedTasksChanged::METHOD).await;
+    let paused = &told["pausedTasks"][&project.id];
+    assert_eq!(paused.as_array().map(Vec::len), Some(1), "{told}");
+    assert_eq!(paused[0]["taskId"], json!(task.id), "{told}");
+
+    let asked = json!({ "taskId": task.id, "resumePrompt": null, "projectId": null });
+    core.send::<sessions::Resume>(asked).await;
+    let told = heard(&mut pushes, projects::OnPausedTasksChanged::METHOD).await;
+    assert_eq!(told["pausedTasks"], json!({}));
+    core.finish_run().await;
+}
+
+/// `mcp-connection-watch.ts`: one word for a whole run of the app, at the first agent.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_window_hears_that_agents_do_not_reach_the_tools_once_an_agent_has_started() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin(test_box).await;
+    core.finish_run().await;
+    let file = core.folder.path().join("data/config.json");
+    let mut settings: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    // An address for documents, which no computer has. So the server cannot start on it.
+    settings["mcpServer"]["bindAddress"] = json!("192.0.2.1");
+    fs::write(&file, settings.to_string()).unwrap();
+    (core.process, core.window) = AgentRun::start(test_box, core.folder.path()).await;
+
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    core.working_task().await;
+    let told = heard(&mut pushes, mcp_server::OnConnectionFailed::METHOD).await;
+    let why = told["payload"]["error"].as_str().unwrap();
+    assert!(!why.is_empty());
+    // The settings say the same when they are asked.
+    let checked = core
+        .send::<mcp_server::CheckConnection>(json!({ "options": null }))
+        .await;
+    let checked = serde_json::to_value(checked).unwrap();
+    assert_eq!(
+        (&checked["connected"], &checked["error"]),
+        (&json!(false), &json!(why))
+    );
+    core.finish_run().await;
+}
