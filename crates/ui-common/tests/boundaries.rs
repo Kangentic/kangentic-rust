@@ -8,10 +8,12 @@ use dioxus_html::{
     PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
 };
 use futures_util::FutureExt;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::error_boundary::ErrorBoundary;
 use kangentic_ui_common::messages::{SetFocused, send};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
+use kangentic_ui_common::root_restart_failure::RootRestartFailure;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_kit::use_core;
 use serde_json::json;
@@ -24,6 +26,11 @@ impl Outside for Development {
     }
 }
 
+/// The app as it ships, which has no call that restarts it for new code.
+struct Shipped;
+
+impl Outside for Shipped {}
+
 #[component]
 fn Fails(text: String) -> Element {
     Err(std::io::Error::other(text))?
@@ -31,13 +38,20 @@ fn Fails(text: String) -> Element {
 
 /// Draws the page, and lets everything it started run.
 fn shown(page: fn() -> Element) -> (String, Vec<(&'static str, serde_json::Value)>) {
+    shown_in(|| Rc::new(Development), page)
+}
+
+fn shown_in(
+    outside: fn() -> Rc<dyn Outside>,
+    page: fn() -> Element,
+) -> (String, Vec<(&'static str, serde_json::Value)>) {
     let core = FakeCore::default();
     let given = core.clone();
     let mut dom = VirtualDom::new_with_props(
         move |page: fn() -> Element| {
             let core = given.clone();
             use_core_provider(move || Core::new(core));
-            use_outside_provider(|| Rc::new(Development));
+            use_outside_provider(outside);
             page()
         },
         page,
@@ -48,6 +62,36 @@ fn shown(page: fn() -> Element) -> (String, Vec<(&'static str, serde_json::Value
         dom.render_immediate(&mut NoOpMutations);
     }
     (dioxus_ssr::render(&dom), core.asked())
+}
+
+#[test]
+fn there_is_no_restart_where_nothing_can_restart_the_app() {
+    let page = || {
+        rsx! {
+            ErrorBoundary { Fails { text: "no such column" } }
+        }
+    };
+    let (html, _) = shown_in(|| Rc::new(Shipped), page);
+    assert!(html.contains("Try again"), "{html}");
+    assert!(!html.contains("Restart"), "{html}");
+    let (html, _) = shown(page);
+    assert!(html.contains("root-error-restart"), "{html}");
+}
+
+#[test]
+fn a_restart_that_failed_says_why() {
+    let (html, _) = shown(|| {
+        let error = CaughtError {
+            name: Some("Error".to_owned()),
+            message: "Error invoking remote method 'dev:restart': Error: Disk is full".to_owned(),
+            ..CaughtError::default()
+        };
+        rsx! {
+            RootRestartFailure { error }
+        }
+    });
+    assert!(html.contains("root-error-restart-failure"), "{html}");
+    assert!(html.contains("Disk is full"), "{html}");
 }
 
 #[test]
