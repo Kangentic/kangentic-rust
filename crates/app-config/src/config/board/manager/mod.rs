@@ -175,12 +175,22 @@ struct State {
     /// The last text of each file, and what was read from it, by the project's folder.
     parsed: HashMap<PathBuf, ParsedFiles>,
     warnings: HashMap<String, Vec<String>>,
+    /// What was applied for the first board, until the project is opened.
+    applied_early: Option<AppliedEarly>,
     /// The local file as it was last applied, by the project's id.
     applied_local: HashMap<String, Option<Values>>,
     on_applied: Option<Arc<dyn Fn() + Send + Sync>>,
     host_files: HashMap<PathBuf, HostFile>,
     notices: VecDeque<Notice>,
     is_telling: bool,
+}
+
+/// The files that were applied before their project was opened.
+struct AppliedEarly {
+    project_id: String,
+    team_hash: Option<String>,
+    local_hash: Option<String>,
+    warnings: Vec<String>,
 }
 
 /// What one project's files held when they were last read. A text that is still the same is not read again.
@@ -483,6 +493,15 @@ impl BoardConfigManager {
     /// When the database fails.
     pub fn apply_config_on_open(&self) -> Result<Vec<String>, RepositoryError> {
         self.inner.turn(|turn| turn.apply_config_on_open())
+    }
+
+    /// The same before the project is opened. [`Self::apply_config_on_open`] then answers these warnings, and applies the
+    /// files again only when they have changed: a column that was written by hand gets another id each time.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn apply_config_early(&self) -> Result<(), RepositoryError> {
+        self.inner.turn(|turn| turn.apply_config_early())
     }
 
     /// Takes over a change of the files that the user said yes to.

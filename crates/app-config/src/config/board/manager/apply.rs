@@ -10,7 +10,7 @@ use kangentic_shared_domain::js::trim;
 use serde_json::Value;
 
 use super::load::{is_blank, parse_object};
-use super::{BoardApplied, BoardContentApplied, BoardFile, Turn};
+use super::{AppliedEarly, BoardApplied, BoardContentApplied, BoardFile, Turn};
 use crate::config::Values;
 use crate::config::board::apply::{ApplyContext, ColumnFieldResets, apply_board_config};
 use crate::config::board::automations::{AutomationReading, holds_unreadable_automations};
@@ -233,10 +233,28 @@ impl Turn<'_> {
         })
     }
 
+    pub(super) fn apply_config_early(&mut self) -> Result<(), RepositoryError> {
+        let warnings = self.apply_config_on_open()?;
+        self.state.applied_early = self.active().map(|(project_id, _)| AppliedEarly {
+            project_id,
+            team_hash: self.state.team_hash.clone(),
+            local_hash: self.state.local_hash.clone(),
+            warnings,
+        });
+        Ok(())
+    }
+
     pub(super) fn apply_config_on_open(&mut self) -> Result<Vec<String>, RepositoryError> {
+        let early = self.state.applied_early.take();
         let Some((project_id, project)) = self.active() else {
             return Ok(Vec::new());
         };
+        if let Some(early) = early.filter(|early| early.project_id == project_id) {
+            self.remember_hashes(&project);
+            if self.state.team_hash == early.team_hash && self.state.local_hash == early.local_hash {
+                return Ok(early.warnings);
+            }
+        }
         // A change that did not reach the host yet is only in the database.
         let host_file = self.host_file(&project);
         let is_on_host = host_file.is_some();

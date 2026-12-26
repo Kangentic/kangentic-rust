@@ -317,6 +317,12 @@ pub trait ProjectBoard {
     /// When the project's database cannot be read or written.
     fn apply_on_open(&self) -> Result<Vec<String>, RepositoryError>;
 
+    /// The same for the first board, before the project is opened. [`Self::apply_on_open`] then has these warnings.
+    ///
+    /// # Errors
+    /// Those of [`Self::apply_on_open`].
+    fn apply_early(&self) -> Result<(), RepositoryError>;
+
     /// `exportFromDb`
     fn export(&self);
 
@@ -359,6 +365,10 @@ impl ProjectBoard for AppProjectBoard {
 
     fn apply_on_open(&self) -> Result<Vec<String>, RepositoryError> {
         self.board.apply_config_on_open()
+    }
+
+    fn apply_early(&self) -> Result<(), RepositoryError> {
+        self.board.apply_config_early()
     }
 
     fn export(&self) {

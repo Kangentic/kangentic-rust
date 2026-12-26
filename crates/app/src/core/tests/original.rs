@@ -379,20 +379,7 @@ async fn a_boards_file_that_cannot_be_read_is_left_alone_and_told() {
     let again = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
     start_services(&again);
     // The file is read after the project is open, as in the original.
-    let warned = async {
-        loop {
-            let asked = message(json!({ "projectId": id }));
-            let warnings = again.tell::<board_config::GetLastWarnings>(asked).await.unwrap();
-            if !warnings.is_empty() {
-                break warnings;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    let warnings = tokio::time::timeout(Duration::from_secs(10), warned)
-        .await
-        .unwrap();
-    assert_eq!(warnings.len(), 1);
+    assert_eq!(board_warnings(&again, &id).await.len(), 1);
     let asked = message(json!({ "projectId": null }));
     let lanes = again.tell::<swimlanes::List>(asked).await;
     assert_eq!(lanes.unwrap().len(), 7, "the board opens as it was");

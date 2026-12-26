@@ -441,9 +441,9 @@ impl ProjectMessages {
         if host_of(&project).is_none()
             && parts.board.blocked_reason().is_none()
             && parts.board.exists()
-            && let Err(error) = parts.board.apply_on_open()
+            && let Err(error) = parts.board.apply_early()
         {
-            // `open` does it again, and shows and reports what is wrong.
+            // `open` tries it again, and shows and reports what is wrong.
             tracing::warn!("[BOARD_CONFIG] The first board has its old columns: {error}");
         }
         Ok(())

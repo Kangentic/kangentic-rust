@@ -474,6 +474,10 @@ impl ProjectBoard for Desk {
         Ok(warnings.unwrap_or_default())
     }
 
+    fn apply_early(&self) -> Result<(), RepositoryError> {
+        self.apply_on_open().map(drop)
+    }
+
     fn export(&self) {
         self.fake.tell("export-board", json!([]))
     }
