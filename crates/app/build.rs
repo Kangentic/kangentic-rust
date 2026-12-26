@@ -38,6 +38,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "system_menu",
         "window_left",
     ]);
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))?;
+    // Without a pattern Tauri has Cargo watch this folder. There is none, and Cargo takes what is missing for changed: every
+    // command compiled the whole app again.
+    let attributes = tauri_build::Attributes::new()
+        .app_manifest(commands)
+        .capabilities_path_pattern("./capabilities/**/*");
+    tauri_build::try_build(attributes)?;
     Ok(())
 }
