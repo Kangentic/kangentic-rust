@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { sleep } from '../../port-bench/cdp.mjs';
 import { watchOutside } from '../outside.mjs';
-import { foldersOf, makeHome, makeProject, openProject, startProgram } from '../program.mjs';
+import { foldersOf, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
 import { calm, report, rowsOf, stored } from '../stored.mjs';
 
@@ -41,6 +41,11 @@ async function tryStart(kind, home, options) {
     return { refused: error.message.split('\n')[0] };
   }
 }
+
+/** Differences with a reason, by what a line names. */
+const KNOWN = [
+  [/^two programs at once: the second/, "the window's program looks for a first window, and a box has only its page: waits for join-all"],
+];
 
 const CASES = {
   async 'two programs at once'({ kind, home, folder, said }) {
@@ -232,6 +237,7 @@ export async function checkFaults({ work, count }) {
   // At the path where it plays, because the settings name the agent by its path.
   makeHome(home);
   const folder = makeProject(home, 'Harbor');
+  await openOnce(home, folder);
   fs.cpSync(home, base, { recursive: true });
   for (const [name, play] of Object.entries(CASES)) {
     const results = {};
@@ -249,7 +255,7 @@ export async function checkFaults({ work, count }) {
     fs.writeFileSync(path.join(work, `fault ${name}.json`), JSON.stringify(results, null, 1));
     const { original, port } = results;
     for (const what of new Set([...Object.keys(original.said), ...Object.keys(port.said)])) {
-      count(report(`${name}: ${what}`, calm(original.said[what] ?? null), calm(port.said[what] ?? null)));
+      count(report(`${name}: ${what}`, calm(original.said[what] ?? null), calm(port.said[what] ?? null), KNOWN));
     }
     count(report(`${name}: rows left`, calm(original.left.projects), calm(port.left.projects)));
   }

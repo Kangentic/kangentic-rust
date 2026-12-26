@@ -10,9 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openSshServer, SSH_PASSWORD } from '../../port-box/sshd.mjs';
 import { sleep } from '../../port-bench/cdp.mjs';
-import { foldersOf, git, makeHome, makeProject, openProject, ROOT, startProgram } from '../program.mjs';
+import { foldersOf, git, makeHome, makeProject, openOnce, openProject, ROOT, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, report, stored } from '../stored.mjs';
+import { calm, report, reportLeft, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer } from '../tool-server.mjs';
 
 const HOST_HOME = '/home/dev';
@@ -79,7 +79,13 @@ function filesOnHost(folder) {
   return found.sort();
 }
 
-async function play(kind, { home, folder, server }) {
+/** What the server and the program on the host wrote down, for a run that stopped. */
+function logsOfHost(server) {
+  const kept = [server.log, ...filesOnHost(path.join(HOST_HOME, '.kangentic')).filter((name) => name.endsWith('.log')).map((name) => path.join(HOST_HOME, '.kangentic', name))];
+  return kept.map((file) => `${file}:\n${fs.readFileSync(file, 'utf8').slice(-1500)}`).join('\n');
+}
+
+async function play(kind, { home, folder, server, say }) {
   const said = {};
   let program;
   const ask = (group, method, ...given) => program.page.evaluate(
@@ -104,7 +110,7 @@ async function play(kind, { home, folder, server }) {
     said['another key than the one shown'] = await ask('ssh', 'addHost', { ...input, expectedFingerprint: `SHA256:${'A'.repeat(43)}` });
     said['a wrong password'] = await ask('ssh', 'addHost', { ...input, signIn: { method: 'create-key', password: 'wrong' } });
     said['my own setup, which has no key there'] = await ask('ssh', 'addHost', { ...input, signIn: { method: 'config' } });
-    said['a key file that is not there'] = await ask('ssh', 'checkKeyFile', path.join(home, 'no-key'));
+    said['a key file that is not there'] = await ask('ssh', 'checkKeyFile', path.join(folder, 'no-key'));
     said['still no host'] = await ask('ssh', 'listHosts');
     said['added'] = await ask('ssh', 'addHost', input);
     await inState('connected');
@@ -227,32 +233,33 @@ async function play(kind, { home, folder, server }) {
     said['cleared: projects and the folder there'] = [(await ask('projects', 'list')).value.map(({ name }) => name), fs.existsSync(path.join(HOST_PROJECT, 'README.md'))];
   } catch (error) {
     // What came before still says something.
-    said['stopped at'] = `${error.message}\n${program?.said() ?? ''}`;
+    said['stopped at'] = error.message;
+    const last = await host().catch(() => undefined);
+    say(`NOTE    ${kind}: ${error.message}. The host is ${JSON.stringify(last)}\n${logsOfHost(server)}\n${program?.said().slice(-3000)}`);
   } finally {
     said['the last quit'] = await program?.close();
   }
   return { said, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
 }
 
-export async function checkHosts({ work, count }) {
+export async function checkHosts({ work, say, count }) {
   const base = path.join(work, 'hosts-base');
   const home = path.join(work, 'hosts-home');
-  makeHome(base, { git: { worktreesEnabled: true, autoFetch: false } });
-  makeProject(base, 'Harbor');
+  // At the path where it plays, because the settings name the agent by its path.
+  makeHome(home, { git: { worktreesEnabled: true, autoFetch: false } });
+  await openOnce(home, makeProject(home, 'Harbor'));
+  fs.cpSync(home, base, { recursive: true });
   const results = {};
   for (const kind of ['original', 'port']) {
     fs.rmSync(home, { recursive: true, force: true });
     fs.cpSync(base, home, { recursive: true });
-    // The path of its agent is in the settings.
-    const { config, projects } = foldersOf(home);
-    fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replaceAll(base, home));
-    fs.writeFileSync(path.join(home, 'claude.js'), fs.readFileSync(path.join(home, 'claude.js'), 'utf8').replaceAll(base, home), { mode: 0o755 });
+    const { projects } = foldersOf(home);
     emptyHost();
     fs.mkdirSync(path.join(HOST_HOME, '.ssh'), { recursive: true, mode: 0o700 });
     furnishHost();
     const server = await openSshServer({ folder: path.join(work, `sshd-${kind}`) });
     try {
-      results[kind] = await play(kind, { home, folder: path.join(projects, 'Harbor'), server });
+      results[kind] = await play(kind, { home, folder: path.join(projects, 'Harbor'), server, say });
     } finally {
       await server.cut();
       emptyHost();
@@ -262,6 +269,6 @@ export async function checkHosts({ work, count }) {
   const { original, port } = results;
   const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
   for (const what of all) count(report(`hosts: ${what}`, calm(original.said[what] ?? null), calm(port.said[what] ?? null)));
-  for (const part of Object.keys(original.left)) count(report(`hosts, left here: ${part}`, calm(original.left[part]), calm(port.left[part])));
+  reportLeft('hosts, left here', original.left, port.left).forEach(count);
   count(report('hosts, left there', original.host, port.host));
 }

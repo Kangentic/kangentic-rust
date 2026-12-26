@@ -8,7 +8,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { foldersOf } from './program.mjs';
 
-const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** Ids of rows, and the short ones of artifacts and of who saved a board's file. */
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(?=[a-z]*\d)(?=\d*[a-z])[0-9a-z]{12}\b/gi;
 /** Filled in the background, when the computer has time for it. */
 const SEARCH_TABLES = /_fts|knowledge|chunk|vector|embedding|memory_index|retrieval/i;
 
@@ -52,6 +53,19 @@ export function rowsOf(file) {
   });
 }
 
+/** Settings and the like by their values. The board's file a team commits stays text, because the order of its keys shows. */
+function contentOf(name, bytes) {
+  if (bytes.includes(0)) return `bytes ${createHash('sha1').update(bytes).digest('hex')}`;
+  const text = bytes.toString('utf8');
+  try {
+    if (name.endsWith('.jsonl')) return text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    if (name.endsWith('.json') && !name.startsWith('kangentic.')) return JSON.parse(text);
+  } catch {
+    // Not whole, so its text is what there is to compare.
+  }
+  return text;
+}
+
 /** Every table of every database, and every file but Git's own, the logs and what the browser keeps. */
 export function stored(home) {
   const { data } = foldersOf(home);
@@ -69,9 +83,8 @@ export function stored(home) {
       else if (entry.isDirectory()) {
         if (entry.name !== '.git' && !LEFT_OUT.test(relative)) walk(full);
       // The port has the socket of its terminals in the data folder.
-      } else if (entry.isFile() && !/\.(db|db-wal|db-shm|log)$|^core\.|^Local State$/.test(entry.name)) {
-        const bytes = fs.readFileSync(full);
-        files[relative] = bytes.includes(0) ? `bytes ${createHash('sha1').update(bytes).digest('hex')}` : bytes.toString('utf8');
+      } else if (entry.isFile() && !/\.(db|db-wal|db-shm|log)$|^core\.|^terminals\.lock$|^Local State$/.test(entry.name)) {
+        files[relative] = contentOf(entry.name, fs.readFileSync(full));
       }
     }
   };
@@ -82,18 +95,32 @@ export function stored(home) {
 /** Folders of Chromium inside the original's data folder, the logs, and the port's own running state. */
 const LEFT_OUT = /^data\/(core|logs|crashes|Cache|Code Cache|GPUCache|DawnGraphiteCache|DawnWebGPUCache|blob_storage|Local Storage|Session Storage|Shared Dictionary|Network|Partitions|WebStorage|IndexedDB|databases|Crashpad|sentry|shared_proto_db|VideoDecodeStats)$|^user\/\.(cache|config|pki|local)$/;
 
+/** Numbers that are a length of time or a moment, by the name of their field. */
+const TIMED = /(?:^|_)(?:duration|started|ended|mtime)_ms$|(?:duration|total|active|waiting|runtime|rangeStart|rangeEnd|generatedAt|started|ended|mtime)Ms$|^msSince|^uptimeSeconds$/;
+
 /** Takes out what differs between two runs of one program: ids by their first place, times, ports and tokens. */
 export function plain(value) {
   const ids = new Map();
-  const text = JSON.stringify(value)
+  const inText = (text) => text
     .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:<port>')
     .replace(/\b[0-9a-f]{64}\b/g, '<token>')
+    // Moments since 1970, in milliseconds and in nanoseconds, and where a file is on the disk.
+    .replace(/\b1[789]\d{11}(\d{6})?\b/g, '<ms>')
+    .replace(/((?:device|inode)":")\d+/g, '$1<number>')
     .replace(/\b20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)/g, '<time>')
     .replace(ID, (id) => {
       if (!ids.has(id)) ids.set(id, `<id ${ids.size + 1}>`);
       return ids.get(id);
     });
-  return JSON.parse(text);
+  const walk = (one, name) => {
+    if (typeof one === 'string') return /^(device|inode)$/.test(name) ? '<number>' : inText(one);
+    // A length of 0 stays: it says that nothing was counted.
+    if (typeof one === 'number') return (one > 0 && TIMED.test(name)) || (one > 1.7e12 && one < 2e12) ? '<ms>' : one;
+    if (Array.isArray(one)) return one.map((item) => walk(item, name));
+    if (one === null || typeof one !== 'object') return one;
+    return Object.fromEntries(Object.entries(one).filter(([, item]) => item !== undefined).map(([key, item]) => [inText(key), walk(item, key)]));
+  };
+  return walk(value, '');
 }
 
 /** Texts of answers, with what differs from one run to the next of the same program taken out. */
@@ -101,6 +128,19 @@ export const calm = (value) => JSON.parse(JSON.stringify(plain(value))
   .replace(/\bpid (\d+)/g, 'pid <pid>')
   .replace(/\b\d+(\.\d+)? ?(ms|seconds?|s)\b(?! ago)/g, '<duration>')
   .replace(/\b(\d+ (seconds?|minutes?) ago|just now)\b/g, '<ago>'));
+
+/** Differences in what is left behind that have a reason, by what a line names. */
+const KNOWN_LEFT = [
+  [/files.*analytics-(usage|client-id)\.json/, 'the port keeps no marks for the usage reports, because it sends none'],
+  [/files.*data\/temp\/kangentic-model-probe/, 'the port has its temporary files in its own data folder'],
+  [/files.*config\.json\/(workspaceByProject|windowBounds)/, 'the window saves this as it closes, and a box has only its page: waits for join-all'],
+];
+
+/** Compares what two programs left in a home, part by part. The ids of all parts are counted together. */
+export function reportLeft(what, one, other) {
+  const [first, second] = [calm(one), calm(other)];
+  return Object.keys(first).map((part) => report(`${what}: ${part}`, first[part], second[part], KNOWN_LEFT));
+}
 
 /** Every place where the two differ, with both values. */
 export function differences(one, other, place = '') {

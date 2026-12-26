@@ -107,7 +107,8 @@ async function play(kind, { home, folder, protocol, work }) {
     const pushed = await until('a push message', () => pushes.messages.length > 0 && pushes.messages, 90_000).catch((error) => error.message);
     said['push, what goes out'] = typeof pushed === 'string' ? pushed : pushed.slice(0, 1).map(({ body, ...rest }) => {
       const { data, ...visible } = body;
-      const opened = data.blob ? protocol.openPushEnvelope(key, data.blob) : data;
+      const sealed = data[protocol.PUSH_ENVELOPE_DATA_KEY];
+      const opened = sealed ? protocol.openPushEnvelope(key, Buffer.from(phone.id, 'hex'), sealed) : data;
       return { ...rest, visible, keys: Object.keys(data), opened };
     });
 

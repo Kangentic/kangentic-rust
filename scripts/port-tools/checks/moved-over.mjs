@@ -11,9 +11,9 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { sleep } from '../../port-bench/cdp.mjs';
-import { foldersOf, makeHome, makeProject, openProject, startProgram } from '../program.mjs';
+import { foldersOf, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, report, rowsOf, stored } from '../stored.mjs';
+import { calm, report, reportLeft, rowsOf, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer, textOf } from '../tool-server.mjs';
 
 const PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'original-outside.cjs');
@@ -183,14 +183,16 @@ export async function checkMovedOver({ work, say, count }) {
   const settings = JSON.parse(fs.readFileSync(config, 'utf8'));
   settings.agent = { ...settings.agent, idleTimeoutMinutes: 0 };
   fs.writeFileSync(config, JSON.stringify({ ...settings, ...OLDER_SETTINGS }, null, 2));
-  // Only the second project has the older forms, so the first one has the usual columns.
-  fs.mkdirSync(path.join(folders[1], '.kangentic'), { recursive: true });
+  // A new project gets the settings of the last one written over its own file, so the older forms go into one that is
+  // known. Only the second project has them, so the first one has the usual columns.
+  await openOnce(home, ...folders);
   fs.writeFileSync(path.join(folders[1], '.kangentic', 'config.json'), JSON.stringify(OLDER_PROJECT_SETTINGS, null, 2));
   fs.writeFileSync(path.join(folders[1], 'kangentic.json'), JSON.stringify(OLDER_BOARD, null, 2));
   await fill(home, folders);
 
   const after = stored(home);
-  const texts = Object.entries(after.files).filter(([name]) => /(^data\/config|\.kangentic\/config|kangentic(\.local)?)\.json$/.test(name));
+  const texts = Object.entries(after.files).filter(([name]) => /(^data\/config|\.kangentic\/config|kangentic(\.local)?)\.json$/.test(name))
+    .map(([name, content]) => [name, typeof content === 'string' ? content : JSON.stringify(content, null, 2)]);
   for (const [form, pattern] of Object.entries(OLDER_FORMS)) {
     const where = texts.filter(([, text]) => pattern.test(text)).map(([name]) => name);
     say(`OLDER   ${form}: ${where.length > 0 ? `still in ${where.join(', ')}` : 'gone after 0.74.0 used it'}`);
@@ -200,19 +202,21 @@ export async function checkMovedOver({ work, say, count }) {
 
   fs.cpSync(home, base, { recursive: true, verbatimSymlinks: true });
   const results = {};
-  for (const [name, kind] of [['original', 'original'], ['port', 'port']]) {
+  for (const kind of ['original', 'port']) {
     fs.rmSync(home, { recursive: true, force: true });
     fs.cpSync(base, home, { recursive: true, verbatimSymlinks: true });
-    results[name] = await look(kind, home, folders);
+    results[kind] = await look(kind, home, folders);
+    // The home as that program left it, and not a new copy: the original twice, and the original after the port.
+    results[`${kind}, then the original`] = await look('original', home, folders);
   }
-  // The home as the port left it, and not a copy of the first one.
-  results.back = await look('original', home, folders);
   fs.writeFileSync(path.join(work, 'moved-over.json'), JSON.stringify(results, null, 1));
 
-  const { original, port, back } = results;
+  const { original, port } = results;
+  const twice = results['original, then the original'];
+  const back = results['port, then the original'];
   for (const what of Object.keys(original.seen)) count(report(`moved over: ${what}`, calm(original.seen[what]), calm(port.seen[what])));
-  for (const what of Object.keys(original.seen)) count(report(`back in the original: ${what}`, calm(original.seen[what]), calm(back.seen[what])));
-  for (const part of Object.keys(original.left)) count(report(`left behind: ${part}`, calm(original.left[part]), calm(port.left[part])));
+  for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(twice.seen[what]), calm(back.seen[what])));
+  reportLeft('left behind', original.left, port.left).forEach(count);
   count(report('ended by itself', original.ended, port.ended));
 
   // Nothing lost: each row of a user's own that was there before is there after.

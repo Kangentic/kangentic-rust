@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { foldersOf, makeHome, makeProject, openProject, startProgram } from '../program.mjs';
-import { calm, readDatabase, report, stored } from '../stored.mjs';
+import { until } from '../relay.mjs';
+import { calm, readDatabase, report, reportLeft, stored } from '../stored.mjs';
 import { ACCEPTS, findToolServer, forgetToolServer, openToolServer, send, textOf } from '../tool-server.mjs';
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
@@ -27,12 +28,17 @@ function lookup(home, project) {
     task: (title) => one('SELECT id FROM tasks WHERE title = ?', title),
     backlog: (title) => one('SELECT id FROM backlog_tasks WHERE title = ?', title),
     workflow: (title) => one('SELECT id FROM workflows WHERE title = ?', title),
+    artifact: (title) => {
+      const own = path.join(project.path, '.kangentic', 'artifacts', one('SELECT id FROM tasks WHERE title = ?', title));
+      return fs.existsSync(own) ? fs.readdirSync(own)[0] ?? 'none' : 'none';
+    },
+    count: (sql) => Number(one(sql)),
     attachment: (name) => one('SELECT id FROM task_attachments WHERE filename = ?', name),
     session: (title) => one('SELECT s.id FROM sessions s JOIN tasks t ON t.id = s.task_id WHERE t.title = ? ORDER BY s.rowid DESC', title),
   };
 }
 
-/** A call: the tool, and its input or what gives it from what is there by then. */
+/** A call: the tool, and its input or what gives it from what is there by then. `until` waits for a row instead. */
 const CALLS = [
   // The board as it is, and tasks.
   ['list_projects', {}],
@@ -149,6 +155,11 @@ const CALLS = [
   ['get_workflow', ({ workflow }) => ({ workflow: workflow('A plan') })],
   ['get_workflow', { workflow: 'Nobody' }],
   ['rename_workflow', ({ workflow }) => ({ workflow: workflow('A plan'), title: 'The plan' })],
+  ['link_workflow_tasks', ({ workflow }) => ({ workflow: workflow('The plan'), blocker: 'Step one', blocked: 'Step two' })],
+  ['unlink_workflow_tasks', ({ workflow }) => ({ workflow: workflow('The plan'), blocker: 'Step one', blocked: 'Step two' })],
+  ['set_task_route', ({ workflow }) => ({ workflow: workflow('The plan'), task: 'Step one', skip: ['Planning'], wait: [] })],
+  ['send_workflow_task_to_todo', ({ workflow }) => ({ workflow: workflow('The plan'), task: 'Step one' })],
+  ['remove_from_workflow', ({ workflow }) => ({ workflow: workflow('The plan'), task: 'Step one' })],
   ['add_workflow_task', ({ workflow }) => ({ workflow: workflow('The plan'), title: 'Step three', waitsFor: ['Step two'] })],
   ['start_workflow', { workflow: 'Nobody' }],
   ['pause_workflow', ({ workflow }) => ({ workflow: workflow('The plan') })],
@@ -161,10 +172,24 @@ const CALLS = [
   ['artifact_save', ({ folder }) => ({ path: path.join(folder, 'absent.md'), taskId: '1' })],
   ['artifact_list', { taskId: '1' }],
   ['artifact_read', { artifactId: NOBODY, taskId: '1' }],
+  ['artifact_read', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), taskId: '1' })],
+  ['artifact_rename', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), name: 'Board notes', taskId: '1' })],
+  ['artifact_rename', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), name: 'A name that is much too long for the card it has to be shown on', taskId: '1' })],
+  ['artifact_save', ({ folder, artifact }) => ({ path: path.join(folder, 'src', 'main.ts'), artifactId: artifact('First task, renamed'), taskId: '1' })],
+  ['artifact_notes', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), notes: 'Make it blue.', taskId: '1' })],
+  ['artifact_open', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), version: 9, taskId: '1' })],
+  ['artifact_picture', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), board: 7, taskId: '1' })],
+  ['artifact_original', ({ folder }) => ({ path: path.join(folder, 'absent.png'), taskId: '1' })],
+  ['artifact_kit', { taskId: '1' }],
+  ['artifact_delete', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), olderThan: 2, taskId: '1' })],
+  ['artifact_delete', ({ artifact }) => ({ artifactId: artifact('First task, renamed'), version: 9, taskId: '1' })],
+  ['artifact_list', { taskId: '1' }],
   ['design_guide', { action: 'read' }],
   ['design_guide', { action: 'add', rule: 'Buttons are blue.', summary: 'Blue buttons' }],
   // An agent that runs, and what is asked of it.
   ['move_task', { taskId: '2', column: 'Executing', message: 'Begin.' }],
+  // The tool answers before the agent has started.
+  { until: "SELECT count(*) FROM sessions WHERE status = 'running'" },
   ['wait_for_turn', { taskId: '2', timeoutMs: 20000 }],
   ['send_session_message', { taskId: '2', message: 'And now this.' }],
   ['list_sessions', { taskId: '2' }],
@@ -233,7 +258,6 @@ function sample(schema) {
 async function atTheDoor({ url, token }) {
   const list = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
   const known = { ...ACCEPTS, 'x-kangentic-token': token };
-  const other = new URL(url);
   const asked = {
     'without a token': [url, { headers: ACCEPTS, body: list }],
     'with a wrong token': [url, { headers: { ...ACCEPTS, 'x-kangentic-token': 'wrong' }, body: list }],
@@ -242,7 +266,7 @@ async function atTheDoor({ url, token }) {
     'an unknown method': [url, { headers: known, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'nothing', params: {} }) }],
     'another path': [new URL('/other', url).href, { headers: known, body: list }],
     'another project': [new URL(`/mcp/${NOBODY}`, url).href, { headers: known, body: list }],
-    'another host': [url, { headers: { ...known, host: `example.invalid:${other.port}` }, body: list }],
+    'another host': [url, { headers: { ...known, host: 'example.invalid:1234' }, body: list }],
     'a page from elsewhere': [url, { headers: { ...known, origin: 'https://example.invalid' }, body: list }],
     'GET': [url, { method: 'GET', headers: known }],
     'DELETE': [url, { method: 'DELETE', headers: known }],
@@ -269,7 +293,12 @@ async function play(kind, home, folders, say) {
     }
     const server = openToolServer(address);
     const there = lookup(home, project);
-    for (const [name, given] of CALLS) {
+    for (const call of CALLS) {
+      if (call.until) {
+        await until(call.until, () => there.count(call.until) > 0, 30_000).catch((error) => say(`NOTE    ${kind}: ${error.message}`));
+        continue;
+      }
+      const [name, given] = call;
       const input = typeof given === 'function' ? given(there) : given;
       const answer = await server.call(`kangentic_${name}`, input).catch((error) => ({ failed: error.message }));
       result.answers.push({ name, input: typeof given === 'function' ? 'made from ids' : given, answer });
@@ -323,8 +352,8 @@ export async function checkTools({ work, say, count }) {
     const of = (list) => Object.fromEntries(list.filter((one) => one.name === name).map(({ what, answer }) => [what, answer]));
     compare(`wrong input: ${name} (${cases.length})`, of(original.wrong), of(port.wrong));
   }
-  for (const part of Object.keys(original.stored)) compare(`stored: ${part}`, original.stored[part], port.stored[part]);
-  const called = new Set(CALLS.map(([name]) => name).concat(OF_THE_MOMENT));
+  reportLeft('stored', original.stored, port.stored).forEach(count);
+  const called = new Set(CALLS.filter(Array.isArray).map(([name]) => name).concat(OF_THE_MOMENT));
   const never = original.lists.agent.order.map((name) => name.slice('kangentic_'.length)).filter((name) => !name.startsWith('browser_') && !called.has(name));
   say(`NOTE    only listed and given wrong input: ${never.join(', ') || 'none'}`);
 }

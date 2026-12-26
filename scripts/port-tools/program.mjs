@@ -129,6 +129,16 @@ export async function startProgram(kind, home, { environment, preload } = {}) {
   return { kind, home, ...running };
 }
 
+/** A home the original has opened these projects in. The port makes a project of its own in one that has none. */
+export async function openOnce(home, ...folders) {
+  const program = await startProgram('original', home);
+  try {
+    for (const folder of folders) await openProject(program, folder);
+  } finally {
+    await program.close();
+  }
+}
+
 async function startOriginal(environment, preload) {
   const app = await _electron.launch({
     executablePath: createRequire(path.join(ROOT, 'package.json'))('electron'),
