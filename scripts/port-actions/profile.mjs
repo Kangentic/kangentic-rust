@@ -1,0 +1,74 @@
+/**
+ * Where the time of an action goes in the page: the browser's own processor profile between a press and its
+ * result, and what the page asked the core for in that time. For leads, never for a number: both cost time.
+ */
+
+/**
+ * Runs in the page: note every question to the core and when its answer came. Only the port has this link, and
+ * its page asks through `window.__TAURI__.core.invoke` (`crates/ui-kit/src/link/window.rs`), looked up at each call.
+ */
+function watchCore() {
+  const core = window.__TAURI__?.core;
+  if (!core || window.__portActionsCalls) return;
+  const calls = [];
+  window.__portActionsCalls = calls;
+  const invoke = (command, given, ...rest) => {
+    const entry = { name: given?.name ?? command, sentAt: performance.now(), answeredAt: null };
+    calls.push(entry);
+    const answer = core.invoke(command, given, ...rest);
+    const note = () => { entry.answeredAt = performance.now(); };
+    answer.then(note, note);
+    return answer;
+  };
+  // Tauri freezes what it puts there, so the page gets a copy that differs in this one function.
+  Object.defineProperty(window, '__TAURI__', { value: { ...window.__TAURI__, core: { ...core, invoke } }, configurable: true, writable: true });
+}
+
+function readCalls() {
+  return window.__portActionsCalls ?? [];
+}
+
+/** The names of the profile's functions with their own time, the largest first, inside one span of page time. */
+export function busiest(profile, fromMicros, toMicros, limit = 15) {
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const own = new Map();
+  let at = profile.startTime;
+  profile.samples.forEach((sample, index) => {
+    at += profile.timeDeltas[index];
+    if (at < fromMicros || at > toMicros) return;
+    const { functionName, url } = nodes.get(sample).callFrame;
+    const name = `${functionName || '(no name)'}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
+    own.set(name, (own.get(name) ?? 0) + (profile.timeDeltas[index + 1] ?? 0) / 1000);
+  });
+  return [...own].sort((left, right) => right[1] - left[1]).slice(0, limit).map(([name, milliseconds]) => ({ name, milliseconds: Number(milliseconds.toFixed(1)) }));
+}
+
+/** Follow the page from now on. `mark` keeps the span of one action, and `end` says what filled each. */
+export async function followPage(page) {
+  await page.evaluate(watchCore);
+  await page.send('Profiler.enable');
+  await page.send('Profiler.setSamplingInterval', { interval: 250 });
+  // The profile counts from a clock of its own, so the page's clock is read right before it starts.
+  const startedAt = await page.evaluate(() => performance.now());
+  await page.send('Profiler.start');
+  const marks = [];
+  return {
+    mark: (name, note) => {
+      if (note?.pressedAt !== undefined) marks.push({ name, ...note });
+    },
+    end: async () => {
+      const { profile } = await page.send('Profiler.stop');
+      const calls = await page.evaluate(readCalls);
+      const micros = (time) => profile.startTime + (time - startedAt) * 1000;
+      return marks.map((mark) => ({
+        ...mark,
+        busiest: busiest(profile, micros(mark.pressedAt), micros(mark.shownAt)),
+        calls: calls.filter((call) => call.sentAt >= mark.pressedAt && call.sentAt <= mark.shownAt).map((call) => ({
+          name: call.name,
+          sentAfter: Math.round(call.sentAt - mark.pressedAt),
+          tookMs: call.answeredAt === null ? null : Number((call.answeredAt - call.sentAt).toFixed(1)),
+        })),
+      }));
+    },
+  };
+}
