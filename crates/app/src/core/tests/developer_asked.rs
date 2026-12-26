@@ -182,6 +182,17 @@ mod with_the_tools {
         let inside = Path::new(&project).parent().unwrap().join("preview-projects");
         assert!(Path::new(&clone.path).starts_with(inside), "{}", clone.path);
         assert_ne!(clone.path, project);
+        // The clone fills itself behind the answer, and a seed that comes meanwhile fails on git's lock. So it does in the
+        // original.
+        let filled = Path::new(&clone.path).join(".git/kangentic-preview-filled");
+        let is_filled = async {
+            while !filled.exists() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(30), is_filled)
+            .await
+            .unwrap();
         let changed = json!({ "targetPaths": [clone.path] });
         let changed = desktop.seeds::<SeedGitChanges>(changed).await.unwrap();
         assert_eq!((changed.repos, &*changed.dir), (Number::new(1.0), "seed-1"));

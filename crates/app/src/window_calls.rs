@@ -27,6 +27,9 @@ use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Manager, State, Theme, UserAttentionType, WebviewWindow};
 use tokio::sync::oneshot;
 
+#[cfg(all(windows, feature = "devtools"))]
+pub use self::system::end_menu;
+
 use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};
 use crate::pages::{Pages, color};
@@ -228,6 +231,8 @@ impl WindowCalls {
                 self.answer(id, json(()));
                 self.pages.main.core.end();
             }
+            #[cfg(feature = "devtools")]
+            WindowCall::CloseMenu => self.answer(id, crate::window_menu::close_open_menu().and_then(json)),
             waits => {
                 self.pages.main.runtime.spawn(async move {
                     let done = calls.wait_for(waits).await;

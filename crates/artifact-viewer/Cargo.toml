@@ -22,7 +22,6 @@ sources = [
     "src/preload/pty-port-client.ts",
     "src/preload/push-callback-guard.ts",
 ]
-open = [{ name = "installDevtoolsPreloadHooks", from = "src/devtools/preload/install-globals.ts" }]
 
 [lints]
 workspace = true

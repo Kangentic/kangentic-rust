@@ -1,5 +1,6 @@
 //! What the program was asked to do.
 
+use crate::dev::IS_DEV;
 use crate::error::AppError;
 
 /// The words the core starts its workers with.
@@ -9,7 +10,7 @@ pub const EMBED_WORKER: &str = "embed-worker";
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     /// The window, with the screens inside the program.
-    Open { unfocused: bool },
+    Open { unfocused: bool, minimized: bool },
     /// The window with live updates, or the example pages of one crate.
     Live { pages: Option<String>, unfocused: bool },
     /// The window with an empty page, which shows how long the browser alone takes to open.
@@ -55,9 +56,12 @@ impl Command {
             };
         }
         let (mut pages, mut unfocused, mut small, mut without_runtime) = (None, false, false, false);
+        let mut minimized = false;
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 ("--unfocused", None | Some("live")) => unfocused = true,
+                // For a look through the tools for developers, as the original's preview in the background.
+                ("--minimized", None) if IS_DEV => minimized = true,
                 ("--small", Some("screens")) => small = true,
                 ("--without-runtime", Some("package")) => without_runtime = true,
                 ("--pages", Some("live")) => {
@@ -78,7 +82,10 @@ impl Command {
             Some(SEARCH_WORKER) => Self::SearchWorker,
             Some(EMBED_WORKER) => Self::EmbedWorker,
             Some(_) => Self::Screens { small },
-            None => Self::Open { unfocused },
+            None => Self::Open {
+                unfocused: unfocused || minimized,
+                minimized,
+            },
         })
     }
 }
@@ -93,8 +100,10 @@ mod tests {
 
     #[test]
     fn knows_its_commands() {
-        assert_eq!(parse("").unwrap(), Command::Open { unfocused: false });
-        assert_eq!(parse("--unfocused").unwrap(), Command::Open { unfocused: true });
+        let window = |unfocused, minimized| Command::Open { unfocused, minimized };
+        assert_eq!(parse("").unwrap(), window(false, false));
+        assert_eq!(parse("--unfocused").unwrap(), window(true, false));
+        assert_eq!(parse("--minimized").ok(), IS_DEV.then(|| window(true, true)));
         assert_eq!(parse("screens").unwrap(), Command::Screens { small: false });
         assert_eq!(
             parse("screens --small").unwrap(),

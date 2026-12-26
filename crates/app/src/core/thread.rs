@@ -722,19 +722,21 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     registry.after_the_board(PROGRAM, move || begins.start());
     let first = desk.first_project().map_err(|error| error.to_string());
     let shown = first.map(|first| {
+        let first = first?;
         let shown = projects.show_first(&first.id);
-        (shown.map_err(|error| error.to_string()), first)
+        Some((shown.map_err(|error| error.to_string()), first))
     });
     match shown {
+        Ok(None) => {}
         // The page has a dialog for it, which opens as soon as somebody can use it.
-        Ok((Err(why), missing)) if why.contains(ipc::PROJECT_PATH_MISSING_PREFIX) => {
+        Ok(Some((Err(why), missing))) if why.contains(ipc::PROJECT_PATH_MISSING_PREFIX) => {
             tracing::error!("[start] the project did not open: {why}");
             let pushes = desk.pushes.clone();
             let missing = OnPathMissing { project: missing };
             registry.after_the_board(OPEN_PROJECT, move || pushes.send(&missing));
         }
-        Err(why) | Ok((Err(why), _)) => desk.pushes.no_project(why),
-        Ok((Ok(_), first)) => {
+        Err(why) | Ok(Some((Err(why), _))) => desk.pushes.no_project(why),
+        Ok(Some((Ok(_), first))) => {
             let first = first.id;
             let open_now = desk.open_now.clone();
             registry.after_the_board(OPEN_PROJECT, move || {

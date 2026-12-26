@@ -47,6 +47,13 @@ export function givenBySpec(environment: LaunchOptions['env'], atStart: NodeJS.P
     .filter((entry): entry is [string, string] => entry[1] !== undefined && (entry[0] === 'NODE_ENV' || atStart[entry[0]] !== entry[1])));
 }
 
+/**
+ * Both programs with their tools for developers open minimized outside the container, by the option each has for a
+ * preview in the background.
+ */
+const isMinimized = Boolean(process.env.PORT_SPEC_TOOLS) && !isTestBox();
+const MINIMIZED = { original: '--kangentic-background-launch', port: '--minimized' };
+
 interface Home {
   folder: string;
   data: string;
@@ -110,7 +117,7 @@ async function launchOriginal(options: LaunchOptions, home: Home, executablePath
     executablePath,
     // In the container it starts as its own CI starts it.
     args: isTestBox() ? options.args : [
-      ...KEEP_DRAWING, ...quiet, ...(options.args ?? []), `--user-data-dir=${path.join(home.folder, 'user-data')}`,
+      ...KEEP_DRAWING, ...quiet, ...(options.args ?? []), ...(isMinimized ? [MINIMIZED.original] : []), `--user-data-dir=${path.join(home.folder, 'user-data')}`,
     ],
     env: home.environment,
   }).catch((error: unknown) => {
@@ -162,7 +169,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
   };
   const folder = path.dirname(executable);
   // The window opens without taking the keyboard, because its data folder is named.
-  const child = spawn(executable, [], { cwd: folder, env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, isMinimized ? [MINIMIZED.port] : [], { cwd: folder, env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
   const ended = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) {
@@ -191,7 +198,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
   running.add(one);
   child.once('error', (error) => { said += error.message; });
   // Behind the others as soon as it shows, and not only when its page answers.
-  const hiding = isVm ? undefined : setInterval(() => {
+  const hiding = isVm || isMinimized ? undefined : setInterval(() => {
     if (child.pid && sendWindowsToBack([child.pid]) > 0) clearInterval(hiding);
   }, 50);
 
@@ -199,7 +206,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
     // Wait with the small client first: Playwright gives up on a port nobody listens on yet.
     const first = await attachToPage(port, { timeoutMs: PAGE_TIMEOUT_MS, isAlive: () => child.exitCode === null });
     first.close();
-    if (child.pid && !isVm) sendWindowsToBack([child.pid]);
+    if (child.pid && !isVm && !isMinimized) sendWindowsToBack([child.pid]);
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
     closeBrowser = () => browser.close();
     const [context] = browser.contexts();

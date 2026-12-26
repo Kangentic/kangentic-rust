@@ -14,6 +14,8 @@ mod here;
 #[cfg(feature = "devtools")]
 mod inspected;
 #[cfg(feature = "devtools")]
+mod menus;
+#[cfg(feature = "devtools")]
 mod page;
 #[cfg(feature = "devtools")]
 mod previews;

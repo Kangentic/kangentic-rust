@@ -134,6 +134,15 @@ fn show(page: &WebviewWindow, click: MenuClick) -> Result<(), Error> {
         menu.append(&item)?;
         picks.push((item.id().clone(), pick));
     }
+    #[cfg(feature = "devtools")]
+    let (is_for_picture, labels) = (
+        click.picture.is_some(),
+        entries(&click)
+            .into_iter()
+            .flatten()
+            .map(|(_, label, ..)| label)
+            .collect(),
+    );
     let (clicked, shown) = (page.clone(), menu.clone());
     // It takes the place of the one for this window's last menu, and keeps this menu until then.
     page.on_menu_event(move |_, event| {
@@ -142,8 +151,87 @@ fn show(page: &WebviewWindow, click: MenuClick) -> Result<(), Error> {
             run(*pick, &clicked, &click);
         }
     });
+    #[cfg(feature = "devtools")]
+    return for_tools::popup(page, &menu, is_for_picture, labels);
+    #[cfg(not(feature = "devtools"))]
     Ok(page.popup_menu(&menu)?)
 }
+
+/// A tool's right click opens a menu too, and the tool asks which. See [`SystemMenuTold`](crate::window_messages::SystemMenuTold).
+#[cfg(feature = "devtools")]
+mod for_tools {
+    use std::sync::{Arc, Mutex, PoisonError};
+
+    use jiff::Timestamp;
+    use tauri::menu::Menu;
+    use tauri::{Manager as _, WebviewWindow, Wry};
+
+    use super::Error;
+    use crate::pages::Pages;
+    use crate::window_messages::SystemMenuTold;
+
+    /// The window with an open menu, as the system has it.
+    static OPEN: Mutex<Option<isize>> = Mutex::new(None);
+
+    fn set_open(window: Option<isize>) {
+        *OPEN.lock().unwrap_or_else(PoisonError::into_inner) = window;
+    }
+
+    #[cfg(windows)]
+    fn handle_of(page: &WebviewWindow) -> tauri::Result<isize> {
+        Ok(page.hwnd()?.0 as isize)
+    }
+
+    /// Only Windows lets the tools reach the page.
+    #[cfg(not(windows))]
+    fn handle_of(_page: &WebviewWindow) -> tauri::Result<isize> {
+        Ok(0)
+    }
+
+    pub fn popup(
+        page: &WebviewWindow,
+        menu: &Menu<Wry>,
+        is_for_picture: bool,
+        labels: Vec<String>,
+    ) -> Result<(), Error> {
+        let pages = Arc::clone(&page.state::<Arc<Pages>>());
+        let mut told = SystemMenuTold {
+            is_open: true,
+            is_for_picture,
+            labels,
+            opened_at: Timestamp::now().as_millisecond(),
+        };
+        // A person's click brings the window to the front before its menu opens. So a menu behind other windows is a tool's,
+        // and showing it would take the keyboard from whoever works in front.
+        let is_shown = page.is_focused()?;
+        if is_shown {
+            set_open(Some(handle_of(page)?));
+        }
+        pages.say(&told);
+        if !is_shown {
+            return Ok(());
+        }
+        let shown = page.popup_menu(menu);
+        set_open(None);
+        told.is_open = false;
+        pages.say(&told);
+        Ok(shown?)
+    }
+
+    /// Whether one was open.
+    pub fn close_open() -> Result<bool, Error> {
+        let open = OPEN.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let Some(_window) = open else {
+            return Ok(false);
+        };
+        #[cfg(windows)]
+        crate::window_calls::end_menu(_window)?;
+        Ok(true)
+    }
+}
+
+#[cfg(feature = "devtools")]
+pub use for_tools::close_open as close_open_menu;
 
 /// Not on the thread of the windows, because the menu waits there until it is gone.
 #[tauri::command(async)]

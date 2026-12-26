@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_app_config::config::ConfigManager;
@@ -27,12 +28,20 @@ use kangentic_tool_server::diagnostics_tools::RunningApp as _;
 use kangentic_workflow_core::Workflows;
 use kangentic_workflow_core::agent_app::McpConnection;
 use serde_json::{Map, Value, json};
+use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
+use super::menus::OpenMenus;
 use super::page::PageOfTheWindow;
 use super::sessions::SessionsForTools;
 use crate::core::shared::OpenNow;
 use crate::core::tools_here::CoreItself;
+use crate::core::window_link::WindowLink;
+use crate::window_messages::{WindowAct, WindowCall};
+
+/// A page that closes may still save something first.
+const LAST_WORD: Duration = Duration::from_secs(10);
+const LOOKS_FOR_THE_WINDOW: Duration = Duration::from_millis(50);
 
 /// What the tools reach on the desk's thread.
 pub struct OnDesk {
@@ -95,6 +104,9 @@ pub struct RunningCore {
     pub context: AppContext,
     pub itself: Arc<CoreItself>,
     pub retrieval: RetrievalClient,
+    pub window: WindowLink,
+    pub runtime: Handle,
+    pub menus: Arc<OpenMenus>,
     /// Asks the core to end.
     pub stop: Arc<Notify>,
 }
@@ -130,8 +142,22 @@ impl InspectedApp for RunningCore {
         self.facts.version.clone()
     }
 
+    /// `app.quit()`. The window goes first, because its program starts a new core when it loses this one.
     fn quit(&self) {
-        self.stop.notify_one();
+        let (window, stop) = (self.window.clone(), Arc::clone(&self.stop));
+        self.runtime.spawn(async move {
+            let (page, act) = (None, WindowAct::Close);
+            window.tell(WindowCall::OnWindow { page, act });
+            let gone = async {
+                while window.has_window() {
+                    tokio::time::sleep(LOOKS_FOR_THE_WINDOW).await;
+                }
+            };
+            if tokio::time::timeout(LAST_WORD, gone).await.is_err() {
+                tracing::warn!("[devtools] the window did not close, and the core ends without it");
+            }
+            stop.notify_one();
+        });
     }
 
     fn run_on_main(&self, work: Box<dyn FnOnce() + Send>) {
@@ -142,13 +168,12 @@ impl InspectedApp for RunningCore {
         self.itself.process_metrics()
     }
 
-    /// The window's program shows the menus, and the core never hears of one.
     fn native_menu(&self) -> Option<NativeMenu> {
-        None
+        self.menus.current()
     }
 
     fn close_native_menu(&self) -> bool {
-        false
+        self.menus.close(&self.window)
     }
 
     fn detail_owners(&self) -> Value {

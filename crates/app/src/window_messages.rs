@@ -102,6 +102,9 @@ pub enum WindowCall {
     StartAgain,
     /// The core ends with the session of Windows. From here on this program looks for no core, and so it starts none.
     SessionEnds,
+    /// Closes the system's menu that is open, so that a tool's right click leaves none on the screen.
+    #[cfg(feature = "devtools")]
+    CloseMenu,
 }
 
 /// A box of the system, with something to read and buttons under it.
@@ -316,6 +319,27 @@ pub enum Happened {
     /// It has the keyboard no longer.
     Blurred,
     Closed,
+}
+
+/// A right click has opened a menu of the system, or that menu is gone again. No page can see such a menu, so the tools for
+/// developers hear of it here.
+#[cfg(feature = "devtools")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemMenuTold {
+    pub is_open: bool,
+    /// Otherwise it is the one for text.
+    pub is_for_picture: bool,
+    /// Without the lines between them.
+    pub labels: Vec<String>,
+    /// Milliseconds since 1970.
+    pub opened_at: i64,
+}
+
+#[cfg(feature = "devtools")]
+impl Request for SystemMenuTold {
+    const NAME: &'static str = "window.systemMenu";
+    type Answer = ();
 }
 
 /// A process of the browser is gone, and the app did not ask for that.

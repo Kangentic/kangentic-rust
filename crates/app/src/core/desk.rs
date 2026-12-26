@@ -241,16 +241,15 @@ impl Desk {
         })
     }
 
-    /// The project that was open last. The test project is made when there is none at all.
-    pub fn first_project(&self) -> Result<Project> {
+    /// The project that was open last. The test project is made when there is none at all. The original's own tests get
+    /// none, because they start with an app that has no project and open theirs.
+    pub fn first_project(&self) -> Result<Option<Project>> {
         let last = self.projects(|projects| projects.get_last_opened())?;
-        match last {
-            Some(project) => Ok(project),
-            None => {
-                let input = test_project(self.databases.paths())?;
-                self.projects(|projects| projects.create(&input))
-            }
+        if last.is_some() || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test") {
+            return Ok(last);
         }
+        let input = test_project(self.databases.paths())?;
+        self.projects(|projects| projects.create(&input)).map(Some)
     }
 
     pub fn projects<T>(

@@ -47,6 +47,7 @@ use tokio::sync::Notify;
 use super::census::census;
 use super::context::{CommandsOfAgents, JarsOfPanes, StartOfWorkflowAgents, TimerLater, TimesOfTheApp};
 use super::inspected::{OnDesk, RunningCore, TraceAfar};
+use super::menus::{self, OpenMenus};
 use super::page::{self, PageOfTheWindow};
 use super::previews::{self, StopsOfPreviews, ToolsLater};
 use super::seeds::{self, AppForSeeds, ArtifactsForSeeds, IndexForSeeds, PreviewFiller};
@@ -105,6 +106,7 @@ struct Inside {
     sessions: Rc<OnceLock<SessionsForTools>>,
     later: Arc<OnceLock<ToolsLater>>,
     timer: Arc<TimerLater>,
+    menus: Arc<OpenMenus>,
     made: OnceCell<Made>,
     is_installed: Cell<bool>,
     /// A project opened before the program had installed the tools.
@@ -237,6 +239,9 @@ impl Developer {
             },
             itself: Arc::clone(&from.tools.itself),
             retrieval: from.sides.search.calls.clone(),
+            window: desk.window.clone(),
+            runtime: desk.runtime.clone(),
+            menus: Arc::clone(&self.0.menus),
             stop: Arc::clone(&begun.stop),
         };
         let machinery = self.machinery(begun, from, app, (&config_dir, sessions));
@@ -391,8 +396,10 @@ impl Developer {
         }
     }
 
-    /// A preview's own messages. Everywhere else they are unknown, as in the original.
+    /// What the window's program tells, and a preview's own messages. Everywhere else those are unknown, as in the
+    /// original.
     pub fn answer(&self, to: &mut Registry) {
+        menus::answer(to, &self.0.menus);
         if facts().launch.is_ephemeral {
             self.answer_as_a_preview(to);
         }

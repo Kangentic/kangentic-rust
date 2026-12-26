@@ -7,6 +7,8 @@ use crate::window_messages::{NoticeEnd, Place, ShownNotice};
 pub use on_windows::{capture, show_notice};
 #[cfg(all(windows, test))]
 pub use quietly::NoneActivated;
+#[cfg(all(windows, feature = "devtools"))]
+pub use quietly::end_menu;
 #[cfg(windows)]
 pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
 
@@ -26,6 +28,18 @@ mod quietly {
         // SAFETY: it takes a number and touches no memory. It fails when this program is not in front itself, and then
         // the other window's button in the taskbar blinks.
         let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+    }
+
+    /// Closes the menu that this window of the system has open. The menu holds up the thread of the windows until it is
+    /// gone, so this only leaves a message there.
+    #[cfg(feature = "devtools")]
+    pub fn end_menu(window: isize) -> windows::core::Result<()> {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CANCELMODE};
+
+        let window = HWND(window as *mut std::ffi::c_void);
+        // SAFETY: the message carries no pointer. Windows refuses a window that is gone.
+        unsafe { PostMessageW(Some(window), WM_CANCELMODE, WPARAM(0), LPARAM(0)) }
     }
 
     /// While it is there, no window of this thread is activated.

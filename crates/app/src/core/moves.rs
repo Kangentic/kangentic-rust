@@ -526,7 +526,7 @@ mod tests {
         let work = async {
             let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
             let desk = Rc::new(Desk::new(&guard, Handle::current(), timers).unwrap());
-            let project = desk.first_project().unwrap();
+            let project = desk.first_project().unwrap().unwrap();
             let (shared, reconcile) = restarts(&desk, &guard);
             let _held = shared.locks.place("task").await;
             let project = TaskProject {

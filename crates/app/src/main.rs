@@ -11,6 +11,7 @@
 //! With `--features devtools` each of them has the tools for developers, `package` left out.
 //!
 //! `--unfocused` opens the window without taking the keyboard from the program in front.
+//! `--minimized` opens it minimized. Only a build with the tools for developers knows that one.
 
 // A release window opens no terminal beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -125,13 +126,13 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     // `args` would panic on a text that is not Unicode.
     let arguments = std::env::args_os().skip(1);
     match Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))? {
-        Command::Open { unfocused } => {
+        Command::Open { unfocused, minimized } => {
             marks::mark("window-runs");
-            window::open(&guard, &window::Shows::Inside, unfocused)
+            window::open(&guard, &window::Shows::Inside, unfocused, minimized)
         }
         Command::Empty => {
             marks::mark("window-runs");
-            window::open(&guard, &window::Shows::Nothing, true)
+            window::open(&guard, &window::Shows::Nothing, true, false)
         }
         Command::Core { build } => {
             marks::mark("core-runs");

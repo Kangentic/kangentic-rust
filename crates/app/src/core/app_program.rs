@@ -50,6 +50,7 @@ use kangentic_automations::stop_script::StopScripts;
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
+use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::gpu_health::{
     FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
 };
@@ -583,9 +584,10 @@ impl ProgramApp for CoreApp {
             Step::InstallDevtools => self.developer.install(program)?,
             Step::QuitDevtools => self.developer.quit(),
             Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
+            // Only a build for developers asks for it. It watches this thread.
+            Step::StartEventLoopLagMonitor => LagMonitor::global().start(),
             // The core did it as it started, or the window's program did it.
-            Step::StartEventLoopLagMonitor
-            | Step::DropInheritedAccountHomes
+            Step::DropInheritedAccountHomes
             | Step::InstallMessageReporting
             | Step::InstallDiagnostics
             | Step::DisableGraphicsCard

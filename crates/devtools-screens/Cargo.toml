@@ -24,19 +24,6 @@ sources = [
     "src/devtools/shared/types.ts",
     "src/devtools/worker/dev-index-methods.ts",
 ]
-open = [
-    { name = "addTerminalTraceListener", from = "src/main/pty/terminal-trace.ts" },
-    { name = "ConversationUsageStore", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
-    { name = "getSyncWorkByLabel", from = "src/main/diagnostics/event-loop-lag.ts" },
-    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-    { name = "PATHS", from = "src/main/config/paths.ts" },
-    { name = "recordTerminalTrace", from = "src/main/pty/terminal-trace.ts" },
-    { name = "runProjectionPass", from = "src/main/retrieval/graph/projection-engine.ts" },
-    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-    { name = "TurnUsageInput", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
-    { name = "WorkerContext", from = "src/main/retrieval/worker/methods.ts" },
-    { name = "writeProjectionCache", from = "src/main/retrieval/graph/projection-engine.ts" },
-]
 
 [lints]
 workspace = true

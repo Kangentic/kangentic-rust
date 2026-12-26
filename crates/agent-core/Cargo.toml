@@ -29,7 +29,6 @@ sources = [
     "src/main/agent/transcript-service.ts",
 ]
 open = [
-    { name = "registerDevtoolsMcpTools", from = "src/devtools/mcp/register.ts" },
 ]
 
 [lints]

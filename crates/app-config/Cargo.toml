@@ -46,7 +46,6 @@ sources = [
   "src/main/projects/project-paused-tasks.ts",
 ]
 open = [
-    { name = "notifyDevtoolsRefresh", from = "src/devtools/install.ts" },
     { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
     { name = "HOST_TEAM_PENDING_REASON", from = "src/main/remote/remote-board-config.ts" },
     { name = "HOST_TEAM_POLL_MS", from = "src/main/remote/remote-board-config.ts" },

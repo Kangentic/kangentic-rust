@@ -201,10 +201,10 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|error| error.to_string())
 }
 
-/// Opens the window and stays until it is closed. The core goes on after that.
-pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
+/// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
+pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -> Result<ExitCode, AppError> {
     // A script that names the data folder shares the screen with a person at the keyboard.
-    let unfocused = unfocused || named_data_dir().is_some();
+    let unfocused = unfocused || minimized || named_data_dir().is_some();
     // The original takes no lock in its tests and its previews. Here a script starts more than one window.
     let is_alone = matches!(shows, Shows::Inside | Shows::Server(_)) && !unfocused && !is_test();
     let _only = if is_alone {
@@ -277,7 +277,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         })
         .build(context)?;
     mark("tauri-ready");
-    show(&app, &pages, guard, shows, unfocused)?;
+    show(&app, &pages, guard, shows, (unfocused, minimized))?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
@@ -288,7 +288,7 @@ fn show(
     pages: &Arc<Pages>,
     guard: &RunGuard,
     shows: &Shows,
-    unfocused: bool,
+    (unfocused, minimized): (bool, bool),
 ) -> Result<(), AppError> {
     let may_ask = CapabilityBuilder::new("screens")
         .window(MAIN)
@@ -363,7 +363,7 @@ fn show(
         .focused(!unfocused)
         // A script's window stays small, as the original's is in its tests. Never saved, it opens maximized.
         .maximized(!unfocused && !is_test() && saved.is_none())
-        .visible(saved.is_none())
+        .visible(saved.is_none() && !minimized)
         .build()?;
     if light != dark && window.theme()? == Theme::Light {
         window.set_background_color(Some(color(light)))?;
@@ -372,13 +372,15 @@ fn show(
         put_at(&window, place(saved.bounds))?;
         let maximize = saved.maximized && !unfocused && !is_test();
         if unfocused {
-            show_without_focus(&window, maximize, false)?;
+            show_without_focus(&window, maximize, minimized)?;
         } else {
             if maximize {
                 window.maximize()?;
             }
             window.show()?;
         }
+    } else if minimized {
+        show_without_focus(&window, false, true)?;
     }
     let (others, handle) = (Arc::clone(pages), app.handle().clone());
     window.on_window_event(move |event| {
