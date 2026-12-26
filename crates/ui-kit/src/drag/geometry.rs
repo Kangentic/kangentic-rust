@@ -111,8 +111,8 @@ pub enum MoveStyle {
     /// The bare move, not rounded, and none at rest. The original's columns.
     Exact,
     /// Whole pixels, no transform at rest, and a transition that changes everything at once. The original's
-    /// rows of projects: a list that gets its ids in a new array each time it is drawn leaves that on its rows, so
-    /// the color under the pointer does not fade.
+    /// rows of projects have it after each drawing of their list, so the color under the pointer does not fade. They lose
+    /// it when a row is drawn alone, until the list is drawn again. Here they have it always.
     RestsStill,
 }
 

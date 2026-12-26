@@ -354,6 +354,10 @@ impl Turn<'_> {
 
     fn attach(&mut self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) {
         self.detach();
+        // Its warnings are of a moment before another project was open.
+        self.state
+            .applied_early
+            .take_if(|early| early.project_id != project_id);
         self.state.window = Some(window);
         let number = self.next_number();
         self.state.active = Some(Active {

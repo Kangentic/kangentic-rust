@@ -604,3 +604,25 @@ async fn a_deleted_column_leaves_the_profiles_in_the_file() {
     let written: Value = serde_json::from_str(&setup.read_both()[0].take().unwrap()).unwrap();
     assert_eq!(written["profiles"], expected);
 }
+
+/// The original applies once and has no such moment, so its recording cannot say this.
+#[tokio::test]
+async fn a_board_applied_early_is_applied_again_only_after_another_project() {
+    let setup = setup_with(r#"{ "version": 1, "columns": [{ "name": "By hand" }] }"#);
+    let (manager, applied) = (&setup.manager, [json!(["applied"])]);
+    let attach = |id: &str| manager.attach(id, &setup.project, Arc::new(setup.events.clone()));
+
+    attach(PROJECT);
+    manager.apply_config_early().unwrap();
+    assert_eq!(setup.events.take(), applied);
+    attach(PROJECT);
+    manager.apply_config_on_open().unwrap();
+    assert_eq!(setup.events.take(), [Value::Null; 0], "its files are the same");
+
+    manager.apply_config_early().unwrap();
+    setup.events.take();
+    attach("another");
+    attach(PROJECT);
+    manager.apply_config_on_open().unwrap();
+    assert_eq!(setup.events.take(), applied);
+}

@@ -385,6 +385,12 @@ impl Tip {
             close("resize"),
             close("blur"),
         ];
+        // React draws a tip that focus opens within that event, so the scroll that Tab caused closes it.
+        if self.is_focus_opened.get() {
+            let listener = Listener::capture(&window, "scroll", scroll);
+            self.open.borrow_mut().push(listener);
+            return;
+        }
         // The browser tells of a move and then of the scroll before it in one frame. React draws the tip after that
         // frame's events and Dioxus between the two, so the scroll that brought the trigger here would close it.
         let tip = Rc::clone(self);
