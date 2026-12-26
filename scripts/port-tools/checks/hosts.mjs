@@ -76,28 +76,18 @@ function settled(value) {
 
 const DEBUG_FILE = /^debug\/(.*)\.json$/;
 
-/**
- * The debug files by whose they are, because each is named by an id of its run. Of the changes in one, what set them off
- * counts: whether an agent rests between two turns that follow each other at once is a matter of milliseconds.
- */
+/** The debug files by whose they are and when, because each is named by an id of its run. */
 function byAgent({ files, ...left }, taskSession) {
-  const ofAgents = {};
+  const ofAgents = { 'the agent of the task': [], 'the Design agent': [] };
   const others = {};
-  for (const [name, content] of Object.entries(files)) {
-    const [, id] = DEBUG_FILE.exec(name) ?? [];
-    if (!id) {
-      others[name] = content;
-      continue;
-    }
-    const { recentTransitions, ...state } = content;
-    const whose = id === taskSession ? 'the agent of the task' : 'the Design agent';
-    ofAgents[whose] = [...(ofAgents[whose] ?? []), { ...state, setOffBy: [...new Set(recentTransitions.map(({ trigger }) => trigger))].sort() }];
+  const byTime = ([, one], [, other]) => (one?.lastSignalAt ?? 0) - (other?.lastSignalAt ?? 0);
+  for (const [name, content] of Object.entries(files)) if (!DEBUG_FILE.test(name)) others[name] = content;
+  for (const [name, state] of Object.entries(files).filter(([one]) => DEBUG_FILE.test(one)).sort(byTime)) {
+    const whose = DEBUG_FILE.exec(name)[1] === taskSession ? 'the agent of the task' : 'the Design agent';
+    ofAgents[whose].push(state);
   }
   return { ...left, files: others, debug: ofAgents };
 }
-
-/** What a program wrote about each message it typed: how long it waited, and whether it pressed Enter again. */
-const pastes = (program) => (program?.said() ?? '').split('\n').filter((line) => line.includes('[paste-engine]')).map((line) => line.slice(line.indexOf('[paste-engine]')));
 
 /** What set each change off, and how many milliseconds after the one before. */
 function timesOf({ files }, taskSession) {
@@ -107,7 +97,8 @@ function timesOf({ files }, taskSession) {
   }).sort().join(' | ');
 }
 
-const agentStarts = () => (fs.existsSync(HOST_STARTS) ? fs.readFileSync(HOST_STARTS, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+/** Only whole lines, because an agent may be writing its own right now. */
+const agentStarts = () => (fs.existsSync(HOST_STARTS) ? fs.readFileSync(HOST_STARTS, 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line)) : []);
 const isAlive = (pid) => {
   try {
     process.kill(pid, 0);
@@ -143,7 +134,6 @@ async function play(kind, { home, folder, server, say }) {
   const said = {};
   let program;
   let taskSession;
-  const typed = [];
   const ask = (group, method, ...given) => program.page.evaluate(
     ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value: value ?? null }), (error) => ({ refused: error.message })),
     [group, method, given],
@@ -272,7 +262,6 @@ async function play(kind, { home, folder, server, say }) {
 
     // A quit leaves the agent running, and the next start takes it back.
     said['the quit'] = await program.close();
-    typed.push(...pastes(program));
     await sleep(1_000);
     said['after the quit: the agent'] = isAlive(agent.pid);
     said['after the quit: the Design agent'] = isAlive(designer.pid);
@@ -330,8 +319,6 @@ async function play(kind, { home, folder, server, say }) {
     say(`NOTE    ${kind}: ${error.message}. The host is ${JSON.stringify(last)}\n${logsOfHost(server)}\n${program?.said().slice(-3000)}`);
   } finally {
     said['the last quit'] = await program?.close();
-    typed.push(...pastes(program));
-    say(`NOTE    ${kind} typed:\n  ${typed.join('\n  ')}`);
   }
   return { said, taskSession, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
 }
