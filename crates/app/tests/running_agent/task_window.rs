@@ -69,7 +69,8 @@ impl AgentRun {
         until(text, LIMIT, || self.arguments_of_starts().contains(text)).await;
     }
 
-    /// Whether each agent so far still runs, the first one first. One that ended and was not waited for has no command.
+    /// Whether each start of the program still runs, the first one first. The app asks it for its version before the agent.
+    /// One that ended and was not waited for has no command.
     #[cfg(target_os = "linux")]
     fn agents_run(&self) -> Vec<bool> {
         let processes = fs::read_to_string(self.folder.path().join(PROCESSES)).unwrap_or_default();
@@ -241,12 +242,15 @@ async fn a_reset_ends_the_agent_and_a_resume_goes_on_with_its_conversation() {
 
     let conversation = core.conversations(&project.id)[0].0.clone().unwrap();
     #[cfg(target_os = "linux")]
-    assert_eq!(core.agents_run(), [true]);
+    assert_eq!(core.agents_run().last(), Some(&true));
 
     core.send::<sessions::Reset>(json!({ "taskId": task.id, "projectId": null }))
         .await;
     #[cfg(target_os = "linux")]
-    until("the agent has ended", LIMIT, || core.agents_run() == [false]).await;
+    until("the agent has ended", LIMIT, || {
+        !core.agents_run().contains(&true)
+    })
+    .await;
     assert_eq!(core.left_as(&project.id), ("exited".to_owned(), None, None));
     let live = core.send::<sessions::List>(json!({})).await;
     assert!(live.is_empty(), "{live:?}");
