@@ -259,6 +259,8 @@ export async function checkPhone({ work, count }) {
     results[kind] = await play(kind, { home, folder, protocol, work });
   }
   const { original, port } = results;
+  // Two empty lists would be equal too.
+  count(report('phone: a move of the phone reached the page of the original', true, original.said['moves of the phone, told to the page'].includes(true)));
   for (const what of Object.keys(original.said)) count(report(`phone: ${what}`, calm(original.said[what]), calm(port.said[what])));
   for (const part of Object.keys(original.stored)) count(report(`phone, stored: ${part}`, calm(original.stored[part]), calm(port.stored[part])));
 }

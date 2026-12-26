@@ -301,6 +301,11 @@ export async function checkMovedOver({ work, say, count }) {
 
   const { original, port } = results;
   const twice = results['original, then the original'];
+  // Two programs that both refuse, or both leave the conversation where it was, would be equal too.
+  const renamed = original.seen['a conversation from before its folder was renamed'];
+  say(`NOTE    the renamed folder in the original: ${JSON.stringify(renamed)}`);
+  count(report('moved over: the original resumed it and took its conversation along', { answer: 'running', moved: true },
+    { answer: renamed.answer, moved: JSON.stringify(renamed.before) !== JSON.stringify(renamed.after) }));
   const back = results['port, then the original'];
   for (const what of Object.keys(original.seen)) count(report(`moved over: ${what}`, calm(original.seen[what]), calm(port.seen[what])));
   for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(withoutLayout(what, twice.seen[what])), calm(withoutLayout(what, back.seen[what]))));
