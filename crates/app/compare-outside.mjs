@@ -10,11 +10,14 @@
  *   cargo build -p kangentic-app
  *   node crates/app/compare-outside.mjs
  *
- * The feed is played by a server on 127.0.0.1. The notes come from the public list of releases, as in both programs, and
- * are compared by their versions. No window takes the keyboard. Windows only. It takes a minute.
+ * The feed is played by a server on 127.0.0.1. The notes come from the public list of releases, as in both programs, so
+ * it needs the internet. No window takes the keyboard. Windows only. It takes a minute.
+ *
+ * It is no section of `compare-columns.mjs`: those run in the page, and this moves windows and changes the feed between
+ * two starts.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -28,7 +31,13 @@ import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { readTable } from '../../scripts/port-spec/table.mjs';
 
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'compare-outside-'));
+/** Set for the program that does the work. The one that was called only waits for it. */
+const WORK = 'COMPARE_OUTSIDE_WORK';
+/** What the worker ends on when the programs differ, as in `compare-columns.mjs`. */
+const DIFFERS = 10;
+const work = process.env[WORK] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'compare-outside-'));
+/** The homes of the port, each with its own copy of the program, because one that ends looks for all that run from its file. */
+const PORTS = { port: path.join(work, 'kangentic-app.exe'), 'port-alone': path.join(work, 'alone', 'kangentic-app.exe') };
 const table = { ...readTable(checkout), platform: process.platform };
 const say = (text) => console.log(text);
 
@@ -106,7 +115,7 @@ const FEEDS = [
   [word('plain', { title: 'Another title', publishedAt: '2026-01-02T00:00:00Z' }), word('later')],
 ];
 
-/** Gives each program its own feed. An answer that is no list comes from a feed of its own. */
+/** Gives each program its own feed. */
 async function startFeed() {
   const feed = { turn: 0, asked: [] };
   const server = http.createServer((request, answer) => {
@@ -120,7 +129,9 @@ async function startFeed() {
   return feed;
 }
 
-function makeHome(name, settings) {
+const STARTS_AT = { x: 60, y: 60, width: 1200, height: 800 };
+
+function makeHome(name) {
   const home = path.join(work, name);
   const folders = homeFolders(home);
   for (const folder of [folders.project, folders.temporary, path.join(folders.user, 'AppData', 'Roaming'), path.join(folders.user, 'AppData', 'Local')]) {
@@ -129,7 +140,7 @@ function makeHome(name, settings) {
   fs.writeFileSync(folders.settings, JSON.stringify({
     hasCompletedFirstRun: true, displayLanguage: 'en', hasAnsweredLanguageSuggestion: true, autoUpdate: false, stayAwake: false,
     stopLeftoverProcesses: false, notifications: { muted: true }, restoreWindowPosition: true,
-    windowBounds: { x: 60, y: 60, width: 1200, height: 800 }, windowMaximized: false, ...settings,
+    windowBounds: STARTS_AT, windowMaximized: false,
   }));
   fs.writeFileSync(folders.modeFile, 'quiet');
   return home;
@@ -161,11 +172,18 @@ async function start(program, home, environment) {
 async function close(running) {
   const home = open.get(running);
   open.delete(running);
-  if (running.program.kind !== 'port') return running.stop();
-  await running.page.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {});
-  await sleep(1500);
-  execFileSync(running.program.executable, ['stop'], { env: buildEnvironment(home) });
-  return running.stop({ closes: false });
+  const isPort = running.program.kind === 'port';
+  let ended;
+  try {
+    if (isPort) {
+      await running.page.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {});
+      await sleep(1500);
+      execFileSync(running.program.executable, ['stop'], { env: buildEnvironment(home) });
+    }
+  } finally {
+    ended = await running.stop({ closes: !isPort });
+  }
+  assert.deepEqual(ended.endedByForce, [], `${running.program.label} ends by itself`);
 }
 
 const settingsOf = (home) => JSON.parse(fs.readFileSync(homeFolders(home).settings, 'utf8'));
@@ -183,10 +201,13 @@ async function play(program, side) {
     moveTo(main, { x: 140, y: 90, width: 1100, height: 700 });
     await sleep(1500);
     const moved = settingsOf(home);
+    assert.notDeepEqual(placeOf(main), seen['the window opens where it was left'], 'the window moved');
+    assert.notDeepEqual(moved.windowBounds, STARTS_AT, 'the new place is saved');
     seen['a moved window is saved'] = [moved.windowBounds, moved.windowMaximized];
     seen['the languages of the computer'] = await page.evaluate(() => window.electronAPI.language.getInfo());
-    const notes = await page.evaluate(() => window.electronAPI.updater.getReleaseHistory().catch((error) => ({ refused: String(error) })));
-    seen['the notes of older versions'] = Array.isArray(notes) ? notes : (notes?.releases ?? notes?.entries ?? notes);
+    const notes = await page.evaluate(() => window.electronAPI.updater.getReleaseHistory());
+    assert.ok(notes.ok && notes.releases.length > 0, 'the notes of older versions came');
+    seen['the notes of older versions'] = notes.releases;
     seen['the news of the first start'] = await until('the news', async () => { const all = await history(page); return all.length > 0 && all; });
     await page.evaluate(() => window.electronAPI.announcements.markRead('first'));
     await page.evaluate(() => window.electronAPI.announcements.markRead('nobody'));
@@ -209,13 +230,11 @@ async function play(program, side) {
 }
 
 /** Without what is another in each run: today's times. */
-const plain = (value) => JSON.parse(JSON.stringify(value ?? null).replaceAll(/"(firstSeenAt|readAt)":"[^"]+"/g, '"$1":"<time>"')
-  .replaceAll(/"expiresAt":"[^"]+"/g, '"expiresAt":"<a day>"'));
+const plain = (value) => JSON.parse(JSON.stringify(value ?? null).replaceAll(/"(firstSeenAt|readAt)":"[^"]+"/g, '"$1":"<time>"'));
 
 /** The restart. The original's would start the program without what the bench gave it. */
 async function playPort(program) {
-  const home = makeHome('port-alone', {});
-  const folder = homeFolders(home);
+  const home = makeHome('port-alone');
   const { running, page } = await start(program, home);
   const debugPort = Number(new URL(page.socket.url).port);
   // The window goes and a new one comes, on the same debugging port, because it gets the environment of the old one.
@@ -226,39 +245,61 @@ async function playPort(program) {
   await next.waitFor(() => document.body?.innerText.includes('Einstellungen') || document.documentElement.lang === 'de', undefined, { timeoutMs: 20_000, what: 'the German page' });
   say(`port    a new language restarts the app: ${await next.evaluate(() => document.documentElement.lang)}`);
   assert.equal(settingsOf(home).displayLanguage, 'de');
-  const front = foregroundPid();
-  assert.notEqual(executableOf(front)?.toLowerCase(), program.executable.toLowerCase(), 'the new window does not take the keyboard');
-  await next.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {});
-  await sleep(1500);
-  execFileSync(program.executable, ['stop'], { env: buildEnvironment(home) });
-  open.delete(running);
-  await running.stop({ closes: false });
-  const left = readProcesses().filter(({ pid, name }) => name === path.basename(program.executable).toLowerCase() && executableOf(pid)?.toLowerCase() === program.executable.toLowerCase());
-  assert.equal(left.length, 0, `nothing of ${folder.data} runs on`);
+  const isOwn = (pid) => executableOf(pid)?.toLowerCase() === program.coreExecutable.toLowerCase();
+  assert.ok(!isOwn(foregroundPid()), 'the new window does not take the keyboard');
+  running.page.close();
+  running.page = next;
+  await close(running);
+  const left = readProcesses().filter(({ pid, name }) => name === path.basename(program.executable).toLowerCase() && isOwn(pid));
+  assert.equal(left.length, 0, `nothing of ${home} runs on`);
 }
 
-const started = performance.now();
-const executable = path.join(work, 'kangentic-app.exe');
-fs.copyFileSync(path.join(checkout, 'target', 'debug', 'kangentic-app.exe'), executable);
-const alone = path.join(work, 'alone', 'kangentic-app.exe');
-fs.mkdirSync(path.dirname(alone));
-fs.copyFileSync(executable, alone);
-const played = await Promise.allSettled([
-  play(describeProgram('electron-build'), 'original'),
-  play(describeProgram(`port:${executable}`), 'port'),
-  playPort(describeProgram(`port:${alone}`)),
-]);
-for (const running of [...open.keys()]) await close(running).catch((error) => say(`a program was not closed: ${error.message}`));
-let count = 0;
-const [original, port, own] = played;
-if (original.status === 'fulfilled' && port.status === 'fulfilled') {
-  for (const name of Object.keys(original.value)) {
-    const [one, other] = [original, port].map(({ value }) => JSON.stringify(plain(value[name])));
-    if (one !== other) count += 1;
-    say(`${one === other ? 'equal  ' : 'DIFFERS'} ${name}${one === other ? '' : `\n  first:  ${one.slice(0, 900)}\n  second: ${other.slice(0, 900)}`}`);
+async function main() {
+  const started = performance.now();
+  for (const program of Object.values(PORTS)) {
+    fs.mkdirSync(path.dirname(program), { recursive: true });
+    fs.copyFileSync(path.join(checkout, 'target', 'debug', 'kangentic-app.exe'), program);
   }
+  const played = await Promise.allSettled([
+    play(describeProgram('electron-build'), 'original'),
+    play(describeProgram(`port:${PORTS.port}`), 'port'),
+    playPort(describeProgram(`port:${PORTS['port-alone']}`)),
+  ]);
+  for (const running of [...open.keys()]) await close(running).catch((error) => say(`a program was not closed: ${error.message}`));
+  let count = 0;
+  const [original, port] = played;
+  if (original.status === 'fulfilled' && port.status === 'fulfilled') {
+    for (const name of Object.keys(original.value)) {
+      const [one, other] = [original, port].map(({ value }) => JSON.stringify(plain(value[name])));
+      if (one !== other) count += 1;
+      say(`${one === other ? 'equal  ' : 'DIFFERS'} ${name}${one === other ? '' : `\n  first:  ${one.slice(0, 900)}\n  second: ${other.slice(0, 900)}`}`);
+    }
+  }
+  for (const { status, reason } of played) if (status === 'rejected') { count += 1; say(`FAILED  ${reason.stack}`); }
+  say(count === 0 ? 'Both programs did the same.' : `${count} differences. Homes and logs: ${work}`);
+  say(`took ${Math.round((performance.now() - started) / 1000)} s`);
+  return count === 0 ? 0 : DIFFERS;
 }
-for (const { status, reason } of [original, port, own]) if (status === 'rejected') { count += 1; say(`FAILED  ${reason.stack}`); }
-say(count === 0 ? 'Both programs did the same.' : `${count} differences.`);
-say(`took ${Math.round((performance.now() - started) / 1000)} s, homes and logs: ${work}`);
-process.exit(count === 0 ? 0 : 1);
+
+/** Does the work in a program of its own, as `compare-columns.mjs` does and for the same crash of Node. */
+function watchOver() {
+  const { status } = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, [WORK]: work }, stdio: 'inherit' });
+  if (status === 0) {
+    // What a browser still holds stays in the folder for temporary files.
+    try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* see above */ }
+    return 0;
+  }
+  if (status === DIFFERS) return 1;
+  say(`The work ended early with ${status === null ? 'no code' : `0x${(status >>> 0).toString(16)}`}. 0xc0000409 is a crash of Node itself: run it again.\nHomes and logs: ${work}`);
+  for (const [home, program] of Object.entries(PORTS)) {
+    if (!fs.existsSync(path.join(work, home))) continue;
+    try {
+      execFileSync(program, ['stop'], { env: buildEnvironment(path.join(work, home)), stdio: 'inherit' });
+    } catch (error) {
+      say(`the core of ${home} may still run: ${error.message}`);
+    }
+  }
+  return 2;
+}
+
+process.exit(process.env[WORK] === undefined ? watchOver() : await main());

@@ -64,12 +64,14 @@ pub fn covered(root: Bounds, panels: impl IntoIterator<Item = (String, Bounds)>)
     Some(insets)
 }
 
-/// What the panels in `root` cover. `revision` is another text whenever other panels are there, and `is_drawn` says
-/// whether `root` is in the page.
+/// What the panels in `root` cover. `revision` is another text whenever other panels are there. `is_mounted` is true from
+/// the first time the graph is read, and stays so.
 ///
-/// The original starts to measure when the component is first drawn, and has the map by then: its code loads while the
-/// graph is read. The port has nothing to load and first draws the notice of the read, with no `root` to measure.
-pub fn use_chrome_insets(root: &ElementRef, is_drawn: bool, revision: String) -> ViewportInsets {
+/// The original starts to watch once, when the component is first drawn. Its code usually arrives after the graph is
+/// read, so the map is there by then. The port has nothing to load and draws the notice of the read first, so it
+/// starts when that ends. Kept from the original: with no map at that moment, as while it is still built, a map that
+/// comes later is measured only when `revision` changes, and its size is never watched.
+pub fn use_chrome_insets(root: &ElementRef, is_mounted: bool, revision: String) -> ViewportInsets {
     let insets = use_signal(ViewportInsets::default);
     let measure = {
         let root = root.clone();
@@ -95,14 +97,14 @@ pub fn use_chrome_insets(root: &ElementRef, is_drawn: bool, revision: String) ->
     {
         let measure = Rc::clone(&measure);
         // The map is made, and drawn once, before it hears of the panels, as in React.
-        use_effect_after_children((is_drawn, revision), move |_| measure());
+        use_effect_after_children((is_mounted, revision), move |_| measure());
     }
     {
         let (root, measure) = (root.clone(), Rc::clone(&measure));
         // After the map watches its own size. A browser tells them in that order, and the map takes its first view with
         // the panels as they were.
-        use_effect_after_children(is_drawn, move |is_drawn| {
-            let root = root.get().filter(|_| *is_drawn)?;
+        use_effect_after_children(is_mounted, move |is_mounted| {
+            let root = root.get().filter(|_| *is_mounted)?;
             let watch = SizeWatch::new(move || measure())?;
             watch.watch(&root);
             Some(watch)
@@ -111,8 +113,8 @@ pub fn use_chrome_insets(root: &ElementRef, is_drawn: bool, revision: String) ->
     {
         // A panel that slides in is still outside when it is measured first.
         let root = root.clone();
-        use_effect_on(is_drawn, move |is_drawn| {
-            let root = root.get().filter(|_| *is_drawn)?;
+        use_effect_on(is_mounted, move |is_mounted| {
+            let root = root.get().filter(|_| *is_mounted)?;
             Some(Listener::bubble(&root, "animationend", move |_| measure()))
         });
     }

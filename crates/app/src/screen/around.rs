@@ -13,7 +13,7 @@ use kangentic_artifact_viewer::bridge::messages::{
 };
 use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::*;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_app::terminal_page::PageClipboard;
@@ -261,6 +261,16 @@ impl Window for PageAround {
 
     fn report_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
         Window::report_failure(&*self.stores.window, area, operation, error);
+    }
+
+    fn report_failure_with(
+        &self,
+        area: &'static str,
+        operation: &'static str,
+        error: &CaughtError,
+        contexts: HandledErrorContexts,
+    ) {
+        Window::report_failure_with(&*self.stores.window, area, operation, error, contexts);
     }
 
     fn describe_error(&self, error: &CaughtError) -> String {

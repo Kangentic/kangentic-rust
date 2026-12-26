@@ -236,8 +236,9 @@ const openSettings = async (hand, tab) => {
   // On a busy computer a click can come while the panel still loads, and both programs lose it then.
   for (let turn = 0; tab && turn < 3; turn += 1) {
     await hand.press(id(`settings-tab-${tab}`));
-    if (await hand.there(`${id(`settings-tab-${tab}`)}.font-medium`).then(() => true, () => false)) break;
+    if (await hand.there(`${id(`settings-tab-${tab}`)}.font-medium`).then(() => true, () => false)) return;
   }
+  if (tab) throw new Error(`the tab ${tab} did not open`);
 };
 const openWorkflow = async (hand) => {
   await hand.press(id('app-rail-workflows'));

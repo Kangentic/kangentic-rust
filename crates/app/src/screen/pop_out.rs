@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_artifact_viewer::bridge::messages::{config, knowledge_graph};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
@@ -98,6 +98,7 @@ of_the_stores! {
         fn current_project() -> Option<OpenProject>;
         fn add_toast(toast: Toast);
         fn report_failure(area: &'static str, operation: &'static str, error: &CaughtError);
+        fn report_failure_with(area: &'static str, operation: &'static str, error: &CaughtError, contexts: HandledErrorContexts);
         fn describe_error(error: &CaughtError) -> String;
         fn failure_text(error: &CaughtError, reason_fallback: Option<&str>) -> FailureText;
         fn as_sentence(reason: &str) -> String;

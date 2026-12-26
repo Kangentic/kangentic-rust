@@ -6,7 +6,7 @@ mod choices;
 mod lit;
 mod shown_map;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -194,18 +194,13 @@ pub fn KnowledgeGraphBody(
 
     let is_chat_open = !thread.is_empty();
     let surface = use_element_ref();
-    let is_supported = app.computer.knowledge_graph_supported();
-    let is_map_drawn = loaded
-        && is_supported
-        && projection.is_some()
-        && view
-            .snapshot
-            .as_ref()
-            .is_some_and(|snapshot| snapshot.semantic_available);
+    // Where the body of the original is drawn for the first time.
+    let is_mounted = use_hook(|| Rc::new(Cell::new(false)));
+    is_mounted.set(is_mounted.get() || loaded);
     // What brings a panel or takes it away.
     let insets = use_chrome_insets(
         &surface,
-        is_map_drawn,
+        is_mounted.get(),
         format!("{}:{is_chat_open}", choices.selected.is_some()),
     );
 
@@ -306,6 +301,7 @@ pub fn KnowledgeGraphBody(
             }
         };
     };
+    let is_supported = app.computer.knowledge_graph_supported();
     let projection = projection.filter(|_| is_supported && snapshot.semantic_available);
     let Some(projection) = projection else {
         let mode = match (is_supported, snapshot.semantic_available) {
