@@ -1,5 +1,6 @@
 //! Dates and times as the user reads them: `lib/datetime.ts`.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 use jiff::civil::DateTime;
@@ -75,6 +76,29 @@ impl<'a, T: Into<Moment<'a>>> From<Option<T>> for Moment<'a> {
     }
 }
 
+/// How long a page goes by the last answer.
+const ZONE_HOLDS_MS: f64 = 10.0 * SECOND_MS;
+
+/// `jiff` keeps the answer for five minutes, but in a page it has no steady clock and asks each time. The browser then
+/// builds a formatter of dates for it. This is no state of a screen: when it is emptied, the next caller asks again.
+fn zone_of_the_computer() -> TimeZone {
+    thread_local! {
+        static LAST: RefCell<Option<(f64, TimeZone)>> = const { RefCell::new(None) };
+    }
+    if !cfg!(target_family = "wasm") {
+        return TimeZone::system();
+    }
+    let now = Timestamp::now().as_millisecond() as f64;
+    LAST.with_borrow_mut(|last| {
+        // The clock can have been set back.
+        let holds = |(asked, _): &&mut (f64, TimeZone)| (0.0..ZONE_HOLDS_MS).contains(&(now - *asked));
+        if let Some((_, zone)) = last.as_mut().filter(holds) {
+            return zone.clone();
+        }
+        last.insert((now, TimeZone::system())).1.clone()
+    })
+}
+
 /// The time, where the reader is, and the language they read.
 ///
 /// Make one where the text is drawn, and keep none: the time moves on, and the language can change.
@@ -98,7 +122,7 @@ impl LocalTime {
     pub fn at(now: f64) -> Self {
         Self {
             now,
-            zone: TimeZone::system(),
+            zone: zone_of_the_computer(),
             locale: language(),
         }
     }
