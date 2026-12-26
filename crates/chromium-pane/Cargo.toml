@@ -38,6 +38,11 @@ path = "examples/pane_check/main.rs"
 name = "chromium_session_check"
 path = "examples/session_check/main.rs"
 
+[[example]]
+name = "chromium_off_screen"
+path = "examples/off_screen.rs"
+required-features = ["engine"]
+
 [dependencies]
 kangentic-browser-pane = { path = "../browser-pane" }
 serde.workspace = true
