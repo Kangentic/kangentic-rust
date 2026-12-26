@@ -196,7 +196,7 @@ async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
     };
 
     let sessions = agent.does("kangentic_list_sessions", asked(json!({}))).await;
-    assert_eq!(sessions, "No sessions found for \"Has links\".");
+    assert_eq!(sessions, "No sessions for \"Has links\".");
 
     // No program that asks a host may start here, so the answer is about that. What the agent named stays.
     let named = json!({ "prUrl": "https://github.com/acme/app/pull/7/files" });
