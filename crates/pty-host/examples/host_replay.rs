@@ -40,7 +40,7 @@ mod replay {
     use kangentic_pty_host::entry::{CoreWiring, HostParts, RemoteParts, run_host};
     use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher, Outbox, SnapshotOf};
     use kangentic_pty_host::host_transport::{HostLauncher as _, HostNews};
-    use kangentic_pty_host::protocol::{FromHost, HostInit, HostRequest, ToHost, WriteOrigin};
+    use kangentic_pty_host::protocol::{FromHost, HostCommand, HostInit, HostRequest, ToHost, WriteOrigin};
     use kangentic_pty_host::spawn::own_executable::OwnExecutables;
     use kangentic_pty_host::spawn::service::LocalSpawnService;
     use kangentic_pty_host::spawn::starter::ProgramStarter;
@@ -364,16 +364,21 @@ mod replay {
             })
             .await;
             let started = Instant::now();
-            let write = json!({ "type": "write", "sessionId": session, "data": "F" });
-            let command =
-                kangentic_pty_host::protocol::HostCommand::read(serde_json::from_value(write).unwrap());
-            host.post(ToHost::Command(command.unwrap())).unwrap();
+            let write = HostCommand::Write {
+                pty_id: 1,
+                data: "F".to_owned(),
+            };
+            host.post(ToHost::Command(write)).unwrap();
             let mut read = 0;
             while read < FLOOD {
                 read += counts.recv().await.unwrap();
             }
             let seconds = started.elapsed().as_secs_f64();
-            println!("flood: {:.1} MB a second", megabytes(read) / seconds);
+            println!(
+                "flood: {:.1} MB a second, and the host holds {:.1} MB after it",
+                megabytes(read) / seconds,
+                megabytes(used().private)
+            );
             return;
         }
 
