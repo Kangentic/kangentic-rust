@@ -49,6 +49,8 @@ const OLDER_BOARD = {
 };
 /** A task whose worktree had another name when its agent last ran, as before folders were numbers. */
 const RENAMED = 'Renamed';
+/** What was said in that conversation then. */
+const SAID_BEFORE = 'Said before the folder got its name.';
 
 /** Where an older form would still be seen, by the name of what reads it. */
 const OLDER_FORMS = {
@@ -113,6 +115,12 @@ const readAll = async (projects) => {
   return seen;
 };
 
+/** Waits until the agent of each of these tasks has that status. */
+const agentsAre = (program, titles, wanted) => until(`the agents of ${titles.join(' and ')}: ${wanted}`, () => program.page.evaluate(async ([names, status]) => {
+  const [tasks, sessions] = await Promise.all([window.electronAPI.tasks.list(), window.electronAPI.sessions.list()]);
+  return names.every((name) => sessions.some((session) => session.status === status && session.taskId === tasks.find(({ title }) => title === name)?.id));
+}, [titles, wanted]), 40_000);
+
 /** What a user of the original did before. */
 async function fill(home, folders) {
   const program = await startProgram('original', home, { preload: PRELOAD });
@@ -143,6 +151,10 @@ async function fill(home, folders) {
     await call('create_task', { title: RENAMED, labels: [], useWorktree: true });
     const renamed = await program.page.evaluate((title) => window.electronAPI.tasks.list().then((all) => all.find((task) => task.title === title)), RENAMED);
     await call('move_task', { taskId: renamed.id, column: 'Executing' });
+    // A pause of an agent that does not run yet does nothing and says nothing. The quit would pause it then, and the next
+    // start would bring it back.
+    const paused = ['Paused', RENAMED];
+    await agentsAre(program, paused, 'running');
     await call('wait_for_turn', { taskId: renamed.id, timeoutMs: 30_000 });
     await program.page.evaluate(async (titles) => {
       const api = window.electronAPI;
@@ -150,7 +162,8 @@ async function fill(home, folders) {
       for (const task of await api.tasks.list()) if (titles.includes(task.title)) await api.sessions.suspend(task.id, project.id);
       const group = await api.projectGroups.create({ name: 'A group' });
       await api.projects.setGroup(project.id, group.id);
-    }, ['Paused', RENAMED]);
+    }, paused);
+    await agentsAre(program, paused, 'suspended');
     await sleep(2_000);
   } finally {
     await program.close();
@@ -188,14 +201,19 @@ function renameFolder(home, folder) {
   const place = path.join(conversationsOf(home), slugOf(before));
   fs.mkdirSync(place, { recursive: true });
   // The mock agent has written it under the name of now, and there it would need no move.
-  fs.rmSync(path.join(conversationsOf(home), slugOf(now), `${conversation}.jsonl`), { force: true });
-  const line = { type: 'user', uuid: '00000000-0000-4000-8000-0000000000bb', parentUuid: null, sessionId: conversation, cwd: before, timestamp: '2026-01-02T03:04:05.000Z', message: { role: 'user', content: 'Said before the folder got its name.' } };
+  fs.rmSync(path.join(conversationsOf(home), slugOf(now)), { recursive: true, force: true });
+  const line = { type: 'user', uuid: '00000000-0000-4000-8000-0000000000bb', parentUuid: null, sessionId: conversation, cwd: before, timestamp: '2026-01-02T03:04:05.000Z', message: { role: 'user', content: SAID_BEFORE } };
   fs.writeFileSync(path.join(place, `${conversation}.jsonl`), `${JSON.stringify(line)}\n`);
 }
 
-/** Resumes that agent as a person does, and tells in which folders its conversation is before and after. */
+/**
+ * Resumes that agent as a person does, and tells in which folder what was said then is before and after. The mock agent
+ * writes a file of its own wherever it starts, so a new file alone says nothing.
+ */
 async function resumeRenamed(program, home) {
-  const whereItIs = () => fs.readdirSync(conversationsOf(home), { recursive: true }).filter((name) => name.endsWith('.jsonl')).map((name) => path.dirname(name)).sort();
+  const all = conversationsOf(home);
+  const whereItIs = () => fs.readdirSync(all, { recursive: true })
+    .filter((name) => name.endsWith('.jsonl') && fs.readFileSync(path.join(all, name), 'utf8').includes(SAID_BEFORE)).map((name) => path.dirname(name)).sort();
   const before = whereItIs();
   const answer = await program.page.evaluate(async (title) => {
     const api = window.electronAPI;
@@ -321,8 +339,9 @@ export async function checkMovedOver({ work, say, count }) {
   const renamed = original.seen['a conversation from before its folder was renamed'];
   say(`NOTE    the renamed folder in the original: ${JSON.stringify(renamed)}`);
   say(`NOTE    its agents before that: ${JSON.stringify(original.agentsOfRenamed)}`);
-  count(report('moved over: the original resumed it and took its conversation along', { answer: 'running', moved: true },
-    { answer: renamed.answer, moved: JSON.stringify(renamed.before) !== JSON.stringify(renamed.after) }));
+  const [older, newer] = [renamed.before, renamed.after].map((where) => where.map((folder) => folder.endsWith('an-older-name')));
+  count(report('moved over: the original resumed it and took its conversation along', { answer: 'running', older: [true], newer: [false] },
+    { answer: renamed.answer, older, newer }));
   const back = results['port, then the original'];
   for (const what of Object.keys(original.seen)) count(report(`moved over: ${what}`, calm(original.seen[what]), calm(port.seen[what])));
   for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(withoutLayout(what, twice.seen[what])), calm(withoutLayout(what, back.seen[what]))));
