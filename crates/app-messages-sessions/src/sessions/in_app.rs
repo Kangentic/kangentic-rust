@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::service::{AccountService, note_launch_not_signed_in};
+use kangentic_accounts::accounts::AccountsOfApp;
+use kangentic_accounts::service::note_launch_not_signed_in;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::terminal_links::link_path_service::{
     LinkPathDependencies, present_link_paths, reveal_link_path,
@@ -385,8 +386,8 @@ impl StartNotices for SpawnNotices {
     }
 }
 
-/// The accounts of the app. `None` before they are set up.
-pub struct AppLaunchAccounts(pub Option<Arc<AccountService>>);
+/// The accounts of the app.
+pub struct AppLaunchAccounts(pub AccountsOfApp);
 
 impl LaunchAccounts for AppLaunchAccounts {
     fn note_output_class(
@@ -395,11 +396,7 @@ impl LaunchAccounts for AppLaunchAccounts {
         account_id: Option<&str>,
     ) -> Result<(), Failure> {
         let output_class = output_class.map(LaunchOutputClass::as_str);
-        Ok(note_launch_not_signed_in(
-            self.0.as_deref(),
-            output_class,
-            account_id,
-        )?)
+        Ok(note_launch_not_signed_in(self.0.get(), output_class, account_id)?)
     }
 }
 

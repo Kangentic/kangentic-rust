@@ -245,7 +245,7 @@ fn deletion(
         repos: shared.repos(),
         settings: Rc::new(shared.settings.clone()),
         agents: Rc::clone(&agents.agents),
-        accounts: Rc::new(AccountStops(None)),
+        accounts: Rc::new(AccountStops(Arc::clone(&agents.accounts))),
         disk: SessionDisk {
             files: Arc::new(SystemFiles),
             platform,

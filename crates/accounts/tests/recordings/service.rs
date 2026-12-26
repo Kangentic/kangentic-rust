@@ -1,7 +1,7 @@
 //! The recordings of `fixtures/record/service.ts`: one service on a database and a disk in memory.
 
 use std::sync::atomic::{AtomicI64, AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -864,7 +864,12 @@ async fn resolve_for_start(
     request: SpawnRequest,
 ) -> Result<Value, AnyError> {
     let accounts = SpawnAccounts {
-        service: service.as_deref().cloned(),
+        service: Arc::new(
+            service
+                .as_deref()
+                .cloned()
+                .map_or_else(OnceLock::new, OnceLock::from),
+        ),
         stop: Arc::new(|_| unreachable!("nothing is stopped")),
     };
     let conversation = request.conversation_account_id.as_ref().map(Option::as_deref);
@@ -889,7 +894,12 @@ async fn stop_for_start(
 ) -> Result<Value, AnyError> {
     let asked_agent = agent.clone();
     let accounts = SpawnAccounts {
-        service: service.as_deref().cloned(),
+        service: Arc::new(
+            service
+                .as_deref()
+                .cloned()
+                .map_or_else(OnceLock::new, OnceLock::from),
+        ),
         stop: Arc::new(move |asked| {
             let what = [&asked.agent, &asked.agent_session_id, &asked.cli_path];
             assert_eq!(what, [&asked_agent, "talk", "/bin/agent"]);

@@ -11,7 +11,7 @@ export function bridgeScript(table, shapes) {
   return `(${installBridge.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)}, ${makeFill.toString()});`;
 }
 
-/* global window, btoa, atob */
+/* global window, btoa, atob, TextDecoder */
 function installBridge(table, shapes, makeFill) {
   const core = window.__TAURI__?.core;
   if (!core || window.electronAPI) return;
@@ -103,15 +103,45 @@ function installBridge(table, shapes, makeFill) {
       return () => those.delete(listener);
     });
   }
+  // A terminal prints into the channel that the page joined it with, and never through a push. As in the original, a
+  // window hears only the sessions it shows.
+  const invoke = core.invoke.bind(core);
+  const outputs = new Set();
+  const sessionOf = new Map();
+  core.invoke = (command, members) => {
+    if (command === 'terminal_join' && sessionOf.has(members.terminal)) hearOutput(members);
+    const asked = invoke(command, members);
+    if (command === 'core_request' && members.name === 'pty-host:snapshot') {
+      asked.then((text) => {
+        const { place } = JSON.parse(text);
+        if (place) sessionOf.set(place.terminal, JSON.parse(members.params).sessionId);
+      }, () => undefined);
+    }
+    return asked;
+  };
+  function hearOutput({ terminal, updates }) {
+    const [draw, decoder] = [updates.onmessage, new TextDecoder()];
+    updates.onmessage = (update) => {
+      draw(update);
+      // What is no output is a word about it.
+      if (typeof update === 'string') return;
+      const text = decoder.decode(update, { stream: true });
+      for (const listener of [...outputs]) listener(sessionOf.get(terminal), text);
+    };
+  }
+  put('sessions.onData', (listener) => {
+    outputs.add(listener);
+    return () => outputs.delete(listener);
+  });
   // The port's window types through the terminal it has joined, and its core has no message for it.
   let typing = Promise.resolve();
   async function type(sessionId, text) {
     const params = JSON.stringify({ sessionId, settle: false });
-    const { place } = JSON.parse(await core.invoke('core_request', { name: 'pty-host:snapshot', params }));
+    const { place } = JSON.parse(await invoke('core_request', { name: 'pty-host:snapshot', params }));
     if (!place) return;
-    const number = await core.invoke('terminal_join', { ...place, updates: new core.Channel() });
-    await core.invoke('terminal_type', { number, text });
-    await core.invoke('terminal_leave', { number });
+    const number = await invoke('terminal_join', { ...place, updates: new core.Channel() });
+    await invoke('terminal_type', { number, text });
+    await invoke('terminal_leave', { number });
   }
   put('sessions.write', (sessionId, text) => {
     typing = typing.then(() => type(sessionId, text)).catch((error) => console.error(String(error)));

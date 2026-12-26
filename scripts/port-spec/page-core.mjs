@@ -182,7 +182,7 @@ function installCore(table, shapes, makeFill) {
           follower.revision += 1;
           sendTo(follower.channel, JSON.stringify({
             // `SentPush` of `crates/app/src/messages.rs`. The page listens on the channel.
-            change: { revision: follower.revision, change: { channel: table.channels[method], method, params } },
+            change: { revision: follower.revision, change: { channel: table.channels[method], method, params, to: null } },
           }));
         }
       });

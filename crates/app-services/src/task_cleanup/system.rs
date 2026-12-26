@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_accounts::accounts::AccountsOfApp;
 use kangentic_accounts::background_stop::stop_background_session_on_account;
-use kangentic_accounts::service::AccountService;
 use kangentic_agent_common::agent::wsl_distro::WslDistroFacts;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_automations::AbortSignal;
@@ -84,7 +84,7 @@ impl Distros for WslDistros {
 
 /// The accounts, for a background session to stop. Without a service there is only the app's own login.
 #[derive(Clone)]
-pub struct AccountStops(pub Option<Arc<AccountService>>);
+pub struct AccountStops(pub AccountsOfApp);
 
 impl BackgroundStops for AccountStops {
     fn stop<'a>(
@@ -106,7 +106,7 @@ impl BackgroundStops for AccountStops {
                     env: env.cloned(),
                 })
             };
-            let service = self.0.as_deref();
+            let service = self.0.get();
             Ok(stop_background_session_on_account(service, agent.name(), account_id, &stop).await?)
         })
     }

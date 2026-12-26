@@ -6,6 +6,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
+use kangentic_accounts::accounts::AccountsOfApp;
 use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_app_config::config::RuntimeSettings;
 use kangentic_app_messages::app::RestartedSessions;
@@ -89,6 +90,8 @@ pub struct AgentParts {
     pub transcripts: Rc<dyn TranscriptAgents>,
     pub answerers: Rc<dyn AnswerAgents>,
     pub background_accounts: Rc<dyn BackgroundAccounts>,
+    /// Made after most that asks it.
+    pub accounts: AccountsOfApp,
     pub design_agents: Rc<dyn DesignAgentEnds>,
     pub variables: Rc<dyn PromptVariables>,
 
@@ -148,6 +151,7 @@ impl AgentParts {
             transcripts: none.clone(),
             answerers: none.clone(),
             background_accounts: none.clone(),
+            accounts: AccountsOfApp::default(),
             design_agents: none.clone(),
             variables: none.clone(),
             starts: none.clone(),

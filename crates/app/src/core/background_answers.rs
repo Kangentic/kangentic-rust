@@ -5,11 +5,12 @@
 //! run says that the agent is not installed.
 
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::service::{AccountService, DoubtCause, resolve_background_run_account};
+use kangentic_accounts::accounts::AccountsOfApp;
+use kangentic_accounts::service::{DoubtCause, resolve_background_run_account};
 use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions};
 use kangentic_agent_common::agent::answer_session::{AnswerSession, AnswerStreamEvent};
 use kangentic_agent_common::shared::abort_utils::AbortError;
@@ -45,21 +46,15 @@ struct OwnRuns {
 #[derive(Clone)]
 pub struct BackgroundAnswers {
     registry: Arc<AgentRegistry>,
-    /// Made after most that asks it. Until then a run goes on the agent's own login.
-    accounts: Arc<OnceLock<AccountService>>,
+    accounts: AccountsOfApp,
 }
 
 impl BackgroundAnswers {
-    pub fn new(registry: &Arc<AgentRegistry>) -> Self {
+    pub fn new(registry: &Arc<AgentRegistry>, accounts: &AccountsOfApp) -> Self {
         Self {
             registry: Arc::clone(registry),
-            accounts: Arc::default(),
+            accounts: Arc::clone(accounts),
         }
-    }
-
-    pub fn accounts_are_made(&self, service: &AccountService) {
-        // The core makes them once.
-        let _ = self.accounts.set(service.clone());
     }
 
     /// What the search asks. Has to be called on the desk's thread, inside its `LocalSet`.

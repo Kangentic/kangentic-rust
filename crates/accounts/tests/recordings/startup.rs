@@ -1402,7 +1402,7 @@ impl Startup {
         let accounts = FakeAccounts {
             world: of_accounts,
             rules: SpawnAccounts {
-                service: None,
+                service: Arc::default(),
                 stop: Arc::new(|_: BackgroundStop| unreachable!("no agent here keeps a session")),
             },
         };

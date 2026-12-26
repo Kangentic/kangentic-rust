@@ -1,7 +1,7 @@
 //! The accounts, as the start of an agent asks for them.
 
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::shared::child_env::Environment;
@@ -34,11 +34,14 @@ pub struct BackgroundStop {
 /// Asks an agent to stop a session that it keeps in the background.
 pub type StopOnAgent = dyn Fn(BackgroundStop) -> Later<Result<bool, AnyError>> + Send + Sync;
 
+/// `getAccountServiceIfReady`: the app's one service, once it is made. Whoever asks for it is made before it, and until
+/// then every agent starts on its own login.
+pub type AccountsOfApp = Arc<OnceLock<AccountService>>;
+
 /// The accounts of the app, for every start.
 #[derive(Clone)]
 pub struct SpawnAccounts {
-    /// `None` before there are accounts, and then every agent starts on its own login.
-    pub service: Option<AccountService>,
+    pub service: AccountsOfApp,
     pub stop: Arc<StopOnAgent>,
 }
 
@@ -80,7 +83,7 @@ impl StartAccounts for SpawnAccounts {
             skips_usage_reads: false,
         };
         Box::pin(async move {
-            resolve_spawn_account(self.service.as_ref(), request)
+            resolve_spawn_account(self.service.get(), request)
                 .await
                 .map(of_start)
         })
@@ -138,7 +141,7 @@ impl StartAccounts for SpawnAccounts {
                     ..asked.clone()
                 })
             };
-            stop_background_session_on_account(accounts.service.as_ref(), &asked.agent, None, &stop)
+            stop_background_session_on_account(accounts.service.get(), &asked.agent, None, &stop)
                 .await
                 .map_err(|error| caught_of(&error))
         })

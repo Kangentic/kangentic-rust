@@ -237,7 +237,7 @@ fn session_parts(
         counts: Rc::new(NoUsage),
         agents: Rc::new(AppAgents(Arc::clone(&sides.agents.registry))),
         notices: Rc::clone(&sides.starts.git.notices) as _,
-        accounts: Rc::new(AppLaunchAccounts(None)),
+        accounts: Rc::new(AppLaunchAccounts(Arc::clone(&agents.accounts))),
         resume_misses: Rc::new(ResumeMisses {
             sessions: Rc::clone(&agents.sessions),
             outputs: Rc::new(Printed(Rc::clone(&live.side.manager))),

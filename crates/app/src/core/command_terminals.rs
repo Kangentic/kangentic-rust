@@ -179,7 +179,7 @@ impl CommandTerminalSide {
             agents: agents.clone(),
             settings: settings.clone(),
             sessions: live.app.clone(),
-            accounts: Rc::new(AccountStops(None)),
+            accounts: Rc::new(AccountStops(Arc::clone(&shared.agents.accounts))),
         };
         let cleanup = Rc::new(from.board.deletion.cleanup.clone());
         let reporter = Rc::clone(&live.side.reaps);
@@ -217,7 +217,7 @@ impl CommandTerminalSide {
             clis: Rc::new(Clis(Rc::clone(&starts.hosts))),
             hosts: Rc::clone(&starts.hosts),
             accounts: Rc::clone(&starts.accounts),
-            background_stops: Rc::new(AccountStops(None)),
+            background_stops: Rc::new(AccountStops(Arc::clone(&shared.agents.accounts))),
             ended,
             settings,
             git: Rc::new(AppGit(Arc::new(from.git.worktrees.git().clone()))),
