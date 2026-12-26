@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use dioxus::core::{AttributeValue, queue_effect};
 use dioxus::prelude::*;
-use web_sys::Element as WebElement;
+use wasm_bindgen::JsCast;
+use web_sys::{Element as WebElement, SvgElement};
 
 pub use crate::marks::{ACTIVITY_MARK_NAMES, ActivityMarkName};
 use crate::page::{self, use_element_ref};
@@ -14,6 +15,18 @@ use crate::page::{self, use_element_ref};
 fn anchor_motion_to_timeline(group: &WebElement) {
     for moving in page::all_in(group, ".kng-march, .kng-spin, .kng-blink") {
         page::start_animations_together(&moving);
+    }
+}
+
+/// Whether the mark rests while it is outside the picture. Beside 80 agents most are, and each that moves there is a layer
+/// that the browser sorts again for every frame. It comes back in step, because its motion is held to the page's time.
+fn rest_out_of_view(group: &WebElement, rests: bool) {
+    let mark = group.parent_element();
+    if let Some(mark) = mark.and_then(|mark| mark.dyn_into::<SvgElement>().ok()) {
+        // Fails only for a style that nobody may change, such as a computed one.
+        let _ = mark
+            .style()
+            .set_property("content-visibility", if rests { "auto" } else { "" });
     }
 }
 
@@ -42,13 +55,24 @@ pub fn ActivityMark(
     let drawn = use_hook(|| Rc::new(RefCell::new(None)));
     let look = Some((mark, class.clone()));
     if *drawn.borrow() != look {
-        drawn.replace(look);
+        drawn.replace(look.clone());
         let group = group.clone();
         queue_effect(move || {
+            if let Some(shapes) = group.get() {
+                rest_out_of_view(&shapes, false);
+            }
             page::next_frame(move || {
-                if let Some(group) = group.get() {
-                    anchor_motion_to_timeline(&group);
-                }
+                let Some(shapes) = group.get() else { return };
+                anchor_motion_to_timeline(&shapes);
+                // The browser decides at the start of a motion whether it can run without the page. One that starts at
+                // rest never can, and then every frame is work for the page, so the mark rests once it moves.
+                page::next_frame(move || {
+                    page::next_frame(move || {
+                        if *drawn.borrow() == look {
+                            rest_out_of_view(&shapes, true);
+                        }
+                    });
+                });
             });
         });
     }

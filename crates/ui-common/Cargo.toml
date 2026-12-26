@@ -146,6 +146,7 @@ features = [
     "HtmlButtonElement",
     "HtmlDocument",
     "HtmlElement",
+    "SvgElement",
     "HtmlTextAreaElement",
     "ImageBitmap",
     "ImageEncodeOptions",
