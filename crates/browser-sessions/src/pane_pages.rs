@@ -15,6 +15,7 @@ use kangentic_browser_pane::{
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
+use tokio::task::JoinSet;
 
 use crate::downloads::DownloadWindow;
 use crate::guest_policy::GuestPolicy;
@@ -358,7 +359,16 @@ fn listen_in(pane: &dyn Pane, session: Option<&str>) {
     }
 }
 
+/// The address that a frame should have shown, when it shows the browser's own error page.
+fn missed_address(tree: &Value) -> Option<String> {
+    let missed = tree["frameTree"]["frame"]["unreachableUrl"].as_str();
+    missed.map(str::to_owned)
+}
+
 /// Calls `listener` for each document that did not load in a frame of the page.
+///
+/// A frame that the rules of its own page forbid asks for nothing, so no request of it fails. The browser gives
+/// its error page a target of its own, and that one names the address. One that a server refused can be told twice.
 async fn watch_frames(
     pane: &dyn Pane,
     events: Reply<CdpEvents>,
@@ -367,20 +377,34 @@ async fn watch_frames(
 ) {
     let Ok(mut events) = events.await else { return };
     let mut asked: HashMap<String, String> = HashMap::new();
-    while let Some(event) = events.recv().await {
+    let mut trees = JoinSet::new();
+    let tell = |url: &str, error: &str| {
+        guarded("[browser-pane] a frame listener", || {
+            listener(FailedFrame { url, error });
+        });
+    };
+    loop {
+        let event = tokio::select! {
+            event = events.recv() => event,
+            Some(tree) = trees.join_next() => {
+                if let Ok(Ok(tree)) = tree
+                    && let Some(url) = missed_address(&tree)
+                {
+                    tell(&url, "net::ERR_FAILED");
+                }
+                continue;
+            }
+        };
+        let Some(event) = event else { return };
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         let request = text(&event.params["requestId"]);
         if &*event.method == "Target.attachedToTarget" {
-            listen_in(pane, event.params["sessionId"].as_str());
+            let session = event.params["sessionId"].as_str();
+            listen_in(pane, session);
+            trees.spawn(pane.send(session, "Page.getFrameTree", json!({})));
         } else if &*event.method == "Network.loadingFailed" {
             if let Some(url) = asked.remove(&request) {
-                let error = text(&event.params["errorText"]);
-                guarded("[browser-pane] a frame listener", || {
-                    listener(FailedFrame {
-                        url: &url,
-                        error: &error,
-                    });
-                });
+                tell(&url, &text(&event.params["errorText"]));
             }
         } else if event.params["type"] == "Document" && event.params["frameId"] != main_frame {
             asked.insert(request, text(&event.params["request"]["url"]));
