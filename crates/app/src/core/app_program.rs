@@ -48,7 +48,6 @@ use kangentic_app_messages_sessions::system::windows::AppWindow as _;
 use kangentic_app_messages_tasks::projects::ProjectMessages;
 use kangentic_app_services::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_automations::stop_script::StopScripts;
-use kangentic_devtools::preview::clones::PreviewClones;
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
@@ -152,11 +151,14 @@ pub fn carries_on() -> bool {
     is_said_to_carry_on(&arguments())
 }
 
+/// The folder that the app was started for, which a core that carries on has too.
+pub fn started_for() -> Option<String> {
+    LaunchArguments::parse(&arguments()).folder
+}
+
 /// The worktree whose copies are the projects of this preview.
 pub fn previewed_worktree() -> Option<String> {
-    let launch = LaunchArguments::parse(&arguments());
-    let folder = launch.named_folder().map(str::to_owned);
-    folder.filter(|_| facts().is_preview())
+    started_for().filter(|folder| !folder.is_empty() && facts().is_preview())
 }
 
 /// What does not change while the core runs.
@@ -187,7 +189,6 @@ pub struct ProgramFrom<'a> {
     pub homes: OwnHomes,
     pub awake: Awake,
     pub browsers: BrowserUpkeep,
-    pub clones: PreviewClones,
     pub news: Rc<News>,
     pub quit: Quit,
     pub quit_cause: Arc<QuitCause>,
@@ -227,7 +228,6 @@ struct CoreApp {
     homes: OwnHomes,
     awake: Awake,
     browsers: BrowserUpkeep,
-    clones: PreviewClones,
     is_preview: bool,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
@@ -966,16 +966,11 @@ impl ProgramApp for CoreApp {
     }
 
     fn create_preview_clone(&self, folder: &str) -> kangentic_app_core::program::Later<String> {
-        let (clones, folder) = (self.clones.clone(), folder.to_owned());
-        Box::pin(async move { Ok(clones.create(&folder).await?.path) })
+        self.developer.create_preview_clone(folder)
     }
 
     fn fill_preview_clone(&self, path: &str) -> kangentic_app_core::program::Later<()> {
-        let (clones, path) = (self.clones.clone(), path.to_owned());
-        Box::pin(async move {
-            clones.fill(&path).await;
-            Ok(())
-        })
+        self.developer.fill_preview_clone(path)
     }
 
     fn session_totals(&self) -> SessionTotals {
@@ -1090,7 +1085,6 @@ impl AppProgram {
             homes: from.homes,
             awake: from.awake,
             browsers: from.browsers,
-            clones: from.clones,
             is_preview: facts.is_preview(),
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),

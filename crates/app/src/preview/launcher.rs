@@ -13,12 +13,14 @@ use kangentic_run_guard::RunGuard;
 use super::files::{Files, Running, is_alive, running_previews, turn_to_start};
 use super::options::{NO_ACTIVITY_HOLD, Open};
 use crate::core::{build_of, copy_of};
+use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::live::{Tools, plain};
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
 
-/// How the commands of a preview are typed.
-pub const COMMAND: &str = "cargo run -p kangentic-app -- preview";
+/// How the commands of a preview are typed. All its parts are built with the features of the program that starts it, so
+/// they are named here and nowhere else.
+pub const COMMAND: &str = "cargo run -p kangentic-app --features devtools -- preview";
 /// The word that starts the supervisor.
 pub const SUPERVISOR: &str = "preview-server";
 
@@ -33,6 +35,12 @@ const START: Duration = Duration::from_secs(30);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 
 pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
+    if !IS_DEV {
+        // Its core would take itself for the app of a user.
+        return Err(AppError::Preview(format!(
+            "A preview needs the tools for developers, and this program was built without them. Run: {COMMAND}"
+        )));
+    }
     let worktree = place.checkout()?;
     let project = project_of(worktree).ok_or_else(|| {
         AppError::Preview(format!(

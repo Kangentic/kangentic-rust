@@ -1,11 +1,12 @@
 //! A build that has no tools for developers, which is every one that is shipped.
 
+use std::future::ready;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
-use kangentic_app_core::program::Program;
+use kangentic_app_core::program::{Later, Program};
 use kangentic_app_core::quit::clean_up::StepError;
 use kangentic_app_core::start::StartupTimer;
 use kangentic_app_services::task_cleanup::outside::WorktreePreviews;
@@ -60,6 +61,14 @@ impl Developer {
 
     pub fn register_preview_tools(&self, _: &str) -> Result<(), StepError> {
         Ok(())
+    }
+
+    pub fn create_preview_clone(&self, _: &str) -> Later<String> {
+        Box::pin(ready(Err("this build opens no preview".into())))
+    }
+
+    pub fn fill_preview_clone(&self, _: &str) -> Later<()> {
+        Box::pin(ready(Ok(())))
     }
 
     pub fn preview_task_label(&self, _: &str) -> Option<String> {

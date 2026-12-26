@@ -21,6 +21,7 @@ use kangentic_app_messages_tasks::pop_out::{Desk as Displays, OpenerWindow, PopO
 use kangentic_shared_types::{Number, PopOutKind, ipc};
 use serde_json::{Value, json};
 
+use super::app_program::facts;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::outside::LogUntilQuit;
@@ -50,7 +51,8 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
         platform: Platform::current(),
         is_dev_build: IS_DEV,
     });
-    let (pushes, link) = (desk.pushes.clone(), desktop.link.clone());
+    let (pushes, link, main) = (desk.pushes.clone(), desktop.link.clone(), desktop.link.clone());
+    let opened_in_background = IS_DEV && facts().launch.in_background;
     let quitting = Arc::clone(&desk.quitting);
     manager.configure(OpenContext {
         dev_server_url: None,
@@ -60,7 +62,9 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
             pushes.send_to(MAIN_PAGE, ipc::POPOUT_CHANGED, &[json!(keys)]);
         }),
         can_prewarm: Box::new(move || link.standing(None).is_some() && !quitting.is_set()),
-        stay_in_background: None,
+        stay_in_background: opened_in_background.then(|| {
+            Box::new(move || main.standing(None).is_some_and(|main| main.minimized)) as Box<dyn Fn() -> bool>
+        }),
     });
     let of_events = Rc::downgrade(&manager);
     desktop.on_happened(Rc::new(move |page, what| {

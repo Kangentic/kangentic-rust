@@ -3,7 +3,7 @@
 //! - `cargo run -p kangentic-app` opens the window with the screens that are inside the program.
 //! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
-//! - `cargo run -p kangentic-app -- preview` opens it in the background with live updates, on data that goes when it
+//! - `cargo run -p kangentic-app --features devtools -- preview` opens it in the background with live updates, on data that goes when it
 //!   ends. `preview --stop` ends it. See `preview/mod.rs`.
 //! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
 //! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.

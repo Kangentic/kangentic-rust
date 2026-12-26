@@ -15,7 +15,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
-use kangentic_app_core::program::Program;
+use kangentic_app_core::program::{Later, Program};
 use kangentic_app_core::quit::clean_up::StepError;
 use kangentic_app_core::running::developer::ToolsForDevelopers;
 use kangentic_app_core::running::outside::DeveloperTools as _;
@@ -29,6 +29,7 @@ use kangentic_devtools::artifact_picture::SavedArtifactBoards;
 use kangentic_devtools::cookie_jars::CookieJars;
 use kangentic_devtools::lag::host::{LagJournalHost, LagJournalHostParts};
 use kangentic_devtools::lag::stall_profiler::{StallProfiler, StallProfilerParts, stall_profile_directory};
+use kangentic_devtools::preview::clones::PreviewClones;
 use kangentic_devtools::preview::{WorktreeTask, preview_task_label};
 use kangentic_devtools::seed::{SeedParts, Seeds, SystemChance};
 use kangentic_devtools::server::app::AppContext;
@@ -53,7 +54,7 @@ use super::seeds::{self, AppForSeeds, ArtifactsForSeeds, IndexForSeeds, PreviewF
 use super::sessions::SessionsForTools;
 use super::{DeveloperFrom, StartsPrograms, TracesOfSessions, traces};
 use crate::core::agents::home_folder;
-use crate::core::app_program::facts;
+use crate::core::app_program::{carries_on, facts, previewed_worktree, started_for};
 use crate::core::desk::Desk;
 use crate::core::log::Records;
 use crate::core::outside::{Log, NoReports};
@@ -185,7 +186,9 @@ impl Developer {
 
     fn make(&self, begun: &Begun, from: &DeveloperFrom<'_>) -> Made {
         let desk = from.desk;
-        let facts = facts();
+        let mut facts = facts();
+        // The tools look for the lockfile there, also when the core carries on and opens nothing.
+        facts.launch.folder = started_for();
         let paths = desk.databases.paths();
         let config_dir = paths.config_dir().display().to_string();
         // Both are folders inside the port's own data folder.
@@ -275,7 +278,10 @@ impl Developer {
             },
             memory: Arc::clone(&begun.records.host_memory),
             workflows: Rc::clone(&from.sides.workflows.workflows),
-            folder: OnceCell::new(),
+            // The start names it for the first core of a preview. One that carries on has no such start.
+            folder: previewed_worktree()
+                .filter(|_| carries_on())
+                .map_or_else(OnceCell::new, OnceCell::from),
         });
         let registering = Rc::clone(&filler);
         let tools = ToolsForDevelopers::new(
@@ -446,6 +452,28 @@ impl Developer {
             Some(made) => made.tools.register_preview_tools(folder),
             None => Ok(()),
         }
+    }
+
+    fn clones(&self) -> Option<PreviewClones> {
+        self.0.made.get().map(|made| made.filler.clones.clone())
+    }
+
+    pub fn create_preview_clone(&self, folder: &str) -> Later<String> {
+        let (clones, folder) = (self.clones(), folder.to_owned());
+        Box::pin(async move {
+            let clones = clones.ok_or("the tools for developers are not made yet")?;
+            Ok(clones.create(&folder).await?.path)
+        })
+    }
+
+    pub fn fill_preview_clone(&self, path: &str) -> Later<()> {
+        let (clones, path) = (self.clones(), path.to_owned());
+        Box::pin(async move {
+            if let Some(clones) = clones {
+                clones.fill(&path).await;
+            }
+            Ok(())
+        })
     }
 
     pub fn preview_task_label(&self, folder: &str) -> Option<String> {

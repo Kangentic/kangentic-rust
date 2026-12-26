@@ -91,10 +91,13 @@ mod tests {
     use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 
     use super::*;
+    use crate::dev::IS_DEV;
 
+    /// Without the tools for developers no page is one, and the launcher opens none.
     #[test]
     fn the_page_knows_that_it_is_a_preview() {
-        assert!(WindowStart::read(&[EPHEMERAL_ARGUMENT]).is_ephemeral_preview);
+        let is_preview = WindowStart::read(&[EPHEMERAL_ARGUMENT]).is_ephemeral_preview;
+        assert_eq!(is_preview, IS_DEV);
         assert!(!WindowStart::read::<&str>(&[]).is_ephemeral_preview);
     }
 }

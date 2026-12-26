@@ -299,7 +299,14 @@ fn open_and_stay(
         })
         .build(context)?;
     mark("tauri-ready");
-    show(&app, &pages, guard, shows, (unfocused, minimized), preview.is_some())?;
+    show(
+        &app,
+        &pages,
+        guard,
+        shows,
+        (unfocused, minimized),
+        preview.is_some(),
+    )?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))

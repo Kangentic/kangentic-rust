@@ -55,7 +55,6 @@ use super::no_agents::NoAgents;
 use super::own_homes::OwnHomes;
 use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
-use super::previews;
 use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
@@ -733,7 +732,6 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             (&news, &quit_cause),
         ),
         browsers,
-        clones: previews::clones(&desk, &starting.off_main),
         news: Rc::clone(&news),
         quit_cause,
         stop,

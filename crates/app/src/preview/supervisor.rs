@@ -24,6 +24,7 @@ use super::files::{Files, forget, now_iso};
 use super::options::PreviewWindow;
 use super::window::{NEW_CORE, QUIT, WINDOW};
 use crate::core::{build_of, copy_of, stop_core};
+use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Styles, Tools, cargo, page_server, plain, say_to, viewer_build};
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
@@ -274,7 +275,8 @@ impl<'a> Preview<'a> {
 
     fn build_program(&self) -> Result<Builder, AppError> {
         let mut build = cargo(self.checkout);
-        build.args(["build", "-p", live::APP]).stdin(Stdio::null());
+        build.args(["build", "-p", live::APP]);
+        build.args(live::features(IS_DEV)).stdin(Stdio::null());
         self.log.start(build, "cargo")
     }
 
