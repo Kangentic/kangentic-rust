@@ -62,6 +62,7 @@ use super::desktop_side::{BadgeLater, NoticesLater, NotifierLater};
 use super::outside::{Log, LogUntilQuit, NoReports};
 use super::pop_outs;
 use super::pushes::Pushes;
+use super::tools::StartTried;
 use super::window_link::WindowLink;
 use super::window_place::keep_the_place;
 use super::workflows::WorkflowsLater;
@@ -559,6 +560,8 @@ pub struct Shared {
     pub resumes: ResumesInFlight,
     /// The automation runs whose message is still on its way.
     pub sent_runs: Rc<SentMessageRuns>,
+    /// Whoever gives an agent the address of the tool server waits for this first.
+    pub tools_tried: StartTried,
     pub running: Running,
 }
 
@@ -594,6 +597,7 @@ impl Shared {
             workflows: desk.workflows.clone(),
             expired: Rc::default(),
             resumes: ResumesInFlight::default(),
+            tools_tried: StartTried::default(),
             running: Running(Arc::clone(&desk.quitting)),
         }
     }

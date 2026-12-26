@@ -66,18 +66,24 @@ pub struct PassesFrom<'a> {
 
 /// See the module.
 pub fn agent_passes(shared: &Shared, from: &PassesFrom<'_>) -> Rc<dyn AgentPasses> {
-    let server = Rc::clone(from.context);
+    let (server, tried) = (Rc::clone(from.context), shared.tools_tried.clone());
     let reports: Arc<dyn ErrorReports> = Arc::new(Log);
     Rc::new(AppAgentPasses {
         startup: AppStartup {
             parts_of: parts_of(shared, from),
             mcp_of: Rc::new(move |project_id| {
                 use kangentic_app_services::app::ToolServer as _;
-                let connection = server.connection(project_id)?;
-                Some(McpEndpoint {
-                    url: connection.url,
-                    token: connection.token,
-                })
+                let (server, tried) = (Rc::clone(&server), tried.clone());
+                let project_id = project_id.to_owned();
+                async move {
+                    tried.wait().await;
+                    let connection = server.connection(&project_id)?;
+                    Some(McpEndpoint {
+                        url: connection.url,
+                        token: connection.token,
+                    })
+                }
+                .boxed_local()
             }),
             adopter: HostAdopter {
                 host: Arc::new(NoHostGivesBack),

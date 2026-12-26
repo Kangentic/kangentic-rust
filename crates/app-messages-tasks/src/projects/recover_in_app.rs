@@ -38,8 +38,8 @@ pub type OfProject<Part> = Rc<dyn Fn(&str) -> Part>;
 pub struct AppStartup {
     /// What a start asks of the app.
     pub parts_of: OfProject<StartupParts>,
-    /// The app's MCP server, as the project's agents reach it.
-    pub mcp_of: OfProject<Option<McpEndpoint>>,
+    /// The app's MCP server, as the project's agents reach it. The answer comes once its start was tried.
+    pub mcp_of: OfProject<LocalBoxFuture<'static, Option<McpEndpoint>>>,
     pub adopter: HostAdopter,
 }
 
@@ -87,13 +87,21 @@ async fn answer_asks(snapshots: HostSnapshots, mut asked: mpsc::UnboundedReceive
 }
 
 impl AppStartup {
-    fn project(&self, project: &Project, profiles: Vec<BoardProfile>) -> StartupProject {
-        StartupProject {
-            id: project.id.clone(),
-            path: project.path.clone(),
-            defaults: defaults_of(project),
-            profiles,
-            mcp: (self.mcp_of)(&project.id),
+    fn project(
+        &self,
+        project: &Project,
+        profiles: Vec<BoardProfile>,
+    ) -> impl Future<Output = StartupProject> + use<> {
+        let mcp = (self.mcp_of)(&project.id);
+        let (id, path, defaults) = (project.id.clone(), project.path.clone(), defaults_of(project));
+        async move {
+            StartupProject {
+                id,
+                path,
+                defaults,
+                profiles,
+                mcp: mcp.await,
+            }
         }
     }
 
@@ -107,6 +115,7 @@ impl AppStartup {
         let project = self.project(project, resume.profiles);
         let adopter = self.adopter.clone();
         Box::pin(async move {
+            let project = project.await;
             let (rejoin, answers) = match resume.snapshots {
                 None => (None, None),
                 Some(snapshots) => {
@@ -160,6 +169,7 @@ impl AppStartup {
         let parts = (self.parts_of)(&project.id);
         let project = self.project(project, spawn.profiles);
         Box::pin(async move {
+            let project = project.await;
             let first = spawn.start_first_agent.map(|start| {
                 move |agent| -> LocalBoxFuture<'static, Result<(), Caught>> {
                     let starting = start(agent);

@@ -226,6 +226,10 @@ async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_a
         let path = seen["PATH"].as_str().unwrap();
         assert!(path.split(':').any(|part| part == "/opt/of-the-shell"), "{path}");
     }
+    // The one before the restart too. The pass that brings an agent back begins before the tool server listens.
+    let starts = fs::read_to_string(folder.join(STARTS)).unwrap();
+    assert_eq!(starts.matches("--mcp-config").count(), 3, "{starts}");
+    assert_eq!(starts.matches("--resume").count(), 1, "{starts}");
     let log = fs::read_to_string(&core.log).unwrap();
     assert!(log.contains("Ignoring an inherited CLAUDE_CONFIG_DIR"));
     assert_eq!(

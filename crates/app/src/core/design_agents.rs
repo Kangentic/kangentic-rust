@@ -91,6 +91,7 @@ impl DesignAgentSide {
             agents: live.agents.clone(),
             starts: starts.clone(),
             context: Rc::clone(from.context),
+            tools_tried: shared.tools_tried.clone(),
             launches: Rc::clone(&live.side.launches),
             typing: Rc::clone(&shared.agents.typing),
             paste: Rc::clone(&shared.agents.paste),

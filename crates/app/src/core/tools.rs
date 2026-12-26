@@ -293,7 +293,7 @@ impl ToolSide {
         let server = AgentToolServer::new(server_parts, &desk.configs, &registered, Arc::clone(&failure));
         let listening = Listening {
             server,
-            tried: StartTried::default(),
+            tried: shared.tools_tried.clone(),
             registered,
         };
         Ok(Self {

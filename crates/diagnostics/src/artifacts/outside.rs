@@ -520,8 +520,8 @@ pub struct ResumedOnAccount<'a> {
 #[async_trait]
 pub trait DesignAgentHost: Send + Sync {
     /// `appendCallerSession(mcpServerHandle.urlForProject(projectId), sessionId)` with the server's token.
-    /// `None` while the server is not up.
-    fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer>;
+    /// `None` when the server could not start. The original has it before anybody can ask.
+    async fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer>;
 
     /// `resolveSpawnAccount(agent, undefined, conversationAccountId, resume)`. With `resumed`, no
     /// `conversation_account_id` is the `null` of a conversation that ran on no account. Without, it is

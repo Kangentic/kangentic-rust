@@ -201,7 +201,7 @@ impl DesignAgents {
             ))
         })?;
         let session_id = Uuid::new_v4().to_string();
-        let server = parts.host.tool_server(project_id, &session_id);
+        let server = parts.host.tool_server(project_id, &session_id).await;
         let tool_server = server.filter(|_| config.mcp_server.enabled).ok_or_else(|| {
             refused(
                 "The Design agent saves its pages through Kangentic's MCP server, which is off. Turn it on in Settings, MCP Server.",

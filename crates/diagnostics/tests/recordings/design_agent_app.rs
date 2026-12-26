@@ -397,7 +397,7 @@ pub struct FakeHost {
 
 #[async_trait]
 impl DesignAgentHost for FakeHost {
-    fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer> {
+    async fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer> {
         Some(ToolServer {
             url: format!("http://127.0.0.1:5555/mcp/{project_id}?caller={session_id}"),
             token: Secret("mcp-token".to_owned()),

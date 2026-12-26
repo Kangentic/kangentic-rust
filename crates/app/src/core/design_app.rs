@@ -58,6 +58,7 @@ use super::live_sessions::SessionsAfar;
 use super::live_typing::Later;
 use super::no_task_agents::PortsOfTasks;
 use super::shared::{AppProjects, AppSettings};
+use super::tools::StartTried;
 use super::workflow_agents::secret;
 
 pub type Result<T> = std::result::Result<T, ArtifactError>;
@@ -102,6 +103,7 @@ pub struct OnDesk {
     pub agents: BridgedAgents,
     pub starts: StartServices,
     pub context: Rc<IpcContext>,
+    pub tools_tried: StartTried,
     pub launches: Rc<LaunchReporter>,
     pub typing: Rc<dyn AgentSessions>,
     pub paste: Rc<dyn TerminalPaste>,
@@ -479,13 +481,18 @@ impl SpawnPlaces for DesignApp {
 
 #[async_trait]
 impl DesignAgentHost for DesignApp {
-    fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer> {
+    async fn tool_server(&self, project_id: &str, session_id: &str) -> Option<ToolServer> {
         let project = project_id.to_owned();
-        let asked = self.0.desk.ask(move |desk| {
-            let server = desk.context.connection(&project)?;
-            Some((server.url, server.token))
+        let asked = self.later(move |desk| {
+            let desk = Rc::clone(desk);
+            async move {
+                desk.tools_tried.wait().await;
+                let server = desk.context.connection(&project)?;
+                Some((server.url, server.token))
+            }
+            .boxed_local()
         });
-        let (url, token) = asked.flatten()?;
+        let (url, token) = asked.await.flatten()?;
         Some(ToolServer {
             url: append_caller_session(Some(&url), session_id)?,
             token,
