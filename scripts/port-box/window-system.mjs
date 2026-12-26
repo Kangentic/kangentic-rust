@@ -209,6 +209,21 @@ await check('a picture of a part of the page', async () => {
   return `${width} x ${height}, ${colors} colors`;
 });
 
+await check('a click on a notice brings the window back', async () => {
+  const dunst = (...words) => execFileSync('dunstctl', words, { encoding: 'utf8' }).trim();
+  // Another task's notice, so that the page has nowhere to go.
+  const input = { title: 'A notice é', body: 'of the test', projectId: 'none', taskId: 'none' };
+  await page.evaluate((params) => { window.__TAURI__.core.invoke('core_request', { name: 'notification:show', params }); }, JSON.stringify({ input }));
+  await until('the notice', () => dunst('count', 'displayed') === '1');
+  execFileSync('import', ['-window', 'root', path.join(pictures, 'notice.png')]);
+  x('windowminimize', window);
+  const isIconic = () => /Iconic/.test(execFileSync('xprop', ['-id', window, 'WM_STATE'], { encoding: 'utf8' }));
+  await until('a small window', isIconic);
+  dunst('action', '0');
+  await until('the window again', () => !isIconic() && x('getactivewindow') === window);
+  dunst('close-all');
+});
+
 execFileSync('import', ['-window', 'root', path.join(pictures, 'screen.png')]);
 const ended = opened.ended();
 await page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });

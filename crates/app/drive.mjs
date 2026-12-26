@@ -165,12 +165,15 @@ const board = (page) => page.evaluate(() => Object.fromEntries(
   ]),
 ));
 
+/** Where to press. A toast that lies over it goes by itself, and a person waits for that too. */
 const center = (page, selector) => page.waitFor((wanted) => {
   const element = document.querySelector(wanted);
   if (!element) return null;
   const { x, y, width, height } = element.getBoundingClientRect();
-  return width > 0 && { x: x + width / 2, y: y + height / 2, width, height };
-}, selector, { what: selector });
+  const middle = { x: x + width / 2, y: y + height / 2 };
+  if (document.elementFromPoint(middle.x, middle.y)?.closest('[data-testid="toast"]')) return null;
+  return width > 0 && { ...middle, width, height };
+}, selector, { timeoutMs: 40_000, what: selector });
 
 const press = async (page, selector) => page.click(await center(page, selector));
 /** Scrolls until this is in view, as the Done column is not after a start. */
