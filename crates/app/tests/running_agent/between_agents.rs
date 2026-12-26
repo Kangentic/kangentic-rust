@@ -85,7 +85,7 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
     assert_eq!(first["email"], json!("one@example.com"));
 
     let task = core.working_task().await;
-    let agent = agent_of(&core, &project, &task).await;
+    agent_of(&core, &project, &task).await;
     let homes = || fs::read_to_string(core.folder.path().join("homes.txt")).unwrap_or_default();
     let before = homes().lines().count();
     let starts = || fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
@@ -122,7 +122,8 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
     })
     .await;
 
-    // Its agent goes back by itself, at the end of its turn.
+    // Its agent goes back by itself, at the end of its turn. The restart gave it a session of its own.
+    let agent = agent_of(&core, &project, &task).await;
     let name = back["email"].as_str().unwrap();
     let wrong = json!({ "account": "nobody@example.com" });
     let refused = agent.call("kangentic_switch_account", wrong).await;
@@ -151,7 +152,7 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
 #[cfg(unix)]
 #[tokio::test]
 #[ignore = "needs the VM"]
-async fn an_agent_has_the_home_of_the_login_shell_and_not_that_of_an_account_that_was_inherited() {
+async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_account() {
     let test_box = TestBox::here().unwrap();
     let mut core = AgentRun::begin(test_box).await;
     core.finish_run().await;
@@ -160,7 +161,7 @@ async fn an_agent_has_the_home_of_the_login_shell_and_not_that_of_an_account_tha
     also_in_the_agent(&core, line);
     // Starts as the app starts it: `-ilc <command>`, with hardly a variable.
     let shell = folder.join("login-shell");
-    let text = "#!/bin/sh\necho hello of an rc file\nexport CODEX_HOME=/opt/own-codex\n\
+    let text = "#!/bin/sh\necho hello of an rc file\nexport CLAUDE_CONFIG_DIR=\"$(dirname \"$0\")/own-claude\"\n\
         export PATH=/opt/of-the-shell:/usr/bin:/bin\neval \"$2\"\n";
     fs::write(&shell, text).unwrap();
     assert!(
@@ -179,7 +180,7 @@ async fn an_agent_has_the_home_of_the_login_shell_and_not_that_of_an_account_tha
     (core.process, core.window) = AgentRun::start_with(test_box, &folder, &variables).await;
     let log = || fs::read_to_string(&core.log).unwrap();
     until("the login shell has answered", LIMIT, || {
-        log().contains("Using CODEX_HOME from the login shell")
+        log().contains("Using CLAUDE_CONFIG_DIR from the login shell")
     })
     .await;
     assert!(log().contains("Ignoring an inherited CLAUDE_CONFIG_DIR"));
@@ -188,8 +189,7 @@ async fn an_agent_has_the_home_of_the_login_shell_and_not_that_of_an_account_tha
     let seen = folder.join("seen.json");
     until("the agent runs", LIMIT, || seen.exists()).await;
     let seen: Value = serde_json::from_str(&fs::read_to_string(&seen).unwrap()).unwrap();
-    assert_eq!(seen["CLAUDE_CONFIG_DIR"], Value::Null);
-    assert_eq!(seen["CODEX_HOME"], json!("/opt/own-codex"));
+    assert_eq!(seen["CLAUDE_CONFIG_DIR"], json!(folder.join("own-claude")));
     let path = seen["PATH"].as_str().unwrap();
     assert!(path.split(':').any(|part| part == "/opt/of-the-shell"), "{path}");
     core.finish_run().await;
