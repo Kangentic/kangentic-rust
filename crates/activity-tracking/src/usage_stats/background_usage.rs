@@ -122,6 +122,7 @@ pub fn fold_background_usage(groups: &[BackgroundCallGroupRow], zone: &TimeZone)
 fn job_usage(job: BackgroundCallJob, calls: JobCalls) -> BackgroundJobUsage {
     let (totals, models) = calls.finish();
     BackgroundJobUsage {
+        job: job.into(),
         calls: totals.calls,
         failed_calls: totals.failed_calls,
         reported_calls: totals.reported_calls,
@@ -131,7 +132,6 @@ fn job_usage(job: BackgroundCallJob, calls: JobCalls) -> BackgroundJobUsage {
         output_tokens: totals.output_tokens,
         cost_usd: totals.cost_usd,
         duration_ms: totals.duration_ms,
-        job: job.into(),
         models,
     }
 }
@@ -139,6 +139,8 @@ fn job_usage(job: BackgroundCallJob, calls: JobCalls) -> BackgroundJobUsage {
 fn day_usage(day_start_ms: f64, job: BackgroundCallJob, calls: JobCalls) -> BackgroundDayUsage {
     let (totals, models) = calls.finish();
     BackgroundDayUsage {
+        day_start_ms: day_start_ms.into(),
+        job: job.into(),
         calls: totals.calls,
         failed_calls: totals.failed_calls,
         reported_calls: totals.reported_calls,
@@ -148,8 +150,6 @@ fn day_usage(day_start_ms: f64, job: BackgroundCallJob, calls: JobCalls) -> Back
         output_tokens: totals.output_tokens,
         cost_usd: totals.cost_usd,
         duration_ms: totals.duration_ms,
-        day_start_ms: day_start_ms.into(),
-        job: job.into(),
         models,
     }
 }

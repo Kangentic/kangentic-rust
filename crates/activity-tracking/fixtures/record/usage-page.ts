@@ -11,8 +11,7 @@ import type { AsyncProjectUsageReader } from '../../../../src/main/usage-stats/p
 import { createUsageStatsService } from '../../../../src/main/usage-stats/usage-stats-service';
 import { RetrievalUnavailableError } from '../../../../src/main/retrieval/retrieval-client';
 import type {
-  BackgroundDayUsage, BackgroundJobUsage, BackgroundUsage, DesignAgentUsage, LiveSessionRow, SubagentUsageTotals,
-  UsageDashboardStats, UsageStatsScope, UsageTimePeriod,
+  LiveSessionRow, SubagentUsageTotals, UsageStatsScope, UsageTimePeriod,
 } from '../../../../src/shared/types';
 import { rolled, type Dice } from './helpers';
 
@@ -142,35 +141,6 @@ const backgroundRow = (start: number, end: number) => (dice: Dice) => ({
   costUsd: dice.pick([null, null, 0, 0.1, 0.2]),
   durationMs: dice.below(10_000),
 });
-
-// The original puts the names of a job, a day and a Design agent's group before the sums. The shared
-// types of the port have them after. The renderer reads them by name.
-
-const orderedJob = <Row extends BackgroundJobUsage | BackgroundDayUsage>({ job, models, ...rest }: Row) => {
-  const { dayStartMs, ...sums } = rest as Omit<BackgroundDayUsage, 'job' | 'models'>;
-  return { ...sums, dayStartMs, job, models };
-};
-
-const orderedBackground = ({ totals: sums, byJob, byDay }: BackgroundUsage) => (
-  { totals: sums, byJob: byJob.map(orderedJob), byDay: byDay.map(orderedJob) }
-);
-
-const orderedDesign = ({ totals: sums, byModelEffort }: DesignAgentUsage) => ({
-  totals: sums,
-  byModelEffort: byModelEffort.map(({ agent, modelId, modelDisplayName, effort, ...rest }) => (
-    { ...rest, agent, modelId, modelDisplayName, effort }
-  )),
-});
-
-const orderedStats = ({ background, designAgents, ...stats }: UsageDashboardStats) => {
-  const { perProject, skippedProjects, indexRestarting, ...first } = stats;
-  return {
-    ...first,
-    background: background && orderedBackground(background),
-    designAgents: designAgents && orderedDesign(designAgents),
-    perProject, skippedProjects, indexRestarting,
-  };
-};
 
 const bucketTimes = (moment: number, kind: ChartBucketKind) => {
   const start = bucketStartFor(moment, kind);
@@ -302,7 +272,7 @@ const readPage = async (now: number, projects: Project[], request: PageRequest) 
       reportsSubagentUsage: (agent) => agent === 'claude',
     });
     const stats = await service.getDashboardStats(request.scope, request.period, request.drill, request.customWindow, request.liveSessions);
-    return [orderedStats(stats), calls];
+    return [stats, calls];
   } finally {
     mock.timers.reset();
   }
@@ -337,12 +307,12 @@ export default {
     inputs: rolled(25, (dice) => list(dice, 14, rollupRow)),
   },
   'background-usage': {
-    call: (rows: Parameters<typeof foldBackgroundUsage>[0]) => orderedBackground(foldBackgroundUsage(rows)),
+    call: foldBackgroundUsage,
     timeZone: 'America/New_York',
     inputs: rolled(20, (dice) => { const start = dice.pick(MOMENTS); return list(dice, 20, backgroundRow(start, start + 72 * HOUR)); }),
   },
   'design-agent-usage': {
-    call: (rows: Parameters<typeof foldDesignAgentUsage>[0]) => orderedDesign(foldDesignAgentUsage(rows)),
+    call: foldDesignAgentUsage,
     inputs: rolled(20, (dice) => list(dice, 14, designRow)),
   },
   'usage-page-utc': { call: readPage, inputs: [...several(80, page), ...oddPages] },

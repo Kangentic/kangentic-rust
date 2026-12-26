@@ -438,13 +438,6 @@ pub struct DesignAgentUsageTotals {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesignAgentModelEffortUsage {
-    pub cost_usd: Number,
-    pub tool_call_count: Number,
-    /// From the turn ledger, main thread only, as the Tokens tile counts them.
-    pub input_tokens: Number,
-    pub output_tokens: Number,
-    /// Design agent sessions in the range; a resumed conversation is one per session.
-    pub session_count: Number,
     #[serde(deserialize_with = "required")]
     pub agent: Option<String>,
     /// The base model id (a context-window suffix dropped), or null when none was reported.
@@ -455,6 +448,13 @@ pub struct DesignAgentModelEffortUsage {
     /// Null is the CLI's own level.
     #[serde(deserialize_with = "required")]
     pub effort: Option<String>,
+    pub cost_usd: Number,
+    pub tool_call_count: Number,
+    /// From the turn ledger, main thread only, as the Tokens tile counts them.
+    pub input_tokens: Number,
+    pub output_tokens: Number,
+    /// Design agent sessions in the range; a resumed conversation is one per session.
+    pub session_count: Number,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -499,6 +499,7 @@ pub struct BackgroundCallTotals {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackgroundJobUsage {
+    pub job: OrUnknown<BackgroundCallJob>,
     pub calls: Number,
     /// Calls whose CLI run did not succeed (failed or timed out); still paid for.
     pub failed_calls: Number,
@@ -512,7 +513,6 @@ pub struct BackgroundJobUsage {
     #[serde(deserialize_with = "required")]
     pub cost_usd: Option<Number>,
     pub duration_ms: Number,
-    pub job: OrUnknown<BackgroundCallJob>,
     /// Most calls first.
     pub models: Vec<BackgroundModelCount>,
 }
@@ -521,6 +521,9 @@ pub struct BackgroundJobUsage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackgroundDayUsage {
+    /// Local midnight of the day (epoch ms).
+    pub day_start_ms: Number,
+    pub job: OrUnknown<BackgroundCallJob>,
     pub calls: Number,
     /// Calls whose CLI run did not succeed (failed or timed out); still paid for.
     pub failed_calls: Number,
@@ -534,9 +537,6 @@ pub struct BackgroundDayUsage {
     #[serde(deserialize_with = "required")]
     pub cost_usd: Option<Number>,
     pub duration_ms: Number,
-    /// Local midnight of the day (epoch ms).
-    pub day_start_ms: Number,
-    pub job: OrUnknown<BackgroundCallJob>,
     /// Most calls first.
     pub models: Vec<BackgroundModelCount>,
 }

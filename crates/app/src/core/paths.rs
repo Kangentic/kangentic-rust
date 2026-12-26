@@ -144,6 +144,7 @@ pub mod tests {
     }
 
     #[test]
+    // runs-here: it only looks at paths in a temporary folder.
     fn a_page_names_only_what_is_in_the_test_projects() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();
@@ -186,6 +187,7 @@ pub mod tests {
     }
 
     #[test]
+    // runs-here: it only looks at paths in a temporary folder.
     fn a_path_on_a_host_is_taken_only_by_a_core_with_hosts() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();
@@ -234,6 +236,7 @@ pub mod tests {
     }
 
     #[test]
+    // runs-here: it only looks at paths in a temporary folder.
     fn a_file_in_a_project_is_not_reached_through_a_link_out_of_it() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();

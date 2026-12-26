@@ -39,7 +39,7 @@ const manyTasks = Array.from({ length: 23 }, (_, index) => `m${index}`);
 
 const kpis = (values: Partial<UsageKpis>) => makeUsageKpis(values);
 const totals = (values: Partial<BackgroundCallTotals> = {}): BackgroundCallTotals => ({ calls: 0, failedCalls: 0, reportedCalls: 0, inputTokens: 0, cacheCreationInputTokens: 0, cacheReadInputTokens: 0, outputTokens: 0, costUsd: null, durationMs: 0, ...values });
-const job = (name: BackgroundJobUsage['job'], values: Partial<BackgroundCallTotals> = {}): BackgroundJobUsage => ({ ...totals(values), job: name, models: [] });
+const job = (name: BackgroundJobUsage['job'], values: Partial<BackgroundCallTotals> = {}): BackgroundJobUsage => ({ job: name, ...totals(values), models: [] });
 const byJob = [job('condition_check'), job('workflow_step', { calls: 2000, costUsd: 0.125 }), job('task_summary', { calls: 1 }), job('task_title', { calls: 3, costUsd: 0.2 }), job('terminal_name', { calls: 1 })];
 const model = (modelId: string | null, modelDisplayName: string | null, costUsd = 1.005) => ({ modelId, modelDisplayName, inputTokens: 1000, outputTokens: 234, costUsd, sessionCount: 1 });
 const effort = (name: string | null) => ({ effort: name, inputTokens: 10, outputTokens: 5, costUsd: 2.345, sessionCount: 1 });
@@ -55,8 +55,8 @@ const FULL = {
   kpis: kpis({ totalCostUsd: 1234.56785, costKnown: false, turnInputTokens: 1_234_567, cacheReadTokens: 9_999_999, burnRateTokensPerHour: 1234.5, burnRateUsdPerHour: 3.14159, activeSessionsCovered: 3, activeMs: 10_000_000, waitingMs: 5_555_555, subagentTurnCount: 1500, subagentCount: 12, subagentNestedCount: 2, subagentInputTokens: 5000, subagentOutputTokens: 20, subagentCacheReadTokens: 7 }),
   tokenSeries: [{ bucketStartMs: 1000, inputTokens: 10, outputTokens: 5, cacheCreationTokens: 1, cacheReadTokens: 2, allocatedCostUsd: 0.5, turnCount: 1 }], costSeries: [point], tokenModelSeries: [point],
   byModel: [model('a', 'Alpha'), model('b', null), model(null, null), model('d', 'Hidden')], byAgent: [agent('claude'), agent(null)], byEffort: [effort('high'), effort(null)], bySubagentType: [subagents('Explore', 1500), subagents(null, 2), subagents('c', 1), subagents('hidden', 1)],
-  subagentBlindAgents: ['Codex', 'Droid'], background: { totals: totals({ calls: 2005, reportedCalls: 2, inputTokens: 1234, outputTokens: 5, costUsd: 0.325 }), byJob, byDay: [{ ...totals({ calls: 2 }), dayStartMs: 1000, job: 'workflow_step', models: [] }] },
-  designAgents: { totals: designUse(4.5), byModelEffort: [{ ...designUse(4), agent: 'claude', modelId: 'a', modelDisplayName: 'Alpha', effort: 'high' }, { ...designUse(0.5), agent: null, modelId: 'b', modelDisplayName: null, effort: null }, { ...designUse(0), agent: null, modelId: null, modelDisplayName: null, effort: null }] },
+  subagentBlindAgents: ['Codex', 'Droid'], background: { totals: totals({ calls: 2005, reportedCalls: 2, inputTokens: 1234, outputTokens: 5, costUsd: 0.325 }), byJob, byDay: [{ dayStartMs: 1000, job: 'workflow_step', ...totals({ calls: 2 }), models: [] }] },
+  designAgents: { totals: designUse(4.5), byModelEffort: [{ agent: 'claude', modelId: 'a', modelDisplayName: 'Alpha', effort: 'high', ...designUse(4) }, { agent: null, modelId: 'b', modelDisplayName: null, effort: null, ...designUse(0.5) }, { agent: null, modelId: null, modelDisplayName: null, effort: null, ...designUse(0) }] },
 } as unknown as Partial<UsageDashboardStats>;
 
 const labelled = (id: string, number: number, labels: string[], values: Values = {}) => task(id, number, { labels: JSON.stringify(labels), ...values });

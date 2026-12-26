@@ -26,15 +26,15 @@ pub fn fold_design_agent_usage(groups: &[DesignAgentGroupRow]) -> DesignAgentUsa
         let model_id = base_id(group.model_id.as_deref());
         let key = [&group.agent, &model_id, &group.effort].map(|text| text.clone().unwrap_or_default());
         let entry = by_key.entry(key).or_insert_with(|| DesignAgentModelEffortUsage {
+            agent: group.agent.clone(),
+            model_id,
+            model_display_name: None,
+            effort: group.effort.clone(),
             cost_usd: Number::ZERO,
             tool_call_count: Number::ZERO,
             input_tokens: Number::ZERO,
             output_tokens: Number::ZERO,
             session_count: Number::ZERO,
-            agent: group.agent.clone(),
-            model_id,
-            model_display_name: None,
-            effort: group.effort.clone(),
         });
         if entry.model_display_name.is_none() {
             entry.model_display_name.clone_from(&group.model_display_name);
