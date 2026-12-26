@@ -12,6 +12,9 @@ import { ACCEPTS, findToolServer, forgetToolServer, openToolServer, send, textOf
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
 const PROJECTS = ['Harbor', 'Lantern'];
+const NOT_YET_OPENED = 'Wharf';
+const AGENT_OF_A_TASK = 'agent of a task';
+const ONE_COLUMN = { routeStart: 'Executing', routeLast: 'Executing', wait: ['Executing'] };
 const CALLERS = { agent: undefined, 'answer agent': 'answer-chat-1', 'workflow agent': `workflow-${NOBODY}` };
 
 /** What a call may name of what earlier calls made, read from the program's own database. */
@@ -38,7 +41,10 @@ function lookup(home, project) {
   };
 }
 
-/** A call: the tool, and its input or what gives it from what is there by then. `until` waits for a row instead. */
+/**
+ * A call: the tool, its input or what gives it from what is there by then, and the task whose agent asks when it is not
+ * just any agent. `until` waits for a row instead, and `listAs` lists what the agent of that task is offered.
+ */
 const CALLS = [
   // The board as it is, and tasks.
   ['list_projects', {}],
@@ -194,6 +200,18 @@ const CALLS = [
   ['send_session_message', { taskId: '2', message: 'And now this.' }],
   // Both messages went in, and the message of the move comes some seconds after it.
   { until: "SELECT count(*) >= 3 FROM session_typed_messages" },
+  // Asked by the agent of the task itself, which is offered one tool more.
+  { listAs: 'Second task' },
+  ['mark_background_service', { shellIds: ['shell-1'] }, 'Second task'],
+  ['mark_background_service', { shellIds: ['shell-1', 'shell-1', 'shell-2'] }, 'Second task'],
+  ['mark_background_service', { shellIds: ['not an id!', 'shell-3'] }, 'Second task'],
+  ['mark_background_service', { shellIds: [] }, 'Second task'],
+  ['mark_background_service', {}, 'Second task'],
+  ['get_current_task', {}, 'Second task'],
+  ['get_shell_output', {}, 'Second task'],
+  ['switch_account', { account: 'nobody' }, 'Second task'],
+  ['send_session_message', { taskId: '2', message: 'To myself.' }, 'Second task'],
+  ['wait_for_turn', { taskId: '2', timeoutMs: 1000 }, 'Second task'],
   ['list_sessions', { taskId: '2' }],
   ['get_session_history', { taskId: '2' }],
   ['get_session_files', { taskId: '2' }],
@@ -212,6 +230,34 @@ const CALLS = [
   ['move_task_to_project', { taskId: '4', targetProject: 'Nobody' }],
   ['delete_task', { taskId: '4' }],
   ['delete_task', { taskId: '999' }],
+  // A workflow that runs. Its tasks stay in one column, so that no turn that ends early moves one on.
+  ['save_workflow', { title: 'A live one', tasks: ['first', 'second', 'third'].map((key) => ({ key, title: `Live ${key}`, ...ONE_COLUMN })), links: [{ blocker: 'first', blocked: 'second' }] }],
+  ['start_workflow', { workflow: 'A live one' }],
+  { until: "SELECT count(*) >= 2 FROM sessions WHERE status = 'running'" },
+  ['get_workflow', { workflow: 'A live one' }],
+  ['list_workflows', {}],
+  ['start_workflow', { workflow: 'A live one' }],
+  ['save_workflow', { workflow: 'A live one', tasks: [{ key: 'other', title: 'Too late' }] }],
+  ['add_workflow_task', ({ task }) => ({ workflow: 'A live one', title: 'Live fourth', ...ONE_COLUMN, waitsFor: [task('Live first')] })],
+  ['link_workflow_tasks', ({ task }) => ({ workflow: 'A live one', blocker: task('Live third'), blocked: task('Live fourth') })],
+  ['link_workflow_tasks', ({ task }) => ({ workflow: 'A live one', blocker: task('Live fourth'), blocked: task('Live first') })],
+  ['unlink_workflow_tasks', ({ task }) => ({ workflow: 'A live one', blocker: task('Live third'), blocked: task('Live fourth') })],
+  ['set_task_route', ({ task }) => ({ workflow: 'A live one', task: task('Live second'), routeStart: 'Planning', routeLast: 'Executing', skip: [], wait: [] })],
+  ['request_project_access', { workflow: 'A live one', readProject: 'Lantern' }],
+  ['send_workflow_task_to_todo', ({ task }) => ({ workflow: 'A live one', task: task('Live first') })],
+  ['pause_workflow', { workflow: 'A live one' }],
+  { until: "SELECT count(*) = 0 FROM sessions WHERE status = 'running'" },
+  ['get_workflow', { workflow: 'A live one' }],
+  ['send_workflow_task_to_todo', ({ task }) => ({ workflow: 'A live one', task: task('Live first') })],
+  ['remove_from_workflow', ({ task }) => ({ workflow: 'A live one', task: task('Live third') })],
+  ['resume_task', ({ task }) => ({ taskId: task('Live third'), message: 'Go on.' })],
+  ['resume_workflow', { workflow: 'A live one' }],
+  { until: "SELECT count(*) >= 1 FROM sessions WHERE status = 'running'" },
+  ['get_workflow', { workflow: 'A live one' }],
+  ['pause_workflow', { workflow: 'A live one' }],
+  { until: "SELECT count(*) = 0 FROM sessions WHERE status = 'running'" },
+  ['delete_workflow', { workflow: 'A live one', deleteNeverStarted: true }],
+  ['list_tasks', {}],
   // The rest.
   ['search', { query: 'renamed', mode: 'keyword' }],
   ['search', {}],
@@ -222,9 +268,12 @@ const CALLS = [
   ['list_worktrees', {}],
   ['check_dev_ports', { taskId: '1' }],
   ['switch_account', { account: 'nobody' }],
+  // Offered to the agent of a task alone.
   ['mark_background_service', { shellIds: ['none'] }],
   ['get_shell_output', {}],
   ['register_project', ({ folder }) => ({ path: path.join(folder, 'absent') })],
+  ['register_project', ({ folder }) => ({ path: path.join(folder, '..', NOT_YET_OPENED) })],
+  ['list_projects', {}],
   ['get_recent_crashes', { limit: 1 }],
 ];
 
@@ -295,15 +344,21 @@ async function play(kind, home, folders, say) {
     }
     const server = openToolServer(address);
     const there = lookup(home, project);
+    const agentOf = (title) => (title ? openToolServer(address, there.session(title)) : server);
     for (const call of CALLS) {
       if (call.until) {
         await until(call.until, () => there.count(call.until) > 0, 30_000).catch((error) => say(`NOTE    ${kind}: ${error.message}`));
         continue;
       }
-      const [name, given] = call;
+      if (call.listAs) {
+        const { tools = [], ...rest } = await agentOf(call.listAs).list();
+        result.lists[AGENT_OF_A_TASK] = { hello: await agentOf(call.listAs).hello(), rest, order: tools.map(({ name }) => name), tools: Object.fromEntries(tools.map((tool) => [tool.name, tool])) };
+        continue;
+      }
+      const [name, given, by] = call;
       const input = typeof given === 'function' ? given(there) : given;
-      const answer = await server.call(`kangentic_${name}`, input).catch((error) => ({ failed: error.message }));
-      result.answers.push({ name, input: typeof given === 'function' ? 'made from ids' : given, answer });
+      const answer = await agentOf(by).call(`kangentic_${name}`, input).catch((error) => ({ failed: error.message }));
+      result.answers.push({ name, by, input: typeof given === 'function' ? 'made from ids' : given, answer });
     }
     for (const name of OF_THE_MOMENT) {
       const answer = await server.call(`kangentic_${name}`).catch((error) => ({ failed: error.message }));
@@ -326,6 +381,7 @@ export async function checkTools({ work, say, count }) {
   const home = path.join(work, 'tools-home');
   makeHome(home, { mcpServer: { enabled: true } });
   const folders = PROJECTS.map((name) => makeProject(home, name));
+  makeProject(home, NOT_YET_OPENED);
   // Both programs begin with what the original made of an empty home.
   const maker = await startProgram('original', home);
   for (const folder of [...folders].reverse()) await openProject(maker, folder);
@@ -342,12 +398,12 @@ export async function checkTools({ work, say, count }) {
   const compare = (what, one, other) => count(report(what, calm(one), calm(other)));
 
   for (const what of Object.keys(original.door)) compare(`door: ${what}`, original.door[what], port.door[what]);
-  for (const who of Object.keys(CALLERS)) {
+  for (const who of [...Object.keys(CALLERS), AGENT_OF_A_TASK]) {
     const [one, other] = [original.lists[who], port.lists[who]];
     compare(`list for the ${who}: hello, order`, { ...one, tools: null }, { ...other, tools: null });
     for (const name of Object.keys(one.tools)) compare(`list for the ${who}: ${name}`, JSON.stringify(one.tools[name]), JSON.stringify(other.tools[name] ?? null));
   }
-  original.answers.forEach(({ name, input, answer }, at) => compare(`call ${at + 1} ${name} ${JSON.stringify(input).slice(0, 100)}`, answer, port.answers[at].answer));
+  original.answers.forEach(({ name, by, input, answer }, at) => compare(`call ${at + 1} ${name} ${JSON.stringify(input).slice(0, 100)}${by ? ', by the agent of a task' : ''}`, answer, port.answers[at].answer));
   compare('tools of the moment', original.moment, port.moment);
   const byTool = Map.groupBy(original.wrong, ({ name }) => name);
   for (const [name, cases] of byTool) {

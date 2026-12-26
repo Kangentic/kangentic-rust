@@ -159,6 +159,24 @@ async function fill(home, folders) {
 /** A window saves its layout as it closes, and a box has only the page of the port: waits for join-all. */
 const withoutLayout = (what, value) => (what.endsWith('settings') && value ? { ...value, workspaceByProject: undefined } : value);
 
+/** A layout for each project, as a window that closed on it has saved. */
+function saveLayouts(home, index) {
+  const { config } = foldersOf(home);
+  const settings = JSON.parse(fs.readFileSync(config, 'utf8'));
+  const empty = { version: 1, windows: [], tileTree: null, tileTreeRect: { x: 0, y: 0, w: 1, h: 1 }, focusedTaskId: null };
+  settings.workspaceByProject = { ...Object.fromEntries(index.projects.map(({ id }) => [id, empty])), ...settings.workspaceByProject };
+  fs.writeFileSync(config, JSON.stringify(settings, null, 2));
+  return settings;
+}
+
+/** Every setting of `before` that is another one or gone in `after`, with its value there. */
+function changedSettings(before, after, place = '') {
+  if (before === null || typeof before !== 'object' || after === null || typeof after !== 'object') {
+    return JSON.stringify(before) === JSON.stringify(after) ? {} : { [place]: after ?? 'gone' };
+  }
+  return Object.assign({}, ...Object.keys(before).map((key) => changedSettings(before[key], after[key], `${place}/${key}`)));
+}
+
 async function look(kind, home, folders) {
   for (const folder of folders) forgetToolServer(folder);
   const program = await startProgram(kind, home, { preload: PRELOAD });
@@ -175,7 +193,7 @@ async function look(kind, home, folders) {
   } finally {
     ended = await program.close();
   }
-  return { seen, ended, left: stored(home) };
+  return { seen, ended, left: stored(home), settings: JSON.parse(fs.readFileSync(foldersOf(home).config, 'utf8')) };
 }
 
 export async function checkMovedOver({ work, say, count }) {
@@ -203,6 +221,7 @@ export async function checkMovedOver({ work, say, count }) {
 
   for (const [name, text] of texts.filter(([name]) => name.includes('Lantern'))) say(`FILE    ${name} ${JSON.stringify(JSON.parse(text))}`);
 
+  const settingsBefore = saveLayouts(home, after.index);
   fs.cpSync(home, base, { recursive: true, verbatimSymlinks: true });
   const results = {};
   for (const kind of ['original', 'port']) {
@@ -221,6 +240,9 @@ export async function checkMovedOver({ work, say, count }) {
   for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(withoutLayout(what, twice.seen[what])), calm(withoutLayout(what, back.seen[what]))));
   reportLeft('left behind', original.left, port.left).forEach(count);
   count(report('ended by itself', original.ended, port.ended));
+  const changed = (one) => calm(changedSettings(settingsBefore, one.settings));
+  say(`NOTE    settings that the original changed: ${JSON.stringify(changed(original))}`);
+  count(report('settings that were there, changed or gone', changed(original), changed(port)));
 
   // Nothing lost: each row of a user's own that was there before is there after.
   const { index } = after;
