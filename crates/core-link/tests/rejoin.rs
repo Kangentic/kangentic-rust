@@ -63,6 +63,7 @@ async fn five_leaves_and_rejoins_lose_and_repeat_nothing() {
     // Enough to hold what is printed while the second process starts.
     let limits = OutputLimits {
         retain: 64 * 1024 * 1024,
+        settled: 64 * 1024 * 1024,
         ..OutputLimits::default()
     };
     let terminal = core.terminals.open(limits);

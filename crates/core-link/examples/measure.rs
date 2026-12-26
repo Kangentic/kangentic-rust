@@ -179,7 +179,11 @@ async fn hold_terminals(folder: &Path) {
     });
     let claim = claim(&RunGuard::new(folder).unwrap(), Role::Terminals).unwrap();
     let echoing = claim.terminals().open(OutputLimits::default());
-    let flooding = claim.terminals().open(OutputLimits::default());
+    // A window that comes back finds its last MiB in this one.
+    let flooding = claim.terminals().open(OutputLimits {
+        settled: 1024 * 1024,
+        ..OutputLimits::default()
+    });
     let ids = (echoing.id, flooding.id);
     for mut input in [echoing.input, flooding.input] {
         let echo = Arc::clone(&echoing.output);

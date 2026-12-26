@@ -11,13 +11,16 @@ use crate::message::JoinFrom;
 
 /// How much a terminal keeps, and when a window that falls behind holds it up.
 ///
-/// All but `retain` are the values 0.74.0 uses between a terminal and its window, and so is how they are
+/// All but the first two are the values 0.74.0 uses between a terminal and its window, and so is how they are
 /// counted (`backpressure-controller.ts`).
 #[derive(Debug, Clone, Copy)]
 pub struct OutputLimits {
-    /// Bytes kept for a window that comes back. More than `pause_at`, or a window that is only a
-    /// little slow loses output.
+    /// The most bytes kept for a window that has yet to take them. More than `pause_at`, or a window that is
+    /// only a little slow loses output.
     pub retain: usize,
+    /// Bytes kept of what nobody waits for: for a window whose connection breaks, and for one that reads a new
+    /// terminal from its start. A window that finds less than it wants is told, and asks for the screen again.
+    pub settled: usize,
     /// A window this many bytes behind holds the source up.
     pub pause_at: u64,
     /// The source goes on once that window is down to this.
@@ -33,6 +36,7 @@ impl Default for OutputLimits {
     fn default() -> Self {
         Self {
             retain: 2 * 1024 * 1024,
+            settled: 256 * 1024,
             pause_at: 1024 * 1024,
             resume_at: 256 * 1024,
             stall: Duration::from_secs(10),
@@ -56,6 +60,8 @@ struct Held {
     /// The offset of the first byte in `bytes`.
     start: u64,
     ended: bool,
+    /// A window was told to read on from here, and until when it is waited for.
+    promised: Option<(u64, Instant)>,
     readers: HashMap<u64, Reader>,
     next_reader: u64,
 }
@@ -76,6 +82,19 @@ impl Held {
     fn end(&self) -> u64 {
         self.start + self.bytes.len() as u64
     }
+
+    /// How many bytes to keep once the output ends at `end`.
+    fn wanted(&mut self, end: u64, limits: &OutputLimits) -> usize {
+        if self.promised.is_some_and(|(_, until)| until <= Instant::now()) {
+            self.promised = None;
+        }
+        let promised = self.promised.map(|(from, _)| from);
+        let waited_for = self.readers.values().map(|reader| reader.position);
+        let oldest = waited_for.chain(promised).min().unwrap_or(end);
+        // One that does not fit is more than `retain` in any case.
+        let waits = usize::try_from(end.saturating_sub(oldest)).unwrap_or(usize::MAX);
+        waits.max(limits.settled).min(limits.retain)
+    }
 }
 
 impl TerminalOutput {
@@ -86,6 +105,7 @@ impl TerminalOutput {
                 bytes: VecDeque::new(),
                 start: 0,
                 ended: false,
+                promised: None,
                 readers: HashMap::new(),
                 next_reader: 0,
             }),
@@ -101,12 +121,13 @@ impl TerminalOutput {
             return;
         }
         {
-            let retain = self.limits.retain;
             let mut held = self.lock();
+            let end = held.end() + bytes.len() as u64;
+            let retain = held.wanted(end, &self.limits);
             for reader in held.readers.values_mut() {
                 reader.behind += bytes.len() as u64;
             }
-            // What goes, goes first, and the room grows to `retain` and no further.
+            // What goes, goes first, and the room grows to what is wanted and no further.
             let kept = &bytes[bytes.len().saturating_sub(retain)..];
             let over = (held.bytes.len() + kept.len()).saturating_sub(retain);
             held.bytes.drain(..over);
@@ -116,6 +137,9 @@ impl TerminalOutput {
             if needed > held.bytes.capacity() {
                 let room = (2 * held.bytes.capacity()).min(retain).max(needed);
                 held.bytes.reserve_exact(room - length);
+            } else if held.bytes.capacity() > 2 * needed.max(self.limits.settled) {
+                // A window was behind and is not any more.
+                held.bytes.shrink_to(needed.max(self.limits.settled));
             }
             held.bytes.extend(kept);
         }
@@ -128,10 +152,20 @@ impl TerminalOutput {
         self.grew.notify_waiters();
     }
 
-    /// The offset the next byte will have: what a screen snapshot taken now is "as of".
+    /// The offset the next byte will have: what a screen snapshot taken now is "as of". What comes after it is
+    /// kept for the window that will read on from there, for as long as a window may stall.
     #[must_use]
     pub fn offset(&self) -> u64 {
-        self.lock().end()
+        let mut held = self.lock();
+        let end = held.end();
+        let now = Instant::now();
+        // An older place that somebody may still come for stays the first.
+        let from = held
+            .promised
+            .filter(|(_, until)| *until > now)
+            .map_or(end, |(from, _)| from);
+        held.promised = Some((from, now + self.limits.stall));
+        end
     }
 
     /// The bytes still held, and the offset of the first.
@@ -207,6 +241,8 @@ impl TerminalOutput {
             JoinFrom::Offset(asked) if asked > end => return Err(end),
             JoinFrom::Offset(asked) => asked,
         };
+        // The window that was waited for. From here on its own place keeps what it needs.
+        held.promised = held.promised.filter(|(from, _)| *from != position);
         let id = held.next_reader;
         held.next_reader += 1;
         held.readers.insert(
@@ -330,6 +366,7 @@ mod tests {
 
     const SMALL: OutputLimits = OutputLimits {
         retain: 100,
+        settled: 100,
         pause_at: 40,
         resume_at: 10,
         stall: Duration::from_secs(10),
@@ -452,6 +489,7 @@ mod tests {
     /// The limits and the numbers of 0.74.0's own test, `backpressure-controller.test.ts`.
     const ORIGINAL: OutputLimits = OutputLimits {
         retain: 1024 * 1024,
+        settled: 1024 * 1024,
         pause_at: 1000,
         resume_at: 200,
         stall: Duration::from_secs(10),
@@ -513,10 +551,84 @@ mod tests {
         assert_eq!(refused.err(), Some(4));
     }
 
+    const SETTLES: OutputLimits = OutputLimits {
+        retain: 1000,
+        settled: 100,
+        pause_at: 400,
+        ..SMALL
+    };
+
+    #[tokio::test]
+    async fn keeps_little_of_what_every_window_has_taken() {
+        let output = output(SETTLES);
+        output.append(&[b'x'; 5000]);
+        assert_eq!(output.held().1.len(), 100, "nobody reads it");
+
+        let mut slow = output.join(JoinFrom::Offset(5000)).unwrap();
+        for _ in 0..30 {
+            output.append(&[b'y'; 30]);
+        }
+        assert_eq!(
+            output.held(),
+            (5000, vec![b'y'; 900]),
+            "a window waits for all of it"
+        );
+        output.append(&[b'z'; 300]);
+        assert_eq!(
+            output.held().1.len(),
+            1000,
+            "and not for more than there is room for"
+        );
+        assert_eq!(slow.next(2000).await, Chunk::Gap { from: 5000, to: 5200 });
+        while slow.position() < 6200 {
+            slow.next(400).await;
+        }
+        output.append(b"!");
+        assert_eq!(output.held().1.len(), 201, "the last piece is on its way");
+        assert_eq!(
+            slow.next(400).await,
+            Chunk::Bytes {
+                at: 6200,
+                bytes: b"!".to_vec()
+            }
+        );
+        output.append(b"?");
+        assert_eq!(output.held().1.len(), 100);
+        assert!(output.lock().bytes.capacity() <= 200);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_follows_a_place_that_was_given_out_waits_for_its_window() {
+        let output = output(SETTLES);
+        output.append(&[b'x'; 500]);
+        let place = output.offset();
+        output.append(&[b'y'; 600]);
+        assert_eq!(
+            output.offset(),
+            1100,
+            "a second window asks, and the first one's place stays"
+        );
+        let mut reader = output.join(JoinFrom::Offset(place)).unwrap();
+        let bytes = vec![b'y'; 600];
+        assert_eq!(reader.next(2000).await, Chunk::Bytes { at: 500, bytes });
+        drop(reader);
+        output.append(b"!");
+        assert_eq!(output.held().1.len(), 100, "it came");
+
+        // One that never comes is waited for as long as one that stalls.
+        let _ = output.offset();
+        output.append(&[b'z'; 600]);
+        assert_eq!(output.held().1.len(), 600);
+        tokio::time::advance(SETTLES.stall).await;
+        output.append(b"?");
+        assert_eq!(output.held().1.len(), 100);
+    }
+
     #[test]
     fn takes_no_more_memory_than_it_keeps() {
         let limits = OutputLimits {
             retain: 10_000,
+            settled: 10_000,
             ..SMALL
         };
         let output = output(limits);
