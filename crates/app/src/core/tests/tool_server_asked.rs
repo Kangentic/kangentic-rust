@@ -21,7 +21,10 @@ pub async fn asked_over_http(host: &str, request: &str) -> String {
         connection.read_to_string(&mut answer).await.unwrap();
         answer
     };
-    tokio::time::timeout(Duration::from_secs(20), asks).await.unwrap()
+    // An answer takes a quarter of a second at most. With no memory left on the computer one took over 20 s.
+    let answer = tokio::time::timeout(Duration::from_secs(60), asks).await;
+    assert!(answer.is_ok(), "no answer to {request}");
+    answer.unwrap()
 }
 
 /// What an agent knows of the server.
