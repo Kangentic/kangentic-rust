@@ -16,9 +16,9 @@ import { cardsPerLane, seedHome } from '../port-bench/seed.mjs';
 export const LONG_LANE = 'Executing';
 const LONG_COLUMN_CARDS = 500;
 const CONVERSATION_TURNS = 600;
-/** Enough that the index is still being built while the search is measured. */
-const UNREAD_CONVERSATIONS = 150;
-const UNREAD_TURNS = 150;
+/** As many as 0.74.0 reads in one go when a project opens (MAX_SESSIONS_PER_SWEEP), and long, so that takes a while. */
+const UNREAD_CONVERSATIONS = 25;
+const UNREAD_TURNS = 5000;
 /** Only the long conversation's last message holds this word. */
 export const LAST_WORDS = 'quokkaharbor';
 export const CONVERSATION_TITLE = 'A finished task with a long conversation';
@@ -61,8 +61,9 @@ export function conversationLines({ sessionId, project, turns, topic, lastWords 
 /** Write conversations and the ended sessions that name them. Nothing may run on the home. */
 function addConversations(home, projectId, conversations) {
   const { data, project, user } = homeFolders(home);
-  const folder = path.join(user, '.claude', 'projects', conversationFolder(project));
-  fs.mkdirSync(folder, { recursive: true });
+  // Outside the test container the port shows its agents' code no real home, only this folder of its own.
+  const folders = [user, path.join(data, 'home')].map((seenAsHome) => path.join(seenAsHome, '.claude', 'projects', conversationFolder(project)));
+  for (const folder of folders) fs.mkdirSync(folder, { recursive: true });
   const database = new DatabaseSync(path.join(data, 'projects', `${projectId}.db`));
   try {
     const insert = database.prepare(`
@@ -72,7 +73,9 @@ function addConversations(home, projectId, conversations) {
     for (const { taskId, turns, topic, lastWords } of conversations) {
       const sessionId = randomUUID();
       const startedAt = Date.parse('2026-12-01T09:00:00.000Z');
-      fs.writeFileSync(path.join(folder, `${sessionId}.jsonl`), conversationLines({ sessionId, project, turns, topic, lastWords, startedAt }));
+      const [file, inOtherHome] = folders.map((folder) => path.join(folder, `${sessionId}.jsonl`));
+      fs.writeFileSync(file, conversationLines({ sessionId, project, turns, topic, lastWords, startedAt }));
+      fs.linkSync(file, inOtherHome);
       insert.run(randomUUID(), taskId, sessionId, project, new Date(startedAt).toISOString(), new Date(startedAt + turns * 4000).toISOString());
     }
   } finally {
@@ -175,11 +178,11 @@ export async function seedActions(electron, home, unreadHome, logFile) {
   };
 }
 
-/** How many conversations the search index holds now. The program can run meanwhile. */
+/** How many conversations the search index has read whole. The program can run meanwhile. */
 export function conversationsIndexed(home, seeded) {
   const database = new DatabaseSync(path.join(homeFolders(home).data, 'projects', `${seeded.projects.bench.id}.db`), { readOnly: true });
   try {
-    return database.prepare('SELECT COUNT(DISTINCT session_id) AS count FROM memory_index_state WHERE session_id IS NOT NULL').get().count;
+    return database.prepare(`SELECT COUNT(*) AS count FROM memory_index_state WHERE corpus = 'conversation' AND status = 'ok' AND chunk_count > 0`).get().count;
   } finally {
     database.close();
   }
