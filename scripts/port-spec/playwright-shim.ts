@@ -107,11 +107,18 @@ export const _electron = {
   },
 };
 
+/**
+ * Playwright's WebKit calls itself a Mac on every system, and the page takes the keys of a Mac then. The WebKit of a
+ * Linux system names Linux.
+ */
+const WEBKIT_ON_LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15';
+
 /** WebKit has no switches of Chromium's, and refuses the permissions it does not know. It reads the clipboard after a key. */
 function withoutChromiumsOwn(browser: Browser): Browser {
+  const userAgent = process.platform === 'darwin' ? undefined : WEBKIT_ON_LINUX;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
-    const context = await newContext({ ...options, permissions: undefined });
+    const context = await newContext({ userAgent, ...options, permissions: undefined });
     context.grantPermissions = async () => undefined;
     return context;
   };
