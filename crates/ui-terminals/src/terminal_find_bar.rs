@@ -58,9 +58,11 @@ pub fn TerminalFindBar(
     let mut history_request = use_hook(|| CopyValue::new(0_u32));
     let input = use_element_ref();
     let find = terminal.find();
+    // React ends the terminal before the bar that is in it, and the terminal then closes the conversation itself. Here
+    // the bar goes first, so it asks once the terminal has gone.
     use_drop({
-        let find = Rc::clone(&find);
-        move || find.close_history()
+        let (find, screens) = (Rc::clone(&find), screens.clone());
+        move || screens.spawn(async move { find.close_history() })
     });
 
     let open_bar = use_callback({
