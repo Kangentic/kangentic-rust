@@ -47,30 +47,7 @@ sources = [
     "src/main/agent/handoff/session-history-reference.ts",
     "src/main/agent/handoff/transcript-cleanup.ts",
 ]
-open = [
-    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-    { name = "AnswerFromContextOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SettingsChangeSpec", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SESSION_ID_CAPTURE_CEILING_MS", from = "src/main/pty/lifecycle/session-id-manager.ts" },
-    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
-    { name = "cleanDroidTranscript", from = "src/main/agent/adapters/droid/transcript-cleanup.ts" },
-    { name = "cleanClaudeTranscript", from = "src/main/agent/adapters/claude/transcript-cleanup.ts" },
-    { name = "cleanKiloTranscript", from = "src/main/agent/adapters/kilo/transcript-cleanup.ts" },
-    { name = "cleanAntigravityTranscript", from = "src/main/agent/adapters/antigravity/transcript-cleanup.ts" },
-    { name = "cleanQwenTranscript", from = "src/main/agent/adapters/qwen-code/transcript-cleanup.ts" },
-    { name = "cleanKimiTranscript", from = "src/main/agent/adapters/kimi/transcript-cleanup.ts" },
-    { name = "cleanGeminiTranscript", from = "src/main/agent/adapters/gemini/transcript-cleanup.ts" },
-    { name = "cleanGrokTranscript", from = "src/main/agent/adapters/grok/transcript-cleanup.ts" },
-    { name = "cleanGooseTranscript", from = "src/main/agent/adapters/goose/transcript-cleanup.ts" },
-    { name = "cleanOpenCodeTranscript", from = "src/main/agent/adapters/opencode/transcript-cleanup.ts" },
-]
+open = []
 
 [lints]
 workspace = true

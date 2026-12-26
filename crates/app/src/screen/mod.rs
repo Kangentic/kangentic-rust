@@ -27,6 +27,7 @@ mod pieces;
 mod pop_out;
 mod reload;
 mod settings;
+mod system_menu;
 mod task_detail;
 mod terminals;
 mod views;

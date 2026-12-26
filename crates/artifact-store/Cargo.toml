@@ -58,19 +58,7 @@ sources = [
     "src/main/artifacts/local/shown-picture.ts",
     "src/main/artifacts/local/stacked-page.ts",
 ]
-open = [
-    { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
-    { name = "retryTransient", from = "src/main/git/removed-worktrees.ts" },
-    { name = "translatePasteSubmitError", from = "src/main/ipc/helpers/paste-error-message.ts" },
-    { name = "handOverHeldMessages", from = "src/main/held-messages/held-messages.ts" },
-    { name = "isHeldRowClaimed", from = "src/main/held-messages/held-messages.ts" },
-    { name = "onHeldPasteEntered", from = "src/main/held-messages/held-messages.ts" },
-    { name = "taskSendTarget", from = "src/main/held-messages/send-target.ts" },
-    { name = "deliverSessionFiles", from = "src/main/ipc/helpers/session-file-delivery.ts" },
-    { name = "withTaskLock", from = "src/main/ipc/task-lifecycle-lock.ts" },
-    { name = "isSyntheticSessionEvent", from = "src/main/pty/session-registry.ts" },
-    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-]
+open = []
 
 [lints]
 workspace = true

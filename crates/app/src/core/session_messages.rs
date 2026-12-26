@@ -63,6 +63,7 @@ use super::shared::{MainPage, OnTheDesk, Shared};
 use super::spawns::{LiveStarts, StartSide, not_on_a_host};
 use super::workflows::WorkflowsLater;
 use super::wsl::SystemWslTags;
+use crate::window_messages::WindowCall;
 
 /// What [`SessionMessagesSide::new`] is made of.
 pub struct SessionsFrom<'a> {
@@ -264,8 +265,10 @@ fn session_parts(
             off_main: Arc::clone(&sides.git.off_main),
             distros: Arc::clone(&sides.agents.distros),
             tags: Arc::new(SystemWslTags),
-            // The container has no file manager.
-            reveal_file: Arc::new(|_| {}),
+            reveal_file: {
+                let link = shared.desktop.link.clone();
+                Arc::new(move |path| link.tell(WindowCall::RevealPath(path.to_owned())))
+            },
             home: sides.agents.adapters.claude_machine.home.clone(),
             platform: Platform::current(),
             default_distro: Arc::default(),

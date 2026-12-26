@@ -46,6 +46,7 @@ use tokio::runtime::Handle;
 use super::agents::no_terminal;
 use super::board::NoPushLog;
 use super::desk::Desk;
+use super::desktop::Desktop;
 use super::git::NoUsage;
 use super::live::LiveAgents;
 use super::no_agents::NO_SESSION;
@@ -53,6 +54,7 @@ use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{OnTheDesk, Shared};
 use super::starting::{SeenByAgents, Starting};
+use crate::window_messages::{PickPath, WindowCall};
 
 /// The rights of a file that only its owner may read.
 const OWNER_ONLY: u32 = 0o600;
@@ -135,7 +137,7 @@ impl AccountSide {
             repos: shared.repos(),
             recaps: Rc::clone(&shared.messaging.recaps),
             retrieval: Arc::new(sides.search.calls.clone()),
-            key_files: nobody,
+            key_files: Rc::new(shared.desktop.clone()),
             window: Rc::new(shared.window.clone()),
             push_log: Rc::new(NoPushLog),
             config_changes: changes,
@@ -347,9 +349,15 @@ impl AgentRestarts for NoAccountSessions {
     }
 }
 
-/// The dialog belongs to the program of the window, which `join-all` asks.
-impl KeyFilePicker for NoAccountSessions {
+/// The library has no way to ask for hidden files (`showHiddenFiles`), which only macOS and Linux hide in a dialog.
+impl KeyFilePicker for Desktop {
     fn pick(&self) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
-        Box::pin(async { Err("The core shows no dialog yet".into()) })
+        let chosen = self.link.ask::<Vec<String>>(WindowCall::PickPath(PickPath {
+            folder: false,
+            title: None,
+            start: None,
+            filter: None,
+        }));
+        Box::pin(async move { Ok(chosen.await?.into_iter().next()) })
     }
 }

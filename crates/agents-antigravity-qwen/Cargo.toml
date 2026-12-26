@@ -49,32 +49,7 @@ sources = [
     "src/main/pop-out/pop-out-window-manager.ts",
     "src/main/pop-out/window-broadcast.ts",
 ]
-open = [
-    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedSubagentUsage", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SettingsChangeSpec", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
-    { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
-    { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
-    { name = "identifyRejectedHomeSettings", from = "src/main/agent/adapters/gemini/startup-failure.ts" },
-    { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
-    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
-    { name = "recordPush", from = "src/main/diagnostics/ipc-recorder.ts" },
-    { name = "mirrorRendererConsole", from = "src/main/diagnostics/log-mirror.ts" },
-    { name = "showMinimizedInactive", from = "src/main/platform/show-minimized-inactive.ts" },
-    { name = "showTextContextMenu", from = "src/main/text-context-menu.ts" },
-    { name = "applyDevTaskbarIdentity", from = "src/main/window-utils.ts" },
-    { name = "resolveBackgroundColor", from = "src/main/window-utils.ts" },
-    { name = "resolveIconPath", from = "src/main/window-utils.ts" },
-    { name = "resolvePopOutBounds", from = "src/main/window-utils.ts" },
-    { name = "resolveRendererIndexPath", from = "src/main/window-utils.ts" },
-    { name = "savePopOutBounds", from = "src/main/window-utils.ts" },
-]
+open = []
 
 [lints]
 workspace = true

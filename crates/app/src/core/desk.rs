@@ -41,7 +41,6 @@ use super::pushes::Pushes;
 use super::shared::OpenNow;
 use super::window_link::{News, WindowLink};
 use super::workflows::WorkflowsLater;
-use crate::messages::not_yet;
 use crate::window_panes::panes_without_windows;
 
 /// The folder and the name of the project the first start makes.
@@ -66,9 +65,6 @@ pub enum DeskError {
     Refusal(String),
     #[error("No project is currently open")]
     NoProject,
-    /// Something in the message needs a part of the app that has not landed.
-    #[error("this part of the app is not available yet")]
-    NotYet,
     /// The work panicked. The log has the message.
     #[error("the core could not finish this, and its log says why")]
     Broken,
@@ -85,7 +81,6 @@ impl DeskError {
 impl From<DeskError> for Failure {
     fn from(error: DeskError) -> Self {
         let name = match &error {
-            DeskError::NotYet => return not_yet(),
             DeskError::NoProject
             | DeskError::Refusal(_)
             | DeskError::BoardFile(BoardFileError::Unreadable(_))

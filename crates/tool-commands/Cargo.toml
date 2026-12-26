@@ -45,15 +45,7 @@ sources = [
   "src/main/agent/commands/usage-commands.ts",
   "src/main/agent/commands/workflow-commands.ts",
 ]
-open = [
-  { name = "DeliveredCapture", from = "src/main/agent/mcp-http/browser-capture-file.ts" },
-  { name = "isConnectorPullRequestUrl", from = "src/main/pr/pr-registry.ts" },
-  { name = "linkPRForTask", from = "src/main/pr/pr-linking.ts" },
-  { name = "linkPromotedPullRequest", from = "src/main/pr/promoted-pull-request.ts" },
-  { name = "mcpCommandReporter", from = "src/main/agent/mcp-http/tool-reporting.ts" },
-  { name = "switchTaskAccount", from = "src/main/accounts/account-task-switch.ts" },
-  { name = "truncateEntries", from = "src/main/agent/transcript-cache.ts" },
-]
+open = []
 
 [lints]
 workspace = true

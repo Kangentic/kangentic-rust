@@ -7,13 +7,6 @@ rust-version.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-open = [
-    { name = "ALLOW_POPUPS_ATTRIBUTE", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "PLUGINS_ATTRIBUTE", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "WebviewElement", from = "src/renderer/components/browser/webview-types.ts" },
-    { name = "captureGuestFrame", from = "src/renderer/components/browser/guest-capture.ts" },
-    { name = "getPathForFile", from = "src/preload/preload.ts" },
-]
 sources = [
     "src/renderer/components/artifacts/ArtifactsChip.tsx",
     "src/renderer/components/artifacts/ArtifactsField.tsx",

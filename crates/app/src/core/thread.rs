@@ -316,6 +316,16 @@ impl DeskThread {
         })
     }
 
+    /// The names of the messages that a part of the core answers.
+    #[cfg(test)]
+    pub async fn answered(&self) -> Vec<&'static str> {
+        let names = self.begin(|_, handlers| {
+            let names = handlers.by_name.keys().copied().collect();
+            Some(Box::pin(std::future::ready(Ok(names))))
+        });
+        names.await.unwrap()
+    }
+
     /// Starts a service of the core. The second time there is nothing to start.
     pub fn start_service(&self, name: &'static str) {
         // Nobody waits for it.
@@ -588,7 +598,6 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     let registration = Registration::default();
     let mut started = None;
     let mut config = None;
-    // `join-all` starts the parts from its own `MakeParts`.
     registration.register(
         Rc::new(shared.window.clone()),
         Some(Rc::new(server.clone())),
@@ -610,6 +619,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         http,
         progress,
         stop_scripts,
+        removed_worktrees,
         retrieval,
         browsers,
         spares,
@@ -632,8 +642,9 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         (&live.side.manager, terminals)
     });
     let awake = Awake::new(&desk, retrieval, kept);
-    let agents = live.as_ref().zip(stop_scripts);
-    let agents = agents.map(|(live, stop_scripts)| AgentsOfProgram {
+    let agents = live.as_ref().zip(stop_scripts).zip(removed_worktrees);
+    let agents = agents.map(|((live, stop_scripts), removed_worktrees)| AgentsOfProgram {
+        removed_worktrees,
         sessions: Rc::clone(&live.side.manager),
         stop_scripts,
         launches: Rc::clone(&live.side.launches),

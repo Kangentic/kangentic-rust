@@ -45,23 +45,7 @@ sources = [
 # attachmentDiskName, sanitizeAttachmentFilename, ToolCallTotals, HELD_PAUSE_SOURCES, serializeOwedMessages,
 # OwedMessage, parseStringList and columnNameKey are here and public, because the crate that owns each uses this
 # one. Its owner takes it from here.
-open = [
-  { name = "replacePathPrefix", from = "src/main/shared/paths.ts" },
-  { name = "attachmentDiskName", from = "src/main/db/attachment-filename.ts" },
-  { name = "sanitizeAttachmentFilename", from = "src/main/db/attachment-filename.ts" },
-  { name = "mergeToolBreakdowns", from = "src/main/usage-stats/tool-call-totals.ts" },
-  { name = "ToolCallTotals", from = "src/main/usage-stats/tool-call-totals.ts" },
-  { name = "HELD_PAUSE_SOURCES", from = "src/main/transition-engine/held-pause.ts" },
-  { name = "serializeOwedMessages", from = "src/main/transition-engine/owed-messages.ts" },
-  { name = "OwedMessage", from = "src/main/transition-engine/owed-messages.ts" },
-  { name = "rememberProjectRoots", from = "src/main/shared/project-roots.ts" },
-  { name = "getGlobalDb", from = "src/main/db/database.ts" },
-  { name = "dbReporter", from = "src/main/db/db-report.ts" },
-  { name = "softly", from = "src/main/db/soft-db.ts" },
-  { name = "parseStringList", from = "src/main/db/string-list.ts" },
-  { name = "columnNameKey", from = "src/main/automations/move-target.ts" },
-  { name = "worktreeFolderUnderRoot", from = "src/main/git/worktree-folder.ts" },
-]
+open = []
 
 [lints]
 workspace = true

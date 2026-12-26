@@ -106,6 +106,7 @@ async fn a_sign_in_without_the_agents_program_leaves_no_account_behind() {
     let refused = desktop
         .send::<accounts::AddKeyFile>(json!({ "agent": "claude" }))
         .await;
-    assert!(refused.unwrap_err().message.contains("no dialog"));
+    let refused = refused.unwrap_err().message;
+    assert!(refused.contains("no window"), "{refused}");
     desktop.desk.finish().await;
 }

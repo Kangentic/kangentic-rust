@@ -75,7 +75,7 @@ impl AutomationNotices for NoticesLater {
         Ok(())
     }
 
-    /// The phone link is not connected yet.
+    /// #104 connects the phone link.
     fn notify_phones(&self, _: &NotificationInput) -> Result<(), Failure> {
         Ok(())
     }

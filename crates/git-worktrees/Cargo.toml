@@ -41,14 +41,8 @@ sources = [
     "src/main/search/search-core.ts",
 ]
 open = [
-    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
     { name = "AgentPaths", from = "src/main/remote/host-paths.ts" },
     { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
-    { name = "TranscriptSearchHit", from = "src/main/retrieval/memory-search.ts" },
-    { name = "ConversationSearchRequest", from = "src/main/retrieval/retrieval-queries.ts" },
-    { name = "Embedder", from = "src/main/retrieval/types.ts" },
-    { name = "sessionOutputPaths", from = "src/main/transition-engine/session-paths.ts" },
 ]
 
 [lints]

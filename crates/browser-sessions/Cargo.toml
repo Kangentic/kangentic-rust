@@ -49,16 +49,7 @@ sources = [
     "src/main/browser/wake-clock.ts",
     "src/main/browser/webview-download-policy.ts",
 ]
-open = [
-    { name = "appMayBeDescheduled", from = "src/main/pty/host/pty-host-report.ts" },
-    { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
-    { name = "hostSchedulingGap", from = "src/main/pty/host/host-scheduling-gap.ts" },
-    { name = "isEmbeddedBrowserPermissionAllowed", from = "src/main/permission-policy.ts" },
-    { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
-    { name = "PATHS", from = "src/main/config/paths.ts" },
-    { name = "popOutWindowManager", from = "src/main/pop-out/pop-out-window-manager.ts" },
-    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-]
+open = []
 
 [lints]
 workspace = true

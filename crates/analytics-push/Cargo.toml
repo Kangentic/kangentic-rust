@@ -43,56 +43,14 @@ sources = [
     "src/main/mobile-bridge/uploads/upload-sweep.ts",
 ]
 open = [
-    { name = "atomicWriteJson", from = "src/main/config/board-config/atomic-write.ts" },
-    { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
-    { name = "quitByNoted", from = "src/main/quit-cause.ts" },
-    { name = "HARD_SHUTDOWN_DEADLINE_MS", from = "src/main/shutdown-deadline.ts" },
-    { name = "sinceWakeBucket", from = "src/main/browser/wake-clock.ts" },
-    { name = "cpuSpeedLimitBucket", from = "src/main/browser/cpu-speed-limit.ts" },
     { name = "mobileBridgeReporter", from = "src/main/mobile-bridge/mobile-bridge-report.ts" },
     { name = "addOrReplaceDevice", from = "src/main/mobile-bridge/roster-store.ts" },
-    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-    { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
-    { name = "onSpawnProgressTransition", from = "src/main/transition-engine/spawn-progress.ts" },
     { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
     { name = "copyAttachmentsToHost", from = "src/main/remote/host-attachments.ts" },
-    { name = "placeFromStored", from = "src/main/agent/shared/cli-target.ts" },
-    { name = "cliPathForTarget", from = "src/main/agent/shared/cli-target.ts" },
-    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-    { name = "TerminalSubmit", from = "src/main/pty/terminal-submit.ts" },
-    { name = "VerifiedOwnership", from = "src/main/project-ownership/project-ownership.ts" },
-    { name = "deleteTreeWithoutFollowingLinks", from = "src/main/git/removed-worktrees.ts" },
-    { name = "isShuttingDown", from = "src/main/shutdown-state.ts" },
-    { name = "pathPattern", from = "src/main/utility-process/stderr-tail.ts" },
-    { name = "knownProjectRoots", from = "src/main/shared/project-roots.ts" },
-    { name = "getDescriptorTableContext", from = "src/main/diagnostics/descriptor-table.ts" },
-    { name = "getDescriptorKindsContext", from = "src/main/diagnostics/descriptor-table.ts" },
-    { name = "SQLITE_BUSY_REPORT_DELAY_MS", from = "src/main/diagnostics/sqlite-busy-holders.ts" },
-    { name = "ConfigManager", from = "src/main/config/config-manager.ts" },
-    # The settings count holds its three defaults until then.
-    { name = "resolveBrowserAutomationConfig", from = "src/main/browser/browser-automation-config.ts" },
-    # Its facts come in as fixed words, and any other word is left out of the report.
-    { name = "PasteSubmitError", from = "src/main/pty/paste-engine.ts" },
-    { name = "PasteFailureFacts", from = "src/main/pty/paste-engine.ts" },
-    { name = "PasteOutputBucket", from = "src/main/pty/paste-engine.ts" },
-    { name = "DescriptorTableTags", from = "src/main/diagnostics/descriptor-table.ts" },
-    # Passed in: the folder of the settings, and this computer's keys for a pairing.
-    { name = "PATHS", from = "src/main/config/paths.ts" },
     { name = "BridgeIdentity", from = "src/main/mobile-bridge/identity.ts" },
-    # The registration store asks the disk's error itself whether the file or a folder above it is missing.
     { name = "isAbsentFile", from = "src/main/mobile-bridge/roster-store.ts" },
-    # The paste takes the two parts it uses, the sessions and `TerminalSubmit`.
-    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-    # The notifier is handed the events of these. The task that joins them subscribes it.
-    { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-    { name = "TurnEndedPayload", from = "src/main/pty/session-manager.ts" },
     { name = "BoardEventBus", from = "src/main/mobile-bridge/board-event-bus.ts" },
     { name = "BoardChangedEvent", from = "src/main/mobile-bridge/board-event-bus.ts" },
-    # Defined here, because what is read back from a file or sent needs them. The files they come from
-    # belong to app-core and app-config, which use these instead of a second copy.
-    { name = "QuitBy", from = "src/main/quit-cause.ts" },
-    { name = "isQuitBy", from = "src/main/quit-cause.ts" },
-    { name = "AppNapActivityState", from = "src/main/platform/app-nap-activity.ts" },
 ]
 
 [lints]

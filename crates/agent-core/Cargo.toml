@@ -30,17 +30,6 @@ sources = [
 ]
 open = [
     { name = "registerDevtoolsMcpTools", from = "src/devtools/mcp/register.ts" },
-    { name = "isBootSettled", from = "src/main/boot-settle.ts" },
-    { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
-    { name = "applyTaskSettingsToLiveSession", from = "src/main/ipc/handlers/task-runtime-override.ts" },
-    { name = "propagateBoardProfileChange", from = "src/main/ipc/handlers/strategy-propagation.ts" },
-    { name = "propagateStrategyToLiveSessions", from = "src/main/ipc/handlers/strategy-propagation.ts" },
-    { name = "buildColumnStrategyChanges", from = "src/main/ipc/handlers/strategy-propagation.ts" },
-    { name = "readTaskChanges", from = "src/main/ipc/handlers/git-diff.ts" },
-    { name = "ArchivedConversation", from = "src/main/retrieval/archive/transcript-archive.ts" },
-    { name = "archiveRowLineStart", from = "src/main/retrieval/archive/transcript-archive.ts" },
-    { name = "readArchivedConversation", from = "src/main/retrieval/archive/transcript-archive.ts" },
-    { name = "readArchivedPage", from = "src/main/retrieval/archive/transcript-archive.ts" },
 ]
 
 [lints]

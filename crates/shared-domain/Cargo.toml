@@ -84,12 +84,7 @@ sources = [
     "src/shared/workflows/workflow-shown-state.ts",
     "src/shared/workflows/workflow-waiting.ts",
 ]
-open = [
-    { name = "parseArtifactUrl", from = "src/shared/artifacts/artifact-platforms.ts" },
-    { name = "isMoveByAPerson", from = "src/shared/board/task-move-origin.ts" },
-    { name = "effectiveCombo", from = "src/shared/keybindings/keybindings.ts" },
-    { name = "keyStateMatchesCombo", from = "src/shared/keybindings/keyboard-combo-match.ts" },
-]
+open = []
 
 [lints]
 workspace = true

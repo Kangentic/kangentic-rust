@@ -47,11 +47,7 @@ sources = [
     "src/main/agent/adapters/grok/transcript-parser.ts",
     "src/main/agent/adapters/grok/trust-manager.ts",
 ]
-open = [
-    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
-]
+open = []
 
 [lints]
 workspace = true

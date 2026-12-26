@@ -58,23 +58,7 @@ sources = [
   "src/main/stop-script/stop-script-failure.ts",
   "src/main/stop-script/terminal-stop.ts",
 ]
-open = [
-  { name = "getAccountService", from = "src/main/accounts/account-service.ts" },
-  { name = "BackgroundRunAccount", from = "src/main/accounts/account-service.ts" },
-  { name = "userFacingDetailOf", from = "src/main/pty/paste-engine.ts" },
-  { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
-  { name = "deliverExitMessage", from = "src/main/ipc/helpers/exit-message-delivery.ts" },
-  { name = "EXIT_BUDGET_ABORT_REASON", from = "src/main/ipc/helpers/exit-message-delivery.ts" },
-  { name = "AGENT_NOT_STARTED_REASON", from = "src/main/transition-engine/terminal-submit-scheduler.ts" },
-  { name = "agentCanRun", from = "src/main/agent/commands/task-edit-note.ts" },
-  { name = "TaskAgentState", from = "src/main/agent/commands/task-edit-note.ts" },
-  { name = "isResumeEligible", from = "src/main/transition-engine/spawn-intent.ts" },
-  { name = "pathForAgent", from = "src/main/ipc/helpers/session-captures.ts" },
-  { name = "sessionCaptureDir", from = "src/main/ipc/helpers/session-captures.ts" },
-  { name = "TranscriptMethods", from = "src/main/retrieval/worker/transcript-methods.ts" },
-  { name = "createProgressCallback", from = "src/main/transition-engine/spawn-progress.ts" },
-  { name = "clearSpawnProgress", from = "src/main/transition-engine/spawn-progress.ts" },
-]
+open = []
 
 [lints]
 workspace = true

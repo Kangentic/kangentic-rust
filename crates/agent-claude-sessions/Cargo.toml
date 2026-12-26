@@ -45,19 +45,7 @@ sources = [
     "src/main/agent/adapters/ollama/ollama-adapter.ts",
     "src/main/notifications/custom-sound.ts",
 ]
-open = [
-    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-    { name = "AnswerFromContextOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscriptWindow", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SettingsChangeSpec", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "AnswerSessionInput", from = "src/main/agent/agent-adapter.ts" },
-    { name = "HungTurnSpec", from = "src/main/agent/agent-adapter.ts" },
-    { name = "HYPERLINK_ENV_KEY", from = "src/main/pty/hyperlink-env.ts" },
-    { name = "urlNamesTaskSessionCaller", from = "src/main/agent/mcp-http/caller-url.ts" },
-]
+open = []
 
 [lints]
 workspace = true

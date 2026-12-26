@@ -56,22 +56,7 @@ sources = [
     "src/main/agent/adapters/warp/version-detector.ts",
     "src/main/agent/adapters/warp/warp-adapter.ts",
 ]
-open = [
-    { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-    { name = "AnswerFromContextOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "ParsedTranscript", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SpawnCommandOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentSpawnLink", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentTranscriptSignature", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SubagentUsageTurn", from = "src/main/agent/agent-adapter.ts" },
-    { name = "SummarizeOptions", from = "src/main/agent/agent-adapter.ts" },
-    { name = "PATHS", from = "src/main/config/paths.ts" },
-    { name = "filterNoiseLines", from = "src/main/agent/handoff/transcript-cleanup.ts" },
-    { name = "finalizeTranscript", from = "src/main/agent/handoff/transcript-cleanup.ts" },
-    { name = "readFileTracked", from = "src/main/open-reads.ts" },
-    { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
-    { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
-]
+open = []
 
 [lints]
 workspace = true

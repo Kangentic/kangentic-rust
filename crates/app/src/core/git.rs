@@ -108,6 +108,8 @@ pub struct GitSide {
     pub clients: ServiceClients,
     /// Says who holds a folder. What it may end is refused by `programs.rs`.
     pub reaper: Arc<ZombieReaper>,
+    /// Copies files into new worktrees. The end stops it.
+    pub copies: Arc<WorktreeCopyClient>,
     /// Watches the checkouts whose changes a window shows.
     pub watcher: DiffWatcher,
     pub usage: Arc<dyn UsageEvents>,
@@ -189,12 +191,12 @@ impl GitSide {
         // The two know each other: a worktree asks for the state of its pull request, and a platform for remotes.
         let of_worktrees = Arc::new(WorktreePullRequests::default());
         let of_copies = Arc::clone(&disk);
-        let copy_client = WorktreeCopyClient::new(
+        let copies = Arc::new(WorktreeCopyClient::new(
             Arc::new(move || Ok(start_copies(Arc::clone(&of_copies), platform))),
             restart_policy(worktree_copy_policy_options()),
             Arc::clone(&disk),
             platform,
-        );
+        ));
         let worktrees = Worktrees::new(WorktreesParts {
             git: git.clone(),
             disk: Arc::clone(&disk),
@@ -208,7 +210,7 @@ impl GitSide {
             }),
             processes: reaper.clone(),
             telemetry: Arc::new(SilentTelemetry),
-            copy_client: Arc::new(copy_client),
+            copy_client: copies.clone(),
             worktree_folders_of,
         });
 
@@ -315,6 +317,7 @@ impl GitSide {
                 reports,
             },
             reaper,
+            copies,
             watcher,
             usage: Arc::new(NoUsage),
             usage_of_parts,
@@ -641,6 +644,7 @@ impl boards::SecretStore for NoSecretStore {
 
 #[cfg_attr(windows, expect(dead_code, reason = "Windows has a store"))]
 fn no_secret_store() -> kangentic_boards_github_linear::error::BoardError {
+    // `all-systems` has the stores of macOS and Linux.
     let text = "this computer's secret store is not connected yet";
     kangentic_boards_github_linear::error::BoardError::Other(text.to_owned())
 }

@@ -18,7 +18,7 @@ use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResu
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::window::{ProgressBarState, ProgressBarStatus};
-use tauri::{AppHandle, Manager, Theme, UserAttentionType, WebviewWindow};
+use tauri::{AppHandle, Manager, State, Theme, UserAttentionType, WebviewWindow};
 use tokio::sync::oneshot;
 
 use crate::core::stop_core;
@@ -66,12 +66,40 @@ struct Seen {
     last: u64,
 }
 
+/// Kept, because on Linux what was copied is gone with it.
+#[derive(Default)]
+pub struct KeptClipboard(Mutex<Option<Clipboard>>);
+
+impl KeptClipboard {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&mut Clipboard) -> Result<T, arboard::Error>,
+    ) -> Result<T, arboard::Error> {
+        let mut kept = held(&self.0);
+        let clipboard = match kept.take() {
+            Some(clipboard) => clipboard,
+            None => Clipboard::new()?,
+        };
+        work(kept.insert(clipboard))
+    }
+
+    /// The bytes of a PNG or a JPEG file.
+    pub fn write_picture(&self, file: &[u8]) -> Result<(), Error> {
+        let picture = image::load_from_memory(file)?.into_rgba8();
+        let (width, height) = (picture.width() as usize, picture.height() as usize);
+        let picture = ImageData {
+            width,
+            height,
+            bytes: picture.into_raw().into(),
+        };
+        Ok(self.with(|clipboard| clipboard.set_image(picture))?)
+    }
+}
+
 struct WindowCalls {
     app: AppHandle,
     pages: Arc<Pages>,
     seen: Mutex<Seen>,
-    /// Kept, because on Linux what was copied is gone with it.
-    clipboard: Mutex<Option<Clipboard>>,
     /// Whose notices they are.
     app_id: &'static str,
 }
@@ -82,7 +110,6 @@ pub fn answer_the_core(window: &WebviewWindow, pages: &Arc<Pages>, app_id: &'sta
         app: window.app_handle().clone(),
         pages: Arc::clone(pages),
         seen: Mutex::default(),
-        clipboard: Mutex::default(),
         app_id,
     });
     let (of_events, own) = (Arc::clone(pages), window.clone());
@@ -291,24 +318,17 @@ impl WindowCalls {
     }
 
     fn write_text(&self, text: String) -> Done {
-        self.with_clipboard(|clipboard| clipboard.set_text(text))?;
+        self.clipboard().with(|clipboard| clipboard.set_text(text))?;
         json(())
     }
 
     fn write_picture(&self, png: &str) -> Done {
-        let picture = image::load_from_memory(&STANDARD.decode(png)?)?.into_rgba8();
-        let (width, height) = (picture.width() as usize, picture.height() as usize);
-        let picture = ImageData {
-            width,
-            height,
-            bytes: picture.into_raw().into(),
-        };
-        self.with_clipboard(|clipboard| clipboard.set_image(picture))?;
+        self.clipboard().write_picture(&STANDARD.decode(png)?)?;
         json(())
     }
 
     fn read_picture(&self) -> Done {
-        let picture = match self.with_clipboard(Clipboard::get_image) {
+        let picture = match self.clipboard().with(Clipboard::get_image) {
             Ok(picture) => picture,
             Err(arboard::Error::ContentNotAvailable) => return Ok(Value::Null),
             Err(error) => return Err(error.into()),
@@ -321,16 +341,8 @@ impl WindowCalls {
         json(STANDARD.encode(png.into_inner()))
     }
 
-    fn with_clipboard<T>(
-        &self,
-        work: impl FnOnce(&mut Clipboard) -> Result<T, arboard::Error>,
-    ) -> Result<T, arboard::Error> {
-        let mut kept = held(&self.clipboard);
-        let clipboard = match kept.take() {
-            Some(clipboard) => clipboard,
-            None => Clipboard::new()?,
-        };
-        work(kept.insert(clipboard))
+    fn clipboard(&self) -> State<'_, KeptClipboard> {
+        self.app.state()
     }
 
     fn act(&self, page: Option<u32>, act: WindowAct) -> Done {

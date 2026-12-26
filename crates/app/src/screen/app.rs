@@ -137,6 +137,7 @@ use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
+use super::system_menu::open_system_menu;
 use crate::window_arguments::{self, page_number, window_arguments};
 
 static APP: GlobalSignal<Option<App>> = Signal::global(|| None);
@@ -892,6 +893,7 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         show_shared_stores(&app),
         follow_knowledge_graph(&app),
         follow_imports(&app),
+        open_system_menu(app.page.window_start().pop_out.is_none()),
     ));
     let (missed, screens) = (app.clone(), ground.screens.clone());
     ground

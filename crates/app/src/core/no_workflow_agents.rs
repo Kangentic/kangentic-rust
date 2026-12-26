@@ -1,5 +1,5 @@
-//! What a workflow asks of the agents of its tasks, and of the one that plans it, in a core that runs none.
-//! `join-all` replaces this file.
+//! What a workflow asks of the agents of its tasks, and of the one that plans it, in a core that runs none,
+//! as every core outside the test container.
 
 use std::collections::HashSet;
 

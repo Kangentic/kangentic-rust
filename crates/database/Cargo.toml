@@ -15,7 +15,7 @@ sources = [
   "src/main/db/migrations/project-schema.ts",
   "src/main/db/migrations/spawn-agent-config-migration.ts",
 ]
-open = [{ name = "SWIMLANE_ROLES", from = "src/shared/types.ts" }]
+open = []
 
 [lints]
 workspace = true

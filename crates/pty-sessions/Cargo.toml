@@ -27,16 +27,7 @@ sources = [
   "src/main/pty/task-reap-failure-report.ts",
   "src/main/pty/terminal-trace.ts",
 ]
-open = [
-  { name = "killAllSessions", from = "src/main/pty/shutdown/session-shutdown.ts" },
-  { name = "writeExitSequence", from = "src/main/pty/shutdown/session-shutdown.ts" },
-  # Defined here, as what the end of all sessions answers. Whoever ports the shutdown uses this one.
-  { name = "PtyKillReport", from = "src/main/pty/shutdown/session-shutdown.ts" },
-  { name = "awaitSessionExit", from = "src/main/pty/shutdown/session-suspend.ts" },
-  { name = "gracefulPtyShutdown", from = "src/main/pty/shutdown/session-suspend.ts" },
-  { name = "PTY_EXIT_DRAIN_DEADLINE_MS", from = "src/main/pty/shutdown/exit-callback-drain.ts" },
-  { name = "QuitBy", from = "src/main/quit-cause.ts" },
-]
+open = []
 
 [lints]
 workspace = true

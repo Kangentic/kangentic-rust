@@ -31,20 +31,7 @@ sources = [
   "src/main/pty/process-tag/win32-reader.ts",
   "src/main/pty/process-tag/wsl-reap.ts",
 ]
-open = [
-  { name = "childProcessEnv", from = "src/main/shared/child-env.ts" },
-  { name = "recordSyncSpan", from = "src/main/diagnostics/event-loop-lag.ts" },
-  { name = "timeSyncWork", from = "src/main/diagnostics/event-loop-lag.ts" },
-  { name = "DeadRootOrphanApi", from = "src/main/pty/host/dead-root-orphans.ts" },
-  { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
-  { name = "SERIALIZED_SCROLLBACK_LINES", from = "src/main/pty/host/protocol.ts" },
-  { name = "SeedFrameResult", from = "src/main/pty/host/protocol.ts" },
-  { name = "isRoundTripProbeArmed", from = "src/main/diagnostics/pty-round-trip-probe.ts" },
-  { name = "noteFlushTimer", from = "src/main/diagnostics/pty-round-trip-probe.ts" },
-  { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
-  { name = "RepaintSettleReason", from = "src/main/pty/terminal-trace.ts" },
-  { name = "a Grid with the widths of activateUnicode11", from = "src/shared/terminal/xterm-unicode11.ts" },
-]
+open = []
 
 [lints]
 workspace = true

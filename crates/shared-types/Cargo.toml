@@ -10,11 +10,7 @@ publish.workspace = true
 sources = ["src/shared/docs-links.ts", "src/shared/ipc-channels.ts", "src/shared/types.ts"]
 # Defined here, because DEFAULT_CONFIG needs them. The files they come from belong to shared-domain,
 # which uses these instead of a second copy.
-open = [
-    { name = "DEFAULT_AGENT_ACCOUNTS_CONFIG", from = "src/shared/agent/agent-accounts.ts" },
-    { name = "COMMAND_RAIL_DEFAULT_WIDTH_PX", from = "src/shared/command-terminal/command-terminal-rail.ts" },
-    { name = "PREVIOUS_TERMINAL_DEFAULTS", from = "src/shared/terminal/terminal-native-defaults.ts" },
-]
+open = []
 
 [lints]
 workspace = true

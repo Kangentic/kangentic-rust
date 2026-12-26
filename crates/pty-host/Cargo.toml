@@ -38,14 +38,7 @@ sources = [
   "src/main/pty/host/utility-pty-host-transport.ts",
   "src/main/pty/host/worker-spawn-service.ts",
 ]
-open = [
-  # Defined here, because the messages name it. `pty-sessions` uses this one.
-  { name = "anyAgentWorking", from = "src/main/pty/agent-safe-point.ts" },
-  { name = "ptyHostRequestTags", from = "src/main/pty/agent-launch-report.ts" },
-  { name = "setTerminalTraceRelay", from = "src/main/pty/terminal-trace.ts" },
-  { name = "settledPtyHostTimeoutTags", from = "src/main/pty/agent-launch-report.ts" },
-  { name = "traceTerminal", from = "src/main/pty/terminal-trace.ts" },
-]
+open = []
 
 [lints]
 workspace = true

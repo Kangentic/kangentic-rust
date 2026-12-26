@@ -30,11 +30,12 @@ use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, browser_arguments, 
 use crate::place::{Place, folder_in, named_data_dir};
 use crate::unpacked::unpack_early;
 use crate::window_arguments::locale_argument;
-use crate::window_calls::{answer_the_core, show_without_focus};
+use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
 #[cfg(target_os = "macos")]
 use crate::window_crashes::page_ended;
 use crate::window_crashes::watch;
 use crate::window_files::tell_paths;
+use crate::window_menu;
 use crate::window_messages::Happened;
 use crate::window_panes::{self, PANES_FOLDER, WindowPanes};
 
@@ -241,6 +242,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         terminal_leave,
         window_close,
         window_panes::pane_place,
+        window_menu::system_menu,
         last_word::window_left
     ];
     let builder = tauri::Builder::default();
@@ -248,6 +250,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
     let builder = builder.on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes));
     let app = builder
         .manage(Arc::clone(&pages))
+        .manage(KeptClipboard::default())
         .invoke_handler(move |invoke| {
             if invoke.message.command() == "core_request" {
                 request(&asks, invoke);
@@ -284,6 +287,7 @@ fn show(
         .permission("allow-terminal-leave")
         .permission("allow-window-close")
         .permission("allow-pane-place")
+        .permission("allow-system-menu")
         .permission("allow-window-left");
     let (address, may_ask, browser) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),

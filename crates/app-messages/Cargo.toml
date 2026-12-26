@@ -8,9 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 open = [
-  { name = "whenBootSettled", from = "src/main/boot-settle.ts" },
-  { name = "noteAgentStarting", from = "src/main/boot-settle.ts" },
-  { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
+    { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
 ]
 sources = [
   "src/main/i18n/language-handlers.ts",

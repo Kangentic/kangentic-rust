@@ -42,6 +42,7 @@ use kangentic_app_messages::i18n::{init_language, locale_argument};
 use kangentic_app_messages::register_all::messages::caught;
 use kangentic_app_messages_sessions::system::windows::AppWindow as _;
 use kangentic_app_messages_tasks::projects::ProjectMessages;
+use kangentic_app_services::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_automations::stop_script::StopScripts;
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
@@ -141,6 +142,8 @@ pub struct ProgramFrom<'a> {
 }
 
 pub struct AgentsOfProgram {
+    /// Forgets the worktrees that are gone.
+    pub removed_worktrees: Rc<RemovedWorktrees>,
     pub sessions: Rc<SessionManager>,
     pub stop_scripts: Rc<StopScripts>,
     pub launches: Rc<LaunchReporter>,
@@ -568,7 +571,7 @@ impl ProgramApp for CoreApp {
             | Step::NoteAppFocus
             | Step::NoteWake
             | Step::ReportPtyHostStall
-            // `join-all.md` has what is still to connect.
+            // Only the original's builds for developers have it. `port/results/join-all.md` says what is missing.
             | Step::InstallDevtools
             // `SERVICES` has it.
             | Step::StartSignInKeepAlive
@@ -648,10 +651,19 @@ impl ProgramApp for CoreApp {
                     Ok(())
                 })
             }
-            // `SERVICES` has the two of the credentials.
+            Work::SweepRemovedFolderTrust => {
+                let agents = self.agents.as_ref();
+                let removed = agents.map(|agents| Rc::clone(&agents.removed_worktrees));
+                Box::pin(async move {
+                    if let Some(removed) = removed {
+                        removed.sweep_removed_folder_trust().await;
+                    }
+                    Ok(())
+                })
+            }
+            // `SERVICES` has the two of the credentials. The census is only sent, and the port sends nothing.
             Work::WarmGitLabCredentials
             | Work::WarmBitbucketCredentials
-            | Work::SweepRemovedFolderTrust
             | Work::TakeMemoryCensus
             // Only an Electron that a build for developers left behind.
             | Work::ReapZombies => done(Ok(())),
@@ -798,6 +810,7 @@ impl ProgramApp for CoreApp {
     }
 
     /// The browser shows a menu of its own.
+    /// The window's program shows it by itself (`window_menu.rs`), so no click comes here.
     fn show_context_menu(&self, _window: &Rc<dyn MainWindow>, _kind: NativeMenuKind, _click: &Value) {}
 
     fn show_message(

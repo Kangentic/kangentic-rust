@@ -402,6 +402,7 @@ impl PopOutApp for AppOfPopOuts {
     fn mirror_renderer_console(&self, _window: &dyn PopOutWindow) {}
 
     /// The browser of the window's program has the menu.
+    /// As in `app_program.rs`.
     fn show_text_context_menu(&self, _window: &dyn PopOutWindow, _params: &Value) {}
 
     /// The port reports to nobody.

@@ -111,7 +111,7 @@ impl RegistrationApp for ToolsHere {
         listed.map_err(|error| tool_error(&error))
     }
 
-    /// `join-all` has the SSH hosts.
+    /// #104 has the SSH hosts.
     fn hosts(&self) -> Option<Arc<dyn RegistrationHosts>> {
         None
     }

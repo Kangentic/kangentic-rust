@@ -45,13 +45,6 @@ sources = [
     "src/main/git/zombie-reaper.ts",
 ]
 open = [
-    { name = "IpcContext", from = "src/main/ipc/ipc-context.ts" },
-    { name = "getProjectRepos", from = "src/main/ipc/helpers/project-repos.ts" },
-    { name = "resolveProjectContext", from = "src/main/ipc/helpers/project-repos.ts" },
-    { name = "closeDesignBrowserOnServer", from = "src/main/browser/design-browser.ts" },
-    { name = "getDevPortsForTask", from = "src/main/dev-ports/dev-port-allocator.ts" },
-    { name = "releaseDevPortForTask", from = "src/main/dev-ports/dev-port-allocator.ts" },
-    { name = "reserveDevPorts", from = "src/main/dev-ports/dev-port-allocator.ts" },
     { name = "hostAccessFor", from = "src/main/remote/host-transfer.ts" },
     { name = "getPortForwardPlan", from = "src/main/remote/port-forward-plan.ts" },
     { name = "resolveShellRemote", from = "src/main/remote/remote-launch.ts" },

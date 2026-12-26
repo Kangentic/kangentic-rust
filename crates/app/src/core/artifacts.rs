@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::io;
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
@@ -63,11 +64,14 @@ use serde_json::{Value, json};
 use super::board::BoardSide;
 use super::browsers::BrowserSide;
 use super::design_agents::DesignAgentSide;
+use super::desktop::PageNumbers;
 use super::git::GitSide;
 use super::no_design_agent::NoDesignAgent;
 use super::outside::Log;
 use super::own_files::OwnFiles;
-use super::shared::{Announcer, MainPage, OnTheDesk, Shared};
+use super::pushes::Pushes;
+use super::shared::{MainPage, OnTheDesk, Shared};
+use super::window_link::WindowLink;
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 
 /// The artifacts, once for the whole app.
@@ -111,6 +115,11 @@ impl ArtifactSide {
         let databases = Arc::new(shared.projects.clone());
         let settings = Arc::new(shared.settings.clone());
         let announcements = Arc::new(shared.announcements.clone());
+        let views = Arc::new(Views {
+            pushes: shared.announcements.pushes.clone(),
+            link: shared.desktop.link.clone(),
+            numbers: shared.desktop.numbers.clone(),
+        });
         let sessions = Arc::clone(&shared.agents.of_links);
         let AgentsOfArtifacts {
             designer,
@@ -126,7 +135,7 @@ impl ArtifactSide {
         let buttons = Arc::<PublishButtonsShown>::default();
         let answers = Arc::new(AnswerTurns::new(
             Arc::clone(&agents),
-            announcements.clone(),
+            views.clone(),
             is_synthetic_session_event,
         ));
         let servers = Arc::new(ArtifactServers::new(
@@ -162,7 +171,7 @@ impl ArtifactSide {
             sessions: sessions.clone(),
             databases: databases.clone(),
             terminals: Arc::clone(&terminals),
-            windows: announcements.clone(),
+            windows: views.clone(),
             buttons: Arc::clone(&buttons),
             briefs: Arc::clone(&briefs),
             artifacts: artifacts.clone(),
@@ -271,7 +280,7 @@ impl ArtifactSide {
                 locks,
                 pages: Arc::new(ImportingPages {
                     gone: gone.clone(),
-                    windows: shared.announcements.clone(),
+                    windows: views.as_ref().clone(),
                 }),
                 clock: Arc::new(SystemClock),
                 platform,
@@ -279,7 +288,7 @@ impl ArtifactSide {
                 announce: Arc::new(move |project_id, task_id| links.announce_changed(project_id, task_id)),
             },
             ArtifactWindows {
-                views: announcements.clone(),
+                views,
                 viewers: Arc::new(browsers.viewers()),
                 guests: Arc::clone(&browsers.live_links),
                 buttons,
@@ -476,7 +485,7 @@ impl GonePages {
 /// and a window that did not start it does not know the id.
 struct ImportingPages {
     gone: GonePages,
-    windows: Announcer,
+    windows: Views,
 }
 
 impl SenderPages for ImportingPages {
@@ -490,14 +499,23 @@ impl SenderPages for ImportingPages {
     }
 }
 
-/// The core does not know which of its windows a person can see.
-impl ViewWindows for Announcer {
+/// The windows, each by the number of its page.
+#[derive(Clone)]
+struct Views {
+    pushes: Pushes,
+    link: WindowLink,
+    numbers: PageNumbers,
+}
+
+impl ViewWindows for Views {
     fn broadcast(&self, channel: &str, event: Value) {
         self.pushes.send_on(channel, &[event]);
     }
 
-    fn is_on_screen(&self, _window_id: u32) -> bool {
-        false
+    fn is_on_screen(&self, window_id: u32) -> bool {
+        let is_main = window_id == self.numbers.main.load(Ordering::Relaxed);
+        let standing = self.link.standing((!is_main).then_some(window_id));
+        standing.is_some_and(|standing| !standing.minimized)
     }
 }
 

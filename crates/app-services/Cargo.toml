@@ -68,23 +68,7 @@ sources = [
   "src/main/ipc/helpers/tool-breakdown-repair.ts",
   "src/main/ipc/helpers/worktree-setup-error.ts",
 ]
-open = [
-  { name = "TaskReapReportHold", from = "src/main/pty/task-reap-failure-report.ts" },
-  { name = "holdOutcomeAfterReap", from = "src/main/pty/task-reap-failure-report.ts" },
-  { name = "LaterReapOutcome", from = "src/main/pty/task-reap-failure-report.ts" },
-  { name = "waitForChurnRead", from = "src/main/ipc/handlers/git-stats-capture.ts" },
-  { name = "isCrossDrivePath", from = "src/main/ipc/handlers/browser-payload.ts" },
-  { name = "isValidSessionId", from = "src/main/ipc/handlers/browser-payload.ts" },
-  { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "pauseTaskSession", from = "src/main/ipc/handlers/session-pause.ts" },
-  { name = "quickSafePoint", from = "src/main/pty/agent-safe-point.ts" },
-  { name = "commandTerminalRestartability", from = "src/main/ipc/handlers/transient-sessions.ts" },
-  { name = "endCommandTerminalForRestart", from = "src/main/ipc/handlers/transient-sessions.ts" },
-  { name = "resumeSessionsAfterProgramUpdate", from = "src/main/ipc/handlers/projects.ts" },
-  { name = "TaskConversationUsageRow", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
-  { name = "registerResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
-  { name = "releaseResumeController", from = "src/main/ipc/handlers/session-resume-controllers.ts" },
-]
+open = []
 
 [lints]
 workspace = true

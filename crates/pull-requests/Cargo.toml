@@ -45,10 +45,7 @@ sources = [
     "src/main/pr/shared/refused-sign-ins.ts",
     "src/main/pr/shared/remote-url-path.ts",
 ]
-open = [
-    { name = "findLiveSessionInDirectory", from = "src/main/ipc/helpers/task-git.ts" },
-    { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-]
+open = []
 
 [lints]
 workspace = true

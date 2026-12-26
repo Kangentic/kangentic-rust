@@ -238,6 +238,51 @@ async fn an_agent_attaches_only_a_file_of_a_test_project() {
     assert_eq!(attached.as_deref(), Some("notes.txt"));
 }
 
+/// Asks every tool of the list in the settings. The answer is the names that the server does not have.
+async fn tools_missing(desktop: &Desktop) -> Vec<String> {
+    let original = repository_file("src/renderer/components/settings/mcp-tool-manifest.ts");
+    let named: Vec<&str> = names_after(&original, "name: '").collect();
+    assert!(named.len() > 80, "{}", named.len());
+
+    let agent = Agent::of(desktop).await;
+    let asked = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
+    let listed = agent.post(&agent.token, &asked).await;
+    let (there, missing): (Vec<&str>, Vec<&str>) = named
+        .iter()
+        .partition(|name| listed.contains(&format!("\"{name}\"")));
+
+    // Without anything it needs a tool says what is missing, and the others answer.
+    for name in there {
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": {} } });
+        let answer = agent.post(&agent.token, &body).await;
+        assert!(answer.contains("\"jsonrpc\""), "{name}: {answer}");
+        assert!(!answer.contains("not available yet"), "{name}: {answer}");
+    }
+    missing.into_iter().map(str::to_owned).collect()
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn every_tool_of_the_settings_list_answers() {
+    // These steer the agents that run, and here none does.
+    let steering = [
+        "kangentic_send_session_message",
+        "kangentic_resume_task",
+        "kangentic_wait_for_turn",
+        "kangentic_get_session_messages_sent",
+        "kangentic_mark_background_service",
+        "kangentic_get_shell_output",
+    ];
+    assert_eq!(tools_missing(&start()).await, steering);
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_core_with_agents_has_the_tools_that_steer_them() {
+    assert!(tools_missing(&start_with_agents()).await.is_empty());
+}
+
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
 #[tokio::test]
 async fn the_page_reaches_the_server_and_a_stranger_does_not() {

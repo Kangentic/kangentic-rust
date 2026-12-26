@@ -35,22 +35,7 @@ sources = [
   "src/main/ipc/handlers/task-move.ts",
 ]
 open = [
-  { name = "applySuspendDbWrites", from = "src/main/ipc/handlers/session-reconcile.ts" },
-  { name = "captureWorkflowAgentUsage", from = "src/main/ipc/handlers/session-metrics.ts" },
-  { name = "reconcileTaskSessionRef", from = "src/main/ipc/handlers/session-reconcile.ts" },
-  { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
-  { name = "previewStaysInBackground", from = "src/main/background-preview.ts" },
-  { name = "PreparedAnswer", from = "src/main/retrieval/worker/answer-prepare.ts" },
-  { name = "RetrievalMethods", from = "src/main/retrieval/worker/methods.ts" },
-  { name = "claimCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "forgetCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "restoreLostCommandTerminals", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "skipCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "startCommandTerminalRestore", from = "src/main/ipc/handlers/command-terminal-restore.ts" },
-  { name = "trackBootWork", from = "src/main/boot-settle.ts" },
-  { name = "abortBacklogPromotion", from = "src/main/ipc/handlers/backlog.ts" },
-  { name = "refreshIssueLinkTitles", from = "src/main/issue-links/issue-link-refresh.ts" },
-  { name = "showDesktopNotification", from = "src/main/ipc/handlers/system.ts" },
+    { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
 ]
 
 [lints]

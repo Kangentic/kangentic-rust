@@ -36,27 +36,7 @@ sources = [
   "src/main/usage-stats/tool-call-totals.ts",
   "src/main/usage-stats/usage-stats-service.ts",
 ]
-open = [
-  { name = "ActivitySnapshotWriter", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "BackgroundShellServiceOutcome", from = "src/main/activity-engine/engine/index.ts" },
-  { name = "sessionStartOfLine", from = "src/main/agent/shared/session-start-hook.ts" },
-  { name = "streamJsonlRecords", from = "src/main/agent/shared/history-scan.ts" },
-  { name = "queueAppendWithRotation", from = "src/main/diagnostics/async-file-queue.ts" },
-  { name = "resetRotationState", from = "src/main/diagnostics/async-file-queue.ts" },
-  { name = "ROTATED_FILE_SUFFIX", from = "src/main/diagnostics/async-file-queue.ts" },
-  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-  { name = "BackgroundCallRepository", from = "src/main/db/repositories/background-call-repository.ts" },
-  { name = "BackgroundCallGroupRow", from = "src/main/db/repositories/background-call-repository.ts" },
-  { name = "UsageHistoryRepository", from = "src/main/db/repositories/usage-history-repository.ts" },
-  { name = "UsageCostGroupRow", from = "src/main/db/repositories/usage-history-repository.ts" },
-  { name = "UsageRollupRow", from = "src/main/db/repositories/usage-history-repository.ts" },
-  { name = "UsageWindowTotals", from = "src/main/db/repositories/usage-history-repository.ts" },
-  { name = "DesignAgentGroupRow", from = "src/main/db/repositories/usage-history-repository.ts" },
-  { name = "retrievalClient", from = "src/main/retrieval/retrieval-client.ts" },
-  { name = "RetrievalUnavailableError", from = "src/main/retrieval/retrieval-client.ts" },
-  { name = "ConversationUsageStore", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
-  { name = "GroupedTurnUsageRow", from = "src/main/retrieval/conversation/conversation-usage-store.ts" },
-]
+open = []
 
 [lints]
 workspace = true

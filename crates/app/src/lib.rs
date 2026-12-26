@@ -4,6 +4,7 @@
 
 mod first_board;
 mod first_link;
+mod menu_click;
 mod messages;
 // Not `expect`: on a module it is never met for dead code, although the lint reports the items without it.
 #[allow(

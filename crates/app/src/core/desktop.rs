@@ -81,7 +81,7 @@ impl PageNumbers {
 pub struct Desktop {
     pub link: WindowLink,
     pushes: Pushes,
-    numbers: PageNumbers,
+    pub numbers: PageNumbers,
     listeners: Rc<RefCell<Listeners>>,
 }
 

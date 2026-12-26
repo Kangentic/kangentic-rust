@@ -51,10 +51,7 @@ sources = [
     "src/shared/retrieval/task-summaries.ts",
     "src/shared/usage-stats/background-call-jobs.ts",
 ]
-open = [
-    { name = "resolveText", from = "src/shared/i18n/text.ts" },
-    { name = "DEFAULT_SPAWN_PROMPT_TEMPLATE", from = "src/shared/templates/task-template-vars.ts" },
-]
+open = []
 
 [lints]
 workspace = true

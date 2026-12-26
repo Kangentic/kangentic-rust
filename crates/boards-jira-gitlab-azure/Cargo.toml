@@ -62,10 +62,7 @@ sources = [
     "src/main/boards/adapters/jira/site.ts",
     "src/main/boards/adapters/jira/url-parser.ts",
 ]
-open = [
-    { name = "PATHS", from = "src/main/config/paths.ts" },
-    { name = "prReporter", from = "src/main/pr/pr-report.ts" },
-]
+open = []
 
 [lints]
 workspace = true

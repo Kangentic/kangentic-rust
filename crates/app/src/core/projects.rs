@@ -76,7 +76,10 @@ use super::issue_links::{IssueHost, issue_titles};
 use super::outside::Log;
 use super::parts::Sides;
 use super::pushes::Pushes;
+use super::session_messages::{pauses, task_sessions};
 use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Shared, ShownEverywhere};
+use kangentic_app_messages_tasks::session_pause::{PauseOptions, SessionPauses};
+use kangentic_shared_types::SuspendedBy;
 
 /// The projects, made once for the whole app.
 pub struct ProjectSide {
@@ -221,6 +224,9 @@ fn parts(
         board_files: desk.board_files.clone(),
         opened: context.opened.clone(),
         terminals: sides.terminals.map(|side| Rc::clone(&side.terminals)),
+        pauses: sides
+            .live
+            .map(|live| pauses(shared, live, task_sessions(shared, &board.settings.reconcile))),
         design_agents: sides.designs.map(|side| Arc::clone(&side.agents)),
     });
     let cleanup = board.deletion.cleanup.clone();
@@ -522,6 +528,7 @@ struct WorkOnProjects {
     opened: OpenedProjects,
     /// Only with agents.
     terminals: Option<Rc<CommandTerminals>>,
+    pauses: Option<SessionPauses>,
     design_agents: Option<Arc<DesignAgents>>,
 }
 
@@ -547,8 +554,25 @@ impl ProjectWork for WorkOnProjects {
         })
     }
 
-    fn pause_task<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
-        Box::pin(async { Ok(()) })
+    fn pause_task<'a>(
+        &'a self,
+        project_id: &'a str,
+        task_id: &'a str,
+    ) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        let pausing = self.pauses.as_ref().map(|pauses| {
+            let options = PauseOptions {
+                project_id: Some(project_id),
+                suspended_by: Some(SuspendedBy::System),
+                ..PauseOptions::default()
+            };
+            pauses.pause(task_id, options)
+        });
+        Box::pin(async move {
+            if let Some(pausing) = pausing {
+                pausing.await?;
+            }
+            Ok(())
+        })
     }
 
     fn stop_fetches(&self, project_id: &str) {

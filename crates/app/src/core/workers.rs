@@ -116,7 +116,7 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
     })
 }
 
-/// No phone is paired with the core, so nobody asks for these. `join-all` connects the link to the phones.
+/// No phone is paired with the core, so nobody asks for these. #104 connects the link to the phones.
 struct NoPhones;
 
 impl PhoneTranscripts for NoPhones {

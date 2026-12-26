@@ -30,9 +30,7 @@ sources = [
   "src/main/ipc/handlers/workflows.ts",
 ]
 open = [
-  { name = "appBadge", from = "src/main/notifications/app-badge.ts" },
-  { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
-  { name = "readTranscriptToolResultTokens", from = "src/main/ipc/handlers/session-metrics.ts" },
+    { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
 ]
 
 [lints]

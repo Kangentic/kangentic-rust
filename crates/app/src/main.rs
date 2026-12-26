@@ -13,6 +13,7 @@
 // A release window opens no terminal beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod menu_click;
 mod messages;
 mod pane_messages;
 mod start_list;
@@ -78,6 +79,8 @@ mod window_calls;
 mod window_crashes;
 #[cfg(not(target_family = "wasm"))]
 mod window_files;
+#[cfg(not(target_family = "wasm"))]
+mod window_menu;
 #[cfg(not(target_family = "wasm"))]
 mod window_messages;
 #[cfg(not(target_family = "wasm"))]
