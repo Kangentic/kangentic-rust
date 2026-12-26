@@ -131,6 +131,9 @@ async function climb(program, home, seeded, steps, logFile) {
     }
   } catch (error) {
     const shot = await page.send('Page.captureScreenshot').catch(() => null);
+    const lines = await page.evaluate(() => window.__played?.agents.filter(({ number }) => number !== null)
+      .map(({ updates, ...line }) => ({ ...line, waiting: line.waiting.length, isHeard: updates !== null }))).catch(() => null);
+    console.log(`the terminals that were joined: ${JSON.stringify(lines)}`);
     if (shot) fs.writeFileSync(path.join(path.dirname(logFile), 'failed.png'), Buffer.from(shot.data, 'base64'));
     throw error;
   } finally {

@@ -21,6 +21,7 @@ export function playAgents({ colors, projectId, taskIds }) {
   const byNumber = new Map();
   let pushes = null;
   let revision = 0;
+  let joins = FIRST_NUMBER;
   /** When each key was sent, came back and was taken in, for whoever follows them. */
   const ways = [];
   const played = { agents, ways, told: 0, isBusy: true };
@@ -34,11 +35,14 @@ export function playAgents({ colors, projectId, taskIds }) {
   };
 
   /** To the window's program and back through a channel, as output comes. */
-  const comeAcross = () => new Promise((resolve) => {
+  const comeAcross = async () => {
     const updates = new core.Channel();
-    updates.onmessage = () => resolve();
-    ask('core_follow', { topic: 'window.asks', updates }).then((number) => ask('core_unfollow', { number }));
-  });
+    const came = new Promise((resolve) => { updates.onmessage = resolve; });
+    const following = ask('core_follow', { topic: 'window.asks', updates });
+    await came;
+    // Not before it came: letting go early can cancel the update that is waited for.
+    void following.then((number) => ask('core_unfollow', { number }));
+  };
 
   const block = (agent) => [1, 2].map((row) => `\x1b[${row};1H\x1b[48;2;${colors[agent.color].join(';')}m${' '.repeat(8)}\x1b[0m`).join('');
   const input = (agent) => `\x1b[1;11H> ${agent.typed.slice(-20).padEnd(20)}`;
@@ -61,6 +65,8 @@ export function playAgents({ colors, projectId, taskIds }) {
     agent.isSending = true;
     while (agent.waiting !== '' && agent.isDrawn) {
       await comeAcross();
+      // A new join has asked for the whole picture meanwhile.
+      if (agent.waiting === '') break;
       const holdsLetter = agent.waiting.includes('48;2;');
       const bytes = encoder.encode(agent.waiting);
       agent.waiting = '';
@@ -114,7 +120,7 @@ export function playAgents({ colors, projectId, taskIds }) {
       const place = agents.length;
       const agent = {
         taskId: taskIds[place], sessionId: `00000000-0000-4000-8000-${String(place).padStart(12, '0')}`, terminal: FIRST_NUMBER + place,
-        color: 0, typed: '', step: 0, rows: 40, columns: 120, waiting: '', isDrawn: true, isSending: false, updates: null,
+        color: 0, typed: '', step: 0, rows: 40, columns: 120, waiting: '', isDrawn: true, isSending: false, updates: null, number: null,
       };
       agents.push(agent);
       byTerminal.set(agent.terminal, agent);
@@ -164,21 +170,24 @@ export function playAgents({ colors, projectId, taskIds }) {
     }
     if (command === 'terminal_join' && byTerminal.has(members.terminal)) {
       const agent = byTerminal.get(members.terminal);
-      Object.assign(agent, { updates: members.updates, isDrawn: true, waiting: '' });
-      byNumber.set(members.terminal, agent);
-      return Promise.resolve(members.terminal);
+      // Each join has a number of its own, as in the window. The leave of the join before can still be on its way.
+      joins += 1;
+      Object.assign(agent, { updates: members.updates, isDrawn: true, waiting: '', number: joins });
+      byNumber.set(joins, agent);
+      return Promise.resolve(joins);
     }
     const agent = byNumber.get(members?.number);
     if (!agent) return ask(command, members);
     if (command === 'terminal_type') return type(agent, members.text);
     if (command === 'terminal_drawn') {
       return ask(command, { number: FIRST_NUMBER }).then(() => {
+        if (agent.number !== members.number) return undefined;
         agent.isDrawn = true;
         return send(agent, '');
       });
     }
     if (command === 'terminal_leave') {
-      agent.updates = null;
+      if (agent.number === members.number) agent.updates = null;
       byNumber.delete(members.number);
       return Promise.resolve(null);
     }
