@@ -166,13 +166,14 @@ await check('Shift+F10 opens the menu of what has the focus', async () => {
     document.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.menus.push(event.target.closest('[data-testid]')?.dataset.testid);
+      const { x, y, width, height } = event.target.getBoundingClientRect();
+      window.menus.push(event.target.dataset?.testid, Math.abs(event.clientX - x - width / 2) < 2 && Math.abs(event.clientY - y - height / 2) < 2);
     }, { capture: true, once: true });
     document.querySelector('[data-testid="view-toggle-backlog"]').focus();
   });
   x('key', 'shift+F10');
   await until('the menu', () => page.evaluate(() => window.menus.length > 0));
-  assert.deepEqual(await page.evaluate(() => window.menus), ['view-toggle-backlog']);
+  assert.deepEqual(await page.evaluate(() => window.menus), ['view-toggle-backlog', true]);
 });
 
 await check('a button that is disabled says why under the mouse', async () => {
@@ -208,6 +209,15 @@ await check('a button that is disabled says why under the mouse', async () => {
     await press('[data-testid="view-toggle-board"]');
   }
 });
+/** Closes the settings also when a check failed, so the next one starts from the board. */
+const inSettings = (tab, work) => async () => {
+  await openSettings(tab);
+  try {
+    return await work();
+  } finally {
+    await closeSettings();
+  }
+};
 const openSettings = async (tab) => {
   await onScreen('[data-testid="settings-button"]');
   await page.evaluate(() => document.querySelector('[data-testid="settings-button"]').click());
@@ -225,10 +235,11 @@ const closeSettings = async () => {
   }
 };
 
-await check('the font of the terminal is one of this computer', async () => {
+await check('the font of the terminal is one of this computer', inSettings('Terminal', async () => {
   const fonts = (...pattern) => new Set(execFileSync('fc-list', [...pattern, 'family'], { encoding: 'utf8' })
     .split('\n').map((line) => line.split(',')[0].trim()).filter(Boolean));
-  await openSettings('Terminal');
+  // The arrow beside the field comes with the fonts. Before that a click on the field opens nothing, as in the original.
+  await until('the arrow of the fonts', () => page.evaluate(() => Boolean(document.querySelector('[data-testid="terminal-font-family"] ~ * button, [data-testid="terminal-font-family"] ~ button'))));
   const field = await onScreen('[data-testid="terminal-font-family"]');
   x('mousemove', field.x, field.y, 'click', 1);
   const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-testid^="terminal-font-family-option-"]')]
@@ -239,11 +250,9 @@ await check('the font of the terminal is one of this computer', async () => {
   console.log(`  ${names.length} fonts to choose, of ${all.size} here: ${names.slice(0, 6).join(', ')}`);
   assert.ok([...fixed].some((name) => names.includes(name)), `none of ${[...fixed].join(', ')}`);
   assert.deepEqual(names.filter((name) => ['Monospace', 'Sans', 'Serif'].includes(name)), []);
-  await closeSettings();
-});
+}));
 
-await check('a menu under a field is as wide as the field', async () => {
-  await openSettings('Git');
+await check('a menu under a field is as wide as the field', inSettings('Git', async () => {
   const field = await onScreen('[data-testid="branch-picker-input"]');
   x('mousemove', field.x, field.y, 'click', 1);
   await onScreen('[data-testid="branch-picker-dropdown"]');
@@ -251,8 +260,7 @@ await check('a menu under a field is as wide as the field', async () => {
   const [wide, menu] = await page.evaluate(() => ['branch-picker-input', 'branch-picker-dropdown']
     .map((id) => { const { x: left, width } = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect(); return { left, width }; }));
   assert.ok(Math.abs(wide.width - menu.width) <= 2 && Math.abs(wide.left - menu.left) <= 2, JSON.stringify({ wide, menu }));
-  await closeSettings();
-});
+}));
 
 await check('the arrow down opens the prompts and stands on the first one', async () => {
   const picker = '[data-testid="board-prompts-picker"]';

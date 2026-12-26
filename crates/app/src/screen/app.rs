@@ -133,6 +133,7 @@ use super::given_files::give_files;
 use super::heard::CorePushes;
 use super::installed_fonts::use_installed_fonts;
 use super::keyboard::{FocusWay, Help};
+use super::keyboard_menu::aim_keyboard_menu;
 use super::line::{InView, ShownSessions};
 use super::outside::{Catalog, show_shared_stores};
 use super::page_clipboard::use_window_clipboard;
@@ -902,6 +903,8 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         follow_imports(&app),
         // A window that was built ahead has no kind yet, and is never the main one.
         open_system_menu(start.pop_out.is_none() && start.warm_kind.is_none()),
+        // Before the title bar, which keeps the presses on it from everything after it.
+        aim_keyboard_menu(),
         drag_by_title_bar(),
         keep_moving(),
         give_files(),

@@ -20,6 +20,7 @@ mod guest_page;
 mod heard;
 mod installed_fonts;
 mod keyboard;
+mod keyboard_menu;
 mod layout;
 mod line;
 mod others;
