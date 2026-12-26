@@ -1,0 +1,88 @@
+[package]
+name = "kangentic-chromium-pane"
+description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# No original is ported here: Electron's own <webview> did this job, as for `browser-pane`.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[features]
+# The helper program that holds Chromium. Off, so nobody who builds the workspace downloads 180 MB or needs CMake.
+engine = ["dep:cef"]
+# The same code with nothing to link, to check its types for a system this computer cannot build for.
+types-only = ["engine", "cef/dox"]
+
+# On Windows the helper is a DLL that Chromium's own starter program (`bootstrap.exe`) loads, which is what gives it
+# the sandbox. The starter carries the name of the DLL.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# The helper everywhere else.
+[[bin]]
+name = "kangentic-chromium"
+path = "src/bin/kangentic-chromium.rs"
+required-features = ["engine"]
+
+[[example]]
+name = "chromium_pane_check"
+path = "examples/pane_check/main.rs"
+
+[[example]]
+name = "chromium_session_check"
+path = "examples/session_check/main.rs"
+
+[dependencies]
+kangentic-browser-pane = { path = "../browser-pane" }
+serde.workspace = true
+# raw_value: a DevTools answer is passed on as the text it came as.
+serde_json = { workspace = true, features = ["raw_value"] }
+tokio.workspace = true
+
+cef = { version = "=158.1.1", default-features = false, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Wdk_System_Threading",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# X11 without a C library, so without unsafe code here.
+x11rb = { version = "0.14", features = ["shape"] }
+
+[dev-dependencies]
+kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-browser-sessions = { path = "../browser-sessions" }
+kangentic-run-guard.workspace = true
+kangentic-shared-types = { path = "../shared-types" }
+jiff.workspace = true
+tempfile.workspace = true
+
+# For the examples, which nothing starts by itself.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+raw-window-handle = "0.6"
+tauri = { version = "2.13", default-features = false, features = ["test", "wry", "x11"] }
+x11rb = { version = "0.14", features = ["shape", "xtest"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Win32_Storage_Xps",
+  "Win32_System_ProcessStatus",
+] }
