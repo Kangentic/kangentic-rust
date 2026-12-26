@@ -47,7 +47,7 @@ use kangentic_pty_host::dev_ports::LoopbackProbe;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_search_index::retrieval_service::EmbedEngine as _;
-use kangentic_shared_types::ipc;
+use kangentic_shared_types::{McpConnectionFailure, ipc};
 use kangentic_tool_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
 use kangentic_tool_server::diagnostics_tools::Diagnostics;
 use kangentic_tool_server::register_project::Registrations;
@@ -325,7 +325,12 @@ fn messages(
         start_failure,
         agents: AgentRegistry::clone(&sides.agents.registry),
         platform: Platform::current(),
-        announce: Rc::new(move |error| pushes.send_on(ipc::MCP_SERVER_CONNECTION_FAILED, &[json!(error)])),
+        announce: Rc::new(move |error| {
+            let failure = McpConnectionFailure {
+                error: error.to_owned(),
+            };
+            pushes.send_on(ipc::MCP_SERVER_CONNECTION_FAILED, &[json!(failure)]);
+        }),
     };
     Ok(McpServerMessages::new(McpServerParts {
         settings: Rc::new(shared.settings.clone()),
