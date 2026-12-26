@@ -7,6 +7,8 @@ use kangentic_artifact_viewer::bridge::messages::{config, sessions};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
+use super::agents::found;
+use super::between_agents::tell_hooks;
 use super::*;
 
 /// The way to the tools that a program has, which one session of an agent calls its own.
@@ -226,6 +228,62 @@ async fn an_agent_steers_another_through_the_tools() {
             .contains(&outcome_of(&waited)),
         "{waited}"
     );
+    core.finish_run().await;
+}
+
+/// A Claude at work queues what is pasted into it, so a message goes there at once. One that is to wait for the end of
+/// the turn does.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_message_reaches_an_agent_at_work_at_once_or_when_its_turn_ends() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let (one, other) = (core.working_task().await, core.working_task().await);
+    let folder = Path::new(&project.path);
+    let agent = Caller::of(folder, Some(&session_of(&core, &project.id, &one))).await;
+    let first_turn = json!({ "taskId": other.id, "since": 0, "timeoutMs": 30_000 });
+    let waited = agent.does("kangentic_wait_for_turn", first_turn).await;
+    assert_eq!(outcome_of(&waited), "idle", "{waited}");
+
+    let session = session_of(&core, &project.id, &other);
+    let settings = folder
+        .join(".kangentic/sessions")
+        .join(&session)
+        .join("settings.json");
+    let settings: Value = serde_json::from_str(&fs::read_to_string(settings).unwrap()).unwrap();
+    let begins_a_turn = async || {
+        let prompt = json!({ "hook_event_name": "UserPromptSubmit", "prompt": "Paint the door." });
+        tell_hooks(folder, &settings, &prompt);
+        found("the agent is at work", async || {
+            let asked = json!({ "projectId": null });
+            let activity = core.send::<sessions::GetActivity>(asked).await;
+            let activity = serde_json::to_value(activity).unwrap();
+            (activity[&session] == json!("thinking")).then_some(())
+        })
+        .await;
+    };
+
+    begins_a_turn().await;
+    let now = json!({ "taskId": other.id, "message": "Take the green paint." });
+    let answer = agent.does("kangentic_send_session_message", now).await;
+    assert!(answer.contains("\"delivered\""), "{answer}");
+    // Its turn went on until it read the message: nothing else ends it here.
+    assert!(core.has_read("Take the green paint."));
+    let turn = json!({ "taskId": other.id, "timeoutMs": 30_000 });
+    let waited = agent.does("kangentic_wait_for_turn", turn).await;
+    assert_eq!(outcome_of(&waited), "idle", "{waited}");
+
+    begins_a_turn().await;
+    let later = json!({ "taskId": other.id, "message": "Take the white paint.", "deliverWhen": "idle" });
+    let answer = agent.does("kangentic_send_session_message", later).await;
+    assert!(answer.contains("\"queued\""), "{answer}");
+    sleep(Duration::from_secs(2)).await;
+    assert!(!core.has_read("Take the white paint."));
+    tell_hooks(folder, &settings, &json!({ "hook_event_name": "Stop" }));
+    until("the message comes after the turn", LIMIT, || {
+        core.has_read("Take the white paint.")
+    })
+    .await;
     core.finish_run().await;
 }
 

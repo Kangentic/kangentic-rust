@@ -189,6 +189,29 @@ async fn another_kind_of_agent_takes_a_task_over_and_is_told_of_the_conversation
     core.finish_run().await;
 }
 
+/// Runs the commands that a Claude has for an event, as it does, and gives back what they answered.
+pub(super) fn tell_hooks(folder: &Path, settings: &Value, event: &Value) -> Vec<Value> {
+    let mut answers = Vec::new();
+    for command in commands_of(&settings["hooks"], event["hook_event_name"].as_str().unwrap()) {
+        let mut process = Command::new("sh")
+            .args(["-c", &command])
+            .current_dir(folder)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // A hook that reads nothing can be gone already.
+        let _ = process
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(event.to_string().as_bytes());
+        let said = process.wait_with_output().unwrap().stdout;
+        answers.extend(serde_json::from_slice::<Value>(&said).ok());
+    }
+    answers
+}
+
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_plan_approves_itself_while_its_column_says_so() {
@@ -226,24 +249,7 @@ async fn a_plan_approves_itself_while_its_column_says_so() {
     });
     // Every hook of the prompt hears of it, and one of them answers.
     let ask = || {
-        let mut answers = Vec::new();
-        for command in commands_of(&settings["hooks"], "PermissionRequest") {
-            let mut process = Command::new("sh")
-                .args(["-c", &command])
-                .current_dir(folder)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()
-                .unwrap();
-            // A hook that reads nothing can be gone already.
-            let _ = process
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(asking.to_string().as_bytes());
-            let said = process.wait_with_output().unwrap().stdout;
-            answers.extend(serde_json::from_slice::<Value>(&said).ok());
-        }
+        let mut answers = tell_hooks(folder, &settings, &asking);
         answers.retain(|answer| answer["hookSpecificOutput"]["decision"].is_object());
         answers
     };
