@@ -4,8 +4,8 @@
 //! page loads. Cookies of this computer's servers go in neither direction. Signing out is not shared.
 //!
 //! The original copies a cookie out as it changes. This browser does not tell when one does. So a jar is
-//! compared with what it held before, after each load ([`JarSeeder::follow`]) and before any jar of the project
-//! takes from the identity jar. The second look also reads a jar whose page has closed since the last one. Only
+//! compared with what it held before, after each load and every two seconds while its page is there
+//! ([`JarSeeder::follow`]), and before any jar of the project takes from the identity jar. The last look also reads a jar whose page has closed since the one before. Only
 //! that taking reads the identity jar, so a page gets the same cookies either way.
 
 use std::collections::{BTreeMap, HashMap};
@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_browser_driver::Machine;
+use kangentic_browser_driver::{Machine, Subscription};
 use kangentic_shared_domain::browser::{BROWSER_PARTITION, browser_partition_for_project_identity};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -28,6 +28,10 @@ use crate::sync::lock;
 
 /// How long after the last copy the identity jar is written to disk.
 pub const IDENTITY_FLUSH_DELAY: Duration = Duration::from_secs(2);
+
+/// How often the jar of an open page is looked at. A page can sign in and load no document after it, and the app can
+/// quit then. The original has the sign-in on disk two seconds later.
+pub const LOOK_EVERY: Duration = Duration::from_secs(2);
 
 /// Finds a jar by its partition name, `persist:kng-<project>-<task>`.
 pub trait CookieJars: Send + Sync {
@@ -124,8 +128,8 @@ impl JarSeeder {
         self.0.write_back_known(partition).await;
     }
 
-    /// Does [`JarSeeder::write_back`] after each document of this page, for as long as the page is there. Call it
-    /// before the page's first load.
+    /// Does [`JarSeeder::write_back`] after each document of this page and every [`LOOK_EVERY`], for as long as the
+    /// page is there. Call it before the page's first load.
     pub fn follow(&self, guest: &Guest) {
         let (seeder, partition) = (Arc::clone(&self.0), guest.jar.clone());
         guest.keep(guest.page.on_dom_ready(Box::new(move || {
@@ -133,6 +137,25 @@ impl JarSeeder {
             let runtime = seeder.runtime.clone();
             runtime.spawn(async move { seeder.write_back_known(&partition).await });
         })));
+        let (seeder, partition) = (Arc::clone(&self.0), guest.jar.clone());
+        let looks = self.0.runtime.spawn(async move {
+            loop {
+                tokio::time::sleep(LOOK_EVERY).await;
+                // A look at a jar with no page would open one.
+                if seeder.jars.jar(&partition).is_open() {
+                    seeder.write_back_known(&partition).await;
+                }
+            }
+        });
+        guest.keep(Subscription::new(EndsWithPage(looks.abort_handle())));
+    }
+}
+
+struct EndsWithPage(AbortHandle);
+
+impl Drop for EndsWithPage {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 
