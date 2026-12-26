@@ -16,6 +16,7 @@
 //! Unlike the app's window it does not look for a new process when one ends. No spec ends the core or the terminals. And
 //! it is there only once the core is, so no page here waits for one.
 
+mod own_page;
 mod windows;
 
 use std::collections::HashMap;

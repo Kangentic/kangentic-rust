@@ -272,6 +272,14 @@ function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<ty
   });
 }
 
+/** Where the tools for developers reach a page of the container's Chromium. */
+async function toolsAddress(context: BrowserContext, page: Page, port: number): Promise<string> {
+  const session = await context.newCDPSession(page);
+  const { targetInfo } = await session.send('Target.getTargetInfo');
+  await session.detach();
+  return `ws://127.0.0.1:${port}/devtools/page/${targetInfo.targetId}`;
+}
+
 /** The port's real core and its real page, with `crates/box-window` and Chromium where its window stands. */
 async function launchPortInBox(options: LaunchOptions, home: Home, executable: string, spec: string): Promise<ElectronApplication> {
   let window: Awaited<ReturnType<typeof startBoxWindow>> | undefined;
@@ -297,7 +305,8 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     window = await startBoxWindow(executable, home.environment);
     const server = await startServer({ folder: path.join(root, 'crates', 'app', 'screens') });
     closePage = () => server.close();
-    const browser = await chromium.launch({ args: KEEP_DRAWING });
+    const toolsPort = process.env.PORT_SPEC_TOOLS ? await freePort() : null;
+    const browser = await chromium.launch({ args: [...KEEP_DRAWING, ...(toolsPort ? [`--remote-debugging-port=${toolsPort}`] : [])] });
     closePage = async () => {
       await browser.close();
       await server.close();
@@ -309,6 +318,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     for (const script of [boxPageScript(window.port), ...await specScripts(context, home)]) await context.addInitScript(script);
     const page = await context.newPage();
     main = page;
+    if (toolsPort) window.tools(await toolsAddress(context, page, toolsPort));
     openFurtherPages(context, window, server.port);
     await page.goto(`http://localhost:${server.port}/`);
     return standIn({ page, context, child: window.child, isVm: true, close: () => one.close() });

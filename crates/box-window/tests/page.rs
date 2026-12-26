@@ -54,7 +54,19 @@ impl Request for ClaimPage {
     type Answer = ();
 }
 
+/// What the page of the main window says to the core.
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+struct PanesSaid(Value);
+
+impl Request for PanesSaid {
+    const NAME: &'static str = "window.panesSaid";
+    type Answer = Value;
+}
+
 struct Core {
+    windows: Arc<Windows>,
+    news: mpsc::UnboundedReceiver<Value>,
     told: mpsc::UnboundedReceiver<Value>,
     asks: Arc<SharedState<Asks>>,
     _folder: tempfile::TempDir,
@@ -81,6 +93,13 @@ async fn core() -> Core {
             is_right
                 .then_some(())
                 .ok_or_else(|| Failure::new("Error", "another page"))
+        })
+        .unwrap();
+    let (say, news) = mpsc::unbounded_channel();
+    services
+        .answer(move |_, PanesSaid(said)| {
+            say.send(said).unwrap();
+            async { Ok(json!([])) }
         })
         .unwrap();
     services
@@ -111,8 +130,10 @@ async fn core() -> Core {
     let port = listener.local_addr().unwrap().port();
     let (tell, told) = mpsc::unbounded_channel();
     let windows = Arc::new(Windows::new(guard, window, tell));
-    tokio::spawn(kangentic_box_window::serve(listener, windows));
+    tokio::spawn(kangentic_box_window::serve(listener, Arc::clone(&windows)));
     Core {
+        windows,
+        news,
         told,
         asks,
         _folder: folder,
@@ -175,6 +196,97 @@ async fn a_window_that_the_core_opens_has_a_way_of_its_own() {
     let mut other = Page::open(&core).await;
     other.call(1, "window_page", json!({ "page": 4 })).await;
     assert!(other.read().await["refused"].is_string());
+}
+
+impl Core {
+    fn ask_panes(&self, id: u32, ask: &Value) {
+        let call = json!({ "do": "pane", "with": { "line": "one", "ask": ask } });
+        let ask = json!({ "id": id, "call": call });
+        self.asks.change(|state| {
+            state["waiting"].as_array_mut().unwrap().push(ask.clone());
+            (vec![ask], ())
+        });
+    }
+
+    /// The next `count` things the page says.
+    async fn said(&mut self, count: usize) -> Vec<Value> {
+        let mut all = Vec::new();
+        while all.len() < count {
+            let news = tokio::time::timeout(Duration::from_secs(10), self.news.recv());
+            all.extend(news.await.unwrap().unwrap()["said"].as_array().unwrap().clone());
+        }
+        all
+    }
+}
+
+/// The DevTools of a page, which has one line to the console for each script. It ends with its connection.
+async fn devtools(listener: TcpListener) {
+    let stream = listener.accept().await.unwrap().0;
+    let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+    while let Some(Ok(Message::Text(asked))) = socket.next().await {
+        let asked: Value = serde_json::from_str(asked.as_str()).unwrap();
+        let mut say = Vec::new();
+        let answer = match asked["method"].as_str().unwrap() {
+            "Runtime.evaluate" => {
+                let line = json!({ "text": asked["params"]["expression"] });
+                say.push(json!({ "method": "Runtime.consoleAPICalled", "params": line }));
+                say.push(json!({ "method": "Runtime.other", "params": {} }));
+                json!({ "id": asked["id"], "result": { "value": 1.50 } })
+            }
+            "Page.enable" | "Page.getFrameTree" => json!({ "id": asked["id"], "result": {} }),
+            _ => json!({ "id": asked["id"], "error": { "code": -32601, "message": "not found" } }),
+        };
+        say.push(answer);
+        for text in say {
+            socket.send(Message::text(text.to_string())).await.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_tools_drive_the_main_page_and_leave_it_open() {
+    let mut core = core().await;
+    core.ask_panes(1, &json!({ "Adopt": { "call": 1, "pane": 2, "window": 0 } }));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("ws://{}/devtools/page/A", listener.local_addr().unwrap());
+    let page = tokio::spawn(devtools(listener));
+    core.windows.drive_main_page(address);
+    let done = |call: u32| json!({ "Answered": { "call": call, "answer": { "Ok": "Done" } } });
+    assert_eq!(core.said(1).await, [done(1)]);
+
+    let act = |call: u32, act: Value| json!({ "Act": { "call": call, "pane": 2, "act": act } });
+    let send = |method: &str| json!({ "Send": { "session": null, "method": method, "params": { "expression": "x" } } });
+    let methods = json!(["Runtime.consoleAPICalled"]);
+    core.ask_panes(
+        2,
+        &act(3, json!({ "Events": { "stream": 4, "methods": methods } })),
+    );
+    assert_eq!(core.said(1).await, [done(3)]);
+    core.ask_panes(3, &act(5, send("Runtime.evaluate")));
+    let event = json!({ "method": "Runtime.consoleAPICalled", "session": null, "params": r#"{"text":"x"}"# });
+    assert_eq!(
+        core.said(2).await,
+        [
+            json!({ "DevTools": { "stream": 4, "event": event } }),
+            json!({ "Answered": { "call": 5, "answer": { "Ok": { "Text": r#"{"value":1.5}"# } } } }),
+        ]
+    );
+    core.ask_panes(4, &act(6, send("Nothing.known")));
+    let refused = json!({ "Command": { "code": -32601, "message": "not found" } });
+    assert_eq!(
+        core.said(1).await,
+        [json!({ "Answered": { "call": 6, "answer": { "Err": refused } } })]
+    );
+    core.ask_panes(5, &act(7, json!("Close")));
+    core.ask_panes(6, &act(8, send("Page.enable")));
+    let text = json!({ "Answered": { "call": 8, "answer": { "Ok": { "Text": "{}" } } } });
+    assert_eq!(core.said(2).await, [done(7), text]);
+
+    page.abort();
+    core.said(1).await;
+    core.ask_panes(7, &act(9, send("Page.enable")));
+    let gone = json!({ "Answered": { "call": 9, "answer": { "Err": "Closed" } } });
+    assert_eq!(core.said(1).await, [gone]);
 }
 
 #[tokio::test]

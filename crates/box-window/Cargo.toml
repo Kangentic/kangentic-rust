@@ -15,7 +15,9 @@ workspace = true
 
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-core-link.workspace = true
+kangentic-pane-link = { path = "../pane-link" }
 kangentic-run-guard.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

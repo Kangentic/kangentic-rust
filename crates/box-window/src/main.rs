@@ -3,7 +3,8 @@
 //! `kangentic-app stop` ends it.
 //!
 //! A line `{"open": ..}` or `{"close": 3}` after that asks for a page of a further window (`windows.rs`), and a line
-//! `3` on its input says that this page is closed.
+//! `3` on its input says that this page is closed. A line `{"tools": "ws://.."}` there names the DevTools of the main page,
+//! for the tools for developers.
 //!
 //! It runs only in the test container.
 
@@ -19,6 +20,7 @@ use std::time::Duration;
 use kangentic_box_window::Windows;
 use kangentic_core_link::{Role, find_or_start, start_detached};
 use kangentic_run_guard::{RunGuard, TestBox};
+use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc::unbounded_channel;
@@ -30,6 +32,11 @@ const PATIENCE: Duration = Duration::from_secs(15);
 
 /// The core tells windows of another build apart by this. No other window is ever open here.
 const BUILD: &str = "box-window";
+
+#[derive(Deserialize)]
+struct Tools {
+    tools: String,
+}
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -65,6 +72,8 @@ async fn run() -> Result<(), Box<dyn Error>> {
         while let Ok(Some(line)) = lines.next_line().await {
             if let Ok(page) = line.trim().parse() {
                 windows.closed(page).await;
+            } else if let Ok(Tools { tools }) = serde_json::from_str(&line) {
+                windows.drive_main_page(tools);
             }
         }
     };

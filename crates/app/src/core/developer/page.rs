@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use kangentic_agent_common::Platform;
 use kangentic_app_messages::app::OpenProject as _;
 use kangentic_browser_driver::{
     CpuSpeedLimit, DiskShotFiles, HostGapMark, Machine, PageDriver, ShotFolder, WindowState,
@@ -20,7 +19,7 @@ use crate::core::shared::OpenNow;
 use crate::core::window_link::WindowLink;
 use crate::window_messages::Happened;
 
-/// The window's program answers at once. In the test container it never does, because no page is there.
+/// The window's program answers at once. In the test container its browser has to start first.
 const PATIENCE: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
@@ -147,10 +146,8 @@ pub fn follow(
     open: &OpenNow,
     runtime: &Handle,
 ) {
-    // Only WebView2 lets the program around a page speak the protocol of the tools.
-    if !Platform::current().is_windows() {
-        return;
-    }
+    // Only WebView2 lets the program around a page speak the protocol of the tools. Another window's program refuses, and
+    // the one of the test container gives the page of its Chromium.
     let (opened, link, open, runtime) = (Arc::clone(page), link.clone(), open.clone(), runtime.clone());
     desktop.on_opened(Rc::new(move || {
         let turn = opened.next_turn();

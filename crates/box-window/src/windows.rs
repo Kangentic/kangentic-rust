@@ -2,18 +2,23 @@
 //!
 //! The core asks the window's program for all it wants of a desktop, on the topic `window.asks`
 //! (`crates/app/src/window_messages.rs`). Here there is none: a window opens, closes and takes what is done to it, the
-//! display is as large as the page, and everything else is refused.
+//! display is as large as the page, the tools for developers get the main page (`own_page.rs`), and everything else is
+//! refused.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_core_link::{LinkError, Role, Window};
+use kangentic_pane_link::{PaneAsked, PaneServer};
 use kangentic_run_guard::RunGuard;
+use serde::Deserialize as _;
 use serde_json::value::to_raw_value;
 use serde_json::{Value, json};
-use tokio::sync::OnceCell;
 use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::{OnceCell, watch};
+
+use crate::own_page::pane_server;
 
 /// The way of a window's page to the core, which its first load opens and its next ones keep.
 type OwnWay = Arc<OnceCell<Arc<Window>>>;
@@ -28,10 +33,13 @@ pub struct Windows {
     beside: Mutex<HashMap<u32, OwnWay>>,
     /// The core that asks.
     run: Mutex<String>,
+    /// Where the DevTools of the main page are, once somebody said so.
+    tools: watch::Sender<Option<String>>,
+    panes: PaneServer,
 }
 
 /// Nothing under these locks can be left half written, so a poisoned one is still good.
-fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -41,8 +49,12 @@ fn place() -> Value {
 }
 
 impl Windows {
+    /// Call it on a runtime of tokio.
     pub fn new(guard: RunGuard, main: Arc<Window>, tell: UnboundedSender<Value>) -> Self {
+        let (tools, address) = watch::channel(None);
         Self {
+            panes: pane_server(&main, address),
+            tools,
             guard,
             main,
             tell,
@@ -50,6 +62,11 @@ impl Windows {
             beside: Mutex::default(),
             run: Mutex::default(),
         }
+    }
+
+    /// Lets the tools for developers drive the main page, by the address of its DevTools.
+    pub fn drive_main_page(&self, address: String) {
+        self.tools.send_replace(Some(address));
     }
 
     async fn say(&self, name: &str, message: Value) {
@@ -155,6 +172,10 @@ impl Windows {
             }
             (Some("onWindow"), Some(page)) if with["act"] == "close" || with["act"] == "destroy" => {
                 let _ = self.tell.send(json!({ "close": page }));
+            }
+            (Some("pane"), _) => {
+                let asked = PaneAsked::deserialize(with).map_err(|error| error.to_string())?;
+                self.panes.take(asked);
             }
             (Some("displays"), _) => {
                 let display = json!({ "bounds": place(), "workArea": place() });
