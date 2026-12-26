@@ -225,7 +225,7 @@ function openFurtherPages(context, window, server) {
 
 function keepOutput(child) {
   let said = '';
-  for (const stream of [child.stdout, child.stderr]) stream?.on('data', (bytes) => { said = (said + bytes).slice(-20_000); });
+  for (const stream of [child.stdout, child.stderr]) stream?.on('data', (bytes) => { said = (said + bytes).slice(-200_000); });
   return () => said;
 }
 

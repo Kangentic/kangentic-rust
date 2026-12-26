@@ -43,9 +43,11 @@ if (!process.argv.includes('--version')) {
     const input = JSON.stringify({ hook_event_name: name, session_id: 'mock', cwd: process.cwd(), prompt: 'mock turn' });
     for (const { hooks: all } of hooks[name] ?? []) for (const { command } of all) require('node:child_process').spawnSync('sh', ['-c', command], { input });
   };
-  const turn = (wait) => later(() => { tell('UserPromptSubmit'); later(() => tell('Stop'), 500); }, wait);
-  turn(1500);
-  process.stdin.on('data', (told) => { if (/[\\r\\n]/.test(told)) turn(0); });
+  const turn = (wait) => later(() => { tell('UserPromptSubmit'); later(() => tell('Stop'), 200); }, wait);
+  // One for the prompt it was started with. After that Enter starts one, and pasted text does not, as with the real one:
+  // a second turn beside the Enter decides by milliseconds whether a program sees its message taken, or presses Enter again.
+  const first = turn(1500);
+  process.stdin.on('data', (told) => { clearTimeout(first); if (/[\\r\\n]$/.test(told)) turn(0); });
 }`)}`, { mode: 0o755 });
   // The host's own sign-in shell has to find it.
   for (const name of ['.profile', '.bash_profile']) fs.writeFileSync(path.join(HOST_HOME, name), 'export PATH="$HOME/.local/bin:$PATH"\nexport ONLY_ON_HOST=yes\n');
@@ -94,6 +96,9 @@ function byAgent({ files, ...left }, taskSession) {
   return { ...left, files: others, debug: ofAgents };
 }
 
+/** What a program wrote about each message it typed: how long it waited, and whether it pressed Enter again. */
+const pastes = (program) => (program?.said() ?? '').split('\n').filter((line) => line.includes('[paste-engine]')).map((line) => line.slice(line.indexOf('[paste-engine]')));
+
 /** What set each change off, and how many milliseconds after the one before. */
 function timesOf({ files }, taskSession) {
   return Object.entries(files).filter(([name]) => DEBUG_FILE.test(name)).map(([name, { recentTransitions }]) => {
@@ -138,6 +143,7 @@ async function play(kind, { home, folder, server, say }) {
   const said = {};
   let program;
   let taskSession;
+  const typed = [];
   const ask = (group, method, ...given) => program.page.evaluate(
     ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value: value ?? null }), (error) => ({ refused: error.message })),
     [group, method, given],
@@ -266,6 +272,7 @@ async function play(kind, { home, folder, server, say }) {
 
     // A quit leaves the agent running, and the next start takes it back.
     said['the quit'] = await program.close();
+    typed.push(...pastes(program));
     await sleep(1_000);
     said['after the quit: the agent'] = isAlive(agent.pid);
     said['after the quit: the Design agent'] = isAlive(designer.pid);
@@ -323,6 +330,8 @@ async function play(kind, { home, folder, server, say }) {
     say(`NOTE    ${kind}: ${error.message}. The host is ${JSON.stringify(last)}\n${logsOfHost(server)}\n${program?.said().slice(-3000)}`);
   } finally {
     said['the last quit'] = await program?.close();
+    typed.push(...pastes(program));
+    say(`NOTE    ${kind} typed:\n  ${typed.join('\n  ')}`);
   }
   return { said, taskSession, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
 }
@@ -331,8 +340,10 @@ export async function checkHosts({ work, say, count }) {
   const base = path.join(work, 'hosts-base');
   const home = path.join(work, 'hosts-home');
   // At the path where it plays, because the settings name the agent by its path.
+  fs.rmSync(home, { recursive: true, force: true });
   makeHome(home, { git: { worktreesEnabled: true, autoFetch: false }, artifacts: { designAgent: { agent: 'claude' } } });
   await openOnce(home, makeProject(home, 'Harbor'));
+  fs.rmSync(base, { recursive: true, force: true });
   fs.cpSync(home, base, { recursive: true });
   const results = {};
   for (const kind of ['original', 'port']) {
