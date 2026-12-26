@@ -64,8 +64,12 @@ pub fn covered(root: Bounds, panels: impl IntoIterator<Item = (String, Bounds)>)
     Some(insets)
 }
 
-/// What the panels in `root` cover. `revision` is another text whenever other panels are there.
-pub fn use_chrome_insets(root: &ElementRef, revision: String) -> ViewportInsets {
+/// What the panels in `root` cover. `revision` is another text whenever other panels are there, and `is_drawn` says
+/// whether `root` is in the page.
+///
+/// The original starts to measure when the component is first drawn, and has the map by then: its code loads while the
+/// graph is read. The port has nothing to load and first draws the notice of the read, with no `root` to measure.
+pub fn use_chrome_insets(root: &ElementRef, is_drawn: bool, revision: String) -> ViewportInsets {
     let insets = use_signal(ViewportInsets::default);
     let measure = {
         let root = root.clone();
@@ -91,23 +95,24 @@ pub fn use_chrome_insets(root: &ElementRef, revision: String) -> ViewportInsets 
     {
         let measure = Rc::clone(&measure);
         // The map is made, and drawn once, before it hears of the panels, as in React.
-        use_effect_after_children(revision, move |_| measure());
+        use_effect_after_children((is_drawn, revision), move |_| measure());
     }
     {
         let (root, measure) = (root.clone(), Rc::clone(&measure));
         // After the map watches its own size. A browser tells them in that order, and the map takes its first view with
         // the panels as they were.
-        use_effect_after_children((), move |()| {
+        use_effect_after_children(is_drawn, move |is_drawn| {
+            let root = root.get().filter(|_| *is_drawn)?;
             let watch = SizeWatch::new(move || measure())?;
-            watch.watch(&root.get()?);
+            watch.watch(&root);
             Some(watch)
         });
     }
     {
         // A panel that slides in is still outside when it is measured first.
         let root = root.clone();
-        use_effect_on((), move |()| {
-            let root = root.get()?;
+        use_effect_on(is_drawn, move |is_drawn| {
+            let root = root.get().filter(|_| *is_drawn)?;
             Some(Listener::bubble(&root, "animationend", move |_| measure()))
         });
     }

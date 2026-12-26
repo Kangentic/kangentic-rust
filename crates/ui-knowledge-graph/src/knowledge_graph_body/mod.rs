@@ -194,8 +194,20 @@ pub fn KnowledgeGraphBody(
 
     let is_chat_open = !thread.is_empty();
     let surface = use_element_ref();
+    let is_supported = app.computer.knowledge_graph_supported();
+    let is_map_drawn = loaded
+        && is_supported
+        && projection.is_some()
+        && view
+            .snapshot
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.semantic_available);
     // What brings a panel or takes it away.
-    let insets = use_chrome_insets(&surface, format!("{}:{is_chat_open}", choices.selected.is_some()));
+    let insets = use_chrome_insets(
+        &surface,
+        is_map_drawn,
+        format!("{}:{is_chat_open}", choices.selected.is_some()),
+    );
 
     // Another map can have other conversations, and then a mark that opened nothing may open something.
     let reveals = onrevealtask.is_some();
@@ -294,7 +306,6 @@ pub fn KnowledgeGraphBody(
             }
         };
     };
-    let is_supported = app.computer.knowledge_graph_supported();
     let projection = projection.filter(|_| is_supported && snapshot.semantic_available);
     let Some(projection) = projection else {
         let mode = match (is_supported, snapshot.semantic_available) {
