@@ -25,6 +25,7 @@ use super::desk::Desk;
 use super::desktop::Desktop;
 use super::outside::LogUntilQuit;
 use super::shared::Shared;
+use crate::dev::IS_DEV;
 use crate::displays::{as_displays, place, rect};
 use crate::messages::MAIN_PAGE;
 use crate::window_arguments::PAGE_ARGUMENT_PREFIX;
@@ -47,8 +48,7 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
         timers: Rc::clone(&desk.timers),
         reports: Arc::new(LogUntilQuit(Arc::clone(&desk.quitting))),
         platform: Platform::current(),
-        // Only a preview in the background asks for it, and the port has none.
-        is_dev_build: false,
+        is_dev_build: IS_DEV,
     });
     let (pushes, link) = (desk.pushes.clone(), desktop.link.clone());
     let quitting = Arc::clone(&desk.quitting);

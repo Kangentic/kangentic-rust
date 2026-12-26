@@ -66,6 +66,7 @@ use super::live_typing::Later;
 use super::outside::{Log, LogUntilQuit, SilentTelemetry};
 use super::tools::ServerLater;
 use super::wsl::RunRelays;
+use crate::dev::IS_DEV;
 use crate::place::DATA_DIR;
 
 /// What the sessions take of the rest of the core.
@@ -329,7 +330,11 @@ impl SessionSide {
             main: main.clone(),
         };
         let manager = SessionManager::new(parts, |owner| {
-            Engine::new(owner, timers, EngineOptions::default())
+            let options = EngineOptions {
+                is_development: IS_DEV,
+                ..EngineOptions::default()
+            };
+            Engine::new(owner, timers, options)
         });
         Ok(Self {
             host: transport,
