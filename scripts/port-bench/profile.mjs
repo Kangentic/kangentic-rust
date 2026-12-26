@@ -2,6 +2,7 @@
  * Where a page spends its time, from a processor profile of the browser. The page has to keep the names of its
  * functions: `cargo run -p kangentic-app -- screens --names`.
  */
+/* global window, document, performance, queueMicrotask, TextDecoder */
 import { sleep } from './cdp.mjs';
 
 const SAMPLE_EVERY_MICROSECONDS = 250;
@@ -64,4 +65,58 @@ export async function profilePage(page, milliseconds) {
     'in the function itself, ms', ...lines(itself, 40),
     'with all it calls, ms', ...lines(withCalls, 120),
   ];
+}
+
+/** Notes in the page what happens between a key and its letter: what is sent, what comes, and each drawn frame. */
+function noteKeys() {
+  const notes = [];
+  window.__portBench.notes = notes;
+  const note = (what, from = performance.now(), to = from) => { if (notes.length < 20_000) notes.push({ what, from, to }); };
+  window.addEventListener('keydown', (event) => { note('key', event.timeStamp, performance.now()); }, true);
+  const { send } = this;
+  this.send = (text) => {
+    note(`says ${/"command":"([a-z_]+)"/.exec(text)?.[1]}`);
+    send.call(this, text);
+  };
+  const hears = this.onmessage;
+  this.onmessage = (event) => {
+    const from = performance.now();
+    hears.call(this, event);
+    const isOutput = typeof event.data !== 'string';
+    const text = isOutput ? new TextDecoder().decode(event.data) : event.data;
+    const holdsBlock = isOutput && text.includes('48;2;');
+    note(`${isOutput ? 'output of' : 'hears'} ${text.length}${holdsBlock ? ', with the letter' : ''}`, from, performance.now());
+  };
+  const ask = window.requestAnimationFrame;
+  window.requestAnimationFrame = (callback) => {
+    const asked = performance.now();
+    return ask((now) => {
+      const from = performance.now();
+      const { result } = window.__portBench;
+      callback(now);
+      notes.push({ what: 'frame', from, to: performance.now(), now, asked });
+      queueMicrotask(() => {
+        if (window.__portBench.result && window.__portBench.result !== result) note('shown');
+      });
+    });
+  };
+}
+
+/** The way of eight keys, as lines to read. `timeKeys` presses them. */
+export async function followKeys(page, timeKeys) {
+  const { result: sockets } = await page.send('Runtime.evaluate', { expression: 'WebSocket.prototype' });
+  const { objects } = await page.send('Runtime.queryObjects', { prototypeObjectId: sockets.objectId });
+  const { result: socket } = await page.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this[0]; }' });
+  await page.send('Runtime.callFunctionOn', { objectId: socket.objectId, functionDeclaration: noteKeys.toString() });
+  await timeKeys();
+  const notes = await page.evaluate(() => window.__portBench.notes);
+  const keys = notes.filter(({ what }) => what === 'key').slice(-9, -1);
+  return keys.flatMap((key) => {
+    const shown = notes.find(({ what, from }) => what === 'shown' && from > key.from);
+    const between = notes.filter(({ from }) => from >= key.from && from <= (shown?.from ?? key.from + 150));
+    const at = (time) => (time - key.from).toFixed(1);
+    return ['a key', ...between.sort((left, right) => left.from - right.from).map(({ what, from, to, now, asked }) => (
+      `${at(from).padStart(7)} for ${(to - from).toFixed(1).padStart(4)}  ${what}${now === undefined ? '' : ` of ${at(now)}, asked at ${at(asked)}`}`
+    ))];
+  });
 }
