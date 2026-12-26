@@ -138,7 +138,9 @@ async fn a_project_that_is_recorded_outside_is_not_deleted() {
 // runs-here: the only process is git, in a temp folder
 #[tokio::test]
 async fn an_opened_project_is_shown_and_brought_in_order() {
-    let desktop = start();
+    // The program opens every other project 5 s after its start, as the original does. When that comes before the task is
+    // made, nothing claims the folder, and the opening below is no longer the first one.
+    let desktop = start_without(services::PROGRAM);
     let first = desktop.current().await;
     let other = desktop.made("other").await;
     let folder = PathBuf::from(&other.path);
