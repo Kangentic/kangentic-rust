@@ -1,6 +1,8 @@
 //! Does what the core asks of the window's program (`window_messages.rs`): dialogs, the clipboard, notices, other
 //! programs, and the windows themselves.
 
+#[cfg(windows)]
+mod message_box;
 mod system;
 
 pub use system::let_another_program_come_to_the_front;
@@ -16,7 +18,9 @@ use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
 use image::{ImageFormat, RgbaImage};
 use kangentic_core_link::Topic;
-use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
+use rfd::AsyncFileDialog;
+#[cfg(not(windows))]
+use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::window::{ProgressBarState, ProgressBarStatus};
@@ -291,14 +295,23 @@ impl WindowCalls {
 
     async fn show_message(&self, message: ShownMessage) -> Result<usize, Error> {
         let window = self.window(message.page)?;
-        let last = message.buttons.last().cloned();
-        let showing = self.on_main(move || message_box(&window, message)).await?;
-        Ok(match showing.await {
-            // Escape presses the last one.
-            MessageDialogResult::Cancel | MessageDialogResult::No => 1,
-            MessageDialogResult::Custom(name) if Some(&name) == last.as_ref() => 1,
-            _ => 0,
-        })
+        #[cfg(windows)]
+        {
+            let parent = window.hwnd()?.0 as isize;
+            let showing = tokio::task::spawn_blocking(move || message_box::show(Some(parent), &message));
+            Ok(showing.await??)
+        }
+        #[cfg(not(windows))]
+        {
+            let last = message.buttons.last().cloned();
+            let showing = self.on_main(move || message_box(&window, message)).await?;
+            Ok(match showing.await {
+                // Escape presses the last one.
+                MessageDialogResult::Cancel | MessageDialogResult::No => 1,
+                MessageDialogResult::Custom(name) if Some(&name) == last.as_ref() => 1,
+                _ => 0,
+            })
+        }
     }
 
     /// The core ends and its databases are closed before the next one looks for them.
@@ -418,7 +431,7 @@ fn json(value: impl Serialize) -> Done {
     Ok(serde_json::to_value(value)?)
 }
 
-/// Without a library for it, Windows shows a box with two buttons under names of its own.
+#[cfg(not(windows))]
 fn message_box(
     window: &WebviewWindow,
     message: ShownMessage,

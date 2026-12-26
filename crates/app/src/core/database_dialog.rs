@@ -56,6 +56,9 @@ impl DialogWindows for OverTheMainWindow {
             message: message.message,
             detail: message.detail,
             buttons: message.buttons,
+            plain_buttons: true,
+            default_button: Some(message.default_button),
+            cancel_button: Some(message.cancel_button),
         }));
         Ok(shown.await?)
     }

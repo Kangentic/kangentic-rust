@@ -7,6 +7,8 @@ use crate::window_messages::{NoticeEnd, Place, ShownNotice};
 pub use on_windows::{capture, show_notice};
 #[cfg(windows)]
 pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
+#[cfg(all(windows, test))]
+pub use quietly::NoneActivated;
 
 /// `showInactive`, which the window library does not have.
 #[cfg(windows)]
@@ -27,10 +29,10 @@ mod quietly {
     }
 
     /// While it is there, no window of this thread is activated.
-    struct NoneActivated(HHOOK);
+    pub struct NoneActivated(HHOOK);
 
     impl NoneActivated {
-        fn new() -> windows::core::Result<Self> {
+        pub fn new() -> windows::core::Result<Self> {
             // SAFETY: the hook is for this thread alone, so its function needs no library, and lives in this program.
             let hook = unsafe { SetWindowsHookExW(WH_CBT, Some(refuse), None, GetCurrentThreadId()) };
             hook.map(Self)

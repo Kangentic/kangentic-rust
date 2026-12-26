@@ -862,6 +862,9 @@ impl ProgramApp for CoreApp {
                 message: message.message,
                 detail: message.detail,
                 buttons: message.buttons,
+                plain_buttons: false,
+                default_button: message.default_button,
+                cancel_button: message.cancel_button,
             }));
         Box::pin(async move { Ok(shown.await?) })
     }

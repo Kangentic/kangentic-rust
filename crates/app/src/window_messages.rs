@@ -116,6 +116,12 @@ pub struct ShownMessage {
     pub detail: String,
     /// One or two.
     pub buttons: Vec<String>,
+    /// `noLink`. Otherwise Windows shows the ones it has no word for as links.
+    pub plain_buttons: bool,
+    /// The button that Enter presses. The system chooses when there is none.
+    pub default_button: Option<usize>,
+    /// The button that Escape presses.
+    pub cancel_button: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
