@@ -5615,6 +5615,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pane-link"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "kangentic-browser-pane",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "kangentic-port-fixtures"
 version = "0.74.0"
 dependencies = [

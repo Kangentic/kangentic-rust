@@ -1,0 +1,23 @@
+[package]
+name = "kangentic-pane-link"
+description = "The browser panes of the window's program, as the core sees them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# No original does this: Electron's main process has the windows and the panes in one.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-browser-pane = { path = "../browser-pane" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
