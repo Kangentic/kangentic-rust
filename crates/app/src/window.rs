@@ -1,56 +1,39 @@
 //! The window, and the commands its page has.
 
-use std::io;
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::{Arc, Once, OnceLock};
-use std::time::Duration;
+use std::sync::{Arc, Once};
+use std::{fs, io};
 
 use kangentic_app_core::running::APP_ID;
-use kangentic_app_core::windows::DEV_PROCESS_APP_ID;
+use kangentic_app_core::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
-use kangentic_core_link::{Failure, JoinFrom, Request, Role, SnapshotOf, TerminalId};
+use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
 use serde::Deserialize;
-use tauri::async_runtime::RuntimeHandle;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
-use tauri::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
-use tauri::window::Color;
+use tauri::webview::PageLoadEvent;
 use tauri::{
-    App, Manager, State, Url, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window, WindowEvent,
 };
 
 use crate::bridge::{Bridge, Heard, TRIES};
 use crate::core::{CoreProgram, find_core};
+use crate::displays::{as_displays, desks, place, put_at};
 use crate::error::AppError;
-use crate::last_word::{go_when_read, wait_for_last_word};
+use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
+use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
 use crate::place::{Place, folder_in, named_data_dir};
 use crate::unpacked::unpack_early;
-use crate::window_arguments::{locale_argument, script_with};
-use crate::window_calls::answer_the_core;
-
-pub const MAIN: &str = "main";
+use crate::window_arguments::locale_argument;
+use crate::window_calls::{answer_the_core, show_without_focus};
+use crate::window_messages::Happened;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 const TITLE: &str = "Kangentic Port";
-
-/// Zinc 900, which the original's window has until its page is drawn.
-const BACKGROUND: Color = Color(0x18, 0x18, 0x1b, 0xff);
-
-/// What WebView2 is started with. The first line is what `wry` gives it when it is told nothing.
-///
-/// - With Skia's newer way to draw, the first board waits some 150 ms until its shaders are compiled. The older way
-///   draws on the graphics card too.
-/// - The browser looks for parts of itself to update, and for news from its maker, while the page is waiting for it.
-///
-/// A second web view with the same data folder has to have the same ones, or WebView2 refuses it.
-const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-    --autoplay-policy=no-user-gesture-required \
-    --disable-skia-graphite \
-    --disable-component-update --disable-background-networking";
 
 /// What the window shows.
 pub enum Shows {
@@ -64,48 +47,7 @@ pub enum Shows {
     Pages(SocketAddr),
 }
 
-/// How often the window looks for the process that holds the terminals, once a terminal is shown.
-const LOOK_AGAIN: Duration = Duration::from_millis(100);
-
-/// What the page speaks to. A keystroke and its echo go to the terminals and never through the core.
-struct Behind {
-    core: Bridge,
-    /// Made for the first terminal that is shown.
-    terminals: OnceLock<Bridge>,
-    pub runtime: RuntimeHandle,
-    guard: RunGuard,
-}
-
-impl Behind {
-    /// The core starts that process, and starts it again. So the window only waits for it.
-    fn terminals(&self) -> &Bridge {
-        self.terminals.get_or_init(|| {
-            let guard = self.guard.clone();
-            Bridge::start(self.runtime.inner().clone(), None, move |_| {
-                let guard = guard.clone();
-                async move {
-                    loop {
-                        if let Ok(window) =
-                            kangentic_core_link::Window::connect(&guard, Role::Terminals).await
-                        {
-                            return Ok(window);
-                        }
-                        tokio::time::sleep(LOOK_AGAIN).await;
-                    }
-                }
-            })
-        })
-    }
-
-    fn forget_page(&self) {
-        self.core.forget_page();
-        if let Some(terminals) = self.terminals.get() {
-            terminals.forget_page();
-        }
-    }
-}
-
-type Asks<'a> = State<'a, Arc<Behind>>;
+type Asks<'a> = State<'a, Arc<Pages>>;
 
 /// A refused command reaches the page as the text of a `Failure`.
 fn refusal(failure: &Failure) -> String {
@@ -148,10 +90,15 @@ fn answer_for_window(window: &Window, name: &str, params: &str) -> Option<Result
 
 /// `core_request`. Tauri would start an ordinary command that waits on any of its threads, and two messages
 /// could change places. This one queues its message before the next command is looked at.
-fn request(behind: &Behind, invoke: Invoke) {
+fn request(pages: &Pages, invoke: Invoke) {
     let asked = match invoke.message.payload() {
         InvokeBody::Json(json) => Asked::deserialize(json).map_err(|error| error.to_string()),
         InvokeBody::Raw(_) => Err("core_request takes JSON".to_owned()),
+    };
+    let Some(behind) = pages.behind(invoke.message.webview_ref().label()) else {
+        return invoke
+            .resolver
+            .reject(refusal(&Failure::new("LinkError", "the window is closing")));
     };
     match asked {
         Ok(Asked { name, params }) => {
@@ -180,17 +127,20 @@ fn request(behind: &Behind, invoke: Invoke) {
 }
 
 #[tauri::command]
-fn core_follow(topic: String, updates: Channel<String>, behind: Asks<'_>) -> u32 {
+fn core_follow(topic: String, updates: Channel<String>, page: WebviewWindow, pages: Asks<'_>) -> u32 {
     let hear = Box::new(move |update| {
         // Fails only when the page is gone, and then nobody has to hear it.
         let _ = updates.send(update);
     });
-    behind.core.follow(topic, hear)
+    let behind = pages.behind(page.label());
+    behind.map_or(0, |behind| behind.core.follow(topic, hear))
 }
 
 #[tauri::command]
-fn core_unfollow(number: u32, behind: Asks<'_>) {
-    behind.core.unfollow(number);
+fn core_unfollow(number: u32, page: WebviewWindow, pages: Asks<'_>) {
+    if let Some(behind) = pages.behind(page.label()) {
+        behind.core.unfollow(number);
+    }
 }
 
 /// Output comes as bytes, and everything else as a word. Without an offset it starts at the oldest byte held.
@@ -199,7 +149,8 @@ fn terminal_join(
     terminal: TerminalId,
     offset: Option<u64>,
     updates: Channel<InvokeResponseBody>,
-    behind: Asks<'_>,
+    page: WebviewWindow,
+    pages: Asks<'_>,
 ) -> u32 {
     let hear = Box::new(move |heard| {
         let word = |word: &str| InvokeResponseBody::Json(format!("\"{word}\""));
@@ -211,34 +162,35 @@ fn terminal_join(
         });
     });
     let from = offset.map_or(JoinFrom::Oldest, JoinFrom::Offset);
-    behind.terminals().join(terminal, from, hear)
+    let behind = pages.behind(page.label());
+    behind.map_or(0, |behind| behind.terminals().join(terminal, from, hear))
 }
 
 #[tauri::command]
-fn terminal_drawn(number: u32, behind: Asks<'_>) {
-    behind.terminals().drawn(number);
+fn terminal_drawn(number: u32, page: WebviewWindow, pages: Asks<'_>) {
+    if let Some(behind) = pages.behind(page.label()) {
+        behind.terminals().drawn(number);
+    }
 }
 
 #[tauri::command]
-fn terminal_type(number: u32, text: String, behind: Asks<'_>) {
-    behind.terminals().type_text(number, text);
+fn terminal_type(number: u32, text: String, page: WebviewWindow, pages: Asks<'_>) {
+    if let Some(behind) = pages.behind(page.label()) {
+        behind.terminals().type_text(number, text);
+    }
 }
 
 #[tauri::command]
-fn terminal_leave(number: u32, behind: Asks<'_>) {
-    behind.terminals().leave(number);
+fn terminal_leave(number: u32, page: WebviewWindow, pages: Asks<'_>) {
+    if let Some(behind) = pages.behind(page.label()) {
+        behind.terminals().leave(number);
+    }
 }
 
 /// The original's `window:close`.
 #[tauri::command]
 fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|error| error.to_string())
-}
-
-/// The page has sent its last messages. `last_word.rs` has the page ask this.
-#[tauri::command]
-fn window_left(window: WebviewWindow, behind: Asks<'_>) {
-    go_when_read(window, &behind.core);
 }
 
 /// Opens the window and stays until it is closed. The core goes on after that.
@@ -270,13 +222,8 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         // The core has this ready while the browser still starts.
         core.ask_ahead(AskFirstBoard::NAME.to_owned(), "{}".to_owned());
     }
-    let behind = Arc::new(Behind {
-        core,
-        terminals: OnceLock::new(),
-        runtime,
-        guard: guard.clone(),
-    });
-    let asks = Arc::clone(&behind);
+    let pages = Arc::new(Pages::new(Arc::new(Behind::new(core, runtime, guard.clone()))));
+    let asks = Arc::clone(&pages);
     let others: fn(Invoke) -> bool = tauri::generate_handler![
         core_follow,
         core_unfollow,
@@ -285,10 +232,10 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         terminal_type,
         terminal_leave,
         window_close,
-        window_left
+        last_word::window_left
     ];
     let app = tauri::Builder::default()
-        .manage(Arc::clone(&behind))
+        .manage(Arc::clone(&pages))
         .invoke_handler(move |invoke| {
             if invoke.message.command() == "core_request" {
                 request(&asks, invoke);
@@ -300,7 +247,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
     mark("tauri-ready");
     // A script that names the data folder shares the screen with a person at the keyboard.
     let unfocused = unfocused || named_data_dir().is_some();
-    show(&app, behind, guard, shows, unfocused)?;
+    show(&app, &pages, guard, shows, unfocused)?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
@@ -308,13 +255,14 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
 
 fn show(
     app: &App,
-    behind: Arc<Behind>,
+    pages: &Arc<Pages>,
     guard: &RunGuard,
     shows: &Shows,
     unfocused: bool,
 ) -> Result<(), AppError> {
     let may_ask = CapabilityBuilder::new("screens")
         .window(MAIN)
+        .window(ALL_BESIDE)
         .permission("allow-core-request")
         .permission("allow-core-follow")
         .permission("allow-core-unfollow")
@@ -336,52 +284,76 @@ fn show(
         }
     };
     app.add_capability(may_ask)?;
-    // The size and the smallest size of the original's window. The page draws the title bar.
     let browser = folder_in(guard, browser).map_err(AppError::io("cannot use the browser's folder"))?;
     let app_id = if Place::find()?.checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {
         APP_ID
     };
-    let answers = Once::new();
     let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
-    let window = WebviewWindowBuilder::new(app, MAIN, address)
+    let opening = pages.open_like(Opening {
+        address,
+        browser,
+        unfocused,
+    });
+    // Read here, because the window opens before there is a core.
+    let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
+    let settings = settings.as_deref();
+    let displays = as_displays(&desks(app.handle())?);
+    let saved = saved_window_bounds(settings, &displays);
+    let (dark, light) = (
+        window_background_color(settings, true),
+        window_background_color(settings, false),
+    );
+    let answers = Once::new();
+    let of_loads = Arc::clone(pages);
+    let window = opening
+        .window(app, MAIN, &[locale_argument(guard)])
         .title(TITLE)
-        .background_color(BACKGROUND)
-        .initialization_script(script_with(&[locale_argument(guard)]))
+        .background_color(color(dark))
         .on_page_load(move |window, page| match page.event() {
-            PageLoadEvent::Started => behind.forget_page(),
+            PageLoadEvent::Started => {
+                of_loads.main.forget_page();
+                // The first page is no news.
+                if answers.is_completed() {
+                    of_loads.say_happened(None, Happened::StartedLoading);
+                }
+            }
             // The core can ask before that too, and is answered now. So the page starts with nothing beside it.
             PageLoadEvent::Finished if has_core => {
-                answers.call_once(|| answer_the_core(&window, &behind, app_id));
+                answers.call_once(|| answer_the_core(&window, &of_loads, app_id));
             }
             PageLoadEvent::Finished => {}
-        })
-        // With Tauri's own handler, a file dropped on Windows never reaches the page.
-        .disable_drag_drop_handler()
-        // A file dropped where nothing takes it would open in place of the app. Electron never opens one.
-        .on_navigation(|url| url.scheme() != "file")
-        // The page lists the fonts for the terminal's settings. The browser would ask the person first.
-        .on_permission_request(|_, kind| match kind {
-            PermissionKind::LocalFonts => PermissionResponse::Allow,
-            _ => PermissionResponse::Default,
         })
         .inner_size(1400.0, 900.0)
         .min_inner_size(964.0, 600.0)
         .focused(!unfocused)
-        .additional_browser_args(BROWSER_ARGUMENTS)
-        .data_directory(browser.clone());
-    #[cfg(not(target_os = "macos"))]
-    let window = window.decorations(false);
-    // The system keeps its three buttons there, over the page.
-    #[cfg(target_os = "macos")]
-    let window = window
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(12.0, 12.0));
-    // macOS takes a number there, and no folder.
-    #[cfg(target_os = "macos")]
-    let window = window.data_store_identifier(crate::place::number_of(&browser));
-    wait_for_last_word(&window.build()?);
+        // A script's window stays small, as the original's is in its tests. Never saved, it opens maximized.
+        .maximized(!unfocused && saved.is_none())
+        .visible(saved.is_none())
+        .build()?;
+    if light != dark && window.theme()? == Theme::Light {
+        window.set_background_color(Some(color(light)))?;
+    }
+    if let Some(saved) = saved {
+        put_at(&window, place(saved.bounds))?;
+        let maximize = saved.maximized && !unfocused;
+        if unfocused {
+            show_without_focus(&window, maximize, false)?;
+        } else {
+            if maximize {
+                window.maximize()?;
+            }
+            window.show()?;
+        }
+    }
+    let (others, handle) = (Arc::clone(pages), app.handle().clone());
+    window.on_window_event(move |event| {
+        // Once more when it is gone, because one can have opened while the page said its last word.
+        if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
+            others.destroy_beside(&handle);
+        }
+    });
+    wait_for_last_word(&window);
     Ok(())
 }

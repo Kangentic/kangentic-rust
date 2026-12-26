@@ -23,7 +23,7 @@ use kangentic_app_services::owed_message_delivery::{BackgroundMessages, OnMessag
 use kangentic_app_services::task_cleanup::outside::{
     DesignAgentEnds, ReapRequest, TaskSessions, TerminalStops,
 };
-use kangentic_app_services::task_windows::{PopOutWindows, TaskBrowsers};
+use kangentic_app_services::task_windows::TaskBrowsers;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_pty_lifecycle::terminal_submit::InjectionCommand;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
@@ -733,7 +733,7 @@ impl AutomationReruns for NoAgents {
     }
 }
 
-/// The browser panes and the windows beside the main one, which `join-all` connects.
+/// The browser panes, which `join-all` connects.
 pub struct NoPanes;
 
 impl BrowserHolds for NoPanes {
@@ -755,23 +755,5 @@ impl TaskBrowsers for NoPanes {
 
     fn forget_design_browser(&self, _task_id: &str) -> usize {
         0
-    }
-}
-
-impl PopOutWindows for NoPanes {
-    fn close_for_task(&self, _project_id: &str, _task_id: &str) -> Result<usize, Failure> {
-        Ok(0)
-    }
-
-    fn open_keys(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn has_browser(&self, _project_id: &str, _owner_key: &str) -> bool {
-        false
-    }
-
-    fn close_browser(&self, _project_id: &str, _owner_key: &str) -> Result<(), Failure> {
-        Ok(())
     }
 }

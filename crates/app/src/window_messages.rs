@@ -70,6 +70,56 @@ pub enum WindowCall {
         page: Option<u32>,
         act: WindowAct,
     },
+    /// Opens a window beside the main one. It stays hidden until it is shown.
+    OpenWindow(OpenedWindow),
+    SetTitle {
+        page: u32,
+        title: String,
+    },
+    /// `#rrggbb`, behind the page.
+    SetBackground {
+        page: u32,
+        color: String,
+    },
+    SetPlace {
+        page: u32,
+        place: Place,
+    },
+    /// The [`Desks`].
+    Displays,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedWindow {
+    /// The number its page has from now on, with which it finds the core.
+    pub page: u32,
+    pub title: String,
+    /// The system chooses when there is none.
+    pub position: Option<(f64, f64)>,
+    pub size: (f64, f64),
+    pub min_size: (f64, f64),
+    pub background: String,
+    /// See `window_arguments.rs`.
+    pub arguments: Vec<String>,
+}
+
+/// The displays, in one space where none covers another.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Desks {
+    /// The primary one is the first.
+    pub displays: Vec<DisplayPlace>,
+    /// `x11` or `wayland` on Linux, and empty elsewhere.
+    pub platform: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayPlace {
+    pub bounds: Place,
+    /// Without the taskbar, the Dock or the menu bar.
+    pub work_area: Place,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,8 +177,15 @@ pub enum WindowAct {
     Unmaximize,
     Restore,
     Show,
+    /// Without the keyboard.
+    ShowInactive,
+    /// On the taskbar alone, without the keyboard.
+    ShowMinimized,
     Focus,
+    /// As the user would.
     Close,
+    /// At once, and its page hears nothing of it.
+    Destroy,
     Flash,
     StopFlashing,
 }
@@ -166,4 +223,45 @@ pub struct Standing {
     pub minimized: bool,
     pub maximized: bool,
     pub bounds: Place,
+    /// Whether the system is set to dark colors.
+    pub dark: bool,
+}
+
+/// Something that happened to a window. The window's program says it after how the window stands then.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowHappened {
+    /// None is the main window.
+    pub page: Option<u32>,
+    pub what: Happened,
+}
+
+impl Request for WindowHappened {
+    const NAME: &'static str = "window.happened";
+    type Answer = ();
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Happened {
+    /// Its page began to load, the first time or again.
+    StartedLoading,
+    /// Its page hears the core. The page says that itself, with `PageHears`.
+    Hears,
+    Moved,
+    Resized,
+    /// It has the keyboard no longer.
+    Blurred,
+    Closed,
+}
+
+/// The connection of a new window's page says with it which page it is. `run` is the one of [`OpenAsks`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimPage {
+    pub run: String,
+    pub page: u32,
+}
+
+impl Request for ClaimPage {
+    const NAME: &'static str = "window.claimPage";
+    type Answer = ();
 }

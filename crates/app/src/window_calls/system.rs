@@ -1,10 +1,61 @@
-//! What each system does in its own way: a notice, and a picture of a page.
+//! What each system does in its own way: a notice, a picture of a page, and a window that is shown without the keyboard.
 
 use super::Error;
 use crate::window_messages::{NoticeEnd, Place, ShownNotice};
 
 #[cfg(windows)]
 pub use on_windows::{capture, show_notice};
+#[cfg(windows)]
+pub use quietly::keeping_the_keyboard;
+
+/// `showInactive`, which the window library does not have.
+#[cfg(windows)]
+mod quietly {
+    use tauri::WebviewWindow;
+    use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, HCBT_ACTIVATE, HHOOK, SetWindowsHookExW, UnhookWindowsHookEx, WH_CBT,
+    };
+
+    /// While it is there, no window of this thread is activated.
+    struct NoneActivated(HHOOK);
+
+    impl NoneActivated {
+        fn new() -> windows::core::Result<Self> {
+            // SAFETY: the hook is for this thread alone, so its function needs no library, and lives in this program.
+            let hook = unsafe { SetWindowsHookExW(WH_CBT, Some(refuse), None, GetCurrentThreadId()) };
+            hook.map(Self)
+        }
+    }
+
+    impl Drop for NoneActivated {
+        fn drop(&mut self) {
+            // SAFETY: the hook is the one that `new` got, and is taken away once. It fails only when it is gone.
+            let _ = unsafe { UnhookWindowsHookEx(self.0) };
+        }
+    }
+
+    unsafe extern "system" fn refuse(code: i32, first: WPARAM, second: LPARAM) -> LRESULT {
+        if u32::try_from(code) == Ok(HCBT_ACTIVATE) {
+            return LRESULT(1);
+        }
+        // SAFETY: Windows gave these values to this hook, and they go on as they are.
+        unsafe { CallNextHookEx(None, code, first, second) }
+    }
+
+    /// Call it on the thread of the windows. `show` runs there at once.
+    pub fn keeping_the_keyboard(
+        _window: &WebviewWindow,
+        show: impl FnOnce() -> tauri::Result<()>,
+    ) -> tauri::Result<()> {
+        let none_activated = NoneActivated::new();
+        if let Err(error) = &none_activated {
+            eprintln!("kangentic-app: a window may take the keyboard: {error}");
+        }
+        show()
+    }
+}
 
 #[cfg(windows)]
 mod on_windows {
@@ -138,7 +189,7 @@ mod on_windows {
 }
 
 #[cfg(not(windows))]
-pub use elsewhere::{capture, show_notice};
+pub use elsewhere::{capture, keeping_the_keyboard, show_notice};
 
 #[cfg(not(windows))]
 mod elsewhere {
@@ -167,6 +218,16 @@ mod elsewhere {
             Ok::<_, notify_rust::error::Error>(end)
         });
         Ok(waiting.await??)
+    }
+
+    pub fn keeping_the_keyboard(
+        window: &WebviewWindow,
+        show: impl FnOnce() -> tauri::Result<()>,
+    ) -> tauri::Result<()> {
+        window.set_focusable(false)?;
+        let shown = show();
+        window.set_focusable(true)?;
+        shown
     }
 
     /// The web views there have no such call that Tauri passes on, so a report about the app goes without its picture.

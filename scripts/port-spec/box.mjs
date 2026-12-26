@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 
 /** Docker puts the first in every container. `scripts/port-box/setup.sh` puts the second in its image, as root. */
 const DOCKER = '/.dockerenv';
@@ -38,6 +39,7 @@ export function boxEnvironment(given = {}) {
 /**
  * Starts the port's core behind `crates/box-window`, which is built beside the program. Gives back the process and
  * the port of its WebSocket. It ends when its input closes, and the core goes on after it, as after a window.
+ * `onAsk` gets each window the core opens or closes, and `closed` says that the page of one is gone.
  */
 export async function startBoxWindow(executable, environment) {
   const child = spawn(path.join(path.dirname(executable), 'kangentic-box-window'), [executable], {
@@ -45,14 +47,28 @@ export async function startBoxWindow(executable, environment) {
   });
   let said = '';
   child.stderr.setEncoding('utf8').on('data', (text) => { said = (said + text).slice(-4000); });
+  let hear;
+  const early = [];
   const port = await new Promise((resolve, reject) => {
-    let line = '';
     child.once('error', reject);
     child.once('exit', (code) => reject(new Error(`box-window ended with ${code}: ${said}`)));
-    child.stdout.setEncoding('utf8').on('data', (text) => {
-      line += text;
-      if (line.includes('\n')) resolve(JSON.parse(line).port);
+    readline.createInterface({ input: child.stdout }).on('line', (line) => {
+      const told = JSON.parse(line);
+      if (told.port) resolve(told.port);
+      else if (hear) hear(told);
+      else early.push(told);
     });
   });
-  return { child, port, end: () => { child.stdin.end(); } };
+  return {
+    child,
+    port,
+    onAsk(listener) {
+      hear = listener;
+      for (const told of early.splice(0)) listener(told);
+    },
+    closed(page) {
+      if (child.stdin.writable) child.stdin.write(`${page}\n`);
+    },
+    end: () => { child.stdin.end(); },
+  };
 }

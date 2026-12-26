@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_agents_antigravity_qwen::pop_out::PopOutWindowManager;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_app_config::config::{BoardConfigManager, ConfigManager, app_config};
@@ -56,11 +57,13 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 
 use super::agent_parts::AgentParts;
 use super::desk::Desk;
-use super::desktop::Desktop;
+use super::desktop::{Desktop, PageNumbers};
 use super::desktop_side::{BadgeLater, NotifierLater};
 use super::outside::{Log, LogUntilQuit, NoReports};
+use super::pop_outs;
 use super::pushes::Pushes;
 use super::window_link::WindowLink;
+use super::window_place::keep_the_place;
 use super::workflows::WorkflowsLater;
 use crate::window_messages::{WindowAct, WindowCall};
 
@@ -534,6 +537,8 @@ pub struct Shared {
     pub window: MainPage,
     /// The dialogs, the clipboard and all else that the window's program does.
     pub desktop: Desktop,
+    /// The windows beside the main one.
+    pub pop_outs: Rc<PopOutWindowManager>,
     /// Shows what a workflow says on the desktop, once the notices are made.
     pub notifier: NotifierLater,
     /// The number on the app's icon, once it is made.
@@ -556,21 +561,25 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(desk: &Desk, page: Arc<AtomicU32>, agents: AgentParts) -> Self {
+    pub fn new(desk: &Desk, numbers: PageNumbers, agents: AgentParts) -> Self {
         let board = BoardBus::default();
         let projects = AppProjects::new(desk);
         let log = Arc::new(LogUntilQuit(Arc::clone(&desk.quitting)));
         let reports = Rc::new(ChokepointReports::new(log, Rc::new(Facts)));
+        let main = Arc::clone(&numbers.main);
+        let desktop = Desktop::new(desk.window.clone(), desk.pushes.clone(), numbers);
+        keep_the_place(desk, &desktop);
         Self {
             messaging: Messaging::new(desk, &projects, &agents, &reports),
             projects,
             settings: AppSettings::new(desk),
             window: MainPage {
                 pushes: desk.pushes.clone(),
-                page: Arc::clone(&page),
+                page: main,
                 link: desk.window.clone(),
             },
-            desktop: Desktop::new(desk.window.clone(), desk.pushes.clone(), page),
+            pop_outs: pop_outs::manager(desk, &desktop),
+            desktop,
             notifier: NotifierLater::default(),
             badge: BadgeLater::default(),
             announcements: Announcer::new(desk.pushes.clone(), board.clone()),
@@ -613,7 +622,7 @@ impl Shared {
 #[derive(Clone)]
 pub struct MainPage {
     pub pushes: Pushes,
-    /// The number of the page that connected last. A page that stands beside the main window would need to say so.
+    /// The number of the main window's page: the one that connected last without a number of its own.
     pub page: Arc<AtomicU32>,
     pub link: WindowLink,
 }
@@ -681,7 +690,7 @@ impl ProjectWindow for MainPage {
     }
 }
 
-/// Everybody who is connected hears each push.
+/// Everybody whose kind of window hears the channel.
 impl Windows for MainPage {
     fn broadcast(&self, channel: &str, values: &[Value]) {
         self.push(channel, values);

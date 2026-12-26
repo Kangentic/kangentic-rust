@@ -15,7 +15,7 @@ import { _electron, chromium, type BrowserContext, type ElectronApplication, typ
 import { attachToPage, freePort } from '../port-bench/cdp.mjs';
 import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { sendWindowsToBack } from '../port-bench/system.mjs';
-import { boxPageScript } from './box-page.mjs';
+import { boxPageScript, pageAddress } from './box-page.mjs';
 import { boxEnvironment, isTestBox, startBoxWindow } from './box.mjs';
 import { mayStartAgents, refuseOutsideVm } from './end-to-end.mjs';
 import { bridgeScript } from './page-bridge.mjs';
@@ -248,6 +248,23 @@ function keepLogs(spec: string, { data }: Home): void {
   fs.appendFileSync(path.join(output, 'logs.txt'), `== ${spec}\n${lines.sort().join('\n')}\n`);
 }
 
+/** A page for each window the core opens beside the main one, for as long as it wants it. */
+function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<typeof startBoxWindow>>, server: number): void {
+  const pages = new Map<number, Promise<Page>>();
+  window.onAsk((told: { open?: { page: number; arguments: string[] }; close?: number }) => {
+    const { open, close } = told;
+    // One that fails does so because the browser is closing.
+    if (close !== undefined) void pages.get(close)?.then((page) => page.close()).catch(() => undefined);
+    if (!open) return;
+    const opening = context.newPage();
+    pages.set(open.page, opening);
+    void opening.then(async (page) => {
+      page.once('close', () => { window.closed(open.page); });
+      await page.goto(pageAddress(server, open));
+    }).catch(() => undefined);
+  });
+}
+
 /** The port's real core and its real page, with `crates/box-window` and Chromium where its window stands. */
 async function launchPortInBox(options: LaunchOptions, home: Home, executable: string, spec: string): Promise<ElectronApplication> {
   let window: Awaited<ReturnType<typeof startBoxWindow>> | undefined;
@@ -279,9 +296,13 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
       await server.close();
     };
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: options.colorScheme });
-    await context.exposeBinding('__portBoxClose', () => one.close());
+    let main: Page | undefined;
+    // The main window takes the others with it.
+    await context.exposeBinding('__portBoxClose', (source) => (source.page === main ? one.close() : source.page.close()));
     for (const script of [boxPageScript(window.port), ...await specScripts(context, home)]) await context.addInitScript(script);
     const page = await context.newPage();
+    main = page;
+    openFurtherPages(context, window, server.port);
     await page.goto(`http://localhost:${server.port}/`);
     return standIn({ page, context, child: window.child, isVm: true, close: () => one.close() });
   } catch (error) {

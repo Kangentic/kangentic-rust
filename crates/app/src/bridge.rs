@@ -81,6 +81,8 @@ struct Ahead {
 
 pub struct Bridge {
     runtime: Handle,
+    /// What keeps the connection.
+    looking: AbortHandle,
     link: watch::Receiver<Link>,
     asked: mpsc::UnboundedSender<Asked>,
     ahead: Mutex<Option<Ahead>>,
@@ -97,11 +99,12 @@ impl Bridge {
         F: Future<Output = Result<Window, AppError>> + Send + 'static,
     {
         let (found, link) = watch::channel(Link::Looking);
-        runtime.spawn(keep_connected(find, tries, found));
+        let looking = runtime.spawn(keep_connected(find, tries, found)).abort_handle();
         let (asked, questions) = mpsc::unbounded_channel();
         runtime.spawn(pass_on(questions, link.clone()));
         Self {
             runtime,
+            looking,
             link,
             asked,
             ahead: Mutex::default(),
@@ -215,6 +218,12 @@ impl Bridge {
         for (_, joined) in open.terminals.drain() {
             joined.task.abort();
         }
+    }
+
+    /// Ends the connection for good, once what was asked is on its way. For a page whose window is gone.
+    pub fn end(&self) {
+        self.forget_page();
+        self.looking.abort();
     }
 
     /// Nothing under this lock can leave the maps half written, so a poisoned one is still good.

@@ -21,7 +21,6 @@ use kangentic_pty_sessions::manager::SessionManager;
 use super::desk::Desk;
 use super::live::LiveAgents;
 use super::live_monitor::hear_for_the_monitor;
-use super::no_agents::NoPanes;
 use super::outside::Log;
 use super::shared::{Facts, Shared};
 
@@ -46,7 +45,7 @@ impl UpkeepSide {
         let configs = shared.settings.configs.clone();
         let windows = OpenTaskWindows {
             details: Rc::clone(details),
-            pop_outs: Rc::new(NoPanes),
+            pop_outs: shared.pop_outs.clone(),
             settings: Rc::new(move || configs.load()),
             open: Rc::new(shared.projects.open.clone()),
         };

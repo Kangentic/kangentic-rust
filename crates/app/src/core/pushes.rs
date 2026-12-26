@@ -49,8 +49,17 @@ impl Pushes {
         self.0.read(|started| started.sent)
     }
 
-    /// `webContents.send`, for the parts that name a push by its channel.
+    /// To every window whose kind hears this channel, for the parts that name a push by it.
     pub fn send_on(&self, channel: &str, values: &[Value]) {
+        self.send_as(None, channel, values);
+    }
+
+    /// `webContents.send`, to one page alone. The main window's is `MAIN_PAGE`.
+    pub fn send_to(&self, page: u32, channel: &str, values: &[Value]) {
+        self.send_as(Some(page), channel, values);
+    }
+
+    fn send_as(&self, to: Option<u32>, channel: &str, values: &[Value]) {
         let Some(shape) = SHAPES.get(channel) else {
             tracing::error!("[push] no window knows {channel}");
             return;
@@ -59,6 +68,7 @@ impl Pushes {
             channel: channel.to_owned(),
             method: shape.method.to_owned(),
             params: shape.params(values),
+            to,
         };
         self.put(push);
     }

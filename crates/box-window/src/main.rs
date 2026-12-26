@@ -2,6 +2,9 @@
 //! the port of its WebSocket as `{"port": 1234}`, and serves until its input closes. The core goes on, and
 //! `kangentic-app stop` ends it.
 //!
+//! A line `{"open": ..}` or `{"close": 3}` after that asks for a page of a further window (`windows.rs`), and a line
+//! `3` on its input says that this page is closed.
+//!
 //! It runs only in the test container.
 
 use std::env;
@@ -13,10 +16,12 @@ use std::process::{Command, ExitCode};
 use std::sync::Arc;
 use std::time::Duration;
 
+use kangentic_box_window::Windows;
 use kangentic_core_link::{Role, find_or_start, start_detached};
 use kangentic_run_guard::{RunGuard, TestBox};
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc::unbounded_channel;
 
 const DATA_DIR: &str = "KANGENTIC_DATA_DIR";
 
@@ -53,11 +58,24 @@ async fn run() -> Result<(), Box<dyn Error>> {
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     println!("{{\"port\": {}}}", listener.local_addr()?.port());
-    let mut input = tokio::io::stdin();
-    let mut ignored = [0; 64];
-    let closed = async { while input.read(&mut ignored).await.is_ok_and(|count| count > 0) {} };
+    let (tell, mut told) = unbounded_channel();
+    let windows = Arc::new(Windows::new(guard, window, tell));
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let closed = async {
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Ok(page) = line.trim().parse() {
+                windows.closed(page).await;
+            }
+        }
+    };
+    let print = async {
+        while let Some(line) = told.recv().await {
+            println!("{line}");
+        }
+    };
     tokio::select! {
-        () = kangentic_box_window::serve(listener, guard, window) => {}
+        () = kangentic_box_window::serve(listener, Arc::clone(&windows)) => {}
+        () = print => {}
         () = closed => {}
     }
     Ok(())

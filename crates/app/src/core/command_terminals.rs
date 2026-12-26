@@ -154,7 +154,7 @@ impl CommandTerminalSide {
             starts: slots.clone(),
             browsers: Rc::new(slot_browsers(desk, live, from.browsers)),
             window: Rc::new(shared.window.clone()),
-            pop_outs: Rc::new(NoPanes),
+            pop_outs: shared.pop_outs.clone(),
             repos: shared.repos(),
             app: Rc::new(shared.running.clone()),
             reports: shared.reports.clone(),

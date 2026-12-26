@@ -34,10 +34,9 @@ use super::outside::{Log, LookingWatcher, NoHosts, NoReports};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::OpenNow;
-use super::window_link::WindowLink;
+use super::window_link::{News, WindowLink};
 use super::workflows::WorkflowsLater;
 use crate::messages::not_yet;
-use crate::window_messages::WindowStands;
 
 /// The folder and the name of the project the first start makes.
 const TEST_PROJECT: (&str, &str) = ("test-project", "Test project");
@@ -101,7 +100,7 @@ pub struct Desk {
     pub pushes: Pushes,
     /// The way to the window's program, and what it says of its windows until somebody hears it.
     pub window: WindowLink,
-    pub window_news: RefCell<Option<UnboundedReceiver<WindowStands>>>,
+    pub window_news: RefCell<Option<UnboundedReceiver<News>>>,
     /// The guarded write of the small files the app keeps.
     pub writer: Arc<JsonFiles>,
     /// The files that are read right now, which Windows lets nobody replace.

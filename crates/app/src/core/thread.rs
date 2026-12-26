@@ -11,7 +11,7 @@ use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::{Pin, pin};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 use std::thread;
@@ -38,6 +38,7 @@ use tokio::task::LocalSet;
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
 use super::desk::{Desk, DeskError, Result};
+use super::desktop::PageNumbers;
 use super::first_board;
 use super::live::LiveAgents;
 use super::no_agents::NoAgents;
@@ -51,7 +52,8 @@ use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
 use super::window_link::WindowLink;
-use crate::messages::FirstBoard;
+use crate::messages::{FirstBoard, PageHears};
+use crate::window_messages::{ClaimPage, Happened};
 
 /// The original waits this long, so the project that is shown has its agents back first.
 const OTHER_PROJECTS_DELAY: Duration = Duration::from_secs(5);
@@ -128,21 +130,20 @@ impl Registry {
     }
 }
 
-/// The numbers that stand for `webContents.id`. A window keeps its own until it is gone.
+/// Which connection has which page. It keeps its number until it is gone.
 #[derive(Default)]
 struct Pages {
     ids: HashMap<WindowId, u32>,
-    last: u32,
-    /// The newest one, for the desk.
-    shown: Arc<AtomicU32>,
+    numbers: PageNumbers,
 }
 
 impl Pages {
     fn of(&mut self, window: WindowId) -> u32 {
         *self.ids.entry(window).or_insert_with(|| {
-            self.last += 1;
-            self.shown.store(self.last, Ordering::Relaxed);
-            self.last
+            let number = self.numbers.next();
+            // A window beside the main one has claimed its own before it asks for anything.
+            self.numbers.main.store(number, Ordering::Relaxed);
+            number
         })
     }
 }
@@ -189,10 +190,10 @@ impl DeskThread {
         let (ready, is_ready) = std::sync::mpsc::channel::<Ready>();
         let guard = guard.clone();
         let pages = Pages::default();
-        let shown = Arc::clone(&pages.shown);
+        let numbers = pages.numbers.clone();
         thread::Builder::new()
             .name("desk".to_owned())
-            .spawn(move || run(&guard, runtime, shown, waiting, &ready))?;
+            .spawn(move || run(&guard, runtime, numbers, waiting, &ready))?;
         let ready = is_ready
             .recv()
             .map_err(|_| io::Error::other("the core's thread ended while it started"))?;
@@ -214,6 +215,17 @@ impl DeskThread {
             .into_iter()
             .try_for_each(|register| register(services, self))?;
         self.window.register(services)?;
+        let thread = self.clone();
+        services.answer(move |window, asked: ClaimPage| {
+            let claimed = thread.claim_page(window, &asked);
+            async move { claimed }
+        })?;
+        let thread = self.clone();
+        services.answer(move |window, _: PageHears| {
+            let page = thread.page_of(window).id;
+            thread.window.happened(Some(page), Happened::Hears);
+            async { Ok(()) }
+        })?;
         let thread = self.clone();
         services.on_window_gone(move |window| {
             thread.window.connection_ended(window);
@@ -276,6 +288,20 @@ impl DeskThread {
                 Ok(FirstBoard { pushes, answers })
             }))
         })
+    }
+
+    /// Only the window that this core has opened gets the number it was opened with.
+    fn claim_page(&self, window: WindowId, asked: &ClaimPage) -> std::result::Result<(), Failure> {
+        let is_open = self.window.standing(Some(asked.page)).is_some();
+        if asked.run != self.window.run() || !is_open {
+            return Err(Failure::new(
+                "RefusalError",
+                "this core has not opened that window",
+            ));
+        }
+        let mut pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
+        pages.ids.insert(window, asked.page);
+        Ok(())
     }
 
     fn page_of(&self, window: WindowId) -> SenderPage {
@@ -376,7 +402,7 @@ impl listeners::BootSettle for StartOfCore {
 fn run(
     guard: &RunGuard,
     link: Handle,
-    page: Arc<AtomicU32>,
+    numbers: PageNumbers,
     waiting: mpsc::UnboundedReceiver<Job>,
     ready: &std::sync::mpsc::Sender<Ready>,
 ) {
@@ -394,7 +420,7 @@ fn run(
     let _runtime = runtime.enter();
     let made = {
         let _local = local.enter();
-        make(guard, link, &timers, page)
+        make(guard, link, &timers, numbers)
     };
     let (desk, mut handlers, quit) = match made {
         Ok((desk, registry, quit)) => {
@@ -444,7 +470,7 @@ fn make(
     guard: &RunGuard,
     link: Handle,
     timers: &Rc<Timers>,
-    page: Arc<AtomicU32>,
+    numbers: PageNumbers,
 ) -> Result<(Rc<Desk>, Registry, Option<Quit>)> {
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
     let folder = desk.databases.paths().config_dir().to_owned();
@@ -475,7 +501,7 @@ fn make(
         Some(live) => live.parts(none),
         None => none,
     };
-    let mut shared = Shared::new(&desk, page, agents);
+    let mut shared = Shared::new(&desk, numbers, agents);
     if let Some(live) = &live {
         shared.agents.background_messages = live.background_messages(&shared.messaging.messages);
     }

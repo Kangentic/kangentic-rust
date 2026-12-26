@@ -40,7 +40,14 @@ pub struct SentPush {
     /// The original's method: `tasks.onAutoMoved`. The rig of `scripts/port-spec/` tells its listeners by it.
     pub method: String,
     pub params: Value,
+    /// The one page that hears it, by its number, or [`MAIN_PAGE`]. Without it every page does that its kind of window
+    /// hears the channel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<u32>,
 }
+
+/// Stands for the main window's page where a page is named. The core counts from 1.
+pub const MAIN_PAGE: u32 = 0;
 
 impl SentPush {
     /// None for a push that cannot be written as JSON, which none of them is.
@@ -51,6 +58,7 @@ impl SentPush {
             channel: P::CHANNEL.to_owned(),
             method: P::METHOD.to_owned(),
             params,
+            to: None,
         })
     }
 
@@ -98,6 +106,15 @@ pub struct BoardCanBeUsed {}
 
 impl Request for BoardCanBeUsed {
     const NAME: &'static str = "firstApp.boardCanBeUsed";
+    type Answer = ();
+}
+
+/// A window beside the main one says it once its page hears the core. Only then is a message to it not lost.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageHears {}
+
+impl Request for PageHears {
+    const NAME: &'static str = "window.pageHears";
     type Answer = ();
 }
 

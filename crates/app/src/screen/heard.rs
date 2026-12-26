@@ -9,10 +9,12 @@ use kangentic_core_link::Update;
 use kangentic_ui_kit::link::{Core, Following};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_stores_board::pop_out::page::PopOutPage;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::Value;
 
-use crate::messages::{AppPushes, SentPush};
+use crate::messages::{AppPushes, MAIN_PAGE, PageHears, SentPush};
+use crate::window_arguments::page_hears;
 
 /// Why no project is open, when one could not be opened.
 pub static TROUBLE: GlobalSignal<Option<String>> = Signal::global(|| None);
@@ -44,19 +46,32 @@ impl Listeners {
 }
 
 /// The pushes of the core, for as long as the page lives.
-#[derive(Default)]
 pub struct CorePushes {
+    /// The page's own number.
+    number: u32,
+    page: Rc<dyn PopOutPage>,
     listeners: Rc<Listeners>,
     following: RefCell<Option<Following>>,
 }
 
 impl CorePushes {
+    pub fn new(number: u32, page: Rc<dyn PopOutPage>) -> Self {
+        Self {
+            number,
+            page,
+            listeners: Rc::default(),
+            following: RefCell::default(),
+        }
+    }
+
     /// Starts to follow. `on_missed` runs when the page has missed pushes, because the core is another one or the
     /// page fell behind. The first whole state is the start itself, and what starts then loads its own lists.
     pub fn follow(&self, core: &Core, on_missed: impl Fn() + 'static) {
         let listeners = Rc::clone(&self.listeners);
         let screens = Screens::here();
         let has_started = Cell::new(false);
+        let (number, page) = (self.number, Rc::clone(&self.page));
+        let tells = core.clone();
         let following = core.follow::<AppPushes>(move |update| {
             let _here = screens.enter();
             match update {
@@ -64,9 +79,19 @@ impl CorePushes {
                     *TROUBLE.write() = state.trouble;
                     if has_started.replace(true) {
                         on_missed();
+                    } else if number != MAIN_PAGE {
+                        let tells = tells.clone();
+                        screens.spawn(async move {
+                            // Fails only when the core is gone, and this window goes with it.
+                            let _ = tells.request(&PageHears {}).await;
+                        });
                     }
                 }
-                Update::Change { change, .. } => listeners.tell(&change),
+                Update::Change { change, .. } => {
+                    if page_hears(number, &page.window_start(), &change) {
+                        listeners.tell(&change);
+                    }
+                }
             }
         });
         self.following.replace(Some(following));

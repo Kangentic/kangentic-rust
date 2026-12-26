@@ -24,19 +24,23 @@ use kangentic_app_messages_sessions::system::windows::{AppWindow, PagePicture, P
 use kangentic_app_services::app::Failure;
 use kangentic_app_services::clipboard_image::{Clipboard, ClipboardEntry, Picture};
 use kangentic_app_services::open_path::SystemShell;
-use kangentic_shared_types::WindowCaptureRegionRect;
+use kangentic_shared_types::{WindowCaptureRegionRect, ipc};
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::pushes::Pushes;
-use super::window_link::{WindowError, WindowLink};
+use super::window_link::{News, WindowError, WindowLink};
+use crate::messages::MAIN_PAGE;
 use crate::window_messages::{
-    NoticeEnd, Overlay, PickPath, Place, ShownNotice, Standing, WindowAct, WindowCall, WindowStands,
+    Happened, NoticeEnd, Overlay, PickPath, Place, ShownNotice, Standing, WindowAct, WindowCall,
+    WindowHappened, WindowStands,
 };
 
 const PNG: &str = "image/png";
 
 type Heard = Rc<dyn Fn()>;
+/// Hears what happens to each window. None is the main one.
+type HearsWindows = Rc<dyn Fn(Option<u32>, Happened)>;
 type WaitsForFocus = (Option<u32>, Box<dyn FnOnce()>);
 
 #[derive(Default)]
@@ -45,8 +49,25 @@ struct Listeners {
     once: Vec<WaitsForFocus>,
     /// These run each time the main window gets the focus.
     returns: Vec<Heard>,
+    /// These hear all that happens to a window.
+    happened: Vec<HearsWindows>,
     /// Who has the focus.
     focused: Option<Option<u32>>,
+}
+
+/// The numbers that stand for `webContents.id`. A copy is the same ones.
+#[derive(Debug, Clone, Default)]
+pub struct PageNumbers {
+    /// The last that was given.
+    last: Arc<AtomicU32>,
+    /// The main window's.
+    pub main: Arc<AtomicU32>,
+}
+
+impl PageNumbers {
+    pub fn next(&self) -> u32 {
+        self.last.fetch_add(1, Ordering::Relaxed) + 1
+    }
 }
 
 /// The way to the desktop. A copy is the same one.
@@ -54,26 +75,63 @@ struct Listeners {
 pub struct Desktop {
     pub link: WindowLink,
     pushes: Pushes,
-    /// The number of the main window's page.
-    main_page: Arc<AtomicU32>,
+    numbers: PageNumbers,
     listeners: Rc<RefCell<Listeners>>,
 }
 
 impl Desktop {
-    pub fn new(link: WindowLink, pushes: Pushes, main_page: Arc<AtomicU32>) -> Self {
+    pub fn new(link: WindowLink, pushes: Pushes, numbers: PageNumbers) -> Self {
         Self {
             link,
             pushes,
-            main_page,
+            numbers,
             listeners: Rc::default(),
         }
     }
 
     /// Hears how the windows stand, for as long as the core runs.
-    pub async fn hear(self, mut news: UnboundedReceiver<WindowStands>) {
-        while let Some(WindowStands { page, now }) = news.recv().await {
-            self.stands(page, now);
+    pub async fn hear(self, mut news: UnboundedReceiver<News>) {
+        while let Some(news) = news.recv().await {
+            match news {
+                News::Stands(WindowStands { page, now }) => self.stands(page, now),
+                News::Happened(WindowHappened { page, what }) => self.happened(page, what),
+            }
         }
+    }
+
+    /// `listener` hears all that happens to the windows, for as long as the core runs.
+    pub fn on_happened(&self, listener: HearsWindows) {
+        self.listeners.borrow_mut().happened.push(listener);
+    }
+
+    fn happened(&self, page: Option<u32>, what: Happened) {
+        if page.is_none() && what == Happened::Blurred {
+            self.send_to(MAIN_PAGE, ipc::TRANSCRIBE_WINDOW_BLUR, &[]);
+        }
+        // One of them can add another.
+        let listeners = self.listeners.borrow().happened.clone();
+        for heard in listeners {
+            heard(page, what);
+        }
+    }
+
+    /// `webContents.send`
+    pub fn send_to(&self, page: u32, channel: &str, values: &[Value]) {
+        self.pushes.send_to(page, channel, values);
+    }
+
+    /// The number of a window's page that opens now.
+    pub fn next_page(&self) -> u32 {
+        self.numbers.next()
+    }
+
+    pub fn main_page_id(&self) -> u32 {
+        self.numbers.main.load(Ordering::Relaxed)
+    }
+
+    /// How the window of this page stands. None when no window has it.
+    pub fn standing_of(&self, page_id: u32) -> Option<Standing> {
+        self.link.standing(self.window_with(page_id))
     }
 
     fn stands(&self, page: Option<u32>, now: Standing) {
@@ -105,7 +163,7 @@ impl Desktop {
 
     /// How the window's program names the window of this page.
     fn window_with(&self, page_id: u32) -> Option<u32> {
-        (page_id != self.main_page.load(Ordering::Relaxed)).then_some(page_id)
+        (page_id != self.main_page_id()).then_some(page_id)
     }
 
     pub fn main_window(&self) -> OneWindow {
@@ -140,7 +198,8 @@ impl MessageTarget for OneWindow {
     }
 
     fn send(&self, channel: &str, values: &[Value]) {
-        self.desktop.pushes.send_on(channel, values);
+        let page = self.page.unwrap_or(MAIN_PAGE);
+        self.desktop.send_to(page, channel, values);
     }
 }
 
@@ -450,7 +509,7 @@ mod tests {
     use super::*;
 
     fn desktop() -> Desktop {
-        Desktop::new(WindowLink::new().0, Pushes::default(), Arc::default())
+        Desktop::new(WindowLink::new().0, Pushes::default(), PageNumbers::default())
     }
 
     #[test]

@@ -16,6 +16,8 @@
 //! Unlike the app's window it does not look for a new process when one ends. No spec ends the core or the terminals. And
 //! it is there only once the core is, so no page here waits for one.
 
+mod windows;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,6 +35,8 @@ use tokio::sync::{Notify, OnceCell, mpsc};
 use tokio::task::{AbortHandle, JoinSet};
 use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::Message;
+
+pub use windows::Windows;
 
 /// How often the terminals are looked for, once the page asks for one.
 const LOOK_AGAIN: Duration = Duration::from_millis(50);
@@ -57,23 +61,25 @@ impl Terminals {
     }
 }
 
-/// Serves pages until the caller drops it. `window` is the way to the core.
-pub async fn serve(listener: TcpListener, guard: RunGuard, window: Arc<Window>) {
+/// Serves pages until the caller drops it.
+pub async fn serve(listener: TcpListener, windows: Arc<Windows>) {
     let terminals = Arc::new(Terminals {
-        guard,
+        guard: windows.guard.clone(),
         window: OnceCell::new(),
     });
     let mut pages = JoinSet::new();
+    let of_core = Arc::clone(&windows);
+    pages.spawn(async move { of_core.answer_the_core().await });
     loop {
         // An error is one connection that was gone before it was taken.
         if let Ok((stream, _)) = listener.accept().await {
-            pages.spawn(serve_page(stream, Arc::clone(&window), Arc::clone(&terminals)));
+            pages.spawn(serve_page(stream, Arc::clone(&windows), Arc::clone(&terminals)));
         }
         while pages.try_join_next().is_some() {}
     }
 }
 
-async fn serve_page(stream: TcpStream, window: Arc<Window>, terminal_host: Arc<Terminals>) {
+async fn serve_page(stream: TcpStream, windows: Arc<Windows>, terminal_host: Arc<Terminals>) {
     // Not a WebSocket, so not the page.
     let Ok(socket) = accept_async(stream).await else {
         return;
@@ -81,7 +87,8 @@ async fn serve_page(stream: TcpStream, window: Arc<Window>, terminal_host: Arc<T
     let (mut to_page, mut from_page) = socket.split();
     let (say, mut said) = mpsc::unbounded_channel();
     let mut page = Page {
-        window,
+        window: Arc::clone(&windows.main),
+        windows,
         terminal_host,
         say,
         last: 0,
@@ -120,6 +127,8 @@ struct Joined {
 
 /// What one load of the page has open. Its tasks end when it is dropped.
 struct Page {
+    windows: Arc<Windows>,
+    /// Its own way to the core.
     window: Arc<Window>,
     terminal_host: Arc<Terminals>,
     say: mpsc::UnboundedSender<Message>,
@@ -174,6 +183,8 @@ impl Page {
         let answered = match command.as_str() {
             // Answers by itself, once the core has.
             "core_request" => return self.request(call, &members).await,
+            // The page's first word: which window it is in.
+            "window_page" => self.loads(&members).await,
             "core_follow" => self.follow(&members),
             "terminal_join" => self.join(&members),
             "core_unfollow" => self.with_number(&members, |page, number| {
@@ -200,6 +211,16 @@ impl Page {
         };
         // Fails only when the page is gone.
         let _ = self.say.send(answer(call, answered));
+    }
+
+    async fn loads(&mut self, members: &Value) -> Result<Value, Failure> {
+        let page = members["page"].as_u64().and_then(|page| u32::try_from(page).ok());
+        let page = page.ok_or_else(|| wrong("window_page takes a page"))?;
+        self.window = self.windows.loads(page).await.map_err(|error| {
+            eprintln!("box-window: page {page} has no way to the core: {error}");
+            failure(error)
+        })?;
+        Ok(Value::Null)
     }
 
     async fn request(&mut self, call: u64, members: &Value) {

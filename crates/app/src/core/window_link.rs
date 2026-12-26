@@ -15,7 +15,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
 use crate::window_messages::{
-    OpenAsks, Standing, WindowAnswer, WindowAsk, WindowAsks, WindowCall, WindowStands,
+    Happened, OpenAsks, OpenedWindow, Place, Standing, WindowAnswer, WindowAsk, WindowAsks, WindowCall,
+    WindowHappened, WindowStands,
 };
 
 /// How long the window's program gets. A dialog and a notice wait for a person, and have no end.
@@ -35,6 +36,13 @@ pub enum WindowError {
 
 type Answered = Result<Value, WindowError>;
 
+/// What the core hears of a window.
+#[derive(Debug, Clone, PartialEq)]
+pub enum News {
+    Stands(WindowStands),
+    Happened(WindowHappened),
+}
+
 #[derive(Default)]
 struct Inner {
     last: u64,
@@ -50,12 +58,12 @@ struct Inner {
 pub struct WindowLink {
     asks: Arc<SharedState<WindowAsks>>,
     inner: Arc<Mutex<Inner>>,
-    news: UnboundedSender<WindowStands>,
+    news: UnboundedSender<News>,
 }
 
 impl WindowLink {
     /// The other half hears how each window stands, in the order of the changes.
-    pub fn new() -> (Self, UnboundedReceiver<WindowStands>) {
+    pub fn new() -> (Self, UnboundedReceiver<News>) {
         let (news, heard) = unbounded_channel();
         let state = OpenAsks {
             run: uuid::Uuid::new_v4().to_string(),
@@ -76,6 +84,28 @@ impl WindowLink {
 
     pub fn has_window(&self) -> bool {
         self.asks.is_followed()
+    }
+
+    /// Which run of the core this is, for the pages of the windows it opens.
+    pub fn run(&self) -> String {
+        self.asks.read(|open| open.run.clone())
+    }
+
+    /// What the core has told a window counts at once.
+    pub fn placed(&self, page: u32, place: Place) {
+        if let Some(standing) = self.inner().standing.get_mut(&Some(page)) {
+            standing.bounds = place;
+        }
+    }
+
+    /// A window that the core has destroyed.
+    pub fn destroyed(&self, page: u32) {
+        self.inner().standing.remove(&Some(page));
+    }
+
+    pub fn happened(&self, page: Option<u32>, what: Happened) {
+        // Fails only while the core ends.
+        let _ = self.news.send(News::Happened(WindowHappened { page, what }));
     }
 
     /// How a window stood when it last said so. None for one that is not there.
@@ -118,6 +148,24 @@ impl WindowLink {
         self.put(call, |answer| match answer {
             Ok(_) | Err(WindowError::NoWindow) => {}
             Err(error) => tracing::warn!("[window] {error}"),
+        });
+    }
+
+    /// A window that could not be made counts as closed.
+    pub fn open_window(&self, window: OpenedWindow, place: Place) {
+        let page = window.page;
+        let standing = Standing {
+            bounds: place,
+            ..Standing::default()
+        };
+        self.inner().standing.insert(Some(page), standing);
+        let link = self.clone();
+        self.put(WindowCall::OpenWindow(window), move |answer| {
+            if let Err(error) = answer {
+                tracing::error!("[window] a window did not open: {error}");
+                link.destroyed(page);
+                link.happened(Some(page), Happened::Closed);
+            }
         });
     }
 
@@ -167,15 +215,19 @@ impl WindowLink {
 
     /// The window's program is gone, crashed or closed.
     pub fn connection_ended(&self, window: WindowId) {
-        let waiting = {
+        let (waiting, windows) = {
             let mut inner = self.inner();
             if inner.program != Some(window) {
                 return;
             }
             inner.program = None;
-            inner.standing.clear();
-            std::mem::take(&mut inner.waiting)
+            let windows = std::mem::take(&mut inner.standing);
+            (std::mem::take(&mut inner.waiting), windows)
         };
+        // They went with it, the main one first.
+        for page in windows.into_keys() {
+            self.happened(page, Happened::Closed);
+        }
         self.asks.change(|open| {
             open.waiting.clear();
             (Vec::new(), ())
@@ -194,15 +246,31 @@ impl WindowLink {
         })?;
         let link = self.clone();
         services.answer(move |window, stands: WindowStands| {
-            {
+            let is_there = {
                 let mut inner = link.inner();
                 if stands.page.is_none() {
                     inner.program = Some(window);
+                    inner.standing.insert(None, stands.now);
+                    true
+                } else {
+                    // One that the core has destroyed can still be on its way out.
+                    let standing = inner.standing.get_mut(&stands.page);
+                    standing.map(|standing| *standing = stands.now).is_some()
                 }
-                inner.standing.insert(stands.page, stands.now);
+            };
+            if is_there {
+                // Fails only while the core ends.
+                let _ = link.news.send(News::Stands(stands));
+            }
+            async { Ok(()) }
+        })?;
+        let link = self.clone();
+        services.answer(move |_, happened: WindowHappened| {
+            if let (Some(page), Happened::Closed) = (happened.page, happened.what) {
+                link.destroyed(page);
             }
             // Fails only while the core ends.
-            let _ = link.news.send(stands);
+            let _ = link.news.send(News::Happened(happened));
             async { Ok(()) }
         })
     }
@@ -251,7 +319,8 @@ mod tests {
             ..Standing::default()
         };
         program.request(&WindowStands { page: None, now }).await.unwrap();
-        assert_eq!(news.recv().await.unwrap().now, now);
+        let first = News::Stands(WindowStands { page: None, now });
+        assert_eq!(news.recv().await.unwrap(), first);
         assert_eq!(link.standing(None), Some(now));
 
         let asked = link.ask::<String>(WindowCall::OpenPath("a".to_owned()));
@@ -270,5 +339,34 @@ mod tests {
         drop((asks, program));
         assert_eq!(dialog.await, Err(WindowError::NoWindow));
         assert_eq!(link.standing(None), None);
+        let closed = WindowHappened {
+            page: None,
+            what: Happened::Closed,
+        };
+        assert_eq!(news.recv().await.unwrap(), News::Happened(closed));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_that_the_core_destroyed_does_not_come_back() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, mut news) = WindowLink::new();
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let program = window(&guard).await;
+        let stands = WindowStands {
+            page: Some(3),
+            now: Standing::default(),
+        };
+        // Without a window's program it is refused, and the news of that is not what this is about.
+        link.inner().standing.insert(Some(3), Standing::default());
+        program.request(&stands).await.unwrap();
+        assert_eq!(news.recv().await.unwrap(), News::Stands(stands.clone()));
+        link.destroyed(3);
+        program.request(&stands).await.unwrap();
+        assert_eq!(link.standing(Some(3)), None);
+        assert!(news.try_recv().is_err());
     }
 }

@@ -48,6 +48,8 @@ mod compiler;
 #[cfg(not(target_family = "wasm"))]
 mod core;
 #[cfg(not(target_family = "wasm"))]
+mod displays;
+#[cfg(not(target_family = "wasm"))]
 mod error;
 #[cfg(not(target_family = "wasm"))]
 mod last_word;
@@ -59,6 +61,8 @@ mod live;
 mod marks;
 #[cfg(not(target_family = "wasm"))]
 mod package;
+#[cfg(not(target_family = "wasm"))]
+mod pages;
 #[cfg(not(target_family = "wasm"))]
 mod place;
 #[cfg(not(target_family = "wasm"))]

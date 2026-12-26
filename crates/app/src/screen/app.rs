@@ -136,7 +136,7 @@ use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
-use crate::window_arguments::window_arguments;
+use crate::window_arguments::{page_number, window_arguments};
 
 static APP: GlobalSignal<Option<App>> = Signal::global(|| None);
 
@@ -219,13 +219,15 @@ struct Ground {
 impl Ground {
     fn new(core: Rc<dyn CoreLink>) -> Self {
         let screens = Screens::here();
-        let pushes = Rc::<CorePushes>::default();
         let timers: Rc<dyn Timers> = Rc::new(AppTimers {
             page: PageTimers::default(),
             screens: screens.clone(),
         });
         let in_view = Rc::<ShownSessions>::default();
-        let start = WindowStart::read(&window_arguments());
+        let arguments = window_arguments();
+        let start = WindowStart::read(&arguments);
+        let page: Rc<dyn PopOutPage> =
+            Rc::new(pop_out_page::BrowserPage::new(start, is_escape_owned_elsewhere));
         Self {
             core: Core::new(InView {
                 core,
@@ -241,8 +243,8 @@ impl Ground {
             trace: Rc::new(TerminalTrace::new(cfg!(debug_assertions), Rc::new(BrowserPage))),
             // It has no sink: the port reports to nobody.
             failures: Rc::new(RendererFailures::new(String::new)),
-            pushes,
-            page: Rc::new(pop_out_page::BrowserPage::new(start, is_escape_owned_elsewhere)),
+            pushes: Rc::new(CorePushes::new(page_number(&arguments), Rc::clone(&page))),
+            page,
             links: Links::default(),
             find_bars: TerminalFindRegistry::default(),
             targets: BrowserNavigationTargets::default(),

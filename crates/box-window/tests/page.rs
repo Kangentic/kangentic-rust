@@ -5,8 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use kangentic_box_window::Windows;
 use kangentic_core_link::{
-    OpenTerminal, OutputLimits, Request, Role, Services, SharedState, SnapshotOf, TerminalOutput,
+    Failure, OpenTerminal, OutputLimits, Request, Role, Services, SharedState, SnapshotOf, TerminalOutput,
     TerminalPlace, TerminalSnapshot, Topic, Window, claim,
 };
 use kangentic_run_guard::RunGuard;
@@ -33,7 +34,29 @@ impl Topic for Numbers {
     type Change = u32;
 }
 
+/// What the core asks of the window's program, and who claimed a page.
+struct Asks;
+
+impl Topic for Asks {
+    const NAME: &'static str = "window.asks";
+    type State = Value;
+    type Change = Value;
+}
+
+#[derive(Serialize, Deserialize)]
+struct ClaimPage {
+    run: String,
+    page: u32,
+}
+
+impl Request for ClaimPage {
+    const NAME: &'static str = "window.claimPage";
+    type Answer = ();
+}
+
 struct Core {
+    told: mpsc::UnboundedReceiver<Value>,
+    asks: Arc<SharedState<Asks>>,
     _folder: tempfile::TempDir,
     port: u16,
     terminal: Value,
@@ -50,6 +73,16 @@ async fn core() -> Core {
     let numbers = Arc::new(SharedState::<Numbers>::new(Vec::new()));
     let mut services = Services::new();
     services.share(Arc::clone(&numbers)).unwrap();
+    let asks = Arc::new(SharedState::<Asks>::new(json!({ "run": "this", "waiting": [] })));
+    services.share(Arc::clone(&asks)).unwrap();
+    services
+        .answer(|_, ClaimPage { run, page }| async move {
+            let is_right = (run.as_str(), page) == ("this", 3);
+            is_right
+                .then_some(())
+                .ok_or_else(|| Failure::new("Error", "another page"))
+        })
+        .unwrap();
     services
         .answer(move |_, Add(number)| {
             let count = numbers.change(|all| {
@@ -76,8 +109,12 @@ async fn core() -> Core {
     let window = Arc::new(Window::connect(&guard, Role::Core).await.unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(kangentic_box_window::serve(listener, guard, window));
+    let (tell, told) = mpsc::unbounded_channel();
+    let windows = Arc::new(Windows::new(guard, window, tell));
+    tokio::spawn(kangentic_box_window::serve(listener, windows));
     Core {
+        told,
+        asks,
         _folder: folder,
         port,
         terminal: serde_json::to_value(id).unwrap(),
@@ -114,6 +151,30 @@ impl Page {
             .await
             .is_err()
     }
+}
+
+#[tokio::test]
+async fn a_window_that_the_core_opens_has_a_way_of_its_own() {
+    let mut core = core().await;
+    let arguments = json!(["--kangentic-page=3"]);
+    let open = json!({ "do": "openWindow", "with": { "page": 3, "arguments": arguments } });
+    let ask = json!({ "id": 1, "call": open });
+    core.asks.change(|state| {
+        state["waiting"] = json!([ask]);
+        (vec![ask], ())
+    });
+    let told = tokio::time::timeout(Duration::from_secs(10), core.told.recv());
+    let expected = json!({ "open": { "page": 3, "arguments": arguments } });
+    assert_eq!(told.await.unwrap(), Some(expected));
+    let mut page = Page::open(&core).await;
+    page.call(1, "window_page", json!({ "page": 3 })).await;
+    assert_eq!(page.read().await, json!({ "call": 1, "ok": null }));
+    page.call(2, "core_request", json!({ "name": "add", "params": "7" }))
+        .await;
+    assert_eq!(page.read().await, json!({ "call": 2, "ok": "1" }));
+    let mut other = Page::open(&core).await;
+    other.call(1, "window_page", json!({ "page": 4 })).await;
+    assert!(other.read().await["refused"].is_string());
 }
 
 #[tokio::test]

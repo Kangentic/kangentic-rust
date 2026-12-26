@@ -256,7 +256,7 @@ fn deletion(
         design_agents: Rc::clone(&agents.design_agents),
         drafts: Rc::new(drafts),
         windows: TaskWindows {
-            pop_outs: Rc::new(NoPanes),
+            pop_outs: shared.pop_outs.clone(),
             browsers: Rc::new(NoPanes),
             reports: shared.reports.clone(),
         },

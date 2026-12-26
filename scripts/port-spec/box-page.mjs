@@ -12,10 +12,20 @@ export function boxPageScript(port) {
   return `(${installWindow.toString()})(${JSON.stringify(port)});`;
 }
 
-/* global window, WebSocket, DataView */
+/** Where the page of a further window is, from what `crates/box-window` says of it. */
+export function pageAddress(server, { page, arguments: given }) {
+  return `http://localhost:${server}/?${new URLSearchParams({ page: String(page), arguments: JSON.stringify(given) })}`;
+}
+
+/* global window, WebSocket, DataView, URLSearchParams */
 export function installWindow(port) {
-  // A frame inside the page has no window of its own, and a page is given one once.
-  if (window.top !== window || window.__TAURI__) return;
+  // A frame inside the page has no window of its own, and a page is given one once. The empty one a page starts as is
+  // no load of the app.
+  if (window.top !== window || window.__TAURI__ || window.location.protocol === 'about:') return;
+
+  // The address of a window beside the main one says which it is, and what it was opened with. See `pageAddress`.
+  const opened = new URLSearchParams(window.location.search);
+  if (opened.has('arguments')) window.__kangenticWindowArguments = JSON.parse(opened.get('arguments'));
 
   const socket = new WebSocket(`ws://127.0.0.1:${port}/`);
   socket.binaryType = 'arraybuffer';
@@ -84,4 +94,6 @@ export function installWindow(port) {
   }
 
   window.__TAURI__ = { core: { invoke, Channel } };
+  // Before anything the page asks.
+  invoke('window_page', { page: Number(opened.get('page') ?? 0) }).catch(() => undefined);
 }

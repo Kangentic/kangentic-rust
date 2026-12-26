@@ -4,9 +4,7 @@
 //! What a page asks for only after a click is not here. It is answered as not available yet.
 
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{
-    announcements, browser, mobile, pop_out, sessions, ssh, updater,
-};
+use kangentic_artifact_viewer::bridge::messages::{announcements, browser, mobile, sessions, ssh, updater};
 use kangentic_core_link::{LinkError, Request, Services};
 use kangentic_shared_types::{QueueSnapshot, UpdatePhase, UpdateStatus};
 
@@ -44,7 +42,6 @@ pub fn answer(services: &mut Services, has_sessions: bool) -> Result<(), LinkErr
     if !has_sessions {
         no_sessions(services)?;
     }
-    always::<pop_out::ListOpen>(services, Vec::new)?;
     always::<mobile::GetTerminalStreams>(services, Vec::new)?;
     always::<ssh::ListHosts>(services, Vec::new)?;
     always::<browser::GetOffscreenSurfaces>(services, Vec::new)?;

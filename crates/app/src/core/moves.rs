@@ -240,7 +240,7 @@ fn belongings(
     AppBelongings {
         repos: shared.repos(),
         windows: TaskWindows {
-            pop_outs: Rc::new(NoPanes),
+            pop_outs: shared.pop_outs.clone(),
             browsers: Rc::new(NoPanes),
             reports: shared.reports.clone(),
         },
