@@ -118,6 +118,22 @@ impl Request for PageHears {
     type Answer = ();
 }
 
+/// A line that a page wrote to its console, for the core's log. `level` is the browser's word for it.
+#[cfg_attr(
+    feature = "spec-page",
+    expect(dead_code, reason = "that page has no core to log to")
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageLogged {
+    pub level: String,
+    pub text: String,
+}
+
+impl Request for PageLogged {
+    const NAME: &'static str = "window.logged";
+    type Answer = ();
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FirstBoard {

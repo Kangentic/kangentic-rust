@@ -203,6 +203,8 @@ pub enum WindowAct {
     Close,
     /// At once, and its page hears nothing of it.
     Destroy,
+    /// Loads its page again, after the page has crashed.
+    Reload,
     Flash,
     StopFlashing,
 }
@@ -269,6 +271,34 @@ pub enum Happened {
     /// It has the keyboard no longer.
     Blurred,
     Closed,
+}
+
+/// A process of the browser is gone, and the app did not ask for that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessGone {
+    /// Whose page it was. None is the main window.
+    pub page: Option<u32>,
+    pub what: BrowserProcess,
+    /// Chromium's word for it, such as `crashed` or `oom`.
+    pub reason: String,
+    /// Not every system tells it.
+    pub exit_code: Option<i32>,
+    /// What the page showed.
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BrowserProcess {
+    Page,
+    /// The one that draws for all pages.
+    Graphics,
+}
+
+impl Request for ProcessGone {
+    const NAME: &'static str = "window.processGone";
+    type Answer = ();
 }
 
 /// The connection of a new window's page says with it which page it is. `run` is the one of [`OpenAsks`].

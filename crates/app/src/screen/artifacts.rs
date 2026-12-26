@@ -1,8 +1,10 @@
 //! What the artifacts and the first steps take from the other screens.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::local_artifacts::OnImportProgress;
-use kangentic_shared_types::Swimlane;
+use kangentic_artifact_viewer::bridge::messages::local_artifacts::{
+    OnImportProgress, OnLiveLinkEscape, OnSettingsRequested,
+};
+use kangentic_shared_types::{Number, Swimlane};
 use kangentic_ui_app::hooks::use_onboarding_progress::{
     build_swimlane_signature, resolve_auto_spawn_lane, use_onboarding_progress,
 };
@@ -29,6 +31,15 @@ impl Elsewhere for Links {
     // Only the program around the page could tell, and it does not yet.
     fn path_for_file(&self, _: &web_sys::File) -> Option<String> {
         None
+    }
+
+    fn on_live_link_escape(&self, run: Box<dyn Fn(Number)>) -> Subscription {
+        let windows = &self.app().windows;
+        windows.hear(move |push: OnLiveLinkEscape| run(push.web_contents_id))
+    }
+
+    fn on_settings_requested(&self, run: Box<dyn Fn()>) -> Subscription {
+        self.app().windows.hear(move |_: OnSettingsRequested| run())
     }
 
     fn guest_page(&self, _: GuestPage) -> Element {

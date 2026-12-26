@@ -6,7 +6,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::Swimlane;
+use kangentic_shared_types::{Number, Swimlane};
 use kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets;
 use kangentic_ui_helpers_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_helpers_text::terminal_typing::TerminalTyping;
@@ -21,7 +21,7 @@ use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::SessionReplica;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores::{Running, Shared, Store, start};
+use kangentic_ui_stores::{Running, Shared, Store, Subscription, start};
 use kangentic_ui_stores_board::pop_out::page::PopOutPage;
 use kangentic_ui_stores_board::screen::{Life, ask};
 use kangentic_ui_stores_board::sessions::SessionWindow;
@@ -50,6 +50,12 @@ pub trait Elsewhere {
 
     /// Where a dropped or pasted file is on this computer, or `None` for one that is on no disk: `getPathForFile`.
     fn path_for_file(&self, file: &web_sys::File) -> Option<String>;
+
+    /// Runs when Escape was pressed in the guest with the number it gets: `localArtifacts.onLiveLinkEscape`.
+    fn on_live_link_escape(&self, run: Box<dyn Fn(Number)>) -> Subscription;
+
+    /// Runs when a window of its own asks for Settings > Artifacts: `localArtifacts.onSettingsRequested`.
+    fn on_settings_requested(&self, run: Box<dyn Fn()>) -> Subscription;
 
     /// Draws a page of another site.
     fn guest_page(&self, page: GuestPage) -> Element;

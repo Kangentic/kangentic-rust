@@ -23,19 +23,17 @@ mod first_link;
 #[cfg(target_family = "wasm")]
 mod first_board;
 #[cfg(target_family = "wasm")]
+mod page_log;
+#[cfg(target_family = "wasm")]
 mod root;
 #[cfg(target_family = "wasm")]
 mod screen;
 
 #[cfg(target_family = "wasm")]
 fn main() {
+    page_log::install();
     first_board::mark("program");
     kangentic_ui_kit::make_room_for_patches();
-    // An uncaught error reaches the console of the page, as in the original. Without this only `unreachable` does. The
-    // logger of `dioxus` writes an error as an ordinary line.
-    std::panic::set_hook(Box::new(|panic| {
-        web_sys::console::error_1(&panic.to_string().into());
-    }));
     root::launch(root::Root);
 }
 
@@ -75,6 +73,8 @@ mod unpacked;
 mod window;
 #[cfg(not(target_family = "wasm"))]
 mod window_calls;
+#[cfg(not(target_family = "wasm"))]
+mod window_crashes;
 #[cfg(not(target_family = "wasm"))]
 mod window_messages;
 

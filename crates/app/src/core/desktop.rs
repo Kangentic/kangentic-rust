@@ -32,7 +32,7 @@ use super::pushes::Pushes;
 use super::window_link::{News, WindowError, WindowLink};
 use crate::messages::MAIN_PAGE;
 use crate::window_messages::{
-    Happened, NoticeEnd, Overlay, PickPath, Place, ShownNotice, Standing, WindowAct, WindowCall,
+    Happened, NoticeEnd, Overlay, PickPath, Place, ProcessGone, ShownNotice, Standing, WindowAct, WindowCall,
     WindowHappened, WindowStands,
 };
 
@@ -41,6 +41,7 @@ const PNG: &str = "image/png";
 type Heard = Rc<dyn Fn()>;
 /// Hears what happens to each window. None is the main one.
 type HearsWindows = Rc<dyn Fn(Option<u32>, Happened)>;
+type HearsCrashes = Rc<dyn Fn(&ProcessGone)>;
 type WaitsForFocus = (Option<u32>, Box<dyn FnOnce()>);
 
 #[derive(Default)]
@@ -51,6 +52,8 @@ struct Listeners {
     returns: Vec<Heard>,
     /// These hear all that happens to a window.
     happened: Vec<HearsWindows>,
+    /// These hear of a page or a graphics process that has crashed.
+    crashed: Vec<HearsCrashes>,
     /// These run each time a main window is there after none was.
     opened: Vec<Heard>,
     is_open: bool,
@@ -98,6 +101,12 @@ impl Desktop {
             match news {
                 News::Stands(WindowStands { page, now }) => self.stands(page, now),
                 News::Happened(WindowHappened { page, what }) => self.happened(page, what),
+                News::ProcessGone(gone) => {
+                    let listeners = self.listeners.borrow().crashed.clone();
+                    for heard in listeners {
+                        heard(&gone);
+                    }
+                }
             }
         }
     }
@@ -105,6 +114,11 @@ impl Desktop {
     /// `listener` hears all that happens to the windows, for as long as the core runs.
     pub fn on_happened(&self, listener: HearsWindows) {
         self.listeners.borrow_mut().happened.push(listener);
+    }
+
+    /// `listener` hears of each crash in a window, for as long as the core runs.
+    pub fn on_crashed(&self, listener: HearsCrashes) {
+        self.listeners.borrow_mut().crashed.push(listener);
     }
 
     /// `listener` runs each time somebody opens the main window.
@@ -139,6 +153,25 @@ impl Desktop {
 
     pub fn main_page_id(&self) -> u32 {
         self.numbers.main.load(Ordering::Relaxed)
+    }
+
+    /// `BrowserWindow.getAllWindows()`, by the numbers of their pages.
+    pub fn pages(&self) -> Vec<u32> {
+        let main = Some(self.main_page_id()).filter(|page| *page != 0);
+        main.into_iter().chain(self.link.pages_beside()).collect()
+    }
+
+    /// `webContents.fromId(page_id).send`
+    pub fn send_to_page(&self, page_id: u32, channel: &str, values: &[Value]) {
+        self.window_showing(page_id).send(channel, values);
+    }
+
+    /// `BrowserWindow.fromWebContents`
+    pub fn window_showing(&self, page_id: u32) -> OneWindow {
+        OneWindow {
+            desktop: self.clone(),
+            page: self.window_with(page_id),
+        }
     }
 
     /// How the window of this page stands. None when no window has it.

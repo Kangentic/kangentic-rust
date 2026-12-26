@@ -595,6 +595,14 @@ impl Elsewhere for FakeElsewhere {
         self.window.overlays.borrow().is_any_overlay_open()
     }
 
+    fn on_live_link_escape(&self, _: Box<dyn Fn(Number)>) -> Subscription {
+        Subscription::new(|| {})
+    }
+
+    fn on_settings_requested(&self, _: Box<dyn Fn()>) -> Subscription {
+        Subscription::new(|| {})
+    }
+
     fn path_for_file(&self, file: &web_sys::File) -> Option<String> {
         self.window.paths.borrow().get(&file.name()).cloned()
     }

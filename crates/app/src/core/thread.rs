@@ -26,10 +26,13 @@ use kangentic_app_messages::register_all::listeners;
 use kangentic_app_messages::register_all::messages::{Answering, Answers, link_failure};
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_app_services::task_write_announce::SenderPage;
+use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
+use kangentic_diagnostics::ipc_recorder::SAFE_CHANNELS;
 use kangentic_run_guard::RunGuard;
-use kangentic_shared_types::ipc;
+use kangentic_shared_types::{IpcLogEntryError, ipc};
+use serde_json::json;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::LocalSet;
@@ -41,20 +44,21 @@ use super::desk::{Desk, DeskError, Result};
 use super::desktop::PageNumbers;
 use super::first_board;
 use super::live::LiveAgents;
+use super::log::Records;
 use super::news::{News, NewsFrom};
 use super::no_agents::NoAgents;
 use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
 use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
-use super::pushes::Pushes;
+use super::pushes::{Pushes, values_of};
 use super::quit::{LastNumbers, Quit};
 use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
 use super::window_link::WindowLink;
-use crate::messages::{FirstBoard, PageHears};
+use crate::messages::{FirstBoard, PageHears, PageLogged};
 use crate::window_messages::{ClaimPage, Happened};
 
 /// The settings, in the data folder.
@@ -161,6 +165,7 @@ pub struct DeskThread {
     pub has_sessions: bool,
     /// Asks the core to end.
     pub stop: Arc<Notify>,
+    records: Records,
     pages: Arc<Mutex<Pages>>,
     registering: Arc<Mutex<Vec<Registering>>>,
 }
@@ -188,18 +193,29 @@ struct Begun {
 type Ready = Result<Begun>;
 
 impl DeskThread {
-    /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
+    /// Without the log of the process.
+    #[cfg(test)]
     pub fn start(guard: &RunGuard, runtime: Handle) -> io::Result<Self> {
+        let records = Records::new(guard, runtime.clone());
+        Self::start_with(guard, runtime, &records)
+    }
+
+    /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
+    pub fn start_with(guard: &RunGuard, runtime: Handle, records: &Records) -> io::Result<Self> {
         let (jobs, waiting) = mpsc::unbounded_channel::<Job>();
         let (ready, is_ready) = std::sync::mpsc::channel::<Ready>();
         let guard = guard.clone();
         let pages = Pages::default();
         let numbers = pages.numbers.clone();
         let stop = Arc::<Notify>::default();
-        let asked = Arc::clone(&stop);
+        let of_core = OfCore {
+            numbers,
+            stop: Arc::clone(&stop),
+            records: records.clone(),
+        };
         thread::Builder::new()
             .name("desk".to_owned())
-            .spawn(move || run(&guard, runtime, (numbers, asked), waiting, &ready))?;
+            .spawn(move || run(&guard, runtime, of_core, waiting, &ready))?;
         let ready = is_ready
             .recv()
             .map_err(|_| io::Error::other("the core's thread ended while it started"))?;
@@ -210,6 +226,7 @@ impl DeskThread {
             window: begun.window,
             has_sessions: begun.has_sessions,
             stop,
+            records: records.clone(),
             pages: Arc::new(Mutex::new(pages)),
             registering: Arc::new(Mutex::new(begun.registering)),
         })
@@ -233,6 +250,17 @@ impl DeskThread {
             thread.window.happened(Some(page), Happened::Hears);
             async { Ok(()) }
         })?;
+        let mirror = Arc::clone(&self.records.diagnostics);
+        services.answer(move |_, line: PageLogged| {
+            mirror.mirror.write_renderer(&line.level, &line.text);
+            async { Ok(()) }
+        })?;
+        let crashes = Arc::clone(&self.records.diagnostics.crashes);
+        services.answer(move |_, report: CrashReport| {
+            // Only the app's own pages have a way to the core.
+            crashes.page_reported(&report.record, true);
+            async { Ok(()) }
+        })?;
         let thread = self.clone();
         services.on_window_gone(move |window| {
             thread.window.connection_ended(window);
@@ -247,7 +275,25 @@ impl DeskThread {
         window: WindowId,
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
-        self.answer(self.page_of(window), asked)
+        let records = Arc::clone(&self.records.diagnostics);
+        let call = records.recorder.begin().map(|call| {
+            let is_read = SAFE_CHANNELS.contains(&R::NAME);
+            let asked = is_read.then(|| values_of(&json!(asked)));
+            (call, asked.unwrap_or_default())
+        });
+        let answering = self.answer(self.page_of(window), asked);
+        async move {
+            let answer = answering.await;
+            if let Some((call, asked)) = call {
+                let failed = answer.as_ref().err().map(|failure| IpcLogEntryError {
+                    name: failure.name.clone(),
+                    message: failure.message.clone(),
+                });
+                let said = || (asked, answer.as_ref().ok().map(|answer| json!(answer)));
+                records.recorder.finish(call, R::NAME, said, failed);
+            }
+            answer
+        }
     }
 
     /// What the handler of a message says to this page.
@@ -368,6 +414,7 @@ impl DeskThread {
     }
 
     /// Work with no wait in it.
+    #[cfg(test)]
     pub fn ask<T, W>(
         &self,
         work: W,
@@ -405,11 +452,18 @@ impl listeners::BootSettle for StartOfCore {
     }
 }
 
+/// What the thread shares with the rest of the core.
+struct OfCore {
+    numbers: PageNumbers,
+    stop: Arc<Notify>,
+    records: Records,
+}
+
 /// The body of the thread.
 fn run(
     guard: &RunGuard,
     link: Handle,
-    of_core: (PageNumbers, Arc<Notify>),
+    of_core: OfCore,
     waiting: mpsc::UnboundedReceiver<Job>,
     ready: &std::sync::mpsc::Sender<Ready>,
 ) {
@@ -484,14 +538,16 @@ struct Made {
     has_sessions: bool,
 }
 
-fn make(
-    guard: &RunGuard,
-    link: Handle,
-    timers: &Rc<Timers>,
-    (numbers, stop): (PageNumbers, Arc<Notify>),
-) -> Result<Made> {
+fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) -> Result<Made> {
+    let OfCore {
+        numbers,
+        stop,
+        records,
+    } = of_core;
     let settings_existed = guard.data_dir().join(SETTINGS_FILE).exists();
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
+    records.follow(&desk);
+    desk.pushes.write_down(Arc::clone(&records.diagnostics));
     keep_the_first_version(&desk, settings_existed);
     let folder = desk.databases.paths().config_dir().to_owned();
     let starting = Starting::new(guard, &folder)?;
@@ -585,6 +641,7 @@ fn make(
         news: Rc::clone(&news),
         quit_cause,
         stop,
+        records,
     });
     program_answers::answer(&mut registry, &program, &news);
     let begins = Rc::clone(&program);

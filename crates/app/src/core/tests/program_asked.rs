@@ -1,12 +1,17 @@
 //! What a page asks of the program. What is expected is what `index.ts` and `updater.ts` do in a test, where a restart is
 //! skipped and nothing looks for news.
 
+use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::{
     announcements, crash_notice, gpu_health, language, updater,
 };
-use kangentic_shared_types::UpdatePhase;
+use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 
 use super::*;
+use crate::messages::PageLogged;
+use crate::window_messages::{
+    BrowserProcess, ProcessGone, Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall, WindowStands,
+};
 
 fn saved(desktop: &Desktop, name: &str) -> Value {
     let text = std::fs::read(desktop.guard.data_dir().join(name)).unwrap();
@@ -56,4 +61,108 @@ async fn the_program_saves_what_needs_a_restart_and_writes_down_its_run() {
     assert_eq!(saved(&desktop, "analytics-run.json")["exit"], Value::Null);
     desktop.desk.finish().await;
     assert_eq!(saved(&desktop, "analytics-run.json")["exit"], "clean");
+}
+
+/// The kinds of the crash files, and what each says.
+fn crashes(logs: &Path) -> Vec<(String, String)> {
+    let files = std::fs::read_dir(logs.join("crashes")).unwrap();
+    let mut crashes: Vec<_> = files
+        .map(|file| {
+            let text = std::fs::read(file.unwrap().path()).unwrap();
+            let crash: Value = serde_json::from_slice(&text).unwrap();
+            let read = |name: &str| crash[name].as_str().unwrap().to_owned();
+            (read("kind"), read("message"))
+        })
+        .collect();
+    crashes.sort();
+    crashes
+}
+
+#[tokio::test]
+async fn a_page_that_crashed_is_written_down_and_loads_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let mut asks = window.follow::<WindowAsks>().await.unwrap();
+    assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+    let (page, now) = (None, Standing::default());
+    window.request(&WindowStands { page, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    // It is answered once the start is over.
+    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+
+    let gone = |what, reason: &str| ProcessGone {
+        page: None,
+        what,
+        reason: reason.to_owned(),
+        exit_code: Some(-1),
+        url: "http://tauri.localhost/".to_owned(),
+    };
+    window
+        .request(&gone(BrowserProcess::Graphics, "crashed"))
+        .await
+        .unwrap();
+    // The files are named by the millisecond.
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    window.request(&gone(BrowserProcess::Page, "oom")).await.unwrap();
+    let reloads = async {
+        loop {
+            let Update::Change { change, .. } = asks.next().await.unwrap() else {
+                panic!("the line starts over");
+            };
+            let is_reload = change.call
+                == WindowCall::OnWindow {
+                    page: None,
+                    act: WindowAct::Reload,
+                };
+            let (id, answer) = (change.id, Ok(Value::Null));
+            window.request(&WindowAnswer { id, answer }).await.unwrap();
+            if is_reload {
+                break;
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), reloads)
+        .await
+        .unwrap();
+    // The original tells the person that a report was sent, and the port sends none.
+    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+
+    let record = json!({
+        "ts": "2026-01-02T03:04:05.678Z", "kind": CrashRecordKind::RendererWindowError, "source": "renderer",
+        "message": "it broke", "stack": null, "origin": null, "context": null,
+        "versions": { "kangentic": "unknown", "electron": "unknown", "node": "unknown", "chrome": "unknown" },
+    });
+    let report: CrashReport = message(json!({ "record": record }));
+    window.request(&report).await.unwrap();
+    for level in ["error", "info"] {
+        let (level, text) = (level.to_owned(), format!("an {level} of the page"));
+        window.request(&PageLogged { level, text }).await.unwrap();
+    }
+    let current = window.request(&project_messages::GetCurrent {}).await.unwrap();
+    let logs = Path::new(&current.unwrap().path).join(".kangentic").join("logs");
+    let expected = [
+        ("gpu-process-gone", "GPU process gone: crashed"),
+        ("render-process-gone", "Render process gone: oom"),
+        ("renderer-window-error", "it broke"),
+    ];
+    let expected = expected.map(|(kind, message)| (kind.to_owned(), message.to_owned()));
+    assert_eq!(crashes(&logs), expected);
+    records.end();
+    let lines: String = std::fs::read_dir(&logs)
+        .unwrap()
+        .map(|file| file.unwrap().path())
+        .filter(|file| file.extension().is_some_and(|ending| ending == "log"))
+        .map(|file| std::fs::read_to_string(file).unwrap())
+        .collect();
+    // A build for developers keeps both. Any other keeps an info only with the setting for it.
+    for line in ["an error of the page", "an info of the page"] {
+        assert!(lines.contains(line), "{lines}");
+    }
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
 }

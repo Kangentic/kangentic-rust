@@ -171,6 +171,10 @@ windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Noti
 notify-rust = "4.19"
 tokio = { workspace = true, features = ["signal"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The version of Tauri. It tells that a page has crashed.
+webkit2gtk = { version = "3", features = ["v2_38"] }
+
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }

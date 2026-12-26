@@ -44,12 +44,11 @@ use kangentic_app_messages_sessions::system::windows::AppWindow as _;
 use kangentic_app_messages_tasks::projects::ProjectMessages;
 use kangentic_automations::stop_script::StopScripts;
 use kangentic_devtools::server::app::NativeMenuKind;
-use kangentic_diagnostics::clock::SystemMeasuringClock;
+use kangentic_diagnostics::crash_capture::CrashCapture;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
 use kangentic_diagnostics::gpu_health::{
     FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
 };
-use kangentic_diagnostics::host_memory::SystemHostMemory;
 use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
 use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
 use kangentic_pty_lifecycle::main_thread::Tasks;
@@ -66,19 +65,20 @@ use tokio::sync::{Notify, mpsc, watch};
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::git::NoUsage;
+use super::log::Records;
 use super::news::News;
 use super::outside::Log;
 use super::quit::Quit;
 use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::tools_here::NoProcessList;
 use super::window_link::WindowError;
-use crate::window_messages::{Happened, ShownMessage, WindowCall};
+use crate::window_messages::{BrowserProcess, Happened, ProcessGone, ShownMessage, WindowAct, WindowCall};
 
 /// `WEBGL_AVAILABILITY_WAIT_MS`
 const WEBGL_WAIT: Duration = Duration::from_millis(3_000);
 
 const RUN_UPTIME_FILE: &str = "analytics-run.json";
-const GPU_HEALTH_FILE: &str = "gpu-health.json";
+pub const GPU_HEALTH_FILE: &str = "gpu-health.json";
 
 /// Whether a page can draw with WebGL, which only a page can say. The browser gives no list of its features here.
 const LOOK_AT_WEBGL: &str = "(() => { const canvas = document.createElement('canvas'); \
@@ -102,6 +102,24 @@ fn node_arch() -> &'static str {
     }
 }
 
+/// What does not change while the core runs.
+pub fn facts() -> ProgramFacts {
+    let is_dev = cfg!(debug_assertions);
+    ProgramFacts {
+        platform: Platform::current(),
+        arch: node_arch().to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        is_packaged: !is_dev,
+        is_dev,
+        is_test: is_test(),
+        launch: LaunchArguments::default(),
+        // `keep_the_first_version` has seen to what a first start writes.
+        settings_file_existed: true,
+        global_database_existed: true,
+        started_at: Timestamp::now(),
+    }
+}
+
 /// What the program is made of. The parts of the core are made before it.
 pub struct ProgramFrom<'a> {
     pub desk: &'a Desk,
@@ -115,6 +133,7 @@ pub struct ProgramFrom<'a> {
     pub quit_cause: Arc<QuitCause>,
     /// Asks the core to end.
     pub stop: Arc<Notify>,
+    pub records: Records,
 }
 
 pub struct AgentsOfProgram {
@@ -149,6 +168,7 @@ struct CoreApp {
     uptime: RunUptime,
     started_at: Timestamp,
     crash_notices: Arc<CrashNoticeHolder>,
+    crashes: Arc<CrashCapture>,
     host_memory: Arc<HostMemory>,
     memory_sampler: RefCell<Option<HostMemorySampler>>,
     descriptors: Arc<DescriptorTable>,
@@ -242,6 +262,8 @@ impl Tasks for DeskTasks {
 struct OpenWindow {
     desktop: Desktop,
     events: WindowEvents,
+    /// Its page was there when the core took the window.
+    has_page: Cell<bool>,
 }
 
 impl MessageTarget for OpenWindow {
@@ -309,8 +331,13 @@ impl MainWindow for OpenWindow {
     /// The browser of a debug build opens them by itself with the same keys.
     fn toggle_dev_tools(&self) {}
 
-    /// The page is there. What follows a page that has loaded comes after the call, as an event does.
+    /// The page is there the first time, and a later call loads it again after a crash. What follows a page that has
+    /// loaded comes after the call, as an event does.
     fn load_page(&self) -> Result<(), StepError> {
+        if self.has_page.replace(true) {
+            let (page, act) = (None, WindowAct::Reload);
+            self.desktop.link.tell(WindowCall::OnWindow { page, act });
+        }
         let events = self.events.clone();
         OnTheDesk.spawn(Box::pin(async move { events.send(WindowEvent::FinishedLoading) }));
         Ok(())
@@ -350,6 +377,25 @@ impl RelaunchApp for ByTheWindow<'_> {
 }
 
 impl CoreApp {
+    /// `render-process-gone` and `child-process-gone`: a file for the crash, and the main window's page loads again.
+    fn process_gone(&self, gone: &ProcessGone) {
+        let exit_code = gone.exit_code.map(Number::from);
+        if gone.what == BrowserProcess::Graphics {
+            // The browser gives no list of its features here.
+            return self.crashes.gpu_process_gone(&gone.reason, exit_code, None);
+        }
+        let exit_code = exit_code.unwrap_or(Number::ZERO);
+        self.crashes
+            .render_process_gone(&gone.reason, exit_code, Some(gone.url.clone()));
+        let events = self.window.borrow().clone().filter(|_| gone.page.is_none());
+        if let Some(events) = events {
+            events.send(WindowEvent::RendererGone {
+                reason: gone.reason.clone(),
+                exit_code,
+            });
+        }
+    }
+
     fn file(&self, name: &str) -> PathBuf {
         self.folder.join(name)
     }
@@ -708,6 +754,7 @@ impl ProgramApp for CoreApp {
         Ok(Rc::new(OpenWindow {
             desktop: self.desktop.clone(),
             events,
+            has_page: Cell::default(),
         }))
     }
 
@@ -881,9 +928,8 @@ impl AppProgram {
             Box::new(|path, value| atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)),
             Box::new(move || quit_by.noted()),
         );
-        let clock = Arc::new(SystemMeasuringClock::default());
         let webgl = Webgl::new();
-        let started_at = Timestamp::now();
+        let facts = facts();
         let app = Rc::new(CoreApp {
             folder,
             configs: desk.configs.clone(),
@@ -898,13 +944,10 @@ impl AppProgram {
             follows_updates: Cell::default(),
             follows_announcements: Cell::default(),
             uptime,
-            started_at,
+            started_at: facts.started_at,
             crash_notices: Arc::new(CrashNoticeHolder::new(Arc::new(analytics::SystemClock))),
-            host_memory: Arc::new(HostMemory::new(
-                Arc::new(SystemHostMemory),
-                clock,
-                cfg!(debug_assertions),
-            )),
+            host_memory: from.records.host_memory,
+            crashes: Arc::clone(&from.records.diagnostics.crashes),
             memory_sampler: RefCell::default(),
             descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
             descriptor_probe: RefCell::default(),
@@ -917,24 +960,12 @@ impl AppProgram {
             stop: from.stop,
             ends_now: Arc::default(),
         });
-        let is_dev = cfg!(debug_assertions);
+        let is_dev = facts.is_dev;
         let began = Instant::now();
         let since = move || began.elapsed().as_secs_f64() * 1000.0;
         let program = Program::new(ProgramParts {
             app: Rc::clone(&app) as Rc<dyn ProgramApp>,
-            facts: ProgramFacts {
-                platform: Platform::current(),
-                arch: node_arch().to_owned(),
-                version: env!("CARGO_PKG_VERSION").to_owned(),
-                is_packaged: !is_dev,
-                is_dev,
-                is_test: is_test(),
-                launch: LaunchArguments::default(),
-                // `keep_the_first_version` has seen to what a first start writes.
-                settings_file_existed: true,
-                global_database_existed: true,
-                started_at,
-            },
+            facts,
             timers: Rc::clone(&desk.timers),
             tasks: Rc::new(DeskTasks),
             usage: Arc::new(NoUsage),
@@ -967,6 +998,12 @@ impl AppProgram {
             let events = this.upgrade().and_then(|this| this.app.window.take());
             if let Some(events) = events {
                 events.send(WindowEvent::Closed);
+            }
+        }));
+        let this = Rc::downgrade(self);
+        self.app.desktop.on_crashed(Rc::new(move |gone| {
+            if let Some(this) = this.upgrade() {
+                this.app.process_gone(gone);
             }
         }));
         let this = Rc::downgrade(self);

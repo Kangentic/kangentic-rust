@@ -2,12 +2,13 @@
 //!
 //! A window of its own has no settings, so it asks the core, and the main window opens them.
 
-use kangentic_core_link::Update;
+use std::rc::Rc;
+
 use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::screen::use_effect_on;
 
 use crate::app::{ArtifactsApp, use_artifacts_app};
-use crate::messages::{OpenSettings, SettingsRequested};
+use crate::messages::OpenSettings;
 
 /// Opens Settings > Artifacts in this window, which has to be the main one.
 pub fn open_artifacts_settings(app: &ArtifactsApp) {
@@ -27,11 +28,7 @@ pub fn open_artifacts_agent_settings(app: &ArtifactsApp) {
 pub fn use_artifacts_settings_requests() {
     let app = use_artifacts_app();
     use_effect_on((), move |()| {
-        let core = app.core.clone();
-        core.follow::<SettingsRequested>(move |update| {
-            if let Update::Change { .. } = update {
-                open_artifacts_settings(&app);
-            }
-        })
+        let elsewhere = Rc::clone(&app.elsewhere);
+        elsewhere.on_settings_requested(Box::new(move || open_artifacts_settings(&app)))
     });
 }

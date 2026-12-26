@@ -143,6 +143,7 @@ async fn the_details_of_a_task_open_where_they_are_asked_for_and_once() {
     let heard = desktop.heard(open, is_told).await;
     let told: task_detail_ownership::OnOpenHere = heard.last().unwrap().read().unwrap();
     assert_eq!((told.task_id.as_str(), told.host), ("t", TaskDetailHost::Board));
+    assert_eq!(heard.last().unwrap().to, Some(1), "only the page that asked");
 
     // The page says that it shows them now, so the next one who asks is sent there.
     let shown = json!({ "host": "board", "entries": [{ "projectId": "p", "taskId": "t" }] });
@@ -158,6 +159,23 @@ async fn the_details_of_a_task_open_where_they_are_asked_for_and_once() {
         matches!(again, TaskDetailDestination::FocusedExisting { .. }),
         "{again:?}"
     );
+
+    // The monitor in a window of its own takes them. The page that shows them is told to close them, and no other is.
+    let taken = async {
+        let monitor = SenderPage {
+            id: 2,
+            is_destroyed: false,
+        };
+        let asked = json!({ "projectId": "p", "taskId": "t", "host": "monitor" });
+        let asked: task_detail_ownership::RequestOpen = message(asked);
+        desktop.desk.answer(monitor, asked).await.unwrap();
+    };
+    let heard = desktop.heard(taken, is_told).await;
+    let [close, open] = heard.as_slice() else {
+        panic!("{heard:?}");
+    };
+    assert!(close.read::<task_detail_ownership::OnCloseHere>().is_some());
+    assert_eq!((close.to, open.to), (Some(1), Some(2)));
     desktop.desk.finish().await;
 }
 

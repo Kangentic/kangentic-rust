@@ -314,6 +314,7 @@ impl WindowCalls {
             WindowAct::Focus => window.set_focus(),
             WindowAct::Close => window.close(),
             WindowAct::Destroy => window.destroy(),
+            WindowAct::Reload => window.reload(),
             WindowAct::Flash => window.request_user_attention(Some(UserAttentionType::Critical)),
             WindowAct::StopFlashing => window.request_user_attention(None),
         }?;

@@ -8,12 +8,14 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_agents_antigravity_qwen::pop_out::MessageTarget as _;
 use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::AnalyticsFeature;
 use kangentic_app_config::config::app_config;
 use kangentic_app_messages::register_all::renderer_reports::UsageCounts;
 use kangentic_app_messages::task_detail_ownership::{self as details, DetailPages, TaskDetails};
+use kangentic_app_messages_sessions::system::windows::AppWindow as _;
 use kangentic_app_messages_tasks::app::PageEvent;
 use kangentic_app_messages_tasks::leftover_processes::{
     LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome, ReportedProcesses,
@@ -44,11 +46,11 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::browsers::BrowserSide;
 use super::desk::Desk;
+use super::desktop::{Desktop, OneWindow};
 use super::git::NoUsage;
 use super::no_agents::NoAgents;
 use super::outside::Log;
 use super::parts::Sides;
-use super::pushes::Pushes;
 use super::shared::{AppProjects, AppSettings, MainPage, OnTheDesk, Shared};
 
 /// Made once for the whole app.
@@ -61,7 +63,7 @@ pub struct DiagnosticSide {
 impl DiagnosticSide {
     /// Has to be called on the desk's thread.
     pub fn new(desk: &Desk, shared: &Shared, sides: &Sides<'_>, browsers: &BrowserSide) -> Self {
-        let windows = Rc::new(DetailWindows(desk.pushes.clone()));
+        let windows = Rc::new(DetailWindows(shared.desktop.clone()));
         let cleanup = &sides.board.deletion.cleanup;
         let settled = desk.pushes.clone();
         let leftovers = LeftoverProcessMessages::new(LeftoverProcessParts {
@@ -277,35 +279,59 @@ impl UsageCounts for NoUsage {
 }
 
 /// The windows, for the details of a task.
-///
-/// A push goes to every window, and each takes only what names a place it has (`TaskDetailHost`). So a detail opens in
-/// the window that has the place. Which details the other windows show is another list for each window, so it is told to
-/// nobody here. `join-all` sends to one window alone.
-struct DetailWindows(Pushes);
+struct DetailWindows(Desktop);
+
+impl DetailWindows {
+    fn window(&self, page: Number) -> Option<OneWindow> {
+        Some(self.0.window_showing(number_of(page)?))
+    }
+}
+
+/// The number that `page_left` and the senders have.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a number that is not a page's gives none"
+)]
+fn number_of(page: Number) -> Option<u32> {
+    let number = page.get() as u32;
+    (Number::new(f64::from(number)) == page).then_some(number)
+}
 
 impl DetailPages for DetailWindows {
     fn open(&self) -> Vec<Number> {
-        Vec::new()
+        let pages = self.0.pages().into_iter();
+        pages.map(|page| Number::new(f64::from(page))).collect()
     }
 
-    fn send(&self, _page: Number, channel: &str, values: &[Value]) {
-        self.0.send_on(channel, values);
+    fn send(&self, page: Number, channel: &str, values: &[Value]) {
+        if let Some(page) = number_of(page) {
+            self.0.send_to_page(page, channel, values);
+        }
     }
 
-    fn has_window(&self, _page: Number) -> bool {
-        true
+    fn has_window(&self, page: Number) -> bool {
+        self.window(page).is_some_and(|window| !window.is_destroyed())
     }
 
-    /// The core never brings a window to the front.
+    /// The program of the windows knows whether it may take the keyboard, and leaves a focus out by itself.
     fn stays_in_background(&self) -> bool {
-        true
-    }
-
-    fn is_minimized(&self, _page: Number) -> bool {
         false
     }
 
-    fn restore(&self, _page: Number) {}
+    fn is_minimized(&self, page: Number) -> bool {
+        self.window(page).is_some_and(|window| window.is_minimized())
+    }
 
-    fn focus(&self, _page: Number) {}
+    fn restore(&self, page: Number) {
+        if let Some(window) = self.window(page) {
+            window.restore();
+        }
+    }
+
+    fn focus(&self, page: Number) {
+        if let Some(window) = self.window(page) {
+            window.focus();
+        }
+    }
 }

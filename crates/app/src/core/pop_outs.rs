@@ -28,7 +28,7 @@ use super::shared::Shared;
 use crate::displays::{as_displays, place, rect};
 use crate::messages::MAIN_PAGE;
 use crate::window_arguments::PAGE_ARGUMENT_PREFIX;
-use crate::window_messages::{Desks, Happened, OpenedWindow, Place, WindowAct, WindowCall};
+use crate::window_messages::{BrowserProcess, Desks, Happened, OpenedWindow, Place, WindowAct, WindowCall};
 
 /// `popOutWindowManager`, before the main window told it anything.
 pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
@@ -87,6 +87,14 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
         };
         if let Some(manager) = of_events.upgrade() {
             manager.window_event(page, event);
+        }
+    }));
+    let of_crashes = Rc::downgrade(&manager);
+    desktop.on_crashed(Rc::new(move |gone| {
+        if let (Some(page), Some(manager)) = (gone.page, of_crashes.upgrade())
+            && gone.what == BrowserProcess::Page
+        {
+            manager.window_event(page, WindowEvent::RendererGone);
         }
     }));
     manager

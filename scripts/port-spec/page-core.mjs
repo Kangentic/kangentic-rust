@@ -181,8 +181,9 @@ function installCore(table, shapes, makeFill) {
         for (const follower of [...followers.values()]) {
           follower.revision += 1;
           sendTo(follower.channel, JSON.stringify({
-            // `SentPush` of `crates/app/src/messages.rs`. The page listens on the channel.
-            change: { revision: follower.revision, change: { channel: table.channels[method], method, params, to: null } },
+            // `SentPush` of `crates/app/src/messages.rs`. The page listens on the channel. It names this page (0), or a
+            // window of its own would leave out what its kind does not list, and the original's mock leaves out nothing.
+            change: { revision: follower.revision, change: { channel: table.channels[method], method, params, to: 0 } },
           }));
         }
       });

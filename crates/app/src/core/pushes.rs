@@ -1,11 +1,12 @@
 //! What the core tells every window by itself.
 
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use kangentic_app_config::config::BoardWindow;
 use kangentic_artifact_viewer::bridge::messages::{Push, PushShape, board_config, config, pushes};
 use kangentic_core_link::SharedState;
+use kangentic_diagnostics::install::Diagnostics;
 use serde_json::Value;
 
 use crate::messages::{AppPushes, AppStarted, SentPush};
@@ -16,18 +17,30 @@ static SHAPES: LazyLock<HashMap<&str, PushShape>> =
 
 /// The line to the windows. A copy is the same line.
 #[derive(Clone)]
-pub struct Pushes(Arc<SharedState<AppPushes>>);
+pub struct Pushes {
+    line: Arc<SharedState<AppPushes>>,
+    /// Writes each push down, when the setting for it is on.
+    records: Arc<OnceLock<Arc<Diagnostics>>>,
+}
 
 impl Default for Pushes {
     fn default() -> Self {
-        Self(Arc::new(SharedState::new(AppStarted::default())))
+        Self {
+            line: Arc::new(SharedState::new(AppStarted::default())),
+            records: Arc::default(),
+        }
     }
 }
 
 impl Pushes {
     /// What the windows follow.
     pub fn state(&self) -> Arc<SharedState<AppPushes>> {
-        Arc::clone(&self.0)
+        Arc::clone(&self.line)
+    }
+
+    pub fn write_down(&self, records: Arc<Diagnostics>) {
+        // Only the first one counts, and there is one.
+        let _ = self.records.set(records);
     }
 
     pub fn send(&self, push: &impl Push) {
@@ -38,7 +51,13 @@ impl Pushes {
     }
 
     fn put(&self, push: SentPush) {
-        self.0.change(|started| {
+        if let Some(records) = self.records.get() {
+            let is_dropped = !self.line.is_followed();
+            records
+                .recorder
+                .record_push(&push.channel, || values_of(&push.params), is_dropped);
+        }
+        self.line.change(|started| {
             started.sent += 1;
             (vec![push], ())
         });
@@ -46,7 +65,7 @@ impl Pushes {
 
     /// How many were sent so far. A window that follows hears this number as the state's revision.
     pub fn count(&self) -> u64 {
-        self.0.read(|started| started.sent)
+        self.line.read(|started| started.sent)
     }
 
     /// To every window whose kind hears this channel, for the parts that name a push by it.
@@ -75,7 +94,7 @@ impl Pushes {
 
     /// For a window that connects later. Only the start says it, before any window is there.
     pub fn no_project(&self, why: String) {
-        self.0.change(|started| {
+        self.line.change(|started| {
             started.trouble = Some(why);
             (Vec::new(), ())
         });
@@ -83,13 +102,21 @@ impl Pushes {
 
     /// False when no window is there to hear it.
     pub fn write_failed(&self, message: &str) -> bool {
-        let is_heard = self.0.is_followed();
+        let is_heard = self.line.is_followed();
         if is_heard {
             self.send(&config::OnWriteFailed {
                 message: message.to_owned(),
             });
         }
         is_heard
+    }
+}
+
+/// The parameters in their order, as the original has them. Here they go by their names.
+pub fn values_of(params: &Value) -> Vec<Value> {
+    match params {
+        Value::Object(params) => params.values().cloned().collect(),
+        _ => Vec::new(),
     }
 }
 

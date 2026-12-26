@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Once};
 use std::{fs, io};
 
+use kangentic_app_core::program::resolve_graphics_mode;
 use kangentic_app_core::running::APP_ID;
 use kangentic_app_core::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
@@ -19,17 +20,20 @@ use tauri::{
 };
 
 use crate::bridge::{Bridge, Heard, TRIES};
-use crate::core::{CoreProgram, find_core};
+use crate::core::{CoreProgram, find_core, is_test};
 use crate::displays::{as_displays, desks, place, put_at};
 use crate::error::AppError;
 use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
-use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
+use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, browser_arguments, color};
 use crate::place::{Place, folder_in, named_data_dir};
 use crate::unpacked::unpack_early;
 use crate::window_arguments::locale_argument;
 use crate::window_calls::{answer_the_core, show_without_focus};
+#[cfg(target_os = "macos")]
+use crate::window_crashes::page_ended;
+use crate::window_crashes::watch;
 use crate::window_messages::Happened;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
@@ -224,6 +228,8 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
     }
     let pages = Arc::new(Pages::new(Arc::new(Behind::new(core, runtime, guard.clone()))));
     let asks = Arc::clone(&pages);
+    #[cfg(target_os = "macos")]
+    let of_crashes = Arc::clone(&pages);
     let others: fn(Invoke) -> bool = tauri::generate_handler![
         core_follow,
         core_unfollow,
@@ -234,7 +240,10 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         window_close,
         last_word::window_left
     ];
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes));
+    let app = builder
         .manage(Arc::clone(&pages))
         .invoke_handler(move |invoke| {
             if invoke.message.command() == "core_request" {
@@ -291,14 +300,15 @@ fn show(
         APP_ID
     };
     let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
-    let opening = pages.open_like(Opening {
-        address,
-        browser,
-        unfocused,
-    });
     // Read here, because the window opens before there is a core.
     let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
     let settings = settings.as_deref();
+    let opening = pages.open_like(Opening {
+        address,
+        browser,
+        browser_arguments: browser_arguments(draws_without_graphics_card(settings)),
+        unfocused,
+    });
     let displays = as_displays(&desks(app.handle())?);
     let saved = saved_window_bounds(settings, &displays);
     let (dark, light) = (
@@ -355,5 +365,15 @@ fn show(
         }
     });
     wait_for_last_word(&window);
+    if has_core {
+        watch(&window, None, pages)?;
+    }
     Ok(())
+}
+
+/// `resolveGraphicsMode()`, as far as the settings say it. A graphics process that crashes ends the window at most, and
+/// never the core. So there is no last run that it ended.
+fn draws_without_graphics_card(settings: Option<&str>) -> bool {
+    let settings = settings.and_then(|settings| serde_json::from_str(settings).ok());
+    resolve_graphics_mode(is_test(), &settings.unwrap_or_default(), || None, None).software
 }

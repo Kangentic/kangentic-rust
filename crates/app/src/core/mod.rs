@@ -88,9 +88,10 @@ use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 
+pub use self::app_program::is_test;
 pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
 
-use self::log::CoreLog;
+use self::log::Records;
 use self::services::{AfterTheBoard, SERVICES};
 use self::thread::DeskThread;
 use crate::error::AppError;
@@ -110,13 +111,13 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
             Err(LinkError::AlreadyRunning { .. }) => return Ok(ExitCode::SUCCESS),
             claim => claim?,
         };
-        let log = CoreLog::start(guard, Handle::current());
-        let desk = DeskThread::start(guard, Handle::current())
+        let records = Records::new(guard, Handle::current());
+        records.hear();
+        let desk = DeskThread::start_with(guard, Handle::current(), &records)
             .map_err(AppError::io("the core cannot open its data folder"))?;
         mark("core-databases-open");
-        log.follow(&desk);
         let served = serve(claim, &desk, build).await;
-        log.end();
+        records.end();
         served?;
         Ok(ExitCode::SUCCESS)
     })

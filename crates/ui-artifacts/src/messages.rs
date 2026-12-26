@@ -1,6 +1,6 @@
 //! What the screens here ask the core, and what it tells them.
 
-use kangentic_core_link::{Request, Topic};
+use kangentic_core_link::Request;
 use kangentic_shared_types::{
     AppLocale, ArtifactPickedElement, Bytes, LanguageInfo, LocalArtifactUrls, Number, ViewerRect,
     ViewerVersionRef, ipc,
@@ -159,23 +159,4 @@ pub struct SetLanguageAndRestart {
 impl Request for SetLanguageAndRestart {
     const NAME: &'static str = ipc::LANGUAGE_SET_AND_RESTART;
     type Answer = ();
-}
-
-/// `localArtifacts.onSettingsRequested`: a window of its own asks for Settings > Artifacts. There is no state,
-/// and each change is one ask.
-pub struct SettingsRequested;
-
-impl Topic for SettingsRequested {
-    const NAME: &'static str = ipc::ARTIFACTS_SETTINGS_REQUESTED;
-    type State = ();
-    type Change = ();
-}
-
-/// `localArtifacts.onLiveLinkEscape`: Escape was pressed in the guest with this id. There is no state.
-pub struct LiveLinkEscape;
-
-impl Topic for LiveLinkEscape {
-    const NAME: &'static str = ipc::ARTIFACTS_LIVE_LINK_ESCAPE;
-    type State = ();
-    type Change = Number;
 }

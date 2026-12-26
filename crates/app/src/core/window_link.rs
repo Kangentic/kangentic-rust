@@ -15,8 +15,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
 use crate::window_messages::{
-    Happened, OpenAsks, OpenedWindow, Place, Standing, WindowAnswer, WindowAsk, WindowAsks, WindowCall,
-    WindowHappened, WindowStands,
+    Happened, OpenAsks, OpenedWindow, Place, ProcessGone, Standing, WindowAnswer, WindowAsk, WindowAsks,
+    WindowCall, WindowHappened, WindowStands,
 };
 
 /// How long the window's program gets. A dialog and a notice wait for a person, and have no end.
@@ -41,6 +41,7 @@ type Answered = Result<Value, WindowError>;
 pub enum News {
     Stands(WindowStands),
     Happened(WindowHappened),
+    ProcessGone(ProcessGone),
 }
 
 #[derive(Default)]
@@ -111,6 +112,11 @@ impl WindowLink {
     /// How a window stood when it last said so. None for one that is not there.
     pub fn standing(&self, page: Option<u32>) -> Option<Standing> {
         self.inner().standing.get(&page).copied()
+    }
+
+    /// The pages of the windows beside the main one.
+    pub fn pages_beside(&self) -> Vec<u32> {
+        self.inner().standing.keys().filter_map(|page| *page).collect()
     }
 
     /// Puts the question on the line. `answered` runs on any thread, once.
@@ -274,6 +280,12 @@ impl WindowLink {
             }
             // Fails only while the core ends.
             let _ = link.news.send(News::Happened(happened));
+            async { Ok(()) }
+        })?;
+        let link = self.clone();
+        services.answer(move |_, gone: ProcessGone| {
+            // Fails only while the core ends.
+            let _ = link.news.send(News::ProcessGone(gone));
             async { Ok(()) }
         })
     }

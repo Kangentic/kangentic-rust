@@ -3,7 +3,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::poll_fn;
-use kangentic_core_link::Update;
 use kangentic_i18n::t;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 use kangentic_shared_types::Number;
@@ -15,7 +14,7 @@ use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 
 use crate::app::{ArtifactsApp, use_artifacts_app};
 use crate::guest::{Guest, GuestEvent, GuestPage};
-use crate::messages::{EnsureJar, LiveLinkEscape, MarkLiveLinkGuest};
+use crate::messages::{EnsureJar, MarkLiveLinkGuest};
 use crate::page_state::escape_owned_elsewhere;
 
 /// How long the page waits for the task's sign-ins before it loads without them.
@@ -223,14 +222,12 @@ pub fn LiveLinkPage(
             let target: Rc<dyn BrowserNavigationTarget> = live.clone();
             let registration = live.app.navigation_targets.register(target);
             let escaped = Rc::clone(&live);
-            let following = live.app.core.follow::<LiveLinkEscape>(move |update| {
-                if let Update::Change { change, .. } = update
-                    && escaped.guest_id.get().map(Number::from) == Some(change)
-                {
+            let hearing = live.app.elsewhere.on_live_link_escape(Box::new(move |guest| {
+                if escaped.guest_id.get().map(Number::from) == Some(guest) {
                     escaped.leave();
                 }
-            });
-            (registration, following)
+            }));
+            (registration, hearing)
         }
     });
     page::use_document_capture(true, "keydown", {
