@@ -19,6 +19,7 @@ use kangentic_ui_hooks::use_link_opener;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::sessions::DetailOptions;
+use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_windows::WindowsApp;
 
 use crate::pane_messages::PaneTells;
@@ -74,7 +75,7 @@ struct Panes(AppStores);
 
 impl TaskBrowserStores for Panes {
     fn is_pop_out_window(&self) -> bool {
-        false
+        is_pop_out_window(&*self.0.window.parts.pop_out)
     }
 
     fn is_browser_enabled(&self) -> bool {
@@ -165,6 +166,6 @@ pub fn browser_app(
         canvas: Rc::new(PageCanvas),
         create_id: Box::new(move || ids.new_id()),
         is_windows: platform == "win32",
-        is_pop_out: false,
+        is_pop_out: is_pop_out_window(&*stores.window.parts.pop_out),
     })
 }
