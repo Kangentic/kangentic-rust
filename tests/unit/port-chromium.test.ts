@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GIGABYTE, KEEP_FREE, LINES, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, nextStep, readArguments,
+  GIGABYTE, KEEP_FREE, LINES, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, mayGiveBack, nextStep, readArguments,
   readSettings, wrongSettings,
 } from '../../scripts/port-chromium/plan.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
@@ -60,6 +60,15 @@ describe('a build that runs beside others', () => {
 
   it('ends at once when hardly anything is left', () => {
     expect(nextStep({ free: 7 * GIGABYTE, pausedFor: undefined })).toBe('stop');
+  });
+});
+
+describe('the file cache of WSL', () => {
+  it('goes only while nothing of the owner runs in there', () => {
+    const ours = { systems: ['docker-desktop', 'kangentic-port-chromium'], containers: ['kangentic-port-box'] };
+    expect(mayGiveBack(ours)).toBe(true);
+    expect(mayGiveBack({ ...ours, systems: [...ours.systems, 'Ubuntu'] })).toBe(false);
+    expect(mayGiveBack({ ...ours, containers: ['postgres'] })).toBe(false);
   });
 });
 
