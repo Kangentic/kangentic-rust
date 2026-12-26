@@ -158,6 +158,11 @@ impl Bridge {
         number
     }
 
+    /// For this program itself. It goes on when the page is loaded again.
+    pub fn follow_always(&self, topic: String, hear: Hear) {
+        self.runtime.spawn(follow(self.link.clone(), topic, hear));
+    }
+
     pub fn unfollow(&self, number: u32) {
         if let Some(task) = self.open().followers.remove(&number) {
             task.abort();

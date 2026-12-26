@@ -56,9 +56,13 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 
 use super::agent_parts::AgentParts;
 use super::desk::Desk;
+use super::desktop::Desktop;
+use super::desktop_side::{BadgeLater, NotifierLater};
 use super::outside::{Log, LogUntilQuit, NoReports};
 use super::pushes::Pushes;
+use super::window_link::WindowLink;
 use super::workflows::WorkflowsLater;
+use crate::window_messages::{WindowAct, WindowCall};
 
 /// The project the main window shows: `currentProjectId` and `currentProjectPath`. A copy is the same one.
 #[derive(Clone, Default)]
@@ -528,6 +532,12 @@ pub struct Shared {
     pub projects: AppProjects,
     pub settings: AppSettings,
     pub window: MainPage,
+    /// The dialogs, the clipboard and all else that the window's program does.
+    pub desktop: Desktop,
+    /// Shows what a workflow says on the desktop, once the notices are made.
+    pub notifier: NotifierLater,
+    /// The number on the app's icon, once it is made.
+    pub badge: BadgeLater,
     pub board: BoardBus,
     pub announcements: Announcer,
     pub reports: Rc<ChokepointReports>,
@@ -557,8 +567,12 @@ impl Shared {
             settings: AppSettings::new(desk),
             window: MainPage {
                 pushes: desk.pushes.clone(),
-                page,
+                page: Arc::clone(&page),
+                link: desk.window.clone(),
             },
+            desktop: Desktop::new(desk.window.clone(), desk.pushes.clone(), page),
+            notifier: NotifierLater::default(),
+            badge: BadgeLater::default(),
             announcements: Announcer::new(desk.pushes.clone(), board.clone()),
             board,
             sent_runs: Rc::new(SentMessageRuns::new(reports.clone())),
@@ -601,6 +615,7 @@ pub struct MainPage {
     pub pushes: Pushes,
     /// The number of the page that connected last. A page that stands beside the main window would need to say so.
     pub page: Arc<AtomicU32>,
+    pub link: WindowLink,
 }
 
 impl MainPage {
@@ -634,13 +649,15 @@ impl Renderer for MainPage {
     }
 }
 
-/// The windows are other programs, and the core does not know which of them has the focus. `join-all` asks them.
 impl AppWindow for MainPage {
     fn is_focused(&self) -> bool {
-        false
+        self.link.standing(None).is_some_and(|now| now.focused)
     }
 
-    fn flash_frame(&self) {}
+    fn flash_frame(&self) {
+        let act = WindowAct::Flash;
+        self.link.tell(WindowCall::OnWindow { page: None, act });
+    }
 }
 
 impl BulkDeletePage for MainPage {

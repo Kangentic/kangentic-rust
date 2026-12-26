@@ -64,7 +64,7 @@ use serde_json::{Value, json};
 use super::board::BoardSide;
 use super::design_agents::DesignAgentSide;
 use super::git::GitSide;
-use super::no_design_agent::{NoClipboard, NoDesignAgent, NoHiddenPages};
+use super::no_design_agent::{NoDesignAgent, NoHiddenPages};
 use super::outside::Log;
 use super::own_files::OwnFiles;
 use super::shared::{Announcer, MainPage, OnTheDesk, Shared};
@@ -276,7 +276,7 @@ impl ArtifactSide {
                 viewers: pages,
                 guests: Arc::<LiveLinkGuests>::default(),
                 buttons,
-                clipboard: Rc::new(NoClipboard),
+                clipboard: Rc::new(shared.desktop.clone()),
                 main_window: Rc::new(shared.window.clone()),
                 announcements: announcements.clone(),
                 background: Rc::new(OnTheDesk),

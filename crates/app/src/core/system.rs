@@ -1,12 +1,10 @@
 //! `system.ts`: the settings, the agents that are installed, the commands an agent finds, the shells and the version.
 //!
-//! The dialogs, the clipboard, the notices and the window itself belong to the window's own program, so `join-all`
-//! registers those. Nothing is opened or started for the user either, which waits for the test container.
+//! The dialogs, the clipboard, the notices and the window itself are in `desktop_side.rs`.
 
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures_util::future::LocalBoxFuture;
 use kangentic_accounts::config_changed::AccountsConfigChanges;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::which::look_up_on_path;
@@ -19,11 +17,10 @@ use kangentic_app_messages_sessions::system::agents::{
 };
 use kangentic_app_messages_sessions::system::handoffs::HandoffMessages;
 use kangentic_app_messages_sessions::system::settings::{
-    AppBadge, AppSettingsFollowers, GlobalShortcuts, MobileBridge, SettingsMessages, WantedMobileBridge,
+    AppSettingsFollowers, MobileBridge, SettingsMessages, WantedMobileBridge,
 };
-use kangentic_app_messages_sessions::system::shell::{ExternalLinks, ShellMessages};
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::open_path::{PathOpener, SystemShell};
+use kangentic_app_messages_sessions::system::shell::ShellMessages;
+use kangentic_app_services::open_path::PathOpener;
 use kangentic_app_services::project_create::ProjectMcpConfig;
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use tokio::sync::mpsc;
@@ -36,9 +33,6 @@ use super::own_files::OwnFiles;
 use super::parts::Sides;
 use super::projects::ProjectWorkers;
 use super::shared::{Facts, MainPage, OnTheDesk, Shared};
-
-/// What somebody reads who wants something opened or started.
-const NOT_OPENED: &str = "The core opens nothing in other programs yet";
 
 /// The parts that answer.
 pub struct SystemSide {
@@ -105,9 +99,9 @@ impl SystemSide {
                 boards: Rc::new(desk.board_files.clone()),
                 followers: Rc::new(followers),
                 bridge: Rc::new(NotHere),
-                badge: Rc::new(NotHere),
+                badge: Rc::new(shared.badge.clone()),
                 windows: Rc::new(shared.window.clone()),
-                shortcuts: Rc::new(NotHere),
+                shortcuts: Rc::new(shared.desktop.clone()),
                 is_dev_build: cfg!(debug_assertions),
             }),
             agents,
@@ -161,12 +155,12 @@ fn shells(desk: &Desk, shared: &Shared, sides: &Sides<'_>, platform: Platform) -
             platform,
         ))),
         opener: PathOpener {
-            shell: Rc::new(NotHere),
+            shell: Rc::new(shared.desktop.clone()),
             timers: Rc::clone(&desk.timers),
             background: Rc::new(OnTheDesk),
             reports: shared.reports.clone(),
         },
-        links: Rc::new(NotHere),
+        links: Rc::new(shared.desktop.clone()),
         files: Arc::new(SystemFiles),
         off_main,
         find_helper: Rc::new(|| None),
@@ -180,40 +174,9 @@ impl Broadcasts for MainPage {
     }
 }
 
-/// The phones, the badge, the keys of the whole computer and the programs of the user, which `join-all` connects.
+/// The phones, which are not linked yet.
 struct NotHere;
 
 impl MobileBridge for NotHere {
     fn reconcile(&self, _wanted: WantedMobileBridge) {}
-}
-
-impl AppBadge for NotHere {
-    fn refresh(&self) {}
-}
-
-/// Taking keys from the whole computer is the work of a program with a window, so the settings say that none can be.
-impl GlobalShortcuts for NotHere {
-    fn is_registered(&self, _accelerator: &str) -> bool {
-        false
-    }
-
-    fn register(&self, _accelerator: &str) -> Result<bool, Failure> {
-        Err("The core takes no keys of the computer yet".into())
-    }
-
-    fn unregister(&self, _accelerator: &str) {}
-}
-
-impl SystemShell for NotHere {
-    fn open_path(&self, _path: &str) -> LocalBoxFuture<'static, Result<String, Failure>> {
-        Box::pin(async { Ok(NOT_OPENED.to_owned()) })
-    }
-
-    fn show_item_in_folder(&self, _path: &str) {}
-}
-
-impl ExternalLinks for NotHere {
-    fn open(&self, _url: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
-        Box::pin(async { Err(NOT_OPENED.into()) })
-    }
 }

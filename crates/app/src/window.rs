@@ -3,9 +3,11 @@
 use std::io;
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Once, OnceLock};
 use std::time::Duration;
 
+use kangentic_app_core::running::APP_ID;
+use kangentic_app_core::windows::DEV_PROCESS_APP_ID;
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 use kangentic_core_link::{Failure, JoinFrom, Request, Role, SnapshotOf, TerminalId};
 use kangentic_run_guard::RunGuard;
@@ -25,11 +27,12 @@ use crate::error::AppError;
 use crate::last_word::{go_when_read, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
-use crate::place::{folder_in, named_data_dir};
+use crate::place::{Place, folder_in, named_data_dir};
 use crate::unpacked::unpack_early;
 use crate::window_arguments::{locale_argument, script_with};
+use crate::window_calls::answer_the_core;
 
-const MAIN: &str = "main";
+pub const MAIN: &str = "main";
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 const TITLE: &str = "Kangentic Port";
@@ -69,7 +72,7 @@ struct Behind {
     core: Bridge,
     /// Made for the first terminal that is shown.
     terminals: OnceLock<Bridge>,
-    runtime: RuntimeHandle,
+    pub runtime: RuntimeHandle,
     guard: RunGuard,
 }
 
@@ -335,14 +338,24 @@ fn show(
     app.add_capability(may_ask)?;
     // The size and the smallest size of the original's window. The page draws the title bar.
     let browser = folder_in(guard, browser).map_err(AppError::io("cannot use the browser's folder"))?;
+    let app_id = if Place::find()?.checkout.is_some() {
+        DEV_PROCESS_APP_ID
+    } else {
+        APP_ID
+    };
+    let answers = Once::new();
+    let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
     let window = WebviewWindowBuilder::new(app, MAIN, address)
         .title(TITLE)
         .background_color(BACKGROUND)
         .initialization_script(script_with(&[locale_argument(guard)]))
-        .on_page_load(move |_, page| {
-            if page.event() == PageLoadEvent::Started {
-                behind.forget_page();
+        .on_page_load(move |window, page| match page.event() {
+            PageLoadEvent::Started => behind.forget_page(),
+            // The core can ask before that too, and is answered now. So the page starts with nothing beside it.
+            PageLoadEvent::Finished if has_core => {
+                answers.call_once(|| answer_the_core(&window, &behind, app_id));
             }
+            PageLoadEvent::Finished => {}
         })
         // With Tauri's own handler, a file dropped on Windows never reaches the page.
         .disable_drag_drop_handler()

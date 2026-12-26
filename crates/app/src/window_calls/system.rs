@@ -1,0 +1,200 @@
+//! What each system does in its own way: a notice, and a picture of a page.
+
+use super::Error;
+use crate::window_messages::{NoticeEnd, Place, ShownNotice};
+
+#[cfg(windows)]
+pub use on_windows::{capture, show_notice};
+
+#[cfg(windows)]
+mod on_windows {
+    use std::sync::{Mutex, PoisonError};
+
+    use serde_json::{Value, json};
+    use tauri::WebviewWindow;
+    use tokio::sync::{mpsc, oneshot};
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::Data::Xml::Dom::XmlDocument;
+    use windows::Foundation::TypedEventHandler;
+    use windows::UI::Notifications::{
+        ToastDismissalReason, ToastDismissedEventArgs, ToastFailedEventArgs, ToastNotification,
+        ToastNotificationManager,
+    };
+    use windows::core::{HSTRING, IInspectable};
+
+    use super::{Error, NoticeEnd, Place, ShownNotice};
+
+    /// Shows it, and waits until the person clicks it or puts it away. One that only slid into the list of Windows can
+    /// still be clicked there.
+    pub async fn show_notice(notice: ShownNotice, app_id: &str) -> Result<NoticeEnd, Error> {
+        let (tell, mut told) = mpsc::unbounded_channel();
+        let toast = toast_of(&notice)?;
+        let clicked = tell.clone();
+        toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(
+            move |_, _| {
+                // Fails only when it has ended already.
+                let _ = clicked.send(NoticeEnd::Clicked);
+                Ok(())
+            },
+        ))?;
+        let closed = tell.clone();
+        toast.Dismissed(
+            &TypedEventHandler::<ToastNotification, ToastDismissedEventArgs>::new(move |_, why| {
+                let timed_out = why.as_ref().map(ToastDismissedEventArgs::Reason).transpose()?;
+                if timed_out != Some(ToastDismissalReason::TimedOut) {
+                    let _ = closed.send(NoticeEnd::Closed);
+                }
+                Ok(())
+            }),
+        )?;
+        toast.Failed(
+            &TypedEventHandler::<ToastNotification, ToastFailedEventArgs>::new(move |_, why| {
+                let code = why.as_ref().map(ToastFailedEventArgs::ErrorCode).transpose()?;
+                let why = code.map(|code| code.message()).unwrap_or_default();
+                let _ = tell.send(NoticeEnd::Failed(why));
+                Ok(())
+            }),
+        )?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
+        // The notice is held until here, so that it can still be clicked.
+        let end = told.recv().await.unwrap_or(NoticeEnd::Closed);
+        drop(toast);
+        Ok(end)
+    }
+
+    fn toast_of(notice: &ShownNotice) -> Result<ToastNotification, Error> {
+        let page = XmlDocument::new()?;
+        page.LoadXml(&HSTRING::from(xml_of(notice)))?;
+        let toast = ToastNotification::CreateToastNotification(&page)?;
+        if let Some(id) = &notice.id {
+            toast.SetTag(&HSTRING::from(id))?;
+        }
+        toast.SetGroup(&HSTRING::from(&notice.group))?;
+        Ok(toast)
+    }
+
+    pub(super) fn xml_of(notice: &ShownNotice) -> String {
+        let silent = if notice.silent == Some(true) {
+            r#"<audio silent="true"/>"#
+        } else {
+            ""
+        };
+        format!(
+            r#"<toast><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual>{silent}</toast>"#,
+            as_xml(&notice.title),
+            as_xml(&notice.body),
+        )
+    }
+
+    /// XML has no other control characters than these three, not even written as numbers.
+    fn as_xml(text: &str) -> String {
+        let mut xml = String::with_capacity(text.len());
+        for letter in text.chars() {
+            match letter {
+                '&' => xml.push_str("&amp;"),
+                '<' => xml.push_str("&lt;"),
+                '>' => xml.push_str("&gt;"),
+                '\t' | '\n' | '\r' => xml.push(letter),
+                '\0'..='\u{1f}' | '\u{fffe}' | '\u{ffff}' => {}
+                other => xml.push(other),
+            }
+        }
+        xml
+    }
+
+    /// The part of the page as a JPEG in base64, as sharp as it is on the screen.
+    pub async fn capture(window: &WebviewWindow, place: Place) -> Result<Option<String>, Error> {
+        let clip =
+            json!({ "x": place.x, "y": place.y, "width": place.width, "height": place.height, "scale": 1 });
+        let asked = json!({ "format": "jpeg", "quality": 90, "clip": clip }).to_string();
+        let (tell, told) = oneshot::channel();
+        let tell = Mutex::new(Some(tell));
+        window.with_webview(move |webview| {
+            let answered =
+                CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |code, answer| {
+                    let answer = code.map(|()| answer);
+                    if let Some(tell) = tell.lock().unwrap_or_else(PoisonError::into_inner).take() {
+                        // Fails only when nobody waits any more.
+                        let _ = tell.send(answer);
+                    }
+                    Ok(())
+                }));
+            // SAFETY: Tauri runs this on the thread of the web view. Both texts outlive the call, and WebView2 keeps
+            // its own reference to the handler.
+            let sent = unsafe {
+                webview.controller().CoreWebView2().and_then(|view| {
+                    let method = HSTRING::from("Page.captureScreenshot");
+                    view.CallDevToolsProtocolMethod(&method, &HSTRING::from(asked), &answered)
+                })
+            };
+            if let Err(error) = sent {
+                // The handler went with the call, so the one who waits hears that nobody answers.
+                eprintln!("kangentic-app: no picture of the page: {error}");
+            }
+        })?;
+        let answer: Value = serde_json::from_str(&told.await??)?;
+        Ok(answer.get("data").and_then(Value::as_str).map(str::to_owned))
+    }
+}
+
+#[cfg(not(windows))]
+pub use elsewhere::{capture, show_notice};
+
+#[cfg(not(windows))]
+mod elsewhere {
+    use notify_rust::{Notification, NotificationResponse};
+    use tauri::WebviewWindow;
+
+    use super::{Error, NoticeEnd, Place, ShownNotice};
+
+    pub async fn show_notice(notice: ShownNotice, _app_id: &str) -> Result<NoticeEnd, Error> {
+        // It waits for the person on a thread of its own.
+        let waiting = tokio::task::spawn_blocking(move || {
+            let mut shown = Notification::new();
+            shown.summary(&notice.title).body(&notice.body);
+            if cfg!(target_os = "linux") {
+                // Without an action the desktop never says that it was clicked.
+                shown.action("default", "default");
+            }
+            let mut end = NoticeEnd::Closed;
+            shown
+                .show()?
+                .wait_for_response(|response: &NotificationResponse| {
+                    if !matches!(response, NotificationResponse::Closed(_)) {
+                        end = NoticeEnd::Clicked;
+                    }
+                })?;
+            Ok::<_, notify_rust::error::Error>(end)
+        });
+        Ok(waiting.await??)
+    }
+
+    /// The web views there have no such call that Tauri passes on, so a report about the app goes without its picture.
+    pub async fn capture(_window: &WebviewWindow, _place: Place) -> Result<Option<String>, Error> {
+        Ok(None)
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_keeps_its_text_and_can_be_silent() {
+        let mut notice = ShownNotice {
+            title: "a < b & c".to_owned(),
+            body: "one\u{1b}\ntwo".to_owned(),
+            silent: Some(true),
+            id: None,
+            group: "tasks".to_owned(),
+        };
+        let xml = on_windows::xml_of(&notice);
+        assert!(
+            xml.contains("<text>a &lt; b &amp; c</text><text>one\ntwo</text>"),
+            "{xml}"
+        );
+        assert!(xml.contains("silent"));
+        notice.silent = None;
+        assert!(!on_windows::xml_of(&notice).contains("silent"));
+    }
+}

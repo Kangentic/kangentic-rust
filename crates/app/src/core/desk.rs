@@ -3,6 +3,7 @@
 //! Nothing here needs a lock. The board's files are watched by other threads. They take turns with this one inside
 //! [`Databases`].
 
+use std::cell::RefCell;
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
@@ -27,13 +28,16 @@ use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::outside::{Log, LookingWatcher, NoHosts, NoReports};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::OpenNow;
+use super::window_link::WindowLink;
 use super::workflows::WorkflowsLater;
 use crate::messages::not_yet;
+use crate::window_messages::WindowStands;
 
 /// The folder and the name of the project the first start makes.
 const TEST_PROJECT: (&str, &str) = ("test-project", "Test project");
@@ -95,6 +99,9 @@ pub struct Desk {
     pub configs: ConfigManager,
     pub board_files: BoardConfigManager,
     pub pushes: Pushes,
+    /// The way to the window's program, and what it says of its windows until somebody hears it.
+    pub window: WindowLink,
+    pub window_news: RefCell<Option<UnboundedReceiver<WindowStands>>>,
     /// The guarded write of the small files the app keeps.
     pub writer: Arc<JsonFiles>,
     /// The files that are read right now, which Windows lets nobody replace.
@@ -135,6 +142,7 @@ impl Desk {
             ProjectAccess::Owner,
         ));
         let pushes = Pushes::default();
+        let (window, window_news) = WindowLink::new();
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
         let telling = pushes.clone();
         notices.set_notifier(Arc::new(move |message| telling.write_failed(message)));
@@ -184,6 +192,8 @@ impl Desk {
             configs,
             board_files,
             pushes,
+            window,
+            window_news: RefCell::new(Some(window_news)),
             writer,
             open_reads,
             soft: Arc::new(soft),

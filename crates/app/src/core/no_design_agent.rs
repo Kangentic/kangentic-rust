@@ -2,16 +2,12 @@
 //!
 //! `join-all` replaces all of it.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_app_messages_tasks::local_artifacts::TaskDesigner;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::clipboard_image::{Clipboard, ClipboardEntry, Picture};
 use kangentic_artifact_store::board_pick::ViewerPages;
 use kangentic_artifact_store::error::{ArtifactError, Result};
 use kangentic_artifact_store::live_page::{
@@ -127,43 +123,5 @@ impl SnapshotPages for NoHiddenPages {
 impl ViewerPages for NoHiddenPages {
     fn shown_in(&self, _window_id: u32, _page_id: i64) -> Option<Arc<dyn PageFrame>> {
         None
-    }
-}
-
-/// A picture for the clipboard is one of a hidden page, so there is none to put there.
-pub struct NoClipboard;
-
-impl Clipboard for NoClipboard {
-    fn read(&self) -> LocalBoxFuture<'_, std::result::Result<Vec<Rc<dyn ClipboardEntry>>, Failure>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn write_png(&self, _png: Vec<u8>) -> LocalBoxFuture<'_, std::result::Result<(), Failure>> {
-        Box::pin(async { Err(NO_PAGE.into()) })
-    }
-
-    fn decode(&self, _bytes: &[u8]) -> Rc<dyn Picture> {
-        Rc::new(EmptyPicture)
-    }
-}
-
-/// `nativeImage.createEmpty()`
-struct EmptyPicture;
-
-impl Picture for EmptyPicture {
-    fn is_empty(&self) -> bool {
-        true
-    }
-
-    fn size(&self) -> (f64, f64) {
-        (0.0, 0.0)
-    }
-
-    fn resized(&self, _width: f64, _height: f64) -> Rc<dyn Picture> {
-        Rc::new(Self)
-    }
-
-    fn to_png(&self) -> Vec<u8> {
-        Vec::new()
     }
 }

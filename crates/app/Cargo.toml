@@ -92,7 +92,9 @@ features = [
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 async-trait = "0.1"
+base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
 kangentic-accounts = { path = "../accounts" }
@@ -142,6 +144,10 @@ kangentic-tool-commands = { path = "../tool-commands" }
 kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
+global-hotkey = "0.11"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+opener = { version = "0.9", features = ["reveal"] }
+rfd = "0.18"
 # Reads which libraries a program of Windows asks for, before a package goes out without one of them.
 object = { version = "0.41", default-features = false, features = ["pe", "read_core", "std"] }
 rusqlite.workspace = true
@@ -154,6 +160,14 @@ tokio-util = "0.7"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The versions of Tauri. Handles of another one do not fit its own.
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_UI_Shell"] }
+
+[target.'cfg(all(unix, not(target_family = "wasm")))'.dependencies]
+notify-rust = "4.19"
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]

@@ -69,6 +69,10 @@ mod terminal_host;
 mod unpacked;
 #[cfg(not(target_family = "wasm"))]
 mod window;
+#[cfg(not(target_family = "wasm"))]
+mod window_calls;
+#[cfg(not(target_family = "wasm"))]
+mod window_messages;
 
 #[cfg(not(target_family = "wasm"))]
 fn main() -> std::process::ExitCode {

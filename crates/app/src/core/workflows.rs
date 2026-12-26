@@ -61,6 +61,7 @@ use serde_json::json;
 use super::agents::AgentSide;
 use super::board::BoardSide;
 use super::desk::Desk;
+use super::desktop_side::NotifierLater;
 use super::git::GitSide;
 use super::no_workflow_agents::{NoTurns, NoWorkflowAgents};
 use super::outside::Log;
@@ -248,6 +249,7 @@ impl WorkflowSide {
                 pushes: desk.pushes.clone(),
                 board: shared.board.clone(),
                 announcer: shared.announcer(),
+                notifier: shared.notifier.clone(),
             }),
             automation_rules: Rc::new(RowRules),
             board_profiles: rules.clone(),
@@ -346,12 +348,12 @@ impl Reports for EngineReports {
     }
 }
 
-/// Who hears what a workflow did: the windows, and whoever follows the boards. No phone is linked and the core shows
-/// no notices of the system, which `join-all` connects.
+/// Who hears what a workflow did: the windows, the desktop, and whoever follows the boards. No phone is linked yet.
 struct NoticesToWindows {
     pushes: Pushes,
     board: BoardBus,
     announcer: TaskWriteAnnouncer,
+    notifier: NotifierLater,
 }
 
 impl Notices for NoticesToWindows {
@@ -380,8 +382,8 @@ impl Notices for NoticesToWindows {
         self.pushes.send_on(ipc::WORKFLOW_STALLED, &[json!(event)]);
     }
 
-    fn task_on_desktop(&self, _notice: &TaskNotice) -> Result<()> {
-        Ok(())
+    fn task_on_desktop(&self, notice: &TaskNotice) -> Result<()> {
+        self.notifier.notify(notice).map_err(WorkflowError::App)
     }
 
     fn task_on_phones(&self, _notice: &PhoneTaskNotice) -> Result<()> {

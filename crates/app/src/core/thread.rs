@@ -50,6 +50,7 @@ use super::services::{BOARD_SHOWN, OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
+use super::window_link::WindowLink;
 use crate::messages::FirstBoard;
 
 /// The original waits this long, so the project that is shown has its agents back first.
@@ -151,6 +152,8 @@ impl Pages {
 pub struct DeskThread {
     jobs: mpsc::UnboundedSender<Job>,
     pub pushes: Pushes,
+    /// The way to the window's program.
+    window: WindowLink,
     /// Whether agents run in this core, which is only in the test container.
     pub has_sessions: bool,
     pages: Arc<Mutex<Pages>>,
@@ -172,6 +175,7 @@ impl first_board::Asks for AskHere<'_> {
 /// What the thread says once it is ready.
 struct Begun {
     pushes: Pushes,
+    window: WindowLink,
     registering: Vec<Registering>,
     has_sessions: bool,
 }
@@ -196,6 +200,7 @@ impl DeskThread {
         Ok(Self {
             jobs,
             pushes: begun.pushes,
+            window: begun.window,
             has_sessions: begun.has_sessions,
             pages: Arc::new(Mutex::new(pages)),
             registering: Arc::new(Mutex::new(begun.registering)),
@@ -208,8 +213,12 @@ impl DeskThread {
         std::mem::take(&mut *registering)
             .into_iter()
             .try_for_each(|register| register(services, self))?;
+        self.window.register(services)?;
         let thread = self.clone();
-        services.on_window_gone(move |window| thread.window_left(window));
+        services.on_window_gone(move |window| {
+            thread.window.connection_ended(window);
+            thread.window_left(window);
+        });
         Ok(())
     }
 
@@ -391,6 +400,7 @@ fn run(
         Ok((desk, registry, quit)) => {
             let _ = ready.send(Ok(Begun {
                 pushes: desk.pushes.clone(),
+                window: desk.window.clone(),
                 registering: registry.registering,
                 has_sessions: quit.is_some(),
             }));
@@ -411,7 +421,11 @@ fn run(
         }
         ended
     };
-    let ended = runtime.block_on(with_timers(&local, &timers, &*clock, work));
+    let ended = {
+        // Work that the accounts give to the runtime itself runs on this thread too, and starts more for this set.
+        let _local = local.enter();
+        runtime.block_on(with_timers(&local, &timers, &*clock, work))
+    };
     // First what still waits for something, because it may hold a database.
     drop(local);
     for end in std::mem::take(&mut handlers.at_the_end) {
