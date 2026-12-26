@@ -910,12 +910,12 @@ impl ProgramApp for CoreApp {
         self.developer.register_preview_tools(folder)
     }
 
-    fn create_preview_clone(&self, folder: &str) -> kangentic_app_core::program::Later<String> {
-        self.developer.create_preview_clone(folder)
+    fn create_preview_clone(&self, _folder: &str) -> kangentic_app_core::program::Later<String> {
+        done(Err("the port has no previews".into()))
     }
 
-    fn fill_preview_clone(&self, path: &str) -> kangentic_app_core::program::Later<()> {
-        self.developer.fill_preview_clone(path)
+    fn fill_preview_clone(&self, _path: &str) -> kangentic_app_core::program::Later<()> {
+        done(Ok(()))
     }
 
     fn session_totals(&self) -> SessionTotals {

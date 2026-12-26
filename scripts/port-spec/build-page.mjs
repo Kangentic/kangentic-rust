@@ -37,6 +37,11 @@ export function buildSettings(environment = process.env) {
     .map((name) => `${name}=${environment[name]}\n`).join('');
 }
 
+/** The app's tools for developers are a feature of their own, and a development page has them. */
+export function buildFeatures(environment = process.env) {
+  return environment.CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS === 'true' ? ['--features', 'devtools'] : [];
+}
+
 /** True when nothing the page is made of changed after its build began, and it was built with the settings of now. */
 export function isFresh(root, page, builtWith, settings) {
   if (!fs.existsSync(page) || !fs.existsSync(builtWith)) return false;
@@ -75,7 +80,7 @@ export function buildPortPage(root, targetFolder) {
   fs.rmSync(built, { recursive: true, force: true });
   // The specs check behavior and not speed, so the page takes the quick profile. `Dioxus.toml` leaves out `wasm-opt`.
   const profile = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
-  run(dx, ['build', '--web', '--package', PACKAGE, ...profile], root);
+  run(dx, ['build', '--web', '--package', PACKAGE, ...buildFeatures(), ...profile], root);
   const page = path.join(built, 'index.html');
   if (!fs.existsSync(page)) throw new Error(`dx left no page in ${built}`);
   // A file saved while the build ran may not be in it, so `isFresh` has to find it younger than the page.

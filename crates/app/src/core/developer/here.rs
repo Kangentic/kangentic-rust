@@ -15,7 +15,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
-use kangentic_app_core::program::{Later, Program};
+use kangentic_app_core::program::Program;
 use kangentic_app_core::quit::clean_up::StepError;
 use kangentic_app_core::running::developer::ToolsForDevelopers;
 use kangentic_app_core::running::outside::DeveloperTools as _;
@@ -29,7 +29,6 @@ use kangentic_devtools::artifact_picture::SavedArtifactBoards;
 use kangentic_devtools::cookie_jars::CookieJars;
 use kangentic_devtools::lag::host::{LagJournalHost, LagJournalHostParts};
 use kangentic_devtools::lag::stall_profiler::{StallProfiler, StallProfilerParts, stall_profile_directory};
-use kangentic_devtools::preview::clones::PreviewClones;
 use kangentic_devtools::preview::{WorktreeTask, preview_task_label};
 use kangentic_devtools::seed::{SeedParts, Seeds, SystemChance};
 use kangentic_devtools::server::app::AppContext;
@@ -93,7 +92,6 @@ struct Made {
     tools: Rc<ToolsForDevelopers>,
     /// The port's own data folder. The original looks in the one of the installed app.
     config_dir: PathBuf,
-    clones: PreviewClones,
     filler: Rc<PreviewFiller>,
     /// Kept, because the handles to it lead nowhere without it.
     _on_desk: Rc<OnDesk>,
@@ -268,7 +266,7 @@ impl Developer {
         });
         let filler = Rc::new(PreviewFiller {
             seeds: Arc::new(seeds),
-            clones: clones.clone(),
+            clones,
             artifacts: ArtifactsForSeeds {
                 data,
                 locks: Arc::new(from.shared.locks.clone()),
@@ -295,7 +293,6 @@ impl Developer {
         Made {
             tools,
             config_dir: paths.config_dir().to_owned(),
-            clones,
             filler,
             _on_desk: on_desk,
         }
@@ -460,26 +457,6 @@ impl Developer {
                 title: found.title,
                 display_id: found.display_id,
             })
-        })
-    }
-
-    pub fn create_preview_clone(&self, folder: &str) -> Later<String> {
-        let clones = self.0.made.get().map(|made| made.clones.clone());
-        let folder = folder.to_owned();
-        Box::pin(async move {
-            let clones = clones.ok_or("the tools for developers are not there")?;
-            Ok(clones.create(&folder).await?.path)
-        })
-    }
-
-    pub fn fill_preview_clone(&self, folder: &str) -> Later<()> {
-        let clones = self.0.made.get().map(|made| made.clones.clone());
-        let folder = PathBuf::from(folder);
-        Box::pin(async move {
-            if let Some(clones) = clones {
-                clones.fill(&folder.to_string_lossy()).await;
-            }
-            Ok(())
         })
     }
 }

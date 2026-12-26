@@ -62,6 +62,10 @@ sources = [
 [lints]
 workspace = true
 
+[features]
+# `__KANGENTIC_DEV__` in a release build, as the page of the app always is. `kangentic-app` turns it on with its own.
+devtools = []
+
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true

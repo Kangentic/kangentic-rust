@@ -117,7 +117,7 @@ macro_rules! setting_props {
 
 /// The settings of this build, in the order of the original's list.
 pub fn settings_registry() -> impl Iterator<Item = &'static SettingDefinition> {
-    registry_of(cfg!(debug_assertions))
+    registry_of(cfg!(any(debug_assertions, feature = "devtools")))
 }
 
 /// Those of a development build, or those of a packaged one.

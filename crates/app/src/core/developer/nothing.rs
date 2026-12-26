@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
-use kangentic_app_core::program::{Later, Program};
+use kangentic_app_core::program::Program;
 use kangentic_app_core::quit::clean_up::StepError;
 use kangentic_app_core::start::StartupTimer;
 use kangentic_app_services::task_cleanup::outside::WorktreePreviews;
@@ -64,13 +64,5 @@ impl Developer {
 
     pub fn preview_task_label(&self, _: &str) -> Option<String> {
         None
-    }
-
-    pub fn create_preview_clone(&self, _: &str) -> Later<String> {
-        Box::pin(async { Err("only a build for developers has previews".into()) })
-    }
-
-    pub fn fill_preview_clone(&self, _: &str) -> Later<()> {
-        Box::pin(async { Ok(()) })
     }
 }

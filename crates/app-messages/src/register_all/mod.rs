@@ -132,7 +132,7 @@ pub fn start_all(parts: &dyn AppParts) {
             is_enabled: phone_link
                 .and_then(|phone_link| phone_link.enabled)
                 .unwrap_or(false),
-            relay_url: resolve_relay_url(phone_link, cfg!(debug_assertions)),
+            relay_url: resolve_relay_url(phone_link, cfg!(any(debug_assertions, feature = "devtools"))),
         },
         Step::HostLosses,
         Step::Projects,

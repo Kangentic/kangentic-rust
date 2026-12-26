@@ -13,6 +13,10 @@ sources = []
 [lints]
 workspace = true
 
+[features]
+# The page as a build for developers has it. `scripts/port-spec/build-page.mjs` asks for it with a development page.
+devtools = ["kangentic-app/devtools"]
+
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-devtools-screens = { path = "../devtools-screens" }
