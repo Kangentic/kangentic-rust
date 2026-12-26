@@ -1,0 +1,1070 @@
+//! The program of `kangentic-app-core` in this process: what the app does after its start, while it runs, and as it ends.
+//!
+//! The original is one process with a window in it. Here the window's program is another one, which opens before the core
+//! and can go while the core stays. So the program takes the window that is there for the one it would make, and the next
+//! one when somebody opens the app again. What the core has done by then is a step that does nothing here.
+
+use std::cell::{Cell, RefCell};
+use std::io;
+use std::path::PathBuf;
+use std::rc::{Rc, Weak};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use futures_util::future::LocalBoxFuture;
+use jiff::Timestamp;
+use kangentic_activity_tracking::Timers;
+use kangentic_agent_common::Platform;
+use kangentic_agent_common::files::SystemFiles;
+use kangentic_agents_antigravity_qwen::pop_out::{MessageTarget, Rect, SavedBounds};
+use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::crash_notice::CrashNoticeHolder;
+use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
+use kangentic_analytics_push::analytics::run_uptime::{PreviousRun, RecordedExit, RunUptime};
+use kangentic_analytics_push::analytics::umami::UmamiProps;
+use kangentic_analytics_push::outside as analytics;
+use kangentic_app_config::config::{ConfigManager, Values, app_config, atomic_write_json};
+use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_core::program::{
+    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, Prepared, Program, ProgramApp, ProgramFacts,
+    ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents, WindowStep, Work,
+};
+use kangentic_app_core::quit::QuitCause;
+use kangentic_app_core::quit::clean_up::{CleanUpOptions, StepError};
+use kangentic_app_core::quit::failsafe::{OwnProcess, ThisProcess, start_hard_failsafe};
+use kangentic_app_core::quit::routes::QuitAnswer;
+use kangentic_app_core::relaunch::{RelaunchApp, RelaunchContext, Restart};
+use kangentic_app_core::shell_env::ShellEnv;
+use kangentic_app_core::start::{StartupGate, StartupTimer};
+use kangentic_app_core::updater::{AutoUpdateSetting, CheckReason};
+use kangentic_app_core::windows::{MessageBox, MessageKind};
+use kangentic_app_messages::i18n::{init_language, locale_argument};
+use kangentic_app_messages::register_all::messages::caught;
+use kangentic_app_messages_sessions::system::windows::AppWindow as _;
+use kangentic_app_messages_tasks::projects::ProjectMessages;
+use kangentic_automations::stop_script::StopScripts;
+use kangentic_devtools::server::app::NativeMenuKind;
+use kangentic_diagnostics::clock::SystemMeasuringClock;
+use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
+use kangentic_diagnostics::gpu_health::{
+    FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
+};
+use kangentic_diagnostics::host_memory::SystemHostMemory;
+use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
+use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
+use kangentic_pty_lifecycle::main_thread::Tasks;
+use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
+use kangentic_pty_sessions::reports::abandoned::report_abandoned_launches;
+use kangentic_pty_sessions::reports::launch::LaunchReporter;
+use kangentic_shared_types::{CrashNotice, HostMemorySample, Number, Project};
+use kangentic_workflow_core::Workflows;
+use kangentic_workflow_core::agent_app::Background as _;
+use kangentic_workflow_core::app::Projects as _;
+use serde_json::Value;
+use tokio::sync::{Notify, mpsc, watch};
+
+use super::desk::Desk;
+use super::desktop::Desktop;
+use super::git::NoUsage;
+use super::news::News;
+use super::outside::Log;
+use super::quit::Quit;
+use super::shared::{AppProjects, OnTheDesk, Shared};
+use super::tools_here::NoProcessList;
+use super::window_link::WindowError;
+use crate::window_messages::{Happened, ShownMessage, WindowCall};
+
+/// `WEBGL_AVAILABILITY_WAIT_MS`
+const WEBGL_WAIT: Duration = Duration::from_millis(3_000);
+
+const RUN_UPTIME_FILE: &str = "analytics-run.json";
+const GPU_HEALTH_FILE: &str = "gpu-health.json";
+
+/// Whether a page can draw with WebGL, which only a page can say. The browser gives no list of its features here.
+const LOOK_AT_WEBGL: &str = "(() => { const canvas = document.createElement('canvas'); \
+    const context = canvas.getContext('webgl2'); if (!context) return 'disabled_off'; \
+    context.getExtension('WEBGL_lose_context')?.loseContext(); return 'enabled'; })()";
+
+/// `app.getPreferredSystemLanguages()`, which here the browser of the page knows.
+const LANGUAGES: &str = "[...navigator.languages]";
+
+/// `NODE_ENV` is `test`, as the original's end to end tests start the app.
+pub fn is_test() -> bool {
+    cfg!(test) || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test")
+}
+
+/// `process.arch`
+fn node_arch() -> &'static str {
+    match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    }
+}
+
+/// What the program is made of. The parts of the core are made before it.
+pub struct ProgramFrom<'a> {
+    pub desk: &'a Desk,
+    pub shared: &'a Shared,
+    pub projects: ProjectMessages,
+    pub workflows: Rc<Workflows>,
+    /// Only with agents, so only in the test container.
+    pub agents: Option<AgentsOfProgram>,
+    pub news: Rc<News>,
+    pub quit: Quit,
+    pub quit_cause: Arc<QuitCause>,
+    /// Asks the core to end.
+    pub stop: Arc<Notify>,
+}
+
+pub struct AgentsOfProgram {
+    pub sessions: Rc<SessionManager>,
+    pub stop_scripts: Rc<StopScripts>,
+    pub launches: Rc<LaunchReporter>,
+}
+
+/// The program, and what its messages ask beside it.
+pub struct AppProgram {
+    pub program: Rc<Program>,
+    app: Rc<CoreApp>,
+    /// Whether the start is over, for a page that asks earlier.
+    started: watch::Sender<bool>,
+}
+
+/// The app around the program.
+struct CoreApp {
+    folder: PathBuf,
+    configs: ConfigManager,
+    timers: Rc<Timers>,
+    desktop: Desktop,
+    projects: AppProjects,
+    messages: ProjectMessages,
+    workflows: Rc<Workflows>,
+    agents: Option<AgentsOfProgram>,
+    news: Rc<News>,
+    auto_update: Rc<AutoUpdateSetting>,
+    /// The two timers that look for news have begun, with the first window.
+    follows_updates: Cell<bool>,
+    follows_announcements: Cell<bool>,
+    uptime: RunUptime,
+    started_at: Timestamp,
+    crash_notices: Arc<CrashNoticeHolder>,
+    host_memory: Arc<HostMemory>,
+    memory_sampler: RefCell<Option<HostMemorySampler>>,
+    descriptors: Arc<DescriptorTable>,
+    descriptor_probe: RefCell<Option<DescriptorTableProbe>>,
+    webgl: Webgl,
+    /// Asked of a page once somebody wants to know.
+    languages: RefCell<Option<Vec<String>>>,
+    /// Of the main window that is there.
+    window: RefCell<Option<WindowEvents>>,
+    restart: Restart,
+    /// What the window's program says of a restart.
+    starts_again: RefCell<Option<StartsAgain>>,
+    quit: Quit,
+    stop: Arc<Notify>,
+    /// The terminals have ended, and the program asks for the quit again.
+    ends_now: Arc<Notify>,
+}
+
+type StartsAgain = LocalBoxFuture<'static, Result<(), WindowError>>;
+
+/// What the page said of WebGL.
+#[derive(Clone)]
+struct Webgl {
+    gate: Rc<WebglAvailabilityGate>,
+    word: Arc<Mutex<Option<String>>>,
+}
+
+impl Webgl {
+    fn new() -> Self {
+        let word = Arc::<Mutex<Option<String>>>::default();
+        let told = Arc::clone(&word);
+        let read = move || told.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        Self {
+            gate: Rc::new(WebglAvailabilityGate::new(read, WEBGL_WAIT)),
+            word,
+        }
+    }
+
+    /// Without an answer of the page the gate ends its wait by itself.
+    async fn look(&self, desktop: &Desktop) {
+        let is_known = self.word.lock().is_ok_and(|word| word.is_some());
+        if is_known {
+            return;
+        }
+        let script = LOOK_AT_WEBGL.to_owned();
+        let asked = desktop
+            .link
+            .ask::<String>(WindowCall::RunScript { page: None, script });
+        if let Ok(said) = asked.await {
+            *self.word.lock().unwrap_or_else(PoisonError::into_inner) = Some(said);
+            self.gate.note_gpu_report();
+        }
+    }
+}
+
+/// Ends the core alone, on a computer where nothing else may be ended. Its deadline has passed then.
+struct OnlyItself;
+
+impl OwnProcess for OnlyItself {
+    fn kill_tree(&self) -> bool {
+        false
+    }
+
+    fn kill_group(&self) -> bool {
+        false
+    }
+
+    fn kill_self(&self) -> bool {
+        false
+    }
+
+    fn exit(&self, code: i32) {
+        std::process::exit(code);
+    }
+}
+
+/// Work of the desk's thread, as the crates of the program ask for it.
+pub struct DeskTasks;
+
+impl Tasks for DeskTasks {
+    fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
+        OnTheDesk.spawn(task);
+    }
+
+    fn off_main(&self, work: Box<dyn FnOnce() + Send>) {
+        tokio::task::spawn_blocking(work);
+    }
+}
+
+/// The main window that is open. A window's program that comes later has the next one.
+struct OpenWindow {
+    desktop: Desktop,
+    events: WindowEvents,
+}
+
+impl MessageTarget for OpenWindow {
+    fn is_destroyed(&self) -> bool {
+        MessageTarget::is_destroyed(&self.desktop.main_window())
+    }
+
+    fn send(&self, channel: &str, values: &[Value]) {
+        MessageTarget::send(&self.desktop.main_window(), channel, values);
+    }
+}
+
+impl MainWindow for OpenWindow {
+    fn web_contents_id(&self) -> u32 {
+        self.desktop.main_page_id()
+    }
+
+    fn is_minimized(&self) -> bool {
+        self.desktop.main_window().is_minimized()
+    }
+
+    fn is_maximized(&self) -> bool {
+        self.desktop.main_window().is_maximized()
+    }
+
+    fn is_visible(&self) -> bool {
+        !self.is_destroyed()
+    }
+
+    fn bounds(&self) -> Rect {
+        let now = self.desktop.link.standing(None).unwrap_or_default();
+        Rect {
+            x: now.bounds.x,
+            y: now.bounds.y,
+            width: now.bounds.width,
+            height: now.bounds.height,
+        }
+    }
+
+    /// The window's program gave it the icon.
+    fn set_icon(&self) {}
+
+    /// The port keeps a name of its own there.
+    fn set_title(&self, _title: &str) {}
+
+    fn show(&self) {
+        self.desktop.main_window().show();
+    }
+
+    /// Only a build for developers starts behind the other windows, by an argument that the port does not have.
+    fn show_minimized_inactive(&self) {}
+
+    fn focus(&self) {
+        self.desktop.main_window().focus();
+    }
+
+    fn restore(&self) {
+        self.desktop.main_window().restore();
+    }
+
+    fn maximize(&self) {
+        self.desktop.main_window().maximize();
+    }
+
+    /// The browser of a debug build opens them by itself with the same keys.
+    fn toggle_dev_tools(&self) {}
+
+    /// The page is there. What follows a page that has loaded comes after the call, as an event does.
+    fn load_page(&self) -> Result<(), StepError> {
+        let events = self.events.clone();
+        OnTheDesk.spawn(Box::pin(async move { events.send(WindowEvent::FinishedLoading) }));
+        Ok(())
+    }
+}
+
+/// What a restart asks. The window's program starts the app again, because it is the one that starts a core.
+struct ByTheWindow<'a>(&'a CoreApp);
+
+impl RelaunchApp for ByTheWindow<'_> {
+    fn install_pending_update_and_relaunch(&self) -> bool {
+        self.0.news.updater.quit_and_install_if_pending()
+    }
+
+    fn relaunch(&self) {
+        let asked = self.0.desktop.link.ask(WindowCall::StartAgain);
+        self.0.starts_again.replace(Some(Box::pin(asked)));
+    }
+
+    /// The core ends once the window's program knows that it is to start the next one.
+    fn quit(&self) {
+        let Some(asked) = self.0.starts_again.take() else {
+            return self.0.quit();
+        };
+        let stop = Arc::clone(&self.0.stop);
+        OnTheDesk.spawn(Box::pin(async move {
+            if let Err(error) = asked.await {
+                tracing::error!("[APP] The app ends and does not start again: {error}");
+            }
+            stop.notify_one();
+        }));
+    }
+
+    fn write_file(&self, path: &str, contents: &str) -> io::Result<()> {
+        std::fs::write(path, contents)
+    }
+}
+
+impl CoreApp {
+    fn file(&self, name: &str) -> PathBuf {
+        self.folder.join(name)
+    }
+
+    fn file_text(&self, name: &str) -> String {
+        self.file(name).to_string_lossy().into_owned()
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a time in milliseconds is far below the limit"
+    )]
+    fn now(&self) -> i64 {
+        self.timers.now_ms() as i64
+    }
+
+    /// Whether the port may work in the folder of every project. It writes there before the guard sees the project.
+    fn may_open_all(&self) -> Result<(), Caught> {
+        let projects = self.projects.list_including_hidden();
+        projects
+            .and_then(|projects| {
+                let mut folders = projects.iter().filter(|project| project.remote.is_none());
+                folders.try_for_each(|project| self.projects.check_folder(&project.path))
+            })
+            .map_err(|error| caught(&error))
+    }
+
+    fn on_projects<Work>(
+        &self,
+        work: impl FnOnce(ProjectMessages) -> Work + 'static,
+    ) -> LocalBoxFuture<'static, Result<(), Caught>>
+    where
+        Work: Future<Output = Result<(), kangentic_app_services::app::Failure>> + 'static,
+    {
+        if let Err(refused) = self.may_open_all() {
+            return Box::pin(std::future::ready(Err(refused)));
+        }
+        let messages = self.messages.clone();
+        Box::pin(async move { work(messages).await.map_err(|error| caught(&*error)) })
+    }
+
+    /// The memory is read on a thread of the runtime, and the program hears of it here.
+    fn sample_memory(&self, program: &Rc<Program>) {
+        let (tell, mut told) = mpsc::unbounded_channel::<Option<HostMemorySample>>();
+        let low = tell.clone();
+        let count = Arc::new(Mutex::new(Number::from(0_u32)));
+        let counted = Arc::clone(&count);
+        let options = HostMemoryOptions {
+            processes: Arc::new(NoProcessList),
+            live_session_count: Box::new(move || counted.lock().ok().map(|count| *count)),
+            // Both fail only while the core ends.
+            on_spell_start: Box::new(move |_| drop(low.send(None))),
+            on_sample: Box::new(move |sample| drop(tell.send(Some(sample.clone())))),
+        };
+        self.memory_sampler.replace(Some(self.host_memory.start(options)));
+        let program = Rc::downgrade(program);
+        let sessions = self.agents.as_ref().map(|agents| Rc::downgrade(&agents.sessions));
+        OnTheDesk.spawn(Box::pin(async move {
+            while let Some(news) = told.recv().await {
+                let Some(program) = program.upgrade() else {
+                    return;
+                };
+                match news {
+                    Some(sample) => program.memory_sampled(&sample),
+                    None => program.memory_is_low(),
+                }
+                if let Some(sessions) = sessions.as_ref().and_then(Weak::upgrade) {
+                    let active = u32::try_from(sessions.session_counts().active).unwrap_or(u32::MAX);
+                    if let Ok(mut count) = count.lock() {
+                        *count = active.into();
+                    }
+                }
+            }
+        }));
+    }
+}
+
+/// Nothing to wait for.
+fn done<T: 'static>(value: T) -> LocalBoxFuture<'static, T> {
+    Box::pin(std::future::ready(value))
+}
+
+impl ProgramApp for CoreApp {
+    fn run(&self, program: &Rc<Program>, step: Step) -> Result<(), StepError> {
+        match step {
+            Step::InitLanguage => {
+                init_language(&app_config(&self.configs.load()));
+            }
+            Step::RememberRegisteredRoots => {
+                self.projects.rows(|projects| {
+                    projects.remember_registered_roots();
+                    Ok(())
+                })?;
+            }
+            Step::InitRunUptime => {
+                self.uptime
+                    .init(&self.file(RUN_UPTIME_FILE), self.started_at.as_millisecond());
+            }
+            Step::StartHostMemorySampler => self.sample_memory(program),
+            Step::StartDescriptorTableProbe => {
+                let probe = self.descriptors.start(|tags| {
+                    tracing::error!("[descriptors] the table is nearly full: {tags:?}");
+                });
+                self.descriptor_probe.replace(Some(probe));
+            }
+            Step::ReportAbandonedLaunches => {
+                if let Some(agents) = &self.agents {
+                    let file = self.file_text(kangentic_app_core::running::ABANDONED_LAUNCHES_FILE);
+                    report_abandoned_launches(&SystemFiles, &file, &agents.launches)?;
+                }
+            }
+            Step::CheckpointRunUptime => self.uptime.checkpoint(self.now()),
+            Step::CheckForUpdatesAfterWake => {
+                OnTheDesk.spawn(self.news.updater.request_check(CheckReason::Wake));
+            }
+            Step::TickHeldOffStops => {
+                if let Some(agents) = &self.agents {
+                    agents.stop_scripts.tick_held_off();
+                }
+            }
+            Step::ArmWindowReload => self.crash_notices.arm_window_reload(),
+            Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
+            Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
+            // The core did it as it started, or the window's program did it.
+            Step::StartEventLoopLagMonitor
+            | Step::DropInheritedAccountHomes
+            | Step::InstallMessageReporting
+            | Step::InstallDiagnostics
+            | Step::DisableGraphicsCard
+            | Step::SetAppId
+            | Step::SetApplicationMenu
+            | Step::AttachCheckpointDriver
+            | Step::SetWorktreeRemovedListener
+            | Step::SetWorktreeRemovingListener
+            | Step::SetDatabaseOpenFailureNotifier
+            | Step::SetGlobalDatabaseFailureNotifier
+            | Step::SetWriteFailureNotifier
+            | Step::ConfigureArtifactServer
+            | Step::SetToolRelay
+            | Step::SetPermissionRequestHandler
+            | Step::SetPermissionCheckHandler
+            | Step::SetDockIcon
+            | Step::InstallBackgroundPreviewCheck
+            | Step::SetWriteLockProbe
+            // Nothing of `node-pty` is here.
+            | Step::SkipConsoleListHelper
+            | Step::EnsureSpawnHelperPermissions
+            // The port counts nothing and sends nothing.
+            | Step::InitAnalytics
+            | Step::InitUsageAnalytics
+            | Step::TrackSettingsSnapshot
+            | Step::NoteAppBlur
+            | Step::NoteAppFocus
+            | Step::NoteWake
+            | Step::ReportPtyHostStall
+            // `join-all.md` has what is still to connect.
+            | Step::InstallDevtools
+            | Step::StartSignInKeepAlive
+            | Step::AttachAppNap
+            | Step::StartStayAwake
+            | Step::StartIdleBrowserSweep
+            | Step::DestroyLanes
+            // The window's program closes them with the main window.
+            | Step::DestroyPopOuts
+            // `at_the_end` of `thread.rs` ends these.
+            | Step::QuitDevtools
+            | Step::StopPullRequestRefresh
+            | Step::StopGitFetch
+            | Step::StopSignInKeepAlive
+            | Step::DisposeRetrieval
+            | Step::DisposeRetrievalWorker
+            | Step::DisposeLineCounts
+            | Step::DisposeWorktreeCopies
+            | Step::DisposeTranscription
+            | Step::CloseToolServer
+            | Step::CloseArtifactServer
+            | Step::DisposeMobileBridge
+            | Step::DisposeDesktopNotifier
+            | Step::DisposeAppBadge
+            // `CoreLog::end` writes them after everything else.
+            | Step::DrainQueuedLogs => {}
+        }
+        Ok(())
+    }
+
+    fn run_with_window(
+        &self,
+        _program: &Rc<Program>,
+        step: WindowStep,
+        window: &Rc<dyn MainWindow>,
+    ) -> Result<(), StepError> {
+        let window: Rc<dyn MessageTarget> = window.clone();
+        match step {
+            // The first window can come after the start, and then it is these two that begin to look.
+            WindowStep::InitUpdater | WindowStep::UpdateUpdaterWindow => {
+                if self.follows_updates.replace(true) {
+                    self.news.updater.update_window(window);
+                } else {
+                    self.news.updater.init(window, &self.auto_update);
+                }
+            }
+            WindowStep::InitAnnouncements | WindowStep::UpdateAnnouncementsWindow => {
+                if self.follows_announcements.replace(true) {
+                    self.news.announcements.update_window(window);
+                } else {
+                    self.news.announcements.init(window);
+                }
+            }
+            // The core answers since it started, and the window's program has its place in the taskbar.
+            WindowStep::MirrorConsole
+            | WindowStep::ApplyDevTaskbarIdentity
+            | WindowStep::RegisterMessages => {}
+        }
+        Ok(())
+    }
+
+    fn begin(&self, _program: &Rc<Program>, work: Work) -> LocalBoxFuture<'static, Result<(), Caught>> {
+        match work {
+            Work::ActivateAllProjects => {
+                self.on_projects(|projects| async move { projects.activate_all().await })
+            }
+            Work::PruneStaleWorktreeProjects => {
+                self.on_projects(|projects| async move { projects.prune_stale_worktrees().await })
+            }
+            // `SERVICES` has the two of the credentials.
+            Work::WarmGitLabCredentials
+            | Work::WarmBitbucketCredentials
+            | Work::SweepRemovedFolderTrust
+            | Work::CheckAppNap
+            | Work::TakeMemoryCensus
+            | Work::SweepBrowserData
+            // Only an Electron that a build for developers left behind.
+            | Work::ReapZombies => done(Ok(())),
+        }
+    }
+
+    fn settings(&self) -> Arc<Values> {
+        self.configs.load()
+    }
+
+    fn save_settings(&self, changes: &Values) -> bool {
+        self.configs.save(changes)
+    }
+
+    fn peek_previous_run(&self) -> Option<PreviousRun> {
+        self.uptime.peek_previous_run(&self.file(RUN_UPTIME_FILE))
+    }
+
+    /// The port sends nothing.
+    fn init_error_reporting(&self, _previous_run: Option<&PreviousRun>) {}
+
+    /// The window's program starts the browser, before there is a core (`pages.rs`).
+    fn append_switch(&self, _name: &str) {}
+
+    fn set_browser_data_folder(&self, _folder: &str) {}
+
+    /// The core holds its claim on the data folder since it started.
+    fn request_single_instance_lock(&self) -> bool {
+        true
+    }
+
+    /// What the agents see of this computer is settled in `starting.rs`.
+    fn restore_shell_env(&self) -> kangentic_app_core::program::Later<ShellEnv> {
+        done(Ok(ShellEnv::default()))
+    }
+
+    fn adopt_shell_env(&self, _shell: ShellEnv) -> Result<(), StepError> {
+        Ok(())
+    }
+
+    /// Without it there is no core.
+    fn ensure_global_database_readable(&self) -> kangentic_app_core::program::Later<()> {
+        done(Ok(()))
+    }
+
+    /// `SERVICES` has it.
+    fn start_tool_server(
+        &self,
+        _program: &Rc<Program>,
+        _address: ToolServerAddress,
+    ) -> kangentic_app_core::program::Later<()> {
+        done(Ok(()))
+    }
+
+    fn tool_server_failed(&self, _error: &StepError) {}
+
+    fn track_update_outcome(&self, _version: &str, _global_database_existed: bool) {}
+
+    /// Only for what is sent, and the port sends nothing. So it reads no number of this computer.
+    fn resolve_client_id(&self) -> kangentic_app_core::program::Later<String> {
+        done(Ok(String::new()))
+    }
+
+    fn keep_client_id(&self, _client_id: &str) {}
+
+    fn operating_system_props(&self) -> LocalBoxFuture<'static, UmamiProps> {
+        done(UmamiProps::default())
+    }
+
+    fn previous_run_props(&self) -> UmamiProps {
+        self.uptime.previous_run_launch_props()
+    }
+
+    fn previous_run_last_alive_at(&self) -> Option<String> {
+        self.uptime.previous_run_last_alive_at()
+    }
+
+    fn previous_run_log_line(&self) -> String {
+        self.uptime.previous_run_log_line()
+    }
+
+    fn record_exit(&self, exit: RecordedExit) {
+        self.uptime.record_exit(exit, self.now());
+    }
+
+    fn pending_gpu_escalation(&self) -> Option<GpuEscalationRecord> {
+        read_pending_gpu_escalation(&SystemFiles, &self.file_text(GPU_HEALTH_FILE))
+    }
+
+    fn clear_gpu_escalation(&self, last_at: &str) {
+        clear_gpu_escalation(&SystemFiles, &self.file_text(GPU_HEALTH_FILE), Some(last_at));
+    }
+
+    /// Only for a report, as the next one.
+    fn gpu_feature_status(&self) -> FeatureStatus {
+        FeatureStatus::default()
+    }
+
+    fn gpu_info(&self) -> LocalBoxFuture<'static, Option<Value>> {
+        done(None)
+    }
+
+    fn locale_argument(&self) -> String {
+        locale_argument()
+    }
+
+    fn is_error_reporting_active(&self) -> bool {
+        false
+    }
+
+    /// The window's program put its window there, and gave it its color.
+    fn saved_window_bounds(&self) -> Option<SavedBounds> {
+        None
+    }
+
+    fn window_background_color(&self) -> String {
+        String::new()
+    }
+
+    fn create_window(
+        &self,
+        _window: NewMainWindow,
+        events: WindowEvents,
+    ) -> Result<Rc<dyn MainWindow>, StepError> {
+        self.window.replace(Some(events.clone()));
+        Ok(Rc::new(OpenWindow {
+            desktop: self.desktop.clone(),
+            events,
+        }))
+    }
+
+    /// Asked when a window has come and the program has none.
+    fn open_window_count(&self) -> usize {
+        0
+    }
+
+    /// They close with the main window, and the core ends without them.
+    fn hide_all_windows(&self) {}
+
+    /// `pop_outs.rs` did it.
+    fn configure_pop_outs(&self, _hooks: PopOutHooks) -> Result<(), StepError> {
+        Ok(())
+    }
+
+    /// The browser shows a menu of its own.
+    fn show_context_menu(&self, _window: &Rc<dyn MainWindow>, _kind: NativeMenuKind, _click: &Value) {}
+
+    fn show_message(
+        &self,
+        _over: Option<&Rc<dyn MainWindow>>,
+        message: MessageBox,
+    ) -> kangentic_app_core::program::Later<usize> {
+        let shown = self
+            .desktop
+            .link
+            .ask::<usize>(WindowCall::ShowMessage(ShownMessage {
+                is_error: message.kind == MessageKind::Error,
+                title: message.title,
+                message: message.message,
+                detail: message.detail,
+                buttons: message.buttons,
+            }));
+        Box::pin(async move { Ok(shown.await?) })
+    }
+
+    fn is_registered(&self) -> bool {
+        true
+    }
+
+    /// The core has shown it, and a service brings it in order.
+    fn last_opened_project(&self) -> Option<Project> {
+        None
+    }
+
+    /// The next four are for a folder that the app was started for, and the port takes none.
+    fn open_project(&self, _path: &str) -> kangentic_app_core::program::Later<Option<Project>> {
+        done(Ok(None))
+    }
+
+    fn start_retrieval(&self, _project: &Project) -> Result<(), StepError> {
+        Ok(())
+    }
+
+    fn worktree_task_number(&self, _folder: &str) -> Option<i64> {
+        None
+    }
+
+    fn own_folders(&self) -> [String; 2] {
+        [String::new(), String::new()]
+    }
+
+    fn preview_task_label(&self, _folder: &str) -> Option<String> {
+        None
+    }
+
+    fn register_preview_tools(&self, _folder: &str) -> Result<(), StepError> {
+        Ok(())
+    }
+
+    fn create_preview_clone(&self, _folder: &str) -> kangentic_app_core::program::Later<String> {
+        done(Err("the port has no previews".into()))
+    }
+
+    fn fill_preview_clone(&self, _path: &str) -> kangentic_app_core::program::Later<()> {
+        done(Ok(()))
+    }
+
+    fn session_totals(&self) -> SessionTotals {
+        let Some(agents) = &self.agents else {
+            return SessionTotals::default();
+        };
+        let counts = agents.sessions.session_counts();
+        SessionTotals {
+            active: counts.active,
+            suspended: counts.suspended,
+            queued: agents.sessions.queued_count(),
+            total: counts.total,
+        }
+    }
+
+    fn note_cpu_speed_limit(&self, _limit: f64) {}
+
+    fn resume_phone_sessions(&self, _reason: &str) {}
+
+    fn probe_phones(&self, _reason: &str) {}
+
+    fn release_worktree(&self, _path: &str) {}
+
+    fn last_memory_sample(&self) -> Option<HostMemorySample> {
+        self.host_memory.last_sample()
+    }
+
+    fn keep_memory_context(&self, _sample: &HostMemorySample) {}
+
+    fn tell_workflow_memory_gate(&self, sample: &HostMemorySample) -> Result<(), StepError> {
+        self.workflows
+            .note_memory_sample(&self.host_memory.as_read(sample));
+        Ok(())
+    }
+
+    fn take_crash_notice(&self) -> Option<CrashNotice> {
+        self.crash_notices.take()
+    }
+
+    fn system_languages(&self) -> Vec<String> {
+        self.languages.borrow().clone().unwrap_or_default()
+    }
+
+    fn relaunch(&self, context: RelaunchContext<'_>) -> Result<(), StepError> {
+        self.restart.relaunch(&ByTheWindow(self), context)?;
+        Ok(())
+    }
+
+    fn quit(&self) {
+        if self.quit.has_begun() {
+            self.ends_now.notify_one();
+        } else {
+            self.stop.notify_one();
+        }
+    }
+
+    fn exit_app(&self) {
+        self.stop.notify_one();
+    }
+
+    fn exit_process(&self) {
+        self.stop.notify_one();
+    }
+
+    fn start_failsafe(&self, on_fired: Box<dyn FnOnce()>) {
+        let process: Rc<dyn OwnProcess> = match self.quit.processes() {
+            Some(processes) => Rc::new(ThisProcess::new(processes)),
+            None => Rc::new(OnlyItself),
+        };
+        start_hard_failsafe(&self.timers, process, Platform::current(), on_fired);
+    }
+
+    fn clean_up(&self, program: &Rc<Program>, allow_grace: bool) -> PtyKillReport {
+        let options = CleanUpOptions {
+            allow_grace,
+            is_restart: self.restart.is_requested(),
+        };
+        self.quit.clean_up(program, options)
+    }
+
+    fn drain_pty_exits(&self, report: PtyKillReport) -> LocalBoxFuture<'static, ()> {
+        self.quit.drain(report)
+    }
+}
+
+impl AppProgram {
+    /// Makes it. Nothing begins before [`start`](Self::start).
+    pub fn new(from: ProgramFrom<'_>) -> Rc<Self> {
+        let desk = from.desk;
+        let folder = desk.databases.paths().config_dir().to_owned();
+        let quit_by = Arc::clone(&from.quit_cause);
+        let uptime = RunUptime::new(
+            Arc::new(analytics::SystemFiles),
+            Box::new(|path, value| atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)),
+            Box::new(move || quit_by.noted()),
+        );
+        let clock = Arc::new(SystemMeasuringClock::default());
+        let webgl = Webgl::new();
+        let started_at = Timestamp::now();
+        let app = Rc::new(CoreApp {
+            folder,
+            configs: desk.configs.clone(),
+            timers: Rc::clone(&desk.timers),
+            desktop: from.shared.desktop.clone(),
+            projects: from.shared.projects.clone(),
+            messages: from.projects,
+            workflows: from.workflows,
+            agents: from.agents,
+            news: from.news,
+            auto_update: Rc::clone(&desk.auto_update),
+            follows_updates: Cell::default(),
+            follows_announcements: Cell::default(),
+            uptime,
+            started_at,
+            crash_notices: Arc::new(CrashNoticeHolder::new(Arc::new(analytics::SystemClock))),
+            host_memory: Arc::new(HostMemory::new(
+                Arc::new(SystemHostMemory),
+                clock,
+                cfg!(debug_assertions),
+            )),
+            memory_sampler: RefCell::default(),
+            descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
+            descriptor_probe: RefCell::default(),
+            webgl: webgl.clone(),
+            languages: RefCell::default(),
+            window: RefCell::default(),
+            restart: Restart::default(),
+            starts_again: RefCell::default(),
+            quit: from.quit,
+            stop: from.stop,
+            ends_now: Arc::default(),
+        });
+        let is_dev = cfg!(debug_assertions);
+        let began = Instant::now();
+        let since = move || began.elapsed().as_secs_f64() * 1000.0;
+        let program = Program::new(ProgramParts {
+            app: Rc::clone(&app) as Rc<dyn ProgramApp>,
+            facts: ProgramFacts {
+                platform: Platform::current(),
+                arch: node_arch().to_owned(),
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+                is_packaged: !is_dev,
+                is_dev,
+                is_test: is_test(),
+                launch: LaunchArguments::default(),
+                // `keep_the_first_version` has seen to what a first start writes.
+                settings_file_existed: true,
+                global_database_existed: true,
+                started_at,
+            },
+            timers: Rc::clone(&desk.timers),
+            tasks: Rc::new(DeskTasks),
+            usage: Arc::new(NoUsage),
+            reports: Arc::new(Log),
+            shutdown: Arc::clone(&desk.quitting),
+            quit_cause: from.quit_cause,
+            gate: Arc::<StartupGate>::default(),
+            startup_timer: Rc::new(StartupTimer::new(!is_dev, 0.0, Box::new(since))),
+            boot_settle: Rc::clone(&desk.boot),
+            webgl: webgl.gate,
+            pull_request_reports: Rc::new(ChokepointReporter::new("pr", Arc::new(Log))),
+        });
+        let this = Rc::new(Self {
+            program,
+            app,
+            started: watch::Sender::new(false),
+        });
+        this.hear_the_window();
+        this
+    }
+
+    /// Tells the program what happens to the main window.
+    fn hear_the_window(self: &Rc<Self>) {
+        let this = Rc::downgrade(self);
+        self.app.desktop.on_happened(Rc::new(move |page, what| {
+            // `window_place.rs` keeps where it is, and the desktop says when it lost the keyboard.
+            if page.is_some() || what != Happened::Closed {
+                return;
+            }
+            let events = this.upgrade().and_then(|this| this.app.window.take());
+            if let Some(events) = events {
+                events.send(WindowEvent::Closed);
+            }
+        }));
+        let this = Rc::downgrade(self);
+        self.app.desktop.on_opened(Rc::new(move || {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            // The start makes its own window, also when none is there yet.
+            if *this.started.borrow() && this.app.window.borrow().is_none() {
+                this.program.activate();
+            }
+        }));
+    }
+
+    /// What the original does from its first line on, as far as the core has not done it. A service starts it.
+    pub fn start(self: &Rc<Self>) {
+        #[cfg(unix)]
+        end_on_a_signal(&self.program);
+        let this = Rc::clone(self);
+        OnTheDesk.spawn(Box::pin(async move {
+            match this.program.prepare() {
+                Ok(Prepared::GoOn) => this.program.start().await,
+                Ok(Prepared::RunsAlready) => {}
+                Err(error) => tracing::error!("[start] the program did not start: {error}"),
+            }
+            this.started.send_replace(true);
+        }));
+    }
+
+    /// A message that needs the start to be over waits for it.
+    pub async fn started(&self) {
+        // Fails only when the program is gone, and it is asked here.
+        let _ = self.started.subscribe().wait_for(|is_over| *is_over).await;
+    }
+
+    /// Asks the main page what it can draw, for the answer that follows.
+    pub async fn look_at_graphics(&self) {
+        self.app.webgl.look(&self.app.desktop).await;
+    }
+
+    /// Asks the main page which languages the person reads, for the answer that follows. Without a page there are none.
+    pub async fn look_at_languages(&self) {
+        if self.app.languages.borrow().is_some() {
+            return;
+        }
+        let script = LANGUAGES.to_owned();
+        let asked = self
+            .app
+            .desktop
+            .link
+            .ask(WindowCall::RunScript { page: None, script });
+        match asked.await {
+            Ok(languages) => drop(self.app.languages.replace(Some(languages))),
+            Err(error) => tracing::warn!("[I18N] The page did not say its languages: {error}"),
+        }
+    }
+
+    /// Ends what runs: the clean-up, and then the wait for the terminals.
+    pub async fn end(&self) {
+        if self.program.before_quit() == QuitAnswer::Hold {
+            self.app.ends_now.notified().await;
+        }
+    }
+}
+
+/// A first start notes its version, so that it shows no news of it. The first board reads it.
+pub fn keep_the_first_version(desk: &Desk, settings_existed: bool) {
+    if !settings_existed {
+        let version = Value::from(env!("CARGO_PKG_VERSION"));
+        desk.configs.save(&Values::from_iter([(
+            "lastWhatsNewShownVersion".to_owned(),
+            version,
+        )]));
+    }
+}
+
+/// `process.on('SIGINT')` and the two others.
+#[cfg(unix)]
+fn end_on_a_signal(program: &Rc<Program>) {
+    use tokio::signal::unix::{SignalKind, signal};
+    for kind in [
+        SignalKind::interrupt(),
+        SignalKind::terminate(),
+        SignalKind::hangup(),
+    ] {
+        let program = Rc::downgrade(program);
+        let mut asked = match signal(kind) {
+            Ok(asked) => asked,
+            Err(error) => {
+                tracing::error!("[start] the core does not hear a signal: {error}");
+                continue;
+            }
+        };
+        OnTheDesk.spawn(Box::pin(async move {
+            asked.recv().await;
+            if let Some(program) = program.upgrade() {
+                program.signal();
+            }
+        }));
+    }
+}

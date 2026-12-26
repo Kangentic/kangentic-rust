@@ -4,6 +4,7 @@
 mod system;
 
 use std::io::Cursor;
+use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use arboard::{Clipboard, ImageData};
@@ -13,16 +14,17 @@ use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
 use image::{ImageFormat, RgbaImage};
 use kangentic_core_link::Topic;
-use rfd::AsyncFileDialog;
+use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Theme, UserAttentionType, WebviewWindow};
 use tokio::sync::oneshot;
 
+use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};
 use crate::pages::{Pages, color};
 use crate::window_messages::{
-    OpenAsks, PickPath, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks, WindowCall,
+    OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks, WindowCall,
 };
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -145,6 +147,13 @@ impl WindowCalls {
             }),
             WindowCall::RevealPath(path) => self.beside(id, move || json(opener::reveal(path)?)),
             WindowCall::OpenLink(url) => self.beside(id, move || json(opener::open(url)?)),
+            WindowCall::StartAgain => {
+                self.answer(id, json(()));
+                self.pages
+                    .main
+                    .runtime
+                    .spawn(async move { calls.start_again().await });
+            }
             waits => {
                 self.pages.main.runtime.spawn(async move {
                     let done = calls.wait_for(waits).await;
@@ -166,6 +175,7 @@ impl WindowCalls {
     async fn wait_for(&self, call: WindowCall) -> Done {
         match call {
             WindowCall::PickPath(pick) => json(self.pick(pick).await?),
+            WindowCall::ShowMessage(message) => json(self.show_message(message).await?),
             WindowCall::ShowNotice(notice) => json(system::show_notice(notice, self.app_id).await?),
             WindowCall::TryKeys(keys) => json(self.on_main(move || try_keys(&keys)).await??),
             WindowCall::RunScript { page, script } => self.run_script(page, script).await,
@@ -211,6 +221,36 @@ impl WindowCalls {
             .map(|file| file.path().to_string_lossy().into_owned())
             .into_iter()
             .collect())
+    }
+
+    async fn show_message(&self, message: ShownMessage) -> Result<usize, Error> {
+        let window = self.window(None)?;
+        let last = message.buttons.last().cloned();
+        let showing = self.on_main(move || message_box(&window, message)).await?;
+        Ok(match showing.await {
+            // Escape presses the last one.
+            MessageDialogResult::Cancel | MessageDialogResult::No => 1,
+            MessageDialogResult::Custom(name) if Some(&name) == last.as_ref() => 1,
+            _ => 0,
+        })
+    }
+
+    /// The core ends and its databases are closed before the next one looks for them.
+    async fn start_again(&self) {
+        // From here on this window looks for no core, and so it starts none.
+        self.pages.main.core.end();
+        if let Err(error) = stop_core(&self.pages.main.guard).await {
+            eprintln!("kangentic-app: {error}");
+        }
+        let started = std::env::current_exe().and_then(|program| {
+            let mut again = Command::new(program);
+            again.args(std::env::args_os().skip(1));
+            again.spawn()
+        });
+        if let Err(error) = started {
+            eprintln!("kangentic-app: cannot start again: {error}");
+        }
+        self.app.exit(0);
     }
 
     fn write_text(&self, text: String) -> Done {
@@ -320,6 +360,29 @@ impl WindowCalls {
 
 fn json(value: impl Serialize) -> Done {
     Ok(serde_json::to_value(value)?)
+}
+
+/// Without a library for it, Windows shows a box with two buttons under names of its own.
+fn message_box(
+    window: &WebviewWindow,
+    message: ShownMessage,
+) -> std::pin::Pin<Box<dyn Future<Output = MessageDialogResult> + Send>> {
+    let buttons = match <[String; 2]>::try_from(message.buttons) {
+        Ok([yes, no]) => MessageButtons::OkCancelCustom(yes, no),
+        Err(_) => MessageButtons::Ok,
+    };
+    let level = if message.is_error {
+        MessageLevel::Error
+    } else {
+        MessageLevel::Warning
+    };
+    let shown = AsyncMessageDialog::new()
+        .set_parent(window)
+        .set_level(level)
+        .set_title(message.title)
+        .set_description(format!("{}\n\n{}", message.message, message.detail))
+        .set_buttons(buttons);
+    Box::pin(shown.show())
 }
 
 fn choose(

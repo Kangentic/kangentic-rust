@@ -4483,6 +4483,7 @@ dependencies = [
  "kangentic-core-link",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-devtools",
  "kangentic-devtools-screens",
  "kangentic-diagnostics",
  "kangentic-embeddings",

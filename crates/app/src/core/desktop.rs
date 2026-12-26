@@ -51,6 +51,9 @@ struct Listeners {
     returns: Vec<Heard>,
     /// These hear all that happens to a window.
     happened: Vec<HearsWindows>,
+    /// These run each time a main window is there after none was.
+    opened: Vec<Heard>,
+    is_open: bool,
     /// Who has the focus.
     focused: Option<Option<u32>>,
 }
@@ -104,9 +107,18 @@ impl Desktop {
         self.listeners.borrow_mut().happened.push(listener);
     }
 
+    /// `listener` runs each time somebody opens the main window.
+    pub fn on_opened(&self, listener: Heard) {
+        self.listeners.borrow_mut().opened.push(listener);
+    }
+
     fn happened(&self, page: Option<u32>, what: Happened) {
-        if page.is_none() && what == Happened::Blurred {
-            self.send_to(MAIN_PAGE, ipc::TRANSCRIBE_WINDOW_BLUR, &[]);
+        match what {
+            Happened::Blurred if page.is_none() => {
+                self.send_to(MAIN_PAGE, ipc::TRANSCRIBE_WINDOW_BLUR, &[]);
+            }
+            Happened::Closed if page.is_none() => self.listeners.borrow_mut().is_open = false,
+            _ => {}
         }
         // One of them can add another.
         let listeners = self.listeners.borrow().happened.clone();
@@ -134,7 +146,23 @@ impl Desktop {
         self.link.standing(self.window_with(page_id))
     }
 
+    fn main_window_is_there(&self) {
+        let opened = {
+            let mut listeners = self.listeners.borrow_mut();
+            if std::mem::replace(&mut listeners.is_open, true) {
+                return;
+            }
+            listeners.opened.clone()
+        };
+        for heard in opened {
+            heard();
+        }
+    }
+
     fn stands(&self, page: Option<u32>, now: Standing) {
+        if page.is_none() {
+            self.main_window_is_there();
+        }
         let (once, returns) = {
             let mut listeners = self.listeners.borrow_mut();
             if !now.focused {
@@ -549,5 +577,25 @@ mod tests {
             desktop.stands(page, now);
         }
         assert_eq!(*heard.borrow(), "once back back ");
+    }
+
+    #[test]
+    fn a_main_window_that_comes_back_is_opened_again() {
+        let desktop = desktop();
+        let opened = Rc::new(std::cell::Cell::new(0));
+        let counted = Rc::clone(&opened);
+        desktop.on_opened(Rc::new(move || counted.set(counted.get() + 1)));
+        let now = Standing::default();
+        desktop.stands(Some(2), now);
+        assert_eq!(opened.get(), 0);
+        desktop.stands(None, now);
+        desktop.stands(None, now);
+        assert_eq!(opened.get(), 1);
+        desktop.happened(Some(2), Happened::Closed);
+        desktop.stands(None, now);
+        assert_eq!(opened.get(), 1);
+        desktop.happened(None, Happened::Closed);
+        desktop.stands(None, now);
+        assert_eq!(opened.get(), 2);
     }
 }

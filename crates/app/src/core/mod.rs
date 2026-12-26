@@ -4,6 +4,7 @@
 mod accounts;
 mod agent_parts;
 mod agents;
+mod app_program;
 mod artifacts;
 mod background_answers;
 mod board;
@@ -33,6 +34,7 @@ mod live_typing;
 mod log;
 mod moves;
 mod naming;
+mod news;
 mod no_agents;
 mod no_design_agent;
 mod no_task_agents;
@@ -46,6 +48,7 @@ mod passes;
 mod paths;
 mod plan_approvals;
 mod pop_outs;
+mod program_answers;
 mod programs;
 mod projects;
 mod prompt_host;
@@ -84,7 +87,6 @@ use std::sync::Arc;
 use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
-use tokio::sync::Notify;
 
 pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
 
@@ -121,7 +123,7 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
 }
 
 async fn serve(claim: Claim, desk: &DeskThread, build: String) -> std::result::Result<(), LinkError> {
-    let stop = Arc::new(Notify::new());
+    let stop = Arc::clone(&desk.stop);
     let mut services = Services::new();
     services.share(desk.pushes.state())?;
     nothing_yet::answer(&mut services, desk.has_sessions)?;

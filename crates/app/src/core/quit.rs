@@ -1,20 +1,23 @@
-//! How the core ends when agents run in it: `syncShutdownCleanup` of the original, and then the wait for the terminals.
+//! What the program ends in the core as it quits: `syncShutdownCleanup` of the original, and the wait for the terminals.
 //!
 //! The rows of what runs are written before a terminal ends. The next start takes those agents back.
 
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_agent_common::process::SystemProcesses;
+use futures_util::future::LocalBoxFuture;
+use kangentic_activity_tracking::Timers;
+use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_app_config::config::{BoardConfigManager, ConfigManager};
 use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_core::program::Program;
+use kangentic_app_core::quit::QuitCause;
 use kangentic_app_core::quit::clean_up::{
-    CleanUpApp, CleanUpOptions, CleanUpParts, CleanUpStep, LastUsage, StepError, clean_up,
+    CleanUpApp, CleanUpOptions, CleanUpParts, CleanUpStep, EndingSessions, LastUsage, StepError, clean_up,
 };
 use kangentic_app_core::quit::exit_drain::drain_pty_exits;
 use kangentic_app_core::running::ABANDONED_LAUNCHES_FILE;
@@ -22,6 +25,7 @@ use kangentic_app_messages::session_metrics::SessionMetrics;
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_pty_sessions::manager::PtyKillReport;
 use kangentic_pty_sessions::reports::abandoned::record_abandoned_launches;
 use kangentic_shared_types::{Session, SessionRecord};
 use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
@@ -29,72 +33,118 @@ use rusqlite::Connection;
 
 use super::desk::Desk;
 use super::live::LiveAgents;
+use super::news::News;
 use super::no_agents::NoPanes;
 use super::shared::{AppProjects, OpenNow};
 
 /// See the module.
 pub struct Quit {
     parts: CleanUpParts,
+    app: Rc<CoreParts>,
     timers: Rc<Timers>,
-    /// What it ends stays whole until then.
-    _live: LiveAgents,
+    has_begun: Cell<bool>,
+    /// What it ends stays whole until then. None on this computer, where no agent runs.
+    live: Option<LiveAgents>,
 }
 
 impl Quit {
-    /// `others_wait` is the timer after which the other projects get their agents back.
     pub fn new(
         desk: &Desk,
-        live: LiveAgents,
+        live: Option<LiveAgents>,
         usage: LastNumbers,
-        others_wait: Rc<Cell<Option<TimerId>>>,
+        (news, quit_cause): (&Rc<News>, &Arc<QuitCause>),
     ) -> Self {
-        let app = CoreParts {
+        let app = Rc::new(CoreParts {
             settings: desk.configs.clone(),
             board: desk.board_files.clone(),
-            timers: Rc::clone(&desk.timers),
-            others_wait,
-            typing: Rc::clone(&live.typing.scheduler),
+            program: OnceCell::new(),
+            news: Rc::clone(news),
+            typing: live.as_ref().map(|live| Rc::clone(&live.typing.scheduler)),
             open: desk.open_now.clone(),
             abandoned_launches: desk.databases.paths().config_dir().join(ABANDONED_LAUNCHES_FILE),
+        });
+        let sessions: Rc<dyn EndingSessions> = match &live {
+            Some(live) => live.side.manager.clone(),
+            None => Rc::new(NoSessions),
         };
         Self {
             parts: CleanUpParts {
-                app: Rc::new(app),
-                sessions: live.side.manager.clone(),
+                app: app.clone(),
+                sessions,
                 databases: Rc::new(AppProjects::new(desk)),
                 stamps: Rc::new(SystemStamps),
                 browser: Rc::new(NoPanes),
                 usage: Rc::new(usage),
-                quit_cause: Arc::default(),
+                quit_cause: Arc::clone(quit_cause),
                 is_ephemeral: false,
             },
+            app,
             timers: Rc::clone(&desk.timers),
-            _live: live,
+            has_begun: Cell::default(),
+            live,
         }
     }
 
-    /// Ends the terminals, and waits until their processes are gone. Call it once the desk says that it quits.
-    pub async fn end(&self) {
-        let options = CleanUpOptions {
-            allow_grace: true,
-            is_restart: false,
-        };
-        let report = clean_up(&self.parts, options);
-        let is_alive = |pid| is_process_alive(&SystemProcesses, pid);
-        drain_pty_exits(Rc::clone(&self.timers), report, is_alive, |line| {
-            tracing::info!("{line}");
-        })
-        .await;
+    pub fn has_begun(&self) -> bool {
+        self.has_begun.get()
     }
+
+    /// What may end the processes this core started. Only the test container has any.
+    pub fn processes(&self) -> Option<Arc<dyn Processes>> {
+        self.live
+            .is_some()
+            .then(|| Arc::new(SystemProcesses) as Arc<dyn Processes>)
+    }
+
+    /// Ends all that runs, within the call.
+    pub fn clean_up(&self, program: &Rc<Program>, options: CleanUpOptions) -> PtyKillReport {
+        self.has_begun.set(true);
+        // It is the same one each time.
+        let _ = self.app.program.set(Rc::downgrade(program));
+        clean_up(&self.parts, options)
+    }
+
+    /// Waits until the processes of the terminals are gone.
+    pub fn drain(&self, report: PtyKillReport) -> LocalBoxFuture<'static, ()> {
+        let timers = Rc::clone(&self.timers);
+        Box::pin(async move {
+            let is_alive = |pid| is_process_alive(&SystemProcesses, pid);
+            drain_pty_exits(timers, report, is_alive, |line| tracing::info!("{line}")).await;
+        })
+    }
+}
+
+/// On this computer.
+struct NoSessions;
+
+impl EndingSessions for NoSessions {
+    fn list(&self) -> Vec<Session> {
+        Vec::new()
+    }
+
+    fn agent_never_ran(&self, _session_id: &str) -> bool {
+        false
+    }
+
+    fn abandoned_launch_tags(&self, _quit_by: &str) -> Vec<Tags> {
+        Vec::new()
+    }
+
+    fn kill_all(&self, _allow_grace: bool) -> PtyKillReport {
+        PtyKillReport::default()
+    }
+
+    fn dispose(&self) {}
 }
 
 /// The steps of the clean-up that the core has a part for.
 struct CoreParts {
     settings: ConfigManager,
     board: BoardConfigManager,
-    timers: Rc<Timers>,
-    others_wait: Rc<Cell<Option<TimerId>>>,
-    typing: Rc<TerminalSubmitScheduler>,
+    /// It is made after this.
+    program: OnceCell<Weak<Program>>,
+    news: Rc<News>,
+    typing: Option<Rc<TerminalSubmitScheduler>>,
     open: OpenNow,
     abandoned_launches: PathBuf,
 }
@@ -104,12 +154,18 @@ impl CleanUpApp for CoreParts {
         match step {
             CleanUpStep::FlushProjectSettings => self.settings.flush_unwritten_project_overrides(),
             CleanUpStep::ClearPendingTimers => {
-                if let Some(wait) = self.others_wait.take() {
-                    self.timers.clear(wait);
+                if let Some(program) = self.program.get().and_then(Weak::upgrade) {
+                    program.clear_pending_timers()?;
                 }
             }
+            CleanUpStep::StopUpdaterTimers => self.news.updater.stop_timers(),
+            CleanUpStep::StopAnnouncementTimers => self.news.announcements.stop_timers(),
             CleanUpStep::DetachBoardConfig => self.board.detach(),
-            CleanUpStep::CancelTerminalSubmits => self.typing.cancel_all(),
+            CleanUpStep::CancelTerminalSubmits => {
+                if let Some(typing) = &self.typing {
+                    typing.cancel_all();
+                }
+            }
             // `at_the_end` of `thread.rs` ends the others, and closes the databases after the wait for the terminals.
             _ => {}
         }

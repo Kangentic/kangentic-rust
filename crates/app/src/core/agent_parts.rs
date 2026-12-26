@@ -121,7 +121,7 @@ impl AgentParts {
             restarted: none.clone(),
             metered: none.clone(),
             of_projects: none.clone(),
-            runtime: Rc::new(NothingRuns),
+            runtime: Rc::new(NothingRuns::default()),
             of_workflows: none.clone(),
             of_tasks: none.clone(),
             live_usage: none.clone(),

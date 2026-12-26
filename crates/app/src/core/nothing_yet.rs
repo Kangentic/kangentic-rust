@@ -4,9 +4,9 @@
 //! What a page asks for only after a click is not here. It is answered as not available yet.
 
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{announcements, browser, mobile, sessions, ssh, updater};
+use kangentic_artifact_viewer::bridge::messages::{browser, mobile, sessions, ssh};
 use kangentic_core_link::{LinkError, Request, Services};
-use kangentic_shared_types::{QueueSnapshot, UpdatePhase, UpdateStatus};
+use kangentic_shared_types::QueueSnapshot;
 
 /// Answers every `R` with the same value.
 fn always<R: Request>(
@@ -45,18 +45,5 @@ pub fn answer(services: &mut Services, has_sessions: bool) -> Result<(), LinkErr
     always::<mobile::GetTerminalStreams>(services, Vec::new)?;
     always::<ssh::ListHosts>(services, Vec::new)?;
     always::<browser::GetOffscreenSurfaces>(services, Vec::new)?;
-    always::<browser::GetCrashedSurfaces>(services, IndexMap::new)?;
-    always::<announcements::GetHistory>(services, Vec::new)?;
-    always::<updater::GetStatus>(services, || UpdateStatus {
-        phase: UpdatePhase::Idle,
-        password_required: false,
-        supported: false,
-        version: None,
-        release_notes: None,
-        release_date: None,
-        last_checked_at: None,
-        waiting_agent_count: None,
-        blocked: None,
-    })?;
-    Ok(())
+    always::<browser::GetCrashedSurfaces>(services, IndexMap::new)
 }

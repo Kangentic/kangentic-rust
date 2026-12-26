@@ -4,7 +4,7 @@
 //! comes and runs up to its first wait. Then the next one begins, and the two overlap from there on.
 
 use std::any::Any;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
 use std::io;
@@ -15,11 +15,11 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 use std::thread;
-use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join_all};
-use kangentic_activity_tracking::{Clock, SystemClock, TimerId, Timers};
+use kangentic_activity_tracking::{Clock, SystemClock, Timers};
+use kangentic_app_core::quit::QuitCause;
 use kangentic_app_core::start::BootSettle;
 use kangentic_app_messages::ipc_context::Registration;
 use kangentic_app_messages::register_all::listeners;
@@ -30,24 +30,26 @@ use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
-use kangentic_workflow_core::agent_app::Background as _;
 use tokio::runtime::Handle;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::LocalSet;
 
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
+use super::app_program::{AgentsOfProgram, AppProgram, ProgramFrom, keep_the_first_version};
 use super::desk::{Desk, DeskError, Result};
 use super::desktop::PageNumbers;
 use super::first_board;
 use super::live::LiveAgents;
+use super::news::{News, NewsFrom};
 use super::no_agents::NoAgents;
 use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
-use super::projects::tools_file;
+use super::program_answers;
+use super::projects::{NothingRuns, tools_file};
 use super::pushes::Pushes;
 use super::quit::{LastNumbers, Quit};
-use super::services::{BOARD_SHOWN, OPEN_PROJECT, OTHER_PROJECTS, TOOL_SERVER};
+use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
@@ -55,8 +57,8 @@ use super::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageHears};
 use crate::window_messages::{ClaimPage, Happened};
 
-/// The original waits this long, so the project that is shown has its agents back first.
-const OTHER_PROJECTS_DELAY: Duration = Duration::from_secs(5);
+/// The settings, in the data folder.
+const SETTINGS_FILE: &str = "config.json";
 
 /// What is left of a message after its first wait.
 type Rest = Option<LocalBoxFuture<'static, ()>>;
@@ -157,6 +159,8 @@ pub struct DeskThread {
     window: WindowLink,
     /// Whether agents run in this core, which is only in the test container.
     pub has_sessions: bool,
+    /// Asks the core to end.
+    pub stop: Arc<Notify>,
     pages: Arc<Mutex<Pages>>,
     registering: Arc<Mutex<Vec<Registering>>>,
 }
@@ -191,9 +195,11 @@ impl DeskThread {
         let guard = guard.clone();
         let pages = Pages::default();
         let numbers = pages.numbers.clone();
+        let stop = Arc::<Notify>::default();
+        let asked = Arc::clone(&stop);
         thread::Builder::new()
             .name("desk".to_owned())
-            .spawn(move || run(&guard, runtime, numbers, waiting, &ready))?;
+            .spawn(move || run(&guard, runtime, (numbers, asked), waiting, &ready))?;
         let ready = is_ready
             .recv()
             .map_err(|_| io::Error::other("the core's thread ended while it started"))?;
@@ -203,6 +209,7 @@ impl DeskThread {
             pushes: begun.pushes,
             window: begun.window,
             has_sessions: begun.has_sessions,
+            stop,
             pages: Arc::new(Mutex::new(pages)),
             registering: Arc::new(Mutex::new(begun.registering)),
         })
@@ -402,7 +409,7 @@ impl listeners::BootSettle for StartOfCore {
 fn run(
     guard: &RunGuard,
     link: Handle,
-    numbers: PageNumbers,
+    of_core: (PageNumbers, Arc<Notify>),
     waiting: mpsc::UnboundedReceiver<Job>,
     ready: &std::sync::mpsc::Sender<Ready>,
 ) {
@@ -420,17 +427,22 @@ fn run(
     let _runtime = runtime.enter();
     let made = {
         let _local = local.enter();
-        make(guard, link, &timers, numbers)
+        make(guard, link, &timers, of_core)
     };
-    let (desk, mut handlers, quit) = match made {
-        Ok((desk, registry, quit)) => {
+    let (desk, mut handlers, program) = match made {
+        Ok(Made {
+            desk,
+            registry,
+            program,
+            has_sessions,
+        }) => {
             let _ = ready.send(Ok(Begun {
                 pushes: desk.pushes.clone(),
                 window: desk.window.clone(),
                 registering: registry.registering,
-                has_sessions: quit.is_some(),
+                has_sessions,
             }));
-            (desk, registry.handlers, quit)
+            (desk, registry.handlers, program)
         }
         Err(error) => {
             let _ = ready.send(Err(error));
@@ -439,12 +451,10 @@ fn run(
     };
     let work = async {
         let ended = serve(&desk, &handlers, waiting).await;
+        // While the timers still run, which the wait for the terminals needs. It says itself that the core ends.
+        program.end().await;
         desk.quitting.set();
         desk.boot.dispose();
-        // While the timers still run, which the wait for the terminals needs.
-        if let Some(quit) = quit {
-            quit.end().await;
-        }
         ended
     };
     let ended = {
@@ -466,13 +476,23 @@ fn run(
     }
 }
 
+/// What the thread runs with.
+struct Made {
+    desk: Rc<Desk>,
+    registry: Registry,
+    program: Rc<AppProgram>,
+    has_sessions: bool,
+}
+
 fn make(
     guard: &RunGuard,
     link: Handle,
     timers: &Rc<Timers>,
-    numbers: PageNumbers,
-) -> Result<(Rc<Desk>, Registry, Option<Quit>)> {
+    (numbers, stop): (PageNumbers, Arc<Notify>),
+) -> Result<Made> {
+    let settings_existed = guard.data_dir().join(SETTINGS_FILE).exists();
     let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
+    keep_the_first_version(&desk, settings_existed);
     let folder = desk.databases.paths().config_dir().to_owned();
     let starting = Starting::new(guard, &folder)?;
     // Before anything can start an agent.
@@ -496,9 +516,10 @@ fn make(
         let boot: Rc<dyn listeners::BootSettle> = Rc::new(StartOfCore(Rc::clone(&desk.boot)));
         listeners::count_starting_agents(live.side.manager.events(), &boot, &OnTheDesk);
     }
-    let none = AgentParts::none(NoAgents);
+    let mut none = AgentParts::none(NoAgents);
+    none.runtime = Rc::new(NothingRuns(Rc::clone(&desk.auto_update)));
     let agents = match &live {
-        Some(live) => live.parts(none),
+        Some(live) => live.parts(none, &desk.auto_update),
         None => none,
     };
     let mut shared = Shared::new(&desk, numbers, agents);
@@ -526,30 +547,48 @@ fn make(
         tools,
         metrics,
         design_usage,
+        workflows,
+        http,
+        progress,
+        stop_scripts,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
-    // It writes in each project's folder before the guard has seen it, and only the container has agents to bring back.
-    let others_wait = Rc::<Cell<Option<TimerId>>>::default();
-    if live.is_some() {
-        let (others, waits) = (projects.clone(), Rc::clone(timers));
-        let waiting = Rc::clone(&others_wait);
-        let boot = Rc::clone(&desk.boot);
-        registry.after_the_board(OTHER_PROJECTS, move || {
-            // The start is not over before it, and never when the core ends first.
-            let work = boot.track_work();
-            let wait = waits.after(OTHER_PROJECTS_DELAY, move || {
-                OnTheDesk.spawn(Box::pin(async move {
-                    if let Err(error) = others.activate_all().await {
-                        tracing::error!("[APP] Failed to activate all projects: {error}");
-                    }
-                    drop(work);
-                }));
-            });
-            waiting.set(Some(wait));
-        });
-    }
-    let boot = Rc::clone(&desk.boot);
-    registry.after_the_board(BOARD_SHOWN, move || boot.note_window_loaded());
+    let has_sessions = live.is_some();
+    let quit_cause = Arc::<QuitCause>::default();
+    let news = Rc::new(News::new(
+        &desk,
+        NewsFrom {
+            http,
+            off_main: Arc::clone(&starting.off_main),
+            quit_cause: Arc::clone(&quit_cause),
+            sessions: live.as_ref().map(|live| Rc::clone(&live.side.manager)),
+            starts: progress,
+        },
+    ));
+    let agents = live.as_ref().zip(stop_scripts);
+    let agents = agents.map(|(live, stop_scripts)| AgentsOfProgram {
+        sessions: Rc::clone(&live.side.manager),
+        stop_scripts,
+        launches: Rc::clone(&live.side.launches),
+    });
+    let usage = LastNumbers {
+        metrics,
+        design_agents: design_usage,
+    };
+    let program = AppProgram::new(ProgramFrom {
+        desk: &desk,
+        shared: &shared,
+        projects: projects.clone(),
+        workflows,
+        agents,
+        quit: Quit::new(&desk, live, usage, (&news, &quit_cause)),
+        news: Rc::clone(&news),
+        quit_cause,
+        stop,
+    });
+    program_answers::answer(&mut registry, &program, &news);
+    let begins = Rc::clone(&program);
+    registry.after_the_board(PROGRAM, move || begins.start());
     let first = desk.first_project().map_err(|error| error.to_string());
     let shown = first.map(|first| {
         let shown = projects.show_first(&first.id);
@@ -581,12 +620,12 @@ fn make(
         let desk = Rc::clone(&desk);
         registry.after_the_board(TOOL_SERVER, move || tools.start(&desk, config));
     }
-    let usage = LastNumbers {
-        metrics,
-        design_agents: design_usage,
-    };
-    let quit = live.map(|live| Quit::new(&desk, live, usage, others_wait));
-    Ok((desk, registry, quit))
+    Ok(Made {
+        desk,
+        registry,
+        program,
+        has_sessions,
+    })
 }
 
 /// Begins one message after the other. Gives back who waits for the end, and nobody when all owners are gone.

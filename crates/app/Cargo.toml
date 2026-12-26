@@ -122,6 +122,7 @@ kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
+kangentic-devtools = { path = "../devtools" }
 kangentic-database = { path = "../database" }
 kangentic-db-repositories = { path = "../db-repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }
@@ -168,6 +169,7 @@ windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Noti
 
 [target.'cfg(all(unix, not(target_family = "wasm")))'.dependencies]
 notify-rust = "4.19"
+tokio = { workspace = true, features = ["signal"] }
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]

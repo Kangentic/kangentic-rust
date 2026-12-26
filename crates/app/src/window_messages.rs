@@ -87,6 +87,23 @@ pub enum WindowCall {
     },
     /// The [`Desks`].
     Displays,
+    /// The index of the button that was pressed.
+    ShowMessage(ShownMessage),
+    /// Once this program has answered, it waits for the core to end, starts the app again and ends.
+    StartAgain,
+}
+
+/// A box of the system, with something to read and buttons under it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownMessage {
+    /// Otherwise it is a warning.
+    pub is_error: bool,
+    pub title: String,
+    pub message: String,
+    pub detail: String,
+    /// One or two.
+    pub buttons: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

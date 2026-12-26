@@ -9,7 +9,6 @@ use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_transitions::spawn_progress::SpawnProgress;
 
 use super::is_on;
-use super::outside::AppMessages;
 use crate::updater::{
     AgentActivitySource, UpdaterDeps, WorkingAgentReader, changes_agent_activity, count_working_local_agents,
 };
@@ -80,18 +79,19 @@ impl<Sessions: SessionsOfUpdater + 'static> AgentActivitySource for AgentsOfApp<
     }
 }
 
-/// What `initUpdater` is given, for the parts of the [`Updater`](crate::updater::Updater).
+/// What `initUpdater` is given, for the parts of the [`Updater`](crate::updater::Updater). `is_registered` says
+/// whether the parts of an open project are there.
 #[must_use]
 pub fn updater_deps(
     settings: ConfigManager,
-    messages: Rc<dyn AppMessages>,
+    is_registered: impl Fn() -> bool + 'static,
     sessions: Rc<SessionManager>,
     starts: Rc<SpawnProgress>,
 ) -> UpdaterDeps {
     UpdaterDeps {
         is_auto_update_enabled: Box::new(move || is_on(&settings.load(), "autoUpdate")),
         agents: Rc::new(AgentsOfApp {
-            is_registered: Box::new(move || messages.is_registered()),
+            is_registered: Box::new(is_registered),
             sessions,
             starts,
         }),

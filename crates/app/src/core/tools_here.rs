@@ -248,7 +248,7 @@ pub struct CoreItself {
 }
 
 /// The window library knows the processes of the app, and the core has none. `join-all` gives the list.
-struct NoProcessList;
+pub struct NoProcessList;
 
 impl AppProcesses for NoProcessList {
     fn list(&self) -> Vec<ProcessMetricsProcess> {

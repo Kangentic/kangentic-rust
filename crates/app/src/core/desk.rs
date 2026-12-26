@@ -20,6 +20,7 @@ use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_core::start::BootSettle;
+use kangentic_app_core::updater::AutoUpdateSetting;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
@@ -119,6 +120,8 @@ pub struct Desk {
     pub timers: Rc<Timers>,
     /// When the start has calmed down.
     pub boot: Rc<BootSettle>,
+    /// Tells the updater of a change of its setting.
+    pub auto_update: Rc<AutoUpdateSetting>,
     /// Set when the core begins to end.
     pub quitting: Arc<ShutdownFlag>,
 }
@@ -203,6 +206,7 @@ impl Desk {
             runtime,
             boot: BootSettle::new(Rc::clone(&timers)),
             timers,
+            auto_update: Rc::default(),
             quitting,
         })
     }

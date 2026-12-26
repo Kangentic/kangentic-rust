@@ -17,6 +17,7 @@ use kangentic_analytics_push::outside as analytics;
 use kangentic_app_config::config::{
     BoardConfigManager, ConfigManager, DiscoveredContextWindow, RuntimeSettings, app_config,
 };
+use kangentic_app_core::updater::AutoUpdateSetting;
 use kangentic_app_messages::command_terminals::CommandTerminals;
 use kangentic_app_messages::ipc_context::IpcContext;
 use kangentic_app_messages::register_all::messages::caught;
@@ -651,8 +652,9 @@ impl AutoFetchApp for FetchedProject {
     }
 }
 
-/// The settings of the sessions, of the computer's sleep and of the updates have nobody here who keeps them.
-pub struct NothingRuns;
+/// The settings of the sessions and of the computer's sleep have nobody here who keeps them.
+#[derive(Default)]
+pub struct NothingRuns(pub Rc<AutoUpdateSetting>);
 
 impl RuntimeSettings for NothingRuns {
     fn set_max_concurrent(&self, _limit: Option<Number>) {}
@@ -665,7 +667,9 @@ impl RuntimeSettings for NothingRuns {
 
     fn apply_stay_awake(&self, _on: bool) {}
 
-    fn apply_auto_update(&self, _on: bool) {}
+    fn apply_auto_update(&self, on: bool) {
+        self.0.apply(on);
+    }
 
     fn notify_devtools_refresh(&self) {}
 }

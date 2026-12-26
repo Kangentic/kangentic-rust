@@ -174,7 +174,10 @@ impl WindowLink {
         &self,
         call: WindowCall,
     ) -> impl Future<Output = Result<T, WindowError>> + Send + use<T> {
-        let waits_for_a_person = matches!(call, WindowCall::PickPath(_) | WindowCall::ShowNotice(_));
+        let waits_for_a_person = matches!(
+            call,
+            WindowCall::PickPath(_) | WindowCall::ShowNotice(_) | WindowCall::ShowMessage(_)
+        );
         let (answer, answered) = oneshot::channel();
         // Fails only when nobody waits for it any more.
         let id = self.put(call, move |value| drop(answer.send(value)));
