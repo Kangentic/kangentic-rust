@@ -96,8 +96,9 @@ fn a_development_build_has_four_settings_more() {
         .nth(more[3].1 + 1)
         .expect("a setting after them");
     assert_eq!(next.id, "mobileBridge.enabled");
-    for (id, _) in more {
-        let setting = setting_by_id(id).expect("a test build is a development build");
+    for (id, place) in more {
+        let setting = registry_of(true).nth(place).expect("the setting at its place");
+        assert_eq!(setting_by_id(id).is_some(), cfg!(feature = "devtools"), "{id}");
         assert_eq!(
             (setting.tab, setting.scope),
             (SettingsTab::Developer, SettingScope::Global)
