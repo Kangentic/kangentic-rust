@@ -113,7 +113,18 @@ impl Giving {
                 if self.over.get() == 1 {
                     self.begin();
                 }
+                // Chromium goes on with a dragover at once. WebKit waits for the next step of the mouse, and refuses the
+                // files when the button goes up before it.
+                let over = Heard {
+                    name: "dragover",
+                    target: heard.target.clone(),
+                    about: heard.about.clone(),
+                };
                 self.say(heard);
+                if self.say(over) {
+                    event.prevent_default();
+                    carried.set_drop_effect("copy");
+                }
             }
             "dragleave" => {
                 self.over.set(self.over.get() - 1);

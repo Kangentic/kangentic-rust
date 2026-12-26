@@ -38,8 +38,8 @@ async function shoot(name) {
         .map((element) => `${Math.round(element.getBoundingClientRect().height * 100) / 100}/${getComputedStyle(element).lineHeight}`).join(' ');
     })}`);
     const picture = async (what) => {
-      // Away from what shows a tip, and time for what fades in.
-      x('mousemove', origin.x + 5, origin.y + size.height - 3);
+      // In the status bar, away from what shows a tip and from the edge, which belongs to the window and not to the page.
+      x('mousemove', origin.x + size.width / 2, origin.y + size.height - 14);
       await sleep(900);
       const file = path.join(output, `${name}-${what}.png`);
       spawnSync('import', ['-window', 'root', '-crop', `${size.width}x${size.height}+${origin.x}+${origin.y}`, '+repage', file]);
