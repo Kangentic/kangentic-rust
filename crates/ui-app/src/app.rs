@@ -82,11 +82,10 @@ pub fn App() -> Element {
     rsx! {
         {outside.app_layout()}
         {outside.activity_debug_overlay()}
-        if cfg!(debug_assertions) {
-            {outside.devtools_bootstrap()}
-            if app.is_ephemeral_preview {
-                {outside.test_harness()}
-            }
+        // The app gives nothing for these two in a build for users.
+        {outside.devtools_bootstrap()}
+        if app.is_ephemeral_preview {
+            {outside.test_harness()}
         }
     }
 }

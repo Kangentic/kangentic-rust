@@ -57,9 +57,14 @@ pub fn workspace(cargo: Command) -> Result<Workspace, AppError> {
         .map_err(|error| AppError::io("cargo's answer about the workspace")(io::Error::other(error)))
 }
 
-/// The names of the crates `package` does not use, as the compiler writes them.
-pub fn find(cargo: Command, workspace: &Workspace, package: &str) -> Result<String, AppError> {
-    let arguments = [
+/// The names of the crates `package` does not use with these features, as the compiler writes them.
+pub fn find(
+    cargo: Command,
+    workspace: &Workspace,
+    package: &str,
+    features: &[&str],
+) -> Result<String, AppError> {
+    let mut arguments = vec![
         "tree",
         "--package",
         package,
@@ -72,6 +77,7 @@ pub fn find(cargo: Command, workspace: &Workspace, package: &str) -> Result<Stri
         "--format",
         "{p}",
     ];
+    arguments.extend(features);
     Ok(unused(workspace, &ask(cargo, &arguments)?))
 }
 

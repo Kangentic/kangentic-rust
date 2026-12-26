@@ -112,17 +112,50 @@ fn rect(place: PixelRect) -> Rect {
     Rect::new(place.x, place.y, place.width, place.height)
 }
 
+/// The page of the main window, for the tools for developers. WebView2 alone lets its owner drive a page like this.
+#[cfg(all(windows, feature = "devtools"))]
+fn own_pages(app: &AppHandle) -> kangentic_pane_link::OwnPages {
+    use kangentic_browser_pane::{PaneError, Reply, WithPage, own_page};
+    use kangentic_pane_link::MAIN_WINDOW;
+    use tauri::Manager as _;
+
+    let app = app.clone();
+    let with_page: WithPage = Arc::new(move |work| {
+        let Some(window) = app.get_webview_window(crate::pages::MAIN) else {
+            return;
+        };
+        // It fails once the window is going, and drops the work, as it has to.
+        let _ = window.with_webview(move |webview| {
+            // SAFETY: Tauri runs this on the thread of the web view.
+            match unsafe { webview.controller().CoreWebView2() } {
+                Ok(view) => work(&view),
+                Err(error) => eprintln!("kangentic-app: the page of the window cannot be driven: {error}"),
+            }
+        });
+    });
+    Arc::new(move |window, client| {
+        if window == MAIN_WINDOW {
+            own_page(&with_page, client)
+        } else {
+            Reply::ready(Err(PaneError::BadWindow))
+        }
+    })
+}
+
 impl WindowPanes {
     /// No browser starts before the first pane.
     pub fn new(app: &AppHandle, pages: &Arc<Pages>, folder: PathBuf) -> Self {
         let handles = pages.handles.clone();
+        let server = PaneServer::new(
+            panes_in(Arc::new(ThreadOfWindows(app.clone())), folder),
+            Arc::new(move |window| handles.get(window)),
+            Arc::new(ToCore(Arc::downgrade(pages))),
+            pages.main.runtime.inner().clone(),
+        );
+        #[cfg(all(windows, feature = "devtools"))]
+        let server = server.with_own_pages(own_pages(app));
         Self {
-            server: PaneServer::new(
-                panes_in(Arc::new(ThreadOfWindows(app.clone())), folder),
-                Arc::new(move |window| handles.get(window)),
-                Arc::new(ToCore(Arc::downgrade(pages))),
-                pages.main.runtime.inner().clone(),
-            ),
+            server,
             placed: Mutex::default(),
         }
     }

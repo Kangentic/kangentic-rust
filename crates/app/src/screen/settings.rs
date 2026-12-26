@@ -14,6 +14,7 @@ use kangentic_ui_settings::terminal_tab::TerminalColorKey;
 use kangentic_ui_stores_board::Shared;
 
 use super::app::Links;
+use crate::dev::IS_DEV;
 
 impl OpenTabParts for Links {
     fn use_project_relocation(&self, onrelocated: Callback<Shared<Project>>) -> ProjectRelocation {
@@ -41,6 +42,10 @@ impl OpenTabParts for Links {
     }
 
     fn dev_tools_sections(&self, global_config: Shared<AppConfig>) -> Element {
+        // Asked here too, so that the page of a build for users has nothing of them.
+        if !IS_DEV {
+            return VNode::empty();
+        }
         rsx! {
             DevToolsSections { global_config: (*global_config).clone() }
         }

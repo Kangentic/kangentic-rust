@@ -18,8 +18,7 @@ use kangentic_artifact_viewer::bridge::local_fonts::LocalFontList;
 use kangentic_artifact_viewer::bridge::messages::sessions::SetMounted;
 use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
 use kangentic_artifact_viewer::bridge::window_start::WindowStart;
-use kangentic_devtools_screens::actions::{StoreActions, use_dev_actions_provider};
-use kangentic_devtools_screens::app::{DevtoolsApp, use_devtools_app_provider};
+use kangentic_devtools_screens::app::DevtoolsApp;
 use kangentic_devtools_screens::renderer::install::PageTerminals;
 use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
 use kangentic_devtools_screens::renderer::web::WebPage;
@@ -38,7 +37,6 @@ use kangentic_ui_app::terminal_page::{
 use kangentic_ui_app::{Frame, MainWindow, MainWindowParts, TerminalPage, TerminalPageParts};
 use kangentic_ui_artifacts::app::{ArtifactsApp, ArtifactsParts, use_artifacts_app_provider};
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::BrowserTypingPage;
-use kangentic_ui_artifacts::artifacts::artifacts_focus::open_artifacts_view;
 use kangentic_ui_artifacts::artifacts::view::artifact_notes_model::read_notes_draft;
 use kangentic_ui_backlog::linear::LinearScreens;
 use kangentic_ui_backlog::stores::BacklogStores;
@@ -128,6 +126,7 @@ use super::around::PageAround;
 use super::artifacts::{PageStorage, follow_imports};
 use super::browser::{browser_app, links_of_tasks};
 use super::changes::changes_app;
+use super::developer::{dev_build, provide_devtools};
 use super::dictation::provide_dictation;
 use super::file_paths::path_for_file;
 use super::heard::CorePushes;
@@ -138,6 +137,7 @@ use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
 use super::system_menu::open_system_menu;
+use crate::dev::IS_DEV;
 use crate::window_arguments::{self, page_number, window_arguments};
 
 static APP: GlobalSignal<Option<App>> = Signal::global(|| None);
@@ -173,7 +173,7 @@ pub struct AppParts {
     failures: Rc<RendererFailures>,
     git_work: GitWorkStates,
     inits: Rc<TerminalInitQueue>,
-    screens: OtherScreens,
+    pub(super) screens: OtherScreens,
 }
 
 impl Deref for App {
@@ -242,7 +242,7 @@ impl Ground {
             screens,
             minutes: MinuteClock::new(Rc::new(BrowserPage), Rc::clone(&timers)),
             timers,
-            trace: Rc::new(TerminalTrace::new(cfg!(debug_assertions), Rc::new(BrowserPage))),
+            trace: Rc::new(TerminalTrace::new(IS_DEV, Rc::new(BrowserPage))),
             // It has no sink: the port reports to nobody.
             failures: Rc::new(RendererFailures::new(String::new)),
             pushes: Rc::new(CorePushes::new(page_number(&arguments), Rc::clone(&page))),
@@ -409,7 +409,7 @@ fn main_window(ground: &Ground, stores: &AppStores, windows: &WindowsApp, held: 
         page: Rc::new(BrowserMainPage),
         outside: Rc::new(ground.links.clone()),
         shown_project: ShownProject::default(),
-        is_ephemeral_preview: false,
+        is_ephemeral_preview: ground.page.window_start().is_ephemeral_preview,
     })
 }
 
@@ -424,7 +424,7 @@ fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) 
     let tells = frame.clone();
     TerminalPage::new(TerminalPageParts {
         platform: ground.platform.to_owned(),
-        is_dev: cfg!(debug_assertions),
+        is_dev: IS_DEV,
         line,
         clipboard: Rc::new(PageClipboard(frame.clone())),
         interrupts: Rc::new(AgentInterrupts {
@@ -433,11 +433,7 @@ fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) 
         }),
         failures: Rc::clone(&ground.failures),
         trace: trace(),
-        probe: ScrollLatencyProbe::new(
-            cfg!(debug_assertions),
-            Rc::clone(&ground.timers),
-            Rc::new(BrowserWindow),
-        ),
+        probe: ScrollLatencyProbe::new(IS_DEV, Rc::clone(&ground.timers), Rc::new(BrowserWindow)),
         spawn: Rc::clone(&ground.spawn),
         microtasks: Rc::new(BrowserWindow),
         webgl: held.webgl,
@@ -615,14 +611,15 @@ fn branches_of(ground: &Ground, around: &Rc<PageAround>) -> BranchSettingsPage {
 }
 
 /// The apps of the screens that nothing outside their crates reads.
-struct OtherScreens {
+pub(super) struct OtherScreens {
     terminals: TerminalsPage,
     layout: LayoutApp,
     sidebar: SidebarApp,
     dialogs: DialogsApp,
     stats: StatsAccountsApp,
     settings: SettingsTabsApp,
-    devtools: DevtoolsApp,
+    /// None in a build for users.
+    pub(super) devtools: Option<DevtoolsApp>,
     graph: KnowledgeGraphApp,
 }
 
@@ -679,7 +676,7 @@ impl OtherScreens {
                 open: links(),
             }),
             settings: settings_of(ground, stores, main),
-            devtools: devtools_of(stores, terminals),
+            devtools: IS_DEV.then(|| devtools_of(stores, terminals)),
             graph: graph_of(ground, stores, terminals),
         }
     }
@@ -701,7 +698,11 @@ fn layout_of(ground: &Ground, stores: &AppStores) -> LayoutApp {
         workflows_page: stores.workflows_page.clone(),
         clock: Rc::new(BrowserPage),
         is_mac: is_mac(),
-        dev: None,
+        dev: dev_build(
+            &ground.core,
+            stores,
+            ground.page.window_start().preview_task_title,
+        ),
         elsewhere: Rc::new(ground.links.clone()),
     })
 }
@@ -710,8 +711,8 @@ fn settings_of(ground: &Ground, stores: &AppStores, main: &MainWindow) -> Settin
     let sounds = main.clone();
     SettingsTabsApp::new(SettingsTabsParts {
         computer: computer(ground.platform),
-        is_dev: cfg!(debug_assertions),
-        is_ephemeral_preview: false,
+        is_dev: IS_DEV,
+        is_ephemeral_preview: ground.page.window_start().is_ephemeral_preview,
         preview_event_sound: Rc::new(move |event, sound| sounds.sounds().preview_event_sound(event, sound)),
         board: stores.board.clone(),
         dictation: stores.dictation.clone(),
@@ -1047,24 +1048,5 @@ fn provide_hooks_of_forms(app: &App) {
         timers: Rc::clone(&app.windows.timers),
         clock: Rc::new(BrowserPage),
         spawn: app.around.clone(),
-    });
-}
-
-fn provide_devtools(app: &App) {
-    use_devtools_app_provider(|| app.screens.devtools.clone());
-    use_dev_actions_provider(|| {
-        let (stores, artifacts) = (&app.stores, app.artifacts.clone());
-        Rc::new(StoreActions {
-            dev: None,
-            board: stores.board.clone(),
-            projects: stores.projects.clone(),
-            configs: stores.configs.clone(),
-            sessions: stores.replica.clone(),
-            toasts: stores.toasts.clone(),
-            usage: stores.usage_dashboard.clone(),
-            updater: stores.updater.store().clone(),
-            announcements: stores.announcements.store().clone(),
-            open_artifacts_view: Rc::new(move |task_id| open_artifacts_view(&artifacts, task_id, None)),
-        })
     });
 }

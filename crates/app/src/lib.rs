@@ -2,6 +2,7 @@
 //! run. It is empty in every build of the app, because the feature is off there.
 #![cfg(all(target_family = "wasm", feature = "spec-page"))]
 
+mod dev;
 mod first_board;
 mod first_link;
 mod menu_click;

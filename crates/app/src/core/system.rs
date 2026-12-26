@@ -33,6 +33,7 @@ use super::own_files::OwnFiles;
 use super::parts::Sides;
 use super::projects::ProjectWorkers;
 use super::shared::{Facts, MainPage, OnTheDesk, Shared};
+use crate::dev::IS_DEV;
 
 /// The parts that answer.
 pub struct SystemSide {
@@ -102,7 +103,7 @@ impl SystemSide {
                 badge: Rc::new(shared.badge.clone()),
                 windows: Rc::new(shared.window.clone()),
                 shortcuts: Rc::new(shared.desktop.clone()),
-                is_dev_build: cfg!(debug_assertions),
+                is_dev_build: IS_DEV,
             }),
             agents,
             commands: Rc::new(AgentCommandMessages {

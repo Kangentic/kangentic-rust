@@ -9,6 +9,7 @@ mod artifacts;
 mod browser;
 mod changes;
 mod command;
+mod developer;
 mod dictation;
 #[cfg(feature = "spec-page")]
 mod element_panes;

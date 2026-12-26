@@ -6,11 +6,12 @@ mod stage;
 
 use dioxus::prelude::*;
 use kangentic_devtools_screens::preload::install_devtools_preload_hooks;
+use kangentic_devtools_screens::preload::page_log::PageLog;
 use kangentic_ui_kit::pages::{Page, Pages};
 
 fn main() {
     kangentic_ui_kit::make_room_for_patches();
-    install_devtools_preload_hooks();
+    install_devtools_preload_hooks(PageLog::layer());
     dioxus::launch(app);
 }
 

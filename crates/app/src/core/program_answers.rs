@@ -14,6 +14,7 @@ use serde_json::json;
 use super::app_program::AppProgram;
 use super::news::News;
 use super::thread::Registry;
+use crate::dev::IS_DEV;
 
 fn now<Answer: 'static>(answer: Answer) -> Answering<Answer> {
     Box::pin(std::future::ready(Ok(answer)))
@@ -68,7 +69,7 @@ pub fn answer(to: &mut Registry, program: &Rc<AppProgram>, news: &Rc<News>) {
         })
     });
     // Only a build for developers has a button for it, and only there the original answers it.
-    if cfg!(debug_assertions) {
+    if IS_DEV {
         let asked = Rc::clone(program);
         to.answer(move |_, _: app::Restart| {
             once_started(&asked, async |program| Ok(program.program.restart()?))

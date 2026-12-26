@@ -24,9 +24,10 @@ use serde_json::Value;
 use super::agents::{AgentSide, NothingStarts};
 use super::desk::{Desk, app_paths};
 use super::starting::Starting;
+use crate::dev::IS_DEV;
 use crate::error::AppError;
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "devtools")]
 mod developer;
 #[cfg(test)]
 mod tests;
@@ -97,10 +98,10 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
         Ok((starting, agents))
     });
     let (starting, agents) = started.map_err(AppError::io("the search cannot open its data folder"))?;
-    #[cfg(debug_assertions)]
+    #[cfg(feature = "devtools")]
     let development: Option<kangentic_search_worker::worker::development::MakeDevelopmentMethods> =
         Some(Box::new(developer::methods));
-    #[cfg(not(debug_assertions))]
+    #[cfg(not(feature = "devtools"))]
     let development = None;
     Ok(WorkerSetup {
         agents: WorkerAgents {
@@ -111,7 +112,7 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
         phones: Arc::new(NoPhones),
         off_main: starting.off_main,
         platform: Platform::current(),
-        is_development: cfg!(debug_assertions),
+        is_development: IS_DEV,
         development,
     })
 }

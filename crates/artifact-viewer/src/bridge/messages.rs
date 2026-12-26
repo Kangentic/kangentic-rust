@@ -241,9 +241,7 @@ mod tests {
             .cases
             .into_iter()
             .map(|case| (case.input.0, case.output));
-        cases
-            .filter(|(method, _)| cfg!(debug_assertions) || !method.starts_with("dev."))
-            .collect()
+        cases.collect()
     }
 
     #[test]
@@ -441,7 +439,7 @@ mod tests {
             .into_iter()
             .map(|(method, _)| method)
             .collect();
-        let mut expected = vec![
+        let expected = [
             "sessions.write",
             "sessions.onData",
             "sessions.ackData",
@@ -453,10 +451,9 @@ mod tests {
             "platform",
             "arch",
             "webUtils.getPathForFile",
+            "dev.isEphemeralPreview",
+            "dev.previewTaskTitle",
         ];
-        if cfg!(debug_assertions) {
-            expected.extend(["dev.isEphemeralPreview", "dev.previewTaskTitle"]);
-        }
         assert_eq!(without, expected);
     }
 

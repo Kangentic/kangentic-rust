@@ -214,9 +214,8 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
         .map(|file| std::fs::read_to_string(file).unwrap())
         .collect();
     // A build for developers keeps both. Any other keeps an info only with the setting for it.
-    for line in ["an error of the page", "an info of the page"] {
-        assert!(lines.contains(line), "{lines}");
-    }
+    assert!(lines.contains("an error of the page"), "{lines}");
+    assert_eq!(lines.contains("an info of the page"), IS_DEV, "{lines}");
     let _ = window.request(&StopCore {}).await;
     core.await.unwrap().unwrap();
 }

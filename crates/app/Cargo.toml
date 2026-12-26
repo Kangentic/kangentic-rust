@@ -17,6 +17,10 @@ workspace = true
 [features]
 # Lets `crates/spec-page` draw the root, for the original's tests. Never on in a build of the app.
 spec-page = []
+# The tools for developers: the inspection server, its tools for agents, and what they need in the page. The original has
+# them behind `__KANGENTIC_DEV__`, which its package leaves out, and so does this one's. `cargo run -p kangentic-app
+# --features devtools -- screens` builds the page for a program that has them.
+devtools = ["dep:tracing-subscriber", "kangentic-artifact-viewer/devtools"]
 
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
@@ -64,6 +68,7 @@ kangentic-ui-windows = { path = "../ui-windows" }
 kangentic-ui-workflows = { path = "../ui-workflows" }
 js-sys.workspace = true
 tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"], optional = true }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 

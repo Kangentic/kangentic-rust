@@ -12,6 +12,9 @@ const ERROR_REPORTING_ARGUMENT: &str = "--kangentic-error-reporting";
 const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 const PREVIEW_TASK_TITLE_PREFIX: &str = "--kangentic-preview-task-title=";
 
+/// `__KANGENTIC_DEV__`. The tests of this crate have what only a build for developers has.
+const IS_DEV: bool = cfg!(any(test, feature = "devtools"));
+
 /// As a browser's `atob` reads base64 whose padding is off: the bits left over may be anything.
 const FORGIVING: GeneralPurpose = GeneralPurpose::new(
     &STANDARD,
@@ -89,9 +92,9 @@ impl WindowStart {
             warm_kind,
             locale: read_locale_argument(command_line),
             error_reporting: has(ERROR_REPORTING_ARGUMENT),
-            is_ephemeral_preview: cfg!(debug_assertions) && has(EPHEMERAL_ARGUMENT),
+            is_ephemeral_preview: IS_DEV && has(EPHEMERAL_ARGUMENT),
             preview_task_title: after(PREVIEW_TASK_TITLE_PREFIX)
-                .filter(|_| cfg!(debug_assertions))
+                .filter(|_| IS_DEV)
                 .and_then(decode_text),
         }
     }
@@ -106,7 +109,7 @@ impl WindowStart {
 /// that fails as it starts is reported, and then a development build's inspection tools.
 pub fn install(listen_for_uncaught: impl FnOnce(), install_devtools: impl FnOnce()) {
     listen_for_uncaught();
-    if cfg!(debug_assertions) {
+    if IS_DEV {
         install_devtools();
     }
 }
@@ -118,7 +121,6 @@ mod tests {
 
     use super::*;
 
-    #[cfg(debug_assertions)]
     #[test]
     fn reads_the_command_line_as_the_original_does() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "preload-window-start") {
@@ -154,7 +156,6 @@ mod tests {
         }
     }
 
-    #[cfg(debug_assertions)]
     #[test]
     fn listens_for_errors_before_anything_else() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "preload-start-order") {

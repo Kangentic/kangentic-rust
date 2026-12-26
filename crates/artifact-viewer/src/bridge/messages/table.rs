@@ -9,7 +9,7 @@ use crate::bridge::pty_port::ScrollbackReply;
 
 super::messages! {
     /// Only a development build has these.
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, feature = "devtools"))]
     pub mod dev ("dev") {
         calls {
             Invoke CreateEphemeralProject "createEphemeralProject" = DEV_CREATE_EPHEMERAL_PROJECT {} -> Project;

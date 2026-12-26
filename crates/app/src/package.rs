@@ -85,7 +85,7 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
     fs::write(&settings, resources(&files, &expected).to_string())
         .map_err(AppError::io("cannot write the settings of the package"))?;
 
-    live::build_screens(place, true)?;
+    live::build_screens(place, true, false)?;
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;
     finish(tools.bundler(checkout, &settings), "tauri")?;

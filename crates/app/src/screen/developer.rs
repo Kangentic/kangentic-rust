@@ -1,0 +1,119 @@
+//! What the page of a build for developers has besides: the tools' own screens, and the restart of the app.
+//!
+//! Without the feature `devtools` nothing calls into the tools from here, and the linker leaves them out of the page.
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
+use kangentic_devtools_screens::actions::{StoreActions, use_dev_actions_provider};
+use kangentic_devtools_screens::app::use_devtools_app_provider;
+use kangentic_devtools_screens::renderer::install::DevtoolsBootstrap;
+use kangentic_devtools_screens::renderer::test_harness::TestHarness;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_ui_app::app_window::AppStores;
+use kangentic_ui_artifacts::artifacts::artifacts_focus::open_artifacts_view;
+use kangentic_ui_common::messages::Restart;
+use kangentic_ui_conversation::app::DevBuild;
+use kangentic_ui_helpers_board::dev_restart::{DevRestart, DevRestartHost};
+use kangentic_ui_helpers_board::open::{PersistentToastInput, TimedToastInput, Toasts};
+use kangentic_ui_helpers_board::page::Spawn;
+use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
+use kangentic_ui_kit::link::Core;
+use kangentic_ui_stores_board::screen::ask;
+use wasm_bindgen_futures::spawn_local;
+
+use super::app::App;
+use crate::dev::IS_DEV;
+
+struct Host {
+    stores: AppStores,
+    core: Core,
+}
+
+impl Toasts for Host {
+    fn add_toast(&self, toast: TimedToastInput) {
+        Toasts::add_toast(&self.stores, toast);
+    }
+
+    fn add_persistent_toast(&self, toast: PersistentToastInput) -> String {
+        self.stores.add_persistent_toast(toast)
+    }
+
+    fn dismiss_toast(&self, id: &str) {
+        Toasts::dismiss_toast(&self.stores, id);
+    }
+
+    fn is_toast_shown(&self, id: &str) -> bool {
+        self.stores.is_toast_shown(id)
+    }
+}
+
+impl Spawn for Host {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.stores.spawn(work);
+    }
+}
+
+impl DevRestartHost for Host {
+    fn restart(&self) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
+        Box::pin(ask(&self.core, spawn_local, Restart {}))
+    }
+}
+
+/// `None` in a build for users, whose title bar has no badge.
+///
+/// The original's development script also tells the window when the main process was built again. Nothing here does.
+pub fn dev_build(core: &Core, stores: &AppStores, preview_task_title: Option<String>) -> Option<DevBuild> {
+    IS_DEV.then(|| {
+        let host = Host {
+            stores: stores.clone(),
+            core: core.clone(),
+        };
+        DevBuild {
+            restart: Rc::new(DevRestart::new(Rc::new(host), ipc_failure_toast_fields)),
+            preview_task_title,
+        }
+    })
+}
+
+/// Gives the tools' screens what they show and do.
+pub fn provide_devtools(app: &App) {
+    let Some(devtools) = &app.screens.devtools else {
+        return;
+    };
+    use_devtools_app_provider(|| devtools.clone());
+    use_dev_actions_provider(|| {
+        let (stores, artifacts) = (&app.stores, app.artifacts.clone());
+        Rc::new(StoreActions {
+            dev: Some(app.core.clone()),
+            board: stores.board.clone(),
+            projects: stores.projects.clone(),
+            configs: stores.configs.clone(),
+            sessions: stores.replica.clone(),
+            toasts: stores.toasts.clone(),
+            usage: stores.usage_dashboard.clone(),
+            updater: stores.updater.store().clone(),
+            announcements: stores.announcements.store().clone(),
+            open_artifacts_view: Rc::new(move |task_id| open_artifacts_view(&artifacts, task_id, None)),
+        })
+    });
+}
+
+pub fn devtools_bootstrap() -> Element {
+    if !IS_DEV {
+        return VNode::empty();
+    }
+    rsx! {
+        DevtoolsBootstrap {}
+    }
+}
+
+pub fn test_harness() -> Element {
+    if !IS_DEV {
+        return VNode::empty();
+    }
+    rsx! {
+        TestHarness {}
+    }
+}

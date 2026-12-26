@@ -8,11 +8,14 @@
 //! - `cargo run -p kangentic-app -- package` builds the installer of this system, with those screens. See `package.rs`.
 //! - `cargo run -p kangentic-app -- stop` asks the core to end. It goes on when the window closes.
 //!
+//! With `--features devtools` each of them has the tools for developers, `package` left out.
+//!
 //! `--unfocused` opens the window without taking the keyboard from the program in front.
 
 // A release window opens no terminal beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod dev;
 mod menu_click;
 mod messages;
 // As in `lib.rs`. The app is never built with the feature, but a check of it together with `crates/spec-page` turns it on.

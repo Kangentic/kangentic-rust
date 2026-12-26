@@ -84,6 +84,7 @@ use super::shared::{AppProjects, OnTheDesk, Shared};
 #[cfg(windows)]
 use super::system_events::{SystemEvent, SystemEvents};
 use super::window_link::WindowError;
+use crate::dev::IS_DEV;
 use crate::window_messages::{BrowserProcess, Happened, ProcessGone, ShownMessage, WindowAct, WindowCall};
 
 /// `WEBGL_AVAILABILITY_WAIT_MS`
@@ -119,13 +120,12 @@ pub fn is_test() -> bool {
 
 /// What does not change while the core runs.
 pub fn facts() -> ProgramFacts {
-    let is_dev = cfg!(debug_assertions);
     ProgramFacts {
         platform: Platform::current(),
         arch: node_arch().to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
-        is_packaged: !is_dev,
-        is_dev,
+        is_packaged: !cfg!(debug_assertions),
+        is_dev: IS_DEV,
         is_test: is_test(),
         launch: LaunchArguments::default(),
         // `keep_the_first_version` has seen to what a first start writes.

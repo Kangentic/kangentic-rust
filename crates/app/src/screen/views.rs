@@ -32,6 +32,7 @@ use kangentic_ui_windows::{ManagedWindow, TaskDetailRenderInput};
 use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
 
 use super::app::Links;
+use super::developer;
 use super::frame::Page;
 
 impl WindowViews for Links {
@@ -150,15 +151,11 @@ impl MainWindowOutside for Links {
     }
 
     fn devtools_bootstrap(&self) -> Element {
-        rsx! {
-            kangentic_devtools_screens::renderer::install::DevtoolsBootstrap {}
-        }
+        developer::devtools_bootstrap()
     }
 
     fn test_harness(&self) -> Element {
-        rsx! {
-            kangentic_devtools_screens::renderer::test_harness::TestHarness {}
-        }
+        developer::test_harness()
     }
 }
 

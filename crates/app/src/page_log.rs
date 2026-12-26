@@ -16,8 +16,11 @@ use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_core_link::Request;
 use kangentic_shared_types::{CrashRecord, Number};
 use tracing::field::{Field, Visit};
+#[cfg(not(feature = "devtools"))]
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
+#[cfg(feature = "devtools")]
+use tracing_subscriber::{Layer as _, filter::filter_fn};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::console;
@@ -104,8 +107,14 @@ fn listen(name: &str, hear: impl Fn(JsValue) + 'static) {
 
 /// Call it before anything else of the page runs.
 pub fn install() {
+    #[cfg(not(feature = "devtools"))]
     // Fails when something writes the lines already.
     let _ = tracing::subscriber::set_global_default(PageLog);
+    // It sets the page's subscriber, because the tools hear each component that is drawn.
+    #[cfg(feature = "devtools")]
+    kangentic_devtools_screens::preload::install_devtools_preload_hooks(
+        PageLog.with_filter(filter_fn(PageLog::writes)),
+    );
     std::panic::set_hook(Box::new(|panic| {
         let text = panic.to_string();
         console::error_1(&text.as_str().into());
@@ -145,8 +154,8 @@ pub fn install() {
 /// Writes each event to the console, and sends the core what its log has a place for.
 struct PageLog;
 
-impl Subscriber for PageLog {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+impl PageLog {
+    fn writes(metadata: &Metadata<'_>) -> bool {
         let least = if cfg!(debug_assertions) {
             Level::DEBUG
         } else {
@@ -155,7 +164,7 @@ impl Subscriber for PageLog {
         metadata.is_event() && *metadata.level() <= least
     }
 
-    fn event(&self, event: &Event<'_>) {
+    fn write(event: &Event<'_>) {
         let mut line = Line::default();
         event.record(&mut line);
         let text = line.0;
@@ -184,6 +193,25 @@ impl Subscriber for PageLog {
             level: level.to_owned(),
             text,
         });
+    }
+}
+
+/// Beside the layer that hears the components. It leaves the spans to that one.
+#[cfg(feature = "devtools")]
+impl<S: Subscriber> tracing_subscriber::Layer<S> for PageLog {
+    fn on_event(&self, event: &Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        Self::write(event);
+    }
+}
+
+#[cfg(not(feature = "devtools"))]
+impl Subscriber for PageLog {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        Self::writes(metadata)
+    }
+
+    fn event(&self, event: &Event<'_>) {
+        Self::write(event);
     }
 
     fn new_span(&self, _span: &Attributes<'_>) -> Id {
