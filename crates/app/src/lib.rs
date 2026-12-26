@@ -5,6 +5,7 @@
 mod first_board;
 mod first_link;
 mod messages;
+mod pane_messages;
 mod root;
 mod screen;
 mod start_list;

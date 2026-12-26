@@ -570,7 +570,11 @@ mod tests {
     use super::*;
 
     fn desktop() -> Desktop {
-        Desktop::new(WindowLink::new().0, Pushes::default(), PageNumbers::default())
+        Desktop::new(
+            WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes)).0,
+            Pushes::default(),
+            PageNumbers::default(),
+        )
     }
 
     #[test]

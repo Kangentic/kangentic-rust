@@ -319,6 +319,7 @@ impl PaneServer {
             PaneAct::Place(bounds) => pane.place(bounds),
             PaneAct::Cut(holes) => pane.cut(holes),
             PaneAct::Show => pane.show(),
+            PaneAct::TakeInput(takes) => pane.take_input(takes),
             PaneAct::Hide => pane.hide(),
             PaneAct::Raise => pane.raise(),
             PaneAct::Focus => pane.focus(),

@@ -121,6 +121,7 @@ kangentic-automations = { path = "../automations" }
 kangentic-boards-github-linear = { path = "../boards-github-linear" }
 kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
 kangentic-browser-driver = { path = "../browser-driver" }
+kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-devtools = { path = "../devtools" }
 kangentic-database = { path = "../database" }
@@ -132,6 +133,7 @@ kangentic-embeddings = { path = "../embeddings" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
+kangentic-pane-link = { path = "../pane-link" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
@@ -150,6 +152,8 @@ kangentic-workflow-core = { path = "../workflow-core" }
 global-hotkey = "0.11"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 opener = { version = "0.9", features = ["reveal"] }
+# The handle of a window, as the system has it, for the panes in it.
+raw-window-handle = "0.6"
 rfd = "0.18"
 # Reads which libraries a program of Windows asks for, before a package goes out without one of them.
 object = { version = "0.41", default-features = false, features = ["pe", "read_core", "std"] }

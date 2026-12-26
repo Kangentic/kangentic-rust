@@ -21,7 +21,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 pub use remote::{Line, RemotePanes};
 pub use server::{Back, PaneServer, Saying, Windows};
-pub use wire::{MAIN_WINDOW, PaneAsk, PaneAsked, PaneNews, window_of_page};
+pub use wire::{Decision, MAIN_WINDOW, PaneAsk, PaneAsked, PaneNews, window_of_page};
 
 /// Nothing under the locks of this crate can be left half written, so a poisoned one is still good.
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {

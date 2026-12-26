@@ -96,6 +96,7 @@ pub enum PaneAct {
     Place(Rect),
     Cut(Vec<Rect>),
     Show,
+    TakeInput(bool),
     Hide,
     Raise,
     Focus,

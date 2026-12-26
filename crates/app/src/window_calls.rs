@@ -85,6 +85,9 @@ impl WindowCalls {
                     if seen.run != state.run {
                         // The windows of a core that is gone mean nothing to this one.
                         self.pages.destroy_beside(&self.app);
+                        if let Some(panes) = self.pages.panes.get() {
+                            panes.core_gone();
+                        }
                         *seen = Seen {
                             run: state.run,
                             last: 0,
@@ -115,6 +118,14 @@ impl WindowCalls {
         let WindowAsk { id, call } = ask;
         let calls = Arc::clone(self);
         match call {
+            WindowCall::Pane(asked) => {
+                let panes = self
+                    .pages
+                    .panes
+                    .get()
+                    .ok_or_else(|| "this window has no panes".into());
+                self.answer(id, panes.and_then(|panes| json(panes.take(asked))));
+            }
             WindowCall::WriteText(text) => self.answer(id, self.write_text(text)),
             WindowCall::OnWindow { page, act } => self.answer(id, self.act(page, act)),
             WindowCall::OpenWindow(new) => {
@@ -428,6 +439,7 @@ pub fn standing(window: &WebviewWindow) -> tauri::Result<Standing> {
         maximized: window.is_maximized()?,
         bounds: place_of_window(window)?,
         dark: window.theme()? == Theme::Dark,
+        scale: window.scale_factor()?,
     })
 }
 

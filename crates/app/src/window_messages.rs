@@ -5,6 +5,7 @@
 //! container `crates/box-window` stands at the other end.
 
 use kangentic_core_link::{Request, Topic};
+use kangentic_pane_link::{Decision, PaneAsked, PaneNews};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -89,6 +90,8 @@ pub enum WindowCall {
     Displays,
     /// The index of the button that was pressed.
     ShowMessage(ShownMessage),
+    /// What the core asks of the Browser panes. The answer comes back as a [`PanesSaid`], and here only that it was heard.
+    Pane(PaneAsked),
     /// Once this program has answered, it waits for the core to end, starts the app again and ends.
     StartAgain,
 }
@@ -137,6 +140,9 @@ pub struct DisplayPlace {
     pub bounds: Place,
     /// Without the taskbar, the Dock or the menu bar.
     pub work_area: Place,
+    /// How many pixels of the glass one of these is wide.
+    #[serde(default)]
+    pub scale: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,6 +250,9 @@ pub struct Standing {
     pub bounds: Place,
     /// Whether the system is set to dark colors.
     pub dark: bool,
+    /// How many pixels of the glass one of `bounds` is wide. Zero until the window has said it.
+    #[serde(default)]
+    pub scale: f64,
 }
 
 /// Something that happened to a window. The window's program says it after how the window stands then.
@@ -299,6 +308,16 @@ pub enum BrowserProcess {
 impl Request for ProcessGone {
     const NAME: &'static str = "window.processGone";
     type Answer = ();
+}
+
+/// What the Browser panes answer and tell. The answer to it is what the core decides, by the number of the question.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PanesSaid(pub PaneNews);
+
+impl Request for PanesSaid {
+    const NAME: &'static str = "window.panesSaid";
+    type Answer = Vec<(u64, Decision)>;
 }
 
 /// The connection of a new window's page says with it which page it is. `run` is the one of [`OpenAsks`].

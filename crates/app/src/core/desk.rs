@@ -40,6 +40,7 @@ use super::shared::OpenNow;
 use super::window_link::{News, WindowLink};
 use super::workflows::WorkflowsLater;
 use crate::messages::not_yet;
+use crate::window_panes::panes_without_windows;
 
 /// The folder and the name of the project the first start makes.
 const TEST_PROJECT: (&str, &str) = ("test-project", "Test project");
@@ -155,7 +156,7 @@ impl Desk {
             ProjectAccess::Owner,
         ));
         let pushes = Pushes::default();
-        let (window, window_news) = WindowLink::new();
+        let (window, window_news) = WindowLink::new(panes_without_windows(guard));
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
         let telling = pushes.clone();
         notices.set_notifier(Arc::new(move |message| telling.write_failed(message)));

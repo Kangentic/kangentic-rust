@@ -35,6 +35,7 @@ use crate::window_calls::{answer_the_core, show_without_focus};
 use crate::window_crashes::page_ended;
 use crate::window_crashes::watch;
 use crate::window_messages::Happened;
+use crate::window_panes::{self, PANES_FOLDER, WindowPanes};
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 const TITLE: &str = "Kangentic Port";
@@ -238,6 +239,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         terminal_type,
         terminal_leave,
         window_close,
+        window_panes::pane_place,
         last_word::window_left
     ];
     let builder = tauri::Builder::default();
@@ -280,6 +282,7 @@ fn show(
         .permission("allow-terminal-type")
         .permission("allow-terminal-leave")
         .permission("allow-window-close")
+        .permission("allow-pane-place")
         .permission("allow-window-left");
     let (address, may_ask, browser) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
@@ -366,6 +369,11 @@ fn show(
     });
     wait_for_last_word(&window);
     if has_core {
+        pages.handles.keep(None, &window);
+        let folder = folder_in(guard, PANES_FOLDER)
+            .map_err(AppError::io("cannot use the folder of the browser panes"))?;
+        // There is one main window, so this is the first time.
+        let _ = pages.panes.set(WindowPanes::new(app.handle(), pages, folder));
         watch(&window, None, pages)?;
     }
     Ok(())

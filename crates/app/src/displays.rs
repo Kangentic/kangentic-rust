@@ -153,6 +153,7 @@ pub fn desks(app: &AppHandle) -> tauri::Result<Desks> {
         .map(|screen| DisplayPlace {
             bounds: screen.place(screen.whole),
             work_area: screen.place(screen.work),
+            scale: screen.scale,
         })
         .collect();
     let is_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty());

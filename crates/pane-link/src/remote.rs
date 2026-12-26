@@ -358,6 +358,14 @@ impl Pane for RemotePane {
         self.act(PaneAct::Show)
     }
 
+    fn take_input(&self, takes: bool) -> Reply<()> {
+        self.act(PaneAct::TakeInput(takes))
+    }
+
+    fn number(&self) -> Option<u64> {
+        Some(self.pane)
+    }
+
     fn hide(&self) -> Reply<()> {
         self.act(PaneAct::Hide)
     }

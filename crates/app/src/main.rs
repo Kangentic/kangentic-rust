@@ -14,6 +14,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod messages;
+mod pane_messages;
 mod start_list;
 mod window_arguments;
 
@@ -77,6 +78,8 @@ mod window_calls;
 mod window_crashes;
 #[cfg(not(target_family = "wasm"))]
 mod window_messages;
+#[cfg(not(target_family = "wasm"))]
+mod window_panes;
 
 #[cfg(not(target_family = "wasm"))]
 fn main() -> std::process::ExitCode {
