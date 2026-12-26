@@ -1,5 +1,5 @@
-//! Small stand-ins for what `app-config` and `db-repositories` ask of parts of the app that have not landed
-//! or that the port leaves out: the reports and the files on hosts. The watch of the board's own files is here too.
+//! Small stand-ins for what `app-config` and `db-repositories` ask of a part of the app that the port leaves out: the
+//! reports. The watch of the board's own files is here too.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
