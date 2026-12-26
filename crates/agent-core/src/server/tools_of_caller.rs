@@ -91,7 +91,7 @@ pub struct BrowserParts {
     pub opener: Arc<PaneOpener>,
     pub detacher: Arc<PaneDetacher>,
     pub history: Arc<dyn PageHistory>,
-    pub engine: BrowserEngine,
+    pub engine: fn() -> BrowserEngine,
     /// What agents may do in it, read at each request and each call.
     pub config: BrowserConfigReader,
 }

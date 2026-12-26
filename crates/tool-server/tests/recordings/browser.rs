@@ -348,7 +348,7 @@ fn tools_at(
             history: scene.history,
             pages,
         }),
-        engine: browser_engine(None, None),
+        engine: || browser_engine(None, None),
         config: Arc::new(move || config),
         sessions: Some(Arc::new(Terminals {
             has_names: scene.caller != "unnamed",

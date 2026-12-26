@@ -106,7 +106,8 @@ pub struct BrowserToolParts {
     pub opener: Arc<PaneOpener>,
     pub detacher: Arc<PaneDetacher>,
     pub history: Arc<dyn PageHistory>,
-    pub engine: BrowserEngine,
+    /// Asked only when an answer names it.
+    pub engine: fn() -> BrowserEngine,
     /// The settings, read at each call.
     pub config: Arc<dyn Fn() -> ResolvedBrowserAutomationConfig + Send + Sync>,
     pub sessions: Option<Arc<dyn CallerSessions>>,
@@ -677,7 +678,7 @@ impl BrowserTools {
             "panes": panes,
             "otherProjectPaneCount": scoped.other_project_pane_count,
             "unknownProjectPaneCount": scoped.unknown_project_pane_count,
-            "engine": self.0.engine,
+            "engine": (self.0.engine)(),
         }));
         if let Some(structured) = &mut result.structured {
             structured.insert("items".to_owned(), panes.into());
@@ -696,7 +697,7 @@ impl BrowserTools {
         });
         Ok(local_answer(opened.await.map(|opened| {
             let mut opened = as_json(&opened);
-            opened["engine"] = json!(self.0.engine);
+            opened["engine"] = json!((self.0.engine)());
             opened
         })))
     }

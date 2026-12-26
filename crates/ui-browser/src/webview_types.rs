@@ -54,6 +54,35 @@ pub enum WebviewEvent {
     PointerOver(bool),
 }
 
+/// The color over the page while an agent drives it. The page's window is above everything of this page, so the color
+/// this page draws there does not reach it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PageTint {
+    /// Red, green and blue.
+    pub color: [u8; 3],
+    /// 0 for none.
+    pub opacity: f64,
+    /// How long it takes to get there, in milliseconds.
+    pub fade_ms: u32,
+}
+
+impl PageTint {
+    /// As the layer of `agent_layers`, which shows wherever a picture stands in for the page.
+    #[must_use]
+    pub const fn of_agent(is_driving: bool, is_stopped: bool) -> Self {
+        let (opacity, fade_ms) = match (is_driving, is_stopped) {
+            (true, _) => (0.26, 200),
+            (false, true) => (0.0, 100),
+            (false, false) => (0.0, 500),
+        };
+        Self {
+            color: [113, 113, 122],
+            opacity,
+            fade_ms,
+        }
+    }
+}
+
 /// Where the pane's window is and how it behaves. Each one replaces the last whole.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PanePlace {
@@ -65,6 +94,7 @@ pub struct PanePlace {
     pub is_shown: bool,
     /// Whether the user's mouse reaches the page. An agent's always does.
     pub takes_input: bool,
+    pub tint: PageTint,
 }
 
 /// What a pane opens with.

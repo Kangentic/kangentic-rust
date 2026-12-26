@@ -403,7 +403,7 @@ fn parts_of(
                 Arc::clone(&desk.sizes),
             )),
             history: Arc::new(Unused),
-            engine: browser_engine(None, None),
+            engine: || browser_engine(None, None),
             config: Arc::new(move || config),
         },
         captures: CapturePlaces {

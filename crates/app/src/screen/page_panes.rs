@@ -28,8 +28,8 @@ use wasm_bindgen_futures::{future_to_promise, spawn_local};
 use web_sys::{Element, MouseEvent};
 
 use crate::pane_messages::{
-    ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace, PaneStill,
-    PaneTells, PixelRect, RunInPane, Wheel,
+    ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace, PagePaneTint,
+    PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
 };
 
 /// The mouse has left the app's page for a pane when it was at most this far from the pane.
@@ -138,6 +138,11 @@ fn place_on_the_glass(place: &PanePlace) -> PagePanePlace {
             .collect(),
         is_shown: place.is_shown,
         takes_input: place.takes_input,
+        tint: PagePaneTint {
+            color: place.tint.color,
+            opacity: place.tint.opacity,
+            fade_ms: place.tint.fade_ms,
+        },
     }
 }
 

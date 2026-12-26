@@ -18,7 +18,7 @@ use web_sys::{Element as WebElement, MutationObserver, MutationObserverInit, Mut
 use crate::app::BrowserApp;
 use crate::page_cover::{Cover, CoverPlaces, CoverState, cover};
 use crate::pane::in_page;
-use crate::webview_types::{PanePlace, Rect, Webview};
+use crate::webview_types::{PageTint, PanePlace, Rect, Webview};
 
 /// How long the places are looked at after something changed. What opens and closes moves for about this long.
 const LOOK_MS: f64 = 300.0;
@@ -51,6 +51,8 @@ struct Parts {
     state: Cell<CoverState>,
     /// The agent's words show.
     is_driving: Cell<bool>,
+    /// The user ended the agent's turn on the page.
+    is_stopped: Cell<bool>,
     picture: Live<Option<Rc<str>>>,
     /// The picture is on the screen, so the page can go.
     is_picture_up: Cell<bool>,
@@ -171,6 +173,7 @@ impl PagePlace {
             page,
             state: Cell::default(),
             is_driving: Cell::default(),
+            is_stopped: Cell::default(),
             picture: Live::default(),
             is_picture_up: Cell::default(),
             has_no_picture: Cell::default(),
@@ -291,6 +294,7 @@ impl PagePlace {
             cuts,
             is_shown,
             takes_input,
+            tint: PageTint::of_agent(self.0.is_driving.get(), self.0.is_stopped.get()),
         };
         let last = self.0.last_place.borrow().clone();
         // A window opens out of sight, and stays there until it has something to show.
@@ -405,6 +409,7 @@ pub struct PlaceInput {
     pub cover: CoverState,
     /// The words that an agent drives show.
     pub is_driving: bool,
+    pub is_stopped: bool,
     /// What those words say, because their hole is as wide as they are.
     pub drive_reason: Option<String>,
 }
@@ -428,6 +433,7 @@ pub fn use_page_place(page: impl FnOnce() -> PlacedPage, input: PlaceInput) -> P
     use_effect_on(input, move |input| {
         let was_marking = looks.0.state.replace(input.cover).is_marking;
         looks.0.is_driving.set(input.is_driving);
+        looks.0.is_stopped.set(input.is_stopped);
         // At once: what the agent or Mark mode changes shows in this frame.
         looks.look();
         // A picture that stood there before Mark mode was taken once. From here on it follows the page.

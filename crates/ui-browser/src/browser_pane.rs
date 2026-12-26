@@ -283,6 +283,7 @@ fn BrowserPaneActive(
                 is_moving: false,
             },
             is_driving: veil.visible,
+            is_stopped: veil.stopped,
             drive_reason: reason.clone(),
         },
     );

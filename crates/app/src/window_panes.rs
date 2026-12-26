@@ -4,8 +4,9 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::Duration;
 
-use kangentic_browser_pane::{PaneSystem, Rect, WindowHandle, WindowThread, browser_panes};
+use kangentic_browser_pane::{PaneSystem, Rect, Tint, WindowHandle, WindowThread, browser_panes};
 use kangentic_core_link::Request as _;
 use kangentic_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
 use kangentic_run_guard::RunGuard;
@@ -13,7 +14,7 @@ use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::pages::{Opening, Pages};
-use crate::pane_messages::{PagePanePlace, PixelRect};
+use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
 use crate::window_messages::PanesSaid;
 
 /// The folder of the browser that draws the app, in the data folder. Live updates have the same one, because the core
@@ -202,6 +203,17 @@ impl WindowPanes {
         }
         if before.is_none_or(|before| before.takes_input != now.takes_input) {
             drop(there.take_input(now.takes_input));
+        }
+        if before
+            .map_or(PagePaneTint::default(), |before| before.tint)
+            .opacity
+            != now.tint.opacity
+        {
+            drop(there.tint(Tint {
+                color: now.tint.color,
+                opacity: now.tint.opacity,
+                fade: Duration::from_millis(now.tint.fade_ms.into()),
+            }));
         }
         if before.is_none_or(|before| before.is_shown != now.is_shown) {
             drop(if now.is_shown { there.show() } else { there.hide() });

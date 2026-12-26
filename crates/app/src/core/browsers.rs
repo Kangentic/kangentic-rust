@@ -32,7 +32,7 @@ use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::display_server::DisplayServer;
 use kangentic_browser_sessions::drive_failures::FailureSources;
 use kangentic_browser_sessions::drive_queue::GuestDriveQueues;
-use kangentic_browser_sessions::engine::browser_engine;
+use kangentic_browser_sessions::engine::{BrowserEngine, browser_engine};
 use kangentic_browser_sessions::guest_policy::GuestPolicy;
 use kangentic_browser_sessions::guest_stores::{GuestCrashes, ThrottleOwners, ViewportOverrides};
 use kangentic_browser_sessions::guests::{Guest, Guests};
@@ -345,7 +345,7 @@ impl BrowserSide {
                 detacher: Arc::new(PaneDetacher::new(Arc::clone(&opener), viewports)),
                 opener,
                 history: Arc::new(OwnHistory),
-                engine: browser_engine(None, None),
+                engine: engine_of_panes,
                 // The server reads the settings in place of this.
                 config: Arc::new(|| resolve_browser_automation_config(None)),
             },
@@ -447,6 +447,13 @@ impl BrowserMessagesSide {
 
 /// This computer, as far as the core can ask it.
 struct ThisComputer;
+
+/// Read once. An update of WebView2 while the app runs leaves its running browser as it is.
+fn engine_of_panes() -> BrowserEngine {
+    static VERSION: OnceLock<Option<String>> = OnceLock::new();
+    let version = VERSION.get_or_init(kangentic_browser_pane::browser_version);
+    browser_engine(version.as_deref(), None)
+}
 
 impl Machine for ThisComputer {
     fn now(&self) -> Timestamp {

@@ -12,6 +12,29 @@ This program was built without screens. Run <code>cargo run -p kangentic-app -- 
 /// `src/live.rs` puts it among screens that have the tools for developers.
 const DEVTOOLS_MARK: &str = "devtools.txt";
 
+/// Tauri's own, and that the program knows Windows 10. Without it Windows makes no see-through window inside another one,
+/// which the color over a page is that an agent drives (`browser-pane/src/windows/tint.rs`). Electron's says it too.
+const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity
+        type="win32"
+        name="Microsoft.Windows.Common-Controls"
+        version="6.0.0.0"
+        processorArchitecture="*"
+        publicKeyToken="6595b64144ccf1df"
+        language="*"
+      />
+    </dependentAssembly>
+  </dependency>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+    </application>
+  </compatibility>
+</assembly>
+"#;
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=build.rs");
     // The page has no Tauri in it.
@@ -53,6 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // command compiled the whole app again.
     let attributes = tauri_build::Attributes::new()
         .app_manifest(commands)
+        .windows_attributes(tauri_build::WindowsAttributes::new().app_manifest(MANIFEST))
         .capabilities_path_pattern("./capabilities/**/*");
     tauri_build::try_build(attributes)?;
     Ok(())

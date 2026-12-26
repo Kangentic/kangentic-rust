@@ -15,8 +15,17 @@ pub struct PixelRect {
     pub height: i32,
 }
 
+/// A color over a pane. No opacity takes it away.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PagePaneTint {
+    pub color: [u8; 3],
+    pub opacity: f64,
+    pub fade_ms: u32,
+}
+
 /// Where a pane is in its window. The page tells it the window's program and not the core.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PagePanePlace {
     pub bounds: PixelRect,
@@ -24,6 +33,8 @@ pub struct PagePanePlace {
     pub cuts: Vec<PixelRect>,
     pub is_shown: bool,
     pub takes_input: bool,
+    #[serde(default)]
+    pub tint: PagePaneTint,
 }
 
 /// Opens a page in the window of the page that asks. It stays out of sight until it is placed.
