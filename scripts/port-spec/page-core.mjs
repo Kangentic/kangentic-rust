@@ -14,7 +14,7 @@ export function coreScript(table, shapes) {
   return `(${installCore.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)}, ${makeFill.toString()});`;
 }
 
-/* global window, document, console, setTimeout, btoa, atob, TextEncoder, MutationObserver */
+/* global window, document, console, setTimeout, btoa, atob, Element, EventTarget, MessageEvent, MouseEvent, MutationObserver, TextEncoder */
 function installCore(table, shapes, makeFill) {
   // A spec that needs no core, or a page that is not the app's.
   if (window.__TAURI__) return;
@@ -159,35 +159,59 @@ function installCore(table, shapes, makeFill) {
     if (typeof channel.onmessage === 'function') channel.onmessage(message);
   }
 
+  /**
+   * A spec that writes the state of an activity as its reason too, which the original's page never reads. The main
+   * process sends `turn-active` for a turn that runs, and the port's type has no other word for it. It always sends a
+   * reason too, so one that a spec leaves out is the plainest one, `idle`.
+   */
+  function asSent(method, parameter, value) {
+    if (method !== 'sessions.onActivity' || parameter !== 'reason') return value;
+    if (!value) return { kind: 'idle', since: Date.now() };
+    return value.kind === 'thinking' ? { ...value, kind: 'turn-active' } : value;
+  }
+
+  function hearPush(method, names) {
+    const { api, name, there } = groupAndMethod(method);
+    if (!there) return;
+    api[name]((...values) => {
+      const params = {};
+      names.forEach((parameter, index) => {
+        let value = filled(values[index], shapes.pushes[method]?.[index]);
+        if (value === undefined) {
+          // The original's own type says that it is there, and the port reads it so.
+          const missing = shapes.missing[method]?.[index];
+          if (missing !== undefined) note('filled', `${method} ${parameter}`);
+          value = JSON.parse(missing ?? 'null');
+        }
+        params[parameter] = asSent(method, parameter, value);
+      });
+      for (const follower of [...followers.values()]) {
+        follower.revision += 1;
+        sendTo(follower.channel, JSON.stringify({
+          // `SentPush` of `crates/app/src/messages.rs`. The page listens on the channel. It names this page (0), or a
+          // window of its own would leave out what its kind does not list, and the original's mock leaves out nothing.
+          change: { revision: follower.revision, change: { channel: table.channels[method], method, params, to: 0 } },
+        }));
+      }
+    });
+  }
+
   /** The original's window subscribes to each push once, and so does this. */
   function hearPushes() {
     if (hears.pushes) return;
     hears.pushes = true;
     for (const [method, names] of Object.entries(table.pushes)) {
-      if (method === 'sessions.onData') continue;
-      const { api, name, there } = groupAndMethod(method);
-      if (!there) continue;
-      api[name]((...values) => {
-        const params = {};
-        names.forEach((parameter, index) => {
-          const value = filled(values[index], shapes.pushes[method]?.[index]);
-          params[parameter] = value;
-          if (value !== undefined) return;
-          // The original's own type says that it is there, and the port reads it so.
-          const missing = shapes.missing[method]?.[index];
-          if (missing !== undefined) note('filled', `${method} ${parameter}`);
-          params[parameter] = JSON.parse(missing ?? 'null');
-        });
-        for (const follower of [...followers.values()]) {
-          follower.revision += 1;
-          sendTo(follower.channel, JSON.stringify({
-            // `SentPush` of `crates/app/src/messages.rs`. The page listens on the channel. It names this page (0), or a
-            // window of its own would leave out what its kind does not list, and the original's mock leaves out nothing.
-            change: { revision: follower.revision, change: { channel: table.channels[method], method, params, to: 0 } },
-          }));
-        }
-      });
+      if (method !== 'sessions.onData') hearPush(method, names);
     }
+    // The mock's reset forgets who hears the zoom, because each pane of the original asks for it anew.
+    const zoom = 'browser.onZoomChanged';
+    const browser = window.__mockBrowser;
+    if (!browser?.reset || !table.pushes[zoom]) return;
+    const reset = browser.reset;
+    browser.reset = () => {
+      reset();
+      hearPush(zoom, table.pushes[zoom]);
+    };
   }
 
   function follow(topic, channel) {
@@ -275,4 +299,25 @@ function installCore(table, shapes, makeFill) {
   }
 
   window.__TAURI__ = { core: { invoke, Channel } };
+
+  // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
+  // hears the answer a moment later. The original asks its preload.
+  const view = new EventTarget();
+  view.postMessageWithAdditionalObjects = (message, files) => {
+    const paths = files.map((file) => window.electronAPI.webUtils.getPathForFile(file));
+    setTimeout(() => {
+      view.dispatchEvent(new MessageEvent('message', { data: { pathsFor: message.pathsFor, paths } }));
+    }, 0);
+  };
+  window.chrome = window.chrome ?? {};
+  window.chrome.webview = view;
+
+  // React makes `onMouseEnter` out of `mouseover`, and a spec sends that one. The port hears the browser's own
+  // `mouseenter`, which the browser sends beside it for a real pointer.
+  document.addEventListener('mouseover', (event) => {
+    if (event.isTrusted || event.relatedTarget) return;
+    for (let element = event.target; element instanceof Element; element = element.parentElement) {
+      element.dispatchEvent(new MouseEvent('mouseenter'));
+    }
+  }, true);
 }
