@@ -38,7 +38,7 @@ use super::live_typing::Later;
 use super::no_agents::NO_SESSION;
 use super::outside::Log;
 use super::shared::{AppProjects, MainPage, OnTheDesk, Shared};
-use super::spawns::{LiveStarts, NoNotices};
+use super::spawns::LiveStarts;
 use super::workflows::WorkflowSide;
 
 /// Runs a row again, for the board's messages, which are made before what it needs.
@@ -107,7 +107,7 @@ impl TurnEndSide {
             }),
             registry: Rc::clone(&spawns.engines.runner.registry),
             engine: Rc::new(spawns.engines.clone()),
-            notices: Rc::new(NoNotices),
+            notices: Rc::new(shared.notices.clone()),
             host: Rc::new(AroundTurn {
                 projects: shared.projects.clone(),
                 profiles: Rc::clone(&spawns.profiles),
@@ -132,7 +132,7 @@ impl TurnEndSide {
                 window: Rc::new(shared.window.clone()),
                 reports: shared.reports.clone(),
             },
-            notices: Rc::new(NoNotices),
+            notices: Rc::new(shared.notices.clone()),
             progress: Rc::clone(&spawns.progress),
             reports: shared.reports.clone(),
             move_task: Rc::new(move |asked| {

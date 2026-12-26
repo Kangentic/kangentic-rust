@@ -62,6 +62,7 @@ use kangentic_workflow_core::app::Projects as _;
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 
+use super::awake::Awake;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::git::NoUsage;
@@ -128,6 +129,7 @@ pub struct ProgramFrom<'a> {
     pub workflows: Rc<Workflows>,
     /// Only with agents, so only in the test container.
     pub agents: Option<AgentsOfProgram>,
+    pub awake: Awake,
     pub news: Rc<News>,
     pub quit: Quit,
     pub quit_cause: Arc<QuitCause>,
@@ -160,6 +162,7 @@ struct CoreApp {
     messages: ProjectMessages,
     workflows: Rc<Workflows>,
     agents: Option<AgentsOfProgram>,
+    awake: Awake,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
     /// The two timers that look for news have begun, with the first window.
@@ -516,6 +519,11 @@ impl ProgramApp for CoreApp {
                     agents.stop_scripts.tick_held_off();
                 }
             }
+            Step::AttachAppNap => self.awake.attach_app_nap(),
+            Step::StartStayAwake => {
+                let is_enabled = app_config(&self.configs.load()).stay_awake;
+                self.awake.start_stay_awake(is_enabled);
+            }
             Step::ArmWindowReload => self.crash_notices.arm_window_reload(),
             Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
             Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
@@ -554,8 +562,6 @@ impl ProgramApp for CoreApp {
             // `join-all.md` has what is still to connect.
             | Step::InstallDevtools
             | Step::StartSignInKeepAlive
-            | Step::AttachAppNap
-            | Step::StartStayAwake
             | Step::StartIdleBrowserSweep
             | Step::DestroyLanes
             // The window's program closes them with the main window.
@@ -620,11 +626,17 @@ impl ProgramApp for CoreApp {
             Work::PruneStaleWorktreeProjects => {
                 self.on_projects(|projects| async move { projects.prune_stale_worktrees().await })
             }
+            Work::CheckAppNap => {
+                let checked = self.awake.check_app_nap();
+                Box::pin(async move {
+                    checked.await;
+                    Ok(())
+                })
+            }
             // `SERVICES` has the two of the credentials.
             Work::WarmGitLabCredentials
             | Work::WarmBitbucketCredentials
             | Work::SweepRemovedFolderTrust
-            | Work::CheckAppNap
             | Work::TakeMemoryCensus
             | Work::SweepBrowserData
             // Only an Electron that a build for developers left behind.
@@ -939,6 +951,7 @@ impl AppProgram {
             messages: from.projects,
             workflows: from.workflows,
             agents: from.agents,
+            awake: from.awake,
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),
             follows_updates: Cell::default(),

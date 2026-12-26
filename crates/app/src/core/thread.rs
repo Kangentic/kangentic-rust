@@ -37,9 +37,12 @@ use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::LocalSet;
 
+use kangentic_pty_host::client::transport::HostTransport;
+
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
 use super::app_program::{AgentsOfProgram, AppProgram, ProgramFrom, keep_the_first_version};
+use super::awake::Awake;
 use super::desk::{Desk, DeskError, Result};
 use super::desktop::PageNumbers;
 use super::first_board;
@@ -573,9 +576,9 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         listeners::count_starting_agents(live.side.manager.events(), &boot, &OnTheDesk);
     }
     let mut none = AgentParts::none(NoAgents);
-    none.runtime = Rc::new(NothingRuns(Rc::clone(&desk.auto_update)));
+    none.runtime = Rc::new(NothingRuns::new(&desk));
     let agents = match &live {
-        Some(live) => live.parts(none, &desk.auto_update),
+        Some(live) => live.parts(none, &desk),
         None => none,
     };
     let mut shared = Shared::new(&desk, numbers, agents);
@@ -607,6 +610,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         http,
         progress,
         stop_scripts,
+        retrieval,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
     let has_sessions = live.is_some();
@@ -621,6 +625,11 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             starts: progress,
         },
     ));
+    let kept = live.as_ref().map(|live| {
+        let terminals: Arc<dyn HostTransport> = live.side.host.clone();
+        (&live.side.manager, terminals)
+    });
+    let awake = Awake::new(&desk, retrieval, kept);
     let agents = live.as_ref().zip(stop_scripts);
     let agents = agents.map(|(live, stop_scripts)| AgentsOfProgram {
         sessions: Rc::clone(&live.side.manager),
@@ -637,6 +646,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         projects: projects.clone(),
         workflows,
         agents,
+        awake,
         quit: Quit::new(&desk, live, usage, (&news, &quit_cause)),
         news: Rc::clone(&news),
         quit_cause,

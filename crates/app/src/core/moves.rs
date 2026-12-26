@@ -57,7 +57,7 @@ use super::live_typing::{Later, TokenOf};
 use super::no_agents::{NO_SESSION, NoPanes};
 use super::prompt_host::PromptHost;
 use super::shared::{MainPage, OnTheDesk, Shared};
-use super::spawns::{NoNotices, StartSide, not_on_a_host};
+use super::spawns::{StartSide, not_on_a_host};
 use super::workflows::WorkflowSide;
 
 /// Makes the mover. The app has one, because it knows which moves are under way.
@@ -139,7 +139,7 @@ pub fn mover(
             stamps: Rc::new(SystemStamps),
             tasks: Rc::clone(&agents.stopped),
         },
-        notices: Rc::new(NoNotices),
+        notices: Rc::new(shared.notices.clone()),
         failures: begin.failures,
         failure_window: Some(window.clone()),
         sent_runs: Rc::clone(&shared.sent_runs),

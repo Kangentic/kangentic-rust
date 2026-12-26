@@ -18,6 +18,7 @@ use kangentic_app_config::config::{
 };
 use kangentic_app_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
 use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_config::platform::StayAwake;
 use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_core::start::BootSettle;
@@ -123,6 +124,8 @@ pub struct Desk {
     pub boot: Rc<BootSettle>,
     /// Tells the updater of a change of its setting.
     pub auto_update: Rc<AutoUpdateSetting>,
+    /// Keeps the computer awake while agents run.
+    pub stay_awake: Arc<StayAwake>,
     /// Set when the core begins to end.
     pub quitting: Arc<ShutdownFlag>,
     /// The crashes of all the processes that the core starts.
@@ -215,6 +218,7 @@ impl Desk {
             boot: BootSettle::new(Rc::clone(&timers)),
             timers,
             auto_update: Rc::default(),
+            stay_awake: Arc::default(),
             quitting,
             crashes: Arc::default(),
         })

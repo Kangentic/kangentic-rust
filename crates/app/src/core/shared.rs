@@ -58,7 +58,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use super::agent_parts::AgentParts;
 use super::desk::Desk;
 use super::desktop::{Desktop, PageNumbers};
-use super::desktop_side::{BadgeLater, NotifierLater};
+use super::desktop_side::{BadgeLater, NoticesLater, NotifierLater};
 use super::outside::{Log, LogUntilQuit, NoReports};
 use super::pop_outs;
 use super::pushes::Pushes;
@@ -541,6 +541,8 @@ pub struct Shared {
     pub pop_outs: Rc<PopOutWindowManager>,
     /// Shows what a workflow says on the desktop, once the notices are made.
     pub notifier: NotifierLater,
+    /// Shows what an automation of a column says there.
+    pub notices: NoticesLater,
     /// The number on the app's icon, once it is made.
     pub badge: BadgeLater,
     pub board: BoardBus,
@@ -581,6 +583,7 @@ impl Shared {
             pop_outs: pop_outs::manager(desk, &desktop),
             desktop,
             notifier: NotifierLater::default(),
+            notices: NoticesLater::default(),
             badge: BadgeLater::default(),
             announcements: Announcer::new(desk.pushes.clone(), board.clone()),
             board,

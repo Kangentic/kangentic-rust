@@ -22,6 +22,7 @@ use kangentic_app_messages_sessions::system::settings::AppBadge as RefreshedBadg
 use kangentic_app_messages_sessions::system::windows::{AppWindow, WindowMessages};
 use kangentic_app_services::app::{Failure, OpenProject as _};
 use kangentic_app_services::clipboard_image::PastedImages;
+use kangentic_automations::app::AutomationNotices;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_domain::notifications::effective_notification_config;
@@ -62,6 +63,24 @@ impl NotifierLater {
     }
 }
 
+/// The notices of the automations, which are made before the messages that show them.
+#[derive(Clone, Default)]
+pub struct NoticesLater(Rc<OnceCell<Rc<NotificationMessages>>>);
+
+impl AutomationNotices for NoticesLater {
+    fn show_desktop(&self, input: &NotificationInput) -> Result<(), Failure> {
+        if let Some(messages) = self.0.get() {
+            messages.show(input.clone());
+        }
+        Ok(())
+    }
+
+    /// The phone link is not connected yet.
+    fn notify_phones(&self, _: &NotificationInput) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
 /// See the module.
 pub struct DesktopSide {
     pub dialogs: Rc<DialogMessages>,
@@ -91,6 +110,8 @@ impl DesktopSide {
                 dialogs: desktop.clone(),
             }),
         });
+        // Nobody else sets it.
+        let _ = shared.notices.0.set(Rc::clone(&notifications));
         let news = live.map(|live| {
             let app = AppOfNotices {
                 projects: shared.projects.clone(),

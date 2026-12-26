@@ -6,6 +6,7 @@ mod agent_parts;
 mod agents;
 mod app_program;
 mod artifacts;
+mod awake;
 mod background_answers;
 mod board;
 mod browsers;
