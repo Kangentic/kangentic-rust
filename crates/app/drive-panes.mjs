@@ -1,7 +1,8 @@
 /**
  * Opens real pages in the app's window, as a Browser pane and the Artifacts view do: one loads, tells what it does, goes
  * back, takes a zoom and a script, gives a picture and closes. A saved page shows in the viewer, in its place and size,
- * and is away while a dialog covers it. The program in front keeps the keyboard all the time.
+ * and is away while a dialog covers it. The program in front keeps the keyboard all the time. Last, the browser that
+ * draws the window and its panes crashes: the window goes, the core stays, and the next start shows the board again.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -34,8 +35,7 @@ const site = http.createServer((request, response) => {
 await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
 const address = (name) => `http://127.0.0.1:${site.address().port}/${name}`;
 
-const port = await freePort();
-const app = spawn(program, ['--unfocused'], {
+const startApp = (port) => spawn(program, ['--unfocused'], {
   env: {
     ...env,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
@@ -43,19 +43,28 @@ const app = spawn(program, ['--unfocused'], {
   },
   stdio: 'inherit',
 });
+/** The page of the window, once its board is there. */
+const boardOf = async (started, port) => {
+  const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => started.exitCode === null });
+  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+  return page;
+};
+const endOf = (started) => Promise.race([new Promise((resolve) => { started.once('exit', resolve); }), sleep(15_000).then(() => 'still there')]);
+
+const port = await freePort();
+let app = startApp(port);
 // A page is never told that it is hidden, so only its window says it.
 const shownPages = () => shownInside(app.pid, 'AppBrowserPane');
 let tookKeyboard = false;
 const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
 
 try {
-  const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => app.exitCode === null });
+  const page = await boardOf(app, port);
   page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
     if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
   });
   await page.send('Runtime.enable');
-  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   const ask = async (name, params = {}) => JSON.parse(await page.evaluate(
     ([asked, given]) => window.__TAURI__.core.invoke('core_request', { name: asked, params: JSON.stringify(given) }),
     [name, params],
@@ -180,11 +189,34 @@ try {
   await until('the page to come back', () => shownPages() === 1);
   say('it went away under a dialog, with a picture in its place, and came back');
 
-  const ended = new Promise((resolve) => { app.once('exit', resolve); });
+  const ended = endOf(app);
   await page.evaluate(() => { setTimeout(() => window.close(), 0); });
-  assert.equal(await Promise.race([ended, sleep(15_000).then(() => 'still there')]), 0, 'the program ends with its window');
+  assert.equal(await ended, 0, 'the program ends with its window');
   assert.equal(tookKeyboard, false, 'no page took the keyboard');
   say('closed the window, and the pages went with it');
+
+  const crashing = await freePort();
+  app = startApp(crashing);
+  const beside = await boardOf(app, crashing);
+  const other = await beside.evaluate(
+    ([name, params]) => window.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) }),
+    ['pane.open', { key: 8, src: address('crash'), partition: 'persist:kng-drive', allowsPopups: false, hearsFrames: false }],
+  );
+  assert.ok(JSON.parse(other).guest > 0, 'a page in the same browser');
+  const crashed = endOf(app);
+  // The connection goes with the browser, so nothing answers.
+  beside.send('Browser.crash').catch(() => {});
+  assert.equal(await crashed, 1, 'no empty window stays behind');
+  say('the browser crashed, and the window went with it');
+
+  const again = await freePort();
+  app = startApp(again);
+  const last = await boardOf(app, again);
+  assert.ok(await last.evaluate(() => !!document.querySelector('[data-task-id]')), 'the task is still there');
+  const over = endOf(app);
+  await last.evaluate(() => { setTimeout(() => window.close(), 0); });
+  assert.equal(await over, 0);
+  say('the next start shows the board and its task');
   passed = true;
 } finally {
   clearInterval(watching);
