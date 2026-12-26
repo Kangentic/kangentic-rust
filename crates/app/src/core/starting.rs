@@ -15,6 +15,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_run_guard::{RunGuard, TestBox};
 
 use super::agents::home_folder;
+use super::elsewhere::Elsewhere;
 use super::programs::OnlyGit;
 
 /// See the module. A copy is the same one.
@@ -68,7 +69,7 @@ impl Starting {
         std::fs::create_dir_all(&home)?;
         Ok(Self {
             in_box,
-            off_main: Arc::new(OffMain::new(programs, platform, None)),
+            off_main: Arc::new(OffMain::new(Arc::new(Elsewhere(programs)), platform, None)),
             look_up,
             temp_directory,
             agents: SeenByAgents {

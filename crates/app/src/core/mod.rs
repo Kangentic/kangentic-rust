@@ -11,6 +11,7 @@ mod captures;
 mod conversations;
 mod desk;
 mod diagnostics;
+mod elsewhere;
 mod first_board;
 mod git;
 mod imports;
