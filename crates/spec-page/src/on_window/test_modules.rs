@@ -82,10 +82,19 @@ fn renderer_failure(failures: &Rc<RendererFailures>) -> Object {
     module
 }
 
-pub fn show(window: &Object, failures: &Rc<RendererFailures>) {
+/// `isManagerResizeInProgress()` of `manager-resize-gate.ts`, from the port's own gate.
+fn manager_resize_gate(is_resizing: impl Fn() -> bool + 'static) -> Object {
+    let module = Object::new();
+    let ask = Closure::<dyn Fn() -> bool>::new(is_resizing);
+    put(&module, "isManagerResizeInProgress", &forever(ask));
+    module
+}
+
+pub fn show(window: &Object, failures: &Rc<RendererFailures>, is_resizing: impl Fn() -> bool + 'static) {
     let modules = Object::new();
     put(&modules, "imageCompress", &image_compress());
     put(&modules, "rendererFailure", &renderer_failure(failures));
+    put(&modules, "managerResizeGate", &manager_resize_gate(is_resizing));
     put(window, "__kangenticTestModules", &modules);
     // The port asks the browser itself for its fonts, and would list the ones of this computer.
     let fonts = Closure::<dyn Fn() -> Promise>::new(|| future_to_promise(mocked_fonts()));

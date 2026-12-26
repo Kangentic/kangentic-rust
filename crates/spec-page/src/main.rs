@@ -6,7 +6,7 @@ mod page {
     use base64::engine::general_purpose::STANDARD;
     use dioxus::prelude::*;
     use js_sys::{Array, Function, JSON, Reflect};
-    use kangentic_app::{COMPUTER_ARGUMENT_PREFIX, Root, WINDOW_ARGUMENTS, launch, use_page_stores};
+    use kangentic_app::{COMPUTER_ARGUMENT_PREFIX, Root, WINDOW_ARGUMENTS, launch, use_page_stores, use_resize_in_progress};
     use kangentic_shared_domain::i18n::LOCALE_ARGUMENT_PREFIX;
     use kangentic_shared_domain::pop_out::{POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX};
     use kangentic_spec_page::on_window;
@@ -48,7 +48,8 @@ mod page {
     #[component]
     fn Stores() -> Element {
         let page = use_page_stores();
-        use_hook(|| on_window::show(&stores(&page), &page.window.parts.failures));
+        let is_resizing = use_resize_in_progress();
+        use_hook(|| on_window::show(&stores(&page), &page.window.parts.failures, is_resizing));
         rsx! {}
     }
 

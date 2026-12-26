@@ -33,3 +33,10 @@ pub fn use_page_stores() -> AppStores {
         .stores
         .clone()
 }
+
+/// Whether a window is being resized by hand right now: `isManagerResizeInProgress`. Call it as [`use_page_stores`],
+/// and ask what it gives back as often as you like.
+pub fn use_resize_in_progress() -> impl Fn() -> bool {
+    let app = screen::app::the_app(|| Rc::new(FakeCore::default()));
+    move || app.terminals.resize_gate.is_in_progress()
+}
