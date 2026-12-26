@@ -177,6 +177,63 @@ async fn the_windows_hear_of_a_profile_and_a_backlog_item_of_an_agent() {
 
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
 #[tokio::test]
+async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
+    let desktop = start();
+    fill_repository(Path::new(&desktop.project_path().await));
+    let agent = Agent::of(&desktop).await;
+    let made = json!({ "title": "Has links", "description": "", "column": "To Do" });
+    agent.does("kangentic_create_task", made).await;
+    let number = cell(&desktop, "SELECT CAST(display_id AS TEXT) FROM tasks")
+        .await
+        .unwrap();
+    let asked = |more: Value| {
+        let mut asked = json!({ "taskId": number });
+        asked
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        asked
+    };
+
+    let sessions = agent.does("kangentic_list_sessions", asked(json!({}))).await;
+    assert_eq!(sessions, "No sessions found for \"Has links\".");
+
+    // No program that asks a host may start here, so the answer is about that. What the agent named stays.
+    let named = json!({ "prUrl": "https://github.com/acme/app/pull/7/files" });
+    agent.call("kangentic_link_pr", asked(named)).await;
+    let sql = "SELECT pr_url || ' ' || pr_number FROM tasks";
+    assert_eq!(
+        cell(&desktop, sql).await.as_deref(),
+        Some("https://github.com/acme/app/pull/7 7")
+    );
+    let (refused, is_error) = agent
+        .call(
+            "kangentic_link_pr",
+            asked(json!({ "prUrl": "https://example.com/7" })),
+        )
+        .await;
+    assert!(is_error, "{refused}");
+    let words = "prUrl \"https://example.com/7\" is not a pull request link Kangentic can read.";
+    assert!(refused.contains(words), "{refused}");
+
+    let issue = "https://github.com/acme/app/issues/12";
+    let linked = agent
+        .does("kangentic_link_issue", asked(json!({ "issue": issue })))
+        .await;
+    let words =
+        format!("Linked #12 (its title could not be read yet; it fills in later) to \"Has links\": {issue}");
+    assert_eq!(linked, words);
+    let again = agent
+        .does("kangentic_link_issue", asked(json!({ "issue": issue })))
+        .await;
+    assert_eq!(again, "#12 is already linked to \"Has links\".");
+    let gone = json!({ "issue": "#12", "remove": true });
+    let removed = agent.does("kangentic_link_issue", asked(gone)).await;
+    assert_eq!(removed, "Removed issue #12 from \"Has links\". Its issues: none.");
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
 async fn a_task_that_an_agent_puts_in_a_working_column_gets_its_worktree() {
     let desktop = start();
     fill_repository(Path::new(&desktop.project_path().await));
