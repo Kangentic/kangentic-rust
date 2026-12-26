@@ -16,7 +16,7 @@ const SMALL_DISK = '/dev/shm';
 const DAY = 24 * 60 * 60;
 
 const asker = (program) => (group, method, ...given) => program.page.evaluate(
-  ([name, call, values]) => window.electronAPI[name][call](...values).then((value) => ({ value }), (error) => ({ refused: error.message })),
+  ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value }), (error) => ({ refused: error.message })),
   [group, method, given],
 );
 /** What a person sees of an answer: that it worked, or the words of the refusal. */

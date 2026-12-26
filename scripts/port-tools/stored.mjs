@@ -53,11 +53,20 @@ export function rowsOf(file) {
   });
 }
 
+/** The starts of agents in their order. What an app asks an agent about itself goes on beside them, in any order. */
+function agentStarts(text) {
+  const starts = text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  const isAgent = (words) => words.includes('--settings');
+  const questions = starts.filter((words) => !isAgent(words)).map((words) => words.join(' ')).sort();
+  return { agents: starts.filter(isAgent), questions: Object.fromEntries(questions.map((question) => [question, 'asked'])) };
+}
+
 /** Settings and the like by their values. The board's file a team commits stays text, because the order of its keys shows. */
 function contentOf(name, bytes) {
   if (bytes.includes(0)) return `bytes ${createHash('sha1').update(bytes).digest('hex')}`;
   const text = bytes.toString('utf8');
   try {
+    if (name === 'starts.jsonl') return agentStarts(text);
     if (name.endsWith('.jsonl')) return text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
     if (name.endsWith('.json') && !name.startsWith('kangentic.')) return JSON.parse(text);
   } catch {
@@ -104,6 +113,9 @@ export function plain(value) {
   const inText = (text) => text
     .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:<port>')
     .replace(/\b[0-9a-f]{64}\b/g, '<token>')
+    // The first part of an id, as a message shows a session.
+    .replace(/\bsession [0-9a-f]{8}\b(?!-)/g, 'session <id>')
+    .replace(/("(?:waited|active|waiting|total|duration)Ms\\?": )[1-9]\d*/g, '$1"<ms>"')
     // Moments since 1970, in milliseconds and in nanoseconds, and where a file is on the disk.
     .replace(/\b1[789]\d{11}(\d{6})?\b/g, '<ms>')
     .replace(/((?:device|inode)":")\d+/g, '$1<number>')
@@ -113,7 +125,7 @@ export function plain(value) {
       return ids.get(id);
     });
   const walk = (one, name) => {
-    if (typeof one === 'string') return /^(device|inode)$/.test(name) ? '<number>' : inText(one);
+    if (typeof one === 'string') return /^(device|inode)$/.test(name) ? '<number>' : name === 'uploadId' ? '<id>' : inText(one);
     // A length of 0 stays: it says that nothing was counted.
     if (typeof one === 'number') return (one > 0 && TIMED.test(name)) || (one > 1.7e12 && one < 2e12) ? '<ms>' : one;
     if (Array.isArray(one)) return one.map((item) => walk(item, name));
@@ -132,7 +144,8 @@ export const calm = (value) => JSON.parse(JSON.stringify(plain(value))
 /** Differences in what is left behind that have a reason, by what a line names. */
 const KNOWN_LEFT = [
   [/files.*analytics-(usage|client-id)\.json/, 'the port keeps no marks for the usage reports, because it sends none'],
-  [/files.*data\/temp\/kangentic-model-probe/, 'the port has its temporary files in its own data folder'],
+  [/files.*questions\/--safe-mode$/, 'the list of models is read from the screen once the other way has had its 15 seconds, and not every run lasts that long'],
+  [/files.*\/(data\/temp|tmp)\/kangentic-model-probe/, 'the port has its temporary files in its own data folder'],
   [/files.*config\.json\/(workspaceByProject|windowBounds)/, 'the window saves this as it closes, and a box has only its page: waits for join-all'],
 ];
 

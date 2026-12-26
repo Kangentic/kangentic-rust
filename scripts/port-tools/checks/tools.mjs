@@ -192,6 +192,8 @@ const CALLS = [
   { until: "SELECT count(*) FROM sessions WHERE status = 'running'" },
   ['wait_for_turn', { taskId: '2', timeoutMs: 20000 }],
   ['send_session_message', { taskId: '2', message: 'And now this.' }],
+  // Both messages went in, and the message of the move comes some seconds after it.
+  { until: "SELECT count(*) >= 3 FROM session_typed_messages" },
   ['list_sessions', { taskId: '2' }],
   ['get_session_history', { taskId: '2' }],
   ['get_session_files', { taskId: '2' }],

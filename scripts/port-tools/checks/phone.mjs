@@ -45,7 +45,7 @@ async function play(kind, { home, folder, protocol, work }) {
   try {
     program = await startProgram(kind, home, options);
     const mobile = (method, ...given) => program.page.evaluate(
-      ([name, values]) => window.electronAPI.mobile[name](...values).then((value) => ({ value }), (error) => ({ refused: error.message })),
+      ([name, values]) => window.electronAPI.mobile[name](...values).then((value) => ({ value: value ?? null }), (error) => ({ refused: error.message })),
       [method, given],
     );
     const heard = () => program.page.evaluate(() => window.portToolsPhones);
@@ -231,7 +231,8 @@ async function askEverything(phone, said, project, folder) {
     'a-newer-verb': [{}],
   };
   for (const [verb, payloads] of Object.entries(strange)) {
-    for (const payload of [null, 'text', ...payloads]) await ask(`wrong ${JSON.stringify(payload).slice(0, 60)}`, verb, payload);
+    // By its place, because a payload has ids that only one of the programs knows.
+    for (const [at, payload] of [null, 'text', ...payloads].entries()) await ask(`wrong ${at + 1}`, verb, payload);
   }
 }
 

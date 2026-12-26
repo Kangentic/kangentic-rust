@@ -18,7 +18,8 @@ import { startServer } from '../port-spec/serve.mjs';
 import { readTable } from '../port-spec/table.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const VIEWPORT = { width: 1600, height: 1000 };
+/** The page of the port is as large as the last window of the original, because a terminal takes its columns from it. */
+let viewport = { width: 1600, height: 1000 };
 const START_MS = 45_000;
 /** The page hands the port what it hands the original, and nothing is filled in for it. */
 const NOTHING_FILLED = { takes: {}, types: {} };
@@ -126,6 +127,7 @@ export async function startProgram(kind, home, { environment, preload } = {}) {
     await running.close();
     throw new Error(`The ${kind} did not open: ${error.message}\n${said}`);
   }
+  if (kind === 'original') viewport = await running.page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
   return { kind, home, ...running };
 }
 
@@ -171,7 +173,7 @@ async function startPort(environment) {
   const said = keepOutput(window.child);
   const server = await startServer({ folder: path.join(ROOT, 'crates', 'app', 'screens') });
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: VIEWPORT });
+  const context = await browser.newContext({ viewport });
   const close = async () => {
     await browser.close();
     await server.close();

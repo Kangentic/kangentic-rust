@@ -89,7 +89,7 @@ async function play(kind, { home, folder, server, say }) {
   const said = {};
   let program;
   const ask = (group, method, ...given) => program.page.evaluate(
-    ([name, call, values]) => window.electronAPI[name][call](...values).then((value) => ({ value }), (error) => ({ refused: error.message })),
+    ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value }), (error) => ({ refused: error.message })),
     [group, method, given],
   );
   const host = async () => (await ask('ssh', 'listHosts')).value[0];
@@ -111,7 +111,11 @@ async function play(kind, { home, folder, server, say }) {
     said['a wrong password'] = await ask('ssh', 'addHost', { ...input, signIn: { method: 'create-key', password: 'wrong' } });
     said['my own setup, which has no key there'] = await ask('ssh', 'addHost', { ...input, signIn: { method: 'config' } });
     said['a key file that is not there'] = await ask('ssh', 'checkKeyFile', path.join(folder, 'no-key'));
-    said['still no host'] = await ask('ssh', 'listHosts');
+    // A host that nobody can sign in to stays, so that a person can mend its sign-in.
+    await inState('unreachable');
+    said['the host nobody can sign in to'] = { ...await host(), since: null };
+    said['the host nobody can sign in to, removed'] = await ask('ssh', 'removeHost', (await host()).host.id);
+    said['no host again'] = await ask('ssh', 'listHosts');
     said['added'] = await ask('ssh', 'addHost', input);
     await inState('connected');
     const { host: { id: hostId } } = await host();

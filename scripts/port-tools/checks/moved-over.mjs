@@ -156,6 +156,9 @@ async function fill(home, folders) {
   index.close();
 }
 
+/** A window saves its layout as it closes, and a box has only the page of the port: waits for join-all. */
+const withoutLayout = (what, value) => (what.endsWith('settings') && value ? { ...value, workspaceByProject: undefined } : value);
+
 async function look(kind, home, folders) {
   for (const folder of folders) forgetToolServer(folder);
   const program = await startProgram(kind, home, { preload: PRELOAD });
@@ -215,7 +218,7 @@ export async function checkMovedOver({ work, say, count }) {
   const twice = results['original, then the original'];
   const back = results['port, then the original'];
   for (const what of Object.keys(original.seen)) count(report(`moved over: ${what}`, calm(original.seen[what]), calm(port.seen[what])));
-  for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(twice.seen[what]), calm(back.seen[what])));
+  for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(withoutLayout(what, twice.seen[what])), calm(withoutLayout(what, back.seen[what]))));
   reportLeft('left behind', original.left, port.left).forEach(count);
   count(report('ended by itself', original.ended, port.ended));
 
