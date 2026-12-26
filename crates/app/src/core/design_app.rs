@@ -437,7 +437,7 @@ impl SpawnPlaces for DesignApp {
                     .await?;
                 Ok(found.map(|cli| SpawnCli {
                     cli_path: cli.cli_path,
-                    place: cli.cli_target.map(|target| target.place().clone()),
+                    cli_target: cli.cli_target,
                     remote: cli.remote,
                     version: cli.version,
                 }))

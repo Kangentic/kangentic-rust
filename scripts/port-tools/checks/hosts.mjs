@@ -323,5 +323,5 @@ export async function checkHosts({ work, say, count }) {
   const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
   for (const what of all) count(report(`hosts: ${what}`, settled(original.said[what] ?? null), settled(port.said[what] ?? null)));
   reportLeft('hosts, left here', settled(original.left), settled(port.left)).forEach(count);
-  count(report('hosts, left there', original.host, port.host));
+  count(report('hosts, left there', settled(original.host), settled(port.host)));
 }

@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead};
 use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_shared_types::{
@@ -287,8 +287,7 @@ pub struct DesignCommand {
     pub edit_folders: Vec<String>,
     /// `skipBypassWarning`
     pub skips_bypass_warning: bool,
-    /// `cliTarget`
-    pub place: Option<CliPlace>,
+    pub cli_target: Option<CliTarget>,
     pub account: Option<DesignAccount>,
     pub conversation: Option<CommandConversation>,
 }
@@ -425,7 +424,8 @@ pub struct CliQuestion {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpawnCli {
     pub cli_path: String,
-    pub place: Option<CliPlace>,
+    /// The program there goes by its name alone on a host, so a place is not enough to find it again.
+    pub cli_target: Option<CliTarget>,
     /// `remoteLaunch.remote`
     pub remote: Option<SpawnRemote>,
     pub version: Option<String>,

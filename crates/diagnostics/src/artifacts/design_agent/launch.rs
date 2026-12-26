@@ -3,7 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, shell_for_target, to_stored_cli_target};
+use kangentic_agent_common::agent::cli_target::{
+    CliPlace, CliTarget, shell_for_target, to_stored_cli_target,
+};
 use kangentic_agent_launch::launch::{
     CreateSessionRequest, FreshAgentSessionId, FreshLaunch, FreshSessionAgent, SessionIdRead,
     resolve_fresh_agent_session_id,
@@ -222,7 +224,7 @@ impl DesignAgents {
                 "Kangentic cannot find {name} on this machine. Choose another Design agent in Settings, Artifacts."
             ))
         })?;
-        let place = cli.place.as_ref();
+        let place = cli.cli_target.as_ref().map(CliTarget::place);
         if let Some(reason) = adapter
             .tools_blocked_reason(&cwd, place)
             .filter(|reason| !reason.is_empty())
@@ -358,7 +360,7 @@ impl DesignAgents {
             session_id,
             ..
         } = plan;
-        let place = cli.place.as_ref();
+        let place = cli.cli_target.as_ref().map(CliTarget::place);
         undo.host_files = parts.places.pull_host_files(adapter.name(), cwd, place).await?;
         adapter.ensure_trust(cwd, place).await?;
         let launch = parts.shims.resolve(&cli.cli_path, Some(shell), None).await;
@@ -413,7 +415,7 @@ impl DesignAgents {
                 &project.path,
             )],
             skips_bypass_warning: plan.permission_mode == PermissionMode::BypassPermissions,
-            place: cli.place.clone(),
+            cli_target: cli.cli_target.clone(),
             account,
             conversation: is_named.map(|id| CommandConversation {
                 id,
@@ -567,7 +569,7 @@ impl DesignAgents {
 
 impl Plan {
     fn resume_failed(&self, cause: DesignAgentResumeCause) -> LaunchError {
-        let place = match &self.cli.place {
+        let place = match self.cli.cli_target.as_ref().map(CliTarget::place) {
             None => "local",
             Some(CliPlace::Wsl(_)) => "wsl",
             Some(CliPlace::Ssh(_)) => "ssh",
@@ -589,7 +591,8 @@ async fn name_conversation(plan: &Plan) -> FreshAgentSessionId {
         prompt: None,
     };
     let naming = Arc::new(Naming(Arc::clone(&plan.adapter)));
-    let (cli_path, place) = (&plan.cli.cli_path, plan.cli.place.as_ref());
+    let cli_path = &plan.cli.cli_path;
+    let place = plan.cli.cli_target.as_ref().map(CliTarget::place);
     let never = std::future::pending();
     resolve_fresh_agent_session_id(&naming, &launch, cli_path, &plan.cwd, place, None, never).await
 }

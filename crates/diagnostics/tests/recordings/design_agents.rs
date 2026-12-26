@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::files::Files as _;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ReportDetails, ReportLevel};
@@ -1436,14 +1436,20 @@ async fn an_agent_on_a_host_has_the_shell_and_the_account_of_the_host() {
     });
     let target = json!({
         "kind": "ssh", "hostId": "host-a", "home": "/home/dev", "shellName": "zsh", "localHome": "", "roots": [],
+        "linuxCliPath": "claude",
     });
-    *rig.places.place.lock().unwrap() = Some(place.clone());
+    // A host starts the program by its name.
+    let cli_target = CliTarget::new(place, "claude");
+    *rig.places.cli_target.lock().unwrap() = Some(cli_target.clone());
     rig.keep(&task, json!({ "cliTarget": target.to_string() }));
     *rig.sessions.scrollback.lock().unwrap() = Some("No conversation found".to_owned());
     rig.start(&task).await.unwrap();
     assert!(rig.host.accounts_asked.lock().unwrap().is_empty());
     for (command, input) in rig.commands().iter().zip(rig.spawned()) {
-        assert_eq!((command.place.as_ref(), &command.account), (Some(&place), &None));
+        assert_eq!(
+            (command.cli_target.as_ref(), &command.account),
+            (Some(&cli_target), &None)
+        );
         assert_eq!(command.shell, "zsh");
         let input = serde_json::to_value(input).unwrap();
         assert_eq!((&input["shell"], &input["cliTarget"]), (&json!("zsh"), &target));

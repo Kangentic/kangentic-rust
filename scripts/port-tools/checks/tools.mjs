@@ -342,7 +342,9 @@ function byTask(left) {
   const taskOf = new Map(Harbor.sessions.map(({ id, task_id: task }) => [id, task]));
   const place = (row) => numberOf.get(row.task_id ?? taskOf.get(row.session_id)) ?? 0;
   const sorted = ['automation_runs', 'session_activity_intervals', 'session_messages_sent', 'sessions', 'task_moves', 'transcript_archive_state']
-    .map((table) => [table, Harbor[table].toSorted((one, other) => place(one) - place(other))]);
+    .map((table) => [table, Harbor[table].toSorted((one, other) => place(one) - place(other))
+      // A number that only says which row came first.
+      .map((row, index) => (typeof row.id === 'number' ? { ...row, id: index + 1 } : row))]);
   return { ...left, projects: { ...left.projects, Harbor: { ...Harbor, ...Object.fromEntries(sorted) } } };
 }
 

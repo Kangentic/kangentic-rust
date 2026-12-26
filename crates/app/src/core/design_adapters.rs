@@ -7,7 +7,7 @@ use indexmap::IndexMap;
 use kangentic_accounts::env::build_session_env;
 use kangentic_accounts::service;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
-use kangentic_agent_common::agent::cli_target::{CliPlace, target_of_place};
+use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::agent_list::workflow_agent_facts;
 use kangentic_agent_core::project_context::AppAgents;
@@ -86,7 +86,7 @@ fn whole_options(agent: &str, command: &DesignCommand) -> adapter::SpawnCommandO
         edit_folders: Some(command.edit_folders),
         skip_bypass_warning: command.skips_bypass_warning,
         pty_session_id: Some(command.session_id),
-        cli_target: command.place.as_ref().and_then(target_of_place),
+        cli_target: command.cli_target,
         account: command.account.map(|account| login(agent, account)),
         ..adapter::SpawnCommandOptions::new(
             command.agent_path,

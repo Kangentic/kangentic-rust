@@ -12,7 +12,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::{
     ArtifactPublishing, PublishCalls, PublishCallsInput, PublishLimits,
 };
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, SessionIdRead, ShimLauncher};
 use kangentic_analytics_push::analytics::caught::Caught;
@@ -303,7 +303,7 @@ pub struct FakePlaces {
     pub questions: Mutex<Vec<CliQuestion>>,
     pub is_missing: AtomicBool,
     /// Where the agent's program is, when not on this computer.
-    pub place: Mutex<Option<CliPlace>>,
+    pub cli_target: Mutex<Option<CliTarget>>,
     /// Whether files are fetched, and then whether writing them back fails.
     pub fetches: Mutex<Option<bool>>,
     pub abandoned: Arc<AtomicBool>,
@@ -316,7 +316,7 @@ impl SpawnPlaces for FakePlaces {
         self.questions.lock().unwrap().push(question.clone());
         let cli = SpawnCli {
             cli_path: "/bin/claude".to_owned(),
-            place: self.place.lock().unwrap().clone(),
+            cli_target: self.cli_target.lock().unwrap().clone(),
             remote: None,
             version: Some("1.0.0".to_owned()),
         };
