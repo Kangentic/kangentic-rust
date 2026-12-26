@@ -42,8 +42,8 @@ pub fn answer(services: &mut Services, has_sessions: bool) -> Result<(), LinkErr
     if !has_sessions {
         no_sessions(services)?;
         always::<ssh::ListHosts>(services, Vec::new)?;
+        always::<mobile::GetTerminalStreams>(services, Vec::new)?;
     }
-    always::<mobile::GetTerminalStreams>(services, Vec::new)?;
     always::<browser::GetOffscreenSurfaces>(services, Vec::new)?;
     always::<browser::GetCrashedSurfaces>(services, IndexMap::new)
 }

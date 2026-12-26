@@ -108,6 +108,8 @@ pub struct Desk {
     pub window_news: RefCell<Option<UnboundedReceiver<News>>>,
     /// The guarded write of the small files the app keeps.
     pub writer: Arc<JsonFiles>,
+    /// Tells the user that a file was not written.
+    pub write_failures: Arc<WriteFailureNotices>,
     /// The files that are read right now, which Windows lets nobody replace.
     pub open_reads: Arc<OpenReads>,
     /// `softly`, for what a page asks while it starts.
@@ -177,7 +179,7 @@ impl Desk {
                 disk: Arc::new(LocalDisk),
                 writer: writer.clone(),
                 open_reads: open_reads.clone(),
-                notices,
+                notices: Arc::clone(&notices),
                 now: Arc::new(std::time::Instant::now),
                 timer: Arc::new(|_, _| {}),
                 platform: platform_name(),
@@ -232,6 +234,7 @@ impl Desk {
             window,
             window_news: RefCell::new(Some(window_news)),
             writer,
+            write_failures: notices,
             open_reads,
             soft: Arc::new(soft),
             dev_ports,
