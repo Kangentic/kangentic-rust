@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { withoutSecrets } from './lib/build-environment.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { pageInputs } from './port-speed/pages/inputs.mjs';
 
@@ -43,7 +44,7 @@ function buildPort(outDir) {
   const home = { win32: process.env.LOCALAPPDATA, darwin: path.join(os.homedir(), 'Library/Application Support') }[process.platform] ?? process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local/share');
   const tools = path.join(home, 'kangentic-port/tools');
   const run = (program, args, more = {}) => {
-    const { status, error } = spawnSync(path.resolve(tools, program), args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, DX_TELEMETRY_ENABLED: 'false', ...more } });
+    const { status, error } = spawnSync(path.resolve(tools, program), args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...withoutSecrets(), DX_TELEMETRY_ENABLED: 'false', ...more } });
     if (status !== 0) throw error ?? new Error(`${program} ended with ${status}`);
   };
   memoryGate()();

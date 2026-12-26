@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { withoutSecrets } from '../lib/build-environment.mjs';
 
 const TAILWIND = 'tailwindcss-4.3.5';
 const PACKAGE = 'kangentic-spec-page';
@@ -23,7 +24,7 @@ function run(program, args, root) {
   const { status, error } = spawnSync(program, args, {
     cwd: root,
     stdio: ['ignore', 'inherit', 'inherit'],
-    env: { ...process.env, DX_TELEMETRY_ENABLED: 'false' },
+    env: { ...withoutSecrets(), DX_TELEMETRY_ENABLED: 'false' },
     windowsHide: true,
   });
   if (error) throw new Error(`${path.basename(program)} did not start: ${error.message}`);
