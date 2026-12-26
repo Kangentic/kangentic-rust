@@ -486,7 +486,10 @@ impl ListView {
         if self.is_settling.get() || viewport <= 0.0 {
             return;
         }
-        let item = self.item_at_offset(page.offset() + 1.0);
+        // The original asks the element alone. While WebKit's wheel turns that is at the top still, although a page of
+        // history came in above the reader, and the next page would be asked for right away.
+        let from_top = page.offset() + self.list.borrow().held_back();
+        let item = self.item_at_offset(from_top + 1.0);
         let row = item.and_then(|item| self.rows.borrow().get(item.index).cloned());
         paging
             .pager
@@ -497,7 +500,7 @@ impl ListView {
             scroll_height,
             ..
         } = page.geometry();
-        if paging.top_edge == Some(EdgeStatus::Loading) && scroll_top < near {
+        if paging.top_edge == Some(EdgeStatus::Loading) && from_top < near {
             paging.pager.near_edge(WindowEdge::Top);
         }
         if paging.bottom_edge == Some(EdgeStatus::Loading) && scroll_height - scroll_top - viewport < near {

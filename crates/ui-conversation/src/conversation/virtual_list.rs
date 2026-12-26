@@ -460,6 +460,12 @@ impl<Rows: ListRows> VirtualList<Rows> {
         (self.total() - self.hold).max(0.0)
     }
 
+    /// How much further than its element the list is scrolled. Zero but for a moment in WebKit.
+    #[must_use]
+    pub const fn held_back(&self) -> f64 {
+        self.hold
+    }
+
     /// How far the list can be scrolled.
     fn max_offset(&self, page: &impl ScrollPage) -> f64 {
         page.max_offset() + self.hold
