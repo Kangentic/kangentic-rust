@@ -319,7 +319,10 @@ async function play(kind, { home, folder, server, say }) {
     const { value: changed } = await ask('ssh', 'probeChangedKey', hostId);
     said['another key: what is shown'] = { knewTheOldOne: changed.previousFingerprint === key.fingerprint, isAnother: changed.fingerprint !== key.fingerprint };
     said['another key: a wrong one'] = await ask('ssh', 'trustNewKey', hostId, key.fingerprint);
-    said['another key: trusted'] = await ask('ssh', 'trustNewKey', hostId, changed.fingerprint);
+    const trusted = await ask('ssh', 'trustNewKey', hostId, changed.fingerprint);
+    // Trusting it says connecting, and a link that dials again by itself meanwhile says reconnecting. Either can be the last.
+    if (trusted.value?.state === 'reconnecting') trusted.value.state = 'connecting';
+    said['another key: trusted'] = trusted;
     await inState('connected');
     said['another key: the agent'] = isAlive(agent.pid);
 
