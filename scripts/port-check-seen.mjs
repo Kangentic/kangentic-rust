@@ -30,14 +30,30 @@ export function filesNow(root) {
 export function passedAt(root, { files, mergeBase }) {
   try {
     const note = JSON.parse(fs.readFileSync(path.join(root, NOTE), 'utf8'));
-    return files !== undefined && note.files === files && note.mergeBase === mergeBase ? note.at : undefined;
+    return files !== undefined && note.files === files && note.mergeBase === mergeBase && !note.owed ? note.at : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** Keeps a pass, unless a file changed while the check ran. */
-export function rememberPass(root, { files, mergeBase }) {
+/**
+ * The files it passed on last, when that was, and what is different now, or undefined when nobody can say. `owed` names the
+ * crates whose tests failed then.
+ */
+export function lastGood(root, { files }) {
+  if (files === undefined) return undefined;
+  try {
+    const { files: were, at, owed } = JSON.parse(fs.readFileSync(path.join(root, NOTE), 'utf8'));
+    const args = ['-C', root, 'diff-tree', '-r', '--name-only', '--no-renames', '-z', were, files];
+    const changed = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    return { files: were, at, owed, changed: changed.split('\0').filter(Boolean) };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keeps a pass, unless a file changed while the check ran. `owed` names the crates whose tests failed, when nothing else did. */
+export function rememberPass(root, { files, mergeBase }, owed) {
   if (files === undefined || filesNow(root) !== files) return;
-  fs.writeFileSync(path.join(root, NOTE), JSON.stringify({ files, mergeBase, at: new Date().toISOString() }));
+  fs.writeFileSync(path.join(root, NOTE), JSON.stringify({ files, mergeBase, at: new Date().toISOString(), owed }));
 }

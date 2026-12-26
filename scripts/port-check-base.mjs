@@ -1,0 +1,45 @@
+// Decides what scripts/port-check.mjs has to look at again.
+//
+// Two states of the files are known to be good: `main`, and the one this check passed on last in this checkout. A crate
+// that is the same as in one of them, with everything it is built from, passes again. So the check compares with the one
+// that leaves fewer crates to look at. After a rebase or a review that is often the last pass.
+
+/** The crates that changed, and every crate that depends on one of them. */
+export function affectedBy({ changed, members, everything = false }) {
+  const affected = new Set([...members].filter(([, { folder }]) => everything || changed.some((file) => file.startsWith(`${folder}/`))).map(([name]) => name));
+  for (let size = -1; size !== affected.size;) {
+    size = affected.size;
+    for (const [name, { dependsOn }] of members) if (dependsOn.some((dependency) => affected.has(dependency))) affected.add(name);
+  }
+  return affected;
+}
+
+/** The first of those with the fewest crates to look at. */
+export function closest(candidates) {
+  return candidates.reduce((best, one) => (one.affected.size < best.affected.size ? one : best));
+}
+
+/**
+ * The crates whose tests failed, when nothing else did, or undefined. All other crates are good then, so the next check
+ * owes only these.
+ */
+export function owedAfter(failures) {
+  const owed = new Set();
+  for (const { isTests, text } of failures) {
+    // Cargo ends with this list when everything compiled and some tests failed.
+    const list = isTests ? /^error: (\d+) targets? failed:\r?\n((?: +`.*`\r?\n?)+)/m.exec(text) : null;
+    if (!list) return undefined;
+    const names = [...list[2].matchAll(/`-p (\S+)/g)].map(([, name]) => name);
+    if (names.length !== Number(list[1])) return undefined;
+    for (const name of names) owed.add(name);
+  }
+  return owed.size > 0 ? [...owed] : undefined;
+}
+
+const libraries = (lock) => new Set([...lock.replaceAll('\r', '').matchAll(/\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"\nsource = /g)].map(([, name, version]) => `${name} ${version}`));
+
+/** Whether a library that was there has gone or has another version now. A new one is used only by the crate that names it. */
+export function changesALibrary(before, after) {
+  const now = libraries(after);
+  return [...libraries(before)].some((library) => !now.has(library));
+}

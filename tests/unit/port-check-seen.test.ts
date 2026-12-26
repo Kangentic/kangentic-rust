@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { filesNow, passedAt, rememberPass } from '../../scripts/port-check-seen.mjs';
+import { filesNow, lastGood, passedAt, rememberPass } from '../../scripts/port-check-seen.mjs';
 
 // Each test starts git many times, which takes seconds while other builds run.
 describe('port-check-seen', { timeout: 60_000 }, () => {
@@ -69,9 +69,33 @@ describe('port-check-seen', { timeout: 60_000 }, () => {
     expect(fs.readdirSync(path.join(root, 'target'))).toEqual([]);
   });
 
+  it('says what changed since the last pass, whatever the branch is compared with', () => {
+    const files = filesNow(root);
+    rememberPass(root, { files, mergeBase: 'a' });
+    write('one.rs', 'fn one() { }\n');
+    write('two.rs', 'fn two() {}\n');
+    expect(lastGood(root, { files: filesNow(root) })).toMatchObject({ files, changed: ['one.rs', 'two.rs'] });
+    git('add', '--all');
+    git('commit', '--quiet', '-m', 'two');
+    expect(lastGood(root, { files: filesNow(root) })?.changed).toEqual(['one.rs', 'two.rs']);
+  });
+
+  it('keeps which tests failed, and does not take that for a pass', () => {
+    const files = filesNow(root);
+    rememberPass(root, { files, mergeBase: 'a' }, ['app']);
+    expect(passedAt(root, { files, mergeBase: 'a' })).toBeUndefined();
+    expect(lastGood(root, { files })).toMatchObject({ files, changed: [], owed: ['app'] });
+    rememberPass(root, { files, mergeBase: 'a' });
+    expect(passedAt(root, { files, mergeBase: 'a' })).toBeDefined();
+    expect(lastGood(root, { files })?.owed).toBeUndefined();
+  });
+
   it('knows nothing where git cannot say', () => {
     fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
     expect(filesNow(root)).toBeUndefined();
     expect(passedAt(root, { files: undefined, mergeBase: 'a' })).toBeUndefined();
+    expect(lastGood(root, { files: undefined })).toBeUndefined();
+    fs.writeFileSync(path.join(root, 'target', 'port-check.passed.json'), JSON.stringify({ files: 'a', mergeBase: 'a', at: 'then' }));
+    expect(lastGood(root, { files: 'b' })).toBeUndefined();
   });
 });
