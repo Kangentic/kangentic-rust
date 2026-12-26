@@ -40,6 +40,7 @@ pub mod pane_reasons;
 pub mod passkeys;
 pub mod pop_out;
 pub mod registry;
+pub mod side_buttons;
 pub mod sign_in_refusal;
 pub mod state_files;
 pub mod surface_reach;
