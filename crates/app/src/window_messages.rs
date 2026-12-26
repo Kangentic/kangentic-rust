@@ -370,6 +370,33 @@ impl Request for ProcessGone {
     type Answer = ();
 }
 
+/// What a system tells every program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SystemEvent {
+    /// Windows ends the session, and waits for nobody.
+    SessionEnds,
+    /// macOS or Linux shuts down.
+    ShutsDown,
+    Sleeps,
+    Wakes,
+    /// Linux does not say it.
+    Unlocked,
+}
+
+/// macOS tells only a program with the loop of its windows, so there the window's program passes it on. The core hears
+/// the other two by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemTold {
+    pub event: SystemEvent,
+}
+
+impl Request for SystemTold {
+    const NAME: &'static str = "window.systemTold";
+    type Answer = ();
+}
+
 /// Somebody started the app a second time. The core shows the window that is open, and says whether there was one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecondStart {}

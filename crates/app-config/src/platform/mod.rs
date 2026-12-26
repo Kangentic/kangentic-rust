@@ -2,6 +2,7 @@
 //!
 //! - [`AppNapHolder`] keeps macOS from slowing the app down while an agent works.
 //! - [`StayAwakeHolder`] keeps the computer from going to sleep while an agent runs.
+//! - `LoginManager` hears on Linux that the computer sleeps, wakes or shuts down.
 //! - [`show_minimized_inactive`] opens a window on the taskbar without taking the focus.
 //!
 //! The system calls are in one file per system, each behind a trait.
@@ -9,6 +10,8 @@
 mod app_nap;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod login_manager;
 #[cfg(target_os = "macos")]
 mod macos;
 mod minimized;
@@ -27,6 +30,8 @@ pub use app_nap::{
     AppNapSelfChecks, AppNapSwitch, AppNapToken, CHECK_TIMEOUT, MirroredAppNap, ProcessAppNapState, TAIL,
     app_nap_reporter, attach_app_nap,
 };
+#[cfg(target_os = "linux")]
+pub use login_manager::{LoginManager, LoginNews};
 pub use minimized::{MinimizableWindow, show_minimized_inactive};
 pub use stay_awake::{
     HOLD_RELEASED, HOLD_STARTED, Hold, PlainBlocker, PowerRequest, PowerRequestBlocker, PowerRequests,

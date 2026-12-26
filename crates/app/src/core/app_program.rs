@@ -27,11 +27,12 @@ use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::outside as analytics;
 use kangentic_app_config::config::{ConfigManager, Values, app_config, atomic_write_json};
 use kangentic_app_config::disk::LocalDisk;
-#[cfg(windows)]
-use kangentic_app_core::program::PowerEvent;
+#[cfg(target_os = "linux")]
+use kangentic_app_config::platform::{LoginManager, LoginNews};
 use kangentic_app_core::program::{
-    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, Prepared, Program, ProgramApp, ProgramFacts,
-    ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents, WindowStep, Work,
+    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, PowerEvent, Prepared, Program, ProgramApp,
+    ProgramFacts, ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents,
+    WindowStep, Work,
 };
 use kangentic_app_core::quit::QuitCause;
 use kangentic_app_core::quit::clean_up::{CleanUpOptions, StepError};
@@ -87,10 +88,12 @@ use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
 use super::shared::{AppProjects, OnTheDesk, Shared};
 #[cfg(windows)]
-use super::system_events::{SystemEvent, SystemEvents};
+use super::system_events::SystemEvents;
 use super::window_link::WindowError;
 use crate::dev::IS_DEV;
-use crate::window_messages::{BrowserProcess, Happened, ProcessGone, ShownMessage, WindowAct, WindowCall};
+use crate::window_messages::{
+    BrowserProcess, Happened, ProcessGone, ShownMessage, SystemEvent, WindowAct, WindowCall,
+};
 
 /// `WEBGL_AVAILABILITY_WAIT_MS`
 const WEBGL_WAIT: Duration = Duration::from_millis(3_000);
@@ -1175,6 +1178,12 @@ impl AppProgram {
             }
         }));
         let this = Rc::downgrade(self);
+        self.app.desktop.on_system(Rc::new(move |event| {
+            if let Some(this) = this.upgrade() {
+                this.told_by_the_system(event);
+            }
+        }));
+        let this = Rc::downgrade(self);
         self.app.desktop.on_opened(Rc::new(move || {
             let Some(this) = this.upgrade() else {
                 return;
@@ -1190,7 +1199,7 @@ impl AppProgram {
     pub fn start(self: &Rc<Self>) {
         #[cfg(unix)]
         end_on_a_signal(&self.program);
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         self.hear_the_system();
         let this = Rc::clone(self);
         OnTheDesk.spawn(Box::pin(async move {
@@ -1211,6 +1220,46 @@ impl AppProgram {
             self.program.second_instance();
         }
         is_open
+    }
+
+    /// Whether the system may go on at once. A shutdown waits until the core has ended.
+    fn told_by_the_system(&self, event: SystemEvent) -> QuitAnswer {
+        match event {
+            SystemEvent::SessionEnds => self.program.session_ends(),
+            SystemEvent::ShutsDown => return self.program.system_shuts_down(),
+            SystemEvent::Sleeps => self.program.power_event(PowerEvent::Suspend),
+            SystemEvent::Wakes => self.program.power_event(PowerEvent::Resume),
+            SystemEvent::Unlocked => self.program.power_event(PowerEvent::UnlockScreen),
+        }
+        QuitAnswer::GoOn
+    }
+
+    /// Sleep, a wake and a shutdown. Electron hears no unlocked screen there either.
+    #[cfg(target_os = "linux")]
+    fn hear_the_system(self: &Rc<Self>) {
+        let this = Rc::downgrade(self);
+        OnTheDesk.spawn(Box::pin(async move {
+            let mut manager = match LoginManager::hear().await {
+                Ok(manager) => manager,
+                Err(error) => {
+                    tracing::warn!("[power] nobody says that the computer sleeps or shuts down: {error}");
+                    return;
+                }
+            };
+            while let Some(news) = manager.next().await {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
+                let event = match news {
+                    LoginNews::Sleeps => SystemEvent::Sleeps,
+                    LoginNews::Wakes => SystemEvent::Wakes,
+                    LoginNews::ShutsDown => SystemEvent::ShutsDown,
+                };
+                if this.told_by_the_system(event) == QuitAnswer::GoOn {
+                    manager.go_on(news);
+                }
+            }
+        }));
     }
 
     /// The end of the session, sleep, a wake and an unlocked screen. Each is dealt with before Windows goes on.
@@ -1247,7 +1296,7 @@ impl AppProgram {
                     SystemEvent::SessionEnds => {
                         // A window that finds its core gone starts another, whose run would then end without a reason.
                         let told = this.app.desktop.link.ask::<()>(WindowCall::SessionEnds);
-                        this.program.session_ends();
+                        this.told_by_the_system(event);
                         match tokio::time::timeout(WINDOW_WAIT, told).await {
                             Ok(Ok(()) | Err(WindowError::NoWindow)) => {}
                             Ok(Err(error)) => tracing::warn!("[window] {error}"),
@@ -1255,9 +1304,7 @@ impl AppProgram {
                         }
                         this.app.stop.notify_one();
                     }
-                    SystemEvent::Sleeps => this.program.power_event(PowerEvent::Suspend),
-                    SystemEvent::Wakes => this.program.power_event(PowerEvent::Resume),
-                    SystemEvent::Unlocked => this.program.power_event(PowerEvent::UnlockScreen),
+                    _ => drop(this.told_by_the_system(event)),
                 }
                 // Nobody waits any more when it took too long.
                 let _ = done.send(());

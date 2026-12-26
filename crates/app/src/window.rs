@@ -499,6 +499,8 @@ fn open_and_stay(
     show(&app, &pages, guard, shows, early, how, opens)?;
     mark("browser-ready");
     #[cfg(target_os = "macos")]
+    crate::mac_app::hear_the_system(&pages);
+    #[cfg(target_os = "macos")]
     let code = app.run_return(move |app, event| crate::mac_app::hear(app, &event, is_alone));
     #[cfg(not(target_os = "macos"))]
     let code = app.run_return(|_, _| {});

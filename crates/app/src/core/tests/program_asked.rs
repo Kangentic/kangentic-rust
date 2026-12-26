@@ -10,8 +10,8 @@ use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 use super::*;
 use crate::page_logged::PageLogged;
 use crate::window_messages::{
-    BrowserProcess, ProcessGone, SecondStart, Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall,
-    WindowStands,
+    BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct, WindowAnswer,
+    WindowAsks, WindowCall, WindowStands,
 };
 
 fn saved(desktop: &Desktop, name: &str) -> Value {
@@ -218,4 +218,52 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
     assert_eq!(lines.contains("an info of the page"), IS_DEV, "{lines}");
     let _ = window.request(&StopCore {}).await;
     core.await.unwrap().unwrap();
+}
+
+// runs-here: the core is a task of this test, and nothing sleeps or shuts down
+#[tokio::test]
+async fn a_window_passes_on_what_the_system_tells() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let (page, now) = (None, Standing::default());
+    window.request(&WindowStands { page, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    // It is answered once the start is over.
+    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+
+    let run = || -> Value {
+        let text = std::fs::read(guard.data_dir().join("analytics-run.json")).unwrap();
+        serde_json::from_slice(&text).unwrap()
+    };
+    let started = run();
+    assert_eq!(started["exit"], Value::Null);
+    // The time in it has milliseconds.
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    let event = SystemEvent::Sleeps;
+    window.request(&SystemTold { event }).await.unwrap();
+    let is_written = async {
+        while run()["at"] == started["at"] {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), is_written)
+        .await
+        .unwrap();
+
+    let event = SystemEvent::ShutsDown;
+    let _ = window.request(&SystemTold { event }).await;
+    if cfg!(windows) {
+        // There the original does not listen to it.
+        assert_eq!(run()["exit"], Value::Null);
+        let _ = window.request(&StopCore {}).await;
+    }
+    core.await.unwrap().unwrap();
+    let ended = run();
+    let by = if cfg!(windows) { "user" } else { "os" };
+    assert_eq!((&ended["exit"], &ended["quitBy"]), (&json!("clean"), &json!(by)));
 }

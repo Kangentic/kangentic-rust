@@ -18,8 +18,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
 use crate::window_messages::{
-    Happened, OpenAsks, OpenedWindow, PanesSaid, Place, ProcessGone, Standing, WindowAnswer, WindowAsk,
-    WindowAsks, WindowCall, WindowHappened, WindowStands,
+    Happened, OpenAsks, OpenedWindow, PanesSaid, Place, ProcessGone, Standing, SystemEvent, SystemTold,
+    WindowAnswer, WindowAsk, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
 
 /// How long the window's program gets. A dialog and a notice wait for a person, and have no end.
@@ -48,6 +48,7 @@ pub enum News {
     Stands(WindowStands),
     Happened(WindowHappened),
     ProcessGone(ProcessGone),
+    System(SystemEvent),
 }
 
 #[derive(Default)]
@@ -461,6 +462,12 @@ impl WindowLink {
         services.answer(move |_, gone: ProcessGone| {
             // Fails only while the core ends.
             let _ = link.news.send(News::ProcessGone(gone));
+            async { Ok(()) }
+        })?;
+        let link = self.clone();
+        services.answer(move |_, told: SystemTold| {
+            // Fails only while the core ends.
+            let _ = link.news.send(News::System(told.event));
             async { Ok(()) }
         })
     }

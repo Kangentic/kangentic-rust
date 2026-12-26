@@ -32,8 +32,8 @@ use super::pushes::Pushes;
 use super::window_link::{News, WindowError, WindowLink};
 use crate::messages::MAIN_PAGE;
 use crate::window_messages::{
-    Happened, NoticeEnd, Overlay, PickPath, Place, ProcessGone, ShownNotice, Standing, WindowAct, WindowCall,
-    WindowHappened, WindowStands,
+    Happened, NoticeEnd, Overlay, PickPath, Place, ProcessGone, ShownNotice, Standing, SystemEvent,
+    WindowAct, WindowCall, WindowHappened, WindowStands,
 };
 
 const PNG: &str = "image/png";
@@ -42,6 +42,7 @@ type Heard = Rc<dyn Fn()>;
 /// Hears what happens to each window. None is the main one.
 type HearsWindows = Rc<dyn Fn(Option<u32>, Happened)>;
 type HearsCrashes = Rc<dyn Fn(&ProcessGone)>;
+type HearsTheSystem = Rc<dyn Fn(SystemEvent)>;
 type WaitsForFocus = (Option<u32>, Box<dyn FnOnce()>);
 
 #[derive(Default)]
@@ -54,6 +55,8 @@ struct Listeners {
     happened: Vec<HearsWindows>,
     /// These hear of a page or a graphics process that has crashed.
     crashed: Vec<HearsCrashes>,
+    /// These hear what the system told the window's program.
+    system: Vec<HearsTheSystem>,
     /// These run each time a main window is there after none was.
     opened: Vec<Heard>,
     is_open: bool,
@@ -118,6 +121,12 @@ impl Desktop {
                         heard(&gone);
                     }
                 }
+                News::System(event) => {
+                    let listeners = self.listeners.borrow().system.clone();
+                    for heard in listeners {
+                        heard(event);
+                    }
+                }
             }
         }
     }
@@ -130,6 +139,11 @@ impl Desktop {
     /// `listener` hears of each crash in a window, for as long as the core runs.
     pub fn on_crashed(&self, listener: HearsCrashes) {
         self.listeners.borrow_mut().crashed.push(listener);
+    }
+
+    /// `listener` hears what the system tells the window's program, for as long as the core runs.
+    pub fn on_system(&self, listener: HearsTheSystem) {
+        self.listeners.borrow_mut().system.push(listener);
     }
 
     /// `listener` runs each time somebody opens the main window.

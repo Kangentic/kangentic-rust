@@ -4605,6 +4605,7 @@ dependencies = [
 name = "kangentic-app-config"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "indexmap",
  "junction",
  "kangentic-agent-common",

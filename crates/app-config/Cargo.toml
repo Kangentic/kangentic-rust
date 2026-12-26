@@ -87,6 +87,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "pwr_mgt"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 zbus = { version = "6", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
