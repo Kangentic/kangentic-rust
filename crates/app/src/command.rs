@@ -18,6 +18,8 @@ pub enum Command {
     Preview(preview::Asked),
     /// The process that holds a preview together. `preview` starts it.
     PreviewServer { port: u16, fresh: bool },
+    /// Deletes the data that previews left. A preview that ends starts it.
+    PreviewSweep,
     /// The window of a preview. The server starts it.
     PreviewWindow(PreviewWindow),
     /// The window with an empty page, which shows how long the browser alone takes to open.
@@ -26,6 +28,8 @@ pub enum Command {
     Screens { small: bool },
     /// Builds the installer of this system. It can go without Microsoft's C++ runtime, for this computer only.
     Package { without_runtime: bool },
+    /// Gives back the disk that builds take, in all worktrees, or only says how much that is.
+    Clean { dry_run: bool, only_here: bool },
     /// The process behind the window. A window starts it, and says which build it is. A
     /// preview also says how it was started, which `facts` of the core reads.
     Core { build: String },
@@ -46,9 +50,11 @@ impl Command {
             "live",
             "preview",
             preview::SUPERVISOR,
+            preview::SWEEPER,
             preview::WINDOW,
             "screens",
             "package",
+            "clean",
             "stop",
             "core",
             "empty",
@@ -64,8 +70,8 @@ impl Command {
             Some(preview::WINDOW) => return PreviewWindow::parse(arguments).map(Self::PreviewWindow),
             _ => {}
         }
-        let (mut pages, mut unfocused, mut small, mut without_runtime) = (None, false, false, false);
-        let mut minimized = false;
+        let (mut pages, mut unfocused, mut minimized, mut small) = (None, false, false, false);
+        let (mut without_runtime, mut dry_run, mut only_here) = (false, false, false);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 ("--unfocused", None | Some("live")) => unfocused = true,
@@ -73,6 +79,8 @@ impl Command {
                 ("--minimized", None) if IS_DEV => minimized = true,
                 ("--small", Some("screens")) => small = true,
                 ("--without-runtime", Some("package")) => without_runtime = true,
+                ("--dry-run", Some("clean")) => dry_run = true,
+                ("--here", Some("clean")) => only_here = true,
                 ("--pages", Some("live")) => {
                     pages = arguments.next_if(|name| !name.starts_with('-'));
                     if pages.is_none() {
@@ -85,8 +93,10 @@ impl Command {
         Ok(match named.as_deref() {
             Some("live") => Self::Live { pages, unfocused },
             Some("package") => Self::Package { without_runtime },
+            Some("clean") => Self::Clean { dry_run, only_here },
             Some("stop") => Self::Stop,
             Some("empty") => Self::Empty,
+            Some(preview::SWEEPER) => Self::PreviewSweep,
             Some("terminals") => Self::Terminals,
             Some(SEARCH_WORKER) => Self::SearchWorker,
             Some(EMBED_WORKER) => Self::EmbedWorker,
@@ -154,11 +164,16 @@ mod tests {
         assert_eq!(parse("package --without-runtime").unwrap(), package(true));
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);
+        let asked = |dry_run, only_here| Command::Clean { dry_run, only_here };
+        assert_eq!(parse("clean").unwrap(), asked(false, false));
+        assert_eq!(parse("clean --here --dry-run").unwrap(), asked(true, true));
+        assert!(parse("--dry-run").is_err());
+        assert_eq!(parse("preview-sweep").unwrap(), Command::PreviewSweep);
         assert_eq!(parse("terminals").unwrap(), Command::Terminals);
         assert_eq!(parse("search-worker").unwrap(), Command::SearchWorker);
         assert_eq!(parse("embed-worker").unwrap(), Command::EmbedWorker);
         let build = "1f-2e".to_owned();
-        for line in ["core 1f-2e", "core 1f-2e --ephemeral --cwd=/a"] {
+        for line in ["core 1f-2e", "core 1f-2e --ephemeral --cwd=/a --carries-on"] {
             let build = build.clone();
             assert_eq!(parse(line).unwrap(), Command::Core { build }, "{line}");
         }

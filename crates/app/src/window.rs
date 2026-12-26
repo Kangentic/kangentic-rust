@@ -2,7 +2,8 @@
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::{Arc, Once};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::{fs, io};
 
 use kangentic_app_core::program::resolve_graphics_mode;
@@ -246,19 +247,19 @@ fn open_and_stay(
     let core = match shows {
         Shows::Pages(_) | Shows::Nothing => None,
         Shows::Inside | Shows::Server(_) => {
-            let launch = preview.map(|preview| preview.launch.clone());
-            let core = CoreProgram::of_this_program(guard, launch.unwrap_or_default());
-            Some(core.map_err(AppError::io("cannot prepare the core"))?)
+            let launch = preview.map(|preview| preview.launch.clone()).unwrap_or_default();
+            Some(NewestCore::of_this_program(guard, launch)?)
         }
     };
+    let core = Arc::new(core);
     let runtime = tauri::async_runtime::handle();
     let look_in = guard.clone();
     // The window opens while the core starts.
     let core = Bridge::start(runtime.inner().clone(), Some(TRIES), move |replace| {
-        let (guard, core) = (look_in.clone(), core.clone());
+        let (guard, core) = (look_in.clone(), Arc::clone(&core));
         async move {
-            match core {
-                Some(core) => find_core(&guard, &core, replace).await,
+            match core.as_ref() {
+                Some(core) => find_core(&guard, &core.program(&guard, replace)?, replace).await,
                 None => Err(AppError::Core("this page has no core".to_owned())),
             }
         }
@@ -417,7 +418,8 @@ fn show(
         preview::show_minimized(&window);
     }
     if is_preview {
-        preview::hear_the_supervisor(&window);
+        let of_core = Arc::clone(pages);
+        preview::hear_the_supervisor(&window, move || of_core.main.core.renew());
     }
     let (others, handle) = (Arc::clone(pages), app.handle().clone());
     window.on_window_event(move |event| {
@@ -438,6 +440,45 @@ fn show(
         tell_paths(&window)?;
     }
     Ok(())
+}
+
+/// The program that a window starts its core with. Live updates put a newer one in its place while the window is open.
+struct NewestCore {
+    launch: Vec<String>,
+    program: Mutex<CoreProgram>,
+    is_first: AtomicBool,
+}
+
+impl NewestCore {
+    fn of_this_program(guard: &RunGuard, launch: Vec<String>) -> Result<Self, AppError> {
+        Ok(Self {
+            program: Mutex::new(Self::find(guard, &launch)?),
+            launch,
+            is_first: AtomicBool::new(true),
+        })
+    }
+
+    fn find(guard: &RunGuard, launch: &[String]) -> Result<CoreProgram, AppError> {
+        CoreProgram::of_this_program(guard, launch.to_owned())
+            .map_err(AppError::io("cannot prepare the core"))
+    }
+
+    /// A newer one only when it has to `replace` a core. After a core that crashed, the same one starts again.
+    fn program(&self, guard: &RunGuard, replace: bool) -> Result<CoreProgram, AppError> {
+        let is_first = self.is_first.swap(false, Ordering::Relaxed);
+        let newer = (replace && !is_first).then(|| Self::find(guard, &self.launch));
+        let newer = newer.transpose()?;
+        let mut program = self.program.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(newer) = newer {
+            *program = newer;
+        }
+        let program = program.clone();
+        Ok(if is_first {
+            program
+        } else {
+            program.that_carries_on()
+        })
+    }
 }
 
 /// `resolveGraphicsMode()`, as far as the settings say it. A graphics process that crashes ends the window at most, and

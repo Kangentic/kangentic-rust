@@ -7,24 +7,33 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use kangentic_core_link::start_detached;
 use kangentic_run_guard::RunGuard;
 use serde_json::{Value, json};
 
-use crate::place::PREVIEW_ENDING;
+use crate::core::plain_path;
+use crate::live::plain;
+use crate::place::{DATA_DIR, PREVIEW_ENDING};
 
 /// Follows the name of the data folder in what is on its way out.
-const TRASH: &str = ".trash-";
+pub const TRASH: &str = ".trash-";
 /// The browser lets go of its files a moment after the window is gone.
 const LET_GO: Duration = Duration::from_secs(5);
 const TRY_AGAIN: Duration = Duration::from_millis(200);
+
+/// The word that starts the program that deletes it.
+pub const SWEEPER: &str = "preview-sweep";
+/// By it the app of a task knows which programs are that task's.
+const TASK_TAG: &str = "KANGENTIC_TASK_ID";
 
 /// Where the original puts the projects of a preview, below the folder of the test projects.
 pub const PROJECTS: &str = "preview-projects";
 /// The two that `kangentic_devtools::preview::clones` finds and fills.
 const CLONES: [&str; 2] = ["project-1", "project-2"];
 
+/// As git takes it. It makes no folder by the long form in which Windows gives a path whose links were followed.
 pub fn projects_folder(guard: &RunGuard) -> PathBuf {
-    guard.test_projects_dir().join(PROJECTS)
+    plain_path(&guard.test_projects_dir().join(PROJECTS))
 }
 
 pub fn clones(guard: &RunGuard) -> [PathBuf; 2] {
@@ -37,7 +46,7 @@ pub fn make_empty(data: &Path) -> io::Result<()> {
     fs::create_dir_all(data)
 }
 
-/// Moves the folder aside, which is quick, and then deletes it. What stays goes at the next start.
+/// Moves the folder aside, which is quick. [`start_sweeper`] has it deleted.
 pub fn take_away(data: &Path) -> io::Result<()> {
     if data.symlink_metadata().is_ok() {
         let aside = aside(data)?;
@@ -46,7 +55,6 @@ pub fn take_away(data: &Path) -> io::Result<()> {
             fs::remove_dir_all(data)?;
         }
     }
-    sweep(data);
     Ok(())
 }
 
@@ -82,9 +90,17 @@ fn trash_name(data: &Path) -> io::Result<OsString> {
     Ok(name)
 }
 
+/// Has another program delete what was moved aside. It outlives this one, and it is no program of the task, which can be
+/// over by then. When it does not start, the next preview starts one.
+pub fn start_sweeper() -> io::Result<()> {
+    let mut sweeper = plain(&std::env::current_exe()?, &std::env::temp_dir());
+    sweeper.arg(SWEEPER).env_remove(TASK_TAG).env_remove(DATA_DIR);
+    start_detached(&mut sweeper).map(drop)
+}
+
 /// Deletes what previews moved aside, those of other checkouts too, because a worktree that is gone has no next preview.
 /// A folder that is still in use stays for the next one.
-fn sweep(data: &Path) {
+pub fn sweep(data: &Path) {
     let Some(parent) = data.parent() else { return };
     let is_trash = format!("{PREVIEW_ENDING}{TRASH}");
     for entry in fs::read_dir(parent).into_iter().flatten().flatten() {
@@ -136,14 +152,30 @@ mod tests {
         fs::create_dir(home.path().join("8-cd34-preview.trash-1-0")).unwrap();
         make_empty(&data).unwrap();
         assert_eq!(fs::read_dir(&data).unwrap().count(), 0);
-        assert_eq!(fs::read_dir(home.path()).unwrap().count(), 2);
         take_away(&data).unwrap();
+        assert!(!data.exists(), "its place is free at once");
         take_away(&data).unwrap();
+        assert_eq!(fs::read_dir(home.path()).unwrap().count(), 4);
+        sweep(&data);
         let left: Vec<_> = fs::read_dir(home.path())
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .collect();
         assert_eq!(left, [neighbor]);
+    }
+
+    #[test]
+    fn git_can_make_the_projects() {
+        let home = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(home.path()).unwrap();
+        for clone in clones(&guard) {
+            assert!(
+                !clone.to_string_lossy().starts_with(r"\\?\"),
+                "{}",
+                clone.display()
+            );
+            assert!(guard.check_project(&clone).is_ok());
+        }
     }
 
     #[test]

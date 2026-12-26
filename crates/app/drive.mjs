@@ -29,6 +29,7 @@ const pictures = path.resolve(process.argv[3] ?? home);
 const data = path.join(home, 'data');
 fs.mkdirSync(data);
 const env = { ...process.env, KANGENTIC_DATA_DIR: data };
+let passed = false;
 /** The buttons of the rail that show a page, and a text of each. The settings lie over the page before them. */
 const RAIL = {
   'agent-monitor-button': 'Agent Monitor',
@@ -459,6 +460,7 @@ try {
   await idOf(page, 'Task of the second project');
   say('changed to another project and back: each has its own board');
   await close(app);
+  passed = true;
 } catch (error) {
   if (app) {
     // Beside the data, where the next run does not write over it.
@@ -475,5 +477,8 @@ try {
   throw error;
 } finally {
   say(stopCore());
-  say(`data and pictures: ${home}${pictures === home ? '' : `, ${pictures}`}`);
+  // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
+  const used = passed && pictures !== home ? home : passed ? data : path.join(data, 'core');
+  fs.rmSync(used, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  say(`${passed ? 'pictures' : `data: ${data}, pictures`}: ${pictures}`);
 }

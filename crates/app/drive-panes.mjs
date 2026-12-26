@@ -23,6 +23,7 @@ const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../tar
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-panes-'));
 const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
 fs.mkdirSync(env.KANGENTIC_DATA_DIR);
+let passed = false;
 const say = (text) => console.log(text);
 
 const site = http.createServer((request, response) => {
@@ -183,10 +184,13 @@ try {
   assert.equal(await Promise.race([ended, sleep(15_000).then(() => 'still there')]), 0, 'the program ends with its window');
   assert.equal(tookKeyboard, false, 'no page took the keyboard');
   say('closed the window, and the pages went with it');
+  passed = true;
 } finally {
   clearInterval(watching);
   site.close();
   if (app.exitCode === null) app.kill();
   say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
-  say(`data: ${home}`);
+  // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
+  fs.rmSync(passed ? home : path.join(env.KANGENTIC_DATA_DIR, 'core'), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  if (!passed) say(`data: ${home}`);
 }

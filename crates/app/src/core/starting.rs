@@ -15,7 +15,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_run_guard::{RunGuard, TestBox};
 
 use super::agents::home_folder;
-use super::app_program::facts;
+use super::app_program::previewed_worktree;
 use super::developer::Developer;
 use super::elsewhere::Elsewhere;
 use super::programs::OnlyGit;
@@ -76,11 +76,9 @@ impl Starting {
                 },
             });
         }
-        let facts = facts();
-        let previewed = facts.launch.named_folder().filter(|_| facts.is_preview());
         let processes = Developer::times_starts(Arc::new(SystemProcesses));
         let programs = OnlyGit::new(guard.clone(), texts, processes);
-        let programs = Arc::new(programs.previews(previewed.map(str::to_owned)));
+        let programs = Arc::new(programs.previews(previewed_worktree()));
         let look_up = only_git(&programs);
         let home = home_folder(data_folder);
         std::fs::create_dir_all(&home)?;

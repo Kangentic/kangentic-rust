@@ -10,6 +10,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use kangentic_core_link::{LinkError, Role, Window, find_or_start, start_detached};
 use kangentic_run_guard::RunGuard;
 
+use super::app_program::CARRIES_ON;
 use crate::error::AppError;
 use crate::messages::{AskBuild, StopCore};
 use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program};
@@ -22,7 +23,7 @@ const PATIENCE: Duration = Duration::from_secs(15);
 const REPLACES: u32 = 3;
 
 /// What the copies of debug builds start with. Nothing else in their folder is this app's to take away.
-const COPY: &str = "kangentic-app-";
+pub const COPY: &str = "kangentic-app-";
 
 /// Why the last core that could not start did not. It has no terminal to say it in.
 const FAILURE: &str = "core-failure.txt";
@@ -59,6 +60,15 @@ impl CoreProgram {
             build,
             launch,
         })
+    }
+
+    /// For the place of a core that has gone while its window is open. Only a preview's has something to carry on with: any
+    /// other core opens the last project by itself.
+    pub fn that_carries_on(mut self) -> Self {
+        if !self.launch.is_empty() {
+            self.launch.push(CARRIES_ON.to_owned());
+        }
+        self
     }
 
     fn start(&self, data_dir: &Path) -> io::Result<()> {

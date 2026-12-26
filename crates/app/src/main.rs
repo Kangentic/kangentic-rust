@@ -8,6 +8,8 @@
 //! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
 //! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.
 //! - `cargo run -p kangentic-app -- package` builds the installer of this system, with those screens. See `package.rs`.
+//! - `cargo run -p kangentic-app -- clean` gives back the disk that builds take, in all worktrees. `--dry-run` only says
+//!   how much, and `--here` takes only this worktree. See `clean/mod.rs`.
 //! - `cargo run -p kangentic-app -- stop` asks the core to end. It goes on when the window closes.
 //!
 //! With `--features devtools` each of them has the tools for developers, `package` left out.
@@ -55,6 +57,8 @@ fn main() {
 
 #[cfg(not(target_family = "wasm"))]
 mod bridge;
+#[cfg(not(target_family = "wasm"))]
+mod clean;
 #[cfg(not(target_family = "wasm"))]
 mod command;
 #[cfg(not(target_family = "wasm"))]
@@ -143,6 +147,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
         }
         Command::Preview(asked) => preview::run(asked),
         Command::PreviewServer { port, fresh } => preview::supervise(port, fresh),
+        Command::PreviewSweep => preview::sweep(),
         Command::PreviewWindow(preview) => window::open_preview(&guard, &preview),
         Command::Core { build } => {
             marks::mark("core-runs");
@@ -170,5 +175,6 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
         Command::Screens { small } => live::build_pages(&place, small),
         Command::Package { without_runtime } => package::run(&place, without_runtime),
+        Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
     }
 }

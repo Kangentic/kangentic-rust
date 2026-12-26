@@ -41,7 +41,9 @@ use kangentic_pty_host::client::transport::HostTransport;
 
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
-use super::app_program::{AgentsOfProgram, AppProgram, ProgramFrom, facts, keep_the_first_version};
+use super::app_program::{
+    AgentsOfProgram, AppProgram, ProgramFrom, carries_on, facts, keep_the_first_version,
+};
 use super::awake::Awake;
 use super::desk::{Desk, DeskError, Result};
 use super::desktop::PageNumbers;
@@ -743,13 +745,14 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     desk.developer.answer(&mut registry);
     let begins = Rc::clone(&program);
     registry.after_the_board(PROGRAM, move || begins.start());
-    // The program opens the project of a preview, and with `--fresh` there is none.
-    let first = if facts().is_preview() {
-        Ok(None)
-    } else {
-        desk.first_project().map_err(|error| error.to_string())
+    // The program opens the project of a new preview, and with `--fresh` there is none. A core that carries on shows it at
+    // once, because a page that hears of no project closes its board.
+    let first = match (facts().is_preview(), carries_on()) {
+        (false, _) => desk.first_project(),
+        (true, true) => desk.last_project(),
+        (true, false) => Ok(None),
     };
-    let shown = first.map(|first| {
+    let shown = first.map_err(|error| error.to_string()).map(|first| {
         let first = first?;
         let shown = projects.show_first(&first.id);
         Some((shown.map_err(|error| error.to_string()), first))

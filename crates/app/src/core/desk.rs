@@ -242,10 +242,14 @@ impl Desk {
         })
     }
 
+    pub fn last_project(&self) -> Result<Option<Project>> {
+        self.projects(|projects| projects.get_last_opened())
+    }
+
     /// The project that was open last. The test project is made when there is none at all. The original's own tests get
     /// none, because they start with an app that has no project and open theirs.
     pub fn first_project(&self) -> Result<Option<Project>> {
-        let last = self.projects(|projects| projects.get_last_opened())?;
+        let last = self.last_project()?;
         if last.is_some() || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test") {
             return Ok(last);
         }

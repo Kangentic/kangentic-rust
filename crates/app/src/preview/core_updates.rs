@@ -1,0 +1,190 @@
+//! Live updates for what is behind the page. `dx` has the page itself.
+//!
+//! When a source of the program is saved, the program is built, as `cargo build` does it. Then the window is told, and it
+//! puts a core of the new build in the place of the old one. The page stays as it is, and asks for its lists again. What
+//! the window does by itself changes with the next restart of the app.
+
+use std::collections::HashSet;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
+
+use super::children::Builder;
+use crate::core::build_of;
+use crate::error::AppError;
+use crate::place::comparable;
+
+/// An editor writes a file in more than one step, and an agent writes more than one file.
+const SETTLES: Duration = Duration::from_millis(300);
+
+/// What a look at the sources found.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Found {
+    Nothing,
+    /// This file was saved, so the program is built.
+    Building(PathBuf),
+    /// The compiler has said why, and the last program stays.
+    Failed,
+    /// A newer program is there.
+    NewProgram,
+}
+
+pub struct CoreUpdates {
+    program: PathBuf,
+    /// The build that the core was started from.
+    shown: String,
+    sources: HashSet<PathBuf>,
+    saved: Receiver<PathBuf>,
+    /// Tells `saved` for as long as it lives.
+    _watcher: RecommendedWatcher,
+    /// What was saved last, and when to build.
+    due: Option<(PathBuf, Instant)>,
+    build: Option<Builder>,
+}
+
+impl CoreUpdates {
+    /// `program` is the one that Cargo writes, and the core runs from a copy of it.
+    pub fn watch(checkout: &Path, program: PathBuf) -> io::Result<Self> {
+        let (tell, saved) = channel();
+        let heard = move |event: notify::Result<Event>| {
+            for path in event.into_iter().flat_map(|event| event.paths) {
+                // The other end goes with the window.
+                let _ = tell.send(path);
+            }
+        };
+        // Cargo reads the sources, and that is no change.
+        let config = Config::default().with_event_kinds(EventKindMask::CORE);
+        let mut watcher = RecommendedWatcher::new(heard, config).map_err(io::Error::other)?;
+        watcher
+            .watch(&checkout.join("crates"), RecursiveMode::Recursive)
+            .map_err(io::Error::other)?;
+        Ok(Self {
+            shown: build_of(&program)?,
+            sources: sources_of(&program),
+            program,
+            saved,
+            _watcher: watcher,
+            due: None,
+            build: None,
+        })
+    }
+
+    /// Returns at once. Called again and again while the window is open.
+    pub fn look(&mut self, start: impl FnOnce() -> Result<Builder, AppError>) -> Result<Found, AppError> {
+        let saved = self.saved.try_iter().map(|path| comparable(&path));
+        if let Some(path) = saved.filter(|path| self.sources.contains(path)).last() {
+            self.due = Some((path, Instant::now() + SETTLES));
+        }
+        if let Some(build) = &mut self.build {
+            let ended = build.ended().map_err(AppError::io("cannot wait for a builder"))?;
+            let Some(ended) = ended else {
+                return Ok(Found::Nothing);
+            };
+            self.build = None;
+            if !ended.success() {
+                return Ok(Found::Failed);
+            }
+            self.sources = sources_of(&self.program);
+        }
+        if let Some((path, _)) = self.due.take_if(|(_, when)| *when <= Instant::now()) {
+            self.build = Some(start()?);
+            return Ok(Found::Building(path));
+        }
+        // With one more build to come, that one is shown.
+        if self.due.is_none() && self.build.is_none() {
+            let newest = build_of(&self.program);
+            // While somebody else's build writes the program, there is none.
+            if let Some(newest) = newest.ok().filter(|newest| *newest != self.shown) {
+                self.shown = newest;
+                return Ok(Found::NewProgram);
+            }
+        }
+        Ok(Found::Nothing)
+    }
+}
+
+/// All that Cargo read to build the program, in every crate, as it wrote it down for `make`. A file that only the page has
+/// is not among them.
+fn sources_of(program: &Path) -> HashSet<PathBuf> {
+    let list = fs::read_to_string(program.with_extension("d")).unwrap_or_default();
+    let sources = list.split_once(": ").map_or("", |(_, sources)| sources);
+    sources_in(sources)
+        .map(|source| comparable(Path::new(&source)))
+        .collect()
+}
+
+/// A space in a name has a backslash before it.
+fn sources_in(list: &str) -> impl Iterator<Item = String> {
+    let list = list.replace("\\ ", "\0");
+    let names: Vec<String> = list
+        .split_whitespace()
+        .map(|name| name.replace('\0', " "))
+        .collect();
+    names.into_iter()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sources_are_read_from_the_list_of_cargo() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join(if cfg!(windows) { "app.exe" } else { "app" });
+        assert!(sources_of(&program).is_empty(), "there is no list");
+        let list = if cfg!(windows) {
+            "C:\\my\\ work\\app.exe: C:\\my\\ work\\one.rs C:\\Work\\two.rs\n"
+        } else {
+            "/my\\ work/app: /my\\ work/one.rs /Work/two.rs\n"
+        };
+        fs::write(program.with_extension("d"), list).unwrap();
+        let sources = sources_of(&program);
+        assert_eq!(sources.len(), 2);
+        let two = if cfg!(windows) {
+            "c:\\work\\TWO.rs"
+        } else {
+            "/Work/two.rs"
+        };
+        assert!(sources.contains(&comparable(Path::new(two))));
+    }
+
+    /// Asks until it is another answer than nothing.
+    fn next(updates: &mut CoreUpdates) -> Result<Found, AppError> {
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            let found = updates.look(|| Err(AppError::ToolFailed { program: "cargo" }))?;
+            if found != Found::Nothing || Instant::now() > end {
+                return Ok(found);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[test]
+    fn a_saved_source_builds_and_a_newer_program_is_told_once() {
+        let checkout = tempfile::tempdir().unwrap();
+        // The system may name the folder by a short name, and Cargo writes the long one.
+        let checkout = crate::core::plain_path(&checkout.path().canonicalize().unwrap());
+        let source = checkout.join("crates").join("one").join("lib.rs");
+        fs::create_dir_all(source.parent().unwrap()).unwrap();
+        fs::write(&source, "").unwrap();
+        let program = checkout.join("app");
+        fs::write(&program, "first").unwrap();
+        let list = format!("{}: {}\n", program.display(), source.display()).replace("\\ ", "\\\\ ");
+        fs::write(program.with_extension("d"), list).unwrap();
+
+        let mut updates = CoreUpdates::watch(&checkout, program.clone()).unwrap();
+        fs::write(source.with_file_name("page.rs"), "of the page").unwrap();
+        fs::write(&program, "the second").unwrap();
+        assert_eq!(next(&mut updates).unwrap(), Found::NewProgram);
+        let nothing = updates.look(|| Err(AppError::NoCheckout)).unwrap();
+        assert_eq!(nothing, Found::Nothing, "the page's file is not the program's");
+
+        fs::write(&source, "changed").unwrap();
+        assert!(next(&mut updates).is_err(), "it asked for a build");
+    }
+}

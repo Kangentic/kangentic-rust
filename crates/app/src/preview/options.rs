@@ -6,6 +6,7 @@ use kangentic_app_core::program::LaunchArguments;
 use kangentic_app_core::relaunch::DEV_RESTART_FILE_FLAG;
 use kangentic_app_core::start::BACKGROUND_LAUNCH_ARG;
 
+use crate::core::CARRIES_ON;
 use crate::error::AppError;
 
 /// Tells the app whose agent started a watcher that the watcher is no work of that agent. It is only read there.
@@ -102,7 +103,7 @@ fn variable(assignment: &str) -> Result<(String, String), AppError> {
 
 /// Whether the core of a preview takes it: the arguments of `LaunchArguments`.
 pub fn is_launch_argument(argument: &str) -> bool {
-    [EPHEMERAL, BACKGROUND_LAUNCH_ARG].contains(&argument)
+    [EPHEMERAL, BACKGROUND_LAUNCH_ARG, CARRIES_ON].contains(&argument)
         || [FOLDER, DEV_RESTART_FILE_FLAG]
             .iter()
             .any(|name| argument.starts_with(name))

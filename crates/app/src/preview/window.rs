@@ -11,17 +11,20 @@ use tauri::{WebviewWindow, WindowEvent};
 pub const WINDOW: &str = "preview-window";
 /// What the supervisor writes to close it.
 pub const QUIT: &str = "quit";
+/// What it writes when there is a newer program to start the core from.
+pub const NEW_CORE: &str = "core";
 
 /// Tells the page that its data goes with it.
 pub const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 
-/// Closes the window when the supervisor says so, or is gone. It closes as if a person did it, so the page has its last
-/// word.
-pub fn hear_the_supervisor(window: &WebviewWindow) {
+/// Takes a new core when the supervisor says so. Closes the window when it says that, or is gone. It closes as if a person
+/// did it, so the page has its last word.
+pub fn hear_the_supervisor(window: &WebviewWindow, renew_core: impl Fn() + Send + 'static) {
     let window = window.clone();
     thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {
             match line {
+                Ok(line) if line.trim() == NEW_CORE => renew_core(),
                 Ok(line) if line.trim() != QUIT => {}
                 Ok(_) | Err(_) => break,
             }

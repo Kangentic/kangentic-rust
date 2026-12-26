@@ -1,0 +1,205 @@
+//! The copies that this app makes of itself, about 200 MB each in a debug build, and what previews left behind.
+//!
+//! A core and a preview run from a copy in their data folder. A script that opens the app gives it a data folder of its own
+//! in Temp, and when that script is stopped the copy stays.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use super::builds::{size_of, take};
+use super::running::RunsNow;
+use super::units::entries;
+use super::{Freed, is_older};
+use crate::core::COPY;
+use crate::place::PREVIEW_ENDING;
+use crate::preview::TRASH;
+
+/// A copy that was just made has no program yet that runs from it.
+const SETTLED: Duration = Duration::from_secs(40 * 60);
+
+/// The folders that hold copies, in a data folder: of the core, and of what holds a preview together.
+const FOLDERS: [&str; 2] = ["core", "preview"];
+
+/// How the names begin that the scripts of this repository give to their folders in Temp. Nothing else there is looked at.
+const OF_SCRIPTS: [&str; 10] = [
+    "board-both-",
+    "compare-columns-",
+    "drive-panes-",
+    "drive-windows-",
+    "first-app-",
+    "first-open-",
+    "join-board-",
+    "port-bench-",
+    "port-spec-",
+    "port-speed-",
+];
+/// How far below such a folder a data folder can be.
+const DEEPEST: usize = 3;
+
+/// Those in the data folders of the port. `port` is the folder that holds these.
+pub fn in_data_folders(port: &Path, running: &RunsNow, now: SystemTime, takes: bool) -> Freed {
+    let mut freed = Freed::default();
+    for data in entries(port).into_iter().filter(|entry| is_folder(entry)) {
+        if is_left_behind(&data, running, now) {
+            let size = size_of(&data);
+            if !takes || take(&data) {
+                freed.add(size);
+            }
+            continue;
+        }
+        take_copies(&data, running, now, takes, &mut freed);
+    }
+    freed
+}
+
+/// Those in one data folder.
+pub fn in_data_folder(data: &Path, running: &RunsNow, now: SystemTime, takes: bool) -> Freed {
+    let mut freed = Freed::default();
+    take_copies(data, running, now, takes, &mut freed);
+    freed
+}
+
+/// Those in the folders that scripts made in Temp. The rest of such a folder stays, because a person may still read it.
+pub fn in_temp(temp: &Path, running: &RunsNow, now: SystemTime, takes: bool) -> Freed {
+    let mut freed = Freed::default();
+    let is_of_script = |folder: &PathBuf| {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        OF_SCRIPTS.iter().any(|start| name.starts_with(start))
+    };
+    for folder in entries(temp).into_iter().filter(is_of_script) {
+        look_below(&folder, DEEPEST, running, now, takes, &mut freed);
+    }
+    freed
+}
+
+fn look_below(
+    folder: &Path,
+    deeper: usize,
+    running: &RunsNow,
+    now: SystemTime,
+    takes: bool,
+    freed: &mut Freed,
+) {
+    if !is_folder(folder) {
+        return;
+    }
+    take_copies(folder, running, now, takes, freed);
+    if deeper > 1 {
+        for entry in entries(folder) {
+            look_below(&entry, deeper - 1, running, now, takes, freed);
+        }
+    }
+}
+
+fn take_copies(data: &Path, running: &RunsNow, now: SystemTime, takes: bool, freed: &mut Freed) {
+    let folders = FOLDERS.map(|name| data.join(name));
+    for copy in folders
+        .iter()
+        .filter(|folder| is_folder(folder))
+        .flat_map(|folder| entries(folder))
+    {
+        let name = copy.file_name().unwrap_or_default().to_string_lossy();
+        let is_idle = || is_settled(&copy, now) && !running.runs_from(&copy);
+        if !name.starts_with(COPY) || !copy.is_file() || !is_idle() {
+            continue;
+        }
+        let size = size_of(&copy);
+        if !takes || take(&copy) {
+            freed.add(size);
+        }
+    }
+}
+
+/// The data of a preview that has ended, or that crashed. While one runs, its window or the program that holds it together
+/// runs from a copy in one of the two folders.
+fn is_left_behind(data: &Path, running: &RunsNow, now: SystemTime) -> bool {
+    let name = data.file_name().unwrap_or_default().to_string_lossy();
+    if name.contains(&format!("{PREVIEW_ENDING}{TRASH}")) {
+        return is_settled(data, now);
+    }
+    let Some(own) = name.strip_suffix(PREVIEW_ENDING) else {
+        return false;
+    };
+    let of_supervisor = data.with_file_name(own).join("preview");
+    is_settled(data, now) && !running.runs_from(data) && !running.runs_from(&of_supervisor)
+}
+
+/// By when it was made here, because a copy keeps the time of what it was copied from.
+fn is_settled(path: &Path, now: SystemTime) -> bool {
+    let Ok(about) = path.symlink_metadata() else {
+        return false;
+    };
+    let times = [about.created().ok(), about.modified().ok()];
+    let newest = times.into_iter().flatten().max();
+    newest.is_some_and(|newest| is_older(newest, now, SETTLED))
+}
+
+/// A link is none.
+fn is_folder(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|about| about.is_dir())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    fn write(file: &Path) {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "12345").unwrap();
+    }
+
+    fn later() -> SystemTime {
+        SystemTime::now() + Duration::from_secs(60 * 60)
+    }
+
+    #[test]
+    fn only_copies_go_from_a_data_folder_and_a_dead_preview_goes_whole() {
+        let port = tempfile::tempdir().unwrap();
+        let file = |parts: &[&str]| {
+            parts
+                .iter()
+                .fold(port.path().to_owned(), |path, part| path.join(part))
+        };
+        let gone = [
+            file(&["7-ab12", "core", "kangentic-app-1-2.exe"]),
+            file(&["7-ab12", "preview", "kangentic-app-1-2.exe"]),
+            file(&["7-ab12-preview", "index.db"]),
+            file(&["8-cd34-preview.trash-1-0", "index.db"]),
+        ];
+        let stays = [
+            file(&["7-ab12", "index.db"]),
+            file(&["7-ab12", "core", "part-1"]),
+            file(&["tools", "bin", "dx.exe"]),
+        ];
+        gone.iter().chain(&stays).for_each(|file| write(file));
+        let nobody = RunsNow::default();
+        let young = in_data_folders(port.path(), &nobody, SystemTime::now(), true);
+        assert_eq!(young, Freed::default());
+        let would = in_data_folders(port.path(), &nobody, later(), false);
+        assert_eq!((would.things, would.bytes), (4, 20));
+        assert!(gone.iter().all(|file| file.exists()), "it only looked");
+        assert_eq!(in_data_folders(port.path(), &nobody, later(), true), would);
+        assert!(gone.iter().all(|file| !file.exists()));
+        assert!(stays.iter().all(|file| file.exists()));
+    }
+
+    #[test]
+    fn in_temp_only_the_folders_of_scripts_are_looked_at() {
+        let temp = tempfile::tempdir().unwrap();
+        let copy = |folder: &str| {
+            temp.path()
+                .join(folder)
+                .join("data")
+                .join("core")
+                .join("kangentic-app-1-2")
+        };
+        let (own, other) = (copy("drive-windows-x1"), copy("somebody-elses"));
+        let database = temp.path().join("drive-windows-x1").join("data").join("index.db");
+        [&own, &other, &database].into_iter().for_each(|file| write(file));
+        let freed = in_temp(temp.path(), &RunsNow::default(), later(), true);
+        assert_eq!(freed.things, 1);
+        assert!(!own.exists() && other.exists() && database.exists());
+    }
+}

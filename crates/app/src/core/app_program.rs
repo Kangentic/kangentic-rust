@@ -127,6 +127,38 @@ fn lossy(argument: OsString) -> String {
     argument.to_string_lossy().into_owned()
 }
 
+/// Said to a core that takes the place of another one while the window of a preview stays open.
+pub const CARRIES_ON: &str = "--carries-on";
+
+fn arguments() -> Vec<String> {
+    std::env::args_os().skip(1).map(lossy).collect()
+}
+
+/// A core is told only what a preview was started with. One that carries on opens no folder: the projects are made, and
+/// the page shows the one that was open last.
+fn launch(arguments: &[String]) -> LaunchArguments {
+    let mut launch = LaunchArguments::parse(arguments);
+    if is_said_to_carry_on(arguments) {
+        launch.folder = None;
+    }
+    launch
+}
+
+fn is_said_to_carry_on(arguments: &[String]) -> bool {
+    arguments.iter().any(|argument| argument == CARRIES_ON)
+}
+
+pub fn carries_on() -> bool {
+    is_said_to_carry_on(&arguments())
+}
+
+/// The worktree whose copies are the projects of this preview.
+pub fn previewed_worktree() -> Option<String> {
+    let launch = LaunchArguments::parse(&arguments());
+    let folder = launch.named_folder().map(str::to_owned);
+    folder.filter(|_| facts().is_preview())
+}
+
 /// What does not change while the core runs.
 pub fn facts() -> ProgramFacts {
     ProgramFacts {
@@ -136,8 +168,7 @@ pub fn facts() -> ProgramFacts {
         is_packaged: !cfg!(debug_assertions),
         is_dev: IS_DEV,
         is_test: is_test(),
-        // A core is told only what a preview was started with.
-        launch: LaunchArguments::parse(&std::env::args_os().skip(1).map(lossy).collect::<Vec<_>>()),
+        launch: launch(&arguments()),
         // `keep_the_first_version` has seen to what a first start writes.
         settings_file_existed: true,
         global_database_existed: true,
@@ -1297,5 +1328,23 @@ fn end_on_a_signal(program: &Rc<Program>) {
                 program.signal();
             }
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_core_that_carries_on_makes_no_projects_again() {
+        let started = ["core", "1f-2e", "--ephemeral", "--cwd=/a"]
+            .map(str::to_owned)
+            .to_vec();
+        assert_eq!(launch(&started).named_folder(), Some("/a"));
+        let mut later = started;
+        later.push(CARRIES_ON.to_owned());
+        let later = launch(&later);
+        assert!(later.is_ephemeral);
+        assert_eq!(later.folder, None);
     }
 }

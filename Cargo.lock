@@ -4542,6 +4542,7 @@ dependencies = [
  "kangentic-ui-windows",
  "kangentic-ui-workflows",
  "kangentic-workflow-core",
+ "notify",
  "notify-rust",
  "object",
  "opener",

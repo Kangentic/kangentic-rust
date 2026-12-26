@@ -83,6 +83,8 @@ pub struct Bridge {
     runtime: Handle,
     /// What keeps the connection.
     looking: AbortHandle,
+    /// Told when a core of a newer build has to take over.
+    renewed: Arc<Notify>,
     link: watch::Receiver<Link>,
     asked: mpsc::UnboundedSender<Asked>,
     ahead: Mutex<Option<Ahead>>,
@@ -90,7 +92,8 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    /// Starts looking for the core. `find` gets true the first time, when a core of another build has to go.
+    /// Starts looking for the core. `find` gets true when a core of another build has to go: the first time, and after
+    /// [`Self::renew`].
     ///
     /// After `tries` cores in a row that ended soon it stops. `None` goes on for good, for a `find` that starts
     /// nothing.
@@ -99,17 +102,25 @@ impl Bridge {
         F: Future<Output = Result<Window, AppError>> + Send + 'static,
     {
         let (found, link) = watch::channel(Link::Looking);
-        let looking = runtime.spawn(keep_connected(find, tries, found)).abort_handle();
+        let renewed = Arc::new(Notify::new());
+        let looking = keep_connected(find, tries, found, Arc::clone(&renewed));
+        let looking = runtime.spawn(looking).abort_handle();
         let (asked, questions) = mpsc::unbounded_channel();
         runtime.spawn(pass_on(questions, link.clone()));
         Self {
             runtime,
             looking,
+            renewed,
             link,
             asked,
             ahead: Mutex::default(),
             open: Mutex::default(),
         }
+    }
+
+    /// Puts a core of the newest build in the place of the one that runs. The page notices only that its states start over.
+    pub fn renew(&self) {
+        self.renewed.notify_one();
     }
 
     /// The message is in the queue when this returns, so two of them reach the core in their order.
@@ -232,36 +243,55 @@ impl Bridge {
     }
 }
 
-async fn keep_connected<F>(find: impl Fn(bool) -> F, tries: Option<u32>, link: watch::Sender<Link>)
-where
+async fn keep_connected<F>(
+    find: impl Fn(bool) -> F,
+    tries: Option<u32>,
+    link: watch::Sender<Link>,
+    renewed: Arc<Notify>,
+) where
     F: Future<Output = Result<Window, AppError>>,
 {
     let mut short_lived = 0;
     let mut first = true;
-    while tries.is_none_or(|tries| short_lived < tries) {
-        let window = match find(first).await {
+    let mut replace = true;
+    let mut has_live_updates = false;
+    loop {
+        let found = if tries.is_none_or(|tries| short_lived < tries) {
+            find(replace).await.map_err(|error| error.to_string())
+        } else {
+            let why = "the core ended again and again. Close this window and open it again to try once more";
+            Err(why.to_owned())
+        };
+        let window = match found {
             Ok(window) => Arc::new(window),
-            Err(error) => {
-                link.send_replace(Link::Down(error.to_string()));
+            // Whoever wrote the core that does not run is about to write the next one. The page waits for it, because
+            // what a page follows ends for good once the core is given up.
+            Err(why) if has_live_updates => {
+                eprintln!("kangentic-app: no core runs until the next change of it: {why}");
+                renewed.notified().await;
+                (short_lived, replace) = (0, true);
+                continue;
+            }
+            Err(why) => {
+                link.send_replace(Link::Down(why));
                 return;
             }
         };
         if first {
             mark("core-found");
         }
-        first = false;
+        (first, replace) = (false, false);
         let since = Instant::now();
         link.send_replace(Link::Up(Arc::clone(&window)));
-        window.lost().await;
+        tokio::select! {
+            () = window.lost() => {
+                short_lived = if since.elapsed() < WORKS { short_lived + 1 } else { 0 };
+            }
+            // It is asked to go, so that says nothing about how well it works.
+            () = renewed.notified() => (short_lived, replace, has_live_updates) = (0, true, true),
+        }
         link.send_replace(Link::Looking);
-        short_lived = if since.elapsed() < WORKS {
-            short_lived + 1
-        } else {
-            0
-        };
     }
-    let why = "the core ended again and again. Close this window and open it again to try once more";
-    link.send_replace(Link::Down(why.to_owned()));
 }
 
 /// The core, once there is one that is not `old`.
@@ -668,6 +698,61 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(found.load(std::sync::atomic::Ordering::Relaxed), TRIES);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_newer_core_takes_over_as_often_as_it_is_asked_for() {
+        const DOES_NOT_START: u32 = 3;
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        // How many were looked for, and what ends the one that runs.
+        let state = Arc::new(Mutex::new((0, None)));
+        let find = {
+            let state = Arc::clone(&state);
+            move |replace: bool| {
+                let (guard, state) = (guard.clone(), Arc::clone(&state));
+                async move {
+                    assert!(replace, "no core was lost by itself");
+                    let number = {
+                        let mut state = state.lock().unwrap();
+                        state.0 += 1;
+                        state.1 = None;
+                        state.0
+                    };
+                    if number == DOES_NOT_START {
+                        return Err(AppError::Core("it does not start".to_owned()));
+                    }
+                    while claim(&guard, Role::Core).is_err() {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                    let (_, _, stop) = core(&guard);
+                    state.lock().unwrap().1 = Some(stop);
+                    Ok(Window::connect(&guard, Role::Core).await?)
+                }
+            }
+        };
+        let bridge = Bridge::start(Handle::current(), Some(TRIES), find);
+        let checks = async {
+            // More often than a core may end by itself.
+            for number in 1..=TRIES + 2 {
+                if number == DOES_NOT_START {
+                    while state.lock().unwrap().0 < number {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                } else {
+                    let answer = bridge.request("add".to_owned(), "7".to_owned()).await;
+                    assert_eq!(answer.unwrap(), "1", "each core starts empty");
+                }
+                bridge.renew();
+                // Until the next question no longer goes to the old one.
+                while matches!(&*bridge.link.borrow(), Link::Up(_)) {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(20), checks)
+            .await
+            .unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread")]

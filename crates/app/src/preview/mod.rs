@@ -2,17 +2,20 @@
 //! the files and the exit codes of `scripts/worktree-preview.js` and `scripts/dev.js`, so the app that the owner uses
 //! every day stops a preview of either kind when its task ends, and drives it with the same tools.
 //!
-//! Three programs work together, each of them this one:
+//! Four programs work together, each of them this one:
 //!
 //! - The launcher (`launcher.rs`) starts a preview and returns. `--stop` and `--wait` are launchers too.
 //! - The supervisor (`supervisor.rs`) runs until the preview ends. It has the page's server, the styles and the window as
 //!   its children, and takes the data away.
+//! - The sweeper deletes the data once the preview has ended, because that takes a minute on a busy computer, and the app
+//!   of the task waits seconds.
 //! - The window and its core are those of the app. The window hears the supervisor through its input (`window.rs`).
 //!
 //! The supervisor and the window run from copies, so cargo can build this program while a preview is open. A preview starts
 //! no agent on this computer, because nothing of the port does outside the test container.
 
 mod children;
+mod core_updates;
 mod data;
 mod files;
 mod launcher;
@@ -24,6 +27,7 @@ mod window;
 
 use std::process::ExitCode;
 
+pub use self::data::{SWEEPER, TRASH};
 pub use self::launcher::SUPERVISOR;
 pub use self::options::{Asked, NO_ACTIVITY_HOLD, PreviewWindow, is_launch_argument, port_of};
 pub use self::window::{EPHEMERAL_ARGUMENT, WINDOW, hear_the_supervisor, show_minimized};
@@ -43,6 +47,12 @@ pub fn run(asked: Asked) -> Result<ExitCode, AppError> {
 /// The supervisor, which the launcher starts.
 pub fn supervise(port: u16, fresh: bool) -> Result<ExitCode, AppError> {
     supervisor::run(&Place::of_checkout()?, port, fresh)
+}
+
+/// Deletes what every preview moved aside.
+pub fn sweep() -> Result<ExitCode, AppError> {
+    data::sweep(&Place::of_checkout()?.preview_data_dir());
+    Ok(ExitCode::SUCCESS)
 }
 
 /// The checkout of this program. A watcher runs from a copy, and is started in the worktree, as the original's is.

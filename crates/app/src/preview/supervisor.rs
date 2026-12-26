@@ -18,10 +18,11 @@ use kangentic_app_core::start::DEV_RESTART_BACKGROUND_LINE;
 use kangentic_run_guard::RunGuard;
 
 use super::children::Builder;
+use super::core_updates::{CoreUpdates, Found};
 use super::data;
 use super::files::{Files, forget, now_iso};
 use super::options::PreviewWindow;
-use super::window::{QUIT, WINDOW};
+use super::window::{NEW_CORE, QUIT, WINDOW};
 use crate::core::{build_of, copy_of, stop_core};
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Styles, Tools, cargo, page_server, plain, say_to, viewer_build};
@@ -72,12 +73,15 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
     let started = Instant::now();
     match data::take_away(&data) {
         Ok(()) => log.say(&format!(
-            "The data is gone, after {} ms.",
+            "The data is out of the way, after {} ms.",
             started.elapsed().as_millis()
         )),
         Err(error) => log.say(&format!(
             "a part of the data stays until the next preview: {error}"
         )),
+    }
+    if let Err(error) = data::start_sweeper() {
+        log.say(&format!("the data stays until the next preview: {error}"));
     }
     log.say(&format!("Ended with {exit_code}."));
     files.clear_stale();
@@ -189,8 +193,11 @@ impl<'a> Preview<'a> {
         }
         // The core takes a clone as it is, so a half one would stay half.
         for clone in &mut clones {
-            if self.until_ended(clone)?.is_none() {
-                return Ok(0);
+            match self.until_ended(clone)? {
+                None => return Ok(0),
+                // The core tries it once more, and shows the Welcome screen when that fails too.
+                Some(ended) if !ended.success() => self.log.say("A copy of the worktree was not made."),
+                Some(_) => {}
             }
         }
         // It ends with this, whichever way.
@@ -199,12 +206,7 @@ impl<'a> Preview<'a> {
         let mut in_background = true;
         loop {
             let mut window = self.open_window(in_background)?;
-            let ended = self.until(|_| {
-                window
-                    .try_wait()
-                    .map_err(AppError::io("cannot wait for the window"))
-            });
-            let Some(ended) = ended? else {
+            let Some(ended) = self.keep_open(&mut window)? else {
                 self.close(window);
                 return Ok(0);
             };
@@ -219,6 +221,54 @@ impl<'a> Preview<'a> {
                 return Ok(0);
             }
         }
+    }
+
+    /// Until the window is closed, a change behind the page reaches it.
+    fn keep_open(&self, window: &mut Child) -> Result<Option<ExitStatus>, AppError> {
+        let program = original_program().map_err(AppError::io("cannot tell where this program is"))?;
+        // A build that still runs ends with this.
+        let mut updates = CoreUpdates::watch(self.checkout, program)
+            .inspect_err(|error| {
+                self.log
+                    .say(&format!("a change of the core needs a restart: {error}"))
+            })
+            .ok();
+        self.until(|_| {
+            if let Some(updates) = &mut updates {
+                self.update_core(updates, window)?;
+            }
+            window
+                .try_wait()
+                .map_err(AppError::io("cannot wait for the window"))
+        })
+    }
+
+    fn update_core(&self, updates: &mut CoreUpdates, window: &mut Child) -> Result<(), AppError> {
+        match updates.look(|| self.build_program())? {
+            Found::Nothing => {}
+            Found::Building(changed) => {
+                let changed = changed.file_name().unwrap_or_default().to_string_lossy();
+                self.log
+                    .say(&format!("Building the program, because {changed} was saved."));
+            }
+            Found::Failed => self
+                .log
+                .say("The program did not build, so the core stays as it is."),
+            Found::NewProgram => {
+                self.log.say("A core of the new program takes over.");
+                let told = window.stdin.as_mut().map(|input| writeln!(input, "{NEW_CORE}"));
+                if let Some(Err(error)) = told {
+                    self.log.say(&format!("the window does not listen: {error}"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn build_program(&self) -> Result<Builder, AppError> {
+        let mut build = cargo(self.checkout);
+        build.args(["build", "-p", live::APP]).stdin(Stdio::null());
+        self.log.start(build, "cargo")
     }
 
     /// Asks until there is an answer. `None` when somebody asked for the end first.
@@ -411,10 +461,7 @@ impl<'a> Preview<'a> {
                 return Ok(None);
             }
         }
-        let mut build = cargo(self.checkout);
-        build.args(["build", "-p", live::APP]).stdin(Stdio::null());
-        let mut build = self.log.start(build, "cargo")?;
-        let ended = self.until_ended(&mut build)?;
+        let ended = self.until_ended(&mut self.build_program()?)?;
         if ended.is_some_and(|ended| !ended.success()) {
             self.log
                 .say("The program did not build, so the last one opens again.");
