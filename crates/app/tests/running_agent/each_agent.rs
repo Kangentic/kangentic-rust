@@ -36,7 +36,8 @@ enum HooksIn {
     Arguments,
 }
 
-/// Stands before a mock: writes each start down, and answers Codex's questions about its hooks, which the mock does not.
+/// Stands before a mock: writes each start down, and answers what the mocks do not, which is Codex's questions about its
+/// hooks and Cursor's `create-chat`.
 fn write_mock(folder: &Path, name: &str) -> PathBuf {
     let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{name}.js"));
     let (mock, starts) = (json!(mock), json!(folder.join(STARTS)));
@@ -55,6 +56,8 @@ if (args[0] === 'app-server') {{
     const answer = answers[method] ? {{ result: answers[method] }} : {{ error: {{ message: 'not known' }} }};
     console.log(JSON.stringify({{ id, ...answer }}));
   }});
+}} else if (args[0] === 'create-chat') {{
+  console.log('00000000-0000-4000-8000-000000000000');
 }} else {{
   if (process.stdin.isTTY) require('node:fs').appendFileSync({starts}, JSON.stringify({{ args, env: process.env }}) + '\n');
   require({mock});
@@ -202,11 +205,15 @@ async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
         let seen = timeout(LIMIT, looking).await;
         assert!(seen.is_ok(), "{agent} is never {expected}");
     };
-    // Its prompt, or its silence, says so.
-    is_now("idle").await;
+    if turn.is_none() {
+        // Its prompt, or its silence, says so.
+        is_now("idle").await;
+    }
 
     if let Some(turn) = turn {
+        // Silence says nothing of an agent whose history file is read, so its first turn ends with the hook too.
         let steps = [
+            (&turn.stop, "idle", "idle"),
             (&turn.prompt, "prompt", "thinking"),
             (&turn.tool, "tool_start", "thinking"),
             (&turn.stop, "idle", "idle"),

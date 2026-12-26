@@ -1,5 +1,5 @@
 //! An agent reaches another one through the tool server, over the network as its own program does: a message, the log of
-//! messages, the wait for a turn, a held message, the resume that carries it, and a move that ends the other agent.
+//! messages, the wait for a turn, a held message, the resume that carries it, and the move that would end the other agent.
 //!
 //! The expected answers are those of `steering-tools.ts`, `turn-wait-tools.ts` and `background-shell-tools.ts` of 0.74.0.
 
@@ -209,8 +209,15 @@ async fn an_agent_steers_another_through_the_tools() {
     };
     timeout(LIMIT, landing).await.unwrap();
 
+    // Only the owner ends an agent that runs, from the board.
     let done = json!({ "taskId": other.id, "column": "Done" });
-    agent.does("kangentic_move_task", done).await;
+    let refused = agent.call("kangentic_move_task", done).await.unwrap_err();
+    let words =
+        "has running work: a live agent. Moving it to Done would end that work, so nothing was changed.";
+    assert!(refused.contains(words), "{refused}");
+    let input = json!({ "taskId": other.id, "targetSwimlaneId": core.column("Done").await });
+    core.send::<tasks::Move>(json!({ "input": input, "projectId": null }))
+        .await;
     let ended = json!({ "taskId": other.id, "timeoutMs": 30_000 });
     let waited = agent.does("kangentic_wait_for_turn", ended).await;
     assert!(

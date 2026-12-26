@@ -44,7 +44,7 @@ else {{ process.stderr.write('no such thing: ' + asked); process.exitCode = 1; }
 }
 
 /// Adds a line to the conversation of an agent, as Claude does.
-fn say_in(conversation: &Path, id: u32, role: &str, text: &str) {
+pub(super) fn say_in(conversation: &Path, id: u32, role: &str, text: &str) {
     write_in(conversation, id, role, &json!({ "type": "text", "text": text }));
 }
 

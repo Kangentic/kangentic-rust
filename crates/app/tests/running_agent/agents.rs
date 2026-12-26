@@ -5,6 +5,8 @@
 //! The expected answers are those of `checkIdleTimeouts` in `session-telemetry.ts`, `leftover-processes.ts` and
 //! `failed-checks-delivery.ts` of 0.74.0.
 
+use std::io::Write as _;
+
 #[cfg(unix)]
 use kangentic_artifact_viewer::bridge::messages::leftover_processes;
 use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
@@ -16,6 +18,7 @@ use kangentic_shared_types::{
 };
 
 use super::columns::heard;
+use super::task_window::say_in;
 #[cfg(unix)]
 use super::task_window::{git_in, recorded, write_gh};
 use super::*;
@@ -24,7 +27,6 @@ use super::*;
 const NEXT_LOOK: Duration = Duration::from_secs(90);
 
 /// Puts a line of its own before those of the agent's program.
-#[cfg(unix)]
 fn also_in_the_agent(core: &AgentRun, line: &str) {
     let agent = core.folder.path().join("claude.js");
     let text = fs::read_to_string(&agent).unwrap();
@@ -60,7 +62,6 @@ async fn terminals(core: &AgentRun) -> Vec<Value> {
 }
 
 /// The first answer of `look` that is one.
-#[cfg(unix)]
 async fn found<T>(what: &str, look: impl AsyncFn() -> Option<T>) -> T {
     let looking = async {
         loop {
@@ -366,6 +367,158 @@ async fn the_window_hears_that_agents_do_not_reach_the_tools_once_an_agent_has_s
     assert_eq!(
         (&checked["connected"], &checked["error"]),
         (&json!(false), &json!(why))
+    );
+    core.finish_run().await;
+}
+
+/// Claude's own view of its conversation (`history-view.ts`): Ctrl+O shows it and leaves it, `[` writes it out.
+const HISTORY_VIEW: &str = r"{
+  let view = 'own';
+  process.stdin.on('data', (data) => {
+    for (const key of String(data)) {
+      if (key === '\x0f') {
+        if (view === 'own') process.stdout.write('\x1b[2J\x1b[14;1HShowing detailed transcript');
+        else process.stdout.write('\x1b[?1049h\x1b[2J\x1b[1;1Hback');
+        view = view === 'own' ? 'shown' : 'own';
+      } else if (key === '[' && view === 'shown') {
+        process.stdout.write('\x1b[?1049lthe whole conversation\r\n');
+        view = 'written';
+      }
+    }
+  });
+}";
+
+/// What the windows ask of one session and of its task, on the running core.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_session_answers_all_that_the_windows_ask_of_it() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, &HISTORY_VIEW.replace('\n', " "));
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let task = core.working_task().await;
+    let live = found("the agent has a conversation", async || {
+        let live = serde_json::to_value(core.send::<sessions::List>(json!({})).await).unwrap();
+        let live = live.as_array().unwrap().first()?.clone();
+        live["agentSessionId"].is_string().then_some(live)
+    })
+    .await;
+    let id = live["id"].as_str().unwrap();
+    let of_session = json!({ "sessionId": id });
+    let of_task = json!({ "projectId": project.id, "taskId": task.id });
+    let reason = async || {
+        let reason = core.send::<sessions::GetActivityReason>(of_session.clone()).await;
+        serde_json::to_value(reason).unwrap()
+    };
+
+    // The find bar opens the agent's own view, and leaves it.
+    found("the view opens", async || {
+        let opened = core.send::<sessions::OpenHistoryView>(of_session.clone()).await;
+        (serde_json::to_value(opened).unwrap() == json!("opened")).then_some(())
+    })
+    .await;
+    assert!(core.has_read("\u{f}["));
+    core.send::<sessions::CloseHistoryView>(of_session.clone()).await;
+    until("the agent is back", LIMIT, || core.has_read("\u{f}[\u{f}")).await;
+
+    // Its first turn is over. The next one never says that it ended, as after Ctrl+C.
+    let events = Path::new(&project.path)
+        .join(".kangentic/sessions")
+        .join(id)
+        .join("events.jsonl");
+    until("the first turn is over", LIMIT, || {
+        fs::read_to_string(&events).is_ok_and(|events| events.contains(r#""type":"idle""#))
+    })
+    .await;
+    found("the agent waits", async || {
+        (reason().await["kind"] == json!("idle")).then_some(())
+    })
+    .await;
+    let say = |event: Value| {
+        let mut file = File::options().append(true).open(&events).unwrap();
+        writeln!(file, "{event}").unwrap();
+    };
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis()
+    };
+    say(json!({ "ts": now() as u64, "type": "prompt" }));
+    say(json!({ "ts": now() as u64, "type": "tool_start", "tool": "Bash", "toolId": "t" }));
+    found("the agent runs a tool", async || {
+        let reason = reason().await;
+        (reason["kind"] == json!("tool") && reason["currentTool"] == json!("Bash")).then_some(())
+    })
+    .await;
+    let numbers = core.send::<sessions::GetActivityStats>(of_session.clone()).await;
+    let numbers = serde_json::to_value(numbers).unwrap();
+    assert_eq!(numbers["sessionId"], json!(id), "{numbers}");
+    assert_eq!(
+        (&numbers["turnActive"], &numbers["pendingToolCount"]),
+        (&json!(true), &json!(1)),
+        "{numbers}"
+    );
+    say(json!({ "ts": now() as u64, "type": "tool_end", "tool": "Bash", "toolId": "t" }));
+    found("the call is counted", async || {
+        let calls = core.send::<sessions::GetToolBreakdown>(of_session.clone()).await;
+        let calls = serde_json::to_value(calls).unwrap();
+        (calls[0]["toolName"] == json!("Bash") && calls[0]["callCount"] == json!(1)).then_some(())
+    })
+    .await;
+
+    // Nothing of these is typed, and only the interrupt ends the turn.
+    let read = fs::read_to_string(&core.read).unwrap();
+    core.send::<sessions::ResetTerminal>(of_session.clone()).await;
+    assert_ne!(reason().await["kind"], json!("idle"));
+    core.send::<sessions::NotifyUserInterrupt>(of_session.clone())
+        .await;
+    found("the turn is over", async || {
+        (reason().await["kind"] == json!("idle")).then_some(())
+    })
+    .await;
+    assert_eq!(fs::read_to_string(&core.read).unwrap(), read);
+    let told = core.send::<sessions::GetEvents>(of_session.clone()).await;
+    let told = serde_json::to_string(&told).unwrap();
+    assert!(told.contains("user-ctrl-c"), "{told}");
+
+    // The task's report, while it runs.
+    let conversation = live["agentSessionId"].as_str().unwrap();
+    let kept_in = project
+        .path
+        .replace(|sign: char| !sign.is_ascii_alphanumeric(), "-");
+    let folder = core.folder.path().join("home/.claude/projects").join(kept_in);
+    fs::create_dir_all(&folder).unwrap();
+    say_in(
+        &folder.join(format!("{conversation}.jsonl")),
+        1,
+        "assistant",
+        "The door is fixed.",
+    );
+    let last = core.send::<sessions::GetTaskLastMessage>(of_task.clone()).await;
+    assert_eq!(
+        serde_json::to_value(last).unwrap()["text"],
+        json!("The door is fixed.")
+    );
+    let route = core.send::<sessions::GetTaskRoute>(of_task.clone()).await;
+    let route = serde_json::to_value(route).unwrap();
+    let names: Vec<_> = route
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|column| &column["name"])
+        .collect();
+    assert!(names.contains(&&json!("Executing")), "{route}");
+    let report = core.send::<sessions::GetTaskReport>(of_task).await;
+    let report = serde_json::to_value(report).unwrap();
+    assert_eq!(
+        report["conversations"][0]["conversationId"],
+        json!(conversation),
+        "{report}"
+    );
+    assert_eq!(
+        report["conversations"][0]["runs"].as_array().map(Vec::len),
+        Some(1),
+        "{report}"
     );
     core.finish_run().await;
 }
