@@ -11,7 +11,7 @@ use kangentic_shared_types::*;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
 use kangentic_ui_changes::diff_error_boundary::DiffErrorBoundary;
-use kangentic_ui_changes::{changes_panel, diff_content, diff_viewer, open_file_window};
+use kangentic_ui_changes::{diff_content, diff_viewer, open_file_window};
 use kangentic_ui_command_terminal::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
@@ -60,6 +60,7 @@ use serde_json::{Map, Value, json};
 use super::app::{App, Links, use_app};
 use super::changes::WarmDiff;
 use super::dictation::WindowDictation;
+use super::late::{Changes, LateChanges};
 use super::views::TaskOfWindow;
 
 // What a component below reads of a store that has no signal of its own.
@@ -617,17 +618,7 @@ impl AppScreens for Links {
 
     fn changes_panel(&self, panel: ChangesPanel) -> Element {
         rsx! {
-            changes_panel::ChangesPanel {
-                entity_id: panel.entity_id,
-                is_focused: true,
-                scroll_key: panel.scroll_key,
-                project_path: panel.project_path,
-                worktree_path: panel.worktree_path,
-                base_branch: panel.base_branch,
-                task: panel.task,
-                completed_changes: panel.completed_changes,
-                file_pop_out_params: panel.file_pop_out_params,
-            }
+            LateChanges { of: Changes::OwnWindow(panel) }
         }
     }
 

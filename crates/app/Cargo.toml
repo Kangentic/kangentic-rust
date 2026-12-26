@@ -26,6 +26,8 @@ devtools = [
     "kangentic-artifact-viewer/devtools",
     "kangentic-ui-stats-accounts/devtools",
 ]
+# The page a package holds, see `chunk_loader` of `ui-common`. `screens --small` asks for it.
+split = ["kangentic-ui-common/split"]
 
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]

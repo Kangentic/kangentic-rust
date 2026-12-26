@@ -15,7 +15,6 @@ use kangentic_ui_artifacts::artifacts::publish_toasts::toast_publish_ended;
 use kangentic_ui_board::activity_debug_overlay::ActivityDebugOverlay;
 use kangentic_ui_board::agent_wait::agent_wait_kind;
 use kangentic_ui_command_terminal::command_terminal_shortcuts;
-use kangentic_ui_command_terminal::command_terminal_window::CommandTerminalWindow;
 use kangentic_ui_command_terminal::reopen_panel::reopen_command_terminal_panel_after_restart;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_conversation::conversation::conversation_body::ConversationBody;
@@ -34,6 +33,7 @@ use kangentic_ui_workflows::task_workflow_panel::TaskWorkflowPanel;
 use super::app::Links;
 use super::developer;
 use super::frame::Page;
+use super::late::LateTerminalWindow;
 
 impl WindowViews for Links {
     fn use_conversation(&self, of: ConversationInput) -> ConversationView {
@@ -88,7 +88,7 @@ impl WindowViews for Links {
 
     fn command_terminal(&self, window: Shared<ManagedWindow>, is_maximized: bool) -> Element {
         rsx! {
-            CommandTerminalWindow { managed_window: window, is_maximized }
+            LateTerminalWindow { window, is_maximized }
         }
     }
 

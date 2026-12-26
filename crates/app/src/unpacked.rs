@@ -14,6 +14,13 @@ use tauri::{App, Assets, Context, Wry};
 /// The page that measures the web view alone. The screens never ask for it.
 const EMPTY_PAGE: &str = "/empty.html";
 
+/// Whether the page asks for a file as it starts. The parts of its program that are opened late have names of their own,
+/// which `dx` gives them.
+fn is_asked_for_at_once(name: &str) -> bool {
+    let file = name.rsplit('/').next().unwrap_or(name);
+    name != EMPTY_PAGE && !file.starts_with("module_") && !file.starts_with("chunk_")
+}
+
 /// One file that is being unpacked. `None` when it cannot be.
 type Unpacking = JoinHandle<Option<Vec<u8>>>;
 
@@ -28,7 +35,7 @@ impl UnpackedScreens {
     fn start(packed: Box<dyn Assets<Wry>>) -> Self {
         let packed: Arc<dyn Assets<Wry>> = Arc::from(packed);
         let names: Vec<String> = packed.iter().map(|(name, _)| name.into_owned()).collect();
-        let names = names.into_iter().filter(|name| name != EMPTY_PAGE);
+        let names = names.into_iter().filter(|name| is_asked_for_at_once(name));
         let first = names.filter_map(|name| {
             let (packed, key) = (Arc::clone(&packed), AssetKey::from(name.as_str()));
             let unpack = move || packed.get(&key).map(Cow::into_owned);
@@ -96,7 +103,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    /// The empty page and two files, and how often one was unpacked.
+    /// The empty page, a late part and two files, and how often one was unpacked.
     struct Packed(Arc<AtomicU32>);
 
     impl Assets<Wry> for Packed {
@@ -110,10 +117,11 @@ mod tests {
         }
 
         fn iter(&self) -> Box<AssetsIter<'_>> {
-            let files: [(&str, &[u8]); 3] = [
+            let files: [(&str, &[u8]); 4] = [
                 ("/index.html", b"p"),
                 ("/assets/app.wasm", b"w"),
                 (EMPTY_PAGE, b"e"),
+                ("/assets/module_0_draw.wasm", b"m"),
             ];
             Box::new(
                 files

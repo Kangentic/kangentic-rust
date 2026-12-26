@@ -7,6 +7,7 @@
 //!   ends. `preview --stop` ends it. See `preview/mod.rs`.
 //! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
 //! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.
+//! - `cargo run -p kangentic-app -- screens --names` keeps the names of their functions, for a profile.
 //! - `cargo run -p kangentic-app -- package` builds the installer of this system, with those screens. See `package.rs`.
 //! - `cargo run -p kangentic-app -- clean` gives back the disk that builds take, in all worktrees. `--dry-run` only says
 //!   how much, and `--here` takes only this worktree. See `clean/mod.rs`.
@@ -182,7 +183,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             Ok(std::process::ExitCode::SUCCESS)
         }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
-        Command::Screens { small } => live::build_pages(&place, small),
+        Command::Screens(how) => live::build_pages(&place, how),
         Command::Package { without_runtime } => package::run(&place, without_runtime),
         Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
     }

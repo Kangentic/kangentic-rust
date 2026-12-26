@@ -15,6 +15,7 @@ use std::process::{Command, ExitCode, Stdio};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::command::Screens;
 use crate::error::AppError;
 use crate::left_out;
 use crate::live::{self, cargo, finish, plain};
@@ -85,7 +86,7 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
     fs::write(&settings, resources(&files, &expected).to_string())
         .map_err(AppError::io("cannot write the settings of the package"))?;
 
-    live::build_screens(place, true, false)?;
+    live::build_screens(place, Screens::Small, false)?;
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;
     finish(tools.bundler(checkout, &settings), "tauri")?;

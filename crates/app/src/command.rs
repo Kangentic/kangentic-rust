@@ -24,8 +24,8 @@ pub enum Command {
     PreviewWindow(PreviewWindow),
     /// The window with an empty page, which shows how long the browser alone takes to open.
     Empty,
-    /// Builds the screens a program holds: quickly, or as small as they get.
-    Screens { small: bool },
+    /// Builds the screens a program holds.
+    Screens(Screens),
     /// Builds the installer of this system. It can go without Microsoft's C++ runtime, for this computer only.
     Package { without_runtime: bool },
     /// Gives back the disk that builds take, in all worktrees, or only says how much that is.
@@ -41,6 +41,16 @@ pub enum Command {
     EmbedWorker,
     /// Asks the core to end.
     Stop,
+}
+
+/// How the screens are built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Screens {
+    Quick,
+    /// Quickly too, and a profile of the page says in which functions its time went.
+    WithNames,
+    /// As small as they get, for a package.
+    Small,
 }
 
 impl Command {
@@ -78,14 +88,16 @@ impl Command {
             }
             _ => {}
         }
-        let (mut pages, mut unfocused, mut minimized, mut small) = (None, false, false, false);
+        let (mut pages, mut unfocused, mut minimized) = (None, false, false);
         let (mut without_runtime, mut dry_run, mut only_here) = (false, false, false);
+        let mut screens = Screens::Quick;
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 ("--unfocused", None | Some("live")) => unfocused = true,
                 // For a look through the tools for developers, as the original's preview in the background.
                 ("--minimized", None) if IS_DEV => minimized = true,
-                ("--small", Some("screens")) => small = true,
+                ("--small", Some("screens")) => screens = Screens::Small,
+                ("--names", Some("screens")) => screens = Screens::WithNames,
                 ("--without-runtime", Some("package")) => without_runtime = true,
                 ("--dry-run", Some("clean")) => dry_run = true,
                 ("--here", Some("clean")) => only_here = true,
@@ -108,7 +120,7 @@ impl Command {
             Some("terminals") => Self::Terminals,
             Some(SEARCH_WORKER) => Self::SearchWorker,
             Some(EMBED_WORKER) => Self::EmbedWorker,
-            Some(_) => Self::Screens { small },
+            Some(_) => Self::Screens(screens),
             None => Self::Open {
                 unfocused: unfocused || minimized,
                 minimized,
@@ -162,10 +174,14 @@ mod tests {
         assert_eq!(parse("").unwrap(), window(false, false));
         assert_eq!(parse("--unfocused").unwrap(), window(true, false));
         assert_eq!(parse("--minimized").ok(), IS_DEV.then(|| window(true, true)));
-        assert_eq!(parse("screens").unwrap(), Command::Screens { small: false });
+        assert_eq!(parse("screens").unwrap(), Command::Screens(Screens::Quick));
         assert_eq!(
             parse("screens --small").unwrap(),
-            Command::Screens { small: true }
+            Command::Screens(Screens::Small)
+        );
+        assert_eq!(
+            parse("screens --names").unwrap(),
+            Command::Screens(Screens::WithNames)
         );
         let package = |without_runtime| Command::Package { without_runtime };
         assert_eq!(parse("package").unwrap(), package(false));
