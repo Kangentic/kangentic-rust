@@ -453,8 +453,7 @@ fn sweeps(desk: &Desk, shared: &Shared, sides: &Sides<'_>) -> ProjectSweeps {
         uploads: Uploads {
             files: Arc::new(analytics::SystemFiles),
             outside: Arc::new(worktrees.clone()),
-            // No phone uploads anything here.
-            holds_folder: Arc::new(|_| false),
+            holds_folder: Arc::new(shared.phones.holds_upload()),
         },
         workflows,
         reports: Arc::new(Log),

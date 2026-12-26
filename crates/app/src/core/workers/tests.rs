@@ -67,7 +67,7 @@ impl WorkerHere {
                 places: agents.targets,
             },
             paths,
-            phones: Arc::new(NoPhones),
+            phones: Arc::new(ForPhones),
             off_main: starting.off_main,
             platform: Platform::current(),
             // It would time the work of the other threads too, and tell it as its own.

@@ -1,5 +1,6 @@
 //! Git, the worktrees and the pull requests, and the messages about them.
 
+use std::future::ready;
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
@@ -75,6 +76,7 @@ use kangentic_pull_requests::git_actions::draft_text::DraftWriter;
 use kangentic_pull_requests::linking::{PrLinks, PrLinksParts};
 use kangentic_pull_requests::registry::{Platforms, PullRequestRegistry, WorktreePullRequests};
 use kangentic_pull_requests::report::PrReporter;
+use kangentic_run_guard::TestBox;
 use kangentic_search_index::calls::RetrievalCalls;
 use kangentic_shared_types::ipc;
 use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
@@ -112,6 +114,8 @@ pub struct GitSide {
     pub copies: Arc<WorktreeCopyClient>,
     /// Watches the checkouts whose changes a window shows.
     pub watcher: DiffWatcher,
+    /// The same for the phones. The link closes all of its watches when it ends, so it has its own.
+    pub watcher_of_phones: Arc<DiffWatcher>,
     pub usage: Arc<dyn UsageEvents>,
     /// What counts who uses which part. It is one for the whole app, because each part counts once.
     pub usage_of_parts: Arc<UsageAnalytics>,
@@ -160,6 +164,7 @@ impl GitSide {
             off_main,
             look_up,
             temp_directory,
+            in_box,
             ..
         } = starting.clone();
         let files = Arc::new(SystemFiles);
@@ -189,6 +194,7 @@ impl GitSide {
 
         let reaper = Arc::new(ZombieReaper::new(&git, std::process::id()));
         let watcher = DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches));
+        let watcher_of_phones = Arc::new(DiffWatcher::new(git.clone(), Arc::new(SystemFolderWatches)));
         let disk: Arc<dyn WorktreeDisk> = files.clone();
         // The two know each other: a worktree asks for the state of its pull request, and a platform for remotes.
         let of_worktrees = Arc::new(WorktreePullRequests::default());
@@ -216,6 +222,13 @@ impl GitSide {
             worktree_folders_of,
         });
         worktrees.set_remote_worktree_resolver(Some(desk.hosts.worktrees()));
+        let watchers = [Arc::new(watcher.clone()), Arc::clone(&watcher_of_phones)];
+        worktrees.set_worktree_removing_listener(Some(Arc::new(move |path| {
+            for watcher in &watchers {
+                watcher.release_under(&path);
+            }
+            Box::pin(ready(Ok(())))
+        })));
 
         let http = Arc::new(SystemHttp::new().map_err(io::Error::other)?);
         let secret_files = Arc::new(SecretsOnDisk {
@@ -224,7 +237,11 @@ impl GitSide {
         let services = ServiceParts {
             http: http.clone(),
             clock: Arc::new(boards::SystemClock),
-            vault: Arc::new(SecretVault::new(secret_store(secret_files.clone(), data_folder))),
+            vault: Arc::new(SecretVault::new(secret_store(
+                secret_files.clone(),
+                data_folder,
+                in_box,
+            ))),
             files: secret_files,
             config_folder: data_folder.to_owned(),
         };
@@ -322,6 +339,7 @@ impl GitSide {
             reaper,
             copies,
             watcher,
+            watcher_of_phones,
             usage: Arc::new(NoUsage),
             usage_of_parts,
             off_main,
@@ -607,12 +625,13 @@ struct SecretsOnDisk {
 }
 
 /// The names a failed write of a sign-in is told under.
-const SECRET_SOURCES: [&str; 6] = [
+const SECRET_SOURCES: [&str; 7] = [
     "asana_credential",
     "bitbucket_credential",
     "gitlab_credential",
     "jira_credential",
     "linear_credential",
+    "mobile_bridge_identity",
     "trello_credential",
 ];
 
@@ -643,14 +662,26 @@ impl boards::SecretFiles for SecretsOnDisk {
 }
 
 #[cfg(windows)]
-fn secret_store(files: Arc<dyn boards::SecretFiles>, data_folder: &Path) -> Arc<dyn boards::SecretStore> {
+fn secret_store(
+    files: Arc<dyn boards::SecretFiles>,
+    data_folder: &Path,
+    _: Option<TestBox>,
+) -> Arc<dyn boards::SecretStore> {
     use kangentic_boards_github_linear::windows_secret_store::WindowsSecretStore;
     Arc::new(WindowsSecretStore::new(files, data_folder))
 }
 
 #[cfg(not(windows))]
-fn secret_store(_files: Arc<dyn boards::SecretFiles>, _data_folder: &Path) -> Arc<dyn boards::SecretStore> {
-    Arc::new(NoSecretStore)
+fn secret_store(
+    _files: Arc<dyn boards::SecretFiles>,
+    _data_folder: &Path,
+    in_box: Option<TestBox>,
+) -> Arc<dyn boards::SecretStore> {
+    use super::box_secrets::BoxSecrets;
+    match in_box {
+        Some(in_box) => Arc::new(BoxSecrets::new(in_box)),
+        None => Arc::new(NoSecretStore),
+    }
 }
 
 /// The keychains of macOS and Linux are not ported. A store that says it is not ready saves nothing, while one that

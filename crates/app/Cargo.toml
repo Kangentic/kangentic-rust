@@ -142,6 +142,7 @@ kangentic-dictation = { path = "../dictation" }
 kangentic-embeddings = { path = "../embeddings" }
 kangentic-git-core = { path = "../git-core" }
 kangentic-git-worktrees = { path = "../git-worktrees" }
+kangentic-mobile-bridge = { path = "../mobile-bridge" }
 kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pane-link = { path = "../pane-link" }
 kangentic-pty-host = { path = "../pty-host" }

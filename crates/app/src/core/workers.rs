@@ -10,19 +10,16 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_embeddings::embedder::EmbedWorkerLauncher;
 use kangentic_embeddings::embedder::worker::{open_onnx_model, run_embed_worker};
 use kangentic_run_guard::RunGuard;
 use kangentic_search_index::retrieval_client::RetrievalWorkerLauncher;
 use kangentic_search_worker::agents::WorkerAgents;
-use kangentic_search_worker::worker::phones::{PhoneSync, PhoneTranscripts};
 use kangentic_search_worker::worker::process::{WorkerSetup, run_search_worker};
-use kangentic_shared_types::Number;
-use serde_json::Value;
 
 use kangentic_search_worker::worker::development::MakeDevelopmentMethods;
 
+use self::phones::ForPhones;
 use super::agents::{AgentSide, NothingStarts};
 use super::desk::{Desk, app_paths};
 use super::starting::Starting;
@@ -31,6 +28,7 @@ use crate::error::AppError;
 
 #[cfg(feature = "devtools")]
 mod developer;
+mod phones;
 #[cfg(test)]
 mod tests;
 
@@ -118,31 +116,10 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
             places: agents.targets,
         },
         paths,
-        phones: Arc::new(NoPhones),
+        phones: Arc::new(ForPhones),
         off_main: starting.off_main,
         platform: Platform::current(),
         is_development: IS_DEV,
         development: development(),
     })
-}
-
-/// No phone is paired with the core, so nobody asks for these. #104 connects the link to the phones.
-struct NoPhones;
-
-impl PhoneTranscripts for NoPhones {
-    fn window(&self, _: &ResolvedTaskTranscript, _: Option<Number>, _: Option<Number>) -> Value {
-        Value::Null
-    }
-
-    fn new_sync(&self) -> Box<dyn PhoneSync> {
-        Box::new(Self)
-    }
-}
-
-impl PhoneSync for NoPhones {
-    fn seed(&mut self, _conversation: &ResolvedTaskTranscript) {}
-
-    fn diff(&mut self, _conversation: &ResolvedTaskTranscript) -> Vec<Value> {
-        Vec::new()
-    }
 }

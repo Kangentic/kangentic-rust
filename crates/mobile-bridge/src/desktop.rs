@@ -11,13 +11,14 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
 use kangentic_app_config::config::{BoardConfigManager, ConfigManager, app_config};
+use kangentic_app_config::databases::LentGlobal;
 use kangentic_app_services::app::ColumnSlots;
 use kangentic_app_services::column_run_groups::RunGroups;
 use kangentic_app_services::default_base_branch::resolve_project_default_base_branch;
 use kangentic_app_services::project_repos::ProjectRepos;
 use kangentic_app_services::queue_snapshot::read_queue_snapshot;
 use kangentic_automations::app::ErrorFacts;
-use kangentic_db_repositories::{BacklogRepository, GlobalDatabase, ProjectGroupRepository};
+use kangentic_db_repositories::{BacklogRepository, ProjectGroupRepository};
 use kangentic_git_core::Git;
 use kangentic_git_core::diff_service::DiffService;
 use kangentic_git_core::diff_watcher::DiffWatcher;
@@ -45,7 +46,7 @@ use crate::report::caught_error;
 /// The databases and the settings of the desktop.
 pub struct DesktopBoards {
     pub repos: ProjectRepos,
-    pub groups: Rc<dyn GlobalDatabase>,
+    pub global: Rc<dyn LentGlobal>,
     pub settings: Rc<ConfigManager>,
     pub board_settings: Rc<BoardConfigManager>,
     pub slots: Rc<dyn ColumnSlots>,
@@ -58,7 +59,12 @@ impl PhoneBoards for DesktopBoards {
     }
 
     fn project_groups(&self) -> Asked<Vec<ProjectGroup>> {
-        Ok(ProjectGroupRepository::new(&*self.groups, &*self.repos.stamps).list()?)
+        let mut groups = Vec::new();
+        self.global.lend(&mut |global| {
+            groups = ProjectGroupRepository::new(global, &*self.repos.stamps).list()?;
+            Ok(())
+        })?;
+        Ok(groups)
     }
 
     fn columns(&self, project_id: &str) -> Asked<Vec<Swimlane>> {

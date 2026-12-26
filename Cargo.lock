@@ -4495,6 +4495,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
+ "kangentic-mobile-bridge",
  "kangentic-mobile-protocol",
  "kangentic-pane-link",
  "kangentic-pty-host",

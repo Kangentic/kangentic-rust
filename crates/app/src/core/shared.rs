@@ -60,6 +60,7 @@ use super::desk::Desk;
 use super::desktop::{Desktop, PageNumbers};
 use super::desktop_side::{BadgeLater, NoticesLater, NotifierLater};
 use super::outside::{Log, LogUntilQuit, NoReports};
+use super::phones::PhonesLater;
 use super::pop_outs;
 use super::pushes::Pushes;
 use super::tools::StartTried;
@@ -546,6 +547,8 @@ pub struct Shared {
     pub notices: NoticesLater,
     /// The number on the app's icon, once it is made.
     pub badge: BadgeLater,
+    /// The link to the paired phones, once it is made.
+    pub phones: PhonesLater,
     pub board: BoardBus,
     pub announcements: Announcer,
     pub reports: Rc<ChokepointReports>,
@@ -574,6 +577,7 @@ impl Shared {
         let main = Arc::clone(&numbers.main);
         let desktop = Desktop::new(desk.window.clone(), desk.pushes.clone(), numbers);
         keep_the_place(desk, &desktop);
+        let phones = PhonesLater::default();
         Self {
             messaging: Messaging::new(desk, &projects, &agents, &reports),
             projects,
@@ -586,8 +590,9 @@ impl Shared {
             pop_outs: pop_outs::manager(desk, &desktop),
             desktop,
             notifier: NotifierLater::default(),
-            notices: NoticesLater::default(),
+            notices: NoticesLater::new(phones.clone()),
             badge: BadgeLater::default(),
+            phones,
             announcements: Announcer::new(desk.pushes.clone(), board.clone()),
             board,
             sent_runs: Rc::new(SentMessageRuns::new(reports.clone())),

@@ -9,6 +9,8 @@ mod artifacts;
 mod awake;
 mod background_answers;
 mod board;
+#[cfg(not(windows))]
+mod box_secrets;
 mod browsers;
 mod captures;
 mod command_terminals;
@@ -52,6 +54,7 @@ mod panes;
 mod parts;
 mod passes;
 mod paths;
+mod phones;
 mod plan_approvals;
 mod pop_outs;
 mod process_list;

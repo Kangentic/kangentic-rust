@@ -82,6 +82,7 @@ use super::log::Records;
 use super::news::News;
 use super::outside::Log;
 use super::own_homes::OwnHomes;
+use super::phones::PhonesLater;
 use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
 use super::shared::{AppProjects, OnTheDesk, Shared};
@@ -229,6 +230,7 @@ struct CoreApp {
     awake: Awake,
     browsers: BrowserUpkeep,
     is_preview: bool,
+    phones: PhonesLater,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
     developer: Developer,
@@ -988,10 +990,15 @@ impl ProgramApp for CoreApp {
 
     fn note_cpu_speed_limit(&self, _limit: f64) {}
 
-    fn resume_phone_sessions(&self, _reason: &str) {}
+    fn resume_phone_sessions(&self, reason: &str) {
+        self.phones.resume(reason);
+    }
 
-    fn probe_phones(&self, _reason: &str) {}
+    fn probe_phones(&self, reason: &str) {
+        self.phones.probe(reason);
+    }
 
+    /// `git.rs` tells both watchers itself.
     fn release_worktree(&self, _path: &str) {}
 
     fn last_memory_sample(&self) -> Option<HostMemorySample> {
@@ -1086,6 +1093,7 @@ impl AppProgram {
             awake: from.awake,
             browsers: from.browsers,
             is_preview: facts.is_preview(),
+            phones: from.shared.phones.clone(),
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),
             developer: desk.developer.clone(),

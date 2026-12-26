@@ -16,8 +16,8 @@ use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::{
     AccountSwitcherNow, AgentMessages, AppAccounts, AppAgents, AppCommandReports, AppCommands, AppFiles,
-    AppMessages, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices, AppTools, CommandParts, ContextApp,
-    RequestResolvers, TaskServices, ToolContexts, app_thread,
+    AppMessages, AppOfProject, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices, AppTools,
+    CommandParts, ContextApp, RequestResolvers, TaskServices, ToolContexts, app_thread,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
@@ -134,6 +134,9 @@ pub struct ToolSide {
         expect(dead_code, reason = "only the tools for developers ask it")
     )]
     pub contexts: ToolContexts,
+    /// The app as the tools have it, which the phones use too.
+    pub app: ContextApp,
+    pub commands: AppOfProject,
 }
 
 /// Whether the start of the server was tried, however it ended. The original makes no window before that. Here an agent's
@@ -201,7 +204,9 @@ impl ToolSide {
         let errors: Arc<dyn ErrorReports> = Arc::new(Log);
         let reports = Arc::new(ToolReports::new(&errors));
         let (thread, work) = app_thread();
-        tokio::task::spawn_local(work.serve(context_app(desk, shared, parts, &errors, &reports)));
+        let commands = command_parts(desk, shared, parts, &errors, &reports).into_app_of_project();
+        let app = context_app(desk, shared, parts, &commands);
+        tokio::task::spawn_local(work.serve(app.clone()));
         let contexts = ToolContexts {
             platform: Platform::current(),
             projects: Arc::new(shared.projects.clone()),
@@ -298,6 +303,8 @@ impl ToolSide {
             steering,
             itself,
             contexts: of_projects,
+            app,
+            commands,
         })
     }
 }
@@ -413,8 +420,7 @@ fn context_app(
     desk: &Rc<Desk>,
     shared: &Shared,
     parts: &SharedParts<'_>,
-    errors: &Arc<dyn ErrorReports>,
-    reports: &Arc<ToolReports>,
+    commands: &AppOfProject,
 ) -> ContextApp {
     let Sides {
         git, board, search, ..
@@ -469,9 +475,7 @@ fn context_app(
         retrieval: index,
         hosts: desk.hosts.project_hosts().access,
         background: Rc::new(OnTheDesk),
-        commands: Rc::new(AppCommands(
-            command_parts(desk, shared, parts, errors, reports).into_app_of_project(),
-        )),
+        commands: Rc::new(AppCommands(Rc::clone(commands))),
         priority_levels: Some(priority_levels(Arc::clone(&desk.databases), desk.configs.clone())),
         issue_link_servers: Rc::new(move || servers.known()),
         port_forwards: {

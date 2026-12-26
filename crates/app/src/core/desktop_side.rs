@@ -36,6 +36,7 @@ use super::agents::home_folder;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::live::LiveAgents;
+use super::phones::PhonesLater;
 use super::shared::{AppProjects, AppSettings, OnTheDesk, Shared};
 use crate::window_messages::WindowCall;
 
@@ -64,19 +65,31 @@ impl NotifierLater {
 }
 
 /// The notices of the automations, which are made before the messages that show them.
-#[derive(Clone, Default)]
-pub struct NoticesLater(Rc<OnceCell<Rc<NotificationMessages>>>);
+#[derive(Clone)]
+pub struct NoticesLater {
+    desktop: Rc<OnceCell<Rc<NotificationMessages>>>,
+    phones: PhonesLater,
+}
+
+impl NoticesLater {
+    pub fn new(phones: PhonesLater) -> Self {
+        Self {
+            desktop: Rc::default(),
+            phones,
+        }
+    }
+}
 
 impl AutomationNotices for NoticesLater {
     fn show_desktop(&self, input: &NotificationInput) -> Result<(), Failure> {
-        if let Some(messages) = self.0.get() {
+        if let Some(messages) = self.desktop.get() {
             messages.show(input.clone());
         }
         Ok(())
     }
 
-    /// #104 connects the phone link.
-    fn notify_phones(&self, _: &NotificationInput) -> Result<(), Failure> {
+    fn notify_phones(&self, input: &NotificationInput) -> Result<(), Failure> {
+        self.phones.automation(input);
         Ok(())
     }
 }
@@ -111,7 +124,7 @@ impl DesktopSide {
             }),
         });
         // Nobody else sets it.
-        let _ = shared.notices.0.set(Rc::clone(&notifications));
+        let _ = shared.notices.desktop.set(Rc::clone(&notifications));
         let news = live.map(|live| {
             let app = AppOfNotices {
                 projects: shared.projects.clone(),

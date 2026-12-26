@@ -16,9 +16,7 @@ use kangentic_app_messages_sessions::system::agents::{
     AgentHosts, AgentMessages, AppAgentCatalog, AppNamingAgent, follow_agent_list,
 };
 use kangentic_app_messages_sessions::system::handoffs::HandoffMessages;
-use kangentic_app_messages_sessions::system::settings::{
-    AppSettingsFollowers, MobileBridge, SettingsMessages, WantedMobileBridge,
-};
+use kangentic_app_messages_sessions::system::settings::{AppSettingsFollowers, SettingsMessages};
 use kangentic_app_messages_sessions::system::shell::ShellMessages;
 use kangentic_app_services::open_path::PathOpener;
 use kangentic_app_services::project_create::ProjectMcpConfig;
@@ -102,7 +100,7 @@ impl SystemSide {
                 settings: Rc::new(desk.configs.clone()),
                 boards: Rc::new(desk.board_files.clone()),
                 followers: Rc::new(followers),
-                bridge: Rc::new(NotHere),
+                bridge: Rc::new(shared.phones.clone()),
                 badge: Rc::new(shared.badge.clone()),
                 windows: Rc::new(shared.window.clone()),
                 shortcuts: Rc::new(shared.desktop.clone()),
@@ -176,11 +174,4 @@ impl Broadcasts for MainPage {
     fn broadcast(&self, channel: &str) {
         kangentic_app_messages::app::Windows::broadcast(self, channel, &[]);
     }
-}
-
-/// The phones, which are not linked yet.
-struct NotHere;
-
-impl MobileBridge for NotHere {
-    fn reconcile(&self, _wanted: WantedMobileBridge) {}
 }

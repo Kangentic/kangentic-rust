@@ -65,6 +65,7 @@ use super::desktop_side::NotifierLater;
 use super::git::GitSide;
 use super::no_workflow_agents::{NoTurns, NoWorkflowAgents};
 use super::outside::Log;
+use super::phones::PhonesLater;
 use super::pushes::Pushes;
 use super::shared::{BoardBus, OnTheDesk, Shared};
 use super::workflow_agents::{AfterWorkflows, WorkflowAgentsFrom, WorkflowParts, workflow_parts};
@@ -250,6 +251,7 @@ impl WorkflowSide {
                 board: shared.board.clone(),
                 announcer: shared.announcer(),
                 notifier: shared.notifier.clone(),
+                phones: shared.phones.clone(),
             }),
             automation_rules: Rc::new(RowRules),
             board_profiles: rules.clone(),
@@ -348,12 +350,13 @@ impl Reports for EngineReports {
     }
 }
 
-/// Who hears what a workflow did: the windows, the desktop, and whoever follows the boards. No phone is linked yet.
+/// Who hears what a workflow did: the windows, the desktop, the phones, and whoever follows the boards.
 struct NoticesToWindows {
     pushes: Pushes,
     board: BoardBus,
     announcer: TaskWriteAnnouncer,
     notifier: NotifierLater,
+    phones: PhonesLater,
 }
 
 impl Notices for NoticesToWindows {
@@ -374,6 +377,7 @@ impl Notices for NoticesToWindows {
 
     fn workflow_completed(&self, event: &WorkflowCompletedEvent) {
         self.pushes.send_on(ipc::WORKFLOW_COMPLETED, &[json!(event)]);
+        self.phones.workflow_completed(event);
     }
 
     fn stopped_mark_changed(&self, _project_id: &str, _task_id: &str) {}
@@ -386,7 +390,8 @@ impl Notices for NoticesToWindows {
         self.notifier.notify(notice).map_err(WorkflowError::App)
     }
 
-    fn task_on_phones(&self, _notice: &PhoneTaskNotice) -> Result<()> {
+    fn task_on_phones(&self, notice: &PhoneTaskNotice) -> Result<()> {
+        self.phones.workflow_task(notice);
         Ok(())
     }
 
