@@ -15,6 +15,7 @@ use kangentic_ui_hooks::use_dictation::{DictationCore, DictationPage, HearsText}
 use kangentic_ui_hooks::use_dictation_chip_position::ChipPositionPage;
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::window::Answer;
 use kangentic_ui_windows::terminal::browser::BrowserWindow;
 
@@ -119,6 +120,8 @@ pub fn provide_dictation(app: &App, shortcuts: Shortcuts) {
     let place = Rc::clone(&app.around);
     let last_focused = Rc::clone(&app.terminals.last_focused);
     let state = app.stores.dictation.clone();
+    // A window stays what it was opened as.
+    let is_pop_out = is_pop_out_window(&*app.stores.window.parts.pop_out);
     use_context_provider(|| DictationPage {
         page: BrowserPage,
         core: Rc::new(CoreDictation(app.frame.clone())),
@@ -128,12 +131,12 @@ pub fn provide_dictation(app: &App, shortcuts: Shortcuts) {
         shortcuts,
         dictation: state.clone(),
         resolve_target: Rc::new(move || {
-            place.with_view(|view| resolve_dictation_target(&BrowserPage, view, &last_focused, false))
+            place.with_view(|view| resolve_dictation_target(&BrowserPage, view, &last_focused, is_pop_out))
         }),
         panes: Rc::new(app.targets.clone()),
         pages: Rc::clone(&app.page_backs),
         actions: app.dictation.clone(),
-        is_pop_out_window: false,
+        is_pop_out_window: is_pop_out,
     });
     use_context_provider(|| ChipPositionPage {
         page: BrowserPage,

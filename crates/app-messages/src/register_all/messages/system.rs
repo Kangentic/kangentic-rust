@@ -1,4 +1,4 @@
-//! `registerSystemHandlers`, one function for each of its parts, and the conversations and the usage numbers.
+//! `registerSystemHandlers`, one function for each of its parts, and the conversations, dictation and the usage numbers.
 //!
 //! The original registers all of the system at once. Some of it belongs to the window's own program here, such as the
 //! dialogs and the clipboard, so each part can start by itself.
@@ -14,9 +14,12 @@ use kangentic_app_messages_sessions::system::notifications::NotificationMessages
 use kangentic_app_messages_sessions::system::settings::SettingsMessages;
 use kangentic_app_messages_sessions::system::shell::ShellMessages;
 use kangentic_app_messages_sessions::system::windows::WindowMessages;
+use kangentic_app_messages_sessions::transcription::{DictationText, TranscriptionMessages};
 use kangentic_app_messages_sessions::transcripts::TranscriptMessages;
 use kangentic_app_messages_sessions::usage_stats::UsageStatsMessages;
+use kangentic_app_services::task_write_announce::SenderPage;
 use kangentic_artifact_viewer::bridge::messages;
+use kangentic_dictation::owners::DictationWindow;
 use kangentic_shared_types::{Bytes, ConfigPatch, Number};
 use serde::de::DeserializeOwned;
 use serde_json::{from_str, json};
@@ -49,6 +52,69 @@ pub fn transcripts(to: &mut impl Answers, part: &impl Has<TranscriptMessages>) {
     });
     now(to, part, |part, _, asked: ListSessions| {
         part.sessions_of(&asked.task_id, asked.project_id.as_deref())
+    });
+}
+
+/// How many frames the page has sent. A part of one counts as one.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a cast of a float stops at the ends of the whole numbers"
+)]
+fn frame_count(count: Number) -> u64 {
+    count.get().ceil() as u64
+}
+
+/// `registerTranscriptionHandlers`. `window_of` is `event.sender`: a session belongs to the window that started it.
+pub fn transcription<Window: DictationWindow<Message = DictationText>>(
+    to: &mut impl Answers,
+    part: &impl Has<TranscriptionMessages<Window>>,
+    window_of: impl Fn(SenderPage) -> Window + 'static,
+) {
+    use messages::dictation::*;
+
+    later(to, part, move |part, page, asked: Start| {
+        let window = window_of(page);
+        async move { part.start(&window, asked.options).await }
+    });
+    later(to, part, |part, _, asked: Stop| async move {
+        let expected = asked.expected_frames.map(frame_count);
+        part.stop(&asked.dictation_session_id, expected).await
+    });
+    now(to, part, |part, _, asked: Cancel| {
+        part.cancel(&asked.dictation_session_id);
+        Ok(())
+    });
+    later(to, part, |part, _, asked: GetInfo| async move {
+        Ok(part.info(&asked.config).await)
+    });
+    later(to, part, |part, _, _: RequestMic| async move {
+        Ok(part.request_microphone().await)
+    });
+    later(to, part, |part, _, asked: DownloadModel| async move {
+        part.download_model(&asked.config).await
+    });
+    now(to, part, |part, _, asked: Prewarm| {
+        part.prewarm(asked.config);
+        Ok(())
+    });
+    now(to, part, |part, _, asked: SendAudioChunk| {
+        part.audio_chunk(&asked.chunk)
+    });
+    now(to, part, |part, _, asked: LiveWrite| {
+        part.live_write(&asked.session_id, &asked.payload);
+        Ok(())
+    });
+    now(to, part, |part, _, asked: HoldTrace| {
+        part.hold_trace(&json!(asked.trace));
+        Ok(())
+    });
+    now(to, part, |part, _, asked: Commit| {
+        Ok(part.commit(&asked.session_id, &asked.text))
+    });
+    later(to, part, |part, _, asked: Submit| async move {
+        part.submit(&asked.session_id, &asked.text, Some(asked.erase_count))
+            .await
     });
 }
 

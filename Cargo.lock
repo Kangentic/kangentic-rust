@@ -4702,6 +4702,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-diagnostics",
+ "kangentic-dictation",
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",

@@ -13,12 +13,9 @@ use crate::engines::BoxFuture;
 /// the run failed.
 pub type RunProgram =
     Arc<dyn Fn(&'static str, &'static [&'static str], Duration) -> BoxFuture<Option<String>> + Send + Sync>;
-/// Asks a window for the name its graphics driver gives in OpenGL.
-pub type ReadGlRenderer = Arc<dyn Fn() -> BoxFuture<Option<String>> + Send + Sync>;
 
 pub struct SystemComputer {
     pub run_program: RunProgram,
-    pub read_gl_renderer: ReadGlRenderer,
 }
 
 impl Computer for SystemComputer {
@@ -82,8 +79,29 @@ impl Computer for SystemComputer {
     }
 
     fn gl_renderer(&self) -> BoxFuture<Option<String>> {
-        (self.read_gl_renderer)()
+        let name = graphics_name(|| self.processors().model);
+        Box::pin(std::future::ready(name))
     }
+}
+
+/// The original asks Chromium what the driver calls the card. No page of the port can say: the web views of macOS and Linux
+/// hide the name.
+///
+/// On a Mac with Apple's processor both have one name, such as `Apple M3 Pro`. On Linux NVIDIA's own driver writes it down,
+/// and any other card goes without.
+fn graphics_name(processor: impl FnOnce() -> String) -> Option<String> {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        return Some(processor());
+    }
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let cards = std::fs::read_dir("/proc/driver/nvidia/gpus").ok()?;
+    cards.flatten().find_map(|card| {
+        let about = std::fs::read_to_string(card.path().join("information")).ok()?;
+        let name = about.lines().find_map(|line| line.strip_prefix("Model:"))?.trim();
+        Some(name.to_owned())
+    })
 }
 
 /// The cards Windows draws with, which is where Chromium gets its list from too.

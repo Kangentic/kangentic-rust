@@ -32,7 +32,7 @@ pub use self::sessions::{
 };
 pub use self::system::{
     agent_commands, agents, clipboard, dialogs, handoffs, notifications, project_git, settings, shell,
-    transcripts, usage_stats, windows,
+    transcription, transcripts, usage_stats, windows,
 };
 pub use self::tasks::{
     artifacts, design_guide, git_actions, git_diff, leftover_processes, mcp_server, monitor, paused_tasks,

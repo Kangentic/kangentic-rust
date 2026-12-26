@@ -77,6 +77,7 @@ kangentic-mobile-protocol = { path = "../mobile-protocol" }
 kangentic-pty-host = { path = "../pty-host" }
 kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
 kangentic-pty-output = { path = "../pty-output" }
+kangentic-dictation = { path = "../dictation" }
 kangentic-pty-sessions = { path = "../pty-sessions" }
 kangentic-pull-requests = { path = "../pull-requests" }
 kangentic-remote-hosts = { path = "../remote-hosts" }

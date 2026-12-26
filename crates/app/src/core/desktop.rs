@@ -137,7 +137,7 @@ impl Desktop {
         self.listeners.borrow_mut().opened.push(listener);
     }
 
-    fn happened(&self, page: Option<u32>, what: Happened) {
+    pub(super) fn happened(&self, page: Option<u32>, what: Happened) {
         match what {
             Happened::Blurred if page.is_none() => {
                 self.send_to(MAIN_PAGE, ipc::TRANSCRIBE_WINDOW_BLUR, &[]);

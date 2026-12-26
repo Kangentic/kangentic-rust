@@ -233,7 +233,6 @@ async fn avx2_is_a_whole_word_among_the_flags() {
 fn this_computer_can_be_read() {
     let computer = SystemComputer {
         run_program: Arc::new(|_, _, _| Box::pin(async { None })),
-        read_gl_renderer: Arc::new(|| Box::pin(async { None })),
     };
     let processors = computer.processors();
     println!(

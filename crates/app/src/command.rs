@@ -11,6 +11,7 @@ pub const EMBED_WORKER: &str = "embed-worker";
 pub const WAITING_WINDOW: &str = "waiting-window";
 pub const UNFOCUSED: &str = "--unfocused";
 pub const LIKE_A_PERSON: &str = "--like-a-person";
+pub const DICTATION_WORKER: &str = "dictation-worker";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -54,6 +55,8 @@ pub enum Command {
     SearchWorker,
     /// The process that holds the model of the search by meaning. The core starts it.
     EmbedWorker,
+    /// The process that turns speech into text. The core starts it.
+    DictationWorker,
     /// Asks the core to end.
     Stop,
 }
@@ -87,6 +90,7 @@ impl Command {
             SEARCH_WORKER,
             EMBED_WORKER,
             WAITING_WINDOW,
+            DICTATION_WORKER,
         ];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         match named.as_deref() {
@@ -138,6 +142,7 @@ impl Command {
             Some(SEARCH_WORKER) => Self::SearchWorker,
             Some(EMBED_WORKER) => Self::EmbedWorker,
             Some(WAITING_WINDOW) => Self::WaitingWindow { unfocused },
+            Some(DICTATION_WORKER) => Self::DictationWorker,
             Some(_) => Self::Screens(screens),
             None => Self::Open {
                 unfocused: unfocused || minimized,
@@ -229,6 +234,7 @@ mod tests {
         for (line, unfocused) in [("waiting-window", false), ("waiting-window --unfocused", true)] {
             assert_eq!(parse(line).unwrap(), Command::WaitingWindow { unfocused });
         }
+        assert_eq!(parse("dictation-worker").unwrap(), Command::DictationWorker);
         let build = "1f-2e".to_owned();
         for line in ["core 1f-2e", "core 1f-2e --ephemeral --cwd=/a --carries-on"] {
             let build = build.clone();
@@ -273,6 +279,7 @@ mod tests {
             "terminals --unfocused",
             "embed-worker --unfocused",
             "waiting-window --like-a-person",
+            "dictation-worker --unfocused",
             "live --small",
             "core",
             "core --help",

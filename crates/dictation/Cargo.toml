@@ -30,20 +30,6 @@ sources = [
     "src/main/transcription/models/model-registry.ts",
     "src/main/transcription/transcription-service.ts",
 ]
-open = [
-    { name = "PATHS", from = "src/main/config/paths.ts" },
-    { name = "UtilityRestartPolicy", from = "src/main/utility-process/restart-policy.ts" },
-    { name = "StderrTail", from = "src/main/utility-process/stderr-tail.ts" },
-    { name = "captureWorkerStderr", from = "src/main/utility-process/stderr-tail.ts" },
-    { name = "WORKER_COMMIT_CEILING_BYTES", from = "src/main/utility-process/commit-ceiling.ts" },
-    { name = "HEAVY_IDLE_SHUTDOWN_MS", from = "src/main/utility-process/commit-ceiling.ts" },
-    { name = "readProcessCommitBytes", from = "src/main/utility-process/commit-ceiling.ts" },
-    { name = "startEventLoopWatchdog", from = "src/main/utility-process/event-loop-watchdog.ts" },
-    { name = "execFileAsync", from = "src/main/utility-process/off-main-exec.ts" },
-    { name = "createChokepointReporter", from = "src/main/analytics/handled-report.ts" },
-    { name = "isNetworkFailure", from = "src/main/analytics/handled-report.ts" },
-    { name = "trackFeatureUsed", from = "src/main/analytics/usage.ts" },
-]
 
 [lints]
 workspace = true

@@ -193,6 +193,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
         Command::Terminals => terminal_host::run(core::MayStart::here(&guard)?, &guard, &place),
         Command::SearchWorker => core::become_search_worker(&guard),
         Command::EmbedWorker => core::become_embed_worker(),
+        Command::DictationWorker => core::become_dictation_worker(),
         Command::Stop => {
             let was_there = tauri::async_runtime::block_on(core::stop_core(&guard))?;
             println!(
