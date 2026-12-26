@@ -113,6 +113,8 @@ mod window_menu;
 mod window_messages;
 #[cfg(not(target_family = "wasm"))]
 mod window_panes;
+#[cfg(windows)]
+mod window_rest;
 
 #[cfg(not(target_family = "wasm"))]
 fn main() -> std::process::ExitCode {

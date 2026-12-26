@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
+use std::{fs, io};
 #[cfg(windows)]
 use std::{thread, time::Duration};
-use std::{fs, io};
 
 #[cfg(windows)]
 use kangentic_app_core::program::resolve_graphics_mode;
@@ -49,6 +49,8 @@ use crate::window_files::tell_paths;
 use crate::window_menu;
 use crate::window_messages::Happened;
 use crate::window_panes::{self, BROWSER_FOLDER, WindowPanes};
+#[cfg(windows)]
+use crate::window_rest::rest_while_minimized;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 const TITLE: &str = "Kangentic Port";
@@ -215,8 +217,21 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|error| error.to_string())
 }
 
+/// The threads of this program. It only passes messages on, and left alone its library starts one for each processor.
+fn start_threads() -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .worker_threads(2)
+        .build()?;
+    tauri::async_runtime::set(runtime.handle().clone());
+    // They stay until the program ends, as the library's own do.
+    std::mem::forget(runtime);
+    Ok(())
+}
+
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -> Result<ExitCode, AppError> {
+    start_threads().map_err(AppError::io("the window cannot start its threads"))?;
     // A script that names the data folder shares the screen with a person at the keyboard.
     let unfocused = unfocused || minimized || named_data_dir().is_some();
     // The original takes no lock in its tests and its previews. Here a script starts more than one window.
@@ -238,6 +253,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -
 
 /// The same for a preview. Its core ends with the window, because nothing would ask it again.
 pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCode, AppError> {
+    start_threads().map_err(AppError::io("the window cannot start its threads"))?;
     let shows = Shows::Server(preview.server);
     // Behind everything else is the taskbar.
     let in_background = preview.opens_in_background();
@@ -382,7 +398,8 @@ fn show(
         }
     };
     app.add_capability(may_ask)?;
-    let browser = folder_in(guard, BROWSER_FOLDER).map_err(AppError::io("cannot use the browser's folder"))?;
+    let browser =
+        folder_in(guard, BROWSER_FOLDER).map_err(AppError::io("cannot use the browser's folder"))?;
     let app_id = if Place::find()?.checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {
@@ -488,6 +505,8 @@ fn show(
         #[cfg(windows)]
         remove_deleted_profiles(&opening.app_browser);
         watch(&window, None, pages)?;
+        #[cfg(windows)]
+        rest_while_minimized(&window);
         tell_paths(&window)?;
     }
     Ok(())
@@ -548,7 +567,9 @@ fn remove_deleted_profiles(browser: &AppBrowser) {
     thread::spawn(move || {
         thread::sleep(AFTER_THE_BOARD);
         if let Err(error) = browser.remove_deleted_profiles() {
-            eprintln!("kangentic-app: some folders of deleted cookie jars stay until the next start: {error}");
+            eprintln!(
+                "kangentic-app: some folders of deleted cookie jars stay until the next start: {error}"
+            );
         }
     });
 }
