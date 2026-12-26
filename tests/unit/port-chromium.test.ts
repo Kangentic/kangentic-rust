@@ -79,7 +79,7 @@ describe('the command line', () => {
 
   it('takes at most half of the processors', () => {
     expect(readArguments(['compile', '--jobs', '16'], { processors: 32 }).jobs).toBe(16);
-    expect(() => readArguments(['compile', '--jobs', '17'], { processors: 32 })).toThrow('1 to 16');
+    for (const option of ['--jobs', '--processors']) expect(() => readArguments(['compile', option, '17'], { processors: 32 })).toThrow('1 to 16');
   });
 
   it.each([[[]], [['build']], [['fetch', '--line']], [['fetch', 'line', '156']], [['fetch', '--command', 'x']], [['fetch', '--line', '1']], [['commands', '--system', 'bsd']], [['compile', '--jobs', 'many']]])(
