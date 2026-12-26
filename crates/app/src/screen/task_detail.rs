@@ -16,6 +16,7 @@ use kangentic_ui_board::agent_wait::agent_activity_mark;
 use kangentic_ui_board::prompts_menu;
 use kangentic_ui_browser::browser_badge_kind::browser_badge_kind;
 use kangentic_ui_browser::browser_pane::BrowserPane;
+use kangentic_ui_changes::changes_panel::ChangesPanel;
 use kangentic_ui_changes_list::changes_panel_skeleton::ChangesPanelSkeleton;
 use kangentic_ui_changes_list::file_status::file_status_config;
 use kangentic_ui_common::activity_mark::ActivityMarkName;
@@ -51,7 +52,6 @@ use kangentic_ui_terminals::terminal_tab::{LinkBrowser, TerminalTab};
 use kangentic_ui_terminals::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
 
 use super::app::Links;
-use super::late::{Changes, LateChanges};
 
 /// The conversation of a finished task.
 #[component]
@@ -228,8 +228,25 @@ impl Elsewhere for Links {
     }
 
     fn changes_panel(&self, panel: TaskChangesPanel) -> Element {
+        let split = panel.split.as_ref();
         rsx! {
-            LateChanges { of: Changes::Task(panel) }
+            ChangesPanel {
+                entity_id: panel.entity_id,
+                showing: split.is_none_or(|split| split.showing),
+                is_focused: panel.is_focused,
+                scroll_key: panel.scroll_key,
+                project_path: panel.project_path,
+                worktree_path: panel.worktree_path,
+                base_branch: panel.base_branch,
+                panel_mode: split.map(|split| split.mode),
+                on_expand: split.map(|split| split.onexpand),
+                on_collapse: split.map(|split| split.oncollapse),
+                pane_settle_count: split.map_or(0, |split| split.settle_count),
+                task: panel.task,
+                completed_changes: panel.completed_changes,
+                pop_out_params: panel.pop_out_params.clone(),
+                file_pop_out_params: panel.pop_out_params,
+            }
         }
     }
 

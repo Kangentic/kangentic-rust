@@ -10,6 +10,7 @@ use kangentic_ui_app::hooks::use_task_board_facts::use_task_board_facts;
 use kangentic_ui_app::hooks::use_terminal::theme::build_terminal_theme;
 use kangentic_ui_app::hooks::use_window_resizing::use_window_resizing;
 use kangentic_ui_app::hooks::use_workflow_agent_working::use_workflow_agent_working;
+use kangentic_ui_changes::changes_panel;
 use kangentic_ui_changes_list::base_kind_icon::BaseKindIcon;
 use kangentic_ui_command_terminal::command_terminal_icon::CommandTerminalIcon;
 use kangentic_ui_common::page::ElementRef;
@@ -30,7 +31,6 @@ use kangentic_ui_terminals::rate_limit_meter::{
 };
 
 use super::app::Links;
-use super::late::{Changes, LateChanges};
 use super::terminals::use_pulse;
 
 /// `BaseKindIcon`, `ReportedError` and `Select`.
@@ -89,7 +89,17 @@ impl Elsewhere for Links {
 
     fn changes_panel(&self, panel: ChangesPanel, empty_message: String) -> Element {
         rsx! {
-            LateChanges { of: Changes::Dialog(panel, empty_message) }
+            changes_panel::ChangesPanel {
+                entity_id: panel.entity_id,
+                scroll_key: panel.scroll_key,
+                project_path: panel.project_path,
+                worktree_path: panel.worktree_path,
+                base_branch: panel.base_branch,
+                empty_message,
+                task: panel.task,
+                completed_changes: panel.completed_changes,
+                file_pop_out_params: panel.file_pop_out_params,
+            }
         }
     }
 }

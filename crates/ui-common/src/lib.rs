@@ -26,7 +26,6 @@ pub mod brand_mark;
 pub mod button_group;
 pub mod centered_spinner;
 pub mod choice_card;
-pub mod chunk_loader;
 pub mod column_picker;
 pub mod count_badge;
 pub mod data_table;

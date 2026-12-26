@@ -1,24 +1,13 @@
 //! The dashboard inside the boundary that catches its errors.
 //!
-//! Its code is loaded when it is first opened, with [`StatsDashboardSkeleton`] until then. The original also loads it
-//! once the app is idle, and here it is not in memory before somebody needs it: it comes out of the program, in
-//! milliseconds.
+//! The original loads its code when it is first opened, and shows [`StatsDashboardSkeleton`] until then. The port is
+//! one program with nothing left to load, so it never waits and `warmStatsDashboard` has nothing to do.
 
 use dioxus::prelude::*;
 use kangentic_i18n::t;
-use kangentic_ui_common::chunk;
-use kangentic_ui_common::chunk_loader::{Chunk, Loaded};
 use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
 
 use super::stats_dashboard_body::StatsDashboardBody;
-
-static STATS: Chunk<()> = chunk!("stats", draw_stats: ());
-
-fn draw_stats((): ()) -> Element {
-    rsx! {
-        StatsDashboardBody {}
-    }
-}
 
 /// `1 - index * step`, as JavaScript writes the sum.
 fn fades(from: f64, step: f64, count: u8) -> impl Iterator<Item = f64> {
@@ -78,7 +67,7 @@ pub fn LazyStatsDashboard() -> Element {
         PanelErrorBoundary {
             panel: "usage dashboard",
             message: t!("Failed to load the usage dashboard"),
-            Loaded { chunk: &STATS, given: (), waits: rsx! { StatsDashboardSkeleton {} } }
+            StatsDashboardBody {}
         }
     }
 }
