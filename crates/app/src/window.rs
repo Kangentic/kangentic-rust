@@ -322,6 +322,10 @@ fn show(
     } else {
         APP_ID
     };
+    #[cfg(windows)]
+    if let Err(error) = crate::taskbar::name_process(app_id) {
+        eprintln!("kangentic-app: the taskbar does not know the program by its name: {error}");
+    }
     let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
     // Read here, because the window opens before there is a core.
     let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();

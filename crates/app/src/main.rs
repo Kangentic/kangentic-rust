@@ -81,6 +81,8 @@ mod pages;
 mod place;
 #[cfg(not(target_family = "wasm"))]
 mod shipped;
+#[cfg(windows)]
+mod taskbar;
 #[cfg(not(target_family = "wasm"))]
 mod terminal_host;
 #[cfg(not(target_family = "wasm"))]
