@@ -25,6 +25,15 @@ export function freePort() {
   });
 }
 
+/** Where Tauri has the port's own page. */
+const PORT_PAGE = 'http://tauri.localhost/';
+
+/** The page of the program's window. In the port a browser pane is a page of the same browser. */
+export function pageOfProgram(targets) {
+  const pages = targets.filter((target) => target.type === 'page' && !target.url.startsWith('devtools:'));
+  return pages.find((target) => target.url.startsWith(PORT_PAGE)) ?? pages[0] ?? null;
+}
+
 async function findPage(port) {
   // Node 24.15 can end without a word (0xC0000409, a damaged stack in uv_tcp_connect) when it connects to a port again
   // and again before anybody listens. So Windows is asked first.
@@ -32,7 +41,7 @@ async function findPage(port) {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
     const targets = await response.json();
-    return targets.find((target) => target.type === 'page' && !target.url.startsWith('devtools:')) ?? null;
+    return pageOfProgram(targets);
   } catch {
     // Nothing listens yet.
     return null;

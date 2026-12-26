@@ -46,7 +46,7 @@ const settings = {
     cooldownSeconds: 60,
   },
   git: { worktreesEnabled: false, autoFetch: false },
-  agent: { permissionMode: 'acceptEdits', maxConcurrentSessions: 8, cliPaths: {} },
+  agent: { permissionMode: 'acceptEdits', maxConcurrentSessions: 20, cliPaths: {} },
 };
 
 function fileLine(index, isChanged) {
