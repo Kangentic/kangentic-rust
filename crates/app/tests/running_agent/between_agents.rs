@@ -147,6 +147,54 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
     core.finish_run().await;
 }
 
+/// `dropInheritedAccountHomes`, `restoreShellEnv` and `adoptShellHomeVariables`. Windows asks no login shell.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_has_the_home_of_the_login_shell_and_not_that_of_an_account_that_was_inherited() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin(test_box).await;
+    core.finish_run().await;
+    let folder = core.folder.path().to_owned();
+    let line = "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'seen.json'), JSON.stringify(process.env));";
+    also_in_the_agent(&core, line);
+    // Starts as the app starts it: `-ilc <command>`, with hardly a variable.
+    let shell = folder.join("login-shell");
+    let text = "#!/bin/sh\necho hello of an rc file\nexport CODEX_HOME=/opt/own-codex\n\
+        export PATH=/opt/of-the-shell:/usr/bin:/bin\neval \"$2\"\n";
+    fs::write(&shell, text).unwrap();
+    assert!(
+        Command::new("chmod")
+            .arg("755")
+            .arg(&shell)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let inherited = folder.join("data/accounts/claude/7");
+    let variables = [
+        ("CLAUDE_CONFIG_DIR", inherited.as_os_str()),
+        ("SHELL", shell.as_os_str()),
+    ];
+    (core.process, core.window) = AgentRun::start_with(test_box, &folder, &variables).await;
+    let log = || fs::read_to_string(&core.log).unwrap();
+    until("the login shell has answered", LIMIT, || {
+        log().contains("Using CODEX_HOME from the login shell")
+    })
+    .await;
+    assert!(log().contains("Ignoring an inherited CLAUDE_CONFIG_DIR"));
+
+    core.working_task().await;
+    let seen = folder.join("seen.json");
+    until("the agent runs", LIMIT, || seen.exists()).await;
+    let seen: Value = serde_json::from_str(&fs::read_to_string(&seen).unwrap()).unwrap();
+    assert_eq!(seen["CLAUDE_CONFIG_DIR"], Value::Null);
+    assert_eq!(seen["CODEX_HOME"], json!("/opt/own-codex"));
+    let path = seen["PATH"].as_str().unwrap();
+    assert!(path.split(':').any(|part| part == "/opt/of-the-shell"), "{path}");
+    core.finish_run().await;
+}
+
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn another_kind_of_agent_takes_a_task_over_and_is_told_of_the_conversation() {

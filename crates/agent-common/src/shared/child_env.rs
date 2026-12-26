@@ -3,6 +3,8 @@
 //! Chromium names its crash pipe in an environment variable, and a child that inherits it and is Chromium
 //! itself reports its crashes into the app. Every child is started without it.
 
+use std::sync::{PoisonError, RwLock};
+
 use indexmap::IndexMap;
 
 use crate::Platform;
@@ -48,9 +50,26 @@ pub fn child_process_env<'a>(overrides: impl IntoIterator<Item = (&'a str, Optio
     child_process_env_over(&process_environment(), overrides)
 }
 
+/// What the app made of its variables. `None` until it changes one.
+static CHANGED: RwLock<Option<Environment>> = RwLock::new(None);
+
 /// `process.env`, without the entries Windows keeps for itself, whose names start with `=`.
 #[must_use]
 pub fn process_environment() -> Environment {
+    let changed = CHANGED.read().unwrap_or_else(PoisonError::into_inner);
+    changed.clone().unwrap_or_else(started_with)
+}
+
+/// `process.env[name] = value` and `delete process.env[name]`, for all that asks [`process_environment`]. The variables
+/// of the process itself stay, because no other thread may read them while they change.
+pub fn change_process_environment(change: impl FnOnce(&mut Environment)) {
+    let mut changed = CHANGED.write().unwrap_or_else(PoisonError::into_inner);
+    let mut environment = changed.take().unwrap_or_else(started_with);
+    change(&mut environment);
+    *changed = Some(environment);
+}
+
+fn started_with() -> Environment {
     std::env::vars_os()
         .map(|(key, value)| {
             (
@@ -80,6 +99,16 @@ pub fn variable<'a>(environment: &'a Environment, name: &str, platform: Platform
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_is_there_for_everybody_who_asks_later() {
+        const NAME: &str = "KANGENTIC_TEST_OF_A_CHANGE";
+        assert_eq!(process_environment().get(NAME), None);
+        change_process_environment(|environment| drop(environment.insert(NAME.to_owned(), "one".to_owned())));
+        assert_eq!(process_environment()[NAME], "one");
+        change_process_environment(|environment| drop(environment.shift_remove(NAME)));
+        assert_eq!(process_environment(), started_with());
+    }
 
     #[test]
     fn drops_the_pipe_name_as_the_original() {

@@ -17,6 +17,7 @@ use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agents_antigravity_qwen::pop_out::{MessageTarget, Rect, SavedBounds};
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::crash_notice::CrashNoticeHolder;
@@ -80,6 +81,7 @@ use super::git::NoUsage;
 use super::log::Records;
 use super::news::News;
 use super::outside::Log;
+use super::own_homes::OwnHomes;
 use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
 use super::shared::{AppProjects, OnTheDesk, Shared};
@@ -145,6 +147,9 @@ pub struct ProgramFrom<'a> {
     pub workflows: Rc<Workflows>,
     /// Only with agents, so only in the test container.
     pub agents: Option<AgentsOfProgram>,
+    /// Asked for its variables where the core may start it.
+    pub login_shell: Option<Arc<OffMain>>,
+    pub homes: OwnHomes,
     pub awake: Awake,
     pub browsers: BrowserUpkeep,
     pub news: Rc<News>,
@@ -183,6 +188,8 @@ struct CoreApp {
     messages: ProjectMessages,
     workflows: Rc<Workflows>,
     agents: Option<AgentsOfProgram>,
+    login_shell: Option<Arc<OffMain>>,
+    homes: OwnHomes,
     awake: Awake,
     browsers: BrowserUpkeep,
     news: Rc<News>,
@@ -736,12 +743,16 @@ impl ProgramApp for CoreApp {
         true
     }
 
-    /// What the agents see of this computer is settled in `starting.rs`.
     fn restore_shell_env(&self) -> kangentic_app_core::program::Later<ShellEnv> {
-        done(Ok(ShellEnv::default()))
+        let Some(off_main) = self.login_shell.clone() else {
+            return done(Ok(ShellEnv::default()));
+        };
+        let homes = self.homes.clone();
+        Box::pin(async move { Ok(homes.ask_login_shell(&off_main).await) })
     }
 
-    fn adopt_shell_env(&self, _shell: ShellEnv) -> Result<(), StepError> {
+    fn adopt_shell_env(&self, shell: ShellEnv) -> Result<(), StepError> {
+        self.homes.adopt(shell);
         Ok(())
     }
 
@@ -1023,6 +1034,8 @@ impl AppProgram {
             messages: from.projects,
             workflows: from.workflows,
             agents: from.agents,
+            login_shell: from.login_shell,
+            homes: from.homes,
             awake: from.awake,
             browsers: from.browsers,
             news: from.news,

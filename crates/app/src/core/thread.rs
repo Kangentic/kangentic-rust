@@ -695,6 +695,8 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         projects: projects.clone(),
         workflows,
         agents,
+        login_shell: starting.in_box.map(|_| Arc::clone(&starting.off_main)),
+        homes: known.homes.clone(),
         awake,
         quit: Quit::new(
             &desk,

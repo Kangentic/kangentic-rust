@@ -64,6 +64,7 @@ use kangentic_boards_github_linear::outside::SystemHttp;
 use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
 use kangentic_tool_server::caller_url::url_names_task_session_caller;
 
+use super::own_homes::OwnHomes;
 use super::starting::{SeenByAgents, Starting};
 use super::wsl::{RunRelays, SystemWslTags, run_wsl};
 use crate::shipped::{HOOK_PROGRAM, beside_this_program};
@@ -87,6 +88,8 @@ pub struct AgentSide {
     pub detection: Arc<DetectionServices>,
     /// What reads the agents' output needs of them.
     pub adapters: KnownAdapters,
+    /// The variables that name the home of an agent's own account.
+    pub homes: OwnHomes,
 }
 
 /// A start that is over, for a worker: only the core itself begins one, as in the original.
@@ -344,6 +347,7 @@ impl AgentSide {
         let registry: Arc<AgentRegistry> = Arc::new(registry.into());
         let list = AgentList::new(AgentListParts::new(Arc::clone(&registry), &for_the_list, boot));
         Ok(Self {
+            homes: OwnHomes::at_the_start(&registry, data_folder),
             registry,
             list,
             targets,

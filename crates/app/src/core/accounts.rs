@@ -105,7 +105,7 @@ impl AccountSide {
                 run_state: Arc::new(run_state()),
             }),
             writer: desk.writer.clone(),
-            inherited: Arc::default(),
+            inherited: Arc::clone(&sides.agents.homes.inherited),
             environment: Arc::clone(&environment),
             scheduling_gap: Arc::new(HostSchedulingGap::default()),
             clock: Arc::new(SystemClock),

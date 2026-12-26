@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use kangentic_accounts::config_changed::AccountsConfigChanges;
 use kangentic_accounts::folder::{AccountFolders, FolderHost};
-use kangentic_accounts::inherited_home::InheritedHomes;
 use kangentic_accounts::login::LoginMachine;
 use kangentic_accounts::report::AccountReports;
 use kangentic_accounts::service::SpawnRequest;
@@ -131,7 +130,7 @@ fn app(bench: &Rc<Bench>, case: &Case) -> App {
         }),
         machine: here.clone(),
         writer,
-        inherited: Arc::new(InheritedHomes::default()),
+        inherited: Arc::default(),
         environment: Arc::new(Environment::new),
         scheduling_gap: here.clone(),
         clock,

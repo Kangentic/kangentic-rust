@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_accounts::config_changed::AccountsConfigChanges;
@@ -222,7 +222,8 @@ pub struct AccountOutside {
     pub homes: Arc<dyn AccountHomes>,
     pub machine: Arc<dyn AccountMachine>,
     pub writer: Arc<dyn SafeWrite>,
-    pub inherited: Arc<InheritedHomes>,
+    /// The login shell is asked after the start, and changes it.
+    pub inherited: Arc<Mutex<InheritedHomes>>,
     pub environment: ReadEnvironment,
     pub scheduling_gap: Arc<dyn GapSource>,
     pub clock: Arc<dyn Clock>,

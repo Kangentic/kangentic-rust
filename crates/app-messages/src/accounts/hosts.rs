@@ -2,7 +2,7 @@
 //! one.
 
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use kangentic_accounts::continuation::{AccountContinuationHost, LimitedSession};
@@ -241,9 +241,9 @@ impl AccountServiceHost for Host {
 
     fn default_home_origin(&self, agent: &str, home_variables: &[String]) -> DefaultHomeOrigin {
         let environment = (self.outside.environment)();
-        self.outside
-            .inherited
-            .origin(agent, home_variables, &environment, self.outside.platform)
+        let inherited = &self.outside.inherited;
+        let inherited = inherited.lock().unwrap_or_else(PoisonError::into_inner);
+        inherited.origin(agent, home_variables, &environment, self.outside.platform)
     }
 
     fn scheduling_gap(&self) -> &dyn GapSource {
