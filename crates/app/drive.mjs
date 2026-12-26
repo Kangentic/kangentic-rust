@@ -20,6 +20,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
+import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
 const name = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
@@ -479,6 +480,6 @@ try {
   say(stopCore());
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   const used = passed && pictures !== home ? home : passed ? data : path.join(data, 'core');
-  fs.rmSync(used, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  removeFolder(used);
   say(`${passed ? 'pictures' : `data: ${data}, pictures`}: ${pictures}`);
 }

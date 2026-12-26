@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
+import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid, shownInside } from '../../scripts/port-bench/system.mjs';
 
 const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
@@ -191,6 +192,6 @@ try {
   if (app.exitCode === null) app.kill();
   say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
-  fs.rmSync(passed ? home : path.join(env.KANGENTIC_DATA_DIR, 'core'), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  removeFolder(passed ? home : path.join(env.KANGENTIC_DATA_DIR, 'core'));
   if (!passed) say(`data: ${home}`);
 }
