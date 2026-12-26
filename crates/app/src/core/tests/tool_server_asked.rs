@@ -280,8 +280,9 @@ async fn every_tool_of_the_settings_list_answers() {
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_core_with_agents_has_the_tools_that_steer_them() {
-    let missing = tools_missing(&start_with_agents()).await;
-    assert!(missing.is_empty(), "{missing:?}");
+    // This one is for a caller with shells of its own that the app hears of, and here nobody says who asks.
+    let for_a_session = ["kangentic_mark_background_service"];
+    assert_eq!(tools_missing(&start_with_agents()).await, for_a_session);
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
