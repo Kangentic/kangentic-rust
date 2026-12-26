@@ -23,6 +23,7 @@ use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads}
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_core::start::BootSettle;
 use kangentic_app_core::updater::AutoUpdateSetting;
+use kangentic_app_messages::i18n::init_language;
 use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
@@ -176,6 +177,8 @@ impl Desk {
                 runtime: runtime.clone(),
             },
         );
+        // Before anything is answered, so that a window which opens right after the start is in this language too.
+        init_language(&app_config(&configs.load()));
         let quitting = Arc::<ShutdownFlag>::default();
         let soft = SoftDatabase::new(Arc::new(Log), quitting.clone());
         // Until the program has a dialog for it (`database_dialog.rs`).

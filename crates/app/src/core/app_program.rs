@@ -41,7 +41,7 @@ use kangentic_app_core::shell_env::ShellEnv;
 use kangentic_app_core::start::{StartupGate, StartupTimer};
 use kangentic_app_core::updater::{AutoUpdateSetting, CheckReason};
 use kangentic_app_core::windows::{MessageBox, MessageKind};
-use kangentic_app_messages::i18n::{init_language, locale_argument};
+use kangentic_app_messages::i18n::locale_argument;
 use kangentic_app_messages::register_all::messages::caught;
 use kangentic_app_messages_sessions::system::windows::AppWindow as _;
 use kangentic_app_messages_tasks::projects::ProjectMessages;
@@ -525,9 +525,8 @@ fn done<T: 'static>(value: T) -> LocalBoxFuture<'static, T> {
 impl ProgramApp for CoreApp {
     fn run(&self, program: &Rc<Program>, step: Step) -> Result<(), StepError> {
         match step {
-            Step::InitLanguage => {
-                init_language(&app_config(&self.configs.load()));
-            }
+            // The desk did it, before its first answer. This runs after the board.
+            Step::InitLanguage => {}
             Step::RememberRegisteredRoots => {
                 self.projects.rows(|projects| {
                     projects.remember_registered_roots();
