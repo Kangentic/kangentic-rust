@@ -2,6 +2,7 @@
  * Drives the app's real window: ten tasks, one through every column, the backlog, seven pages of the rail, a change
  * of project, two restarts, and a board of 300 tasks before all of its cards are drawn. It does not open Find and Terminal. A terminal needs a session, and those run only in
  * the test container: `node scripts/port-box.mjs specs check-agents` draws one there and types into it.
+ * On Linux the window is WebKitGTK, and `node scripts/port-box.mjs window` runs this in the container.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -20,7 +21,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
-import { removeFolder } from '../../scripts/port-bench/folders.mjs';
+import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
 
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
 const name = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
@@ -74,26 +75,39 @@ function watchPresses() {
   }).observe(document, { subtree: true, childList: true });
 }
 
-/**
- * Runs in the page from its first moment. A large board draws the cards that fit first, and a press outside of a column
- * is answered before the others follow (`first_cards.rs` of `ui-board`). So a press in every frame keeps it half drawn.
- * A timer would not do: on a busy computer it rings later than the pause after a press.
- */
-function holdTheRest() {
-  if (window.holding !== undefined) return;
-  window.holding = true;
-  const pressAgain = () => {
-    if (!window.holding) return;
-    document.body?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    requestAnimationFrame(pressAgain);
-  };
-  pressAgain();
+/** On Linux. What the page throws or says is written down by the page itself, because its driver passes none of it on. */
+async function openWebKit() {
+  const opened = await openWebKitWindow({ executable: program, env });
+  const page = opened.page;
+  await page.evaluate(() => {
+    window.thrownLog = [];
+    window.addEventListener('error', ({ error, message }) => window.thrownLog.push(String(error?.stack ?? message)));
+    window.addEventListener('unhandledrejection', ({ reason }) => window.thrownLog.push(String(reason?.stack ?? reason)));
+  });
+  return { window: { ended: opened.ended, kill: opened.kill }, page, thrown: [] };
 }
 
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
-async function open({ early = watchPresses } = {}) {
-  const port = await freePort();
+async function open() {
   const started = performance.now();
+  if (process.platform === 'linux') {
+    app = await openWebKit();
+    await app.page.evaluate(watchPresses);
+  } else {
+    await openWebView2();
+  }
+  const { page } = app;
+  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+  // The browser can drop a press that comes before it has drawn the page once, and the elements are there earlier.
+  await page.waitFor(() => performance.getEntriesByName('first-contentful-paint').length, undefined, { timeoutMs: 60_000, what: 'the first paint' });
+  say(`the board is there ${Math.round(performance.now() - started)} ms after the start`);
+  // The first start of a version shows what is new in it, over the board.
+  if (await page.evaluate(() => !!document.querySelector('[data-testid="updates-page"]'))) await showBoard(page);
+  return app;
+}
+
+async function openWebView2() {
+  const port = await freePort();
   const window = spawn(program, [], {
     env: {
       ...env,
@@ -123,22 +137,17 @@ async function open({ early = watchPresses } = {}) {
   await page.send('Runtime.enable');
   // The page that is there now can still be the empty one before the app's.
   await page.send('Page.enable');
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${early})()` });
-  await page.evaluate(early);
-  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
-  // The browser can drop a press that comes before it has drawn the page once, and the elements are there earlier.
-  await page.waitFor(() => performance.getEntriesByName('first-contentful-paint').length, undefined, { timeoutMs: 60_000, what: 'the first paint' });
-  say(`the board is there ${Math.round(performance.now() - started)} ms after the start`);
-  // The first start of a version shows what is new in it, over the board.
-  if (await page.evaluate(() => !!document.querySelector('[data-testid="updates-page"]'))) await showBoard(page);
-  return app;
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchPresses})()` });
+  await page.evaluate(watchPresses);
 }
 
 /** Closes the window as its cross does, and waits until its process has ended. */
 async function close({ window, page, thrown }) {
-  const ended = window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
+  if (window.ended) thrown.push(...await page.evaluate(() => window.thrownLog));
+  const ended = window.ended?.() ?? window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
   const asked = performance.now();
-  await page.evaluate(() => { setTimeout(() => window.close(), 0); });
+  // The cross asks the core, and this is what the core asks. WebKit closes no window for a script.
+  await page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();
   assert.equal(code, 0, 'the window closes by itself');
@@ -167,7 +176,7 @@ const press = async (page, selector) => page.click(await center(page, selector))
 /** Scrolls until this is in view, as the Done column is not after a start. */
 const bringIn = (page, selector) => page.evaluate((wanted) => document.querySelector(wanted).scrollIntoView({ behavior: 'instant', inline: 'center' }), selector);
 const gone = (page, selector) => page.waitFor((wanted) => !document.querySelector(wanted), selector, { what: `${selector} to go` });
-const write = (page, text) => page.send('Input.insertText', { text });
+const write = (page, text) => page.insertText?.(text) ?? page.send('Input.insertText', { text });
 const idOf = (page, title) => page.waitFor(
   (wanted) => [...document.querySelectorAll('[data-task-id]')].find((card) => card.innerText.split('\n')[0] === wanted)?.dataset.taskId,
   title, { what: `the card ${title}` },
@@ -288,7 +297,9 @@ const KEYS = {
 };
 
 async function picture(page, file, clip) {
-  const { data: bytes } = await page.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) });
+  const bytes = page.screenshot
+    ? await page.screenshot()
+    : (await page.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) })).data;
   if (file) fs.writeFileSync(path.resolve(pictures, file), Buffer.from(bytes, 'base64'));
   return bytes;
 }
