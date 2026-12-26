@@ -230,7 +230,11 @@ const IN_EVERY_LOOK = new Set(['theme', 'agent', 'git', 'notifications', 'perfor
 
 const openSettings = async (hand, tab) => {
   await hand.press(id('settings-button'));
-  if (tab) await hand.press(id(`settings-tab-${tab}`));
+  // On a busy computer a click can come while the panel still loads, and both programs lose it then.
+  for (let turn = 0; tab && turn < 3; turn += 1) {
+    await hand.press(id(`settings-tab-${tab}`));
+    if (await hand.there(`${id(`settings-tab-${tab}`)}.font-medium`).then(() => true, () => false)) break;
+  }
 };
 const openWorkflow = async (hand) => {
   await hand.press(id('app-rail-workflows'));
@@ -257,7 +261,7 @@ export const SETTINGS_SCENES = [
   { name: 'workflows: nothing found', open: async (hand) => { await hand.press(id('app-rail-workflows')); await hand.press(id('workflows-search')); await hand.write('no such workflow'); } },
   { name: 'workflows: one', open: openWorkflow, keyboard: 20, everyLook: true },
   { name: 'workflows: a task', open: async (hand) => { await openWorkflow(hand); await hand.press(id('workflow-canvas-card')); await hand.there(id('workflow-inspector')); }, keyboard: 25 },
-  { name: 'workflows: its name', open: async (hand) => { await openWorkflow(hand); await hand.press(id('workflow-name-menu')); } },
+  { name: 'workflows: its name', open: async (hand) => { await openWorkflow(hand); await hand.press(id('workflow-name')); await hand.there(id('workflow-name-menu')); } },
   { name: 'workflows: a new task', open: async (hand) => { await openWorkflow(hand); await hand.press(id('workflow-add-task')); } },
   { name: 'usage', open: async (hand) => { await hand.press(id('usage-stats-button')); await hand.there(id('kpi-tiles')); }, keyboard: 25, everyLook: true },
   { name: 'usage: a range', open: async (hand) => { await hand.press(id('usage-stats-button')); await hand.press(id('stats-custom-trigger')); } },
