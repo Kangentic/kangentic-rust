@@ -13,6 +13,7 @@ use kangentic_core_link::{LinkError, Services, SharedState, WindowId};
 use kangentic_pane_link::{Line, PaneAsked, RemotePanes};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
@@ -223,7 +224,7 @@ impl WindowLink {
         self.questions.ask(call)
     }
 
-    /// For a caller that cannot wait in a future. The answer comes in on the link's threads, never on this one.
+    /// For a caller that cannot wait in a future. The answer comes in on another thread of the link.
     pub fn ask_now<T: DeserializeOwned>(&self, call: WindowCall) -> Result<T, WindowError> {
         self.questions.ask_now(call)
     }
@@ -310,7 +311,17 @@ impl Questions {
     fn ask_now<T: DeserializeOwned>(&self, call: WindowCall) -> Result<T, WindowError> {
         let (answer, answered) = std::sync::mpsc::channel();
         let id = self.put(call, move |value| drop(answer.send(value)));
-        match answered.recv_timeout(PATIENCE_OF_THE_DESK) {
+        let wait = || answered.recv_timeout(PATIENCE_OF_THE_DESK);
+        // A tool of an agent asks on a thread of the link, which keeps the tasks that it woke, and the one that sends
+        // this question is among them. The desk's runtime has no other thread to give them to, and needs none.
+        let is_of_the_link =
+            Handle::try_current().is_ok_and(|runtime| runtime.runtime_flavor() == RuntimeFlavor::MultiThread);
+        let answer = if is_of_the_link {
+            tokio::task::block_in_place(wait)
+        } else {
+            wait()
+        };
+        match answer {
             Ok(value) => read(value?),
             Err(_) => {
                 if let Some(id) = id {
@@ -485,6 +496,32 @@ mod tests {
             what: Happened::Closed,
         };
         assert_eq!(news.recv().await.unwrap(), News::Happened(closed));
+    }
+
+    /// A thread of the runtime keeps the tasks that it woke. One that stands still for the answer kept the question.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    async fn a_task_that_stands_still_for_the_answer_does_not_keep_the_question() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, _news) = new_link();
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let program = window(&guard).await;
+        let mut asks = program.follow::<WindowAsks>().await.unwrap();
+        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+
+        let asked = tokio::spawn(async move { link.ask_now::<String>(WindowCall::Displays) });
+        let Update::Change { change, .. } = asks.next().await.unwrap() else {
+            panic!("the line starts over");
+        };
+        let answer = WindowAnswer {
+            id: change.id,
+            answer: Ok(Value::from("here")),
+        };
+        program.request(&answer).await.unwrap();
+        assert_eq!(asked.await.unwrap().unwrap(), "here");
     }
 
     #[tokio::test(flavor = "multi_thread")]
