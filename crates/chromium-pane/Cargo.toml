@@ -39,6 +39,10 @@ name = "chromium_session_check"
 path = "examples/session_check/main.rs"
 
 [[example]]
+name = "chromium_media_check"
+path = "examples/media_check/main.rs"
+
+[[example]]
 name = "chromium_off_screen"
 path = "examples/off_screen.rs"
 required-features = ["engine"]
