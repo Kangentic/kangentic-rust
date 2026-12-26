@@ -14,6 +14,7 @@ pub mod github;
 pub mod import_script;
 mod js;
 mod js_date;
+pub mod keyring_secret_store;
 pub mod linear;
 pub mod monitor;
 pub mod obsidian;

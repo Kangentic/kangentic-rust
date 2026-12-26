@@ -83,9 +83,11 @@ open = []
 workspace = true
 
 [dependencies]
+aes = "0.9"
 aes-gcm = "0.11"
 async-trait = "0.1"
 base64.workspace = true
+cbc = { version = "0.2", features = ["alloc"] }
 fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
@@ -101,10 +103,12 @@ kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 p256 = { version = "0.14", features = ["ecdh"] }
+pbkdf2 = { version = "0.13", features = ["hmac"] }
 regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1 = "0.11"
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
@@ -115,6 +119,12 @@ uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "6", features = ["crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
