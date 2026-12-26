@@ -35,6 +35,7 @@ use kangentic_transitions::session_lifecycle::BrowserHolds;
 use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
 use rusqlite::Connection;
 
+use super::app_program::facts;
 use super::browsers::BrowserUpkeep;
 use super::desk::Desk;
 use super::live::LiveAgents;
@@ -84,7 +85,7 @@ impl Quit {
                 browser: Rc::clone(browser),
                 usage: Rc::new(usage),
                 quit_cause: Arc::clone(quit_cause),
-                is_ephemeral: false,
+                is_ephemeral: facts().is_preview(),
             },
             app,
             timers: Rc::clone(&desk.timers),

@@ -12,7 +12,7 @@ use kangentic_run_guard::RunGuard;
 
 use crate::error::AppError;
 use crate::messages::{AskBuild, StopCore};
-use crate::place::{COPIED_FROM, DATA_DIR, folder_in};
+use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program};
 
 /// How long a core may take to answer after it was started, and to end after it was asked to.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -33,19 +33,22 @@ pub struct CoreProgram {
     program: PathBuf,
     copied_from: Option<PathBuf>,
     build: String,
+    /// What a preview's window hands to its core: how the app was started.
+    launch: Vec<String>,
 }
 
 impl CoreProgram {
-    /// This program. A debug build runs from a copy in the data folder, because Windows does not let `cargo`
-    /// replace a program that runs, and the core outlives every window.
-    pub fn of_this_program(guard: &RunGuard) -> io::Result<Self> {
-        let this = env::current_exe()?;
+    /// This program, and in a copy the newest build of it. A debug build runs from a copy in the data folder, because
+    /// Windows does not let `cargo` replace a program that runs, and the core outlives every window.
+    pub fn of_this_program(guard: &RunGuard, launch: Vec<String>) -> io::Result<Self> {
+        let this = original_program()?;
         let build = build_of(&this)?;
         if !cfg!(debug_assertions) {
             return Ok(Self {
                 program: this,
                 copied_from: None,
                 build,
+                launch,
             });
         }
         let part = format!("part-{}", std::process::id());
@@ -54,6 +57,7 @@ impl CoreProgram {
             program,
             copied_from: Some(this),
             build,
+            launch,
         })
     }
 
@@ -61,7 +65,7 @@ impl CoreProgram {
         // The core starts in it, before it could make it itself.
         fs::create_dir_all(data_dir)?;
         let mut command = Command::new(&self.program);
-        command.args(["core", &self.build]);
+        command.args(["core", &self.build]).args(&self.launch);
         command.current_dir(data_dir);
         // The copy is in no checkout, so it cannot find the folder by itself.
         command.env(DATA_DIR, data_dir);
@@ -74,7 +78,7 @@ impl CoreProgram {
 }
 
 /// Tells two builds apart: the program's size and when it was written.
-fn build_of(program: &Path) -> io::Result<String> {
+pub fn build_of(program: &Path) -> io::Result<String> {
     let about = fs::metadata(program)?;
     let written = about.modified()?.duration_since(UNIX_EPOCH);
     let written = written.map_err(io::Error::other)?.as_millis();
@@ -83,7 +87,7 @@ fn build_of(program: &Path) -> io::Result<String> {
 
 /// The copy of this build in the folder, made when it is not there. Two windows can do this at once, each with
 /// a `part` of its own.
-fn copy_of(this: &Path, build: &str, folder: &Path, part: &str) -> io::Result<PathBuf> {
+pub fn copy_of(this: &Path, build: &str, folder: &Path, part: &str) -> io::Result<PathBuf> {
     let name = format!("{COPY}{build}{}", env::consts::EXE_SUFFIX);
     let program = folder.join(&name);
     if program.is_file() {
@@ -242,6 +246,7 @@ mod tests {
             program: home.path().join("no-program"),
             copied_from: None,
             build: "1".to_owned(),
+            launch: Vec::new(),
         };
         assert!(core.start(&data).is_err());
         assert!(data.is_dir());

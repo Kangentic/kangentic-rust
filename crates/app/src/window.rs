@@ -20,7 +20,7 @@ use tauri::{
 };
 
 use crate::bridge::{Bridge, Heard, TRIES};
-use crate::core::{CoreProgram, find_core, is_test};
+use crate::core::{CoreProgram, find_core, is_test, stop_core};
 use crate::displays::{as_displays, desks, place, put_at};
 use crate::error::AppError;
 use crate::last_word::{self, wait_for_last_word};
@@ -29,6 +29,7 @@ use crate::messages::AskFirstBoard;
 use crate::only_window::{self, Start};
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, browser_arguments, color};
 use crate::place::{Place, folder_in, named_data_dir};
+use crate::preview::{self, PreviewWindow};
 use crate::unpacked::unpack_early;
 use crate::window_arguments::locale_argument;
 use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
@@ -219,6 +220,25 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -
     } else {
         None
     };
+    open_and_stay(guard, shows, (unfocused, minimized), None)
+}
+
+/// The same for a preview. Its core ends with the window, because nothing would ask it again.
+pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCode, AppError> {
+    let shows = Shows::Server(preview.server);
+    // Behind everything else is the taskbar.
+    let in_background = preview.opens_in_background();
+    let closed = open_and_stay(guard, &shows, (in_background, in_background), Some(preview));
+    tauri::async_runtime::block_on(stop_core(guard))?;
+    closed
+}
+
+fn open_and_stay(
+    guard: &RunGuard,
+    shows: &Shows,
+    (unfocused, minimized): (bool, bool),
+    preview: Option<&PreviewWindow>,
+) -> Result<ExitCode, AppError> {
     let mut context = tauri::generate_context!();
     if matches!(shows, Shows::Inside) {
         unpack_early(&mut context);
@@ -226,7 +246,8 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -
     let core = match shows {
         Shows::Pages(_) | Shows::Nothing => None,
         Shows::Inside | Shows::Server(_) => {
-            let core = CoreProgram::of_this_program(guard);
+            let launch = preview.map(|preview| preview.launch.clone());
+            let core = CoreProgram::of_this_program(guard, launch.unwrap_or_default());
             Some(core.map_err(AppError::io("cannot prepare the core"))?)
         }
     };
@@ -277,7 +298,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -
         })
         .build(context)?;
     mark("tauri-ready");
-    show(&app, &pages, guard, shows, (unfocused, minimized))?;
+    show(&app, &pages, guard, shows, (unfocused, minimized), preview.is_some())?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
@@ -289,6 +310,7 @@ fn show(
     guard: &RunGuard,
     shows: &Shows,
     (unfocused, minimized): (bool, bool),
+    is_preview: bool,
 ) -> Result<(), AppError> {
     let may_ask = CapabilityBuilder::new("screens")
         .window(MAIN)
@@ -343,10 +365,14 @@ fn show(
         window_background_color(settings, true),
         window_background_color(settings, false),
     );
+    let mut arguments = vec![locale_argument(guard)];
+    if is_preview {
+        arguments.push(preview::EPHEMERAL_ARGUMENT.to_owned());
+    }
     let answers = Once::new();
     let of_loads = Arc::clone(pages);
     let window = opening
-        .window(app, MAIN, &[locale_argument(guard)])
+        .window(app, MAIN, &arguments)
         .title(TITLE)
         .background_color(color(dark))
         .on_page_load(move |window, page| match page.event() {
@@ -376,16 +402,22 @@ fn show(
     if let Some(saved) = saved {
         put_at(&window, place(saved.bounds))?;
         let maximize = saved.maximized && !unfocused && !is_test();
-        if unfocused {
-            show_without_focus(&window, maximize, minimized)?;
+        if minimized {
+            // Shown below.
+        } else if unfocused {
+            show_without_focus(&window, maximize, false)?;
         } else {
             if maximize {
                 window.maximize()?;
             }
             window.show()?;
         }
-    } else if minimized {
-        show_without_focus(&window, false, true)?;
+    }
+    if minimized {
+        preview::show_minimized(&window);
+    }
+    if is_preview {
+        preview::hear_the_supervisor(&window);
     }
     let (others, handle) = (Arc::clone(pages), app.handle().clone());
     window.on_window_event(move |event| {

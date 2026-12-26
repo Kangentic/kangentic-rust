@@ -36,6 +36,7 @@ use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::app_program::facts;
 use super::developer::Developer;
 use super::outside::{DeskWatcher, Log, NoHosts, NoReports, WatchedFiles};
 use super::paths::plain;
@@ -211,7 +212,7 @@ impl Desk {
             }),
             host_name: system_host_name().unwrap_or_default(),
             user_name: named(&["USERNAME", "USER"]).unwrap_or_else(|| "unknown".to_owned()),
-            is_ephemeral: false,
+            is_ephemeral: facts().is_preview(),
             runtime: runtime.clone(),
         });
         Ok(Self {

@@ -17,9 +17,12 @@ pub enum AppError {
     #[error("cannot tell where to keep the port's data, because {variable} is not set")]
     NoDataHome { variable: &'static str },
     #[error(
-        "unknown argument {argument}. Use nothing, `live [--pages <crate>]`, `screens [--small]`, `package [--without-runtime]` or `stop`, and `--unfocused`"
+        "unknown argument {argument}. Use nothing, `live [--pages <crate>]`, `preview [--fresh] [--env KEY=VALUE] [--no-watch]`, `preview --stop [--port=N]`, `preview --wait --port=N`, `screens [--small]`, `package [--without-runtime]` or `stop`, and `--unfocused`"
     )]
     UnknownArgument { argument: String },
+    /// Why there is no preview.
+    #[error("{0}")]
+    Preview(String),
     #[error("this program is not in a checkout of the repo, so there are no screens to build")]
     NoCheckout,
     #[error("{} is missing. {how}", .path.display())]

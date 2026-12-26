@@ -1,0 +1,227 @@
+---
+type: Guide
+title: Working on the Rust app
+description: How to build, run, preview, inspect and test the Rust app from a clean checkout, what live updates keep and what they do not, where its data goes and what it refuses to open, what a preview may start, what runs in the test container only, and how to get the disk back from old builds.
+tags: [contributing, rust, preview, testing]
+sources:
+  - resource: crates/app/src/command.rs
+  - resource: crates/app/src/core/may_start.rs
+  - resource: crates/app/src/place.rs
+  - resource: crates/app/src/live.rs
+  - resource: crates/app/src/preview.rs
+  - resource: crates/app/src/clean.rs
+  - resource: crates/main/run-guard/src/lib.rs
+  - resource: .claude/skills/preview/SKILL.md
+---
+# Working on the Rust app
+
+The Rust app is in `crates/`. `crates/app` is the program: the window, the page with every screen, and the core
+process behind it. The [developer guide](developer-guide.md) has the crates, the conventions and the environment
+variables. This page is about running the app and trying a change.
+
+## From a clean checkout to a preview
+
+1. Install Rust 1.93 or newer with `rustup`, then the target of the page: `rustup target add wasm32-unknown-unknown`.
+2. On Windows install the C++ build tools of Visual Studio. The WebView2 runtime is part of Windows 11.
+3. Run `node scripts/port-preview.mjs` in a worktree below `.kangentic/worktrees/`, or
+   `cargo run -p kangentic-app -- live` in any checkout.
+4. The first time it stops and names a tool that is missing: `dx`, which does the live updates, and then Tailwind. It prints
+   how to get each into the port's own tools folder. Do that, and run it again. All worktrees share that folder.
+
+Never use a `dx` that is on the path: that one can report its use to its makers. The first build takes minutes and
+the next ones seconds.
+
+`npm install` is needed for the scripts that compare with the original and for `package`, not to run the app.
+
+## The commands
+
+Each is `cargo run -p kangentic-app -- <command>`.
+
+| Command | What it does |
+|---|---|
+| (none) | The window with the screens that are built into the program. |
+| `screens [--small]` | Builds those screens. Run it before a program without live updates. |
+| `live [--pages kangentic-<crate>]` | The window with live updates, or the example pages of one screen crate. |
+| `preview` | A window of this worktree with data of its own, in the background. Start it with `node scripts/port-preview.mjs`. See below. |
+| `clean [--dry-run] [--here]` | Gives back the disk that old builds take, in all worktrees or only in this one. |
+| `package` | Builds the installer of this system. It signs nothing and installs nothing. |
+| `stop` | Asks the core of this checkout to end. |
+
+With `cargo run -p kangentic-app --features devtools -- <command>` the program and its page have the tools for developers: the
+inspection server, the `kangentic_devtools_*` tools, the test buttons and four more rows in Settings > Developer. 0.74.0 as it is shipped has
+none of them, so a build without the feature is the one to compare. Cargo keeps both builds, and each takes its own
+minutes the first time. `.claude/rules/rust-dev-tools.md` has the rest.
+
+Add `--unfocused` to the window, `live` included, when somebody else is using the computer. A preview never takes
+the keyboard and needs no flag for it.
+
+## Previews
+
+`node scripts/port-preview.mjs` returns as soon as the preview runs, after 1 to 3 seconds. A process of its own holds the preview together: the
+server of the page, Tailwind, the window and its core. The window opens minimized, and its board is there about ten seconds after the command.
+
+| Option | What it does |
+|---|---|
+| `--fresh` | Opens no project, so the Welcome screen shows. |
+| `--real-agents` | Its agents are the real Claude, on the cheapest model at the lowest effort. It costs tokens. See below. |
+| `--env KEY=VALUE` | Sets a variable for the preview. Repeat it for more. Never a secret, none that a preview finds its data by, such as `TEMP`, and none of an agent's session, such as `CLAUDE_CONFIG_DIR`. |
+| `--no-watch` | Prints no command to watch the preview with. |
+| `--wait --port=<port>` | Waits until that preview ends. Exit code 0: ended cleanly. 1: nothing to watch. 2: crashed. 3: gone without a word. |
+| `--stop [--port=<port>]` | Stops that preview, or every preview of this worktree. |
+| `--status [--wait [--within=<seconds>]]` | Says whether the last save is on the screen. With `--wait` it answers once the last save is on the screen, did not compile or needs a restart, or after 300 seconds. The program can still be built behind it. Exit code 0: on the screen. 1: no preview. 2: it did not compile. 3: a restart is needed. 4: still being built. |
+| `--restart` | Builds the program, starts the window and the core again, and keeps the board. It waits and ends like `--status --wait`. |
+
+- **Its projects are copies.** A preview makes two Git clones of its worktree and opens the first. What you do in a preview
+  never changes the worktree.
+- **Its data goes away with it.** The data folder is made when the preview starts and deleted when it ends. What a crash leaves
+  goes with the next preview of the worktree, or with `clean`.
+- **It starts from what the last one kept.** The page and the program of the last preview open at once, each with a key of all that it was
+  made from. When the key does not fit, the window opens with the earlier page, and the title and the log say so. The new one is built behind
+  it and loads by itself. The key goes by what is in the files and never by their times.
+- **All worktrees share what was kept,** in the folder `ready` below the port's data folder: the last three programs and the last three pages, about
+  2 GB together. A new worktree opens with the one that is closest to it. `clean` leaves that folder alone.
+- **A restart keeps the board,** from inside the app or by `--restart`. Only the window and the core start again.
+- **One for each worktree.** A second one is refused. Previews of different worktrees run side by side.
+- **It ends with its task.** The app that runs the board stops it when the task is done, by the same file that `--stop` writes. That
+  app has to be a development build with "Stop leftover processes" on.
+- **An agent can look at it and work in it** while it stays minimized, through the `kangentic_devtools_*` tools. They find it by
+  `.kangentic/preview.lock` in the worktree. With `--fresh` there is no such file until a project is open.
+
+The `/preview` skill has what an agent does with all this, and `/preview --electron` opens the Electron app instead.
+
+### Agents and terminals in a preview
+
+On Windows a preview opens terminals and starts agents, and it can end only what it started itself.
+
+- **Its launcher puts the window in a Windows job** before the window starts anything, and only the launcher holds that job. The
+  core, the terminals, the agents and what they start are in it, and none may ask to leave. When the launcher ends, also by a crash,
+  Windows ends them all. A program of the Microsoft Store is the exception, see below.
+- **One door ends programs:** `Fence` in `crates/main/run-guard`. It opens the process, asks Windows whether that very process is in the job, and
+  ends it through the same handle. What is outside is refused and logged. A test in `crates/app/tests/rules.rs` finds code that ends a
+  program in another way.
+- **`MayStart` in `crates/app/src/core/may_start.rs` is the guard.** It asks for that job, or for the test container. A build for
+  users, `live`, the tests and the benches have neither, so they start nothing.
+- **`core/preview_programs.rs` is the list of what starts:** Git, shells, and the mock agent or the real one. Each command line of a real one is
+  checked before its terminal opens: model, effort, and a permission mode that asks no larger model (`cheap_start.rs` of `agent-claude`). What the app types or pastes into it
+  later is checked too (`core/live_typing.rs`). WSL and SSH stay off, because what they start is outside the job.
+- **The mock agent has a home folder in the preview's data.** A real one uses the user's own, where the app then changes only what
+  `.claude.json` says of the preview's own folders.
+- **No program of the Microsoft Store starts by its name.** Windows puts each of them in a job of its own, outside of the preview's. So
+  the preview takes the folders named `WindowsApps` out of its PATH, and refuses a terminal whose shell is not in the job.
+- macOS and Linux have no such job, so a preview there starts nothing.
+
+## Live updates
+
+`live` and `preview` send a change of a screen to the open window. A change of markup or of a class shows at once. A change
+of logic is compiled first. Both keep what is in a `GlobalSignal`, which is why state sits there and never in a
+`thread_local!` (`.claude/rules/rust-screens.md`). What a component holds in `use_signal` stays only when neither that component nor one around it
+is in the edit: `dioxus` makes a component anew when its code or the markup around it changed. So an edit of a lane closes the dialog for a new
+task that is open in it.
+
+How long logic takes depends on where it is: 6 to 32 seconds in `ui-board` and 9 to 34 in `ui-common`, while other tasks compile too. In a preview the
+edited crate is compiled, and a crate that uses it only when it can see the change. An edit inside a plain function is seen by none. A generic, `const` or `#[inline]` one is. Then only the
+object files that the edit reaches are linked into the patch. Markup inside a closure that a component is given, such as `draw` of `Tooltip`,
+counts as logic. The preview skill has a table of what each kind of edit does and how long it takes.
+
+One preview takes 2.4 GB of memory at rest. While it starts it needs 12 to 15 GB for a minute or two, so
+previews take turns with that part and wait until 20 GB are free, for at most 10 minutes. The log then says `The page waits:` and why. Stop a preview you
+do not look at, and start one again after many edits.
+
+In a preview a change of the core arrives too. The preview builds the program when one of its sources is saved, and puts the
+new core behind the open window, 20 to 50 seconds after the save. The program has one build at a time, so it takes longer while an earlier edit is still built. An open dialog and what is typed in it stay, and the lists load again. Windows that were popped
+out and Browser panes close. A core that does not build changes nothing, and the log has the words of the compiler. Neither does a
+`cargo build` of yours: only the preview's own build counts. A core that builds and does not start leaves the page waiting for the
+next save. `live` does not do this: open it again for a new core.
+
+What the window itself does (`window*.rs`, `pages.rs`) needs a restart: `--restart`, or `Ctrl+Shift+F5` inside the app. The preview says so in its
+status and its log. It builds first, and a program that does not build leaves the last one. After a change of a `Cargo.toml` a preview starts the
+server of the page again by itself, and the window loads the new page. A server that does not start is tried again every 15 seconds. The data
+stays. `crates/app/src/preview/parts.rs` says which part of the app each module belongs to, and a test fails on a module that is not in it.
+
+## Data, and what the app refuses
+
+The port's folder is `%LOCALAPPDATA%\kangentic-port` on Windows, `~/Library/Application Support/kangentic-port` on macOS and
+`$XDG_DATA_HOME/kangentic-port` (or `~/.local/share/kangentic-port`) on Linux (`crates/app/src/place.rs`). An installed app keeps its
+data in `app` there. `KANGENTIC_DATA_DIR` names another folder.
+
+Each checkout has a data folder of its own below the port's folder, and a preview has one beside it. The app refuses to
+start on the data folder of the released app, and it opens no project outside the test projects of its data folder. Both
+checks are in `crates/main/run-guard`. Neither has a switch.
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `cargo test -p <crate>` | The tests of one crate, recordings of the original included. |
+| `cargo clippy --all-targets -p <crate>` | The lints of one crate. |
+| `node scripts/port-format.mjs` | Formats what changed. |
+| `node scripts/port-check.mjs main --own` | What a card checks before its pull request: format, clippy and tests of the crates it changed. It ends on `Rust checks: passed`. |
+| `node scripts/port-check.mjs main` | The same, and each crate that uses a changed one. GitHub does that for a pull request. |
+| `node scripts/port-tests-plan.mjs find <words>` | The rows of `tests/app/tests-plan.json`: each behavior, the ways it can fail, and the tests that prove it. |
+| `node scripts/port-lines.mjs run <crate>` | Counts the lines the tests of a crate run. `--missing <folder>` then lists the others. |
+| `npm run test:screens` | Every screen test in a browser, on the Rust page with a stand-in core. |
+| `npm run test:end-to-end` | Every test of the whole program, in the test container. |
+| `node scripts/port-spec.mjs <files>` | Some of the screen tests. `--changed` picks those that look at what you changed. |
+| `node scripts/port-box.mjs ignored <crate>` | The tests that start an agent or end a process, in the test container. |
+
+The tests of a crate are one program, because each program is linked by itself. A new test file gets its `mod` line in the crate's
+`tests/main.rs`. `port-check.mjs` fails on a file without one, on a new behavior without a test, and on a new line that no test runs.
+`.claude/rules/test-value.md` says what earns a test and where it belongs.
+
+Code that starts an agent or a shell, or ends a process, runs on your computer in a preview alone, because a mistake in it
+could end your own agents and servers. The one exception is
+`cargo run -p kangentic-run-guard --example prove-fence`, which starts and ends only copies of itself. Tests of such code are marked
+`#[ignore = "needs the VM"]`, and only the container plays them. The container plays the last commit, so commit first.
+
+### Screen tests and end to end tests
+
+Both are Playwright files. `tests/app/screens/` shows the page with a stand-in core, `mock-electron-api.js`, so nothing
+starts. `tests/app/end-to-end/` has the real core with its terminals, worktrees and restarts, and mock agents.
+
+| It proves | It goes to |
+|---|---|
+| Logic, a parser, a store, the text of a part | a Rust test beside the code |
+| Layout, focus, keys, dragging, clipping, a state one can see | `tests/app/screens/<name>.spec.ts` |
+| A terminal, a restart, a worktree, a program that ends | `tests/app/end-to-end/<name>.spec.ts` |
+| Something that 0.74.0 does not have | the same folders, as `<name>.rust.spec.ts` |
+| The window itself: its frame, its place, its panes, a second start | a `drive*.mjs` in `crates/app/` |
+
+How to write one:
+
+- Take a file that looks at the same screen and add your case there. One page for cases that only read, each a `test.step`.
+- Fill the stand-in with `__mockPreConfigure` before the page loads. Press and type as a person does, and look at what is on
+  the screen. A case that only reads a store proves nothing a person sees.
+- Wait for a condition, never for a time. To see that nothing happens, do the next thing and look that only it arrived.
+- Every screen test lives on Wednesday 16 December 2026, 10:30, whatever the computer says, and time goes on from there.
+  `--date 2027-01-02T10:30` plays another day. An end to end test has the computer's date, so it names no day.
+- Never set `retries`. A case that fails once in five runs is mended or goes.
+- Break the app once and see the case fail.
+
+`node scripts/port-spec.mjs <file> --original` plays the same case on 0.74.0, which is the proof that both do the same. It
+passes over a `.rust.spec.ts`, because 0.74.0 cannot pass it. `npm run test:screens -- --original` does it for all.
+
+What is left in `tests/ui/` and `tests/e2e/` belongs to 0.74.0 alone. For the Rust app a Rust test covers it, or it needs
+none. `tests/app/tests-plan-old-tests.json` says which.
+
+A new behavior is proven against a recording of the original, never against the Rust code itself. The `port-module` skill
+says how one is made.
+
+## Texts
+
+The English stays in the code, in `t!("...")`. A text that is not in `src/locales/en/` stops the build, so there is no
+command to extract or check them. `crates/shared/i18n/src/lib.rs` has every form.
+
+## Disk
+
+Cargo never deletes an old copy of a crate, and the caches for quick rebuilds grow with each crate you work on. One worktree
+reached 113 GB in six hours. `clean` takes these away, in all worktrees of the project:
+
+- Copies of a crate that Cargo would compile again anyway. So no build takes longer afterwards.
+- The caches for quick rebuilds, except those of a crate that you changed in the last day and built in the last four hours. A
+  crate without its cache takes about ten seconds longer, once.
+- The copies that the app makes of itself, in the data folders of the port and in what its scripts left in Temp, and the data
+  of previews that crashed.
+
+It leaves a worktree alone in which something builds, tests or shows live updates, and says so. Nothing younger than 40 minutes
+goes, caches excepted. `--dry-run` says what it would take. `--here` cleans only the worktree you are in, which is what a task
+does with its own.

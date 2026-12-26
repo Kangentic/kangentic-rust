@@ -54,6 +54,7 @@ mod passes;
 mod paths;
 mod plan_approvals;
 mod pop_outs;
+mod previews;
 mod process_list;
 mod program_answers;
 mod programs;
@@ -101,7 +102,7 @@ use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 
 pub use self::app_program::is_test;
-pub use self::start::{CoreProgram, find_core, stop_core, write_failure};
+pub use self::start::{CoreProgram, build_of, copy_of, find_core, stop_core, write_failure};
 pub use self::workers::{become_embed_worker, become_search_worker};
 
 use self::log::Records;

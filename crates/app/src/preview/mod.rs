@@ -1,0 +1,55 @@
+//! A preview: the app of this checkout with live updates, on data of its own that goes when it ends. It has the promises,
+//! the files and the exit codes of `scripts/worktree-preview.js` and `scripts/dev.js`, so the app that the owner uses
+//! every day stops a preview of either kind when its task ends, and drives it with the same tools.
+//!
+//! Three programs work together, each of them this one:
+//!
+//! - The launcher (`launcher.rs`) starts a preview and returns. `--stop` and `--wait` are launchers too.
+//! - The supervisor (`supervisor.rs`) runs until the preview ends. It has the page's server, the styles and the window as
+//!   its children, and takes the data away.
+//! - The window and its core are those of the app. The window hears the supervisor through its input (`window.rs`).
+//!
+//! The supervisor and the window run from copies, so cargo can build this program while a preview is open. A preview starts
+//! no agent on this computer, because nothing of the port does outside the test container.
+
+mod children;
+mod data;
+mod files;
+mod launcher;
+mod options;
+mod stop;
+mod supervisor;
+mod wait;
+mod window;
+
+use std::process::ExitCode;
+
+pub use self::launcher::SUPERVISOR;
+pub use self::options::{Asked, NO_ACTIVITY_HOLD, PreviewWindow, is_launch_argument, port_of};
+pub use self::window::{EPHEMERAL_ARGUMENT, WINDOW, hear_the_supervisor, show_minimized};
+
+use crate::error::AppError;
+use crate::place::{Place, checkout_around};
+
+pub fn run(asked: Asked) -> Result<ExitCode, AppError> {
+    let place = Place::of_checkout()?;
+    match asked {
+        Asked::Open(open) => launcher::open(&place, &open),
+        Asked::Stop { port } => stop::stop(&worktree(&place)?, port),
+        Asked::Wait { port } => wait::wait_for_the_end(&worktree(&place)?, port),
+    }
+}
+
+/// The supervisor, which the launcher starts.
+pub fn supervise(port: u16, fresh: bool) -> Result<ExitCode, AppError> {
+    supervisor::run(&Place::of_checkout()?, port, fresh)
+}
+
+/// The checkout of this program. A watcher runs from a copy, and is started in the worktree, as the original's is.
+fn worktree(place: &Place) -> Result<std::path::PathBuf, AppError> {
+    if let Some(checkout) = &place.checkout {
+        return Ok(checkout.clone());
+    }
+    let here = std::env::current_dir().map_err(AppError::io("cannot tell where this runs"))?;
+    checkout_around(&here.join("here")).ok_or(AppError::NoCheckout)
+}

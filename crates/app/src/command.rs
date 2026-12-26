@@ -2,6 +2,7 @@
 
 use crate::dev::IS_DEV;
 use crate::error::AppError;
+use crate::preview::{self, PreviewWindow, is_launch_argument};
 
 /// The words the core starts its workers with.
 pub const SEARCH_WORKER: &str = "search-worker";
@@ -13,13 +14,20 @@ pub enum Command {
     Open { unfocused: bool, minimized: bool },
     /// The window with live updates, or the example pages of one crate.
     Live { pages: Option<String>, unfocused: bool },
+    /// Opens a preview of this worktree, stops it, or watches it.
+    Preview(preview::Asked),
+    /// The process that holds a preview together. `preview` starts it.
+    PreviewServer { port: u16, fresh: bool },
+    /// The window of a preview. The server starts it.
+    PreviewWindow(PreviewWindow),
     /// The window with an empty page, which shows how long the browser alone takes to open.
     Empty,
     /// Builds the screens a program holds: quickly, or as small as they get.
     Screens { small: bool },
     /// Builds the installer of this system. It can go without Microsoft's C++ runtime, for this computer only.
     Package { without_runtime: bool },
-    /// The process behind the window. A window starts it, and says which build it is.
+    /// The process behind the window. A window starts it, and says which build it is. A
+    /// preview also says how it was started, which `facts` of the core reads.
     Core { build: String },
     /// The process that has the terminals. The core starts it.
     Terminals,
@@ -36,6 +44,9 @@ impl Command {
         let mut arguments = arguments.peekable();
         let known = [
             "live",
+            "preview",
+            preview::SUPERVISOR,
+            preview::WINDOW,
             "screens",
             "package",
             "stop",
@@ -46,14 +57,12 @@ impl Command {
             EMBED_WORKER,
         ];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
-        if named.as_deref() == Some("core") {
-            return match (arguments.next(), arguments.next()) {
-                (Some(build), None) if !build.starts_with('-') => Ok(Self::Core { build }),
-                (None, _) => Err(AppError::UnknownArgument {
-                    argument: "core".to_owned(),
-                }),
-                (Some(argument), None) | (_, Some(argument)) => Err(AppError::UnknownArgument { argument }),
-            };
+        match named.as_deref() {
+            Some("core") => return core(arguments),
+            Some("preview") => return preview::Asked::parse(arguments).map(Self::Preview),
+            Some(preview::SUPERVISOR) => return supervisor(arguments),
+            Some(preview::WINDOW) => return PreviewWindow::parse(arguments).map(Self::PreviewWindow),
+            _ => {}
         }
         let (mut pages, mut unfocused, mut small, mut without_runtime) = (None, false, false, false);
         let mut minimized = false;
@@ -90,6 +99,37 @@ impl Command {
     }
 }
 
+fn core(mut arguments: impl Iterator<Item = String>) -> Result<Command, AppError> {
+    let build = arguments.next().unwrap_or_else(|| "core".to_owned());
+    if build == "core" || build.starts_with('-') {
+        return Err(AppError::UnknownArgument { argument: build });
+    }
+    match arguments.find(|argument| !is_launch_argument(argument)) {
+        Some(argument) => Err(AppError::UnknownArgument { argument }),
+        None => Ok(Command::Core { build }),
+    }
+}
+
+fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppError> {
+    let (mut port, mut fresh) = (None, false);
+    for argument in arguments {
+        match argument.as_str() {
+            "--fresh" => fresh = true,
+            preview::NO_ACTIVITY_HOLD => {}
+            other => {
+                port = preview::port_of(other);
+                if port.is_none() {
+                    return Err(AppError::UnknownArgument { argument });
+                }
+            }
+        }
+    }
+    let port = port.ok_or_else(|| AppError::UnknownArgument {
+        argument: preview::SUPERVISOR.to_owned(),
+    })?;
+    Ok(Command::PreviewServer { port, fresh })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,7 +158,20 @@ mod tests {
         assert_eq!(parse("search-worker").unwrap(), Command::SearchWorker);
         assert_eq!(parse("embed-worker").unwrap(), Command::EmbedWorker);
         let build = "1f-2e".to_owned();
-        assert_eq!(parse("core 1f-2e").unwrap(), Command::Core { build });
+        for line in ["core 1f-2e", "core 1f-2e --ephemeral --cwd=/a"] {
+            let build = build.clone();
+            assert_eq!(parse(line).unwrap(), Command::Core { build }, "{line}");
+        }
+        let server = "preview-server --port=5174 --fresh --kangentic-no-activity-hold";
+        let expected = Command::PreviewServer {
+            port: 5174,
+            fresh: true,
+        };
+        assert_eq!(parse(server).unwrap(), expected);
+        let stop = Command::Preview(preview::Asked::Stop { port: None });
+        assert_eq!(parse("preview --stop").unwrap(), stop);
+        let window = parse("preview-window --server=127.0.0.1:5174 --ephemeral");
+        assert!(matches!(window, Ok(Command::PreviewWindow(_))));
         let live = Command::Live {
             pages: Some("kangentic-ui-kit".to_owned()),
             unfocused: true,
@@ -144,6 +197,10 @@ mod tests {
             "core --help",
             "core 1f-2e --unfocused",
             "--pages x",
+            "preview --unfocused",
+            "preview-server",
+            "preview-server --port=x",
+            "preview-window --ephemeral",
         ] {
             let refused = parse(line);
             assert!(

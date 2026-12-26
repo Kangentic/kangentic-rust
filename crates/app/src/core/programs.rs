@@ -8,6 +8,9 @@
 //! A remote that is a folder works only inside the test projects. Elsewhere Git itself refuses it, by
 //! `GIT_ALLOW_PROTOCOL`, which wins over every setting. So a remote that the guard does not see is refused too.
 //!
+//! A preview's core may also copy the worktree that the preview is of, by the one command that the original does it with.
+//! The copy goes in the test projects, and Git only reads the worktree.
+//!
 //! Not looked at: the paths that a caller writes to Git's input, the value of a short option in the same argument
 //! (`-F/path`), and the hooks and settings of a test project that name a program or a file, such as `core.sshCommand`,
 //! `core.fsmonitor`, `credential.helper` and a filter.
@@ -54,7 +57,7 @@ const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
 const PROGRAM_OPTIONS: [&str; 5] = ["upload-pack", "receive-pack", "exec", "exec-path", "config-env"];
 
 /// The options before the command that point Git at another repository than the one of its folder, or whose value is the
-/// next argument. No part of the core sends one.
+/// next argument. The previews name the folder by `-C`, which is taken for it when it comes first.
 const PLACE_OPTIONS: [&str; 6] = [
     "-C",
     "--git-dir",
@@ -100,6 +103,8 @@ pub struct OnlyGit {
     /// The core's own folder for the texts it hands to Git.
     texts: PathBuf,
     start: Arc<dyn Processes>,
+    /// The worktree that this core shows a preview of.
+    previewed: Option<String>,
 }
 
 impl OnlyGit {
@@ -110,6 +115,15 @@ impl OnlyGit {
             git: find_git(&search),
             texts,
             start,
+            previewed: None,
+        }
+    }
+
+    /// Lets Git copy this worktree into the test projects.
+    pub fn previews(self, worktree: Option<String>) -> Self {
+        Self {
+            previewed: worktree,
+            ..self
         }
     }
 
@@ -136,13 +150,16 @@ impl OnlyGit {
                 .is_some_and(|start| start.eq_ignore_ascii_case("GIT_"));
             !is_gits || OWN_VARIABLES.contains(&key.as_str())
         });
-        let Some(folder) = options.cwd.clone() else {
+        let (folder, args) = match (options.cwd.clone(), args) {
+            (Some(folder), args) => (folder, args),
+            (None, [option, folder, rest @ ..]) if option == "-C" => (folder.clone(), rest),
             // It touches no repository.
-            return if args == ["--version"] {
-                Ok(options)
-            } else {
-                Err(Refused::NoFolder)
-            };
+            (None, [option]) if option == "--version" => return Ok(options),
+            (None, args) => {
+                self.check_copy(args)?;
+                options.env.insert(PROTOCOLS.to_owned(), "file".to_owned());
+                return Ok(options);
+            }
         };
         let folder = self.guard.check_project(Path::new(&folder))?;
         let has_local_remote = self.check_repository(&folder)?;
@@ -166,6 +183,19 @@ impl OnlyGit {
         };
         options.env.insert(PROTOCOLS.to_owned(), protocols.to_owned());
         Ok(options)
+    }
+
+    /// Whether it copies the worktree of this preview into the test projects.
+    fn check_copy(&self, args: &[String]) -> Result<(), Refused> {
+        let [clone, no_checkout, local, from, to] = args else {
+            return Err(Refused::NoFolder);
+        };
+        let is_copy = [clone, no_checkout, local] == ["clone", "--no-checkout", "--local"];
+        if !is_copy || self.previewed.as_ref() != Some(from) {
+            return Err(Refused::NoFolder);
+        }
+        self.guard.check_project(Path::new(to))?;
+        Ok(())
     }
 
     /// Every path among the arguments has to be inside the test projects, and none starts a program.
@@ -633,6 +663,31 @@ mod tests {
         ] {
             assert!(!bench.runs("git", project, args), "{args:?}");
         }
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn a_preview_copies_its_own_worktree_and_works_in_the_copy() {
+        let mut bench = bench();
+        let text = |path: &Path| path.display().to_string();
+        let worktree = text(&bench.folder.path().join("real"));
+        let (copy, other) = (text(&bench.project), text(&bench.folder.path().join("other")));
+        let clone = |from: &str, to: &str| {
+            let args = ["clone", "--no-checkout", "--local", from, to];
+            args.map(str::to_owned)
+        };
+        let runs = |bench: &Bench, args: &[String]| {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            bench.runs("git", None, &args)
+        };
+        assert!(!runs(&bench, &clone(&worktree, &copy)), "this is no preview");
+        bench.programs = bench.programs.previews(Some(worktree.clone()));
+        assert!(runs(&bench, &clone(&worktree, &copy)));
+        assert!(!runs(&bench, &clone(&other, &copy)));
+        assert!(!runs(&bench, &clone(&worktree, &other)));
+        assert!(bench.runs("git", None, &["-C", &copy, "reset", "--hard", "HEAD"]));
+        assert!(!bench.runs("git", None, &["-C", &worktree, "reset", "--hard", "HEAD"]));
+        assert!(!bench.runs("git", None, &["-C", &copy, "-C", &worktree, "status"]));
     }
 
     // runs-here: what would start or stop a program is a fake that only notes it.

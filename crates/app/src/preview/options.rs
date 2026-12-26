@@ -1,0 +1,246 @@
+//! What a preview was asked to do.
+
+use std::net::SocketAddr;
+
+use kangentic_app_core::program::LaunchArguments;
+use kangentic_app_core::relaunch::DEV_RESTART_FILE_FLAG;
+use kangentic_app_core::start::BACKGROUND_LAUNCH_ARG;
+
+use crate::error::AppError;
+
+/// Tells the app whose agent started a watcher that the watcher is no work of that agent. It is only read there.
+pub const NO_ACTIVITY_HOLD: &str = "--kangentic-no-activity-hold";
+
+const FOLDER: &str = "--cwd=";
+const EPHEMERAL: &str = "--ephemeral";
+const SERVER: &str = "--server=";
+
+/// What would end a quoted text in the original's terminal command, or mean something else in it.
+const NOT_IN_A_VALUE: [char; 11] = ['"', '\'', '\r', '\n', '&', '|', '<', '>', '^', '%', '\0'];
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Asked {
+    Open(Open),
+    /// Every preview of the worktree, or the one on this port.
+    Stop {
+        port: Option<u16>,
+    },
+    Wait {
+        port: Option<u16>,
+    },
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Open {
+    /// The first start of a new user, with no project and none of the seeds.
+    pub fresh: bool,
+    pub env: Vec<(String, String)>,
+    /// Nobody is going to watch it, so the command for that is not printed.
+    pub without_watcher: bool,
+}
+
+impl Asked {
+    pub fn parse(mut arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
+        let (mut open, mut stop, mut wait, mut port) = (Open::default(), false, false, None);
+        while let Some(argument) = arguments.next() {
+            match argument.as_str() {
+                "--fresh" => open.fresh = true,
+                "--stop" => stop = true,
+                "--wait" => wait = true,
+                "--no-watch" => open.without_watcher = true,
+                NO_ACTIVITY_HOLD => {}
+                "--env" => open.env.push(variable(&arguments.next().unwrap_or_default())?),
+                other => {
+                    if let Some(assignment) = other.strip_prefix("--env=") {
+                        open.env.push(variable(assignment)?);
+                    } else if let Some(number) = port_of(other) {
+                        port = Some(number);
+                    } else {
+                        return Err(AppError::UnknownArgument { argument });
+                    }
+                }
+            }
+        }
+        Ok(match (stop, wait) {
+            (true, _) => Self::Stop { port },
+            (false, true) => Self::Wait { port },
+            (false, false) => Self::Open(open),
+        })
+    }
+}
+
+pub fn port_of(argument: &str) -> Option<u16> {
+    argument
+        .strip_prefix("--port=")?
+        .parse()
+        .ok()
+        .filter(|&port| port != 0)
+}
+
+/// `parseEnvArgs`, for one of them.
+fn variable(assignment: &str) -> Result<(String, String), AppError> {
+    let refused = |why: String| Err(AppError::Preview(why));
+    let Some((key, value)) = assignment.split_once('=').filter(|(key, _)| !key.is_empty()) else {
+        return refused(format!("--env expects KEY=VALUE, got {assignment:?}"));
+    };
+    let is_name = !key.starts_with(|first: char| first.is_ascii_digit())
+        && key
+            .chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == '_');
+    if !is_name {
+        return refused(format!(
+            "--env key {key:?} is not a valid environment variable name"
+        ));
+    }
+    if value.contains(NOT_IN_A_VALUE) {
+        return refused(format!(
+            "--env value for {key} may not contain quotes, newlines, or the characters & | < > ^ %"
+        ));
+    }
+    Ok((key.to_owned(), value.to_owned()))
+}
+
+/// Whether the core of a preview takes it: the arguments of `LaunchArguments`.
+pub fn is_launch_argument(argument: &str) -> bool {
+    [EPHEMERAL, BACKGROUND_LAUNCH_ARG].contains(&argument)
+        || [FOLDER, DEV_RESTART_FILE_FLAG]
+            .iter()
+            .any(|name| argument.starts_with(name))
+}
+
+/// How the supervisor starts the window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewWindow {
+    /// Where the page comes from.
+    pub server: SocketAddr,
+    /// Goes on to the core.
+    pub launch: Vec<String>,
+}
+
+impl PreviewWindow {
+    pub fn new(server: SocketAddr, folder: Option<&str>, restart_file: &str, in_background: bool) -> Self {
+        let folder = folder.map(|folder| format!("{FOLDER}{folder}"));
+        let restart = format!("{DEV_RESTART_FILE_FLAG}{restart_file}");
+        let background = in_background.then(|| BACKGROUND_LAUNCH_ARG.to_owned());
+        let launch = [Some(EPHEMERAL.to_owned()), Some(restart), folder, background];
+        Self {
+            server,
+            launch: launch.into_iter().flatten().collect(),
+        }
+    }
+
+    pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
+        let (mut server, mut launch) = (None, Vec::new());
+        for argument in arguments {
+            let named = argument.strip_prefix(SERVER).and_then(|named| named.parse().ok());
+            if named.is_some() {
+                server = named;
+            } else if is_launch_argument(&argument) {
+                launch.push(argument);
+            } else {
+                return Err(AppError::UnknownArgument { argument });
+            }
+        }
+        let server = server.filter(|server: &SocketAddr| server.ip().is_loopback());
+        let server = server.ok_or_else(|| AppError::UnknownArgument {
+            argument: SERVER.to_owned(),
+        })?;
+        Ok(Self { server, launch })
+    }
+
+    pub fn arguments(&self) -> Vec<String> {
+        let server = format!("{SERVER}{}", self.server);
+        std::iter::once(server)
+            .chain(self.launch.iter().cloned())
+            .collect()
+    }
+
+    pub fn opens_in_background(&self) -> bool {
+        LaunchArguments::parse(&self.launch).in_background
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(line: &str) -> Result<Asked, AppError> {
+        Asked::parse(line.split_whitespace().map(str::to_owned))
+    }
+
+    #[test]
+    fn knows_what_the_original_launcher_knows() {
+        assert_eq!(parse("").unwrap(), Asked::Open(Open::default()));
+        let open = Open {
+            fresh: true,
+            env: vec![
+                ("ONE".to_owned(), "a=b".to_owned()),
+                ("_two".to_owned(), String::new()),
+            ],
+            without_watcher: true,
+        };
+        assert_eq!(
+            parse("--fresh --env ONE=a=b --env=_two= --no-watch").unwrap(),
+            Asked::Open(open)
+        );
+        assert_eq!(parse("--stop").unwrap(), Asked::Stop { port: None });
+        assert_eq!(
+            parse("--stop --port=5175").unwrap(),
+            Asked::Stop { port: Some(5175) }
+        );
+        let watched = parse("--wait --port=5174 --kangentic-no-activity-hold");
+        assert_eq!(watched.unwrap(), Asked::Wait { port: Some(5174) });
+    }
+
+    #[test]
+    fn a_variable_that_would_get_lost_is_refused() {
+        for line in [
+            "--env",
+            "--env NAME",
+            "--env =value",
+            "--env 1ST=value",
+            "--env NA-ME=value",
+            "--env NAME=100%",
+            "--env=NAME=a&b",
+            "--port=x",
+            "--port=0",
+            "--terminal",
+            "5174",
+        ] {
+            assert!(parse(line).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_window_gets_what_the_supervisor_says() {
+        let server = SocketAddr::from(([127, 0, 0, 1], 5174));
+        let window = PreviewWindow::new(server, Some("C:/repo/a b"), "C:/repo/dev-5174.restart", true);
+        assert_eq!(
+            PreviewWindow::parse(window.arguments().into_iter()).unwrap(),
+            window
+        );
+        let launch = LaunchArguments::parse(&window.launch);
+        assert!(launch.is_ephemeral && launch.in_background);
+        assert_eq!(launch.named_folder(), Some("C:/repo/a b"));
+        assert_eq!(
+            launch.dev_restart_file.as_deref(),
+            Some("C:/repo/dev-5174.restart")
+        );
+        let fresh = PreviewWindow::new(server, None, "file", false);
+        assert!(!fresh.opens_in_background());
+        assert_eq!(LaunchArguments::parse(&fresh.launch).folder, None);
+    }
+
+    #[test]
+    fn a_window_takes_no_page_from_another_computer() {
+        for line in [
+            "--server=192.168.1.2:80",
+            "--ephemeral",
+            "--server=here",
+            "--unfocused",
+        ] {
+            let window = PreviewWindow::parse(line.split(' ').map(str::to_owned));
+            assert!(window.is_err(), "{line}");
+        }
+    }
+}

@@ -5,6 +5,7 @@
 //! one when somebody opens the app again. What the core has done by then is a step that does nothing here.
 
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -47,6 +48,7 @@ use kangentic_app_messages_sessions::system::windows::AppWindow as _;
 use kangentic_app_messages_tasks::projects::ProjectMessages;
 use kangentic_app_services::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_automations::stop_script::StopScripts;
+use kangentic_devtools::preview::clones::PreviewClones;
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
@@ -121,6 +123,10 @@ pub fn is_test() -> bool {
     cfg!(test) || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test")
 }
 
+fn lossy(argument: OsString) -> String {
+    argument.to_string_lossy().into_owned()
+}
+
 /// What does not change while the core runs.
 pub fn facts() -> ProgramFacts {
     ProgramFacts {
@@ -130,7 +136,8 @@ pub fn facts() -> ProgramFacts {
         is_packaged: !cfg!(debug_assertions),
         is_dev: IS_DEV,
         is_test: is_test(),
-        launch: LaunchArguments::default(),
+        // A core is told only what a preview was started with.
+        launch: LaunchArguments::parse(&std::env::args_os().skip(1).map(lossy).collect::<Vec<_>>()),
         // `keep_the_first_version` has seen to what a first start writes.
         settings_file_existed: true,
         global_database_existed: true,
@@ -149,6 +156,7 @@ pub struct ProgramFrom<'a> {
     pub homes: OwnHomes,
     pub awake: Awake,
     pub browsers: BrowserUpkeep,
+    pub clones: PreviewClones,
     pub news: Rc<News>,
     pub quit: Quit,
     pub quit_cause: Arc<QuitCause>,
@@ -188,6 +196,8 @@ struct CoreApp {
     homes: OwnHomes,
     awake: Awake,
     browsers: BrowserUpkeep,
+    clones: PreviewClones,
+    is_preview: bool,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
     developer: Developer,
@@ -892,9 +902,16 @@ impl ProgramApp for CoreApp {
         None
     }
 
-    /// The next four are for a folder that the app was started for, and the port takes none.
-    fn open_project(&self, _path: &str) -> kangentic_app_core::program::Later<Option<Project>> {
-        done(Ok(None))
+    /// Only a preview opens one here, which is a copy that it made.
+    fn open_project(&self, path: &str) -> kangentic_app_core::program::Later<Option<Project>> {
+        if let Err(refused) = self.projects.check_folder(path) {
+            return done(Err(refused.to_string().into()));
+        }
+        let (messages, path) = (self.messages.clone(), path.to_owned());
+        Box::pin(async move {
+            let opened = messages.open_by_path(&path, None).await;
+            opened.map(Some).map_err(|error| error.to_string().into())
+        })
     }
 
     fn start_retrieval(&self, _project: &Project) -> Result<(), StepError> {
@@ -917,12 +934,17 @@ impl ProgramApp for CoreApp {
         self.developer.register_preview_tools(folder)
     }
 
-    fn create_preview_clone(&self, _folder: &str) -> kangentic_app_core::program::Later<String> {
-        done(Err("the port has no previews".into()))
+    fn create_preview_clone(&self, folder: &str) -> kangentic_app_core::program::Later<String> {
+        let (clones, folder) = (self.clones.clone(), folder.to_owned());
+        Box::pin(async move { Ok(clones.create(&folder).await?.path) })
     }
 
-    fn fill_preview_clone(&self, _path: &str) -> kangentic_app_core::program::Later<()> {
-        done(Ok(()))
+    fn fill_preview_clone(&self, path: &str) -> kangentic_app_core::program::Later<()> {
+        let (clones, path) = (self.clones.clone(), path.to_owned());
+        Box::pin(async move {
+            clones.fill(&path).await;
+            Ok(())
+        })
     }
 
     fn session_totals(&self) -> SessionTotals {
@@ -974,6 +996,10 @@ impl ProgramApp for CoreApp {
     fn quit(&self) {
         if self.quit.has_begun() {
             self.ends_now.notify_one();
+        } else if self.is_preview {
+            // Its window asks this core to stop once it is closed. A core that went first would be started again.
+            let (page, act) = (None, WindowAct::Close);
+            self.desktop.link.tell(WindowCall::OnWindow { page, act });
         } else {
             self.stop.notify_one();
         }
@@ -1033,6 +1059,8 @@ impl AppProgram {
             homes: from.homes,
             awake: from.awake,
             browsers: from.browsers,
+            clones: from.clones,
+            is_preview: facts.is_preview(),
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),
             developer: desk.developer.clone(),

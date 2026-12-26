@@ -1,0 +1,235 @@
+//! Starts a preview and returns: `scripts/worktree-preview.js` without a flag.
+
+use std::fs::File;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use kangentic_core_link::start_detached;
+use kangentic_run_guard::RunGuard;
+
+use super::files::{Files, Running, is_alive, running_previews};
+use super::options::{NO_ACTIVITY_HOLD, Open};
+use crate::core::{build_of, copy_of};
+use crate::error::AppError;
+use crate::live::{Tools, plain};
+use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
+
+/// How the commands of a preview are typed.
+pub const COMMAND: &str = "cargo run -p kangentic-app -- preview";
+/// The word that starts the supervisor.
+pub const SUPERVISOR: &str = "preview-server";
+
+/// Where the worktrees of a project are.
+const WORKTREES: [&str; 2] = [".kangentic", "worktrees"];
+
+const PORTS: std::ops::RangeInclusive<u16> = 5174..=5273;
+/// A preview on its way out takes no longer.
+const SHUTDOWN: Duration = Duration::from_secs(45);
+/// The supervisor says its number before it does anything else.
+const START: Duration = Duration::from_secs(30);
+const LOOK_AGAIN: Duration = Duration::from_millis(250);
+
+pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
+    let worktree = place.checkout()?;
+    let project = project_of(worktree).ok_or_else(|| {
+        AppError::Preview(format!(
+            "A preview belongs to a worktree in .kangentic/worktrees/, and this checkout is {}",
+            worktree.display()
+        ))
+    })?;
+    println!("[preview] Root project: {}", project.display());
+    println!("[preview] Worktree:     {}", worktree.display());
+    // Said here and not only in the log.
+    Tools::find(place)?;
+    wait_for_the_last_one(worktree)?;
+    if open.fresh {
+        println!("[preview] Fresh mode: launching without a project (Welcome Screen)");
+    }
+
+    let port = free_port()?;
+    let files = Files::new(worktree, port);
+    files
+        .make_folders()
+        .map_err(AppError::io("cannot make the folders of the preview"))?;
+    files.clear_stale();
+    files.clear_record();
+    File::create(files.log()).map_err(AppError::io("cannot write the log of the preview"))?;
+
+    let program = program_of_supervisor(place)?;
+    println!("[preview] Starting the preview in the background (no terminal; the window opens minimized)...");
+    let mut supervisor = plain(&program, &std::env::temp_dir());
+    supervisor
+        .arg(SUPERVISOR)
+        .arg(format!("--port={port}"))
+        .args(open.fresh.then_some("--fresh"))
+        .arg(NO_ACTIVITY_HOLD)
+        .envs(open.env.iter().map(|(name, value)| (name, value)))
+        // The app whose terminal this is may have named its own.
+        .env_remove(DATA_DIR)
+        .env(
+            COPIED_FROM,
+            original_program().map_err(AppError::io("cannot tell where this program is"))?,
+        );
+    let started =
+        start_detached(&mut supervisor).map_err(AppError::io("cannot start the preview's supervisor"))?;
+
+    println!("[preview]   Port:    {port}");
+    if !open.env.is_empty() {
+        let named: Vec<String> = open
+            .env
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect();
+        println!("[preview]   Env:     {}", named.join(" "));
+    }
+    let log = files.log();
+    println!("[preview]   Log:     {}", log.display());
+    let pid = wait_for_pid(&files, started.pid);
+    match pid {
+        Some(pid) => println!("[preview]   PID:     {pid}"),
+        None => println!(
+            "[preview]   PID:     unknown (the supervisor did not report one within {}s - check {})",
+            START.as_secs(),
+            log.display()
+        ),
+    }
+    if !started.free_of_job {
+        println!("[preview]   It ends together with the program that started it, which lets nothing out.");
+    }
+    if !open.without_watcher {
+        // From the copy, so cargo can build this program while somebody watches.
+        println!(
+            "[preview]   Watch:   \"{}\" preview --wait --port={port} {NO_ACTIVITY_HOLD}",
+            program.display()
+        );
+    }
+    println!("[preview]   Stop:    {COMMAND} --stop");
+    Ok(if pid.is_some() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+/// The project a worktree belongs to.
+fn project_of(worktree: &Path) -> Option<PathBuf> {
+    let worktrees = worktree.parent()?;
+    let kangentic = worktrees.parent()?;
+    let is = |folder: &Path, name: &str| folder.file_name().is_some_and(|found| found == name);
+    let [outer, inner] = WORKTREES;
+    (is(worktrees, inner) && is(kangentic, outer)).then(|| kangentic.parent().map(Path::to_owned))?
+}
+
+/// The checkout's own data folder keeps the copy, because the preview's goes with it.
+fn program_of_supervisor(place: &Place) -> Result<PathBuf, AppError> {
+    let guard = RunGuard::new(&place.data_dir)?;
+    let copy = || {
+        let this = original_program()?;
+        let part = format!("part-{}", std::process::id());
+        copy_of(&this, &build_of(&this)?, &folder_in(&guard, "preview")?, &part)
+    };
+    copy().map_err(AppError::io("cannot copy this program for the preview"))
+}
+
+/// A worktree has one preview. One on its way out is waited for.
+fn wait_for_the_last_one(worktree: &Path) -> Result<(), AppError> {
+    for Running { port, pid, is_ending } in running_previews(worktree) {
+        if !is_ending {
+            return Err(AppError::Preview(format!(
+                "A preview of this worktree is already running on port {port}, and two would share and delete one data folder. Stop it first: {COMMAND} --stop"
+            )));
+        }
+        println!("[preview] Waiting for the preview on port {port} (PID {pid}) to finish shutting down...");
+        let end = Instant::now() + SHUTDOWN;
+        while is_alive(pid) {
+            if Instant::now() > end {
+                return Err(AppError::Preview(format!(
+                    "The preview on port {port} (PID {pid}) is still shutting down after {}s. Look in {}",
+                    SHUTDOWN.as_secs(),
+                    Files::new(worktree, port).log().display()
+                )));
+            }
+            thread::sleep(LOOK_AGAIN);
+        }
+    }
+    Ok(())
+}
+
+/// `None` when the supervisor ended before it said its number, or never said one.
+fn wait_for_pid(files: &Files, started: u32) -> Option<u32> {
+    let end = Instant::now() + START;
+    while Instant::now() < end {
+        if let Some(pid) = files.read_pid() {
+            return Some(pid);
+        }
+        if !is_alive(started) {
+            // It can have written the number just before.
+            return files.read_pid();
+        }
+        thread::sleep(LOOK_AGAIN);
+    }
+    None
+}
+
+fn free_port() -> Result<u16, AppError> {
+    PORTS.clone().find(|&port| !answers(port)).ok_or_else(|| {
+        AppError::Preview(format!(
+            "No available port found in range {}-{}",
+            PORTS.start(),
+            PORTS.end()
+        ))
+    })
+}
+
+/// Whether some program listens there. A server can have taken only one of the two addresses.
+fn answers(port: u16) -> bool {
+    [
+        SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        SocketAddr::from((Ipv6Addr::LOCALHOST, port)),
+    ]
+    .iter()
+    .any(|address| TcpStream::connect_timeout(address, Duration::from_millis(200)).is_ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use std::net::TcpListener;
+
+    use super::*;
+
+    #[test]
+    fn a_preview_belongs_to_a_worktree() {
+        let project = Path::new("repo");
+        let worktree = project.join(".kangentic").join("worktrees").join("7");
+        assert_eq!(project_of(&worktree).as_deref(), Some(project));
+        assert_eq!(project_of(project), None);
+        assert_eq!(project_of(&project.join("worktrees").join("7")), None);
+    }
+
+    #[test]
+    fn a_port_with_a_listener_is_taken() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(answers(port));
+        drop(listener);
+        assert!(!answers(port));
+    }
+
+    // runs-here: it asks whether a process is there, and starts and ends none.
+    #[test]
+    fn a_running_preview_refuses_the_next_one() {
+        let worktree = tempfile::tempdir().unwrap();
+        wait_for_the_last_one(worktree.path()).unwrap();
+        let files = Files::new(worktree.path(), 5174);
+        fs::create_dir_all(files.pid().parent().unwrap()).unwrap();
+        // Of its own process, so it counts as no other one.
+        files.write_pid().unwrap();
+        wait_for_the_last_one(worktree.path()).unwrap();
+        assert_eq!(wait_for_pid(&files, std::process::id()), Some(std::process::id()));
+    }
+}

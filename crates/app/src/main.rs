@@ -3,6 +3,8 @@
 //! - `cargo run -p kangentic-app` opens the window with the screens that are inside the program.
 //! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
+//! - `cargo run -p kangentic-app -- preview` opens it in the background with live updates, on data that goes when it
+//!   ends. `preview --stop` ends it. See `preview/mod.rs`.
 //! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
 //! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.
 //! - `cargo run -p kangentic-app -- package` builds the installer of this system, with those screens. See `package.rs`.
@@ -80,6 +82,8 @@ mod pages;
 #[cfg(not(target_family = "wasm"))]
 mod place;
 #[cfg(not(target_family = "wasm"))]
+mod preview;
+#[cfg(not(target_family = "wasm"))]
 mod shipped;
 #[cfg(windows)]
 mod taskbar;
@@ -123,11 +127,12 @@ fn main() -> std::process::ExitCode {
 fn run() -> Result<std::process::ExitCode, error::AppError> {
     use command::Command;
 
-    let place = place::Place::find()?;
-    let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
     // `args` would panic on a text that is not Unicode.
     let arguments = std::env::args_os().skip(1);
-    match Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))? {
+    let command = Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))?;
+    let place = place::Place::find()?;
+    let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
+    match command {
         Command::Open { unfocused, minimized } => {
             marks::mark("window-runs");
             window::open(&guard, &window::Shows::Inside, unfocused, minimized)
@@ -136,6 +141,9 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             marks::mark("window-runs");
             window::open(&guard, &window::Shows::Nothing, true, false)
         }
+        Command::Preview(asked) => preview::run(asked),
+        Command::PreviewServer { port, fresh } => preview::supervise(port, fresh),
+        Command::PreviewWindow(preview) => window::open_preview(&guard, &preview),
         Command::Core { build } => {
             marks::mark("core-runs");
             let ended = core::run(&guard, build);

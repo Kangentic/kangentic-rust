@@ -41,7 +41,7 @@ use kangentic_pty_host::client::transport::HostTransport;
 
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
-use super::app_program::{AgentsOfProgram, AppProgram, ProgramFrom, keep_the_first_version};
+use super::app_program::{AgentsOfProgram, AppProgram, ProgramFrom, facts, keep_the_first_version};
 use super::awake::Awake;
 use super::desk::{Desk, DeskError, Result};
 use super::desktop::PageNumbers;
@@ -53,6 +53,7 @@ use super::no_agents::NoAgents;
 use super::own_homes::OwnHomes;
 use super::parts::{PartsOfCore, Started};
 use super::paths::check_paths;
+use super::previews;
 use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
@@ -730,6 +731,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             (&news, &quit_cause),
         ),
         browsers,
+        clones: previews::clones(&desk, &starting.off_main),
         news: Rc::clone(&news),
         quit_cause,
         stop,
@@ -741,7 +743,12 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     desk.developer.answer(&mut registry);
     let begins = Rc::clone(&program);
     registry.after_the_board(PROGRAM, move || begins.start());
-    let first = desk.first_project().map_err(|error| error.to_string());
+    // The program opens the project of a preview, and with `--fresh` there is none.
+    let first = if facts().is_preview() {
+        Ok(None)
+    } else {
+        desk.first_project().map_err(|error| error.to_string())
+    };
     let shown = first.map(|first| {
         let first = first?;
         let shown = projects.show_first(&first.id);
