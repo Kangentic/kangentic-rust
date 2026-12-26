@@ -438,3 +438,36 @@ async fn runs_a_program_to_its_end() {
     let stopped = run(program("hangs")).await.unwrap();
     assert_eq!((stopped.code, stopped.stderr.as_str()), (None, "words"));
 }
+
+/// Outside the test container the running port starts Git alone, so its page cannot show this program of Windows.
+// runs-here: ssh prints its version and ends by itself. It connects to nothing.
+#[cfg(windows)]
+#[tokio::test]
+async fn finds_the_ssh_of_windows() {
+    let disk = Arc::new(kangentic_agent_common::files::SystemFiles);
+    let root = std::env::var("SystemRoot").unwrap();
+    let clients = crate::ssh_client::default_ssh_client_paths(Platform::Windows, Some(&root), |path| {
+        disk.stat(path).is_ok()
+    });
+    assert!(clients.ssh.ends_with(r"\System32\OpenSSH\ssh.exe"));
+    let programs = kangentic_remote_link::system_programs::SystemPrograms::new(Arc::new(|_, _| {
+        panic!("it ends by itself");
+    }));
+    let setup = SshSetup {
+        ssh_path: clients.ssh,
+        ssh_keygen_path: clients.ssh_keygen,
+        ssh_options: Vec::new(),
+        run: run_program(Arc::new(programs)),
+        disk,
+        environment: Arc::new(|| std::env::vars().collect()),
+        user_name: Arc::new(|| panic!("nobody signs in")),
+        config_directory: String::new(),
+        temporary_directory: String::new(),
+        home_directory: String::new(),
+        platform: Platform::Windows,
+    };
+    let found = setup.detect_ssh_client().await;
+    assert!(found.found);
+    assert_eq!(found.error, None);
+    assert!(found.version.unwrap().starts_with("OpenSSH_for_Windows_"));
+}

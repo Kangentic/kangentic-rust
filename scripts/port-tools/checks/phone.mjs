@@ -16,14 +16,16 @@ const PUSH_TOKEN = 'ExponentPushToken[box]';
 
 /** What the page is told about phones, kept there until it is read. */
 const listenInPage = () => {
-  const { mobile } = window.electronAPI;
-  const heard = { sas: [], confirmed: [], ended: [], streams: [], changed: 0 };
+  const { mobile, tasks } = window.electronAPI;
+  const heard = { sas: [], confirmed: [], ended: [], streams: [], moves: [], changed: 0 };
   window.portToolsPhones = heard;
   mobile.onPairingSas((payload) => heard.sas.push(payload));
   mobile.onPairingConfirmed((payload) => heard.confirmed.push(payload));
   mobile.onPairingEnded((payload) => heard.ended.push(payload));
   mobile.onTerminalStreamsChanged((ids) => heard.streams.push(ids));
   mobile.onStateChanged(() => { heard.changed += 1; });
+  // Only the board of the phone's own move reloads by it.
+  tasks.onMovedByMobile((projectId) => heard.moves.push(projectId ?? null));
 };
 
 /** Events by kind, each kind once with the last of its shape: how often one comes depends on the load of the computer. */
@@ -90,6 +92,7 @@ async function play(kind, { home, folder, protocol, work }) {
     await askEverything(phone, said, project, folder);
 
     // What the desktop decides about a phone.
+    said['moves of the phone, told to the page'] = (await heard()).moves.map((id) => id === project.id);
     said['device, renamed'] = [await mobile('renameDevice', phone.id, 'Another name'), await devices()];
     said['device, only looks'] = [await mobile('setDeviceCapabilities', phone.id, protocol.MOBILE_VIEW_VERBS), await phone.ask('start-session', { taskId: NOBODY, projectId: project.id })];
     await mobile('setDeviceCapabilities', phone.id, protocol.CAPABILITY_VERBS);

@@ -47,6 +47,9 @@ const OLDER_BOARD = {
   transitions: [{ from: '*', to: 'Executing', actions: ['start'] }],
   shortcuts: [{ label: 'Open', command: 'echo open', display: 'header' }],
 };
+/** A task whose worktree had another name when its agent last ran, as before folders were numbers. */
+const RENAMED = 'Renamed';
+
 /** Where an older form would still be seen, by the name of what reads it. */
 const OLDER_FORMS = {
   'legacy-git-keys': /prRefreshIntervalMinutes|autoFetchIntervalMinutes|prEvaluateBranchPolicies/,
@@ -137,14 +140,17 @@ async function fill(home, folders) {
       await call('wait_for_turn', { taskId: task, timeoutMs: 30_000 });
     }
     await call('move_task', { taskId: '4', column: 'Done' });
-    await program.page.evaluate(async () => {
+    await call('create_task', { title: RENAMED, labels: [], useWorktree: true });
+    const renamed = await program.page.evaluate((title) => window.electronAPI.tasks.list().then((all) => all.find((task) => task.title === title)), RENAMED);
+    await call('move_task', { taskId: renamed.id, column: 'Executing' });
+    await call('wait_for_turn', { taskId: renamed.id, timeoutMs: 30_000 });
+    await program.page.evaluate(async (titles) => {
       const api = window.electronAPI;
       const project = await api.projects.getCurrent();
-      const paused = (await api.tasks.list()).find(({ title }) => title === 'Paused');
-      await api.sessions.suspend(paused.id, project.id);
+      for (const task of await api.tasks.list()) if (titles.includes(task.title)) await api.sessions.suspend(task.id, project.id);
       const group = await api.projectGroups.create({ name: 'A group' });
       await api.projects.setGroup(project.id, group.id);
-    });
+    }, ['Paused', RENAMED]);
     await sleep(2_000);
   } finally {
     await program.close();
@@ -154,6 +160,42 @@ async function fill(home, folders) {
   index.exec(`INSERT INTO agent_accounts (id, agent, kind, folder_path, email, plan, status, position, created_at)
     VALUES ('00000000-0000-4000-8000-0000000000aa', 'claude', 'folder', '${path.join(home, 'user', 'second')}', 'second@example.invalid', 'max', 'signed-out', 1, '2026-01-02T03:04:05.000Z')`);
   index.close();
+}
+
+/** Where the conversations of Claude are. Its folder is the path of the agent's own, with a dash for all but letters and digits. */
+const conversationsOf = (home) => path.join(home, 'user', '.claude', 'projects');
+const slugOf = (folder) => folder.replace(/[^a-zA-Z0-9]/g, '-');
+
+/** The paused agent of `RENAMED` as an older version left it: it ran in a folder of another name, and spoke there. */
+function renameFolder(home, folder) {
+  const { data } = foldersOf(home);
+  const { projects } = rowsOf(path.join(data, 'index.db'));
+  const database = new DatabaseSync(path.join(data, 'projects', `${projects.find(({ path: own }) => own === folder).id}.db`));
+  const { id, worktree_path: now } = database.prepare('SELECT id, worktree_path FROM tasks WHERE title = ?').get(RENAMED);
+  const before = path.join(path.dirname(now), 'an-older-name');
+  database.prepare('UPDATE sessions SET cwd = ? WHERE task_id = ?').run(before, id);
+  const { agent_session_id: conversation } = database.prepare('SELECT agent_session_id FROM sessions WHERE task_id = ?').get(id);
+  database.close();
+  const place = path.join(conversationsOf(home), slugOf(before));
+  fs.mkdirSync(place, { recursive: true });
+  const line = { type: 'user', uuid: '00000000-0000-4000-8000-0000000000bb', parentUuid: null, sessionId: conversation, cwd: before, timestamp: '2026-01-02T03:04:05.000Z', message: { role: 'user', content: 'Said before the folder got its name.' } };
+  fs.writeFileSync(path.join(place, `${conversation}.jsonl`), `${JSON.stringify(line)}\n`);
+}
+
+/** Resumes that agent as a person does, and tells in which folders its conversation is before and after. */
+async function resumeRenamed(program, home) {
+  const whereItIs = () => fs.readdirSync(conversationsOf(home), { recursive: true }).filter((name) => name.endsWith('.jsonl')).map((name) => path.dirname(name)).sort();
+  const before = whereItIs();
+  const answer = await program.page.evaluate(async (title) => {
+    const api = window.electronAPI;
+    const project = await api.projects.getCurrent();
+    const task = (await api.tasks.list()).find((one) => one.title === title);
+    const running = (await api.sessions.list()).some(({ taskId, status }) => taskId === task.id && status === 'running');
+    if (running) return 'runs already';
+    return api.sessions.resume(task.id, undefined, project.id).then(({ status }) => status, (error) => error.message);
+  }, RENAMED);
+  await sleep(3_000);
+  return { before, answer, after: whereItIs() };
 }
 
 /** A window saves its layout as it closes, and a box has only the page of the port: waits for join-all. */
@@ -211,6 +253,8 @@ async function look(kind, home, folders) {
       .then((all) => all.filter(({ status }) => status === 'running').length >= 2 && all.map(({ status }) => status).sort())), 40_000).catch((error) => error.message);
     await sleep(3_000);
     seen = { projects, running, ...await program.page.evaluate(readAll, projects) };
+    await openProject(program, folders[0]);
+    seen['a conversation from before its folder was renamed'] = await resumeRenamed(program, home);
   } finally {
     ended = await program.close();
   }
@@ -231,6 +275,7 @@ export async function checkMovedOver({ work, say, count }) {
   fs.writeFileSync(path.join(folders[1], '.kangentic', 'config.json'), JSON.stringify(OLDER_PROJECT_SETTINGS, null, 2));
   fs.writeFileSync(path.join(folders[1], 'kangentic.json'), JSON.stringify(OLDER_BOARD, null, 2));
   await fill(home, folders);
+  renameFolder(home, folders[0]);
 
   const after = stored(home);
   const texts = Object.entries(after.files).filter(([name]) => /(^data\/config|\.kangentic\/config|kangentic(\.local)?)\.json$/.test(name))
