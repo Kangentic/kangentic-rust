@@ -212,7 +212,7 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     core.ran(&task, "Notice: succeeded, Shown").await;
     let message = format!("Look at {TITLE}");
     until("the agent has the message", LIMIT, || core.has_read(&message)).await;
-    core.ran(&task, "Message: succeeded, Sent").await;
+    core.ran(&task, "Message: succeeded, Sent with the move.").await;
 
     // The message starts a turn, and at its end the card goes on.
     core.ran(&task, "Go on: succeeded, Moved to Testing.").await;
