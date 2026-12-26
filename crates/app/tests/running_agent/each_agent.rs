@@ -34,13 +34,27 @@ enum HooksIn {
     Session(&'static str),
     /// Each is an argument of the command.
     Arguments,
+    /// The handlers of a plugin that a variable of the start names. A payload is a list of calls, each a handler's name
+    /// and what it is given.
+    Plugin(&'static str),
 }
 
+/// Loads a plugin as OpenCode does, and calls its handlers. Its shell runs it, so it holds no single quote.
+const PLUGIN_CALLS: &str = r#"
+const { plugin } = JSON.parse(process.env[process.argv[1]]);
+const [start] = Object.values(await import(plugin[0]));
+const handlers = await start({});
+let calls = "";
+for await (const part of process.stdin) calls += part;
+for (const [handler, ...given] of JSON.parse(calls)) await handlers[handler](...given);
+"#;
+
 /// Stands before a mock: writes each start down, and answers what the mocks do not, which is Codex's questions about its
-/// hooks and Cursor's `create-chat`.
+/// hooks, Cursor's `create-chat` and Kilo's version. Kilo has no mock, and takes the options of OpenCode's.
 pub(super) fn write_mock(folder: &Path, name: &str) -> PathBuf {
-    let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{name}.js"));
-    let (mock, starts) = (json!(mock), json!(folder.join(STARTS)));
+    let plays = if name == "kilo" { "opencode" } else { name };
+    let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{plays}.js"));
+    let (mock, starts, is_kilo) = (json!(mock), json!(folder.join(STARTS)), name == "kilo");
     let text = format!(
         r"#!/usr/bin/env node
 const args = process.argv.slice(2);
@@ -58,6 +72,8 @@ if (args[0] === 'app-server') {{
   }});
 }} else if (args[0] === 'create-chat') {{
   console.log('00000000-0000-4000-8000-000000000000');
+}} else if ({is_kilo} && args.includes('--version')) {{
+  console.log('7.8.40');
 }} else {{
   if (process.stdin.isTTY) require('node:fs').appendFileSync({starts}, JSON.stringify({{ args, env: process.env }}) + '\n');
   require({mock});
@@ -126,6 +142,9 @@ impl Turn {
                     rest.split_once('\'').unwrap().0.to_owned()
                 };
                 return given.map(command).collect();
+            }
+            HooksIn::Plugin(variable) => {
+                return vec![format!("node --input-type=module -e '{PLUGIN_CALLS}' {variable}")];
             }
         };
         let text = fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
@@ -278,6 +297,7 @@ impl Turn {
             &payload["tool_name"],
             &payload["toolName"],
             &payload["toolCall"]["name"],
+            &payload[0][1]["tool"],
         ];
         places.into_iter().find(|name| name.is_string()).unwrap().clone()
     }
@@ -448,4 +468,67 @@ async fn antigravity_runs_whole() {
         stop: ("Stop", said(json!({ "fullyIdle": true }))),
     };
     runs_whole("antigravity", Some(turn), Some("--conversation")).await;
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn grok_runs_whole() {
+    let said = |event: &str, more: Value| {
+        let mut payload =
+            json!({ "sessionId": "00000000-0000-4000-8000-000000000000", "hookEventName": event });
+        let more: serde_json::Map<String, Value> = serde_json::from_value(more).unwrap();
+        payload.as_object_mut().unwrap().extend(more);
+        payload
+    };
+    let tool = json!({ "toolName": "read_file", "toolUseId": "t", "toolInput": { "target_file": "a.ts" } });
+    let ends = json!({ "reason": "end_turn", "stopHookActive": false });
+    let turn = Turn {
+        file: HooksIn::Project(".grok/hooks/kangentic.json"),
+        prompt: (
+            "UserPromptSubmit",
+            said("user_prompt_submit", json!({ "prompt": "go on" })),
+        ),
+        tool: ("PreToolUse", said("pre_tool_use", tool)),
+        stop: ("Stop", said("stop", ends)),
+    };
+    runs_whole("grok", Some(turn), Some("--resume")).await;
+}
+
+/// The turn of the two agents that load the app's plugin.
+fn plugin_turn(variable: &'static str) -> Turn {
+    let id = "ses_2349b5c91ffeKd6qajuUTR4clq";
+    let event = |kind: &str, properties: Value| json!(["event", { "event": { "type": kind, "properties": properties } }]);
+    let asked = json!({ "tool": "bash", "sessionID": id, "callID": "call_1" });
+    Turn {
+        file: HooksIn::Plugin(variable),
+        prompt: (
+            "chat.message",
+            json!([
+                event("session.created", json!({ "info": { "id": id } })),
+                ["chat.message", { "sessionID": id, "agent": "build" }],
+            ]),
+        ),
+        tool: (
+            "tool.execute.before",
+            json!([["tool.execute.before", asked, { "args": { "command": "ls" } }]]),
+        ),
+        stop: (
+            "session.idle",
+            json!([event("session.idle", json!({ "sessionID": id }))]),
+        ),
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn opencode_runs_whole() {
+    let turn = plugin_turn("OPENCODE_CONFIG_CONTENT");
+    runs_whole("opencode", Some(turn), Some("--session")).await;
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn kilo_runs_whole() {
+    let turn = plugin_turn("KILO_CONFIG_CONTENT");
+    runs_whole("kilo", Some(turn), Some("--session")).await;
 }
