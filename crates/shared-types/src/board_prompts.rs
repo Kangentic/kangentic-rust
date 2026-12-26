@@ -58,7 +58,7 @@ pub struct OwnPromptEntry {
     pub name: String,
     pub message: String,
     pub icon: Option<String>,
-    /// Made by an edit and not cleaned since. The original then writes `icon` before `message`.
+    /// Made by an edit or from an older library, and not cleaned since. The original then writes `icon` before `message`.
     #[serde(skip)]
     pub is_as_edited: bool,
 }

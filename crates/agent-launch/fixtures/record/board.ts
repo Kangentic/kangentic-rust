@@ -100,12 +100,6 @@ const store = (files: Files, writes: unknown[] = [], refused: string | null = nu
   },
   mainWindow: null,
 });
-/** Every entry with its keys in the one order the port writes, as in shared-content's recordings. The original's depends on the change. */
-const inOrder = (entries: BoardPromptEntry[]): unknown[] => entries.map((saved) => {
-  if (isStarterEntry(saved)) return saved;
-  const { id, name, message, icon } = saved;
-  return { id, name, message, ...(icon === undefined ? {} : { icon }) };
-});
 /** What an earlier version kept in the project's settings. */
 const older = { theme: 'ember', boardPrompts: { custom: [{ id: 'one', name: 'One', body: 'First', icon: 'rocket' }, { id: 'two', name: 'Two', body: 'Second', icon: 'layers' }], builtIn: { name: 'Plan work' }, order: ['two', 'built-in-plan-workflow', 'one'] }, git: {} };
 const nothing = { boardPrompts: { custom: [] }, theme: 'ember' };
@@ -147,7 +141,7 @@ export default {
   'read-project-prompt-files': {
     call: (files: Files) => {
       const { team, local } = readProjectPromptFiles(store(files), '/mock/project').files;
-      return { team: inOrder(team), local: inOrder(local) };
+      return { team, local };
     },
     inputs: [[library], [{ team: [], settings: older }], [{ team: [], local: [], settings: older }], [{ team: [], settings: nothing }], [{ team: [] }], [{ team: [7, null, {}, entry('a'), entry('a')], local: ['x'] }]],
   },

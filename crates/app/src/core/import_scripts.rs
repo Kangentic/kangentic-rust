@@ -13,7 +13,7 @@ use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::utility_process::off_main_cli::{OffMain, OffMainChild};
 use kangentic_boards_github_linear::error::BoardError;
 use kangentic_boards_github_linear::import_script::{
-    HostCommands, HostFolder, LocalScripts, ScriptEvent, ScriptHosts, ScriptInvocation, ScriptProcess,
+    LocalScripts, ScriptEvent, ScriptInvocation, ScriptProcess,
 };
 use kangentic_boards_github_linear::outside::Browser;
 use kangentic_pty_lifecycle::spawn::script_invocation::resolve_script_invocation;
@@ -116,19 +116,6 @@ fn closed(status: &ExitStatus) -> ScriptEvent {
     ScriptEvent::Closed {
         code: status.code,
         by_signal: status.signal.is_some(),
-    }
-}
-
-/// Every project is on this computer. #104 connects the hosts.
-pub struct NoScriptHosts;
-
-impl ScriptHosts for NoScriptHosts {
-    fn host_of(&self, _project_path: &str) -> Option<HostFolder> {
-        None
-    }
-
-    fn access(&self, _host_id: &str) -> Option<Arc<dyn HostCommands>> {
-        None
     }
 }
 

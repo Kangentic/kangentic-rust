@@ -25,6 +25,15 @@ mod dev;
 mod menu_click;
 mod messages;
 mod page_logged;
+// As in `lib.rs`. The app is never built with the feature, but a check of it together with `crates/spec-page` turns it on.
+#[cfg_attr(
+    feature = "spec-page",
+    allow(
+        dead_code,
+        reason = "the original's tests give the page its panes, so nothing asks a core for one"
+    )
+)]
+mod pane_messages;
 mod start_list;
 mod window_arguments;
 

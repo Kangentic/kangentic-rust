@@ -25,7 +25,7 @@ use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::worktree_list::{AgentPaths, projects_to_list};
 use kangentic_search_index::types::Embedder;
 use kangentic_shared_types::{
-    AppConfig, ProcessMetrics, ProcessMetricsProcess, ProcessMetricsVersions, Project, ProjectCreateInput,
+    AppConfig, ProcessMetrics, ProcessMetricsVersions, Project, ProjectCreateInput,
     ProjectOpenByPathOverrides, ProjectRemote, ProjectWorktrees, ipc,
 };
 use kangentic_tool_server::diagnostics_tools::{BaseRefs, RunningApp};
@@ -39,6 +39,7 @@ use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 use super::hosts::HostsLater;
+use super::process_list::ProcessesOfTheApp;
 use super::pushes::Pushes;
 use super::search::PathsOfAgents;
 use super::shared::AppProjects;

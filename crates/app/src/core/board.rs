@@ -82,8 +82,19 @@ impl BoardSide {
         (serves, drafts): (DesignServes, DraftsOfPanes),
         (starting, sessions): (&Starting, Option<SessionsAfar>),
     ) -> io::Result<Self> {
-        let imports = Imports::new(&git.clients, desk.databases.paths().guard(), &desk.hosts)
-            .map_err(io::Error::other)?;
+        let scripts = ScriptsHere {
+            sessions,
+            off_main: Arc::clone(&starting.off_main),
+        };
+        let browser = UsersBrowser(desk.window.clone());
+        let imports = Imports::new(
+            &git.clients,
+            desk.databases.paths().guard(),
+            &desk.hosts,
+            browser,
+            scripts,
+        );
+        let imports = imports.map_err(io::Error::other)?;
         let churn = GitStatsCapture::new(GitStatsParts {
             git: Rc::new(git.worktrees.git().clone()),
             repos: shared.repos(),

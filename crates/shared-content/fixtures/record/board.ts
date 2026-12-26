@@ -41,20 +41,7 @@ const NONE: BoardPromptFiles = { team: [], local: [] };
 const STARTERS = PROMPT_STARTER_IDS.map((starterId) => starterPromptId(starterId));
 const shippedMessages = new Map<string, string>(PROMPT_STARTERS.map(({ id, message }) => [id, englishText(message)]));
 
-// The Rust structs write an entry's fields in one order. The original's depends on what made the entry.
-const inOrder = (entry: BoardPromptEntry): BoardPromptEntry => {
-  if (isStarterEntry(entry)) {
-    const { starter, name, icon, message, removed } = entry;
-    return { starter, name, icon, message, removed };
-  }
-  const { id, name, message, icon } = entry;
-  return { id, name, message, icon };
-};
 const older = (id: unknown, name: unknown, body: unknown, icon?: unknown) => ({ id, name, body, ...(icon === undefined ? {} : { icon }) });
-const filesInOrder = ({ team, local }: BoardPromptFiles): BoardPromptFiles => ({
-  team: team.map(inOrder),
-  local: local.map(inOrder),
-});
 const own = (id: string, name = `Prompt ${id}`, message = `Body ${id}`): OwnPromptEntry => ({
   id,
   name,
@@ -285,7 +272,7 @@ export const board = {
     ]),
   },
   'older-board-prompts': {
-    call: (value: unknown) => [normalizeLegacyBoardPromptLibrary(value), legacyLibraryToEntries(value)?.map(inOrder) ?? null],
+    call: (value: unknown) => [normalizeLegacyBoardPromptLibrary(value), legacyLibraryToEntries(value)],
     inputs: each([
       null, 7, 'text', [], {}, { actions: [] }, { custom: {}, builtIn: [], order: 'one' },
       { custom: [], order: ['built-in-plan-workflow'] },

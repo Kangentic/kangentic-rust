@@ -66,7 +66,7 @@ use super::tools::ServerLater;
 use super::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageHears};
 use crate::page_logged::PageLogged;
-use crate::window_messages::{ClaimPage, Happened};
+use crate::window_messages::{ClaimPage, Happened, SecondStart};
 
 /// The settings, in the data folder.
 const SETTINGS_FILE: &str = "config.json";

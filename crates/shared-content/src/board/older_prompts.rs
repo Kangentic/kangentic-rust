@@ -98,6 +98,7 @@ pub fn legacy_library_to_entries(value: &Value) -> Option<Vec<BoardPromptEntry>>
                 name: prompt.name,
                 message: prompt.body,
                 icon: Some(prompt.icon),
+                is_as_edited: true,
             };
             (prompt.id, entry)
         })
@@ -115,6 +116,7 @@ pub fn legacy_library_to_entries(value: &Value) -> Option<Vec<BoardPromptEntry>>
             name: changed.name.unwrap_or_else(|| BUILT_IN_NAME.to_owned()),
             message: changed.body.unwrap_or_else(|| BUILT_IN_BODY.to_owned()),
             icon: Some(changed.icon.unwrap_or_else(|| BUILT_IN_ICON.to_owned())),
+            is_as_edited: true,
         };
         prompts.push((BUILT_IN_ID.to_owned(), entry));
     }

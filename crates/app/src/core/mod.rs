@@ -30,6 +30,7 @@ mod elsewhere;
 mod first_board;
 mod git;
 mod hosts;
+mod import_scripts;
 mod imports;
 mod intervals;
 mod issue_links;

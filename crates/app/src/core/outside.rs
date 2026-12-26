@@ -15,7 +15,6 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{self, ReportDetails};
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_app_config::config::FileWatching;
-use kangentic_app_config::disk::{Disk, LocalDisk};
 use kangentic_app_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_messages::main_thread::MainThread as DeskThread;
