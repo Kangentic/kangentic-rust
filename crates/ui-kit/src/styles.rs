@@ -1,4 +1,9 @@
 //! The app's look.
+//!
+//! Tailwind writes a value of the original's theme out only where a file it reads names it. For the original it reads the
+//! tests too, so 0.74.0 as it ships also has `--color-amber-200`, `--color-green-100`, `--font-weight-light`,
+//! `--color-fg-tertiary`, `--color-accent-emphasis`, `--color-accent-on`, `--color-tooltip-chip`,
+//! `--color-tooltip-muted` and `--color-tooltip-rich-muted`. Here these lines name them.
 
 use dioxus::prelude::*;
 
