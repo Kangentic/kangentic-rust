@@ -73,6 +73,8 @@ mod start;
 mod starting;
 mod steering;
 mod system;
+#[cfg(windows)]
+mod system_events;
 mod task_side;
 #[cfg(test)]
 mod tests;

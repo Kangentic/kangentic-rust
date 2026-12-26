@@ -35,8 +35,9 @@ impl Program {
         }
     }
 
-    /// `session-end` of the main window. Windows waits for nobody, so all of it is done within the call.
-    pub(super) fn session_ends(&self) {
+    /// `session-end` of the main window. Windows waits for nobody, so all of it is done within the call. A program that
+    /// outlives its window hears it from Windows itself, and calls this.
+    pub fn session_ends(&self) {
         if !self.facts.platform.is_windows() {
             return;
         }

@@ -26,6 +26,8 @@ use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::outside as analytics;
 use kangentic_app_config::config::{ConfigManager, Values, app_config, atomic_write_json};
 use kangentic_app_config::disk::LocalDisk;
+#[cfg(windows)]
+use kangentic_app_core::program::PowerEvent;
 use kangentic_app_core::program::{
     LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, Prepared, Program, ProgramApp, ProgramFacts,
     ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents, WindowStep, Work,
@@ -79,6 +81,8 @@ use super::outside::Log;
 use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
 use super::shared::{AppProjects, OnTheDesk, Shared};
+#[cfg(windows)]
+use super::system_events::{SystemEvent, SystemEvents};
 use super::window_link::WindowError;
 use crate::window_messages::{BrowserProcess, Happened, ProcessGone, ShownMessage, WindowAct, WindowCall};
 
@@ -87,6 +91,14 @@ const WEBGL_WAIT: Duration = Duration::from_millis(3_000);
 
 const RUN_UPTIME_FILE: &str = "analytics-run.json";
 pub const GPU_HEALTH_FILE: &str = "gpu-health.json";
+
+/// How long Windows is kept waiting for the core to end. Its own patience with a program that shows no window is as long.
+#[cfg(windows)]
+const SESSION_END_WAIT: Duration = Duration::from_secs(5);
+
+/// Before the computer sleeps, or goes on. Windows itself waits two seconds for a program.
+#[cfg(windows)]
+const POWER_WAIT: Duration = Duration::from_secs(1);
 
 /// Whether a page can draw with WebGL, which only a page can say. The browser gives no list of its features here.
 const LOOK_AT_WEBGL: &str = "(() => { const canvas = document.createElement('canvas'); \
@@ -151,6 +163,8 @@ pub struct AppProgram {
     app: Rc<CoreApp>,
     /// Whether the start is over, for a page that asks earlier.
     started: watch::Sender<bool>,
+    #[cfg(windows)]
+    system_events: RefCell<Option<SystemEvents>>,
 }
 
 /// The app around the program.
@@ -1048,6 +1062,8 @@ impl AppProgram {
             program,
             app,
             started: watch::Sender::new(false),
+            #[cfg(windows)]
+            system_events: RefCell::default(),
         });
         this.hear_the_window();
         this
@@ -1088,6 +1104,8 @@ impl AppProgram {
     pub fn start(self: &Rc<Self>) {
         #[cfg(unix)]
         end_on_a_signal(&self.program);
+        #[cfg(windows)]
+        self.hear_the_system();
         let this = Rc::clone(self);
         OnTheDesk.spawn(Box::pin(async move {
             match this.program.prepare() {
@@ -1107,6 +1125,51 @@ impl AppProgram {
             self.program.second_instance();
         }
         is_open
+    }
+
+    /// The end of the session, sleep, a wake and an unlocked screen. Each is dealt with before Windows goes on.
+    #[cfg(windows)]
+    fn hear_the_system(self: &Rc<Self>) {
+        let (say, mut told) = mpsc::unbounded_channel();
+        let heard = SystemEvents::hear(move |event| {
+            let (done, is_done) = std::sync::mpsc::channel();
+            if say.send((event, done)).is_err() {
+                return;
+            }
+            if event == SystemEvent::SessionEnds {
+                // Windows may end this process once this returns. The core ends by itself before that.
+                std::thread::sleep(SESSION_END_WAIT);
+            } else {
+                // A core that is busy for longer deals with it later.
+                let _ = is_done.recv_timeout(POWER_WAIT);
+            }
+        });
+        match heard {
+            Ok(heard) => drop(self.system_events.replace(Some(heard))),
+            Err(error) => {
+                tracing::error!("[start] the core does not hear the end of the session: {error}");
+                return;
+            }
+        }
+        let this = Rc::downgrade(self);
+        OnTheDesk.spawn(Box::pin(async move {
+            while let Some((event, done)) = told.recv().await {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
+                match event {
+                    SystemEvent::SessionEnds => {
+                        this.program.session_ends();
+                        this.app.stop.notify_one();
+                    }
+                    SystemEvent::Sleeps => this.program.power_event(PowerEvent::Suspend),
+                    SystemEvent::Wakes => this.program.power_event(PowerEvent::Resume),
+                    SystemEvent::Unlocked => this.program.power_event(PowerEvent::UnlockScreen),
+                }
+                // Nobody waits any more when it took too long.
+                let _ = done.send(());
+            }
+        }));
     }
 
     /// A message that needs the start to be over waits for it.
