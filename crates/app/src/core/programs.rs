@@ -150,16 +150,17 @@ impl OnlyGit {
                 .is_some_and(|start| start.eq_ignore_ascii_case("GIT_"));
             !is_gits || OWN_VARIABLES.contains(&key.as_str())
         });
+        if let Some(copy) = self.copy_of_the_previewed(&options, args) {
+            self.guard.check_project(Path::new(copy))?;
+            options.env.insert(PROTOCOLS.to_owned(), "file".to_owned());
+            return Ok(options);
+        }
         let (folder, args) = match (options.cwd.clone(), args) {
             (Some(folder), args) => (folder, args),
             (None, [option, folder, rest @ ..]) if option == "-C" => (folder.clone(), rest),
             // It touches no repository.
             (None, [option]) if option == "--version" => return Ok(options),
-            (None, args) => {
-                self.check_copy(args)?;
-                options.env.insert(PROTOCOLS.to_owned(), "file".to_owned());
-                return Ok(options);
-            }
+            (None, _) => return Err(Refused::NoFolder),
         };
         let folder = self.guard.check_project(Path::new(&folder))?;
         let has_local_remote = self.check_repository(&folder)?;
@@ -185,17 +186,17 @@ impl OnlyGit {
         Ok(options)
     }
 
-    /// Whether it copies the worktree of this preview into the test projects.
-    fn check_copy(&self, args: &[String]) -> Result<(), Refused> {
+    /// Where the worktree of this preview is copied to, when that is what is asked for.
+    fn copy_of_the_previewed<'a>(&self, options: &SpawnOptions, args: &'a [String]) -> Option<&'a str> {
+        let previewed = self.previewed.as_ref()?;
         let [clone, no_checkout, local, from, to] = args else {
-            return Err(Refused::NoFolder);
+            return None;
         };
-        let is_copy = [clone, no_checkout, local] == ["clone", "--no-checkout", "--local"];
-        if !is_copy || self.previewed.as_ref() != Some(from) {
-            return Err(Refused::NoFolder);
-        }
-        self.guard.check_project(Path::new(to))?;
-        Ok(())
+        let is_copy =
+            [clone, no_checkout, local] == ["clone", "--no-checkout", "--local"] && from == previewed;
+        // Both folders are named in full, so Git writes nothing in the one that it starts in.
+        let is_there = options.cwd.as_ref().is_none_or(|folder| folder == previewed);
+        (is_copy && is_there).then_some(to)
     }
 
     /// Every path among the arguments has to be inside the test projects, and none starts a program.
@@ -676,15 +677,26 @@ mod tests {
             let args = ["clone", "--no-checkout", "--local", from, to];
             args.map(str::to_owned)
         };
-        let runs = |bench: &Bench, args: &[String]| {
+        let runs = |bench: &Bench, folder: Option<&str>, args: &[String]| {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            bench.runs("git", None, &args)
+            bench.runs("git", folder.map(Path::new), &args)
         };
-        assert!(!runs(&bench, &clone(&worktree, &copy)), "this is no preview");
+        let places = [None, Some(worktree.as_str())];
+        for place in places {
+            assert!(
+                !runs(&bench, place, &clone(&worktree, &copy)),
+                "this is no preview"
+            );
+        }
         bench.programs = bench.programs.previews(Some(worktree.clone()));
-        assert!(runs(&bench, &clone(&worktree, &copy)));
-        assert!(!runs(&bench, &clone(&other, &copy)));
-        assert!(!runs(&bench, &clone(&worktree, &other)));
+        for place in places {
+            assert!(runs(&bench, place, &clone(&worktree, &copy)));
+            assert!(!runs(&bench, place, &clone(&other, &copy)));
+            assert!(!runs(&bench, place, &clone(&worktree, &other)));
+            assert!(!runs(&bench, place, &clone(&worktree, &copy)[..4]));
+        }
+        assert!(!runs(&bench, Some(&other), &clone(&worktree, &copy)));
+        assert!(!bench.runs("git", Some(Path::new(&worktree)), &["status"]));
         assert!(bench.runs("git", None, &["-C", &copy, "reset", "--hard", "HEAD"]));
         assert!(!bench.runs("git", None, &["-C", &worktree, "reset", "--hard", "HEAD"]));
         assert!(!bench.runs("git", None, &["-C", &copy, "-C", &worktree, "status"]));

@@ -1,6 +1,7 @@
 //! The messages that fill a preview with made-up data, for the test bridge on its page. Only a preview has them.
 
 use std::cell::OnceCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ use kangentic_artifact_store::outside::TaskLocks;
 use kangentic_artifact_store::service::LocalArtifacts;
 use kangentic_artifact_viewer::bridge::messages::dev::SeedKnowledgeGraphDemo;
 use kangentic_devtools::app_data::AppData;
+use kangentic_devtools::preview::clones::{PreviewCloneError, PreviewClones};
 use kangentic_devtools::scroll_latency::HostError;
 use kangentic_devtools::seed::artifacts::ArtifactSeeds;
 use kangentic_devtools::seed::{
@@ -36,9 +38,11 @@ use kangentic_search_index::remote_targets::RemoteTargets;
 use kangentic_search_index::retrieval_client::RetrievalClient;
 use kangentic_search_index::retrieval_service::{EmbedEngine, RetrievalService};
 use kangentic_search_index::retrieval_service::{IndexSweep, IndexSweepSteps};
+use kangentic_shared_types::Project;
 use kangentic_workflow_core::Workflows;
 
 use super::inspected::OnDesk;
+use crate::core::app_program::carries_on;
 use crate::core::shared::OpenNow;
 use crate::core::thread::Registry;
 
@@ -164,7 +168,7 @@ pub struct ArtifactsForSeeds {
 /// All that fills a preview.
 pub struct PreviewFiller {
     pub seeds: Arc<Seeds>,
-    pub clones: kangentic_devtools::preview::clones::PreviewClones,
+    pub clones: PreviewClones,
     pub artifacts: ArtifactsForSeeds,
     pub memory: Arc<HostMemory>,
     pub workflows: Rc<Workflows>,
@@ -176,6 +180,15 @@ impl PreviewFiller {
     fn folder(&self) -> Result<String, Failure> {
         let folder = self.folder.get().cloned();
         folder.ok_or_else(|| "The app is not initialized yet.".into())
+    }
+
+    /// The projects that another core of this preview has made already.
+    fn made_before(&self) -> Result<HashSet<String>, PreviewCloneError> {
+        if !carries_on() {
+            return Ok(HashSet::new());
+        }
+        let projects = self.artifacts.data.with_projects(|projects| projects.list())?;
+        Ok(projects.into_iter().map(|project| project.id).collect())
     }
 
     fn artifact_seeds(&self, worktree: String) -> ArtifactSeeds {
@@ -202,6 +215,23 @@ impl PreviewFiller {
     }
 }
 
+/// The clones are counted from one, by a core that carries on too, and one that is there is given back as it is. So this goes
+/// past those. Each gets the board of its commit again, as after a restart.
+async fn next_clone<Made>(
+    there: &HashSet<String>,
+    clone: impl Fn() -> Made,
+) -> Result<Project, PreviewCloneError>
+where
+    Made: Future<Output = Result<Project, PreviewCloneError>>,
+{
+    loop {
+        let project = clone().await?;
+        if !there.contains(&project.id) {
+            return Ok(project);
+        }
+    }
+}
+
 /// One answer that needs the seeds.
 fn seeded<T: 'static, E: Into<Failure>, Work: Future<Output = Result<T, E>> + 'static>(
     work: Work,
@@ -215,8 +245,8 @@ pub fn answer(to: &mut Registry, filler: &Rc<PreviewFiller>) {
     to.answer(move |_, _: CreateEphemeralProject| {
         let from = Rc::clone(&from);
         Box::pin(async move {
-            let folder = from.folder()?;
-            Ok(from.clones.create_and_fill(&folder).await?)
+            let (folder, there) = (from.folder()?, from.made_before()?);
+            Ok(next_clone(&there, || from.clones.create_and_fill(&folder)).await?)
         })
     });
     let seeds = Arc::clone(&filler.seeds);
@@ -262,4 +292,43 @@ pub fn answer(to: &mut Registry, filler: &Rc<PreviewFiller>) {
         let seeds = Arc::clone(&seeds);
         seeded(async move { seeds.knowledge_graph_demo(&asked.plan) })
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use serde_json::json;
+
+    use super::*;
+
+    fn project(number: u32) -> Project {
+        let nothing = json!(null);
+        let project = json!({
+            "id": format!("id-{number}"), "name": format!("Project {number}"), "path": "/mock", "position": number,
+            "github_url": nothing, "default_agent": "mock", "default_model": nothing, "default_effort": nothing,
+            "group_id": nothing, "last_opened": "", "created_at": "",
+        });
+        serde_json::from_value(project).unwrap()
+    }
+
+    /// The name of the project that a press of the button gives.
+    async fn pressed(count: &Cell<u32>, there: &[&str]) -> String {
+        let there = there.iter().map(|id| (*id).to_owned()).collect();
+        let clone = || {
+            count.set(count.get() + 1);
+            let number = count.get();
+            async move { Ok(project(number)) }
+        };
+        next_clone(&there, clone).await.unwrap().name
+    }
+
+    #[tokio::test]
+    async fn a_core_that_carries_on_makes_a_new_project() {
+        let count = Cell::new(0);
+        assert_eq!(pressed(&count, &["id-1", "id-2"]).await, "Project 3");
+        assert_eq!(pressed(&count, &["id-1", "id-2", "id-3"]).await, "Project 4");
+        // The first core of a preview counts on, whatever is there.
+        assert_eq!(pressed(&Cell::new(2), &[]).await, "Project 3");
+    }
 }

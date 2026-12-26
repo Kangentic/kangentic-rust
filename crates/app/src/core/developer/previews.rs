@@ -151,3 +151,56 @@ pub fn clones(app: AppData, off_main: Arc<OffMain>) -> PreviewClones {
         clock: Arc::new(SystemClock),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use kangentic_app_config::databases::{Databases, ProjectAccess};
+    use kangentic_app_config::disk::LocalDisk;
+    use kangentic_database::SystemStamps;
+
+    use super::*;
+    use crate::core::desk::app_paths;
+    use crate::core::elsewhere::Elsewhere;
+    use crate::core::outside::{Log, NoReports};
+    use crate::core::programs::OnlyGit;
+    use crate::core::tests::git_messages::{fill_repository, git};
+
+    /// The guard lets through one command that reads the worktree. This is that command as the clones ask it.
+    // runs-here: the only process is git, in a temp folder
+    #[tokio::test]
+    async fn the_guard_lets_a_preview_copy_its_worktree() {
+        let folder = tempfile::tempdir().unwrap();
+        let worktree = folder.path().join("worktree");
+        std::fs::create_dir(&worktree).unwrap();
+        fill_repository(&worktree);
+        let from = worktree.display().to_string();
+
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let stamps = Arc::new(SystemStamps);
+        let data = AppData {
+            databases: Arc::new(Databases::new(
+                app_paths(&guard).unwrap(),
+                Arc::new(LocalDisk),
+                stamps.clone(),
+                ProjectAccess::Owner,
+            )),
+            stamps,
+            dev_ports: Arc::default(),
+            roots: Arc::new(NoReports),
+            log: Arc::new(Log),
+        };
+        let only_git = OnlyGit::new(guard, folder.path().join("texts"), Arc::new(SystemProcesses));
+        let programs = Elsewhere(Arc::new(only_git.previews(Some(from.clone()))));
+        let off_main = OffMain::new(Arc::new(programs), Platform::current(), None);
+
+        let copies = clones(data, Arc::new(off_main));
+        for name in ["Project 1", "Project 2"] {
+            let project = copies.create(&from).await.unwrap();
+            assert_eq!(project.name, name);
+            let commit = |folder: &Path| git(folder, &["rev-parse", "HEAD"]);
+            assert_eq!(commit(Path::new(&project.path)), commit(&worktree));
+        }
+    }
+}
