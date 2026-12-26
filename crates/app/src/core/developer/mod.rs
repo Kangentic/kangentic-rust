@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 use kangentic_app_messages::task_detail_ownership::TaskDetails;
 
-use kangentic_activity_tracking::{DebugSnapshots, SystemClock, TraceFiles, TraceRecorder};
+use kangentic_activity_tracking::{SystemClock, TraceFiles, TraceRecorder};
 use kangentic_pty_sessions::terminal_trace::TerminalTrace;
 
 use super::artifacts::ArtifactSide;
@@ -74,7 +74,6 @@ pub struct DeveloperFrom<'a> {
 pub struct TracesOfSessions {
     pub trace: Rc<TerminalTrace>,
     pub recorder: Rc<TraceRecorder>,
-    pub snapshots: Option<Rc<dyn DebugSnapshots>>,
 }
 
 /// The recorder writes only in a build for developers.
@@ -96,7 +95,6 @@ impl TracesOfSessions {
                 Rc::new(NoTraces),
                 false,
             )),
-            snapshots: None,
         }
     }
 }

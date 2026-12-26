@@ -111,7 +111,8 @@ impl DesignAgentSide {
             delivered: Kept::default(),
             taps: Kept::default(),
         });
-        tokio::task::spawn_local(jobs.serve(&on_desk));
+        // Nobody else keeps it, and the messages of agents are pasted through it too.
+        tokio::task::spawn_local(async move { jobs.serve(&on_desk).await });
 
         let app = DesignApp(Arc::new(DesignAppParts {
             desk: thread,

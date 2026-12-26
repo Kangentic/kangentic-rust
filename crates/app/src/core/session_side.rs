@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::background_shell::{OutputFiles, SystemOutputFiles};
-use kangentic_activity_tracking::{CommandReader, SHELL_WATCHER_VARIABLE, watches_background_shells};
+use kangentic_activity_tracking::{
+    CommandReader, DebugSnapshots, SHELL_WATCHER_VARIABLE, watches_background_shells,
+};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
 use kangentic_agent_common::agent::which::look_up_on_path;
@@ -90,6 +92,7 @@ pub struct SessionOutside {
     pub crashes: Arc<UtilityCrashRun>,
     /// Opened here, because the runs in a distro are answered by what the sessions there are.
     pub relays: RunRelays,
+    pub debug_snapshots: Rc<dyn DebugSnapshots>,
 }
 
 /// The session manager and what it stands on.
@@ -186,6 +189,7 @@ impl SessionSide {
             quitting,
             crashes,
             relays,
+            debug_snapshots,
         } = outside;
         let timers = Rc::clone(&main.timers);
         let log = Arc::new(LogUntilQuit(Arc::clone(&quitting)));
@@ -347,7 +351,7 @@ impl SessionSide {
             commands: Rc::new(GitCommands(pull_requests)),
             processes,
             shell_output_files: shell_output_files(&process_environment()),
-            debug_snapshots: traces.snapshots,
+            debug_snapshots: Some(debug_snapshots),
             platform,
             arch: node_arch(),
             home,

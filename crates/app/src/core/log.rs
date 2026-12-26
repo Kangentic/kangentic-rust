@@ -5,16 +5,20 @@
 //! is open. The terminal host sends its lines to the core, which writes them here too.
 
 use std::panic::{set_hook, take_hook};
+use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use jiff::tz::TimeZone;
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::node_path::ProcessDirectory;
 use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_app_config::config::{ConfigManager, atomic_write_json};
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_core::start::DeveloperFlagKey;
+use kangentic_app_messages_sessions::activity_engine::{DiskSnapshotFiles, SnapshotDumps};
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
@@ -34,7 +38,8 @@ use super::desk::Desk;
 use super::git::NoUsage;
 use super::outside::Log;
 use super::paths::plain;
-use super::shared::OpenNow;
+use super::shared::{OnTheDesk, OpenNow};
+use crate::place::is_named;
 
 /// What the desk has made by the time that something asks.
 struct Made {
@@ -112,7 +117,8 @@ impl Records {
             monitor: Arc::clone(LagMonitor::global()),
             project_root: Arc::new(move || shown.get()?.open.path()),
             config_directory: folder.display().to_string(),
-            data_directory: Some(folder.display().to_string()),
+            // The original has one only in a copy that was given a folder.
+            data_directory: is_named(&folder).then(|| folder.display().to_string()),
             activity_debug_overlay: Box::new(flag(DeveloperFlagKey::ActivityDebugOverlay)),
             persists_console_logs: Box::new(move || keeps_all || persists()),
             records_ipc_traffic: Box::new(flag(DeveloperFlagKey::RecordIpcTraffic)),
@@ -167,6 +173,21 @@ impl Records {
             configs: desk.configs.clone(),
             quitting: Arc::clone(&desk.quitting),
         });
+    }
+
+    /// What the activity engine knows of each session goes to a file, where the settings or the data folder ask for it.
+    pub fn debug_snapshots(&self) -> Rc<SnapshotDumps> {
+        let diagnostics = Arc::clone(&self.diagnostics);
+        let folder = move || {
+            diagnostics
+                .debug_dump_directory(&ProcessDirectory)
+                .map(PathBuf::from)
+        };
+        Rc::new(SnapshotDumps::new(
+            Box::new(folder),
+            Arc::new(DiskSnapshotFiles),
+            Rc::new(OnTheDesk),
+        ))
     }
 
     /// Writes what still waits. For a process that ends now.

@@ -620,7 +620,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     let live = match starting.in_box {
         Some(in_box) => Some(LiveAgents::new(
             in_box,
-            (guard, server.clone()),
+            (guard, server.clone(), &records),
             &desk,
             &starting,
             &known,

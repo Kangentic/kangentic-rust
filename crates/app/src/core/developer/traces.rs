@@ -2,18 +2,13 @@
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 
 use kangentic_activity_tracking::{SystemClock, TraceFiles, TraceRecorder};
-use kangentic_agent_common::node_path::ProcessDirectory;
-use kangentic_app_messages_sessions::activity_engine::{DiskSnapshotFiles, SnapshotDumps};
 use kangentic_diagnostics::append_queue::{AppendQueue, ROTATED_FILE_SUFFIX};
-use kangentic_diagnostics::install::Diagnostics;
 use kangentic_pty_sessions::terminal_trace::TerminalTrace;
 
 use super::TracesOfSessions;
 use crate::core::log::Records;
-use crate::core::shared::OnTheDesk;
 
 struct QueuedTraces(AppendQueue);
 
@@ -36,14 +31,6 @@ impl TraceFiles for QueuedTraces {
     }
 }
 
-fn snapshots(diagnostics: Arc<Diagnostics>) -> SnapshotDumps {
-    let folder = move || {
-        let folder = diagnostics.debug_dump_directory(&ProcessDirectory)?;
-        Some(PathBuf::from(folder))
-    };
-    SnapshotDumps::new(Box::new(folder), Arc::new(DiskSnapshotFiles), Rc::new(OnTheDesk))
-}
-
 pub fn of_sessions(trace: Rc<TerminalTrace>, records: &Records) -> TracesOfSessions {
     let files = QueuedTraces(records.diagnostics.queue.clone());
     TracesOfSessions {
@@ -53,6 +40,5 @@ pub fn of_sessions(trace: Rc<TerminalTrace>, records: &Records) -> TracesOfSessi
             Rc::new(files),
             true,
         )),
-        snapshots: Some(Rc::new(snapshots(Arc::clone(&records.diagnostics)))),
     }
 }
