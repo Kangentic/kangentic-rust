@@ -3,6 +3,8 @@
 //! When a source of the program is saved, the program is built, as `cargo build` does it. Then the window is told, and it
 //! puts a core of the new build in the place of the old one. The page stays as it is, and asks for its lists again. What
 //! the window does by itself changes with the next restart of the app.
+//!
+//! Only a build of its own counts. Any other command of the app writes the same file, and can be built with other features.
 
 use std::collections::HashSet;
 use std::fs;
@@ -29,7 +31,7 @@ pub enum Found {
     Building(PathBuf),
     /// The compiler has said why, and the last program stays.
     Failed,
-    /// A newer program is there.
+    /// The build has another program than the one that is shown.
     NewProgram,
 }
 
@@ -85,25 +87,32 @@ impl CoreUpdates {
                 return Ok(Found::Nothing);
             };
             self.build = None;
-            if !ended.success() {
-                return Ok(Found::Failed);
-            }
-            self.sources = sources_of(&self.program);
+            return Ok(self.built(ended.success()));
         }
         if let Some((path, _)) = self.due.take_if(|(_, when)| *when <= Instant::now()) {
             self.build = Some(start()?);
             return Ok(Found::Building(path));
         }
-        // With one more build to come, that one is shown.
-        if self.due.is_none() && self.build.is_none() {
-            let newest = build_of(&self.program);
-            // While somebody else's build writes the program, there is none.
-            if let Some(newest) = newest.ok().filter(|newest| *newest != self.shown) {
-                self.shown = newest;
-                return Ok(Found::NewProgram);
-            }
-        }
         Ok(Found::Nothing)
+    }
+
+    fn built(&mut self, succeeded: bool) -> Found {
+        if !succeeded {
+            return Found::Failed;
+        }
+        self.sources = sources_of(&self.program);
+        // While somebody else's build writes the program, there is none.
+        let newest = build_of(&self.program)
+            .ok()
+            .filter(|newest| *newest != self.shown);
+        match newest {
+            // With one more build to come, that one is shown.
+            Some(newest) if self.due.is_none() => {
+                self.shown = newest;
+                Found::NewProgram
+            }
+            _ => Found::Nothing,
+        }
     }
 }
 
@@ -165,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_source_builds_and_a_newer_program_is_told_once() {
+    fn a_saved_source_builds_and_only_that_build_brings_a_new_program() {
         let checkout = tempfile::tempdir().unwrap();
         // The system may name the folder by a short name, and Cargo writes the long one.
         let checkout = crate::core::plain_path(&checkout.path().canonicalize().unwrap());
@@ -179,12 +188,19 @@ mod tests {
 
         let mut updates = CoreUpdates::watch(&checkout, program.clone()).unwrap();
         fs::write(source.with_file_name("page.rs"), "of the page").unwrap();
-        fs::write(&program, "the second").unwrap();
-        assert_eq!(next(&mut updates).unwrap(), Found::NewProgram);
+        fs::write(&program, "of another command").unwrap();
+        std::thread::sleep(SETTLES * 3);
         let nothing = updates.look(|| Err(AppError::NoCheckout)).unwrap();
-        assert_eq!(nothing, Found::Nothing, "the page's file is not the program's");
+        assert_eq!(nothing, Found::Nothing, "neither is a change of the program");
 
         fs::write(&source, "changed").unwrap();
         assert!(next(&mut updates).is_err(), "it asked for a build");
+        assert_eq!(updates.built(false), Found::Failed);
+        fs::write(&program, "of its own build").unwrap();
+        assert_eq!(updates.built(true), Found::NewProgram);
+        assert_eq!(updates.built(true), Found::Nothing, "it is told once");
+        fs::write(&program, "of its own build, again").unwrap();
+        updates.due = Some((source, Instant::now()));
+        assert_eq!(updates.built(true), Found::Nothing, "one more is to come");
     }
 }
