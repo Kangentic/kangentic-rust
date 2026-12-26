@@ -73,7 +73,7 @@ pub fn pass_on(real: &Path, arguments: &[impl AsRef<OsStr>]) -> Option<i32> {
 }
 
 /// This program is in `<live folder>/bin`.
-pub fn live_folder() -> Option<PathBuf> {
+fn live_folder() -> Option<PathBuf> {
     let program = env::current_exe().ok()?;
     program.parent().and_then(Path::parent).map(Path::to_owned)
 }
