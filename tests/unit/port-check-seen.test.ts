@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { filesNow, lastGood, passedAt, rememberPass } from '../../scripts/port-check-seen.mjs';
+import { changedBetween, filesNow, lastGood, passedAt, rememberPass } from '../../scripts/port-check-seen.mjs';
 
 // Each test starts git many times, which takes seconds while other builds run.
 describe('port-check-seen', { timeout: 60_000 }, () => {
@@ -62,11 +62,16 @@ describe('port-check-seen', { timeout: 60_000 }, () => {
     expect(passedAt(root, { files, mergeBase: 'b' })).toBeUndefined();
   });
 
-  it('does not keep a pass when a file changed while the check ran', () => {
+  it('keeps a pass for the files as they were when one changed while the check ran', () => {
     const files = filesNow(root);
     write('one.rs', 'fn one() { }\n');
-    rememberPass(root, { files, mergeBase: 'a' });
-    expect(fs.readdirSync(path.join(root, 'target'))).toEqual([]);
+    expect(changedBetween(root, files, filesNow(root))).toEqual(['one.rs']);
+    rememberPass(root, { files, mergeBase: 'a' }, ['one']);
+    expect(passedAt(root, { files: filesNow(root), mergeBase: 'a' })).toBeUndefined();
+    expect(lastGood(root, { files: filesNow(root) })).toMatchObject({ files, changed: ['one.rs'], owed: ['one'] });
+    // Taken back later, it is still owed: the check may have read it while it was different.
+    write('one.rs', 'fn one() {}\n');
+    expect(passedAt(root, { files, mergeBase: 'a' })).toBeUndefined();
   });
 
   it('says what changed since the last pass, whatever the branch is compared with', () => {
@@ -95,6 +100,7 @@ describe('port-check-seen', { timeout: 60_000 }, () => {
     expect(filesNow(root)).toBeUndefined();
     expect(passedAt(root, { files: undefined, mergeBase: 'a' })).toBeUndefined();
     expect(lastGood(root, { files: undefined })).toBeUndefined();
+    expect(changedBetween(root, undefined, 'a')).toBeUndefined();
     fs.writeFileSync(path.join(root, 'target', 'port-check.passed.json'), JSON.stringify({ files: 'a', mergeBase: 'a', at: 'then' }));
     expect(lastGood(root, { files: 'b' })).toBeUndefined();
   });
