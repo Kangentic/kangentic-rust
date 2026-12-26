@@ -529,6 +529,9 @@ async fn serve(
         {
             tokio::task::spawn_local(rest);
         }
+        // What it left for later goes before the next message, as a `setImmediate` of the original does. Else a page that
+        // asks at once gets the columns that a new project's board file is about to replace.
+        tokio::task::yield_now().await;
     }
     None
 }

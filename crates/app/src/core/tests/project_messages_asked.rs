@@ -403,3 +403,50 @@ async fn a_project_whose_folder_is_gone_can_be_deleted() {
     let listed = desktop.send::<project_messages::List>(json!({})).await.unwrap();
     assert!(listed.iter().all(|listed| listed.id != project.id));
 }
+
+/// A board of somebody else, as in a repo that was cloned: the ids of its columns are its own.
+async fn with_a_board_of_its_own(desktop: &Desktop, folder: &Path) {
+    let team = std::fs::read_to_string(desktop.team_file().await).unwrap();
+    let mut team: Value = serde_json::from_str(&team).unwrap();
+    for (place, column) in team["columns"].as_array_mut().unwrap().iter_mut().enumerate() {
+        column["id"] = json!(format!("00000000-0000-4000-8000-00000000000{place}"));
+    }
+    std::fs::write(folder.join("kangentic.json"), team.to_string()).unwrap();
+}
+
+/// The original applies the board's file in a `setImmediate`, which is over before the next message. Here the next one
+/// is in the queue already, as when the thread was held up right after its answer.
+#[tokio::test]
+async fn a_new_projects_board_has_its_files_columns_when_the_next_message_asks() {
+    let desktop = start();
+    let project = desktop.made("cloned").await;
+    with_a_board_of_its_own(&desktop, Path::new(&project.path)).await;
+
+    let (go_on, may_go_on) = std::sync::mpsc::channel::<()>();
+    let held = desktop.desk.ask(move |_: &Desk| {
+        may_go_on.recv().unwrap();
+        Ok(())
+    });
+    let opening = desktop
+        .desk
+        .tell(message::<project_messages::Open>(json!({ "id": project.id })));
+    let listing = desktop
+        .desk
+        .tell(message::<swimlanes::List>(json!({ "projectId": null })));
+    go_on.send(()).unwrap();
+    held.await.unwrap();
+    opening.await.unwrap();
+    let columns = listing.await.unwrap();
+    let shown: Vec<String> = columns.into_iter().map(|column| column.id).collect();
+    let kept: Vec<String> = desktop
+        .columns()
+        .await
+        .into_iter()
+        .map(|column| column.id)
+        .collect();
+    assert_eq!(
+        shown, kept,
+        "the page keeps the ids it got, and makes tasks with them"
+    );
+    assert_eq!(kept[0], "00000000-0000-4000-8000-000000000000");
+}
