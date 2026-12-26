@@ -142,6 +142,7 @@ pub fn GuestPageView(page: GuestPage) -> Element {
                 ..CoverState::default()
             },
             is_driving: false,
+            is_stopped: false,
             drive_reason: None,
         },
     );
