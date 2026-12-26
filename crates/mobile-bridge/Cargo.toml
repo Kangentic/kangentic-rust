@@ -50,13 +50,7 @@ sources = [
     "src/main/mobile-bridge/session/subscription-registry.ts",
     "src/main/mobile-bridge/spawn-progress-feed.ts",
 ]
-open = [
-    # Passed in: the folder of the settings.
-    { name = "PATHS", from = "src/main/config/paths.ts" },
-    # Both come in through `GuardedWrites` of analytics-push.
-    { name = "safeWriteJson", from = "src/main/safe-write.ts" },
-    { name = "reportSyncWriteFailure", from = "src/main/config/write-failure-notice.ts" },
-]
+open = []
 
 [lints]
 workspace = true

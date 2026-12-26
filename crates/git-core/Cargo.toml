@@ -44,11 +44,7 @@ sources = [
     "src/main/git/worktree-head.ts",
     "src/main/git/zombie-reaper.ts",
 ]
-open = [
-    { name = "hostAccessFor", from = "src/main/remote/host-transfer.ts" },
-    { name = "getPortForwardPlan", from = "src/main/remote/port-forward-plan.ts" },
-    { name = "resolveShellRemote", from = "src/main/remote/remote-launch.ts" },
-]
+open = []
 
 [lints]
 workspace = true

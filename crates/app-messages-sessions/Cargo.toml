@@ -29,9 +29,7 @@ sources = [
   "src/main/ipc/handlers/usage-stats.ts",
   "src/main/ipc/handlers/workflows.ts",
 ]
-open = [
-    { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
-]
+open = []
 
 [lints]
 workspace = true

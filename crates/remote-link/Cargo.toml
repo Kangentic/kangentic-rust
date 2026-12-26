@@ -32,33 +32,7 @@ sources = [
   "src/main/remote/protocol/messages.ts",
   "src/main/remote/protocol/resume-endpoint.ts",
 ]
-open = [
-  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-  { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
-  { name = "toPtyHostError", from = "src/main/pty/host/protocol.ts" },
-  { name = "fromPtyHostError", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostCommand", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostEvent", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostMethod", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostRequestMap", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostSpawnParams", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostSpawnResult", from = "src/main/pty/host/protocol.ts" },
-  { name = "RendererPort", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostError", from = "src/main/pty/host/protocol.ts" },
-  { name = "PtyHostRequestOptions", from = "src/main/pty/host/pty-host-client.ts" },
-  { name = "PtyHostTransport", from = "src/main/pty/host/pty-host-client.ts" },
-  { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
-  { name = "PtyHostCoreDeps", from = "src/main/pty/host/pty-host-core.ts" },
-  { name = "writeExitSteps", from = "src/main/pty/shutdown/exit-sequence.ts" },
-  { name = "FISH_START_ARGS", from = "src/main/pty/spawn/fish-start-args.ts" },
-  { name = "commandRoute", from = "src/main/remote/host-routes.ts" },
-  { name = "requestRoute", from = "src/main/remote/host-routes.ts" },
-  { name = "childProcessEnv", from = "src/main/shared/child-env.ts" },
-  { name = "killChildTreeNow", from = "src/main/shared/child-tree-stop.ts" },
-  { name = "stopChildTree", from = "src/main/shared/child-tree-stop.ts" },
-  { name = "spawnOffMain", from = "src/main/utility-process/off-main-spawn.ts" },
-  { name = "OffMainChild", from = "src/main/utility-process/off-main-spawn.ts" },
-]
+open = []
 
 [lints]
 workspace = true

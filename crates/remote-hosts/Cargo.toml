@@ -41,29 +41,7 @@ sources = [
   "src/main/remote/ssh-setup.ts",
   "src/main/workflows/engine/workflow-engine-core.ts",
 ]
-open = [
-  { name = "AgentAdapter", from = "src/main/agent/agent-adapter.ts" },
-  { name = "invalidateHostAgentList", from = "src/main/agent/agent-list.ts" },
-  { name = "agentRegistry", from = "src/main/agent/agent-registry.ts" },
-  { name = "PATHS", from = "src/main/config/paths.ts" },
-  { name = "isRenameOntoHeldFile", from = "src/main/config/write-failure-notice.ts" },
-  { name = "getExistingProjectDb", from = "src/main/db/database.ts" },
-  { name = "renameWithRetry", from = "src/main/fs/directory-move.ts" },
-  { name = "RemoteWorktreeBackend", from = "src/main/git/remote-worktree.ts" },
-  { name = "setRemoteWorktreeResolver", from = "src/main/git/remote-worktree.ts" },
-  { name = "HOOK_OUTPUT_LOG_CHARS", from = "src/main/git/worktree-add.ts" },
-  { name = "EnsureWorktreeResult", from = "src/main/git/worktree-manager.ts" },
-  { name = "removeFolderWithinBudget", from = "src/main/git/remove-folder-within-budget.ts" },
-  { name = "TASK_MARK_FILE", from = "src/main/git/worktree-task-mark.ts" },
-  { name = "ProgramUpdateSessionDeps", from = "src/main/ipc/helpers/program-update-sessions.ts" },
-  { name = "RemoveProjectFolder", from = "src/main/ipc/helpers/project-folder-removal.ts" },
-  { name = "HostHandledErrors", from = "src/main/pty/host/host-handled-error.ts" },
-  { name = "PtyHostCore", from = "src/main/pty/host/pty-host-core.ts" },
-  { name = "RemoteSessionAdoption", from = "src/main/pty/session-manager.ts" },
-  { name = "SessionManager", from = "src/main/pty/session-manager.ts" },
-  { name = "sessionOutputPaths", from = "src/main/transition-engine/session-paths.ts" },
-  { name = "AgentParser", from = "src/shared/types.ts" },
-]
+open = []
 
 [lints]
 workspace = true

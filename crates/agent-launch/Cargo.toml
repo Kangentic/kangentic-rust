@@ -83,9 +83,7 @@ sources = [
     "src/main/running-work-approval/owner-approval.ts",
     "src/main/running-work-approval/pending-asks.ts",
 ]
-open = [
-    { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
-]
+open = []
 
 [lints]
 workspace = true

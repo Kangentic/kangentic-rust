@@ -40,10 +40,7 @@ sources = [
     "src/main/project-ownership/set-aside.ts",
     "src/main/search/search-core.ts",
 ]
-open = [
-    { name = "AgentPaths", from = "src/main/remote/host-paths.ts" },
-    { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
-]
+open = []
 
 [lints]
 workspace = true

@@ -58,14 +58,7 @@ sources = [
     "src/main/utility-process/restart-policy.ts",
     "src/main/utility-process/stderr-tail.ts",
 ]
-open = [
-    { name = "isHostCommandNotStarted", from = "src/main/remote/protocol/messages.ts" },
-    { name = "HostCommandRequest", from = "src/main/remote/protocol/messages.ts" },
-    { name = "HostCommandResult", from = "src/main/remote/protocol/messages.ts" },
-    { name = "HostFileWrite", from = "src/main/remote/protocol/messages.ts" },
-    { name = "JsonPatchRequest", from = "src/main/remote/protocol/messages.ts" },
-    { name = "JsonPatchResult", from = "src/main/remote/protocol/messages.ts" },
-]
+open = []
 
 [lints]
 workspace = true

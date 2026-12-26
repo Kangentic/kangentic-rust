@@ -77,10 +77,7 @@ sources = [
     "src/main/monitor/monitor-snapshot-sources.ts",
     "src/main/monitor/task-detail-bundle.ts",
 ]
-open = [
-    { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
-    { name = "hostAccessFor", from = "src/main/remote/host-transfer.ts" },
-]
+open = []
 
 [lints]
 workspace = true

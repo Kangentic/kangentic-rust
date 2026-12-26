@@ -45,21 +45,6 @@ sources = [
   "src/main/platform/stay-awake-main.ts",
   "src/main/projects/project-paused-tasks.ts",
 ]
-open = [
-    { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
-    { name = "HOST_TEAM_PENDING_REASON", from = "src/main/remote/remote-board-config.ts" },
-    { name = "HOST_TEAM_POLL_MS", from = "src/main/remote/remote-board-config.ts" },
-    { name = "HOST_TEAM_RESEND_MAX_MS", from = "src/main/remote/remote-board-config.ts" },
-    { name = "HOST_TEAM_TOO_LARGE_POLL_MS", from = "src/main/remote/remote-board-config.ts" },
-    { name = "HOST_TEAM_TOO_LARGE_REASON", from = "src/main/remote/remote-board-config.ts" },
-    { name = "HOST_TEAM_UNREACHABLE_REASON", from = "src/main/remote/remote-board-config.ts" },
-    { name = "HOST_TEAM_WRITE_FAILED_REASON", from = "src/main/remote/remote-board-config.ts" },
-    { name = "LOG_HAS_DETAILS_REASON", from = "src/main/remote/remote-board-config.ts" },
-    { name = "hostTeamFilePath", from = "src/main/remote/remote-board-config.ts" },
-    { name = "readHostTeamFile", from = "src/main/remote/remote-board-config.ts" },
-    { name = "teamNotAppliedWarning", from = "src/main/remote/remote-board-config.ts" },
-    { name = "writeHostTeamFile", from = "src/main/remote/remote-board-config.ts" },
-]
 
 [lints]
 workspace = true

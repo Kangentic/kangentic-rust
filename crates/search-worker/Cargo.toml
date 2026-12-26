@@ -39,10 +39,6 @@ sources = [
   "src/main/retrieval/worker/unpacked-packages.ts",
   "src/main/retrieval/worker/worker-app-nap.ts",
 ]
-open = [
-  { name = "sliceTranscriptWindow", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
-  { name = "TranscriptSync", from = "src/main/mobile-bridge/handlers/transcript-sync.ts" },
-]
 
 [lints]
 workspace = true

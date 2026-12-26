@@ -57,10 +57,6 @@ sources = [
 ]
 open = [
     { name = "libheif.HeifDecoder", from = "src/main/artifacts/local/picture/picture-decode.ts" },
-    { name = "pullHostFilesFor", from = "src/main/remote/host-file-sync.ts" },
-    { name = "pushHostFilesForSpawn", from = "src/main/remote/host-file-sync.ts" },
-    { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },
-    { name = "resolveSpawnCli", from = "src/main/remote/remote-launch.ts" },
 ]
 
 [lints]

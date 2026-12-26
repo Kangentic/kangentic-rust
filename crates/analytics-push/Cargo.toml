@@ -42,16 +42,7 @@ sources = [
     "src/main/mobile-bridge/uploads/upload-store.ts",
     "src/main/mobile-bridge/uploads/upload-sweep.ts",
 ]
-open = [
-    { name = "mobileBridgeReporter", from = "src/main/mobile-bridge/mobile-bridge-report.ts" },
-    { name = "addOrReplaceDevice", from = "src/main/mobile-bridge/roster-store.ts" },
-    { name = "agentPathsForProjectPath", from = "src/main/remote/host-paths.ts" },
-    { name = "copyAttachmentsToHost", from = "src/main/remote/host-attachments.ts" },
-    { name = "BridgeIdentity", from = "src/main/mobile-bridge/identity.ts" },
-    { name = "isAbsentFile", from = "src/main/mobile-bridge/roster-store.ts" },
-    { name = "BoardEventBus", from = "src/main/mobile-bridge/board-event-bus.ts" },
-    { name = "BoardChangedEvent", from = "src/main/mobile-bridge/board-event-bus.ts" },
-]
+open = []
 
 [lints]
 workspace = true

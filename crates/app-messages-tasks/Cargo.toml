@@ -34,9 +34,7 @@ sources = [
   "src/main/ipc/handlers/task-move-controllers.ts",
   "src/main/ipc/handlers/task-move.ts",
 ]
-open = [
-    { name = "MobileBridgeService", from = "src/main/mobile-bridge/mobile-bridge-service.ts" },
-]
+open = []
 
 [lints]
 workspace = true

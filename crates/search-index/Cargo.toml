@@ -42,9 +42,7 @@ sources = [
   "src/main/retrieval/write-budget.ts",
   "src/main/shell-pane/shell-pane-service.ts",
 ]
-open = [
-    { name = "resolveShellRemote", from = "src/main/remote/remote-launch.ts" },
-]
+open = []
 
 [lints]
 workspace = true

@@ -43,19 +43,7 @@ sources = [
   "src/main/pty/virtual-screen.ts",
   "src/main/pty/write-queue.ts",
 ]
-open = [
-    { name = "settleHostFiles", from = "src/main/remote/host-file-sync.ts" },
-    { name = "remoteTranscriptSource", from = "src/main/remote/remote-session-relay.ts" },
-    { name = "RemoteSessionRegistration", from = "src/main/remote/remote-session-relay.ts" },
-    { name = "liveRefusalOf", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "LiveSpawnRefusalSettler", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "LiveRefusalSettlement", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "isClearedRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "isLiveSpawnRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "noteLiveRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "siblingHostRemoval", from = "src/main/remote/live-spawn-refusal.ts" },
-    { name = "unsettledRefusal", from = "src/main/remote/live-spawn-refusal.ts" },
-]
+open = []
 
 [lints]
 workspace = true
