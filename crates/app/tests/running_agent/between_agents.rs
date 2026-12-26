@@ -190,9 +190,11 @@ async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_a
     // The home that the shell names is one that Claude has used. No agent starts with a home that is not there.
     fs::rename(folder.join("home/.claude"), folder.join("own-claude")).unwrap();
     also_in_the_agent(&core, &SEEN.replace('\n', " "));
-    // Starts as the app starts it: `-ilc <command>`, with hardly a variable.
+    // The app asks it with `-ilc <command>`, and starts it with `--login` for each terminal. There it sets nothing, so an
+    // agent has only what the app gives it.
     let shell = folder.join("login-shell");
-    let text = "#!/bin/sh\necho hello of an rc file\nsleep 3\nexport CLAUDE_CONFIG_DIR=\"$(dirname \"$0\")/own-claude\"\n\
+    let text = "#!/bin/sh\n[ \"$1\" = -ilc ] || exec /bin/bash --norc -i\necho hello of an rc file\nsleep 3\n\
+        export CLAUDE_CONFIG_DIR=\"$(dirname \"$0\")/own-claude\"\n\
         export PATH=/opt/of-the-shell:/usr/bin:/bin\neval \"$2\"\n";
     fs::write(&shell, text).unwrap();
     assert!(
