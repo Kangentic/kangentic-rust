@@ -2,6 +2,7 @@
 //! into the project. What is expected is what the tools of 0.74.0 do to the board, but that no agent starts.
 
 use kangentic_artifact_viewer::bridge::messages::mcp_server::CheckConnection;
+use kangentic_artifact_viewer::bridge::messages::workflows;
 use kangentic_shared_types::McpConnectionCheck;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
@@ -283,6 +284,28 @@ async fn a_core_with_agents_has_the_tools_that_steer_them() {
     // This one is for a caller with shells of its own that the app hears of, and here nobody says who asks.
     let for_a_session = ["kangentic_mark_background_service"];
     assert_eq!(tools_missing(&start_with_agents()).await, for_a_session);
+}
+
+// The plan approval of a column decides what a plan shows of its tasks on that board.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_page_of_a_workflow_hears_that_an_agent_changed_a_column() {
+    let desktop = start_with_agents();
+    let project = desktop.project_id().await;
+    let agent = Agent::of(&desktop).await;
+    let asked = json!({ "projectId": project, "sourceTaskId": null });
+    let made = desktop.send::<workflows::Create>(asked).await.unwrap();
+    let planned = json!({ "projectId": project, "workflowId": made.id, "input": { "title": "Planned" } });
+    desktop.send::<workflows::AddTask>(planned).await.unwrap();
+
+    let is_told = |push: &SentPush| push.read::<workflows::OnChanged>().is_some();
+    let changes = async {
+        let changed = json!({ "column": "Testing", "planApproval": "automatic" });
+        agent.does("kangentic_update_column", changed).await;
+    };
+    let heard = desktop.heard(changes, is_told).await;
+    let told = heard.last().unwrap().read::<workflows::OnChanged>().unwrap();
+    assert_eq!(told.event.workflow_id, made.id);
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and starts no process

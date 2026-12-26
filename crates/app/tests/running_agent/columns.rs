@@ -20,9 +20,9 @@ const TITLE: &str = r#"Fix "the" $HOME 'door' & go"#;
 const TITLE_IN_A_SCRIPT: &str = "Fix the HOME 'door'  go";
 
 /// Longer than a turn of the mock and the silence that has to follow it.
-const TURN_OVER: Duration = Duration::from_secs(4);
+pub(super) const TURN_OVER: Duration = Duration::from_secs(4);
 
-fn row(name: &str, kind: &str, trigger: &str, config: Value) -> Value {
+pub(super) fn row(name: &str, kind: &str, trigger: &str, config: Value) -> Value {
     json!({
         "name": name, "type": kind, "trigger": trigger, "enabled": true, "config": config, "condition": null,
         "final_line": null, "text_match_source": "agent", "filter": null, "max_runs": null,
@@ -30,25 +30,25 @@ fn row(name: &str, kind: &str, trigger: &str, config: Value) -> Value {
 }
 
 impl AgentRun {
-    async fn ask(&self, name: &str, fields: Value) -> Value {
+    pub(super) async fn ask(&self, name: &str, fields: Value) -> Value {
         let fields = serde_json::value::to_raw_value(&fields).unwrap();
         let answer = self.window.ask_by_name(name, fields).await.unwrap().await;
         let answer = answer.unwrap_or_else(|error| panic!("{name}: {error}"));
         serde_json::from_str(answer.get()).unwrap()
     }
 
-    async fn give_rows(&self, column: &str, rows: &[Value]) {
+    pub(super) async fn give_rows(&self, column: &str, rows: &[Value]) {
         let asked = json!({ "swimlaneId": self.column(column).await, "rows": rows, "projectId": null });
         self.ask("automation:replaceForColumn", asked).await;
     }
 
-    async fn change_column(&self, column: &str, mut fields: Value) {
+    pub(super) async fn change_column(&self, column: &str, mut fields: Value) {
         fields["id"] = json!(self.column(column).await);
         self.ask("swimlane:update", json!({ "input": fields, "projectId": null }))
             .await;
     }
 
-    async fn new_task(&self, title: &str) -> String {
+    pub(super) async fn new_task(&self, title: &str) -> String {
         let input = json!({ "title": title, "description": "", "swimlane_id": self.column("To Do").await });
         let task = self
             .ask("task:create", json!({ "input": input, "projectId": null }))
@@ -56,13 +56,13 @@ impl AgentRun {
         task["id"].as_str().unwrap().to_owned()
     }
 
-    async fn move_to(&self, task: &str, column: &str) {
+    pub(super) async fn move_to(&self, task: &str, column: &str) {
         let input = json!({ "taskId": task, "targetSwimlaneId": self.column(column).await });
         self.ask("task:move", json!({ "input": input, "projectId": null }))
             .await;
     }
 
-    async fn is_in(&self, task: &str, column: &str) -> bool {
+    pub(super) async fn is_in(&self, task: &str, column: &str) -> bool {
         let column = self.column(column).await;
         let tasks = self.ask("task:list", json!({ "swimlaneId": null })).await;
         let tasks = tasks.as_array().unwrap();
@@ -72,7 +72,7 @@ impl AgentRun {
     }
 
     /// The rows that ran for a task, as `name: status, detail`.
-    async fn runs(&self, task: &str) -> Vec<String> {
+    pub(super) async fn runs(&self, task: &str) -> Vec<String> {
         let runs = self
             .ask(
                 "automation:runsForTask",
@@ -88,7 +88,7 @@ impl AgentRun {
     }
 
     /// Waits until a run is written down as `expected`.
-    async fn ran(&self, task: &str, expected: &str) {
+    pub(super) async fn ran(&self, task: &str, expected: &str) {
         let waiting = async {
             while !self.runs(task).await.iter().any(|run| run == expected) {
                 sleep(Duration::from_millis(200)).await;
@@ -104,19 +104,19 @@ impl AgentRun {
     }
 
     /// How many starts of an agent have `text` in their arguments.
-    fn started_with(&self, text: &str) -> usize {
+    pub(super) fn started_with(&self, text: &str) -> usize {
         self.starts().matches(text).count()
     }
 
     /// Waits until an agent has started that knows `text`, and for the end of its first turn.
-    async fn agent_with(&self, text: &str) {
+    pub(super) async fn agent_with(&self, text: &str) {
         until(text, LIMIT, || self.started_with(text) > 0).await;
         sleep(TURN_OVER).await;
     }
 }
 
 /// The next push of this name.
-async fn heard(pushes: &mut Follower<Pushes>, method: &str) -> Value {
+pub(super) async fn heard(pushes: &mut Follower<Pushes>, method: &str) -> Value {
     let hearing = async {
         loop {
             if let Update::Change { change, .. } = pushes.next().await.unwrap()
