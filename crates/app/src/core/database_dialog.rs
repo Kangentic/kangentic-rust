@@ -180,6 +180,9 @@ mod tests {
             message: "It cannot be read".to_owned(),
             detail: "index.db".to_owned(),
             buttons,
+            plain_buttons: true,
+            default_button: Some(0),
+            cancel_button: Some(1),
         };
         assert_eq!(shown, [expected]);
     }
