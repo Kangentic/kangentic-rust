@@ -96,5 +96,8 @@ rusqlite = { workspace = true, features = ["hooks"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "6", default-features = false, features = ["service"] }
+
 [target.'cfg(windows)'.dev-dependencies]
 junction = "1"
