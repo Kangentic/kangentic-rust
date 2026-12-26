@@ -31,6 +31,7 @@ use kangentic_db_repositories::{DevPortListeners, ProjectRepository, RepositoryE
 use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
 use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
+use kangentic_remote_hosts::ssh_setup::system_user_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
@@ -222,7 +223,10 @@ impl Desk {
                 unique_name(base, &taken, now_ms)
             }),
             host_name: system_host_name().unwrap_or_default(),
-            user_name: named(&["USERNAME", "USER"]).unwrap_or_else(|| "unknown".to_owned()),
+            user_name: system_user_name()()
+                .ok()
+                .or_else(|| named(&["USERNAME", "USER"]))
+                .unwrap_or_else(|| "unknown".to_owned()),
             is_ephemeral: facts().is_preview(),
             runtime: runtime.clone(),
         });
