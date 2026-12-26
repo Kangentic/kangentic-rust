@@ -40,6 +40,8 @@ const MISSING_WORDS = {
   plan_approval: 'manual',
   session_target: 'main',
   session_spawn_strategy: 'create_or_resume',
+  // A session that a spec removes. `remove` of `src/main/pty/session-manager.ts` and the mock's own removal send it so.
+  status: 'exited',
 };
 
 /**

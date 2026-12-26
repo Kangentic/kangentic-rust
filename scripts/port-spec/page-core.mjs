@@ -200,6 +200,8 @@ function installCore(table, shapes, makeFill) {
   function hearPushes() {
     if (hears.pushes) return;
     hears.pushes = true;
+    // Before a terminal joins, as the original's window does. A spec looks whether anybody hears the output.
+    if (window.electronAPI.sessions?.onData) hearData();
     for (const [method, names] of Object.entries(table.pushes)) {
       if (method !== 'sessions.onData') hearPush(method, names);
     }
