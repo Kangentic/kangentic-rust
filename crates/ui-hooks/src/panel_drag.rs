@@ -98,8 +98,12 @@ fn listen(kind: InputKind, run: impl Fn(&dyn InputEvent) + 'static) -> Subscript
 impl PanelDragPage for BrowserPanelDrag {
     fn set_body_style(&self, name: &str, value: &str) {
         if let Some(body) = document().and_then(|document| document.body()) {
-            // The names and values here are ones every page knows.
+            // Fails only for a style that cannot be written, such as a computed one.
             let _ = body.style().set_property(name, value);
+            // WebKit knows it without the prefix only from Safari 27.3 on.
+            if name == "user-select" {
+                let _ = body.style().set_property("-webkit-user-select", value);
+            }
         }
     }
 

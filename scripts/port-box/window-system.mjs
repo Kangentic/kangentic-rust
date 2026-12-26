@@ -286,6 +286,55 @@ await check('the arrow keys mark the row they reach, also after the mouse', asyn
   x('key', 'Escape');
   assert.deepEqual([first.isMarked, next.isMarked], [false, true]);
 });
+await check('a pull on an edge selects no text, and neither does a button', async () => {
+  const handle = '[data-testid="sidebar-resize-handle"]';
+  await onScreen(handle);
+  await page.evaluate((wanted) => {
+    window.during = [];
+    document.addEventListener('mousemove', () => window.during.push(document.body.style.webkitUserSelect));
+    window.sidebar = () => document.querySelector(wanted).getBoundingClientRect().x;
+  }, handle);
+  const before = await page.evaluate(() => window.sidebar());
+  const from = await onScreen(handle);
+  await pull(from, { x: from.x + 80, y: from.y + 60 });
+  await until('a wider sidebar', () => page.evaluate((was) => window.sidebar() > was + 60, before));
+  const back = await onScreen(handle);
+  await pull(back, { x: back.x - 80, y: back.y });
+  await until('the width from before', () => page.evaluate((was) => Math.abs(window.sidebar() - was) <= 2, before));
+  const { during, ...after } = await page.evaluate(() => ({
+    during: window.during.includes('none'),
+    body: document.body.style.webkitUserSelect,
+    selected: getSelection().toString(),
+    button: getComputedStyle(document.querySelector('[data-testid="view-toggle-backlog"]')).webkitUserSelect,
+  }));
+  assert.ok(during, 'the page keeps its text from being selected during the pull');
+  assert.deepEqual(after, { body: '', selected: '', button: 'none' });
+});
+await check('the Command Terminal follows each pull on its edge', async () => {
+  const width = () => page.evaluate(() => document.querySelector('[data-testid="command-terminal-panel"]')?.getBoundingClientRect().width ?? 0);
+  const edge = () => onScreen('[data-testid="command-terminal-panel-resize-e"]');
+  x('key', 'ctrl+shift+p');
+  await until('the panel', async () => await width() > 0);
+  await sleep(400);
+  const widths = [await width()];
+  // The first pull may stop at the least width. The others have room.
+  const ways = [-150, 100, -60, 90];
+  try {
+    for (const way of ways) {
+      const from = await edge();
+      await pull(from, { x: from.x + way, y: from.y + 20 });
+      await sleep(300);
+      widths.push(await width());
+    }
+    const steps = widths.slice(1).map((one, index) => Math.round(one - widths[index]));
+    assert.ok(steps.every((step, index) => index === 0 || Math.abs(step - ways[index]) <= 3), JSON.stringify(widths));
+    assert.equal(await page.evaluate(() => getSelection().toString()), '');
+    return widths.map(Math.round).join(', ');
+  } finally {
+    x('key', 'ctrl+shift+p');
+    await until('no panel', async () => await width() === 0).catch(() => undefined);
+  }
+});
 await check('Paste of the menu puts the text in', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end('from another program');

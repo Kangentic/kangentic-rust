@@ -241,8 +241,8 @@ impl Placement {
             write(&pane, "width", &pixels(area.width));
             write(&pane, "height", &pixels(area.height));
             write(&pane, "opacity", if is_showing { "1" } else { "0" });
-            // The page would take the pointer from a drag that passes over it.
-            let takes_pointer = is_showing && !is_dragging();
+            // The page would take the pointer from a drag that passes over it. A drag keeps text from being selected.
+            let takes_pointer = is_showing && !page::is_body_unselectable();
             let pointer_events = if takes_pointer { "auto" } else { "none" };
             write(&pane, "pointer-events", pointer_events);
         }
@@ -295,12 +295,6 @@ fn area_to_show(place: &HtmlElement) -> Option<Area> {
         width: rect.width(),
         height: rect.height(),
     })
-}
-
-/// Whether a drag of the panel or of a window goes on. It keeps the text of the page from being selected.
-fn is_dragging() -> bool {
-    let body = page::document().and_then(|document| document.body());
-    body.is_some_and(|body| body.style().get_property_value("user-select").as_deref() == Ok("none"))
 }
 
 /// Places the pane, and gives whether it shows.

@@ -21,5 +21,5 @@ pub fn clear_snap_preview_dom() {
     };
     clear(".snap-zone-active", "display", "none");
     clear("[data-testid^=\"window-frame-\"]", "transform", "");
-    clear("body", "user-select", "");
+    page::set_body_user_select("");
 }

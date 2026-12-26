@@ -127,11 +127,7 @@ impl GesturePage for BrowserGestures {
     }
 
     fn set_text_selectable(&self, is_selectable: bool) {
-        if let Some(body) = page::document().and_then(|document| document.body()) {
-            let value = if is_selectable { "" } else { "none" };
-            // A name and values that every page knows.
-            let _ = body.style().set_property("user-select", value);
-        }
+        page::set_body_user_select(if is_selectable { "" } else { "none" });
     }
 }
 

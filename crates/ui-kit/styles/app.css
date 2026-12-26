@@ -19,6 +19,17 @@
   --text-2xl--line-height: 1.333334;
 }
 
+/* WebKit knows user-select without its prefix only from Safari 27.3 on. Tailwind's own classes have both names. These are
+   the rules of original.css that do not. */
+@layer base {
+  button {
+    -webkit-user-select: none;
+  }
+}
+.blame-gutter-annotation {
+  -webkit-user-select: none;
+}
+
 /* What has the keyboard gets a ring in Chromium's own orange in Electron. WebView2 gives it Edge's black and white.
    The original names no color where it leaves the ring to the browser. The Mac draws both in the system's color. */
 @supports not (font: -apple-system-body) {

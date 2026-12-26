@@ -66,6 +66,30 @@ pub fn focus(element: &WebElement) {
     }
 }
 
+/// WebKit knows `user-select` without its prefix only from Safari 27.3 on. Chromium takes the two as one.
+const USER_SELECT: [&str; 2] = ["user-select", "-webkit-user-select"];
+
+/// Says in the style of the whole page whether its text can be selected: `none`, or nothing to take that away.
+pub fn set_body_user_select(value: &str) {
+    let Some(body) = document().and_then(|document| document.body()) else {
+        return;
+    };
+    for name in USER_SELECT {
+        // Fails only for a style that cannot be written, such as a computed one.
+        let _ = body.style().set_property(name, value);
+    }
+}
+
+/// Whether the style of the page keeps its text from being selected, as it does while something is dragged.
+#[must_use]
+pub fn is_body_unselectable() -> bool {
+    let Some(body) = document().and_then(|document| document.body()) else {
+        return false;
+    };
+    let is_none = |name| body.style().get_property_value(name).as_deref() == Ok("none");
+    USER_SELECT.into_iter().any(is_none)
+}
+
 /// Runs `call` in the component that is drawn or handled now, whenever the browser asks for it.
 pub fn here<Input: 'static>(mut call: impl FnMut(Input) + 'static) -> impl FnMut(Input) + 'static {
     // Between two drawings there is a runtime and no component. The root stands in for one.
