@@ -11,8 +11,8 @@ import { startBoxWindow } from '../port-spec/box.mjs';
 import { startServer } from '../port-spec/serve.mjs';
 import { BOX_BROWSER, KEEP_DRAWING, repositoryRoot } from './programs.mjs';
 
-/** As large as the window of `seed.mjs`, without a bar of the browser. */
-const WINDOW = ['--window-position=60,60', '--window-size=1600,1000'];
+/** The page is as large as in the window of `seed.mjs`. The rest is the bar of the browser. */
+const WINDOW = ['--window-position=60,30', '--window-size=1600,1113'];
 
 /** `port` is where the page can be driven. `log` is an open file for what the browser prints. */
 export async function startPortInBox(program, environment, port, log) {
