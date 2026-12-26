@@ -1,6 +1,6 @@
 //! The fifteen marks that say what an agent, a terminal or a workflow does. The caller gives the color.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::core::{AttributeValue, queue_effect};
@@ -36,23 +36,23 @@ pub fn ActivityMark(
     // The mark says these itself.
     attributes
         .retain(|attribute| !["aria-hidden", "data-mark", "data-rest", "role"].contains(&attribute.name));
-    // After every drawing: a class of the caller's can start its motion again. The look at its motion makes the
-    // browser work out all styles, so it waits for the frame that does so anyway. No picture shows before that.
-    let waits = use_hook(|| Rc::new(Cell::new(false)));
-    queue_effect({
+    // The look at its motion makes the browser work out all styles, and an agent's news draws its mark again for another
+    // label alone. So it is for a drawing that can start the motion, and waits for the frame that works them out anyway.
+    // No picture shows before that. What starts it from outside, as a panel that shows again does, the browser says.
+    let drawn = use_hook(|| Rc::new(RefCell::new(None)));
+    let look = Some((mark, class.clone()));
+    if *drawn.borrow() != look {
+        drawn.replace(look);
         let group = group.clone();
-        move || {
-            if waits.replace(true) {
-                return;
-            }
+        queue_effect(move || {
             page::next_frame(move || {
-                waits.set(false);
                 if let Some(group) = group.get() {
                     anchor_motion_to_timeline(&group);
                 }
             });
-        }
-    });
+        });
+    }
+    let started = group.clone();
     rsx! {
         svg {
             view_box: "0 0 24 24",
@@ -69,6 +69,11 @@ pub fn ActivityMark(
             "data-rest": mark.rest(),
             role: if is_labelled { "img" },
             "aria-hidden": if !is_labelled { "true" },
+            onanimationstart: move |_| {
+                if let Some(group) = started.get() {
+                    anchor_motion_to_timeline(&group);
+                }
+            },
             ..attributes,
             g {
                 style: "pointer-events:none",
