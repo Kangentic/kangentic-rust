@@ -10,15 +10,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_activity_tracking::CommandReader;
-use kangentic_activity_tracking::background_shell::SystemOutputFiles;
+use kangentic_activity_tracking::background_shell::{OutputFiles, SystemOutputFiles};
+use kangentic_activity_tracking::{CommandReader, SHELL_WATCHER_VARIABLE, watches_background_shells};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
 use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
-use kangentic_agent_common::shared::child_env::process_environment;
+use kangentic_agent_common::shared::child_env::{Environment, process_environment};
 use kangentic_agent_common::shared::child_tree_stop::ChildTrees;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -144,6 +144,12 @@ impl Network for SystemNetwork {
             }
         })
     }
+}
+
+/// None when the user turned the watcher of the background shells off.
+fn shell_output_files(environment: &Environment) -> Option<Rc<dyn OutputFiles>> {
+    let watcher = environment.get(SHELL_WATCHER_VARIABLE).map(String::as_str);
+    watches_background_shells(watcher).then(|| Rc::new(SystemOutputFiles) as Rc<dyn OutputFiles>)
 }
 
 /// Starts the host: this program again, with another word. It ends once the core lets go of it.
@@ -320,7 +326,7 @@ impl SessionSide {
             }),
             commands: Rc::new(GitCommands(pull_requests)),
             processes,
-            shell_output_files: Rc::new(SystemOutputFiles),
+            shell_output_files: shell_output_files(&process_environment()),
             debug_snapshots: traces.snapshots,
             platform,
             arch: node_arch(),
@@ -347,5 +353,21 @@ impl SessionSide {
             holds,
             reaps,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_user_can_turn_the_watcher_of_background_shells_off() {
+        let watches = |value: Option<&str>| {
+            let set = value.map(|value| (SHELL_WATCHER_VARIABLE.to_owned(), value.to_owned()));
+            shell_output_files(&Environment::from_iter(set)).is_some()
+        };
+        assert!(watches(None));
+        assert!(watches(Some("1")));
+        assert!(!watches(Some("0")));
     }
 }

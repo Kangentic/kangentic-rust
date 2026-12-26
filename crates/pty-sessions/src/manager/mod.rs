@@ -127,7 +127,8 @@ pub struct ManagerParts {
     pub commands: Rc<dyn CommandReader>,
     /// Asked whether a process is there.
     pub processes: Arc<dyn Processes>,
-    pub shell_output_files: Rc<dyn OutputFiles>,
+    /// Without them nobody watches the background shells of the agents.
+    pub shell_output_files: Option<Rc<dyn OutputFiles>>,
     pub debug_snapshots: Option<Rc<dyn DebugSnapshots>>,
     pub platform: Platform,
     /// `process.arch`
@@ -277,9 +278,9 @@ impl SessionManager {
                     timers: main.timers.clone(),
                     host: link.clone(),
                     commands: parts.commands.clone(),
-                    shells: Some(ShellWatch {
+                    shells: parts.shell_output_files.clone().map(|files| ShellWatch {
                         probe: Rc::new(HostProcessProbe::new(parts.processes.clone(), list)),
-                        files: parts.shell_output_files.clone(),
+                        files,
                         options: BgShellWatcherOptions::default(),
                     }),
                     debug_snapshots: parts.debug_snapshots.clone(),

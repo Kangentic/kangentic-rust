@@ -382,7 +382,7 @@ impl Player {
             }),
             commands: Rc::new(Unused),
             processes: processes.clone(),
-            shell_output_files: Rc::new(ShellOutput(disk.clone())),
+            shell_output_files: Some(Rc::new(ShellOutput(disk.clone()))),
             debug_snapshots: None,
             platform,
             arch: "x64",
