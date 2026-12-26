@@ -3,33 +3,41 @@
 //! the core would come behind the page as it moves.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use kangentic_browser_pane::{PaneSystem, Rect, WindowHandle, WindowThread, browser_panes_drawn};
+use kangentic_browser_pane::{PaneSystem, Rect, WindowHandle, WindowThread, browser_panes};
 use kangentic_core_link::Request as _;
 use kangentic_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
 use kangentic_run_guard::RunGuard;
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use tauri::{AppHandle, State, WebviewWindow};
 
-use crate::pages::Pages;
+use crate::pages::{Opening, Pages};
 use crate::pane_messages::{PagePanePlace, PixelRect};
 use crate::window_messages::PanesSaid;
 
-/// The folder of the panes' browser, in the data folder. The app's own page is in another one.
-pub const PANES_FOLDER: &str = "panes";
+/// The folder of the browser that draws the app, in the data folder. Live updates have the same one, because the core
+/// looks in it for what the panes have kept, and does not know which of the two opened the window.
+pub const BROWSER_FOLDER: &str = "browser";
 
-/// The browser that draws the panes. This is the one line that names it.
-pub fn panes_in(
-    thread: Arc<dyn WindowThread>,
-    folder: PathBuf,
-    without_graphics_card: bool,
-) -> Arc<dyn PaneSystem> {
-    browser_panes_drawn(thread, folder, without_graphics_card)
+/// The folder of the browser that draws the panes. On Windows it is the app's own.
+const PANES_FOLDER: &str = if cfg!(windows) { BROWSER_FOLDER } else { "panes" };
+
+/// The panes of a window. This is the one function that names their browser.
+fn panes_of(opening: &Opening, guard: &RunGuard, thread: Arc<dyn WindowThread>) -> Arc<dyn PaneSystem> {
+    #[cfg(windows)]
+    {
+        let _ = guard;
+        opening.app_browser.panes(thread)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = opening;
+        browser_panes(thread, guard.data_dir().join(PANES_FOLDER))
+    }
 }
 
-struct ThreadOfWindows(AppHandle);
+pub struct ThreadOfWindows(pub AppHandle);
 
 impl WindowThread for ThreadOfWindows {
     fn run(&self, work: Box<dyn FnOnce() + Send>) {
@@ -47,7 +55,7 @@ impl WindowThread for NoWindows {
 
 /// What the core knows of the panes by itself: whether this computer can show one, and which data they have kept.
 pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
-    panes_in(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER), false)
+    browser_panes(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER))
 }
 
 /// The line back to the core.
@@ -147,15 +155,10 @@ fn own_pages(app: &AppHandle) -> kangentic_pane_link::OwnPages {
 }
 
 impl WindowPanes {
-    /// No browser starts before the first pane. It draws as the windows do, which is settled when the program starts.
-    pub fn new(app: &AppHandle, pages: &Arc<Pages>, folder: PathBuf, without_graphics_card: bool) -> Self {
+    pub fn new(app: &AppHandle, pages: &Arc<Pages>, opening: &Opening) -> Self {
         let handles = pages.handles.clone();
         let server = PaneServer::new(
-            panes_in(
-                Arc::new(ThreadOfWindows(app.clone())),
-                folder,
-                without_graphics_card,
-            ),
+            panes_of(opening, &pages.main.guard, Arc::new(ThreadOfWindows(app.clone()))),
             Arc::new(move |window| handles.get(window)),
             Arc::new(ToCore(Arc::downgrade(pages))),
             pages.main.runtime.inner().clone(),

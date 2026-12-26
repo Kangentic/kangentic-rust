@@ -5,12 +5,17 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
+#[cfg(windows)]
+use std::{thread, time::Duration};
 use std::{fs, io};
 
+#[cfg(windows)]
 use kangentic_app_core::program::resolve_graphics_mode;
 use kangentic_app_core::running::APP_ID;
 use kangentic_app_core::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
+#[cfg(windows)]
+use kangentic_browser_pane::AppBrowser;
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
@@ -29,7 +34,9 @@ use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::only_window::{self, Start};
-use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, browser_arguments, color};
+#[cfg(windows)]
+use crate::pages::browser_arguments;
+use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
 use crate::place::{Place, folder_in, named_data_dir, original_program};
 use crate::preview::{self, PreviewWindow};
 use crate::unpacked::unpack_early;
@@ -41,10 +48,14 @@ use crate::window_crashes::watch;
 use crate::window_files::tell_paths;
 use crate::window_menu;
 use crate::window_messages::Happened;
-use crate::window_panes::{self, PANES_FOLDER, WindowPanes};
+use crate::window_panes::{self, BROWSER_FOLDER, WindowPanes};
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 const TITLE: &str = "Kangentic Port";
+
+/// The board is there long before, and the core's own services start as late when no page says so.
+#[cfg(windows)]
+const AFTER_THE_BOARD: Duration = Duration::from_secs(5);
 
 /// What the window shows.
 pub enum Shows {
@@ -359,19 +370,19 @@ fn show(
         .permission("allow-pane-place")
         .permission("allow-system-menu")
         .permission("allow-window-left");
-    let (address, may_ask, browser) = match shows {
-        Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
-        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask, "browser"),
+    let (address, may_ask) = match shows {
+        Shows::Inside => (WebviewUrl::default(), may_ask),
+        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask),
         // Only this address, and only in a program that was started for live updates.
         Shows::Server(address) | Shows::Pages(address) => {
             let url = Url::parse(&format!("http://{address}/"))
                 .map_err(|error| AppError::io("the server's address")(io::Error::other(error)))?;
             let may_ask = may_ask.remote(format!("{url}*"));
-            (WebviewUrl::External(url), may_ask, "browser-live")
+            (WebviewUrl::External(url), may_ask)
         }
     };
     app.add_capability(may_ask)?;
-    let browser = folder_in(guard, browser).map_err(AppError::io("cannot use the browser's folder"))?;
+    let browser = folder_in(guard, BROWSER_FOLDER).map_err(AppError::io("cannot use the browser's folder"))?;
     let app_id = if Place::find()?.checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {
@@ -385,11 +396,18 @@ fn show(
     // Read here, because the window opens before there is a core.
     let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
     let settings = settings.as_deref();
-    let without_graphics_card = draws_without_graphics_card(settings);
+    #[cfg(windows)]
+    let app_browser = {
+        let arguments = browser_arguments(draws_without_graphics_card(settings));
+        AppBrowser::start(&browser, &arguments).map_err(|error| {
+            AppError::io("cannot start the browser that draws the app")(io::Error::other(error))
+        })?
+    };
     let opening = pages.open_like(Opening {
         address,
         browser,
-        browser_arguments: browser_arguments(without_graphics_card),
+        #[cfg(windows)]
+        app_browser,
         unfocused,
         until_restored: is_preview,
     });
@@ -407,6 +425,7 @@ fn show(
     let of_loads = Arc::clone(pages);
     let window = opening
         .window(app, MAIN, &arguments)
+        .map_err(|error| AppError::io("cannot open the window")(io::Error::other(error)))?
         .title(TITLE)
         .background_color(color(dark))
         .on_page_load(move |window, page| match page.event() {
@@ -464,11 +483,10 @@ fn show(
     wait_for_last_word(&window);
     if has_core {
         pages.handles.keep(None, &window);
-        let folder = folder_in(guard, PANES_FOLDER)
-            .map_err(AppError::io("cannot use the folder of the browser panes"))?;
         // There is one main window, so this is the first time.
-        let panes = WindowPanes::new(app.handle(), pages, folder, without_graphics_card);
-        let _ = pages.panes.set(panes);
+        let _ = pages.panes.set(WindowPanes::new(app.handle(), pages, opening));
+        #[cfg(windows)]
+        remove_deleted_profiles(&opening.app_browser);
         watch(&window, None, pages)?;
         tell_paths(&window)?;
     }
@@ -519,8 +537,25 @@ impl NewestCore {
     }
 }
 
+/// The folders of cookie jars that were deleted in an earlier run. The start has moved them out of the browser's way
+/// already, and there are none after most runs.
+#[cfg(windows)]
+fn remove_deleted_profiles(browser: &AppBrowser) {
+    if !browser.has_deleted_profiles() {
+        return;
+    }
+    let browser = browser.clone();
+    thread::spawn(move || {
+        thread::sleep(AFTER_THE_BOARD);
+        if let Err(error) = browser.remove_deleted_profiles() {
+            eprintln!("kangentic-app: some folders of deleted cookie jars stay until the next start: {error}");
+        }
+    });
+}
+
 /// `resolveGraphicsMode()`, as far as the settings say it. A graphics process that crashes ends the window at most, and
 /// never the core. So there is no last run that it ended.
+#[cfg(windows)]
 fn draws_without_graphics_card(settings: Option<&str>) -> bool {
     let settings = settings.and_then(|settings| serde_json::from_str(settings).ok());
     resolve_graphics_mode(is_test(), &settings.unwrap_or_default(), || None, None).software
