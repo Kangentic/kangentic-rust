@@ -1,6 +1,8 @@
 //! WebKitGTK, and the GTK around it.
 
 use std::cell::RefCell;
+use std::env;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
@@ -41,6 +43,41 @@ pub fn keep_moving() {
     }
 }
 
+/// Whether this person can use a graphics card, with `/dev` given. WebKit draws through OpenGL without asking. Where there
+/// is no card, Mesa works that out on the processor, and 8 busy terminals dropped 4 of 5 frames.
+pub fn has_graphics_card(devices: &Path) -> bool {
+    let opens = |device: &Path| File::options().read(true).write(true).open(device).is_ok();
+    let cards = fs::read_dir(devices.join("dri")).into_iter().flatten().flatten();
+    let mut cards = cards.filter(|card| card.file_name().to_string_lossy().starts_with("renderD"));
+    // The driver of NVIDIA can be there without the first kind, and the Linux of WSL has only the last.
+    cards.any(|card| opens(&card.path())) || opens(&devices.join("nvidiactl")) || opens(&devices.join("dxg"))
+}
+
+/// WebKit reads it once, before its first page. Any value but `0` counts, and this one says that it came from here.
+const NO_COMPOSITION: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
+const FROM_HERE: &str = "no-graphics-card";
+
+/// `app.disableHardwareAcceleration()`. WebGL still works. A person's own value of the variable stays.
+///
+/// WebKit has a setting for a page too. It is not used: changed while the first frame of a page was on its way, the page
+/// stood still for good.
+///
+/// # Safety
+///
+/// Only this thread may run yet.
+pub unsafe fn draw_without_graphics_card() {
+    if env::var_os(NO_COMPOSITION).is_none() {
+        // SAFETY: nobody reads the environment meanwhile, because the caller promises that there is no other thread.
+        unsafe { env::set_var(NO_COMPOSITION, FROM_HERE) };
+    }
+}
+
+/// The variable to take away from what this program starts, when it came from here.
+pub fn variable_of_the_window() -> Option<&'static str> {
+    env::var_os(NO_COMPOSITION)
+        .is_some_and(|value| value == FROM_HERE)
+        .then_some(NO_COMPOSITION)
+}
 /// `webContents.paste()`. A script of the page may not paste, and the browser around it may.
 pub fn paste(page: &WebviewWindow) -> tauri::Result<()> {
     page.with_webview(|webview| webview.inner().execute_editing_command("Paste"))
@@ -203,6 +240,22 @@ mod tests {
             }
         }
         drawn.as_ref().clone()
+    }
+
+    #[test]
+    fn a_card_counts_only_when_it_can_be_opened() {
+        let devices = tempfile::tempdir().unwrap();
+        assert!(!has_graphics_card(devices.path()));
+        let cards = devices.path().join("dri");
+        fs::create_dir(&cards).unwrap();
+        // It shows pictures, and draws none.
+        fs::write(cards.join("card0"), "").unwrap();
+        assert!(!has_graphics_card(devices.path()));
+        // Nobody can open a folder to write in it, as with a card that belongs to another group.
+        fs::create_dir(cards.join("renderD128")).unwrap();
+        assert!(!has_graphics_card(devices.path()));
+        fs::write(cards.join("renderD129"), "").unwrap();
+        assert!(has_graphics_card(devices.path()));
     }
 
     #[test]

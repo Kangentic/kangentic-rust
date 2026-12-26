@@ -7,8 +7,8 @@ mod on_mac;
 
 #[cfg(target_os = "linux")]
 pub use on_linux::{
-    before_windows, capture, drag_window, is_wayland, keep_moving, media_type, paste, remember_drops,
-    remember_presses,
+    before_windows, capture, drag_window, draw_without_graphics_card, has_graphics_card, is_wayland,
+    keep_moving, media_type, paste, remember_drops, remember_presses, variable_of_the_window,
 };
 #[cfg(target_os = "macos")]
 pub use on_mac::{capture, dropped_files, paste};

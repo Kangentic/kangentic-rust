@@ -1,7 +1,8 @@
 //! The window, and the commands its page has.
 
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
@@ -783,66 +784,18 @@ fn show(
     Ok(())
 }
 
-/// The program that a window starts its core with. Live updates put a newer one in its place while the window is open.
-struct NewestCore {
-    /// Where a newer one is put.
-    newest: PathBuf,
-    launch: Vec<String>,
-    program: Mutex<CoreProgram>,
-    is_first: AtomicBool,
-    /// Whether a core was there for this window. Before that there is nothing to carry on with.
-    has_run: AtomicBool,
-}
-
-impl NewestCore {
-    fn of(newest: PathBuf, guard: &RunGuard, launch: Vec<String>) -> Result<Self, AppError> {
-        Ok(Self {
-            program: Mutex::new(Self::find(&newest, guard, &launch)?),
-            newest,
-            launch,
-            is_first: AtomicBool::new(true),
-            has_run: AtomicBool::new(false),
-        })
+/// Call it before anything else of the window.
+///
+/// # Safety
+///
+/// Only this thread may run yet.
+#[cfg(target_os = "linux")]
+pub unsafe fn choose_how_to_draw(guard: &RunGuard) {
+    let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
+    if draws_without_graphics_card(settings.as_deref()) || !webkit::has_graphics_card(Path::new("/dev")) {
+        // SAFETY: the caller promises the same.
+        unsafe { webkit::draw_without_graphics_card() };
     }
-
-    fn find(newest: &Path, guard: &RunGuard, launch: &[String]) -> Result<CoreProgram, AppError> {
-        CoreProgram::of(newest, guard, launch.to_owned()).map_err(AppError::io("cannot prepare the core"))
-    }
-
-    /// A newer one only when it has to `replace` a core. After a core that crashed, the same one starts again.
-    fn program(&self, guard: &RunGuard, replace: bool) -> Result<CoreProgram, AppError> {
-        let is_first = self.is_first.swap(false, Ordering::Relaxed);
-        let newer = (replace && !is_first).then(|| Self::find(&self.newest, guard, &self.launch));
-        let newer = newer.transpose()?;
-        let mut program = self.program.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(newer) = newer {
-            *program = newer;
-        }
-        let program = program.clone();
-        Ok(if self.has_run.load(Ordering::Relaxed) {
-            program.that_carries_on()
-        } else {
-            program
-        })
-    }
-}
-
-/// The folders of cookie jars that were deleted in an earlier run. The start has moved them out of the browser's way
-/// already, and there are none after most runs.
-#[cfg(windows)]
-fn remove_deleted_profiles(browser: &AppBrowser) {
-    if !browser.has_deleted_profiles() {
-        return;
-    }
-    let browser = browser.clone();
-    thread::spawn(move || {
-        thread::sleep(AFTER_THE_BOARD);
-        if let Err(error) = browser.remove_deleted_profiles() {
-            eprintln!(
-                "kangentic-app: some folders of deleted cookie jars stay until the next start: {error}"
-            );
-        }
-    });
 }
 
 /// What the browser would be started with now.

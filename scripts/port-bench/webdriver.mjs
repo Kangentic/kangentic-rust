@@ -132,6 +132,17 @@ class WebKitPage {
   close() {}
 }
 
+/**
+ * WebKit and Mesa start a thread for each processor of the computer, and the container may use only a few of them. With
+ * 32 threads on 6 processors the board came after 10 s, and with 6 threads after 2 s.
+ */
+function threadsOfTheBox() {
+  const limit = '/sys/fs/cgroup/cpu.max';
+  const [quota, period] = (fs.existsSync(limit) ? fs.readFileSync(limit, 'utf8') : 'max').trim().split(' ').map(Number);
+  const processors = String(Math.floor(quota / period));
+  return quota > 0 ? { WTF_numberOfProcessorCores: processors, LP_NUM_THREADS: processors } : {};
+}
+
 /** Processes that run this very file. Its core is one of them, and has the word behind the name. */
 export function processesOf(executable, isWanted = () => true) {
   return fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).map((name) => {
@@ -155,7 +166,7 @@ export async function openWebKitWindow({ executable, args = [], env, cwd, log = 
   const port = await freePort();
   const driverProcess = spawn(DRIVER, [`--port=${port}`, '--host=127.0.0.1'], {
     // Tauri lets a driver in only with it.
-    env: { ...env, TAURI_WEBVIEW_AUTOMATION: 'true' }, cwd, stdio: ['ignore', log, log],
+    env: { ...threadsOfTheBox(), ...env, TAURI_WEBVIEW_AUTOMATION: 'true' }, cwd, stdio: ['ignore', log, log],
   });
   const driver = new Driver(port);
   const before = new Set(processesOf(program).map(({ pid }) => pid));

@@ -77,7 +77,8 @@ export async function openPrograms({ root: ROOT, executable, output, cards: CARD
       const port = await freePort();
       const spawnedAt = Date.now();
       const child = spawn(createRequire(import.meta.url)('electron'), [
-        '--no-sandbox', `--remote-debugging-port=${port}`, buildOriginalProgram(ROOT), `--user-data-dir=${path.join(home, 'user-data')}`,
+        // Without it Chromium gives no WebGL where there is no graphics card, and the terminals would be drawn another way.
+        '--no-sandbox', '--enable-unsafe-swiftshader', `--remote-debugging-port=${port}`, buildOriginalProgram(ROOT), `--user-data-dir=${path.join(home, 'user-data')}`,
       ], { cwd: homeFolders(home).project, env, stdio: ['ignore', log, log] });
       const ended = new Promise((resolve) => { child.once('exit', resolve); });
       const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => child.exitCode === null });

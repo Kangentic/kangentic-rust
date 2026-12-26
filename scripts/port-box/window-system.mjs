@@ -93,6 +93,19 @@ await check('nothing of the window goes to what it starts', () => {
   assert.deepEqual(names.filter(isOurs), []);
 });
 
+await check('without a graphics card WebKit draws on the processor', () => {
+  assert.ok(!fs.existsSync('/dev/dri'), 'there is no card');
+  const pages = fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).filter((pid) => {
+    try {
+      return fs.readFileSync(`/proc/${pid}/comm`, 'utf8').startsWith('WebKitWebProces');
+    } catch {
+      return false;
+    }
+  });
+  assert.equal(pages.length, 1);
+  assert.match(fs.readFileSync(`/proc/${pages[0]}/environ`, 'utf8'), /WEBKIT_DISABLE_COMPOSITING_MODE=no-graphics-card/);
+});
+
 await check('the title bar moves the window', async () => {
   const before = placeOf(window);
   const from = await onScreen(TITLE_BAR, 0.3);

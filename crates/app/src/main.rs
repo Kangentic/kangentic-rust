@@ -159,6 +159,11 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let command = Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))?;
     let place = place::Place::find()?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
+    #[cfg(target_os = "linux")]
+    if matches!(command, Command::Open { .. } | Command::Empty) {
+        // SAFETY: nothing above starts a thread.
+        unsafe { window::choose_how_to_draw(&guard) };
+    }
     // The window of a preview does it once it is let in.
     if !matches!(command, Command::PreviewWindow(_)) {
         kangentic_run_guard::Fence::enter(&guard);
