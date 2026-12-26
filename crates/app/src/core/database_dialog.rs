@@ -101,3 +101,86 @@ pub fn tell_of_failures(desk: &Desk, stop: &Arc<Notify>) -> impl Fn() + use<> {
         }));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_core_link::{Role, Services, Update, Window, claim};
+    use kangentic_run_guard::RunGuard;
+
+    use super::*;
+    use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowStands};
+
+    /// What the dialog says and when it comes is recorded in `app-config`. This is the way to the window and back.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_window_asks_and_goes_before_the_core_ends() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, _news) = WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes));
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(&guard, Role::Core).await.unwrap();
+        let mut asks = window.follow::<WindowAsks>().await.unwrap();
+        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+        let (page, now) = (None, Standing::default());
+        window.request(&WindowStands { page, now }).await.unwrap();
+
+        let stop = Arc::new(Notify::new());
+        let main = OverTheMainWindow {
+            link,
+            pushes: Pushes::default(),
+            runtime: Handle::current(),
+            stop: Arc::clone(&stop),
+        };
+        let person = tokio::spawn(async move {
+            let mut shown = Vec::new();
+            loop {
+                let Update::Change { change, .. } = asks.next().await.unwrap() else {
+                    panic!("the line starts over");
+                };
+                let is_last = matches!(
+                    change.call,
+                    WindowCall::OnWindow {
+                        page: None,
+                        act: WindowAct::Destroy
+                    }
+                );
+                if let WindowCall::ShowMessage(message) = change.call {
+                    shown.push(message);
+                }
+                // The second button of a message. Nobody reads it of the other calls.
+                let (id, answer) = (change.id, Ok(Value::from(1)));
+                window.request(&WindowAnswer { id, answer }).await.unwrap();
+                if is_last {
+                    return shown;
+                }
+            }
+        });
+
+        let buttons = vec!["Retry".to_owned(), "Quit".to_owned()];
+        let message = MessageBox {
+            title: "Kangentic",
+            message: "It cannot be read".to_owned(),
+            detail: "index.db".to_owned(),
+            buttons: buttons.clone(),
+            default_button: 0,
+            cancel_button: 1,
+        };
+        assert_eq!(main.show_message_box(Some(&()), message).await.unwrap(), 1);
+        main.quit();
+        let shown = person.await.unwrap();
+        tokio::time::timeout(CLOSES_WITHIN, stop.notified())
+            .await
+            .unwrap();
+        let expected = ShownMessage {
+            page: None,
+            is_error: true,
+            title: "Kangentic".to_owned(),
+            message: "It cannot be read".to_owned(),
+            detail: "index.db".to_owned(),
+            buttons,
+        };
+        assert_eq!(shown, [expected]);
+    }
+}

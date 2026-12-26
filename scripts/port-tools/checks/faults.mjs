@@ -44,7 +44,7 @@ async function tryStart(kind, home, options) {
 
 /** Differences with a reason, by what a line names. */
 const KNOWN = [
-  [/^two programs at once: the second/, "the window's program looks for a first window, and a box has only its page: waits for join-all"],
+  [/^two programs at once: the second/, "the window's program looks for a first window, and not on a data folder given by name, as here"],
 ];
 
 const CASES = {
