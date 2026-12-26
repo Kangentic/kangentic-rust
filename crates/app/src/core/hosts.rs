@@ -98,6 +98,7 @@ use super::projects::ProjectSide;
 use super::pushes::Pushes;
 use super::session_messages::{pauses, task_sessions};
 use super::shared::{AppProjects, OnTheDesk, Shared};
+use super::tools::StartTried;
 use crate::place::checkout_around;
 use crate::shipped::beside_this_program;
 
@@ -740,15 +741,17 @@ impl HostSide {
             })));
     }
 
-    /// Connects every host.
-    pub fn connect(&self) -> impl FnOnce() + 'static {
+    /// Connects every host, once the start of the tool server was tried. An agent on a host is not looked for on this
+    /// computer, where the other starts wait for the server.
+    pub fn connect(&self, tools_tried: StartTried) -> impl FnOnce() + 'static {
         let (hosting, runtime) = (Arc::clone(&self.hosting), self.runtime.clone());
         let reports = Rc::clone(&self.reports);
         move || {
             use kangentic_workflow_core::agent_app::Background as _;
-            // The hosting starts timers of its own, so it goes on in the runtime.
-            let connecting = runtime.spawn(async move { hosting.connect_all().await });
             OnTheDesk.spawn(Box::pin(async move {
+                tools_tried.wait().await;
+                // The hosting starts timers of its own, so it goes on in the runtime.
+                let connecting = runtime.spawn(async move { hosting.connect_all().await });
                 let connected = async { connecting.await.unwrap_or_else(|_| Err(app_is_gone())) };
                 connect_hosts(connected, &*reports).await;
             }));
