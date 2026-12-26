@@ -10,7 +10,6 @@ use std::io::Write as _;
 #[cfg(unix)]
 use kangentic_artifact_viewer::bridge::messages::leftover_processes;
 use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
-#[cfg(unix)]
 use kangentic_core_link::{JoinFrom, SnapshotOf};
 #[cfg(unix)]
 use kangentic_shared_types::{
@@ -27,7 +26,7 @@ use super::*;
 const NEXT_LOOK: Duration = Duration::from_secs(90);
 
 /// Puts a line of its own before those of the agent's program.
-fn also_in_the_agent(core: &AgentRun, line: &str) {
+pub(super) fn also_in_the_agent(core: &AgentRun, line: &str) {
     let agent = core.folder.path().join("claude.js");
     let text = fs::read_to_string(&agent).unwrap();
     let (first, rest) = text.split_once('\n').unwrap();
@@ -62,7 +61,7 @@ async fn terminals(core: &AgentRun) -> Vec<Value> {
 }
 
 /// The first answer of `look` that is one.
-async fn found<T>(what: &str, look: impl AsyncFn() -> Option<T>) -> T {
+pub(super) async fn found<T>(what: &str, look: impl AsyncFn() -> Option<T>) -> T {
     let looking = async {
         loop {
             if let Some(found) = look().await {
@@ -92,8 +91,7 @@ fn hosts_of(core: &AgentRun) -> Vec<String> {
 }
 
 /// Types as a page does, straight into the process with the terminals.
-#[cfg(unix)]
-async fn type_into(core: &AgentRun, session_id: &str, typed: &str) {
+pub(super) async fn type_in_terminal(core: &AgentRun, session_id: &str, typed: &str) {
     let guard = RunGuard::new(&core.folder.path().join("data")).unwrap();
     let window = Window::connect(&guard, Role::Terminals).await.unwrap();
     let asked = SnapshotOf {
@@ -106,6 +104,12 @@ async fn type_into(core: &AgentRun, session_id: &str, typed: &str) {
         .await;
     let (_view, input) = joined.unwrap();
     input.send(typed.as_bytes()).await.unwrap();
+}
+
+/// Types into an agent, and waits until it has read that.
+#[cfg(unix)]
+async fn type_into(core: &AgentRun, session_id: &str, typed: &str) {
+    type_in_terminal(core, session_id, typed).await;
     until("it has been read", LIMIT, || core.has_read(typed.trim_end())).await;
 }
 

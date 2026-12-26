@@ -10,7 +10,7 @@ use tokio::net::TcpStream;
 use super::*;
 
 /// The way to the tools that a program has, which one session of an agent calls its own.
-struct Caller {
+pub(super) struct Caller {
     host: String,
     path: String,
     token: String,
@@ -18,7 +18,7 @@ struct Caller {
 
 impl Caller {
     /// `None` is a program outside the app, such as the owner's own.
-    async fn of(project: &Path, session: Option<&str>) -> Self {
+    pub(super) async fn of(project: &Path, session: Option<&str>) -> Self {
         let file = project.join(".kangentic/mcp-config.json");
         let read = || serde_json::from_str::<Value>(&fs::read_to_string(&file).ok()?).ok();
         until("the address for agents is written", LIMIT, || read().is_some()).await;
@@ -38,7 +38,7 @@ impl Caller {
     }
 
     /// The text of a tool's answer, or of its refusal.
-    async fn call(&self, tool: &str, arguments: Value) -> Result<String, String> {
+    pub(super) async fn call(&self, tool: &str, arguments: Value) -> Result<String, String> {
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": { "name": tool, "arguments": arguments } })
         .to_string();
@@ -68,7 +68,7 @@ impl Caller {
         Ok(text)
     }
 
-    async fn does(&self, tool: &str, arguments: Value) -> String {
+    pub(super) async fn does(&self, tool: &str, arguments: Value) -> String {
         let answer = self.call(tool, arguments).await;
         answer.unwrap_or_else(|refusal| panic!("{tool}: {refusal}"))
     }
@@ -94,7 +94,7 @@ impl Caller {
 }
 
 /// The id of a task's newest session.
-fn session_of(core: &AgentRun, project_id: &str, task: &Task) -> String {
+pub(super) fn session_of(core: &AgentRun, project_id: &str, task: &Task) -> String {
     let file = core.folder.path().join(format!("data/projects/{project_id}.db"));
     let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let sql = "SELECT id FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";

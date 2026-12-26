@@ -38,7 +38,7 @@ enum HooksIn {
 
 /// Stands before a mock: writes each start down, and answers what the mocks do not, which is Codex's questions about its
 /// hooks and Cursor's `create-chat`.
-fn write_mock(folder: &Path, name: &str) -> PathBuf {
+pub(super) fn write_mock(folder: &Path, name: &str) -> PathBuf {
     let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{name}.js"));
     let (mock, starts) = (json!(mock), json!(folder.join(STARTS)));
     let text = format!(
@@ -82,7 +82,7 @@ fn starts(core: &AgentRun) -> Vec<Start> {
 }
 
 /// The commands under a name, wherever the agent's file has it.
-fn commands_of(hooks: &Value, name: &str) -> Vec<String> {
+pub(super) fn commands_of(hooks: &Value, name: &str) -> Vec<String> {
     fn commands(value: &Value, found: &mut Vec<String>) {
         match value {
             Value::Object(members) => {
