@@ -1,5 +1,8 @@
 //! The fifteen marks that say what an agent, a terminal or a workflow does. The caller gives the color.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use dioxus::core::{AttributeValue, queue_effect};
 use dioxus::prelude::*;
 use web_sys::Element as WebElement;
@@ -33,13 +36,21 @@ pub fn ActivityMark(
     // The mark says these itself.
     attributes
         .retain(|attribute| !["aria-hidden", "data-mark", "data-rest", "role"].contains(&attribute.name));
-    // After every drawing: a class of the caller's can start its motion again.
+    // After every drawing: a class of the caller's can start its motion again. The look at its motion makes the
+    // browser work out all styles, so it waits for the frame that does so anyway. No picture shows before that.
+    let waits = use_hook(|| Rc::new(Cell::new(false)));
     queue_effect({
         let group = group.clone();
         move || {
-            if let Some(group) = group.get() {
-                anchor_motion_to_timeline(&group);
+            if waits.replace(true) {
+                return;
             }
+            page::next_frame(move || {
+                waits.set(false);
+                if let Some(group) = group.get() {
+                    anchor_motion_to_timeline(&group);
+                }
+            });
         }
     });
     rsx! {

@@ -81,6 +81,8 @@ pub async fn serve(listener: TcpListener, windows: Arc<Windows>) {
 }
 
 async fn serve_page(stream: TcpStream, windows: Arc<Windows>, terminal_host: Arc<Terminals>) {
+    // Else a letter waits up to 40 ms in the socket behind the answer to its key, which Tauri's own way does not do.
+    let _ = stream.set_nodelay(true);
     // Not a WebSocket, so not the page.
     let Ok(socket) = accept_async(stream).await else {
         return;
