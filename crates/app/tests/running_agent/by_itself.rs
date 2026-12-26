@@ -252,7 +252,15 @@ async fn a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete
     assert_eq!(report["failed"], json!([]), "{report}");
     assert_eq!(plan.state().await, "running");
 
-    core.move_to(&second, "Done").await;
+    // While its agent works, a running workflow gives a task to nobody.
+    let done = core.column("Done").await;
+    let asked = json!({ "input": { "taskId": second, "targetSwimlaneId": done }, "projectId": null });
+    found("a person takes the task that has stopped", LIMIT, async || {
+        let fields = serde_json::value::to_raw_value(&asked).unwrap();
+        let moved = core.window.ask_by_name("task:move", fields).await.unwrap().await;
+        moved.is_ok().then_some(())
+    })
+    .await;
     let told = heard(&mut pushes, workflows_push("completed")).await["event"].clone();
     assert_eq!(told["workflowId"], plan.place["workflowId"]);
     assert_eq!(told["taskCount"], json!(2));
