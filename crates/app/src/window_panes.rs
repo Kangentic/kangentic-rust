@@ -37,9 +37,9 @@ pub fn panes_in(
 pub fn panes_in(
     thread: Arc<dyn WindowThread>,
     folder: PathBuf,
-    _without_graphics_card: bool,
+    without_graphics_card: bool,
 ) -> Arc<dyn PaneSystem> {
-    kangentic_chromium_pane::app_panes(thread, folder)
+    kangentic_chromium_pane::app_panes(thread, folder, without_graphics_card)
 }
 
 /// The app's own Chromium, in a program that lies with the app's other files.
@@ -47,9 +47,14 @@ pub fn panes_in(
 pub fn panes_in(
     thread: Arc<dyn WindowThread>,
     folder: PathBuf,
-    _without_graphics_card: bool,
+    without_graphics_card: bool,
 ) -> Arc<dyn PaneSystem> {
-    kangentic_chromium_pane::chromium_panes_with(thread, folder, crate::shipped::chromium_program())
+    kangentic_chromium_pane::chromium_panes_with(
+        thread,
+        folder,
+        crate::shipped::chromium_program(),
+        without_graphics_card,
+    )
 }
 
 pub struct ThreadOfWindows(pub AppHandle);

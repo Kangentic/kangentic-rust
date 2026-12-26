@@ -6,7 +6,9 @@
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
- *   node crates/app/drive-panes.mjs [the program]
+ *   node crates/app/drive-panes.mjs [the program] [--without-graphics-card]
+ *
+ * The last word turns "graphics acceleration" off in the settings first.
  *
  * It runs on a new data folder of its own, and the pages come from this computer. On Linux the pages are our own
  * Chromium's, and `node scripts/port-box.mjs window panes` runs this in the container.
@@ -26,11 +28,13 @@ import { shownOfSize } from '../../scripts/port-bench/x11.mjs';
 import { isInstallBox } from '../../scripts/port-spec/box.mjs';
 
 const isLinux = process.platform === 'linux';
-const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL(`../../target/debug/kangentic-app${isLinux ? '' : '.exe'}`, import.meta.url)));
+const words = process.argv.slice(2);
+const withoutCard = words.includes('--without-graphics-card');
+const program = path.resolve(words.find((word) => !word.startsWith('--')) ?? fileURLToPath(new URL(`../../target/debug/kangentic-app${isLinux ? '' : '.exe'}`, import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-panes-'));
 const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
 fs.mkdirSync(env.KANGENTIC_DATA_DIR);
-let passed = false;
+if (withoutCard) fs.writeFileSync(path.join(env.KANGENTIC_DATA_DIR, 'config.json'), JSON.stringify({ graphicsAccelerationEnabled: false }));
 const say = (text) => console.log(text);
 
 const site = http.createServer((request, response) => {
@@ -118,6 +122,18 @@ try {
   });
   await until('it to show', () => shownPages(bounds) === 1);
   say('it stands where it was put');
+  if (withoutCard && isLinux) {
+    const browser = fs.readdirSync('/proc').filter((pid) => /^\d+$/.test(pid)).map((pid) => {
+      try {
+        return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+      } catch {
+        return [];
+      }
+    }).filter(([name]) => name?.includes('kangentic-chromium'));
+    assert.ok(browser.some((given) => given.includes('--in-process-gpu')), 'the browser leaves the graphics card alone');
+    assert.ok(!browser.some((given) => given.includes('--type=gpu-process')), 'it has no process for graphics');
+    say('it draws without a process for graphics');
+  }
   if (isInstallBox()) {
     // A page that is shut in has a number of its own beside the one of the system. The usual container has no sandbox.
     const shutIn = await until('a page that is shut in', () => fs.readdirSync('/proc').filter((pid) => /^\d+$/.test(pid)).filter((pid) => {

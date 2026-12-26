@@ -2,7 +2,8 @@
 // not there, with a window manager and a message bus of its own.
 //
 //   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
-//   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's
+//   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
+//           "graphics acceleration" off in the settings
 //   system  window-system.mjs: the title bar, the edges, the menu, files, a picture of the page, and movement
 //   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
 //   speed   window-speed.mjs: a key, a drag and 8 busy terminals, beside Electron 0.74.0 and beside the port's page in Chromium
@@ -35,7 +36,10 @@ function run(program, args) {
 
 const parts = {
   drive: () => run(process.execPath, ['crates/app/drive.mjs', programIn('debug'), path.join(OUT, 'drive')]),
-  panes: () => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug')]),
+  panes: async () => {
+    const play = (...words) => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug'), ...words]);
+    return await play() || play('--without-graphics-card');
+  },
   system: () => run(process.execPath, ['scripts/port-box/window-system.mjs', programIn('debug'), path.join(OUT, 'system')]),
   secrets: () => run(process.execPath, ['scripts/port-box/window-secrets.mjs', path.join(ROOT, 'target', 'debug', 'examples', 'secret_round_trip')]),
   speed: () => run(process.execPath, ['scripts/port-box/window-speed.mjs', programIn('release'), path.join(OUT, 'speed')]),
