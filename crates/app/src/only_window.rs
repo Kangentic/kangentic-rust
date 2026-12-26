@@ -3,7 +3,7 @@
 //! The window's program holds a locked file in the data folder. The system lets go of it when the program ends, however
 //! it ends. The core cannot be asked instead, because it goes on without a window, and a window opens before it answers.
 
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use kangentic_core_link::{Role, Window};
 use kangentic_run_guard::RunGuard;
 
+use crate::held_file::HeldFile;
 use crate::window_calls::let_another_program_come_to_the_front;
 use crate::window_messages::SecondStart;
 
@@ -27,20 +28,14 @@ const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 /// Held for as long as the window's program runs.
 #[derive(Debug)]
 pub struct OnlyWindow {
-    _file: File,
+    _file: HeldFile,
 }
 
 /// None when another program holds it.
 fn claim(data_dir: &Path) -> io::Result<Option<OnlyWindow>> {
     fs::create_dir_all(data_dir)?;
-    let mut options = OpenOptions::new();
-    options.write(true).create(true).truncate(false);
-    let file = options.open(data_dir.join(LOCK_FILE))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(OnlyWindow { _file: file })),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(error),
-    }
+    let held = HeldFile::if_free(&data_dir.join(LOCK_FILE))?;
+    Ok(held.map(|file| OnlyWindow { _file: file }))
 }
 
 /// Asks the core to show the window that is open. It starts no core, and never takes the place of one.

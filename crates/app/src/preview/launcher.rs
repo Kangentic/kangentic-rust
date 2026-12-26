@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use kangentic_core_link::start_detached;
 use kangentic_run_guard::RunGuard;
 
-use super::files::{Files, Running, is_alive, running_previews};
+use super::files::{Files, Running, is_alive, running_previews, turn_to_start};
 use super::options::{NO_ACTIVITY_HOLD, Open};
 use crate::core::{build_of, copy_of};
 use crate::error::AppError;
@@ -45,11 +45,15 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     // Said here and not only in the log.
     Tools::find(place)?;
     wait_for_the_last_one(worktree)?;
+    // Until this function ends, and with it the wait for the supervisor.
+    let _turn = turn_to_start().map_err(AppError::io("cannot take a turn to start the preview"))?;
+    // Whoever had the turn before may have started one of this worktree.
+    wait_for_the_last_one(worktree)?;
     if open.fresh {
         println!("[preview] Fresh mode: launching without a project (Welcome Screen)");
     }
 
-    let port = free_port()?;
+    let port = free_port(worktree)?;
     let files = Files::new(worktree, port);
     files
         .make_folders()
@@ -174,14 +178,23 @@ fn wait_for_pid(files: &Files, started: u32) -> Option<u32> {
     None
 }
 
-fn free_port() -> Result<u16, AppError> {
-    PORTS.clone().find(|&port| !answers(port)).ok_or_else(|| {
-        AppError::Preview(format!(
-            "No available port found in range {}-{}",
-            PORTS.start(),
-            PORTS.end()
-        ))
-    })
+fn free_port(worktree: &Path) -> Result<u16, AppError> {
+    for port in PORTS {
+        // A preview that has only just started does not listen yet.
+        let held = Files::new(worktree, port).hold_port();
+        if held
+            .map_err(AppError::io("cannot look for a free port"))?
+            .is_some()
+            && !answers(port)
+        {
+            return Ok(port);
+        }
+    }
+    Err(AppError::Preview(format!(
+        "No available port found in range {}-{}",
+        PORTS.start(),
+        PORTS.end()
+    )))
 }
 
 /// Whether some program listens there. A server can have taken only one of the two addresses.

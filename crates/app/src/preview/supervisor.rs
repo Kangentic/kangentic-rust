@@ -45,7 +45,14 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
         .map_err(AppError::io("cannot make the folders of the preview"))?;
     let log = OpenOptions::new().create(true).append(true).open(files.log());
     let log = Log(log.map_err(AppError::io("cannot write the log of the preview"))?);
-    // First, because the launcher waits for it.
+    let held = files
+        .hold_port()
+        .map_err(AppError::io("cannot take the port of the preview"))?;
+    let Some(_port) = held else {
+        log.say(&format!("Port {port} belongs to another preview."));
+        return Ok(ExitCode::FAILURE);
+    };
+    // Early, because the launcher waits for it.
     files
         .write_pid()
         .map_err(AppError::io("cannot say which process this is"))?;

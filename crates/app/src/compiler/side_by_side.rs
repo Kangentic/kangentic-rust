@@ -7,7 +7,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -16,6 +16,7 @@ use std::time::SystemTime;
 use serde::Deserialize;
 
 use super::Repeat;
+use crate::held_file::HeldFile;
 use crate::left_out;
 
 /// More would take the processors from whatever else builds on the computer.
@@ -240,10 +241,8 @@ fn in_order(
 
 /// Held while one call compiles. `dx` begins the next patch while the compiles of the last one still run, and two at once would
 /// write the same files.
-pub fn turn(live_folder: &Path) -> Option<fs::File> {
-    let file = fs::File::create(PathBuf::from(live_folder).join("compiling")).ok()?;
-    file.lock().ok()?;
-    Some(file)
+pub fn turn(live_folder: &Path) -> Option<HeldFile> {
+    HeldFile::when_free(&live_folder.join("compiling")).ok()
 }
 
 #[cfg(test)]

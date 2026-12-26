@@ -14,6 +14,8 @@ use kangentic_shared_domain::js;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
+use crate::held_file::HeldFile;
+
 /// How a preview ended. It lies outside the worktree, so it outlives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,14 +35,13 @@ pub struct Files {
 
 impl Files {
     pub fn new(worktree: &Path, port: u16) -> Self {
-        let temp = PathBuf::from(Machine::system("").temp_directory);
-        Self::with_temp(worktree, port, &temp)
+        Self::with_temp(worktree, port, &temp())
     }
 
     fn with_temp(worktree: &Path, port: u16, temp: &Path) -> Self {
         Self {
             inside: inside(worktree),
-            outside: temp.join("kangentic-preview"),
+            outside: outside(temp),
             key: key_of(&worktree.to_string_lossy(), cfg!(windows)),
             port,
         }
@@ -88,6 +89,12 @@ impl Files {
         fs::create_dir_all(&self.outside)
     }
 
+    /// The preview holds its port from its first moment, because its server listens only seconds later. `None` when
+    /// another one has it.
+    pub fn hold_port(&self) -> io::Result<Option<HeldFile>> {
+        HeldFile::if_free(&self.outside.join(format!("port-{}.lock", self.port)))
+    }
+
     pub fn write_pid(&self) -> io::Result<()> {
         fs::write(self.pid(), std::process::id().to_string())
     }
@@ -127,6 +134,21 @@ impl Files {
             forget(&file);
         }
     }
+}
+
+/// One start at a time picks a port. Held until the preview holds the port that was picked.
+pub fn turn_to_start() -> io::Result<HeldFile> {
+    let folder = outside(&temp());
+    fs::create_dir_all(&folder)?;
+    HeldFile::when_free(&folder.join("starting.lock"))
+}
+
+fn temp() -> PathBuf {
+    PathBuf::from(Machine::system("").temp_directory)
+}
+
+fn outside(temp: &Path) -> PathBuf {
+    temp.join("kangentic-preview")
 }
 
 fn inside(worktree: &Path) -> PathBuf {
@@ -219,6 +241,22 @@ mod tests {
         assert!(files.record_age().unwrap() < Duration::from_secs(60));
         files.clear_record();
         assert_eq!(files.record_age(), None);
+    }
+
+    #[test]
+    fn two_previews_never_hold_one_port() {
+        let temp = tempfile::tempdir().unwrap();
+        let of = |worktree: &str, port| {
+            let files = Files::with_temp(&temp.path().join(worktree), port, temp.path());
+            files.make_folders().unwrap();
+            files.hold_port().unwrap()
+        };
+        let first = of("7", 5174);
+        assert!(first.is_some());
+        assert!(of("8", 5174).is_none());
+        assert!(of("8", 5175).is_some());
+        drop(first);
+        assert!(of("8", 5174).is_some());
     }
 
     // runs-here: it asks whether a process is there, and starts and ends none.
