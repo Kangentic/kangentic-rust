@@ -100,6 +100,10 @@ const SESSION_END_WAIT: Duration = Duration::from_secs(5);
 #[cfg(windows)]
 const POWER_WAIT: Duration = Duration::from_secs(1);
 
+/// How long the core waits until the window's program knows that the session ends.
+#[cfg(windows)]
+const WINDOW_WAIT: Duration = Duration::from_secs(1);
+
 /// Whether a page can draw with WebGL, which only a page can say. The browser gives no list of its features here.
 const LOOK_AT_WEBGL: &str = "(() => { const canvas = document.createElement('canvas'); \
     const context = canvas.getContext('webgl2'); if (!context) return 'disabled_off'; \
@@ -551,6 +555,7 @@ impl ProgramApp for CoreApp {
                 }
             }
             Step::CheckpointRunUptime => self.uptime.checkpoint(self.now()),
+            Step::NoteWake => self.browsers.note_wake(self.now()),
             Step::CheckForUpdatesAfterWake => {
                 OnTheDesk.spawn(self.news.updater.request_check(CheckReason::Wake));
             }
@@ -603,7 +608,6 @@ impl ProgramApp for CoreApp {
             | Step::TrackSettingsSnapshot
             | Step::NoteAppBlur
             | Step::NoteAppFocus
-            | Step::NoteWake
             | Step::ReportPtyHostStall
             // Only the original's builds for developers have it. `port/results/join-all.md` says what is missing.
             | Step::InstallDevtools
@@ -1161,7 +1165,14 @@ impl AppProgram {
                 };
                 match event {
                     SystemEvent::SessionEnds => {
+                        // A window that finds its core gone starts another, whose run would then end without a reason.
+                        let told = this.app.desktop.link.ask::<()>(WindowCall::SessionEnds);
                         this.program.session_ends();
+                        match tokio::time::timeout(WINDOW_WAIT, told).await {
+                            Ok(Ok(()) | Err(WindowError::NoWindow)) => {}
+                            Ok(Err(error)) => tracing::warn!("[window] {error}"),
+                            Err(_) => tracing::warn!("[window] nobody heard that the session ends"),
+                        }
                         this.app.stop.notify_one();
                     }
                     SystemEvent::Sleeps => this.program.power_event(PowerEvent::Suspend),

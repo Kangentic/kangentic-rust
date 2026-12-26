@@ -224,6 +224,10 @@ impl WindowCalls {
                     .runtime
                     .spawn(async move { calls.start_again().await });
             }
+            WindowCall::SessionEnds => {
+                self.answer(id, json(()));
+                self.pages.main.core.end();
+            }
             waits => {
                 self.pages.main.runtime.spawn(async move {
                     let done = calls.wait_for(waits).await;

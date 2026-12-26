@@ -100,6 +100,8 @@ pub enum WindowCall {
     Pane(PaneAsked),
     /// Once this program has answered, it waits for the core to end, starts the app again and ends.
     StartAgain,
+    /// The core ends with the session of Windows. From here on this program looks for no core, and so it starts none.
+    SessionEnds,
 }
 
 /// A box of the system, with something to read and buttons under it.

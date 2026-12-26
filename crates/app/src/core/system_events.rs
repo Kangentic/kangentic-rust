@@ -32,7 +32,7 @@ impl Drop for SystemEvents {
 }
 
 mod on_windows {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::io;
     use std::sync::mpsc;
     use std::thread;
@@ -40,8 +40,12 @@ mod on_windows {
     use windows::Win32::Foundation::{
         ERROR_CLASS_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM,
     };
-    use windows::Win32::System::Power::RegisterSuspendResumeNotification;
-    use windows::Win32::System::RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification};
+    use windows::Win32::System::Power::{
+        HPOWERNOTIFY, RegisterSuspendResumeNotification, UnregisterSuspendResumeNotification,
+    };
+    use windows::Win32::System::RemoteDesktop::{
+        NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DispatchMessageW, GetMessageW, MSG,
         PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW, PostQuitMessage, RegisterClassW,
@@ -60,6 +64,16 @@ mod on_windows {
     thread_local! {
         /// What the one window of this thread calls.
         static TOLD: RefCell<Option<Told>> = const { RefCell::new(None) };
+        /// Chromium tells a sleep once, and a wake only after a sleep. Windows can say each more than once.
+        static SLEEPS: Cell<bool> = const { Cell::new(false) };
+        static ASKED: Cell<Asked> = const { Cell::new(Asked { unlocks: false, sleep: None }) };
+    }
+
+    /// What Windows tells only a window that asks for it.
+    #[derive(Clone, Copy, Default)]
+    struct Asked {
+        unlocks: bool,
+        sleep: Option<HPOWERNOTIFY>,
     }
 
     /// The address of the window, which any thread may post to.
@@ -74,7 +88,7 @@ mod on_windows {
                     TOLD.set(Some(told));
                     let window = make();
                     if let Ok(window) = window {
-                        ask_for_the_rest(window);
+                        ASKED.set(ask_for_the_rest(window));
                     }
                     let is_there = window.is_ok();
                     // It fails only when nobody waits any more.
@@ -128,18 +142,34 @@ mod on_windows {
     }
 
     /// Windows tells of the end to every window, and of these two to one that asks. A computer that only rests with its screen
-    /// off says so to nobody else. Both end with the window.
-    fn ask_for_the_rest(window: isize) {
+    /// off says so to nobody else.
+    fn ask_for_the_rest(window: isize) -> Asked {
         let window = HWND(window as _);
         // SAFETY: the window is there, and belongs to this thread.
-        if let Err(error) = unsafe { WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION) } {
+        let unlocks = unsafe { WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION) };
+        if let Err(error) = &unlocks {
             tracing::warn!("[power] nobody says that the screen is unlocked: {error}");
         }
         // SAFETY: as above, and the flag says that it is a window.
-        let asked =
+        let sleep =
             unsafe { RegisterSuspendResumeNotification(HANDLE(window.0), DEVICE_NOTIFY_WINDOW_HANDLE) };
-        if let Err(error) = asked {
+        if let Err(error) = &sleep {
             tracing::warn!("[power] nobody says that the computer sleeps: {error}");
+        }
+        Asked {
+            unlocks: unlocks.is_ok(),
+            sleep: sleep.ok(),
+        }
+    }
+
+    fn ask_no_longer(window: HWND, asked: Asked) {
+        if asked.unlocks {
+            // SAFETY: the window is still there and asked for it. A failure changes nothing, because it goes now.
+            let _ = unsafe { WTSUnRegisterSessionNotification(window) };
+        }
+        if let Some(sleep) = asked.sleep {
+            // SAFETY: Windows gave it, and it is given back once.
+            let _ = unsafe { UnregisterSuspendResumeNotification(sleep) };
         }
     }
 
@@ -172,8 +202,8 @@ mod on_windows {
             WM_POWERBROADCAST => {
                 // One that a person woke gets another message after this one.
                 match given.0 as u32 {
-                    PBT_APMSUSPEND => tell(SystemEvent::Sleeps),
-                    PBT_APMRESUMEAUTOMATIC => tell(SystemEvent::Wakes),
+                    PBT_APMSUSPEND if !SLEEPS.replace(true) => tell(SystemEvent::Sleeps),
+                    PBT_APMRESUMEAUTOMATIC if SLEEPS.replace(false) => tell(SystemEvent::Wakes),
                     _ => {}
                 }
                 LRESULT(1)
@@ -185,6 +215,7 @@ mod on_windows {
                 LRESULT(0)
             }
             WM_DESTROY => {
+                ask_no_longer(window, ASKED.take());
                 // SAFETY: it only ends the loop of this thread.
                 unsafe { PostQuitMessage(0) };
                 LRESULT(0)
@@ -199,7 +230,7 @@ mod on_windows {
         use std::time::{Duration, Instant};
 
         use windows::Win32::UI::WindowsAndMessaging::{
-            IsWindow, PBT_APMRESUMESUSPEND, SendMessageW, WM_QUERYENDSESSION, WTS_SESSION_LOCK,
+            DestroyWindow, IsWindow, PBT_APMRESUMESUSPEND, SendMessageW, WM_QUERYENDSESSION, WTS_SESSION_LOCK,
         };
 
         use super::*;
@@ -224,8 +255,12 @@ mod on_windows {
             send(&window, WM_ENDSESSION, 1);
             assert_eq!(said.try_recv(), Ok(SystemEvent::SessionEnds));
 
+            send(&window, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC as usize);
+            assert!(said.try_recv().is_err(), "no wake without a sleep");
+            send(&window, WM_POWERBROADCAST, PBT_APMSUSPEND as usize);
             send(&window, WM_POWERBROADCAST, PBT_APMSUSPEND as usize);
             assert_eq!(said.try_recv(), Ok(SystemEvent::Sleeps));
+            assert!(said.try_recv().is_err(), "one sleep is told once");
             send(&window, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC as usize);
             send(&window, WM_POWERBROADCAST, PBT_APMRESUMESUSPEND as usize);
             assert_eq!(said.try_recv(), Ok(SystemEvent::Wakes));
@@ -235,6 +270,18 @@ mod on_windows {
             assert!(said.try_recv().is_err());
             send(&window, WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as usize);
             assert_eq!(said.try_recv(), Ok(SystemEvent::Unlocked));
+        }
+
+        // runs-here: the window is of this test, and nothing is locked or put to sleep.
+        #[test]
+        fn windows_takes_both_requests() {
+            let window = make().unwrap();
+            let asked = ask_for_the_rest(window);
+            assert!(asked.unlocks);
+            assert!(asked.sleep.is_some());
+            ask_no_longer(HWND(window as _), asked);
+            // SAFETY: the window belongs to this thread.
+            unsafe { DestroyWindow(HWND(window as _)) }.unwrap();
         }
 
         // runs-here: only windows of this test close.

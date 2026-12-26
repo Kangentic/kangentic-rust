@@ -116,10 +116,16 @@ pub struct BrowserUpkeep {
     lanes: Arc<LaneManager>,
     app: AppBrowser,
     owners: Arc<OwnersOfJars>,
+    wake: Arc<WakeClock>,
     runtime: Handle,
 }
 
 impl BrowserUpkeep {
+    /// `noteWake()`
+    pub fn note_wake(&self, now: i64) {
+        self.wake.note_wake(now);
+    }
+
     /// `startIdleBrowserSweep`
     pub fn start_idle_sweep(&self, is_enabled: impl Fn() -> bool + Send + Sync + 'static) {
         self.idle.start_once(is_enabled);
@@ -192,6 +198,7 @@ impl BrowserSide {
         let input = Arc::new(AgentInputSignal::new(runtime.clone()));
         let queues = Arc::new(GuestDriveQueues::new(runtime.clone()));
         let crashes = Arc::<GuestCrashes>::default();
+        let wake = Arc::<WakeClock>::default();
         let passkeys = Arc::new(PasskeyGuard::new(Arc::clone(&input), Arc::clone(&reports)));
         let driver = Arc::new(PaneDriver::new(PaneDriverParts {
             guests: Arc::clone(&guests),
@@ -204,7 +211,7 @@ impl BrowserSide {
                 reports: Arc::clone(&reports),
                 schedule: Arc::new(ThisComputer),
                 pop_outs: Arc::clone(&pop_outs),
-                wake: Arc::<WakeClock>::default(),
+                wake: Arc::clone(&wake),
                 display_server: DisplayServer::Other,
             },
             runtime: runtime.clone(),
@@ -322,6 +329,7 @@ impl BrowserSide {
                 lanes: Arc::clone(&lanes),
                 app: app.clone(),
                 owners: Arc::new(OwnersOfJars(shared.projects.clone())),
+                wake,
                 runtime: runtime.clone(),
             },
             app,
