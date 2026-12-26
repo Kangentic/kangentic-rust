@@ -270,6 +270,7 @@ function installCore(table, shapes, makeFill) {
     return number;
   }
 
+  let copied = '';
   const COMMANDS = {
     core_request: ({ name, params }) => answer(name, JSON.parse(params)),
     core_follow: ({ topic, updates }) => follow(topic, updates),
@@ -293,6 +294,12 @@ function installCore(table, shapes, makeFill) {
     },
     terminal_leave: ({ number }) => {
       joined.delete(number);
+      return null;
+    },
+    // WebKit alone asks the window for these. One page is all that copies and pastes here.
+    clipboard_read: () => copied,
+    clipboard_write: ({ text }) => {
+      copied = text;
       return null;
     },
     window_close: () => {

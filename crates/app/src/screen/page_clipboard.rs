@@ -50,5 +50,6 @@ fn set(on: &JsValue, name: &str, value: &JsValue) {
     // Fail only on an object that is frozen, and then WebKit asks the person.
     let _ = Reflect::set(&property, &"value".into(), value);
     let _ = Reflect::set(&property, &"configurable".into(), &true.into());
+    let _ = Reflect::set(&property, &"writable".into(), &true.into());
     let _ = Reflect::define_property(on.unchecked_ref::<Object>(), &name.into(), &property);
 }
