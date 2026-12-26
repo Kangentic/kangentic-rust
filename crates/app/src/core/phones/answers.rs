@@ -5,7 +5,8 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_app_messages_tasks::mobile_bridge as messages;
 use kangentic_app_services::app::Failure;
-use kangentic_mobile_bridge::service::MobileBridge;
+use kangentic_mobile_bridge::roster_store::RosterError;
+use kangentic_mobile_bridge::service::{GrantError, MobileBridge};
 use kangentic_mobile_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_shared_types::{
     MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobileStartPairingResult, OrUnknown,
@@ -16,6 +17,14 @@ use super::PhonesLater;
 #[derive(Debug, thiserror::Error)]
 #[error("The link to the phones is not there, and the core's log says why.")]
 struct NoLink;
+
+/// A refusal as itself, because the page is told its name.
+fn told(error: RosterError) -> Failure {
+    match error {
+        RosterError::Refused(refusal) => refusal.into(),
+        RosterError::Keys(error) => error.into(),
+    }
+}
 
 /// See the module.
 pub struct AnsweredLater(pub PhonesLater);
@@ -66,11 +75,11 @@ impl messages::MobileBridge for AnsweredLater {
     }
 
     fn revoke_device(&self, device_id: &str) -> Result<(), Failure> {
-        Ok(self.link()?.revoke_device(device_id)?)
+        self.link()?.revoke_device(device_id).map_err(told)
     }
 
     fn rename_device(&self, device_id: &str, name: &str) -> Result<(), Failure> {
-        Ok(self.link()?.rename_device(device_id, name)?)
+        self.link()?.rename_device(device_id, name).map_err(told)
     }
 
     /// A page sends only the verbs that the app knows.
@@ -83,6 +92,10 @@ impl messages::MobileBridge for AnsweredLater {
             .iter()
             .filter_map(|verb| CapabilityVerb::from_wire(verb.as_str()))
             .collect();
-        Ok(self.link()?.set_device_capabilities(device_id, &verbs)?)
+        let set = self.link()?.set_device_capabilities(device_id, &verbs);
+        set.map_err(|error| match error {
+            GrantError::Roster(error) => told(error),
+            GrantError::Projects(error) => error,
+        })
     }
 }

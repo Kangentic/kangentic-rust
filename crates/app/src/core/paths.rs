@@ -2,11 +2,14 @@
 //!
 //! The handlers read files, watch folders and start Git where the page says. The original trusts its page. The port may
 //! touch nothing outside its test projects, so such a message is refused here, whichever handler it is for.
+//!
+//! A path on an SSH host is none of this computer. Only a core with hosts takes one, and that runs in the test container.
 
 use std::path::{Component, Path, PathBuf};
 
+use kangentic_app_config::config::AppPaths;
 use kangentic_core_link::Request;
-use kangentic_run_guard::{RunGuard, RunRefused};
+use kangentic_run_guard::RunRefused;
 use serde_json::Value;
 
 use super::desk::DeskError;
@@ -17,6 +20,20 @@ const PATH_FIELDS: [&str; 6] = ["path", "paths", "folder", "directory", "cwd", "
 /// The fields that hold a whole folder. A handler takes a part of a path there as one in the folder that the program was
 /// started in, which is no test project.
 const FOLDER_FIELDS: [&str; 5] = ["projectpath", "worktreepath", "cwd", "dirpath", "checkpath"];
+
+/// The field beside a path that names the host it is on.
+const HOST_FIELD: &str = "hostId";
+
+/// The field of a new project that is on a host. The folder beside it is empty, because the app makes that one.
+const REMOTE_FIELD: &str = "remote";
+
+/// What a path is checked against.
+#[derive(Clone, Copy)]
+pub struct Allowed<'a> {
+    pub paths: &'a AppPaths,
+    /// Whether the core has SSH hosts, which it has in the test container only.
+    pub has_hosts: bool,
+}
 
 /// What may stand in a field.
 #[derive(Clone, Copy)]
@@ -41,7 +58,7 @@ pub fn plain(path: &Path) -> PathBuf {
 }
 
 /// Refuses a message with a path outside the test projects in it, however deep.
-pub fn check_paths<R: Request>(guard: &RunGuard, asked: &R) -> Result<(), DeskError> {
+pub fn check_paths<R: Request>(allowed: Allowed<'_>, asked: &R) -> Result<(), DeskError> {
     // Each path in a message about projects is the folder of one.
     let is_about_projects = R::NAME.starts_with("project:");
     let field = Field {
@@ -49,11 +66,11 @@ pub fn check_paths<R: Request>(guard: &RunGuard, asked: &R) -> Result<(), DeskEr
         is_whole: is_about_projects,
         folders: &[],
     };
-    check_value(guard, &serde_json::to_value(asked)?, field, is_about_projects)
+    check_value(allowed, &serde_json::to_value(asked)?, field, is_about_projects)
 }
 
 fn check_value(
-    guard: &RunGuard,
+    allowed: Allowed<'_>,
     value: &Value,
     field: Field<'_>,
     is_about_projects: bool,
@@ -66,13 +83,19 @@ fn check_value(
             let beside = fields.iter().filter(|(name, _)| is_folder(name));
             let beside = beside.filter_map(|(_, value)| value.as_str().map(Path::new));
             folders.extend(beside.filter(|path| path.is_absolute()));
+            let has =
+                |name: &str| allowed.has_hosts && fields.get(name).is_some_and(|value| !value.is_null());
+            let (is_on_a_host, is_of_a_remote) = (has(HOST_FIELD), has(REMOTE_FIELD));
             fields.iter().try_for_each(|(name, value)| {
+                if value.is_string() && (is_on_a_host || is_of_a_remote && value == "") {
+                    return Ok(());
+                }
                 let field = Field {
                     is_path: PATH_FIELDS.iter().any(|end| named(name).ends_with(end)),
                     is_whole: is_about_projects || is_folder(name),
                     folders: &folders,
                 };
-                check_value(guard, value, field, is_about_projects)
+                check_value(allowed, value, field, is_about_projects)
             })
         }
         // The folders to link into a worktree are such a list, and they may be links themselves.
@@ -81,25 +104,25 @@ fn check_value(
                 folders: &[],
                 ..field
             };
-            check_value(guard, value, field, is_about_projects)
+            check_value(allowed, value, field, is_about_projects)
         }),
         // No folder at all, which only a message about projects cannot do without.
         Value::String(text) if field.is_path && text.is_empty() && !is_about_projects => Ok(()),
-        Value::String(text) if field.is_path => Ok(check_path(guard, Path::new(text), field)?),
+        Value::String(text) if field.is_path => Ok(check_path(allowed.paths, Path::new(text), field)?),
         _ => Ok(()),
     }
 }
 
 /// A path inside a project's folder is given without that folder, and may not leave it, through a link either.
-fn check_path(guard: &RunGuard, path: &Path, field: Field<'_>) -> Result<(), RunRefused> {
+fn check_path(paths: &AppPaths, path: &Path, field: Field<'_>) -> Result<(), RunRefused> {
     let climbs = path.components().any(|part| part == Component::ParentDir);
     // `C:file` and `\file` are neither whole nor inside the folder they are joined to.
     let is_inside = !path.is_absolute() && !path.has_root() && !has_drive(path) && !climbs;
     if is_inside && !field.is_whole {
         let mut joined = field.folders.iter().map(|folder| folder.join(path));
-        return joined.try_for_each(|path| guard.check_project(&path).map(drop));
+        return joined.try_for_each(|path| paths.check_project(&path).map(drop));
     }
-    guard.check_project(path).map(drop)
+    paths.check_project(path).map(drop)
 }
 
 fn has_drive(path: &Path) -> bool {
@@ -109,14 +132,22 @@ fn has_drive(path: &Path) -> bool {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use kangentic_artifact_viewer::bridge::messages::{git, projects};
-    use kangentic_shared_types::{GitDiffFilesInput, GitFileContentInput};
+    use crate::core::desk::app_paths;
+    use kangentic_artifact_viewer::bridge::messages::{git, projects, ssh};
+    use kangentic_run_guard::RunGuard;
+    use kangentic_shared_types::{GitDiffFilesInput, GitFileContentInput, ProjectCreateInput};
     use serde_json::json;
+
+    fn is_allowed<R: Request>(paths: &AppPaths, asked: &R) -> bool {
+        let has_hosts = false;
+        check_paths(Allowed { paths, has_hosts }, asked).is_ok()
+    }
 
     #[test]
     fn a_page_names_only_what_is_in_the_test_projects() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let paths = app_paths(&guard).unwrap();
         let inside = guard.test_projects_dir().join("sample").display().to_string();
         let outside = folder.path().join("real").display().to_string();
 
@@ -124,9 +155,12 @@ pub mod tests {
             let asked = projects::ProbePath {
                 path: path.to_owned(),
             };
-            check_paths(&guard, &asked).is_ok()
+            is_allowed(&paths, &asked)
         };
         assert!(probe(&inside));
+        // The folder in the port's own data that stands in for a project on a host.
+        assert!(probe(&paths.remote_project_shell("one").display().to_string()));
+        assert!(!probe(&paths.projects_dir().display().to_string()));
         // Both would be the folder that this program was started in.
         for refused in ["", "src", outside.as_str(), "../real", "/real", r"C:\real"] {
             // On Linux the last one is a name like any other.
@@ -137,7 +171,7 @@ pub mod tests {
         }
         let prefetch = |path: &str| {
             let check_path = path.to_owned();
-            check_paths(&guard, &git::PrefetchRemotes { check_path }).is_ok()
+            is_allowed(&paths, &git::PrefetchRemotes { check_path })
         };
         assert!(prefetch(&inside) && prefetch(""));
         assert!(!prefetch("src"));
@@ -145,10 +179,38 @@ pub mod tests {
         let diff = |worktree: &str| {
             let input = json!({ "projectPath": inside, "worktreePath": worktree, "baseBranch": "main" });
             let input: GitDiffFilesInput = serde_json::from_value(input).unwrap();
-            check_paths(&guard, &git::DiffFiles { input }).is_ok()
+            is_allowed(&paths, &git::DiffFiles { input })
         };
         assert!(diff(&inside));
         assert!(!diff(&outside));
+    }
+
+    #[test]
+    fn a_path_on_a_host_is_taken_only_by_a_core_with_hosts() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let paths = app_paths(&guard).unwrap();
+        let on_host = |has_hosts| {
+            let paths = &paths;
+            let asked = ssh::ListDirectories {
+                host_id: "host".to_owned(),
+                directory_path: "/home/dev".to_owned(),
+            };
+            check_paths(Allowed { paths, has_hosts }, &asked).is_ok()
+        };
+        assert!(on_host(true) && !on_host(false));
+
+        let outside = folder.path().join("real").display().to_string();
+        let makes = |path: &str, remote: Value, has_hosts| {
+            let paths = &paths;
+            let input = json!({ "name": "Far", "path": path, "remote": remote });
+            let input: ProjectCreateInput = serde_json::from_value(input).unwrap();
+            check_paths(Allowed { paths, has_hosts }, &projects::Create { input }).is_ok()
+        };
+        let remote = json!({ "hostId": "host", "path": "/home/dev/work" });
+        assert!(makes("", remote.clone(), true) && !makes("", remote.clone(), false));
+        // A folder of this computer is checked beside a host too.
+        assert!(!makes(&outside, remote, true) && !makes("", Value::Null, true));
     }
 
     // runs-here: it only compares texts.
@@ -175,6 +237,7 @@ pub mod tests {
     fn a_file_in_a_project_is_not_reached_through_a_link_out_of_it() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let paths = app_paths(&guard).unwrap();
         let project = guard.test_projects_dir().join("sample");
         let outside = folder.path().join("real");
         for made in [&project.join("src"), &outside] {
@@ -185,7 +248,7 @@ pub mod tests {
             let input =
                 json!({ "projectPath": project, "baseBranch": "main", "filePath": file, "status": "M" });
             let input: GitFileContentInput = serde_json::from_value(input).unwrap();
-            check_paths(&guard, &git::FileContent { input }).is_ok()
+            is_allowed(&paths, &git::FileContent { input })
         };
         assert!(reads("src/main.rs") && reads("gone/main.rs"));
         assert!(!reads("away/secret.txt"));

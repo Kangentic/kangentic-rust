@@ -54,7 +54,7 @@ use super::news::{News, NewsFrom};
 use super::no_agents::NoAgents;
 use super::own_homes::OwnHomes;
 use super::parts::{PartsOfCore, Started};
-use super::paths::check_paths;
+use super::paths::{Allowed, check_paths};
 use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
@@ -331,7 +331,11 @@ impl DeskThread {
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
         self.begin(move |desk, handlers| {
-            if let Err(refused) = check_paths(desk.databases.paths().guard(), &asked) {
+            let allowed = Allowed {
+                paths: desk.databases.paths(),
+                has_hosts: desk.hosts.get().is_some(),
+            };
+            if let Err(refused) = check_paths(allowed, &asked) {
                 return Some(Box::pin(std::future::ready(Err(refused.into()))));
             }
             let answering = handlers.ask(page, asked)?;
