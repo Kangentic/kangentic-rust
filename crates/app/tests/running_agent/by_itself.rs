@@ -85,6 +85,8 @@ async fn the_chosen_agent_writes_the_message_of_a_commit() {
     start_repository(&project.path);
     fs::write(Path::new(&project.path).join("door.txt"), "green\n").unwrap();
     let task = core.new_task("Fix the door").await;
+    // One in To Do has nothing to commit.
+    core.move_to(&task, "Executing").await;
     let asked = json!({
         "target": { "kind": "task", "taskId": task }, "input": { "kind": "commit-message" }, "projectId": project.id,
     });
@@ -109,7 +111,9 @@ async fn the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_ta
     assert_eq!(nobody["ok"], json!(false), "nobody is chosen: {nobody}");
 
     let chosen = json!({ "agent": "claude", "model": "haiku" });
-    core.set(json!({ "automation": chosen, "knowledgeGraph": chosen }))
+    // A summary is part of the search by meaning, so that has to be on.
+    let search = json!({ "agent": "claude", "model": "haiku", "enabled": true });
+    core.set(json!({ "automation": chosen, "knowledgeGraph": search }))
         .await;
     let named = core.ask("agent:summarize", asked).await;
     assert_eq!(named, json!({ "ok": true, "title": NAME }));
@@ -137,7 +141,7 @@ async fn the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_ta
 
     core.move_to(&task, "Done").await;
     let asked = json!({ "projectId": project.id, "taskId": task });
-    found("the summary is written", NEXT_WRITE, async || {
+    found("the summary is written", TWO_STEPS, async || {
         let report = core.send::<sessions::GetTaskReport>(asked.clone()).await;
         let written = TaskReportSummaryState::Written {
             text: SUMMARY.to_owned(),
@@ -233,7 +237,8 @@ async fn a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete
     .await;
     core.agent_with("Hang it needs-you").await;
 
-    let input = json!({ "id": first, "targetSwimlaneId": core.column("To Do").await });
+    // A running workflow lets nobody take one back to To Do. A column that works on it opens it again.
+    let input = json!({ "id": first, "targetSwimlaneId": core.column("Executing").await });
     core.ask("task:unarchive", json!({ "input": input, "projectId": null }))
         .await;
     assert_eq!(reopen_notice(&mut pushes, &plan).await, "paused");
