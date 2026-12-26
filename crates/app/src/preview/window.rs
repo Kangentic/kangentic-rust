@@ -7,6 +7,8 @@ use std::thread;
 use kangentic_app_config::platform::{MinimizableWindow, show_minimized_inactive};
 use tauri::{WebviewWindow, WindowEvent};
 
+use crate::window_calls::show_without_focus;
+
 /// The word that opens it, for the supervisor only.
 pub const WINDOW: &str = "preview-window";
 /// What the supervisor writes to close it.
@@ -64,8 +66,9 @@ impl MinimizableWindow for Hidden {
         }
     }
 
+    /// After it was restored. The library's own `show` would give it the keyboard whoever restored it.
     fn show_inactive(&self) {
-        if let Err(error) = self.0.show() {
+        if let Err(error) = show_without_focus(&self.0, false, false) {
             eprintln!("kangentic-app: the window was not shown: {error}");
         }
     }
