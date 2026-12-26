@@ -160,6 +160,54 @@ await check('its edge makes it wider', async () => {
   return `${before.width} to ${placeOf(window).width}`;
 });
 
+await check('Shift+F10 opens the menu of what has the focus', async () => {
+  await page.evaluate(() => {
+    window.menus = [];
+    document.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.menus.push(event.target.closest('[data-testid]')?.dataset.testid);
+    }, { capture: true, once: true });
+    document.querySelector('[data-testid="view-toggle-backlog"]').focus();
+  });
+  x('key', 'shift+F10');
+  await until('the menu', () => page.evaluate(() => window.menus.length > 0));
+  assert.deepEqual(await page.evaluate(() => window.menus), ['view-toggle-backlog']);
+});
+
+await check('a button that is disabled says why under the mouse', async () => {
+  const add = '[data-testid="add-priority"]';
+  const press = async (selector) => {
+    await onScreen(selector);
+    await page.evaluate((wanted) => document.querySelector(wanted).click(), selector);
+    await sleep(300);
+  };
+  await press('[data-testid="view-toggle-backlog"]');
+  await press('[data-testid="manage-priorities-btn"]');
+  for (let more = 0; more < 7 && !await page.evaluate((wanted) => document.querySelector(wanted)?.disabled, add); more += 1) await press(add);
+  await page.evaluate((wanted) => {
+    window.heard = [];
+    const button = document.querySelector(wanted);
+    for (const name of ['pointerenter', 'pointermove', 'mouseenter', 'mousemove']) button.addEventListener(name, () => window.heard.push(name), { once: true });
+  }, add);
+  const at = await onScreen(add);
+  for (const away of [80, 40, 4, 0]) {
+    x('mousemove', at.x, at.y + away);
+    await sleep(60);
+  }
+  const tip = () => page.evaluate(() => document.querySelector('[data-tooltip]')?.textContent ?? '');
+  try {
+    await until('the tip', async () => await tip() === 'Up to 7 levels');
+  } catch (error) {
+    const state = await page.evaluate((wanted) => ({ disabled: document.querySelector(wanted)?.disabled, heard: window.heard }), add);
+    throw new Error(`${error.message}: ${JSON.stringify({ ...state, tip: await tip() })}`, { cause: error });
+  } finally {
+    x('mousemove', at.x, at.y + 200);
+    await page.press({ key: 'Escape' });
+    await sleep(300);
+    await press('[data-testid="view-toggle-board"]');
+  }
+});
 await check('Paste of the menu puts the text in', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end('from another program');
