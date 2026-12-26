@@ -38,10 +38,11 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::app_program::facts;
 use super::developer::Developer;
-use super::outside::{DeskWatcher, Log, NoHosts, NoReports, WatchedFiles};
+use super::hosts::HostsLater;
+use super::outside::{DeskWatcher, Log, NoReports, WatchedFiles};
 use super::paths::plain;
 use super::pushes::Pushes;
-use super::shared::OpenNow;
+use super::shared::{AppProjects, OpenNow};
 use super::window_link::{News, WindowLink};
 use super::workflows::WorkflowsLater;
 use crate::window_panes::panes_without_windows;
@@ -112,6 +113,8 @@ pub struct Desk {
     /// `softly`, for what a page asks while it starts.
     pub soft: Arc<SoftDatabase>,
     pub dev_ports: Arc<DevPortListeners>,
+    /// Which project is on another computer. The way to it is filled in once the agents are made.
+    pub hosts: HostsLater,
     pub home_links: Arc<WorkflowHomeLinks>,
     /// The open project. Its record is read each time, because a rename changes it.
     pub open_now: OpenNow,
@@ -197,13 +200,19 @@ impl Desk {
             watches: Rc::new(SystemWatches::new(tasks)),
         };
         let (watcher, watched_files) = DeskWatcher::new(main.clone());
+        let (dev_ports, open_now) = (Arc::<DevPortListeners>::default(), OpenNow::default());
+        let hosts = HostsLater::new(AppProjects {
+            databases: Arc::clone(&databases),
+            open: open_now.clone(),
+            dev_ports: Arc::clone(&dev_ports),
+        });
         let named = |names: &[&str]| names.iter().find_map(|name| std::env::var(name).ok());
         let board_files = BoardConfigManager::new(BoardConfigOutside {
             databases: Arc::clone(&databases),
             disk: Arc::new(LocalDisk),
             log: Arc::new(Log),
             reports: Arc::new(Log),
-            hosts: Arc::new(NoHosts),
+            hosts: Arc::new(hosts.clone()),
             watcher: Arc::new(watcher),
             priority_levels: Some(priority_levels(Arc::clone(&databases), configs.clone())),
             unique_name: Arc::new(|base: &str, taken: &[String]| {
@@ -225,9 +234,10 @@ impl Desk {
             writer,
             open_reads,
             soft: Arc::new(soft),
-            dev_ports: Arc::default(),
+            dev_ports,
+            hosts,
             home_links: Arc::default(),
-            open_now: OpenNow::default(),
+            open_now,
             workflows: WorkflowsLater::default(),
             runtime,
             main,
