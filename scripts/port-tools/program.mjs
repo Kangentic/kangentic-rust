@@ -37,9 +37,7 @@ export function foldersOf(home) {
   };
 }
 
-const versionIn = (...parts) => JSON.parse(fs.readFileSync(path.join(ROOT, ...parts, 'package.json'), 'utf8')).version;
-/** The version each one reports. The original runs from its bare entry file, and has that of Electron there. */
-const VERSIONS = { original: versionIn('node_modules', 'electron'), port: versionIn() };
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 /** An agent that lives until it is ended, plays a turn for each line it gets, and writes down how it was started. */
 function writeAgent(home) {
@@ -93,16 +91,19 @@ export function makeProject(home, name) {
 
 function environmentOf(home, more = {}) {
   const { data, user } = foldersOf(home);
-  return boxEnvironment({
-    ...process.env, NODE_ENV: 'test', HOME: user, CLAUDE_CONFIG_DIR: path.join(user, '.claude'), KANGENTIC_DATA_DIR: data, ...more,
-  });
+  const environment = {
+    ...boxEnvironment({ ...process.env, NODE_ENV: 'test', HOME: user, CLAUDE_CONFIG_DIR: path.join(user, '.claude'), KANGENTIC_DATA_DIR: data }),
+    ...more,
+  };
+  // `undefined` takes one out, the three that tell a program to send nothing included.
+  return Object.fromEntries(Object.entries(environment).filter(([, value]) => value !== undefined));
 }
 
 /** Neither program shows its news over the board. */
-function markNewsShown(home, kind) {
+function markNewsShown(home) {
   const { config } = foldersOf(home);
   const settings = JSON.parse(fs.readFileSync(config, 'utf8'));
-  settings.lastWhatsNewShownVersion = VERSIONS[kind];
+  settings.lastWhatsNewShownVersion = VERSION;
   fs.writeFileSync(config, JSON.stringify(settings, null, 2));
 }
 
@@ -114,7 +115,7 @@ export const portProgram = () => path.join(process.env.CARGO_TARGET_DIR ?? path.
  */
 export async function startProgram(kind, home, { environment, preload } = {}) {
   if (!isTestBox()) throw new Error('port-tools: this starts agents, so it runs in the test container only: node scripts/port-box.mjs tools');
-  markNewsShown(home, kind);
+  markNewsShown(home);
   const start = kind === 'original' ? startOriginal : startPort;
   const running = await start(environmentOf(home, environment), preload);
   try {
@@ -131,7 +132,8 @@ export async function startProgram(kind, home, { environment, preload } = {}) {
 async function startOriginal(environment, preload) {
   const app = await _electron.launch({
     executablePath: createRequire(path.join(ROOT, 'package.json'))('electron'),
-    args: [...(preload ? ['-r', preload] : []), path.join(ROOT, '.vite', 'build', 'index.js'), '--no-sandbox'],
+    // The checkout and not its entry file. So it has its own version, and finds its program for hosts in `dist/host`.
+    args: [...(preload ? ['-r', preload] : []), ROOT, '--no-sandbox'],
     env: environment,
     timeout: START_MS,
   });

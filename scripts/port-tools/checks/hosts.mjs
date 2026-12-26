@@ -1,0 +1,267 @@
+/**
+ * Projects on a host over SSH: adding the host, the program on it, a project, a task whose agent runs there, git, the
+ * tools for agents, a connection that is cut, a quit and a new start, a host with another key, and removing it.
+ *
+ * The container is its own host. The app has a home folder of its own, and what signs in over SSH has `/home/dev`, so a
+ * folder or a variable of "this computer" that reaches the host shows.
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { openSshServer, SSH_PASSWORD } from '../../port-box/sshd.mjs';
+import { sleep } from '../../port-bench/cdp.mjs';
+import { foldersOf, git, makeHome, makeProject, openProject, ROOT, startProgram } from '../program.mjs';
+import { until } from '../relay.mjs';
+import { calm, report, stored } from '../stored.mjs';
+import { findToolServer, forgetToolServer, openToolServer } from '../tool-server.mjs';
+
+const HOST_HOME = '/home/dev';
+const HOST_PROJECT = path.join(HOST_HOME, 'work', 'Far');
+const HOST_STARTS = path.join(HOST_HOME, 'agent-starts.jsonl');
+/** What one program leaves on the host, which the next one must not find. */
+const LEFT_ON_HOST = ['.ssh', '.kangentic', '.claude', '.claude.json', '.local', 'work', 'agent-starts.jsonl'];
+
+/** Ends the program of the host with its agents, and takes away all that is there. */
+function emptyHost() {
+  spawnSync('pkill', ['-KILL', '-f', `${HOST_HOME}/.kangentic/host`]);
+  spawnSync('pkill', ['-KILL', '-f', path.join(HOST_HOME, '.local', 'bin', 'claude')]);
+  for (const name of LEFT_ON_HOST) fs.rmSync(path.join(HOST_HOME, name), { recursive: true, force: true });
+}
+
+/** A repository and an agent on the host. The agent writes down where and with what it was started. */
+function furnishHost() {
+  const program = path.join(HOST_HOME, '.local', 'bin', 'claude');
+  fs.mkdirSync(path.dirname(program), { recursive: true });
+  fs.writeFileSync(program, `#!${process.execPath}
+process.env.MOCK_CLAUDE_TUI_REPAINT = '1';
+process.env.MOCK_CLAUDE_TURN_END = '1';
+process.env.MOCK_CLAUDE_TURN_ON_INPUT = '1';
+if (!process.argv.includes('--version')) {
+  require('node:fs').appendFileSync(${JSON.stringify(HOST_STARTS)}, JSON.stringify({ pid: process.pid, folder: process.cwd(), words: process.argv.slice(2), environment: process.env }) + '\\n');
+}
+require(${JSON.stringify(path.join(ROOT, 'tests', 'fixtures', 'mock-claude.js'))});
+`, { mode: 0o755 });
+  // The host's own sign-in shell has to find it.
+  for (const name of ['.profile', '.bash_profile']) fs.writeFileSync(path.join(HOST_HOME, name), 'export PATH="$HOME/.local/bin:$PATH"\nexport ONLY_ON_HOST=yes\n');
+  fs.mkdirSync(path.join(HOST_PROJECT, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(HOST_PROJECT, 'README.md'), '# Far\n');
+  fs.writeFileSync(path.join(HOST_PROJECT, 'src', 'main.ts'), 'export const far = 1;\n');
+  git(HOST_PROJECT, 'init', '-q', '-b', 'main');
+  git(HOST_PROJECT, 'config', 'user.name', 'compare');
+  git(HOST_PROJECT, 'config', 'user.email', 'compare@example.invalid');
+  git(HOST_PROJECT, 'add', '.');
+  git(HOST_PROJECT, 'commit', '-q', '-m', 'start');
+}
+
+const agentStarts = () => (fs.existsSync(HOST_STARTS) ? fs.readFileSync(HOST_STARTS, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+const isAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** All files below a folder of the host, by name. */
+function filesOnHost(folder) {
+  const found = [];
+  const walk = (at) => {
+    if (!fs.existsSync(at)) return;
+    for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+      if (entry.name === '.git') continue;
+      const full = path.join(at, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else found.push(path.relative(folder, full));
+    }
+  };
+  walk(folder);
+  return found.sort();
+}
+
+async function play(kind, { home, folder, server }) {
+  const said = {};
+  let program;
+  const ask = (group, method, ...given) => program.page.evaluate(
+    ([name, call, values]) => window.electronAPI[name][call](...values).then((value) => ({ value }), (error) => ({ refused: error.message })),
+    [group, method, given],
+  );
+  const host = async () => (await ask('ssh', 'listHosts')).value[0];
+  const inState = (state, wait = 60_000) => until(`the host as ${state}`, async () => (await host())?.state === state, wait);
+  const open = async () => {
+    forgetToolServer(folder);
+    program = await startProgram(kind, home);
+  };
+  try {
+    await open();
+    said['the ssh program'] = await ask('ssh', 'detectClient');
+    said['no host yet'] = await ask('ssh', 'listHosts');
+    const { value: key } = await ask('ssh', 'probeHostKey', server.address);
+    said['the key of the host'] = { type: key.keyType, port: key.port, hostname: key.hostname, form: /^SHA256:[\w+/]{43}$/.test(key.fingerprint) };
+    const input = { name: 'Far away', destination: server.address, expectedFingerprint: key.fingerprint, signIn: { method: 'create-key', password: SSH_PASSWORD } };
+    said['an address that is an option'] = await ask('ssh', 'probeHostKey', '-oProxyCommand=true');
+    said['nobody there'] = await ask('ssh', 'probeHostKey', 'ssh://dev@127.0.0.1:9');
+    said['another key than the one shown'] = await ask('ssh', 'addHost', { ...input, expectedFingerprint: `SHA256:${'A'.repeat(43)}` });
+    said['a wrong password'] = await ask('ssh', 'addHost', { ...input, signIn: { method: 'create-key', password: 'wrong' } });
+    said['my own setup, which has no key there'] = await ask('ssh', 'addHost', { ...input, signIn: { method: 'config' } });
+    said['a key file that is not there'] = await ask('ssh', 'checkKeyFile', path.join(home, 'no-key'));
+    said['still no host'] = await ask('ssh', 'listHosts');
+    said['added'] = await ask('ssh', 'addHost', input);
+    await inState('connected');
+    const { host: { id: hostId } } = await host();
+    said['added twice'] = await ask('ssh', 'addHost', input);
+    said['the program on the host'] = await ask('ssh', 'hostProgram', hostId);
+    said['folders'] = await ask('ssh', 'listDirectories', hostId, '~/');
+    said['folders outside of the home'] = await ask('ssh', 'listDirectories', hostId, '/etc');
+    said['folders that are not there'] = await ask('ssh', 'listDirectories', hostId, '~/nothing');
+    said['a folder'] = await ask('ssh', 'probeRemoteFolder', hostId, HOST_PROJECT);
+    said['a folder outside of the home'] = await ask('ssh', 'probeRemoteFolder', hostId, '/etc');
+    said['files of the program'] = filesOnHost(path.join(HOST_HOME, '.kangentic', 'host')).filter((name) => !name.includes('node_modules/') && !name.startsWith('run/'));
+
+    const { value: far } = await ask('projects', 'create', { name: 'Far', path: '', remote: { hostId, path: HOST_PROJECT } });
+    said['the project'] = far;
+    said['the project, twice'] = await ask('projects', 'create', { name: 'Far again', path: '', remote: { hostId, path: HOST_PROJECT } });
+    await ask('projects', 'open', far.id);
+    said['the columns'] = await ask('swimlanes', 'list', far.id);
+    said['the agents there'] = (await ask('agents', 'list', true, far.path)).value?.map(({ name, found, version, path: where, status, detail }) => ({ name, found, version, where, status, detail }));
+    said['the branches'] = await ask('git', 'listBranches', far.id);
+    said['is it a repository'] = await ask('projects', 'probePath', far.path);
+
+    const lanes = (await ask('swimlanes', 'list', far.id)).value;
+    const lane = (name) => lanes.find((one) => one.name === name).id;
+    const { value: task } = await ask('tasks', 'create', { title: 'Works afar', description: 'Look at `src/main.ts`.', swimlane_id: lane('To Do'), useWorktree: true }, far.id);
+    said['moved'] = await ask('tasks', 'move', { taskId: task.id, targetSwimlaneId: lane('Executing') }, far.id);
+    const [agent] = await until('the agent on the host', () => agentStarts().length > 0 && agentStarts(), 60_000);
+    const { USER, LOGNAME, SSH_CONNECTION, SSH_CLIENT, ...variables } = agent.environment;
+    said['how the agent started'] = { folder: agent.folder, words: agent.words, variables, isSshUser: USER === LOGNAME && Boolean(SSH_CONNECTION ?? SSH_CLIENT ?? true) };
+    const mine = async () => (await ask('sessions', 'list')).value.filter(({ taskId }) => taskId === task.id);
+    await until('a running session', async () => (await mine()).some(({ status }) => status === 'running'));
+    said['the session'] = await mine();
+    const [{ id: sessionId }] = await mine();
+    await until('the first words of the agent', async () => /MOCK_CLAUDE/.test((await ask('sessions', 'getScrollback', sessionId)).value ?? ''), 30_000);
+    await sleep(2_000);
+    said['its conversation'] = await ask('transcripts', 'listSessions', task.id, far.id);
+    said['its activity'] = Object.values((await ask('sessions', 'getActivity', far.id)).value ?? {});
+
+    // Git answers for the folder on the host.
+    const there = agent.folder;
+    fs.writeFileSync(path.join(there, 'src', 'main.ts'), 'export const far = 2;\n');
+    fs.writeFileSync(path.join(there, 'new é.txt'), 'new\n');
+    const row = (await ask('tasks', 'list')).value.find(({ id }) => id === task.id);
+    const checkout = { worktreePath: row.worktree_path, projectPath: far.path, baseBranch: 'main' };
+    said['the task with its folder'] = row;
+    said['the changed files'] = await ask('git', 'diffFiles', checkout);
+    said['a changed file'] = await ask('git', 'fileContent', { ...checkout, filePath: 'src/main.ts', status: 'M' });
+    said['its branch'] = await ask('git', 'branchSummary', checkout);
+    said['its open work'] = await ask('git', 'checkPendingChanges', { checkPath: row.worktree_path, taskId: task.id, projectId: far.id });
+    said['a commit'] = await ask('git', 'commit', { kind: 'task', taskId: task.id }, { message: 'from here', pushAfter: false }, far.id);
+    said['the last commit there'] = git(there, 'log', '-1', '--format=%an %s');
+
+    // The tools tell of the host, asked from a project of this computer.
+    await openProject(program, folder);
+    const tools = openToolServer(await findToolServer(folder));
+    for (const [name, words] of [['list_worktrees', {}], ['get_current_task', { taskId: '1' }], ['list_sessions', {}], ['reserve_dev_ports', { taskId: '1', count: 2 }], ['check_dev_ports', { ports: [2222, 9] }], ['get_transcript', { taskId: '1' }], ['get_shell_output', { taskId: '1' }], ['find_task', { displayId: 1 }], ['send_session_message', { taskId: '1', message: 'Go on' }]]) {
+      said[`tool ${name}`] = await tools.call(`kangentic_${name}`, { ...words, project: 'Far' });
+    }
+    await ask('projects', 'open', far.id);
+
+    // The network goes and comes back. The agent goes on.
+    await server.cut();
+    await until('the host as gone', async () => (await host()).state !== 'connected');
+    said['cut: the host'] = { ...await host(), since: null };
+    said['cut: the session'] = (await mine()).map(({ status, remoteLink }) => ({ status, remoteLink }));
+    said['cut: git'] = await ask('git', 'diffFiles', checkout);
+    said['cut: the agent'] = isAlive(agent.pid);
+    await server.start();
+    await ask('ssh', 'reconnectHost', hostId);
+    await inState('connected');
+    await until('the link of the session', async () => (await mine()).every(({ remoteLink }) => remoteLink !== 'reconnecting' && remoteLink !== 'connecting'));
+    await ask('sessions', 'write', sessionId, 'after the cut\r');
+    await until('an answer after the cut', async () => (await ask('sessions', 'getScrollback', sessionId)).value.includes('after the cut'), 30_000);
+    said['back: the agent is the same'] = isAlive(agent.pid) && agentStarts().length === 1;
+
+    // A quit leaves the agent running, and the next start takes it back.
+    said['the quit'] = await program.close();
+    await sleep(1_000);
+    said['after the quit: the agent'] = isAlive(agent.pid);
+    await open();
+    await ask('projects', 'open', far.id);
+    await inState('connected');
+    await until('the session of before', async () => (await mine()).some(({ status }) => status === 'running'));
+    said['the next start'] = { sessions: (await mine()).map(({ status, resuming }) => ({ status, resuming })), isSameSession: (await mine()).some(({ id }) => id === sessionId), isSameAgent: isAlive(agent.pid) && agentStarts().length === 1 };
+    said['its words so far'] = (await ask('sessions', 'getScrollback', sessionId)).value?.includes('after the cut') ?? false;
+
+    // The host was set up again and has another key.
+    await server.cut();
+    server.newKey();
+    await server.start();
+    await ask('ssh', 'reconnectHost', hostId);
+    await until('the changed key', async () => !['connected', 'connecting', 'reconnecting'].includes((await host()).state));
+    said['another key: the host'] = { ...await host(), since: null };
+    const { value: changed } = await ask('ssh', 'probeChangedKey', hostId);
+    said['another key: what is shown'] = { knewTheOldOne: changed.previousFingerprint === key.fingerprint, isAnother: changed.fingerprint !== key.fingerprint };
+    said['another key: a wrong one'] = await ask('ssh', 'trustNewKey', hostId, key.fingerprint);
+    said['another key: trusted'] = await ask('ssh', 'trustNewKey', hostId, changed.fingerprint);
+    await inState('connected');
+    said['another key: the agent'] = isAlive(agent.pid);
+
+    said['another name'] = await ask('ssh', 'updateHost', hostId, { name: 'Farther', destination: server.address });
+    said['another sign-in while an agent runs'] = await ask('ssh', 'updateHost', hostId, { name: 'Farther', destination: server.address, signIn: { method: 'config' } });
+
+    // Done ends the agent, and asks before it throws away what is not committed.
+    fs.writeFileSync(path.join(there, 'open.txt'), 'not committed\n');
+    said['done, asked first'] = await ask('git', 'checkPendingChanges', { checkPath: row.worktree_path, taskId: task.id, projectId: far.id });
+    said['done'] = await ask('tasks', 'move', { taskId: task.id, targetSwimlaneId: lane('Done') }, far.id);
+    await until('the end of the agent', () => !isAlive(agent.pid), 30_000).catch(() => undefined);
+    await sleep(2_000);
+    said['done: the agent and its folder'] = { agent: isAlive(agent.pid), folder: fs.existsSync(there), branches: git(HOST_PROJECT, 'branch', '--format=%(refname:short)') };
+
+    // Removing it hides the project, and the same address brings it back.
+    said['removed'] = await ask('ssh', 'removeHost', hostId);
+    said['removed: hosts and projects'] = [await ask('ssh', 'listHosts'), (await ask('projects', 'list')).value.map(({ name }) => name)];
+    said['removed: its key'] = fs.readFileSync(path.join(HOST_HOME, '.ssh', 'authorized_keys'), 'utf8').trim().split('\n').filter(Boolean).length;
+    said['added again'] = await ask('ssh', 'addHost', { ...input, expectedFingerprint: changed.fingerprint });
+    await inState('connected');
+    said['added again: projects'] = (await ask('projects', 'list')).value.map(({ name }) => name);
+    said['cleared'] = await ask('ssh', 'clearHostData', hostId);
+    said['cleared: projects and the folder there'] = [(await ask('projects', 'list')).value.map(({ name }) => name), fs.existsSync(path.join(HOST_PROJECT, 'README.md'))];
+  } catch (error) {
+    // What came before still says something.
+    said['stopped at'] = `${error.message}\n${program?.said() ?? ''}`;
+  } finally {
+    said['the last quit'] = await program?.close();
+  }
+  return { said, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
+}
+
+export async function checkHosts({ work, count }) {
+  const base = path.join(work, 'hosts-base');
+  const home = path.join(work, 'hosts-home');
+  makeHome(base, { git: { worktreesEnabled: true, autoFetch: false } });
+  makeProject(base, 'Harbor');
+  const results = {};
+  for (const kind of ['original', 'port']) {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.cpSync(base, home, { recursive: true });
+    // The path of its agent is in the settings.
+    const { config, projects } = foldersOf(home);
+    fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replaceAll(base, home));
+    fs.writeFileSync(path.join(home, 'claude.js'), fs.readFileSync(path.join(home, 'claude.js'), 'utf8').replaceAll(base, home), { mode: 0o755 });
+    emptyHost();
+    fs.mkdirSync(path.join(HOST_HOME, '.ssh'), { recursive: true, mode: 0o700 });
+    furnishHost();
+    const server = await openSshServer({ folder: path.join(work, `sshd-${kind}`) });
+    try {
+      results[kind] = await play(kind, { home, folder: path.join(projects, 'Harbor'), server });
+    } finally {
+      await server.cut();
+      emptyHost();
+    }
+  }
+  fs.writeFileSync(path.join(work, 'hosts.json'), JSON.stringify(results, null, 1));
+  const { original, port } = results;
+  const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
+  for (const what of all) count(report(`hosts: ${what}`, calm(original.said[what] ?? null), calm(port.said[what] ?? null)));
+  for (const part of Object.keys(original.left)) count(report(`hosts, left here: ${part}`, calm(original.left[part]), calm(port.left[part])));
+  count(report('hosts, left there', original.host, port.host));
+}

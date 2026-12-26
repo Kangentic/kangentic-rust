@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { foldersOf, makeHome, makeProject, openProject, startProgram } from '../program.mjs';
-import { plain, readDatabase, report, stored } from '../stored.mjs';
+import { calm, readDatabase, report, stored } from '../stored.mjs';
 import { ACCEPTS, findToolServer, forgetToolServer, openToolServer, send, textOf } from '../tool-server.mjs';
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
@@ -289,12 +289,6 @@ async function play(kind, home, folders, say) {
   result.stored = stored(home);
   return result;
 }
-
-/** Texts of answers, with what differs from one run to the next of the same program taken out. */
-const calm = (value) => JSON.parse(JSON.stringify(plain(value))
-  .replace(/\bpid (\d+)/g, 'pid <pid>')
-  .replace(/\b\d+(\.\d+)? ?(ms|seconds?|s)\b(?! ago)/g, '<duration>')
-  .replace(/\b(\d+ (seconds?|minutes?) ago|just now)\b/g, '<ago>'));
 
 export async function checkTools({ work, say, count }) {
   const base = path.join(work, 'tools-base');

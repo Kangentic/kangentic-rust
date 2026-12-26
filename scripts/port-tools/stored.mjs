@@ -95,6 +95,12 @@ export function plain(value) {
   return JSON.parse(text);
 }
 
+/** Texts of answers, with what differs from one run to the next of the same program taken out. */
+export const calm = (value) => JSON.parse(JSON.stringify(plain(value))
+  .replace(/\bpid (\d+)/g, 'pid <pid>')
+  .replace(/\b\d+(\.\d+)? ?(ms|seconds?|s)\b(?! ago)/g, '<duration>')
+  .replace(/\b(\d+ (seconds?|minutes?) ago|just now)\b/g, '<ago>'));
+
 /** Every place where the two differ, with both values. */
 export function differences(one, other, place = '') {
   if (Object.is(one, other)) return [];
