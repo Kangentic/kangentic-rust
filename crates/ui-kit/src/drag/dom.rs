@@ -267,19 +267,16 @@ pub(crate) fn focus_in(element: &Element) -> Option<HtmlElement> {
     is_inside.then(|| active.dyn_into().ok()).flatten()
 }
 
-/// The keyboard stays with the element, or is taken from it. Nothing scrolls for it.
-pub(crate) fn set_focus(element: &HtmlElement, has_it: bool) {
-    if has_focus(element) == has_it {
+/// Gives the keyboard to the element when nothing on the page has it. Nothing scrolls for it.
+pub(crate) fn focus_if_none(element: &HtmlElement) {
+    let active = document().and_then(|document| document.active_element());
+    if active.is_some_and(|active| active.tag_name() != "BODY") {
         return;
     }
     let options = FocusOptions::new();
     options.set_prevent_scroll(true);
-    // Fails only for an element that is gone, and that one has no keyboard to keep.
-    let _ = if has_it {
-        element.focus_with_options(&options)
-    } else {
-        element.blur()
-    };
+    // An element that is gone takes no keyboard.
+    let _ = element.focus_with_options(&options);
 }
 
 pub(crate) fn clear_selection() {

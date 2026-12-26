@@ -171,8 +171,12 @@ function installCore(table, shapes, makeFill) {
         const params = {};
         names.forEach((parameter, index) => {
           const value = filled(values[index], shapes.pushes[method]?.[index]);
+          params[parameter] = value;
+          if (value !== undefined) return;
           // The original's own type says that it is there, and the port reads it so.
-          params[parameter] = value === undefined ? JSON.parse(shapes.missing[method]?.[index] ?? 'null') : value;
+          const missing = shapes.missing[method]?.[index];
+          if (missing !== undefined) note('filled', `${method} ${parameter}`);
+          params[parameter] = JSON.parse(missing ?? 'null');
         });
         for (const follower of [...followers.values()]) {
           follower.revision += 1;

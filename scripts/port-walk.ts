@@ -42,9 +42,11 @@ export type Step =
    * The mouse goes down on its middle, moves that far from there, and goes up. `button` is 1 for the middle one. With
    * `on` the element hears it that took the mouse for itself, and a move counts from its middle. `isFree` is a move
    * with no button down. `at` is where on the element a button goes down, counted from its middle. With
-   * `isReal` what lies on top there hears it, as with a real mouse, and not the element that is named.
+   * `isReal` what lies on top there hears it, as with a real mouse, and not the element that is named. That and `holds`, a
+   * key held meanwhile, are for a step with no `button`.
    */
-  | { down: string; button?: number; at?: [x: number, y: number]; isReal?: true }
+  | { down: string; button?: number; at?: [x: number, y: number] }
+  | { down: string; at?: [x: number, y: number]; isReal?: true; holds?: 'Shift' }
   | { moveTo: [x: number, y: number]; on?: string; isFree?: true }
   /** The mouse that is down moves to the middle of this one. */
   | { moveInto: string }
@@ -450,10 +452,10 @@ const middleOf = (element: Element) => {
   const { x, y, width, height } = element.getBoundingClientRect();
   return { x: x + width / 2, y: y + height / 2 };
 };
-const mouse = (over: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0) => {
+const mouse = (over: EventTarget, what: 'down' | 'move' | 'up', x = 0, y = 0, shiftKey = false) => {
   const target = holdsPointer ?? over;
   // A browser says which window it is, and some libraries hear the rest of a press there.
-  const at = { clientX: pressedAt.x + x, clientY: pressedAt.y + y, buttons: what === 'up' ? 0 : 1, bubbles: true, cancelable: true, view: window };
+  const at = { clientX: pressedAt.x + x, clientY: pressedAt.y + y, buttons: what === 'up' ? 0 : 1, shiftKey, bubbles: true, cancelable: true, view: window };
   target.dispatchEvent(new PointerEvent(`pointer${what}`, { ...at, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
   target.dispatchEvent(new MouseEvent(`mouse${what}`, at));
   if (what === 'up') holdsPointer = null;
@@ -542,11 +544,15 @@ const act = async (step: Step) => {
     for (const name of ['pointerenter', 'mouseenter']) target.dispatchEvent(new PointerEvent(name, { pointerType: 'mouse' }));
   } else if ('down' in step) {
     pressedAt = middleOf(find(step.down));
-    heldButton = step.button ?? 0;
+    heldButton = ('button' in step ? step.button : undefined) ?? 0;
     movedTo = step.at ?? [0, 0];
-    const onTop = step.isReal && document.elementFromPoint(pressedAt.x + movedTo[0], pressedAt.y + movedTo[1]);
-    if (step.button === undefined) mouse(onTop || find(step.down), 'down', ...movedTo);
-    else mouseOn(find(step.down), 'down', heldButton, ...movedTo);
+    if ('button' in step) mouseOn(find(step.down), 'down', heldButton, ...movedTo);
+    else {
+      const { isReal = false, holds = null } = step as { isReal?: true; holds?: 'Shift' };
+      const over = isReal ? document.elementFromPoint(pressedAt.x + movedTo[0], pressedAt.y + movedTo[1]) : find(step.down);
+      if (!over) throw new Error(`${step.down} stands outside the window`);
+      mouse(over, 'down', ...movedTo, holds === 'Shift');
+    }
   } else if ('moveTo' in step && step.on) {
     movedTo = step.moveTo;
     mouseOn(find(step.on), 'move', heldButton, ...step.moveTo, step.isFree);
@@ -590,7 +596,9 @@ const act = async (step: Step) => {
   } else if ('wheel' in step) {
     const { x, y } = middleOf(find(step.on));
     const [deltaX, deltaY] = step.wheel;
-    find(step.on).dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaX, deltaY, ctrlKey: step.mod, bubbles: true, cancelable: true }));
+    // The older numbers of a real wheel point the other way, and some libraries read those. A made event has them wrong by itself.
+    const older = { wheelDeltaX: -1.2 * deltaX, wheelDeltaY: -1.2 * deltaY };
+    find(step.on).dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaX, deltaY, ...older, ctrlKey: step.mod, bubbles: true, cancelable: true }));
   } else if ('copy' in step) copy(find(step.copy));
   else if ('paste' in step) focused().dispatchEvent(new ClipboardEvent('paste', { clipboardData: carrying(step.paste), bubbles: true, cancelable: true }));
   else if ('select' in step) {

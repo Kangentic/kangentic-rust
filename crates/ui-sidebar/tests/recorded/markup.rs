@@ -81,7 +81,8 @@ fn without_drag_texts(pieces: Vec<String>) -> Vec<String> {
     kept
 }
 
-/// The original's rows of projects get this with their second drawing, and keep it. The port's have it at once.
+/// The original's rows of projects get this when their list is drawn anew and they stay where they are, and mostly keep it.
+/// The port's have it at once.
 fn without_still_rows(pieces: Vec<String>) -> Vec<String> {
     let without = |piece: String| {
         let is_row =

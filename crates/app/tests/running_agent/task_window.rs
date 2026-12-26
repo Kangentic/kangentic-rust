@@ -69,6 +69,15 @@ impl AgentRun {
         until(text, LIMIT, || self.arguments_of_starts().contains(text)).await;
     }
 
+    /// Whether each agent so far still runs, the first one first. One that ended and was not waited for has no command.
+    #[cfg(target_os = "linux")]
+    fn agents_run(&self) -> Vec<bool> {
+        let processes = fs::read_to_string(self.folder.path().join(PROCESSES)).unwrap_or_default();
+        let runs =
+            |id: &str| fs::read(format!("/proc/{id}/cmdline")).is_ok_and(|command| !command.is_empty());
+        processes.lines().map(runs).collect()
+    }
+
     fn database(&self, project_id: &str) -> Connection {
         let file = self.folder.path().join(format!("data/projects/{project_id}.db"));
         Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()
@@ -215,7 +224,7 @@ async fn a_first_agent_gets_what_was_sent_before_it_after_its_own_message() {
         core.kept_messages(&project.id) == delivered(1)
     })
     .await;
-    assert!(core.has_read(COMMENT));
+    until("the agent has read it", LIMIT, || core.has_read(COMMENT)).await;
     let starts = core.arguments_of_starts();
     assert!(!starts.contains(COMMENT), "{starts}");
     core.finish_run().await;
@@ -230,19 +239,25 @@ async fn a_reset_ends_the_agent_and_a_resume_goes_on_with_its_conversation() {
     let conversations = core.folder.path().join("home/.claude/projects/w");
     until("the agent has a conversation", LIMIT, || conversations.exists()).await;
 
+    let conversation = core.conversations(&project.id)[0].0.clone().unwrap();
+    #[cfg(target_os = "linux")]
+    assert_eq!(core.agents_run(), [true]);
+
     core.send::<sessions::Reset>(json!({ "taskId": task.id, "projectId": null }))
         .await;
+    #[cfg(target_os = "linux")]
+    until("the agent has ended", LIMIT, || core.agents_run() == [false]).await;
     assert_eq!(core.left_as(&project.id), ("exited".to_owned(), None, None));
     let live = core.send::<sessions::List>(json!({})).await;
     assert!(live.is_empty(), "{live:?}");
 
     // An ended record that names a conversation can still go on with it (`isResumeEligible` in `spawn-intent.ts`).
     core.resume(&task).await;
-    core.started("--resume").await;
+    core.started(&format!("--resume {conversation}")).await;
     let kept = core.conversations(&project.id);
     assert_eq!(kept.len(), 2, "{kept:?}");
-    assert_eq!(kept[0].0, kept[1].0);
-    assert_eq!(kept[1].1, "running");
+    assert_eq!(kept[0].0.as_ref(), Some(&conversation));
+    assert_eq!(kept[1], (Some(conversation), "running".to_owned()));
     core.finish_run().await;
 }
 
@@ -282,6 +297,12 @@ async fn the_conversation_of_a_running_agent_is_read_as_it_grows() {
     let next = read(Some(first["revision"].clone())).await;
     assert!(next.to_string().contains("It was locked."), "{next}");
     assert_ne!(first["revision"], next["revision"]);
+    // Only what is new (`taskTranscriptJson` in `transcript-methods.ts`).
+    assert_eq!(
+        (&next["delta"], &next["baseRevision"]),
+        (&json!(true), &first["revision"])
+    );
+    assert!(!next.to_string().contains("Is it stuck?"), "{next}");
     core.finish_run().await;
 }
 
@@ -391,8 +412,12 @@ async fn a_long_first_message_arrives_whole_once_the_setup_script_is_done() {
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],
     );
-    let done = core.folder.path().join("setup-done");
-    let script = format!("sleep 3 && touch '{}'", done.display());
+    let (begun, go) = (core.folder.path().join("begun"), core.folder.path().join("go"));
+    let script = format!(
+        "touch '{}' && until [ -e '{}' ]; do sleep 0.1; done",
+        begun.display(),
+        go.display()
+    );
     let settings = json!({ "git": { "worktreesEnabled": true, "initScript": script } });
     core.send::<config::SetProjectOverrides>(json!({ "overrides": settings }))
         .await;
@@ -403,12 +428,15 @@ async fn a_long_first_message_arrives_whole_once_the_setup_script_is_done() {
     let task = core
         .send::<tasks::Create>(json!({ "input": input, "projectId": null }))
         .await;
-    core.move_into(&task, "Executing").await;
-    until("the message is there, by the command or typed", LIMIT, || {
-        core.arguments_of_starts().contains("The end.") || core.has_read("The end.")
-    })
-    .await;
-    assert!(done.exists(), "the message waits for the script");
+    let is_there = || core.arguments_of_starts().contains("The end.") || core.has_read("The end.");
+    let let_go = async {
+        until("the script runs", LIMIT, || begun.exists()).await;
+        sleep(Duration::from_secs(5)).await;
+        assert!(!is_there(), "the message waits for the script");
+        fs::write(&go, "").unwrap();
+    };
+    tokio::join!(core.move_into(&task, "Executing"), let_go);
+    until("the message is there, by the command or typed", LIMIT, is_there).await;
     let read = fs::read_to_string(&core.read).unwrap_or_default();
     let all = core.arguments_of_starts() + &read;
     assert_eq!(all.matches(&description).count(), 1, "{all}");

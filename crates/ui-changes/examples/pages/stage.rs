@@ -351,6 +351,10 @@ fn fill(shown: &Shown, state: &Value) {
             }
         });
     }
+    if let Some(theme) = given::<Option<ThemeMode>>(state, "themePreview") {
+        app.configs.set(|state| state.set_theme_preview(theme));
+        paint(&app.configs.get().shown_theme().to_string());
+    }
     if let Some(more) = state.get("kept") {
         panel::keep(&shown.fake, more);
     }

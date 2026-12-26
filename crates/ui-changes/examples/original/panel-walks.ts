@@ -182,7 +182,7 @@ export const panels: Walk[] = [
   panel('no worktree', { props: { ...props, worktreePath: undefined, task: { ...task, worktree_path: null } }, answers: { ...folder, 'git.branchSummary': { ok: { ...summary, currentBranch: null, ahead: 0, behind: 0 } } }, steps: [{ set: { changedFolder: '/mock/project' } }, rests, ...tip('changes-base-label')] }),
   panel('beside a terminal', { props: { ...props, panelMode: 'split', switches: true }, steps: [...tip('changes-expand'), { click: 'changes-expand' }, setProps({ paneSettleCount: 1, width: 1040 }), rests, ...tip('changes-collapse'), { click: 'changes-collapse' }] }),
   panel('of a Command Terminal', {
-    props: { projectPath: '/mock/project', gitTarget: { target: { kind: 'terminal', slot: 'slot-1' }, projectId: PROJECT, sessionId: 'session-1' } }, state: working, answers: { ...stages, 'git.stageFiles': { ok: null } }, steps: [{ click: 'changes-stage-button' }, rests, { rightClick: row(FIRST_FILE) }, { key: 'Escape' }, { doubleClick: row(NEW) }, rests],
+    props: { projectPath: '/mock/project', gitTarget: { target: { kind: 'terminal', slot: 'slot-1' }, projectId: PROJECT, sessionId: 'session-1' } }, state: working, answers: { ...stages, 'git.stageFiles': { ok: null } }, steps: [{ click: 'changes-stage-button' }, rests, { rightClick: row(FIRST_FILE) }, { key: 'Escape' }, { doubleClick: row(NEW) }, rests, { down: number(3) }, { up: true }, { wait: 100 }],
   }),
   panel('another task takes its place', { steps: [{ click: row(SECOND_FILE) }, rests, setProps({ worktreePath: '/mock/other', baseBranch: 'develop' }), rests] }),
   panel('comments on lines', {

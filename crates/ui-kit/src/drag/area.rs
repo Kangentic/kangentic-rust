@@ -579,10 +579,10 @@ impl Drag {
         {
             self.give_focus_back(&ended.id);
         }
-        // React leaves an item that goes up where it is and moves the others, and it moves one that goes down. An element
-        // that moves loses the keyboard. Here it can be either of them that moves.
-        if let (Some(held), Some(went_up)) = (&ended.held_focus, ended.went_up) {
-            dom::set_focus(held, went_up);
+        // An element that moves in the page loses the keyboard. React gives it back after each drawing, when the element
+        // is still there, and Dioxus does not. What a drop opened may have the keyboard by now, and keeps it.
+        if let Some(held) = &ended.held_focus {
+            dom::focus_if_none(held);
         }
         self.start_motion(&ended.id);
     }

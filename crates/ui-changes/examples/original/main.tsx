@@ -20,7 +20,7 @@ import { useConfigStore } from '../../../../src/renderer/stores/config-store';
 import { useSessionStore } from '../../../../src/renderer/stores/session-store';
 import { useToastStore } from '../../../../src/renderer/stores/toast-store';
 import { resetRendererFailureReports, setRendererFailureSink } from '../../../../src/renderer/utils/renderer-failure';
-import type { AppConfig, ChangesFileGroup, GitDiffScope, GitDiffStatus } from '../../../../src/shared/types';
+import type { AppConfig, ChangesFileGroup, GitDiffScope, GitDiffStatus, ThemeMode } from '../../../../src/shared/types';
 import type { Answers, Stage, State, Walk } from '../../../../scripts/port-walk';
 
 /** The time in both pages. */
@@ -126,6 +126,7 @@ function fill(state: State) {
     const config = state.config as Partial<AppConfig>;
     useConfigStore.setState((now) => ({ config: { ...now.config, ...config }, globalConfig: { ...now.globalConfig, ...config } }));
   }
+  if (state.themePreview !== undefined) useConfigStore.getState().setThemePreview(state.themePreview as ThemeMode | null);
   if (state.kept) keep(state.kept as Partial<Kept>);
   if (state.changedFolder) [...hearsFolder].forEach((run) => run(state.changedFolder as string));
   if (state.props) setProps(state.props as Props);

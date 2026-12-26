@@ -149,6 +149,22 @@ export function repositoriesOf(home) {
   return facts;
 }
 
+/** Which of these ids are commits, in the same order. Every repository of the home is asked, those of a played host too. */
+export function commitsAmong(home, ids) {
+  if (ids.length === 0) return [];
+  const found = new Set();
+  const isRepository = (folder) => fs.existsSync(path.join(folder, '.git')) || fs.existsSync(path.join(folder, 'HEAD'));
+  const beside = path.dirname(homeFolders(home).project);
+  const places = [beside, home].flatMap((folder) => fs.readdirSync(folder).map((name) => path.join(folder, name)));
+  const hosts = path.join(home, 'hosts');
+  if (fs.existsSync(hosts)) places.push(...fs.readdirSync(hosts, { recursive: true }).filter((name) => name.endsWith('.git')).map((name) => path.join(hosts, name)));
+  for (const folder of places.filter(isRepository)) {
+    const kinds = execFileSync('git', ['cat-file', '--batch-check=%(objectname) %(objecttype)'], { cwd: folder, env: buildEnvironment(home), input: ids.join('\n'), encoding: 'utf8' });
+    for (const [, id] of kinds.matchAll(/^([0-9a-f]{40}) commit$/gm)) found.add(id);
+  }
+  return ids.filter((id) => found.has(id));
+}
+
 /** The folder of each worktree, by the title of its task. */
 function worktreesOf(places) {
   const blocks = gitIn(places.home, places.project)('worktree', 'list', '--porcelain').split(/\r?\n\r?\n/);
@@ -237,6 +253,9 @@ const changes = {
     write(folders.detached, 'one.txt', '2\n');
 
     inside('submodule')('submodule', 'add', places.second.replaceAll('\\', '/'), 'part');
+    // The folder of the program would be in the commit.
+    inside('submodule')('config', '-f', '.gitmodules', 'submodule.part.url', '../second-project');
+    inside('submodule')('add', '.gitmodules');
     inside('submodule', 7)('commit', '-m', 'Add a part');
     const part = path.join(folders.submodule, 'part');
     write(part, 'more.txt', 'more\n');
@@ -414,7 +433,7 @@ const HOST_TASKS = ['created', 'refused', 'failing', 'conflict', 'merged', 'draf
 const hostSection = (name, host) => ({
   name,
   start: (places) => startHost(places, host),
-  write: step(async ({ makeTasks }) => makeTasks(['created', 'refused', 'failing', 'conflict', 'merged', 'draft', 'twice', 'fork', 'ready', 'none', 'broken'])),
+  write: step(`async ({ makeTasks }) => makeTasks(${JSON.stringify(HOST_TASKS)})`),
   between: (places) => {
     const folders = worktreesOf(places);
     gitIn(places.home, places.project)('remote', 'add', 'origin', `${places.server}${host.gitPath}`);
@@ -439,7 +458,8 @@ const hostSection = (name, host) => ({
     await ask('look signed out', () => api.tasks.resolvePr(created.id));
     await ask('create signed out', () => api.git.createPullRequest(target(created), pull('T')));
     await ask('which sign-ins are missing', () => api.git.prSignInsMissing([requestUrl(11), 'https://github.com/a/b/pull/1', 'not an address']));
-    await ask('sign in', () => connect(api, places));
+    // Refused in both, it would leave nothing to compare after it.
+    if (await ask('sign in', () => connect(api, places)) === null) throw new Error('nobody could sign in');
     await ask('which are missing now', () => api.git.prSignInsMissing([requestUrl(11)]));
     await state('signed in');
     await ask('publish', () => api.git.push(target(created)));
@@ -700,7 +720,12 @@ const conversations = {
     const project = await api.projects.getCurrent();
     const search = (query, more = {}) => api.search.everything({ query, scope: 'current', currentProjectId: project.id, ...more });
     // The index is written some seconds after the start.
-    for (let turn = 0; turn < 60 && !(await search('zeppelin')).length; turn += 1) await new Promise((resolve) => setTimeout(resolve, 1000));
+    let isFound = false;
+    for (let turn = 0; turn < 60 && !isFound; turn += 1) {
+      isFound = (await search('zeppelin')).length > 0;
+      if (!isFound) await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (!isFound) throw new Error('the index never had the words');
     for (const query of ['zeppelin', 'zeppelin parked', 'Answer 1200', 'talk', 'nothing-of-this-kind', '"', '']) await ask(`search ${query || 'for nothing'}`, () => search(query));
     await ask('search every project', () => search('zeppelin', { scope: 'all' }));
     await ask('a page after the pages were read from another file', () => api.transcripts.page({ conversationId, direction: 'before', cursor: page?.startCursor, sourceToken: 'another' }));

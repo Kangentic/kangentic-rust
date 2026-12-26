@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::messages::NOT_YET;
 
 /// The answer of a part that is not there.
-pub fn not_yet<T: 'static>() -> Answer<T> {
+fn not_yet<T: 'static>() -> Answer<T> {
     let error = CaughtError {
         message: NOT_YET.to_owned(),
         ..CaughtError::default()

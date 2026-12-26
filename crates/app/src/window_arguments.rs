@@ -31,12 +31,14 @@ pub fn script_with(arguments: &[String]) -> String {
 /// the file itself, because the core may still be starting.
 #[cfg(not(target_family = "wasm"))]
 pub fn locale_argument(guard: &kangentic_run_guard::RunGuard) -> String {
+    use kangentic_mobile_protocol::wire::json_value::parse_json;
     use kangentic_shared_domain::i18n::{LOCALE_ARGUMENT_PREFIX, SHIPPED_LOCALES, resolve_active_locale};
 
     let settings = std::fs::read(guard.data_dir().join("config.json"));
-    let settings: Option<serde_json::Value> = settings
+    // As Node reads a file as text, and `JSON.parse` that. A half of a character pair or a broken byte is no error there.
+    let settings = settings
         .ok()
-        .and_then(|settings| serde_json::from_slice(&settings).ok());
+        .and_then(|settings| parse_json(&String::from_utf8_lossy(&settings)).ok());
     let saved = settings
         .as_ref()
         .and_then(|settings| settings["displayLanguage"].as_str());
@@ -57,13 +59,31 @@ mod tests {
         std::fs::create_dir_all(guard.data_dir()).unwrap();
         assert_eq!(locale_argument(&guard), "--kangentic-locale=en");
         for (settings, expected) in [
-            (r#"{"displayLanguage":"de"}"#, "--kangentic-locale=de"),
-            (r#"{"displayLanguage":"tlh"}"#, "--kangentic-locale=en"),
-            (r#"{"displayLanguage":null}"#, "--kangentic-locale=en"),
-            ("not json", "--kangentic-locale=en"),
+            (br#"{"displayLanguage":"de"}"#.as_slice(), "--kangentic-locale=de"),
+            (br#"{"displayLanguage":"tlh"}"#, "--kangentic-locale=en"),
+            (br#"{"displayLanguage":null}"#, "--kangentic-locale=en"),
+            (b"not json", "--kangentic-locale=en"),
+            // What Node reads of these, asked of Node itself: half a pair and a broken byte pass, and a mark at the start does not.
+            (
+                br#"{"displayLanguage":"de","name":"\ud83d"}"#,
+                "--kangentic-locale=de",
+            ),
+            (
+                b"{\"displayLanguage\":\"de\",\"name\":\"\xff\"}",
+                "--kangentic-locale=de",
+            ),
+            (
+                b"\xef\xbb\xbf{\"displayLanguage\":\"de\"}",
+                "--kangentic-locale=en",
+            ),
         ] {
             std::fs::write(guard.data_dir().join("config.json"), settings).unwrap();
-            assert_eq!(locale_argument(&guard), expected, "{settings}");
+            assert_eq!(
+                locale_argument(&guard),
+                expected,
+                "{}",
+                String::from_utf8_lossy(settings)
+            );
         }
     }
 

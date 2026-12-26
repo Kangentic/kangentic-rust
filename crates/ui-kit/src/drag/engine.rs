@@ -170,8 +170,6 @@ pub(crate) struct Ended {
     pub focused: Option<Element>,
     /// What had the keyboard in the item when a mouse let go of it.
     pub held_focus: Option<HtmlElement>,
-    /// Whether the item came to another place of its own list, and then whether that one is further up.
-    pub went_up: Option<bool>,
     lists: HashMap<usize, SlidingList>,
     rects: HashMap<DragId, Rect>,
 }
@@ -845,7 +843,6 @@ impl Engine {
             id: run.id.clone(),
             focused: run.focused.clone(),
             held_focus: node.filter(|_| run.focused.is_none()).and_then(dom::focus_in),
-            went_up: None,
             rects: run
                 .measured
                 .keys()
@@ -858,14 +855,13 @@ impl Engine {
 
     /// After a drop. An item that is where it was sliding to stays put. One that is not slides back.
     pub fn settle(&mut self) -> Option<Ended> {
-        let mut ended = self.ended.take()?;
+        let ended = self.ended.take()?;
         let mut sliding: HashSet<DragId> = HashSet::new();
         for (list, (items, places)) in &ended.lists {
             let Some(now) = self.lists.get(list).map(|list| list.items.clone()) else {
                 continue;
             };
             if now != *items {
-                ended.went_up = ended.went_up.or_else(|| went_up(items, &now, &ended.id));
                 self.slide_from(*list, places, &ended.rects);
             }
             let moves = |(index, id): (usize, &DragId)| {
@@ -905,13 +901,6 @@ impl Engine {
         let (from, to) = (transform_text(from), transform_text(to));
         (from != to).then_some((overlay, node, from, to))
     }
-}
-
-/// Whether an item stands further up in its list than before. `None` when it is at its place, or was in another list.
-fn went_up(before: &[DragId], now: &[DragId], id: &DragId) -> Option<bool> {
-    let place = |list: &[DragId]| list.iter().position(|one| one == id);
-    let (before, now) = (place(before)?, place(now)?);
-    (before != now).then_some(now < before)
 }
 
 /// The original measures the overlay's only child, when it has one.
@@ -991,22 +980,6 @@ mod tests {
         let in_list = |options| Item::new(1, &options, Some(7), Arc::new(|| {})).list;
         assert_eq!(in_list(DragItemOptions::sortable("a")), Some(7));
         assert_eq!(in_list(DragItemOptions::target("a")), None);
-    }
-
-    #[test]
-    fn an_item_went_up_only_in_its_own_list() {
-        let list = |ids: &[&str]| ids.iter().map(|id| DragId::from(*id)).collect::<Vec<_>>();
-        let before = list(&["a", "b", "c", "d"]);
-        let went = |now: &[&str], id: &str| went_up(&before, &list(now), &id.into());
-        assert_eq!(went(&["a", "d", "b", "c"], "d"), Some(true));
-        assert_eq!(went(&["b", "c", "a", "d"], "a"), Some(false));
-        assert_eq!(went(&["a", "b", "c", "d"], "a"), None);
-        assert_eq!(went(&["a", "b", "c"], "d"), None, "it left for another list");
-        assert_eq!(
-            went(&["e", "a", "b", "c", "d"], "e"),
-            None,
-            "it came from another list"
-        );
     }
 
     #[test]
