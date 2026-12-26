@@ -131,6 +131,7 @@ use super::dictation::provide_dictation;
 use super::file_paths::path_for_file;
 use super::given_files::give_files;
 use super::heard::CorePushes;
+use super::installed_fonts::use_installed_fonts;
 use super::keyboard::{FocusWay, Help};
 use super::line::{InView, ShownSessions};
 use super::outside::{Catalog, show_shared_stores};
@@ -906,6 +907,7 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         give_files(),
     ));
     use_window_clipboard();
+    use_installed_fonts();
     let (missed, screens) = (app.clone(), ground.screens.clone());
     ground
         .pushes

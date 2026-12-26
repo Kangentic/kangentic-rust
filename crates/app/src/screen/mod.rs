@@ -18,6 +18,7 @@ mod frame;
 mod given_files;
 mod guest_page;
 mod heard;
+mod installed_fonts;
 mod keyboard;
 mod layout;
 mod line;

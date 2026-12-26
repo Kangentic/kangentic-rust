@@ -49,7 +49,7 @@ use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
 use crate::place::{Place, folder_in, named_data_dir, original_program};
 use crate::preview::{self, PreviewWindow};
 use crate::unpacked::unpack_early;
-#[cfg(target_os = "linux")]
+#[cfg(not(windows))]
 use crate::webkit;
 use crate::window_arguments::locale_argument;
 use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
@@ -255,6 +255,14 @@ fn clipboard_write(text: String, clipboard: State<'_, KeptClipboard>) -> Result<
     clipboard.write_text(text).map_err(|error| error.to_string())
 }
 
+/// The page has it in the place of `queryLocalFonts` (`screen/installed_fonts.rs`).
+#[cfg(not(windows))]
+#[tauri::command]
+async fn font_families(window: WebviewWindow) -> Result<Vec<String>, String> {
+    let families = webkit::font_families(&window).await;
+    families.map_err(|error| error.to_string())
+}
+
 /// As Paste of the menu. The page asks for it after a paste that it held back and that no screen took.
 #[cfg(target_os = "linux")]
 #[tauri::command]
@@ -458,6 +466,8 @@ fn open_and_stay(
         clipboard_read,
         #[cfg(not(windows))]
         clipboard_write,
+        #[cfg(not(windows))]
+        font_families,
         #[cfg(target_os = "linux")]
         page_paste,
         #[cfg(target_os = "linux")]
@@ -599,7 +609,8 @@ fn show(
     #[cfg(not(windows))]
     let may_ask = may_ask
         .permission("allow-clipboard-read")
-        .permission("allow-clipboard-write");
+        .permission("allow-clipboard-write")
+        .permission("allow-font-families");
     #[cfg(target_os = "linux")]
     let may_ask = may_ask
         .permission("allow-given-files")

@@ -126,6 +126,22 @@ pub fn drag_window(window: &WebviewWindow) -> tauri::Result<()> {
     })
 }
 
+/// The names Pango has for the font that a person chose for each kind of text. No font is called so.
+const STAND_INS: [&str; 4] = ["Monospace", "Sans", "Serif", "System-ui"];
+
+/// The family of every font of this computer.
+pub async fn font_families(window: &WebviewWindow) -> Result<Vec<String>, Error> {
+    let (tell, told) = oneshot::channel();
+    window.with_webview(move |webview| {
+        let families = webview.inner().pango_context().list_families();
+        let names = families.iter().map(|family| family.name().to_string());
+        let is_font = |name: &String| !STAND_INS.iter().any(|other| other.eq_ignore_ascii_case(name));
+        // Nobody waits any more when the window is gone.
+        let _ = tell.send(names.filter(is_font).collect());
+    })?;
+    Ok(told.await?)
+}
+
 /// What the desktop takes a file for by its name, such as `image/png`. Empty for one that it does not know.
 pub fn media_type(file: &Path) -> String {
     let (kind, _) = gtk::gio::content_type_guess(Some(file), None);

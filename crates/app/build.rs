@@ -75,6 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "page_paste",
         "clipboard_read",
         "clipboard_write",
+        "font_families",
         "pane_place",
         "system_menu",
         "window_left",

@@ -208,6 +208,64 @@ await check('a button that is disabled says why under the mouse', async () => {
     await press('[data-testid="view-toggle-board"]');
   }
 });
+const openSettings = async (tab) => {
+  await onScreen('[data-testid="settings-button"]');
+  await page.evaluate(() => document.querySelector('[data-testid="settings-button"]').click());
+  const press = (name) => page.evaluate((wanted) => {
+    const button = [...document.querySelectorAll('[data-testid="settings-panel"] button')].find((one) => one.textContent.trim() === wanted);
+    button?.click();
+    return Boolean(button);
+  }, name);
+  await until(`the tab ${tab}`, () => press(tab));
+};
+const closeSettings = async () => {
+  for (let more = 0; more < 3 && await page.evaluate(() => Boolean(document.querySelector('[data-testid="settings-panel"]'))); more += 1) {
+    await page.press({ key: 'Escape' });
+    await sleep(400);
+  }
+};
+
+await check('the font of the terminal is one of this computer', async () => {
+  const fonts = (...pattern) => new Set(execFileSync('fc-list', [...pattern, 'family'], { encoding: 'utf8' })
+    .split('\n').map((line) => line.split(',')[0].trim()).filter(Boolean));
+  await openSettings('Terminal');
+  const field = await onScreen('[data-testid="terminal-font-family"]');
+  x('mousemove', field.x, field.y, 'click', 1);
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-testid^="terminal-font-family-option-"]')]
+    .map((one) => one.dataset.testid.replace('terminal-font-family-option-', '')));
+  await until('the fonts', async () => (await shown()).length > 1);
+  const names = await shown();
+  const [all, fixed] = [fonts(':'), fonts(':spacing=100')];
+  console.log(`  ${names.length} fonts to choose, of ${all.size} here: ${names.slice(0, 6).join(', ')}`);
+  assert.ok([...fixed].some((name) => names.includes(name)), `none of ${[...fixed].join(', ')}`);
+  assert.deepEqual(names.filter((name) => ['Monospace', 'Sans', 'Serif'].includes(name)), []);
+  await closeSettings();
+});
+
+await check('a menu under a field is as wide as the field', async () => {
+  await openSettings('Git');
+  const field = await onScreen('[data-testid="branch-picker-input"]');
+  x('mousemove', field.x, field.y, 'click', 1);
+  await onScreen('[data-testid="branch-picker-dropdown"]');
+  await sleep(400);
+  const [wide, menu] = await page.evaluate(() => ['branch-picker-input', 'branch-picker-dropdown']
+    .map((id) => { const { x: left, width } = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect(); return { left, width }; }));
+  assert.ok(Math.abs(wide.width - menu.width) <= 2 && Math.abs(wide.left - menu.left) <= 2, JSON.stringify({ wide, menu }));
+  await closeSettings();
+});
+
+await check('the arrow down opens the prompts and stands on the first one', async () => {
+  const picker = '[data-testid="board-prompts-picker"]';
+  const focused = () => page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
+  await onScreen(picker);
+  await page.evaluate((wanted) => document.querySelector(wanted).focus(), picker);
+  x('key', 'Down');
+  await until('the first prompt', async () => /^board-prompt-option-/.test(await focused())).catch(async (error) => {
+    throw new Error(`${error.message}, but ${await focused()}`, { cause: error });
+  });
+  x('key', 'Escape');
+  await until('the button again', async () => await focused() === 'board-prompts-picker');
+});
 await check('Paste of the menu puts the text in', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end('from another program');
