@@ -1,8 +1,9 @@
 /**
  * What the settings and the news do outside of the page, in the original's real window and in the port's: where the window
  * was left, the feed of announcements over two starts, the notes of older versions and the languages of the computer.
- * Then, in the port alone, what would cover the screen in the original: windows of their own with their places, and the
- * restart that a new language asks for.
+ * Then, in the port alone, the restart that a new language asks for.
+ *
+ * It opens no window beside the main one: a button's open fills the screen in both programs. `drive-windows.mjs` has those.
  *
  *   npm run build
  *   cargo run -p kangentic-app -- screens
@@ -34,10 +35,13 @@ const say = (text) => console.log(text);
 const koffi = createRequire(import.meta.url)('koffi');
 const user32 = koffi.load('user32.dll');
 koffi.struct('COMPARE_RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
+koffi.struct('COMPARE_POINT', { x: 'long', y: 'long' });
 const nextWindow = user32.func('intptr_t FindWindowExW(intptr_t, intptr_t, intptr_t, intptr_t)');
 const windowProcess = user32.func('uint32_t GetWindowThreadProcessId(intptr_t, _Out_ uint32_t *)');
 const isVisible = user32.func('int IsWindowVisible(intptr_t)');
 const windowRect = user32.func('int GetWindowRect(intptr_t, _Out_ COMPARE_RECT *)');
+const clientRect = user32.func('int GetClientRect(intptr_t, _Out_ COMPARE_RECT *)');
+const toScreen = user32.func('int ClientToScreen(intptr_t, _Inout_ COMPARE_POINT *)');
 const setWindowPosition = user32.func('int SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)');
 /** SWP_NOZORDER and SWP_NOACTIVATE. */
 const MOVES_ONLY = 0x0004 | 0x0010;
@@ -55,6 +59,25 @@ function windowsOf(running) {
     if (rect.right - rect.left > 300 && rect.bottom - rect.top > 200) found.push(handle);
   }
   return found;
+}
+
+/**
+ * Where the page of a window is. Around it lies a border that nobody sees, and it is one pixel wider above the port's page. Both
+ * programs keep the place of the page.
+ */
+function placeOf(handle) {
+  const corner = { x: 0, y: 0 };
+  const size = {};
+  toScreen(handle, corner);
+  clientRect(handle, size);
+  return { x: corner.x, y: corner.y, width: size.right, height: size.bottom };
+}
+
+function moveTo(handle, wanted) {
+  const [outer, page] = [{}, placeOf(handle)];
+  windowRect(handle, outer);
+  setWindowPosition(handle, 0, wanted.x - (page.x - outer.left), wanted.y - (page.y - outer.top),
+    wanted.width + (outer.right - outer.left - page.width), wanted.height + (outer.bottom - outer.top - page.height), MOVES_ONLY);
 }
 
 async function until(what, find, seconds = 25) {
@@ -122,14 +145,22 @@ async function ready(program, page) {
     && window.electronAPI.projects.list().then(Array.isArray));
 }
 
-async function open(program, home, environment) {
+/** What runs now, with its home. */
+const open = new Map();
+
+/** Starts a program and waits until its page and its window are there. */
+async function start(program, home, environment) {
   const running = await startProgram(program, home, { logFile: path.join(work, `${path.basename(home)}.log`), environment });
+  open.set(running, home);
   await ready(program, running.page);
+  const [main] = await until('the window', () => { const all = windowsOf(running); return all.length > 0 && all; });
   running.sendToBack();
-  return running;
+  return { running, page: running.page, main };
 }
 
-async function close(running, home) {
+async function close(running) {
+  const home = open.get(running);
+  open.delete(running);
   if (running.program.kind !== 'port') return running.stop();
   await running.page.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {});
   await sleep(1500);
@@ -138,7 +169,6 @@ async function close(running, home) {
 }
 
 const settingsOf = (home) => JSON.parse(fs.readFileSync(homeFolders(home).settings, 'utf8'));
-const standsAt = (page) => page.evaluate(() => [window.screenX, window.screenY, window.outerWidth, window.outerHeight]);
 const history = (page) => page.evaluate(() => window.electronAPI.announcements.getHistory());
 
 /** Two starts of one program. All that comes back has to be the same in the other one. */
@@ -147,12 +177,10 @@ async function play(program, side) {
   const feed = await startFeed();
   const seen = {};
   try {
-    let running = await open(program, home, feed.environment);
-    let { page } = running;
-    const [main] = await until('the window', () => { const all = windowsOf(running); return all.length > 0 && all; });
-    seen['the window opens where it was left'] = await standsAt(page);
+    let { running, page, main } = await start(program, home, feed.environment);
+    seen['the window opens where it was left'] = placeOf(main);
     seen['no news yet'] = await history(page);
-    setWindowPosition(main, 0, 140, 90, 1100, 700, MOVES_ONLY);
+    moveTo(main, { x: 140, y: 90, width: 1100, height: 700 });
     await sleep(1500);
     const moved = settingsOf(home);
     seen['a moved window is saved'] = [moved.windowBounds, moved.windowMaximized];
@@ -163,18 +191,17 @@ async function play(program, side) {
     await page.evaluate(() => window.electronAPI.announcements.markRead('first'));
     await page.evaluate(() => window.electronAPI.announcements.markRead('nobody'));
     seen['one is read'] = await history(page);
-    await close(running, home);
+    await close(running);
     seen['the archive on the disk'] = JSON.parse(fs.readFileSync(path.join(homeFolders(home).data, 'announcements-archive.json'), 'utf8'));
 
     feed.turn = 1;
-    running = await open(program, home, feed.environment);
-    ({ page } = running);
-    seen['the window comes back where it was moved to'] = await standsAt(page);
+    ({ running, page, main } = await start(program, home, feed.environment));
+    seen['the window comes back where it was moved to'] = placeOf(main);
     seen['the news before the second look'] = await history(page);
     const before = seen['the news before the second look'].length;
     seen['the news of the second start'] = await until('the second news', async () => { const all = await history(page); return all.length > before && all; });
     seen['asked the server'] = feed.asked;
-    await close(running, home);
+    await close(running);
   } finally {
     feed.close();
   }
@@ -185,49 +212,12 @@ async function play(program, side) {
 const plain = (value) => JSON.parse(JSON.stringify(value ?? null).replaceAll(/"(firstSeenAt|readAt)":"[^"]+"/g, '"$1":"<time>"')
   .replaceAll(/"expiresAt":"[^"]+"/g, '"expiresAt":"<a day>"'));
 
-/** Windows of their own and the restart. The original maximizes each such window over the screen, so only the port shows them. */
+/** The restart. The original's would start the program without what the bench gave it. */
 async function playPort(program) {
-  const home = makeHome('port-alone', { windowBounds: undefined });
+  const home = makeHome('port-alone', {});
   const folder = homeFolders(home);
-  let running = await open(program, home);
-  const { page } = running;
-  const [main] = windowsOf(running);
+  const { running, page } = await start(program, home);
   const debugPort = Number(new URL(page.socket.url).port);
-  const targets = async () => (await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()).filter((one) => one.type === 'page');
-  const known = new Set([main]);
-  const places = {};
-  for (const [kind, text] of [['workflows', 'Workflows'], ['knowledge-graph', 'Knowledge Graph'], ['monitor', 'Agent Monitor']]) {
-    const before = new Set((await targets()).map(({ id }) => id));
-    const openIt = () => page.evaluate((one) => window.electronAPI.popOut.open(one, {}), kind);
-    assert.equal(await openIt(), true);
-    const connect = async () => page.constructor.connect((await until(`the page of ${kind}`, async () => (await targets()).find(({ id }) => !before.has(id)))).webSocketDebuggerUrl);
-    let own = await connect();
-    await own.waitFor((wanted) => document.body?.innerText.includes(wanted) || document.title.includes(wanted), text, { what: text });
-    say(`port    ${kind} opens in a window of its own, "${await own.evaluate(() => document.title)}"`);
-    const window = await until(`the window of ${kind}`, () => windowsOf(running).find((one) => !known.has(one)));
-    setWindowPosition(window, 0, 180, 120, 900, 640, MOVES_ONLY);
-    await sleep(1500);
-    const saved = settingsOf(home).popOutBounds?.[kind];
-    assert.ok(saved, `the place of ${kind} is saved`);
-    assert.equal(saved.maximized, false);
-    await page.evaluate((one) => window.electronAPI.popOut.close(one, {}), kind);
-    own.close();
-    await until(`${kind} to go`, async () => (await targets()).length === before.size);
-    await openIt();
-    own = await connect();
-    await own.waitFor(() => document.readyState === 'complete', undefined, { what: `${kind} again` });
-    await until(`${kind} at its place`, async () => {
-      const [x, y] = await standsAt(own);
-      return Math.abs(x - saved.bounds.x) <= 1 && Math.abs(y - saved.bounds.y) <= 1;
-    }, 5);
-    places[kind] = saved.bounds;
-    await page.evaluate((one) => window.electronAPI.popOut.close(one, {}), kind);
-    own.close();
-    await until(`${kind} to go again`, async () => (await targets()).length === before.size);
-  }
-  assert.deepEqual(Object.keys(settingsOf(home).popOutBounds).sort(), ['knowledge-graph', 'monitor', 'workflows'], 'each keeps a place of its own');
-  say(`port    each window opens again where it was left: ${JSON.stringify(places)}`);
-
   // The window goes and a new one comes, on the same debugging port, because it gets the environment of the old one.
   const old = running.root.pid;
   page.evaluate(() => window.electronAPI.language.setLanguageAndRestart('de')).catch(() => {});
@@ -241,8 +231,8 @@ async function playPort(program) {
   await next.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {});
   await sleep(1500);
   execFileSync(program.executable, ['stop'], { env: buildEnvironment(home) });
+  open.delete(running);
   await running.stop({ closes: false });
-  running = null;
   const left = readProcesses().filter(({ pid, name }) => name === path.basename(program.executable).toLowerCase() && executableOf(pid)?.toLowerCase() === program.executable.toLowerCase());
   assert.equal(left.length, 0, `nothing of ${folder.data} runs on`);
 }
@@ -258,16 +248,17 @@ const played = await Promise.allSettled([
   play(describeProgram(`port:${executable}`), 'port'),
   playPort(describeProgram(`port:${alone}`)),
 ]);
-let open_ = 0;
+for (const running of [...open.keys()]) await close(running).catch((error) => say(`a program was not closed: ${error.message}`));
+let count = 0;
 const [original, port, own] = played;
 if (original.status === 'fulfilled' && port.status === 'fulfilled') {
   for (const name of Object.keys(original.value)) {
     const [one, other] = [original, port].map(({ value }) => JSON.stringify(plain(value[name])));
-    if (one !== other) open_ += 1;
+    if (one !== other) count += 1;
     say(`${one === other ? 'equal  ' : 'DIFFERS'} ${name}${one === other ? '' : `\n  first:  ${one.slice(0, 900)}\n  second: ${other.slice(0, 900)}`}`);
   }
 }
-for (const { status, reason } of [original, port, own]) if (status === 'rejected') { open_ += 1; say(`FAILED  ${reason.stack}`); }
-say(open_ === 0 ? 'Both programs did the same.' : `${open_} differences.`);
+for (const { status, reason } of [original, port, own]) if (status === 'rejected') { count += 1; say(`FAILED  ${reason.stack}`); }
+say(count === 0 ? 'Both programs did the same.' : `${count} differences.`);
 say(`took ${Math.round((performance.now() - started) / 1000)} s, homes and logs: ${work}`);
-process.exitCode = open_ === 0 ? 0 : 1;
+process.exit(count === 0 ? 0 : 1);
