@@ -104,14 +104,12 @@ fn an_action_takes_its_values_in_order_and_leaves_the_rest() {
 
 #[test]
 fn a_function_of_the_spec_is_found_by_its_place() {
-    let ran = Rc::new(RefCell::new(0));
-    let runs = Rc::clone(&ran);
     let given = Arguments {
         values: [json!({ FUNCTION: 0 })].into(),
-        functions: vec![Rc::new(move || *runs.borrow_mut() += 1)],
+        functions: vec![Rc::new(|given| json!({ "given": given }))],
     };
-    given.function(&given.values[0]).unwrap()();
-    assert_eq!(*ran.borrow(), 1);
+    let function = given.function(&given.values[0]).unwrap();
+    assert_eq!(function(&[json!("one")]), json!({ "given": ["one"] }));
     assert!(given.function(&json!({ FUNCTION: 1 })).is_none());
     assert!(given.function(&json!("text")).is_none());
 }

@@ -78,11 +78,14 @@ impl Answer {
     }
 }
 
+/// A function of the spec, with what it is called with and what it gives back.
+pub type SpecFunction = Rc<dyn Fn(&[Value]) -> Value>;
+
 /// What the spec gave an action, in order. One that is missing is `null`.
 #[derive(Default)]
 pub struct Arguments {
     pub values: VecDeque<Value>,
-    pub functions: Vec<Rc<dyn Fn()>>,
+    pub functions: Vec<SpecFunction>,
 }
 
 impl Arguments {
@@ -94,7 +97,7 @@ impl Arguments {
 
     /// The function of the spec that stands at `value`.
     #[must_use]
-    pub fn function(&self, value: &Value) -> Option<Rc<dyn Fn()>> {
+    pub fn function(&self, value: &Value) -> Option<SpecFunction> {
         let place = usize::try_from(value.get(FUNCTION)?.as_u64()?).ok()?;
         self.functions.get(place).cloned()
     }

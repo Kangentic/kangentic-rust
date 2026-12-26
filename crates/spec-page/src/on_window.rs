@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
 
 use crate::page_stores::{PageStores, is_absent_in_original};
-use crate::store_view::{Answer, Arguments, FUNCTION, RigError, StoreView};
+use crate::store_view::{Answer, Arguments, FUNCTION, RigError, SpecFunction, StoreView};
 
 /// What zustand gives a listener back, and what the page keeps for as long as it lives.
 fn forever<T: ?Sized + wasm_bindgen::closure::WasmClosure>(closure: Closure<T>) -> JsValue {
@@ -91,15 +91,17 @@ fn put(object: &Object, name: &str, value: &JsValue) {
 }
 
 /// Reads a value of the spec: a `Map` as an object, a `Set` as a list, and a function as its place in `functions`.
-fn from_page(value: &JsValue, functions: &mut Vec<Rc<dyn Fn()>>) -> Option<Value> {
+fn from_page(value: &JsValue, functions: &mut Vec<SpecFunction>) -> Option<Value> {
     if value.is_undefined() || value.is_symbol() {
         return None;
     }
     if let Some(function) = value.dyn_ref::<Function>() {
         let function = function.clone();
-        functions.push(Rc::new(move || {
+        functions.push(Rc::new(move |given| {
+            let given: Array = given.iter().map(plain).collect();
             // What it throws is the spec's own.
-            let _ = function.call0(&JsValue::UNDEFINED);
+            let answer = function.apply(&JsValue::UNDEFINED, &given).unwrap_or_default();
+            from_page(&answer, &mut Vec::new()).unwrap_or_default()
         }));
         return Some(serde_json::json!({ FUNCTION: functions.len() - 1 }));
     }

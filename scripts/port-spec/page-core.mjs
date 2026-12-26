@@ -91,8 +91,8 @@ function installCore(table, shapes, makeFill) {
 
   /** The port's messages are JSON, with bytes as base64. A Map or a Set would be empty there, and none is sent. */
   function answerText(answer) {
-    if (answer instanceof ArrayBuffer || ArrayBuffer.isView(answer)) return JSON.stringify(toBase64(answer));
-    return JSON.stringify(answer === undefined ? null : answer);
+    const written = (name, value) => (value instanceof ArrayBuffer || ArrayBuffer.isView(value) ? toBase64(value) : value);
+    return JSON.stringify(answer === undefined ? null : answer, written);
   }
 
   function argumentsOf(call, params) {
@@ -171,7 +171,8 @@ function installCore(table, shapes, makeFill) {
         const params = {};
         names.forEach((parameter, index) => {
           const value = filled(values[index], shapes.pushes[method]?.[index]);
-          params[parameter] = value === undefined ? null : value;
+          // The original's own type says that it is there, and the port reads it so.
+          params[parameter] = value === undefined ? JSON.parse(shapes.missing[method]?.[index] ?? 'null') : value;
         });
         for (const follower of [...followers.values()]) {
           follower.revision += 1;

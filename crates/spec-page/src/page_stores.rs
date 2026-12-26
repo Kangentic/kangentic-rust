@@ -5,8 +5,8 @@ use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
 use kangentic_devtools_screens::renderer::store_state::StateValue;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, BacklogTask, BoardProfile, ConfigPatch, ConversationTabRequest,
-    MonitorView, Number, OnboardingStepKey, ProjectCreateInput, ProjectGroupCreateInput, Session,
-    SessionUsage, Task, TaskMoveInput, TaskUnarchiveInput, ThemeMode,
+    MonitorView, Number, OnboardingStepKey, ProjectCreateInput, ProjectGroupCreateInput, SerializedWorkspace,
+    Session, SessionUsage, Task, TaskMoveInput, TaskUnarchiveInput, ThemeMode,
 };
 use kangentic_ui_stores::accounts::{Accounts, AccountsField, AccountsState};
 use kangentic_ui_stores::announcements::{Announcements, AnnouncementsField, AnnouncementsState};
@@ -33,15 +33,15 @@ use kangentic_ui_stores::{Shared, State, Store};
 use kangentic_ui_stores_board::board::{CompletingTask, PendingChangesInfo};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{Board, BoardField, BoardState, SessionField, SessionState, Sessions};
-use kangentic_ui_windows::store::types::FractionalRect;
+use kangentic_ui_windows::store::types::{FractionalRect, WindowContentKind};
 use kangentic_ui_windows::store::window_store::{
     OpenWindow, WindowManager, WindowManagers, WindowStoreField, WindowStoreState,
 };
 use kangentic_ui_windows::tiling::tree_ops::TileInsertSide;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::store_view::{Answer, Arguments, StoreView, View};
+use crate::store_view::{Answer, Arguments, SpecFunction, StoreView, View};
 use crate::{actions, fields};
 
 /// An action that gives nothing back.
@@ -183,7 +183,7 @@ impl From<IconWish> for ToastActionIcon {
 fn new_toast(wish: ToastWish, arguments: &Arguments) -> NewToast {
     let callback = |value: &Value| {
         let function = arguments.function(value)?;
-        Some(Callback::new(move || function()))
+        Some(Callback::new(move || drop(function(&[]))))
     };
     let variant = match wish.variant.as_deref() {
         Some("success") => ToastVariant::Success,
@@ -244,8 +244,19 @@ fn window_view(name: &'static str, manager: &WindowManager) -> Box<dyn StoreView
         }),
         field_name: WindowStoreField::as_str,
         write: fields!(WindowStoreState { "focusedWindowId" => focused_window_id, }),
-        actions: actions!(|windows: WindowManager, _rest| {
+        actions: actions!(|windows: WindowManager, rest| {
             "openWindow"(input: OpenWindow) => Answer::now(&windows.open_window(input)),
+            "applyWorkspace"(workspace: SerializedWorkspace, session: Value, known: Value) => {
+                let (session, known) = (rest.function(&session), rest.function(&known));
+                let ask = |function: &Option<SpecFunction>, anchor: &str, kind: WindowContentKind| {
+                    function.as_ref().map(|function| function(&[json!(anchor), json!(kind)]))
+                };
+                done!(windows.apply_workspace(
+                    &workspace,
+                    &|anchor, kind| Some(ask(&session, anchor, kind)?.as_str()?.to_owned()),
+                    &|anchor, kind| ask(&known, anchor, kind) == Some(Value::Bool(true)),
+                ))
+            },
             "closeWindow"(id: String) => done!(windows.close_window(&id)),
             "focusWindow"(id: String) => done!(windows.focus_window(&id)),
             "parkWindow"(id: String) => done!(windows.park_window(&id)),

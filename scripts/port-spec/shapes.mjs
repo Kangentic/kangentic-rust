@@ -11,7 +11,8 @@
  * - `{ object: n }`, `{ list: shape }`, `{ values: shape }` (a record, a `Map`), `{ any: [shape, ...] }`
  *
  * An object of `types` lists its members as `[name, shape, empty]`. `empty` is there for a required member only, and
- * is the JSON to put in. `null` in its place says that no empty value reads as `undefined` does.
+ * is the JSON to put in. `null` in its place says that no empty value reads as `undefined` does. A member with a
+ * fixed value has a fourth place, the list of what it can be: that tells the members of a union apart.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -137,18 +138,19 @@ function makeReader(ts, checker) {
         const word = MISSING_WORDS[member.name];
         if (empty === null && word && parts(memberType).some((one) => one.value === word)) empty = JSON.stringify(word);
         const literals = parts(memberType).filter((one) => !has(one, EMPTY));
-        // What tells the members of a union apart, such as `kind`.
-        const isMark = literals.length > 0 && literals.every((one) => has(one, ts.TypeFlags.StringLiteral));
+        // What tells the members of a union apart, such as `kind`, or `unchanged: true`.
+        const isSwitch = !isOptional && literals.length === 1 && has(literals[0], ts.TypeFlags.BooleanLiteral);
+        const isMark = isSwitch || (literals.length > 0 && literals.every((one) => has(one, ts.TypeFlags.StringLiteral)));
         const line = [member.name, shapeOf(memberType)];
         if (empty !== undefined || isMark) line.push(empty === undefined ? 0 : empty);
-        if (isMark) line.push(literals.map((one) => one.value));
+        if (isMark) line.push(isSwitch ? [checker.typeToString(literals[0]) === 'true'] : literals.map((one) => one.value));
         return line;
       });
     }
     return { object: numbers.get(type) };
   }
 
-  return { types, shapeOf };
+  return { types, shapeOf, emptyOf };
 }
 
 function memberType(checker, type, name) {
@@ -180,7 +182,7 @@ export function buildShapes(root, table) {
   const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, root);
   const program = ts.createProgram([path.join(root, TYPES), path.join(root, APP)], { ...options, noEmit: true });
   const checker = program.getTypeChecker();
-  const { types, shapeOf } = makeReader(ts, checker);
+  const { types, shapeOf, emptyOf } = makeReader(ts, checker);
   const parametersOf = (signature) => signature.getParameters()
     .map((parameter) => shapeOf(checker.getTypeOfSymbol(parameter)));
 
@@ -204,9 +206,13 @@ export function buildShapes(root, table) {
     if (shape !== 0) answers[method] = shape;
   }
   const pushes = {};
+  // What a value of a push reads as when a spec sends none.
+  const missing = {};
   for (const method of Object.keys(table.pushes)) {
     const listener = checker.getTypeOfSymbol(signatureOf(method).getParameters()[0]);
-    pushes[method] = parametersOf(listener.getCallSignatures()[0]);
+    const signature = listener.getCallSignatures()[0];
+    pushes[method] = parametersOf(signature);
+    missing[method] = signature.getParameters().map((one) => emptyOf(checker.getTypeOfSymbol(one)) ?? null);
   }
 
   const stores = {};
@@ -223,7 +229,7 @@ export function buildShapes(root, table) {
     }
     stores[property.name.getText()] = { fields, actions };
   }
-  return { types, takes, answers, pushes, stores };
+  return { types, takes, answers, pushes, missing, stores };
 }
 
 /** The shapes, kept beside the built pages, because reading them takes some seconds and `src/` never changes. */

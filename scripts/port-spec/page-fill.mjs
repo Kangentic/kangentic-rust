@@ -7,13 +7,21 @@ export function makeFill(shapes, note) {
 
   /** The one shape of a union a value can have, by the members that tell them apart. */
   function shapeInUnion(any, value) {
+    // A switch the value lacks reads as off, and a word it lacks says nothing.
+    const canBe = (words, member) => (
+      typeof words[0] === 'boolean' ? words.includes(member ?? false) : member === undefined || words.includes(member)
+    );
     if (Array.isArray(value)) return any.find((shape) => shape.list) ?? 0;
     const objects = any.filter((shape) => shape.object !== undefined);
     const fitting = objects.filter(({ object }) => shapes.types[object].every(([name, , , words]) => (
-      !words || !(name in value) || words.includes(value[name])
+      !words || canBe(words, value[name])
     )));
+    // A switch that is on names its shape. The others that fit only do not have it.
+    const isNamed = ({ object }) => shapes.types[object].some(([name, , , words]) => words?.[0] === true && value[name] === true);
+    const named = fitting.filter(isNamed);
+    const chosen = named.length > 0 ? named : fitting;
     // With two that fit, what is missing in one can be right in the other.
-    return fitting.length === 1 ? fitting[0] : 0;
+    return chosen.length === 1 ? chosen[0] : 0;
   }
 
   /** Gives the same value back when nothing is missing. What a spec wrote itself stays as it is. */
