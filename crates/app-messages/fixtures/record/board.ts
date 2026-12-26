@@ -28,7 +28,7 @@ function app(world: World, log: Log) {
   disk().files.clear();
   const { fake, context, handlers, methods } = appWith(world, log, (asked) => ({
     context: { projectRepo: projectRepo(world) },
-    // Prompts of older versions, which the port does not read.
+    // No prompts of older versions. `crates/agent-launch` has the cases with them.
     config: { loadProjectOverrides: () => null },
     board: {
       exists: () => asked.ask('exists') ?? false,

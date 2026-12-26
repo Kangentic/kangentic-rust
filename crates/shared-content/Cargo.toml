@@ -25,6 +25,7 @@ sources = [
     "src/shared/automations/final-line-match.ts",
     "src/shared/automations/first-message.ts",
     "src/shared/board/board-profile-references.ts",
+    "src/shared/board/board-prompts-legacy.ts",
     "src/shared/board/board-prompts.ts",
     "src/shared/board/image-fidelity.ts",
     "src/shared/board/label-palette.ts",

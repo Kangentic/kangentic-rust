@@ -75,6 +75,9 @@ const dictionaries = text({
   theme: 'forest',
 });
 
+// The prompts a project kept before they moved to its board files. Read, and cleaned, until a prompt changes.
+const olderPrompts = { order: ['two', 'gone', 'one'], custom: [{ id: 'one', name: ' One ', body: 'First', extra: 1 }, { id: 'two', name: 'Two', body: 'Second', icon: 'rocket' }, 5], builtIn: { name: 'Plan work', other: true } };
+
 const projectSettings = [
   null,
   '',
@@ -91,6 +94,8 @@ const projectSettings = [
   text({ agent: { maxConcurrentSessionsEnabled: false } }),
   text({ agent: 'text', theme: null }),
   text({ agent: { cliPaths: { claude: null } }, backlog: { labelColors: { red: '#0f0' } } }),
+  text({ boardPrompts: olderPrompts, theme: 'ember' }),
+  text({ boardPrompts: null }),
 ];
 
 export default {
@@ -140,6 +145,8 @@ export default {
       [dictionaries, null, { theme: 'ember' }],
       [dictionaries, text({ theme: 'sky', git: { autoFetch: false } }), { git: { copyFiles: ['.env'] }, fromLater: 1 }],
       [dictionaries, 'broken', {}],
+      [dictionaries, text({ boardPrompts: olderPrompts }), { boardPrompts: olderPrompts, theme: 'sky' }],
+      [dictionaries, text({ boardPrompts: olderPrompts }), { theme: 'sky' }],
     ],
   },
 

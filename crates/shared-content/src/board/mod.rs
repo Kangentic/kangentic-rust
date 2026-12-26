@@ -3,6 +3,7 @@
 pub mod image_fidelity;
 pub mod label_palette;
 pub mod label_usage;
+pub mod older_prompts;
 pub mod profile_references;
 pub mod prompts;
 pub mod restore_lane_order;

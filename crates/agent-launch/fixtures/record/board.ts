@@ -85,7 +85,7 @@ const readPlans = ({ lanes, task: read, legacy, project: home, profiles }: PlanI
 
 const prompt = (id: string): BoardPromptInput => ({ id, name: `Prompt ${id}`, body: `Body ${id}`, icon: 'layers' });
 const entry = (id: string) => ({ id, name: `Prompt ${id}`, icon: 'layers', message: `Body ${id}` });
-type Files = { team: unknown[]; local?: unknown[] };
+type Files = { team: unknown[]; local?: unknown[]; settings?: Record<string, unknown> };
 const store = (files: Files, writes: unknown[] = [], refused: string | null = null): PromptStoreHost => ({
   boardConfigManager: {
     getPromptEntriesForPath: () => ({ team: files.team, local: files.local }),
@@ -94,10 +94,31 @@ const store = (files: Files, writes: unknown[] = [], refused: string | null = nu
       if (target === refused) throw new Error(`${target} file unreadable`);
     },
   },
-  configManager: { loadProjectOverrides: () => null, saveProjectOverrides: () => true },
+  configManager: {
+    loadProjectOverrides: () => files.settings ?? null,
+    saveProjectOverrides: (projectPath, settings) => { writes.push(['settings', settings, projectPath]); return true; },
+  },
   mainWindow: null,
 });
+/** Every entry with its keys in the one order the port writes, as in shared-content's recordings. The original's depends on the change. */
+const inOrder = (entries: BoardPromptEntry[]): unknown[] => entries.map((saved) => {
+  if (isStarterEntry(saved)) return saved;
+  const { id, name, message, icon } = saved;
+  return { id, name, message, ...(icon === undefined ? {} : { icon }) };
+});
+/** What an earlier version kept in the project's settings. */
+const older = { theme: 'ember', boardPrompts: { custom: [{ id: 'one', name: 'One', body: 'First', icon: 'rocket' }, { id: 'two', name: 'Two', body: 'Second', icon: 'layers' }], builtIn: { name: 'Plan work' }, order: ['two', 'built-in-plan-workflow', 'one'] }, git: {} };
+const nothing = { boardPrompts: { custom: [] }, theme: 'ember' };
 const changes: [Files, BoardPromptChange, string | null][] = [
+  [{ team: [entry('daily')], settings: older }, { kind: 'create', prompt: prompt('new'), scope: 'team' }, null],
+  [{ team: [], settings: older }, { kind: 'create', prompt: prompt('new'), scope: 'personal' }, null],
+  [{ team: [], settings: older }, { kind: 'delete', id: 'two' }, null],
+  [{ team: [], settings: older }, { kind: 'update', prompt: { id: 'one', name: 'One', body: 'First', icon: 'rocket' }, scope: 'team' }, null],
+  [{ team: [], settings: older }, { kind: 'update', prompt: { id: 'one', name: 'One', body: 'First', icon: 'rocket' }, scope: 'personal' }, null],
+  [{ team: [], settings: older }, { kind: 'create', prompt: { ...prompt('new'), name: 'Two' }, scope: 'team' }, null],
+  [{ team: [], settings: older }, { kind: 'create', prompt: prompt('new'), scope: 'team' }, 'local'],
+  [{ team: [], local: [], settings: older }, { kind: 'create', prompt: prompt('new'), scope: 'personal' }, null],
+  [{ team: [], settings: nothing }, { kind: 'create', prompt: prompt('new'), scope: 'personal' }, null],
   [{ team: [entry('daily')], local: [] }, { kind: 'update', prompt: prompt('daily'), scope: 'personal' }, null],
   [{ team: [entry('daily'), entry('other')], local: [entry('mine')] }, { kind: 'update', prompt: prompt('mine'), scope: 'team' }, null],
   [{ team: [], local: [] }, { kind: 'create', prompt: prompt('new'), scope: 'team' }, null],
@@ -123,7 +144,13 @@ const picked: [Files, unknown][] = [
 
 export default {
   'read-task-plans': { call: readPlans, inputs: inputs.map((plans) => [plans]) },
-  'read-project-prompt-files': { call: (files: Files) => readProjectPromptFiles(store(files), '/mock/project').files, inputs: [[library], [{ team: [] }], [{ team: [7, null, {}, entry('a'), entry('a')], local: ['x'] }]] },
+  'read-project-prompt-files': {
+    call: (files: Files) => {
+      const { team, local } = readProjectPromptFiles(store(files), '/mock/project').files;
+      return { team: inOrder(team), local: inOrder(local) };
+    },
+    inputs: [[library], [{ team: [], settings: older }], [{ team: [], local: [], settings: older }], [{ team: [], settings: nothing }], [{ team: [] }], [{ team: [7, null, {}, entry('a'), entry('a')], local: ['x'] }]],
+  },
   'apply-project-board-prompt-change': {
     call: (files: Files, change: BoardPromptChange, refused: string | null) => {
       const writes: unknown[] = [];

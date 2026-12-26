@@ -24,6 +24,7 @@ import type {
   BoardPromptInput,
   OwnPromptEntry,
 } from '../../../../src/shared/board/board-prompts';
+import { legacyLibraryToEntries, normalizeLegacyBoardPromptLibrary } from '../../../../src/shared/board/board-prompts-legacy';
 import { resolveResizeTarget } from '../../../../src/shared/board/image-fidelity';
 import { HEX_LABEL_COLOR, LABEL_PALETTE, describeLabelPalette } from '../../../../src/shared/board/label-palette';
 import { boardLabelUsage, tallyLabelUsage } from '../../../../src/shared/board/label-usage';
@@ -40,6 +41,20 @@ const NONE: BoardPromptFiles = { team: [], local: [] };
 const STARTERS = PROMPT_STARTER_IDS.map((starterId) => starterPromptId(starterId));
 const shippedMessages = new Map<string, string>(PROMPT_STARTERS.map(({ id, message }) => [id, englishText(message)]));
 
+// The Rust structs write an entry's fields in one order. The original's depends on what made the entry.
+const inOrder = (entry: BoardPromptEntry): BoardPromptEntry => {
+  if (isStarterEntry(entry)) {
+    const { starter, name, icon, message, removed } = entry;
+    return { starter, name, icon, message, removed };
+  }
+  const { id, name, message, icon } = entry;
+  return { id, name, message, icon };
+};
+const older = (id: unknown, name: unknown, body: unknown, icon?: unknown) => ({ id, name, body, ...(icon === undefined ? {} : { icon }) });
+const filesInOrder = ({ team, local }: BoardPromptFiles): BoardPromptFiles => ({
+  team: team.map(inOrder),
+  local: local.map(inOrder),
+});
 const own = (id: string, name = `Prompt ${id}`, message = `Body ${id}`): OwnPromptEntry => ({
   id,
   name,
@@ -267,6 +282,24 @@ export const board = {
         { name: '\u{1f600} \u00e9\u4e2d', message: 'Body' },
         { name: 'A name long enough to pass thirty-two bits', message: 'Body' },
       ],
+    ]),
+  },
+  'older-board-prompts': {
+    call: (value: unknown) => [normalizeLegacyBoardPromptLibrary(value), legacyLibraryToEntries(value)?.map(inOrder) ?? null],
+    inputs: each([
+      null, 7, 'text', [], {}, { actions: [] }, { custom: {}, builtIn: [], order: 'one' },
+      { custom: [], order: ['built-in-plan-workflow'] },
+      { custom: [older('one', 'One', 'First', 'rocket'), older('two', 'Two', 'Second', 'layers')], builtIn: { name: 'Plan work' }, order: ['two', 'built-in-plan-workflow', 'one'] },
+      { custom: [older('x', '  ', 'x')] },
+      { custom: [older('plan-a-workflow', 'My plan', 'Mine', 'rocket')], builtIn: { name: 'Plan work' } },
+      { custom: [older('plan-a-workflow', 'One', 'a'), older('plan-a-workflow-2', 'Two', 'b')], builtIn: { icon: 'rocket' } },
+      { custom: [older('a', ' A ', ' Body '), older('a', 'Again', 'Body'), older('b', 'B', 'Body', '@bad'), older('built-in-plan-workflow', 'Taken', 'Body'), older('bad id', 'C', 'Body'), older('typed', 5, 'Body'), null, 'text', [older('n', 'N', 'Body')], { id: 'c', name: 'C' }, older('d', 'D', '\u001b[201~')], order: ['c', 'b', 'b', 5, null, 'gone', 'a'] },
+      { custom: [older('a', 'A', 'Body'), older('b', 'B', 'Body'), older('c', 'C', 'Body')], order: ['c'] },
+      { custom: [older('a', 'A', 'Body')], order: ['gone'], builtIn: { name: ' Plan a workflow ', icon: 'workflow', body: ' ' } },
+      { builtIn: { name: 'Plan a workflow', icon: 'workflow', body: 'My own text' } },
+      { builtIn: { name: 5, icon: 5, body: 5 } },
+      { builtIn: { name: '\u0007', icon: 'x y', body: ' Kept as it is \n' }, extra: 1 },
+      { builtIn: { icon: 'rocket' }, order: ['built-in-plan-workflow', 'built-in-plan-workflow'] },
     ]),
   },
   'is-board-prompt-change': {

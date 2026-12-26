@@ -140,6 +140,7 @@ impl BoardSide {
             announcer: shared.announcer(),
             opener: Rc::clone(&opener),
             files: Rc::new(desk.board_files.clone()),
+            settings: Rc::new(desk.configs.clone()),
             propagation,
             plan_approvals: Rc::clone(&agents.plan_approvals),
             reruns: Rc::clone(&agents.reruns),

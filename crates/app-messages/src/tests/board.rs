@@ -7,6 +7,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::board_prompts::RawPromptEntries;
 use kangentic_app_config::config::Values as FileValues;
 use kangentic_app_services::attachment_open::OpenableAttachment;
+use kangentic_app_services::project_create::ProjectOverrides;
 use kangentic_app_services::task_write_announce::{SenderPage, TaskWriteAnnouncer};
 use kangentic_core_link::Request;
 use kangentic_shared_types::{
@@ -119,6 +120,22 @@ impl BoardFiles for FakeApp {
     }
 }
 
+/// A project with no settings of its own, as the recorder has it. The prompts an earlier version kept there are
+/// compared where they are read, in `agent-launch`.
+struct NoSettings;
+
+impl ProjectOverrides for NoSettings {
+    fn load(&self, _project_path: &str) -> Option<FileValues> {
+        None
+    }
+
+    fn save(&self, _project_path: &str, _settings: FileValues) {}
+
+    fn defaults(&self) -> FileValues {
+        FileValues::new()
+    }
+}
+
 impl PlanApprovals for FakeApp {
     fn refresh(&self, project_id: Option<&str>) {
         self.tell("plan-approvals", json!([project_id]))
@@ -178,6 +195,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         announcer: announcer_of(fake),
         opener: fake.clone(),
         files: fake.clone(),
+        settings: Rc::new(NoSettings),
         propagation: settings.propagation.clone(),
         plan_approvals: fake.clone(),
         reruns: fake.clone(),

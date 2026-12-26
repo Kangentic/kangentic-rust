@@ -80,6 +80,15 @@ impl PromptFilesHost for AppFiles {
             .set_prompts(entries.collect(), file, Path::new(project_path))
     }
 
+    fn project_settings(&self, project_path: &str) -> Option<Values> {
+        self.settings.load_project_overrides(Path::new(project_path))
+    }
+
+    fn save_project_settings(&self, project_path: &str, settings: Values) {
+        self.settings
+            .save_project_overrides(Path::new(project_path), settings);
+    }
+
     fn notify_prompts_changed(&self, project_path: &str) {
         (self.prompt_windows)(project_path);
     }

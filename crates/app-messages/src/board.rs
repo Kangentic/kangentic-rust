@@ -12,6 +12,7 @@ use kangentic_agent_launch::plan_approval::{PlanApprovalHost, PlanApprovalWriter
 use kangentic_app_config::config::{BoardConfigManager, BoardFile, Values};
 use kangentic_app_services::attachment_open::OpenableAttachment;
 use kangentic_app_services::automation_run_again::AutomationsAgain;
+use kangentic_app_services::project_create::ProjectOverrides;
 use kangentic_app_services::project_repos::ProjectRepos;
 use kangentic_app_services::task_profile::BoardProfileList;
 use kangentic_app_services::task_write_announce::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
@@ -295,6 +296,7 @@ pub struct BoardMessages {
     pub announcer: TaskWriteAnnouncer,
     pub opener: Rc<dyn AttachmentOpener>,
     pub files: Rc<dyn BoardFiles>,
+    pub settings: Rc<dyn ProjectOverrides>,
     pub propagation: StrategyPropagation,
     pub plan_approvals: Rc<dyn PlanApprovals>,
     pub reruns: Rc<dyn AutomationReruns>,
@@ -753,6 +755,14 @@ impl PromptFilesHost for PromptFiles<'_> {
         entries: &[BoardPromptEntry],
     ) -> Result<(), Failure> {
         self.0.files.set_prompts(entries, scope, project_path)
+    }
+
+    fn project_settings(&self, project_path: &str) -> Option<Values> {
+        self.0.settings.load(project_path)
+    }
+
+    fn save_project_settings(&self, project_path: &str, settings: Values) {
+        self.0.settings.save(project_path, settings);
     }
 
     fn notify_prompts_changed(&self, project_path: &str) {

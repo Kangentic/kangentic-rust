@@ -10,10 +10,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use indexmap::IndexMap;
+use kangentic_shared_content::board::older_prompts::normalize_legacy_board_prompt_library;
 use kangentic_shared_domain::config::{DeepMergeOptions, deep_merge, deep_merge_config};
 use kangentic_shared_domain::js::stringify_pretty;
 use parking_lot::{ReentrantMutex, ReentrantMutexGuard};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 
@@ -52,7 +53,8 @@ const ONE_TIME_MARKS: [&str; 5] = [
     "hasMigratedNativeTerminalDefaults",
 ];
 
-/// Prompts of the board's menu. They belong to a project, and never to the app's own file.
+/// Prompts of the board's menu, as a project kept them before they moved to its board files. They never belong
+/// to the app's own file.
 const BOARD_PROMPTS: &str = "boardPrompts";
 
 /// How long a project's settings are served before the file is looked at again.
@@ -141,9 +143,19 @@ fn project_key(project: &Path, platform: &str) -> PathBuf {
     }
 }
 
+/// Takes out of a project's older prompts what is none.
+fn clean_older_prompts(settings: &mut Values) {
+    if let Some(prompts) = settings.get_mut(BOARD_PROMPTS) {
+        *prompts = json!(normalize_legacy_board_prompt_library(prompts));
+    }
+}
+
 /// The settings in a project's file. None is a text that is no JSON, and `Some(None)` is JSON that holds none.
 fn parse_project_settings(raw: &[u8]) -> Option<Option<Values>> {
     let mut settings = values::members(values::parse(raw)?);
+    if let Some(settings) = &mut settings {
+        clean_older_prompts(settings);
+    }
     // The limit is the app's alone. The file keeps what an earlier version wrote.
     let agent = settings
         .as_mut()
@@ -192,7 +204,8 @@ impl ConfigManager {
     ///
     /// False when they did not reach the disk. True also when the write waits for a read to end:
     /// [`ConfigManager::project_overrides_written`] says how that went.
-    pub fn save_project_overrides(&self, project: &Path, settings: Values) -> bool {
+    pub fn save_project_overrides(&self, project: &Path, mut settings: Values) -> bool {
+        clean_older_prompts(&mut settings);
         let inner = &self.inner;
         let turn = inner.turn.lock();
         let key = inner.key(project);

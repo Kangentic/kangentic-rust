@@ -8,7 +8,7 @@ use kangentic_shared_types::{
     BoardPromptChange, BoardPromptEntry, BoardPromptScope, BoardPromptSendResultOutcome, Session, Task,
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use thiserror::Error;
 
 use crate::terminal_namer::terminal;
@@ -23,6 +23,8 @@ struct Files {
     team: Value,
     #[serde(default)]
     local: Value,
+    /// The settings of the project's own, which can hold the prompts of an earlier version.
+    settings: Option<Map<String, Value>>,
 }
 
 /// How a paste ends.
@@ -56,6 +58,7 @@ impl Host {
             other_files: Files {
                 team: json!([]),
                 local: json!([{ "id": "review", "name": "Review", "message": "One\r\nTwo\rThree" }]),
+                settings: None,
             },
             refused_file: None,
             open_project: Some("proj-1"),
@@ -79,6 +82,7 @@ impl Host {
                 { "id": "titled", "name": "Titled", "message": "Look at {{title}} now. [{{nope}}]" },
             ]),
             local: json!([]),
+            settings: None,
         })
     }
 
@@ -131,6 +135,14 @@ impl PromptFilesHost for Host {
             return Err(Failure(format!("{target} file unreadable")));
         }
         Ok(())
+    }
+
+    fn project_settings(&self, _project_path: &str) -> Option<Map<String, Value>> {
+        self.files.settings.clone()
+    }
+
+    fn save_project_settings(&self, project_path: &str, settings: Map<String, Value>) {
+        self.note(json!(["settings", settings, project_path]));
     }
 
     fn notify_prompts_changed(&self, project_path: &str) {
