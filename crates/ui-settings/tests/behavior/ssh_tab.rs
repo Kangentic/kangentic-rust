@@ -110,7 +110,8 @@ fn is_there(page: &TabPage, name: &str) -> bool {
 
 fn is_read_only(page: &TabPage, name: &str) -> bool {
     let field = page.get(name);
-    field.attribute("readonly").is_some_and(|value| value != "false")
+    // Present and empty is on, as in the page.
+    field.attribute("readOnly").is_some()
 }
 
 /// Opens the form that adds a host, with a name and an address in it.

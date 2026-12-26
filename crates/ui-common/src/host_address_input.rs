@@ -53,7 +53,8 @@ pub fn HostAddressInput(
                 class: "{outside.input_class()} font-mono",
                 value: value.clone(),
                 placeholder,
-                readonly: read_only,
+                // As React writes it. Dioxus writes "true" for `readonly`, and it matches that name by its case.
+                "readOnly": read_only.then_some(""),
                 spellcheck: "false",
                 autocapitalize: "off",
                 role: "combobox",

@@ -22,7 +22,7 @@ use tauri::{
 use crate::bridge::{Bridge, Heard, TRIES};
 use crate::core::{CoreProgram, find_core};
 use crate::error::AppError;
-use crate::last_word::{self, wait_for_last_word};
+use crate::last_word::{go_when_read, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::place::{folder_in, named_data_dir};
@@ -231,6 +231,12 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|error| error.to_string())
 }
 
+/// The page has sent its last messages. `last_word.rs` has the page ask this.
+#[tauri::command]
+fn window_left(window: WebviewWindow, behind: Asks<'_>) {
+    go_when_read(window, &behind.core);
+}
+
 /// Opens the window and stays until it is closed. The core goes on after that.
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
     let mut context = tauri::generate_context!();
@@ -275,7 +281,7 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         terminal_type,
         terminal_leave,
         window_close,
-        last_word::window_left
+        window_left
     ];
     let app = tauri::Builder::default()
         .manage(Arc::clone(&behind))

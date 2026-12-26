@@ -87,10 +87,10 @@ impl AgentRun {
         runs.as_array().unwrap().iter().map(words).collect()
     }
 
-    /// Waits until a run is written down as `expected`, which can be the start of it.
+    /// Waits until a run is written down as `expected`.
     async fn ran(&self, task: &str, expected: &str) {
         let waiting = async {
-            while !self.runs(task).await.iter().any(|run| run.starts_with(expected)) {
+            while !self.runs(task).await.iter().any(|run| run == expected) {
                 sleep(Duration::from_millis(200)).await;
             }
         };
@@ -212,14 +212,14 @@ async fn each_type_of_automation_does_its_work_and_a_failed_one_runs_again() {
     core.ran(&task, "Notice: succeeded, Shown").await;
     let message = format!("Look at {TITLE}");
     until("the agent has the message", LIMIT, || core.has_read(&message)).await;
-    core.ran(&task, "Message: succeeded").await;
+    core.ran(&task, "Message: succeeded, Sent").await;
 
     // The message starts a turn, and at its end the card goes on.
     core.ran(&task, "Go on: succeeded, Moved to Testing.").await;
     core.ran(&task, "Left: succeeded, Shown").await;
     assert!(core.is_in(&task, "Testing").await);
 
-    core.ran(&task, "Check: failed").await;
+    core.ran(&task, "Check: failed, Script exited with code 1.").await;
     let failed = heard(&mut pushes, automations::OnRunFailed::METHOD).await["notice"].clone();
     let facts = ["automationName", "columnName", "taskTitle", "status"].map(|key| failed[key].clone());
     assert_eq!(

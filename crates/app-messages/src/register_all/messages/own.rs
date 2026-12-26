@@ -211,22 +211,66 @@ fn shown(shortcut: &Values) -> Option<BoardConfigGetShortcutsResultItem> {
     })
 }
 
-/// A profile with its members in the order of the file, and with those the window never saw. The original's window
-/// hands back the object it got, and a team commits the file, so a save moves none of its lines.
-fn as_filed(mut profile: Values, there: &[Values]) -> Values {
-    let Some(filed) = there.iter().find(|filed| filed.get("id") == profile.get("id")) else {
-        return profile;
-    };
-    let mut ordered = Values::default();
-    for (name, value) in filed {
-        let member = match name.as_str() {
-            "id" | "name" | "description" | "columns" => profile.shift_remove(name),
-            _ => Some(value.clone()),
+/// The members of a column in a profile that the window can change.
+const ENTRY_MEMBERS: [&str; 10] = [
+    "agentOverride",
+    "modelOverride",
+    "effortOverride",
+    "permissionMode",
+    "autoCommand",
+    "autoCommandMode",
+    "autoSpawn",
+    "handoffContext",
+    "sessionTarget",
+    "sessionSpawnStrategy",
+];
+
+/// The profiles to save, in the order of the file and with all that the window never saw. The original's window hands
+/// back the objects it got, and a team commits the file, so a save moves none of its lines.
+fn as_filed(there: Vec<Values>, mut asked: Vec<BoardProfile>) -> Result<Vec<Values>, Failure> {
+    let mut saved = Vec::new();
+    for filed in there {
+        let Some(shown) = read::<BoardProfile>(&filed) else {
+            // The window never saw it, so it did not delete it.
+            saved.push(filed);
+            continue;
         };
-        ordered.extend(member.map(|member| (name.clone(), member)));
+        if let Some(place) = asked.iter().position(|profile| profile.id == shown.id) {
+            saved.push(changed(filed, &shown, asked.remove(place))?);
+        }
     }
-    ordered.extend(profile);
-    ordered
+    for profile in asked {
+        saved.push(retyped(profile)?);
+    }
+    Ok(saved)
+}
+
+/// The profile of the file with what is new in `asked`. `shown` is what the window got of it.
+fn changed(mut filed: Values, shown: &BoardProfile, asked: BoardProfile) -> Result<Values, Failure> {
+    filed.insert("name".to_owned(), json!(asked.name));
+    if asked.description != shown.description {
+        match asked.description {
+            Some(description) => filed.insert("description".to_owned(), json!(description)),
+            None => filed.shift_remove("description"),
+        };
+    }
+    let mut columns = Values::default();
+    for (column, entry) in asked.columns {
+        let there = filed.get("columns").and_then(|columns| columns.get(&column));
+        let entry = match there {
+            Some(there) if shown.columns.get(&column) == Some(&entry) => there.clone(),
+            // As `carryUnmappedEntryKeys` of the original: first what no field of the window stands for.
+            _ => {
+                let mut members = there.and_then(Value::as_object).cloned().unwrap_or_default();
+                members.retain(|name, _| !ENTRY_MEMBERS.contains(&name.as_str()));
+                members.extend(retyped::<Values>(entry)?);
+                Value::Object(members)
+            }
+        };
+        columns.insert(column, entry);
+    }
+    filed.insert("columns".to_owned(), Value::Object(columns));
+    Ok(filed)
 }
 
 /// The messages of `registerBoardHandlers` about `kangentic.json`.
@@ -249,15 +293,7 @@ fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     });
     now(to, part, |part, _, asked: SetBoardProfiles| {
         let project_id = asked.project_id.as_deref();
-        let mut there = part.board_profiles(project_id)?;
-        let profiles: Vec<Values> = retyped(asked.profiles)?;
-        let mut profiles: Vec<Values> = profiles
-            .into_iter()
-            .map(|profile| as_filed(profile, &there))
-            .collect();
-        // The window never saw these, so it did not delete them.
-        there.retain(|entry| read::<BoardProfile>(entry).is_none());
-        profiles.append(&mut there);
+        let profiles = as_filed(part.board_profiles(project_id)?, asked.profiles)?;
         part.set_board_profiles(profiles, project_id)
     });
     now(to, part, |part, _, _: GetShortcuts| {

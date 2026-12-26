@@ -119,10 +119,13 @@ async function open() {
 /** Closes the window as its cross does, and waits until its process has ended. */
 async function close({ window, page, thrown }) {
   const ended = window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
+  const asked = performance.now();
   await page.evaluate(() => { setTimeout(() => window.close(), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();
   assert.equal(code, 0, 'the window closes by itself');
+  // A page whose last word never arrives costs the whole second of `PATIENCE` in `last_word.rs`.
+  say(`the window was gone ${Math.round(performance.now() - asked)} ms after it was asked to close`);
   // A panic is one, and after it nothing that the page shows is to be trusted.
   assert.deepEqual(thrown, [], 'nothing threw in the page');
   app = null;

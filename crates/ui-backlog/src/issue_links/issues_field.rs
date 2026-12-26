@@ -256,7 +256,8 @@ pub fn IssuesField(
                         onkeydown: keydown,
                         onpaste: paste,
                         onfocusout: blur,
-                        readonly: resolving(),
+                        // As React writes it, and by this name, as in `EditAutomationDialog`.
+                        "readOnly": resolving().then_some(""),
                         "aria-label": t!("Link an issue"),
                         "aria-busy": "{resolving}",
                         class: "{FIELD_CONTROL_CLASS} pr-8",

@@ -206,9 +206,9 @@ const settings = {
       monitor: { monitor: { layout: 'table', groupBy: 'status', sort: 'name', liveOnly: true, projectFilter: ['none'], stateFilter: ['idle'], textFilter: 'é' } },
       terminal: { terminal: { shell: 'cmd.exe', fontFamily: 'Consolas', fontSize: 17, showPreview: true, panelHeight: 333, panelCollapsed: true, cursorStyle: 'underline', colors: { background: '#010203' } } },
       agent: { agent: { permissionMode: 'plan', maxConcurrentSessionsEnabled: false, maxConcurrentSessions: 3, idleTimeoutEnabled: false, idleTimeoutMinutes: 45, autoResumeSessionsOnRestart: false, launchOptions: { claude: { chrome: true } } } },
-      git: { git: { worktreesEnabled: true, autoCleanup: false, defaultBaseBranch: 'develop', copyFiles: ['.env', 'a b.txt'], initScript: 'npm install', linkNodeModules: false, linkFolders: ['big'], holdPromptForInitScript: false, prAutoRefresh: false, autoFetch: false, prBypassCountsAsReady: false } },
+      git: { git: { worktreesEnabled: true, autoCleanup: false, defaultBaseBranch: 'develop', copyFiles: ['.env', 'a b.txt'], initScript: 'npm install', linkNodeModules: false, linkFolders: ['big'], holdPromptForInitScript: false, prAutoRefresh: false, autoFetch: true, prBypassCountsAsReady: false } },
       bar: { contextBar: { showShell: false, showVersion: false, showElapsed: false, showCost: false, showToolCalls: false, showAgentActive: true, showTokens: false, showContextFraction: false, showProgressBar: false, showRateLimits: false } },
-      notifications: { notifications: { muted: true, appBadge: false, sounds: { onAgentIdle: 'chime' }, desktop: { onAgentIdle: false }, toasts: { onAgentIdle: false, durationSeconds: 9, maxCount: 2 }, cooldownSeconds: 77 } },
+      notifications: { notifications: { muted: false, appBadge: false, sounds: { onAgentIdle: 'chime' }, desktop: { onAgentIdle: false }, toasts: { onAgentIdle: false, durationSeconds: 9, maxCount: 2 }, cooldownSeconds: 77 } },
       backlog: { backlog: { priorities: [{ label: 'None', color: '#111111' }, { label: 'Now', color: '#ff0000' }], labelColors: { bug: '#aa0000', 'a b': '#00aa00' } } },
       behavior: { skipDeleteConfirm: true, skipBoardConfigConfirm: false, autoFocusIdleSession: true, stopLeftoverProcesses: false, closeIdleBrowsers: false, windowLightDismiss: 'all', linkClickTarget: 'kangentic', artifacts: { onDone: 'delete' }, restoreWindowPosition: false, autoNameRateLimitPerHour: 5 },
       usage: { statusBarPeriod: 'today', usageStatsPeriod: 'week', usageStatsScope: 'all' },
@@ -219,7 +219,7 @@ const settings = {
       phone: { mobileBridge: { relayUrl: 'ws://127.0.0.1:9/' } },
       developer: { developer: { activityDebugOverlay: true, persistConsoleLogs: false, recordIpcTraffic: false, previewInspectionServer: false, previewEvalEnabled: false, stallProfiler: false } },
       agents: { automation: { agent: 'claude', model: 'haiku', effort: 'low' }, workflows: { agent: 'codex', model: 'm', effort: 'high', agentPrompt: 'Plan {{brief_xml}}', agentPaneWidth: 612 } },
-      window: { sidebar: { width: 313 }, graphicsAccelerationEnabled: false, graphicsAccelerationOffBy: 'user', autoUpdate: false, stayAwake: false },
+      window: { sidebar: { width: 313 }, graphicsAccelerationEnabled: false, graphicsAccelerationOffBy: 'user', autoUpdate: false, stayAwake: true },
       servers: { agent: { executionServers: { opencode: { url: null, auth: { kind: 'basic', username: 'dev', password: 'a "b"' } } } } },
     };
     for (const [name, change] of Object.entries(changes)) await ask(`change ${name}`, () => api.config.set(change));
@@ -233,6 +233,8 @@ const settings = {
     await ask('save by its folder', () => api.config.setProjectOverridesByPath(places.project, { theme: 'dark', contextBar: { showCost: false } }));
     await ask('what the project holds then', () => api.config.getProjectOverrides());
     await ask('save by a folder that is no project', () => api.config.setProjectOverridesByPath(places.second, { theme: 'dark' }));
+    // What a page saves while its window closes, as it does with the places of its windows.
+    window.addEventListener('beforeunload', () => api.config.setSync({ sidebar: { width: 299 } }));
   },
   // As an editor leaves it. A save after it has to keep both.
   between: (places) => {
@@ -241,6 +243,8 @@ const settings = {
     fs.writeFileSync(file, JSON.stringify({ ...settings, cardDensity: 7, notASetting: { is: 1 } }, null, 2));
   },
   mend: async ({ api, ask }) => {
+    // Two programs that both lost it would be equal.
+    if ((await api.config.getGlobal()).sidebar.width !== 299) throw new Error('what the page saved while its window closed is lost');
     await ask('a save over what a hand wrote', () => api.config.set({ statusBarVisible: true }));
   },
   read: async ({ api, ask, places }) => {
@@ -357,7 +361,8 @@ const trackers = {
     const { server, vault } = places;
     const shared = async (source, url, name = source) => {
       const saved = await ask(`${name}: add`, () => api.backlog.importSourcesAdd({ source, url, taskLabel: `from ${name}` }));
-      if (!saved?.id) return;
+      // Two programs that both refuse would be equal, and nothing after it would be compared.
+      if (!saved?.id) throw new Error(`${name} was not added`);
       const { repository } = saved;
       await ask(`${name}: may it be read`, () => api.backlog.importCheckCli(source, repository));
       await ask(`${name}: nothing is kept yet`, () => api.backlog.importGetCached({ source, repository }));
@@ -410,7 +415,7 @@ const trackers = {
     const sources = await ask('the sources', () => api.backlog.importSourcesList());
     await ask('the backlog', () => api.backlog.list());
     for (const [place, { source, repository }] of sources.entries()) await ask(`kept for source ${place}`, () => api.backlog.importGetCached({ source, repository }));
-    // Reads the saved sign-in, which only the program that saved it need be able to open.
+    // Reads the saved sign-in, which the other program has to be able to open too.
     await ask('is GitLab still signed in', () => api.backlog.gitlab.authStatus(`${places.server}/acme/web`));
     await ask('is Jira still signed in', () => api.backlog.jira.authStatus(`${places.server}/jira/browse/ENG-1`));
     await ask('is Bitbucket still signed in', () => api.backlog.bitbucket.authStatus(`${places.server}/projects/web/repos/app`));
@@ -465,7 +470,9 @@ export function startTrackers() {
     const { port } = server.address();
     const url = new URL(request.url, 'http://tracker.invalid');
     const { authorization = null, accept = null } = request.headers;
-    asked.push({ method: request.method, address: request.url, authorization, accept });
+    // The port says for a picture that it takes every kind, which is what no word means.
+    const isPicture = /\/uploads\//.test(url.pathname);
+    asked.push({ method: request.method, address: request.url, authorization, accept: isPicture && accept === '*/*' ? null : accept });
     const send = (status, body, headers = {}) => {
       const text = JSON.stringify(body).replaceAll('SERVER', `http://127.0.0.1:${port}`);
       response.writeHead(status, { 'content-type': 'application/json', ...headers });

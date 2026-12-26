@@ -279,13 +279,21 @@ async fn a_deleted_column_leaves_the_boards_files_too() {
 }
 
 #[tokio::test]
-async fn a_profile_the_page_cannot_show_outlives_a_change_of_the_others() {
+async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place() {
     let desktop = start();
     let file = desktop.team_file().await;
+    let (planning, testing) = (desktop.column("Planning").await, desktop.column("Testing").await);
     let mut team: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let odd = json!({ "id": "odd", "name": 7, "columns": {} });
-    team["profiles"] =
-        json!([odd, { "id": "p", "name": "Quick", "description": "Small", "ours": 1, "columns": {} }]);
+    let kept = json!({ "effortOverride": "high", "ours": [1], "agentOverride": "claude" });
+    let edited = json!({ "autoSpawn": true, "ours": 2, "modelOverride": "opus" });
+    let columns = json!({ &planning: kept, &testing: edited });
+    let other = json!({ "id": "q", "name": "Other", "columns": {} });
+    team["profiles"] = json!([
+        { "id": "p", "name": "Quick", "description": null, "ours": 1, "columns": columns },
+        odd,
+        other,
+    ]);
     std::fs::write(&file, team.to_string()).unwrap();
     let all = json!({ "projectId": null });
     // The app reads a board's file again once it hears that somebody changed it.
@@ -305,25 +313,31 @@ async fn a_profile_the_page_cannot_show_outlives_a_change_of_the_others() {
         .await
         .unwrap();
     let names: Vec<&str> = shown.iter().map(|profile| profile.name.as_str()).collect();
-    assert_eq!(names, ["Quick"]);
+    assert_eq!(names, ["Quick", "Other"]);
 
-    let renamed = BoardProfile {
+    let mut renamed = BoardProfile {
         name: "Quicker".to_owned(),
         ..shown[0].clone()
     };
-    let asked = json!({ "profiles": [renamed], "projectId": null });
+    renamed.columns[&testing].model_override = Some(Some("haiku".to_owned()));
+    let added = json!({ "id": "n", "name": "New", "columns": {} });
+    let asked = json!({ "profiles": [renamed, shown[1], added], "projectId": null });
     desktop
         .send::<board_config::SetBoardProfiles>(asked)
         .await
         .unwrap();
     let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    let profiles = written["profiles"].as_array().unwrap();
-    assert_eq!(profiles.len(), 2, "{profiles:?}");
-    assert_eq!(profiles[0]["name"], "Quicker");
-    // As the original does, whose window hands back the object it got.
-    let keys: Vec<&String> = profiles[0].as_object().unwrap().keys().collect();
-    assert_eq!(keys, ["id", "name", "description", "ours", "columns"]);
-    assert_eq!(profiles[1], odd);
+    // As texts, because the order counts. The original's window hands back the objects it got, and writes an entry that
+    // was changed as `{ ...carryUnmappedEntryKeys(existing), ...nextEntry }`.
+    let edited = json!({ "ours": 2, "modelOverride": "haiku", "autoSpawn": true });
+    let columns = json!({ &planning: kept, &testing: edited });
+    let expected = json!([
+        { "id": "p", "name": "Quicker", "description": null, "ours": 1, "columns": columns },
+        odd,
+        other,
+        added,
+    ]);
+    assert_eq!(written["profiles"].to_string(), expected.to_string());
 }
 
 #[tokio::test]
