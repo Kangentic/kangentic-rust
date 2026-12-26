@@ -169,11 +169,15 @@ function saveLayouts(home, index) {
   return settings;
 }
 
-/** Two agents come back at the same moment, and either may be the first. So what they left goes by their tasks. */
+/**
+ * Two agents come back at the same moment, and either may be the first. So what they left goes by their tasks. The window
+ * shows the first one and gives it its height, so the heights are compared without their agents.
+ */
 function byTask(left) {
   const { Harbor } = left.projects;
   const taskAt = (id) => Harbor.tasks.findIndex((task) => task.id === id);
-  const sessions = Harbor.sessions.toSorted((one, other) => taskAt(one.task_id) - taskAt(other.task_id));
+  const heights = Harbor.sessions.map(({ last_pty_rows: rows }) => rows).sort();
+  const sessions = Harbor.sessions.toSorted((one, other) => taskAt(one.task_id) - taskAt(other.task_id)).map(({ last_pty_rows: _, ...session }) => session);
   const sessionAt = (id) => sessions.findIndex(({ agent_session_id: own }) => own === id);
   const usage = Harbor.usage_history.toSorted((one, other) => sessionAt(one.conversation_id) - sessionAt(other.conversation_id));
   const starts = left.files['starts.jsonl'];
@@ -181,7 +185,7 @@ function byTask(left) {
   const agents = starts.agents.toSorted((one, other) => resumed(one) - resumed(other));
   return {
     ...left,
-    projects: { ...left.projects, Harbor: { ...Harbor, sessions, usage_history: usage } },
+    projects: { ...left.projects, Harbor: { ...Harbor, sessions, heights, usage_history: usage } },
     files: { ...left.files, 'starts.jsonl': { ...starts, agents } },
   };
 }
