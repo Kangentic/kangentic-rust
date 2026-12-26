@@ -196,6 +196,8 @@ export async function checkMovedOver({ work, say, count }) {
     say(`OLDER   ${form}: ${where.length > 0 ? `still in ${where.join(', ')}` : 'gone after 0.74.0 used it'}`);
   }
 
+  for (const [name, text] of texts.filter(([name]) => name.includes('Lantern'))) say(`FILE    ${name} ${JSON.stringify(JSON.parse(text))}`);
+
   fs.cpSync(home, base, { recursive: true, verbatimSymlinks: true });
   const results = {};
   for (const [name, kind] of [['original', 'original'], ['port', 'port']]) {

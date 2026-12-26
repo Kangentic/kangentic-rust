@@ -1,7 +1,8 @@
 /**
  * A relay and a push service on this computer, and a phone that speaks the original's own protocol, for the check of the
  * phone link. The relay is the one of `tests/unit/mobile-bridge/relay-double.ts`: it joins the two ends of a slot and
- * reads nothing. It also ends the other end of a slot when one leaves, so the desktop has to dial again.
+ * reads nothing. As the real one does, it keeps what the first end sends until the second is there, because the desktop
+ * begins once and waits. It also ends the other end of a slot when one leaves, so the desktop has to dial again.
  */
 import http from 'node:http';
 import path from 'node:path';
@@ -21,6 +22,9 @@ export async function loadProtocol(work) {
 }
 
 const listen = (server) => new Promise((resolve) => { server.listen(0, '127.0.0.1', () => resolve(server.address().port)); });
+
+/** What the real relay closes one end with when the other has left. */
+const PEER_CLOSED = 4000;
 
 /** `seen` has each frame that passed, for a look at whether anything in it can be read. */
 export async function startRelay() {
@@ -43,14 +47,21 @@ export async function startRelay() {
     }
     const isDesktop = query.get('role') === 'desktop';
     slots.set(slot, [...ends, socket]);
+    for (const [data, binary] of ends[0]?.parked?.splice(0) ?? []) socket.send(data, { binary });
+    socket.parked = [];
     socket.on('message', (data, isBinary) => {
       seen.push({ isDesktop, bytes: Buffer.from(data) });
-      for (const end of slots.get(slot)) if (end !== socket && end.readyState === WebSocket.OPEN) end.send(data, { binary: isBinary });
+      const other = slots.get(slot)?.find((end) => end !== socket && end.readyState === WebSocket.OPEN);
+      if (other) other.send(data, { binary: isBinary });
+      else socket.parked.push([data, isBinary]);
     });
     socket.on('close', () => {
-      const left = (slots.get(slot) ?? []).filter((end) => end !== socket);
+      const ends = slots.get(slot) ?? [];
+      // One that was closed here is not in the slot any more, and somebody new may be.
+      if (!ends.includes(socket)) return;
+      const left = ends.filter((end) => end !== socket);
       slots.delete(slot);
-      left.forEach((end) => end.close());
+      left.forEach((end) => end.close(PEER_CLOSED));
     });
   });
   const port = await listen(server);

@@ -89,7 +89,7 @@ int gettimeofday(struct timeval *restrict now, void *restrict zone) {
   static int (*real)(struct timeval *, void *);
   if (!real) *(void **)&real = dlsym(RTLD_NEXT, "gettimeofday");
   int status = real(now, zone);
-  if (status == 0 && now) now->tv_sec += moved();
+  if (status == 0) now->tv_sec += moved();
   return status;
 }
 

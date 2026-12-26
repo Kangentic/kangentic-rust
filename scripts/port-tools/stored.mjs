@@ -68,7 +68,8 @@ export function stored(home) {
       if (entry.isSymbolicLink()) files[relative] = `link to ${fs.readlinkSync(full)}`;
       else if (entry.isDirectory()) {
         if (entry.name !== '.git' && !LEFT_OUT.test(relative)) walk(full);
-      } else if (!/\.(db|db-wal|db-shm|log)$|^core\.|^Local State$/.test(entry.name)) {
+      // The port has the socket of its terminals in the data folder.
+      } else if (entry.isFile() && !/\.(db|db-wal|db-shm|log)$|^core\.|^Local State$/.test(entry.name)) {
         const bytes = fs.readFileSync(full);
         files[relative] = bytes.includes(0) ? `bytes ${createHash('sha1').update(bytes).digest('hex')}` : bytes.toString('utf8');
       }
