@@ -68,11 +68,11 @@ impl AgentRun {
         core
     }
 
-    async fn set(&self, settings: Value) {
+    pub(super) async fn set(&self, settings: Value) {
         self.send::<config::Set>(json!({ "config": settings })).await;
     }
 
-    async fn project(&self) -> kangentic_shared_types::Project {
+    pub(super) async fn project(&self) -> kangentic_shared_types::Project {
         self.send::<projects::GetCurrent>(json!({})).await.unwrap()
     }
 }
