@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
+use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_analytics_push::analytics::run_state::Tags;
@@ -22,6 +23,7 @@ use kangentic_app_core::quit::clean_up::{
 use kangentic_app_core::quit::exit_drain::drain_pty_exits;
 use kangentic_app_core::running::ABANDONED_LAUNCHES_FILE;
 use kangentic_app_messages::session_metrics::SessionMetrics;
+use kangentic_app_messages_tasks::search::AnswerSessions;
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
@@ -55,7 +57,7 @@ impl Quit {
         live: Option<LiveAgents>,
         usage: LastNumbers,
         (browser, upkeep): (&Rc<dyn BrowserHolds>, BrowserUpkeep),
-        spares: SpareWorktreePool,
+        runs: EndingRuns,
         (news, quit_cause): (&Rc<News>, &Arc<QuitCause>),
     ) -> Self {
         let app = Rc::new(CoreParts {
@@ -64,7 +66,7 @@ impl Quit {
             program: OnceCell::new(),
             news: Rc::clone(news),
             browser: upkeep,
-            spares,
+            runs,
             typing: live.as_ref().map(|live| Rc::clone(&live.typing.scheduler)),
             open: desk.open_now.clone(),
             abandoned_launches: desk.databases.paths().config_dir().join(ABANDONED_LAUNCHES_FILE),
@@ -143,6 +145,16 @@ impl EndingSessions for NoSessions {
     fn dispose(&self) {}
 }
 
+/// What runs in the background and would outlive the core.
+pub struct EndingRuns {
+    /// The worktrees that are made ahead of time.
+    pub spares: SpareWorktreePool,
+    /// The agents that wait for a question about the search.
+    pub answers: Arc<AnswerSessions>,
+    /// The agents' programs that were started for one answer.
+    pub programs: Arc<CliRuns>,
+}
+
 /// The steps of the clean-up that the core has a part for.
 struct CoreParts {
     settings: ConfigManager,
@@ -151,7 +163,7 @@ struct CoreParts {
     program: OnceCell<Weak<Program>>,
     news: Rc<News>,
     browser: BrowserUpkeep,
-    spares: SpareWorktreePool,
+    runs: EndingRuns,
     typing: Option<Rc<TerminalSubmitScheduler>>,
     open: OpenNow,
     abandoned_launches: PathBuf,
@@ -174,8 +186,10 @@ impl CleanUpApp for CoreParts {
                     typing.cancel_all();
                 }
             }
-            CleanUpStep::AbortSpareWorktrees => self.spares.abort_all_builds(),
+            CleanUpStep::AbortSpareWorktrees => self.runs.spares.abort_all_builds(),
             CleanUpStep::DestroyLanes => self.browser.destroy_lanes(),
+            CleanUpStep::DisposeAnswerSessions => self.runs.answers.dispose_all(),
+            CleanUpStep::StopCliRuns => self.runs.programs.stop_all_cli_runs(),
             // `at_the_end` of `thread.rs` ends the others, and closes the databases after the wait for the terminals.
             _ => {}
         }

@@ -90,6 +90,8 @@ pub struct SearchSide {
     pub tools: SearchTools,
     /// Has the search by meaning, for all who write to the index.
     pub engine: Arc<CentralEmbedEngine>,
+    /// The agents that wait with a question's context already read. The end stops them.
+    pub sessions: Arc<AnswerSessions>,
     wait: Arc<dyn Fn() + Send + Sync>,
     /// Has the worker copy the write-ahead log.
     _checkpoints: CheckpointDriver,
@@ -253,6 +255,7 @@ impl SearchSide {
             platform,
             temp_directory: git.temp_directory.clone(),
         };
+        let sessions = Arc::new(AnswerSessions::new(Arc::new(chats), runtime));
         let messages = SearchMessages::new(SearchMessageParts {
             projects,
             settings,
@@ -267,7 +270,7 @@ impl SearchSide {
                 programs: Arc::clone(&agents.runs),
                 agents: agents.registry.as_ref().clone(),
             }),
-            sessions: Arc::new(AnswerSessions::new(Arc::new(chats), runtime)),
+            sessions: Arc::clone(&sessions),
             traces: tools.answers.clone(),
             windows: Arc::new(GraphPushes(desk.pushes.clone())),
             report: report_step(),
@@ -280,6 +283,7 @@ impl SearchSide {
             messages: Rc::new(messages),
             tools,
             engine,
+            sessions,
             wait: workers.wait,
             _checkpoints: checkpoints,
         })

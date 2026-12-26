@@ -68,6 +68,8 @@ mod live;
 #[cfg(not(target_family = "wasm"))]
 mod marks;
 #[cfg(not(target_family = "wasm"))]
+mod only_window;
+#[cfg(not(target_family = "wasm"))]
 mod package;
 #[cfg(not(target_family = "wasm"))]
 mod pages;

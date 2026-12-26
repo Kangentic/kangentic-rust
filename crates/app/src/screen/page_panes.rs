@@ -10,8 +10,10 @@ use std::rc::{Rc, Weak};
 use futures_util::future::ready;
 use js_sys::{Date, Promise, Reflect};
 use kangentic_artifact_viewer::bridge::messages::Push as _;
+use kangentic_artifact_viewer::bridge::messages::browser::OnZoomChanged;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::Number;
 use kangentic_ui_browser::webview_types::{
     Answer, GuestImage, PanePlace, Rect, Webview, WebviewEvent, WebviewSetup, Webviews, WheelInput,
 };
@@ -86,6 +88,10 @@ fn not_ready<T: 'static>() -> Answer<T> {
         message: NOT_READY.to_owned(),
         ..CaughtError::default()
     })))
+}
+
+fn is_number(number: Number, id: i64) -> bool {
+    number == Number::from(id)
 }
 
 /// No two are the same, also after this page was loaded again: the core may still have the panes from before.
@@ -188,6 +194,21 @@ impl PagePanes {
             }),
         );
         pane.keep(told);
+        let this = Rc::downgrade(&pane);
+        let zoomed = self.pushes.hear(
+            OnZoomChanged::CHANNEL,
+            Box::new(move |push| {
+                let Some(pane) = this.upgrade() else { return };
+                match serde_json::from_value::<OnZoomChanged>(push) {
+                    Ok(changed) if pane.id().is_some_and(|id| is_number(changed.web_contents_id, id)) => {
+                        pane.zoom.set(Some(changed.factor.get()));
+                    }
+                    Ok(_) => {}
+                    Err(error) => tracing::error!(%error, "a pane's zoom could not be read"),
+                }
+            }),
+        );
+        pane.keep(zoomed);
         pane.follow_pointer();
         pane.start(pane.setup.src.clone());
         pane
@@ -277,9 +298,12 @@ impl PagePane {
         self.last.replace(Some(told));
         match &event {
             PaneTells::DomReady => {
-                self.is_ready.set(true);
                 self.is_crashed.set(false);
-                if let Some(factor) = self.zoom.get() {
+                // Only a new page has to hear it. One that goes somewhere else keeps its zoom, and an agent can have
+                // changed that.
+                if !self.is_ready.replace(true)
+                    && let Some(factor) = self.zoom.get()
+                {
                     self.act(PageAct::Zoom(factor));
                 }
             }
@@ -501,7 +525,7 @@ impl Webview for PagePane {
     }
 
     fn web_contents_id(&self) -> Option<i64> {
-        self.id()
+        self.id().filter(|_| self.answers())
     }
 
     fn capture_page(&self) -> Answer<GuestImage> {

@@ -169,6 +169,7 @@ impl BrowserSide {
         ));
         let hidden = Arc::new(HiddenInMain {
             link: link.clone(),
+            pushes: desk.pushes.clone(),
             popups: OnceLock::new(),
         });
         let jars = Arc::new(PaneCookieJars::new(Arc::clone(&pages), hidden.clone()));

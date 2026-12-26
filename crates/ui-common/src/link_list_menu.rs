@@ -156,7 +156,7 @@ pub fn LinkListMenu(
                 onmousedown: move |event| page::stop(&event),
                 onpointerdown: move |event| page::stop(&event),
                 ondoubleclick: move |event| page::stop(&event),
-                oncontextmenu: move |event| page::stop(&event),
+                oncontextmenu: move |event| page::stop_context_menu(&event),
                 onkeydown: keydown,
                 div { class: "flex max-h-[min(256px,var(--popover-available-height,256px))] flex-col overflow-y-auto",
                     for (key, item) in keys.into_iter().zip(items) {

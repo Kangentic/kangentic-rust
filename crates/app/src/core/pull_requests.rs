@@ -22,10 +22,10 @@ use kangentic_i18n::language;
 use kangentic_pull_requests::agent_delivery::AgentDelivery;
 use kangentic_pull_requests::linking::PrLinks;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_types::{
-    BoardPromptSendResult, BoardPromptSendResultOutcome, ChangesCommentResultOutcome,
-};
+use kangentic_shared_types::{BoardPromptSendResult, BoardPromptSendResultOutcome};
 use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
+
+use super::design_store::outcome_of;
 
 /// What answers them.
 pub struct PullRequestMessages {
@@ -81,10 +81,7 @@ impl PullRequestMessages {
         match self.comments.held.hold(&held, None)? {
             HoldOutcome::Refused { error } => Err(RefusalError::new(error).into()),
             HoldOutcome::Held { .. } => Ok(BoardPromptSendResult {
-                outcome: match outcome {
-                    ChangesCommentResultOutcome::Sent => BoardPromptSendResultOutcome::Sent,
-                    ChangesCommentResultOutcome::Held => BoardPromptSendResultOutcome::Held,
-                },
+                outcome: outcome_of(outcome),
             }),
         }
     }

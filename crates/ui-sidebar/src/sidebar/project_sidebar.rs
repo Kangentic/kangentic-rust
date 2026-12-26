@@ -30,7 +30,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::app_chrome::BOARD_TOOLBAR_HEIGHT_PX;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
-use kangentic_ui_common::page::{focus, stop, use_element_ref};
+use kangentic_ui_common::page::{focus, stop_context_menu, use_element_ref};
 use kangentic_ui_helpers_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use kangentic_ui_helpers_text::project_folder_toast::toast_project_folder_left;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
@@ -512,7 +512,7 @@ pub fn ProjectSidebar(ontogglesidebar: EventHandler<()>) -> Element {
                                 onmounted: move |event| new_group_field.keep(&event),
                                 value: "{new_group_name}",
                                 oninput: move |event| new_group_name.set(event.value()),
-                                oncontextmenu: move |event| stop(&event),
+                                oncontextmenu: move |event| stop_context_menu(&event),
                                 onfocusout: move |_| close_new_group.call(()),
                                 onkeydown: move |event| match event.key() {
                                     Key::Enter => submit_new_group.call(()),

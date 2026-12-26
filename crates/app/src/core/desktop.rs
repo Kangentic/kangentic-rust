@@ -61,6 +61,17 @@ struct Listeners {
     focused: Option<Option<u32>>,
 }
 
+impl Listeners {
+    /// A window that is gone has no focus, and what waited for that went with it.
+    fn closed(&mut self, page: Option<u32>) {
+        if page.is_none() {
+            self.is_open = false;
+        }
+        self.focused.take_if(|focused| *focused == page);
+        self.once.retain(|(waits_for, _)| *waits_for != page);
+    }
+}
+
 /// The numbers that stand for `webContents.id`. A copy is the same ones.
 #[derive(Debug, Clone, Default)]
 pub struct PageNumbers {
@@ -80,7 +91,7 @@ impl PageNumbers {
 #[derive(Clone)]
 pub struct Desktop {
     pub link: WindowLink,
-    pushes: Pushes,
+    pub pushes: Pushes,
     pub numbers: PageNumbers,
     listeners: Rc<RefCell<Listeners>>,
 }
@@ -131,7 +142,7 @@ impl Desktop {
             Happened::Blurred if page.is_none() => {
                 self.send_to(MAIN_PAGE, ipc::TRANSCRIBE_WINDOW_BLUR, &[]);
             }
-            Happened::Closed if page.is_none() => self.listeners.borrow_mut().is_open = false,
+            Happened::Closed => self.listeners.borrow_mut().closed(page),
             _ => {}
         }
         // One of them can add another.

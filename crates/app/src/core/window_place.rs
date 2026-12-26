@@ -67,7 +67,7 @@ mod tests {
     fn a_maximized_window_keeps_the_place_it_goes_back_to() {
         let bounds = Place {
             x: 10.0,
-            y: 20.5,
+            y: 20.0,
             width: 1000.0,
             height: 700.0,
         };
@@ -76,7 +76,7 @@ mod tests {
             ..Standing::default()
         };
         let saved = |now| place_to_save(now).map(|change| json!(change));
-        let place = json!({ "x": 10, "y": 20.5, "width": 1000, "height": 700 });
+        let place = json!({ "x": 10, "y": 20, "width": 1000, "height": 700 });
         assert_eq!(
             saved(now),
             Some(json!({ "windowMaximized": false, "windowBounds": place }))

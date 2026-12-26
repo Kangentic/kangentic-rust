@@ -22,7 +22,9 @@ pub const COMPUTER_ARGUMENT_PREFIX: &str = "--kangentic-computer=";
 /// The page's arguments, with what this computer is.
 #[cfg(not(target_family = "wasm"))]
 pub fn with_computer(arguments: &[String]) -> Vec<String> {
-    use std::env::consts::{ARCH, OS};
+    use std::env::consts::OS;
+
+    use kangentic_diagnostics::process_metrics::node_arch;
 
     // The names of Node.
     let platform = match OS {
@@ -30,12 +32,7 @@ pub fn with_computer(arguments: &[String]) -> Vec<String> {
         "macos" => "darwin",
         other => other,
     };
-    let arch = match ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => other,
-    };
-    let computer = format!("{COMPUTER_ARGUMENT_PREFIX}{platform}-{arch}");
+    let computer = format!("{COMPUTER_ARGUMENT_PREFIX}{platform}-{}", node_arch());
     arguments.iter().cloned().chain([computer]).collect()
 }
 

@@ -459,6 +459,23 @@ fn size_of(said: &Said) -> usize {
     }
 }
 
+/// The same news with an error for each answer. `None` when there is no answer in it.
+fn without_answers(said: &[Said]) -> Option<Vec<Said>> {
+    let has_answer = said.iter().any(|said| matches!(said, Said::Answered { .. }));
+    has_answer.then(|| {
+        let said = said.iter().map(|said| match said {
+            Said::Answered { call, .. } => Said::Answered {
+                call: *call,
+                answer: Err(PaneError::Unreadable {
+                    message: "it did not come through to the core".to_owned(),
+                }),
+            },
+            other => other.clone(),
+        });
+        said.collect()
+    })
+}
+
 /// Sends one piece of news after another.
 async fn send_news(name: String, back: Arc<dyn Back>, mut saying: UnboundedReceiver<Said>, out: Arc<Out>) {
     while let Some(first) = saying.recv().await {
@@ -470,11 +487,19 @@ async fn send_news(name: String, back: Arc<dyn Back>, mut saying: UnboundedRecei
             bytes += size_of(&next);
             said.push(next);
         }
-        let news = PaneNews {
+        let unheard = without_answers(&said);
+        let news = |said| PaneNews {
             line: name.clone(),
             said,
         };
-        match back.say(news).await {
+        let mut heard = back.say(news(said)).await;
+        if heard.is_none()
+            && let Some(unheard) = unheard
+        {
+            // An answer can be too large for the line. Whoever asked would wait for it for ever.
+            heard = back.say(news(unheard)).await;
+        }
+        match heard {
             Some(decisions) => {
                 for (question, decision) in decisions {
                     let asking = lock(&out.questions).remove(&question);

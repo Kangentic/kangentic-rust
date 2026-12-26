@@ -337,9 +337,17 @@ impl DesignerSessions for DesignApp {
     }
 
     fn await_exit(&self, session_id: &str) -> BoxFuture<'static, ()> {
-        let id = session_id.to_owned();
-        let asked = self.later(move |desk| desk.manager.await_exit(&id).boxed_local());
-        Box::pin(asked.map(|_| ()))
+        let (answer, answered) = tokio::sync::oneshot::channel();
+        // In one line with `kill` and `remove`: a session that is gone already has no exit to wait for.
+        self.tell(session_id, move |manager, id| {
+            let exit = manager.await_exit(id);
+            tokio::task::spawn_local(async move {
+                exit.await;
+                // Nobody waits any more when this fails.
+                let _ = answer.send(());
+            });
+        });
+        Box::pin(async move { drop(answered.await) })
     }
 
     fn remove(&self, session_id: &str) {

@@ -157,38 +157,53 @@ impl FileDrop {
         self.window_ended();
     }
 
-    /// Pastes the paths of the files once every drop before this one is through.
-    pub fn dropped(&self, files: Vec<Rc<dyn DroppedFile>>, target: &DropTarget) {
+    /// Pastes the paths of the files once every drop before this one is through. The files come a moment after the
+    /// drop, and what counts is how things were at the drop.
+    pub fn dropped(
+        &self,
+        files: impl Future<Output = Vec<Rc<dyn DroppedFile>>> + 'static,
+        target: &DropTarget,
+    ) {
         self.drag_ended();
         let Some(session_id) = target.session_id.clone().filter(|id| !id.is_empty()) else {
             return;
         };
-        let with_path = |file: Rc<dyn DroppedFile>| {
-            let path = file.path();
-            (!path.is_empty()).then_some((file, path))
+        let files = async move {
+            let with_path = |file: Rc<dyn DroppedFile>| {
+                let path = file.path();
+                (!path.is_empty()).then_some((file, path))
+            };
+            files.await.into_iter().filter_map(with_path).collect::<Vec<_>>()
         };
-        let files: Vec<_> = files.into_iter().filter_map(with_path).collect();
-        if files.is_empty() || self.is_refused(&session_id) {
+        let (drops, target) = (self.clone(), target.clone());
+        if self.asks_permission(&session_id) {
+            self.0.frame.host.spawn(Box::pin(async move {
+                if !files.await.is_empty() {
+                    drops.say_not_sent();
+                }
+            }));
             return;
         }
-        let (drops, target) = (self.clone(), target.clone());
         self.deliver(Box::pin(async move {
-            drops.paste(files, &session_id, &target).await;
+            let files = files.await;
+            if !files.is_empty() {
+                drops.paste(files, &session_id, &target).await;
+            }
         }));
     }
 
-    /// Whether the agent asks for a permission now, which a pasted text would answer. A toast says so.
-    fn is_refused(&self, session_id: &str) -> bool {
+    /// Whether the agent asks for a permission now, which a pasted text would answer.
+    fn asks_permission(&self, session_id: &str) -> bool {
         let sessions = self.0.frame.sessions.get();
-        if sessions.session_activity.get(session_id) != Some(&ActivityState::Permission) {
-            return false;
-        }
+        sessions.session_activity.get(session_id) == Some(&ActivityState::Permission)
+    }
+
+    fn say_not_sent(&self) {
         self.0.frame.host.add_toast(NewToast::timed(
             ToastVariant::Warning,
             t!("File not sent"),
             t!("Drop it again once the agent's current tool call ends."),
         ));
-        true
     }
 
     fn deliver(&self, delivery: LocalBoxFuture<'static, ()>) {
@@ -237,7 +252,9 @@ impl FileDrop {
                 quoted
             });
         }
-        if !self.is_refused(session_id) && paste_dropped_items(&items, |text| (target.paste)(text)) {
+        if self.asks_permission(session_id) {
+            self.say_not_sent();
+        } else if paste_dropped_items(&items, |text| (target.paste)(text)) {
             (target.focus)();
         }
     }
@@ -329,18 +346,17 @@ pub fn use_terminal_file_drop(target: DropTarget) -> TerminalFileDrop {
         let files = files
             .iter()
             .flat_map(|files| (0..files.length()).filter_map(|index| files.item(index)));
-        over.drag_ended();
         // Asked now, because the list of files is there only as long as the event. The original has each path at once.
         let files: Vec<_> = files.map(|file| ((page.path_for_file)(&file), file)).collect();
-        let (drops, target) = (over.clone(), target.clone());
-        over.0.frame.host.spawn(Box::pin(async move {
+        let files = async move {
             let mut dropped = Vec::new();
             for (path, file) in files {
                 let path = path.await;
                 dropped.push(Rc::new(PageFile { file, path }) as Rc<dyn DroppedFile>);
             }
-            drops.dropped(dropped, &target);
-        }));
+            dropped
+        };
+        over.dropped(files, &target);
     });
     TerminalFileDrop {
         file_drag_active: use_live(drops.file_drag_active()),

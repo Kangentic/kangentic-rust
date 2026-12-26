@@ -71,6 +71,7 @@ wasm-bindgen-futures.workspace = true
 workspace = true
 features = [
     "CssStyleDeclaration",
+    "CustomEvent",
     "Document",
     "Element",
     "Event",

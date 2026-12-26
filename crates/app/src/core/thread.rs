@@ -55,14 +55,14 @@ use super::paths::check_paths;
 use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
-use super::quit::{LastNumbers, Quit};
+use super::quit::{EndingRuns, LastNumbers, Quit};
 use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
 use super::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageHears, PageLogged};
-use crate::window_messages::{ClaimPage, Happened};
+use crate::window_messages::{ClaimPage, Happened, SecondStart};
 
 /// The settings, in the data folder.
 const SETTINGS_FILE: &str = "config.json";
@@ -83,6 +83,9 @@ type OnPageLeft = Box<dyn Fn(u32)>;
 
 type StartOfService = Box<dyn FnOnce()>;
 
+/// Says whether there was a window to show.
+type OnSecondStart = Box<dyn Fn() -> bool>;
+
 #[derive(Default)]
 struct Handlers {
     /// By the name of their message. Each is a [`HandlerOf`] that message.
@@ -91,6 +94,7 @@ struct Handlers {
     at_the_end: Vec<Box<dyn FnOnce()>>,
     /// What waits for the first board, by its name in `SERVICES`.
     services: RefCell<HashMap<&'static str, StartOfService>>,
+    second_start: Option<OnSecondStart>,
 }
 
 impl Handlers {
@@ -136,6 +140,11 @@ impl Registry {
     /// `end` runs before the databases are closed.
     pub fn at_the_end(&mut self, end: impl FnOnce() + 'static) {
         self.handlers.at_the_end.push(Box::new(end));
+    }
+
+    /// `app.on('second-instance')`
+    pub fn when_started_again(&mut self, show: impl Fn() -> bool + 'static) {
+        self.handlers.second_start = Some(Box::new(show));
     }
 }
 
@@ -252,6 +261,14 @@ impl DeskThread {
             let page = thread.page_of(window).id;
             thread.window.happened(Some(page), Happened::Hears);
             async { Ok(()) }
+        })?;
+        // It gets no number of a page. A connection without one is taken for the main window from its first question on.
+        let thread = self.clone();
+        services.answer(move |_, SecondStart {}| {
+            thread.begin(|_, handlers| {
+                let is_shown = handlers.second_start.as_ref().is_some_and(|show| show());
+                Some(Box::pin(std::future::ready(Ok(is_shown))))
+            })
         })?;
         let mirror = Arc::clone(&self.records.diagnostics);
         services.answer(move |_, line: PageLogged| {
@@ -621,6 +638,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         stop_scripts,
         removed_worktrees,
         retrieval,
+        answer_sessions,
         browsers,
         spares,
     } = started.ok_or(DeskError::Broken)??;
@@ -665,7 +683,11 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             live,
             usage,
             (&shared.agents.browser_holds, browsers.clone()),
-            spares,
+            EndingRuns {
+                spares,
+                answers: answer_sessions,
+                programs: Arc::clone(&known.runs),
+            },
             (&news, &quit_cause),
         ),
         browsers,
@@ -675,6 +697,8 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         records,
     });
     program_answers::answer(&mut registry, &program, &news);
+    let shows = Rc::clone(&program);
+    registry.when_started_again(move || shows.second_start());
     let begins = Rc::clone(&program);
     registry.after_the_board(PROGRAM, move || begins.start());
     let first = desk.first_project().map_err(|error| error.to_string());

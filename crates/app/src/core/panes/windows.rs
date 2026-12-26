@@ -1,7 +1,7 @@
 //! The app's windows, as the browser's parts with threads of their own see them.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -33,29 +33,39 @@ type OnceLoaded = Box<dyn FnOnce() + Send>;
 
 /// Which pages do not hear the core yet, and what waits for them.
 #[derive(Default)]
-struct Loading {
-    pages: Mutex<HashSet<u32>>,
-    waiting: Mutex<HashMap<u32, Vec<OnceLoaded>>>,
-}
+struct Loading(Mutex<HashMap<u32, Vec<OnceLoaded>>>);
 
 impl Loading {
     fn happened(&self, page: u32, what: Happened) {
         match what {
             Happened::StartedLoading => {
-                held(&self.pages).insert(page);
+                held(&self.0).entry(page).or_default();
             }
             Happened::Hears => {
-                held(&self.pages).remove(&page);
-                let waiting = held(&self.waiting).remove(&page);
+                let waiting = held(&self.0).remove(&page);
                 for then in waiting.into_iter().flatten() {
                     then();
                 }
             }
             Happened::Closed => {
-                held(&self.pages).remove(&page);
-                held(&self.waiting).remove(&page);
+                held(&self.0).remove(&page);
             }
             _ => {}
+        }
+    }
+
+    fn is_loading(&self, page: u32) -> bool {
+        held(&self.0).contains_key(&page)
+    }
+
+    /// At once for a page that has loaded since somebody asked whether it does.
+    fn when_loaded(&self, page: u32, then: OnceLoaded) {
+        let mut pages = held(&self.0);
+        if let Some(waiting) = pages.get_mut(&page) {
+            waiting.push(then);
+        } else {
+            drop(pages);
+            then();
         }
     }
 }
@@ -189,16 +199,12 @@ impl PopOutWindow for WindowOf {
     }
 
     fn is_loading(&self) -> bool {
-        self.page
-            .is_some_and(|page| held(&self.loading.pages).contains(&page))
+        self.page.is_some_and(|page| self.loading.is_loading(page))
     }
 
     fn when_loaded(&self, listener: OnceLoaded) {
         if let Some(page) = self.page {
-            held(&self.loading.waiting)
-                .entry(page)
-                .or_default()
-                .push(listener);
+            self.loading.when_loaded(page, listener);
         }
     }
 
@@ -309,7 +315,13 @@ impl PopOutWindows for WindowsOfBrowser {
         let gone = Err("the app is closing".to_owned());
         let opened = self.desk.ask(gone, move |beside| {
             // An agent asks for it, so it takes no focus and stays where it was last.
-            let opened = beside.manager.open(browser, OpenOptions::default());
+            let opened = beside.manager.open(
+                browser,
+                OpenOptions {
+                    focus: false,
+                    ..OpenOptions::default()
+                },
+            );
             match opened {
                 Ok(window) => Ok(window.map(|window| window.web_contents_id())),
                 Err(error) => Err(error.to_string()),

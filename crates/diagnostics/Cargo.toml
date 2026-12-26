@@ -56,6 +56,7 @@ sources = [
     "src/main/diagnostics/thread-cpu-profile.ts",
 ]
 open = [
+    { name = "libheif.HeifDecoder", from = "src/main/artifacts/local/picture/picture-decode.ts" },
     { name = "pullHostFilesFor", from = "src/main/remote/host-file-sync.ts" },
     { name = "pushHostFilesForSpawn", from = "src/main/remote/host-file-sync.ts" },
     { name = "agentPathsForProject", from = "src/main/remote/host-paths.ts" },

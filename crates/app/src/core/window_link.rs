@@ -205,8 +205,12 @@ impl WindowLink {
             then(answer.is_ok());
             if let Err(error) = answer {
                 tracing::error!("[window] a window did not open: {error}");
+                // One that went with the window's program was told of already.
+                let is_told = error == WindowError::NoWindow && link.standing(Some(page)).is_none();
                 link.destroyed(page);
-                link.happened(Some(page), Happened::Closed);
+                if !is_told {
+                    link.happened(Some(page), Happened::Closed);
+                }
             }
         });
     }
@@ -329,6 +333,11 @@ impl WindowLink {
             inner.program = None;
             inner.normal.clear();
             let windows = std::mem::take(&mut inner.standing);
+            // Still under the lock, or a question for the next program goes too.
+            self.questions.asks.change(|open| {
+                open.waiting.clear();
+                (Vec::new(), ())
+            });
             (std::mem::take(&mut inner.waiting), windows)
         };
         self.panes.window_gone();
@@ -336,10 +345,6 @@ impl WindowLink {
         for page in windows.into_keys() {
             self.happened(page, Happened::Closed);
         }
-        self.questions.asks.change(|open| {
-            open.waiting.clear();
-            (Vec::new(), ())
-        });
         for answered in waiting.into_values() {
             answered(Err(WindowError::NoWindow));
         }

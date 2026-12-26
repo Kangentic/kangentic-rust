@@ -45,12 +45,16 @@ else {{ process.stderr.write('no such thing: ' + asked); process.exitCode = 1; }
 
 /// Adds a line to the conversation of an agent, as Claude does.
 fn say_in(conversation: &Path, id: u32, role: &str, text: &str) {
+    write_in(conversation, id, role, &json!({ "type": "text", "text": text }));
+}
+
+fn write_in(conversation: &Path, id: u32, role: &str, block: &Value) {
     use std::io::Write as _;
     let line = json!({
         "type": role,
         "uuid": format!("turn-{id}"),
         "timestamp": format!("2026-12-01T10:00:{id:02}.000Z"),
-        "message": { "role": role, "content": [{ "type": "text", "text": text }] },
+        "message": { "role": role, "content": [block] },
     });
     let mut file = fs::OpenOptions::new()
         .create(true)
@@ -60,7 +64,66 @@ fn say_in(conversation: &Path, id: u32, role: &str, text: &str) {
     writeln!(file, "{line}").unwrap();
 }
 
+/// Calls a tool of the core as the agent of a session does, and gives back the text of the answer.
+async fn call_tool(project: &str, session_id: &str, tool: &str, arguments: Value) -> String {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let written = fs::read_to_string(Path::new(project).join(".kangentic/mcp-config.json")).unwrap();
+    let written: Value = serde_json::from_str(&written).unwrap();
+    let server = &written["mcpServers"]["kangentic"];
+    let url = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
+    let (host, path) = url.split_once('/').unwrap();
+    let token = server["headers"]["X-Kangentic-Token"].as_str().unwrap();
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": tool, "arguments": arguments } });
+    let (body, length) = (body.to_string(), body.to_string().len());
+    let request = format!(
+        "POST /{path}/{session_id} HTTP/1.1\r\nHost: {host}\r\nX-Kangentic-Token: {token}\r\nConnection: close\r\n\
+         Accept: application/json, text/event-stream\r\nContent-Type: application/json\r\n\
+         Content-Length: {length}\r\n\r\n{body}"
+    );
+    let asks = async {
+        let mut connection = tokio::net::TcpStream::connect(host).await.unwrap();
+        connection.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        connection.read_to_string(&mut answer).await.unwrap();
+        answer
+    };
+    let answer = timeout(LIMIT, asks).await.unwrap();
+    let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+    let answer: Value = serde_json::from_str(body).unwrap();
+    let text = answer["result"]["content"][0]["text"].as_str();
+    text.unwrap().to_owned()
+}
+
 impl AgentRun {
+    async fn column_of(&self, task: &Task) -> String {
+        let asked = json!({ "swimlaneId": null });
+        let tasks = self.send::<tasks::List>(asked).await;
+        let found = tasks.into_iter().find(|one| one.id == task.id);
+        found.unwrap().swimlane_id
+    }
+
+    /// A Command Terminal whose conversation the app knows: its session and the file of the conversation.
+    async fn command_terminal(&self, project_id: &str, project_path: &str) -> (String, PathBuf) {
+        let asked = json!({ "input": { "projectId": project_id } });
+        let session = self.send::<sessions::SpawnTransient>(asked).await.session.id;
+        let learning = async {
+            loop {
+                let live = self.send::<sessions::List>(json!({})).await;
+                let ours = live.into_iter().find(|one| one.id == session);
+                if let Some(conversation) = ours.and_then(|one| one.agent_session_id) {
+                    break conversation;
+                }
+                sleep(Duration::from_millis(200)).await;
+            }
+        };
+        let conversation = timeout(LIMIT, learning).await.unwrap();
+        let folder = project_path.replace(|one: char| !one.is_ascii_alphanumeric(), "-");
+        let folder = self.folder.path().join("home/.claude/projects").join(folder);
+        fs::create_dir_all(&folder).unwrap();
+        (session, folder.join(format!("{conversation}.jsonl")))
+    }
+
     fn arguments_of_starts(&self) -> String {
         fs::read_to_string(self.folder.path().join(STARTS)).unwrap_or_default()
     }
@@ -307,6 +370,159 @@ async fn the_conversation_of_a_running_agent_is_read_as_it_grows() {
         (&json!(true), &first["revision"])
     );
     assert!(!next.to_string().contains("Is it stuck?"), "{next}");
+    core.finish_run().await;
+}
+
+/// `running-work-approval/` of 0.74.0: an agent resets the running task of another one only after the owner's yes.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_command_terminal_resets_a_running_task_once_the_owner_says_yes() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["commit", "--quiet", "--allow-empty", "-m", "First"],
+    );
+    let task = core.working_task().await;
+    let (terminal, conversation) = core.command_terminal(&project.id, &project.path).await;
+    let number = task.display_id;
+    let asks = async || {
+        let arguments = json!({ "taskId": number.to_string(), "column": "To Do" });
+        call_tool(&project.path, &terminal, "kangentic_move_task", arguments).await
+    };
+
+    let question = asks().await;
+    assert!(question.contains("This resets 1 running task."), "{question}");
+    let named = format!("- Task #{number}");
+    assert!(question.contains(&named), "{question}");
+    let working = core.column("Executing").await;
+    assert_eq!(core.column_of(&task).await, working);
+
+    // The agent has the answer of the tool, and asks its owner.
+    let call = json!({ "type": "tool_use", "id": "call-1", "name": "mcp__kangentic__kangentic_move_task", "input": {} });
+    write_in(&conversation, 1, "assistant", &call);
+    let result = json!({ "type": "tool_result", "tool_use_id": "call-1", "content": question });
+    write_in(&conversation, 2, "user", &result);
+    let asked = format!("This resets 1 running task.\n{named}\nDo you want to proceed?");
+    say_in(&conversation, 3, "assistant", &asked);
+    let waits = asks().await;
+    assert!(
+        waits.contains("There is no answer to this question yet."),
+        "{waits}"
+    );
+    assert_eq!(core.column_of(&task).await, working);
+
+    say_in(&conversation, 4, "user", "Yes");
+    let moved = asks().await;
+    assert_eq!(core.column_of(&task).await, core.column("To Do").await, "{moved}");
+    core.finish_run().await;
+}
+
+/// `recoverSessionsAfterPtyHostLoss`, and a message that waits for the end of a turn.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn agents_come_back_when_the_program_of_the_terminals_ends() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["commit", "--quiet", "--allow-empty", "-m", "First"],
+    );
+    let task = core.working_task().await;
+    let conversations = core.folder.path().join("home/.claude/projects/w");
+    until("the agent has a conversation", LIMIT, || conversations.exists()).await;
+    let conversation = core.conversations(&project.id)[0].0.clone().unwrap();
+
+    let (terminal, _) = core.command_terminal(&project.id, &project.path).await;
+    let arguments = json!({
+        "taskId": task.display_id.to_string(),
+        "message": "Oil it as well.",
+        "deliverWhen": "idle",
+    });
+    let sent = call_tool(
+        &project.path,
+        &terminal,
+        "kangentic_send_session_message",
+        arguments,
+    )
+    .await;
+    until(&format!("the agent has read it: {sent}"), LIMIT, || {
+        core.has_read("Oil it as well.")
+    })
+    .await;
+
+    let data = core.folder.path().join("data").canonicalize().unwrap();
+    let is_ours = |process: &Path| {
+        let command = fs::read(process.join("cmdline")).unwrap_or_default();
+        let is_host = command.split(|byte| *byte == 0).nth(1) == Some(b"terminals".as_slice());
+        is_host && fs::read_link(process.join("cwd")).is_ok_and(|folder| folder == data)
+    };
+    let processes = fs::read_dir("/proc").unwrap().map(|entry| entry.unwrap().path());
+    let hosts: Vec<PathBuf> = processes.filter(|process| is_ours(process)).collect();
+    assert_eq!(hosts.len(), 1, "{hosts:?}");
+    let id = hosts[0].file_name().unwrap();
+    let ended = Command::new("kill").arg("-KILL").arg(id).status().unwrap();
+    assert!(ended.success());
+
+    core.started(&format!("--resume {conversation}")).await;
+    until("the task has its agent again", LIMIT, || {
+        let kept = core.conversations(&project.id);
+        kept.last() == Some(&(Some(conversation.clone()), "running".to_owned()))
+    })
+    .await;
+    core.finish_run().await;
+}
+
+/// `sendBoardPromptToCommandTerminal`
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_command_terminal_gets_a_saved_prompt_until_it_is_closed() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["commit", "--quiet", "--allow-empty", "-m", "First"],
+    );
+    let prompt = json!({ "id": "p", "name": "Say it", "body": "Look at the hinges.", "icon": "code" });
+    let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
+    core.send::<board_config::ApplyPromptChange>(json!({ "projectPath": project.path, "change": change }))
+        .await;
+    let saved = core
+        .send::<board_config::GetPrompts>(json!({ "projectPath": project.path }))
+        .await;
+    let saved = serde_json::to_value(saved).unwrap()["team"][0]["id"].clone();
+
+    let (terminal, _) = core.command_terminal(&project.id, &project.path).await;
+    let asked = json!({ "sessionId": terminal, "promptId": saved });
+    let asked: sessions::SendBoardPrompt = serde_json::from_value(asked).unwrap();
+    let sending = async {
+        while let Err(refused) = core.window.request(&asked).await {
+            let refused = format!("{refused:?}");
+            assert!(
+                refused.contains("is still starting. Try again in a moment."),
+                "{refused}"
+            );
+            sleep(Duration::from_millis(500)).await;
+        }
+    };
+    timeout(LIMIT, sending).await.unwrap();
+    until("the agent has read it", LIMIT, || {
+        core.has_read("Look at the hinges.")
+    })
+    .await;
+
+    core.send::<sessions::KillTransient>(json!({ "sessionId": terminal, "options": null }))
+        .await;
+    let refused = core.window.request(&asked).await.unwrap_err();
+    let refused = format!("{refused:?}");
+    assert!(
+        refused.contains("That Command Terminal is no longer running."),
+        "{refused}"
+    );
     core.finish_run().await;
 }
 

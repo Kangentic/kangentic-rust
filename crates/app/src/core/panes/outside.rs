@@ -8,7 +8,7 @@ use kangentic_app_core::files::{JsonFiles, WriteOptions};
 use kangentic_app_messages::main_thread::MainThread;
 use kangentic_app_services::app::Failure;
 use kangentic_app_services::task_cleanup::outside::DraftRemoval;
-use kangentic_browser_pane::PopupRequest;
+use kangentic_browser_pane::{PopupRequest, ProcessFailure};
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
 use kangentic_browser_sessions::downloads::DownloadDisk;
 use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids};
@@ -18,6 +18,7 @@ use kangentic_pane_link::window_of_page;
 use serde_json::Value;
 
 use super::popups::Popups;
+use crate::core::pushes::Pushes;
 use crate::core::shared::AppProjects;
 use crate::core::window_link::WindowLink;
 
@@ -81,6 +82,7 @@ impl JarOwners for OwnersOfJars {
 /// Hidden pages are hidden panes of the main window.
 pub struct HiddenInMain {
     pub link: WindowLink,
+    pub pushes: Pushes,
     pub popups: OnceLock<MainThread<Popups>>,
 }
 
@@ -97,5 +99,9 @@ impl HiddenPageHost for HiddenInMain {
         if let Some(popups) = self.popups.get() {
             popups.tell(move |popups| popups.open_outside(request.url.clone()));
         }
+    }
+
+    fn page_failed(&self, failure: &ProcessFailure, url: &str) {
+        self.pushes.page_failed(failure, url);
     }
 }

@@ -322,7 +322,7 @@ mod tests {
 
         /// Where the type here says more than the original's.
         const DIFFERENT: [(&str, &str, &str); 4] = [
-            // The main process sends a request without one when an agent gave none.
+            // The main process always names one. The page of the original takes a request without it too.
             (
                 "browser.onPaneOpenRequest",
                 "purpose",

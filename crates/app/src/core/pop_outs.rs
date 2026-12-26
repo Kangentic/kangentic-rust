@@ -167,8 +167,18 @@ impl WindowSystem for WindowsOfProgram {
             return Err(WindowError("no window is open".to_owned()));
         }
         let page = self.desktop.next_page();
-        let (x, y) = window.position.unwrap_or_default();
         let (width, height) = window.size;
+        // Without a place of its own it opens in the middle, and an agent can ask where it is before it says so.
+        let (x, y) = window.position.unwrap_or_else(|| {
+            let displays = self.displays().unwrap_or_default();
+            displays.first().map_or((0.0, 0.0), |display| {
+                let area = display.work_area;
+                (
+                    (area.x + (area.width - width) / 2.0).round(),
+                    (area.y + (area.height - height) / 2.0).round(),
+                )
+            })
+        });
         self.loading.borrow_mut().insert(page);
         let mut arguments = window.additional_arguments;
         arguments.push(format!("{PAGE_ARGUMENT_PREFIX}{page}"));

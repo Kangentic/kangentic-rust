@@ -338,6 +338,15 @@ impl Request for ProcessGone {
     type Answer = ();
 }
 
+/// Somebody started the app a second time. The core shows the window that is open, and says whether there was one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SecondStart {}
+
+impl Request for SecondStart {
+    const NAME: &'static str = "window.secondStart";
+    type Answer = bool;
+}
+
 /// What the Browser panes answer and tell. The answer to it is what the core decides, by the number of the question.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]

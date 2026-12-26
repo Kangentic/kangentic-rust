@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_driver::{CommandError, Subscription, WindowState};
 use kangentic_browser_pane::{
-    CdpEvents, Pane, PaneError, PaneEvent, PaneSetup, PaneSystem, Place, PopupRequest, ProfileName, Rect,
-    Reply, WindowHandle,
+    CdpEvents, Pane, PaneError, PaneEvent, PaneSetup, PaneSystem, Place, PopupRequest, ProcessFailure,
+    ProfileName, Rect, Reply, WindowHandle,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -129,6 +129,9 @@ pub trait HiddenPageHost: Send + Sync {
     /// An agent's hidden page wants a new window. The original hands its address to the computer's own
     /// browser, by the rule for the app's windows. Runs on the window's thread.
     fn popup(&self, request: PopupRequest);
+
+    /// `render-process-gone` of the page that shows `url`.
+    fn page_failed(&self, _failure: &ProcessFailure, _url: &str) {}
 }
 
 /// The app around a page nobody sees.
@@ -143,10 +146,16 @@ struct HiddenApp {
 impl PaneApp for HiddenApp {
     /// `window.close()` closes the page's own window in the original, and a pane only says so.
     fn event(&self, event: &PaneEvent) {
+        let page = self.page.get().cloned();
+        if let PaneEvent::ProcessFailed(failure) = event {
+            let page = page.as_ref().and_then(Weak::upgrade);
+            let url = page.map(|page| page.pane().state().url).unwrap_or_default();
+            return self.host.page_failed(failure, &url);
+        }
         if *event != PaneEvent::CloseRequested {
             return;
         }
-        if let Some(page) = self.page.get().cloned() {
+        if let Some(page) = page {
             // Not inside the browser's own call.
             self.runtime.spawn(async move {
                 if let Some(page) = page.upgrade() {

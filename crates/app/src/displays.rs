@@ -169,10 +169,21 @@ pub fn desks(app: &AppHandle) -> tauri::Result<Desks> {
 }
 
 /// Where a window is. Around it lies a border that nobody sees, at which it is made larger. Electron's window has that
-/// inside, so its place is the one of the page.
+/// inside, so its place is the one of the page. It is in whole numbers, as Electron's is.
 pub fn place_of_window(window: &WebviewWindow) -> tauri::Result<Place> {
     let on_glass = glass(window.inner_position()?, window.inner_size()?);
-    Ok(place_of(&screens(window.app_handle())?, on_glass).unwrap_or_default())
+    let place = place_of(&screens(window.app_handle())?, on_glass).unwrap_or_default();
+    Ok(whole(place))
+}
+
+/// Rounded to the nearest, so a window that is put where it was says the same place again.
+fn whole(place: Place) -> Place {
+    Place {
+        x: place.x.round(),
+        y: place.y.round(),
+        width: place.width.round(),
+        height: place.height.round(),
+    }
 }
 
 /// Puts a window at a place, which is its page's.
@@ -240,6 +251,30 @@ mod tests {
         }
         let first = place_of(&screens, screens[0].whole).unwrap();
         assert_eq!((first.width, first.height), (1920.0, 1080.0));
+    }
+
+    #[test]
+    fn a_window_that_is_put_where_it_was_stays_there() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let screens = [screen(0.0, 3840.0, 2160.0, scale)];
+            for corner in 0..40 {
+                let window = Glass {
+                    x: f64::from(corner),
+                    y: 60.0,
+                    width: f64::from(1000 + corner),
+                    height: 601.0,
+                };
+                let said = whole(place_of(&screens, window).unwrap());
+                let put = glass_of(&screens, said).unwrap();
+                let there = Glass {
+                    x: put.x.round(),
+                    y: put.y.round(),
+                    width: put.width.round(),
+                    height: put.height.round(),
+                };
+                assert_eq!(whole(place_of(&screens, there).unwrap()), said, "{scale}");
+            }
+        }
     }
 
     #[test]

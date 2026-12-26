@@ -547,6 +547,31 @@ where
     }
 }
 
+/// A right click that an element kept from the rest of the page. Its `detail` is the click.
+pub const SYSTEM_MENU_EVENT: &str = "kangentic:system-menu";
+
+/// Leaves a right click to the system's own menu when no other listener may hear it. Electron's `context-menu` comes
+/// however the page stopped the event, unless it prevented the default.
+pub fn leave_to_system_menu(event: &web_sys::Event) {
+    event.stop_immediate_propagation();
+    let about = web_sys::CustomEventInit::new();
+    about.set_detail(event);
+    if let Some(window) = window()
+        && let Ok(left) = web_sys::CustomEvent::new_with_event_init_dict(SYSTEM_MENU_EVENT, &about)
+    {
+        // Fails only for an event that is on its way already.
+        let _ = window.dispatch_event(&left);
+    }
+}
+
+/// [`stop`] for `onContextMenu`.
+pub fn stop_context_menu(event: &Event<MouseData>) {
+    event.stop_propagation();
+    if let Some(event) = event.web() {
+        leave_to_system_menu(&event);
+    }
+}
+
 /// React's `event.defaultPrevented`: whether a handler here or one of the page's own said no.
 #[must_use]
 pub fn is_prevented<Data: ?Sized + 'static>(event: &Event<Data>) -> bool

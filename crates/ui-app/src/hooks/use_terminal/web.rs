@@ -377,9 +377,9 @@ impl WebTerminal {
                 event.prevent_default();
                 event.stop_immediate_propagation();
             }),
-            // Leaves the page's own menu, which the terminal would change for its own.
+            // Leaves the system's own menu, for which the terminal would get ready in its own way.
             Listener::capture(self.terminal.screen(), "contextmenu", |event| {
-                event.stop_immediate_propagation();
+                page::leave_to_system_menu(&event);
             }),
         ];
         if let Some(session_id) = session_id.filter(|id| !id.is_empty()) {

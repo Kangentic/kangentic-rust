@@ -10,7 +10,8 @@ use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 use super::*;
 use crate::messages::PageLogged;
 use crate::window_messages::{
-    BrowserProcess, ProcessGone, Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall, WindowStands,
+    BrowserProcess, ProcessGone, SecondStart, Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall,
+    WindowStands,
 };
 
 fn saved(desktop: &Desktop, name: &str) -> Value {
@@ -61,6 +62,58 @@ async fn the_program_saves_what_needs_a_restart_and_writes_down_its_run() {
     assert_eq!(saved(&desktop, "analytics-run.json")["exit"], Value::Null);
     desktop.desk.finish().await;
     assert_eq!(saved(&desktop, "analytics-run.json")["exit"], "clean");
+}
+
+/// `second-instance` in `index.ts` shows the window and gives it the keyboard.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_second_start_shows_the_window_that_is_open() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let mut asks = window.follow::<WindowAsks>().await.unwrap();
+    assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+    let other = Window::connect(&guard, Role::Core).await.unwrap();
+    // The window has not said yet that it is there.
+    assert!(!other.request(&SecondStart {}).await.unwrap());
+
+    let now = Standing {
+        minimized: true,
+        ..Standing::default()
+    };
+    window.request(&WindowStands { page: None, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    // It is answered once the start is over.
+    assert!(window.request(&crash_notice::Take {}).await.unwrap().is_none());
+    let is_shown = async {
+        // The desk hears of the window a moment after its program said so.
+        while !other.request(&SecondStart {}).await.unwrap() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), is_shown)
+        .await
+        .unwrap();
+    let mut acts = Vec::new();
+    let comes_forward = async {
+        while !(acts.contains(&WindowAct::Restore) && acts.ends_with(&[WindowAct::Focus])) {
+            let Update::Change { change, .. } = asks.next().await.unwrap() else {
+                panic!("the line starts over");
+            };
+            if let WindowCall::OnWindow { page: None, act } = change.call {
+                acts.push(act);
+            }
+            let (id, answer) = (change.id, Ok(Value::Null));
+            window.request(&WindowAnswer { id, answer }).await.unwrap();
+        }
+    };
+    let waited = tokio::time::timeout(Duration::from_secs(30), comes_forward).await;
+    assert!(waited.is_ok(), "{acts:?}");
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
 }
 
 /// The kinds of the crash files, and what each says.

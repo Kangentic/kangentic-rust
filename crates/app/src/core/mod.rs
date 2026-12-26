@@ -13,6 +13,7 @@ mod browsers;
 mod captures;
 mod command_terminals;
 mod conversations;
+mod database_dialog;
 mod design_adapters;
 mod design_agents;
 mod design_app;

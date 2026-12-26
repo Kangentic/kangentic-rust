@@ -123,6 +123,8 @@ features = [
     "ClipboardEvent",
     "Comment",
     "CssStyleDeclaration",
+    "CustomEvent",
+    "CustomEventInit",
     "DataTransfer",
     "Document",
     "DomRect",

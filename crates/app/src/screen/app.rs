@@ -885,6 +885,7 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
     // It is empty: only this makes one.
     let _ = ground.links.0.set(app.clone());
     *APP.write() = Some(app.clone());
+    let start = app.page.window_start();
     // None of them ends before the page does.
     std::mem::forget((
         show_store(app.stores.sessions.store(), &SESSIONS),
@@ -893,7 +894,8 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         show_shared_stores(&app),
         follow_knowledge_graph(&app),
         follow_imports(&app),
-        open_system_menu(app.page.window_start().pop_out.is_none()),
+        // A window that was built ahead has no kind yet, and is never the main one.
+        open_system_menu(start.pop_out.is_none() && start.warm_kind.is_none()),
     ));
     let (missed, screens) = (app.clone(), ground.screens.clone());
     ground

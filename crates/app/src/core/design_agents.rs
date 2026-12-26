@@ -72,6 +72,7 @@ pub struct DesignAgentSide {
     /// The builds that the agents look at.
     pub serves: DesignServes,
     pub app: DesignApp,
+    on_desk: Rc<OnDesk>,
     manager: Rc<SessionManager>,
     typed: Rc<TypedMessages>,
     workflows: Later<Rc<Workflows>>,
@@ -190,6 +191,7 @@ impl DesignAgentSide {
             guides,
             serves,
             app,
+            on_desk,
             manager: Rc::clone(&live.side.manager),
             typed: Rc::clone(&live.typing.typed),
             workflows,
@@ -331,10 +333,14 @@ impl DesignAgentSide {
         );
     }
 
-    /// Stops hearing the sessions.
+    /// Stops hearing the sessions. Until then it holds what the agents ask the desk's thread for, because this side is
+    /// gone once the core has started.
     pub fn ending(&self) -> impl FnOnce() + use<> {
-        let heard = Rc::clone(&self.heard);
-        move || drop(heard.take())
+        let (heard, on_desk) = (Rc::clone(&self.heard), Rc::clone(&self.on_desk));
+        move || {
+            drop(heard.take());
+            drop(on_desk);
+        }
     }
 }
 

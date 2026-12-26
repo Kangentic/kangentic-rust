@@ -480,6 +480,11 @@ impl PanePopups {
         }
     }
 
+    /// A window that was granted and never opened. The original has none: its window is there at once.
+    pub fn popup_failed(&self) {
+        self.granted.set(self.granted.get().saturating_sub(1));
+    }
+
     /// `closed` of a window that [`PopupPane::popup_opened`] was told of, by the number of its page.
     pub fn popup_closed(&self, web_contents_id: u32) {
         let mut open = self.open.borrow_mut();

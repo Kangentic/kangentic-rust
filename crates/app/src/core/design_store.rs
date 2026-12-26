@@ -29,7 +29,7 @@ impl DesignApp {
     }
 }
 
-fn outcome_of(outcome: ChangesCommentResultOutcome) -> BoardPromptSendResultOutcome {
+pub(super) fn outcome_of(outcome: ChangesCommentResultOutcome) -> BoardPromptSendResultOutcome {
     match outcome {
         ChangesCommentResultOutcome::Sent => BoardPromptSendResultOutcome::Sent,
         ChangesCommentResultOutcome::Held => BoardPromptSendResultOutcome::Held,

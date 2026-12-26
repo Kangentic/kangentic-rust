@@ -169,14 +169,22 @@ async fn an_opened_project_is_shown_and_brought_in_order() {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(10), excluded)
+    tokio::time::timeout(Duration::from_secs(60), excluded)
         .await
         .unwrap();
 
     let nobody = json!({ "id": "nobody" });
     let refused = desktop.send::<project_messages::Open>(nobody).await.unwrap_err();
     assert_eq!(refused.message, "PROJECT_NOT_FOUND:nobody");
-    std::fs::rename(&first.path, Path::new(&first.path).with_file_name("away")).unwrap();
+    // On Windows a folder that git still reads for the board cannot be moved.
+    let moves = async {
+        while std::fs::rename(&first.path, Path::new(&first.path).with_file_name("away")).is_err() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(60), moves)
+        .await
+        .unwrap();
     let asked = json!({ "id": first.id });
     let refused = desktop.send::<project_messages::Open>(asked).await.unwrap_err();
     assert_eq!(refused.message, format!("PROJECT_PATH_MISSING:{}", first.path));

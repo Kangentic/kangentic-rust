@@ -5,8 +5,11 @@ use std::sync::{Arc, LazyLock, OnceLock};
 
 use kangentic_app_config::config::BoardWindow;
 use kangentic_artifact_viewer::bridge::messages::{Push, PushShape, board_config, config, pushes};
+use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
+use kangentic_browser_sessions::pane_page::crash_word;
 use kangentic_core_link::SharedState;
 use kangentic_diagnostics::install::Diagnostics;
+use kangentic_shared_types::{Number, ipc};
 use serde_json::Value;
 
 use crate::messages::{AppPushes, AppStarted, SentPush};
@@ -14,6 +17,47 @@ use crate::messages::{AppPushes, AppStarted, SentPush};
 /// By their channels.
 static SHAPES: LazyLock<HashMap<&str, PushShape>> =
     LazyLock::new(|| pushes().into_iter().map(|shape| (shape.channel, shape)).collect());
+
+/// What the original sends with `webContents.send` itself. Its log of messages has only what goes through
+/// `sendToRenderer` and `broadcast`.
+const NOT_WRITTEN_DOWN: [&str; 27] = [
+    ipc::PROJECT_AUTO_OPENED,
+    ipc::PROJECT_MOVE_PROGRESS,
+    ipc::PROJECT_PATH_MISSING,
+    ipc::PROJECT_LIST_CHANGED,
+    ipc::PROJECT_PAUSED_TASKS_CHANGED,
+    ipc::TASK_BULK_DELETE_PROGRESS,
+    ipc::ARTIFACTS_IMPORT_PROGRESS,
+    ipc::ARTIFACTS_SETTINGS_REQUESTED,
+    ipc::TASK_SPAWN_BLOCKED,
+    ipc::STOP_SCRIPT_FAILED,
+    ipc::TASK_SPAWN_WARNING,
+    ipc::TASK_AUTO_COMMAND_RESULT,
+    ipc::AUTOMATION_RUN_FAILED,
+    ipc::AUTOMATION_RUNS_INTERRUPTED,
+    ipc::SESSION_EVENT,
+    ipc::POPOUT_COMMAND_TERMINAL_REVEAL,
+    ipc::NOTIFICATION_CLICKED,
+    ipc::NOTIFICATION_PLAY_SOUND,
+    ipc::BOARD_CONFIG_CHANGED,
+    ipc::BOARD_CONFIG_WARNINGS,
+    ipc::BOARD_CONFIG_LOCAL_APPLIED,
+    ipc::BROWSER_PANE_OPEN_REQUEST,
+    ipc::BROWSER_NAVIGATE_REQUEST,
+    ipc::BROWSER_DOWNLOAD_DONE,
+    ipc::UPDATE_STATUS,
+    ipc::ACCOUNTS_LOGIN_OUTPUT,
+    ipc::ANNOUNCEMENTS_CHANGED,
+];
+
+/// Electron's word for why a page is gone. `None` when it is still there.
+pub fn gone_word(failure: &ProcessFailure) -> Option<&'static str> {
+    match failure.kind {
+        // All pages went with it.
+        ProcessKind::Browser if failure.reason != ProcessFailureReason::Unresponsive => Some("crashed"),
+        kind => crash_word(kind, failure.reason),
+    }
+}
 
 /// The line to the windows. A copy is the same line.
 #[derive(Clone)]
@@ -43,6 +87,16 @@ impl Pushes {
         let _ = self.records.set(records);
     }
 
+    /// `render-process-gone` of a page that is not the app's: a file for the crash, as for the app's own pages.
+    pub fn page_failed(&self, failure: &ProcessFailure, url: &str) {
+        if let (Some(records), Some(reason)) = (self.records.get(), gone_word(failure)) {
+            let exit_code = failure.exit_code.map_or(Number::ZERO, Number::from);
+            records
+                .crashes
+                .render_process_gone(reason, exit_code, Some(url.to_owned()));
+        }
+    }
+
     pub fn send(&self, push: &impl Push) {
         match SentPush::of(push) {
             Some(push) => self.put(push),
@@ -62,7 +116,9 @@ impl Pushes {
     }
 
     fn put(&self, push: SentPush) {
-        if let Some(records) = self.records.get() {
+        // One to a single page is a direct send too, or has no channel in the original.
+        let is_written_down = push.to.is_none() && !NOT_WRITTEN_DOWN.contains(&push.channel.as_str());
+        if let Some(records) = self.records.get().filter(|_| is_written_down) {
             let is_dropped = !self.line.is_followed();
             records
                 .recorder

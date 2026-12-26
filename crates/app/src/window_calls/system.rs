@@ -6,7 +6,7 @@ use crate::window_messages::{NoticeEnd, Place, ShownNotice};
 #[cfg(windows)]
 pub use on_windows::{capture, show_notice};
 #[cfg(windows)]
-pub use quietly::keeping_the_keyboard;
+pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
 
 /// `showInactive`, which the window library does not have.
 #[cfg(windows)]
@@ -15,8 +15,16 @@ mod quietly {
     use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, HCBT_ACTIVATE, HHOOK, SetWindowsHookExW, UnhookWindowsHookEx, WH_CBT,
+        ASFW_ANY, AllowSetForegroundWindow, CallNextHookEx, HCBT_ACTIVATE, HHOOK, SetWindowsHookExW,
+        UnhookWindowsHookEx, WH_CBT,
     };
+
+    /// Windows lets a program come to the front only when the one that a person just started allows it.
+    pub fn let_another_program_come_to_the_front() {
+        // SAFETY: it takes a number and touches no memory. It fails when this program is not in front itself, and then
+        // the other window's button in the taskbar blinks.
+        let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+    }
 
     /// While it is there, no window of this thread is activated.
     struct NoneActivated(HHOOK);
@@ -189,7 +197,7 @@ mod on_windows {
 }
 
 #[cfg(not(windows))]
-pub use elsewhere::{capture, keeping_the_keyboard, show_notice};
+pub use elsewhere::{capture, keeping_the_keyboard, let_another_program_come_to_the_front, show_notice};
 
 #[cfg(not(windows))]
 mod elsewhere {
@@ -198,11 +206,18 @@ mod elsewhere {
 
     use super::{Error, NoticeEnd, Place, ShownNotice};
 
+    /// Only Windows has a program ask for that.
+    pub fn let_another_program_come_to_the_front() {}
+
     pub async fn show_notice(notice: ShownNotice, _app_id: &str) -> Result<NoticeEnd, Error> {
         // It waits for the person on a thread of its own.
         let waiting = tokio::task::spawn_blocking(move || {
             let mut shown = Notification::new();
             shown.summary(&notice.title).body(&notice.body);
+            #[cfg(target_os = "linux")]
+            if notice.silent == Some(true) {
+                shown.hint(notify_rust::Hint::SuppressSound(true));
+            }
             if cfg!(target_os = "linux") {
                 // Without an action the desktop never says that it was clicked.
                 shown.action("default", "default");

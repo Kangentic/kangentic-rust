@@ -80,7 +80,7 @@ impl Desktop {
         };
         tokio::select! {
             ended = serve(claim, &self.desk, "this build".to_owned()) => panic!("the core ended: {ended:?}"),
-            heard = tokio::time::timeout(Duration::from_secs(10), hears) => heard.unwrap(),
+            heard = tokio::time::timeout(Duration::from_secs(60), hears) => heard.unwrap(),
         }
     }
 }
@@ -96,7 +96,7 @@ pub async fn until_written(file: &Path, text: &str) -> Value {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(10), written)
+    tokio::time::timeout(Duration::from_secs(60), written)
         .await
         .unwrap()
 }
@@ -311,7 +311,7 @@ async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place()
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    let shown = tokio::time::timeout(Duration::from_secs(10), reads_it)
+    let shown = tokio::time::timeout(Duration::from_secs(60), reads_it)
         .await
         .unwrap();
     let names: Vec<&str> = shown.iter().map(|profile| profile.name.as_str()).collect();

@@ -6,6 +6,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use image::ImageReader;
+use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_app_messages::register_all::messages::Answers;
 use kangentic_app_services::app::Failure;
 use kangentic_browser_pane::{Pane, still_picture};
@@ -145,7 +146,8 @@ async fn run(pane: &dyn Pane, script: &str) -> Result<Value, Failure> {
         "userGesture": false,
     });
     let answered = timeout(PAGE_LIMIT, pane.send(None, "Runtime.evaluate", asked)).await;
-    let mut answered = answered.map_err(|_| Failure::from("The page did not answer"))??;
+    // By this name a page of the app tells a wait that is over from a page that refused.
+    let mut answered = answered.map_err(|_| Caught::named("TimeoutError", "The page did not answer"))??;
     if let Some(thrown) = answered.get("exceptionDetails") {
         let words = thrown
             .pointer("/exception/description")

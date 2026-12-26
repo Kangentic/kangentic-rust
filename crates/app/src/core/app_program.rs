@@ -7,7 +7,8 @@
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::PathBuf;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -51,8 +52,10 @@ use kangentic_diagnostics::gpu_health::{
     FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
 };
 use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
+use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
 use kangentic_pty_lifecycle::main_thread::Tasks;
+use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
 use kangentic_pty_sessions::reports::abandoned::report_abandoned_launches;
 use kangentic_pty_sessions::reports::launch::LaunchReporter;
@@ -61,10 +64,12 @@ use kangentic_workflow_core::Workflows;
 use kangentic_workflow_core::agent_app::Background as _;
 use kangentic_workflow_core::app::Projects as _;
 use serde_json::Value;
+use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, watch};
 
 use super::awake::Awake;
 use super::browsers::BrowserUpkeep;
+use super::database_dialog::tell_of_failures;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::git::NoUsage;
@@ -94,15 +99,6 @@ const LANGUAGES: &str = "[...navigator.languages]";
 /// `NODE_ENV` is `test`, as the original's end to end tests start the app.
 pub fn is_test() -> bool {
     cfg!(test) || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test")
-}
-
-/// `process.arch`
-fn node_arch() -> &'static str {
-    match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => other,
-    }
 }
 
 /// What does not change while the core runs.
@@ -180,6 +176,12 @@ struct CoreApp {
     crashes: Arc<CrashCapture>,
     host_memory: Arc<HostMemory>,
     memory_sampler: RefCell<Option<HostMemorySampler>>,
+    /// What keeps the number of running agents for it.
+    counts_sessions: RefCell<Vec<Subscription>>,
+    /// The threads of the core. The desk has one of its own, which nothing may hold up.
+    runtime: Handle,
+    /// Has a database that cannot be read shown to the person.
+    tells_of_database_failures: Box<dyn Fn()>,
     descriptors: Arc<DescriptorTable>,
     descriptor_probe: RefCell<Option<DescriptorTableProbe>>,
     webgl: Webgl,
@@ -450,18 +452,20 @@ impl CoreApp {
     fn sample_memory(&self, program: &Rc<Program>) {
         let (tell, mut told) = mpsc::unbounded_channel::<Option<HostMemorySample>>();
         let low = tell.clone();
-        let count = Arc::new(Mutex::new(Number::from(0_u32)));
-        let counted = Arc::clone(&count);
+        let count = self.count_sessions();
         let options = HostMemoryOptions {
             processes: Arc::new(ProcessesOfTheApp::default()),
-            live_session_count: Box::new(move || counted.lock().ok().map(|count| *count)),
+            live_session_count: Box::new(move || Some(count.load(Ordering::Relaxed).into())),
             // Both fail only while the core ends.
             on_spell_start: Box::new(move |_| drop(low.send(None))),
             on_sample: Box::new(move |sample| drop(tell.send(Some(sample.clone())))),
         };
-        self.memory_sampler.replace(Some(self.host_memory.start(options)));
+        let sampler = {
+            let _runtime = self.runtime.enter();
+            self.host_memory.start(options)
+        };
+        self.memory_sampler.replace(Some(sampler));
         let program = Rc::downgrade(program);
-        let sessions = self.agents.as_ref().map(|agents| Rc::downgrade(&agents.sessions));
         OnTheDesk.spawn(Box::pin(async move {
             while let Some(news) = told.recv().await {
                 let Some(program) = program.upgrade() else {
@@ -471,14 +475,31 @@ impl CoreApp {
                     Some(sample) => program.memory_sampled(&sample),
                     None => program.memory_is_low(),
                 }
-                if let Some(sessions) = sessions.as_ref().and_then(Weak::upgrade) {
-                    let active = u32::try_from(sessions.session_counts().active).unwrap_or(u32::MAX);
-                    if let Ok(mut count) = count.lock() {
-                        *count = active.into();
-                    }
-                }
             }
         }));
+    }
+
+    /// How many agents run, for a thread that cannot ask the sessions.
+    fn count_sessions(&self) -> Arc<AtomicU32> {
+        let count = Arc::<AtomicU32>::default();
+        let Some(agents) = &self.agents else {
+            return count;
+        };
+        let (sessions, kept) = (Rc::downgrade(&agents.sessions), Arc::clone(&count));
+        let read = Rc::new(move || {
+            if let Some(sessions) = sessions.upgrade() {
+                let active = u32::try_from(sessions.session_counts().active).unwrap_or(u32::MAX);
+                kept.store(active, Ordering::Relaxed);
+            }
+        });
+        read();
+        let changes = [EventKind::SessionChanged, EventKind::SessionRemoved];
+        let changes = changes.map(|kind| {
+            let read = Rc::clone(&read);
+            agents.sessions.events().on(kind, move |_| read())
+        });
+        self.counts_sessions.replace(changes.into());
+        count
     }
 }
 
@@ -536,6 +557,7 @@ impl ProgramApp for CoreApp {
                     .start_idle_sweep(move || app_config(&configs.load()).close_idle_browsers);
             }
             Step::DestroyLanes => self.browsers.destroy_lanes(),
+            Step::SetGlobalDatabaseFailureNotifier => (self.tells_of_database_failures)(),
             Step::ArmWindowReload => self.crash_notices.arm_window_reload(),
             Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
             Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
@@ -551,7 +573,6 @@ impl ProgramApp for CoreApp {
             | Step::SetWorktreeRemovedListener
             | Step::SetWorktreeRemovingListener
             | Step::SetDatabaseOpenFailureNotifier
-            | Step::SetGlobalDatabaseFailureNotifier
             | Step::SetWriteFailureNotifier
             | Step::ConfigureArtifactServer
             | Step::SetToolRelay
@@ -991,6 +1012,9 @@ impl AppProgram {
             host_memory: from.records.host_memory,
             crashes: Arc::clone(&from.records.diagnostics.crashes),
             memory_sampler: RefCell::default(),
+            counts_sessions: RefCell::default(),
+            runtime: desk.runtime.clone(),
+            tells_of_database_failures: Box::new(tell_of_failures(desk, &from.stop)),
             descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
             descriptor_probe: RefCell::default(),
             webgl: webgl.clone(),
@@ -1073,6 +1097,16 @@ impl AppProgram {
             }
             this.started.send_replace(true);
         }));
+    }
+
+    /// Shows the window that is open. False without one, and then whoever asks opens it: a window of the port is a
+    /// program of its own, so the core never makes the main one.
+    pub fn second_start(&self) -> bool {
+        let is_open = self.app.window.borrow().is_some() && self.app.desktop.link.standing(None).is_some();
+        if is_open {
+            self.program.second_instance();
+        }
+        is_open
     }
 
     /// A message that needs the start to be over waits for it.

@@ -3,6 +3,8 @@
 
 mod system;
 
+pub use system::let_another_program_come_to_the_front;
+
 use std::io::Cursor;
 use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -356,10 +358,12 @@ impl WindowCalls {
             WindowAct::Minimize => window.minimize(),
             WindowAct::Maximize => window.maximize(),
             WindowAct::Unmaximize => window.unmaximize(),
+            // The program in front keeps the keyboard, here and in the next two.
+            WindowAct::Restore if self.pages.is_unfocused() => quietly(&window, |window| window.unminimize()),
+            WindowAct::Show if self.pages.is_unfocused() => quietly(&window, |window| window.show()),
+            WindowAct::Focus if self.pages.is_unfocused() => Ok(()),
             WindowAct::Restore => window.unminimize(),
             WindowAct::Show | WindowAct::ShowInactive | WindowAct::ShowMinimized => window.show(),
-            // The program in front keeps the keyboard.
-            WindowAct::Focus if self.pages.is_unfocused() => Ok(()),
             WindowAct::Focus => window.set_focus(),
             WindowAct::Close => window.close(),
             WindowAct::Destroy => window.destroy(),
@@ -491,18 +495,25 @@ pub fn standing(window: &WebviewWindow) -> tauri::Result<Standing> {
 
 /// Shows a window, and the program in front keeps the keyboard.
 pub fn show_without_focus(window: &WebviewWindow, maximize: bool, minimize: bool) -> tauri::Result<()> {
+    quietly(window, move |window| {
+        if maximize {
+            window.maximize()?;
+        }
+        if minimize {
+            window.minimize()?;
+        }
+        window.show()
+    })
+}
+
+/// Does something that would give the window the keyboard, without that.
+fn quietly(
+    window: &WebviewWindow,
+    act: impl FnOnce(&WebviewWindow) -> tauri::Result<()> + Send + 'static,
+) -> tauri::Result<()> {
     let shown = window.clone();
     window.run_on_main_thread(move || {
-        let show = || {
-            if maximize {
-                shown.maximize()?;
-            }
-            if minimize {
-                shown.minimize()?;
-            }
-            shown.show()
-        };
-        if let Err(error) = system::keeping_the_keyboard(&shown, show) {
+        if let Err(error) = system::keeping_the_keyboard(&shown, || act(&shown)) {
             eprintln!("kangentic-app: a window was not shown: {error}");
         }
     })

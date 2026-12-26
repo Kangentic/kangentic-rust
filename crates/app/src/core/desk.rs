@@ -178,7 +178,7 @@ impl Desk {
         );
         let quitting = Arc::<ShutdownFlag>::default();
         let soft = SoftDatabase::new(Arc::new(Log), quitting.clone());
-        // The dialog of a database that cannot be read is not ported yet.
+        // Until the program has a dialog for it (`database_dialog.rs`).
         soft.set_failure_notifier(Arc::new(|error, operation| {
             tracing::error!("[db] {operation}: {error}");
         }));

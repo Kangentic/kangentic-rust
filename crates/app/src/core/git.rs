@@ -3,8 +3,8 @@
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
@@ -60,7 +60,7 @@ use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     worktree_copy_policy_options,
 };
 use kangentic_git_worktrees::worktree_copy::worktree_copy_worker::{
-    WorktreeCopyMessage, answer_copy_message,
+    WorktreeCopyAnswer, WorktreeCopyMessage, answer_copy_message,
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, Worktrees, WorktreesParts};
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
@@ -494,8 +494,46 @@ impl LineCountChild for CountsHere {
 struct CopiesHere {
     disk: Arc<dyn WorktreeDisk>,
     platform: Platform,
+    copies: Arc<Copies>,
+}
+
+/// Which copies run. An ended worker says so once none writes any more, as the end of a process does.
+struct Copies {
     events: mpsc::UnboundedSender<WorktreeCopyEvent>,
-    is_ended: Arc<AtomicBool>,
+    running: Mutex<usize>,
+    /// Changes only while `running` is held.
+    is_ended: AtomicBool,
+}
+
+impl Copies {
+    fn running(&self) -> MutexGuard<'_, usize> {
+        // A number cannot be left half written.
+        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn is_ended(&self) -> bool {
+        self.is_ended.load(Ordering::SeqCst)
+    }
+
+    fn copied(&self, answer: Option<WorktreeCopyAnswer>) {
+        let mut running = self.running();
+        *running -= 1;
+        // Each fails when nobody waits for the copy any more.
+        if !self.is_ended() {
+            if let Some(answer) = answer {
+                let _ = self.events.send(WorktreeCopyEvent::Message(answer));
+            }
+        } else if *running == 0 {
+            let _ = self.events.send(WorktreeCopyEvent::Exit(Some(0)));
+        }
+    }
+
+    fn end(&self) {
+        let running = self.running();
+        if !self.is_ended.swap(true, Ordering::SeqCst) && *running == 0 {
+            let _ = self.events.send(WorktreeCopyEvent::Exit(Some(0)));
+        }
+    }
 }
 
 fn start_copies(disk: Arc<dyn WorktreeDisk>, platform: Platform) -> StartedWorktreeCopyWorker {
@@ -504,8 +542,11 @@ fn start_copies(disk: Arc<dyn WorktreeDisk>, platform: Platform) -> StartedWorkt
         child: Arc::new(CopiesHere {
             disk,
             platform,
-            events,
-            is_ended: Arc::default(),
+            copies: Arc::new(Copies {
+                events,
+                running: Mutex::default(),
+                is_ended: AtomicBool::default(),
+            }),
         }),
         events: receiver,
         stderr: None,
@@ -514,21 +555,18 @@ fn start_copies(disk: Arc<dyn WorktreeDisk>, platform: Platform) -> StartedWorkt
 
 impl WorktreeCopyChild for CopiesHere {
     fn post(&self, message: WorktreeCopyMessage) {
-        let (disk, platform, events) = (Arc::clone(&self.disk), self.platform, self.events.clone());
-        let is_ended = Arc::clone(&self.is_ended);
+        let (disk, platform, copies) = (Arc::clone(&self.disk), self.platform, Arc::clone(&self.copies));
+        *copies.running() += 1;
         tokio::task::spawn_blocking(move || {
             let message = json!(message);
-            let is_ended = || is_ended.load(Ordering::Relaxed);
-            if let Some(answer) = answer_copy_message(&*disk, platform, &message, &is_ended) {
-                // Fails when nobody waits for the copy any more.
-                let _ = events.send(WorktreeCopyEvent::Message(answer));
-            }
+            copies.copied(answer_copy_message(&*disk, platform, &message, &|| {
+                copies.is_ended()
+            }));
         });
     }
 
     fn kill(&self) {
-        self.is_ended.store(true, Ordering::Relaxed);
-        let _ = self.events.send(WorktreeCopyEvent::Exit(Some(0)));
+        self.copies.end();
     }
 }
 
@@ -672,4 +710,37 @@ impl SessionCounts for NoUsage {
 
 impl FlagWriter for NoUsage {
     fn write(&self, _path: std::path::PathBuf, _text: String) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn failed_copy() -> Option<WorktreeCopyAnswer> {
+        let message = "the disk is full".to_owned();
+        Some(WorktreeCopyAnswer::Failed {
+            message,
+            over_limit: false,
+        })
+    }
+
+    /// The end of the original's worker is the end of a process, after which nothing is written.
+    #[test]
+    fn copies_have_ended_once_none_writes_any_more() {
+        let (events, mut heard) = mpsc::unbounded_channel();
+        let copies = Copies {
+            events,
+            running: Mutex::new(3),
+            is_ended: AtomicBool::default(),
+        };
+        copies.copied(failed_copy());
+        assert!(matches!(heard.try_recv(), Ok(WorktreeCopyEvent::Message(_))));
+        copies.end();
+        copies.end();
+        copies.copied(failed_copy());
+        assert!(heard.try_recv().is_err(), "one still writes");
+        copies.copied(failed_copy());
+        assert!(matches!(heard.try_recv(), Ok(WorktreeCopyEvent::Exit(Some(0)))));
+        assert!(heard.try_recv().is_err());
+    }
 }

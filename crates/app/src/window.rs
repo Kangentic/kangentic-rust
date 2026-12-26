@@ -26,6 +26,7 @@ use crate::error::AppError;
 use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
+use crate::only_window::{self, Start};
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, browser_arguments, color};
 use crate::place::{Place, folder_in, named_data_dir};
 use crate::unpacked::unpack_early;
@@ -202,6 +203,22 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 
 /// Opens the window and stays until it is closed. The core goes on after that.
 pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode, AppError> {
+    // A script that names the data folder shares the screen with a person at the keyboard.
+    let unfocused = unfocused || named_data_dir().is_some();
+    // The original takes no lock in its tests and its previews. Here a script starts more than one window.
+    let is_alone = matches!(shows, Shows::Inside | Shows::Server(_)) && !unfocused && !is_test();
+    let _only = if is_alone {
+        match tauri::async_runtime::block_on(only_window::start(guard)) {
+            Ok(Start::Opens(only)) => Some(only),
+            Ok(Start::IsOpen) => return Ok(ExitCode::SUCCESS),
+            Err(error) => {
+                eprintln!("kangentic-app: cannot tell whether a window is open: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let mut context = tauri::generate_context!();
     if matches!(shows, Shows::Inside) {
         unpack_early(&mut context);
@@ -260,8 +277,6 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool) -> Result<ExitCode
         })
         .build(context)?;
     mark("tauri-ready");
-    // A script that names the data folder shares the screen with a person at the keyboard.
-    let unfocused = unfocused || named_data_dir().is_some();
     show(&app, &pages, guard, shows, unfocused)?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
@@ -347,7 +362,7 @@ fn show(
         .min_inner_size(964.0, 600.0)
         .focused(!unfocused)
         // A script's window stays small, as the original's is in its tests. Never saved, it opens maximized.
-        .maximized(!unfocused && saved.is_none())
+        .maximized(!unfocused && !is_test() && saved.is_none())
         .visible(saved.is_none())
         .build()?;
     if light != dark && window.theme()? == Theme::Light {
@@ -355,7 +370,7 @@ fn show(
     }
     if let Some(saved) = saved {
         put_at(&window, place(saved.bounds))?;
-        let maximize = saved.maximized && !unfocused;
+        let maximize = saved.maximized && !unfocused && !is_test();
         if unfocused {
             show_without_focus(&window, maximize, false)?;
         } else {

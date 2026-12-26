@@ -174,8 +174,11 @@ impl Subscriber for PageLog {
                 console::info_1(&shown);
                 "info"
             }
-            // Only a build for developers writes these, and they are many.
-            _ => return console::debug_1(&shown),
+            // Only a build for developers writes these. The core keeps them only with the setting for it.
+            _ => {
+                console::debug_1(&shown);
+                "debug"
+            }
         };
         send(&PageLogged {
             level: level.to_owned(),
