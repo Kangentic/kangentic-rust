@@ -235,6 +235,7 @@ function installCore(table, shapes, makeFill) {
 
   function sendOutput(terminal, text) {
     if (text === '') return;
+    terminal.undrawn += text.length;
     // The page waits for a buffer of its own, not for a view of a larger one.
     sendTo(terminal.channel, encoder.encode(text).buffer);
   }
@@ -243,9 +244,10 @@ function installCore(table, shapes, makeFill) {
     if (hears.data) return;
     hears.data = true;
     window.electronAPI.sessions.onData((sessionId, data) => {
-      for (const terminal of [...joined.values()]) {
-        if (terminal.sessionId === sessionId) sendOutput(terminal, data);
-      }
+      const drawing = [...joined.values()].filter((terminal) => terminal.sessionId === sessionId);
+      for (const terminal of drawing) sendOutput(terminal, data);
+      // The port's core sends output only to a page that draws it, and waits for no other. So it counts as taken.
+      if (drawing.length === 0) window.electronAPI.sessions.ackData?.(sessionId, data.length);
     });
   }
 
@@ -255,7 +257,7 @@ function installCore(table, shapes, makeFill) {
     hearData();
     lastNumber += 1;
     const number = lastNumber;
-    joined.set(number, { sessionId, channel });
+    joined.set(number, { sessionId, channel, undrawn: 0 });
     return number;
   }
 
@@ -267,7 +269,14 @@ function installCore(table, shapes, makeFill) {
       return null;
     },
     terminal_join: ({ terminal, updates }) => join(terminal, updates),
-    terminal_drawn: () => null,
+    // The port's core counts what it sent, and the original's page tells the number.
+    terminal_drawn: ({ number }) => {
+      const terminal = joined.get(number);
+      if (!terminal) return null;
+      window.electronAPI.sessions.ackData?.(terminal.sessionId, terminal.undrawn);
+      terminal.undrawn = 0;
+      return null;
+    },
     terminal_type: async ({ number, text }) => {
       const terminal = joined.get(number);
       if (terminal) await window.electronAPI.sessions.write(terminal.sessionId, text);
@@ -301,6 +310,51 @@ function installCore(table, shapes, makeFill) {
   }
 
   window.__TAURI__ = { core: { invoke, Channel } };
+
+  // A spec that starts its browser without WebGL does it to read a terminal's text from the page: the original then draws
+  // each row as an element. The port draws on a canvas either way, so its own reader of the rows, which only a
+  // development page has, says what stands in them. The elements are the rig's. A color of a cell is not in them.
+  function hasNoWebgl() {
+    try {
+      const context = document.createElement('canvas').getContext('webgl2');
+      context?.getExtension('WEBGL_lose_context')?.loseContext();
+      return context === null;
+    } catch {
+      return false;
+    }
+  }
+  if (hasNoWebgl()) {
+    const showRows = () => {
+      window.requestAnimationFrame(showRows);
+      const sessions = new Set((window.__kangenticTerminalGrids?.() ?? []).map(({ sessionId }) => sessionId));
+      for (const sessionId of sessions) {
+        const at = sessionId && window.__kangenticScrollLatency?.terminalRect(sessionId);
+        if (!at || at.width === 0) continue;
+        const screen = [...document.querySelectorAll('.xterm .xterm-screen')].find((element) => {
+          const box = element.getBoundingClientRect();
+          return Math.abs(box.x - at.x) < 2 && Math.abs(box.y - at.y) < 2;
+        });
+        const [grid] = window.__kangenticTerminalGridRows(sessionId);
+        if (!screen || !grid) continue;
+        let rows = screen.querySelector('.xterm-rows');
+        if (!rows) {
+          rows = document.createElement('div');
+          rows.className = 'xterm-rows';
+          rows.style.cssText = 'position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; white-space: pre';
+          screen.append(rows);
+        }
+        const words = grid.viewportRows.join('\n');
+        if (rows.dataset.words === words) continue;
+        rows.dataset.words = words;
+        rows.replaceChildren(...grid.viewportRows.map((words) => {
+          const row = document.createElement('div');
+          row.textContent = words;
+          return row;
+        }));
+      }
+    };
+    window.requestAnimationFrame(showRows);
+  }
 
   // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
   // hears the answer a moment later. The original asks its preload.
