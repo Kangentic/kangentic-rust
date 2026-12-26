@@ -471,7 +471,7 @@ const hostSection = (name, host) => ({
     await ask('a create that the host refuses', () => api.git.createPullRequest(target(refused), pull('Refused', true)));
     for (const title of ['failing', 'conflict', 'merged', 'draft', 'twice', 'fork', 'ready', 'none', 'broken', 'created']) {
       const task = await taskOf(title);
-      // Every 10 s the app looks for one by itself, and may have found this one a moment before.
+      // The app looks for one by itself too, such as after a push, and may have found this one a moment before.
       await ask(`${title}: look for it`, async () => {
         const found = await api.tasks.resolvePr(task.id);
         return { ...found, reason: /^(linked|unchanged)$/.test(found.reason) ? 'linked, now or before' : found.reason };
