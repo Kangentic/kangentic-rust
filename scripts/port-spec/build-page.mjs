@@ -30,9 +30,16 @@ function run(program, args, root) {
   if (status !== 0) throw new Error(`${path.basename(program)} ended with ${status}`);
 }
 
-/** True when nothing the page is made of changed after its build began. */
-function isFresh(root, page) {
-  if (!fs.existsSync(page)) return false;
+/** What the environment asks of a build: a development page has `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true`. */
+export function buildSettings(environment = process.env) {
+  return Object.keys(environment).filter((name) => /^(CARGO_PROFILE_|(CARGO_ENCODED_)?RUSTFLAGS$)/.test(name)).sort()
+    .map((name) => `${name}=${environment[name]}\n`).join('');
+}
+
+/** True when nothing the page is made of changed after its build began, and it was built with the settings of now. */
+export function isFresh(root, page, builtWith, settings) {
+  if (!fs.existsSync(page) || !fs.existsSync(builtWith)) return false;
+  if (fs.readFileSync(builtWith, 'utf8') !== settings) return false;
   const built = fs.statSync(page).mtimeMs;
   const isOlder = (file) => fs.statSync(file).mtimeMs < built;
   return isOlder(path.join(root, 'Cargo.lock')) && isOlder(path.join(root, 'Cargo.toml'))
@@ -47,8 +54,12 @@ function isFresh(root, page) {
 
 /** Builds the port's page when it is not up to date, and gives back its folder. */
 export function buildPortPage(root, targetFolder) {
-  const built = path.join(targetFolder, 'dx', PACKAGE, 'release', 'web', 'public');
-  if (isFresh(root, path.join(built, 'index.html'))) return built;
+  const made = path.join(targetFolder, 'dx', PACKAGE);
+  const built = path.join(made, 'release', 'web', 'public');
+  // Beside the page and not in it, because the results of a page are kept by what is in its files.
+  const builtWith = path.join(made, 'built-with.txt');
+  const settings = buildSettings();
+  if (isFresh(root, path.join(built, 'index.html'), builtWith, settings)) return built;
   const end = process.platform === 'win32' ? '.exe' : '';
   const tools = toolsFolder();
   const dx = path.join(tools, 'bin', `dx${end}`);
@@ -68,6 +79,7 @@ export function buildPortPage(root, targetFolder) {
   if (!fs.existsSync(page)) throw new Error(`dx left no page in ${built}`);
   // A file saved while the build ran may not be in it, so `isFresh` has to find it younger than the page.
   fs.utimesSync(page, began, began);
+  fs.writeFileSync(builtWith, settings);
   return built;
 }
 
