@@ -2,6 +2,11 @@
 // not there, with a window manager and a message bus of its own.
 //
 //   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
+//   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's
+//   system  window-system.mjs: the title bar, the edges, the menu, files, a picture of the page, and movement
+//   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
+//   speed   window-speed.mjs: a key, a drag and 8 busy terminals, beside Electron 0.74.0 and beside the port's page in Chromium
+//   look    window-look.mjs: a picture of each screen beside the one of Electron 0.74.0
 //
 // Pictures and logs go to /box/out/window, which port-box.mjs copies to dist/port-box/window.
 import { spawn } from 'node:child_process';
@@ -13,9 +18,9 @@ import { isTestBox } from '../port-spec/box.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = '/box/out/window';
 
-export const WINDOW_PARTS = ['drive'];
+export const WINDOW_PARTS = ['drive', 'panes', 'system', 'secrets', 'speed', 'look'];
 /** These measure, so they take a build that a person would get. */
-export const OPTIMIZED_PARTS = [];
+export const OPTIMIZED_PARTS = ['speed'];
 
 const programIn = (profile) => path.join(ROOT, 'target', profile, 'kangentic-app');
 
@@ -29,6 +34,11 @@ function run(program, args) {
 
 const parts = {
   drive: () => run(process.execPath, ['crates/app/drive.mjs', programIn('debug'), path.join(OUT, 'drive')]),
+  panes: () => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug')]),
+  system: () => run(process.execPath, ['scripts/port-box/window-system.mjs', programIn('debug'), path.join(OUT, 'system')]),
+  secrets: () => run(process.execPath, ['scripts/port-box/window-secrets.mjs', path.join(ROOT, 'target', 'debug', 'examples', 'secret_round_trip')]),
+  speed: () => run(process.execPath, ['scripts/port-box/window-speed.mjs', programIn('release'), path.join(OUT, 'speed')]),
+  look: () => run(process.execPath, ['scripts/port-box/window-look.mjs', programIn('debug'), path.join(OUT, 'look')]),
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

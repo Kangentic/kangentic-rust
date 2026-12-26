@@ -1,0 +1,224 @@
+// What the system does with the port's window on Linux: its title bar, its edges, its menu, files from other programs, a
+// picture of the page, and movement. WebKitWebDriver only speaks to the page, so the hand here is xdotool's, which the
+// window cannot tell from a person's.
+//
+//   node scripts/port-box/window-system.mjs <the program> <a folder for pictures>
+//
+// window.mjs starts it, in the container only. It plays every check, and ends with the ones that failed.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { sleep } from '../port-bench/cdp.mjs';
+import { openWebKitWindow, processesOf } from '../port-bench/webdriver.mjs';
+
+const [program, pictures] = process.argv.slice(2).map((place) => path.resolve(place));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'window-system-'));
+const data = path.join(home, 'data');
+const settings = path.join(home, 'settings');
+fs.mkdirSync(data);
+fs.mkdirSync(path.join(settings, 'gtk-3.0'), { recursive: true });
+fs.mkdirSync(pictures, { recursive: true });
+// A desktop that asks for less movement, which 0.74.0 does not follow.
+fs.writeFileSync(path.join(settings, 'gtk-3.0', 'settings.ini'), '[Settings]\ngtk-enable-animations=0\n');
+const env = { ...process.env, KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings };
+
+const x = (...words) => execFileSync('xdotool', words.map(String), { encoding: 'utf8' }).trim();
+const placeOf = (window) => Object.fromEntries(x('getwindowgeometry', '--shell', window).split('\n')
+  .map((line) => line.split('=')).map(([name, value]) => [name.toLowerCase(), Number(value)]));
+/** Asks again until it is true, because the window manager answers in its own time. */
+async function until(what, isTrue) {
+  for (let turn = 0; turn < 100; turn += 1) {
+    if (await isTrue()) return;
+    await sleep(50);
+  }
+  throw new Error(`waited 5 s for ${what}`);
+}
+async function pull(from, to) {
+  x('mousemove', from.x, from.y);
+  x('mousedown', 1);
+  for (let step = 1; step <= 10; step += 1) {
+    x('mousemove', Math.round(from.x + (to.x - from.x) * step / 10), Math.round(from.y + (to.y - from.y) * step / 10));
+    await sleep(30);
+  }
+  x('mouseup', 1);
+}
+
+const opened = await openWebKitWindow({ executable: program, env });
+const { page } = opened;
+await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+await until('the window of X11', () => execFileSync('xdotool', ['search', '--name', 'Kangentic Port'], { encoding: 'utf8' }).trim() !== '');
+const window = x('search', '--name', 'Kangentic Port').split('\n').at(-1);
+/** The middle of an element, or a part of it, on the screen. */
+async function onScreen(selector, share = 0.5) {
+  const at = await page.waitFor(({ wanted, part }) => {
+    const box = document.querySelector(wanted)?.getBoundingClientRect();
+    return box?.width > 0 && { x: box.x + box.width * part, y: box.y + box.height / 2 };
+  }, { wanted: selector, part: share }, { what: selector });
+  const place = placeOf(window);
+  return { x: Math.round(place.x + at.x), y: Math.round(place.y + at.y) };
+}
+const TITLE_BAR = '[style*="-webkit-app-region:drag"]';
+
+const failed = [];
+async function check(name, work) {
+  try {
+    const said = await work();
+    console.log(`passed  ${name}${said ? `: ${said}` : ''}`);
+  } catch (error) {
+    failed.push(name);
+    console.log(`FAILED  ${name}: ${error.message}`);
+  }
+}
+
+await check('the window is one of X11, also beside a Wayland that is named', () => {
+  assert.match(execFileSync('xprop', ['-id', window, 'WM_CLASS'], { encoding: 'utf8' }), /kangentic/i);
+});
+
+await check('movement does not follow the system', async () => {
+  assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), false);
+});
+
+await check('nothing of the window goes to what it starts', () => {
+  const [core] = processesOf(fs.realpathSync(program), ([word]) => word === 'core');
+  assert.ok(core, 'there is a core');
+  const names = fs.readFileSync(`/proc/${core.pid}/environ`, 'utf8').split('\0').map((entry) => entry.split('=')[0]);
+  assert.deepEqual(names.filter((name) => /^(GDK_|WEBKIT_)/.test(name)), []);
+});
+
+await check('the title bar moves the window', async () => {
+  const before = placeOf(window);
+  const from = await onScreen(TITLE_BAR, 0.3);
+  await pull(from, { x: from.x + 120, y: from.y + 90 });
+  await until('the window to move', () => placeOf(window).x !== before.x);
+  await sleep(200);
+  const after = placeOf(window);
+  assert.deepEqual([after.width, after.height], [before.width, before.height]);
+  assert.ok(Math.abs(after.x - before.x - 120) < 20 && Math.abs(after.y - before.y - 90) < 20, JSON.stringify({ before, after }));
+  return `${after.x - before.x}, ${after.y - before.y}`;
+});
+
+await check('a button in the title bar does not move it', async () => {
+  const before = placeOf(window);
+  const from = await onScreen('[data-testid="window-controls"] button');
+  await pull(from, { x: from.x - 100, y: from.y + 200 });
+  await sleep(300);
+  assert.deepEqual(placeOf(window), before);
+});
+
+await check('a double click makes it large, and small again', async () => {
+  const before = placeOf(window);
+  const press = async () => {
+    const at = await onScreen(TITLE_BAR, 0.3);
+    x('mousemove', at.x, at.y, 'click', '--repeat', 2, '--delay', 60, 1);
+  };
+  await press();
+  await until('a large window', () => placeOf(window).width === 1920);
+  await sleep(600);
+  await press();
+  await until('the size from before', () => placeOf(window).width === before.width);
+});
+
+await check('its edge makes it wider', async () => {
+  const before = placeOf(window);
+  const from = { x: before.x + before.width - 2, y: before.y + 400 };
+  await pull(from, { x: from.x + 100, y: from.y });
+  await until('a wider window', () => placeOf(window).width > before.width + 60);
+  return `${before.width} to ${placeOf(window).width}`;
+});
+
+await check('Paste of the menu puts the text in', async () => {
+  const clipboard = spawn('xclip', ['-selection', 'clipboard', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  clipboard.stdin.end('from another program');
+  await sleep(300);
+  const field = 'input[placeholder="Search board..."]';
+  const at = await onScreen(field);
+  x('mousemove', at.x, at.y, 'click', 3);
+  await sleep(500);
+  execFileSync('import', ['-window', 'root', path.join(pictures, 'menu.png')]);
+  // Copy, Paste, a line, Select All.
+  x('key', 'Down');
+  x('key', 'Down');
+  x('key', 'Return');
+  await until('the text', () => page.evaluate((wanted) => document.querySelector(wanted).value === 'from another program', field));
+  await page.evaluate((wanted) => document.querySelector(wanted).select(), field);
+  await page.press({ key: 'Backspace' });
+});
+
+const dropped = path.join(home, 'dropped file é.txt');
+fs.writeFileSync(dropped, 'twelve bytes');
+/** What the window's program says of the file, asked as `screen/file_paths.rs` asks. */
+const listen = () => page.evaluate(() => {
+  window.givenPaths = [];
+  for (const kind of ['drop', 'paste']) {
+    document.addEventListener(kind, (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const [file] = (event.dataTransfer ?? event.clipboardData).files;
+      const asked = { name: file?.name, size: file?.size, isPasted: kind === 'paste' };
+      if (!file) window.givenPaths.push({ kind });
+      else window.__TAURI__.core.invoke('file_path', asked).then((given) => window.givenPaths.push({ kind, given }));
+    }, true);
+  }
+  document.addEventListener('dragover', (event) => event.preventDefault(), true);
+});
+
+await check('a dropped file has its path', async () => {
+  await listen();
+  const source = spawn('python3', [path.join('scripts', 'port-box', 'drag-source.py'), dropped], { stdio: 'inherit' });
+  try {
+    await until('the other window', () => {
+      try { return x('search', '--name', 'drag source') !== ''; } catch { return false; }
+    });
+    await sleep(300);
+    const other = placeOf(x('search', '--name', 'drag source'));
+    await pull({ x: other.x + 60, y: other.y + 60 }, await onScreen('[data-board-lanes]', 0.4));
+    await until('the drop', () => page.evaluate(() => window.givenPaths.length > 0));
+    assert.deepEqual(await page.evaluate(() => window.givenPaths.splice(0)), [{ kind: 'drop', given: dropped }]);
+  } finally {
+    source.kill();
+  }
+});
+
+await check('a pasted file has its path', async () => {
+  const clipboard = spawn('xclip', ['-selection', 'clipboard', '-t', 'text/uri-list', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  clipboard.stdin.end(`file://${encodeURI(dropped)}\r\n`);
+  await sleep(300);
+  const at = await onScreen('input[placeholder="Search board..."]');
+  x('mousemove', at.x, at.y, 'click', 1);
+  x('key', 'ctrl+v');
+  await until('the paste', () => page.evaluate(() => window.givenPaths.length > 0));
+  assert.deepEqual(await page.evaluate(() => window.givenPaths.splice(0)), [{ kind: 'paste', given: dropped }]);
+});
+
+await check('a picture of a part of the page', async () => {
+  const taken = await page.evaluate(() => {
+    const { x: left, y: top, width, height } = document.querySelector('[data-swimlane-name="To Do"]').getBoundingClientRect();
+    const params = JSON.stringify({ rect: { x: left, y: top, width, height } });
+    return window.__TAURI__.core.invoke('core_request', { name: 'window:captureRegion', params }).then((said) => ({ said, width, height }));
+  });
+  const given = JSON.parse(taken.said);
+  const [, jpeg] = String(typeof given === 'string' ? given : Object.values(given ?? {}).find((one) => typeof one === 'string') ?? '').split(',');
+  assert.ok(jpeg, `it gave ${taken.said.slice(0, 200)}`);
+  const file = path.join(pictures, 'part.jpg');
+  fs.writeFileSync(file, Buffer.from(jpeg, 'base64'));
+  const [width, height, colors] = execFileSync('identify', ['-format', '%w %h %k', file], { encoding: 'utf8' }).split(' ').map(Number);
+  assert.ok(Math.abs(width - taken.width) <= 1 && Math.abs(height - taken.height) <= 1, `${width} x ${height}`);
+  assert.ok(colors > 10, 'it is not empty');
+  return `${width} x ${height}, ${colors} colors`;
+});
+
+execFileSync('import', ['-window', 'root', path.join(pictures, 'screen.png')]);
+const ended = opened.ended();
+await page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
+if (await Promise.race([ended, sleep(15_000).then(() => 'still there')]) !== 0) {
+  failed.push('the window closes');
+  opened.kill();
+}
+console.log(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
+fs.rmSync(home, { recursive: true, force: true });
+if (failed.length > 0) {
+  console.log(`${failed.length} failed: ${failed.join('; ')}`);
+  process.exitCode = 1;
+}

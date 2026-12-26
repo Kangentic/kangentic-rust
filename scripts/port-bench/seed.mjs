@@ -91,56 +91,64 @@ export function copyHome(from, to) {
   }
 }
 
-/** Make the home folder and return the ids the measurements use. */
-export async function seedHome(program, home, logFile, count = 100, { mostAgents = 20, agent = MOCK_AGENT } = {}) {
-  const lanes = cardsPerLane(count);
+/** The home without a board: settings that start `agent` for Claude, and the project. */
+export function makeHome(home, agent = path.join(repositoryRoot, 'scripts', 'port-bench', 'mock-terminal-agent.cmd')) {
   const folders = homeFolders(home);
   for (const folder of [folders.project, folders.temporary, path.join(folders.user, 'AppData', 'Roaming'), path.join(folders.user, 'AppData', 'Local')]) {
     fs.mkdirSync(folder, { recursive: true });
   }
-  settings.agent.cliPaths.claude = agent;
-  settings.agent.maxConcurrentSessions = mostAgents;
-  fs.writeFileSync(folders.settings, JSON.stringify(settings));
+  fs.writeFileSync(folders.settings, JSON.stringify({ ...settings, agent: { ...settings.agent, cliPaths: { claude: agent } } }));
   fs.writeFileSync(folders.modeFile, 'quiet');
   makeProject(home);
+}
 
+/** Make the home folder and return the ids the measurements use. */
+export async function seedHome(program, home, logFile, count = 100) {
+  makeHome(home);
   const running = await startProgram(program, home, { logFile });
   const { page } = running;
   try {
     await page.waitFor(() => typeof window.electronAPI?.projects?.openByPath === 'function', undefined, { what: 'the app' });
     await sleep(3000);
     running.sendToBack();
-    const seeded = await page.evaluate(async ({ project, lanes, word }) => {
-      const bridge = window.electronAPI;
-      await bridge.projects.openByPath(project);
-      const laneIds = Object.fromEntries((await bridge.swimlanes.list()).map((lane) => [lane.name, lane.id]));
-      for (const [name] of lanes) await bridge.swimlanes.update({ id: laneIds[name], auto_spawn: false });
-      const cards = {};
-      for (const [name, count] of lanes) {
-        cards[name] = [];
-        for (let index = 1; index <= count; index += 1) {
-          const task = await bridge.tasks.create({
-            title: `${name} card ${index}: check how the board behaves`,
-            description: `A description of a few lines, as a real card has.\n${name === 'Merge' && index === 1 ? word : 'Nothing special.'}`,
-            swimlane_id: laneIds['To Do'],
-            useWorktree: false,
-          });
-          if (name !== 'To Do') {
-            await bridge.tasks.move({ taskId: task.id, targetSwimlaneId: laneIds[name], targetPosition: 0 });
-          }
-          cards[name].push(task.id);
-        }
-      }
-      return cards;
-    }, { project: folders.project, lanes, word: SEARCH_WORD });
-    await page.send('Page.reload');
-    await sleep(2000);
-    const skip = await page.waitFor(placeOf, { selector: '[data-testid="onboarding-skip"]' }, { timeoutMs: 5000 }).catch(() => null);
-    if (skip) await page.click(skip);
-    // Let the search index and the first-run work finish, so no measured start pays for them.
-    await sleep(8000);
-    return { cards: seeded, count };
+    return await fillBoard(page, home, count);
   } finally {
     await running.stop();
   }
+}
+
+/** Opens the project in a running Electron 0.74.0, fills its board, and returns the ids of the cards. */
+export async function fillBoard(page, home, count) {
+  const lanes = cardsPerLane(count);
+  const { project } = homeFolders(home);
+  const seeded = await page.evaluate(async ({ project, lanes, word }) => {
+    const bridge = window.electronAPI;
+    await bridge.projects.openByPath(project);
+    const laneIds = Object.fromEntries((await bridge.swimlanes.list()).map((lane) => [lane.name, lane.id]));
+    for (const [name] of lanes) await bridge.swimlanes.update({ id: laneIds[name], auto_spawn: false });
+    const cards = {};
+    for (const [name, count] of lanes) {
+      cards[name] = [];
+      for (let index = 1; index <= count; index += 1) {
+        const task = await bridge.tasks.create({
+          title: `${name} card ${index}: check how the board behaves`,
+          description: `A description of a few lines, as a real card has.\n${name === 'Merge' && index === 1 ? word : 'Nothing special.'}`,
+          swimlane_id: laneIds['To Do'],
+          useWorktree: false,
+        });
+        if (name !== 'To Do') {
+          await bridge.tasks.move({ taskId: task.id, targetSwimlaneId: laneIds[name], targetPosition: 0 });
+        }
+        cards[name].push(task.id);
+      }
+    }
+    return cards;
+  }, { project, lanes, word: SEARCH_WORD });
+  await page.send('Page.reload');
+  await sleep(2000);
+  const skip = await page.waitFor(placeOf, { selector: '[data-testid="onboarding-skip"]' }, { timeoutMs: 5000 }).catch(() => null);
+  if (skip) await page.click(skip);
+  // Let the search index and the first-run work finish, so no measured start pays for them.
+  await sleep(8000);
+  return { cards: seeded, count };
 }

@@ -11,7 +11,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { _electron, chromium, type BrowserContext, type ElectronApplication, type Page } from 'playwright/test';
+import { _electron, chromium, webkit, type BrowserContext, type ElectronApplication, type Page } from 'playwright/test';
 import { attachToPage, freePort } from '../port-bench/cdp.mjs';
 import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { sendWindowsToBack } from '../port-bench/system.mjs';
@@ -306,7 +306,8 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     const server = await startServer({ folder: path.join(root, 'crates', 'app', 'screens') });
     closePage = () => server.close();
     const toolsPort = process.env.PORT_SPEC_TOOLS ? await freePort() : null;
-    const browser = await chromium.launch({ args: [...KEEP_DRAWING, ...(toolsPort ? [`--remote-debugging-port=${toolsPort}`] : [])] });
+    const switches = [...KEEP_DRAWING, ...(toolsPort ? [`--remote-debugging-port=${toolsPort}`] : [])];
+    const browser = await (process.env.PORT_SPEC_BROWSER === 'webkit' ? webkit.launch() : chromium.launch({ args: switches }));
     closePage = async () => {
       await browser.close();
       await server.close();

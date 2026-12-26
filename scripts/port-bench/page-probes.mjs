@@ -134,8 +134,7 @@ export function watchForSwap() {
     look: () => bench.keyAt !== null && bench.lookFor.color(bench.place, wanted),
     resolve: ({ frameAt, drawnAt, shownAt }) => {
       bench.place.color = wanted;
-      const { keyAt } = bench;
-      bench.result = { milliseconds: shownAt - keyAt, keyAt, frame: frameAt - keyAt, drawn: drawnAt - keyAt };
+      bench.result = { milliseconds: shownAt - bench.keyAt, shownAt: performance.timeOrigin + shownAt };
     },
   };
 }

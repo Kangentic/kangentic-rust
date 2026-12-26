@@ -1,14 +1,15 @@
 /**
  * What the specs get when they import `@playwright/test`. `tsconfig.json` beside this file points them here, so no
- * spec changes. It is Playwright itself, with two additions:
+ * spec changes. It is Playwright itself, with three additions:
  *
  * - No browser shows a window, and what a page of the rig says is kept with the test that runs.
  * - `_electron.launch` starts the program of `electron-launcher.ts`, and only for a file that may run here.
+ * - With `--webkit` a spec that asks for Chromium gets WebKit, which knows neither its switches nor its permissions.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  chromium, errors, test,
+  chromium, errors, test, webkit,
   type Browser, type BrowserContext, type ConsoleMessage, type ElectronApplication, type Page,
 } from 'playwright/test';
 import type { LaunchOptions } from './electron-launcher';
@@ -106,6 +107,22 @@ export const _electron = {
   },
 };
 
+/** WebKit has no switches of Chromium's, and refuses the permissions it does not know. It reads the clipboard after a key. */
+function withoutChromiumsOwn(browser: Browser): Browser {
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext({ ...options, permissions: undefined });
+    context.grantPermissions = async () => undefined;
+    return context;
+  };
+  return browser;
+}
+
 // In place, because Playwright's own `browser` and `page` fixtures launch through the same object.
 const launch = chromium.launch.bind(chromium);
-chromium.launch = async (options) => watchBrowser(await launch({ ...options, headless: true }));
+const launchWebKit = webkit.launch.bind(webkit);
+chromium.launch = async (options) => {
+  if (process.env.PORT_SPEC_BROWSER !== 'webkit') return watchBrowser(await launch({ ...options, headless: true }));
+  return watchBrowser(withoutChromiumsOwn(await launchWebKit({ ...options, args: [], headless: true })));
+};
+webkit.launch = chromium.launch;

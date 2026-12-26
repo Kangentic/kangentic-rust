@@ -8,7 +8,8 @@
  *   cargo build -p kangentic-app
  *   node crates/app/drive-panes.mjs [the program]
  *
- * It runs on a new data folder of its own, and the pages come from this computer. Windows only.
+ * It runs on a new data folder of its own, and the pages come from this computer. On Linux the pages are our own
+ * Chromium's, and `node scripts/port-box.mjs window panes` runs this in the container.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -20,8 +21,12 @@ import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid, shownInside } from '../../scripts/port-bench/system.mjs';
+import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
+import { shownOfSize } from '../../scripts/port-bench/x11.mjs';
+import { isInstallBox } from '../../scripts/port-spec/box.mjs';
 
-const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
+const isLinux = process.platform === 'linux';
+const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL(`../../target/debug/kangentic-app${isLinux ? '' : '.exe'}`, import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-panes-'));
 const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
 fs.mkdirSync(env.KANGENTIC_DATA_DIR);
@@ -35,36 +40,45 @@ const site = http.createServer((request, response) => {
 await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
 const address = (name) => `http://127.0.0.1:${site.address().port}/${name}`;
 
-const startApp = (port) => spawn(program, ['--unfocused'], {
-  env: {
-    ...env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-      `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
-  },
-  stdio: 'inherit',
-});
-/** The page of the window, once its board is there. */
-const boardOf = async (started, port) => {
-  const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => started.exitCode === null });
-  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
-  return page;
-};
-const endOf = (started) => Promise.race([new Promise((resolve) => { started.once('exit', resolve); }), sleep(15_000).then(() => 'still there')]);
+async function openWebView2() {
+  const port = await freePort();
+  const app = spawn(program, ['--unfocused'], {
+    env: {
+      ...env,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
+        `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
+    },
+    stdio: 'inherit',
+  });
+  const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
+  const ended = new Promise((resolve) => { app.once('exit', resolve); });
+  const kill = () => {
+    clearInterval(watching);
+    if (app.exitCode === null) app.kill();
+  };
+  try {
+    const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => app.exitCode === null });
+    page.socket.on('message', (text) => {
+      const message = JSON.parse(text.toString());
+      if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
+    });
+    await page.send('Runtime.enable');
+    return { pid: app.pid, page, ended: () => ended, kill };
+  } catch (error) {
+    kill();
+    throw error;
+  }
+}
 
-const port = await freePort();
-let app = startApp(port);
-// A page is never told that it is hidden, so only its window says it.
-const shownPages = () => shownInside(app.pid, 'AppBrowserPane');
+/** Only on Windows, where the window is opened behind the others. The driver of Linux needs the keyboard. */
 let tookKeyboard = false;
-const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
+const app = isLinux ? await openWebKitWindow({ executable: program, args: ['--unfocused'], env }) : await openWebView2();
+// A page is never told that it is hidden, so only its window says it.
+const shownPages = (size) => (isLinux ? shownOfSize(size) : shownInside(app.pid, 'AppBrowserPane'));
 
 try {
-  const page = await boardOf(app, port);
-  page.socket.on('message', (text) => {
-    const message = JSON.parse(text.toString());
-    if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
-  });
-  await page.send('Runtime.enable');
+  const { page } = app;
+  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   const ask = async (name, params = {}) => JSON.parse(await page.evaluate(
     ([asked, given]) => window.__TAURI__.core.invoke('core_request', { name: asked, params: JSON.stringify(given) }),
     [name, params],
@@ -102,8 +116,20 @@ try {
     const [width, height, dpr] = await run('[innerWidth, innerHeight, devicePixelRatio]');
     return Math.abs(width * dpr - bounds.width) <= 20 * scale && Math.abs(height * dpr - bounds.height) <= 2;
   });
-  await until('it to show', () => shownPages() === 1);
+  await until('it to show', () => shownPages(bounds) === 1);
   say('it stands where it was put');
+  if (isInstallBox()) {
+    // A page that is shut in has a number of its own beside the one of the system. The usual container has no sandbox.
+    const shutIn = await until('a page that is shut in', () => fs.readdirSync('/proc').filter((pid) => /^\d+$/.test(pid)).filter((pid) => {
+      try {
+        return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('--type=renderer')
+          && /^NSpid:\t\d+\t\d+/m.test(fs.readFileSync(`/proc/${pid}/status`, 'utf8'));
+      } catch {
+        return false;
+      }
+    }).length);
+    say(`the sandbox shuts in ${shutIn} processes of pages`);
+  }
 
   const picture = await ask('pane.capture', { key });
   assert.ok(picture.dataUrl.startsWith('data:image/png;base64,') && picture.width > 0, 'a picture of it');
@@ -133,7 +159,7 @@ try {
   if (await page.evaluate(() => !!document.querySelector('[data-testid="updates-page"]'))) await press('[data-testid="app-rail-projects"]');
   await press('[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]');
   await page.waitFor(() => document.activeElement?.placeholder === 'Task title', undefined, { what: 'the title to have the keyboard' });
-  await page.send('Input.insertText', { text: 'A page' });
+  await (page.insertText?.('A page') ?? page.send('Input.insertText', { text: 'A page' }));
   await press('[data-testid="new-task-dialog"] button[type="submit"]');
   await press('[data-task-id]');
   await press('[data-testid="artifacts-view-toggle"]');
@@ -173,7 +199,8 @@ try {
       return JSON.stringify({ around, over: over.map((hit) => hit === pane ? 'itself' : hit?.outerHTML.slice(0, 200)) });
     })}`);
   });
-  await until('the viewer to show', () => shownPages() === 1);
+  const pixels = { width: Math.round(box[0] * scale), height: Math.round(box[1] * scale) };
+  await until('the viewer to show', () => shownPages(pixels) === 1);
   say(`the viewer shows a saved page in its box of ${box.map(Math.round)}`);
 
   // Something of the app over all of it.
@@ -183,15 +210,15 @@ try {
     dim.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0008';
     document.body.append(dim);
   });
-  await until('the page to go under a dialog', () => shownPages() === 0);
+  await until('the page to go under a dialog', () => shownPages(pixels) === 0);
   assert.ok(await page.evaluate(() => !!document.querySelector('[data-testid="artifact-viewer-webview"] ~ img[aria-hidden]')), 'a picture stands in for it');
   await page.evaluate(() => document.querySelector('#drive-dim').remove());
-  await until('the page to come back', () => shownPages() === 1);
+  await until('the page to come back', () => shownPages(pixels) === 1);
   say('it went away under a dialog, with a picture in its place, and came back');
 
-  const ended = endOf(app);
-  await page.evaluate(() => { setTimeout(() => window.close(), 0); });
-  assert.equal(await ended, 0, 'the program ends with its window');
+  // WebKit closes no window for a script. The cross asks the core, and this is what the core asks.
+  await page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
+  assert.equal(await Promise.race([app.ended(), sleep(15_000).then(() => 'still there')]), 0, 'the program ends with its window');
   assert.equal(tookKeyboard, false, 'no page took the keyboard');
   say('closed the window, and the pages went with it');
 
@@ -219,9 +246,8 @@ try {
   say('the next start shows the board and its task');
   passed = true;
 } finally {
-  clearInterval(watching);
   site.close();
-  if (app.exitCode === null) app.kill();
+  app.kill();
   say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   // What Windows still holds must not hide why the drive failed.

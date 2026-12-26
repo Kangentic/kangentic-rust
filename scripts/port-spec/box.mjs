@@ -10,6 +10,8 @@ import readline from 'node:readline';
 /** Docker puts the first in every container. `scripts/port-box/setup.sh` puts the second in its image, as root. */
 const DOCKER = '/.dockerenv';
 const MARK = '/etc/kangentic-port-box';
+/** `scripts/port-box/install.sh` puts it where a package is tried. No agent starts there. */
+const INSTALL_MARK = `${MARK}-install`;
 
 const lookAt = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 
@@ -17,9 +19,18 @@ const lookAt = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
  * True only in that container, by what it is. There is no flag and no variable for it, because an agent could set one.
  * `TestBox` in `crates/run-guard` asks the same for Rust.
  */
-export function isTestBox({ platform = process.platform, about = lookAt } = {}) {
+export function isTestBox(system) {
+  return hasMark(MARK, system);
+}
+
+/** The same for the container of `port-box.mjs install`. */
+export function isInstallBox(system) {
+  return hasMark(INSTALL_MARK, system);
+}
+
+function hasMark(name, { platform = process.platform, about = lookAt } = {}) {
   if (platform !== 'linux' || !about(DOCKER)) return false;
-  const mark = about(MARK);
+  const mark = about(name);
   return Boolean(mark?.isFile()) && mark.uid === 0;
 }
 

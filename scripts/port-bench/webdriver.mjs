@@ -7,7 +7,7 @@
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { isTestBox } from '../port-spec/box.mjs';
+import { isInstallBox, isTestBox } from '../port-spec/box.mjs';
 import { freePort, sleep } from './cdp.mjs';
 
 /** Longer than any step takes, so only a page that hangs reaches it. */
@@ -150,7 +150,7 @@ export function processesOf(executable, isWanted = () => true) {
  * driver keeps the number to itself, so 0 only says that it is gone.
  */
 export async function openWebKitWindow({ executable, args = [], env, cwd, log = 'inherit' }) {
-  if (!isTestBox()) throw new Error('The window of Linux is driven in the test container only: node scripts/port-box.mjs window');
+  if (!isTestBox() && !isInstallBox()) throw new Error('The window of Linux is driven in the test container only: node scripts/port-box.mjs window');
   const program = fs.realpathSync(executable);
   const port = await freePort();
   const driverProcess = spawn(DRIVER, [`--port=${port}`, '--host=127.0.0.1'], {
