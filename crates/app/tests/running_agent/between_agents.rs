@@ -9,9 +9,10 @@ use std::io::Write as _;
 
 use kangentic_artifact_viewer::bridge::messages::{accounts, config, handoffs, knowledge_graph, sessions};
 
-use super::agents::{also_in_the_agent, found, type_in_terminal};
+use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::columns::heard;
 use super::each_agent::{commands_of, write_mock};
+use super::task_window::say_in;
 use super::tools::{Caller, session_of};
 use super::*;
 
@@ -74,7 +75,8 @@ async fn a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_pi
         let card = cards.find(|card| card["agent"] == json!("claude"))?.clone();
         let of_kind = |kind: &str| {
             let mut rows = card["accounts"].as_array().unwrap().iter();
-            rows.find(|row| row["kind"] == json!(kind) && row["status"] == json!("ok"))
+            // A row is there before somebody has looked who is signed in.
+            rows.find(|row| row["kind"] == json!(kind) && row["email"].is_string())
                 .cloned()
         };
         Some((of_kind("default")?, of_kind("folder")?))
@@ -151,7 +153,9 @@ async fn another_kind_of_agent_takes_a_task_over_and_is_told_of_the_conversation
     let other = core.folder.path().join("other");
     fs::create_dir_all(&other).unwrap();
     let droid = write_mock(&other, "droid");
-    let paths = json!({ "agent": { "cliPaths": { "droid": droid } } });
+    // Settings always sends the paths of all agents.
+    let claude = core.folder.path().join("claude.js");
+    let paths = json!({ "agent": { "cliPaths": { "claude": claude, "droid": droid } } });
     core.send::<config::Set>(json!({ "config": paths })).await;
     change_column(
         &core,
@@ -326,7 +330,15 @@ async fn a_question_of_search_is_answered_by_the_agent_that_was_chosen() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     also_in_the_agent(&core, &ANSWERER.replace('\n', " "));
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    core.working_task().await;
+    let task = core.working_task().await;
+    agent_of(&core, &project, &task).await;
+    let live = serde_json::to_value(core.send::<sessions::List>(json!({})).await).unwrap();
+    let conversation = live[0]["agentSessionId"].as_str().unwrap();
+    let file = conversation_file(&core, &project.path, conversation);
+    say_in(&file, 1, "user", "What color shall the door have?");
+    say_in(&file, 2, "assistant", "The door is painted blue.");
+    // The end of a session has its conversation indexed.
+    move_to(&core, &task, "Done").await;
     let ask = async |context: Value| {
         let asked = json!({
             "question": "What color is the door?", "projectId": project.id, "granularity": null,
@@ -342,11 +354,17 @@ async fn a_question_of_search_is_answered_by_the_agent_that_was_chosen() {
     core.send::<config::Set>(json!({ "config": chosen })).await;
     // Alone, and in a chat, whose agent stays for the next question.
     for context in [Value::Null, json!({ "chatId": "c" }), json!({ "chatId": "c" })] {
-        let answer = found("the question is answered", async || {
+        // It is refused while the map is built, and has nothing to say before it is.
+        let start = std::time::Instant::now();
+        let answer = loop {
             let answer = ask(context.clone()).await;
-            (answer["ok"] == json!(true)).then_some(answer)
-        })
-        .await;
+            if answer["promptTokens"].as_i64().is_some_and(|tokens| tokens > 0)
+                || start.elapsed() > NEXT_WRITE
+            {
+                break answer;
+            }
+            sleep(Duration::from_millis(500)).await;
+        };
         assert_eq!(answer["answer"], json!("The door is blue."), "{answer}");
         assert_eq!(answer["agentName"], json!("Claude Code"), "{answer}");
     }

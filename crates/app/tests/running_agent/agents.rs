@@ -60,6 +60,14 @@ async fn terminals(core: &AgentRun) -> Vec<Value> {
         .collect()
 }
 
+/// The file that Claude keeps a conversation of this project in.
+pub(super) fn conversation_file(core: &AgentRun, project: &str, conversation: &str) -> PathBuf {
+    let kept_in = project.replace(|sign: char| !sign.is_ascii_alphanumeric(), "-");
+    let folder = core.folder.path().join("home/.claude/projects").join(kept_in);
+    fs::create_dir_all(&folder).unwrap();
+    folder.join(format!("{conversation}.jsonl"))
+}
+
 /// The first answer of `look` that is one.
 pub(super) async fn found<T>(what: &str, look: impl AsyncFn() -> Option<T>) -> T {
     let looking = async {
@@ -487,13 +495,8 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
 
     // The task's report, while it runs.
     let conversation = live["agentSessionId"].as_str().unwrap();
-    let kept_in = project
-        .path
-        .replace(|sign: char| !sign.is_ascii_alphanumeric(), "-");
-    let folder = core.folder.path().join("home/.claude/projects").join(kept_in);
-    fs::create_dir_all(&folder).unwrap();
     say_in(
-        &folder.join(format!("{conversation}.jsonl")),
+        &conversation_file(&core, &project.path, conversation),
         1,
         "assistant",
         "The door is fixed.",
@@ -514,15 +517,9 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
     assert!(names.contains(&&json!("Executing")), "{route}");
     let report = core.send::<sessions::GetTaskReport>(of_task).await;
     let report = serde_json::to_value(report).unwrap();
-    assert_eq!(
-        report["conversations"][0]["conversationId"],
-        json!(conversation),
-        "{report}"
-    );
-    assert_eq!(
-        report["conversations"][0]["runs"].as_array().map(Vec::len),
-        Some(1),
-        "{report}"
-    );
+    assert_eq!(report["route"][0]["name"], json!("Executing"), "{report}");
+    assert_eq!(report["endedAt"], Value::Null, "{report}");
+    // An agent that told of no cost has no run to show.
+    assert_eq!(report["conversations"], json!([]), "{report}");
     core.finish_run().await;
 }
