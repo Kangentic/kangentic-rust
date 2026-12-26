@@ -50,7 +50,7 @@ const CARRY_RUNTIME: [&str; 11] = [
 type Contents = BTreeMap<String, [u8; 32]>;
 
 /// `without_runtime`: build it although this computer has no C++ runtime that is new enough to ship.
-/// `built_screens`: take the screens that are there.
+/// `built_screens`: take the screens and the viewer's page that `screens` made.
 pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
@@ -79,7 +79,11 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
     }
     let made = made_folder(&target);
     empty_folder(&made)?;
-    live::build_viewer(checkout, &made.join(VIEWER_FOLDER))?;
+    if built_screens {
+        take_viewer(&made.join(VIEWER_FOLDER)).map_err(AppError::io("cannot take the viewer's page"))?;
+    } else {
+        live::build_viewer(checkout, &made.join(VIEWER_FOLDER))?;
+    }
     let mut notices = plain(Path::new("node"), checkout);
     notices
         .args(["scripts/port-licenses.mjs", "--notices"])
@@ -270,6 +274,17 @@ fn hook_program(checkout: &Path) -> Command {
         }
     }
     command
+}
+
+/// The viewer's page as `screens` left it beside this program.
+fn take_viewer(folder: &Path) -> io::Result<()> {
+    let built = shipped::beside_this_program()?.join(VIEWER_FOLDER);
+    fs::create_dir_all(folder)?;
+    for file in fs::read_dir(built)? {
+        let file = file?;
+        fs::copy(file.path(), folder.join(file.file_name()))?;
+    }
+    Ok(())
 }
 
 fn made_folder(target: &Path) -> PathBuf {

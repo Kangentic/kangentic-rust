@@ -11,6 +11,14 @@
 /* assets/activity/activity.css of @kangentic/branding, unchanged: how the activity marks move. */
 @import "./activity.css";
 
+/* WebKit cuts the height of a line to whole pixels, and Tailwind's calc(1 / 0.75) of 12 px is 15.99999 to it. These
+   are the same numbers rounded up, so Chromium draws what it did. */
+:root {
+  --text-xs--line-height: 1.333334;
+  --text-lg--line-height: 1.555556;
+  --text-2xl--line-height: 1.333334;
+}
+
 /* What has the keyboard gets a ring in Chromium's own orange in Electron. WebView2 gives it Edge's black and white.
    The original names no color where it leaves the ring to the browser. The Mac draws both in the system's color. */
 @supports not (font: -apple-system-body) {

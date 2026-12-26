@@ -47,7 +47,7 @@ function answerOf(work) {
   return `const done = arguments[arguments.length - 1];
     Promise.resolve().then(() => (${work})).then(
       (value) => done(JSON.stringify({ value })),
-      (error) => done(JSON.stringify({ error: String(error?.stack || error) })),
+      (error) => done(JSON.stringify({ error: [String(error), error?.stack].filter(Boolean).join('\\n') })),
     );`;
 }
 

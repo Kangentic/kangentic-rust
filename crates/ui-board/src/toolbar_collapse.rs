@@ -78,9 +78,9 @@ fn pixels(element: &WebElement, property: &str) -> f64 {
     value.unwrap_or_default()
 }
 
-fn set_flex(element: Option<&HtmlElement>, value: &str) {
+fn set_style(element: Option<&HtmlElement>, property: &str, value: &str) {
     if let Some(element) = element {
-        let _ = element.style().set_property("flex", value);
+        let _ = element.style().set_property(property, value);
     }
 }
 
@@ -93,8 +93,10 @@ fn measure_step_costs(row: &WebElement) -> Vec<f64> {
     let group = group.filter(|group| group != row);
     let group = group.and_then(|group| group.dyn_into::<HtmlElement>().ok());
     let content_left = row.get_bounding_client_rect().left() + pixels(row, "padding-left");
-    set_flex(search.as_ref(), "0 0 0px");
-    set_flex(group.as_ref(), "none");
+    set_style(search.as_ref(), "flex", "0 0 0px");
+    // WebKit makes the group as wide as the search would like to be, where Chromium goes by the search's basis.
+    set_style(search.as_ref(), "max-width", "0");
+    set_style(group.as_ref(), "flex", "none");
     let costs = (0..TOOLBAR_COLLAPSE_STEP_COUNT).map(|step| {
         apply_step_attributes(row, step);
         row.last_element_child().map_or(0.0, |last| {
@@ -103,8 +105,9 @@ fn measure_step_costs(row: &WebElement) -> Vec<f64> {
         })
     });
     let costs = costs.collect();
-    set_flex(search.as_ref(), "");
-    set_flex(group.as_ref(), "");
+    set_style(search.as_ref(), "flex", "");
+    set_style(search.as_ref(), "max-width", "");
+    set_style(group.as_ref(), "flex", "");
     costs
 }
 

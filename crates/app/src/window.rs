@@ -593,9 +593,18 @@ fn show(
         .permission("allow-pane-place")
         .permission("allow-system-menu")
         .permission("allow-window-left");
-    let (address, may_ask) = match shows {
-        Shows::Inside => (WebviewUrl::default(), may_ask),
-        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask),
+    #[cfg(not(windows))]
+    let may_ask = may_ask
+        .permission("allow-clipboard-read")
+        .permission("allow-clipboard-write");
+    #[cfg(target_os = "linux")]
+    let may_ask = may_ask
+        .permission("allow-given-files")
+        .permission("allow-given-file")
+        .permission("allow-page-paste");
+    let (address, may_ask, browser) = match shows {
+        Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
+        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask, "browser"),
         // Only this address, and only in a program that was started for live updates.
         Shows::Server(address) | Shows::Pages(address) => {
             let url = Url::parse(&format!("http://{address}/"))

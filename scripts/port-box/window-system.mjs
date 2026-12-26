@@ -88,7 +88,9 @@ await check('nothing of the window goes to what it starts', () => {
   const [core] = copies.flatMap((copy) => processesOf(fs.realpathSync(copy), ([word]) => word === 'core'));
   assert.ok(core, 'there is a core');
   const names = fs.readFileSync(`/proc/${core.pid}/environ`, 'utf8').split('\0').map((entry) => entry.split('=')[0]);
-  assert.deepEqual(names.filter((name) => /^(GDK_|WEBKIT_)/.test(name)), []);
+  // The driver itself sets that one.
+  const isOurs = (name) => /^(GDK_|WEBKIT_)/.test(name) && name !== 'WEBKIT_INSPECTOR_SERVER';
+  assert.deepEqual(names.filter(isOurs), []);
 });
 
 await check('the title bar moves the window', async () => {

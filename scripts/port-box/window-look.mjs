@@ -31,6 +31,12 @@ async function shoot(name) {
     const origin = await originOf(page);
     const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     console.log(`${name}: a page of ${size.width} x ${size.height} at ${origin.x}, ${origin.y}`);
+    // The heights of one card's lines, which add up over a column.
+    console.log(`${name}: a card's boxes: ${await page.evaluate(() => {
+      const card = document.querySelector('[data-task-id]');
+      return [card, ...card.querySelectorAll('*')].filter((element) => !element.closest('svg'))
+        .map((element) => `${Math.round(element.getBoundingClientRect().height * 100) / 100}/${getComputedStyle(element).lineHeight}`).join(' ');
+    })}`);
     const picture = async (what) => {
       // Away from what shows a tip, and time for what fades in.
       x('mousemove', origin.x + 5, origin.y + size.height - 3);
