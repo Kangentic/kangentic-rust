@@ -102,6 +102,17 @@ impl KeptClipboard {
             .unwrap_or_default()
     }
 
+    /// Empty when something else was copied, as in a page of Chromium.
+    #[cfg(not(windows))]
+    pub fn read_text(&self) -> String {
+        self.with(Clipboard::get_text).unwrap_or_default()
+    }
+
+    #[cfg(not(windows))]
+    pub fn write_text(&self, text: String) -> Result<(), arboard::Error> {
+        self.with(|clipboard| clipboard.set_text(text))
+    }
+
     /// The bytes of a PNG or a JPEG file.
     pub fn write_picture(&self, file: &[u8]) -> Result<(), Error> {
         let picture = image::load_from_memory(file)?.into_rgba8();

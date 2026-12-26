@@ -129,10 +129,12 @@ use super::changes::changes_app;
 use super::developer::{dev_build, provide_devtools};
 use super::dictation::provide_dictation;
 use super::file_paths::path_for_file;
+use super::given_files::give_files;
 use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
 use super::line::{InView, ShownSessions};
 use super::outside::{Catalog, show_shared_stores};
+use super::page_clipboard::use_window_clipboard;
 use super::page_motion::keep_moving;
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
@@ -901,7 +903,9 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         open_system_menu(start.pop_out.is_none() && start.warm_kind.is_none()),
         drag_by_title_bar(),
         keep_moving(),
+        give_files(),
     ));
+    use_window_clipboard();
     let (missed, screens) = (app.clone(), ground.screens.clone());
     ground
         .pushes

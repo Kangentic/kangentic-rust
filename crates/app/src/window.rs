@@ -234,7 +234,31 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 /// The page asks for it where its browser does not know `-webkit-app-region` (`screen/title_bar_drag.rs`).
 #[tauri::command]
 fn window_drag(window: WebviewWindow) -> Result<(), String> {
-    window.start_dragging().map_err(|error| error.to_string())
+    #[cfg(target_os = "linux")]
+    let moves = webkit::drag_window(&window);
+    #[cfg(not(target_os = "linux"))]
+    let moves = window.start_dragging();
+    moves.map_err(|error| error.to_string())
+}
+
+/// The page has these two in the place of WebKit's own (`screen/page_clipboard.rs`).
+#[cfg(not(windows))]
+#[tauri::command(async)]
+fn clipboard_read(clipboard: State<'_, KeptClipboard>) -> String {
+    clipboard.read_text()
+}
+
+#[cfg(not(windows))]
+#[tauri::command(async)]
+fn clipboard_write(text: String, clipboard: State<'_, KeptClipboard>) -> Result<(), String> {
+    clipboard.write_text(text).map_err(|error| error.to_string())
+}
+
+/// As Paste of the menu. The page asks for it after a paste that it held back and that no screen took.
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn page_paste(window: WebviewWindow) -> Result<(), String> {
+    webkit::paste(&window).map_err(|error| error.to_string())
 }
 
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
@@ -429,6 +453,16 @@ fn open_and_stay(
         terminal_leave,
         window_close,
         window_drag,
+        #[cfg(not(windows))]
+        clipboard_read,
+        #[cfg(not(windows))]
+        clipboard_write,
+        #[cfg(target_os = "linux")]
+        page_paste,
+        #[cfg(target_os = "linux")]
+        window_files::given_files,
+        #[cfg(target_os = "linux")]
+        window_files::given_file,
         window_files::file_path,
         window_panes::pane_place,
         window_menu::system_menu,
@@ -722,6 +756,8 @@ fn show(
         #[cfg(windows)]
         rest_while_minimized(&window);
         tell_paths(&window)?;
+        #[cfg(target_os = "linux")]
+        webkit::remember_presses(&window)?;
     }
     #[cfg(windows)]
     if let Some(made) = early.made {

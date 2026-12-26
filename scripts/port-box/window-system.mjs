@@ -35,13 +35,15 @@ async function until(what, isTrue) {
   }
   throw new Error(`waited 5 s for ${what}`);
 }
-async function pull(from, to) {
+async function pull(from, to, rest = 0) {
   x('mousemove', from.x, from.y);
   x('mousedown', 1);
   for (let step = 1; step <= 10; step += 1) {
     x('mousemove', Math.round(from.x + (to.x - from.x) * step / 10), Math.round(from.y + (to.y - from.y) * step / 10));
     await sleep(30);
   }
+  // What is dragged from another program is asked about first.
+  await sleep(rest);
   x('mouseup', 1);
 }
 
@@ -81,7 +83,9 @@ await check('movement does not follow the system', async () => {
 });
 
 await check('nothing of the window goes to what it starts', () => {
-  const [core] = processesOf(fs.realpathSync(program), ([word]) => word === 'core');
+  // It runs from a copy in the data folder, so that a build can replace the program.
+  const copies = fs.readdirSync(path.join(data, 'core'), { recursive: true }).map((name) => path.join(data, 'core', name));
+  const [core] = copies.flatMap((copy) => processesOf(fs.realpathSync(copy), ([word]) => word === 'core'));
   assert.ok(core, 'there is a core');
   const names = fs.readFileSync(`/proc/${core.pid}/environ`, 'utf8').split('\0').map((entry) => entry.split('=')[0]);
   assert.deepEqual(names.filter((name) => /^(GDK_|WEBKIT_)/.test(name)), []);
@@ -95,7 +99,7 @@ await check('the title bar moves the window', async () => {
   await sleep(200);
   const after = placeOf(window);
   assert.deepEqual([after.width, after.height], [before.width, before.height]);
-  assert.ok(Math.abs(after.x - before.x - 120) < 20 && Math.abs(after.y - before.y - 90) < 20, JSON.stringify({ before, after }));
+  assert.ok(Math.abs(after.x - before.x - 120) <= 2 && Math.abs(after.y - before.y - 90) <= 2, JSON.stringify({ before, after }));
   return `${after.x - before.x}, ${after.y - before.y}`;
 });
 
@@ -118,6 +122,19 @@ await check('a double click makes it large, and small again', async () => {
   await sleep(600);
   await press();
   await until('the size from before', () => placeOf(window).width === before.width);
+});
+
+await check('the page hears the next press after the window was moved', async () => {
+  const from = await onScreen(TITLE_BAR, 0.3);
+  await pull(from, { x: from.x - 40, y: from.y - 20 });
+  await sleep(300);
+  await page.evaluate(() => {
+    window.pressed = [];
+    for (const name of ['pointerdown', 'pointerup']) document.addEventListener(name, (event) => window.pressed.push(event.type), { once: true });
+  });
+  const at = await onScreen('[data-swimlane-name="To Do"]');
+  x('mousemove', at.x, at.y, 'click', 1);
+  await until('the press', () => page.evaluate(() => window.pressed.join() === 'pointerdown,pointerup'));
 });
 
 await check('its edge makes it wider', async () => {
@@ -148,23 +165,32 @@ await check('Paste of the menu puts the text in', async () => {
 
 const dropped = path.join(home, 'dropped file é.txt');
 fs.writeFileSync(dropped, 'twelve bytes');
-/** What the window's program says of the file, asked as `screen/file_paths.rs` asks. */
+/** What a screen gets of the file: its name and its bytes, and where it is, as `screen/file_paths.rs` asks. */
 const listen = () => page.evaluate(() => {
-  window.givenPaths = [];
+  window.given = [];
+  window.hovered = null;
   for (const kind of ['drop', 'paste']) {
     document.addEventListener(kind, (event) => {
       event.preventDefault();
       event.stopImmediatePropagation();
       const [file] = (event.dataTransfer ?? event.clipboardData).files;
-      const asked = { name: file?.name, size: file?.size, isPasted: kind === 'paste' };
-      if (!file) window.givenPaths.push({ kind });
-      else window.__TAURI__.core.invoke('file_path', asked).then((given) => window.givenPaths.push({ kind, given }));
+      if (!file) {
+        window.given.push({ kind });
+        return;
+      }
+      const asked = { name: file.name, size: file.size, isPasted: kind === 'paste' };
+      Promise.all([file.text(), file.kangenticPath ?? window.__TAURI__.core.invoke('file_path', asked)])
+        .then(([text, where]) => window.given.push({ kind, name: file.name, type: file.type, text, where }));
     }, true);
   }
-  document.addEventListener('dragover', (event) => event.preventDefault(), true);
+  document.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    window.hovered = [...event.dataTransfer.types];
+  }, true);
 });
+const GIVEN = { name: path.basename(dropped), type: 'text/plain', text: 'twelve bytes', where: dropped };
 
-await check('a dropped file has its path', async () => {
+await check('a dropped file has its bytes and its path', async () => {
   await listen();
   const source = spawn('python3', [path.join('scripts', 'port-box', 'drag-source.py'), dropped], { stdio: 'inherit' });
   try {
@@ -173,23 +199,30 @@ await check('a dropped file has its path', async () => {
     });
     await sleep(300);
     const other = placeOf(x('search', '--name', 'drag source'));
-    await pull({ x: other.x + 60, y: other.y + 60 }, await onScreen('[data-board-lanes]', 0.4));
-    await until('the drop', () => page.evaluate(() => window.givenPaths.length > 0));
-    assert.deepEqual(await page.evaluate(() => window.givenPaths.splice(0)), [{ kind: 'drop', given: dropped }]);
+    await pull({ x: other.x + 60, y: other.y + 60 }, await onScreen('[data-board-lanes]', 0.4), 600);
+    await until('the drop', () => page.evaluate(() => window.given.length > 0));
+    assert.deepEqual(await page.evaluate(() => window.given.splice(0)), [{ kind: 'drop', ...GIVEN }]);
+    assert.ok((await page.evaluate(() => window.hovered)).includes('Files'), 'the page knows that files are over it');
   } finally {
     source.kill();
   }
 });
 
-await check('a pasted file has its path', async () => {
+await check('a pasted file has its bytes and its path', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-t', 'text/uri-list', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end(`file://${encodeURI(dropped)}\r\n`);
   await sleep(300);
   const at = await onScreen('input[placeholder="Search board..."]');
   x('mousemove', at.x, at.y, 'click', 1);
   x('key', 'ctrl+v');
-  await until('the paste', () => page.evaluate(() => window.givenPaths.length > 0));
-  assert.deepEqual(await page.evaluate(() => window.givenPaths.splice(0)), [{ kind: 'paste', given: dropped }]);
+  await until('the paste', () => page.evaluate(() => window.given.length > 0));
+  assert.deepEqual(await page.evaluate(() => window.given.splice(0)), [{ kind: 'paste', ...GIVEN }]);
+});
+
+await check('the page reads and writes the clipboard by itself', async () => {
+  await page.evaluate(() => navigator.clipboard.writeText('from the page é'));
+  assert.equal(execFileSync('xclip', ['-selection', 'clipboard', '-o'], { encoding: 'utf8' }), 'from the page é');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'from the page é');
 });
 
 await check('a picture of a part of the page', async () => {

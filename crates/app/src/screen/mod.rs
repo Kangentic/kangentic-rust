@@ -15,6 +15,7 @@ mod dictation;
 mod element_panes;
 mod file_paths;
 mod frame;
+mod given_files;
 mod guest_page;
 mod heard;
 mod keyboard;
@@ -22,6 +23,7 @@ mod layout;
 mod line;
 mod others;
 mod outside;
+mod page_clipboard;
 mod page_motion;
 #[cfg(not(feature = "spec-page"))]
 mod page_panes;

@@ -22,9 +22,11 @@ const DRAGS: &str = r#"[style*="-webkit-app-region:drag"], .os-title-bar"#;
 const STAYS: &str = r#"[style*="-webkit-app-region:no-drag"], .os-title-bar :is(button, a, input, textarea, select, [role="button"], [role="menuitem"], [contenteditable="true"], [data-no-drag])"#;
 
 /// All that one press can give.
-const PRESSES: [&str; 8] = [
+const PRESSES: [&str; 10] = [
     "pointerdown",
     "mousedown",
+    "pointermove",
+    "mousemove",
     "pointerup",
     "mouseup",
     "click",
@@ -71,33 +73,48 @@ fn make_large() {
     tell("core_request", given);
 }
 
+/// Whether WebKit draws the page. What Chromium does by itself, the page asks the window's program for there.
+pub fn is_webkit() -> bool {
+    !web_sys::css::supports_with_value("-webkit-app-region", "drag").unwrap_or(true)
+}
+
+/// A press on the title bar, and where it was until the window moves.
+#[derive(Default)]
+struct Press {
+    is_on: Cell<bool>,
+    from: Cell<Option<(i32, i32)>>,
+}
+
 /// Hears it for as long as what comes back is kept. None where the browser does it by itself.
 pub fn drag_by_title_bar() -> Option<Vec<Listener>> {
     let arguments = window_arguments();
     let (platform, _) = computer(&arguments)?;
-    if web_sys::css::supports_with_value("-webkit-app-region", "drag").unwrap_or(true) {
+    if !is_webkit() {
         return None;
     }
     let is_mac = platform == "darwin";
     let window = page::window()?;
-    let is_held = Rc::new(Cell::new(false));
+    let press = Rc::new(Press::default());
     let listeners = PRESSES.map(|name| {
-        let is_held = Rc::clone(&is_held);
-        Listener::capture(&window, name, move |event| hear(&event, name, &is_held, is_mac))
+        let press = Rc::clone(&press);
+        Listener::capture(&window, name, move |event| hear(&event, name, &press, is_mac))
     });
     Some(listeners.into())
 }
 
-fn hear(event: &Event, name: &str, is_held: &Cell<bool>, is_mac: bool) {
+fn hear(event: &Event, name: &str, press: &Press, is_mac: bool) {
     let Some(event) = event.dyn_ref::<MouseEvent>() else {
         return;
     };
     let at = || is_dragged_at(f64::from(event.client_x()), f64::from(event.client_y()));
     // What began on the page stays the page's, such as a card that is dropped over the title bar.
-    if name == "pointerdown" {
-        is_held.set(at());
+    // WebKit leaves the first of the two out when it missed the end of the press before.
+    if name == "pointerdown" || name == "mousedown" {
+        press.is_on.set(at());
+        press.from.set(None);
     }
-    if !is_held.get() {
+    let is_move = name == "pointermove" || name == "mousemove";
+    if !press.is_on.get() || (is_move && event.buttons() & 1 == 0) {
         return;
     }
     event.stop_immediate_propagation();
@@ -105,11 +122,19 @@ fn hear(event: &Event, name: &str, is_held: &Cell<bool>, is_mac: bool) {
         event.prevent_default();
     }
     let is_double = event.detail() == 2;
+    let place = (event.screen_x(), event.screen_y());
     match name {
         _ if event.button() != 0 => {}
         // macOS makes it large when the button is let go, and only where it was pressed.
         "mousedown" if is_double && !is_mac => make_large(),
-        "mousedown" if !is_double => move_window(),
+        "mousedown" if !is_double && is_mac => move_window(),
+        // On Linux the window manager takes the mouse then, and would never let a second press come here. So it gets it
+        // with the first step. The window is moved from where the press was, so nothing is lost of the way.
+        "mousedown" if !is_double => press.from.set(Some(place)),
+        "mousemove" if press.from.get().is_some_and(|from| from != place) => {
+            press.from.set(None);
+            move_window();
+        }
         "mouseup" if is_double && is_mac && at() => make_large(),
         _ => {}
     }

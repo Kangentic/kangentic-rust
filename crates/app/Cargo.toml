@@ -83,14 +83,22 @@ wasm-bindgen-futures.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies.web-sys]
 workspace = true
 features = [
+    "ClipboardEvent",
+    "ClipboardEventInit",
     "CssStyleDeclaration",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
     "DomRect",
+    "DragEvent",
+    "DragEventInit",
     "CustomEvent",
     "Document",
     "Element",
     "Event",
     "EventTarget",
     "File",
+    "FilePropertyBag",
     "HtmlElement",
     "HtmlTextAreaElement",
     "KeyboardEvent",

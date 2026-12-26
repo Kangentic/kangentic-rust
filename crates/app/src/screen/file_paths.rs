@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use futures_channel::oneshot;
-use futures_util::future::LocalBoxFuture;
+use futures_util::future::{LocalBoxFuture, ready};
 use js_sys::{Array, Function, Object, Reflect};
 use kangentic_ui_common::page::Listener;
 use kangentic_ui_helpers_text::page::Timers;
@@ -13,6 +13,8 @@ use kangentic_ui_kit::link::ask_window;
 use serde_json::json;
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{EventTarget, File};
+
+use super::given_files::path_of;
 
 /// A window that has not answered by then never will. The file is then one that is on no disk.
 const LONGEST_WAIT_MS: f64 = 2_000.0;
@@ -37,6 +39,9 @@ fn ask_program(file: &File) -> LocalBoxFuture<'static, String> {
 /// Empty for a file that is on no disk, and where the browser cannot tell. It asks at once, so that the page may let go
 /// of the drop before the answer is there.
 pub fn path_for_file(timers: &Rc<dyn Timers>, file: &File) -> LocalBoxFuture<'static, String> {
+    if let Some(path) = path_of(file) {
+        return Box::pin(ready(path));
+    }
     let Some((answered, given_up, listener)) = ask(file) else {
         return ask_program(file);
     };

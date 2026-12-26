@@ -78,6 +78,17 @@ pub async fn ask_window<T: serde::de::DeserializeOwned>(
     serde_json::from_str(&String::from(text)).map_err(|error| super::unreadable(&error))
 }
 
+/// Asks the window's program for the bytes of something, such as a file.
+///
+/// # Errors
+/// As [`tell_window`].
+pub async fn ask_window_for_bytes(command: &str, given: &[(&str, Value)]) -> Result<Uint8Array, Failure> {
+    // Tauri gives a list of numbers where the browser cannot fetch from the program.
+    call_window(command, given)
+        .await
+        .map(|bytes| Uint8Array::new(&bytes))
+}
+
 async fn call_window(command: &str, given: &[(&str, Value)]) -> Result<JsValue, Failure> {
     let mut members = Vec::new();
     for (name, value) in given {

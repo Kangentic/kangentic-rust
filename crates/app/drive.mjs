@@ -161,7 +161,7 @@ async function close({ window, page, thrown }) {
 const board = (page) => page.evaluate(() => Object.fromEntries(
   [...document.querySelectorAll('[data-swimlane-name]')].map((column) => [
     column.dataset.swimlaneName,
-    [...column.querySelectorAll('[data-task-id]')].map((card) => card.innerText.replaceAll('\n', ' | ').replace(/ [|] (now|[^|]* ago)$/, '')),
+    [...column.querySelectorAll('[data-task-id]')].map((card) => card.innerText.trim().replaceAll('\n', ' | ').replace(/ [|] (now|[^|]* ago)$/, '')),
   ]),
 ));
 

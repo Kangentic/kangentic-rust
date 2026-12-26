@@ -9,9 +9,10 @@
 //   look    window-look.mjs: a picture of each screen beside the one of Electron 0.74.0
 //
 // Pictures and logs go to /box/out/window, which port-box.mjs copies to dist/port-box/window.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isTestBox } from '../port-spec/box.mjs';
 
@@ -41,11 +42,25 @@ const parts = {
   look: () => run(process.execPath, ['scripts/port-box/window-look.mjs', programIn('debug'), path.join(OUT, 'look')]),
 };
 
+/** The keyring of a person who is signed in. Without one the first Chromium asks for a password, over everything. */
+async function openKeyring(log) {
+  const keyring = spawn('gnome-keyring-daemon', ['--foreground', '--unlock', '--components=secrets'], { stdio: ['pipe', log, log] });
+  keyring.stdin.end('test');
+  for (let turn = 0; turn < 100; turn += 1) {
+    await sleep(100);
+    const names = execFileSync('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.DBus', '/', 'org.freedesktop.DBus.ListNames'], { encoding: 'utf8' });
+    if (names.includes('org.freedesktop.secrets')) return keyring;
+  }
+  throw new Error('the keyring does not open');
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!isTestBox()) throw new Error('This runs in the test container only: node scripts/port-box.mjs window');
   fs.mkdirSync(OUT, { recursive: true });
   const log = fs.openSync(path.join(OUT, 'desktop.log'), 'a');
   const desktop = ['openbox', 'dunst'].map((program) => spawn(program, [], { stdio: ['ignore', log, log] }));
+  // That part opens one with a home of its own.
+  if (process.argv[2] !== 'secrets') desktop.push(await openKeyring(log));
   try {
     process.exitCode = await parts[process.argv[2]]();
   } finally {

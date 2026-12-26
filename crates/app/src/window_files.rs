@@ -9,8 +9,12 @@ use std::sync::PoisonError;
 
 #[cfg(target_os = "linux")]
 use tauri::Manager as _;
+#[cfg(target_os = "linux")]
+use tauri::ipc::Response;
 use tauri::{State, WebviewWindow};
 
+#[cfg(target_os = "linux")]
+use crate::messages::{Given, GivenFile};
 use crate::window_calls::KeptClipboard;
 
 /// The page asks with `chrome.webview.postMessageWithAdditionalObjects`, and hears the answer there too.
@@ -41,7 +45,50 @@ pub fn tell_paths(_window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The files that were last dragged over a window. Empty but on Linux.
+/// The files that a person just dropped on the page or pasted into it. The page keeps their names, and asks for each with
+/// [`given_file`].
+#[cfg(target_os = "linux")]
+#[tauri::command(async)]
+pub fn given_files(
+    is_pasted: bool,
+    dropped: State<'_, DroppedFiles>,
+    clipboard: State<'_, KeptClipboard>,
+) -> Given {
+    let mut kept = dropped.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if is_pasted {
+        *kept = clipboard.files();
+    }
+    let given = kept.iter().filter_map(|path| {
+        Some(GivenFile {
+            name: path.file_name()?.to_string_lossy().into_owned(),
+            path: path.to_string_lossy().into_owned(),
+            media_type: crate::webkit::media_type(path),
+            size: fs::metadata(path).ok()?.len(),
+        })
+    });
+    Given {
+        files: given.collect(),
+        text: if is_pasted {
+            clipboard.read_text()
+        } else {
+            String::new()
+        },
+    }
+}
+
+/// What is in one of them. The page can ask for no other file.
+#[cfg(target_os = "linux")]
+#[tauri::command(async)]
+pub fn given_file(path: String, dropped: State<'_, DroppedFiles>) -> Result<Response, String> {
+    let kept = dropped.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let given = kept.iter().find(|given| given.to_string_lossy() == path);
+    let given = given.ok_or("nobody gave this file")?;
+    fs::read(given)
+        .map(Response::new)
+        .map_err(|error| error.to_string())
+}
+
+/// The files that were last dragged over a window, or pasted. Empty but on Linux.
 #[derive(Default)]
 pub struct DroppedFiles(Mutex<Vec<PathBuf>>);
 

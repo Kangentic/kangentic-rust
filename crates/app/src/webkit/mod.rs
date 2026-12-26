@@ -6,7 +6,10 @@ mod on_linux;
 mod on_mac;
 
 #[cfg(target_os = "linux")]
-pub use on_linux::{before_windows, capture, is_wayland, keep_moving, paste, remember_drops};
+pub use on_linux::{
+    before_windows, capture, drag_window, is_wayland, keep_moving, media_type, paste, remember_drops,
+    remember_presses,
+};
 #[cfg(target_os = "macos")]
 pub use on_mac::{capture, dropped_files, paste};
 

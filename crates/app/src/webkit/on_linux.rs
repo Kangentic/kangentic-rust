@@ -1,10 +1,13 @@
 //! WebKitGTK, and the GTK around it.
 
-use std::path::PathBuf;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use gtk::cairo::{Format, ImageSurface, Surface};
+use gtk::gdk::{EventButton, EventType, ModifierType};
+use gtk::glib::Propagation;
 use gtk::prelude::*;
 use image::codecs::jpeg::JpegEncoder;
 use image::{RgbImage, imageops};
@@ -43,7 +46,60 @@ pub fn paste(page: &WebviewWindow) -> tauri::Result<()> {
     page.with_webview(|webview| webview.inner().execute_editing_command("Paste"))
 }
 
-/// Tells of the files that are dragged over the page. The page hears of a drop after this.
+thread_local! {
+    /// The last press of the first button on a page. There is one mouse, and one thread for the windows.
+    static PRESS: RefCell<Option<EventButton>> = const { RefCell::new(None) };
+}
+
+/// Keeps each press, so that [`drag_window`] can start from it.
+pub fn remember_presses(window: &WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        webview.inner().connect_button_press_event(|_, press| {
+            if press.button() == 1 && press.event_type() == EventType::ButtonPress {
+                PRESS.set(Some(press.clone()));
+            }
+            Propagation::Proceed
+        });
+    })
+}
+
+/// Moves the window with the mouse, from where the button was pressed. `start_dragging` of Tauri begins where the mouse
+/// is by now, also when the button is up again, and then the window hangs on the mouse until the next press.
+pub fn drag_window(window: &WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        let page = webview.inner();
+        let (Some(press), Some(own)) = (PRESS.take(), page.window()) else {
+            return;
+        };
+        let is_down = press
+            .device()
+            .is_some_and(|mouse| own.device_position(&mouse).3.contains(ModifierType::BUTTON1_MASK));
+        if !is_down {
+            return;
+        }
+        // The window manager takes the mouse. WebKit would wait for the end of the press, and take the next one for a
+        // second button.
+        let mut release = press.clone();
+        release.as_mut().type_ = gtk::gdk::ffi::GDK_BUTTON_RELEASE;
+        release.as_mut().state |= gtk::gdk::ffi::GDK_BUTTON1_MASK;
+        page.event(&release);
+        #[expect(clippy::cast_possible_truncation, reason = "a screen has far fewer pixels")]
+        let (x, y) = (press.root().0.round() as i32, press.root().1.round() as i32);
+        own.toplevel().begin_move_drag(1, x, y, press.time());
+    })
+}
+
+/// What the desktop takes a file for by its name, such as `image/png`. Empty for one that it does not know.
+pub fn media_type(file: &Path) -> String {
+    let (kind, _) = gtk::gio::content_type_guess(Some(file), None);
+    if kind == "application/octet-stream" {
+        String::new()
+    } else {
+        kind.into()
+    }
+}
+
+/// Tells of what is dragged over the page: its files, or none when it is an address. The page hears of it after this.
 pub fn remember_drops(
     window: &WebviewWindow,
     remember: impl Fn(Vec<PathBuf>) + Send + 'static,
@@ -52,13 +108,15 @@ pub fn remember_drops(
         webview
             .inner()
             .connect_drag_data_received(move |_, _, _, _, data, _, _| {
-                let files = data.uris();
-                let files: Vec<_> = files
-                    .iter()
-                    .filter_map(|file| gtk::gio::File::for_uri(file).path())
-                    .collect();
-                if !files.is_empty() {
-                    remember(files);
+                let given = data.uris();
+                // It is asked for each kind of thing that the other program gives, and most hold no address.
+                if !given.is_empty() {
+                    let files = given.iter();
+                    remember(
+                        files
+                            .filter_map(|file| gtk::gio::File::for_uri(file).path())
+                            .collect(),
+                    );
                 }
             });
     })
