@@ -613,12 +613,6 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     // What each agent answered on an earlier start. It is read when somebody asks for the list.
     let probes = folder.join("agent-probe-cache.json");
     known.detection.store.enable(&probes.to_string_lossy());
-    // A start of an agent looks for its program first, so its account and its files wait too.
-    let homes = known.homes.clone();
-    known.detection.set_wait_before_detection(Some(Arc::new(move || {
-        let homes = homes.clone();
-        Box::pin(async move { homes.settled().await })
-    })));
     let server = ServerLater::default();
     let live = match starting.in_box {
         Some(in_box) => Some(LiveAgents::new(
@@ -676,6 +670,18 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
     let has_sessions = live.is_some();
+    // A start of an agent looks for its program first, so its account and its files wait too. Its command names the tool
+    // server, so that has to listen by then. Nobody has looked yet, because making the parts does no work.
+    let (homes, tried) = (known.homes.clone(), tools.tried.clone());
+    known.detection.set_wait_before_detection(Some(Arc::new(move || {
+        let (homes, tried) = (homes.clone(), tried.clone());
+        Box::pin(async move {
+            homes.settled().await;
+            if has_sessions {
+                tried.wait().await;
+            }
+        })
+    })));
     let quit_cause = Arc::<QuitCause>::default();
     let news = Rc::new(News::new(
         &desk,

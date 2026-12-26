@@ -187,6 +187,8 @@ async fn an_agent_has_the_home_that_the_login_shell_names_and_not_an_inherited_a
     let conversations = folder.join("home/.claude/projects/w");
     until("the agent has a conversation", LIMIT, || conversations.exists()).await;
     core.finish_run().await;
+    // The home that the shell names is one that Claude has used. No agent starts with a home that is not there.
+    fs::rename(folder.join("home/.claude"), folder.join("own-claude")).unwrap();
     also_in_the_agent(&core, &SEEN.replace('\n', " "));
     // Starts as the app starts it: `-ilc <command>`, with hardly a variable.
     let shell = folder.join("login-shell");

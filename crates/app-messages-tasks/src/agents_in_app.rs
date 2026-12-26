@@ -25,6 +25,8 @@ use crate::projects::ProjectAgents;
 #[derive(Clone)]
 pub struct AppConnectionChecks {
     pub check: Rc<ConnectionCheck>,
+    /// Comes back once the start of the server was tried. The original has no window before that, so nobody asks earlier.
+    pub start_tried: Rc<dyn Fn() -> LocalBoxFuture<'static, ()>>,
     /// `mcpServerHandle`. `None` while the server does not run.
     pub server: Rc<dyn Fn() -> Option<McpServerAddress>>,
     pub start_failure: Arc<McpServerStartFailure>,
@@ -50,10 +52,11 @@ impl ConnectionChecks for AppConnectionChecks {
         &self,
         question: ConnectionQuestion,
     ) -> LocalBoxFuture<'static, Result<McpConnectionCheck, Failure>> {
-        let (check, server) = (self.check.clone(), (self.server)());
-        let start_failure = self.start_failure.get();
+        let parts = self.clone();
         Box::pin(async move {
-            let checked = check.check(ServerQuestion {
+            (parts.start_tried)().await;
+            let (server, start_failure) = ((parts.server)(), parts.start_failure.get());
+            let checked = parts.check.check(ServerQuestion {
                 server: server.as_ref(),
                 start_failure: start_failure.as_deref(),
                 project_id: question.project_id.as_deref(),

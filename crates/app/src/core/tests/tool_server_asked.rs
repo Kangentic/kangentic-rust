@@ -375,6 +375,24 @@ async fn a_page_of_a_workflow_hears_that_an_agent_changed_a_column() {
     assert_eq!(told.event.workflow_id, made.id);
 }
 
+// The original has no window before its server was started, so nobody hears that one did not start which only comes later.
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn a_check_that_comes_before_the_server_waits_for_it() {
+    let desktop = start_without(services::TOOL_SERVER);
+    let checking = desktop.send::<CheckConnection>(json!({ "options": null }));
+    tokio::pin!(checking);
+    let early = tokio::time::timeout(Duration::from_millis(300), &mut checking).await;
+    assert!(early.is_err(), "{early:?}");
+    desktop.desk.start_service(services::TOOL_SERVER);
+    let checked = checking.await.unwrap();
+    assert!(
+        matches!(checked, McpConnectionCheck::Connected { .. }),
+        "{checked:?}"
+    );
+    desktop.desk.finish().await;
+}
+
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
 #[tokio::test]
 async fn the_page_reaches_the_server_and_a_stranger_does_not() {

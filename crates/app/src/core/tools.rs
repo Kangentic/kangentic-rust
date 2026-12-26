@@ -54,6 +54,7 @@ use kangentic_tool_server::register_project::Registrations;
 use kangentic_tool_server::reports::ToolReports;
 use kangentic_workflow_core::agent_app::McpConnection;
 use serde_json::json;
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::accounts::AccountSide;
@@ -136,10 +137,27 @@ pub struct ToolSide {
     pub contexts: ToolContexts,
 }
 
+/// Whether the start of the server was tried, however it ended. The original makes no window before that. Here an agent's
+/// start and the check of the connection wait for it, so no agent goes without the tools that come a moment later.
+#[derive(Debug, Clone, Default)]
+pub struct StartTried(Arc<watch::Sender<bool>>);
+
+impl StartTried {
+    fn set(&self) {
+        self.0.send_replace(true);
+    }
+
+    pub async fn wait(&self) {
+        // It fails only when the sender is gone, and this has it.
+        let _ = self.0.subscribe().wait_for(|is_tried| *is_tried).await;
+    }
+}
+
 /// The one server, and what starts it.
 #[derive(Clone)]
 pub struct Listening {
     pub server: Rc<AgentToolServer>,
+    pub tried: StartTried,
     registered: Registered,
 }
 
@@ -150,7 +168,7 @@ impl Listening {
         self.registered.set();
         let address = ToolServerAddress::from_settings(&desk.configs.load());
         let mut starting = self.server.start_at(address);
-        let (server, desk) = (Rc::clone(&self.server), Rc::clone(desk));
+        let (server, desk, tried) = (Rc::clone(&self.server), Rc::clone(desk), self.tried.clone());
         tokio::task::spawn_local(async move {
             // It serves on the runtime that it is started on. On this thread's own, a long answer to an agent would hold
             // up every window.
@@ -161,8 +179,10 @@ impl Listening {
             if let Err(error) = started.await {
                 tracing::error!("[tools] the server did not start: {error}");
                 server.note_start_failure(&error);
+                tried.set();
                 return;
             }
+            tried.set();
             if let (Some(id), Some(path)) = (desk.open_now.id(), desk.open_now.path()) {
                 config.sync(&id, &path);
             }
@@ -271,9 +291,14 @@ impl ToolSide {
         let registered = Registered::default();
         let failure = Arc::<McpServerStartFailure>::default();
         let server = AgentToolServer::new(server_parts, &desk.configs, &registered, Arc::clone(&failure));
+        let listening = Listening {
+            server,
+            tried: StartTried::default(),
+            registered,
+        };
         Ok(Self {
-            messages: Rc::new(messages(desk, shared, sides, &server, failure)?),
-            listening: Listening { server, registered },
+            messages: Rc::new(messages(desk, shared, sides, &listening, failure)?),
+            listening,
             steering,
             itself,
             contexts: of_projects,
@@ -299,7 +324,7 @@ fn messages(
     desk: &Desk,
     shared: &Shared,
     sides: &Sides<'_>,
-    server: &Rc<AgentToolServer>,
+    listening: &Listening,
     start_failure: Arc<McpServerStartFailure>,
 ) -> Result<McpServerMessages> {
     let http = SystemRelayHttp::new().map_err(|error| DeskError::Refusal(error.to_string()))?;
@@ -315,9 +340,14 @@ fn messages(
         inherited_wslenv: inherited_wslenv(),
         platform: Platform::current(),
     };
-    let (asked, pushes) = (Rc::clone(server), desk.pushes.clone());
+    let (asked, pushes) = (Rc::clone(&listening.server), desk.pushes.clone());
+    let tried = listening.tried.clone();
     let checks = AppConnectionChecks {
         check: Rc::new(check),
+        start_tried: Rc::new(move || {
+            let tried = tried.clone();
+            Box::pin(async move { tried.wait().await })
+        }),
         server: Rc::new(move || {
             let McpRelayServer { base_url, token } = asked.relay_server()?;
             Some(McpServerAddress { base_url, token })

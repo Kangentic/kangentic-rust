@@ -7,7 +7,7 @@ use kangentic_artifact_viewer::bridge::messages::{config, sessions};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
-use super::agents::found;
+use super::agents::{conversation_file, found};
 use super::between_agents::tell_hooks;
 use super::task_window::say_in;
 use super::*;
@@ -173,7 +173,8 @@ async fn an_agent_steers_another_through_the_tools() {
     let mut live = live.as_array().unwrap().iter();
     let session = live.find(|one| one["taskId"] == json!(other.id)).unwrap();
     let conversation = session["agentSessionId"].as_str().unwrap();
-    let written = conversations.join(format!("{conversation}.jsonl"));
+    // Where Claude writes it. The mock's own folder is found only by a search, whose answer counts for 30 s.
+    let written = conversation_file(&core, &project.path, conversation);
     say_in(&written, 1, "assistant", "The door is blue now.");
     for (tool, words) in [
         ("kangentic_get_session_history", "The door is blue now."),
