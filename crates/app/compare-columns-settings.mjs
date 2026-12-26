@@ -50,6 +50,9 @@ const workflows = {
     const home = await api.projects.getCurrent();
     const lanes = Object.fromEntries((await api.swimlanes.list()).map((lane) => [lane.name, lane.id]));
     for (const id of Object.values(lanes)) await api.swimlanes.update({ id, auto_spawn: false });
+    // The file of the board is written half a second later. A project that is opened before then cancels that, in both programs, and
+    // the columns are as before when this one comes back.
+    await pause(1500);
     const card = (title, lane = 'To Do') => api.tasks.create({ title, description: `About ${title}`, swimlane_id: lanes[lane], labels: ['card'], priority: 2 });
     const [source, outside, second] = [await card('Make the page faster'), await card('A card that waits'), await card('Another card')];
     const { workflows: calls } = api;
