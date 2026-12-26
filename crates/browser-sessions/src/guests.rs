@@ -75,6 +75,8 @@ pub enum GuestKind {
     Pane,
     /// In a hidden window of its own.
     HiddenWindow,
+    /// It is the app's own page, in a window of the app. Only the tools for developers drive one.
+    OwnWindow,
 }
 
 /// One page.

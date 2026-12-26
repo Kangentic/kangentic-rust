@@ -40,6 +40,9 @@ pub trait Back: Send + Sync {
 /// The system's handle of a window that goes by its number over the line. `None` when it is not there.
 pub type Windows = Arc<dyn Fn(WindowHandle) -> Option<WindowHandle> + Send + Sync>;
 
+/// The page of one of the app's own windows, as a pane. The window goes by its number over the line.
+pub type OwnPages = Arc<dyn Fn(WindowHandle, Arc<dyn PaneClient>) -> Reply<Arc<dyn Pane>> + Send + Sync>;
+
 type Answering = Pin<Box<dyn Future<Output = Said> + Send>>;
 
 /// What the task that collects the answers has to look after.
@@ -171,6 +174,8 @@ impl Drop for Served {
 pub struct PaneServer {
     system: Arc<dyn PaneSystem>,
     windows: Windows,
+    /// None in a build that refuses them.
+    own_pages: Option<OwnPages>,
     back: Arc<dyn Back>,
     runtime: Handle,
     served: Mutex<Option<Served>>,
@@ -183,9 +188,19 @@ impl PaneServer {
         Self {
             system,
             windows,
+            own_pages: None,
             back,
             runtime,
             served: Mutex::default(),
+        }
+    }
+
+    /// Lets the core drive the app's own pages too. Closing such a pane must leave the page as it is.
+    #[must_use]
+    pub fn with_own_pages(self, own_pages: OwnPages) -> Self {
+        Self {
+            own_pages: Some(own_pages),
+            ..self
         }
     }
 
@@ -249,10 +264,7 @@ impl PaneServer {
     fn setup(&self, served: &Served, pane: u64, opening: Opening) -> Result<PaneSetup, PaneError> {
         Ok(PaneSetup {
             place: self.place_here(opening.place)?,
-            client: Arc::new(Client {
-                pane,
-                out: Arc::clone(&served.out),
-            }),
+            client: served.client(pane),
             user_agent: opening.user_agent,
             start_scripts: opening.start_scripts,
         })
@@ -269,6 +281,11 @@ impl PaneServer {
             } => {
                 let made = self.setup(served, pane, opening);
                 let made = made.map(|setup| self.system.create(&profile, setup));
+                served.keep(call, pane, made);
+            }
+            PaneAsk::Adopt { call, pane, window } => {
+                let adopt = self.own_pages.as_ref().ok_or(PaneError::Unavailable);
+                let made = adopt.map(|adopt| adopt(window, served.client(pane)));
                 served.keep(call, pane, made);
             }
             PaneAsk::ClearProfile { call, profile } => {
@@ -356,6 +373,11 @@ impl PaneServer {
 }
 
 impl Served {
+    fn client(&self, pane: u64) -> Arc<dyn PaneClient> {
+        let out = Arc::clone(&self.out);
+        Arc::new(Client { pane, out })
+    }
+
     fn look_after(&self, work: Work) {
         // Fails only once the line has ended.
         let _ = self.work.send(work);

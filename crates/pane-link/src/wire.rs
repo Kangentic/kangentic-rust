@@ -43,6 +43,13 @@ pub enum PaneAsk {
         profile: ProfileName,
         opening: Opening,
     },
+    /// Takes the page of one of the app's own windows as a pane, which stays when the core lets go of it. Only a build
+    /// for developers asks for it, and only its window's program takes it.
+    Adopt {
+        call: u64,
+        pane: u64,
+        window: WindowHandle,
+    },
     ClearProfile {
         call: u64,
         profile: ProfileName,

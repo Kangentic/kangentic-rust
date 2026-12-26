@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use kangentic_browser_pane::{
     Answer, CdpEventSender, CdpEvents, Pane, PaneClient, PaneError, PaneEvent, PaneProcess, PaneSetup,
     PaneState, PaneSystem, Place, PopupOpener, PopupRequest, ProfileName, Rect, Reply, SavedProfile,
-    cdp_events, reply,
+    WindowHandle, cdp_events, reply,
 };
 use serde_json::Value;
 
@@ -88,19 +88,27 @@ impl Shared {
         setup: PaneSetup,
         ask: impl FnOnce(u64, u64, Opening) -> PaneAsk,
     ) -> Reply<Arc<dyn Pane>> {
-        let pane = self.next();
-        let state = Arc::new(Mutex::new(PaneState::default()));
-        let listening = Listening {
-            client: setup.client,
-            state: Arc::clone(&state),
-        };
-        // It can speak before it is there.
-        lock(&self.panes).insert(pane, listening);
         let opening = Opening {
             place: setup.place,
             user_agent: setup.user_agent,
             start_scripts: setup.start_scripts,
         };
+        self.take(setup.client, |call, pane| ask(call, pane, opening))
+    }
+
+    fn take(
+        self: &Arc<Self>,
+        client: Arc<dyn PaneClient>,
+        ask: impl FnOnce(u64, u64) -> PaneAsk,
+    ) -> Reply<Arc<dyn Pane>> {
+        let pane = self.next();
+        let state = Arc::new(Mutex::new(PaneState::default()));
+        let listening = Listening {
+            client,
+            state: Arc::clone(&state),
+        };
+        // It can speak before it is there.
+        lock(&self.panes).insert(pane, listening);
         let (to, made) = reply();
         let shared = Arc::clone(self);
         let answered = move |answer: Result<Answered, PaneError>| match answer {
@@ -111,7 +119,7 @@ impl Shared {
                 to.send(Err(error));
             }
         };
-        self.call(|call| ask(call, pane, opening), Box::new(answered));
+        self.call(|call| ask(call, pane), Box::new(answered));
         made
     }
 
@@ -187,6 +195,13 @@ impl RemotePanes {
     /// The window's program is there, or there again.
     pub fn window_came(&self) {
         self.shared.tell(PaneAsk::Begin);
+    }
+
+    /// The page of one of the app's own windows, as a pane. It stays when the pane closes. A window's program that is not
+    /// for developers refuses it.
+    pub fn adopt(&self, window: WindowHandle, client: Arc<dyn PaneClient>) -> Reply<Arc<dyn Pane>> {
+        self.shared
+            .take(client, |call, pane| PaneAsk::Adopt { call, pane, window })
     }
 
     /// The window's program is gone, and every pane with it.
