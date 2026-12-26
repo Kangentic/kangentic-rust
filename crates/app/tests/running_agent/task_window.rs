@@ -67,8 +67,13 @@ fn write_in(conversation: &Path, id: u32, role: &str, block: &Value) {
 /// Calls a tool of the core as the agent of a session does, and gives back the text of the answer.
 async fn call_tool(project: &str, session_id: &str, tool: &str, arguments: Value) -> String {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-    let written = fs::read_to_string(Path::new(project).join(".kangentic/mcp-config.json")).unwrap();
-    let written: Value = serde_json::from_str(&written).unwrap();
+    let file = Path::new(project).join(".kangentic/mcp-config.json");
+    // The server of the tools starts after the board, or some seconds after a start without a window.
+    until("the address of the tools is written", LIMIT, || {
+        fs::read_to_string(&file).is_ok_and(|written| written.contains("http://"))
+    })
+    .await;
+    let written: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     let server = &written["mcpServers"]["kangentic"];
     let url = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
     let (host, path) = url.split_once('/').unwrap();
@@ -500,20 +505,20 @@ async fn a_command_terminal_gets_a_saved_prompt_until_it_is_closed() {
     let asked = json!({ "sessionId": terminal, "promptId": saved });
     let asked: sessions::SendBoardPrompt = serde_json::from_value(asked).unwrap();
     let sending = async {
-        while let Err(refused) = core.window.request(&asked).await {
+        loop {
+            let refused = core.window.request(&asked).await.unwrap_err();
             let refused = format!("{refused:?}");
-            assert!(
-                refused.contains("is still starting. Try again in a moment."),
-                "{refused}"
-            );
+            if !refused.contains("is still starting. Try again in a moment.") {
+                break refused;
+            }
             sleep(Duration::from_millis(500)).await;
         }
     };
-    timeout(LIMIT, sending).await.unwrap();
-    until("the agent has read it", LIMIT, || {
-        core.has_read("Look at the hinges.")
-    })
-    .await;
+    // The mock plays no turn in a Command Terminal, so nothing says that the message was sent.
+    let refused = timeout(LIMIT, sending).await.unwrap();
+    let words = "Paste landed but Enter did not submit. Press Enter in the terminal to submit.";
+    assert!(refused.contains(words), "{refused}");
+    assert!(core.has_read("Look at the hinges."));
 
     core.send::<sessions::KillTransient>(json!({ "sessionId": terminal, "options": null }))
         .await;
