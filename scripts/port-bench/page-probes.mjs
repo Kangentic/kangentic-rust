@@ -90,7 +90,7 @@ export function installProbes(options) {
     bench.watch = null;
     // The picture reaches the screen at the refresh after the one that drew it.
     const refreshes = Math.max(1, Math.ceil((drawnAt - now) / options.refreshMs));
-    resolve({ found, shownAt: now + refreshes * options.refreshMs });
+    resolve({ found, frameAt: now, drawnAt, shownAt: now + refreshes * options.refreshMs });
   });
 }
 
@@ -132,9 +132,10 @@ export function watchForSwap() {
   bench.keyAt = null;
   bench.watch = {
     look: () => bench.keyAt !== null && bench.lookFor.color(bench.place, wanted),
-    resolve: ({ shownAt }) => {
+    resolve: ({ frameAt, drawnAt, shownAt }) => {
       bench.place.color = wanted;
-      bench.result = { milliseconds: shownAt - bench.keyAt };
+      const { keyAt } = bench;
+      bench.result = { milliseconds: shownAt - keyAt, keyAt, frame: frameAt - keyAt, drawn: drawnAt - keyAt };
     },
   };
 }

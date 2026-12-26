@@ -111,14 +111,17 @@ export function gesturesOn({ page, screen, refreshMs, openWindow }) {
     await focusTerminal();
     const end = openWindow();
     const times = [];
+    const keys = [];
     for (let index = 0; index < KEYS_PER_RUN; index += 1) {
       await page.evaluate(watchForSwap);
       await page.press(index % 2 === 0 ? ERASE : LETTER);
-      times.push((await waitForSwap(5000)).milliseconds);
+      const shown = await waitForSwap(5000);
+      keys.push(shown);
+      times.push(shown.milliseconds);
       // Not a whole number of frames, so the keys do not all fall at the same point of one.
       await sleep(KEY_GAP_MS + (index % 7));
     }
-    return { times, outsidePercent: end().outsidePercent };
+    return { times, keys, outsidePercent: end().outsidePercent };
   });
 
   /** Four drags of a card between two columns. The first drags after a start have to be done before. */
