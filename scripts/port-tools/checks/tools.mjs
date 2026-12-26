@@ -37,6 +37,8 @@ function lookup(home, project) {
       return fs.existsSync(own) ? fs.readdirSync(own)[0] ?? 'none' : 'none';
     },
     count: (sql) => Number(one(sql)),
+    // The search keeps each conversation when its queue comes to it, which can be long after the turn.
+    lostConversations: () => Number(one('SELECT count(*) FROM sessions WHERE agent_session_id NOT IN (SELECT agent_session_id FROM transcript_archive_state)')),
     attachment: (name) => one('SELECT id FROM task_attachments WHERE filename = ?', name),
     session: (title) => one('SELECT s.id FROM sessions s JOIN tasks t ON t.id = s.task_id WHERE t.title = ? ORDER BY s.rowid DESC', title),
   };
@@ -333,6 +335,17 @@ async function atTheDoor({ url, token }) {
   return answers;
 }
 
+/** Two tasks of a workflow run side by side, and either may be the first at each step. So their rows go by their tasks. */
+function byTask(left) {
+  const { Harbor } = left.projects;
+  const numberOf = new Map(Harbor.tasks.map(({ id, display_id: number }) => [id, number]));
+  const taskOf = new Map(Harbor.sessions.map(({ id, task_id: task }) => [id, task]));
+  const place = (row) => numberOf.get(row.task_id ?? taskOf.get(row.session_id)) ?? 0;
+  const sorted = ['automation_runs', 'session_activity_intervals', 'session_messages_sent', 'sessions', 'task_moves', 'transcript_archive_state']
+    .map((table) => [table, Harbor[table].toSorted((one, other) => place(one) - place(other))]);
+  return { ...left, projects: { ...left.projects, Harbor: { ...Harbor, ...Object.fromEntries(sorted) } } };
+}
+
 async function play(kind, home, folders, say) {
   for (const folder of folders) forgetToolServer(folder);
   const program = await startProgram(kind, home);
@@ -368,6 +381,7 @@ async function play(kind, home, folders, say) {
       const answer = await agentOf(by).call(`kangentic_${name}`, input).catch((error) => ({ failed: error.message }));
       result.answers.push({ name, by, input: typeof given === 'function' ? 'made from ids' : given, answer });
     }
+    await until('the last kept conversation', () => there.lostConversations() === 0, 120_000).catch((error) => say(`NOTE    ${kind}: ${error.message}`));
     for (const name of OF_THE_MOMENT) {
       const answer = await server.call(`kangentic_${name}`).catch((error) => ({ failed: error.message }));
       result.moment[name] = { isError: answer.isError ?? false, hasText: textOf(answer) !== '' };
@@ -380,7 +394,7 @@ async function play(kind, home, folders, say) {
     const { endedByForce } = await program.close();
     if (endedByForce) say(`NOTE    the ${kind} had to be ended by force`);
   }
-  result.stored = stored(home);
+  result.stored = byTask(stored(home));
   return result;
 }
 

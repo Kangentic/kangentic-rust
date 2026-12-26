@@ -63,7 +63,8 @@ function writeAgent(home) {
 ${aroundMock(`process.env.MOCK_CLAUDE_TUI_REPAINT = '1';
 process.env.MOCK_CLAUDE_TURN_END = '1';
 process.env.MOCK_CLAUDE_TURN_ON_INPUT = '1';
-process.env.MOCK_CLAUDE_TRANSCRIPT_FOLDER = 'mock';
+// As Claude names it. In any other folder a conversation is found by a list of all folders, which can be 30 s old.
+process.env.MOCK_CLAUDE_TRANSCRIPT_FOLDER = process.cwd().replace(/[^a-zA-Z0-9]/g, '-');
 require('node:fs').appendFileSync(${JSON.stringify(starts)}, JSON.stringify(process.argv.slice(2)) + '\\n');`)}`, { mode: 0o755 });
   return agent;
 }

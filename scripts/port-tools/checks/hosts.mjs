@@ -188,8 +188,16 @@ async function play(kind, { home, folder, server, say }) {
     said['the last commit there'] = git(there, 'log', '-1', '--format=%an %s');
 
     // The tools tell of the host, asked from a project of this computer.
-    await openProject(program, folder);
-    const tools = openToolServer(await findToolServer(folder));
+    let tools;
+    // Only the agent of a task may ask the Design agent of that task.
+    let ofTheAgent;
+    const reachTools = async () => {
+      await openProject(program, folder);
+      const address = await findToolServer(folder);
+      tools = openToolServer(address);
+      ofTheAgent = openToolServer(address, sessionId);
+    };
+    await reachTools();
     for (const [name, words] of [['list_worktrees', {}], ['get_current_task', { taskId: '1' }], ['list_sessions', {}], ['reserve_dev_ports', { taskId: '1', count: 2 }], ['check_dev_ports', { ports: [2222, 9] }], ['get_transcript', { taskId: '1' }], ['get_shell_output', { taskId: '1' }], ['find_task', { displayId: 1 }], ['send_session_message', { taskId: '1', message: 'Go on' }]]) {
       said[`tool ${name}`] = await tools.call(`kangentic_${name}`, { ...words, project: 'Far' });
     }
@@ -212,16 +220,35 @@ async function play(kind, { home, folder, server, say }) {
     await sleep(4_000);
     said['back: the agent is the same'] = isAlive(agent.pid) && agentStarts().length === 1;
 
+    // The task's Design agent runs on the host too.
+    const askDesigner = async (message, started) => {
+      const answer = await ofTheAgent.call('kangentic_send_session_message', { taskId: '1', agent: 'design', message, project: 'Far' });
+      await until(`start ${started} of an agent, after ${JSON.stringify(answer)},`, () => agentStarts().length >= started, 30_000);
+      // Its first turn is over, and both programs have read its end.
+      await sleep(4_000);
+      return answer;
+    };
+    said['the Design agent'] = await askDesigner('Draw a page.', 2);
+    const designer = agentStarts()[1];
+    said['how the Design agent started'] = { folder: designer.folder, words: designer.words };
+
     // A quit leaves the agent running, and the next start takes it back.
     said['the quit'] = await program.close();
     await sleep(1_000);
     said['after the quit: the agent'] = isAlive(agent.pid);
+    said['after the quit: the Design agent'] = isAlive(designer.pid);
     await open();
     await ask('projects', 'open', far.id);
     await inState('connected');
     await until('the session of before', async () => (await mine()).some(({ status }) => status === 'running'));
-    said['the next start'] = { sessions: (await mine()).map(({ status, resuming }) => ({ status, resuming })), isSameSession: (await mine()).some(({ id }) => id === sessionId), isSameAgent: isAlive(agent.pid) && agentStarts().length === 1 };
+    said['the next start'] = { sessions: (await mine()).map(({ status, resuming }) => ({ status, resuming })), isSameSession: (await mine()).some(({ id }) => id === sessionId), isSameAgent: isAlive(agent.pid) && agentStarts().length === 2 };
     said['its words so far'] = (await ask('sessions', 'getScrollback', sessionId)).value?.includes('after the cut') ?? false;
+    // Two may not share a conversation, so the Design agent of before ends when it is asked again.
+    await reachTools();
+    said['the Design agent, asked again'] = await askDesigner('Draw another one.', 3);
+    const again = agentStarts()[2];
+    said['the Design agent of before'] = { isAlive: isAlive(designer.pid), folder: again.folder, words: again.words };
+    await ask('projects', 'open', far.id);
 
     // The host was set up again and has another key.
     await server.cut();
@@ -246,7 +273,7 @@ async function play(kind, { home, folder, server, say }) {
     said['done'] = await ask('tasks', 'move', { taskId: task.id, targetSwimlaneId: lane('Done') }, far.id);
     await until('the end of the agent', () => !isAlive(agent.pid), 30_000).catch(() => undefined);
     await sleep(2_000);
-    said['done: the agent and its folder'] = { agent: isAlive(agent.pid), folder: fs.existsSync(there), branches: git(HOST_PROJECT, 'branch', '--format=%(refname:short)') };
+    said['done: the agent and its folder'] = { agent: isAlive(agent.pid), designer: isAlive(again.pid), folder: fs.existsSync(there), branches: git(HOST_PROJECT, 'branch', '--format=%(refname:short)') };
 
     // Removing it hides the project, and the same address brings it back.
     said['removed'] = await ask('ssh', 'removeHost', hostId);
@@ -272,7 +299,7 @@ export async function checkHosts({ work, say, count }) {
   const base = path.join(work, 'hosts-base');
   const home = path.join(work, 'hosts-home');
   // At the path where it plays, because the settings name the agent by its path.
-  makeHome(home, { git: { worktreesEnabled: true, autoFetch: false } });
+  makeHome(home, { git: { worktreesEnabled: true, autoFetch: false }, artifacts: { designAgent: { agent: 'claude' } } });
   await openOnce(home, makeProject(home, 'Harbor'));
   fs.cpSync(home, base, { recursive: true });
   const results = {};
