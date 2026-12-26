@@ -156,12 +156,13 @@ impl DiffService {
             self.known().head_was_unborn = false;
         }
         let on_remote = format!("origin/{base_branch}");
-        let (remote_base, creation_point) =
-            tokio::join!(merge_base_of(git, &on_remote, "HEAD"), branch_creation_point(git));
-        let ref_base = match remote_base {
-            Some(base) => Some(base),
-            None => merge_base_of(git, base_branch, "HEAD").await,
+        let ref_base = async {
+            match merge_base_of(git, &on_remote, "HEAD").await {
+                Some(base) => Some(base),
+                None => merge_base_of(git, base_branch, "HEAD").await,
+            }
         };
+        let (ref_base, creation_point) = tokio::join!(ref_base, branch_creation_point(git));
         let mut fork_point = ref_base.clone();
         if let Some(created_at) = creation_point.filter(|created_at| ref_base.as_ref() != Some(created_at))
             && merge_base_of(git, &created_at, "HEAD").await.as_ref() == Some(&created_at)
