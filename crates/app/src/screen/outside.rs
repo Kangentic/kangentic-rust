@@ -49,6 +49,7 @@ use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::pr_sign_in::PrSignInState;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{BOARD, Screens, show_store};
+use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_windows::terminal::browser::BrowserWindow;
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlTextAreaElement;
@@ -163,9 +164,8 @@ impl Outside for Links {
         ipc_error::ipc_failure_toast_fields_or(error, Some(reason_fallback), None)
     }
 
-    /// Error reporting is off in every build of the port, so this only logs.
     fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {
-        tracing::warn!(area, operation, "a request failed: {}", error.message);
+        Window::report_failure(&*self.app().stores.window, area, operation, error);
     }
 
     fn report_boundary_error(&self, error: &CapturedError, tags: &RendererErrorContext) {

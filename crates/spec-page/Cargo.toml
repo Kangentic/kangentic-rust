@@ -33,7 +33,8 @@ js-sys.workspace = true
 kangentic-app = { path = "../app", features = ["spec-page"] }
 kangentic-ui-app = { path = "../ui-app" }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
 kangentic-ui-kit.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["File", "Window"] }
+web-sys = { workspace = true, features = ["File", "Window", "console"] }

@@ -6022,6 +6022,7 @@ dependencies = [
  "kangentic-shared-types",
  "kangentic-ui-app",
  "kangentic-ui-common",
+ "kangentic-ui-helpers-board",
  "kangentic-ui-kit",
  "kangentic-ui-stores",
  "kangentic-ui-stores-board",

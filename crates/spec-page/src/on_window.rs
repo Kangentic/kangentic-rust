@@ -10,6 +10,7 @@ use std::rc::Rc;
 use js_sys::{Array, Function, JSON, Map as JsMap, Object, Promise, Proxy, Reflect, Set as JsSet};
 use kangentic_devtools_screens::renderer::store_state::StateValue;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
@@ -372,7 +373,7 @@ fn store_object(page: &Rc<Page>) -> Object {
 }
 
 /// Shows the stores on the window. Call it once, where the screens run.
-pub fn show(stores: &PageStores) {
+pub fn show(stores: &PageStores, failures: &Rc<RendererFailures>) {
     let screens = Screens::here();
     let all = Object::new();
     for view in stores.views() {
@@ -392,6 +393,6 @@ pub fn show(stores: &PageStores) {
     }
     if let Some(window) = web_sys::window() {
         put(&window, "__zustandStores", &all);
-        test_modules::show(&window);
+        test_modules::show(&window, failures);
     }
 }

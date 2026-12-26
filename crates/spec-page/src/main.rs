@@ -48,7 +48,7 @@ mod page {
     #[component]
     fn Stores() -> Element {
         let page = use_page_stores();
-        use_hook(|| on_window::show(&stores(&page)));
+        use_hook(|| on_window::show(&stores(&page), &page.window.parts.failures));
         rsx! {}
     }
 

@@ -1,8 +1,12 @@
 //! `window.__kangenticTestModules`, with the functions of the original's modules a spec calls by itself, and the
 //! fonts the rig's mock says are installed.
 
-use js_sys::{Array, Function, Object, Promise, Reflect};
+use std::rc::Rc;
+
+use js_sys::{Array, Error, Function, JSON, Object, Promise, Reflect};
 use kangentic_ui_common::dialogs::image_compress::compress_image;
+use kangentic_ui_helpers_board::renderer_failure::{RendererFailure, RendererFailures};
+use serde::Serialize;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 use web_sys::File;
@@ -41,9 +45,47 @@ async fn mocked_fonts() -> Result<JsValue, JsValue> {
     Ok(names.iter().map(face).collect::<Array>().into())
 }
 
-pub fn show(window: &Object) {
+/// A part of a report, as the sink of a spec reads it.
+fn plain(part: &impl Serialize) -> JsValue {
+    let text = serde_json::to_string(part).unwrap_or_default();
+    JSON::parse(&text).unwrap_or(JsValue::NULL)
+}
+
+fn send_to(sink: &Function, failure: &RendererFailure) {
+    let copy = Error::new(&failure.error.message);
+    copy.set_name(&failure.error.name);
+    put(&copy, "stack", &failure.error.stack.as_str().into());
+    let given = Array::of4(
+        &copy,
+        &plain(&failure.tags),
+        &plain(&failure.contexts),
+        &plain(&failure.fingerprint),
+    );
+    if let Err(thrown) = sink.apply(&JsValue::NULL, &given) {
+        web_sys::console::error_1(&thrown);
+    }
+}
+
+/// The two functions of `renderer-failure.ts` that a spec calls, on the window's own reporter.
+fn renderer_failure(failures: &Rc<RendererFailures>) -> Object {
+    let reports = Rc::clone(failures);
+    let set_sink = Closure::<dyn Fn(Option<Function>)>::new(move |sink: Option<Function>| {
+        reports.set_sink(sink.map(|sink| {
+            Rc::new(move |failure: RendererFailure| send_to(&sink, &failure)) as Rc<dyn Fn(RendererFailure)>
+        }));
+    });
+    let reports = Rc::clone(failures);
+    let reset = Closure::<dyn Fn()>::new(move || reports.reset_renderer_failure_reports());
+    let module = Object::new();
+    put(&module, "setRendererFailureSink", &forever(set_sink));
+    put(&module, "resetRendererFailureReports", &forever(reset));
+    module
+}
+
+pub fn show(window: &Object, failures: &Rc<RendererFailures>) {
     let modules = Object::new();
     put(&modules, "imageCompress", &image_compress());
+    put(&modules, "rendererFailure", &renderer_failure(failures));
     put(window, "__kangenticTestModules", &modules);
     // The port asks the browser itself for its fonts, and would list the ones of this computer.
     let fonts = Closure::<dyn Fn() -> Promise>::new(|| future_to_promise(mocked_fonts()));

@@ -31,6 +31,7 @@ use kangentic_ui_sidebar::completed_tasks::completed_tasks_dialog::CompletedTask
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
+use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::sessions::CompletedTab as Tab;
 use kangentic_ui_task_detail::open_completed_task::open_completed_task;
 use kangentic_ui_terminals::resync_board_after_monitor_write::resync_board_after_monitor_write;
@@ -70,6 +71,10 @@ impl BoardOthers for Links {
 
     fn use_project_board_prompts(&self, project_path: Option<&str>, is_on: bool) -> Rc<Vec<BoardPrompt>> {
         Rc::new(use_project_board_prompts(project_path, is_on))
+    }
+
+    fn is_pop_out_window(&self) -> bool {
+        is_pop_out_window(&*self.app().page)
     }
 
     fn reveal_task(&self, project_id: &str, task_id: &str) {
