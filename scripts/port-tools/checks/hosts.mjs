@@ -72,16 +72,34 @@ function settled(value) {
   return calm(JSON.parse(text));
 }
 
+const DEBUG_FILE = /^debug\/(.*)\.json$/;
+
 /**
- * The debug files by what each agent did, because each is named by an id of its run. Of the changes in one, what set them
- * off counts: whether an agent rests between two turns that follow each other at once is a matter of milliseconds.
+ * The debug files by whose they are, because each is named by an id of its run. Of the changes in one, what set them off
+ * counts: whether an agent rests between two turns that follow each other at once is a matter of milliseconds.
  */
-function byAgent({ files, ...left }) {
-  const isDebug = ([name]) => /^debug\/.*\.json$/.test(name);
-  const debug = Object.entries(files).filter(isDebug)
-    .map(([, { recentTransitions, ...state }]) => ({ ...state, setOffBy: [...new Set(recentTransitions.map(({ trigger }) => trigger))].sort() }))
-    .sort((one, other) => one.setOffBy.length - other.setOffBy.length);
-  return { ...left, files: Object.fromEntries(Object.entries(files).filter((entry) => !isDebug(entry))), debug };
+function byAgent({ files, ...left }, taskSession) {
+  const ofAgents = {};
+  const others = {};
+  for (const [name, content] of Object.entries(files)) {
+    const [, id] = DEBUG_FILE.exec(name) ?? [];
+    if (!id) {
+      others[name] = content;
+      continue;
+    }
+    const { recentTransitions, ...state } = content;
+    const whose = id === taskSession ? 'the agent of the task' : 'the Design agent';
+    ofAgents[whose] = [...(ofAgents[whose] ?? []), { ...state, setOffBy: [...new Set(recentTransitions.map(({ trigger }) => trigger))].sort() }];
+  }
+  return { ...left, files: others, debug: ofAgents };
+}
+
+/** What set each change off, and how many milliseconds after the one before. */
+function timesOf({ files }, taskSession) {
+  return Object.entries(files).filter(([name]) => DEBUG_FILE.test(name)).map(([name, { recentTransitions }]) => {
+    const steps = recentTransitions.map(({ trigger, ts }, index) => `${trigger} +${index ? ts - recentTransitions[index - 1].ts : 0}`);
+    return `${DEBUG_FILE.exec(name)[1] === taskSession ? 'task' : 'design'}: ${steps.join(', ') || 'nothing'}`;
+  }).sort().join(' | ');
 }
 
 const agentStarts = () => (fs.existsSync(HOST_STARTS) ? fs.readFileSync(HOST_STARTS, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
@@ -119,6 +137,7 @@ function logsOfHost(server) {
 async function play(kind, { home, folder, server, say }) {
   const said = {};
   let program;
+  let taskSession;
   const ask = (group, method, ...given) => program.page.evaluate(
     ([name, call, values]) => Promise.resolve(window.electronAPI[name][call](...values)).then((value) => ({ value: value ?? null }), (error) => ({ refused: error.message })),
     [group, method, given],
@@ -179,6 +198,7 @@ async function play(kind, { home, folder, server, say }) {
     await until('a running session', async () => (await mine()).some(({ status }) => status === 'running'));
     said['the session'] = await mine();
     const [{ id: sessionId }] = await mine();
+    taskSession = sessionId;
     await until('the first words of the agent', async () => /MOCK_CLAUDE/.test((await ask('sessions', 'getScrollback', sessionId)).value ?? ''), 30_000);
     const activity = async () => Object.values((await ask('sessions', 'getActivity', far.id)).value ?? {});
     await until('the end of its first turn', async () => (await activity()).includes('idle'), 20_000).catch(() => undefined);
@@ -304,7 +324,7 @@ async function play(kind, { home, folder, server, say }) {
   } finally {
     said['the last quit'] = await program?.close();
   }
-  return { said, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
+  return { said, taskSession, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
 }
 
 export async function checkHosts({ work, say, count }) {
@@ -332,8 +352,9 @@ export async function checkHosts({ work, say, count }) {
   }
   fs.writeFileSync(path.join(work, 'hosts.json'), JSON.stringify(results, null, 1));
   const { original, port } = results;
+  for (const [kind, { left, taskSession }] of Object.entries(results)) say(`NOTE    ${kind}, changes of its agents: ${timesOf(left, taskSession)}`);
   const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
   for (const what of all) count(report(`hosts: ${what}`, settled(original.said[what] ?? null), settled(port.said[what] ?? null)));
-  reportLeft('hosts, left here', settled(byAgent(original.left)), settled(byAgent(port.left))).forEach(count);
+  reportLeft('hosts, left here', settled(byAgent(original.left, original.taskSession)), settled(byAgent(port.left, port.taskSession))).forEach(count);
   count(report('hosts, left there', settled(original.host), settled(port.host)));
 }
