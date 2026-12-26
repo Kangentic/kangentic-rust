@@ -8,7 +8,7 @@ use kangentic_artifact_viewer::bridge::messages::{
 use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 
 use super::*;
-use crate::messages::PageLogged;
+use crate::page_logged::PageLogged;
 use crate::window_messages::{
     BrowserProcess, ProcessGone, SecondStart, Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall,
     WindowStands,

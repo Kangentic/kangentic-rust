@@ -26,7 +26,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::console;
 
 use crate::dev::IS_DEV;
-use crate::messages::PageLogged;
+use crate::page_logged::PageLogged;
 
 #[wasm_bindgen]
 extern "C" {
