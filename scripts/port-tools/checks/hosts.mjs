@@ -72,6 +72,18 @@ function settled(value) {
   return calm(JSON.parse(text));
 }
 
+/**
+ * The debug files by what each agent did, because each is named by an id of its run. Of the changes in one, what set them
+ * off counts: whether an agent rests between two turns that follow each other at once is a matter of milliseconds.
+ */
+function byAgent({ files, ...left }) {
+  const isDebug = ([name]) => /^debug\/.*\.json$/.test(name);
+  const debug = Object.entries(files).filter(isDebug)
+    .map(([, { recentTransitions, ...state }]) => ({ ...state, setOffBy: [...new Set(recentTransitions.map(({ trigger }) => trigger))].sort() }))
+    .sort((one, other) => one.setOffBy.length - other.setOffBy.length);
+  return { ...left, files: Object.fromEntries(Object.entries(files).filter((entry) => !isDebug(entry))), debug };
+}
+
 const agentStarts = () => (fs.existsSync(HOST_STARTS) ? fs.readFileSync(HOST_STARTS, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
 const isAlive = (pid) => {
   try {
@@ -322,6 +334,6 @@ export async function checkHosts({ work, say, count }) {
   const { original, port } = results;
   const all = new Set([...Object.keys(original.said), ...Object.keys(port.said)]);
   for (const what of all) count(report(`hosts: ${what}`, settled(original.said[what] ?? null), settled(port.said[what] ?? null)));
-  reportLeft('hosts, left here', settled(original.left), settled(port.left)).forEach(count);
+  reportLeft('hosts, left here', settled(byAgent(original.left)), settled(byAgent(port.left))).forEach(count);
   count(report('hosts, left there', settled(original.host), settled(port.host)));
 }
