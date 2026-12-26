@@ -5,10 +5,10 @@ use crate::window_messages::{NoticeEnd, Place, ShownNotice};
 
 #[cfg(windows)]
 pub use on_windows::{capture, show_notice};
-#[cfg(windows)]
-pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
 #[cfg(all(windows, test))]
 pub use quietly::NoneActivated;
+#[cfg(windows)]
+pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
 
 /// `showInactive`, which the window library does not have.
 #[cfg(windows)]
