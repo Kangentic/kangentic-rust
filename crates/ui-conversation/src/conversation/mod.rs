@@ -12,6 +12,7 @@ pub mod conversation_view;
 pub mod display_rows;
 pub mod entry;
 pub mod route_slice;
+pub mod rows_while_scrolling;
 pub mod scrollbar_math;
 pub mod settle_scroll;
 pub mod tui_anchor;

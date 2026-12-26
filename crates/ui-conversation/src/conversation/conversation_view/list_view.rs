@@ -12,8 +12,9 @@ use web_sys::{Element, HtmlElement, ScrollBehavior, ScrollToOptions};
 use super::ConversationViewPaging;
 use crate::conversation::conversation_paging::WindowEdge;
 use crate::conversation::display_rows::{DisplayRows, Row};
+use crate::conversation::rows_while_scrolling::{NextDrawing, next_drawing, rows_while_scrolling};
 use crate::conversation::scrollbar_math::{
-    BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom,
+    BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom, shows_rail,
 };
 use crate::conversation::settle_scroll::{SettleAlign, compute_settle_scroll_top};
 use crate::conversation::use_conversation_paging::EdgeStatus;
@@ -132,9 +133,11 @@ pub struct ListView {
     /// As of the last drawing.
     rows: RefCell<DisplayRows>,
     paging: RefCell<Option<ConversationViewPaging>>,
+    drawn: Cell<Option<DrawnRows>>,
     /// The rows that came into the page with the last drawing.
     arrived: RefCell<Vec<(usize, Element)>>,
     attached: RefCell<Option<Attached>>,
+    draws_after_frame: RefCell<Option<Timeout>>,
     frame: RefCell<Option<Frame>>,
     frame_at_top: RefCell<Option<Frame>>,
     rest: RefCell<Option<Timeout>>,
@@ -153,8 +156,10 @@ impl ListView {
             list: RefCell::default(),
             rows: RefCell::default(),
             paging: RefCell::default(),
+            drawn: Cell::default(),
             arrived: RefCell::default(),
             attached: RefCell::default(),
+            draws_after_frame: RefCell::default(),
             frame: RefCell::default(),
             frame_at_top: RefCell::default(),
             rest: RefCell::default(),
@@ -181,9 +186,19 @@ impl ListView {
 
     /// The rows for the drawing that starts now, and the height of all.
     pub fn draw(&self, rows: DisplayRows, options: ListOptions) -> (Option<DrawnRows>, f64) {
+        self.draws_after_frame.take();
         let mut list = self.list.borrow_mut();
+        let last_row = rows.len().saturating_sub(1);
+        let has_same_rows = *self.rows.borrow() == rows;
         list.set_rows(rows, options);
-        (list.drawn_rows(), list.total_size())
+        let at_rest = list.drawn_rows();
+        let before = self.drawn.get().filter(|_| has_same_rows && list.is_scrolling());
+        let in_scroll = before
+            .zip(list.in_view())
+            .map(|(before, in_view)| rows_while_scrolling(before, in_view, last_row));
+        let drawn = in_scroll.or(at_rest);
+        self.drawn.set(drawn);
+        (drawn, list.total_size())
     }
 
     pub fn item(&self, index: usize) -> Option<MeasuredRow> {
@@ -191,7 +206,12 @@ impl ListView {
     }
 
     /// A row where the drawing puts it.
-    pub fn drawn_item(&self, index: usize) -> Option<MeasuredRow> {
+    pub fn placed_item(&self, index: usize) -> Option<MeasuredRow> {
+        self.list.borrow_mut().placed_item(index)
+    }
+
+    /// [`placed_item`](Self::placed_item) for a row the original would draw now.
+    fn drawn_item(&self, index: usize) -> Option<MeasuredRow> {
         self.list.borrow_mut().drawn_item(index)
     }
 
@@ -236,6 +256,7 @@ impl ListView {
             let attached = self.listen(&page.0);
             self.attached.replace(Some(attached));
         }
+        let mut heights = Vec::with_capacity(arrived.len());
         for (index, row) in arrived {
             if let Some(sizes) = self
                 .attached
@@ -247,13 +268,60 @@ impl ListView {
             }
             let height = laid_out_height(&row);
             self.list.borrow_mut().row_mounted(index, height, &page);
+            heights.push((index, height));
         }
         if is_new {
             let outer = laid_out_height(&page.0);
             self.list.borrow_mut().attach(outer, page.offset(), &page);
         }
         self.list.borrow_mut().after_draw(&page);
+        if self.list.borrow().is_scrolling() {
+            // What the size watch says in the next frame, which then has nothing left to lay out.
+            self.list.borrow_mut().measured(&heights, &page);
+        }
         self.follow();
+    }
+
+    /// The view was scrolled to where it opens. The list hears of it now and not from the scroll event of the
+    /// next frame, so the rows at the top are not drawn first.
+    pub fn opened(&self) {
+        let list_offset = self.list.borrow().offset();
+        let is_elsewhere = self
+            .page()
+            .is_some_and(|page| (page.offset() - list_offset).abs() > 0.0);
+        if is_elsewhere {
+            self.scrolled(true);
+        }
+    }
+
+    /// Whether the scrollbar is going to show.
+    pub fn shows_rail(&self, is_paging: bool) -> bool {
+        self.page()
+            .is_some_and(|page| shows_rail(page.geometry(), is_paging))
+    }
+
+    /// Draws when the rows in the page are not the ones to show.
+    fn draw_again(&self, has_moved: bool) {
+        let next = {
+            let mut list = self.list.borrow_mut();
+            let last_row = self.rows.borrow().len().saturating_sub(1);
+            if has_moved || !list.is_scrolling() {
+                NextDrawing::Now
+            } else {
+                next_drawing(self.drawn.get(), list.in_view(), last_row)
+            }
+        };
+        match next {
+            NextDrawing::NotYet => {}
+            NextDrawing::AfterFrame => {
+                let is_asked = self.draws_after_frame.borrow().is_some();
+                if !is_asked {
+                    let timer = Timeout::new(0, self.later(|view| (view.redraw)()));
+                    drop(self.draws_after_frame.replace(timer));
+                }
+            }
+            NextDrawing::Now => (self.redraw)(),
+        }
     }
 
     fn listen(&self, element: &Element) -> Attached {
@@ -307,7 +375,7 @@ impl ListView {
     fn follow(&self) {
         let asks = self.list.borrow_mut().take_asks();
         if asks.redraw {
-            (self.redraw)();
+            self.draw_again(asks.has_moved);
         }
         if asks.wheel_rest {
             let rested = self.later(|view| view.tell(VirtualList::wheel_rested));

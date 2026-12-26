@@ -22,6 +22,12 @@ pub struct ScrollGeometry {
     pub client_height: f64,
 }
 
+/// Whether the scrollbar has something to show. It always has while history is not loaded.
+#[must_use]
+pub fn shows_rail(geometry: ScrollGeometry, is_paging: bool) -> bool {
+    geometry.client_height > 0.0 && (is_paging || geometry.scroll_height > geometry.client_height)
+}
+
 #[must_use]
 pub fn is_scrolled_to_bottom(geometry: ScrollGeometry, epsilon_px: f64) -> bool {
     geometry.scroll_height - (geometry.scroll_top + geometry.client_height) <= epsilon_px

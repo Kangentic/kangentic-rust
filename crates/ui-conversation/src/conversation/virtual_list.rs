@@ -18,7 +18,7 @@ use kangentic_ui_stores_board::Shared;
 use super::scrollbar_math::MeasuredRow;
 
 /// Rows drawn above and below the ones in view.
-const OVERSCAN: usize = 8;
+pub const OVERSCAN: usize = 8;
 /// A way to the end that takes longer is given up.
 const MAX_WAY_MS: f64 = 5000.0;
 /// For this many frames the list has to stand at the end, until it is there.
@@ -62,6 +62,9 @@ pub struct ListOptions {
 pub struct Asks {
     /// Draw again.
     pub redraw: bool,
+    /// The drawing has to come now: the rows stand elsewhere. Without it, only others are in view, or the list
+    /// started to scroll or rests.
+    pub has_moved: bool,
     /// Call [`VirtualList::wheel_rested`] in 150 ms, and forget the call that was asked for before.
     pub wheel_rest: bool,
     /// Call [`VirtualList::frame_at_top`] in the next frame, before [`VirtualList::frame`].
@@ -234,6 +237,16 @@ impl<Rows: ListRows> VirtualList<Rows> {
         std::mem::take(&mut self.asks)
     }
 
+    const fn ask_to_move(&mut self) {
+        self.asks.redraw = true;
+        self.asks.has_moved = true;
+    }
+
+    #[must_use]
+    pub const fn is_scrolling(&self) -> bool {
+        self.is_scrolling
+    }
+
     /// Where the list takes the element to be scrolled to.
     #[must_use]
     pub const fn offset(&self) -> f64 {
@@ -316,7 +329,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
     }
 
     /// The first and the last row in view.
-    fn in_view(&mut self) -> Option<DrawnRows> {
+    pub fn in_view(&mut self) -> Option<DrawnRows> {
         let total = self.total();
         let last_row = self.count().checked_sub(1)?;
         if self.outer == 0.0 {
@@ -425,7 +438,12 @@ impl<Rows: ListRows> VirtualList<Rows> {
     pub fn drawn_item(&mut self, index: usize) -> Option<MeasuredRow> {
         let in_view = self.in_view()?;
         let is_drawn = index + OVERSCAN >= in_view.first && index <= in_view.last + OVERSCAN;
-        let item = self.item(index).filter(|_| is_drawn)?;
+        self.placed_item(index).filter(|_| is_drawn)
+    }
+
+    /// A row where a drawing puts it, whether it would be drawn now or not.
+    pub fn placed_item(&mut self, index: usize) -> Option<MeasuredRow> {
+        let item = self.item(index)?;
         Some(MeasuredRow {
             start: item.start - self.hold,
             ..item
@@ -496,7 +514,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
             });
             if !self.can_write() {
                 self.hold += shift;
-                self.asks.redraw = true;
+                self.ask_to_move();
             } else if is_gliding {
                 self.clamped = None;
             } else {
@@ -523,7 +541,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
             write.target = 0.0;
         }
         if has_moved {
-            self.asks.redraw = true;
+            self.ask_to_move();
         }
     }
 
@@ -686,7 +704,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         }
         self.hold = 0.0;
         self.offset = self.offset.max(0.0);
-        self.asks.redraw = true;
+        self.ask_to_move();
         let write = self.pending_write.as_ref().filter(|_| self.way.is_some());
         let target = write
             .filter(|write| !write.is_smooth)
@@ -741,7 +759,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
     }
 
     fn after_resize(&mut self, page: &impl ScrollPage) {
-        self.asks.redraw = true;
+        self.ask_to_move();
         self.note_low_max(page);
         self.end_hold(page);
         self.retry_clamped(page);

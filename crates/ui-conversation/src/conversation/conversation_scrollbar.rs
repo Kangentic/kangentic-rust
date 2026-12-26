@@ -20,7 +20,7 @@ use super::display_rows::DisplayRows;
 use super::entry::EntryParts;
 use super::scrollbar_math::{
     BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, ScrollGeometry, ThumbGeometry, compute_thumb_geometry,
-    is_scrolled_to_bottom, thumb_position_to_offset,
+    is_scrolled_to_bottom, shows_rail, thumb_position_to_offset,
 };
 use crate::page::{capture_pointer, client_y_of, px, set_scroll_top};
 
@@ -185,7 +185,8 @@ pub fn ConversationScrollbar(
     drawing: u32,
 ) -> Element {
     let _ = drawing;
-    let mut geometry = use_signal(ScrollGeometry::default);
+    // `None` until the page was asked. The original draws that as a container of no height.
+    let mut read_geometry = use_signal(|| None::<ScrollGeometry>);
     let mut is_dragging = use_signal(|| false);
     let mut is_hovering_rail = use_signal(|| false);
     let mut drag_logical = use_signal(|| None::<LogicalDrag>);
@@ -214,7 +215,13 @@ pub fn ConversationScrollbar(
             let element = container.get()?;
             let mut read = {
                 let element = element.clone();
-                move || geometry.set(geometry_of(&element))
+                move || {
+                    let next = Some(geometry_of(&element));
+                    // Writing the same draws again.
+                    if *read_geometry.peek() != next {
+                        read_geometry.set(next);
+                    }
+                }
             };
             read();
             let sizes = SizeWatch::new(read.clone());
@@ -236,11 +243,13 @@ pub fn ConversationScrollbar(
         }
     });
 
+    let was_read = read_geometry().is_some();
+    let geometry = read_geometry().unwrap_or_default();
     let ScrollGeometry {
         scroll_top,
         scroll_height,
         client_height: rail_size,
-    } = geometry();
+    } = geometry;
     let logical_top = logical
         .as_ref()
         .map_or(0.0, |logical| logical.at_offset(scroll_top));
@@ -409,14 +418,15 @@ pub fn ConversationScrollbar(
     });
 
     let distance_from_bottom = scroll_height - (scroll_top + rail_size);
-    let is_at_bottom = is_scrolled_to_bottom(geometry(), BOTTOM_EPSILON_PX);
-    let shows_rail = rail_size > 0.0 && (logical.is_some() || scroll_height > rail_size);
+    let is_at_bottom = is_scrolled_to_bottom(geometry, BOTTOM_EPSILON_PX);
+    let shows_rail = shows_rail(geometry, logical.is_some());
     let drag_label_ts = logical
         .as_ref()
         .zip(drag_logical())
         .and_then(|(logical, drag)| logical.time_at(drag.logical));
     use_effect_on(shows_rail, move |shows_rail| {
-        if let Some(changed) = onshowrailchange {
+        // The view knows before this has asked the page.
+        if let Some(changed) = onshowrailchange.filter(|_| was_read) {
             changed.call(*shows_rail);
         }
     });

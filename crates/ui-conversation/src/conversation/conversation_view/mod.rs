@@ -308,6 +308,7 @@ pub fn ConversationView(
     // The turn the view opened at. It is asked for a second time by the drawing before the host knows.
     let opened_at = use_hook(|| Rc::new(RefCell::new(None::<String>)));
     let has_opened = use_hook(|| Rc::new(Cell::new(false)));
+    let is_paging = paging.is_some();
     // After each drawing, before every other effect.
     {
         let (view, rows, paging) = (Rc::clone(&view), rows.clone(), paging.clone());
@@ -322,25 +323,33 @@ pub fn ConversationView(
             if !has_rows || has_opened.replace(true) {
                 return;
             }
-            if let Some(uuid) = scroll_to.filter(|uuid| !uuid.is_empty()) {
-                opened_at.replace(Some(uuid.clone()));
-                let found = navigate_to_uuid.call((uuid, true, false));
-                onconsumedscroll.call(());
-                if found {
-                    return;
-                }
+            // The rows are drawn for the first time after this, so they get their width before it.
+            if view.shows_rail(is_paging) {
+                has_scrollbar.set(true);
             }
-            let is_there = match initial {
-                InitialPosition::Uuid(uuid) => navigate_to_uuid.call((uuid, false, false)),
-                InitialPosition::Top => {
-                    view.settle_to(SettleTarget::Start, false);
-                    true
+            let go_to_opening_place = || {
+                if let Some(uuid) = scroll_to.filter(|uuid| !uuid.is_empty()) {
+                    opened_at.replace(Some(uuid.clone()));
+                    let found = navigate_to_uuid.call((uuid, true, false));
+                    onconsumedscroll.call(());
+                    if found {
+                        return;
+                    }
                 }
-                InitialPosition::Bottom => false,
+                let is_there = match initial {
+                    InitialPosition::Uuid(uuid) => navigate_to_uuid.call((uuid, false, false)),
+                    InitialPosition::Top => {
+                        view.settle_to(SettleTarget::Start, false);
+                        true
+                    }
+                    InitialPosition::Bottom => false,
+                };
+                if !is_there {
+                    view.settle_to(SettleTarget::End, false);
+                }
             };
-            if !is_there {
-                view.settle_to(SettleTarget::End, false);
-            }
+            go_to_opening_place();
+            view.opened();
         };
         queue_effect(move || Runtime::current().in_scope(scope, run));
     }
@@ -370,7 +379,6 @@ pub fn ConversationView(
             }))
         }
     });
-    let is_paging = paging.is_some();
     let reaches_tail = paging.as_ref().is_none_or(|paging| paging.window.reaches_tail());
     let tail_uuid = rows
         .last()
@@ -431,7 +439,11 @@ pub fn ConversationView(
         let view = Rc::clone(&view);
         use_callback(move |()| view.jump_to_latest())
     };
-    let show_rail_changed = use_callback(move |shows_rail| has_scrollbar.set(shows_rail));
+    let show_rail_changed = use_callback(move |shows_rail| {
+        if *has_scrollbar.peek() != shows_rail {
+            has_scrollbar.set(shows_rail);
+        }
+    });
     let places_key = (paging.as_ref().map(|paging| paging.window.clone()), rows.clone());
     let row_logical = use_memo_with(places_key, |(window, rows)| {
         window.as_ref().map(|window| Rc::new(places_of(window, rows)))
@@ -465,7 +477,7 @@ pub fn ConversationView(
         .into_iter()
         .flatten();
     let shown: Vec<(usize, f64)> = shown
-        .filter_map(|index| Some((index, view.drawn_item(index)?.start)))
+        .filter_map(|index| Some((index, view.placed_item(index)?.start)))
         .collect();
     let archived_agent_name = archived_agent_name.filter(|name| !degraded && !name.is_empty());
     let container = view.container.clone();
