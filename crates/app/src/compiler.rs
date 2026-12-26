@@ -8,13 +8,14 @@
 mod side_by_side;
 
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::left_out;
+use crate::page_step;
 use side_by_side::Library;
 
 /// Holds the path of the real compiler.
@@ -48,13 +49,20 @@ pub fn run() -> ExitCode {
             }
             side_by_side::run(Library::from_dx(repeat, arguments), &live_folder, &real)
         }
-        _ => pass_on(&real, &arguments),
+        _ => {
+            let code = pass_on(&real, &arguments);
+            if from_cargo && code == Some(0) && page_step::follows(&arguments) {
+                page_step::begin_turn();
+            }
+            code
+        }
     };
     let code = code.and_then(|code| u8::try_from(code).ok());
     code.map_or(ExitCode::FAILURE, ExitCode::from)
 }
 
-fn pass_on(real: &Path, arguments: &[OsString]) -> Option<i32> {
+/// Runs it with these words, and gives its exit code.
+pub fn pass_on(real: &Path, arguments: &[impl AsRef<OsStr>]) -> Option<i32> {
     match Command::new(real).args(arguments).status() {
         Ok(status) => status.code(),
         Err(error) => {
@@ -65,7 +73,7 @@ fn pass_on(real: &Path, arguments: &[OsString]) -> Option<i32> {
 }
 
 /// This program is in `<live folder>/bin`.
-fn live_folder() -> Option<PathBuf> {
+pub fn live_folder() -> Option<PathBuf> {
     let program = env::current_exe().ok()?;
     program.parent().and_then(Path::parent).map(Path::to_owned)
 }

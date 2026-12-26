@@ -26,6 +26,7 @@ use super::window::{NEW_CORE, QUIT, WINDOW};
 use crate::core::{build_of, copy_of, stop_core};
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Styles, Tools, cargo, page_server, plain, say_to, viewer_build};
+use crate::page_step;
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 
@@ -326,7 +327,15 @@ impl<'a> Preview<'a> {
         // Before the server, so the first page has its styles.
         let once = self.tools.tailwind(self.checkout, Styles::Once);
         let mut once = self.log.start(once, "tailwindcss")?;
-        let server = page_server(&self.tools, self.checkout, &self.build_folder, self.port, None)?;
+        let log = self.files.log();
+        let server = page_server(
+            &self.tools,
+            self.checkout,
+            &self.build_folder,
+            &log,
+            self.port,
+            None,
+        )?;
         match self.until_ended(&mut once)? {
             None => return Ok(None),
             Some(ended) if !ended.success() => {
@@ -480,6 +489,7 @@ impl<'a> Preview<'a> {
     fn end(&mut self) {
         self.stop_core();
         self.builders = None;
+        page_step::end_turn(&self.build_folder);
     }
 }
 
