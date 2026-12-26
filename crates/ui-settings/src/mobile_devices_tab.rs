@@ -331,7 +331,8 @@ fn RelayCard(bridge: Option<AppConfigMobileBridge>, relay: Relay) -> Element {
                             class: "{RELAY_ADDRESS_INPUT_BASE} {input_space} {input_look}",
                             value: if is_custom { draft() } else { resolved_url },
                             placeholder: "wss://relay.example.com",
-                            readonly: !is_custom,
+                            // As React writes it: Dioxus writes `readonly` as "true".
+                            "readOnly": (!is_custom).then_some(""),
                             aria_label: if is_hosted {
                                 t!("Relay address, the Kangentic-operated relay")
                             } else {

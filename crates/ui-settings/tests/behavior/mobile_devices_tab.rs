@@ -110,7 +110,7 @@ fn value(page: &TabPage) -> String {
 
 fn is_read_only(page: &TabPage) -> bool {
     page.get(ADDRESS)
-        .attribute("readonly")
+        .attribute("readOnly")
         .is_some_and(|value| value != "false")
 }
 

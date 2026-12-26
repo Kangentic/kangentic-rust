@@ -80,7 +80,8 @@ pub fn DraftTextField(
                     value,
                     oninput: move |event| onchange.call(event.value()),
                     placeholder,
-                    readonly: drafting,
+                    // As React writes it: Dioxus writes `readonly` as "true".
+                    "readOnly": drafting.then_some(""),
                     disabled,
                     rows: i64::from(MIN_ROWS),
                     spellcheck: "true",
