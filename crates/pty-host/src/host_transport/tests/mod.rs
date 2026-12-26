@@ -201,6 +201,21 @@ async fn the_next_host_is_not_asked_what_nobody_waits_for_any_more() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn each_crash_in_a_row_waits_longer_for_the_next_host() {
+    let rig = Rig::started();
+    for (crashes, wait) in [(1, 0), (2, 1_000), (3, 5_000), (4, 15_000)] {
+        rig.host().exits(1);
+        if wait > 0 {
+            pass(wait - 1).await;
+            assert_eq!(rig.starts(), crashes, "after {crashes} crashes, too early");
+        }
+        // It is asked every 250 ms whether the time has come.
+        pass(251).await;
+        assert_eq!(rig.starts(), crashes + 1, "after {crashes} crashes");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn after_five_crashes_the_terminals_run_in_the_app_itself() {
     let rig = Rig::with(Setup {
         has_fallback: true,
