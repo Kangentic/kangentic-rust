@@ -472,11 +472,8 @@ pub fn ConversationView(
         ROW_LEFT_INSET_PX
     };
     let last = rows.len().saturating_sub(1);
-    let shown = drawn_rows
-        .map(|drawn| drawn.first..=drawn.last)
+    let shown: Vec<(usize, f64)> = drawn_rows
         .into_iter()
-        .flatten();
-    let shown: Vec<(usize, f64)> = shown
         .filter_map(|index| Some((index, view.placed_item(index)?.start)))
         .collect();
     let archived_agent_name = archived_agent_name.filter(|name| !degraded && !name.is_empty());

@@ -589,7 +589,10 @@ impl Conversation {
                 let project_id = project_id.clone().filter(|id| !id.is_empty())?;
                 Some(self.read_route(project_id, task_id, *read_request))
             });
-        self.early_route.take();
+        // Without an answer in it, this drawing is from before the route was asked for.
+        if drawn.response.is_some() {
+            self.early_route.take();
+        }
         let pager = self.pager.borrow().clone();
         if let Some(pager) = pager {
             pager.after_draw();

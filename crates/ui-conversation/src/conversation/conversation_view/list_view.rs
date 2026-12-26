@@ -138,6 +138,12 @@ pub struct ListView {
     arrived: RefCell<Vec<(usize, Element)>>,
     attached: RefCell<Option<Attached>>,
     draws_after_frame: RefCell<Option<Timeout>>,
+    /// Until the first picture is out, only the rows in view are drawn.
+    is_opening: Cell<bool>,
+    /// The last of the rows at the top that the drawing after the first picture has as well, once. The original
+    /// draws them before it goes to where it opens, and knows their heights from then on.
+    top_to_measure: Cell<Option<usize>>,
+    first_frame: RefCell<Option<Frame>>,
     frame: RefCell<Option<Frame>>,
     frame_at_top: RefCell<Option<Frame>>,
     rest: RefCell<Option<Timeout>>,
@@ -160,6 +166,9 @@ impl ListView {
             arrived: RefCell::default(),
             attached: RefCell::default(),
             draws_after_frame: RefCell::default(),
+            is_opening: Cell::new(false),
+            top_to_measure: Cell::default(),
+            first_frame: RefCell::default(),
             frame: RefCell::default(),
             frame_at_top: RefCell::default(),
             rest: RefCell::default(),
@@ -185,8 +194,10 @@ impl ListView {
     }
 
     /// The rows for the drawing that starts now, and the height of all.
-    pub fn draw(&self, rows: DisplayRows, options: ListOptions) -> (Option<DrawnRows>, f64) {
-        self.draws_after_frame.take();
+    pub fn draw(&self, rows: DisplayRows, options: ListOptions) -> (Vec<usize>, f64) {
+        if !self.is_opening.get() {
+            self.draws_after_frame.take();
+        }
         let mut list = self.list.borrow_mut();
         let last_row = rows.len().saturating_sub(1);
         let has_same_rows = *self.rows.borrow() == rows;
@@ -196,9 +207,20 @@ impl ListView {
         let in_scroll = before
             .zip(list.in_view())
             .map(|(before, in_view)| rows_while_scrolling(before, in_view, last_row));
-        let drawn = in_scroll.or(at_rest);
+        let is_opening = self.is_opening.get();
+        let drawn = if is_opening {
+            list.in_view()
+        } else {
+            in_scroll.or(at_rest)
+        };
         self.drawn.set(drawn);
-        (drawn, list.total_size())
+        let total = list.total_size();
+        let Some(drawn) = drawn else {
+            return (Vec::new(), total);
+        };
+        let top = self.top_to_measure.get().filter(|_| !is_opening);
+        let top = 0..top.map_or(0, |last| (last + 1).min(drawn.first));
+        (top.chain(drawn.first..=drawn.last).collect(), total)
     }
 
     pub fn item(&self, index: usize) -> Option<MeasuredRow> {
@@ -279,18 +301,39 @@ impl ListView {
             // What the size watch says in the next frame, which then has nothing left to lay out.
             self.list.borrow_mut().measured(&heights, &page);
         }
+        if !self.is_opening.get() && self.top_to_measure.take().is_some() {
+            (self.redraw)();
+        }
         self.follow();
     }
 
     /// The view was scrolled to where it opens. The list hears of it now and not from the scroll event of the
-    /// next frame, so the rows at the top are not drawn first.
+    /// next frame, so the first picture does not wait for the rows at the top.
     pub fn opened(&self) {
-        let list_offset = self.list.borrow().offset();
+        let (list_offset, at_top) = {
+            let mut list = self.list.borrow_mut();
+            (list.offset(), list.drawn_rows())
+        };
         let is_elsewhere = self
             .page()
             .is_some_and(|page| (page.offset() - list_offset).abs() > 0.0);
         if is_elsewhere {
+            self.is_opening.set(true);
+            self.top_to_measure.set(at_top.map(|drawn| drawn.last));
             self.scrolled(true);
+            let picture_is_out = self.later(|view| {
+                view.is_opening.set(false);
+                view.drawn.set(None);
+                (view.redraw)();
+            });
+            let itself = self.itself.clone();
+            let frame = Frame::new(move || {
+                if let Some(view) = itself.upgrade() {
+                    let timer = Timeout::new(0, picture_is_out);
+                    drop(view.draws_after_frame.replace(timer));
+                }
+            });
+            drop(self.first_frame.replace(frame));
         }
     }
 
@@ -305,7 +348,7 @@ impl ListView {
         let next = {
             let mut list = self.list.borrow_mut();
             let last_row = self.rows.borrow().len().saturating_sub(1);
-            if has_moved || !list.is_scrolling() {
+            if has_moved || !list.is_scrolling() || self.is_opening.get() {
                 NextDrawing::Now
             } else {
                 next_drawing(self.drawn.get(), list.in_view(), last_row)
