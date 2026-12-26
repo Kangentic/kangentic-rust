@@ -90,7 +90,12 @@ libc = "0.2"
 kangentic-speed-kit = { path = "../speed-kit" }
 bytes = "1"
 kangentic-port-fixtures.workspace = true
+kangentic-screen-grid = { path = "../screen-grid" }
 kangentic-terminal-view = { path = "../terminal-view" }
 proptest.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util"] }
+
+# For `examples/host_replay.rs`, which asks Windows for its own memory.
+[target."cfg(windows)".dev-dependencies]
+windows = { version = "0.101", features = ["Win32_System_ProcessStatus"] }

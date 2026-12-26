@@ -5667,6 +5667,7 @@ dependencies = [
  "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-run-guard",
+ "kangentic-screen-grid",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
