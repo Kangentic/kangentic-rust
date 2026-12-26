@@ -16,6 +16,7 @@ import {
   owedPromptOf,
   resolveResumeLineage,
 } from '../../../../src/main/transition-engine/resume-conversation-guard';
+import { migrateResumeCwdIfRenamed } from '../../../../src/main/transition-engine/resume-cwd-migration';
 import { backgroundSessionHoldingConversation, reconcileReportedId, settleResumeTarget } from '../../../../src/main/transition-engine/resume-id-reconcile';
 import {
   endKeptFreshStart,
@@ -289,6 +290,77 @@ const RECONCILES: Reconcile[] = [
   reconcile(filesOf('record-1', null, ['torn {"type":"session_start"\r\n', `${JSON.stringify(inBackground(BACKGROUND))}\r`, JSON.stringify(inBackground(NEWER))]), {}, { confirms: [NEWER] }),
   reconcile(filesOf('record-1', null, [{ type: 'tool', detail: 'session_start' }, { type: 'session_start' }, { ...inBackground(BACKGROUND), detail: 'one\u2028two' }, { ...inBackground(NEWER), detail: 'one\u0085two' }])),
 ];
+
+// A worktree that got another name.
+
+interface RenamedAgent {
+  /** Left out for an agent that resumes from each place it reads. */
+  locatesForResume?: string | null;
+  located: string | null;
+  /** Left out for an agent that keeps nothing by folder. */
+  relocates?: 'moves' | 'throws';
+}
+
+interface Renamed {
+  agent: RenamedAgent;
+  agentSessionId: string | null;
+  oldCwd: string | null;
+  newCwd: string;
+  projectPath: string | null;
+  place: PlaceName | null;
+}
+
+async function renamedStory(input: Renamed): Promise<unknown> {
+  const { agent } = input;
+  const asked: unknown[] = [];
+  const locate = (step: string, answer: string | null) => async (id: string, cwd: string, place: CliPlace | null, ...more: unknown[]) => {
+    asked.push([step, id, cwd, placeIdentity(place), ...more]);
+    if (answer === 'throws') throw new Error('no answer');
+    return answer;
+  };
+  const { locatesForResume, relocates } = agent;
+  const adapter = {
+    locateSessionHistoryFile: locate('locate', agent.located),
+    ...(locatesForResume === undefined ? {} : { locateResumeHistoryFile: locate('locate for a resume', locatesForResume) }),
+    ...(relocates === undefined ? {} : {
+      onProjectRelocated: async (from: string, to: string) => {
+        asked.push(['relocate', from, to]);
+        if (relocates === 'throws') throw new Error('no answer');
+      },
+    }),
+  } as unknown as AgentAdapter;
+  const { agentSessionId, oldCwd, newCwd, projectPath } = input;
+  await migrateResumeCwdIfRenamed({ adapter, agentSessionId, canResume: true, oldCwd, newCwd, projectPath, place: placeOf(input.place) });
+  return asked;
+}
+
+const renamed = (fields: Partial<Renamed> = {}, agent: Partial<RenamedAgent> = {}): Renamed => ({
+  agent: { located: null, relocates: 'moves', ...agent }, agentSessionId: STORED, oldCwd: '/projects/app/.kangentic/worktrees/old-name-6eb72164',
+  newCwd: '/projects/app/.kangentic/worktrees/new-name-6eb72164', projectPath: '/projects/app', place: null, ...fields,
+});
+const RENAMES: Renamed[] = [
+  renamed(),
+  ...([{ agentSessionId: null }, { agentSessionId: '' }, { oldCwd: null }, { oldCwd: '' }, { projectPath: null }, { projectPath: '' }] as const).map((fields) => renamed(fields)),
+  // What the agent finds from the new folder.
+  renamed({}, { located: '/somewhere/a.jsonl' }),
+  renamed({}, { located: '' }),
+  renamed({}, { located: 'throws' }),
+  renamed({}, { located: '/somewhere/a.jsonl', locatesForResume: null }),
+  renamed({}, { locatesForResume: '/somewhere/a.jsonl' }),
+  renamed({}, { locatesForResume: 'throws' }),
+  renamed({}, { relocates: undefined }),
+  renamed({}, { relocates: 'throws' }),
+  renamed({ place: 'wsl' }),
+  renamed({ place: 'ssh' }),
+  renamed({ place: 'ssh' }, { located: '/somewhere/a.jsonl' }),
+  // Which folder it last ran in.
+  ...[
+    '/projects/app', '/projects/app/.kangentic/worktrees', '/projects/app/.kangentic/worktrees-more/x', '/projects/app/.kangentic/worktrees/a/src', '/projects/app/.kangentic/worktrees/..x',
+    '/projects/app/.kangentic/worktrees/new-name-6eb72164/', '/projects/app/.kangentic/worktrees/NEW-name-6eb72164', '/projects/app/src/../.kangentic/worktrees/old', '/elsewhere',
+  ].map((oldCwd) => renamed({ oldCwd })),
+  renamed({ projectPath: '/projects/app/' }),
+];
+const windowsRenamed = (oldCwd: string, newCwd = 'C:\\Projects\\App\\.kangentic\\worktrees\\7') => renamed({ oldCwd, newCwd, projectPath: 'C:\\Projects\\App' });
 
 interface Holding {
   agent: MovingAgent;
@@ -625,6 +697,15 @@ export const recordings = {
     ].map((input) => [input]),
     files: (input: Holding) => input.files,
     platform: 'linux',
+  },
+  'resume-folder': { call: renamedStory, inputs: RENAMES.map((input) => [input]), platform: 'linux' },
+  'resume-folder-on-windows': {
+    call: renamedStory,
+    inputs: [
+      'C:\\Projects\\App\\.kangentic\\worktrees\\old', 'c:\\projects\\app\\.kangentic\\worktrees\\old', 'C:/Projects/App/.kangentic/worktrees/old', 'c:\\projects\\app\\.KANGENTIC\\worktrees\\7',
+      'D:\\Projects\\App\\.kangentic\\worktrees\\old', 'C:\\Projects\\App', 'C:\\Projects\\App\\.kangentic\\worktrees\\old\\src',
+    ].map((oldCwd) => [windowsRenamed(oldCwd)]),
+    platform: 'win32',
   },
   'resume-guard': { call: guardStory, inputs: GUARDS.map((input) => [input]), files: (input: Guard) => input.files, platform: 'linux' },
   'resume-guard-on-windows': {

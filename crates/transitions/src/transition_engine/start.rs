@@ -31,6 +31,7 @@ use crate::resume_conversation_guard::{
     ResumeConversation, ResumeConversationVerdict, assess_resume_conversation_with_evidence, owed_prompt_of,
     resolve_resume_lineage,
 };
+use crate::resume_cwd_migration::{ResumeFolders, migrate_resume_cwd_if_renamed};
 use crate::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id};
 use crate::session_lifecycle::SessionRows;
 use crate::spawn_intent::{SpawnIntent, SpawnIntentOptions, SpawnMode, resolve_spawn_intent};
@@ -506,7 +507,16 @@ impl AgentStarts {
             stop_background_session: &stop_background_session,
         })
         .await;
-        // The original moves conversations of before 0.74.0 to the folder's new name here (`migrateResumeCwdIfRenamed`).
+        migrate_resume_cwd_if_renamed(ResumeFolders {
+            agent: &**lookup.agent,
+            platform: parts.disk.platform,
+            agent_session_id: opening.resumed_agent_session_id.as_deref(),
+            old_cwd: opening.intent.resume_from_cwd.as_deref(),
+            new_cwd: lookup.cwd,
+            project_path: lookup.project_path,
+            place: lookup.place,
+        })
+        .await;
         let Some(resumed) = given(opening.resumed_agent_session_id.as_deref()).map(str::to_owned) else {
             return Ok(Some(opening));
         };

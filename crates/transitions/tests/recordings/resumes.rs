@@ -34,6 +34,7 @@ use kangentic_transitions::resume_conversation_guard::{
     Lineage, LineageRecord, ResumeConversation, ResumeConversationVerdict,
     assess_resume_conversation_with_evidence, owed_prompt_of, resolve_resume_lineage,
 };
+use kangentic_transitions::resume_cwd_migration::{ResumeFolders, migrate_resume_cwd_if_renamed};
 use kangentic_transitions::resume_id_reconcile::{
     RecordedConversation, ResumeTarget, background_session_holding_conversation,
     reconcile_resume_agent_session_id,
@@ -465,6 +466,100 @@ fn resumes_the_conversation_an_agent_moved_to() {
             stop_background_session: &stop,
         }));
         case.assert_returns(&json!({ "answer": answer, "asked": log.take() }));
+    }
+}
+
+struct RenamedAgent {
+    facts: Value,
+    log: Log,
+}
+
+impl RenamedAgent {
+    fn locate<'a>(
+        &'a self,
+        step: &'a str,
+        located: &'a Value,
+        (id, cwd, place): (&'a str, &'a str, Option<&'a CliPlace>),
+    ) -> Asked<'a, Option<String>> {
+        Box::pin(async move {
+            self.log.push(json!([step, id, cwd, identity_of(place)]));
+            match located.as_str() {
+                Some(THROWS) => no_answer(),
+                located => Ok(located.map(str::to_owned)),
+            }
+        })
+    }
+}
+
+impl Agent for RenamedAgent {
+    fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
+        ResumePromptDelivery::CommandLine
+    }
+
+    fn locate_session_history_file<'a>(
+        &'a self,
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+        reported_path: Option<&'a str>,
+    ) -> Asked<'a, Option<String>> {
+        assert_eq!(reported_path, None);
+        self.locate("locate", &self.facts["located"], (agent_session_id, cwd, place))
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>> {
+        let located = self.facts.get("locatesForResume")?;
+        Some(self.locate("locate for a resume", located, (agent_session_id, cwd, place)))
+    }
+
+    fn on_project_relocated<'a>(&'a self, old_path: &'a str, new_path: &'a str) -> Option<Asked<'a, ()>> {
+        let relocates = self.facts.get("relocates")?;
+        Some(Box::pin(async move {
+            self.log.push(json!(["relocate", old_path, new_path]));
+            if relocates == THROWS { no_answer() } else { Ok(()) }
+        }))
+    }
+}
+
+#[test]
+fn takes_a_conversation_along_to_the_new_name_of_its_folder() {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Input {
+        agent: Value,
+        agent_session_id: Option<String>,
+        old_cwd: Option<String>,
+        new_cwd: String,
+        project_path: Option<String>,
+        place: Option<String>,
+    }
+    for (name, platform) in [
+        ("resume-folder", Platform::Linux),
+        ("resume-folder-on-windows", Platform::Windows),
+    ] {
+        for case in cases(name) {
+            let input: Input = case.argument(0);
+            let agent = RenamedAgent {
+                facts: input.agent,
+                log: Log::default(),
+            };
+            let place = input.place.as_deref().map(place_of);
+            wait_for(migrate_resume_cwd_if_renamed(ResumeFolders {
+                agent: &agent,
+                platform,
+                agent_session_id: input.agent_session_id.as_deref(),
+                old_cwd: input.old_cwd.as_deref(),
+                new_cwd: &input.new_cwd,
+                project_path: input.project_path.as_deref(),
+                place: place.as_ref(),
+            }));
+            case.assert_returns(&agent.log.take());
+        }
     }
 }
 

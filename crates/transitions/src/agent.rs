@@ -144,6 +144,23 @@ pub trait Agent {
         reported_path: Option<&'a str>,
     ) -> Asked<'a, Option<String>>;
 
+    /// `locateResumeHistoryFile`: the file a resume in this folder would open. `None` for an agent that resumes from
+    /// each place [`locate_session_history_file`](Self::locate_session_history_file) looks in.
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _agent_session_id: &'a str,
+        _cwd: &'a str,
+        _place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>> {
+        None
+    }
+
+    /// `onProjectRelocated`: takes what the agent keeps for a folder along to its new name. `None` for an agent that
+    /// keeps nothing by folder.
+    fn on_project_relocated<'a>(&'a self, _old_path: &'a str, _new_path: &'a str) -> Option<Asked<'a, ()>> {
+        None
+    }
+
     /// `proveConversationGone`. `None` for an agent that cannot prove it.
     fn prove_conversation_gone<'a>(
         &'a self,

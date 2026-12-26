@@ -23,6 +23,7 @@ pub mod paint_give_up;
 pub mod project_rows;
 pub mod resource_cleanup;
 pub mod resume_conversation_guard;
+pub mod resume_cwd_migration;
 pub mod resume_id_reconcile;
 pub mod resume_prompt_delivery;
 pub mod return_recap;

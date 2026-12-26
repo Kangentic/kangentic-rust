@@ -227,6 +227,23 @@ impl Agent for AppAgent {
         })
     }
 
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>> {
+        let asked = self
+            .adapter
+            .locate_resume_history_file(conversation(agent_session_id, cwd, place));
+        asked.map(|asked| asked as _)
+    }
+
+    fn on_project_relocated<'a>(&'a self, old_path: &'a str, new_path: &'a str) -> Option<Asked<'a, ()>> {
+        let asked = self.adapter.on_project_relocated(old_path, new_path);
+        asked.map(|asked| asked as _)
+    }
+
     fn prove_conversation_gone<'a>(
         &'a self,
         gone: GoneConversation<'a>,

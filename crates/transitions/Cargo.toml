@@ -22,6 +22,7 @@ sources = [
     "src/main/transition-engine/paint-give-up.ts",
     "src/main/transition-engine/resource-cleanup.ts",
     "src/main/transition-engine/resume-conversation-guard.ts",
+    "src/main/transition-engine/resume-cwd-migration.ts",
     "src/main/transition-engine/resume-id-reconcile.ts",
     "src/main/transition-engine/resume-prompt-delivery.ts",
     "src/main/transition-engine/return-recap.ts",
