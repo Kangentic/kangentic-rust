@@ -239,6 +239,8 @@ pub enum ViewerEvent {
     },
     /// A click on a still board, to pick the element under it. `frame_url` is the board frame's address.
     Pick {
+        /// The viewer always names it. The original reads a pick without one too.
+        #[serde(default)]
         pick_id: Number,
         board: Number,
         board_title: String,

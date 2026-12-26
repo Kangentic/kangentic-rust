@@ -301,7 +301,7 @@ pub fn start_command_terminal_browser_bridge(
             {
                 return;
             }
-            apply_agent_pane_open(&asked.task_id, Some(asked.purpose), &Panes(&page));
+            apply_agent_pane_open(&asked.task_id, asked.purpose, &Panes(&page));
             page.sessions
                 .set(|state| state.refresh_browser_url(&asked.task_id));
         }

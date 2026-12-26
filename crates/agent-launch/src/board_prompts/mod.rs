@@ -15,6 +15,6 @@ pub use store::{
     PromptFilesHost, RawPromptEntries, apply_project_board_prompt_change, read_project_prompt_files,
 };
 pub use template::{
-    PromptProject, PromptVarsHost, interpolate_prompt_for_task, interpolate_prompt_without_task,
+    PromptProject, PromptVarsHost, VarsFailure, interpolate_prompt_for_task, interpolate_prompt_without_task,
     prompt_template_vars_for_task,
 };

@@ -12,7 +12,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_accounts::config_changed::AccountsConfigChanges;
 use kangentic_accounts::folder::{AccountFolders, FolderHost, WritePrivateJson};
 use kangentic_accounts::login::LoginMachine;
-use kangentic_accounts::login_watch::{LOGIN_FILE_SETTLE, WatchLoginFile};
+use kangentic_accounts::login_watch::watch_on_main;
 use kangentic_accounts::report::AccountReports;
 use kangentic_accounts::session_move::RestartOutcome;
 use kangentic_activity_tracking::OpenWork;
@@ -24,7 +24,7 @@ use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_analytics_push::analytics::run_state::{MachineReadings, RunState};
 use kangentic_analytics_push::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics_push::outside as analytics;
-use kangentic_app_config::config::{FileWatching as _, atomic_write_json};
+use kangentic_app_config::config::atomic_write_json;
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::files::{JsonFiles, WriteOptions};
 use kangentic_app_messages::accounts::{
@@ -49,7 +49,7 @@ use super::desk::Desk;
 use super::git::NoUsage;
 use super::live::LiveAgents;
 use super::no_agents::NO_SESSION;
-use super::outside::{Log, LookingWatcher};
+use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{OnTheDesk, Shared};
 use super::starting::{SeenByAgents, Starting};
@@ -149,7 +149,7 @@ impl AccountSide {
             open_terminal: in_the_host(&starting.off_main),
         };
         Self {
-            messages: AccountMessages::new(parts, outside, login, watch(desk)),
+            messages: AccountMessages::new(parts, outside, login, watch_on_main(&desk.main)),
         }
     }
 
@@ -172,13 +172,6 @@ fn in_the_host(off_main: &Arc<OffMain>) -> OffMainPtySpawner {
             opening.await
         })
     })
-}
-
-fn watch(desk: &Desk) -> WatchLoginFile {
-    let watcher = LookingWatcher {
-        runtime: desk.runtime.clone(),
-    };
-    Box::new(move |file, on_change| Ok(watcher.watch(Path::new(file), LOGIN_FILE_SETTLE, on_change)))
 }
 
 /// The state of the app for its reports, which the port does not send. No run is written down.

@@ -71,11 +71,13 @@ use super::outside::{Log, NoReports};
 use super::own_files::{OwnAttachments, OwnFiles};
 use super::owner_words::design_guide;
 use super::parts::Sides;
+use super::process_list::ProcessesOfTheApp;
 use super::projects::ProjectSide;
 use super::shared::{Facts, OnTheDesk, Shared};
 use super::steering::{SteeringFrom, SteeringSide};
 use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
 use super::turn_ends::TurnEndSide;
+use super::wsl::inherited_wslenv;
 
 /// The tool server, for the parts that are made before it. It has no address until it listens.
 #[derive(Clone, Default)]
@@ -213,6 +215,7 @@ impl ToolSide {
             descriptors: DescriptorTable::new(Arc::new(SystemDescriptors::default())),
             clock: SystemMeasuringClock::default(),
             started: Instant::now(),
+            processes: ProcessesOfTheApp::default(),
         };
         let platform = Platform::current();
         let steering = steering(desk, shared, parts);
@@ -285,15 +288,16 @@ fn messages(
     start_failure: Arc<McpServerStartFailure>,
 ) -> Result<McpServerMessages> {
     let http = SystemRelayHttp::new().map_err(|error| DeskError::Refusal(error.to_string()))?;
+    let relays = sides.agents.relays.clone();
     let check = ConnectionCheck {
         http: Rc::new(http),
         distros: Arc::clone(&sides.agents.distros),
         // `programs.rs` refuses it.
         run_wsl: system_wsl(Arc::clone(&sides.git.off_main)),
-        start_relay: Arc::new(|_, _| Box::new(())),
+        start_relay: Arc::new(move |directory, events_path| relays.start(directory, events_path)),
         files: Arc::new(SystemFiles),
         temp_directory: sides.git.temp_directory.clone(),
-        inherited_wslenv: None,
+        inherited_wslenv: inherited_wslenv(),
         platform: Platform::current(),
     };
     let (asked, pushes) = (Rc::clone(server), desk.pushes.clone());

@@ -1,7 +1,6 @@
 //! What the core's one thread holds: the databases, the settings and the open project.
 //!
-//! Nothing here needs a lock. The board's files are watched by other threads. They take turns with this one inside
-//! [`Databases`].
+//! Nothing here needs a lock of its own.
 
 use std::cell::RefCell;
 use std::io;
@@ -11,6 +10,7 @@ use std::sync::Arc;
 
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::utility_process::restart_policy::UtilityCrashRun;
 use kangentic_app_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
@@ -27,13 +27,15 @@ use kangentic_automations::unique_name;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks};
+use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
+use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::outside::{Log, LookingWatcher, NoHosts, NoReports};
+use super::outside::{DeskWatcher, Log, NoHosts, NoReports, WatchedFiles};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::OpenNow;
@@ -119,6 +121,9 @@ pub struct Desk {
     pub workflows: WorkflowsLater,
     /// The runtime of the link, which has threads of its own.
     pub runtime: Handle,
+    /// This thread, for what watches files.
+    pub main: MainThread,
+    _watched_files: Rc<WatchedFiles>,
     /// The timers of this thread.
     pub timers: Rc<Timers>,
     /// When the start has calmed down.
@@ -147,6 +152,7 @@ pub fn app_paths(guard: &RunGuard) -> std::result::Result<AppPaths, RunRefused> 
 }
 
 impl Desk {
+    /// Has to be called inside the `LocalSet` of the thread.
     pub fn new(guard: &RunGuard, runtime: Handle, timers: Rc<Timers>) -> Result<Self> {
         let paths = app_paths(guard)?;
         let databases = Arc::new(Databases::new(
@@ -181,6 +187,14 @@ impl Desk {
         soft.set_failure_notifier(Arc::new(|error, operation| {
             tracing::error!("[db] {operation}: {error}");
         }));
+        let tasks = Rc::new(TokioTasks);
+        let main = MainThread {
+            timers: Rc::clone(&timers),
+            tasks: tasks.clone(),
+            files: Arc::new(SystemFiles),
+            watches: Rc::new(SystemWatches::new(tasks)),
+        };
+        let (watcher, watched_files) = DeskWatcher::new(main.clone());
         let named = |names: &[&str]| names.iter().find_map(|name| std::env::var(name).ok());
         let board_files = BoardConfigManager::new(BoardConfigOutside {
             databases: Arc::clone(&databases),
@@ -188,9 +202,7 @@ impl Desk {
             log: Arc::new(Log),
             reports: Arc::new(Log),
             hosts: Arc::new(NoHosts),
-            watcher: Arc::new(LookingWatcher {
-                runtime: runtime.clone(),
-            }),
+            watcher: Arc::new(watcher),
             priority_levels: Some(priority_levels(Arc::clone(&databases), configs.clone())),
             unique_name: Arc::new(|base: &str, taken: &[String]| {
                 let taken: Vec<&str> = taken.iter().map(String::as_str).collect();
@@ -216,6 +228,8 @@ impl Desk {
             open_now: OpenNow::default(),
             workflows: WorkflowsLater::default(),
             runtime,
+            main,
+            _watched_files: watched_files,
             boot: BootSettle::new(Rc::clone(&timers)),
             timers,
             auto_update: Rc::default(),

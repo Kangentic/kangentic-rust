@@ -57,6 +57,19 @@ async fn call(command: &str, members: &[(&str, JsValue)]) -> Result<JsValue, Fai
     }
 }
 
+/// Tells the window's program something that the core has no part in.
+///
+/// # Errors
+/// When the program has no such command, and in a plain browser.
+pub async fn tell_window(command: &str, given: &[(&str, Value)]) -> Result<(), Failure> {
+    let mut members = Vec::new();
+    for (name, value) in given {
+        let value = js_sys::JSON::parse(&value.to_string()).map_err(|error| failure(&error))?;
+        members.push((*name, value));
+    }
+    call(command, &members).await.map(drop)
+}
+
 /// The window sends a failure as JSON text. Tauri's own refusals are plain text.
 fn failure(refused: &JsValue) -> Failure {
     let text = refused.as_string().unwrap_or_else(|| format!("{refused:?}"));

@@ -73,6 +73,12 @@ pub enum WindowCall {
     },
     /// Opens a window beside the main one. It stays hidden until it is shown.
     OpenWindow(OpenedWindow),
+    /// On the window's button of the taskbar: up to 1 how much of a download is there, above 1 that nobody knows how
+    /// much there is, and below 0 no bar.
+    SetProgress {
+        page: Option<u32>,
+        progress: f64,
+    },
     SetTitle {
         page: u32,
         title: String,
@@ -100,6 +106,9 @@ pub enum WindowCall {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownMessage {
+    /// The window it stands in front of. None is the main one.
+    #[serde(default)]
+    pub page: Option<u32>,
     /// Otherwise it is a warning.
     pub is_error: bool,
     pub title: String,
@@ -122,6 +131,17 @@ pub struct OpenedWindow {
     pub background: String,
     /// See `window_arguments.rs`.
     pub arguments: Vec<String>,
+    /// A window that a page in a Browser pane asked for. It has the system's frame and no page of the app: a pane fills
+    /// it.
+    #[serde(default)]
+    pub popup: Option<PopupOver>,
+}
+
+/// Which window a popup stays in front of. It closes with that one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PopupOver {
+    /// None is the main window.
+    pub page: Option<u32>,
 }
 
 /// The displays, in one space where none covers another.
@@ -213,6 +233,9 @@ pub enum WindowAct {
     Reload,
     Flash,
     StopFlashing,
+    LeaveFullScreen,
+    /// The page of the app gets the keyboard back from a Browser pane in the same window.
+    FocusPage,
 }
 
 /// The answer to a [`WindowAsk`]. What went wrong is a text.
@@ -253,6 +276,11 @@ pub struct Standing {
     /// How many pixels of the glass one of `bounds` is wide. Zero until the window has said it.
     #[serde(default)]
     pub scale: f64,
+    /// How wide and high the page is, without a frame of the system.
+    #[serde(default)]
+    pub content: (f64, f64),
+    #[serde(default)]
+    pub full_screen: bool,
 }
 
 /// Something that happened to a window. The window's program says it after how the window stands then.

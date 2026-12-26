@@ -149,7 +149,7 @@ fn shared_area(display: &Display, place: Rect) -> f64 {
 }
 
 /// `screen.getDisplayMatching`: which display holds most of `place`. The first is the primary one.
-fn display_matching(displays: &[Display], place: Rect) -> Option<(usize, &Display)> {
+pub(super) fn display_matching(displays: &[Display], place: Rect) -> Option<(usize, &Display)> {
     let mut most: Option<(usize, &Display, f64)> = None;
     for (number, display) in displays.iter().enumerate() {
         let area = shared_area(display, place);
@@ -183,6 +183,7 @@ impl WindowSystem for WindowsOfProgram {
             ),
             background: window.background_color,
             arguments,
+            popup: None,
         };
         link.open_window(opened, Place { x, y, width, height });
         Ok(Rc::new(WindowBeside {

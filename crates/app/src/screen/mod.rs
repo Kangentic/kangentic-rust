@@ -1,7 +1,7 @@
 //! The page: every screen that has landed, the stores they share, and what they need of each other.
 //!
 //! `app.rs` makes all of it once. Each crate names what it needs of the others in a trait, and a file here answers
-//! each. `to_come.rs` names what has not landed.
+//! each.
 
 pub mod app;
 mod around;
@@ -10,20 +10,25 @@ mod browser;
 mod changes;
 mod command;
 mod dictation;
+#[cfg(feature = "spec-page")]
+mod element_panes;
+mod file_paths;
 mod frame;
+mod guest_page;
 mod heard;
 mod keyboard;
 mod layout;
 mod line;
 mod others;
 mod outside;
+#[cfg(not(feature = "spec-page"))]
+mod page_panes;
 mod pieces;
 mod pop_out;
 mod reload;
 mod settings;
 mod task_detail;
 mod terminals;
-mod to_come;
 mod views;
 mod workflows;
 

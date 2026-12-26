@@ -109,10 +109,16 @@ pub trait Webview {
     fn run_script(&self, script: &str) -> Answer<Value>;
     /// Turns the wheel over the page, as the user does.
     fn send_wheel(&self, input: WheelInput);
-    fn set_zoom_factor(&self, factor: f64);
+    /// False when the page cannot take it yet, where the original's call throws.
+    #[must_use]
+    fn set_zoom_factor(&self, factor: f64) -> bool;
 
     /// Calls `listener` for each event until what comes back is dropped.
     fn hear(&self, listener: Rc<dyn Fn(&WebviewEvent)>) -> Subscription;
+
+    /// The element that stands where the page goes. In the original it is the page, and some of the app's code asks
+    /// the page through it.
+    fn attach(&self, _element: &web_sys::Element) {}
 
     fn place(&self, place: &PanePlace);
 

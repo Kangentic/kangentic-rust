@@ -30,14 +30,14 @@ use crate::frame::{FramePage, until_dropped};
 pub struct BrowserMainPage;
 
 /// The app's own sounds, as they are in `src/renderer/assets/sounds/`.
-fn built_in(sound: NotificationSound) -> &'static [u8] {
+fn built_in(sound: NotificationSound) -> (&'static str, &'static [u8]) {
     match sound {
-        NotificationSound::Chime => include_bytes!("../../assets/sounds/chime.wav"),
-        NotificationSound::Rise => include_bytes!("../../assets/sounds/rise.wav"),
-        NotificationSound::Fall => include_bytes!("../../assets/sounds/fall.wav"),
-        NotificationSound::Tick => include_bytes!("../../assets/sounds/tick.wav"),
+        NotificationSound::Chime => ("chime.wav", include_bytes!("../../assets/sounds/chime.wav")),
+        NotificationSound::Rise => ("rise.wav", include_bytes!("../../assets/sounds/rise.wav")),
+        NotificationSound::Fall => ("fall.wav", include_bytes!("../../assets/sounds/fall.wav")),
+        NotificationSound::Tick => ("tick.wav", include_bytes!("../../assets/sounds/tick.wav")),
         // These have no file of the app's, and nobody opens them.
-        NotificationSound::System | NotificationSound::Off | NotificationSound::Custom => &[],
+        NotificationSound::System | NotificationSound::Off | NotificationSound::Custom => ("", &[]),
     }
 }
 
@@ -49,10 +49,11 @@ struct Sound {
 }
 
 impl Sound {
-    fn open(bytes: &[u8], on_over: &Rc<dyn Fn()>) -> Result<Self, JsValue> {
+    fn open(name: &str, bytes: &[u8], on_over: &Rc<dyn Fn()>) -> Result<Self, JsValue> {
         let parts = Array::of1(&Uint8Array::from(bytes));
         let address = Url::create_object_url_with_blob(&Blob::new_with_u8_array_sequence(&parts)?)?;
-        let audio = HtmlAudioElement::new_with_src(&address)?;
+        // The browser leaves out what stands after the `#`. The original's address has the name of the file too.
+        let audio = HtmlAudioElement::new_with_src(&format!("{address}#{name}"))?;
         let listeners = ["ended", "error"].map(|name| {
             let on_over = Rc::clone(on_over);
             Listener::bubble(&audio, name, move |_| on_over())
@@ -111,8 +112,11 @@ impl MainPage for BrowserMainPage {
 
     fn open_sound(&self, source: SoundSource, on_over: Rc<dyn Fn()>) -> Rc<dyn OpenSound> {
         let opened = match source {
-            SoundSource::BuiltIn(sound) => Sound::open(built_in(sound), &on_over),
-            SoundSource::Custom(bytes) => Sound::open(&bytes, &on_over),
+            SoundSource::BuiltIn(sound) => {
+                let (name, bytes) = built_in(sound);
+                Sound::open(name, bytes, &on_over)
+            }
+            SoundSource::Custom(bytes) => Sound::open("custom", &bytes, &on_over),
         };
         match opened {
             Ok(sound) => Rc::new(sound),

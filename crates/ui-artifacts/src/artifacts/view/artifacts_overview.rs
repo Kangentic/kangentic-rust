@@ -177,9 +177,9 @@ impl Bringing {
             let artifacts = &self.app.local_artifacts;
             artifacts.import_file(&self.project_id, &self.task_id, input)
         };
-        let source_path = self.app.elsewhere.path_for_file(&file);
+        let source_path = self.app.elsewhere.path_for_file(&file).await;
         let failure_title = t!("Couldn't bring it in");
-        if let Some(source_path) = source_path.filter(|path| !path.is_empty()) {
+        if !source_path.is_empty() {
             let input = ArtifactImportFileInput::SourcePath {
                 file_name,
                 source_path,

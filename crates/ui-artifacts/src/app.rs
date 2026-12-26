@@ -4,6 +4,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Number, Swimlane};
@@ -48,8 +49,9 @@ pub trait Elsewhere {
     /// Whether a dialog or a menu is open over the page: `isAnyOverlayOpen`.
     fn is_any_overlay_open(&self) -> bool;
 
-    /// Where a dropped or pasted file is on this computer, or `None` for one that is on no disk: `getPathForFile`.
-    fn path_for_file(&self, file: &web_sys::File) -> Option<String>;
+    /// Where a dropped or pasted file is on this computer, or empty for one that is on no disk: `getPathForFile`. The
+    /// original's answers at once.
+    fn path_for_file(&self, file: &web_sys::File) -> LocalBoxFuture<'static, String>;
 
     /// Runs when Escape was pressed in the guest with the number it gets: `localArtifacts.onLiveLinkEscape`.
     fn on_live_link_escape(&self, run: Box<dyn Fn(Number)>) -> Subscription;

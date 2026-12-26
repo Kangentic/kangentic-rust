@@ -1,9 +1,13 @@
-//! Small stand-ins for what `app-config` and `db-repositories` ask of parts of the app that have not landed:
-//! the reports, the file watcher and the files on hosts. `Cargo.toml` lists them as open.
+//! Small stand-ins for what `app-config` and `db-repositories` ask of parts of the app that have not landed
+//! or that the port leaves out: the reports and the files on hosts. The watch of the board's own files is here too.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
@@ -11,19 +15,18 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_analytics_push::analytics::handled_report::{self, ReportDetails};
 use kangentic_analytics_push::analytics::run_state::Tags;
 use kangentic_app_config::config::{FileWatching, HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
-use kangentic_app_config::disk::{Disk, LocalDisk};
 use kangentic_app_config::outside::{ErrorReports, HandledReport, Later, ReportLevel, ReportTags};
 use kangentic_app_core::quit::ShutdownFlag;
+use kangentic_app_messages::main_thread::MainThread as DeskThread;
 use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_diagnostics::artifacts::domain_report::MessageReports;
+use kangentic_pty_lifecycle::main_thread::MainThread;
+use kangentic_pty_lifecycle::readers::file_watcher::{FileWatcher, FileWatcherOptions};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use serde_json::{Map, Value};
-use tokio::runtime::Handle;
-use tokio::time::Instant;
 
-/// How often a watched file is looked at.
-const LOOK_EVERY: Duration = Duration::from_secs(1);
+use super::shared::OnTheDesk;
 
 /// Failures go to the log. The port sends no reports.
 pub struct Log;
@@ -112,48 +115,81 @@ impl ProjectRoots for NoReports {
     fn remember(&self, _paths: &[&str]) {}
 }
 
-/// Watches a file by looking at its size and time. `FileWatcher` of `src/main/pty/readers/file-watcher.ts`
-/// asks the system too, and takes this one's place.
-pub struct LookingWatcher {
-    pub runtime: Handle,
+/// The watched files. The watchers live on the desk's thread, and who asks for one can be on any.
+pub struct WatchedFiles {
+    main: MainThread,
+    open: RefCell<HashMap<u64, FileWatcher>>,
 }
 
-struct Watching(tokio::task::AbortHandle);
+/// Watches the board's own files.
+pub struct DeskWatcher {
+    files: DeskThread<WatchedFiles>,
+    so_far: AtomicU64,
+}
+
+/// Ends its watch when it is dropped.
+struct Watching {
+    number: u64,
+    is_closed: Arc<AtomicBool>,
+    files: DeskThread<WatchedFiles>,
+}
 
 impl Drop for Watching {
     fn drop(&mut self) {
-        self.0.abort();
+        // From now on no change is told, though the watch itself can end a moment later.
+        self.is_closed.store(true, Ordering::Release);
+        let number = self.number;
+        self.files.tell(move |files| {
+            let ended = files.open.borrow_mut().remove(&number);
+            drop(ended);
+        });
     }
 }
 
-impl FileWatching for LookingWatcher {
+impl DeskWatcher {
+    /// Has to be called on the desk's thread, inside its `LocalSet`. The files are watched as long as somebody holds
+    /// the second answer.
+    pub fn new(main: MainThread) -> (Self, Rc<WatchedFiles>) {
+        let files = Rc::new(WatchedFiles {
+            main,
+            open: RefCell::default(),
+        });
+        let watcher = Self {
+            files: DeskThread::of(&files, &OnTheDesk),
+            so_far: AtomicU64::new(0),
+        };
+        (watcher, files)
+    }
+}
+
+impl FileWatching for DeskWatcher {
     fn watch(
         &self,
         file: &Path,
         debounce: Duration,
         on_change: Box<dyn Fn() + Send + Sync>,
     ) -> Box<dyn Send + Sync> {
-        let file = file.to_path_buf();
-        // Taken now and not in the task, or a change right after the call would go unseen.
-        let mut seen = LocalDisk.stamp(&file).ok();
-        let looking = self.runtime.spawn(async move {
-            let mut changed_at: Option<Instant> = None;
-            loop {
-                let wait = changed_at.map_or(LOOK_EVERY, |_| debounce.min(LOOK_EVERY));
-                tokio::time::sleep(wait).await;
-                let looked = file.clone();
-                let look = tokio::task::spawn_blocking(move || LocalDisk.stamp(&looked).ok());
-                let now = look.await.ok().flatten();
-                if now != seen {
-                    seen = now;
-                    changed_at = Some(Instant::now());
-                } else if changed_at.is_some_and(|changed_at| changed_at.elapsed() >= debounce) {
-                    changed_at = None;
-                    on_change();
-                }
-            }
+        let number = self.so_far.fetch_add(1, Ordering::Relaxed);
+        let is_closed = Arc::new(AtomicBool::new(false));
+        let closed = Arc::clone(&is_closed);
+        let path = file.display().to_string();
+        self.files.tell(move |files| {
+            let options = FileWatcherOptions {
+                debounce,
+                ..FileWatcherOptions::new(path, move || {
+                    if !closed.load(Ordering::Acquire) {
+                        on_change();
+                    }
+                })
+            };
+            let watcher = FileWatcher::new(files.main.clone(), options);
+            files.open.borrow_mut().insert(number, watcher);
         });
-        Box::new(Watching(looking.abort_handle()))
+        Box::new(Watching {
+            number,
+            is_closed,
+            files: self.files.clone(),
+        })
     }
 }
 
@@ -181,36 +217,59 @@ impl HostTeamFiles for NoHosts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::super::thread::with_timers;
     use std::fs;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
+
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_agent_common::files::SystemFiles;
+    use kangentic_pty_lifecycle::main_thread::TokioTasks;
+    use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
+    use tokio::task::LocalSet;
+
+    use super::*;
 
     #[tokio::test]
     async fn a_watcher_calls_once_a_change_is_old_enough_and_stops_when_dropped() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("kangentic.json");
         let calls = Arc::new(AtomicUsize::new(0));
-        let watcher = LookingWatcher {
-            runtime: Handle::current(),
-        };
         let heard = Arc::clone(&calls);
         let count = move || {
             heard.fetch_add(1, Ordering::SeqCst);
         };
-        let watching = watcher.watch(&file, Duration::from_millis(50), Box::new(count));
-        fs::write(&file, "{}").unwrap();
-        let heard = async {
+        let clock = Rc::new(SystemClock::default());
+        let timers = Rc::new(Timers::new(clock.clone()));
+        let watched = async {
+            let tasks = Rc::new(TokioTasks);
+            let (watcher, _files) = DeskWatcher::new(MainThread {
+                timers: Rc::clone(&timers),
+                tasks: tasks.clone(),
+                files: Arc::new(SystemFiles),
+                watches: Rc::new(SystemWatches::new(tasks)),
+            });
+            // Asked for on another thread, as the open of a project does.
+            let path = file.clone();
+            let asking = std::thread::spawn(move || {
+                let watching = watcher.watch(&path, Duration::from_millis(50), Box::new(count));
+                (watcher, watching)
+            });
+            let (_watcher, watching) = asking.join().unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            fs::write(&file, "{}").unwrap();
             while calls.load(Ordering::SeqCst) == 0 {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
+            drop(watching);
+            let told = calls.load(Ordering::SeqCst);
+            fs::write(&file, "{ }").unwrap();
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            assert_eq!(calls.load(Ordering::SeqCst), told);
         };
-        tokio::time::timeout(Duration::from_secs(10), heard)
+        let desk = LocalSet::new();
+        let watched = with_timers(&desk, &timers, &*clock, watched);
+        tokio::time::timeout(Duration::from_secs(15), watched)
             .await
             .unwrap();
-        drop(watching);
-        fs::write(&file, "{ }").unwrap();
-        tokio::time::sleep(LOOK_EVERY + Duration::from_millis(300)).await;
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 }

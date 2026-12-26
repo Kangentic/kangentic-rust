@@ -12,6 +12,7 @@ use kangentic_app_config::config::RuntimeSettings;
 use kangentic_app_messages::app::RestartedSessions;
 use kangentic_app_messages::auto_spawn_reconcile::{TaskStarts, TypedMessages};
 use kangentic_app_messages::board::{AutomationReruns, PlanApprovals};
+use kangentic_app_messages::browser::PaneSessions;
 use kangentic_app_messages::session_metrics::{MeteredSessions, TranscriptAgents};
 use kangentic_app_messages::session_reconcile::Resumes;
 use kangentic_app_messages_sessions::task_parts::TaskAgents;
@@ -25,6 +26,7 @@ use kangentic_app_messages_tasks::task_move::outside::{Keystrokes, MoveSessions}
 use kangentic_app_services::app::{Agents, ColumnSlots, Sessions};
 use kangentic_app_services::owed_message_delivery::BackgroundMessages;
 use kangentic_app_services::task_cleanup::outside::{DesignAgentEnds, TaskSessions, TerminalStops};
+use kangentic_app_services::task_windows::TaskBrowsers;
 use kangentic_automations::app::{AnswerAgents, BackgroundAccounts, PasteErrors, StoppedTasks};
 use kangentic_automations::turn_app::{
     AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste, TurnWaits,
@@ -34,10 +36,11 @@ use kangentic_diagnostics::artifacts::outside as artifacts;
 use kangentic_pull_requests::git_actions::action_target::GitActionSessions;
 use kangentic_search_index::retrieval_service::IndexedSessions;
 use kangentic_transitions::injection_plan::EffortReports;
+use kangentic_transitions::session_lifecycle::BrowserHolds;
 use kangentic_transitions::turn_completion::TurnSessions;
 use kangentic_workflow_core::app as workflows;
 
-use super::no_agents::NoAgents;
+use super::no_agents::{NoAgents, NoPanes};
 use super::projects::NothingRuns;
 
 /// See the module. A copy is the same one.
@@ -109,6 +112,12 @@ pub struct AgentParts {
     pub leftovers: Rc<dyn ReportedProcesses>,
     /// The owner's yes, read from a session.
     pub approvals: Rc<dyn Approvals>,
+
+    // What the browser asks of the sessions, and what a session and a task have of the browser. The browser is made
+    // before all that asks.
+    pub of_panes: Rc<dyn PaneSessions>,
+    pub browser_holds: Rc<dyn BrowserHolds>,
+    pub task_browsers: Rc<dyn TaskBrowsers>,
 }
 
 impl AgentParts {
@@ -163,7 +172,10 @@ impl AgentParts {
             reruns: none.clone(),
             stop_scripts: none.clone(),
             leftovers: none.clone(),
-            approvals: none,
+            approvals: none.clone(),
+            of_panes: none,
+            browser_holds: Rc::new(NoPanes),
+            task_browsers: Rc::new(NoPanes),
         }
     }
 }

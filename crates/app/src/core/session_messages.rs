@@ -53,17 +53,16 @@ use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
 use kangentic_workflow_core::SessionRefresh;
 use serde_json::Value;
 
-use super::agents::NoWsl;
 use super::artifacts::ArtifactSide;
 use super::desk::Desk;
 use super::git::NoUsage;
 use super::live::LiveAgents;
-use super::no_agents::NoPanes;
 use super::outside::Log;
 use super::parts::Sides;
 use super::shared::{MainPage, OnTheDesk, Shared};
 use super::spawns::{LiveStarts, StartSide, not_on_a_host};
 use super::workflows::WorkflowsLater;
+use super::wsl::SystemWslTags;
 
 /// What [`SessionMessagesSide::new`] is made of.
 pub struct SessionsFrom<'a> {
@@ -264,7 +263,7 @@ fn session_parts(
             files: Arc::new(SystemFiles),
             off_main: Arc::clone(&sides.git.off_main),
             distros: Arc::clone(&sides.agents.distros),
-            tags: Arc::new(NoWsl),
+            tags: Arc::new(SystemWslTags),
             // The container has no file manager.
             reveal_file: Arc::new(|_| {}),
             home: sides.agents.adapters.claude_machine.home.clone(),
@@ -276,7 +275,7 @@ fn session_parts(
         workflows: Rc::new(SessionRefresh::new(Rc::clone(&sides.workflows.workflows))),
         profiles: Rc::clone(&sides.starts.git.profiles),
         settings,
-        browser: Rc::new(NoPanes),
+        browser: Rc::clone(&shared.agents.browser_holds),
         retrieval: Arc::clone(&from.index),
         announcer: shared.announcer(),
         app: running,

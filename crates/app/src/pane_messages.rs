@@ -35,6 +35,8 @@ pub struct OpenPane {
     pub src: String,
     pub partition: String,
     pub allows_popups: bool,
+    /// Whether it tells what the frames inside it do.
+    pub hears_frames: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,7 +67,6 @@ impl Request for ActOnPane {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PageAct {
-    Load(String),
     Reload,
     Back,
     Forward,
@@ -74,6 +75,18 @@ pub enum PageAct {
     /// The user went to the page by a key.
     Focus,
     Close,
+}
+
+/// `loadURL(url)`: the answer comes when the page has loaded, or could not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoadInPane {
+    pub key: u64,
+    pub url: String,
+}
+
+impl Request for LoadInPane {
+    const NAME: &'static str = "pane.load";
+    type Answer = ();
 }
 
 /// A turn of the wheel, as the browser has it: down is more.
@@ -151,11 +164,17 @@ impl Push for OnPane {
 pub enum PaneTells {
     DomReady,
     DidNavigate,
-    DidNavigateInPage,
+    // `None` where the event does not say of which frame it is.
+    DidNavigateInPage {
+        is_main_frame: Option<bool>,
+    },
+    DidFrameNavigate {
+        is_main_frame: Option<bool>,
+    },
     DidStopLoading,
     DidFailLoad {
-        code: i32,
-        is_main_frame: bool,
+        code: Option<i32>,
+        is_main_frame: Option<bool>,
     },
     /// Only where the page is, and where it can go, is another.
     HistoryChanged,

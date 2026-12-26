@@ -54,6 +54,18 @@ struct Inner {
     program: Option<WindowId>,
     /// By the number of the page. The main window is under none.
     standing: BTreeMap<Option<u32>, Standing>,
+    /// Where each window was when it last was neither maximized, minimized nor on the whole display.
+    normal: BTreeMap<Option<u32>, Place>,
+}
+
+impl Inner {
+    fn note_place(&mut self, page: Option<u32>) {
+        if let Some(now) = self.standing.get(&page)
+            && !(now.maximized || now.minimized || now.full_screen)
+        {
+            self.normal.insert(page, now.bounds);
+        }
+    }
 }
 
 /// The questions and their answers.
@@ -122,14 +134,32 @@ impl WindowLink {
 
     /// What the core has told a window counts at once.
     pub fn placed(&self, page: u32, place: Place) {
-        if let Some(standing) = self.inner().standing.get_mut(&Some(page)) {
+        self.changed(Some(page), |standing| {
+            standing.content.0 += place.width - standing.bounds.width;
+            standing.content.1 += place.height - standing.bounds.height;
             standing.bounds = place;
+        });
+    }
+
+    /// The same for anything else that the core has told a window. What the window says next counts again.
+    pub fn changed(&self, page: Option<u32>, change: impl FnOnce(&mut Standing)) {
+        let mut inner = self.inner();
+        if let Some(standing) = inner.standing.get_mut(&page) {
+            change(standing);
+            inner.note_place(page);
         }
+    }
+
+    /// `getNormalBounds()`
+    pub fn normal_place(&self, page: Option<u32>) -> Option<Place> {
+        self.inner().normal.get(&page).copied()
     }
 
     /// A window that the core has destroyed.
     pub fn destroyed(&self, page: u32) {
-        self.inner().standing.remove(&Some(page));
+        let mut inner = self.inner();
+        inner.standing.remove(&Some(page));
+        inner.normal.remove(&Some(page));
     }
 
     pub fn happened(&self, page: Option<u32>, what: Happened) {
@@ -153,14 +183,26 @@ impl WindowLink {
 
     /// A window that could not be made counts as closed.
     pub fn open_window(&self, window: OpenedWindow, place: Place) {
+        self.open_window_and(window, place, |_| {});
+    }
+
+    /// `then` hears whether the window is there. It runs on any thread.
+    pub fn open_window_and(
+        &self,
+        window: OpenedWindow,
+        place: Place,
+        then: impl FnOnce(bool) + Send + 'static,
+    ) {
         let page = window.page;
         let standing = Standing {
             bounds: place,
+            content: (place.width, place.height),
             ..Standing::default()
         };
         self.inner().standing.insert(Some(page), standing);
         let link = self.clone();
         self.questions.put(WindowCall::OpenWindow(window), move |answer| {
+            then(answer.is_ok());
             if let Err(error) = answer {
                 tracing::error!("[window] a window did not open: {error}");
                 link.destroyed(page);
@@ -285,6 +327,7 @@ impl WindowLink {
                 return;
             }
             inner.program = None;
+            inner.normal.clear();
             let windows = std::mem::take(&mut inner.standing);
             (std::mem::take(&mut inner.waiting), windows)
         };
@@ -323,11 +366,14 @@ impl WindowLink {
                 if stands.page.is_none() {
                     let is_new = inner.program.replace(window) != Some(window);
                     inner.standing.insert(None, stands.now);
+                    inner.note_place(None);
                     (true, is_new)
                 } else {
                     // One that the core has destroyed can still be on its way out.
                     let standing = inner.standing.get_mut(&stands.page);
-                    (standing.map(|standing| *standing = stands.now).is_some(), false)
+                    let is_there = standing.map(|standing| *standing = stands.now).is_some();
+                    inner.note_place(stands.page);
+                    (is_there, false)
                 }
             };
             if is_new {
@@ -410,7 +456,12 @@ mod tests {
 
         let asked = link.ask::<String>(WindowCall::OpenPath("a".to_owned()));
         let refused = link.ask::<()>(WindowCall::OpenLink("b".to_owned()));
-        for (id, answer) in [(1, Ok(Value::from("no"))), (2, Err("it is not there".to_owned()))] {
+        // The first is what the panes tell a program that has just come.
+        let Update::Change { change, .. } = asks.next().await.unwrap() else {
+            panic!("the line starts over");
+        };
+        assert!(matches!(change.call, WindowCall::Pane(_)));
+        for (id, answer) in [(2, Ok(Value::from("no"))), (3, Err("it is not there".to_owned()))] {
             let Update::Change { change, .. } = asks.next().await.unwrap() else {
                 panic!("the line starts over");
             };

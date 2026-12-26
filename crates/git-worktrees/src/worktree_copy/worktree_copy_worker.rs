@@ -41,13 +41,16 @@ pub enum WorktreeCopyAnswer {
 }
 
 /// What the worker does with a message, which blocks. One it does not know gets no answer.
+///
+/// Electron ends a copy by ending the process. A worker on a thread asks `is_ended` between two files.
 #[must_use]
 pub fn answer_copy_message(
     disk: &dyn WorktreeDisk,
     platform: Platform,
     message: &Value,
+    is_ended: &(dyn Fn() -> bool + Sync),
 ) -> Option<WorktreeCopyAnswer> {
-    answer_within(disk, platform, message, COPY_LIMITS)
+    answer_within(disk, platform, message, COPY_LIMITS, is_ended)
 }
 
 fn answer_within(
@@ -55,14 +58,21 @@ fn answer_within(
     platform: Platform,
     message: &Value,
     limits: CopyLimits,
+    is_ended: &(dyn Fn() -> bool + Sync),
 ) -> Option<WorktreeCopyAnswer> {
     if message.get("type").and_then(Value::as_str) != Some("copy") {
         return None;
     }
+    let check = || {
+        if is_ended() {
+            return Err(WorktreeError::plain("The worktree copy was ended"));
+        }
+        Ok(())
+    };
     let copied = WorktreeCopyMessage::deserialize(message)
         .map_err(|error| WorktreeError::plain(error.to_string()))
         .and_then(|WorktreeCopyMessage::Copy { request }| {
-            copy_entries(disk, platform, &request, limits, &|| Ok(()))
+            copy_entries(disk, platform, &request, limits, &check)
         });
     Some(match copied {
         Ok(result) => WorktreeCopyAnswer::Result { result },
@@ -93,7 +103,7 @@ mod tests {
         });
         let disk = FaultyDisk::default();
         let answer = |message: Value| {
-            let answer = answer_copy_message(&disk, Platform::current(), &message);
+            let answer = answer_copy_message(&disk, Platform::current(), &message, &|| false);
             answer.map(|answer| serde_json::to_value(answer).unwrap())
         };
         let copy = json!({ "type": "copy", "request": request });
@@ -109,6 +119,8 @@ mod tests {
         ] {
             assert_eq!(answer(unknown), None);
         }
+        let ended = answer_copy_message(&disk, Platform::current(), &copy, &|| true);
+        assert!(matches!(ended, Some(WorktreeCopyAnswer::Failed { .. })));
         // Without what to copy, it says that it failed.
         assert_eq!(answer(json!({ "type": "copy" })).unwrap()["type"], "failed");
         folder.write("project/a.txt", "longer");
@@ -137,7 +149,13 @@ mod tests {
             files: 1,
             ..COPY_LIMITS
         };
-        let answer = answer_within(&FaultyDisk::default(), Platform::current(), &message, limits);
+        let answer = answer_within(
+            &FaultyDisk::default(),
+            Platform::current(),
+            &message,
+            limits,
+            &|| false,
+        );
         assert_eq!(
             serde_json::to_value(answer).unwrap(),
             json!({ "type": "failed", "message": "data has over 1 files", "overLimit": true })

@@ -77,6 +77,8 @@ mod window_calls;
 #[cfg(not(target_family = "wasm"))]
 mod window_crashes;
 #[cfg(not(target_family = "wasm"))]
+mod window_files;
+#[cfg(not(target_family = "wasm"))]
 mod window_messages;
 #[cfg(not(target_family = "wasm"))]
 mod window_panes;
@@ -139,7 +141,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             Ok(std::process::ExitCode::SUCCESS)
         }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
-        Command::Screens { small } => live::build_screens(&place, small),
+        Command::Screens { small } => live::build_pages(&place, small),
         Command::Package { without_runtime } => package::run(&place, without_runtime),
     }
 }

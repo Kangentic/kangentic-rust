@@ -9,6 +9,7 @@ use kangentic_ui_app::{AppStores, TerminalPage};
 use kangentic_ui_browser::app::{BrowserApp, BrowserParts};
 use kangentic_ui_browser::capture_composite::PageCanvas;
 use kangentic_ui_browser::pane_keyboard::PagePaneKeyboard;
+use kangentic_ui_browser::webview_types::WebviewEvent;
 use kangentic_ui_command_terminal::command_terminal_page::CommandTerminalPage;
 use kangentic_ui_common::messages::open_external;
 use kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets;
@@ -20,7 +21,53 @@ use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::sessions::DetailOptions;
 use kangentic_ui_windows::WindowsApp;
 
-use super::to_come::NoWebviews;
+use crate::pane_messages::PaneTells;
+
+#[cfg(feature = "spec-page")]
+use super::element_panes::ElementPanes;
+#[cfg(not(feature = "spec-page"))]
+use super::page_panes::PagePanes;
+
+#[cfg(feature = "spec-page")]
+pub use super::element_panes::{ElementPane as AppPane, ElementPanes as AppPanes};
+#[cfg(not(feature = "spec-page"))]
+pub use super::page_panes::{PagePane as AppPane, PagePanes as AppPanes};
+
+impl PaneTells {
+    /// As a Browser pane knows it. It hears nothing of the others.
+    pub fn as_webview_event(&self) -> Option<WebviewEvent> {
+        Some(match self {
+            Self::DomReady => WebviewEvent::DomReady,
+            Self::DidNavigate => WebviewEvent::DidNavigate,
+            Self::DidNavigateInPage { .. } => WebviewEvent::DidNavigateInPage,
+            Self::DidStopLoading => WebviewEvent::DidStopLoading,
+            Self::RenderProcessGone { reason } => WebviewEvent::RenderProcessGone {
+                reason: reason.clone(),
+            },
+            Self::Close => WebviewEvent::Close,
+            Self::Destroyed => WebviewEvent::Destroyed,
+            Self::DidFailLoad { .. }
+            | Self::DidFrameNavigate { .. }
+            | Self::HistoryChanged
+            | Self::Focus
+            | Self::Blur => return None,
+        })
+    }
+}
+
+/// How this page opens the pages of others.
+pub fn app_panes(windows: &WindowsApp) -> AppPanes {
+    #[cfg(not(feature = "spec-page"))]
+    return PagePanes {
+        core: windows.core.clone(),
+        pushes: Rc::clone(&windows.pushes),
+    };
+    #[cfg(feature = "spec-page")]
+    {
+        let _ = windows;
+        ElementPanes
+    }
+}
 
 /// The browser of a task, as a link finds it that knows only the task.
 struct Panes(AppStores);
@@ -114,7 +161,7 @@ pub fn browser_app(
         }),
         last_focused: Rc::clone(&terminals.last_focused),
         write_to_session: Box::new(move |session_id, data| line.write(session_id, data)),
-        webviews: Rc::new(NoWebviews),
+        webviews: Rc::new(app_panes(windows)),
         canvas: Rc::new(PageCanvas),
         create_id: Box::new(move || ids.new_id()),
         is_windows: platform == "win32",

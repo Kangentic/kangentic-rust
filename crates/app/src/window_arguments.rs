@@ -16,6 +16,38 @@ use crate::messages::SentPush;
 /// The list of texts on `window`. Without it the page is the main window's, in English.
 pub const WINDOW_ARGUMENTS: &str = "__kangenticWindowArguments";
 
+/// Before what this computer is, such as `darwin-arm64`: `platform` and `arch` of the original's preload.
+pub const COMPUTER_ARGUMENT_PREFIX: &str = "--kangentic-computer=";
+
+/// The page's arguments, with what this computer is.
+#[cfg(not(target_family = "wasm"))]
+pub fn with_computer(arguments: &[String]) -> Vec<String> {
+    use std::env::consts::{ARCH, OS};
+
+    // The names of Node.
+    let platform = match OS {
+        "windows" => "win32",
+        "macos" => "darwin",
+        other => other,
+    };
+    let arch = match ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    let computer = format!("{COMPUTER_ARGUMENT_PREFIX}{platform}-{arch}");
+    arguments.iter().cloned().chain([computer]).collect()
+}
+
+/// The platform and the processor type.
+#[cfg(any(target_family = "wasm", test))]
+pub fn computer(arguments: &[String]) -> Option<(&str, &str)> {
+    let computer = arguments
+        .iter()
+        .find_map(|argument| argument.strip_prefix(COMPUTER_ARGUMENT_PREFIX));
+    computer?.split_once('-')
+}
+
 /// Before the number of the page, in a window beside the main one. The original's page needs none: Electron sends a
 /// message to one page. Here each page picks out its own.
 pub const PAGE_ARGUMENT_PREFIX: &str = "--kangentic-page=";
@@ -136,6 +168,16 @@ mod tests {
         };
         assert_eq!(given(&["--kangentic-locale=de", "--kangentic-page=7"]), 7);
         assert_eq!(given(&["--kangentic-locale=de"]), 0);
+    }
+
+    #[test]
+    fn a_window_knows_what_this_computer_is() {
+        let arguments = with_computer(&["--kangentic-locale=de".to_owned()]);
+        assert_eq!(arguments[0], "--kangentic-locale=de");
+        let (platform, arch) = computer(&arguments).unwrap();
+        assert!(["win32", "darwin", "linux"].contains(&platform), "{platform}");
+        assert!(["x64", "arm64"].contains(&arch), "{arch}");
+        assert_eq!(computer(&[]), None);
     }
 
     #[test]

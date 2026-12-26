@@ -1,6 +1,7 @@
 //! What the artifacts and the first steps take from the other screens.
 
 use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::local_artifacts::{
     OnImportProgress, OnLiveLinkEscape, OnSettingsRequested,
 };
@@ -19,18 +20,18 @@ use kangentic_ui_terminals::elapsed_time::ElapsedTime;
 use web_sys::HtmlTextAreaElement;
 
 use super::app::{App, Links};
+use super::file_paths::path_for_file;
+use super::guest_page::GuestPageView;
 use super::pop_out::CONFIG;
 use super::terminals::{DrawerTerminal, image_paste};
-use super::to_come::ToCome;
 
 impl Elsewhere for Links {
     fn is_any_overlay_open(&self) -> bool {
         self.app().windows.overlays.is_any_overlay_open()
     }
 
-    // Only the program around the page could tell, and it does not yet.
-    fn path_for_file(&self, _: &web_sys::File) -> Option<String> {
-        None
+    fn path_for_file(&self, file: &web_sys::File) -> LocalBoxFuture<'static, String> {
+        path_for_file(&self.app().terminals.timers, file)
     }
 
     fn on_live_link_escape(&self, run: Box<dyn Fn(Number)>) -> Subscription {
@@ -42,9 +43,9 @@ impl Elsewhere for Links {
         self.app().windows.hear(move |_: OnSettingsRequested| run())
     }
 
-    fn guest_page(&self, _: GuestPage) -> Element {
+    fn guest_page(&self, page: GuestPage) -> Element {
         rsx! {
-            ToCome {}
+            GuestPageView { page }
         }
     }
 

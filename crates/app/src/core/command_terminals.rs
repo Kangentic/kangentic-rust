@@ -50,8 +50,6 @@ use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{AgentMessage, AgentSessions, PasteOptions, TerminalPaste};
 use kangentic_automations::turn_end::{AgentMessages, OpeningPrompt};
 use kangentic_automations::{AbortController, ChokepointReports};
-use kangentic_browser_sessions::annotation_drafts::{self, AnnotationDrafts};
-use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBrowserStore};
 use kangentic_database::SystemStamps;
 use kangentic_i18n::language;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
@@ -79,7 +77,6 @@ use super::git::{GitSide, Writers};
 use super::live::LiveAgents;
 use super::live_sessions::HeldReport;
 use super::naming::TerminalNames;
-use super::no_agents::NoPanes;
 use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::spawns::LiveStarts;
 use super::tools::files_of;
@@ -152,7 +149,7 @@ impl CommandTerminalSide {
             sessions: live.app.clone(),
             events: events.clone(),
             starts: slots.clone(),
-            browsers: Rc::new(slot_browsers(desk, live, from.browsers)),
+            browsers: Rc::new(slot_browsers(live, from.browsers)),
             window: Rc::new(shared.window.clone()),
             pop_outs: shared.pop_outs.clone(),
             repos: shared.repos(),
@@ -329,7 +326,7 @@ impl CommandTerminalSide {
 }
 
 /// The panes of a slot's browser, which end with its terminal.
-fn slot_browsers(desk: &Desk, live: &LiveAgents, browsers: &BrowserSide) -> SlotBrowsers {
+fn slot_browsers(live: &LiveAgents, browsers: &BrowserSide) -> SlotBrowsers {
     let parts = &browsers.parts;
     SlotBrowsers {
         shells: live.shells.clone(),
@@ -338,12 +335,9 @@ fn slot_browsers(desk: &Desk, live: &LiveAgents, browsers: &BrowserSide) -> Slot
         reasons: Arc::clone(&browsers.reasons),
         viewports: Arc::clone(&parts.viewports),
         throttles: Arc::clone(&parts.throttles),
-        addresses: Arc::new(BrowserUrlStore::new(Arc::new(NoPanes))),
-        layouts: Arc::new(CommandTerminalBrowserStore::new(Arc::new(NoPanes))),
-        drafts: Arc::new(AnnotationDrafts::new(
-            Arc::new(annotation_drafts::LocalDisk),
-            desk.runtime.clone(),
-        )),
+        addresses: Arc::clone(&browsers.app.addresses),
+        layouts: Arc::clone(&browsers.app.layouts),
+        drafts: Arc::clone(&browsers.app.drafts),
     }
 }
 

@@ -150,7 +150,7 @@ impl BrowserPaneRequests {
             return;
         }
         // Before the window, so that the window has the pane from its first drawing on.
-        apply_agent_pane_open(task_id, Some(request.purpose), app);
+        apply_agent_pane_open(task_id, request.purpose, app);
         app.sessions.set(|state| state.refresh_browser_url(task_id));
         renew_parked_guest_grace(app, task_id);
         self.waits.end(task_id);

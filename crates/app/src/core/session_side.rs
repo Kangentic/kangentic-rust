@@ -11,9 +11,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::background_shell::SystemOutputFiles;
-use kangentic_activity_tracking::{
-    CommandReader, SystemClock as TraceClock, Timers, TraceFiles, TraceRecorder,
-};
+use kangentic_activity_tracking::{CommandReader, SystemClock as TraceClock, TraceFiles, TraceRecorder};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_identity::CliIdentities;
 use kangentic_agent_common::agent::which::look_up_on_path;
@@ -45,8 +43,7 @@ use kangentic_pty_host::host_transport::{TransportParts, UtilityHostTransport};
 use kangentic_pty_host::protocol::HostInit;
 use kangentic_pty_host::report::{PTY_HOST_STALL_AT_QUIT_FILE_NAME, PtyHostReports, ReportParts};
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
-use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
-use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
+use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::WslHooks;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{MCP_RELAY_TIMEOUT, McpRelay, SystemRelayHttp};
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
@@ -68,6 +65,7 @@ use super::git::NoUsage;
 use super::live_typing::Later;
 use super::outside::{Log, LogUntilQuit, SilentTelemetry};
 use super::tools::ServerLater;
+use super::wsl::RunRelays;
 use crate::place::DATA_DIR;
 
 /// What the sessions take of the rest of the core.
@@ -75,7 +73,7 @@ pub struct SessionOutside {
     pub guard: RunGuard,
     /// The runtime with threads of its own. The talk with the host goes on there while this thread is busy.
     pub link: Handle,
-    pub timers: Rc<Timers>,
+    pub main: MainThread,
     pub off_main: Arc<OffMain>,
     /// Made after the sessions, with Git.
     pub pull_requests: Later<Arc<PullRequestRegistry>>,
@@ -85,6 +83,8 @@ pub struct SessionOutside {
     pub server: ServerLater,
     pub quitting: Arc<ShutdownFlag>,
     pub crashes: Arc<UtilityCrashRun>,
+    /// Opened here, because the runs in a distro are answered by what the sessions there are.
+    pub relays: RunRelays,
 }
 
 /// The session manager and what it stands on.
@@ -169,14 +169,16 @@ impl SessionSide {
         let SessionOutside {
             guard,
             link,
-            timers,
+            main,
             off_main,
             pull_requests,
             config_dir,
             server,
             quitting,
             crashes,
+            relays,
         } = outside;
+        let timers = Rc::clone(&main.timers);
         let log = Arc::new(LogUntilQuit(Arc::clone(&quitting)));
         let platform = Platform::current();
         let files = Arc::new(SystemFiles);
@@ -184,13 +186,6 @@ impl SessionSide {
         let home = std::env::home_dir().ok_or_else(|| io::Error::other("there is no home folder"))?;
         let home = home.display().to_string();
         let program = std::env::current_exe()?;
-        let tasks = Rc::new(TokioTasks);
-        let main = MainThread {
-            timers: Rc::clone(&timers),
-            tasks: tasks.clone(),
-            files: files.clone(),
-            watches: Rc::new(SystemWatches::new(tasks)),
-        };
 
         let host_reports = Arc::new(PtyHostReports::new(ReportParts {
             reports: Arc::new(Log),
@@ -284,6 +279,18 @@ impl SessionSide {
             transport.clone(),
             platform,
         );
+        let wsl_hooks = WslHooks {
+            platform,
+            bridges: Rc::new(Bridges),
+            relay: McpRelay {
+                http: Rc::new(SystemRelayHttp::new().map_err(io::Error::other)?),
+                server: Rc::new(move || server.for_relay()),
+                reporter: Arc::clone(&reporter),
+                timeout: MCP_RELAY_TIMEOUT,
+            },
+            read_tracked: Rc::new(|path| Box::pin(tokio::fs::read_to_string(path.to_owned()))),
+        };
+        relays.open(&main, wsl_hooks.clone(), Arc::clone(&reporter));
         let parts = ManagerParts {
             host: client,
             host_gap: transport.clone(),
@@ -309,17 +316,7 @@ impl SessionSide {
                 platform,
             )),
             hook_node: Arc::clone(&hook_node),
-            wsl_hooks: WslHooks {
-                platform,
-                bridges: Rc::new(Bridges),
-                relay: McpRelay {
-                    http: Rc::new(SystemRelayHttp::new().map_err(io::Error::other)?),
-                    server: Rc::new(move || server.for_relay()),
-                    reporter: Arc::clone(&reporter),
-                    timeout: MCP_RELAY_TIMEOUT,
-                },
-                read_tracked: Rc::new(|path| Box::pin(tokio::fs::read_to_string(path.to_owned()))),
-            },
+            wsl_hooks,
             distros: Rc::new(OffMainDistroReaper {
                 main: main.clone(),
                 wsl: Arc::new(WslPrograms::new(off_main, environment, link)),

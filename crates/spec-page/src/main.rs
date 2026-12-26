@@ -6,7 +6,7 @@ mod page {
     use base64::engine::general_purpose::STANDARD;
     use dioxus::prelude::*;
     use js_sys::{Array, Function, JSON, Reflect};
-    use kangentic_app::{Root, WINDOW_ARGUMENTS, launch, use_page_stores};
+    use kangentic_app::{COMPUTER_ARGUMENT_PREFIX, Root, WINDOW_ARGUMENTS, launch, use_page_stores};
     use kangentic_shared_domain::i18n::LOCALE_ARGUMENT_PREFIX;
     use kangentic_shared_domain::pop_out::{POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX};
     use kangentic_spec_page::on_window;
@@ -64,12 +64,20 @@ mod page {
         }
     }
 
+    /// `window.electronAPI[name]`, for a text that stands beside the groups.
+    fn text_of_api(name: &str) -> Option<String> {
+        let window = JsValue::from(web_sys::window()?);
+        let api = Reflect::get(&window, &"electronAPI".into()).ok()?;
+        Reflect::get(&api, &name.into()).ok()?.as_string()
+    }
+
     /// A spec sets on the mock what this window is. The main process of the original writes the same as arguments.
     fn window_arguments() -> Vec<String> {
         let descriptor = said("popOut", "getDescriptor").filter(JsValue::is_object);
         let descriptor = descriptor.and_then(|descriptor| JSON::stringify(&descriptor).ok());
         let warm_kind = said("popOut", "warmKind").and_then(|kind| kind.as_string());
         let locale = said("language", "getBootLocale").and_then(|locale| locale.as_string());
+        let computer = text_of_api("platform").zip(text_of_api("arch"));
         let after = |prefix: &str, value: Option<String>| value.map(|value| format!("{prefix}{value}"));
         [
             after(
@@ -78,6 +86,10 @@ mod page {
             ),
             after(POPOUT_WARM_ARG_PREFIX, warm_kind),
             after(LOCALE_ARGUMENT_PREFIX, locale),
+            after(
+                COMPUTER_ARGUMENT_PREFIX,
+                computer.map(|(platform, arch)| format!("{platform}-{arch}")),
+            ),
         ]
         .into_iter()
         .flatten()

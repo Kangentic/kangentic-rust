@@ -321,7 +321,13 @@ mod tests {
         }
 
         /// Where the type here says more than the original's.
-        const DIFFERENT: [(&str, &str, &str); 3] = [
+        const DIFFERENT: [(&str, &str, &str); 4] = [
+            // The main process sends a request without one when an agent gave none.
+            (
+                "browser.onPaneOpenRequest",
+                "purpose",
+                "Option<BrowserPaneOpenPurpose>",
+            ),
             // What a person types into a sign-in, which nothing may print.
             ("accounts.loginInput", "data", "Secret"),
             // A key of a JSON object is text, and this one is always a whole number.

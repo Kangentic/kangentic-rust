@@ -64,11 +64,11 @@ fn columns_for_width(width: f64) -> usize {
 
 /// The columns of the grid now, and again whenever it gets another width.
 ///
-/// As in the original, it looks for the grid only when it is first drawn and at another layout. A monitor that is
-/// opened while its first sessions load has no grid yet, and keeps one column until then.
-fn use_columns(grid: ElementRef, layout: OrUnknown<MonitorLayout>) -> usize {
+/// The original looks for the grid when it is first drawn and at another layout. Its monitor is loaded late, so the
+/// first sessions are there before it is drawn. Here it is drawn before them, so it looks again once they are there.
+fn use_columns(grid: ElementRef, layout: OrUnknown<MonitorLayout>, is_loading: bool) -> usize {
     let mut columns = use_signal(|| 1);
-    use_effect_on(layout, move |layout| {
+    use_effect_on((layout, is_loading), move |(layout, _)| {
         let element = grid.get()?;
         let has_cards = *layout == MonitorLayout::Cards;
         let mut resolve = {
@@ -382,7 +382,7 @@ pub fn MonitorBody() -> Element {
         (Rc::new(config.backlog.label_colors.clone()), shows_trail)
     });
     let grid = use_element_ref();
-    let columns = use_columns(grid.clone(), view.layout.clone());
+    let columns = use_columns(grid.clone(), view.layout.clone(), is_loading);
     let units = use_units(&rows, &view, columns);
     // The same list as long as it has the same sessions, so that only a change of those draws the numbers again.
     let scoped =

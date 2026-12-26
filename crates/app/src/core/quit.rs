@@ -25,16 +25,18 @@ use kangentic_app_messages::session_metrics::SessionMetrics;
 use kangentic_app_services::app::OpenProject as _;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
 use kangentic_pty_sessions::manager::PtyKillReport;
 use kangentic_pty_sessions::reports::abandoned::record_abandoned_launches;
 use kangentic_shared_types::{Session, SessionRecord};
+use kangentic_transitions::session_lifecycle::BrowserHolds;
 use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
 use rusqlite::Connection;
 
+use super::browsers::BrowserUpkeep;
 use super::desk::Desk;
 use super::live::LiveAgents;
 use super::news::News;
-use super::no_agents::NoPanes;
 use super::shared::{AppProjects, OpenNow};
 
 /// See the module.
@@ -52,6 +54,8 @@ impl Quit {
         desk: &Desk,
         live: Option<LiveAgents>,
         usage: LastNumbers,
+        (browser, upkeep): (&Rc<dyn BrowserHolds>, BrowserUpkeep),
+        spares: SpareWorktreePool,
         (news, quit_cause): (&Rc<News>, &Arc<QuitCause>),
     ) -> Self {
         let app = Rc::new(CoreParts {
@@ -59,6 +63,8 @@ impl Quit {
             board: desk.board_files.clone(),
             program: OnceCell::new(),
             news: Rc::clone(news),
+            browser: upkeep,
+            spares,
             typing: live.as_ref().map(|live| Rc::clone(&live.typing.scheduler)),
             open: desk.open_now.clone(),
             abandoned_launches: desk.databases.paths().config_dir().join(ABANDONED_LAUNCHES_FILE),
@@ -73,7 +79,7 @@ impl Quit {
                 sessions,
                 databases: Rc::new(AppProjects::new(desk)),
                 stamps: Rc::new(SystemStamps),
-                browser: Rc::new(NoPanes),
+                browser: Rc::clone(browser),
                 usage: Rc::new(usage),
                 quit_cause: Arc::clone(quit_cause),
                 is_ephemeral: false,
@@ -144,6 +150,8 @@ struct CoreParts {
     /// It is made after this.
     program: OnceCell<Weak<Program>>,
     news: Rc<News>,
+    browser: BrowserUpkeep,
+    spares: SpareWorktreePool,
     typing: Option<Rc<TerminalSubmitScheduler>>,
     open: OpenNow,
     abandoned_launches: PathBuf,
@@ -166,6 +174,8 @@ impl CleanUpApp for CoreParts {
                     typing.cancel_all();
                 }
             }
+            CleanUpStep::AbortSpareWorktrees => self.spares.abort_all_builds(),
+            CleanUpStep::DestroyLanes => self.browser.destroy_lanes(),
             // `at_the_end` of `thread.rs` ends the others, and closes the databases after the wait for the terminals.
             _ => {}
         }

@@ -29,13 +29,11 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::agent::cli_print::CliRuns;
-use kangentic_agent_common::agent::cli_target::{CliTargets, WslShellSpec, WslTags};
+use kangentic_agent_common::agent::cli_target::CliTargets;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::{Clock, SystemClock};
 use kangentic_agent_common::files::{Files as _, SystemFiles};
-use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_common::utility_process::off_main_pty::{OffMainPtySpawner, PtyError};
 use kangentic_agent_core::adapter::aider::AiderAgent;
 use kangentic_agent_core::adapter::antigravity::AntigravityAgent;
@@ -66,6 +64,7 @@ use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
 use kangentic_tool_server::caller_url::url_names_task_session_caller;
 
 use super::starting::{SeenByAgents, Starting};
+use super::wsl::{RunRelays, SystemWslTags, run_wsl};
 use crate::shipped::{HOOK_PROGRAM, beside_this_program};
 
 /// `SESSION_ID_CAPTURE_CEILING_MS`, which the terminals have as a number with a fraction.
@@ -81,27 +80,12 @@ pub struct AgentSide {
     pub distros: Arc<WslDistros>,
     pub runs: Arc<CliRuns>,
     pub answers: Arc<AnswerDirectories>,
+    /// Answers the tool calls of a run in a distro.
+    pub relays: RunRelays,
     /// Looks for the agents' programs, and finds none here.
     pub detection: Arc<DetectionServices>,
     /// What reads the agents' output needs of them.
     pub adapters: KnownAdapters,
-}
-
-/// WSL is another computer as far as the core is concerned, and it asks none.
-pub struct NoWsl;
-
-impl WslTags for NoWsl {
-    fn list_in_wsl_env(&self, environment: Environment, _: &[String], _: Option<&str>) -> Environment {
-        environment
-    }
-
-    fn parse_wsl_shell_spec(&self, _shell: &str) -> Option<WslShellSpec> {
-        None
-    }
-
-    fn parse_default_distro(&self, _output: &str) -> Option<String> {
-        None
-    }
 }
 
 /// A start that is over, for a worker: only the core itself begins one, as in the original.
@@ -137,11 +121,12 @@ impl AgentSide {
             look_up,
         } = starting.agents.clone();
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        let distros = Arc::new(WslDistros::new(
-            Arc::new(|_, _| Box::pin(async { Err(no_distro()) })),
-            clock.clone(),
-        ));
-        let targets = CliTargets::new(off_main.clone(), distros.clone(), Arc::new(NoWsl), platform);
+        let distros = Arc::new(WslDistros::new(run_wsl(off_main.clone()), clock.clone()));
+        let tags = Arc::new(SystemWslTags);
+        let targets = CliTargets::new(off_main.clone(), distros.clone(), tags, platform);
+        let relays = RunRelays::default();
+        let relay = relays.clone();
+        let relay = Arc::new(move |directory: &str, events_path: &str| relay.start(directory, events_path));
         let targets = Arc::new(targets.with_environment(environment.clone()));
         let mut detection = DetectionServices::new(
             Arc::new(SystemFiles),
@@ -208,7 +193,7 @@ impl AgentSide {
             detection: detection.clone(),
             runs: runs.clone(),
             answers: answers.clone(),
-            start_run_relay: Arc::new(|_, _| Box::new(())),
+            start_run_relay: relay.clone(),
             hook: hook.clone(),
             limits: copilot_kimi_cursor::Limits {
                 hook_detail_cap: HOOK_DETAIL_CAP,
@@ -230,7 +215,7 @@ impl AgentSide {
             answers: answers.clone(),
             http: Arc::new(SystemHttp::new().map_err(io::Error::other)?),
             hook: hook.clone(),
-            start_hook_inbox: Arc::new(|_, _| Box::new(())),
+            start_hook_inbox: relay.clone(),
             plugins,
             platform,
             environment: environment.clone(),
@@ -285,7 +270,7 @@ impl AgentSide {
             config_path,
             last_scan_path: None,
             names_task_session,
-            start_run_relay: Arc::new(|_, _| Box::new(())),
+            start_run_relay: relay.clone(),
             open_pty_here: no_terminal(),
             probe_timings: ProbeTimings::default(),
             machine: claude_machine.clone(),
@@ -362,6 +347,7 @@ impl AgentSide {
             distros,
             runs,
             answers,
+            relays,
             detection: for_the_list,
             adapters,
         })
@@ -370,10 +356,6 @@ impl AgentSide {
 
 fn names_task_session(url: &str) -> bool {
     url_names_task_session_caller(Some(url))
-}
-
-fn no_distro() -> ExecError {
-    ExecError::Other("the core asks no WSL distribution".to_owned())
 }
 
 #[cfg(test)]

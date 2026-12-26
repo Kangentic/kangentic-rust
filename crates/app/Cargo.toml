@@ -10,10 +10,6 @@ build = "build.rs"
 # `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
 [package.metadata.port]
 sources = []
-# What the core does in a small way, until the crate with the original lands.
-open = [
-    { name = "FileWatcher", from = "src/main/pty/readers/file-watcher.ts" },
-]
 
 [lints]
 workspace = true
@@ -36,6 +32,7 @@ serde_json.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 kangentic-devtools-screens = { path = "../devtools-screens" }
 kangentic-terminal-view = { path = "../terminal-view" }
@@ -83,6 +80,7 @@ features = [
     "HtmlTextAreaElement",
     "KeyboardEvent",
     "MediaQueryList",
+    "MouseEvent",
     "Navigator",
     "Node",
     "Performance",
@@ -150,6 +148,7 @@ kangentic-tool-server = { path = "../tool-server" }
 kangentic-transitions = { path = "../transitions" }
 kangentic-workflow-core = { path = "../workflow-core" }
 global-hotkey = "0.11"
+dirs = "7"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 opener = { version = "0.9", features = ["reveal"] }
 # The handle of a window, as the system has it, for the panes in it.
@@ -161,6 +160,7 @@ rusqlite.workspace = true
 sha2.workspace = true
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
 tauri = { version = "2.13", features = ["custom-protocol"] }
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = "0.7"

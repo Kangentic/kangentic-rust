@@ -21,13 +21,13 @@ use kangentic_app_messages_tasks::local_artifacts::{
 use kangentic_app_services::clipboard_image::PastedImages;
 use kangentic_artifact_store::actions::ArtifactActions;
 use kangentic_artifact_store::answer_turns::AnswerTurns;
+use kangentic_artifact_store::browser::HiddenPages;
 use kangentic_artifact_store::builds::ArtifactBuilds;
 use kangentic_artifact_store::delivery::{ArtifactDeliveries, DeliveryParts};
 use kangentic_artifact_store::delivery_order::DeliveryOrder;
 use kangentic_artifact_store::design_kit::KitLocks;
 use kangentic_artifact_store::error::{ArtifactError, Result};
 use kangentic_artifact_store::files::local::{LocalDisk, PatientDisk};
-use kangentic_artifact_store::live_link_guests::LiveLinkGuests;
 use kangentic_artifact_store::notes_relay::{AppDesigner, NotesRelay, RelayDesigner, relay_reporter};
 use kangentic_artifact_store::originals::claude::ClaudeLayoutReports;
 use kangentic_artifact_store::originals::conversions::FileConversions;
@@ -61,9 +61,10 @@ use kangentic_tool_commands::app::{ArtifactTools, ViewerPictures};
 use serde_json::{Value, json};
 
 use super::board::BoardSide;
+use super::browsers::BrowserSide;
 use super::design_agents::DesignAgentSide;
 use super::git::GitSide;
-use super::no_design_agent::{NoDesignAgent, NoHiddenPages};
+use super::no_design_agent::NoDesignAgent;
 use super::outside::Log;
 use super::own_files::OwnFiles;
 use super::shared::{Announcer, MainPage, OnTheDesk, Shared};
@@ -97,7 +98,13 @@ fn machine() -> Machine {
 
 impl ArtifactSide {
     /// Has to be called on the desk's thread.
-    pub fn new(shared: &Shared, git: &GitSide, board: &BoardSide, designs: Option<&DesignAgentSide>) -> Self {
+    pub fn new(
+        shared: &Shared,
+        git: &GitSide,
+        board: &BoardSide,
+        designs: Option<&DesignAgentSide>,
+        browsers: &BrowserSide,
+    ) -> Self {
         let artifacts = &board.artifacts;
         let platform = Platform::current();
         let log = Arc::new(Log);
@@ -114,7 +121,7 @@ impl ArtifactSide {
             guides,
         } = AgentsOfArtifacts::new(shared, designs);
         let locks = Arc::new(shared.locks.clone());
-        let pages = Arc::new(NoHiddenPages);
+        let pages = Arc::new(HiddenPages::new(Arc::clone(&browsers.lanes)));
         let (order, captures) = (DeliveryOrder::default(), Arc::<CaptureOrder>::default());
         let buttons = Arc::<PublishButtonsShown>::default();
         let answers = Arc::new(AnswerTurns::new(
@@ -273,8 +280,8 @@ impl ArtifactSide {
             },
             ArtifactWindows {
                 views: announcements.clone(),
-                viewers: pages,
-                guests: Arc::<LiveLinkGuests>::default(),
+                viewers: Arc::new(browsers.viewers()),
+                guests: Arc::clone(&browsers.live_links),
                 buttons,
                 clipboard: Rc::new(shared.desktop.clone()),
                 main_window: Rc::new(shared.window.clone()),

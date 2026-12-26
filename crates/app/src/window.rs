@@ -34,6 +34,7 @@ use crate::window_calls::{answer_the_core, show_without_focus};
 #[cfg(target_os = "macos")]
 use crate::window_crashes::page_ended;
 use crate::window_crashes::watch;
+use crate::window_files::tell_paths;
 use crate::window_messages::Happened;
 use crate::window_panes::{self, PANES_FOLDER, WindowPanes};
 
@@ -375,6 +376,7 @@ fn show(
         // There is one main window, so this is the first time.
         let _ = pages.panes.set(WindowPanes::new(app.handle(), pages, folder));
         watch(&window, None, pages)?;
+        tell_paths(&window)?;
     }
     Ok(())
 }

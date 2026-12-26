@@ -12,7 +12,7 @@ use kangentic_run_guard::RunGuard;
 
 use crate::error::AppError;
 use crate::messages::{AskBuild, StopCore};
-use crate::place::{DATA_DIR, folder_in};
+use crate::place::{COPIED_FROM, DATA_DIR, folder_in};
 
 /// How long a core may take to answer after it was started, and to end after it was asked to.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -31,6 +31,7 @@ const FAILURE: &str = "core-failure.txt";
 #[derive(Debug, Clone)]
 pub struct CoreProgram {
     program: PathBuf,
+    copied_from: Option<PathBuf>,
     build: String,
 }
 
@@ -41,11 +42,19 @@ impl CoreProgram {
         let this = env::current_exe()?;
         let build = build_of(&this)?;
         if !cfg!(debug_assertions) {
-            return Ok(Self { program: this, build });
+            return Ok(Self {
+                program: this,
+                copied_from: None,
+                build,
+            });
         }
         let part = format!("part-{}", std::process::id());
         let program = copy_of(&this, &build, &folder_in(guard, "core")?, &part)?;
-        Ok(Self { program, build })
+        Ok(Self {
+            program,
+            copied_from: Some(this),
+            build,
+        })
     }
 
     fn start(&self, data_dir: &Path) -> io::Result<()> {
@@ -56,6 +65,9 @@ impl CoreProgram {
         command.current_dir(data_dir);
         // The copy is in no checkout, so it cannot find the folder by itself.
         command.env(DATA_DIR, data_dir);
+        if let Some(program) = &self.copied_from {
+            command.env(COPIED_FROM, program);
+        }
         start_detached(&mut command)?;
         Ok(())
     }
@@ -228,6 +240,7 @@ mod tests {
         let data = home.path().join("new").join("data");
         let core = CoreProgram {
             program: home.path().join("no-program"),
+            copied_from: None,
             build: "1".to_owned(),
         };
         assert!(core.start(&data).is_err());

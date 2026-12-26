@@ -50,6 +50,17 @@ impl Pushes {
         }
     }
 
+    /// To one page alone, for what the original has no channel for.
+    pub fn send_push_to(&self, page: u32, push: &impl Push) {
+        match SentPush::of(push) {
+            Some(push) => self.put(SentPush {
+                to: Some(page),
+                ..push
+            }),
+            None => tracing::error!("[push] a message could not be written"),
+        }
+    }
+
     fn put(&self, push: SentPush) {
         if let Some(records) = self.records.get() {
             let is_dropped = !self.line.is_followed();

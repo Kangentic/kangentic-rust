@@ -27,7 +27,7 @@ use serde_json::Value;
 pub use fake::FakeCore;
 pub use terminal::{Joined, TerminalEnds, TerminalUpdate};
 #[cfg(target_family = "wasm")]
-pub use window::WindowLink;
+pub use window::{WindowLink, tell_window};
 
 /// An answer, or why there is none.
 pub type Answer = Pin<Box<dyn Future<Output = Result<Value, Failure>>>>;

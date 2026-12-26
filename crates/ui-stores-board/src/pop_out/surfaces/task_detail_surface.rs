@@ -100,7 +100,7 @@ fn follow_pane_requests(app: &PopOutApp, params: &PopOutTaskDetailParams, life: 
     let (window, task) = (app.clone(), params.clone());
     app.hear(life, move |open: browser::OnPaneOpenRequest| {
         if open.project_id == task.project_id && open.task_id == task.task_id {
-            apply_agent_pane_open(&task.task_id, Some(open.purpose), &Panes(&window));
+            apply_agent_pane_open(&task.task_id, open.purpose, &Panes(&window));
             window
                 .sessions
                 .set(|state| state.refresh_browser_url(&task.task_id));

@@ -17,6 +17,7 @@ use kangentic_core_link::Topic;
 use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Manager, Theme, UserAttentionType, WebviewWindow};
 use tokio::sync::oneshot;
 
@@ -29,6 +30,25 @@ use crate::window_messages::{
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 type Done = Result<Value, Error>;
+
+/// `setProgressBar(progress)`
+fn bar_of(progress: f64) -> ProgressBarState {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is from 0 to 1 here"
+    )]
+    let percent = || (progress * 100.0) as u64;
+    let (status, progress) = match progress {
+        gone if gone < 0.0 => (ProgressBarStatus::None, None),
+        unknown if unknown > 1.0 => (ProgressBarStatus::Indeterminate, None),
+        _ => (ProgressBarStatus::Normal, Some(percent())),
+    };
+    ProgressBarState {
+        status: Some(status),
+        progress,
+    }
+}
 
 /// What the text of an update holds.
 #[derive(Deserialize)]
@@ -124,7 +144,8 @@ impl WindowCalls {
                     .panes
                     .get()
                     .ok_or_else(|| "this window has no panes".into());
-                self.answer(id, panes.and_then(|panes| json(panes.take(asked))));
+                let taken = panes.map(|panes| panes.take(asked));
+                self.answer(id, taken.and_then(json));
             }
             WindowCall::WriteText(text) => self.answer(id, self.write_text(text)),
             WindowCall::OnWindow { page, act } => self.answer(id, self.act(page, act)),
@@ -141,6 +162,11 @@ impl WindowCalls {
             }),
             WindowCall::SetPlace { page, place } => {
                 self.change(id, page, |window| Ok(put_at(window, place)?));
+            }
+            WindowCall::SetProgress { page, progress } => {
+                let window = self.window(page);
+                let drawn = window.and_then(|window| Ok(window.set_progress_bar(bar_of(progress))?));
+                self.answer(id, drawn.and_then(json));
             }
             WindowCall::Displays => {
                 let desks = desks(&self.app).map_err(Error::from);
@@ -235,7 +261,7 @@ impl WindowCalls {
     }
 
     async fn show_message(&self, message: ShownMessage) -> Result<usize, Error> {
-        let window = self.window(None)?;
+        let window = self.window(message.page)?;
         let last = message.buttons.last().cloned();
         let showing = self.on_main(move || message_box(&window, message)).await?;
         Ok(match showing.await {
@@ -328,6 +354,8 @@ impl WindowCalls {
             WindowAct::Reload => window.reload(),
             WindowAct::Flash => window.request_user_attention(Some(UserAttentionType::Critical)),
             WindowAct::StopFlashing => window.request_user_attention(None),
+            WindowAct::LeaveFullScreen => window.set_fullscreen(false),
+            WindowAct::FocusPage => AsRef::<tauri::Webview>::as_ref(&window).set_focus(),
         }?;
         json(())
     }
@@ -433,13 +461,19 @@ fn try_keys(keys: &str) -> Result<bool, Error> {
 }
 
 pub fn standing(window: &WebviewWindow) -> tauri::Result<Standing> {
+    let (content, scale) = (window.inner_size()?, window.scale_factor()?);
     Ok(Standing {
         focused: window.is_focused()?,
         minimized: window.is_minimized()?,
         maximized: window.is_maximized()?,
         bounds: place_of_window(window)?,
         dark: window.theme()? == Theme::Dark,
-        scale: window.scale_factor()?,
+        scale,
+        content: (
+            f64::from(content.width) / scale,
+            f64::from(content.height) / scale,
+        ),
+        full_screen: window.is_fullscreen()?,
     })
 }
 

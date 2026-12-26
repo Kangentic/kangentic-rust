@@ -160,19 +160,19 @@ impl TaskVarsHost for Host {
 }
 
 impl PromptVarsHost for Host {
-    fn project(&self, project_id: &str) -> Option<PromptProject> {
-        (project_id == "proj-1").then(|| PromptProject {
+    fn project(&self, project_id: &str) -> Result<Option<PromptProject>, VarsFailure> {
+        Ok((project_id == "proj-1").then(|| PromptProject {
             name: "One".to_owned(),
             path: "/projects/one".to_owned(),
-        })
+        }))
     }
 
     fn default_base_branch(&self, project_path: Option<&str>) -> String {
         format!("main of {project_path:?}")
     }
 
-    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Vec<String> {
-        vec![format!("/files/{project_id}/{task_id}.png")]
+    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Result<Vec<String>, VarsFailure> {
+        Ok(vec![format!("/files/{project_id}/{task_id}.png")])
     }
 
     fn dev_port(&self, _task_id: &str) -> Option<u16> {
@@ -302,12 +302,13 @@ fn finds_the_prompt_that_was_picked() {
 fn fills_in_a_prompt_for_a_task() {
     let host = Host::with_prompts();
     let body = "{{title}}|{{projectName}}|{{projectPath}}|{{baseBranch}}|{{port}}|{{column}}|{{attachments}}|{{design_guide}}";
-    let known = interpolate_prompt_for_task(&host, "proj-1", &task("t1"), body);
+    let known = interpolate_prompt_for_task(&host, "proj-1", &task("t1"), body).unwrap();
     assert_eq!(
         known,
         "Fix the login|One|/projects/one|main of Some(\"/projects/one\")|4100||\n/files/proj-1/t1.png|<guide of /projects/one>"
     );
-    let gone = interpolate_prompt_for_task(&host, "gone", &task("t1"), "{{projectName}}{{baseBranch}}");
+    let gone =
+        interpolate_prompt_for_task(&host, "gone", &task("t1"), "{{projectName}}{{baseBranch}}").unwrap();
     assert_eq!(gone, "main of None");
 }
 

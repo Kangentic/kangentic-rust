@@ -23,7 +23,8 @@ thread_local! {
 type Job<App> = Box<dyn FnOnce(&Rc<App>) + Send>;
 
 /// Asks an `App`, which belongs to one thread. On that thread it is asked directly.
-pub(crate) struct MainThread<App>(mpsc::UnboundedSender<Job<App>>);
+#[derive(Debug)]
+pub struct MainThread<App>(mpsc::UnboundedSender<Job<App>>);
 
 impl<App> Clone for MainThread<App> {
     fn clone(&self) -> Self {
@@ -33,12 +34,12 @@ impl<App> Clone for MainThread<App> {
 
 impl<App: 'static> MainThread<App> {
     /// Must be called on the thread of `app`. There is one of each type.
-    pub(crate) fn of(app: &Rc<App>, background: &dyn Background) -> Self {
+    pub fn of(app: &Rc<App>, background: &dyn Background) -> Self {
         Self::of_weak(Rc::downgrade(app), background)
     }
 
     /// The same for an `app` that is still being made. It has to be made before anybody is asked.
-    pub(crate) fn of_weak(app: Weak<App>, background: &dyn Background) -> Self {
+    pub fn of_weak(app: Weak<App>, background: &dyn Background) -> Self {
         HERE.with_borrow_mut(|here| here.insert(TypeId::of::<App>(), app.clone()));
         let (sender, mut jobs) = mpsc::unbounded_channel::<Job<App>>();
         background.spawn(Box::pin(async move {
@@ -59,7 +60,7 @@ impl<App: 'static> MainThread<App> {
     }
 
     /// Waits for the answer, which is `gone` when the app is.
-    pub(crate) fn ask<Answer: Send + 'static>(
+    pub fn ask<Answer: Send + 'static>(
         &self,
         gone: Answer,
         question: impl FnOnce(&Rc<App>) -> Answer + Send + 'static,
@@ -79,7 +80,7 @@ impl<App: 'static> MainThread<App> {
     }
 
     /// Does not wait.
-    pub(crate) fn tell(&self, note: impl FnOnce(&Rc<App>) + Send + 'static) {
+    pub fn tell(&self, note: impl FnOnce(&Rc<App>) + Send + 'static) {
         match Self::here() {
             Some(app) => note(&app),
             // An app that is gone needs to hear nothing.

@@ -60,6 +60,12 @@ pub trait GuestPage: Page {
     /// An agent begins to drive. When the page has the keyboard, the app takes it back first, so that what the
     /// user types meanwhile does not reach the page.
     fn give_keyboard_back(&self);
+    /// Whether the page's own history has one before this, or one after it.
+    fn can_go(&self, _is_back: bool) -> bool {
+        false
+    }
+    /// Starts to go there.
+    fn go(&self, _is_back: bool) {}
 }
 
 /// Where a page is shown.

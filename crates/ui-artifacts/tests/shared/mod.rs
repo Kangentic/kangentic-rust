@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::future::{pending, poll_fn};
+use std::future::{pending, poll_fn, ready};
 use std::rc::Rc;
 use std::task::Poll;
 
@@ -603,8 +603,9 @@ impl Elsewhere for FakeElsewhere {
         Subscription::new(|| {})
     }
 
-    fn path_for_file(&self, file: &web_sys::File) -> Option<String> {
-        self.window.paths.borrow().get(&file.name()).cloned()
+    fn path_for_file(&self, file: &web_sys::File) -> LocalBoxFuture<'static, String> {
+        let path = self.window.paths.borrow().get(&file.name()).cloned();
+        Box::pin(ready(path.unwrap_or_default()))
     }
 
     fn guest_page(&self, page: GuestPage) -> Element {

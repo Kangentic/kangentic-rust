@@ -464,7 +464,7 @@ fn TaskLayer(layer: TaskWindowLayer) -> Element {
         }
     };
     rsx! {
-        div { class: "absolute inset-0", "data-window-layer-root": "", onmounted: place,
+        div { class: "absolute inset-0", onmounted: place,
             if is_there() {
                 WindowManagerLayer {
                     manager,

@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, io};
 
-use crate::place::checkout_around;
+use crate::place::{checkout_around, original_program};
 
 /// `productName` of `tauri.conf.json`, and the name of the folder on Linux. It has no space, because the hook
 /// program's path is part of commands that some agents take apart at spaces.
@@ -130,13 +130,13 @@ pub fn folder(program: &Path, system: &str) -> PathBuf {
 
 /// [`folder`] for the program that runs.
 pub fn beside_this_program() -> io::Result<PathBuf> {
-    Ok(folder(&env::current_exe()?, env::consts::OS))
+    Ok(folder(&original_program()?, env::consts::OS))
 }
 
 /// Where the libraries of `SPEECH_FOLDER` or `SEARCH_FOLDER` are: beside an installed program, and in the npm package
 /// they come from in a checkout. None where this system has none of them, or the packages are not installed.
 pub fn libraries(name: &str) -> io::Result<Option<PathBuf>> {
-    let program = env::current_exe()?;
+    let program = original_program()?;
     let installed = folder(&program, env::consts::OS).join(name);
     if installed.is_dir() {
         return Ok(Some(installed));

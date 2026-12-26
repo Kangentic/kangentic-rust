@@ -1,6 +1,5 @@
-//! What is true of a core with no Design agent, no agent's terminal and no page of its own, for the artifacts.
-//!
-//! `join-all` replaces all of it.
+//! What is true for the artifacts of a core with no Design agent and no agent's terminal. No agent runs outside the test
+//! container.
 
 use std::sync::Arc;
 
@@ -8,20 +7,13 @@ use async_trait::async_trait;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_app_messages_tasks::local_artifacts::TaskDesigner;
-use kangentic_artifact_store::board_pick::ViewerPages;
 use kangentic_artifact_store::error::{ArtifactError, Result};
-use kangentic_artifact_store::live_page::{
-    PageFrame, SnapshotPages, SnapshotRequest, SnapshotWork, StillPages, StillWork,
-};
 use kangentic_artifact_store::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles, TaskAgents,
 };
-use kangentic_artifact_store::picture_size::PictureSize;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
 
 use super::no_agents::NO_SESSION;
-
-const NO_PAGE: &str = "The core opens no page to draw yet";
 
 fn no_session() -> ArtifactError {
     ArtifactError::Refused(NO_SESSION.to_owned())
@@ -100,28 +92,5 @@ impl SessionFiles for NoDesignAgent {
         _files: Vec<SessionFile>,
     ) -> Result<Vec<Option<DeliveredFile>>> {
         Err(no_session())
-    }
-}
-
-/// The hidden pages that pictures and copies of links are taken of, and the viewers in the windows.
-pub struct NoHiddenPages;
-
-#[async_trait]
-impl StillPages for NoHiddenPages {
-    async fn with_still_page(&self, _url: &str, _size: PictureSize, _work: StillWork<'_>) -> Result<()> {
-        Err(ArtifactError::Refused(NO_PAGE.to_owned()))
-    }
-}
-
-#[async_trait]
-impl SnapshotPages for NoHiddenPages {
-    async fn with_snapshot_page(&self, _request: SnapshotRequest, _work: SnapshotWork<'_>) -> Result<()> {
-        Err(ArtifactError::Refused(NO_PAGE.to_owned()))
-    }
-}
-
-impl ViewerPages for NoHiddenPages {
-    fn shown_in(&self, _window_id: u32, _page_id: i64) -> Option<Arc<dyn PageFrame>> {
-        None
     }
 }

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost};
+use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost, VarsFailure};
 use kangentic_agent_launch::prompt::{RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput};
 use kangentic_app_messages::git_stats_capture::resolve_default_base_branch;
 use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
@@ -21,7 +21,7 @@ use super::outside::Log;
 use super::shared::{AppProjects, AppSettings};
 use super::workflows::WorkflowsLater;
 
-/// See the module. What cannot be read is left empty, as the prompt goes to an agent all the same.
+/// See the module.
 #[derive(Clone)]
 pub struct PromptHost {
     pub projects: AppProjects,
@@ -57,24 +57,22 @@ impl TaskVarsHost for PromptHost {
 }
 
 impl PromptVarsHost for PromptHost {
-    fn project(&self, project_id: &str) -> Option<PromptProject> {
-        let project = Projects::get(&self.projects, project_id).ok()??;
-        Some(PromptProject {
+    fn project(&self, project_id: &str) -> Result<Option<PromptProject>, VarsFailure> {
+        let project = Projects::get(&self.projects, project_id)?;
+        Ok(project.map(|project| PromptProject {
             name: project.name,
             path: project.path,
-        })
+        }))
     }
 
     fn default_base_branch(&self, project_path: Option<&str>) -> String {
         resolve_default_base_branch(&self.settings, &self.settings, project_path)
     }
 
-    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Vec<String> {
-        let Ok(database) = Databases::get(&self.projects, project_id) else {
-            return Vec::new();
-        };
+    fn attachment_paths(&self, project_id: &str, task_id: &str) -> Result<Vec<String>, VarsFailure> {
+        let database = Databases::get(&self.projects, project_id)?;
         let attachments = AttachmentRepository::new(&database, &SystemStamps, &LocalAttachmentFiles);
-        attachments.get_paths_for_task(task_id).unwrap_or_default()
+        Ok(attachments.get_paths_for_task(task_id)?)
     }
 
     fn dev_port(&self, task_id: &str) -> Option<u16> {

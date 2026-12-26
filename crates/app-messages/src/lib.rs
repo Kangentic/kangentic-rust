@@ -22,7 +22,7 @@ mod detached;
 pub mod git_stats_capture;
 pub mod i18n;
 pub mod ipc_context;
-mod main_thread;
+pub mod main_thread;
 pub mod notifications;
 pub mod register_all;
 pub mod send_to_renderer;

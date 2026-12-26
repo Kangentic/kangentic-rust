@@ -129,6 +129,7 @@ use super::artifacts::{PageStorage, follow_imports};
 use super::browser::{browser_app, links_of_tasks};
 use super::changes::changes_app;
 use super::dictation::provide_dictation;
+use super::file_paths::path_for_file;
 use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
 use super::line::{InView, ShownSessions};
@@ -136,7 +137,7 @@ use super::outside::{Catalog, show_shared_stores};
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
-use crate::window_arguments::{page_number, window_arguments};
+use crate::window_arguments::{self, page_number, window_arguments};
 
 static APP: GlobalSignal<Option<App>> = Signal::global(|| None);
 
@@ -281,8 +282,14 @@ pub(super) fn is_mac() -> bool {
     is_mac_platform(platform())
 }
 
-/// `platform` of the original.
+/// `platform` of the original. A window that was not told, such as one the test container opens, asks its browser.
 fn platform() -> &'static str {
+    match window_arguments::computer(&window_arguments()) {
+        Some(("darwin", _)) => return "darwin",
+        Some(("linux", _)) => return "linux",
+        Some(_) => return "win32",
+        None => {}
+    }
     let agent = web_sys::window().and_then(|window| window.navigator().user_agent().ok());
     match agent {
         Some(agent) if agent.contains("Mac OS") => "darwin",
@@ -449,8 +456,10 @@ fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) 
         timers: Rc::clone(&ground.timers),
         layouts: held.layouts,
         resize_gate: held.gate,
-        // A page of a Tauri window never learns the path of a dropped file. The window itself does.
-        path_for_file: Box::new(|_| String::new()),
+        path_for_file: {
+            let timers = Rc::clone(&ground.timers);
+            Box::new(move |file| path_for_file(&timers, file))
+        },
     })
 }
 
@@ -536,7 +545,12 @@ fn artifacts_of(ground: &Ground, stores: &AppStores, terminals: &TerminalPage) -
 
 fn computer(platform: &str) -> Computer {
     // The only thing that reads the second is whether local models run here, which needs `arm64` on a Mac.
-    let arch = if platform == "darwin" { "arm64" } else { "x64" };
+    let arguments = window_arguments();
+    let arch = match window_arguments::computer(&arguments) {
+        Some((_, arch)) => arch,
+        None if platform == "darwin" => "arm64",
+        None => "x64",
+    };
     Computer {
         platform: platform.to_owned(),
         arch: arch.to_owned(),

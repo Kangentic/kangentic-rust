@@ -8,7 +8,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_app_config::databases::Databases;
-use kangentic_app_messages::attachments::AttachmentOpener;
+use kangentic_app_messages::attachments::{AttachmentOpener, SystemAttachmentOpener};
 use kangentic_app_messages::auto_spawn_reconcile::AutoSpawnReconcile;
 use kangentic_app_messages::backlog::outside::{AgentStarts, IssueServers, SettingsWithSources};
 use kangentic_app_messages::backlog::{BacklogMessages, ImportParts, Promotions};
@@ -22,11 +22,10 @@ use kangentic_app_messages::strategy_propagation::StrategyPropagation;
 use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_app_messages::task_runtime_override::TaskSettings;
 use kangentic_app_services::agent_spawn::ProjectVerifiers;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::attachment_open::OpenableAttachment;
 use kangentic_app_services::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
+use kangentic_app_services::open_path::PathOpener;
 use kangentic_app_services::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
 use kangentic_app_services::task_delete::TaskDeletion;
 use kangentic_app_services::task_git::TaskGit;
@@ -34,7 +33,6 @@ use kangentic_app_services::task_windows::TaskWindows;
 use kangentic_artifact_store::service::LocalArtifacts;
 use kangentic_boards_github_linear::board_registry::BoardRegistry;
 use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
-use kangentic_browser_sessions::annotation_drafts::{self, AnnotationDrafts};
 use kangentic_database::SystemStamps;
 use kangentic_git_core::design_serve::DesignServes;
 use kangentic_git_worktrees::worktrees::Worktrees;
@@ -47,10 +45,13 @@ use serde_json::Value;
 use super::artifacts::local_artifacts;
 use super::desk::Desk;
 use super::git::GitSide;
+use super::import_scripts::{ScriptsHere, UsersBrowser};
 use super::imports::Imports;
-use super::no_agents::NoPanes;
+use super::live_sessions::SessionsAfar;
+use super::panes::outside::DraftsOfPanes;
 use super::shared::{OnTheDesk, Shared};
 use super::spawns::StartSide;
+use super::starting::Starting;
 
 /// The board and what a task leaves behind, made once for the whole app.
 pub struct BoardSide {
@@ -78,9 +79,16 @@ impl BoardSide {
         git: &GitSide,
         starts: &StartSide,
         index: Arc<dyn RetrievalCalls>,
-        serves: DesignServes,
+        (serves, drafts): (DesignServes, DraftsOfPanes),
+        (starting, sessions): (&Starting, Option<SessionsAfar>),
     ) -> io::Result<Self> {
-        let imports = Imports::new(&git.clients, desk.databases.paths().guard()).map_err(io::Error::other)?;
+        let scripts = ScriptsHere {
+            sessions,
+            off_main: Arc::clone(&starting.off_main),
+        };
+        let browser = UsersBrowser(desk.window.clone());
+        let imports = Imports::new(&git.clients, desk.databases.paths().guard(), browser, scripts);
+        let imports = imports.map_err(io::Error::other)?;
         let churn = GitStatsCapture::new(GitStatsParts {
             git: Rc::new(git.worktrees.git().clone()),
             repos: shared.repos(),
@@ -98,11 +106,22 @@ impl BoardSide {
             &git.worktrees,
             Rc::clone(&churn),
             &artifacts,
+            drafts,
         ));
         let agents = &shared.agents;
         let window = Rc::new(shared.window.clone());
         let locks = Rc::new(shared.locks.clone());
-        let opener: Rc<dyn AttachmentOpener> = Rc::new(NotOpened);
+        let opener: Rc<dyn AttachmentOpener> = Rc::new(SystemAttachmentOpener {
+            opener: PathOpener {
+                shell: Rc::new(shared.desktop.clone()),
+                timers: Rc::clone(&desk.timers),
+                background: Rc::new(OnTheDesk),
+                reports: shared.reports.clone(),
+            },
+            files: Arc::new(SystemFiles),
+            platform: Platform::current(),
+            temp_folder: starting.temp_directory.as_str().into(),
+        });
         let propagation = StrategyPropagation {
             auto_spawn: AutoSpawnReconcile {
                 sessions: Rc::clone(&agents.restarted),
@@ -206,7 +225,7 @@ fn task_settings_of(
         board: Rc::new(shared.settings.clone()),
         profiles: profiles.clone(),
         settings: Rc::new(shared.settings.clone()),
-        browser: Rc::new(NoPanes),
+        browser: Rc::clone(&agents.browser_holds),
         progress: Rc::clone(&task_git.progress),
         resumes: Rc::clone(&agents.resumes),
         verifiers: ProjectVerifiers {
@@ -236,11 +255,11 @@ fn deletion(
     worktrees: &Worktrees,
     churn: Rc<GitStatsCapture>,
     artifacts: &LocalArtifacts,
+    drafts: DraftsOfPanes,
 ) -> TaskDeletion {
     let platform = Platform::current();
     let agents = &shared.agents;
     let trees = Rc::new(worktrees.clone());
-    let drafts = AnnotationDrafts::new(Arc::new(annotation_drafts::LocalDisk), desk.runtime.clone());
     let cleanup = TaskCleanup {
         repos: shared.repos(),
         settings: Rc::new(shared.settings.clone()),
@@ -257,7 +276,7 @@ fn deletion(
         drafts: Rc::new(drafts),
         windows: TaskWindows {
             pop_outs: shared.pop_outs.clone(),
-            browsers: Rc::new(NoPanes),
+            browsers: Rc::clone(&agents.task_browsers),
             reports: shared.reports.clone(),
         },
         main_window: Rc::new(shared.window.clone()),
@@ -287,15 +306,6 @@ fn deletion(
         global: Rc::new(Arc::clone(&desk.databases)),
         dev_ports: Arc::clone(&desk.dev_ports),
         home_links: Arc::clone(&desk.home_links),
-    }
-}
-
-/// Opening an attachment starts the program for its kind of file, so it waits for the test container.
-struct NotOpened;
-
-impl AttachmentOpener for NotOpened {
-    fn open(&self, _: OpenableAttachment<'_>) -> LocalBoxFuture<'static, Result<String, Failure>> {
-        Box::pin(async { Ok("The core opens no files in other programs yet".to_owned()) })
     }
 }
 

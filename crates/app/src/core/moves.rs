@@ -54,7 +54,7 @@ use super::board::BoardSide;
 use super::desk::Desk;
 use super::git::{GitSide, NoUsage};
 use super::live_typing::{Later, TokenOf};
-use super::no_agents::{NO_SESSION, NoPanes};
+use super::no_agents::NO_SESSION;
 use super::prompt_host::PromptHost;
 use super::shared::{MainPage, OnTheDesk, Shared};
 use super::spawns::{StartSide, not_on_a_host};
@@ -95,7 +95,7 @@ pub fn mover(
             reconcile: reconcile.clone(),
         }),
         sessions: Rc::clone(&agents.of_moves),
-        browser: Rc::new(NoPanes),
+        browser: Rc::clone(&agents.browser_holds),
         numbers: Rc::new(Numbers {
             metrics: Rc::clone(&board.metrics),
             churn: Rc::clone(&board.churn),
@@ -241,7 +241,7 @@ fn belongings(
         repos: shared.repos(),
         windows: TaskWindows {
             pop_outs: shared.pop_outs.clone(),
-            browsers: Rc::new(NoPanes),
+            browsers: Rc::clone(&shared.agents.task_browsers),
             reports: shared.reports.clone(),
         },
         serves: board.serves.clone(),

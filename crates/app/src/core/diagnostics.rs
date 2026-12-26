@@ -13,6 +13,7 @@ use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
 use kangentic_analytics_push::analytics::umami::UmamiProps;
 use kangentic_analytics_push::analytics::usage::AnalyticsFeature;
 use kangentic_app_config::config::app_config;
+use kangentic_app_messages::main_thread::MainThread;
 use kangentic_app_messages::register_all::renderer_reports::UsageCounts;
 use kangentic_app_messages::task_detail_ownership::{self as details, DetailPages, TaskDetails};
 use kangentic_app_messages_sessions::system::windows::AppWindow as _;
@@ -29,6 +30,7 @@ use kangentic_boards_github_linear::monitor::{
     ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal,
 };
 use kangentic_boards_github_linear::outside::SystemClock;
+use kangentic_browser_sessions::registry::MembershipSubscription;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     RepositoryError, SessionRepository, SwimlaneRepository, TaskRepository, WorkflowRepository,
@@ -56,6 +58,7 @@ use super::shared::{AppProjects, AppSettings, MainPage, OnTheDesk, Shared};
 /// Made once for the whole app.
 pub struct DiagnosticSide {
     pub monitor: Rc<MonitorMessages>,
+    _browsers: MembershipSubscription,
     pub leftovers: Rc<LeftoverProcessMessages>,
     pub details: Rc<TaskDetails>,
 }
@@ -76,8 +79,12 @@ impl DiagnosticSide {
             usage: Arc::new(NoUsage),
             background: Rc::new(OnTheDesk),
         });
+        let monitor = Rc::new(monitor(desk, shared, sides, browsers));
+        let of_browsers = MainThread::of(&monitor, &OnTheDesk);
+        let changed = move || of_browsers.tell(|monitor| monitor.browsers_changed());
         Self {
-            monitor: Rc::new(monitor(desk, shared, sides, browsers)),
+            _browsers: browsers.registry.on_membership_change(changed),
+            monitor,
             leftovers: Rc::new(leftovers),
             details: Rc::new(TaskDetails::new(windows, DetailOwnerRegistry::new())),
         }

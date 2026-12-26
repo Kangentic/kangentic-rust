@@ -1,0 +1,192 @@
+/**
+ * Opens real pages in the app's window, as a Browser pane and the Artifacts view do: one loads, tells what it does, goes
+ * back, takes a zoom and a script, gives a picture and closes. A saved page shows in the viewer, in its place and size,
+ * and is away while a dialog covers it. The program in front keeps the keyboard all the time.
+ *
+ *   cargo run -p kangentic-app -- screens
+ *   cargo build -p kangentic-app
+ *   node crates/app/drive-panes.mjs [the program]
+ *
+ * It runs on a new data folder of its own, and the pages come from this computer. Windows only.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
+import { foregroundPid, shownInside } from '../../scripts/port-bench/system.mjs';
+
+const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-panes-'));
+const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
+fs.mkdirSync(env.KANGENTIC_DATA_DIR);
+const say = (text) => console.log(text);
+
+const site = http.createServer((request, response) => {
+  response.setHeader('content-type', 'text/html');
+  response.end(`<title>${request.url}</title><body style="margin:0;background:#1a7f37;height:3000px"><h1>${request.url}</h1>`);
+});
+await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
+const address = (name) => `http://127.0.0.1:${site.address().port}/${name}`;
+
+const port = await freePort();
+const app = spawn(program, ['--unfocused'], {
+  env: {
+    ...env,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
+      `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
+  },
+  stdio: 'inherit',
+});
+// A page is never told that it is hidden, so only its window says it.
+const shownPages = () => shownInside(app.pid, 'AppBrowserPane');
+let tookKeyboard = false;
+const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
+
+try {
+  const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => app.exitCode === null });
+  page.socket.on('message', (text) => {
+    const message = JSON.parse(text.toString());
+    if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
+  });
+  await page.send('Runtime.enable');
+  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+  const ask = async (name, params = {}) => JSON.parse(await page.evaluate(
+    ([asked, given]) => window.__TAURI__.core.invoke('core_request', { name: asked, params: JSON.stringify(given) }),
+    [name, params],
+  ));
+  const until = async (what, find) => {
+    const deadline = Date.now() + 15_000;
+    let last;
+    while (Date.now() < deadline) {
+      try {
+        const found = await find();
+        if (found) return found;
+      } catch (error) {
+        last = error;
+      }
+      await sleep(50);
+    }
+    throw new Error(`waited for ${what}`, { cause: last });
+  };
+
+  const key = 7;
+  const run = (script) => ask('pane.run', { key, script });
+  const opened = await ask('pane.open', {
+    key, src: address('first'), partition: 'persist:kng-drive', allowsPopups: true, hearsFrames: false,
+  });
+  assert.ok(opened.guest > 0 && opened.pane !== null, 'it has a number in the core and one in the window');
+  await until('the first page', async () => await run('document.title') === '/first');
+  say(`opened a page: guest ${opened.guest}, pane ${opened.pane}`);
+
+  const bounds = { x: 100, y: 120, width: 640, height: 400 };
+  await page.evaluate(([pane, place]) => window.__TAURI__.core.invoke('pane_place', { pane, place }), [
+    opened.pane, { bounds, cuts: [{ x: 0, y: 0, width: 50, height: 50 }], isShown: true, takesInput: true },
+  ]);
+  const scale = await page.evaluate(() => devicePixelRatio);
+  await until('its size', async () => {
+    const [width, height, dpr] = await run('[innerWidth, innerHeight, devicePixelRatio]');
+    return Math.abs(width * dpr - bounds.width) <= 20 * scale && Math.abs(height * dpr - bounds.height) <= 2;
+  });
+  await until('it to show', () => shownPages() === 1);
+  say('it stands where it was put');
+
+  const picture = await ask('pane.capture', { key });
+  assert.ok(picture.dataUrl.startsWith('data:image/png;base64,') && picture.width > 0, 'a picture of it');
+  assert.match(await ask('pane.still', { key }), /^data:image\/png;base64,/);
+  say(`took a picture of ${picture.width} by ${picture.height}`);
+
+  await ask('pane.load', { key, url: address('second') });
+  assert.equal(await run('document.title'), '/second');
+  await ask('pane.act', { key, act: 'back' });
+  await until('the first page again', async () => await run('document.title') === '/first');
+  await ask('pane.act', { key, act: { zoom: 2 } });
+  await until('the zoom', async () => await run('devicePixelRatio') === scale * 2);
+  await ask('pane.act', { key, act: { wheel: { x: 100, y: 100, deltaX: 0, deltaY: 200, shift: false } } });
+  await until('the page to scroll', async () => await run('scrollY') > 0);
+  await assert.rejects(ask('pane.load', { key, url: 'http://127.0.0.1:1/' }), 'a page that is not there fails the call');
+  say('went on, back, larger and down');
+
+  await ask('pane.act', { key, act: 'close' });
+  await until('it to be gone', () => run('1').then(() => false, () => true));
+  say('closed it');
+
+  // The viewer of saved pages, through the screens.
+  const press = async (selector) => page.click(await page.waitFor((wanted) => {
+    const box = document.querySelector(wanted)?.getBoundingClientRect();
+    return box?.width ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+  }, selector, { what: selector }));
+  if (await page.evaluate(() => !!document.querySelector('[data-testid="updates-page"]'))) await press('[data-testid="app-rail-projects"]');
+  await press('[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]');
+  await page.waitFor(() => document.activeElement?.placeholder === 'Task title', undefined, { what: 'the title to have the keyboard' });
+  await page.send('Input.insertText', { text: 'A page' });
+  await press('[data-testid="new-task-dialog"] button[type="submit"]');
+  await press('[data-task-id]');
+  await press('[data-testid="artifacts-view-toggle"]');
+  await page.waitFor(() => document.querySelector('[data-testid="artifacts-view-drop-zone"]'), undefined, { what: 'the empty view' });
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['<title>Saved</title><body style="background:#8250df"><h1>Saved page</h1>'], 'Saved page.html', { type: 'text/html' }));
+    document.querySelector('[data-testid="artifacts-view-drop-zone"]')
+      .dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+  });
+  const inViewer = (script) => page.evaluate(
+    (given) => document.querySelector('[data-testid="artifact-viewer-webview"]').executeJavaScript(given), script,
+  );
+  await page.waitFor(() => document.querySelector('[data-testid="artifact-viewer-webview"][data-guest]'), undefined, { timeoutMs: 20_000, what: 'the viewer page' });
+  await until('the saved page in the viewer', () => inViewer('document.querySelectorAll("iframe").length > 0'));
+  // The view explains itself the first time, over its page.
+  await press('[data-testid="artifacts-intro-dismiss"]');
+  let box = [];
+  let size = [];
+  await until('the viewer to fill its box', async () => {
+    // The view may still be opening.
+    box = await page.evaluate(() => {
+      const { width, height } = document.querySelector('[data-testid="artifact-viewer-webview"]').getBoundingClientRect();
+      return [width, height];
+    });
+    size = await inViewer('[innerWidth, innerHeight]');
+    if (size.every((length, side) => Math.abs(length - box[side]) <= 1)) return true;
+    throw new Error(`it is ${size}, and its box ${box}, under ${await page.evaluate(() => {
+      const pane = document.querySelector('[data-testid="artifact-viewer-webview"]');
+      const { x, y, width, height } = pane.getBoundingClientRect();
+      const around = [];
+      for (let next = pane; next; next = next.parentElement) {
+        const { opacity, visibility } = getComputedStyle(next);
+        if (opacity !== '1' || visibility !== 'visible') around.push(`${next.className} ${opacity} ${visibility}`);
+      }
+      const over = [0.1, 0.3, 0.5, 0.7, 0.9].map((part) => document.elementFromPoint(x + width / 2, y + height * part));
+      return JSON.stringify({ around, over: over.map((hit) => hit === pane ? 'itself' : hit?.outerHTML.slice(0, 200)) });
+    })}`);
+  });
+  await until('the viewer to show', () => shownPages() === 1);
+  say(`the viewer shows a saved page in its box of ${box.map(Math.round)}`);
+
+  // Something of the app over all of it.
+  await page.evaluate(() => {
+    const dim = document.createElement('div');
+    dim.id = 'drive-dim';
+    dim.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0008';
+    document.body.append(dim);
+  });
+  await until('the page to go under a dialog', () => shownPages() === 0);
+  assert.ok(await page.evaluate(() => !!document.querySelector('[data-testid="artifact-viewer-webview"] ~ img[aria-hidden]')), 'a picture stands in for it');
+  await page.evaluate(() => document.querySelector('#drive-dim').remove());
+  await until('the page to come back', () => shownPages() === 1);
+  say('it went away under a dialog, with a picture in its place, and came back');
+
+  const ended = new Promise((resolve) => { app.once('exit', resolve); });
+  await page.evaluate(() => { setTimeout(() => window.close(), 0); });
+  assert.equal(await Promise.race([ended, sleep(15_000).then(() => 'still there')]), 0, 'the program ends with its window');
+  assert.equal(tookKeyboard, false, 'no page took the keyboard');
+  say('closed the window, and the pages went with it');
+} finally {
+  clearInterval(watching);
+  site.close();
+  if (app.exitCode === null) app.kill();
+  say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
+  say(`data: ${home}`);
+}

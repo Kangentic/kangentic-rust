@@ -155,9 +155,12 @@ pub struct TerminalPageParts {
     pub timers: Rc<dyn Timers>,
     pub layouts: Rc<TerminalLayouts<PageElement>>,
     pub resize_gate: ManagerResizeGate,
-    /// Where a dropped file is on this computer: `webUtils.getPathForFile`. Only who opened the window knows it.
-    pub path_for_file: Box<dyn Fn(&web_sys::File) -> String>,
+    /// Where a dropped file is on this computer: `webUtils.getPathForFile`. Only who opened the window knows it, and
+    /// is asked before this returns.
+    pub path_for_file: PathForFile,
 }
+
+pub type PathForFile = Box<dyn Fn(&web_sys::File) -> LocalBoxFuture<'static, String>>;
 
 /// The window, as its terminals see it. A clone is the same one.
 #[derive(Clone)]

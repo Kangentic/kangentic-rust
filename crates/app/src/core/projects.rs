@@ -54,7 +54,6 @@ use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, Workflo
 use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
-use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
 use kangentic_i18n::Text;
 use kangentic_pull_requests::refresh_scheduler::PrRefreshScheduler;
 use kangentic_search_index::calls::{CallTimeout, call};
@@ -206,7 +205,7 @@ fn parts(
         open: desk.open_now.clone(),
     });
     let spares = SpareSweeps {
-        pool: Rc::new(SpareWorktreePool::new(git.worktrees.clone())),
+        pool: Rc::new(git.spares.clone()),
         background: Rc::new(OnTheDesk),
         reports: shared.reports.clone(),
     };

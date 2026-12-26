@@ -60,17 +60,7 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
     finish(hook_program(checkout), "cargo")?;
     let made = made_folder(&target);
     empty_folder(&made)?;
-    let mut viewer = cargo(checkout);
-    viewer.args([
-        "run",
-        "-p",
-        "kangentic-artifact-viewer",
-        "--example",
-        "build-page",
-        "--",
-    ]);
-    viewer.arg(made.join(VIEWER_FOLDER));
-    finish(viewer, "build-page")?;
+    live::build_viewer(checkout, &made.join(VIEWER_FOLDER))?;
     let mut notices = plain(Path::new("node"), checkout);
     notices
         .args(["scripts/port-licenses.mjs", "--notices"])

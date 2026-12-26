@@ -11,7 +11,9 @@ use kangentic_shared_types::{BoardPromptSendResult, BoardPromptSendResultOutcome
 use thiserror::Error;
 
 use super::store::{PromptFilesHost, read_project_prompt_files};
-use super::template::{PromptVarsHost, interpolate_prompt_for_task, interpolate_prompt_without_task};
+use super::template::{
+    PromptVarsHost, VarsFailure, interpolate_prompt_for_task, interpolate_prompt_without_task,
+};
 
 /// What a paste of a saved prompt gives as its source.
 pub const BOARD_PROMPT_SUBMIT_SOURCE: &str = "board-prompt";
@@ -100,6 +102,9 @@ pub enum PromptSendError<Failure: Error + 'static> {
     Refused(#[from] RefusalError),
     #[error(transparent)]
     Failed(Failure),
+    /// What a variable stands for cannot be read.
+    #[error(transparent)]
+    Vars(VarsFailure),
 }
 
 fn refused(message: &str) -> RefusalError {
@@ -175,7 +180,8 @@ pub async fn send_board_prompt_to_task<Host: PromptSendHost>(
             Ok(BoardPromptSendResult { outcome })
         }
         TaskSendTarget::Paste { session_id } => {
-            let message = interpolate_prompt_for_task(host, &project_id, &task, &message);
+            let message = interpolate_prompt_for_task(host, &project_id, &task, &message)
+                .map_err(PromptSendError::Vars)?;
             paste_into_agent(host, &session_id, &message).await
         }
     }

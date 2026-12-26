@@ -1,4 +1,4 @@
-//! Keeps the window of a pane's page where the pane is, and under what the app shows over it.
+//! Keeps the window of a page where its box is, and under what the app shows over it.
 //!
 //! The rules are in [`page_cover`](crate::page_cover). Here the app's page is measured for them, and what they say is
 //! done. The original has nothing like it, because its page is an element.
@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_common::page::{self, Frame, Listener, all_in, target_node};
+use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, all_in, target_node};
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{use_effect_after_children, use_effect_on};
@@ -15,9 +15,10 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{Element as WebElement, MutationObserver, MutationObserverInit, MutationRecord, Node};
 
+use crate::app::BrowserApp;
 use crate::page_cover::{Cover, CoverPlaces, CoverState, cover};
-use crate::pane::{Pane, in_page};
-use crate::webview_types::{PanePlace, Rect};
+use crate::pane::in_page;
+use crate::webview_types::{PanePlace, Rect, Webview};
 
 /// How long the places are looked at after something changed. What opens and closes moves for about this long.
 const LOOK_MS: f64 = 300.0;
@@ -33,8 +34,20 @@ const GRID: u8 = 5;
 const FLOATS: &str = r#"[role="tooltip"], [role="menu"], [data-dismissable-layer], [data-toast-id]"#;
 const WINDOW_FRAMES: &str = r#"[data-testid^="window-frame-"]"#;
 
+/// A page that has a box in the app's page.
+#[derive(Clone)]
+pub struct PlacedPage {
+    pub app: BrowserApp,
+    pub webview: Rc<dyn Webview>,
+    pub container: ElementRef,
+    /// What belongs to the box and is over the page while it is there: the annotation bar.
+    pub bar: ElementRef,
+    /// The words that an agent drives.
+    pub drive_label: ElementRef,
+}
+
 struct Parts {
-    pane: Pane,
+    page: PlacedPage,
     state: Cell<CoverState>,
     /// The agent's words show.
     is_driving: Cell<bool>,
@@ -78,6 +91,11 @@ fn is_unseen(element: &WebElement) -> bool {
         next = element.parent_element();
     }
     false
+}
+
+/// `visibility` goes down to what is inside, and `opacity` does not.
+fn shows(element: &WebElement) -> bool {
+    style_of(element, "visibility").as_deref() != Some("hidden") && !is_unseen(element)
 }
 
 fn layer_of(frame: &WebElement) -> i64 {
@@ -148,9 +166,9 @@ fn counts(changed: &Node) -> bool {
 }
 
 impl PagePlace {
-    fn new(pane: Pane) -> Self {
+    fn new(page: PlacedPage) -> Self {
         Self(Rc::new(Parts {
-            pane,
+            page,
             state: Cell::default(),
             is_driving: Cell::default(),
             picture: Live::default(),
@@ -201,8 +219,8 @@ impl PagePlace {
     }
 
     fn measure(&self) -> CoverPlaces {
-        let elements = self.0.pane.elements();
-        let Some(container) = in_page(&elements.container) else {
+        let elements = &self.0.page;
+        let Some(container) = in_page(&elements.container).filter(shows) else {
             return CoverPlaces::default();
         };
         let area = rect_of(&container);
@@ -279,7 +297,7 @@ impl PagePlace {
         if last.as_ref() == Some(&place) || (last.is_none() && !is_shown) {
             return;
         }
-        self.0.pane.webview().place(&place);
+        self.0.page.webview.place(&place);
         self.0.last_place.replace(Some(place));
     }
 
@@ -294,9 +312,9 @@ impl PagePlace {
         if self.0.is_asking.replace(true) {
             return;
         }
-        let answer = self.0.pane.webview().still_picture();
+        let answer = self.0.page.webview.still_picture();
         let place = self.clone();
-        drop(self.0.pane.app().start(async move {
+        drop(self.0.page.app.start(async move {
             let picture = answer.await;
             place.0.is_asking.set(false);
             if place.0.is_over.get() || !place.0.wants_picture.get() {
@@ -315,7 +333,7 @@ impl PagePlace {
             }
             if place.0.state.get().is_marking {
                 let takes = place.clone();
-                let next = place.0.pane.app().later(PICTURE_PAUSE_MS, move || {
+                let next = place.0.page.app.later(PICTURE_PAUSE_MS, move || {
                     if takes.0.wants_picture.get() {
                         takes.take_picture();
                     }
@@ -401,9 +419,9 @@ impl PartialEq for PagePicture {
     }
 }
 
-/// Keeps the page's window where the pane is, for as long as the component lives.
-pub fn use_page_place(pane: &Pane, input: PlaceInput) -> PagePicture {
-    let place = use_hook(|| PagePlace::new(pane.clone()));
+/// Keeps the page's window where its box is, for as long as the component lives.
+pub fn use_page_place(page: impl FnOnce() -> PlacedPage, input: PlaceInput) -> PagePicture {
+    let place = use_hook(|| PagePlace::new(page()));
     let follows = place.clone();
     use_effect_after_children((), move |()| follows.follow());
     let looks = place.clone();

@@ -102,7 +102,8 @@ pub fn WindowManagerLayer(
     layer: WindowManagerLayerOptions,
     portal_host_id: &'static str,
     /// An element of the caller to draw the layer in, in place of the one `portal_host_id` names. It has to be there
-    /// when the layer is first drawn, in an element with `data-window-layer-root`.
+    /// when the layer is first drawn. Where a click beside the windows closes one, it is in an element with
+    /// `data-window-layer-root`. The task of a window of its own has none, or Escape would never close that window.
     portal_host: Option<ElementRef>,
     overlay_test_id: &'static str,
     overlay_class_name: String,

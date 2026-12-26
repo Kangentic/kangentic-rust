@@ -12,11 +12,13 @@ use kangentic_app_messages_sessions::task_archive::TaskArchiveMessages;
 use kangentic_app_messages_sessions::task_branch::TaskBranchMessages;
 use kangentic_app_messages_sessions::task_crud::TaskCrudMessages;
 use kangentic_app_messages_sessions::task_parts::{AppTaskStarts, TaskStarts};
+use kangentic_app_services::spare_worktrees::SpareHooks;
 use kangentic_app_services::spawn_failure::LaunchReports;
-use kangentic_app_services::task_git::TaskGit;
 use kangentic_app_services::task_git::notices::SpawnNotices;
+use kangentic_app_services::task_git::{Spares, TaskGit};
 use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
-use kangentic_shared_types::ipc;
+use kangentic_git_worktrees::project_ownership::{DatabaseFailure, OwnerDatabase, ProjectDatabase};
+use kangentic_shared_types::{Task, ipc};
 use kangentic_transitions::spawn_progress::SpawnProgress;
 use serde_json::json;
 
@@ -25,7 +27,7 @@ use super::git::{GitSide, NoUsage};
 use super::issue_links::IssueHost;
 use super::outside::Log;
 use super::parts::Sides;
-use super::shared::{OnTheDesk, Shared};
+use super::shared::{AppProjects, OnTheDesk, Shared};
 
 /// The three parts that answer.
 pub struct TaskSide {
@@ -34,7 +36,7 @@ pub struct TaskSide {
     pub branch: Rc<TaskBranchMessages>,
 }
 
-/// Where a task's agent works, once for the whole app. No worktree is made ahead of time.
+/// Where a task's agent works, once for the whole app.
 pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide, launches: &Rc<dyn LaunchReports>) -> TaskGit {
     let pushes = desk.pushes.clone();
     let progress = SpawnProgress::new(
@@ -58,7 +60,7 @@ pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide, launches: &Rc<dyn L
         profiles: Rc::new(ProfilesOfBoardFiles(Rc::new(desk.board_files.clone()))),
         sessions: Rc::clone(&shared.agents.sessions),
         worktrees: Rc::new(git.worktrees.clone()),
-        spares: None,
+        spares: Some(spares_of(desk, shared, git)),
         files: Arc::new(SystemFiles),
         platform: Platform::current(),
         progress,
@@ -68,6 +70,60 @@ pub fn task_git(desk: &Desk, shared: &Shared, git: &GitSide, launches: &Rc<dyn L
         background: Rc::new(OnTheDesk),
         reports: shared.reports.clone(),
         locale: Rc::new(kangentic_i18n::language),
+    }
+}
+
+/// The worktrees made ahead of time, for a project with a Post-Worktree Script.
+fn spares_of(desk: &Desk, shared: &Shared, git: &GitSide) -> Spares {
+    let (projects, worktrees) = (shared.projects.clone(), git.worktrees.clone());
+    let (board, settings) = (desk.board_files.clone(), desk.configs.clone());
+    Spares {
+        pool: Rc::new(git.spares.clone()),
+        hooks: Rc::new(move |project_path| {
+            Arc::new(SpareHooks {
+                worktrees: worktrees.clone(),
+                board: board.clone(),
+                settings: settings.clone(),
+                database: Arc::new(DatabaseAt::of(&projects, project_path)),
+                project_path: project_path.to_owned(),
+            })
+        }),
+    }
+}
+
+/// The database of the project in a folder. None when no project is there any more.
+struct DatabaseAt(Option<ProjectDatabase>);
+
+impl DatabaseAt {
+    fn of(projects: &AppProjects, project_path: &str) -> Self {
+        let listed = projects.rows(|projects| projects.list_including_hidden());
+        let project = listed
+            .map_err(|error| tracing::warn!("[SPARE] could not read the projects: {error}"))
+            .ok()
+            .and_then(|listed| listed.into_iter().find(|project| project.path == project_path));
+        Self(project.map(|project| ProjectDatabase::new(Arc::clone(&projects.databases), project.id)))
+    }
+
+    fn there(&self) -> Result<&ProjectDatabase, DatabaseFailure> {
+        self.0.as_ref().ok_or_else(|| "no project has this folder".into())
+    }
+}
+
+impl OwnerDatabase for DatabaseAt {
+    fn token(&self) -> Result<Option<String>, DatabaseFailure> {
+        self.there()?.token()
+    }
+
+    fn set_token(&self, token: &str) -> Result<(), DatabaseFailure> {
+        self.there()?.set_token(token)
+    }
+
+    fn tasks(&self) -> Result<Vec<Task>, DatabaseFailure> {
+        self.there()?.tasks()
+    }
+
+    fn session_ids(&self) -> Result<Vec<String>, DatabaseFailure> {
+        self.there()?.session_ids()
     }
 }
 

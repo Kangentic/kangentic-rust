@@ -5,6 +5,11 @@
 mod first_board;
 mod first_link;
 mod messages;
+// Not `expect`: on a module it is never met for dead code, although the lint reports the items without it.
+#[allow(
+    dead_code,
+    reason = "the original's tests give the page its panes, so nothing asks a core for one"
+)]
 mod pane_messages;
 mod root;
 mod screen;
@@ -17,7 +22,7 @@ use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_kit::link::FakeCore;
 
 pub use root::{Root, launch};
-pub use window_arguments::WINDOW_ARGUMENTS;
+pub use window_arguments::{COMPUTER_ARGUMENT_PREFIX, WINDOW_ARGUMENTS};
 
 /// The stores that [`Root`] made. Call it in a component that is drawn after the root.
 pub fn use_page_stores() -> AppStores {

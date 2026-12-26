@@ -1,0 +1,225 @@
+//! The processes of the app itself, in the place of Electron's `app.getAppMetrics()`: the core, the window's program,
+//! the terminals, the two workers, and the browser that the window's program starts.
+//!
+//! A program that runs from the core's own file counts as the app's. A second copy of the app with a data folder of its
+//! own does too, which only a developer has.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+use kangentic_diagnostics::process_metrics::AppProcesses;
+use kangentic_shared_types::{
+    Number, ProcessMetricsProcess, ProcessMetricsProcessCpu, ProcessMetricsProcessMemory,
+};
+use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+/// The browser's own programs, which Tauri starts on Windows and on Linux.
+const BROWSER_PROGRAMS: [&str; 4] = [
+    "msedgewebview2",
+    "WebKitWebProcess",
+    "WebKitNetworkProcess",
+    "WebKitGPUProcess",
+];
+
+/// Remembers the last look, because the use of the processor is counted from there.
+#[derive(Default)]
+pub struct ProcessesOfTheApp(Mutex<System>);
+
+/// What a process is told by.
+struct Row {
+    pid: u32,
+    parent: Option<u32>,
+    program: Option<PathBuf>,
+}
+
+impl Row {
+    fn is_browser(&self) -> bool {
+        let name = self.program.as_deref().and_then(Path::file_stem);
+        name.is_some_and(|name| BROWSER_PROGRAMS.iter().any(|program| name == *program))
+    }
+}
+
+/// The app's own of all the processes.
+fn of_the_app(rows: &[Row], own_program: &Path) -> HashSet<u32> {
+    let mut found: HashSet<u32> = rows
+        .iter()
+        .filter(|row| row.program.as_deref() == Some(own_program))
+        .map(|row| row.pid)
+        .collect();
+    // A browser starts its helpers itself, so each look finds those of the last one.
+    loop {
+        let more: Vec<u32> = rows
+            .iter()
+            .filter(|row| !found.contains(&row.pid) && row.is_browser())
+            .filter(|row| row.parent.is_some_and(|parent| found.contains(&parent)))
+            .map(|row| row.pid)
+            .collect();
+        if more.is_empty() {
+            return found;
+        }
+        found.extend(more);
+    }
+}
+
+/// Electron's word for a kind of process, and what names it closer.
+fn kind_of(is_core: bool, program: Option<&str>, arguments: &[String]) -> (&'static str, Option<String>) {
+    let value_of = |name: &str| {
+        arguments
+            .iter()
+            .find_map(|argument| argument.strip_prefix(name).map(str::to_owned))
+    };
+    if is_core {
+        return ("Browser", None);
+    }
+    match program {
+        Some("msedgewebview2") => match value_of("--type=").as_deref() {
+            Some("renderer") => ("Tab", None),
+            Some("gpu-process") => ("GPU", None),
+            Some("utility") => ("Utility", value_of("--utility-sub-type=")),
+            other => ("Utility", Some(other.unwrap_or("browser").to_owned())),
+        },
+        Some("WebKitWebProcess") => ("Tab", None),
+        Some("WebKitGPUProcess") => ("GPU", None),
+        Some("WebKitNetworkProcess") => ("Utility", program.map(str::to_owned)),
+        // A program of the app's own. The window's has no word after its name, or an option.
+        _ => {
+            let word = arguments.get(1).filter(|word| !word.starts_with('-'));
+            ("Utility", Some(word.map_or("window", String::as_str).to_owned()))
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a size or a time of this computer is far below 2^53"
+)]
+fn number(count: u64) -> Number {
+    Number::new(count as f64)
+}
+
+fn entry_of(process: &Process, processors: f64) -> ProcessMetricsProcess {
+    let arguments: Vec<String> = process
+        .cmd()
+        .iter()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    let pid = process.pid().as_u32();
+    let program = process
+        .exe()
+        .and_then(Path::file_stem)
+        .and_then(|name| name.to_str());
+    let (kind, name) = kind_of(pid == std::process::id(), program, &arguments);
+    let working_set = number(process.memory() / 1024);
+    ProcessMetricsProcess {
+        pid: pid.into(),
+        r#type: kind.to_owned(),
+        name,
+        cpu: ProcessMetricsProcessCpu {
+            percent_cpu_usage: Number::new(f64::from(process.cpu_usage()) / processors),
+        },
+        memory: ProcessMetricsProcessMemory {
+            working_set_size: working_set,
+            // The library does not know the highest one.
+            peak_working_set_size: working_set,
+            private_bytes: cfg!(windows).then(|| number(process.virtual_memory() / 1024)),
+        },
+        creation_time: Some(number(process.start_time() * 1000)),
+    }
+}
+
+impl AppProcesses for ProcessesOfTheApp {
+    fn list(&self) -> Vec<ProcessMetricsProcess> {
+        let Ok(own_program) = std::env::current_exe() else {
+            return Vec::new();
+        };
+        let mut system = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        // First which there are, and then the numbers of the app's own alone.
+        let names = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
+        system.refresh_processes_specifics(ProcessesToUpdate::All, true, names);
+        let rows: Vec<Row> = system
+            .processes()
+            .values()
+            .filter(|process| process.thread_kind().is_none())
+            .map(|process| Row {
+                pid: process.pid().as_u32(),
+                parent: process.parent().map(Pid::as_u32),
+                program: process.exe().map(Path::to_path_buf),
+            })
+            .collect();
+        let mut own: Vec<Pid> = of_the_app(&rows, &own_program)
+            .into_iter()
+            .map(Pid::from_u32)
+            .collect();
+        own.sort_unstable();
+        let numbers = ProcessRefreshKind::nothing()
+            .with_memory()
+            .with_cpu()
+            .with_cmd(UpdateKind::OnlyIfNotSet);
+        system.refresh_processes_specifics(ProcessesToUpdate::Some(&own), false, numbers);
+        let processors = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        let processors = number(processors as u64).get();
+        own.iter()
+            .filter_map(|pid| system.process(*pid))
+            .map(|process| entry_of(process, processors))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(pid: u32, parent: u32, program: &str) -> Row {
+        Row {
+            pid,
+            parent: Some(parent),
+            program: Some(PathBuf::from(program)),
+        }
+    }
+
+    #[test]
+    fn a_browser_counts_only_below_the_app() {
+        let rows = [
+            row(9, 8, "msedgewebview2.exe"),
+            row(8, 2, "msedgewebview2.exe"),
+            row(1, 0, "app/kangentic.exe"),
+            row(2, 0, "app/kangentic.exe"),
+            row(3, 1, "bash.exe"),
+            row(4, 3, "msedgewebview2.exe"),
+            row(5, 0, "msedgewebview2.exe"),
+            row(6, 0, "other/kangentic.exe"),
+        ];
+        let found = of_the_app(&rows, Path::new("app/kangentic.exe"));
+        assert_eq!(found, HashSet::from([1, 2, 8, 9]));
+    }
+
+    #[test]
+    fn each_kind_has_the_word_of_electron() {
+        let kind = |program: &str, arguments: &[&str]| {
+            let arguments: Vec<String> = arguments.iter().map(|&argument| argument.to_owned()).collect();
+            kind_of(false, Some(program), &arguments)
+        };
+        let browser = "msedgewebview2";
+        assert_eq!(kind_of(true, Some("app"), &[]), ("Browser", None));
+        assert_eq!(kind(browser, &["x", "--type=renderer"]), ("Tab", None));
+        assert_eq!(kind(browser, &["x", "--type=gpu-process"]), ("GPU", None));
+        let network = kind(browser, &["x", "--type=utility", "--utility-sub-type=network"]);
+        assert_eq!(network, ("Utility", Some("network".to_owned())));
+        assert_eq!(kind("app", &["app", "terminals"]).1.as_deref(), Some("terminals"));
+        assert_eq!(kind("app", &["app", "--unfocused"]).1.as_deref(), Some("window"));
+    }
+
+    // runs-here: it only reads which processes there are.
+    #[test]
+    fn this_program_is_in_its_own_list() {
+        let listed = ProcessesOfTheApp::default().list();
+        let own = listed
+            .iter()
+            .find(|process| process.pid.get() == f64::from(std::process::id()))
+            .unwrap();
+        assert_eq!(own.r#type, "Browser");
+        assert!(own.memory.working_set_size.get() > 0.0);
+        assert_eq!(own.memory.private_bytes.is_some(), cfg!(windows));
+    }
+}

@@ -611,6 +611,8 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         progress,
         stop_scripts,
         retrieval,
+        browsers,
+        spares,
     } = started.ok_or(DeskError::Broken)??;
     server.is(&tools.server);
     let has_sessions = live.is_some();
@@ -647,7 +649,15 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         workflows,
         agents,
         awake,
-        quit: Quit::new(&desk, live, usage, (&news, &quit_cause)),
+        quit: Quit::new(
+            &desk,
+            live,
+            usage,
+            (&shared.agents.browser_holds, browsers.clone()),
+            spares,
+            (&news, &quit_cause),
+        ),
+        browsers,
         news: Rc::clone(&news),
         quit_cause,
         stop,
@@ -724,7 +734,7 @@ async fn poll_once(work: &mut LocalBoxFuture<'static, ()>) -> Poll<()> {
 
 /// Runs `work` and the set, and each timer when its time has come. A timer is set by something that runs here, so it is
 /// enough to look for the next one after each turn.
-async fn with_timers<T>(
+pub(super) async fn with_timers<T>(
     local: &LocalSet,
     timers: &Timers,
     clock: &dyn Clock,

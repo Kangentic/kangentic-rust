@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::browser::EnsureJar;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 use kangentic_shared_types::BrowserPaneVisibility;
-use kangentic_ui_common::page::WebEvent;
+use kangentic_ui_common::page::{WebEvent, mounted};
 use kangentic_ui_hooks::input::{InputEvent, InputTarget};
 use kangentic_ui_hooks::reactive::{Live, use_live, use_store};
 use kangentic_ui_hooks::use_agent_drive_veil::use_agent_drive_veil;
@@ -33,7 +33,7 @@ use crate::app::{BrowserApp, use_browser_app};
 use crate::browser_empty_state::BrowserEmptyState;
 use crate::page_cover::CoverState;
 use crate::page_parts::goes_into;
-use crate::page_place::{PagePictureView, PlaceInput, use_page_place};
+use crate::page_place::{PagePictureView, PlaceInput, PlacedPage, use_page_place};
 use crate::pane::{Pane, PaneElements, PaneIdentity, PaneStart, PaneState};
 use crate::pane_view::{agent_layers, ink, page_covers, single_note, toolbar};
 use crate::use_browser_url::{BrowserUrls, PaneOwner, use_browser_url};
@@ -263,7 +263,16 @@ fn BrowserPaneActive(
     use_shortcuts(&pane, &overlay, &state, &annotations);
     use_agent(&pane, &identity.session_id, state.registered_guest);
     let picture = use_page_place(
-        &pane,
+        || {
+            let elements = pane.elements();
+            PlacedPage {
+                app: pane.app().clone(),
+                webview: Rc::clone(pane.webview()),
+                container: elements.container.clone(),
+                bar: elements.bar.clone(),
+                drive_label: elements.drive_label.clone(),
+            }
+        },
         PlaceInput {
             cover: CoverState {
                 is_there: identity.visibility == BrowserPaneVisibility::Showing
@@ -285,6 +294,7 @@ fn BrowserPaneActive(
     let is_marking = state.mark_mode;
     let (enters, leaves, kept) = (pane.clone(), pane.clone(), pane.elements().pane.clone());
     let container = pane.elements().container.clone();
+    let attached = Rc::clone(&page);
     let (clears, sends, over_list) = (pane.annotations().clone(), pane.clone(), pane.clone());
     rsx! {
         div {
@@ -307,6 +317,11 @@ fn BrowserPaneActive(
                 WebviewBox {
                     src: first_url,
                     partition,
+                    onattach: move |event| {
+                        if let Some(element) = mounted(&event) {
+                            attached.0.attach(&element);
+                        }
+                    },
                     takes_input: !(state.mark_mode || veil.blocking || state.crash_kind.is_some()),
                 }
                 PagePictureView { picture }

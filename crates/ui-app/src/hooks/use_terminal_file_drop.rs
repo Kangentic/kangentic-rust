@@ -151,10 +151,15 @@ impl FileDrop {
         leave(&self.0.overlay_drags, &self.0.hovering_overlay);
     }
 
-    /// Pastes the paths of the files once every drop before this one is through.
-    pub fn dropped(&self, files: Vec<Rc<dyn DroppedFile>>, target: &DropTarget) {
+    /// No file is over the window any more.
+    pub fn drag_ended(&self) {
         end(&self.0.overlay_drags, &self.0.hovering_overlay);
         self.window_ended();
+    }
+
+    /// Pastes the paths of the files once every drop before this one is through.
+    pub fn dropped(&self, files: Vec<Rc<dyn DroppedFile>>, target: &DropTarget) {
+        self.drag_ended();
         let Some(session_id) = target.session_id.clone().filter(|id| !id.is_empty()) else {
             return;
         };
@@ -324,11 +329,18 @@ pub fn use_terminal_file_drop(target: DropTarget) -> TerminalFileDrop {
         let files = files
             .iter()
             .flat_map(|files| (0..files.length()).filter_map(|index| files.item(index)));
-        let files = files.map(|file| {
-            let path = (page.path_for_file)(&file);
-            Rc::new(PageFile { file, path }) as Rc<dyn DroppedFile>
-        });
-        over.dropped(files.collect(), &target);
+        over.drag_ended();
+        // Asked now, because the list of files is there only as long as the event. The original has each path at once.
+        let files: Vec<_> = files.map(|file| ((page.path_for_file)(&file), file)).collect();
+        let (drops, target) = (over.clone(), target.clone());
+        over.0.frame.host.spawn(Box::pin(async move {
+            let mut dropped = Vec::new();
+            for (path, file) in files {
+                let path = path.await;
+                dropped.push(Rc::new(PageFile { file, path }) as Rc<dyn DroppedFile>);
+            }
+            drops.dropped(dropped, &target);
+        }));
     });
     TerminalFileDrop {
         file_drag_active: use_live(drops.file_drag_active()),

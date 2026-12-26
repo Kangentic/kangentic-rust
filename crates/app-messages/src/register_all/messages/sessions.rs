@@ -109,10 +109,14 @@ pub fn sessions(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
 fn session_terminals(to: &mut impl Answers, part: &impl Has<SessionMessages>) {
     use messages::sessions::*;
 
-    now(to, part, |part, _, asked: Resize| {
+    later(to, part, |part, _, asked: Resize| async move {
         let (cols, rows) = (asked.cols.get(), asked.rows.get());
         let origin = PtyResizeOrigin::Desktop;
-        Ok(part.manager.resize(&asked.session_id, cols, rows, origin))
+        let resized = part.manager.resize(&asked.session_id, cols, rows, origin);
+        // The page asks for a snapshot next, over a connection of its own to the terminals. A question that
+        // follows the change on this one is answered after it, so the snapshot has the new size.
+        drop(part.manager.output_peek(&asked.session_id).await);
+        Ok(resized)
     });
     now(to, part, |part, _, asked: ResetTerminal| {
         part.manager.reset_terminal(&asked.session_id);

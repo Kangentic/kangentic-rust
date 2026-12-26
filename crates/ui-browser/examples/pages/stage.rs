@@ -481,8 +481,12 @@ impl Webview for Page {
         self.0.told("wheel", given);
     }
 
-    fn set_zoom_factor(&self, factor: f64) {
+    fn set_zoom_factor(&self, factor: f64) -> bool {
+        if self.web_contents_id().is_none() {
+            return false;
+        }
         self.0.told("setZoomFactor", json!([Number::from(factor)]));
+        true
     }
 
     fn hear(&self, listener: Hear) -> Subscription {

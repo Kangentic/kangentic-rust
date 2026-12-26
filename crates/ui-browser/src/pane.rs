@@ -734,13 +734,11 @@ impl Pane {
     // Zoom.
 
     fn apply_zoom(&self, factor: f64) {
-        // The original's call throws before the page is there, and the zoom that shows stays.
-        if self.0.webview.web_contents_id().is_none() {
-            return;
-        }
         let zoom_factor = factor.clamp(MIN_ZOOM, MAX_ZOOM);
-        self.0.webview.set_zoom_factor(zoom_factor);
-        self.set(|state| state.zoom_factor = zoom_factor);
+        // The original's call throws before the page is there, and the zoom that shows stays.
+        if self.0.webview.set_zoom_factor(zoom_factor) {
+            self.set(|state| state.zoom_factor = zoom_factor);
+        }
     }
 
     pub fn zoom_in(&self) {

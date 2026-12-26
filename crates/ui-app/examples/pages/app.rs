@@ -443,7 +443,9 @@ impl WalkedApp {
             timers: Rc::clone(&timers),
             layouts: layouts(),
             resize_gate: gate(),
-            path_for_file: Box::new(|file| format!("C:\\files\\{}", file.name())),
+            path_for_file: Box::new(|file| {
+                Box::pin(std::future::ready(format!("C:\\files\\{}", file.name())))
+            }),
         });
         let inits = TerminalInitQueue::new(
             timers,

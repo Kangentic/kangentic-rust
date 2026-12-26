@@ -1,0 +1,71 @@
+//! Where a dropped file is on this computer. `window_files.rs` of the window answers, and the original asks
+//! `webUtils.getPathForFile`, which answers at once.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use futures_channel::oneshot;
+use futures_util::future::LocalBoxFuture;
+use js_sys::{Array, Function, Object, Reflect};
+use kangentic_ui_common::page::Listener;
+use kangentic_ui_helpers_text::page::Timers;
+use wasm_bindgen::{JsCast as _, JsValue};
+use web_sys::{EventTarget, File};
+
+/// A window that has not answered by then never will. The file is then one that is on no disk.
+const LONGEST_WAIT_MS: f64 = 2_000.0;
+
+/// What the page asks with, and what its answer has in it.
+const PATHS_FOR: &str = "pathsFor";
+
+/// Empty for a file that is on no disk, and where the browser cannot tell. It asks at once, so that the page may let go
+/// of the drop before the answer is there.
+pub fn path_for_file(timers: &Rc<dyn Timers>, file: &File) -> LocalBoxFuture<'static, String> {
+    let asked = ask(file);
+    let timers = Rc::clone(timers);
+    Box::pin(async move {
+        let Some((answered, given_up, listener)) = asked else {
+            return String::new();
+        };
+        let ends = Rc::clone(&given_up);
+        let give_up = Box::new(move || drop(ends.take()));
+        let timer = timers.set_timeout(LONGEST_WAIT_MS, give_up);
+        let path = answered.await.unwrap_or_default();
+        timers.clear_timeout(timer);
+        drop(listener);
+        path
+    })
+}
+
+type Answers = Rc<Cell<Option<oneshot::Sender<String>>>>;
+
+/// `chrome.webview` is there in a window of WebView2 alone.
+fn ask(file: &File) -> Option<(oneshot::Receiver<String>, Answers, Listener)> {
+    let read = |of: &JsValue, name: &str| Reflect::get(of, &name.into()).ok().filter(JsValue::is_truthy);
+    let view = read(&read(&web_sys::window()?.into(), "chrome")?, "webview")?;
+    let post: Function = read(&view, "postMessageWithAdditionalObjects")?.dyn_into().ok()?;
+    let view: EventTarget = view.dyn_into().ok()?;
+
+    // Each window asks for itself, so a number that is not the same twice in two seconds is enough.
+    let number = (js_sys::Math::random() * 1e9).floor();
+    let (answers, answered) = oneshot::channel();
+    let answers: Answers = Rc::new(Cell::new(Some(answers)));
+    let waits = Rc::clone(&answers);
+    let listener = Listener::bubble(&view, "message", move |event| {
+        let Some(answer) = read(&event, "data") else {
+            return;
+        };
+        if read(&answer, PATHS_FOR).and_then(|number| number.as_f64()) != Some(number) {
+            return;
+        }
+        let path = read(&answer, "paths").and_then(|paths| Array::from(&paths).get(0).as_string());
+        if let Some(waits) = waits.take() {
+            // Nobody waits any more when the terminal has gone.
+            let _ = waits.send(path.unwrap_or_default());
+        }
+    });
+    let question = Object::new();
+    Reflect::set(&question, &PATHS_FOR.into(), &number.into()).ok()?;
+    post.call2(&view, &question, &Array::of1(file)).ok()?;
+    Some((answered, answers, listener))
+}

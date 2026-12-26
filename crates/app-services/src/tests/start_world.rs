@@ -14,7 +14,7 @@ use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslShellSpec, WslTags};
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
 use kangentic_agent_common::shared::child_env::Environment;
-use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost};
+use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost, VarsFailure};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, RemoteFileDeclaration};
 use kangentic_agent_launch::prompt::{RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput};
@@ -920,19 +920,19 @@ impl TaskVarsHost for Outside {
 }
 
 impl PromptVarsHost for Outside {
-    fn project(&self, _: &str) -> Option<PromptProject> {
-        Some(PromptProject {
+    fn project(&self, _: &str) -> Result<Option<PromptProject>, VarsFailure> {
+        Ok(Some(PromptProject {
             name: "Project".to_owned(),
             path: "/p".to_owned(),
-        })
+        }))
     }
 
     fn default_base_branch(&self, _: Option<&str>) -> String {
         Settings::default_base_branch(self, "")
     }
 
-    fn attachment_paths(&self, _: &str, _: &str) -> Vec<String> {
-        Vec::new()
+    fn attachment_paths(&self, _: &str, _: &str) -> Result<Vec<String>, VarsFailure> {
+        Ok(Vec::new())
     }
 
     fn dev_port(&self, _: &str) -> Option<u16> {

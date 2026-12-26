@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
@@ -44,7 +45,6 @@ use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
 use kangentic_database::SystemStamps;
 use kangentic_git_core::diff_watcher::DiffWatcher;
 use kangentic_git_core::diff_watcher::folder_watches::SystemFolderWatches;
-use kangentic_git_core::error::PlainError;
 use kangentic_git_core::git_detector::GitDetector;
 use kangentic_git_core::line_count::line_count_client::{
     LineCountChild, LineCountEvent, StartedLineCountWorker, line_count_policy_options,
@@ -54,8 +54,13 @@ use kangentic_git_core::spawn_with_abort::ShellLaunch;
 use kangentic_git_core::zombie_reaper::ZombieReaper;
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
+use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
-    WorktreeCopyClient, worktree_copy_policy_options,
+    StartedWorktreeCopyWorker, WorktreeCopyChild, WorktreeCopyClient, WorktreeCopyEvent,
+    worktree_copy_policy_options,
+};
+use kangentic_git_worktrees::worktree_copy::worktree_copy_worker::{
+    WorktreeCopyMessage, answer_copy_message,
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, Worktrees, WorktreesParts};
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
@@ -96,6 +101,8 @@ pub struct ServiceClients {
 /// Git and the platforms of its remotes, made once for the whole app.
 pub struct GitSide {
     pub worktrees: Worktrees,
+    /// The worktrees made ahead of time. A start, a project and the end ask the same ones.
+    pub spares: SpareWorktreePool,
     pub pull_requests: Arc<PullRequestRegistry>,
     pub links: PrLinks,
     pub clients: ServiceClients,
@@ -181,9 +188,9 @@ impl GitSide {
         let disk: Arc<dyn WorktreeDisk> = files.clone();
         // The two know each other: a worktree asks for the state of its pull request, and a platform for remotes.
         let of_worktrees = Arc::new(WorktreePullRequests::default());
-        // With no worker the app copies by itself, more slowly. The worker is a program of its own.
+        let of_copies = Arc::clone(&disk);
         let copy_client = WorktreeCopyClient::new(
-            Arc::new(|| Err(PlainError::new("the core starts no copy worker"))),
+            Arc::new(move || Ok(start_copies(Arc::clone(&of_copies), platform))),
             restart_policy(worktree_copy_policy_options()),
             Arc::clone(&disk),
             platform,
@@ -295,6 +302,7 @@ impl GitSide {
             reports: Arc::clone(&reports),
         });
         Ok(Self {
+            spares: SpareWorktreePool::new(worktrees.clone()),
             worktrees,
             pull_requests,
             links,
@@ -476,6 +484,48 @@ impl LineCountChild for CountsHere {
 
     fn kill(&self) {
         let _ = self.events.send(LineCountEvent::Exit(Some(0)));
+    }
+}
+
+/// The worker that copies files into a worktree, on a thread of the core that may block.
+struct CopiesHere {
+    disk: Arc<dyn WorktreeDisk>,
+    platform: Platform,
+    events: mpsc::UnboundedSender<WorktreeCopyEvent>,
+    is_ended: Arc<AtomicBool>,
+}
+
+fn start_copies(disk: Arc<dyn WorktreeDisk>, platform: Platform) -> StartedWorktreeCopyWorker {
+    let (events, receiver) = mpsc::unbounded_channel();
+    StartedWorktreeCopyWorker {
+        child: Arc::new(CopiesHere {
+            disk,
+            platform,
+            events,
+            is_ended: Arc::default(),
+        }),
+        events: receiver,
+        stderr: None,
+    }
+}
+
+impl WorktreeCopyChild for CopiesHere {
+    fn post(&self, message: WorktreeCopyMessage) {
+        let (disk, platform, events) = (Arc::clone(&self.disk), self.platform, self.events.clone());
+        let is_ended = Arc::clone(&self.is_ended);
+        tokio::task::spawn_blocking(move || {
+            let message = json!(message);
+            let is_ended = || is_ended.load(Ordering::Relaxed);
+            if let Some(answer) = answer_copy_message(&*disk, platform, &message, &is_ended) {
+                // Fails when nobody waits for the copy any more.
+                let _ = events.send(WorktreeCopyEvent::Message(answer));
+            }
+        });
+    }
+
+    fn kill(&self) {
+        self.is_ended.store(true, Ordering::Relaxed);
+        let _ = self.events.send(WorktreeCopyEvent::Exit(Some(0)));
     }
 }
 

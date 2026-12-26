@@ -1,20 +1,15 @@
 //! The boards that issues come from, and the sign-ins to them.
 //!
-//! No program is started for them. `gh` and `az` count as not installed, an import script does not run, and no page is
-//! opened in the user's browser.
+//! `gh` and `az` count as not installed outside the test container. `import_scripts.rs` runs a project's own script and
+//! opens the browser for a sign-in.
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use kangentic_app_messages::register_all::messages::BoardConnections;
 use kangentic_boards_github_linear::board_registry::BoardRegistry;
 use kangentic_boards_github_linear::boards::{OtherBoards, OwnBoards, board_registry, own_url_parsers};
 use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::import_script::{
-    HostCommands, HostFolder, LocalScripts, ScriptEvent, ScriptHosts, ScriptInvocation, ScriptProcess,
-};
 use kangentic_boards_github_linear::linear::{LinearClient, LinearConnection};
-use kangentic_boards_github_linear::outside::Browser;
 use kangentic_boards_github_linear::shared::loopback_sign_in::LoopbackSignIns;
 use kangentic_boards_github_linear::shared::source_store::SourceUrlParsers;
 use kangentic_boards_github_linear::trello::{TrelloClient, TrelloConnection};
@@ -28,6 +23,7 @@ use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ExternalSource;
 
 use super::git::ServiceClients;
+use super::import_scripts::{NoScriptHosts, ScriptsHere, UsersBrowser};
 use super::own_files::OwnFiles;
 
 /// Every board, how the links to them are read, and the sign-ins.
@@ -39,7 +35,12 @@ pub struct Imports {
 
 impl Imports {
     /// It shares the clients and the sign-ins of the pull requests. A folder of notes has to be in the test projects.
-    pub fn new(clients: &ServiceClients, guard: &RunGuard) -> Result<Self, BoardError> {
+    pub fn new(
+        clients: &ServiceClients,
+        guard: &RunGuard,
+        browser: UsersBrowser,
+        scripts: ScriptsHere,
+    ) -> Result<Self, BoardError> {
         let services = &clients.services;
         let (linear, trello) = (
             Arc::new(LinearClient::new(services)),
@@ -47,7 +48,7 @@ impl Imports {
         );
         let asana = AsanaClient::new(services);
         let jira = JiraAccounts::new(services);
-        let (sign_ins, browser) = (LoopbackSignIns::default(), Arc::new(NoPrograms));
+        let (sign_ins, browser) = (LoopbackSignIns::default(), Arc::new(browser));
         let connections = BoardConnections {
             asana: AsanaConnection::new(&asana),
             jira: JiraConnection::new(jira.clone(), sign_ins.clone(), browser.clone()),
@@ -68,8 +69,8 @@ impl Imports {
             http: services.http.clone(),
             clock: services.clock.clone(),
             vaults: Arc::new(OwnFiles(guard.clone())),
-            scripts: Arc::new(NoPrograms),
-            script_hosts: Arc::new(NoPrograms),
+            scripts: Arc::new(scripts),
+            script_hosts: Arc::new(NoScriptHosts),
         };
         let other = OtherBoards {
             azure_devops: Arc::new(AzureDevOpsAdapter::new(Arc::clone(&clients.azure_devops))),
@@ -95,57 +96,5 @@ impl Imports {
             parsers: Arc::new(parsers),
             connections,
         })
-    }
-}
-
-/// See the module.
-struct NoPrograms;
-
-const NO_SCRIPTS: &str = "The core runs no import scripts yet";
-
-#[async_trait]
-impl Browser for NoPrograms {
-    async fn open(&self, _url: &str) -> Result<(), BoardError> {
-        Err(BoardError::refusal("The core opens no browser yet"))
-    }
-}
-
-#[async_trait]
-impl LocalScripts for NoPrograms {
-    async fn shell(&self) -> Result<String, BoardError> {
-        Err(BoardError::refusal(NO_SCRIPTS))
-    }
-
-    fn invocation(&self, shell: &str, script: &str) -> ScriptInvocation {
-        ScriptInvocation {
-            program: shell.to_owned(),
-            arguments: vec![script.to_owned()],
-            windows_verbatim_arguments: false,
-        }
-    }
-
-    fn start(&self, _invocation: ScriptInvocation, _folder: &str) -> Box<dyn ScriptProcess> {
-        Box::new(NotStarted)
-    }
-}
-
-struct NotStarted;
-
-#[async_trait]
-impl ScriptProcess for NotStarted {
-    async fn next(&mut self) -> ScriptEvent {
-        ScriptEvent::Failed(NO_SCRIPTS.to_owned())
-    }
-
-    fn stop_tree(&mut self) {}
-}
-
-impl ScriptHosts for NoPrograms {
-    fn host_of(&self, _project_path: &str) -> Option<HostFolder> {
-        None
-    }
-
-    fn access(&self, _host_id: &str) -> Option<Arc<dyn HostCommands>> {
-        None
     }
 }

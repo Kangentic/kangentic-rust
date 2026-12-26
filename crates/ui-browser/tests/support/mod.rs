@@ -361,7 +361,9 @@ impl Webview for Scene {
     fn go_back(&self) {}
     fn go_forward(&self) {}
     fn send_wheel(&self, _: WheelInput) {}
-    fn set_zoom_factor(&self, _: f64) {}
+    fn set_zoom_factor(&self, _: f64) -> bool {
+        self.web_contents_id().is_some()
+    }
     fn place(&self, _: &PanePlace) {}
     fn close(&self) {}
 }

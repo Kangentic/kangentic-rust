@@ -1339,8 +1339,9 @@ super::messages! {
         }
         pushes {
             OnZoomChanged "onZoomChanged" = BROWSER_ZOOM_CHANGED { factor: Number, web_contents_id: Number };
+            /// The main process always names a purpose. Without one the original shows the page to the user.
             OnPaneOpenRequest "onPaneOpenRequest" = BROWSER_PANE_OPEN_REQUEST {
-                project_id: String, task_id: String, purpose: BrowserPaneOpenPurpose,
+                project_id: String, task_id: String, purpose: Option<BrowserPaneOpenPurpose>,
             };
             OnPaneCloseRequest "onPaneCloseRequest" = BROWSER_PANE_CLOSE_REQUEST {
                 project_id: String, task_ids: Vec<String>,

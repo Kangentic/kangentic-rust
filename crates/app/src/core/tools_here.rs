@@ -19,13 +19,13 @@ use kangentic_app_services::project_create::{ProjectCreation, ProjectMcpConfig};
 use kangentic_app_services::project_setup::ensure_local_ignores;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::descriptor_table::DescriptorTable;
-use kangentic_diagnostics::process_metrics::{AppProcesses, get_process_metrics};
+use kangentic_diagnostics::process_metrics::get_process_metrics;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::worktree_list::{AgentPaths, projects_to_list};
 use kangentic_search_index::types::Embedder;
 use kangentic_shared_types::{
-    AppConfig, ProcessMetrics, ProcessMetricsProcess, ProcessMetricsVersions, Project,
-    ProjectOpenByPathOverrides, ProjectRemote, ProjectWorktrees, ipc,
+    AppConfig, ProcessMetrics, ProcessMetricsVersions, Project, ProjectOpenByPathOverrides, ProjectRemote,
+    ProjectWorktrees, ipc,
 };
 use kangentic_tool_server::diagnostics_tools::{BaseRefs, RunningApp};
 use kangentic_tool_server::project_resolver::ToolApp;
@@ -37,6 +37,7 @@ use rusqlite::Connection;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
+use super::process_list::ProcessesOfTheApp;
 use super::pushes::Pushes;
 use super::search::PathsOfAgents;
 use super::shared::AppProjects;
@@ -245,15 +246,7 @@ pub struct CoreItself {
     pub descriptors: DescriptorTable,
     pub clock: SystemMeasuringClock,
     pub started: Instant,
-}
-
-/// The window library knows the processes of the app, and the core has none. `join-all` gives the list.
-pub struct NoProcessList;
-
-impl AppProcesses for NoProcessList {
-    fn list(&self) -> Vec<ProcessMetricsProcess> {
-        Vec::new()
-    }
+    pub processes: ProcessesOfTheApp,
 }
 
 impl RunningApp for CoreItself {
@@ -266,7 +259,7 @@ impl RunningApp for CoreItself {
             chrome: String::new(),
         };
         let uptime = self.started.elapsed().as_secs_f64();
-        get_process_metrics(&NoProcessList, &self.descriptors, &self.clock, uptime, versions)
+        get_process_metrics(&self.processes, &self.descriptors, &self.clock, uptime, versions)
     }
 
     fn worktrees(

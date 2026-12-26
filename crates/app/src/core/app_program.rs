@@ -63,15 +63,16 @@ use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 
 use super::awake::Awake;
+use super::browsers::BrowserUpkeep;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::git::NoUsage;
 use super::log::Records;
 use super::news::News;
 use super::outside::Log;
+use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
 use super::shared::{AppProjects, OnTheDesk, Shared};
-use super::tools_here::NoProcessList;
 use super::window_link::WindowError;
 use crate::window_messages::{BrowserProcess, Happened, ProcessGone, ShownMessage, WindowAct, WindowCall};
 
@@ -130,6 +131,7 @@ pub struct ProgramFrom<'a> {
     /// Only with agents, so only in the test container.
     pub agents: Option<AgentsOfProgram>,
     pub awake: Awake,
+    pub browsers: BrowserUpkeep,
     pub news: Rc<News>,
     pub quit: Quit,
     pub quit_cause: Arc<QuitCause>,
@@ -163,6 +165,7 @@ struct CoreApp {
     workflows: Rc<Workflows>,
     agents: Option<AgentsOfProgram>,
     awake: Awake,
+    browsers: BrowserUpkeep,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
     /// The two timers that look for news have begun, with the first window.
@@ -447,7 +450,7 @@ impl CoreApp {
         let count = Arc::new(Mutex::new(Number::from(0_u32)));
         let counted = Arc::clone(&count);
         let options = HostMemoryOptions {
-            processes: Arc::new(NoProcessList),
+            processes: Arc::new(ProcessesOfTheApp::default()),
             live_session_count: Box::new(move || counted.lock().ok().map(|count| *count)),
             // Both fail only while the core ends.
             on_spell_start: Box::new(move |_| drop(low.send(None))),
@@ -524,6 +527,12 @@ impl ProgramApp for CoreApp {
                 let is_enabled = app_config(&self.configs.load()).stay_awake;
                 self.awake.start_stay_awake(is_enabled);
             }
+            Step::StartIdleBrowserSweep => {
+                let configs = self.configs.clone();
+                self.browsers
+                    .start_idle_sweep(move || app_config(&configs.load()).close_idle_browsers);
+            }
+            Step::DestroyLanes => self.browsers.destroy_lanes(),
             Step::ArmWindowReload => self.crash_notices.arm_window_reload(),
             Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
             Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
@@ -561,9 +570,8 @@ impl ProgramApp for CoreApp {
             | Step::ReportPtyHostStall
             // `join-all.md` has what is still to connect.
             | Step::InstallDevtools
+            // `SERVICES` has it.
             | Step::StartSignInKeepAlive
-            | Step::StartIdleBrowserSweep
-            | Step::DestroyLanes
             // The window's program closes them with the main window.
             | Step::DestroyPopOuts
             // `at_the_end` of `thread.rs` ends these.
@@ -633,12 +641,18 @@ impl ProgramApp for CoreApp {
                     Ok(())
                 })
             }
+            Work::SweepBrowserData => {
+                let swept = self.browsers.sweep_jars();
+                Box::pin(async move {
+                    swept.await;
+                    Ok(())
+                })
+            }
             // `SERVICES` has the two of the credentials.
             Work::WarmGitLabCredentials
             | Work::WarmBitbucketCredentials
             | Work::SweepRemovedFolderTrust
             | Work::TakeMemoryCensus
-            | Work::SweepBrowserData
             // Only an Electron that a build for developers left behind.
             | Work::ReapZombies => done(Ok(())),
         }
@@ -795,6 +809,7 @@ impl ProgramApp for CoreApp {
             .desktop
             .link
             .ask::<usize>(WindowCall::ShowMessage(ShownMessage {
+                page: None,
                 is_error: message.kind == MessageKind::Error,
                 title: message.title,
                 message: message.message,
@@ -952,6 +967,7 @@ impl AppProgram {
             workflows: from.workflows,
             agents: from.agents,
             awake: from.awake,
+            browsers: from.browsers,
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),
             follows_updates: Cell::default(),

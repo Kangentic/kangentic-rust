@@ -59,7 +59,8 @@ impl Connection {
 }
 
 /// Electron's word for why a page's process went away. `None` when it is still there.
-const fn crash_word(kind: ProcessKind, reason: ProcessFailureReason) -> Option<&'static str> {
+#[must_use]
+pub const fn crash_word(kind: ProcessKind, reason: ProcessFailureReason) -> Option<&'static str> {
     if !matches!(kind, ProcessKind::Page) {
         return None;
     }

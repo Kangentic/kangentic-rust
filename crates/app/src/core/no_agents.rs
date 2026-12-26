@@ -52,6 +52,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_app_config::outside::Later;
+use kangentic_app_messages::browser::PaneSessions;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure, InjectionOutcome,
@@ -733,7 +734,25 @@ impl AutomationReruns for NoAgents {
     }
 }
 
-/// The browser panes, which `join-all` connects.
+impl PaneSessions for NoAgents {
+    fn is_agent_starting(&self, _session_id: &str) -> bool {
+        false
+    }
+
+    fn command_folder(&self, _session_id: &str) -> Option<String> {
+        None
+    }
+
+    fn project_of(&self, _session_id: &str) -> Option<String> {
+        None
+    }
+
+    fn has_live_session_for_task(&self, _task_id: &str) -> bool {
+        false
+    }
+}
+
+/// The browser until it is made.
 pub struct NoPanes;
 
 impl BrowserHolds for NoPanes {
