@@ -280,7 +280,8 @@ async fn every_tool_of_the_settings_list_answers() {
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_core_with_agents_has_the_tools_that_steer_them() {
-    assert!(tools_missing(&start_with_agents()).await.is_empty());
+    let missing = tools_missing(&start_with_agents()).await;
+    assert!(missing.is_empty(), "{missing:?}");
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
