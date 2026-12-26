@@ -172,13 +172,12 @@ impl Bringing {
         goes_on
     }
 
-    async fn bring_in_file(&self, file: File, opens: bool) -> bool {
+    async fn bring_in_file(&self, file: File, source_path: String, opens: bool) -> bool {
         let file_name = file.name();
         let import = |input| {
             let artifacts = &self.app.local_artifacts;
             artifacts.import_file(&self.project_id, &self.task_id, input)
         };
-        let source_path = self.app.elsewhere.path_for_file(&file).await;
         let failure_title = t!("Couldn't bring it in");
         if !source_path.is_empty() {
             let input = ArtifactImportFileInput::SourcePath {
@@ -215,10 +214,15 @@ impl Bringing {
     /// One after the other. Only a file that comes alone opens, and stopping one stops the rest.
     fn bring_in_files(&self, files: Vec<File>) {
         let this = self.clone();
+        // All of them now: once the drop is over, WebKit has nobody who knows where a file is.
+        let files: Vec<_> = files
+            .into_iter()
+            .map(|file| (self.app.elsewhere.path_for_file(&file), file))
+            .collect();
         drop(self.app.start(async move {
             let opens = files.len() == 1;
-            for file in files {
-                if !this.bring_in_file(file, opens).await {
+            for (source_path, file) in files {
+                if !this.bring_in_file(file, source_path.await, opens).await {
                     return;
                 }
             }

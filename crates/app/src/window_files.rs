@@ -1,7 +1,17 @@
 //! Tells a page where a file is on this computer that was dropped on it: `webUtils.getPathForFile` of the original. The
 //! page itself never learns it, and only the browser around it knows.
 
-use tauri::WebviewWindow;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Mutex;
+#[cfg(target_os = "linux")]
+use std::sync::PoisonError;
+
+#[cfg(target_os = "linux")]
+use tauri::Manager as _;
+use tauri::{State, WebviewWindow};
+
+use crate::window_calls::KeptClipboard;
 
 /// The page asks with `chrome.webview.postMessageWithAdditionalObjects`, and hears the answer there too.
 #[cfg(windows)]
@@ -13,11 +23,68 @@ pub fn tell_paths(window: &WebviewWindow) -> tauri::Result<()> {
     })
 }
 
-/// WebKit has nothing a page could ask, so there a dropped file has no path yet.
-#[cfg(not(windows))]
-#[expect(clippy::unnecessary_wraps, reason = "it can fail on Windows")]
+/// WebKit has nothing a page could ask. So the window remembers what was dragged over it, and the page asks for one by its
+/// name and size with [`file_path`].
+#[cfg(target_os = "linux")]
+pub fn tell_paths(window: &WebviewWindow) -> tauri::Result<()> {
+    let app = window.app_handle().clone();
+    crate::webkit::remember_drops(window, move |files| {
+        let dropped = app.state::<DroppedFiles>();
+        *dropped.0.lock().unwrap_or_else(PoisonError::into_inner) = files;
+    })
+}
+
+/// macOS remembers the last drag by itself.
+#[cfg(target_os = "macos")]
+#[expect(clippy::unnecessary_wraps, reason = "it can fail on the other systems")]
 pub fn tell_paths(_window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
+}
+
+/// The files that were last dragged over a window. Empty but on Linux.
+#[derive(Default)]
+pub struct DroppedFiles(Mutex<Vec<PathBuf>>);
+
+/// Where a file is that the page got from a drop or from the clipboard. Empty for one that is on no disk, as in the
+/// original. The page learns only of files that a person gave it just now.
+#[tauri::command(async)]
+#[cfg_attr(windows, expect(clippy::needless_pass_by_value, reason = "Tauri gives it"))]
+pub fn file_path(
+    name: String,
+    size: u64,
+    is_pasted: bool,
+    dropped: State<'_, DroppedFiles>,
+    clipboard: State<'_, KeptClipboard>,
+) -> String {
+    #[cfg(windows)]
+    let given: Vec<PathBuf> = {
+        let _ = (is_pasted, &dropped.0, &clipboard);
+        Vec::new()
+    };
+    #[cfg(not(windows))]
+    let given = if is_pasted {
+        clipboard.files()
+    } else {
+        #[cfg(target_os = "linux")]
+        let given = dropped.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        #[cfg(target_os = "macos")]
+        let given = {
+            let _ = &dropped.0;
+            crate::webkit::dropped_files()
+        };
+        given
+    };
+    path_among(&given, &name, size)
+}
+
+/// WebKit gives a folder a size of its own.
+fn path_among(given: &[PathBuf], name: &str, size: u64) -> String {
+    let is_it = |path: &&PathBuf| {
+        path.file_name().is_some_and(|own| own.to_string_lossy() == name)
+            && fs::metadata(path).is_ok_and(|about| about.is_dir() || about.len() == size)
+    };
+    let found = given.iter().find(is_it);
+    found.map_or_else(String::new, |path| path.to_string_lossy().into_owned())
 }
 
 #[cfg(windows)]
@@ -77,5 +144,26 @@ mod on_windows {
         Ok(Some(
             serde_json::json!({ "pathsFor": asked.paths_for, "paths": paths }).to_string(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_known_by_its_name_and_its_size() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = |name: &str| folder.path().join(name);
+        fs::create_dir_all(place("other")).unwrap();
+        fs::write(place("notes.txt"), "four").unwrap();
+        fs::write(place("other/notes.txt"), "longer").unwrap();
+        let given = [place("notes.txt"), place("other/notes.txt"), place("other")];
+        let found = |name, size| path_among(&given, name, size);
+        assert_eq!(found("notes.txt", 4), place("notes.txt").to_string_lossy());
+        assert_eq!(found("notes.txt", 6), place("other/notes.txt").to_string_lossy());
+        assert_eq!(found("other", 0), place("other").to_string_lossy());
+        assert_eq!(found("notes.txt", 5), "");
+        assert_eq!(found("image.png", 4), "");
     }
 }

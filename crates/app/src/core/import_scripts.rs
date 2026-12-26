@@ -21,6 +21,7 @@ use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_sh
 
 use super::live_sessions::SessionsAfar;
 
+use super::spawn_helper::spawn_helper;
 use super::window_link::WindowLink;
 use crate::window_messages::WindowCall;
 
@@ -75,7 +76,7 @@ impl LocalScripts for ScriptsHere {
             file: &invocation.program,
             args: &invocation.arguments,
         };
-        let launch = resolve_shell_launch(target, platform, || None);
+        let launch = resolve_shell_launch(target, platform, spawn_helper);
         let options = SpawnOptions {
             cwd: Some(folder.to_owned()),
             env: child_process_env([]),

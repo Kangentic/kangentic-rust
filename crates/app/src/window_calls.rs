@@ -95,6 +95,13 @@ impl KeptClipboard {
         work(kept.insert(clipboard))
     }
 
+    /// The files that were copied. None when something else was.
+    #[cfg(not(windows))]
+    pub fn files(&self) -> Vec<std::path::PathBuf> {
+        self.with(|clipboard| clipboard.get().file_list())
+            .unwrap_or_default()
+    }
+
     /// The bytes of a PNG or a JPEG file.
     pub fn write_picture(&self, file: &[u8]) -> Result<(), Error> {
         let picture = image::load_from_memory(file)?.into_rgba8();

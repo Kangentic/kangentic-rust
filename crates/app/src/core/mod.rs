@@ -78,6 +78,7 @@ mod session_messages;
 mod session_side;
 mod shared;
 mod shells;
+mod spawn_helper;
 mod spawns;
 mod start;
 mod starting;

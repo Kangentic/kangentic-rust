@@ -7,7 +7,6 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
@@ -88,6 +87,7 @@ use super::may_start::MayStart;
 use super::outside::{Log, SilentTelemetry};
 use super::pull_requests::PullRequestMessages;
 use super::shared::{Facts, OnTheDesk, Shared};
+use super::spawn_helper::spawn_helper;
 use super::starting::Starting;
 use super::tools::files_of;
 
@@ -182,7 +182,8 @@ impl GitSide {
             start_line_count_worker: Arc::new(|| Ok(start_line_counts())),
             line_count_policy: restart_policy(line_count_policy_options()),
             resolve_shell_launch: Arc::new(move |command: &str| {
-                let launch = resolve_shell_launch(ShellLaunchTarget::Command(command), platform, || None);
+                let launch =
+                    resolve_shell_launch(ShellLaunchTarget::Command(command), platform, spawn_helper);
                 ShellLaunch {
                     file: launch.file,
                     args: launch.args,
@@ -672,54 +673,13 @@ fn secret_store(
     Arc::new(WindowsSecretStore::new(files, data_folder))
 }
 
+/// Under the port's own name, so it never meets the password of the installed Kangentic.
 #[cfg(not(windows))]
-fn secret_store(
-    _files: Arc<dyn boards::SecretFiles>,
-    _data_folder: &Path,
-    in_box: Option<TestBox>,
-) -> Arc<dyn boards::SecretStore> {
-    use super::box_secrets::BoxSecrets;
-    match in_box {
-        Some(in_box) => Arc::new(BoxSecrets::new(in_box)),
-        None => Arc::new(NoSecretStore),
-    }
-}
+fn secret_store(_files: Arc<dyn boards::SecretFiles>, _data_folder: &Path) -> Arc<dyn boards::SecretStore> {
+    use kangentic_boards_github_linear::keyring_secret_store::{KeyringSecretStore, SystemKeyring};
 
-/// The keychains of macOS and Linux are not ported. A store that says it is not ready saves nothing, while one that
-/// only cannot encrypt would have the secret saved in plain text.
-#[cfg_attr(windows, expect(dead_code, reason = "Windows has a store"))]
-struct NoSecretStore;
-
-#[async_trait]
-impl boards::SecretStore for NoSecretStore {
-    fn is_ready(&self) -> bool {
-        false
-    }
-
-    async fn is_available(&self) -> bool {
-        false
-    }
-
-    async fn encrypt(
-        &self,
-        _text: &str,
-    ) -> Result<Vec<u8>, kangentic_boards_github_linear::error::BoardError> {
-        Err(no_secret_store())
-    }
-
-    async fn decrypt(
-        &self,
-        _bytes: &[u8],
-    ) -> Result<boards::DecryptedText, kangentic_boards_github_linear::error::BoardError> {
-        Err(no_secret_store())
-    }
-}
-
-#[cfg_attr(windows, expect(dead_code, reason = "Windows has a store"))]
-fn no_secret_store() -> kangentic_boards_github_linear::error::BoardError {
-    // `all-systems` has the stores of macOS and Linux.
-    let text = "this computer's secret store is not connected yet";
-    kangentic_boards_github_linear::error::BoardError::Other(text.to_owned())
+    let keyring = SystemKeyring(crate::shipped::PRODUCT);
+    Arc::new(KeyringSecretStore::new(Arc::new(keyring)))
 }
 
 /// The port counts no use of anything.

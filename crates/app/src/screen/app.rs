@@ -133,10 +133,12 @@ use super::heard::CorePushes;
 use super::keyboard::{FocusWay, Help};
 use super::line::{InView, ShownSessions};
 use super::outside::{Catalog, show_shared_stores};
+use super::page_motion::keep_moving;
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
 use super::system_menu::open_system_menu;
+use super::title_bar_drag::drag_by_title_bar;
 use crate::dev::IS_DEV;
 use crate::window_arguments::{self, page_number, window_arguments};
 
@@ -897,6 +899,8 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         follow_imports(&app),
         // A window that was built ahead has no kind yet, and is never the main one.
         open_system_menu(start.pop_out.is_none() && start.warm_kind.is_none()),
+        drag_by_title_bar(),
+        keep_moving(),
     ));
     let (missed, screens) = (app.clone(), ground.screens.clone());
     ground

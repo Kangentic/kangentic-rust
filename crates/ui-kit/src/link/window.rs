@@ -62,12 +62,29 @@ async fn call(command: &str, members: &[(&str, JsValue)]) -> Result<JsValue, Fai
 /// # Errors
 /// When the program has no such command, and in a plain browser.
 pub async fn tell_window(command: &str, given: &[(&str, Value)]) -> Result<(), Failure> {
+    call_window(command, given).await.map(drop)
+}
+
+/// Asks the window's program something that the core has no part in.
+///
+/// # Errors
+/// As [`tell_window`], and for an answer of another kind.
+pub async fn ask_window<T: serde::de::DeserializeOwned>(
+    command: &str,
+    given: &[(&str, Value)],
+) -> Result<T, Failure> {
+    let answer = call_window(command, given).await?;
+    let text = js_sys::JSON::stringify(&answer).map_err(|error| failure(&error))?;
+    serde_json::from_str(&String::from(text)).map_err(|error| super::unreadable(&error))
+}
+
+async fn call_window(command: &str, given: &[(&str, Value)]) -> Result<JsValue, Failure> {
     let mut members = Vec::new();
     for (name, value) in given {
         let value = js_sys::JSON::parse(&value.to_string()).map_err(|error| failure(&error))?;
         members.push((*name, value));
     }
-    call(command, &members).await.map(drop)
+    call(command, &members).await
 }
 
 /// The window sends a failure as JSON text. Tauri's own refusals are plain text.

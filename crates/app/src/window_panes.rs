@@ -6,10 +6,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
-use kangentic_browser_pane::{PaneSystem, Rect, Tint, WindowHandle, WindowThread, browser_panes};
+use kangentic_browser_pane::{PaneSystem, Rect, Tint, WindowHandle, WindowThread};
 use kangentic_core_link::Request as _;
 use kangentic_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
 use kangentic_run_guard::RunGuard;
+#[cfg(not(target_os = "macos"))]
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use tauri::{AppHandle, State, WebviewWindow};
 
@@ -21,21 +22,34 @@ use crate::window_messages::PanesSaid;
 /// looks in it for what the panes have kept, and does not know which of the two opened the window.
 pub const BROWSER_FOLDER: &str = "browser";
 
-/// The folder of the browser that draws the panes. On Windows it is the app's own.
-const PANES_FOLDER: &str = if cfg!(windows) { BROWSER_FOLDER } else { "panes" };
+/// The browser that draws the panes: WebView2.
+#[cfg(windows)]
+pub fn panes_in(
+    thread: Arc<dyn WindowThread>,
+    folder: PathBuf,
+    without_graphics_card: bool,
+) -> Arc<dyn PaneSystem> {
+    kangentic_browser_pane::browser_panes_drawn(thread, folder, without_graphics_card)
+}
 
-/// The panes of a window. This is the one function that names their browser.
-fn panes_of(opening: &Opening, guard: &RunGuard, thread: Arc<dyn WindowThread>) -> Arc<dyn PaneSystem> {
-    #[cfg(windows)]
-    {
-        let _ = guard;
-        opening.app_browser.panes(thread)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = opening;
-        browser_panes(thread, guard.data_dir().join(PANES_FOLDER))
-    }
+/// The app's own Chromium, in this program.
+#[cfg(target_os = "macos")]
+pub fn panes_in(
+    thread: Arc<dyn WindowThread>,
+    folder: PathBuf,
+    _without_graphics_card: bool,
+) -> Arc<dyn PaneSystem> {
+    kangentic_chromium_pane::app_panes(thread, folder)
+}
+
+/// The app's own Chromium, in a program that lies with the app's other files.
+#[cfg(target_os = "linux")]
+pub fn panes_in(
+    thread: Arc<dyn WindowThread>,
+    folder: PathBuf,
+    _without_graphics_card: bool,
+) -> Arc<dyn PaneSystem> {
+    kangentic_chromium_pane::chromium_panes_with(thread, folder, crate::shipped::chromium_program())
 }
 
 pub struct ThreadOfWindows(pub AppHandle);
@@ -72,13 +86,19 @@ impl Back for ToCore {
     }
 }
 
+/// The system's handle of a window: its `NSWindow`. Asked on another thread than the windows' own, it waits for that one.
+#[cfg(target_os = "macos")]
+pub fn handle_of(window: &WebviewWindow) -> Option<WindowHandle> {
+    Some(WindowHandle(window.ns_window().ok()? as isize))
+}
+
 /// The system's handle of a window. Asked on another thread than the windows' own, it waits for that one.
+#[cfg(not(target_os = "macos"))]
 pub fn handle_of(window: &WebviewWindow) -> Option<WindowHandle> {
     let handle = window.window_handle().ok()?;
     let handle = match handle.as_raw() {
         RawWindowHandle::Win32(handle) => handle.hwnd.get(),
         RawWindowHandle::Xlib(handle) => isize::try_from(handle.window).ok()?,
-        RawWindowHandle::AppKit(handle) => handle.ns_view.as_ptr() as isize,
         _ => return None,
     };
     Some(WindowHandle(handle))

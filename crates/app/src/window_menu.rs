@@ -89,11 +89,8 @@ fn paste(page: &WebviewWindow) -> tauri::Result<()> {
     })
 }
 
-/// WebKit asks the person first, or does nothing.
 #[cfg(not(windows))]
-fn paste(page: &WebviewWindow) -> tauri::Result<()> {
-    page.eval("document.execCommand('paste')")
-}
+use crate::webkit::paste;
 
 /// `nativeImage.createFromDataURL`. None for an address that is no picture in itself.
 fn picture_in(address: &str) -> Option<Vec<u8>> {

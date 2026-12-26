@@ -220,6 +220,27 @@ pub fn as_displays(desks: &Desks) -> Vec<Display> {
         .collect()
 }
 
+/// What draws the windows. Only the thread of the windows may ask, and the core is answered on another.
+#[cfg(target_os = "linux")]
+pub struct DrawnBy {
+    pub is_wayland: bool,
+}
+
+/// `--ozone-platform` of the original. A desktop with Wayland can draw this window by X11.
+#[cfg(target_os = "linux")]
+fn platform(app: &AppHandle) -> &'static str {
+    if app.try_state::<DrawnBy>().is_some_and(|by| by.is_wayland) {
+        "wayland"
+    } else {
+        "x11"
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn platform(_app: &AppHandle) -> &'static str {
+    ""
+}
+
 pub fn desks(app: &AppHandle) -> tauri::Result<Desks> {
     let displays = screens(app)?
         .iter()
@@ -229,15 +250,9 @@ pub fn desks(app: &AppHandle) -> tauri::Result<Desks> {
             scale: screen.scale,
         })
         .collect();
-    let is_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|name| !name.is_empty());
-    let platform = match (cfg!(target_os = "linux"), is_wayland) {
-        (false, _) => "",
-        (true, true) => "wayland",
-        (true, false) => "x11",
-    };
     Ok(Desks {
         displays,
-        platform: platform.to_owned(),
+        platform: platform(app).to_owned(),
     })
 }
 

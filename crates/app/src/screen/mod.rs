@@ -22,6 +22,7 @@ mod layout;
 mod line;
 mod others;
 mod outside;
+mod page_motion;
 #[cfg(not(feature = "spec-page"))]
 mod page_panes;
 mod pieces;
@@ -31,6 +32,7 @@ mod settings;
 mod system_menu;
 mod task_detail;
 mod terminals;
+mod title_bar_drag;
 mod views;
 mod workflows;
 

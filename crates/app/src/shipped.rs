@@ -26,6 +26,14 @@ pub const SEARCH_FOLDER: &str = "search";
 pub const CONSOLE_FOLDER: &str = "conpty";
 const CONSOLE_VERSION: &str = "1.25.260303002";
 
+/// The program that draws the Browser panes on Linux, in a folder of its own with all that Chromium needs.
+pub const CHROMIUM_PROGRAM: &str = "kangentic-chromium";
+pub const CHROMIUM_FOLDER: &str = "chromium";
+pub const CHROMIUM_LIBRARY: &str = "libcef.so";
+
+/// Starts a shell on macOS (`build/spawn-helper/spawn-helper.c`).
+pub const SPAWN_HELPER: &str = "spawn-helper";
+
 /// Where the file comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
@@ -37,6 +45,8 @@ pub enum Source {
     Npm(String),
     /// A file that `kangentic-app package` makes, in its own folder.
     Made(String),
+    /// A file of Chromium, in the folder that `CEF_PATH` names.
+    Chromium(&'static str),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,6 +125,19 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
             ));
         }
     }
+    if system == "macos" {
+        files.push(shipped(Source::Made(SPAWN_HELPER.to_owned()), SPAWN_HELPER));
+    }
+    if system == "linux" {
+        let program = format!("{CHROMIUM_FOLDER}/{CHROMIUM_PROGRAM}");
+        files.push(shipped(Source::Built(CHROMIUM_PROGRAM), program));
+        for file in CHROMIUM_FILES {
+            files.push(shipped(
+                Source::Chromium(file),
+                format!("{CHROMIUM_FOLDER}/{file}"),
+            ));
+        }
+    }
     // The original has both on every system.
     for icon in ["icon.ico", "icon.png"] {
         files.push(shipped(
@@ -126,6 +149,23 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
     files.push(shipped(Source::Checkout("LICENSE".to_owned()), "LICENSE"));
     files
 }
+
+/// What Chromium needs beside its program on Linux. macOS has it in a framework, which `package/chromium.rs` packs.
+const CHROMIUM_FILES: [&str; 12] = [
+    CHROMIUM_LIBRARY,
+    // Root owns it, and it runs as root (`installer/sandbox-of-chromium.sh`).
+    "chrome-sandbox",
+    "chrome_100_percent.pak",
+    "chrome_200_percent.pak",
+    "icudtl.dat",
+    "libvk_swiftshader.so",
+    "libvulkan.so.1",
+    "resources.pak",
+    "v8_context_snapshot.bin",
+    "vk_swiftshader_icd.json",
+    "locales/en-US.pak",
+    "CREDITS.html",
+];
 
 /// The licenses of everything in the package that others wrote.
 pub const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
@@ -145,6 +185,20 @@ pub fn folder(program: &Path, system: &str) -> PathBuf {
 /// [`folder`] for the program that runs.
 pub fn beside_this_program() -> io::Result<PathBuf> {
     Ok(folder(&original_program()?, env::consts::OS))
+}
+
+/// The program with Chromium: in its folder beside an installed app, and beside the program in a checkout.
+#[cfg(target_os = "linux")]
+pub fn chromium_program() -> PathBuf {
+    let Ok(beside) = beside_this_program() else {
+        return CHROMIUM_PROGRAM.into();
+    };
+    let installed = beside.join(CHROMIUM_FOLDER).join(CHROMIUM_PROGRAM);
+    if installed.is_file() {
+        installed
+    } else {
+        beside.join(CHROMIUM_PROGRAM)
+    }
 }
 
 /// Where the libraries of `SPEECH_FOLDER` or `SEARCH_FOLDER` are: beside an installed program, and in the npm package
@@ -324,6 +378,22 @@ mod tests {
             places.dedup();
             assert_eq!(places.len(), count);
         }
+    }
+
+    /// Tauri's bundler does not keep the mode of a file in a deb, so a script gives the sandbox its own.
+    #[test]
+    fn the_sandbox_of_chromium_is_where_the_installer_makes_it_roots() {
+        let script = include_str!("../installer/sandbox-of-chromium.sh");
+        let program = Path::new("/usr/bin/kangentic-app");
+        let place = folder(program, "linux")
+            .join(CHROMIUM_FOLDER)
+            .join("chrome-sandbox");
+        let place = place.display().to_string().replace('\\', "/");
+        assert!(script.contains(&format!("sandbox={place}\n")), "{place}");
+        assert!(places("linux").contains(&"/app/chromium/chrome-sandbox".to_owned()));
+        assert!(!places("windows").iter().any(|place| place.contains("chromium")));
+        let settings = include_str!("../tauri.linux.conf.json");
+        assert_eq!(settings.matches("installer/sandbox-of-chromium.sh").count(), 2);
     }
 
     #[test]

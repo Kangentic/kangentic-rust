@@ -31,6 +31,7 @@ use super::own_files::OwnFiles;
 use super::parts::Sides;
 use super::projects::ProjectWorkers;
 use super::shared::{Facts, MainPage, OnTheDesk, Shared};
+use super::spawn_helper::spawn_helper;
 use crate::dev::IS_DEV;
 
 /// The parts that answer.
@@ -166,7 +167,7 @@ fn shells(desk: &Desk, shared: &Shared, sides: &Sides<'_>, platform: Platform) -
         links: Rc::new(shared.desktop.clone()),
         files: Arc::new(SystemFiles),
         off_main,
-        find_helper: Rc::new(|| None),
+        find_helper: Rc::new(spawn_helper),
         platform,
     }
 }

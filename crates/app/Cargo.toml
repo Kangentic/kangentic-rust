@@ -26,6 +26,9 @@ devtools = [
     "kangentic-artifact-viewer/devtools",
     "kangentic-ui-stats-accounts/devtools",
 ]
+# Chromium inside the app, on macOS alone. `package` turns it on. Off, so nobody who builds the workspace downloads
+# Chromium, and an app outside of a bundle has no use for it.
+chromium-in-app = ["kangentic-chromium-pane/engine"]
 
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
@@ -81,6 +84,7 @@ wasm-bindgen-futures.workspace = true
 workspace = true
 features = [
     "CssStyleDeclaration",
+    "DomRect",
     "CustomEvent",
     "Document",
     "Element",
@@ -94,10 +98,12 @@ features = [
     "MouseEvent",
     "Navigator",
     "Node",
+    "NodeList",
     "Performance",
     "Storage",
     "Window",
     "console",
+    "css",
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
@@ -193,9 +199,19 @@ notify-rust = "4.19"
 tokio = { workspace = true, features = ["signal"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# The versions of Tauri. They tell that a page has crashed, and give a hidden window its handle.
+# The versions of Tauri. They tell that a page has crashed, draw a picture of it, and give the files of a drop.
 gtk = "0.19"
+kangentic-chromium-pane = { path = "../chromium-pane" }
 webkit2gtk = { version = "3", features = ["v2_38"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The versions of Tauri.
+block2 = "0.6"
+kangentic-chromium-pane = { path = "../chromium-pane" }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+objc2-web-kit = "0.3"
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.
 [build-dependencies]

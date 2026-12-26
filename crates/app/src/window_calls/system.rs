@@ -1,7 +1,9 @@
 //! What each system does in its own way: a notice, a picture of a page, and a window that is shown without the keyboard.
 
 use super::Error;
-use crate::window_messages::{NoticeEnd, Place, ShownNotice};
+#[cfg(windows)]
+use crate::window_messages::Place;
+use crate::window_messages::{NoticeEnd, ShownNotice};
 
 #[cfg(windows)]
 pub use on_windows::{capture, show_notice};
@@ -223,14 +225,16 @@ mod on_windows {
 }
 
 #[cfg(not(windows))]
-pub use elsewhere::{capture, keeping_the_keyboard, let_another_program_come_to_the_front, show_notice};
+pub use crate::webkit::capture;
+#[cfg(not(windows))]
+pub use elsewhere::{keeping_the_keyboard, let_another_program_come_to_the_front, show_notice};
 
 #[cfg(not(windows))]
 mod elsewhere {
     use notify_rust::{Notification, NotificationResponse};
     use tauri::WebviewWindow;
 
-    use super::{Error, NoticeEnd, Place, ShownNotice};
+    use super::{Error, NoticeEnd, ShownNotice};
     use crate::window::TITLE;
 
     /// Only Windows has a program ask for that.
@@ -276,11 +280,6 @@ mod elsewhere {
         let shown = show();
         window.set_focusable(true)?;
         shown
-    }
-
-    /// The web views there have no such call that Tauri passes on, so a report about the app goes without its picture.
-    pub async fn capture(_window: &WebviewWindow, _place: Place) -> Result<Option<String>, Error> {
-        Ok(None)
     }
 }
 

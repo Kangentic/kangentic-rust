@@ -28,7 +28,9 @@ use tauri::{
 use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
-use crate::core::{CoreProgram, build_of, find_core, is_test, stop_core};
+use crate::core::{CoreProgram, find_core, is_test};
+#[cfg(target_os = "linux")]
+use crate::displays::DrawnBy;
 use crate::displays::{as_displays, desks, place, put_at};
 #[cfg(windows)]
 use crate::displays::{corner_for, restore_at, work_area_of};
@@ -46,12 +48,15 @@ use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
 use crate::place::{Place, folder_in, named_data_dir, original_program};
 use crate::preview::{self, PreviewWindow};
 use crate::unpacked::unpack_early;
+#[cfg(target_os = "linux")]
+use crate::webkit;
 use crate::window_arguments::locale_argument;
 use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
 use crate::window_crashes;
 #[cfg(target_os = "macos")]
 use crate::window_crashes::page_ended;
-use crate::window_files::tell_paths;
+use crate::window_crashes::watch;
+use crate::window_files::{self, DroppedFiles, tell_paths};
 use crate::window_menu;
 use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
 use crate::window_panes::{self, BROWSER_FOLDER, WindowPanes};
@@ -226,16 +231,10 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|error| error.to_string())
 }
 
-/// The threads of this program. It only passes messages on, and left alone its library starts one for each processor.
-fn start_threads() -> io::Result<()> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .worker_threads(2)
-        .build()?;
-    tauri::async_runtime::set(runtime.handle().clone());
-    // They stay until the program ends, as the library's own do.
-    std::mem::forget(runtime);
-    Ok(())
+/// The page asks for it where its browser does not know `-webkit-app-region` (`screen/title_bar_drag.rs`).
+#[tauri::command]
+fn window_drag(window: WebviewWindow) -> Result<(), String> {
+    window.start_dragging().map_err(|error| error.to_string())
 }
 
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
@@ -429,17 +428,23 @@ fn open_and_stay(
         terminal_type,
         terminal_leave,
         window_close,
+        window_drag,
+        window_files::file_path,
         window_panes::pane_place,
         window_menu::system_menu,
         last_word::window_left
     ];
-    mark("tauri-asked");
+    #[cfg(target_os = "linux")]
+    webkit::before_windows();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes));
+    let builder = builder
+        .on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes))
+        .menu(crate::mac_app::menu);
     let app = builder
         .manage(Arc::clone(&pages))
         .manage(KeptClipboard::default())
+        .manage(DroppedFiles::default())
         .invoke_handler(move |invoke| {
             if invoke.message.command() == "core_request" {
                 request(&asks, invoke);
@@ -448,9 +453,19 @@ fn open_and_stay(
             others(invoke)
         })
         .build(context)?;
+    #[cfg(target_os = "linux")]
+    {
+        app.manage(DrawnBy {
+            is_wayland: webkit::is_wayland(),
+        });
+        webkit::keep_moving();
+    }
     mark("tauri-ready");
     show(&app, &pages, guard, shows, early, how, opens)?;
     mark("browser-ready");
+    #[cfg(target_os = "macos")]
+    let code = app.run_return(move |app, event| crate::mac_app::hear(app, &event, is_alone));
+    #[cfg(not(target_os = "macos"))]
     let code = app.run_return(|_, _| {});
     if preview.is_some() {
         // The core is asked to end next, and this would start another in its place.
@@ -539,6 +554,8 @@ fn show(
         .permission("allow-terminal-type")
         .permission("allow-terminal-leave")
         .permission("allow-window-close")
+        .permission("allow-window-drag")
+        .permission("allow-file-path")
         .permission("allow-pane-place")
         .permission("allow-system-menu")
         .permission("allow-window-left");

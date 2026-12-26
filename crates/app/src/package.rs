@@ -1,8 +1,9 @@
 //! The package command: builds the installer of this system with Tauri's bundler, opens it, and compares what
 //! is in it with the list in `shipped.rs`.
 //!
-//! It signs nothing, sends nothing and installs nothing.
+//! It signs with nobody's name, sends nothing and installs nothing.
 
+mod chromium;
 mod libraries;
 
 use std::collections::BTreeMap;
@@ -20,7 +21,9 @@ use crate::error::AppError;
 use crate::left_out;
 use crate::live::{self, cargo, finish, plain};
 use crate::place::Place;
-use crate::shipped::{self, HOOK_PROGRAM, NOTICES, Shipped, Source, VIEWER_FOLDER};
+use crate::shipped::{self, HOOK_PROGRAM, NOTICES, SPAWN_HELPER, Shipped, Source, VIEWER_FOLDER};
+
+use self::chromium::Chromium;
 
 const TAURI_VERSION: &str = "2.13.1";
 
@@ -47,18 +50,33 @@ const CARRY_RUNTIME: [&str; 11] = [
 type Contents = BTreeMap<String, [u8; 32]>;
 
 /// `without_runtime`: build it although this computer has no C++ runtime that is new enough to ship.
-pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
+/// `built_screens`: take the screens that are there.
+pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
     let target = left_out::workspace(cargo(checkout))?.target;
     let list = shipped::list(OS, ARCH);
+    let chromium = Chromium::find(checkout)?;
+    let sources = Sources {
+        checkout,
+        target: &target,
+        chromium: chromium.as_ref(),
+    };
+    if built_screens && !checkout.join("crates/app/screens/index.html").is_file() {
+        return Err(AppError::NotWhole("nobody has built the screens".to_owned()));
+    }
     // Whatever can be missing or wrong comes before the screens, which take minutes.
     for file in &list {
-        if let Source::Npm(_) | Source::Checkout(_) = file.from {
-            source_of(file, checkout, &target).map_err(AppError::io("cannot make the package"))?;
+        if let Source::Npm(_) | Source::Checkout(_) | Source::Chromium(_) = file.from {
+            sources
+                .of(file)
+                .map_err(AppError::io("cannot make the package"))?;
         }
     }
     finish(hook_program(checkout), "cargo")?;
+    if chromium.is_some() {
+        Chromium::build(checkout)?;
+    }
     let made = made_folder(&target);
     empty_folder(&made)?;
     live::build_viewer(checkout, &made.join(VIEWER_FOLDER))?;
@@ -67,6 +85,12 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
         .args(["scripts/port-licenses.mjs", "--notices"])
         .arg(made.join(NOTICES));
     finish(notices, "port-licenses")?;
+    if cfg!(target_os = "macos") {
+        finish(
+            spawn_helper(checkout, &made.join(SPAWN_HELPER)),
+            "install-spawn-helper",
+        )?;
+    }
 
     let files = target.join("package").join("files");
     empty_folder(&files)?;
@@ -74,19 +98,34 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
         let to = files.join(&file.to);
         let copied = to.parent().map_or(Ok(()), fs::create_dir_all);
         copied
-            .and_then(|()| fs::copy(source_of(file, checkout, &target)?, &to).map(drop))
+            .and_then(|()| fs::copy(sources.of(file)?, &to).map(drop))
             .map_err(AppError::io(format!("cannot copy {}", file.to)))?;
     }
     if cfg!(windows) {
         check_libraries(&files, without_runtime)?;
     }
+    if cfg!(target_os = "linux") {
+        Chromium::take_symbols_out(&files.join(shipped::CHROMIUM_FOLDER))?;
+    }
 
     let expected = contents(&files).map_err(AppError::io("cannot read the files of the package"))?;
     let settings = target.join("package").join("tauri.json");
-    fs::write(&settings, resources(&files, &expected).to_string())
+    let mut told = resources(&files, &expected);
+    if let Some(chromium) = chromium.as_ref().filter(|_| cfg!(target_os = "macos")) {
+        let built = target.join(PROFILE).join(shipped::CHROMIUM_PROGRAM);
+        let mut parts = chromium.parts_of_mac(&made, &built, kangentic_app_core::running::APP_ID)?;
+        // For this Mac alone. An app with parts of Chromium does not start unsigned.
+        parts["signingIdentity"] = json!("-");
+        told["bundle"]["macOS"] = parts;
+    }
+    fs::write(&settings, told.to_string())
         .map_err(AppError::io("cannot write the settings of the package"))?;
 
-    live::build_screens(place, Screens::Small, false)?;
+    if built_screens {
+        println!("The package has the screens that were built before.");
+    } else {
+        live::build_screens(place, true, false)?;
+    }
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;
     finish(tools.bundler(checkout, &settings), "tauri")?;
@@ -97,12 +136,8 @@ pub fn run(place: &Place, without_runtime: bool) -> Result<ExitCode, AppError> {
     }
     for installer in &installers {
         say_size("The installer", installer);
-        if let Some(opener) = &tools.opener {
-            let opened = target.join("package").join("opened");
-            check_installer(opener, installer, &opened, &expected, without_runtime)?;
-        } else {
-            println!("Nothing here compared what is in it with the list: that is written for Windows only.");
-        }
+        let opened = target.join("package").join("opened");
+        check_installer(&tools, installer, &opened, &expected, without_runtime)?;
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -141,7 +176,13 @@ impl Tools {
 
     fn bundler(&self, checkout: &Path, settings: &Path) -> Command {
         let mut command = plain(&self.tauri, &checkout.join("crates").join("app"));
-        command.args(["build", "--no-sign", "--ci", "--bundles"]);
+        command.args(["build", "--ci"]);
+        if cfg!(target_os = "macos") {
+            command.args(["--features", "chromium-in-app"]);
+        } else {
+            command.arg("--no-sign");
+        }
+        command.arg("--bundles");
         command.arg(match OS {
             "windows" => "nsis",
             "macos" => "dmg",
@@ -152,6 +193,63 @@ impl Tools {
         command.stdin(Stdio::null());
         command
     }
+
+    /// Puts what an installer holds into an empty folder.
+    fn open(&self, installer: &Path, opened: &Path) -> Result<(), AppError> {
+        let ending = installer.extension().unwrap_or_default().to_string_lossy();
+        let folder = installer.parent().unwrap_or(Path::new("."));
+        if let Some(opener) = &self.opener {
+            let mut open = plain(opener, folder);
+            open.args(["x", "-y", "-bso0", "-bsp0"]);
+            open.arg(format!("-o{}", opened.display())).arg(installer);
+            open.stdin(Stdio::null());
+            return finish(open, "7-Zip");
+        }
+        match &*ending {
+            "deb" => {
+                let mut open = plain(Path::new("dpkg-deb"), folder);
+                open.arg("--extract").arg(installer).arg(opened);
+                finish(open, "dpkg-deb")
+            }
+            "rpm" => {
+                let failed = || AppError::io("cannot open the rpm");
+                let packed = opened.with_extension("tgz");
+                let mut unwrap = plain(Path::new("rpm2archive"), folder);
+                unwrap.arg("-");
+                unwrap.stdin(fs::File::open(installer).map_err(failed())?);
+                unwrap.stdout(fs::File::create(&packed).map_err(failed())?);
+                finish(unwrap, "rpm2archive")?;
+                let mut open = plain(Path::new("tar"), opened);
+                open.arg("-xzf").arg(&packed);
+                finish(open, "tar")
+            }
+            _ => {
+                let mut open = plain(Path::new("hdiutil"), folder);
+                open.args(["attach", "-readonly", "-nobrowse", "-quiet", "-mountpoint"]);
+                open.arg(opened).arg(installer);
+                finish(open, "hdiutil")
+            }
+        }
+    }
+
+    /// An image of macOS is a disk until somebody takes it out.
+    fn close(opened: &Path) -> Result<(), AppError> {
+        if !cfg!(target_os = "macos") {
+            return Ok(());
+        }
+        let mut close = plain(Path::new("hdiutil"), Path::new("/"));
+        close.args(["detach", "-quiet"]).arg(opened);
+        finish(close, "hdiutil")
+    }
+}
+
+/// The original's own build of it, with the check that it does its work.
+fn spawn_helper(checkout: &Path, to: &Path) -> Command {
+    let mut command = plain(Path::new("node"), checkout);
+    let build = "const build = require('./build/install-spawn-helper.js'); const [helperPath] = process.argv.slice(1); \
+                 build.compileSpawnHelper({ outputPath: helperPath }); build.verifySpawnHelper({ helperPath });";
+    command.args(["-e", build]).arg(to);
+    command
 }
 
 fn hook_program(checkout: &Path) -> Command {
@@ -178,28 +276,41 @@ fn made_folder(target: &Path) -> PathBuf {
     target.join("package").join("made")
 }
 
-/// Where a file of the list is now, or why it is not there.
-fn source_of(file: &Shipped, checkout: &Path, target: &Path) -> io::Result<PathBuf> {
-    let found = match &file.from {
-        Source::Built(name) => target.join(PROFILE).join(format!("{name}{EXE_SUFFIX}")),
-        Source::Checkout(path) => checkout.join(path),
-        Source::Made(path) => made_folder(target).join(path),
-        // A worktree has none of its own, and stands inside the checkout that has.
-        Source::Npm(path) => {
-            let mut places = checkout
-                .ancestors()
-                .map(|above| above.join("node_modules").join(path));
-            places.find(|place| place.is_file()).unwrap_or_else(|| {
-                // Named in the error below.
-                checkout.join("node_modules").join(path)
-            })
+struct Sources<'a> {
+    checkout: &'a Path,
+    target: &'a Path,
+    chromium: Option<&'a Chromium>,
+}
+
+impl Sources<'_> {
+    /// Where a file of the list is now, or why it is not there.
+    fn of(&self, file: &Shipped) -> io::Result<PathBuf> {
+        let found = match &file.from {
+            Source::Built(name) => self.target.join(PROFILE).join(format!("{name}{EXE_SUFFIX}")),
+            Source::Checkout(path) => self.checkout.join(path),
+            Source::Made(path) => made_folder(self.target).join(path),
+            Source::Chromium(name) => {
+                let chromium = self.chromium.ok_or_else(|| chromium::missing(name))?;
+                chromium.file(name)
+            }
+            // A worktree has none of its own, and stands inside the checkout that has.
+            Source::Npm(path) => {
+                let mut places = self
+                    .checkout
+                    .ancestors()
+                    .map(|above| above.join("node_modules").join(path));
+                places.find(|place| place.is_file()).unwrap_or_else(|| {
+                    // Named in the error below.
+                    self.checkout.join("node_modules").join(path)
+                })
+            }
+        };
+        if found.is_file() {
+            Ok(found)
+        } else {
+            let why = format!("{} is missing", found.display());
+            Err(io::Error::new(io::ErrorKind::NotFound, why))
         }
-    };
-    if found.is_file() {
-        Ok(found)
-    } else {
-        let why = format!("{} is missing", found.display());
-        Err(io::Error::new(io::ErrorKind::NotFound, why))
     }
 }
 
@@ -258,8 +369,16 @@ fn read_into(folder: &Path, above: &str, found: &mut Contents) -> io::Result<()>
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
         let place = format!("{above}{}", entry.file_name().to_string_lossy());
-        if entry.file_type()?.is_dir() {
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
             read_into(&entry.path(), &format!("{place}/"), found)?;
+        } else if kind.is_symlink() {
+            // An app of macOS has links to folders. What counts is where one leads.
+            let leads_to = fs::read_link(entry.path())?;
+            found.insert(
+                place,
+                Sha256::digest(leads_to.to_string_lossy().as_bytes()).into(),
+            );
         } else {
             found.insert(place, Sha256::digest(fs::read(entry.path())?).into());
         }
@@ -286,25 +405,24 @@ fn find_installers(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
 }
 
 fn check_installer(
-    opener: &Path,
+    tools: &Tools,
     installer: &Path,
     opened: &Path,
     expected: &Contents,
     without_runtime: bool,
 ) -> Result<(), AppError> {
     empty_folder(opened)?;
-    let mut open = Command::new(opener);
-    open.args(["x", "-y", "-bso0", "-bsp0"]);
-    open.arg(format!("-o{}", opened.display())).arg(installer);
-    open.stdin(Stdio::null());
-    finish(open, "7-Zip")?;
-    let found = contents(opened).map_err(AppError::io("cannot read the opened installer"))?;
-    let faults = differences(expected, &found);
+    tools.open(installer, opened)?;
+    let found = contents(opened).map_err(AppError::io("cannot read the opened installer"));
+    Tools::close(opened)?;
+    let faults = differences(&Layout::of(OS), expected, &found?);
     if !faults.is_empty() {
         return Err(AppError::NotWhole(faults.join(", ")));
     }
     // The app's own program is made by the bundler, so nothing before this has looked at what it asks for.
-    check_missing(opened, without_runtime)?;
+    if cfg!(windows) {
+        check_missing(opened, without_runtime)?;
+    }
     println!(
         "It has all {} files of the list, unchanged, and the program. Opened, it is at {}",
         expected.len(),
@@ -313,26 +431,86 @@ fn check_installer(
     Ok(())
 }
 
-/// What an installer has beside the files of the list.
-fn is_the_installers(place: &str) -> bool {
-    place.starts_with("$PLUGINSDIR/") || place == "uninstall.exe" || place == "kangentic-app.exe"
+/// Where an installer of a system has the files of the list, and what it has beside them.
+struct Layout {
+    /// The folder of the list's files, with a `/` behind it.
+    files: &'static str,
+    /// What has to be there too, the app's own program first.
+    needs: Vec<String>,
+    /// What the bundler adds: whole places, and folders with a `/` behind them.
+    adds: &'static [&'static str],
 }
 
-fn differences(expected: &Contents, found: &Contents) -> Vec<String> {
+impl Layout {
+    fn of(system: &str) -> Self {
+        match system {
+            "windows" => Self {
+                files: "",
+                needs: vec!["kangentic-app.exe".to_owned()],
+                adds: &["$PLUGINSDIR/", "uninstall.exe"],
+            },
+            "macos" => {
+                let inside = "KangenticPort.app/Contents";
+                let program = format!("{inside}/MacOS/kangentic-app");
+                let parts = chromium::places_of_mac().into_iter();
+                let parts = parts.map(|place| format!("{inside}/{place}"));
+                Self {
+                    files: "KangenticPort.app/Contents/Resources/",
+                    needs: [program].into_iter().chain(parts).collect(),
+                    adds: &[
+                        "KangenticPort.app/Contents/Frameworks/",
+                        "KangenticPort.app/Contents/_CodeSignature/",
+                        "KangenticPort.app/Contents/Info.plist",
+                        "KangenticPort.app/Contents/PkgInfo",
+                        "KangenticPort.app/Contents/Resources/icon.icns",
+                        // The window that shows the app and the folder it goes to.
+                        "Applications",
+                        ".background/",
+                        ".DS_Store",
+                        ".VolumeIcon.icns",
+                    ],
+                }
+            }
+            _ => Self {
+                files: "usr/lib/KangenticPort/",
+                needs: vec!["usr/bin/kangentic-app".to_owned()],
+                adds: &[
+                    // The entry of the menu, its icons and the changes.
+                    "usr/share/",
+                    // For sound and video out of files, which no page here uses. Tauri adds it to every package.
+                    "usr/lib/KangenticPort/gstreamer-1.0/libgsttauriasset.so",
+                ],
+            },
+        }
+    }
+
+    fn adds(&self, place: &str) -> bool {
+        self.needs.iter().any(|needed| needed == place)
+            || self
+                .adds
+                .iter()
+                .any(|added| place == *added || (added.ends_with('/') && place.starts_with(added)))
+    }
+}
+
+fn differences(layout: &Layout, expected: &Contents, found: &Contents) -> Vec<String> {
     let mut faults = Vec::new();
     for (place, content) in expected {
-        match found.get(place) {
+        match found.get(&format!("{}{place}", layout.files)) {
             None => faults.push(format!("{place} is not in it")),
             Some(other) if other != content => faults.push(format!("{place} is another file")),
             Some(_) => {}
         }
     }
-    if !found.contains_key("kangentic-app.exe") {
-        faults.push("the program is not in it".to_owned());
-    }
+    let missing = layout.needs.iter().filter(|place| !found.contains_key(*place));
+    faults.extend(missing.map(|place| format!("{place} is not in it")));
+    let is_listed = |place: &str| {
+        let listed = place.strip_prefix(layout.files);
+        listed.is_some_and(|listed| expected.contains_key(listed))
+    };
     let strangers = found
         .keys()
-        .filter(|place| !expected.contains_key(*place) && !is_the_installers(place));
+        .filter(|place| !is_listed(place) && !layout.adds(place));
     faults.extend(strangers.map(|place| format!("{place} is not in the list")));
     faults
 }
@@ -363,17 +541,55 @@ mod tests {
         ];
         let mut found = expected.clone();
         found.extend(files(&own));
-        assert_eq!(differences(&expected, &found), [""; 0]);
+        let layout = Layout::of("windows");
+        assert_eq!(differences(&layout, &expected, &found), [""; 0]);
 
         let found = files(&[("agent-hook.exe", 5), ("notes.txt", 1)]);
         assert_eq!(
-            differences(&expected, &found),
+            differences(&layout, &expected, &found),
             [
                 "agent-hook.exe is another file",
                 "search/onnxruntime.dll is not in it",
-                "the program is not in it",
+                "kangentic-app.exe is not in it",
                 "notes.txt is not in the list",
             ]
+        );
+    }
+
+    #[test]
+    fn a_package_of_linux_has_them_in_its_own_folder() {
+        let expected = files(&[("agent-hook", 1)]);
+        let whole = files(&[
+            ("usr/bin/kangentic-app", 8),
+            ("usr/lib/KangenticPort/agent-hook", 1),
+            ("usr/lib/KangenticPort/gstreamer-1.0/libgsttauriasset.so", 3),
+            ("usr/share/applications/KangenticPort.desktop", 4),
+        ]);
+        let layout = Layout::of("linux");
+        assert_eq!(differences(&layout, &expected, &whole), [""; 0]);
+        let other = files(&[("agent-hook", 1), ("usr/bin/kangentic-app", 8)]);
+        assert_eq!(
+            differences(&layout, &expected, &other),
+            ["agent-hook is not in it", "agent-hook is not in the list"]
+        );
+    }
+
+    #[test]
+    fn an_app_of_macos_without_a_helper_is_not_whole() {
+        let layout = Layout::of("macos");
+        let mut found: Contents = layout
+            .needs
+            .iter()
+            .map(|place| (place.clone(), [1; 32]))
+            .collect();
+        let expected = files(&[("spawn-helper", 2)]);
+        found.extend(files(&[("KangenticPort.app/Contents/Resources/spawn-helper", 2)]));
+        assert_eq!(differences(&layout, &expected, &found), [""; 0]);
+        let helper = "KangenticPort.app/Contents/Frameworks/kangentic-app Helper (GPU).app/Contents/MacOS/kangentic-app Helper (GPU)";
+        found.remove(helper).unwrap();
+        assert_eq!(
+            differences(&layout, &expected, &found),
+            [format!("{helper} is not in it")]
         );
     }
 
@@ -401,7 +617,12 @@ mod tests {
             from: Source::Npm("no-such-package/one.dll".to_owned()),
             to: "one.dll".to_owned(),
         };
-        let refused = source_of(&file, folder.path(), folder.path()).unwrap_err();
+        let sources = Sources {
+            checkout: folder.path(),
+            target: folder.path(),
+            chromium: None,
+        };
+        let refused = sources.of(&file).unwrap_err();
         assert!(refused.to_string().contains("one.dll is missing"), "{refused}");
     }
 }

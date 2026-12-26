@@ -87,6 +87,8 @@ mod last_word;
 mod left_out;
 #[cfg(not(target_family = "wasm"))]
 mod live;
+#[cfg(target_os = "macos")]
+mod mac_app;
 #[cfg(not(target_family = "wasm"))]
 mod marks;
 #[cfg(not(target_family = "wasm"))]
@@ -109,6 +111,8 @@ mod taskbar;
 mod terminal_host;
 #[cfg(not(target_family = "wasm"))]
 mod unpacked;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod webkit;
 #[cfg(not(target_family = "wasm"))]
 mod window;
 #[cfg(not(target_family = "wasm"))]
@@ -207,8 +211,10 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             Ok(std::process::ExitCode::SUCCESS)
         }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
-        Command::Screens(how) => live::build_pages(&place, how),
-        Command::Package { without_runtime } => package::run(&place, without_runtime),
-        Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
+        Command::Screens { small } => live::build_pages(&place, small),
+        Command::Package {
+            without_runtime,
+            built_screens,
+        } => package::run(&place, without_runtime, built_screens),
     }
 }

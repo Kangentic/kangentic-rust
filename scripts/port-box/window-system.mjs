@@ -231,6 +231,44 @@ if (await Promise.race([ended, sleep(15_000).then(() => 'still there')]) !== 0) 
   failed.push('the window closes');
   opened.kill();
 }
+
+await check('a page that crashed comes back', async () => {
+  // Without a driver, which loses its page together with the page's process.
+  const again = spawn(program, [], { env, stdio: 'inherit' });
+  const pagesOf = () => fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).filter((name) => {
+    try {
+      const [, parent] = fs.readFileSync(`/proc/${name}/stat`, 'utf8').split(') ')[1].split(' ');
+      return Number(parent) === again.pid && fs.readFileSync(`/proc/${name}/cmdline`, 'utf8').includes('WebKitWebProcess');
+    } catch {
+      return false;
+    }
+  });
+  /** How many colors the window shows. A page that is gone is one gray. */
+  const colors = (name) => {
+    const shown = x('search', '--name', 'Kangentic Port').split('\n').at(-1);
+    const file = path.join(pictures, name);
+    execFileSync('import', ['-window', shown, file]);
+    return Number(execFileSync('identify', ['-format', '%k', file], { encoding: 'utf8' }));
+  };
+  const showsABoard = async (name) => {
+    for (let turn = 0; turn < 60; turn += 1) {
+      await sleep(500);
+      try { if (colors(name) > 200) return; } catch { /* There is no window yet. */ }
+    }
+    throw new Error('no board within 30 s');
+  };
+  try {
+    await showsABoard('before-crash.png');
+    const [page] = pagesOf();
+    assert.ok(page, 'the page has a process');
+    process.kill(Number(page), 'SIGKILL');
+    await until('another process for the page', () => pagesOf().some((pid) => pid !== page));
+    await showsABoard('after-crash.png');
+  } finally {
+    again.kill();
+  }
+});
+
 console.log(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
 fs.rmSync(home, { recursive: true, force: true });
 if (failed.length > 0) {

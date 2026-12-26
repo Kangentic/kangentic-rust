@@ -23,6 +23,8 @@ use kangentic_app_core::running::take_shell;
 use kangentic_app_core::shell_env::{ShellEnv, restore_shell_env};
 use tokio::sync::OnceCell;
 
+use super::spawn_helper::spawn_helper;
+
 #[derive(Clone)]
 pub struct OwnHomes {
     /// What became of the variables. The accounts tell it.
@@ -100,13 +102,11 @@ impl OwnHomes {
         let run = |program: String, arguments: Vec<String>, options| async move {
             off_main.exec_file_async(&program, &arguments, options).await
         };
-        // The helper of `node-pty` keeps a shell away from Crashpad, and the port has neither.
-        let no_helper = || None;
         restore_shell_env(
             &names,
             &process_environment(),
             Platform::current(),
-            no_helper,
+            spawn_helper,
             run,
         )
         .await

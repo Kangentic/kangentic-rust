@@ -68,6 +68,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "terminal_type",
         "terminal_leave",
         "window_close",
+        "window_drag",
+        "file_path",
         "pane_place",
         "system_menu",
         "window_left",
