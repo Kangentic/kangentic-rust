@@ -4467,6 +4467,7 @@ dependencies = [
  "kangentic-agents-antigravity-qwen",
  "kangentic-agents-codex-aider",
  "kangentic-agents-copilot-kimi-cursor",
+ "kangentic-agents-gemini-grok",
  "kangentic-agents-opencode-goose",
  "kangentic-analytics-push",
  "kangentic-app-config",

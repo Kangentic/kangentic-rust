@@ -23,7 +23,7 @@ use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_claude::droid::DroidAdapter;
 use kangentic_agent_claude::warp::WarpAdapter;
 use kangentic_agent_claude_sessions::claude::ClaudeServices;
-use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
+use kangentic_agent_claude_sessions::claude::model_picker_probe::{LAST_SCAN_FILE_NAME, ProbeTimings};
 use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
@@ -57,6 +57,7 @@ use kangentic_agent_launch::conversation::{MAX_PARSE_SOURCE_BYTES, TranscriptTai
 use kangentic_agents_antigravity_qwen::spawn as antigravity_qwen;
 use kangentic_agents_codex_aider::{self as codex_aider, aider::AiderServices, codex::CodexServices};
 use kangentic_agents_copilot_kimi_cursor as copilot_kimi_cursor;
+use kangentic_agents_gemini_grok::gemini::identify_rejected_home_settings;
 use kangentic_agents_opencode_goose::spawn as opencode_goose;
 use kangentic_agents_opencode_goose::store::{StoreAccess, SystemDatabases, untimed};
 use kangentic_boards_github_linear::outside::SystemHttp;
@@ -234,7 +235,9 @@ impl AgentSide {
             home: home.clone(),
             temp_directory: temp.clone(),
             names_task_session: Arc::new(names_task_session),
-            identify_rejected_home_settings: Arc::new(|_, _| None),
+            identify_rejected_home_settings: Arc::new(move |output, settings| {
+                identify_rejected_home_settings(output, settings, platform)
+            }),
         };
         let config_path = data_folder.join("config.json").display().to_string();
         let droid = DroidAdapter::new(
@@ -268,7 +271,7 @@ impl AgentSide {
             private_files: Arc::new(SystemFiles),
             hook: hook.clone(),
             config_path,
-            last_scan_path: None,
+            last_scan_path: Some(data_folder.join(LAST_SCAN_FILE_NAME).display().to_string()),
             names_task_session,
             start_run_relay: relay.clone(),
             open_pty_here: no_terminal(),
@@ -364,6 +367,7 @@ mod tests {
 
     use kangentic_agent_bridge::runtime::AgentRuntime;
     use kangentic_agent_bridge::{BridgedAgents, agents_of_host};
+    use kangentic_agent_claude_sessions::adapter::SettingsChangeSpec;
     use kangentic_app_services::app::Agents as _;
     use kangentic_pty_host::core::agent::TerminalAgent;
     use kangentic_run_guard::RunGuard;
@@ -423,6 +427,54 @@ mod tests {
         has("stream", agent.stream_parser().is_some());
         has("historyView", agent.history_view().is_some());
         parts.join(" ")
+    }
+
+    /// `qwen-code-adapter.ts` asks Gemini's reader, because the two refuse a settings file in the same words.
+    #[tokio::test]
+    async fn qwen_says_that_it_refused_the_settings_of_the_user() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let starting = Starting::new(&guard, folder.path()).unwrap();
+        let known = AgentSide::new(&starting, folder.path(), Arc::new(NothingStarts)).unwrap();
+        let settings = Path::new(&starting.agents.home).join(".qwen/settings.json");
+        let output = format!(
+            "Error in {}: Unexpected token\r\nPlease fix the configuration file(s) and try again.\r\n",
+            Platform::current().normalize(&settings.to_string_lossy())
+        );
+        let qwen = known.registry.get("qwen").unwrap();
+        assert!(qwen.identify_user_setup_failure(&output).is_some());
+        let another = output.replace("settings.json", "other.json");
+        assert!(qwen.identify_user_setup_failure(&another).is_none());
+    }
+
+    /// `seedCacheFromLastScan` in `model-picker-probe.ts`.
+    #[tokio::test]
+    async fn claude_knows_the_models_that_the_app_found_before_it_was_started_again() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let starting = Starting::new(&guard, folder.path()).unwrap();
+        let claude = || {
+            let known = AgentSide::new(&starting, folder.path(), Arc::new(NothingStarts)).unwrap();
+            known.adapters.claude
+        };
+        let change = SettingsChangeSpec {
+            model: Some("Opus".to_owned()),
+            model_changed: true,
+            effort: None,
+            effort_changed: false,
+        };
+        assert_eq!(claude().injection_sequence(&change), ["/model Opus"]);
+        let kept = serde_json::json!({
+            "cliPath": "claude",
+            "fetchedAtMs": 1,
+            "scan": { "models": ["claude-opus-5-5"], "aliases": [{ "id": "opus", "resolvesTo": "claude-opus-5-5" }] },
+        });
+        std::fs::write(
+            folder.path().join("model-picker-last-scan.json"),
+            kept.to_string(),
+        )
+        .unwrap();
+        assert_eq!(claude().injection_sequence(&change), ["/model opus"]);
     }
 
     /// The tables are the `runtime` blocks of `src/main/agent/adapters/<agent>/`, read by hand.

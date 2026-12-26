@@ -117,6 +117,7 @@ kangentic-agent-launch = { path = "../agent-launch" }
 kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
 kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
 kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" }
+kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
 kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
 kangentic-analytics-push = { path = "../analytics-push" }
 kangentic-app-config = { path = "../app-config" }
