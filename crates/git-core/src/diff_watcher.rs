@@ -32,6 +32,13 @@ const DEBOUNCE: Duration = Duration::from_millis(500);
 /// `MAX_DEBOUNCE_WAIT_MS`: a stream of changes is told of at least this often.
 const MAX_DEBOUNCE_WAIT: Duration = Duration::from_millis(2000);
 
+/// How long the first change after some quiet waits. 0.74.0 lets it wait as long as every other. A save touches its
+/// file two or three times within a few milliseconds, so it is not told of at once.
+const FIRST_NOTICE: Duration = Duration::from_millis(100);
+
+/// The quiet it takes. A folder that somebody works in without a pause is told of as in 0.74.0.
+const QUIET: Duration = MAX_DEBOUNCE_WAIT;
+
 /// `REARM_DELAYS_MS`: how long after a loss a watch is opened again, each time it is lost.
 const REARM_DELAYS: [Duration; 3] = [
     Duration::from_millis(1000),
@@ -378,6 +385,9 @@ struct Driver {
     git_directory: String,
     timers: Vec<(Instant, Timer)>,
     pending_since: Instant,
+    last_change: Option<Instant>,
+    /// Whether the notice that waits is one of [`FIRST_NOTICE`].
+    is_first_notice: bool,
     armed: HashMap<WatchKind, Armed>,
     rearm_attempts: HashMap<WatchKind, usize>,
     /// `failedWatches`, in the order they failed.
@@ -395,6 +405,8 @@ impl Driver {
             git_directory: String::new(),
             timers: Vec::new(),
             pending_since: Instant::now(),
+            last_change: None,
+            is_first_notice: false,
             armed: HashMap::new(),
             rearm_attempts: HashMap::new(),
             failed: Vec::new(),
@@ -483,11 +495,16 @@ impl Driver {
 
     fn fire(&mut self) {
         let now = Instant::now();
+        let last_change = self.last_change.replace(now);
         let waiting = self
             .timers
             .iter()
             .position(|(_, timer)| matches!(timer, Timer::Debounce));
         if let Some(waiting) = waiting {
+            if self.is_first_notice {
+                // It comes after this change, so it tells of both.
+                return;
+            }
             self.timers.remove(waiting);
             if now - self.pending_since >= MAX_DEBOUNCE_WAIT {
                 self.entry.dispatch();
@@ -495,8 +512,14 @@ impl Driver {
             }
         } else {
             self.pending_since = now;
+            self.is_first_notice = last_change.is_none_or(|last| now - last >= QUIET);
         }
-        self.after(DEBOUNCE, Timer::Debounce);
+        let delay = if self.is_first_notice {
+            FIRST_NOTICE
+        } else {
+            DEBOUNCE
+        };
+        self.after(delay, Timer::Debounce);
     }
 
     fn path_of(&self, kind: WatchKind) -> String {
