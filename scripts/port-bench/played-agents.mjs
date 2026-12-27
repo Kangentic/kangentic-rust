@@ -137,14 +137,16 @@ export function playAgents({ colors, projectId, taskIds }) {
   };
 
   const ofSession = (sessionId) => agents.find((agent) => agent.sessionId === sessionId);
-  /** What the core would answer about a played session. Undefined leaves the question to the core. */
+  /** What the core of the finished app answers about a played session. Undefined leaves the question to the core here, which knows no sessions. */
   const answer = (name, params) => {
     const agent = ofSession(params?.sessionId);
     if (!agent) return undefined;
     if (name === 'pty-host:snapshot') return { data: picture(agent), place: { terminal: agent.terminal, offset: 0 } };
     if (name === 'session:resize') {
+      const colsChanged = params.cols > 0 && params.cols !== agent.columns;
       if (params.cols > 0 && params.rows > 0) Object.assign(agent, { columns: params.cols, rows: params.rows });
       void send(agent, picture(agent));
+      return { colsChanged };
     }
     return undefined;
   };
