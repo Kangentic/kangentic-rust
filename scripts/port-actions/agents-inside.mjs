@@ -1,6 +1,6 @@
 // What port-box-agents.mjs runs in its container: builds both programs there and measures them on a display of its own.
 //
-//   node scripts/port-actions/agents-inside.mjs <agents or launch> <runs> <folder for what it finds> [switches of the probe]
+//   node scripts/port-actions/agents-inside.mjs <agents, launch or both with a comma> <runs> <folder for what it finds> [switches of the probe]
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -10,7 +10,8 @@ import { isTestBox } from '../port-spec/box.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 if (!isTestBox()) throw new Error('This starts agents, so it runs in the test container only: node scripts/port-actions/port-box-agents.mjs');
-const [probe, runs, output, ...switches] = process.argv.slice(2);
+const [asked, runs, output, ...switches] = process.argv.slice(2);
+const probes = asked.split(',');
 
 function run(program, args) {
   const { status, error } = spawnSync(program, args, { cwd: ROOT, stdio: 'inherit' });
@@ -58,7 +59,19 @@ fs.cpSync(PAGE, path.join(ROOT, 'crates', 'app', 'screens'), { recursive: true }
 run(process.execPath, [path.join('scripts', 'build.js')]);
 
 const executable = path.join(kept, 'kangentic-app');
-fs.mkdirSync(output, { recursive: true });
-run('xvfb-run', [
-  '-a', '-s', '-screen 0 1920x1200x24', process.execPath, path.join('scripts', 'port-actions', `${probe}.mjs`), executable, runs, output, ...switches,
-]);
+const failed = [];
+for (const probe of probes) {
+  const folder = path.join(output, probe);
+  fs.mkdirSync(folder, { recursive: true });
+  // The switches are the launch probe's when both are asked for.
+  const passed = probe === 'launch' || probes.length === 1 ? switches : [];
+  try {
+    run('xvfb-run', [
+      '-a', '-s', '-screen 0 1920x1200x24', process.execPath, path.join('scripts', 'port-actions', `${probe}.mjs`), executable, runs, folder, ...passed,
+    ]);
+  } catch (error) {
+    // The other one still plays, because a turn in the container is waited for.
+    failed.push(`${probe}: ${error.message}`);
+  }
+}
+if (failed.length > 0) throw new Error(failed.join('\n'));

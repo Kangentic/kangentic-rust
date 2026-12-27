@@ -4,7 +4,8 @@
 //   node scripts/port-actions/port-box-agents.mjs [--probe <name>] [--runs <n>] [--only <parts>] [--program <p>] [--hold <ms>] [--against <build>] [--profile]
 //                                                 [--screens <folder>] [--wait-minutes <n>]
 //
-//   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes
+//   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes.
+//                       With a comma it plays both in one turn, and the switches below then are the launch probe's
 //   --only <parts>      only these parts of the probe, with commas
 //   --program <p>       only electron or only port. For the launch probe
 //   --hold <ms>         hold the page at each press, which every number has to show. For the launch probe
@@ -15,7 +16,7 @@
 //   --wait-minutes <n>  how long it waits for its turn before it gives up (default 60)
 //
 // It plays the last commit, as scripts/port-box.mjs does, in the same container and after the same queue. What it
-// found is in dist/port-actions/<probe>. It needs the Linux side of scripts/port-bench (`box-window.mjs`,
+// found is in dist/port-actions/<probe>, a folder for each. It needs the Linux side of scripts/port-bench (`box-window.mjs`,
 // `system-linux.mjs`, `gestures.mjs`).
 //
 // The name of this file has to hold "port-box", because another run asks for the command line of the process that made a
@@ -56,7 +57,8 @@ const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 
 async function main() {
   const runs = Number(options.runs);
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs has to be a whole number above 0');
-  if (!['agents', 'launch'].includes(options.probe)) throw new Error('--probe is agents or launch');
+  const probes = options.probe.split(',');
+  if (probes.some((probe) => !['agents', 'launch'].includes(probe))) throw new Error('--probe is agents, launch or both with a comma');
   const passed = ['only', 'program', 'hold', 'against'].flatMap((name) => (options[name] === undefined ? [] : [`--${name}`, options[name]]));
   if (options.profile) passed.push('--profile');
   if (passed.some((word) => !/^[\w,-]+$/.test(word))) throw new Error('--only, --program, --hold and --against take letters, digits and commas');
@@ -97,14 +99,14 @@ async function main() {
     git('bundle', 'create', '--quiet', files.bundle, 'HEAD');
     const { packages, play } = containers({ image, commit, wishes: { what: 'agents', inside: [] }, files });
     if (await docker.inContainer(packages) !== 0) throw new Error('The packages could not be fetched. The reason is above');
-    const output = path.join(ROOT, 'dist', 'port-actions', options.probe);
-    fs.rmSync(output, { recursive: true, force: true });
-    fs.mkdirSync(path.dirname(output), { recursive: true });
+    const output = path.join(ROOT, 'dist', 'port-actions');
+    for (const probe of probes) fs.rmSync(path.join(output, probe), { recursive: true, force: true });
+    fs.mkdirSync(output, { recursive: true });
     const status = await docker.inContainer({
       ...play,
       command: ['bash', '-lc', `${takeSources(commit)}\nexec node scripts/port-actions/agents-inside.mjs ${options.probe} ${runs} ${FOUND} ${passed.join(' ')}`],
       takes: play.takes.filter(([from]) => from),
-      gives: [[FOUND, output]],
+      gives: probes.map((probe) => [`${FOUND}/${probe}`, path.join(output, probe)]),
     });
     console.log(`Results: ${path.relative(ROOT, output)}`);
     return status ?? 2;
