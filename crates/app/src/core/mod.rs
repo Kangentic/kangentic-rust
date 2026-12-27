@@ -28,6 +28,7 @@ mod developer;
 mod diagnostics;
 mod elsewhere;
 mod first_board;
+mod folder_check;
 mod git;
 mod hosts;
 mod import_scripts;

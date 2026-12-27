@@ -34,7 +34,7 @@ use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
 use kangentic_diagnostics::ipc_recorder::SAFE_CHANNELS;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::{IpcLogEntryError, ipc};
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::task::LocalSet;
@@ -50,6 +50,7 @@ use super::awake::Awake;
 use super::desk::{Desk, DeskError, Disks, Result};
 use super::desktop::PageNumbers;
 use super::first_board;
+use super::folder_check::{LooksAhead, OfMessage};
 use super::live::LiveAgents;
 use super::log::Records;
 use super::news::{News, NewsFrom};
@@ -62,7 +63,7 @@ use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
 use super::quit::{EndingRuns, LastNumbers, Quit};
 use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
-use super::shared::{OnTheDesk, Shared};
+use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::starting::Starting;
 use super::stretches;
 use super::tools::ServerLater;
@@ -82,7 +83,7 @@ type Begin = Box<dyn FnOnce(&Rc<Desk>, &Handlers) -> Rest + Send>;
 
 enum Job {
     /// The name is for the watch over the thread.
-    Begin(&'static str, Begin),
+    Begin(&'static str, OfMessage, Begin),
     /// Closes the databases, says so and ends the thread.
     End(oneshot::Sender<()>),
 }
@@ -190,6 +191,7 @@ pub struct DeskThread {
     /// Asks the core to end.
     pub stop: Arc<Notify>,
     records: Records,
+    looks_ahead: LooksAhead,
     pages: Arc<Mutex<Pages>>,
     registering: Arc<Mutex<Vec<Registering>>>,
     /// The next window. The core of a test has none.
@@ -213,6 +215,7 @@ impl first_board::Asks for AskHere<'_> {
 struct Begun {
     pushes: Pushes,
     window: WindowLink,
+    looks_ahead: LooksAhead,
     registering: Vec<Registering>,
     has_sessions: bool,
     homes: OwnHomes,
@@ -262,6 +265,7 @@ impl DeskThread {
             homes: begun.homes,
             stop,
             records: records.clone(),
+            looks_ahead: begun.looks_ahead,
             pages: Arc::new(Mutex::new(pages)),
             registering: Arc::new(Mutex::new(begun.registering)),
             #[cfg(windows)]
@@ -297,7 +301,7 @@ impl DeskThread {
         // It gets no number of a page. A connection without one is taken for the main window from its first question on.
         let thread = self.clone();
         services.answer(move |_, SecondStart {}| {
-            thread.begin(SecondStart::NAME, |_, handlers| {
+            thread.begin(SecondStart::NAME, None, |_, handlers| {
                 let is_shown = handlers.second_start.as_ref().is_some_and(|show| show());
                 Some(Box::pin(std::future::ready(Ok(is_shown))))
             })
@@ -362,12 +366,16 @@ impl DeskThread {
         page: SenderPage,
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
-        self.begin(R::NAME, move |desk, handlers| {
+        let told = serde_json::to_value(&asked).map(Arc::new);
+        let ahead = told.as_ref().ok().cloned();
+        self.begin(R::NAME, ahead.as_ref(), move |desk, handlers| {
             let allowed = Allowed {
                 paths: desk.databases.paths(),
                 has_hosts: desk.hosts.get().is_some(),
             };
-            if let Err(refused) = check_paths(allowed, &asked) {
+            let checked = told.map_err(DeskError::from);
+            let checked = checked.and_then(|told| Ok(check_paths(allowed, R::NAME, &told)?));
+            if let Err(refused) = checked {
                 return Some(Box::pin(std::future::ready(Err(refused.into()))));
             }
             let answering = handlers.ask(page, asked)?;
@@ -380,7 +388,7 @@ impl DeskThread {
     /// The names of the messages that a part of the core answers.
     #[cfg(test)]
     pub async fn answered(&self) -> Vec<&'static str> {
-        let names = self.begin("a test", |_, handlers| {
+        let names = self.begin("a test", None, |_, handlers| {
             let names = handlers.by_name.keys().copied().collect();
             Some(Box::pin(std::future::ready(Ok(names))))
         });
@@ -394,7 +402,7 @@ impl DeskThread {
         page: SenderPage,
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
-        self.begin(R::NAME, move |desk, _| {
+        self.begin(R::NAME, None, move |desk, _| {
             let mut registry = Registry::default();
             desk.developer.answer_as_a_preview(&mut registry);
             let answering = registry.handlers.ask(page, asked)?;
@@ -407,7 +415,7 @@ impl DeskThread {
     /// Starts a service of the core. The second time there is nothing to start.
     pub fn start_service(&self, name: &'static str) {
         // Nobody waits for it.
-        drop(self.begin(name, move |_, handlers| {
+        drop(self.begin(name, None, move |_, handlers| {
             let start = handlers.services.borrow_mut().remove(name);
             if let Some(start) = start {
                 start();
@@ -423,7 +431,7 @@ impl DeskThread {
         window: WindowId,
     ) -> impl Future<Output = std::result::Result<FirstBoard, Failure>> + Send + use<> {
         let page = self.page_of(window);
-        self.begin("the first board", move |desk, handlers| {
+        self.begin("the first board", None, move |desk, handlers| {
             // First, so that a change after it shows.
             let pushes = desk.pushes.count();
             let reading = first_board::questions(desk.open_now.id(), &AskHere { handlers, page });
@@ -465,7 +473,7 @@ impl DeskThread {
         };
         drop(pages);
         // Nobody waits for the answer.
-        drop(self.begin("a page that left", move |_, handlers| {
+        drop(self.begin("a page that left", None, move |_, handlers| {
             for left in &handlers.page_left {
                 left(page);
             }
@@ -473,10 +481,12 @@ impl DeskThread {
         }));
     }
 
-    /// The work is in the queue when this returns, so two calls are begun in their order.
+    /// The work is in the queue when this returns, so two calls are begun in their order. The folders of `asked` are looked at
+    /// meanwhile.
     fn begin<T, W>(
         &self,
         name: &'static str,
+        asked: Option<&Arc<Value>>,
         work: W,
     ) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
     where
@@ -502,7 +512,8 @@ impl DeskThread {
                 let _ = answer.send(done.unwrap_or_else(|_| Err(DeskError::Broken.into())));
             }))
         });
-        let queued = self.jobs.send(Job::Begin(name, begin));
+        let of_message = self.looks_ahead.look(name, asked);
+        let queued = self.jobs.send(Job::Begin(name, of_message, begin));
         async move {
             queued.map_err(|_| Failure::from(DeskError::Stopped))?;
             answered.await.map_err(|_| Failure::from(DeskError::Stopped))?
@@ -519,7 +530,7 @@ impl DeskThread {
         T: Send + 'static,
         W: FnOnce(&Desk) -> Result<T> + Send + 'static,
     {
-        self.begin("a test", move |desk, _| {
+        self.begin("a test", None, move |desk, _| {
             let done = work(desk).map_err(Failure::from);
             Some(Box::pin(std::future::ready(done)))
         })
@@ -591,6 +602,7 @@ fn run(
             let _ = ready.send(Ok(Begun {
                 pushes: desk.pushes.clone(),
                 window: desk.window.clone(),
+                looks_ahead: LooksAhead::new(AppProjects::new(&desk), desk.runtime.clone()),
                 registering: registry.registering,
                 has_sessions,
                 homes,
@@ -842,12 +854,14 @@ async fn serve(
     mut waiting: mpsc::UnboundedReceiver<Job>,
 ) -> Option<oneshot::Sender<()>> {
     while let Some(job) = waiting.recv().await {
-        let (name, begin) = match job {
-            Job::Begin(name, begin) => (name, begin),
+        let (name, of_message, begin) = match job {
+            Job::Begin(name, of_message, begin) => (name, of_message, begin),
             Job::End(closed) => return Some(closed),
         };
-        if let Some(rest) = stretches::part(name, || begin(desk, handlers)) {
-            let mut rest = Box::pin(named(name, rest));
+        // The messages after it wait too, because they are begun in their order. All else on this thread goes on.
+        let checked = of_message.checked(name).await;
+        if let Some(rest) = checked.part(|| stretches::part(name, || begin(desk, handlers))) {
+            let mut rest = Box::pin(named(name, checked.rest(rest)));
             if poll_once(&mut rest).await.is_pending() {
                 tokio::task::spawn_local(rest);
             }

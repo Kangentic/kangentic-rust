@@ -8,11 +8,10 @@
 use std::path::{Component, Path, PathBuf};
 
 use kangentic_app_config::config::AppPaths;
-use kangentic_core_link::Request;
 use kangentic_run_guard::RunRefused;
 use serde_json::Value;
 
-use super::desk::DeskError;
+use super::folder_check;
 
 /// How the name of a field that holds paths ends, in any case.
 const PATH_FIELDS: [&str; 6] = ["path", "paths", "folder", "directory", "cwd", "dir"];
@@ -57,16 +56,37 @@ pub fn plain(path: &Path) -> PathBuf {
     }
 }
 
-/// Refuses a message with a path outside the test projects in it, however deep.
-pub fn check_paths<R: Request>(allowed: Allowed<'_>, asked: &R) -> Result<(), DeskError> {
+/// Refuses a message with a path outside the test projects in it, however deep. `name` is the message's.
+pub fn check_paths(allowed: Allowed<'_>, name: &str, asked: &Value) -> Result<(), RunRefused> {
     // Each path in a message about projects is the folder of one.
-    let is_about_projects = R::NAME.starts_with("project:");
+    let is_about_projects = name.starts_with("project:");
     let field = Field {
         is_path: false,
         is_whole: is_about_projects,
         folders: &[],
     };
-    check_value(allowed, &serde_json::to_value(asked)?, field, is_about_projects)
+    check_value(allowed, asked, field, is_about_projects)
+}
+
+/// Whether a message has a field that [`check_paths`] looks at the disk for.
+pub fn names_a_path(asked: &Value) -> bool {
+    match asked {
+        Value::Object(fields) => fields.iter().any(|(name, value)| {
+            let holds_text = match value {
+                Value::String(text) => !text.is_empty(),
+                Value::Array(values) => values.iter().any(Value::is_string),
+                _ => false,
+            };
+            holds_text && is_path_field(name) || names_a_path(value)
+        }),
+        Value::Array(values) => values.iter().any(names_a_path),
+        _ => false,
+    }
+}
+
+fn is_path_field(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    PATH_FIELDS.iter().any(|end| name.ends_with(end))
 }
 
 fn check_value(
@@ -74,7 +94,7 @@ fn check_value(
     value: &Value,
     field: Field<'_>,
     is_about_projects: bool,
-) -> Result<(), DeskError> {
+) -> Result<(), RunRefused> {
     match value {
         Value::Object(fields) => {
             let named = |name: &str| name.to_ascii_lowercase();
@@ -91,7 +111,7 @@ fn check_value(
                     return Ok(());
                 }
                 let field = Field {
-                    is_path: PATH_FIELDS.iter().any(|end| named(name).ends_with(end)),
+                    is_path: is_path_field(name),
                     is_whole: is_about_projects || is_folder(name),
                     folders: &folders,
                 };
@@ -108,7 +128,7 @@ fn check_value(
         }),
         // No folder at all, which only a message about projects cannot do without.
         Value::String(text) if field.is_path && text.is_empty() && !is_about_projects => Ok(()),
-        Value::String(text) if field.is_path => Ok(check_path(allowed.paths, Path::new(text), field)?),
+        Value::String(text) if field.is_path => check_path(allowed.paths, Path::new(text), field),
         _ => Ok(()),
     }
 }
@@ -120,9 +140,9 @@ fn check_path(paths: &AppPaths, path: &Path, field: Field<'_>) -> Result<(), Run
     let is_inside = !path.is_absolute() && !path.has_root() && !has_drive(path) && !climbs;
     if is_inside && !field.is_whole {
         let mut joined = field.folders.iter().map(|folder| folder.join(path));
-        return joined.try_for_each(|path| paths.check_project(&path).map(drop));
+        return joined.try_for_each(|path| folder_check::check(paths, &path));
     }
-    paths.check_project(path).map(drop)
+    folder_check::check(paths, path)
 }
 
 fn has_drive(path: &Path) -> bool {
@@ -134,13 +154,24 @@ pub mod tests {
     use super::*;
     use crate::core::desk::app_paths;
     use kangentic_artifact_viewer::bridge::messages::{git, projects, ssh};
+    use kangentic_core_link::Request;
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::{GitDiffFilesInput, GitFileContentInput, ProjectCreateInput};
     use serde_json::json;
 
+    fn is_allowed_with<R: Request>(paths: &AppPaths, has_hosts: bool, asked: &R) -> bool {
+        let asked = serde_json::to_value(asked).unwrap();
+        let is_ok = check_paths(Allowed { paths, has_hosts }, R::NAME, &asked).is_ok();
+        // What is refused for a path is a message that is looked at ahead.
+        assert!(
+            is_ok || names_a_path(&asked) || asked.to_string().contains("\"\""),
+            "{asked}"
+        );
+        is_ok
+    }
+
     fn is_allowed<R: Request>(paths: &AppPaths, asked: &R) -> bool {
-        let has_hosts = false;
-        check_paths(Allowed { paths, has_hosts }, asked).is_ok()
+        is_allowed_with(paths, false, asked)
     }
 
     #[test]
@@ -193,21 +224,19 @@ pub mod tests {
         let guard = RunGuard::new(&folder.path().join("data")).unwrap();
         let paths = app_paths(&guard).unwrap();
         let on_host = |has_hosts| {
-            let paths = &paths;
             let asked = ssh::ListDirectories {
                 host_id: "host".to_owned(),
                 directory_path: "/home/dev".to_owned(),
             };
-            check_paths(Allowed { paths, has_hosts }, &asked).is_ok()
+            is_allowed_with(&paths, has_hosts, &asked)
         };
         assert!(on_host(true) && !on_host(false));
 
         let outside = folder.path().join("real").display().to_string();
         let makes = |path: &str, remote: Value, has_hosts| {
-            let paths = &paths;
             let input = json!({ "name": "Far", "path": path, "remote": remote });
             let input: ProjectCreateInput = serde_json::from_value(input).unwrap();
-            check_paths(Allowed { paths, has_hosts }, &projects::Create { input }).is_ok()
+            is_allowed_with(&paths, has_hosts, &projects::Create { input })
         };
         let remote = json!({ "hostId": "host", "path": "/home/dev/work" });
         assert!(makes("", remote.clone(), true) && !makes("", remote.clone(), false));

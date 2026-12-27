@@ -10,6 +10,7 @@ use kangentic_app_core::files::{JsonDisk, LocalJsonDisk};
 
 use super::*;
 use crate::core::desk::Disks;
+use crate::core::folder_check;
 use crate::core::stretches::seen;
 
 /// How long the slow disk takes for one call on another thread.
@@ -165,6 +166,33 @@ impl Watched {
             self.held.push(format!("{name}: {part} stood still for {took:?}"));
         }
     }
+}
+
+// runs-here: the core is a thread of this test, and the only process is git, in a temp folder
+#[tokio::test(flavor = "multi_thread")]
+async fn the_folder_of_a_message_is_looked_at_before_its_turn() {
+    let mut core = Watched::start();
+    let current = core.desktop.send::<project_messages::GetCurrent>(json!({})).await;
+    let project = current.unwrap().unwrap();
+    let task = core.desktop.create("one", "To Do").await;
+    let (id, path) = (project.id.as_str(), project.path.as_str());
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    // The core learns by the first message of a name whether it works in a project.
+    let mut asked = Vec::new();
+    for _ in 0..2 {
+        let _ = core.desktop.desk.ask(|_| Ok(folder_check::seen::take())).await;
+        core.ask::<swimlanes::List>(json!({ "projectId": id })).await;
+        core.ask::<task_messages::List>(json!({ "swimlaneId": null }))
+            .await;
+        core.ask::<attachments::List>(json!({ "taskId": task.id })).await;
+        core.ask::<board_config::GetPrompts>(json!({ "projectPath": path }))
+            .await;
+        core.ask::<project_messages::Open>(json!({ "id": id })).await;
+        let seen = core.desktop.desk.ask(|_| Ok(folder_check::seen::take())).await;
+        asked.push(seen.unwrap());
+    }
+    assert!(!asked[0].is_empty(), "the check is still made");
+    assert!(asked[1].is_empty(), "{:?}", asked[1]);
 }
 
 // runs-here: the core is a thread of this test, and the only process is git, in a temp folder
