@@ -1,9 +1,10 @@
 //! What the core answers never waits for the disk on the core's own thread, nor for a thread that waits for the disk.
 
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Instant;
 
 use kangentic_app_config::disk::{Disk, DiskError, FileStamp, LocalDisk};
 use kangentic_app_core::files::{JsonDisk, LocalJsonDisk};
@@ -15,15 +16,21 @@ use crate::core::stretches::seen;
 
 /// How long the slow disk takes for one call on another thread.
 const SLOW: Duration = Duration::from_millis(400);
-/// A wait for one such call is longer, and a computer that is busy with other work hardly ever holds a turn up for as
-/// long.
-const STANDS_STILL: Duration = Duration::from_millis(300);
+/// How long such a call waits for a sign of the core at most. A turn says nothing by its length, because a busy computer was
+/// seen to hold one up for 740 ms.
+const STUCK: Duration = Duration::from_secs(10);
 
-/// The real disk. While it is slow, it takes its time on every other thread and writes down who calls it on the core's.
+/// The real disk. While it is slow, it takes its time on every other thread and writes down who calls it on the core's. A
+/// call on another thread ends only after the core did something meanwhile. A core that waits for that call, or for a lock
+/// that is held until it ends, cannot, and that is written down too.
 #[derive(Default)]
 struct SlowDisk {
     is_slow: AtomicBool,
     asked_by_the_core: Mutex<Vec<String>>,
+    /// Goes up for as long as the core's thread goes on.
+    beats: AtomicU64,
+    /// The calls of other threads that the core waited for.
+    kept_the_core: Mutex<Vec<String>>,
 }
 
 impl SlowDisk {
@@ -31,13 +38,28 @@ impl SlowDisk {
         if !self.is_slow.load(Ordering::Relaxed) {
             return;
         }
-        if thread::current().name() != Some("desk") {
-            thread::sleep(SLOW);
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let call = format!("{what} {name}");
+        if thread::current().name() == Some("desk") {
+            self.asked_by_the_core.lock().unwrap().push(call);
             return;
         }
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let mut asked = self.asked_by_the_core.lock().unwrap();
-        asked.push(format!("{what} {name}"));
+        thread::sleep(SLOW);
+        if !self.core_goes_on() {
+            self.kept_the_core.lock().unwrap().push(call);
+        }
+    }
+
+    fn core_goes_on(&self) -> bool {
+        let before = self.beats.load(Ordering::Relaxed);
+        let until = Instant::now() + STUCK;
+        while self.is_slow.load(Ordering::Relaxed) && self.beats.load(Ordering::Relaxed) == before {
+            if Instant::now() >= until {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        true
     }
 }
 
@@ -105,6 +127,10 @@ struct Watched {
 
 impl Watched {
     fn start() -> Self {
+        Self::start_without("")
+    }
+
+    fn start_without(service: &str) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let disk = Arc::<SlowDisk>::default();
@@ -114,7 +140,7 @@ impl Watched {
         };
         let records = Records::new(&guard, Handle::current());
         let desk = DeskThread::start_on(&guard, Handle::current(), &records, disks).unwrap();
-        start_services(&desk);
+        start_but(&desk, service);
         Self {
             desktop: Desktop {
                 guard,
@@ -129,6 +155,18 @@ impl Watched {
     /// Lets the core come to rest, and begins to watch.
     async fn slow_from_now(&self) {
         tokio::time::sleep(Duration::from_secs(1)).await;
+        let disk = Arc::clone(&self.disk);
+        let beat = move |_: &Desk| {
+            // No message, because the next message may wait for the files of an opened project.
+            tokio::task::spawn_local(async move {
+                loop {
+                    disk.beats.fetch_add(1, Ordering::Relaxed);
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            });
+            Ok(())
+        };
+        self.desktop.desk.ask(beat).await.unwrap();
         self.disk.is_slow.store(true, Ordering::Relaxed);
         let _ = self.desktop.desk.ask(|_| Ok(seen::take())).await.unwrap();
     }
@@ -157,13 +195,15 @@ impl Watched {
     }
 
     async fn look(&mut self, name: &str) {
-        let (part, took) = self.desktop.desk.ask(|_| Ok(seen::take())).await.unwrap();
+        let (part, _) = self.desktop.desk.ask(|_| Ok(seen::take())).await.unwrap();
         let asked = std::mem::take(&mut *self.disk.asked_by_the_core.lock().unwrap());
         if !asked.is_empty() {
             self.held.push(format!("{name}: {}", asked.join(", ")));
         }
-        if took >= STANDS_STILL {
-            self.held.push(format!("{name}: {part} stood still for {took:?}"));
+        let kept = std::mem::take(&mut *self.disk.kept_the_core.lock().unwrap());
+        if !kept.is_empty() {
+            self.held
+                .push(format!("{name}: {part} waited for {}", kept.join(", ")));
         }
     }
 }
@@ -193,6 +233,18 @@ async fn the_folder_of_a_message_is_looked_at_before_its_turn() {
     }
     assert!(!asked[0].is_empty(), "the check is still made");
     assert!(asked[1].is_empty(), "{:?}", asked[1]);
+}
+
+// runs-here: the core is a thread of this test, and the only process is git, in a temp folder
+#[tokio::test(flavor = "multi_thread")]
+async fn the_settings_of_another_project_are_read_off_the_cores_thread() {
+    // The program looks at every other project 5 s after its start, and reads their boards' files on the thread.
+    let mut core = Watched::start_without(services::PROGRAM);
+    let other = core.desktop.other_project().await;
+    core.slow_from_now().await;
+    core.ask::<config::Get>(json!({ "projectId": other.id })).await;
+    core.disk.is_slow.store(false, Ordering::Relaxed);
+    assert!(core.held.is_empty(), "\n{}\n", core.held.join("\n"));
 }
 
 // runs-here: the core is a thread of this test, and the only process is git, in a temp folder

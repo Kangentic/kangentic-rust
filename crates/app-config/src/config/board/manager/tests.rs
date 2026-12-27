@@ -789,6 +789,11 @@ async fn work_for_later_is_for_the_project_that_was_open() {
     drop(slow);
     first.await.unwrap().unwrap();
     assert_eq!(second.await.unwrap().as_deref(), Some("second"));
+    {
+        let state = manager.inner.state.lock();
+        assert!(!state.is_writing_back, "nothing of the open project was written");
+        assert_eq!((&state.team_hash, &state.local_hash), (&None, &None));
+    }
     assert_eq!(std::fs::read_to_string(other.join(TEAM_FILE)).unwrap(), STOPS);
     assert_eq!(std::fs::read_dir(&other).unwrap().count(), 1);
     let [team, local] = setup.read_both();
@@ -809,9 +814,112 @@ async fn a_quit_waits_for_what_was_asked_for_later() {
     let folder = project.clone();
     drop(manager.later(|_| panic!("a mistake in one of them")));
     drop(manager.later(move |manager| manager.set_stop_script(&folder, Some("last"))));
-    assert!(!manager.finish_later_work(Duration::from_millis(50)));
+    assert!(!manager.finish_and_detach(Duration::from_millis(50)));
     drop(slow);
-    assert!(manager.finish_later_work(Duration::from_secs(30)));
+    assert!(manager.finish_and_detach(Duration::from_secs(30)));
     let team = setup.read_both()[0].take().unwrap();
     assert!(team.contains(r#""stopScript": "last""#), "{team}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quit_waits_for_the_write_that_a_timer_began() {
+    let setup = setup_with(STOPS);
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    let slow = setup.disk.slow.hold();
+    manager.write_back();
+    until_writing(&setup, 1).await;
+    assert!(!manager.finish_and_detach(Duration::from_millis(50)));
+    drop(slow);
+    assert!(manager.finish_and_detach(Duration::from_secs(30)));
+    assert_ne!(setup.read_both()[0].as_deref(), Some(STOPS));
+}
+
+/// Keeps the work for later waiting until the answer is dropped.
+fn hold_later_work(manager: &BoardConfigManager) -> std::sync::mpsc::Sender<()> {
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    drop(manager.later(move |_| released.recv()));
+    release
+}
+
+/// The original applies the files before another message can open a project.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_opened_project_that_was_left_again_keeps_its_files() {
+    let setup = setup_with(STOPS);
+    let other = setup.project.with_file_name("two");
+    std::fs::create_dir_all(&other).unwrap();
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    let release = hold_later_work(manager);
+    let reconciled = manager.later_but_first(BoardConfigManager::reconcile);
+    manager.attach("two", &other, Arc::new(setup.events.clone()));
+    drop(release);
+    assert_eq!(reconciled.await.unwrap().unwrap(), [""; 0]);
+    assert_eq!(setup.read_both(), [Some(STOPS.to_owned()), None]);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+    assert_eq!(setup.events.take(), [Value::Null; 0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_next_message_waits_for_what_goes_before_it_alone() {
+    let setup = setup_with(STOPS);
+    let manager = &setup.manager;
+    let a_moment = Duration::from_millis(50);
+    let release = hold_later_work(manager);
+    manager.before_next_message().await;
+    let waits = tokio::time::timeout(a_moment, manager.caught_up()).await;
+    waits.expect_err("some work is left");
+    drop(manager.later_but_first(|_| panic!("a mistake in it")));
+    let waits = tokio::time::timeout(a_moment, manager.before_next_message()).await;
+    waits.expect_err("it is not done yet");
+    drop(release);
+    manager.before_next_message().await;
+    manager.caught_up().await;
+    let _release = hold_later_work(manager);
+    manager.before_next_message().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_that_another_program_changed_are_read_again_before_the_turn() {
+    let setup = setup_with(STOPS);
+    let (inner, project) = (&setup.manager.inner, &*setup.project);
+    setup
+        .manager
+        .attach(PROJECT, project, Arc::new(setup.events.clone()));
+    setup.until_watched();
+    setup.manager.apply_config_on_open().unwrap();
+    setup.events.take();
+    let ahead = inner.read_ahead(Some(project), false);
+    std::fs::write(setup.file("team"), STOPS.replace("before", "after")).unwrap();
+    let watches = setup.watches.0.lock().clone();
+    for (_, on_change) in watches {
+        on_change();
+    }
+    let heard = async {
+        while setup.events.0.lock().is_empty() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), heard)
+        .await
+        .unwrap();
+    let (text, _) = inner.turn_with(None, ahead, |turn| turn.text_at(&setup.file("team")).unwrap());
+    assert!(text.contains("after"), "{text}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_that_a_newer_one_overtook_is_left_out() {
+    let setup = setup_with(STOPS);
+    let (inner, project) = (&setup.manager.inner, &*setup.project);
+    let decided = |script: &str| {
+        inner.turn(|turn| {
+            turn.set_stop_script(project, Some(script)).unwrap();
+            std::mem::take(&mut turn.writes)
+        })
+    };
+    let (older, newer) = (decided("older"), decided("newer"));
+    assert!(inner.write_out(newer).is_none());
+    assert!(inner.write_out(older).is_none());
+    let team = setup.read_both()[0].take().unwrap();
+    assert!(team.contains(r#""stopScript": "newer""#), "{team}");
 }

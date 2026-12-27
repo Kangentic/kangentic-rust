@@ -131,7 +131,9 @@ impl Turn<'_> {
         let mut config = self.existing_for_write(&project, BoardFile::Team)?;
         config.insert("defaultBaseBranch".to_owned(), branch.into());
         self.sign(&mut config);
-        if let Err(error) = self.write_setting(&project, BoardFile::Team, &config, true) {
+        // Another project can be the open one by now.
+        let is_active = self.is_active_path(&project);
+        if let Err(error) = self.write_setting(&project, BoardFile::Team, &config, is_active) {
             tracing::warn!("[BOARD_CONFIG] setDefaultBaseBranch failed: {error}");
         }
         Ok(())
@@ -218,7 +220,8 @@ impl Turn<'_> {
         if file == BoardFile::Team {
             self.sign(&mut config);
         }
-        if let Err(error) = self.write_setting(&project, file, &config, true) {
+        let is_active = self.is_active_path(&project);
+        if let Err(error) = self.write_setting(&project, file, &config, is_active) {
             tracing::warn!("[BOARD_CONFIG] {operation} failed: {error}");
         }
         Ok(())

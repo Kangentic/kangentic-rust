@@ -68,7 +68,8 @@ pub(crate) struct ConnectionState {
     pub budget: Mutex<Budget>,
     /// Held by the one whose turn to write comes next. Those after it get it in the order they asked.
     pub write_turn: tokio::sync::Mutex<()>,
-    /// Held while a document is written with turns for others in between, see [`document_turn`].
+    /// Held while a document is written with turns for others in between, see [`document_turn`]. It is held while its
+    /// owner waits for its next turn, so it is a lock of `tokio`: who wants it waits without a thread.
     pub document_turn: Arc<tokio::sync::Mutex<()>>,
 }
 

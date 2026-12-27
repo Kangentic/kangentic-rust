@@ -143,6 +143,21 @@ async fn an_agent_changes_the_board_that_the_windows_see() {
     assert_eq!(cell(&desktop, "SELECT id FROM tasks").await, None);
 }
 
+/// Some tools change a board's file themselves, so they go after what a window asked of it before.
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn a_tool_waits_for_the_board_files() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let release = desktop.hold_board_files(|_| {}).await;
+    let mut asks = std::pin::pin!(agent.does("kangentic_list_board_profiles", json!({})));
+    let waits = tokio::time::timeout(Duration::from_millis(300), &mut asks).await;
+    assert!(waits.is_err(), "a window's work with the files is not done");
+    desktop.columns().await;
+    drop(release);
+    asks.await;
+}
+
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
 #[tokio::test]
 async fn the_windows_hear_of_a_profile_and_a_backlog_item_of_an_agent() {

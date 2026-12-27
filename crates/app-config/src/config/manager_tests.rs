@@ -19,6 +19,7 @@ const PROJECT: &str = "/data/test-projects/one/.kangentic/config.json";
 #[derive(Default)]
 struct CountedDisk {
     reads: Mutex<Vec<PathBuf>>,
+    slow: SlowDisk,
 }
 
 impl Disk for CountedDisk {
@@ -33,7 +34,9 @@ impl Disk for CountedDisk {
     }
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         self.reads.lock().unwrap().push(path.to_path_buf());
-        LocalDisk.read(path)
+        let content = LocalDisk.read(path);
+        self.slow.wait();
+        content
     }
     fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
         LocalDisk.write(path, content)
@@ -720,14 +723,28 @@ async fn a_quit_right_after_a_save_loses_nothing() {
     assert_eq!(app.theme(), "sky");
 }
 
+/// The original writes at once, and makes the folder for it.
+#[tokio::test]
+async fn the_first_settings_of_a_project_survive_a_quit() {
+    let app = app("win32");
+    app.settings
+        .save_project_overrides_later(&app.project, themed("sky"));
+    app.settings.flush_unwritten_project_overrides();
+    assert_eq!(app.theme_on_disk(), "sky");
+}
+
 #[tokio::test]
 async fn a_read_on_another_thread_never_undoes_a_save() {
     let app = app("win32");
     app.write(&app.project, r#"{ "theme": "forest" }"#);
-    let read = app.settings.load_project_overrides_later(&app.project);
+    let slow = app.disk.slow.hold();
+    let read = tokio::spawn(app.settings.load_project_overrides_later(&app.project));
+    let file = config_file(&app.project);
+    app.until(|| app.disk.reads.lock().unwrap().contains(&file)).await;
     app.settings
         .save_project_overrides_later(&app.project, themed("sky"));
-    assert_eq!(read.await, Some(themed("sky")));
+    drop(slow);
+    assert_eq!(read.await.unwrap(), Some(themed("sky")));
     assert!(app.settings.project_overrides_written(&app.project).await);
     app.write(&app.project, r#"{ "theme": "rust" }"#);
     let read = app.settings.load_project_overrides_later(&app.project);

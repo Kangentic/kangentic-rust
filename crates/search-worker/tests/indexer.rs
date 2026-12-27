@@ -6,10 +6,13 @@ mod common;
 use std::cell::Cell;
 use std::sync::Arc;
 use std::task::Poll;
+use std::time::Duration;
 
 use common::agents::World;
 use common::{RecordedStamps, Shared, Timeline, query};
 use kangentic_port_fixtures::load;
+use kangentic_search_index::connection::document_turn;
+use kangentic_search_index::store::RetrievalStore;
 use kangentic_search_worker::conversation::indexer::{ConversationIndexer, IndexOutcome};
 use kangentic_search_worker::error::WorkerError;
 use serde::Serialize;
@@ -99,19 +102,29 @@ async fn reads_the_conversations_into_the_index() {
     }
 }
 
-/// What waits while a long conversation is written gets a turn after each transaction, and never finds fewer pieces
-/// than there were.
-#[tokio::test]
-async fn a_search_goes_between_the_pieces_of_a_long_conversation() {
-    const COUNT: &str = "SELECT count(*) AS pieces FROM memory_chunks";
-    fn lines(range: std::ops::Range<usize>, word: &str) -> String {
-        let line = |at: usize| {
-            let text = format!("{word} {at} ").repeat(200);
-            let entry = json!({ "kind": "user", "uuid": format!("u{at}"), "ts": at, "text": text });
-            format!("{entry}\n")
-        };
-        range.map(line).collect()
-    }
+/// The lines of a long conversation.
+fn lines(range: std::ops::Range<usize>, word: &str) -> String {
+    let line = |at: usize| {
+        let text = format!("{word} {at} ").repeat(200);
+        let entry = json!({ "kind": "user", "uuid": format!("u{at}"), "ts": at, "text": text });
+        format!("{entry}\n")
+    };
+    range.map(line).collect()
+}
+
+fn put(world: &World, modified_ms: u32, contents: &str) {
+    let step = json!(["file", "/t/c.jsonl", contents, modified_ms]);
+    assert!(world.files.step(step.as_array().unwrap()));
+}
+
+fn pieces(database: &Shared) -> u64 {
+    let count = "SELECT count(*) AS pieces FROM memory_chunks";
+    let counted = database.on(|connection| query(connection, count).unwrap());
+    counted[0]["pieces"].as_u64().unwrap()
+}
+
+/// A project with one session, whose conversation is `/t/c.jsonl`.
+fn one_session(window_bytes: u64) -> (Shared, World, ConversationIndexer<Shared>) {
     let (database, world) = (Shared::project(), World::default());
     database.on(|connection| {
         let session = "PRAGMA foreign_keys = OFF;
@@ -126,19 +139,19 @@ async fn a_search_goes_between_the_pieces_of_a_long_conversation() {
         stamps: Arc::new(RecordedStamps),
         clock: Arc::new(Timeline::default()),
         timer: common::no_timer(),
-        window_bytes: u64::MAX / 4,
+        window_bytes,
     };
-    let pieces = || {
-        let counted = database.on(|connection| query(connection, COUNT).unwrap());
-        counted[0]["pieces"].as_u64().unwrap()
-    };
+    (database, world, indexer)
+}
+
+/// What waits while a long conversation is written gets a turn after each transaction, and never finds fewer pieces
+/// than there were.
+#[tokio::test]
+async fn a_search_goes_between_the_pieces_of_a_long_conversation() {
+    let (database, world, indexer) = one_session(u64::MAX / 4);
+    let pieces = || pieces(&database);
     let read = async |modified_ms: u32, contents: String| {
-        world.files.step(&[
-            json!("file"),
-            json!("/t/c.jsonl"),
-            json!(contents),
-            json!(modified_ms),
-        ]);
+        put(&world, modified_ms, &contents);
         let mut seen = vec![pieces()];
         let mut reading = std::pin::pin!(indexer.index_session("p", "s"));
         // Each step of the read ends where the worker's thread could begin something else.
@@ -163,4 +176,34 @@ async fn a_search_goes_between_the_pieces_of_a_long_conversation() {
     let seen = read(2, lines(0..200, "other")).await;
     assert!(seen.iter().all(|pieces| *pieces >= whole), "{seen:?}");
     assert!(*seen.last().unwrap() > whole + 80);
+}
+
+/// The original writes in one go, so nothing can remove the pieces that a read goes on behind.
+#[tokio::test]
+async fn a_read_that_waited_for_a_removal_writes_all_of_it() {
+    const WINDOW: u64 = 40_000;
+    let whole = {
+        let (database, world, indexer) = one_session(WINDOW);
+        put(&world, 2, &lines(0..120, "first"));
+        indexer.index_session("p", "s").await.unwrap();
+        pieces(&database)
+    };
+    let (database, world, indexer) = one_session(WINDOW);
+    put(&world, 1, &lines(0..100, "first"));
+    indexer.index_session("p", "s").await.unwrap();
+    put(&world, 2, &lines(0..120, "first"));
+    let removal = document_turn(&database).await;
+    let mut reading = std::pin::pin!(indexer.index_session("p", "s"));
+    let waits = tokio::time::timeout(Duration::from_millis(500), &mut reading).await;
+    assert!(
+        waits.is_err(),
+        "it has read the new lines, and waits for its turn"
+    );
+    database.on(|connection| {
+        let store = RetrievalStore::new(connection);
+        store.delete_document("conversation", "c").unwrap();
+    });
+    drop(removal);
+    assert_eq!(reading.await.unwrap(), IndexOutcome::Indexed);
+    assert_eq!(pieces(&database), whole);
 }

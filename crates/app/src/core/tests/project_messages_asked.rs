@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use kangentic_app_config::config::BoardConfigManager;
 use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
 
 use super::git_messages::{fill_repository, git};
@@ -39,6 +40,18 @@ impl Desktop {
             Ok(global.query_row(sql, [], |row| row.get(0)).unwrap())
         };
         self.desk.ask(read).await.unwrap()
+    }
+
+    /// Keeps the work with the boards' files waiting until the answer is dropped, and does `more` on the core's thread.
+    pub async fn hold_board_files(&self, more: fn(&BoardConfigManager)) -> std::sync::mpsc::Sender<()> {
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        let hold = move |desk: &Desk| {
+            drop(desk.board_files.later(move |_| released.recv()));
+            more(&desk.board_files);
+            Ok(())
+        };
+        self.desk.ask(hold).await.unwrap();
+        release
     }
 
     fn database_file(&self, project: &Project) -> PathBuf {
@@ -137,8 +150,22 @@ async fn a_project_that_is_recorded_outside_is_not_deleted() {
     assert!(own.is_dir());
 }
 
-/// The folder of a project is looked at once in each turn of the core's thread. That one was allowed says nothing of
-/// another, also when both belong to one project.
+/// The original applies the files of an opened project before it looks at the next message.
+#[tokio::test]
+async fn a_message_waits_until_the_files_of_an_opened_project_are_applied() {
+    let desktop = start();
+    let release = desktop
+        .hold_board_files(|files| drop(files.later_but_first(|_| ())))
+        .await;
+    let mut asks = std::pin::pin!(desktop.columns());
+    let waits = tokio::time::timeout(Duration::from_millis(300), &mut asks).await;
+    assert!(waits.is_err(), "it would show the board from before");
+    drop(release);
+    assert!(!asks.await.is_empty());
+}
+
+/// That one folder was allowed in a turn of the core's thread says nothing of another, also when both belong to one
+/// project.
 #[tokio::test]
 async fn a_project_that_moves_outside_is_refused_at_once() {
     let desktop = start();

@@ -128,9 +128,9 @@ pub trait BoardFiles {
     fn write_back_for_project(&self, project_id: &str, project_path: &str);
 }
 
-/// Work with a board's files ended without an answer, because the app quits.
+/// Work with a board's files ended without an answer, because it panicked or because the app quits.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
-#[error("The app quits.")]
+#[error("The work with the board's files ended without an answer.")]
 struct NotDone;
 
 /// [`BoardFiles::apart`] with an answer.
@@ -549,7 +549,10 @@ impl BoardMessages {
             }
         });
         pruned.await?;
-        self.files.write_back();
+        // The write is for the open project. The original has asked for it by now, and an opening of another one drops it.
+        if self.open_id().as_deref() == project_id {
+            self.files.write_back();
+        }
         self.columns_changed(project_id, vec![id.to_owned()])
     }
 
@@ -647,7 +650,7 @@ impl BoardMessages {
     /// `IPC.BOARD_CONFIG_EXISTS`
     ///
     /// # Errors
-    /// When the app quits, as in what is below.
+    /// When the work panicked or the app quits, as in what is below.
     pub async fn has_board_file(&self) -> Result<bool, Failure> {
         apart(&*self.files, |files| files.exists()).await
     }
@@ -699,24 +702,13 @@ impl BoardMessages {
         }
     }
 
-    /// `IPC.BOARD_CONFIG_SET_BOARD_PROFILES`: replaces the whole list. The sessions of the open board get the new
-    /// settings. Those of another board do not, because that can start or pause an agent.
+    /// `IPC.BOARD_CONFIG_SET_BOARD_PROFILES`: replaces the whole list with the one `change` makes, which can ask for the list
+    /// in the file. The sessions of the open board get the new settings. Those of another board do not, because that can
+    /// start or pause an agent.
     ///
     /// # Errors
-    /// A refusal when there is no such project. Otherwise when the file or the board cannot be read or written.
-    pub async fn set_board_profiles(
-        &self,
-        profiles: Vec<Values>,
-        project_id: Option<&str>,
-    ) -> Result<(), Failure> {
-        self.change_board_profiles(project_id, move |_| Ok(profiles))
-            .await
-    }
-
-    /// The same with a list that is made of the one in the file, which `change` can ask for.
-    ///
-    /// # Errors
-    /// See [`Self::set_board_profiles`]. Otherwise those of `change`.
+    /// A refusal when there is no such project. Otherwise those of `change`, and when the file or the board cannot be read
+    /// or written.
     pub async fn change_board_profiles(
         &self,
         project_id: Option<&str>,

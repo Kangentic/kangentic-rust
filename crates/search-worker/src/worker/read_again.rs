@@ -15,6 +15,8 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use crate::lock;
 
 const KEPT: usize = 4;
+/// How large their files may be together. The parsed text takes about as much memory again.
+const KEPT_BYTES: u64 = 64 * 1024 * 1024;
 /// A file that changed less than this before it was read can have changed while it was read.
 const AT_REST_MS: i64 = 2000;
 
@@ -80,7 +82,9 @@ impl ReadAgain {
             None => None,
         };
         let at_rest_before = i128::from(began - AT_REST_MS) * 1_000_000;
-        let stamp = stamp.filter(|stamp| stamp.modified_ns < at_rest_before);
+        // A read that failed gives nothing too, and the next one can find something.
+        let is_read = !parsed.entries.is_empty();
+        let stamp = stamp.filter(|stamp| is_read && stamp.modified_ns < at_rest_before);
         let mut kept = lock(&self.kept);
         kept.retain(|kept| !is_it(kept));
         if let (Some(path), Some(stamp)) = (path, stamp) {
@@ -92,6 +96,9 @@ impl ReadAgain {
                 parsed: parsed.clone(),
             });
             kept.truncate(KEPT);
+            while kept.iter().map(|kept| kept.stamp.size).sum::<u64>() > KEPT_BYTES {
+                kept.pop_back();
+            }
         }
         Ok(parsed)
     }
@@ -139,9 +146,13 @@ mod tests {
     }
 
     fn write(path: &Path, text: &str, age: Duration) {
+        write_at(path, text, SystemTime::now() - age);
+    }
+
+    fn write_at(path: &Path, text: &str, modified: SystemTime) {
         std::fs::write(path, text).unwrap();
         let file = std::fs::File::options().write(true).open(path).unwrap();
-        file.set_modified(SystemTime::now() - age).unwrap();
+        file.set_modified(modified).unwrap();
     }
 
     #[tokio::test]
@@ -163,12 +174,43 @@ mod tests {
         assert_eq!(read(&Conversation::new("one", "/mock/other")).await, (2, 2));
 
         // While somebody writes to it, each call reads it.
-        write(&path, "a\nb\nc\n", Duration::ZERO);
+        write_at(&path, "a\nb\nc\n", SystemTime::now() + Duration::from_secs(60));
         assert_eq!(read(&conversation).await, (3, 3));
         assert_eq!(read(&conversation).await, (3, 4));
         write(&path, "a\nb\nd\n", Duration::from_secs(30));
         assert_eq!(read(&conversation).await, (3, 5));
         assert_eq!(read(&conversation).await, (3, 5));
+
+        // Nothing was read, which can be the fault of the read.
+        write(&path, "", Duration::from_secs(40));
+        assert_eq!(read(&conversation).await, (0, 6));
+        assert_eq!(read(&conversation).await, (0, 7));
+    }
+
+    #[tokio::test]
+    async fn a_very_large_conversation_is_not_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("conversation.jsonl");
+        write(&path, "a\n", Duration::from_secs(60));
+        // The rest of the file holds nothing, and no reader here looks at it.
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_len(KEPT_BYTES + 1).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(60))
+            .unwrap();
+        drop(file);
+        let again = ReadAgain::new(Arc::new(SystemFiles), Arc::new(SystemClock));
+        let conversation = Conversation::new("one", "/mock/project");
+        let source_path = Some(path.to_string_lossy().into_owned());
+        let entry = json!({ "kind": "user", "uuid": "a", "ts": 0, "text": "a" });
+        let entry: TranscriptEntry = serde_json::from_value(entry).unwrap();
+        let parsed = ParsedTranscript {
+            entries: Arc::new(vec![entry]),
+            source_path,
+            total_position: None,
+        };
+        let parse = Box::pin(std::future::ready(Ok(parsed)));
+        again.read("claude_agent", conversation, parse).await.unwrap();
+        assert!(lock(&again.kept).is_empty());
     }
 
     #[tokio::test]

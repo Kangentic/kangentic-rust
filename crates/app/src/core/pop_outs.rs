@@ -5,7 +5,6 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -41,7 +40,6 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
     let app = AppOfPopOuts {
         windows: Rc::clone(&windows),
         configs: desk.configs.clone(),
-        settings_file: desk.databases.paths().config_dir().join("config.json"),
     };
     let manager = PopOutWindowManager::new(PopOutServices {
         windows: Rc::clone(&windows) as Rc<dyn WindowSystem>,
@@ -364,13 +362,13 @@ impl PopOutWindow for WindowBeside {
 struct AppOfPopOuts {
     windows: Rc<WindowsOfProgram>,
     configs: ConfigManager,
-    settings_file: PathBuf,
 }
 
 impl AppOfPopOuts {
-    /// The places and the theme are read from the file, as the original does.
+    /// The places and the theme. The original reads them from the file, where its last save already is. Here that save can
+    /// still wait for the disk.
     fn saved(&self) -> Option<String> {
-        std::fs::read_to_string(&self.settings_file).ok()
+        serde_json::to_string(&*self.configs.load()).ok()
     }
 }
 

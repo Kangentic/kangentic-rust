@@ -10,6 +10,7 @@ use std::future::poll_fn;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
@@ -17,13 +18,15 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::{
     AccountSwitcherNow, AgentMessages, AppAccounts, AppAgents, AppCommandReports, AppCommands, AppFiles,
     AppMessages, AppOfProject, AppPullRequests, AppRows, AppTaskEnds, AppTaskServices, AppTools,
-    CommandParts, ContextApp, RequestResolvers, TaskServices, ToolContexts, app_thread,
+    CommandParts, ContextApp, ProjectContext, RequestResolvers, TaskServices, ToolCommands, ToolContexts,
+    app_thread,
 };
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
 use kangentic_agent_core::server::{AgentServerParts, CapturePlaces, McpServerAddress};
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
 use kangentic_analytics_push::analytics::handled_report::ErrorReports;
+use kangentic_app_config::config::BoardConfigManager;
 use kangentic_app_config::disk::LocalDisk;
 use kangentic_app_core::program::ToolServerAddress;
 use kangentic_app_core::running::outside::ToolServer as _;
@@ -48,11 +51,13 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRela
 use kangentic_search_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
 use kangentic_tool_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
+use kangentic_tool_server::context::{CallFacts, CommandResponse};
 use kangentic_tool_server::diagnostics_tools::Diagnostics;
+use kangentic_tool_server::error::ToolError;
 use kangentic_tool_server::register_project::Registrations;
 use kangentic_tool_server::reports::ToolReports;
 use kangentic_workflow_core::agent_app::McpConnection;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -475,13 +480,66 @@ fn context_app(
         retrieval: index,
         hosts: desk.hosts.project_hosts().access,
         background: Rc::new(OnTheDesk),
-        commands: Rc::new(AppCommands(Rc::clone(commands))),
+        commands: Rc::new(AfterBoardFiles {
+            commands: AppCommands(Rc::clone(commands)),
+            boards: desk.board_files.clone(),
+        }),
         priority_levels: Some(priority_levels(Arc::clone(&desk.databases), desk.configs.clone())),
         issue_link_servers: Rc::new(move || servers.known()),
         port_forwards: {
             let hosts = desk.hosts.clone();
             Rc::new(move || Some(hosts.get()?.forwards.clone()))
         },
+    }
+}
+
+/// What a command of a tool answers.
+type Answered<T> = std::result::Result<T, ToolError>;
+
+/// The commands of the tools. Many change a board's files themselves, on this thread, so each begins after what a page
+/// asked of those files before it. A page can ask for nothing while a command reads a file and writes it again.
+struct AfterBoardFiles {
+    commands: AppCommands,
+    boards: BoardConfigManager,
+}
+
+impl AfterBoardFiles {
+    fn then<T: 'static>(&self, command: LocalBoxFuture<'static, T>) -> LocalBoxFuture<'static, T> {
+        let boards = self.boards.clone();
+        Box::pin(async move {
+            boards.caught_up().await;
+            command.await
+        })
+    }
+}
+
+impl ToolCommands for AfterBoardFiles {
+    fn run(
+        &self,
+        project: ProjectContext,
+        command: String,
+        params: Map<String, Value>,
+        facts: CallFacts,
+    ) -> LocalBoxFuture<'static, Answered<CommandResponse>> {
+        self.then(self.commands.run(project, command, params, facts))
+    }
+
+    fn local_artifacts_move_refusal(
+        &self,
+        project: ProjectContext,
+        task: String,
+    ) -> LocalBoxFuture<'static, Answered<Option<String>>> {
+        self.then(self.commands.local_artifacts_move_refusal(project, task))
+    }
+
+    fn move_task_to_project(
+        &self,
+        source: ProjectContext,
+        target: ProjectContext,
+        task: String,
+        column: Option<String>,
+    ) -> LocalBoxFuture<'static, Answered<CommandResponse>> {
+        self.then(self.commands.move_task_to_project(source, target, task, column))
     }
 }
 

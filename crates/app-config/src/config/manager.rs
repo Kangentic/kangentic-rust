@@ -111,10 +111,18 @@ struct State {
     global_written: Option<(u64, bool)>,
     /// By [`project_key`].
     projects: IndexMap<PathBuf, ProjectSettings>,
-    /// Saves that wait for a read to end, with their answer once they did.
-    queued: IndexMap<PathBuf, watch::Receiver<Option<bool>>>,
+    /// Saves that nobody tried to write yet.
+    queued: IndexMap<PathBuf, Queued>,
     /// Counts up, so that each entry of `projects` has a number of its own.
     last_entry: u64,
+}
+
+#[derive(Clone)]
+struct Queued {
+    /// Whether it is written, once that was tried.
+    answer: watch::Receiver<Option<bool>>,
+    /// Whether it waits for a read to end, and not only for its turn.
+    waits_for_read: bool,
 }
 
 /// What is known of one project's file.
@@ -292,7 +300,11 @@ impl ConfigManager {
         let key = self.inner.key(project);
         let queued = {
             let key = key.clone();
-            move |inner: &Inner| inner.turn.lock().borrow().queued.get(&key).cloned()
+            move |inner: &Inner| {
+                let turn = inner.turn.lock();
+                let state = turn.borrow();
+                state.queued.get(&key).map(|queued| queued.answer.clone())
+            }
         };
         if let Some(mut waiting) = self.inner.blocking(queued).await.flatten()
             && let Ok(answer) = waiting.wait_for(Option::is_some).await
@@ -314,18 +326,20 @@ impl ConfigManager {
     pub fn flush_unwritten_project_overrides(&self) {
         let inner = &self.inner;
         let _writing = inner.writing.lock();
-        let (last_save, unwritten): (u64, Vec<(PathBuf, ProjectSettings)>) = {
+        let (last_save, queued, unwritten): (u64, _, Vec<(PathBuf, ProjectSettings)>) = {
             let turn = inner.turn.lock();
             let state = turn.borrow();
             let unwritten = state.projects.iter().filter(|(_, known)| known.is_unwritten);
             let unwritten = unwritten.map(|(key, known)| (key.clone(), known.clone()));
-            (state.global_saves, unwritten.collect())
+            (state.global_saves, state.queued.clone(), unwritten.collect())
         };
         if last_save > 0 {
             inner.write_global(last_save);
         }
         for (key, known) in unwritten {
-            if !inner.outside.disk.exists(&config_folder(&known.project)) {
+            // The original writes a save that waits for no read at once, and makes the folder for it.
+            let is_first_try = queued.get(&key).is_some_and(|queued| !queued.waits_for_read);
+            if !is_first_try && !inner.outside.disk.exists(&config_folder(&known.project)) {
                 continue;
             }
             if inner
@@ -581,12 +595,16 @@ impl Inner {
     /// Writes a project's last save on another thread, once `read` lets go of its file. Until then it is in `queued`, and
     /// a save that comes meanwhile goes with it.
     fn write_after(self: &Arc<Self>, project: &Path, key: PathBuf, read: Option<Later<()>>) {
-        let (sender, receiver) = watch::channel(None);
-        self.turn.lock().borrow_mut().queued.insert(key.clone(), receiver);
+        let (sender, answer) = watch::channel(None);
+        let has_waited = read.is_some();
+        let queued = Queued {
+            answer,
+            waits_for_read: has_waited,
+        };
+        self.turn.lock().borrow_mut().queued.insert(key.clone(), queued);
         let inner = Arc::clone(self);
         let folder = config_folder(project);
         self.outside.runtime.spawn(async move {
-            let has_waited = read.is_some();
             if let Some(read) = read {
                 read.await;
             }

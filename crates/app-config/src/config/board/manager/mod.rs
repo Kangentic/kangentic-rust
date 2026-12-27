@@ -25,12 +25,12 @@ use kangentic_db_repositories::{FailureLog, RepositoryError};
 use kangentic_i18n::Text;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardServeConfig, ShortcutConfig};
-use parking_lot::{Mutex, MutexGuard};
+use parking_lot::{Condvar, Mutex, MutexGuard};
 use tokio::runtime::Handle;
 
 use self::files::{Ahead, Files, PendingWrite, Writer};
 use self::host_file::HostFile;
-use self::later::WorkQueue;
+use self::later::{Urgent, WorkQueue};
 use self::save::write_back_failed;
 use super::automations::UniqueName;
 use super::file::{BoardFileError, board_fingerprint};
@@ -152,6 +152,7 @@ pub struct BoardPromptLists {
 pub struct BoardConfigManager {
     inner: Arc<Inner>,
     queue: Arc<WorkQueue>,
+    urgent: Urgent,
     /// The project that was open when this work was asked, in [`BoardConfigManager::later`].
     asked: Option<Option<Open>>,
 }
@@ -165,6 +166,8 @@ struct Inner {
     /// One write at a time. Who needs the state too takes this one first.
     writing: Mutex<()>,
     state: Mutex<State>,
+    /// Told with `state` after each write of a file.
+    written: Condvar,
     /// The same as `active` of the state, for who cannot wait for a turn to end.
     open: Mutex<Option<Open>>,
 }
@@ -298,7 +301,10 @@ impl Inner {
                 // A write ended meanwhile. The files are read again with nothing held.
                 drop((state, databases));
                 reads_left -= 1;
-                ahead = self.read_ahead(Some(&stale.project), stale.is_kept);
+                ahead = self.read_ahead(Some(&stale.project), stale.is_look);
+                if let Some(ahead) = &mut ahead {
+                    ahead.is_kept = stale.is_kept;
+                }
             };
             let mut turn = Turn {
                 inner: self,
@@ -364,7 +370,11 @@ impl Inner {
                 let Some(inner) = inner.upgrade() else { return };
                 let runtime = inner.outside.runtime.clone();
                 // The watcher's thread must not wait for a turn, because who has one can wait for the watcher.
-                runtime.spawn_blocking(move || inner.change(None, |turn| turn.file_changed(number, file)));
+                runtime.spawn_blocking(move || {
+                    // Whoever read the file before this would show, and write back, what was in it before.
+                    inner.state.lock().files.outdate();
+                    inner.change(None, |turn| turn.file_changed(number, file))
+                });
             };
             let watcher = &self.outside.watcher;
             watcher.watch(&folder.join(file.name()), WATCH_DEBOUNCE, Box::new(on_change))
@@ -608,12 +618,14 @@ impl BoardConfigManager {
     pub fn new(outside: BoardConfigOutside) -> Self {
         Self {
             queue: Arc::default(),
+            urgent: Urgent::default(),
             asked: None,
             inner: Arc::new(Inner {
                 fingerprint: board_fingerprint(&outside.host_name, &outside.user_name),
                 outside,
                 writing: Mutex::default(),
                 state: Mutex::default(),
+                written: Condvar::new(),
                 open: Mutex::default(),
             }),
         }
@@ -721,14 +733,30 @@ impl BoardConfigManager {
     /// # Errors
     /// When the database fails.
     pub fn apply_config_on_open(&self) -> Result<Vec<String>, RepositoryError> {
-        let apply = |turn: &mut Turn<'_>| {
-            // Another one was opened since this was asked, and the files of this one wait until it is opened again.
-            if turn.active_project() != turn.state.active.as_ref().map(|active| active.project.clone()) {
+        self.change(None, |turn| turn.apply_config_on_open()).0
+    }
+
+    /// [`Self::apply_config_on_open`] when there is a team's file, and then [`Self::export_from_database`], with nothing in
+    /// between. It does neither when another project was opened since this was asked: the files of this one wait until it
+    /// is opened again, and an export without the apply would write the old board over them.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn reconcile(&self) -> Result<Vec<String>, RepositoryError> {
+        let reconcile = |turn: &mut Turn<'_>| {
+            let open = turn.active();
+            let Some((_, project)) = open.filter(|(id, project)| turn.is_active(id, project)) else {
                 return Ok(Vec::new());
-            }
-            turn.apply_config_on_open()
+            };
+            let warnings = if turn.exists(&project) {
+                turn.apply_config_on_open()?
+            } else {
+                Vec::new()
+            };
+            turn.export();
+            Ok(warnings)
         };
-        self.change(None, apply).0
+        self.change(None, reconcile).0
     }
 
     /// The same before the project is opened. [`Self::apply_config_on_open`] then answers these warnings, and applies the
@@ -769,15 +797,17 @@ impl BoardConfigManager {
     /// Whether the open project has a team's file.
     #[must_use]
     pub fn exists(&self) -> bool {
-        self.look(None, |turn| {
+        // The disk is asked each time, as in the original, but before the turn.
+        self.change(None, |turn| {
             let project = turn.active_project();
             project.is_some_and(|project| turn.exists(&project))
         })
+        .0
     }
 
     #[must_use]
     pub fn exists_for_path(&self, project: &Path) -> bool {
-        self.look(Some(project), |turn| turn.exists(project))
+        self.change(Some(project), |turn| turn.exists(project)).0
     }
 
     /// What to wait for before the open project's files are applied. None when they are on this computer.

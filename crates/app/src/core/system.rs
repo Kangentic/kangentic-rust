@@ -105,6 +105,7 @@ impl SystemSide {
                 windows: Rc::new(shared.window.clone()),
                 shortcuts: Rc::new(shared.desktop.clone()),
                 is_dev_build: IS_DEV,
+                changing: Rc::default(),
             }),
             agents,
             commands: Rc::new(AgentCommandMessages {

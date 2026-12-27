@@ -415,9 +415,24 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             let start = resume.map(|point| point.start);
             Ok::<_, WorkerError>(self.walk(adapter, &conversation, start).await?)
         };
-        let Ok(walked) = walked.await else {
+        let Ok(mut walked) = walked.await else {
             return self.note(&database, &record, &signature, IndexOutcome::Error);
         };
+        // Until the row that says how the document was read.
+        let _turn = document_turn(&database).await;
+        if walked.from_seq > 0 {
+            // What had the turn before can have removed the pieces that this read goes on behind.
+            let kept = database.with(|connection| {
+                let store = RetrievalStore::new(connection);
+                store.document_chunk_count_below(CORPUS.as_str(), &agent_session_id, walked.from_seq)
+            })?;
+            if kept != walked.from_seq {
+                let Ok(whole) = self.walk(adapter, &conversation, None).await else {
+                    return self.note(&database, &record, &signature, IndexOutcome::Error);
+                };
+                walked = whole;
+            }
+        }
         let source = SourceSignature {
             path: walked.source_path.clone().or(signature.path),
             ..signature
@@ -433,8 +448,6 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             agent_session_id: Some(agent_session_id.clone()),
             meta_json: None,
         };
-        // Until the row that says how the document was read.
-        let _turn = document_turn(&database).await;
         self.write_pieces(&database, &document, &walked).await?;
         let owner = owner_of(&record);
         let recorded = self.record_usage(&database, &owner, &walked.usage_records, &walked.spawn_links);

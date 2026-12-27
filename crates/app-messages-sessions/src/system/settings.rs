@@ -23,6 +23,7 @@ use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_domain::mobile_bridge::resolve_relay_url;
 use kangentic_shared_types::{ConfigSetResult, KeybindingsProbeGlobalResultValue as KeyState, Project, ipc};
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 
 use super::{Broadcasts, filled};
 use crate::app::{Failure, ProjectRepos};
@@ -266,6 +267,9 @@ pub struct SettingsMessages {
     pub shortcuts: Rc<dyn GlobalShortcuts>,
     /// `__KANGENTIC_DEV__`: whether the relay on this computer may be chosen.
     pub is_dev_build: bool,
+    /// Held while the settings of projects change, in the order the changes were asked. Reading them to add something
+    /// takes a while here, and what is saved meanwhile would be written over. It is not held while the disk writes.
+    pub changing: Rc<Mutex<()>>,
 }
 
 /// Whether the settings that were sent change a section. A section is an object, and `null` changes nothing.
@@ -293,8 +297,14 @@ impl SettingsMessages {
         };
         let of_other = project_path.as_deref().filter(|_| other.is_some());
         let with_script = project_path.as_deref().filter(|path| !path.is_empty());
-        let (board_branch, stop_script) = self.boards.branch_and_stop_script(of_other, with_script).await;
+        if let Some(path) = of_other
+            && self.settings.known_project_overrides(path).is_none()
+        {
+            // Nobody may have asked for them yet, and then the next line would wait for the disk.
+            self.settings.project_overrides(path).await;
+        }
         let config = self.settings.effective(project_path.as_deref());
+        let (board_branch, stop_script) = self.boards.branch_and_stop_script(of_other, with_script).await;
         let board_branch = filled(board_branch);
         if board_branch.is_none() && stop_script.as_deref().is_none_or(str::is_empty) {
             return Ok(config);
@@ -381,7 +391,9 @@ impl SettingsMessages {
         let path = self.open_path();
         let path = path.ok_or_else(|| RefusalError::new("No project open"))?;
         let changes_agents = changes(&overrides, "agent");
+        let changing = self.changing.lock().await;
         self.settings.save_project_overrides(&path, overrides);
+        drop(changing);
         self.followers.apply_runtime(Some(&path));
         if changes_agents {
             self.followers.refresh_plan_approvals();
@@ -417,7 +429,9 @@ impl SettingsMessages {
     ) -> Result<ConfigSetResult, Failure> {
         let project = self.project_at(project_path)?;
         let changes_agents = changes(&overrides, "agent");
+        let changing = self.changing.lock().await;
         self.settings.save_project_overrides(project_path, overrides);
+        drop(changing);
         if changes_agents {
             self.followers.refresh_plan_approvals();
         }
@@ -442,13 +456,15 @@ impl SettingsMessages {
     /// When the projects cannot be read.
     pub async fn sync_default_to_projects(&self, defaults: &Values) -> Result<usize, Failure> {
         let projects = self.repos.projects.list()?;
+        let changing = self.changing.lock().await;
         for project in &projects {
             self.settings.project_overrides(&project.path).await;
-            // One that was saved since the read is in it.
+            // A tool can have saved some since the read.
             let existing = self.settings.known_project_overrides(&project.path);
             let merged = deep_merge_config(existing.unwrap_or_default(), defaults);
             self.settings.save_project_overrides(&project.path, merged);
         }
+        drop(changing);
         if let Some(path) = self.open_path() {
             self.followers.apply_runtime(Some(&path));
         }

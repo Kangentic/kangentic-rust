@@ -25,6 +25,8 @@ pub(super) struct Ahead {
     /// Whether the open project's files are kept as the turn leaves them, so that the next look needs no disk. After a
     /// setting that was saved the next look reads them again, as in the original.
     pub(super) is_kept: bool,
+    /// Whether it leaves out what the state has already.
+    pub(super) is_look: bool,
 }
 
 /// Which text of a file is not on the disk yet, and which was put there last.
@@ -130,6 +132,7 @@ impl Inner {
             generation,
             texts,
             is_kept: is_look,
+            is_look,
         })
     }
 
@@ -152,6 +155,7 @@ impl Inner {
             }
             let mut state = self.state.lock();
             state.files.end(&write, failed.is_none());
+            self.written.notify_all();
             let Some(error) = &failed else { continue };
             state.take_back(&write);
             if !is_first_failure {
@@ -177,6 +181,10 @@ impl Inner {
 }
 
 impl Files {
+    pub(super) fn is_all_written(&self) -> bool {
+        self.unwritten.is_empty()
+    }
+
     /// From here on what was read ahead before is read again.
     pub(super) fn outdate(&mut self) {
         self.generation += 1;
@@ -229,22 +237,21 @@ impl Turn<'_> {
 
     /// The text of a file on this computer.
     pub(super) fn text_at(&self, path: &Path) -> io::Result<String> {
-        self.known_text(path)
-            .unwrap_or_else(|| read_text(&*self.inner.outside.disk, path))
+        match self.known_text(path) {
+            Some(known) => known.map(str::to_owned).map_err(same_error),
+            None => read_text(&*self.inner.outside.disk, path),
+        }
     }
 
     /// The same without the disk. None when it was not read ahead, or is older than a write that ended since.
-    fn known_text(&self, path: &Path) -> Option<io::Result<String>> {
+    fn known_text(&self, path: &Path) -> Option<Result<&str, &io::Error>> {
         let files = &self.state.files;
         if let Some((_, content)) = files.unwritten.get(path) {
-            return Some(Ok(content.clone()));
+            return Some(Ok(content));
         }
         let ahead = self.ahead.as_ref();
         let ahead = ahead.filter(|ahead| ahead.generation == files.generation)?;
-        Some(match ahead.texts.get(path)? {
-            Ok(content) => Ok(content.clone()),
-            Err(error) => Err(same_error(error)),
-        })
+        Some(ahead.texts.get(path)?.as_deref())
     }
 
     pub(super) fn is_there(&self, path: &Path) -> bool {

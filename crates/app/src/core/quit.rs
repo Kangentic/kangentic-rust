@@ -186,12 +186,11 @@ impl CleanUpApp for CoreParts {
             CleanUpStep::StopUpdaterTimers => self.news.updater.stop_timers(),
             CleanUpStep::StopAnnouncementTimers => self.news.announcements.stop_timers(),
             CleanUpStep::DetachBoardConfig => {
-                if !self.board.finish_later_work(BOARD_FILES_END) {
+                if !self.board.finish_and_detach(BOARD_FILES_END) {
                     tracing::warn!(
                         "[BOARD_CONFIG] The last change of a board's files may be lost: the disk is too slow"
                     );
                 }
-                self.board.detach();
             }
             CleanUpStep::CancelTerminalSubmits => {
                 if let Some(typing) = &self.typing {

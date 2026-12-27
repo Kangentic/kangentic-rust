@@ -247,16 +247,38 @@ mod tests {
         }))
     }
 
+    /// The app's folders, a project's and one outside of the test projects.
+    fn folders(home: &Path) -> (AppPaths, PathBuf, PathBuf) {
+        let guard = RunGuard::new(&home.join("data")).unwrap();
+        let (folder, outside) = (guard.test_projects_dir().join("one"), home.join("real"));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        (app_paths(&guard).unwrap(), folder, outside)
+    }
+
+    // runs-here: it only looks at paths in a temporary folder.
+    #[test]
+    fn work_of_no_message_is_checked_in_each_turn() {
+        let home = tempfile::tempdir().unwrap();
+        let (paths, folder, outside) = folders(home.path());
+        stretches::turn(|| {
+            check(&paths, &folder).unwrap();
+            std::fs::remove_dir(&folder).unwrap();
+            link(&outside, &folder);
+            check(&paths, &folder).unwrap();
+            check(&paths, &outside).unwrap_err();
+        });
+        stretches::turn(|| {
+            check(&paths, &folder).unwrap_err();
+            check(&paths, &folder).unwrap_err();
+        });
+    }
+
     // runs-here: it only looks at paths in a temporary folder.
     #[test]
     fn what_was_accepted_counts_for_one_message() {
         let home = tempfile::tempdir().unwrap();
-        let guard = RunGuard::new(&home.path().join("data")).unwrap();
-        let paths = app_paths(&guard).unwrap();
-        let (folder, outside) = (guard.test_projects_dir().join("one"), home.path().join("real"));
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::create_dir_all(&outside).unwrap();
-
+        let (paths, folder, outside) = folders(home.path());
         let first = message(Folders::default());
         first.part(|| check(&paths, &folder)).unwrap();
         // Now the same path leads out of the test projects.

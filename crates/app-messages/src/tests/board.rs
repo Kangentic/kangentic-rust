@@ -288,7 +288,8 @@ fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
         ipc::BOARD_CONFIG_GET_LAST_WARNINGS => said(Ok(messages.last_warnings(&first()))),
         ipc::BOARD_CONFIG_GET_BOARD_PROFILES => at_once(messages.board_profiles(optional(2).as_deref())),
         ipc::BOARD_CONFIG_SET_BOARD_PROFILES => {
-            at_once(messages.set_board_profiles(values.get(2), second().as_deref()))
+            let profiles = values.get(2);
+            at_once(messages.change_board_profiles(second().as_deref(), move |_| Ok(profiles)))
         }
         ipc::BOARD_CONFIG_GET_SHORTCUTS => at_once(messages.shortcuts()),
         ipc::BOARD_CONFIG_SET_SHORTCUTS => {

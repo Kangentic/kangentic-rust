@@ -859,6 +859,7 @@ async fn serve(
             Job::End(closed) => return Some(closed),
         };
         // The messages after it wait too, because they are begun in their order. All else on this thread goes on.
+        desk.board_files.before_next_message().await;
         let checked = of_message.checked(name).await;
         if let Some(rest) = checked.part(|| stretches::part(name, || begin(desk, handlers))) {
             let mut rest = Box::pin(named(name, checked.rest(rest)));
@@ -866,8 +867,9 @@ async fn serve(
                 tokio::task::spawn_local(rest);
             }
         }
-        // What it left for later goes before the next message, as a `setImmediate` of the original does. Else a page that
-        // asks at once gets the columns that a new project's board file is about to replace.
+        // What it left for later begins before the next message, as a `setImmediate` of the original does. Else a page that
+        // asks at once gets the columns that a new project's board file is about to replace, and the file is applied over
+        // what the page changed. The work with that file goes to another thread, so the next message waits for it above.
         tokio::task::yield_now().await;
     }
     None

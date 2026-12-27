@@ -17,7 +17,7 @@ fn automation(name: &str, filter: Value) -> Value {
 
 impl Desktop {
     /// Another project of the test folder, which nobody opened.
-    async fn other_project(&self) -> Project {
+    pub async fn other_project(&self) -> Project {
         let folder = self.guard.test_projects_dir().join("other");
         std::fs::create_dir_all(&folder).unwrap();
         let current = self.project_path().await;

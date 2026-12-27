@@ -16,6 +16,7 @@ use kangentic_agent_launch::git_exclude::{FileTracking, read_file_tracking};
 use kangentic_app_config::config::{BoardConfigManager, BoardWindow};
 use kangentic_app_services::spare_worktrees::SpareSweeps;
 use kangentic_db_repositories::RepositoryError;
+use kangentic_diagnostics::project_log::{current_project_log, run_with_project_log};
 use kangentic_git_core::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::git_queue::GitLockOptions;
 use kangentic_git_worktrees::remote_git_probe::{HostGitProbe, probe_git_on_host};
@@ -366,16 +367,12 @@ impl ProjectBoard for AppProjectBoard {
     }
 
     fn reconcile(&self) -> LocalBoxFuture<'static, Result<Vec<String>, RepositoryError>> {
-        let reconciled = self.board.later(|board| {
-            let warnings = if board.exists() {
-                board.apply_config_on_open()?
-            } else {
-                Vec::new()
-            };
-            board.export_from_database();
-            Ok(warnings)
+        let project = current_project_log();
+        let reconciled = self.board.later_but_first(move |board| match project {
+            Some(project) => run_with_project_log(project, || board.reconcile()),
+            None => board.reconcile(),
         });
-        // There is no answer when the app quits, and nobody to show it to.
+        // There is no answer when it panicked, which the log has, or when the app quits.
         Box::pin(async move { reconciled.await.unwrap_or_else(|| Ok(Vec::new())) })
     }
 

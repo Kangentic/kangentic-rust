@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::dev::IS_DEV;
 
 /// A turn over this is written down.
-pub const LONGEST_TURN: Duration = Duration::from_millis(50);
+const LONGEST_TURN: Duration = Duration::from_millis(50);
 
 const WATCHES: bool = cfg!(test) || IS_DEV;
 
