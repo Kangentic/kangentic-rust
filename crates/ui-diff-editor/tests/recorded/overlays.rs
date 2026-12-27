@@ -5,11 +5,13 @@ use std::rc::Rc;
 use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_ui_diff_editor::view::overlays::{
-    Decoration, Frame, Look, Measure, Measured, Piece, SelectionEdges, Widths, marks_in_view,
+    Decoration, Frame, Look, Marks, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths,
+    marks_in_view,
 };
 use kangentic_ui_diff_editor::view::rows::Rows;
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths, Side};
+use proptest::prelude::*;
 use serde_json::json;
 
 const WIDTH: f64 = 6.6;
@@ -170,5 +172,35 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
                 json!({ "content": overlays.content, "margin": overlays.margin })
             });
         case.assert_returns(&drawn.collect::<Vec<_>>());
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_marks_in_view_are_found_among_those_near_them(
+        marks in prop::collection::vec((1..40_usize, 1..6_usize, 0..12_usize, 1..6_usize, 0..3_u8), 0..30),
+        first in 1..40_usize,
+        count in 0..12_usize,
+    ) {
+        let text = Text::new(&["abcd"; 40].join("\n"));
+        let rows = Rows::new((0..40).map(|_| None).collect());
+        let marks: Vec<_> = marks.into_iter().map(|(line, column, lines, end, ruler)| Decoration {
+            range: Range::new(Position::new(line, column), Position::new((line + lines).min(40), end)),
+            look: Rc::new(Look {
+                ruler: [None, Some(RulerColor::Found), Some(RulerColor::Word)][usize::from(ruler)],
+                ..Look::default()
+            }),
+        }).collect();
+        let last = (first + count).min(40);
+        let mut all = marks.clone();
+        all.sort_by_key(|mark| (mark.range.start, mark.range.end));
+        let sorted = Marks::new(marks);
+        prop_assert_eq!(
+            marks_in_view(sorted.near(first, last), &text, &rows, first, last),
+            marks_in_view(&all, &text, &rows, first, last)
+        );
+        let found: Vec<_> = sorted.on_ruler(RulerColor::Found).cloned().collect();
+        all.retain(|mark| mark.look.ruler == Some(RulerColor::Found));
+        prop_assert_eq!(found, all);
     }
 }

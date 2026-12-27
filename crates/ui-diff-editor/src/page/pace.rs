@@ -9,7 +9,7 @@ use js_sys::Promise;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::MessageChannel;
+use web_sys::{MessageChannel, Performance};
 
 use super::{Error, document, now, window};
 use crate::compare::Pace;
@@ -18,9 +18,15 @@ use crate::compare::Pace;
 const FRAME_WAIT: i32 = 50;
 /// How long one piece of work may keep the page, in milliseconds.
 pub(super) const PIECE: f64 = 8.0;
+/// Every how many steps a comparison looks at the clock. A step takes some microseconds, and a look one of them.
+const STEPS: u32 = 16;
 
 /// Counts from the last time the page could draw.
 pub(super) struct PagePace {
+    clock: Option<Performance>,
+    steps: Cell<u32>,
+    /// When it last looked at the clock.
+    seen: Cell<f64>,
     since: Cell<f64>,
     /// How long it has waited for the page so far.
     rested: Cell<f64>,
@@ -28,24 +34,38 @@ pub(super) struct PagePace {
 
 impl PagePace {
     pub(super) fn new() -> Self {
+        let start = now();
         Self {
-            since: Cell::new(now()),
+            clock: window().ok().and_then(|window| window.performance()),
+            steps: Cell::new(0),
+            seen: Cell::new(start),
+            since: Cell::new(start),
             rested: Cell::new(0.0),
         }
+    }
+
+    fn look(&self) -> f64 {
+        let time = self.clock.as_ref().map_or_else(now, Performance::now);
+        self.seen.set(time);
+        time
     }
 }
 
 impl Pace for PagePace {
     /// The time that was worked. The original has a limit for that alone, because its worker never waits for the page.
     fn now(&self) -> f64 {
-        now() - self.rested.get()
+        self.seen.get() - self.rested.get()
     }
 
     async fn breathe(&self) {
-        let before = now();
+        self.steps.set(self.steps.get().wrapping_add(1));
+        if !self.steps.get().is_multiple_of(STEPS) {
+            return;
+        }
+        let before = self.look();
         if before - self.since.get() >= PIECE {
-            breathe().await;
-            self.since.set(now());
+            take_turns().await;
+            self.since.set(self.look());
             self.rested.set(self.rested.get() + self.since.get() - before);
         }
     }
@@ -75,6 +95,12 @@ pub(super) async fn breathe() {
         JsFuture::from(frame).await.ok();
     }
     // The frame is drawn after its callbacks, and a message comes after that.
+    take_turns().await;
+}
+
+/// Lets the page do what is waiting: a key, a scroll, or a frame when it is time for one. Without any of those it comes
+/// back at once, where [`breathe`] would let half of the time go by.
+pub(super) async fn take_turns() {
     if let Ok(message) = message() {
         JsFuture::from(message).await.ok();
     }

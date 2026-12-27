@@ -1,6 +1,6 @@
 //! The deleted lines of an inline view, which stand between the lines of the changed text. A port of `renderLines.js`.
 
-use super::line::{DecorationKind, LineDecoration, LineInput, Places, SpaceSigns, draw_line};
+use super::line::{DecorationKind, LineDecoration, LineInput, Places, SpaceSigns, columns_of, draw_line};
 use super::text::Text;
 use super::wrap::{Breaks, ShownPlace};
 use crate::ranges::{LineRange, Position, Range};
@@ -47,6 +47,47 @@ pub struct DrawnDeletedLines {
     pub rows: Vec<DeletedRow>,
     /// How many columns the widest row has.
     pub columns: usize,
+}
+
+/// How much room deleted lines take, which has to be known before any of them is drawn.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeletedSize {
+    /// How many rows each line is drawn in.
+    pub rows: Vec<usize>,
+    /// How many columns the widest row has.
+    pub columns: usize,
+}
+
+/// Where the row of a line starts, or where the line ends for the one after the last.
+fn start_of(units: &[u16], breaks: Option<&Breaks>, index: usize) -> usize {
+    match breaks {
+        Some(breaks) if index < breaks.count() => breaks.to_line(ShownPlace {
+            index,
+            offset: breaks.first_offset(index),
+        }),
+        _ if index == 0 => 0,
+        _ => units.len(),
+    }
+}
+
+/// What [`draw_deleted_lines`] would come to.
+#[must_use]
+pub fn measure_deleted_lines(input: &DeletedLines<'_>) -> DeletedSize {
+    let mut size = DeletedSize::default();
+    for line in input.lines.start..input.lines.end {
+        let units = input.original.line(line);
+        let breaks = (input.breaks)(line);
+        let count = breaks.as_ref().map_or(1, Breaks::count);
+        for index in 0..count {
+            let start_of = |index| start_of(units, breaks.as_ref(), index);
+            let row = &units[start_of(index)..start_of(index + 1)];
+            let row = &row[..input.longest.map_or(row.len(), |longest| longest.min(row.len()))];
+            let columns = columns_of(row, input.tab_size, input.shows_control_characters);
+            size.columns = size.columns.max(columns);
+        }
+        size.rows.push(count);
+    }
+    size
 }
 
 /// The decorations of a line, with their ends counted in units: `LineDecoration.filter`.
@@ -104,15 +145,8 @@ pub fn draw_deleted_lines(input: &DeletedLines<'_>) -> DrawnDeletedLines {
         let decorations = on_line(input.deleted, line);
         let breaks = (input.breaks)(line);
         let count = breaks.as_ref().map_or(1, Breaks::count);
-        let start_of = |index: usize| match &breaks {
-            Some(breaks) if index < count => breaks.to_line(ShownPlace {
-                index,
-                offset: breaks.first_offset(index),
-            }),
-            _ if index == 0 => 0,
-            _ => units.len(),
-        };
         for index in 0..count {
+            let start_of = |index| start_of(units, breaks.as_ref(), index);
             let (from, to) = (start_of(index), start_of(index + 1));
             let (tokens, decorations) = if breaks.is_some() {
                 let decorations = decorations

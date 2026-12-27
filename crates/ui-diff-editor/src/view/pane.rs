@@ -12,7 +12,7 @@ use super::cursor::{Cursor, Move, Page, Press, Selection, Shown};
 use super::layout::{Layout, VisibleRows, Zone};
 use super::line::{DecorationKind, DrawnLine, LineDecoration, LineInput, Places, SpaceSigns, draw_line};
 use super::overlays::{
-    Decoration, Frame, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
+    Decoration, Frame, Marks, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
 };
 use super::rows::Rows;
 use super::scroll::{Axis, Reveal, reveal_across, reveal_down, round, whole};
@@ -128,8 +128,8 @@ pub struct Pane {
     /// The injected texts of all owners.
     injected: Injections,
     marks: BTreeMap<Owner, Vec<Decoration>>,
-    /// The marks of all owners, in the order of the text.
-    sorted: Vec<Decoration>,
+    /// The marks of all owners.
+    sorted: Marks,
     edges: SelectionEdges,
     space_color: String,
     /// Counts up when a row may have to be drawn in another way.
@@ -160,7 +160,7 @@ impl Pane {
             injections: BTreeMap::new(),
             injected: BTreeMap::new(),
             marks: BTreeMap::new(),
-            sorted: Vec::new(),
+            sorted: Marks::default(),
             edges: SelectionEdges::default(),
             space_color: String::new(),
             version: 0,
@@ -180,7 +180,7 @@ impl Pane {
         self.injections.clear();
         self.injected.clear();
         self.marks.clear();
-        self.sorted.clear();
+        self.sorted = Marks::default();
         self.layout = Layout::new(self.text.count(), ROW_HEIGHT);
         self.rows = Rows::new(Vec::new());
         self.widest = 0;
@@ -376,10 +376,11 @@ impl Pane {
         self.coloring.go_on(&self.text)
     }
 
-    /// Colors the text again from its start, in another theme.
-    pub fn set_theme(&mut self, theme: Theme) {
-        self.coloring = self.coloring.in_theme(theme);
+    /// Colors the text again from its start, in another theme. Gives back the colors it had.
+    pub fn set_theme(&mut self, theme: Theme) -> Coloring {
+        let new = self.coloring.in_theme(theme);
         self.touch();
+        std::mem::replace(&mut self.coloring, new)
     }
 
     /// Has the rows in view and the lines at the top drawn again.
@@ -449,8 +450,7 @@ impl Pane {
             return;
         }
         self.marks.insert(owner, marks);
-        self.sorted = self.marks.values().flatten().cloned().collect();
-        self.sorted.sort_by_key(|mark| (mark.range.start, mark.range.end));
+        self.sorted = Marks::new(self.marks.values().flatten().cloned().collect());
         self.version += 1;
     }
 
@@ -465,7 +465,7 @@ impl Pane {
     #[must_use]
     pub fn ruler_rows(&self, color: RulerColor) -> Vec<(usize, usize)> {
         let mut found: Vec<(usize, usize)> = Vec::new();
-        for mark in self.sorted.iter().filter(|mark| mark.look.ruler == Some(color)) {
+        for mark in self.sorted.on_ruler(color) {
             let row = |place| self.rows.to_rows(&self.text, place, Side::Either).line;
             let (first, last) = (row(mark.range.start), row(mark.range.end));
             match found.last_mut() {
@@ -707,7 +707,9 @@ impl Pane {
     /// The marks that are seen between two rows.
     #[must_use]
     pub fn marks_between(&self, first: usize, last: usize) -> Vec<Decoration> {
-        marks_in_view(&self.sorted, &self.text, &self.rows, first, last)
+        let line_of = |row: usize| self.rows.row(row).line;
+        let near = self.sorted.near(line_of(first), line_of(last));
+        marks_in_view(near, &self.text, &self.rows, first, last)
     }
 
     /// Draws a row. `marks` are those in view.

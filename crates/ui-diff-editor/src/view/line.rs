@@ -515,6 +515,24 @@ pub fn draw_line(mut input: LineInput<'_>) -> DrawnLine {
     }
 }
 
+/// How many columns a drawn text takes, without drawing it.
+#[must_use]
+pub(crate) fn columns_of(text: &[u16], tab_size: usize, shows_control_characters: bool) -> usize {
+    if text.iter().all(|unit| matches!(unit, 0x20..=0x7E)) {
+        return text.len();
+    }
+    text.iter().fold(0, |columns, unit| {
+        columns
+            + match *unit {
+                TAB => tab_size - columns % tab_size,
+                0..=31 | 127 => 1,
+                unit if shows_control_characters && is_control(unit) => 8,
+                unit if is_full_width(unit) => 2,
+                _ => 1,
+            }
+    })
+}
+
 fn draw_empty_line(decorations: &[LineDecoration]) -> DrawnLine {
     if decorations.is_empty() {
         return DrawnLine {

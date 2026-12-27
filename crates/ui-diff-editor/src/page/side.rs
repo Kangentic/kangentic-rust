@@ -18,7 +18,8 @@ use super::styles::Colors;
 use super::{Error, document, window};
 use crate::ranges::{Position, Range};
 use crate::tokens::Theme;
-use crate::view::layout::{VisibleRows, Zone};
+use crate::view::align::Filling;
+use crate::view::layout::{PlacedZone, VisibleRows, Zone};
 use crate::view::line::Places;
 use crate::view::overlays::RulerColor;
 use crate::view::overlays::{Decoration, Measure};
@@ -43,6 +44,38 @@ pub(super) enum Maker {
     Find,
 }
 
+/// What a zone shows, over the text and over the margin.
+pub(super) struct ZoneNodes {
+    pub node: Node,
+    pub margin: Option<Node>,
+}
+
+impl ZoneNodes {
+    fn each(&mut self) -> impl Iterator<Item = &mut Node> {
+        std::iter::once(&mut self.node).chain(self.margin.as_mut())
+    }
+
+    /// Puts them at a height, or hides them.
+    fn place(&mut self, place: Option<(usize, usize)>, was_seen: bool) {
+        let (top, height) = place.unwrap_or_default();
+        for node in self.each() {
+            node.pixels("top", top);
+            node.pixels("height", height);
+            node.show(place.is_some());
+        }
+        if was_seen == place.is_some() {
+            return;
+        }
+        let element = &self.node.element;
+        // It only tells tools which zones are seen.
+        if place.is_some() {
+            element.set_attribute("monaco-visible-view-zone", "true").ok();
+        } else {
+            element.remove_attribute("monaco-visible-view-zone").ok();
+        }
+    }
+}
+
 /// Room between two lines that shows something of its own.
 pub(super) struct ViewZone {
     pub id: usize,
@@ -51,8 +84,11 @@ pub(super) struct ViewZone {
     pub height: usize,
     pub min_width: usize,
     pub shows_when_hidden: bool,
-    pub node: Node,
-    pub margin: Option<Node>,
+    /// One of the comparison has none before it is seen. A long text can have thousands of them, and few are ever in
+    /// view.
+    nodes: Option<ZoneNodes>,
+    /// What to show, for one of the comparison.
+    pub filling: Filling,
     pub maker: Maker,
     /// Whether a press on it goes to the text.
     pub takes_press: bool,
@@ -69,7 +105,16 @@ impl ViewZone {
         self.is_seen.then_some(top)
     }
 
-    pub(super) fn new(after: usize, height: usize, node: Node, margin: Option<Node>) -> Self {
+    /// One that shows an element of its maker.
+    pub(super) fn new(after: usize, height: usize, node: Node, maker: Maker) -> Self {
+        Self {
+            nodes: Some(ZoneNodes { node, margin: None }),
+            maker,
+            ..Self::of_changes(after, height, Filling::Nothing)
+        }
+    }
+
+    pub(super) fn of_changes(after: usize, height: usize, filling: Filling) -> Self {
         Self {
             id: 0,
             after,
@@ -77,8 +122,8 @@ impl ViewZone {
             height,
             min_width: 0,
             shows_when_hidden: true,
-            node,
-            margin,
+            nodes: None,
+            filling,
             maker: Maker::Changes,
             takes_press: true,
             is_hidden: false,
@@ -136,7 +181,10 @@ pub(super) struct SideView {
     shadow: Node,
     pub overlay: Node,
     pub sticky: Sticky,
-    pub view_zones: Vec<ViewZone>,
+    /// By their makers, and of one maker by their names.
+    view_zones: Vec<ViewZone>,
+    /// The names of those that were in view when they were last drawn.
+    seen_zones: Vec<usize>,
     pub bars: Vec<FoldBar>,
     /// What the element of the text is called while a fold is dragged.
     pub drag_class: String,
@@ -167,6 +215,27 @@ fn room(side: Side) -> i64 {
         Side::Original => 15,
         Side::Modified => 45,
     }
+}
+
+/// Puts what a zone shows into the page, out of sight. It goes before what the next zones show, or last.
+fn attach(
+    nodes: &mut ZoneNodes,
+    id: usize,
+    parents: [&Node; 2],
+    next: [Option<&Node>; 2],
+) -> Result<(), Error> {
+    for ((node, parent), next) in nodes.each().zip(parents).zip(next) {
+        node.styles(&[
+            ("position", "absolute"),
+            ("width", "100%"),
+            ("display", "none"),
+            ("top", "0px"),
+            ("height", "0px"),
+        ]);
+        node.attribute("monaco-view-zone", &id.to_string())?;
+        parent.add_before(node, next)?;
+    }
+    Ok(())
 }
 
 impl SideView {
@@ -305,6 +374,7 @@ impl SideView {
             overlay,
             sticky: Sticky::new(font)?,
             view_zones: Vec::new(),
+            seen_zones: Vec::new(),
             bars: Vec::new(),
             drag_class: String::new(),
             last_zone: 0,
@@ -333,31 +403,87 @@ impl SideView {
     }
 
     /// Adds a zone and gives it a name.
-    pub(super) fn add_zone(&mut self, mut zone: ViewZone) -> Result<usize, Error> {
-        self.last_zone += 1;
-        zone.id = self.last_zone;
-        let places = [
-            (Some(&mut zone.node), &self.zones),
-            (zone.margin.as_mut(), &self.margin_zones),
-        ];
-        for (node, parent) in places {
-            if let Some(node) = node {
-                node.styles(&[("position", "absolute"), ("width", "100%"), ("display", "none")]);
-                node.attribute("monaco-view-zone", &zone.id.to_string())?;
-                parent.add(node)?;
-            }
-        }
-        self.view_zones.push(zone);
-        self.view_zones.sort_by_key(|zone| zone.maker);
+    pub(super) fn add_zone(&mut self, zone: ViewZone) -> Result<usize, Error> {
+        self.add_zones([zone])?;
         Ok(self.last_zone)
+    }
+
+    pub(super) fn add_zones(&mut self, zones: impl IntoIterator<Item = ViewZone>) -> Result<(), Error> {
+        for mut zone in zones {
+            self.last_zone += 1;
+            zone.id = self.last_zone;
+            if let Some(nodes) = &mut zone.nodes {
+                attach(nodes, zone.id, [&self.zones, &self.margin_zones], [None; 2])?;
+            }
+            self.view_zones.push(zone);
+        }
+        self.view_zones.sort_by_key(|zone| zone.maker);
+        Ok(())
+    }
+
+    fn zone_index(&self, id: usize) -> Option<usize> {
+        let find = |maker| {
+            let zones = &self.view_zones;
+            zones.binary_search_by_key(&(maker, id), |zone| (zone.maker, zone.id))
+        };
+        let mut makers = [Maker::Changes, Maker::Folds, Maker::Find].into_iter();
+        makers.find_map(|maker| find(maker).ok())
+    }
+
+    pub(super) fn zone(&self, id: usize) -> Option<&ViewZone> {
+        self.view_zones.get(self.zone_index(id)?)
+    }
+
+    pub(super) fn zone_mut(&mut self, id: usize) -> Option<&mut ViewZone> {
+        let index = self.zone_index(id)?;
+        self.view_zones.get_mut(index)
+    }
+
+    /// The names of the zones that are neither of the comparison nor of its folds.
+    pub(super) fn other_zones(&self) -> Vec<usize> {
+        let own = self.view_zones.partition_point(|zone| zone.maker <= Maker::Folds);
+        self.view_zones[own..].iter().map(|zone| zone.id).collect()
+    }
+
+    fn zones_in_view(&self) -> Vec<PlacedZone> {
+        let top = usize::try_from(self.pane.down().position()).unwrap_or(0);
+        let height = usize::try_from(self.pane.sizes().height).unwrap_or(0);
+        self.pane.layout().zones_between(top, top + height)
+    }
+
+    /// The zones in view that have nothing to show yet, and what that has to be.
+    pub(super) fn empty_zones(&self) -> Vec<(usize, Filling)> {
+        let zones = self.zones_in_view().into_iter();
+        let zones = zones.filter_map(|placed| self.zone(placed.zone.id));
+        zones
+            .filter(|zone| zone.nodes.is_none() && !zone.is_hidden)
+            .map(|zone| (zone.id, zone.filling))
+            .collect()
+    }
+
+    /// The browser selects from one to another by their order in the page, so that is the one of the text.
+    pub(super) fn fill_zone(&mut self, id: usize, mut nodes: ZoneNodes) -> Result<(), Error> {
+        let Some(index) = self.zone_index(id) else {
+            return Ok(());
+        };
+        let after = self.view_zones[index + 1..].iter();
+        let after = after.take_while(|zone| zone.maker == Maker::Changes);
+        let mut after = after.filter_map(|zone| zone.nodes.as_ref());
+        let next = [
+            after.clone().next().map(|nodes| &nodes.node),
+            after.find_map(|nodes| nodes.margin.as_ref()),
+        ];
+        attach(&mut nodes, id, [&self.zones, &self.margin_zones], next)?;
+        self.view_zones[index].nodes = Some(nodes);
+        Ok(())
     }
 
     pub(super) fn remove_zones(&mut self, goes: impl Fn(&ViewZone) -> bool) {
         self.view_zones.retain(|zone| {
             let goes = goes(zone);
-            if goes {
-                zone.node.element.remove();
-                if let Some(margin) = &zone.margin {
+            if let Some(nodes) = zone.nodes.as_ref().filter(|_| goes) {
+                nodes.node.element.remove();
+                if let Some(margin) = &nodes.margin {
                     margin.element.remove();
                 }
             }
@@ -591,34 +717,30 @@ impl SideView {
 
     fn draw_zones(&mut self, view: &VisibleRows) {
         let sizes = self.pane.sizes();
-        let top = usize::try_from(self.pane.down().position()).unwrap_or(0);
-        let height = usize::try_from(sizes.height).unwrap_or(0);
-        let seen = self.pane.layout().zones_between(top, top + height);
-        let mut has_any = false;
-        for zone in &mut self.view_zones {
-            let place = seen
-                .iter()
-                .find(|placed| placed.zone.id == zone.id && !zone.is_hidden);
-            let (top, height) = place.map_or((0, 0), |placed| (placed.top - view.shift, placed.zone.height));
-            has_any |= place.is_some();
-            zone.drawn_at = top;
-            if zone.is_seen != place.is_some() {
-                zone.is_seen = place.is_some();
-                let element = &zone.node.element;
-                // It only tells tools which zones are seen.
-                if zone.is_seen {
-                    element.set_attribute("monaco-visible-view-zone", "true").ok();
-                } else {
-                    element.remove_attribute("monaco-visible-view-zone").ok();
+        let mut seen = self.zones_in_view();
+        seen.retain(|placed| self.zone(placed.zone.id).is_some_and(|zone| !zone.is_hidden));
+        let new = seen.iter().map(|placed| placed.zone.id).collect();
+        for gone in std::mem::replace(&mut self.seen_zones, new) {
+            if !self.seen_zones.contains(&gone)
+                && let Some(zone) = self.zone_mut(gone)
+            {
+                (zone.is_seen, zone.drawn_at) = (false, 0);
+                if let Some(nodes) = &mut zone.nodes {
+                    nodes.place(None, true);
                 }
             }
-            for node in [Some(&mut zone.node), zone.margin.as_mut()].into_iter().flatten() {
-                node.pixels("top", top);
-                node.pixels("height", height);
-                node.show(place.is_some());
+        }
+        for PlacedZone { zone: placed, top } in &seen {
+            let top = top - view.shift;
+            if let Some(zone) = self.zone_mut(placed.id) {
+                let was_seen = std::mem::replace(&mut zone.is_seen, true);
+                zone.drawn_at = top;
+                if let Some(nodes) = &mut zone.nodes {
+                    nodes.place(Some((top, placed.height)), was_seen);
+                }
             }
         }
-        if has_any {
+        if !seen.is_empty() {
             self.zones
                 .pixels("width", self.pane.across().content().max(sizes.content));
             self.margin_zones.pixels("width", sizes.margin);

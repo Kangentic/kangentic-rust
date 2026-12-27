@@ -66,3 +66,7 @@ features = [
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+
+# It does not build for the page, which the example page does.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest.workspace = true

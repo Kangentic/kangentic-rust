@@ -222,9 +222,10 @@ impl SideView {
     pub(super) fn draw_bars(&mut self, view: &VisibleRows) {
         let position = self.pane.down().position();
         let margin = self.pane.sizes().margin;
-        for bar in &mut self.bars {
-            let zone = self.view_zones.iter().find(|zone| zone.id == bar.zone);
-            let top = zone.and_then(|zone| zone.top_in(view)).unwrap_or(FAR_AWAY);
+        let top_of = |bar: &FoldBar| self.zone(bar.zone).and_then(|zone| zone.top_in(view));
+        let tops: Vec<_> = self.bars.iter().map(top_of).collect();
+        for (bar, top) in self.bars.iter_mut().zip(tops) {
+            let top = top.unwrap_or(FAR_AWAY);
             bar.widget.pixels("height", BAR_HEIGHT);
             bar.widget.pixels("top", top - position);
             if let Some((first, _)) = &mut bar.label {
@@ -310,8 +311,7 @@ impl State {
                 view.bars.clear();
                 view.remove_zones(|zone| zone.maker == Maker::Folds);
                 for (index, fold) in &folds {
-                    let mut zone = ViewZone::new(0, BAR_HEIGHT, Node::new("div", "")?, None);
-                    zone.maker = Maker::Folds;
+                    let mut zone = ViewZone::new(0, BAR_HEIGHT, Node::new("div", "")?, Maker::Folds);
                     zone.takes_press = false;
                     let zone = view.add_zone(zone)?;
                     let bar = FoldBar::new(&itself, (side, *index, zone), has_label, fold.hidden_count())?;
@@ -329,12 +329,15 @@ impl State {
         let theme = self.options.theme;
         for side in BOTH {
             let view = &mut self.sides[at(side)];
+            let mut places = Vec::with_capacity(folds.len());
             for (bar, (index, fold)) in view.bars.iter_mut().zip(&folds) {
                 let end = pressed.filter(|(own, fold, _)| (*own, *fold) == (side, *index));
                 bar.update(fold, end.map(|(_, _, end)| end));
-                let zone = view.view_zones.iter_mut().find(|zone| zone.id == bar.zone);
-                if let Some(zone) = zone {
-                    zone.after = hidden_of(fold, side).start - 1;
+                places.push((bar.zone, hidden_of(fold, side).start - 1));
+            }
+            for (zone, after) in places {
+                if let Some(zone) = view.zone_mut(zone) {
+                    zone.after = after;
                 }
             }
             let class = dragged.map(|moves| format!(" draggingUnchangedRegion{}", move_classes(moves)));

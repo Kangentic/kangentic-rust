@@ -408,10 +408,7 @@ impl State {
         let is_handled = matches!(button, LEFT_BUTTON | MIDDLE_BUTTON)
             && !(is_mac && button == LEFT_BUTTON && event.ctrl_key());
         let view = self.side(side);
-        let takes_press = |zone: &AtZone| {
-            let zone = view.view_zones.iter().find(|own| own.id == zone.id);
-            zone.is_some_and(|zone| zone.takes_press)
-        };
+        let takes_press = |zone: &AtZone| view.zone(zone.id).is_some_and(|zone| zone.takes_press);
         let starts = match target {
             Target::Text { .. } | Target::Empty(_) | Target::Numbers(_) => is_handled,
             Target::Zone(zone) => is_handled && takes_press(zone),

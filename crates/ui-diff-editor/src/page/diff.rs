@@ -1,6 +1,7 @@
 //! Both texts side by side or in one, and what connects them. A port of `diffEditorWidget.js` and its parts.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use wasm_bindgen::JsCast;
@@ -18,10 +19,10 @@ use super::listen::{Listener, Order};
 use super::marks::Marking;
 use super::mouse::Mouse;
 use super::node::Node;
-use super::pace::{PIECE, PagePace, breathe, while_wanted};
+use super::pace::{PIECE, PagePace, breathe, take_turns, while_wanted};
 use super::resize::Resizing;
 use super::ruler::Canvas;
-use super::side::{Maker, SideView, ViewZone};
+use super::side::{Maker, SideView, ViewZone, ZoneNodes};
 use super::styles::{self, Colors};
 use super::timer::{Frame, Timer};
 use super::tip::Tip;
@@ -33,7 +34,9 @@ use crate::tokens::{LanguageId, Theme};
 use crate::view::align::{Filling, LineZone, LineZones, added_heights, align, zones};
 use crate::view::coloring::Coloring;
 use crate::view::cursor::{Cursor, Selection};
-use crate::view::deleted::{DeletedLines, DrawnDeletedLines, draw_deleted_lines};
+use crate::view::deleted::{
+    DeletedLines, DeletedSize, DrawnDeletedLines, draw_deleted_lines, measure_deleted_lines,
+};
 use crate::view::folds::{FoldOptions, Folds};
 use crate::view::layout::Zone;
 use crate::view::overlays::{Decoration, Look};
@@ -191,13 +194,17 @@ pub(super) struct State {
     pub cursors: [Cursor; 2],
     /// The zones that align the texts, as they were last made.
     aligned: Option<LineZones>,
-    deleted: Vec<(usize, DrawnDeletedLines)>,
     /// The deleted lines stay as they are drawn once the original text has its colors.
     keeps_deleted: bool,
+    /// The colors the deleted lines are drawn in, when those are not the ones the original text has now.
+    deleted_coloring: Option<Coloring>,
     /// Counts the comparisons and the colorings. One that was overtaken is dropped.
     comparison: Rc<Cell<u64>>,
+    is_comparing: bool,
     coloring: u64,
     is_colored: [bool; 2],
+    /// When it was drawn last.
+    drawn_at: f64,
     pub wants_frame: bool,
     pub wants_overview: bool,
     frame: Option<Frame>,
@@ -260,6 +267,16 @@ pub(super) fn at(side: Side) -> usize {
 }
 
 pub(super) const BOTH: [Side; 2] = [Side::Original, Side::Modified];
+
+/// How long after a frame another one is likely, in milliseconds.
+const MOVING: f64 = 100.0;
+
+/// What the coloring waits for between two pieces.
+#[derive(Clone, Copy)]
+enum Rest {
+    Frame,
+    Turn,
+}
 
 /// How large the viewer is, in whole pixels.
 fn room_of(element: &web_sys::Element) -> (f64, f64) {
@@ -338,11 +355,13 @@ impl DiffEditor {
                 marked_word: None,
                 cursors: [Cursor::default(); 2],
                 aligned: None,
-                deleted: Vec::new(),
                 keeps_deleted: false,
+                deleted_coloring: None,
                 comparison: Rc::default(),
+                is_comparing: false,
                 coloring: 0,
                 is_colored: [false; 2],
+                drawn_at: f64::NEG_INFINITY,
                 wants_frame: true,
                 wants_overview: true,
                 frame: None,
@@ -748,8 +767,11 @@ impl State {
             self.color();
             for side in &mut self.sides {
                 side.set_theme(self.options.theme);
-                side.pane.set_theme(self.options.theme);
+                let old = side.pane.set_theme(self.options.theme);
                 side.pane.set_space_color(&self.colors.space);
+                if side.side == Side::Original && !self.is_side_by_side {
+                    self.deleted_coloring.get_or_insert(old);
+                }
             }
         }
         if has_only_new_look {
@@ -793,7 +815,7 @@ impl State {
         }
         self.diff = None;
         self.aligned = None;
-        self.deleted.clear();
+        self.deleted_coloring = None;
         self.folds = Folds::default();
         self.forget_fold_bars();
         self.forget_marking();
@@ -817,6 +839,7 @@ impl State {
     fn compare(&mut self) {
         let run = self.comparison.get() + 1;
         self.comparison.set(run);
+        self.is_comparing = true;
         let last_run = Rc::clone(&self.comparison);
         let texts = BOTH.map(|side| self.pane(side).text().clone());
         let options = CompareOptions {
@@ -841,6 +864,7 @@ impl State {
         if run != self.comparison.get() {
             return Ok(());
         }
+        self.is_comparing = false;
         let counts = BOTH.map(|side| self.pane(side).text().count());
         self.folds.update(&diff.changes, counts[0], counts[1], FOLDS);
         if !self.options.hides_unchanged {
@@ -868,11 +892,9 @@ impl State {
         };
         let added = |side: &SideView| {
             let pane = &side.pane;
-            let is_other = |zone: &&Zone| {
-                let own = side.view_zones.iter().find(|own| own.id == zone.id);
-                own.is_some_and(|own| !matches!(own.maker, Maker::Changes | Maker::Folds))
-            };
-            let others: Vec<Zone> = pane.layout().zones().iter().filter(is_other).copied().collect();
+            let others = side.other_zones();
+            let zones = pane.layout().zones().iter();
+            let others: Vec<Zone> = zones.filter(|zone| others.contains(&zone.id)).copied().collect();
             added_heights(pane.rows(), pane.text().count(), &others, ROW_HEIGHT)
         };
         let [original, modified] = &self.sides;
@@ -884,38 +906,38 @@ impl State {
             ROW_HEIGHT,
             self.is_side_by_side,
         );
-        self.deleted = if self.is_side_by_side {
-            Vec::new()
-        } else {
-            let drawn = diff.changes.iter().enumerate();
-            drawn
-                .filter(|(_, change)| !change.original.is_empty())
-                .map(|(index, change)| (index, self.draw_deleted(change)))
-                .collect()
-        };
-        let rows_of = |line: usize| {
-            let rows = self.deleted.iter().flat_map(|(_, drawn)| &drawn.rows);
-            rows.filter(|row| row.line == line).count()
-        };
+        // How wide those of each change are, and the rows of each deleted line.
+        let mut columns = Vec::new();
+        let mut rows = HashMap::new();
+        if !self.is_side_by_side {
+            for change in &diff.changes {
+                let size = self.measure_deleted(change);
+                columns.push(size.columns);
+                rows.extend((change.original.start..).zip(size.rows));
+            }
+        }
+        let rows_of = |line: usize| rows.get(&line).copied().unwrap_or(0);
         let rows_of: Option<&dyn Fn(usize) -> usize> = (!self.is_side_by_side).then_some(&rows_of);
         let zones = zones(&alignments, ROW_HEIGHT, rows_of);
         if self.is_side_by_side && self.aligned.as_ref() == Some(&zones) {
             return Ok(());
         }
+        // Those that are drawn from now on have the colors of now.
+        self.deleted_coloring = None;
+        let half = self.pane(Side::Modified).font().half;
+        let made = |zones: &[LineZone]| {
+            let made = zones.iter().map(|zone| view_zone(zone, &columns, half));
+            made.collect::<Vec<_>>()
+        };
+        let (original_zones, modified_zones) = (made(&zones.original), made(&zones.modified));
         self.sides[0].remove_zones(|zone| zone.maker == Maker::Changes);
-        for zone in &zones.original {
-            let zone = self.zone(zone)?;
-            self.sides[0].add_zone(zone)?;
-        }
+        self.sides[0].add_zones(original_zones)?;
         self.sides[0].place_zones();
         self.follow_scrolls()?;
         // The first whole row in view stays there.
         let anchor = self.top_place();
         self.sides[1].remove_zones(|zone| zone.maker == Maker::Changes);
-        for zone in &zones.modified {
-            let zone = self.zone(zone)?;
-            self.sides[1].add_zone(zone)?;
-        }
+        self.sides[1].add_zones(modified_zones)?;
         self.sides[1].place_zones();
         self.follow_scrolls()?;
         if let Some((place, distance, before)) = anchor {
@@ -952,8 +974,17 @@ impl State {
     }
 
     fn draw_deleted(&self, change: &Change) -> DrawnDeletedLines {
+        self.with_deleted(change, draw_deleted_lines)
+    }
+
+    fn measure_deleted(&self, change: &Change) -> DeletedSize {
+        self.with_deleted(change, measure_deleted_lines)
+    }
+
+    fn with_deleted<T>(&self, change: &Change, work: impl FnOnce(&DeletedLines<'_>) -> T) -> T {
         let [original, modified] = &self.sides;
         let (original, pane) = (&original.pane, &modified.pane);
+        let coloring = self.deleted_coloring.as_ref().unwrap_or(original.coloring());
         let font = pane.font();
         let widths = CharacterWidths {
             half: font.half,
@@ -966,10 +997,10 @@ impl State {
             .map(|inner| inner.original)
             .collect();
         let tab_size = pane.text().tab_size();
-        draw_deleted_lines(&DeletedLines {
+        work(&DeletedLines {
             original: original.text(),
             lines: change.original,
-            tokens: &|line| original.coloring().tokens(original.text(), line),
+            tokens: &|line| coloring.tokens(original.text(), line),
             breaks: &|line| {
                 let column = pane.sizes().wraps_at;
                 Breaks::new(original.text().line(line), Vec::new(), tab_size, column, widths)
@@ -983,21 +1014,26 @@ impl State {
         })
     }
 
-    fn zone(&self, zone: &LineZone) -> Result<ViewZone, Error> {
+    /// Makes what the zones in view show, for those that came into view since the last time.
+    fn fill_zones(&mut self, side: Side) -> Result<(), Error> {
+        for (id, filling) in self.sides[at(side)].empty_zones() {
+            let nodes = self.zone_nodes(filling)?;
+            self.side(side).fill_zone(id, nodes)?;
+        }
+        Ok(())
+    }
+
+    fn zone_nodes(&self, filling: Filling) -> Result<ZoneNodes, Error> {
         let slanted = || Node::new("div", "diagonal-fill");
-        let LineZone {
-            after,
-            height,
-            filling,
-        } = *zone;
         Ok(match filling {
-            Filling::Nothing => ViewZone::new(after, height, slanted()?, None),
-            Filling::Deleted => ViewZone::new(
-                after,
-                height,
-                slanted()?,
-                Some(Node::new("div", "gutter-delete")?),
-            ),
+            Filling::Nothing => ZoneNodes {
+                node: slanted()?,
+                margin: None,
+            },
+            Filling::Deleted => ZoneNodes {
+                node: slanted()?,
+                margin: Some(Node::new("div", "gutter-delete")?),
+            },
             Filling::DeletedLines(change) => {
                 let class = "view-lines line-delete line-delete-selectable monaco-mouse-cursor-text";
                 let mut lines = Node::new("div", class)?;
@@ -1007,10 +1043,10 @@ impl State {
                 // Above the layer of the line numbers, or a press beside a removed line lands on that layer.
                 margin.style("z-index", "10");
                 let mut signs = String::new();
-                let mut columns = 0;
-                if let Some((_, drawn)) = self.deleted.iter().find(|(index, _)| *index == change) {
+                let changes = self.diff.as_ref().map(|diff| &diff.changes);
+                if let Some(change) = changes.and_then(|changes| changes.get(change)) {
+                    let drawn = self.draw_deleted(change);
                     lines.element.set_inner_html(&drawn.html);
-                    columns = drawn.columns;
                     for row in 0..drawn.rows.len() {
                         signs.push_str(&format!(
                             "<div class=\"delete-sign codicon codicon-diff-remove\" style=\"position:absolute;top:{}px;\
@@ -1020,12 +1056,10 @@ impl State {
                     }
                 }
                 margin.element.set_inner_html(&signs);
-                let mut zone = ViewZone::new(after, height, lines, Some(margin));
-                // The browser selects in the deleted lines.
-                zone.takes_press = false;
-                let half = self.pane(Side::Modified).font().half;
-                zone.min_width = usize::try_from(whole(as_float(columns + 4) * half)).unwrap_or(0);
-                zone
+                ZoneNodes {
+                    node: lines,
+                    margin: Some(margin),
+                }
             }
         })
     }
@@ -1038,27 +1072,32 @@ impl State {
         let run = self.coloring;
         let itself = Weak::clone(&self.itself);
         spawn_local(async move {
+            breathe().await;
             loop {
-                breathe().await;
                 let Some(inner) = itself.upgrade() else {
                     return;
                 };
-                let is_done = Rc::new(std::cell::Cell::new(true));
-                let done = Rc::clone(&is_done);
+                let next = Rc::new(Cell::new(None));
+                let found = Rc::clone(&next);
                 inner.act(move |state| {
-                    done.set(state.coloring != run || !state.color_piece(PIECE)?);
+                    if state.coloring == run {
+                        found.set(state.color_piece(PIECE)?);
+                    }
                     Ok(())
                 });
-                if is_done.get() {
-                    return;
+                match next.get() {
+                    None => return,
+                    Some(Rest::Frame) => breathe().await,
+                    Some(Rest::Turn) => take_turns().await,
                 }
             }
         });
     }
 
-    /// Colors for so many milliseconds. Returns whether there is more to do.
-    fn color_piece(&mut self, longest: f64) -> Result<bool, Error> {
+    /// Colors for so many milliseconds. Returns how to rest before the next piece, or nothing when all is colored.
+    fn color_piece(&mut self, longest: f64) -> Result<Option<Rest>, Error> {
         let start = now();
+        let mut waits = false;
         for side in BOTH {
             if self.is_colored[at(side)] {
                 continue;
@@ -1068,6 +1107,11 @@ impl State {
             let last = pane.rows().row(visible.last).line;
             let first = pane.rows().row(visible.first).line;
             let before = pane.coloring().count();
+            if self.is_comparing && before >= last {
+                // Nobody sees the rest of the colors yet, and the changes are waited for.
+                waits = true;
+                continue;
+            }
             let mut is_more = true;
             while is_more && now() - start < longest {
                 is_more = pane.color_next();
@@ -1080,11 +1124,13 @@ impl State {
             }
             if is_more {
                 self.keeps_deleted &= side == Side::Modified;
-                return Ok(true);
+                // While it is scrolled the frames have the time first.
+                let is_moving = self.frame.is_some() || start - self.drawn_at < MOVING;
+                return Ok(Some(if is_moving { Rest::Frame } else { Rest::Turn }));
             }
             self.note_colored(side)?;
         }
-        Ok(false)
+        Ok(waits.then_some(Rest::Frame))
     }
 
     fn note_colored(&mut self, side: Side) -> Result<(), Error> {
@@ -1157,6 +1203,7 @@ impl State {
         // A place across is only known once its row is there, so scrolling to it can need a second time.
         for _ in 0..2 {
             for side in [Side::Modified, Side::Original] {
+                self.fill_zones(side)?;
                 let drawn = self.sides[at(side)].draw(&self.colors)?;
                 widths_are_open |= drawn.widths_are_open;
                 if drawn.has_new_size {
@@ -1164,11 +1211,14 @@ impl State {
                     self.bring_find_zone_later(side)?;
                 }
             }
-            if !self.follow_scrolls()? {
+            // A row that is wider than all before can move the view, and then another zone can be in it.
+            let is_whole = self.sides.iter().all(|side| side.empty_zones().is_empty());
+            if !self.follow_scrolls()? && is_whole {
                 break;
             }
         }
         self.wants_frame = false;
+        self.drawn_at = now();
         if self.widths.is_none() && widths_are_open {
             let itself = Weak::clone(&self.itself);
             self.widths = Some(Timer::after(WIDTHS_WAIT, move || {
@@ -1341,6 +1391,18 @@ impl State {
         })?);
         Ok(())
     }
+}
+
+/// A zone of the comparison. `columns` says how wide the deleted lines of each change are, and `half` a character.
+fn view_zone(zone: &LineZone, columns: &[usize], half: f64) -> ViewZone {
+    let mut view_zone = ViewZone::of_changes(zone.after, zone.height, zone.filling);
+    if let Filling::DeletedLines(change) = zone.filling {
+        // The browser selects in the deleted lines.
+        view_zone.takes_press = false;
+        let columns = columns.get(change).copied().unwrap_or(0);
+        view_zone.min_width = usize::try_from(whole(as_float(columns + 4) * half)).unwrap_or(0);
+    }
+    view_zone
 }
 
 /// How the changes are marked in the original and in the changed text: `diffEditorDecorations.js`.

@@ -81,6 +81,46 @@ impl Decoration {
     }
 }
 
+/// The marks of a text in its order. A long diff has thousands, and each frame asks for the few in view.
+#[derive(Default)]
+pub struct Marks {
+    all: Vec<Decoration>,
+    /// The last line that each one or one before it reaches.
+    reaches: Vec<usize>,
+    /// Those with a color in the ruler.
+    on_ruler: Vec<usize>,
+}
+
+impl Marks {
+    #[must_use]
+    pub fn new(mut all: Vec<Decoration>) -> Self {
+        all.sort_by_key(|mark| (mark.range.start, mark.range.end));
+        let reaches = all.iter().scan(0, |last, mark| {
+            *last = mark.range.end.line.max(*last);
+            Some(*last)
+        });
+        let on_ruler = (0..all.len()).filter(|index| all[*index].look.ruler.is_some());
+        Self {
+            reaches: reaches.collect(),
+            on_ruler: on_ruler.collect(),
+            all,
+        }
+    }
+
+    /// All that touch the lines from `first` to `last`, and maybe some between those that do not.
+    #[must_use]
+    pub fn near(&self, first: usize, last: usize) -> &[Decoration] {
+        let start = self.reaches.partition_point(|reach| *reach < first);
+        let end = self.all.partition_point(|mark| mark.range.start.line <= last);
+        self.all.get(start..end).unwrap_or_default()
+    }
+
+    pub fn on_ruler(&self, color: RulerColor) -> impl Iterator<Item = &Decoration> {
+        let marks = self.on_ruler.iter().map(|index| &self.all[*index]);
+        marks.filter(move |mark| mark.look.ruler == Some(color))
+    }
+}
+
 /// The marks that reach the rows in view, on those rows. `marks` are in the order of the text.
 ///
 /// Which ones are found goes by the text, not by the rows, as in the original's `getDecorationsInRange`: one that starts

@@ -126,34 +126,139 @@ enum Middle {
 /// How far each diagonal came after a step, from one of the two ends.
 struct Step {
     base: i64,
-    points: Vec<i64>,
+    points: Vec<i32>,
 }
 
-fn point(points: &[i64], index: i64) -> i64 {
-    usize::try_from(index)
-        .ok()
-        .and_then(|index| points.get(index))
-        .copied()
-        .unwrap_or(0)
+fn point(points: &[i32], index: i64) -> i64 {
+    let index = usize::try_from(index).ok();
+    let point = index.and_then(|index| points.get(index));
+    point.copied().unwrap_or(0).into()
 }
 
-fn set_point(points: &mut [i64], index: i64, value: i64) {
-    if let Some(slot) = usize::try_from(index)
-        .ok()
-        .and_then(|index| points.get_mut(index))
-    {
-        *slot = value;
-    }
+/// An offset in a text or a number of diagonals. None comes near what this holds.
+fn narrow(value: i64) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
 }
 
 /// The diagonals `start..=end` of `points`, one place further on, as the original keeps them.
-fn step(points: &[i64], start: i64, end: i64, base: i64) -> Step {
-    let mut kept = vec![0];
-    kept.extend((start..=end).map(|diagonal| point(points, diagonal)));
+fn step(points: &[i32], start: i64, end: i64, base: i64) -> Step {
+    let place = |diagonal: i64| usize::try_from(diagonal).unwrap_or(0);
+    let own = points.get(place(start)..place(end + 1)).unwrap_or_default();
+    let mut kept = Vec::with_capacity(own.len() + 1);
+    kept.push(0);
+    kept.extend_from_slice(own);
     Step {
         base: base - start + 1,
         points: kept,
     }
+}
+
+/// One step of the search from one end. A long text takes millions of looks at a diagonal, so this is all they do.
+struct Advance<'s> {
+    originals: &'s [u32],
+    modifieds: &'s [u32],
+    /// The first and the last diagonal of the step. It takes every second one.
+    diagonals: (i64, i64),
+    /// What the place in the original text and the diagonal add up to the place in the other one with.
+    shift: i64,
+    /// Where the text ends in the direction of the search, in both.
+    stop: (i64, i64),
+    /// How far the search from the other end came, and the first and the last diagonal to look for it on.
+    other: &'s [i32],
+    meets: Option<(i64, i64)>,
+}
+
+/// Where the two searches met: the place, and where the path came onto that diagonal in the original text.
+struct Met {
+    at: (i64, i64),
+    before: i64,
+    other: i64,
+}
+
+impl Advance<'_> {
+    fn met(&self, points: &mut [i32], is_forward: bool) -> Option<Met> {
+        if is_forward {
+            self.go::<true>(points)
+        } else {
+            self.go::<false>(points)
+        }
+    }
+
+    #[inline(never)]
+    fn go<const IS_FORWARD: bool>(&self, points: &mut [i32]) -> Option<Met> {
+        let place = |value: i32| usize::try_from(value).unwrap_or(usize::MAX);
+        let (first, last) = (narrow(self.diagonals.0), narrow(self.diagonals.1));
+        let (original_stop, modified_stop) = (narrow(self.stop.0), narrow(self.stop.1));
+        let (meets_from, meets_to) = self.meets.map_or((1, 0), |(from, to)| (narrow(from), narrow(to)));
+        let shift = narrow(self.shift);
+        let mut diagonal = first;
+        while diagonal <= last {
+            let get = |diagonal: i32| points.get(place(diagonal)).copied().unwrap_or(0);
+            let (below, above) = (get(diagonal - 1), get(diagonal + 1));
+            let (from_below, from_above) = if IS_FORWARD {
+                (below + 1, above)
+            } else {
+                (below, above - 1)
+            };
+            let mut original = if diagonal == first {
+                from_above
+            } else if diagonal == last {
+                from_below
+            } else if IS_FORWARD {
+                max(from_below, from_above)
+            } else {
+                min(from_below, from_above)
+            };
+            let mut modified = original - diagonal + shift;
+            let before = original;
+            // From the start the places are of the last element taken, and from the end of the next one to take.
+            let ahead = i32::from(IS_FORWARD);
+            let is_inside = |original: i32, modified: i32| {
+                if IS_FORWARD {
+                    original < original_stop && modified < modified_stop
+                } else {
+                    original > original_stop && modified > modified_stop
+                }
+            };
+            while is_inside(original, modified)
+                && self.originals.get(place(original + ahead)) == self.modifieds.get(place(modified + ahead))
+            {
+                let by = if IS_FORWARD { 1 } else { -1 };
+                original += by;
+                modified += by;
+            }
+            if let Some(point) = points.get_mut(place(diagonal)) {
+                *point = original;
+            }
+            if meets_from <= diagonal && diagonal <= meets_to {
+                let other = self.other.get(place(diagonal)).copied().unwrap_or(0);
+                if (IS_FORWARD && original >= other) || (!IS_FORWARD && original <= other) {
+                    return Some(Met {
+                        at: (original.into(), modified.into()),
+                        before: before.into(),
+                        other: other.into(),
+                    });
+                }
+            }
+            diagonal += 2;
+        }
+        None
+    }
+}
+
+/// The place that the step just taken from the start came furthest to in both texts together, and the first of those.
+fn furthest(points: &[i32], (start, end): (i64, i64), shift: i64) -> (i64, i64) {
+    let mut furthest = (0, 0);
+    let mut diagonal = start;
+    while diagonal <= end {
+        let original = point(points, diagonal);
+        let modified = original - diagonal + shift;
+        if original + modified > furthest.0 + furthest.1 {
+            furthest = (original, modified);
+        }
+        diagonal += 2;
+    }
+    furthest
 }
 
 /// The search from one end, as the walk back needs it.
@@ -162,7 +267,7 @@ struct Search<'s> {
     start: i64,
     end: i64,
     offset: i64,
-    points: &'s [i64],
+    points: &'s [i32],
     history: &'s [Step],
 }
 
@@ -272,15 +377,23 @@ impl<P: Pace> Lcs<'_, P> {
         let most = (original_end - original_start) + (modified_end - modified_start);
         let diagonals = most + 1;
         let size = usize::try_from(diagonals).unwrap_or(0);
-        let mut forward = vec![0_i64; size];
-        let mut reverse = vec![0_i64; size];
+        let mut forward = vec![0_i32; size];
+        let mut reverse = vec![0_i32; size];
         let forward_base = modified_end - modified_start;
         let reverse_base = original_end - original_start;
         let forward_offset = original_start - modified_start;
         let reverse_offset = original_end - modified_end;
         let is_even = (reverse_base - forward_base) % 2 == 0;
-        set_point(&mut forward, forward_base, original_start);
-        set_point(&mut reverse, reverse_base, original_end);
+        for (points, base, place) in [
+            (&mut forward, forward_base, original_start),
+            (&mut reverse, reverse_base, original_end),
+        ] {
+            let point = usize::try_from(base).ok().and_then(|base| points.get_mut(base));
+            if let Some(point) = point {
+                *point = narrow(place);
+            }
+        }
+        let (originals, modifieds) = (&self.original.elements[..], &self.modified.elements[..]);
         let mut forward_history: Vec<Step> = Vec::new();
         let mut reverse_history: Vec<Step> = Vec::new();
         *quit = false;
@@ -290,48 +403,31 @@ impl<P: Pace> Lcs<'_, P> {
 
         'search: for count in 1..=most / 2 + 1 {
             self.deadline.pace.breathe().await;
-            let mut furthest = (0, 0);
             forward_start = clip(forward_base - count, count, forward_base, diagonals);
             forward_end = clip(forward_base + count, count, forward_base, diagonals);
-            let mut diagonal = forward_start;
-            while diagonal <= forward_end {
-                let (below, above) = (point(&forward, diagonal - 1), point(&forward, diagonal + 1));
-                let mut original = if diagonal == forward_start || (diagonal < forward_end && below < above) {
-                    above
-                } else {
-                    below + 1
-                };
-                let mut modified = original - (diagonal - forward_base) - forward_offset;
-                let before = original;
-                while original < original_end
-                    && modified < modified_end
-                    && self.equal(original + 1, modified + 1)
-                {
-                    original += 1;
-                    modified += 1;
+            let from_start = Advance {
+                originals,
+                modifieds,
+                diagonals: (forward_start, forward_end),
+                shift: forward_base - forward_offset,
+                stop: (original_end, modified_end),
+                other: &reverse,
+                meets: (!is_even).then_some((reverse_base - count + 1, reverse_base + count - 1)),
+            };
+            if let Some(met) = from_start.met(&mut forward, true) {
+                middle = met.at;
+                if met.before <= met.other && count <= MOST_HISTORY + 1 {
+                    break 'search;
                 }
-                set_point(&mut forward, diagonal, original);
-                if original + modified > furthest.0 + furthest.1 {
-                    furthest = (original, modified);
-                }
-                if !is_even
-                    && (diagonal - reverse_base).abs() < count
-                    && original >= point(&reverse, diagonal)
-                {
-                    middle = (original, modified);
-                    if before <= point(&reverse, diagonal) && count <= MOST_HISTORY + 1 {
-                        break 'search;
-                    }
-                    return Middle::At(original, modified);
-                }
-                diagonal += 2;
+                return Middle::At(middle.0, middle.1);
             }
 
-            // Twice the length of the longest match so far.
-            let matched = (furthest.0 - original_start) + (furthest.1 - modified_start) - count;
             if !self.deadline.is_valid() {
                 *quit = true;
-                middle = furthest;
+                let step = (forward_start, forward_end);
+                middle = furthest(&forward, step, forward_base - forward_offset);
+                // Twice the length of the longest match so far.
+                let matched = (middle.0 - original_start) + (middle.1 - modified_start) - count;
                 if matched > 0 && count <= MOST_HISTORY + 1 {
                     break 'search;
                 }
@@ -345,34 +441,21 @@ impl<P: Pace> Lcs<'_, P> {
 
             reverse_start = clip(reverse_base - count, count, reverse_base, diagonals);
             reverse_end = clip(reverse_base + count, count, reverse_base, diagonals);
-            let mut diagonal = reverse_start;
-            while diagonal <= reverse_end {
-                let (below, above) = (point(&reverse, diagonal - 1), point(&reverse, diagonal + 1));
-                let mut original = if diagonal == reverse_start || (diagonal < reverse_end && below >= above)
-                {
-                    above - 1
-                } else {
-                    below
-                };
-                let mut modified = original - (diagonal - reverse_base) - reverse_offset;
-                let before = original;
-                while original > original_start && modified > modified_start && self.equal(original, modified)
-                {
-                    original -= 1;
-                    modified -= 1;
+            let from_end = Advance {
+                originals,
+                modifieds,
+                diagonals: (reverse_start, reverse_end),
+                shift: reverse_base - reverse_offset,
+                stop: (original_start, modified_start),
+                other: &forward,
+                meets: is_even.then_some((forward_base - count, forward_base + count)),
+            };
+            if let Some(met) = from_end.met(&mut reverse, false) {
+                middle = met.at;
+                if met.before >= met.other && count <= MOST_HISTORY + 1 {
+                    break 'search;
                 }
-                set_point(&mut reverse, diagonal, original);
-                if is_even
-                    && (diagonal - forward_base).abs() <= count
-                    && original <= point(&forward, diagonal)
-                {
-                    middle = (original, modified);
-                    if before >= point(&forward, diagonal) && count <= MOST_HISTORY + 1 {
-                        break 'search;
-                    }
-                    return Middle::At(original, modified);
-                }
-                diagonal += 2;
+                return Middle::At(middle.0, middle.1);
             }
 
             if count <= MOST_HISTORY {

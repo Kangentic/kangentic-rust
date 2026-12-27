@@ -613,8 +613,7 @@ impl State {
 
     fn add_find_zone(&mut self, side: Side, height: i64) -> Result<(), Error> {
         let node = Node::new("div", "dock-find-viewzone")?;
-        let mut zone = ViewZone::new(0, usize::try_from(height).unwrap_or(0), node, None);
-        zone.maker = Maker::Find;
+        let mut zone = ViewZone::new(0, usize::try_from(height).unwrap_or(0), node, Maker::Find);
         zone.takes_press = false;
         let id = self.side(side).add_zone(zone)?;
         let finding = self.finding(side);
@@ -649,8 +648,7 @@ impl State {
                 return Ok(());
             }
             finding.zone_height = Some(height);
-            let mut zones = self.side(side).view_zones.iter_mut();
-            if let Some(zone) = zones.find(|zone| zone.id == id) {
+            if let Some(zone) = self.side(side).zone_mut(id) {
                 zone.height = usize::try_from(height).unwrap_or(0);
             }
             height - before

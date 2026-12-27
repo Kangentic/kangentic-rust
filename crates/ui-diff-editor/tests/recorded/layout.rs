@@ -5,7 +5,9 @@ use kangentic_ui_diff_editor::compare::normalized;
 use kangentic_ui_diff_editor::ranges::{Change, InnerChange, LineRange, Position, Range};
 use kangentic_ui_diff_editor::tokens::TokenStyle;
 use kangentic_ui_diff_editor::view::align::{Filling, LineZone, added_heights, align, zones};
-use kangentic_ui_diff_editor::view::deleted::{DeletedLines, DrawnDeletedLines, draw_deleted_lines};
+use kangentic_ui_diff_editor::view::deleted::{
+    DeletedLines, DeletedSize, DrawnDeletedLines, draw_deleted_lines, measure_deleted_lines,
+};
 use kangentic_ui_diff_editor::view::folds::{End, Fold, FoldOptions, Folds, From};
 use kangentic_ui_diff_editor::view::guides::{active_guide_of_rows, guides_of_rows};
 use kangentic_ui_diff_editor::view::layout::{Layout, PlacedZone, Zone};
@@ -14,6 +16,7 @@ use kangentic_ui_diff_editor::view::rows::Rows;
 use kangentic_ui_diff_editor::view::spaces::{SpaceDrawing, draw_spaces};
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side};
+use proptest::prelude::*;
 use serde_json::{Value, json};
 
 const FOLDER: &str = env!("CARGO_MANIFEST_DIR");
@@ -390,7 +393,7 @@ fn draw_deleted(
         .flatten()
         .map(|inner| inner.original)
         .collect();
-    draw_deleted_lines(&DeletedLines {
+    let input = DeletedLines {
         original: &original.text,
         lines: change.original,
         tokens: &|line| vec![(original.text.line(line).len(), TokenStyle::PLAIN)],
@@ -408,7 +411,74 @@ fn draw_deleted(
             half_arrow: true,
             each_by_itself: false,
         }),
-    })
+    };
+    let drawn = draw_deleted_lines(&input);
+    assert_eq!(measure_deleted_lines(&input), size_of(&drawn, change.original));
+    drawn
+}
+
+fn size_of(drawn: &DrawnDeletedLines, lines: LineRange) -> DeletedSize {
+    let rows_of = |line| drawn.rows.iter().filter(|row| row.line == line).count();
+    DeletedSize {
+        rows: (lines.start..lines.end).map(rows_of).collect(),
+        columns: drawn.columns,
+    }
+}
+
+proptest! {
+    #[test]
+    fn deleted_lines_are_measured_as_they_are_drawn(
+        lines in prop::collection::vec("[a-z<& \t\u{1}\u{7f}\u{e9}\u{200e}\u{202e}\u{5d0}\u{65e5}\u{ff01}\u{1f600}\u{feff}]{0,40}", 1..5),
+        column in prop::option::of(5..30_usize),
+        tab_size in 1..9_usize,
+        longest in prop::option::of(1..50_usize),
+        shows_control_characters: bool,
+        shows_blanks: bool,
+    ) {
+        let text = Text::new(&lines.join("\n"));
+        let range = LineRange { start: 1, end: text.count() + 1 };
+        let input = DeletedLines {
+            original: &text,
+            lines: range,
+            tokens: &|line| vec![(text.line(line).len(), TokenStyle::PLAIN)],
+            breaks: &|line| Breaks::new(text.line(line), Vec::new(), tab_size, column, WIDTHS),
+            deleted: &[],
+            tab_size,
+            row_height: ROW_HEIGHT,
+            longest,
+            shows_control_characters,
+            space_signs: shows_blanks.then_some(SpaceSigns { dot: 0xB7, half_arrow: true, each_by_itself: false }),
+        };
+        prop_assert_eq!(measure_deleted_lines(&input), size_of(&draw_deleted_lines(&input), range));
+    }
+
+    /// Against a look at every zone from the first on, which is what monaco does.
+    #[test]
+    fn zones_are_found_without_a_look_at_those_above(
+        zones in prop::collection::vec((0..30_usize, 0..3_usize, 0..60_usize), 0..40),
+        from in 0..1500_usize,
+        height in 0..300_usize,
+    ) {
+        let mut layout = Layout::new(30, ROW_HEIGHT);
+        let zones = zones.into_iter().enumerate();
+        layout.set_zones(zones.map(|(id, (after, ordinal, height))| Zone {
+            id, after, ordinal, height, min_width: 0,
+        }).collect());
+        let all = layout.zones_between(0, usize::MAX);
+        let first = all.first().map_or(0, |placed| layout.zones().iter().position(|zone| zone.id == placed.zone.id).unwrap());
+        // The ones before it are at the very top and have no height.
+        prop_assert!(layout.zones()[..first].iter().all(|zone| zone.height == 0 && zone.after == 0));
+        let to = from + height;
+        let seen: Vec<PlacedZone> = all.iter().copied()
+            .skip_while(|placed| from >= placed.top + placed.zone.height)
+            .take_while(|placed| placed.top < to)
+            .collect();
+        prop_assert_eq!(layout.zones_between(from, to), seen);
+        let at = all.iter().copied()
+            .find(|placed| from < placed.top + placed.zone.height)
+            .filter(|placed| placed.top <= from);
+        prop_assert_eq!(layout.zone_at(from), at);
+    }
 }
 
 #[test]

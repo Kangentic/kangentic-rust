@@ -6610,6 +6610,7 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "libm",
+ "proptest",
  "regex",
  "serde",
  "serde_json",

@@ -45,6 +45,7 @@ pub struct Layout {
     zones: Vec<Zone>,
     /// The height of the zones before each one, and of all.
     zones_before: Vec<usize>,
+    min_width: usize,
 }
 
 impl Layout {
@@ -55,6 +56,7 @@ impl Layout {
             row_height,
             zones: Vec::new(),
             zones_before: vec![0],
+            min_width: 0,
         }
     }
 
@@ -71,6 +73,7 @@ impl Layout {
                 Some(*height)
             }))
             .collect();
+        self.min_width = zones.iter().map(|zone| zone.min_width).max().unwrap_or(0);
         self.zones = zones;
     }
 
@@ -93,7 +96,7 @@ impl Layout {
     /// The widest of the widths the zones ask for.
     #[must_use]
     pub fn min_width(&self) -> usize {
-        self.zones.iter().map(|zone| zone.min_width).max().unwrap_or(0)
+        self.min_width
     }
 
     /// The height of the zones above a row.
@@ -182,19 +185,33 @@ impl Layout {
     /// The zones between two heights.
     #[must_use]
     pub fn zones_between(&self, from: usize, to: usize) -> Vec<PlacedZone> {
-        (0..self.zones.len())
+        (self.first_below(from)..self.zones.len())
             .map(|index| self.placed(index))
-            .skip_while(|placed| from >= placed.top + placed.zone.height)
             .take_while(|placed| placed.top < to)
             .collect()
+    }
+
+    /// The first zone that ends below a height. No zone ends above the one before it.
+    fn first_below(&self, height: usize) -> usize {
+        let (mut low, mut high) = (0, self.zones.len());
+        while low < high {
+            let middle = usize::midpoint(low, high);
+            let placed = self.placed(middle);
+            if height >= placed.top + placed.zone.height {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        low
     }
 
     /// The zone at a height.
     #[must_use]
     pub fn zone_at(&self, height: usize) -> Option<PlacedZone> {
-        (0..self.zones.len())
-            .map(|index| self.placed(index))
-            .find(|placed| height < placed.top + placed.zone.height)
+        let index = self.first_below(height);
+        (index < self.zones.len())
+            .then(|| self.placed(index))
             .filter(|placed| placed.top <= height)
     }
 }

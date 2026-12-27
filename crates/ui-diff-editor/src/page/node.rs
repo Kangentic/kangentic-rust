@@ -46,6 +46,13 @@ impl Node {
         Ok(())
     }
 
+    /// Before another child, or last.
+    pub(super) fn add_before(&self, child: &Self, next: Option<&Self>) -> Result<(), Error> {
+        let next = next.map(|next| -> &web_sys::Node { &next.element });
+        self.element.insert_before(&child.element, next)?;
+        Ok(())
+    }
+
     pub(super) fn style(&mut self, name: &'static str, value: &str) {
         match self.styles.iter_mut().find(|(known, _)| *known == name) {
             Some((_, old)) if old == value => return,
