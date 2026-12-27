@@ -122,8 +122,10 @@ type Focuses = dyn Fn(u32, bool) -> Result<(), JsValue>;
 type Scrolls = dyn Fn(u32, bool, i32) -> Result<(), JsValue>;
 type Selects = dyn Fn(u32, bool, usize, usize, usize, usize) -> Result<(), JsValue>;
 
+type Read = fn(&DiffEditor, Side) -> JsValue;
+
 fn show_answers(viewers: &Rc<Viewers>, shown: &Object) {
-    let reads: [(&str, fn(&DiffEditor, Side) -> JsValue); 12] = [
+    let reads: [(&str, Read); 12] = [
         ("lineChanges", |viewer, _| line_changes(viewer)),
         ("isComparing", |viewer, _| is_comparing(viewer).into()),
         ("fontFamily", |viewer, _| font_family(viewer).into()),
