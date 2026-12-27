@@ -14,25 +14,21 @@ const FILES: [&str; 3] = ["claude", "claude.exe", "claude.cmd"];
 
 const MODEL: &str = "haiku";
 const EFFORT: &str = "low";
-/// The options a start has to name, each once, and what they may say.
+/// The modes that ask no larger model.
 ///
-/// The permission mode is one of them because Claude 2.1.358 answers with Sonnet in plan mode when it was started with
-/// `--model haiku`. No page of its docs says so. `auto` asks a second model about each command. With no mode the
-/// user's own default counts, which can be either.
-const OPTIONS: [(&str, &[&str]); 3] = [
-    ("--model", &[MODEL]),
-    ("--effort", &[EFFORT]),
-    ("--permission-mode", &["acceptEdits", "dontAsk"]),
-];
+/// Claude 2.1.358 answers with Sonnet in plan mode when it was started with `--model haiku`. No page of its docs says so. `auto`
+/// asks a second model about each command. With no mode the user's own default counts, which can be either.
+const PERMISSION_MODES: [&str; 2] = ["acceptEdits", "dontAsk"];
+const PERMISSION_MODE: &str = "--permission-mode";
 /// It names a second model.
 const OTHER_MODEL: &str = "--fallback-model";
 
 /// What a real Claude of a preview gets in its environment, because the command line does not reach these.
 ///
 /// The user's settings can give each Claude an advisor on a larger model, and an agent can start helpers on one. The three
-/// names of other models mean the cheap one, for whatever still asks for them, such as a switch to plan mode by hand.
-pub const ENVIRONMENT: [(&str, &str); 5] = [
-    ("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1"),
+/// names of other models mean the cheap one here, also for whatever else asks for them, such as a switch to plan mode by hand.
+/// `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` is not among them, because 2.1.358 offered its advisor all the same.
+pub const ENVIRONMENT: [(&str, &str); 4] = [
     ("CLAUDE_CODE_SUBAGENT_MODEL", MODEL),
     ("ANTHROPIC_DEFAULT_SONNET_MODEL", MODEL_ID),
     ("ANTHROPIC_DEFAULT_OPUS_MODEL", MODEL_ID),
@@ -67,36 +63,45 @@ pub fn is_probe(arguments: &[String]) -> bool {
     PROBES.iter().any(|probe| *probe == arguments)
 }
 
-/// Whether a command as a shell gets it names the cheap model and effort and a permission mode that keeps them, each once and
-/// before the prompt.
+/// Whether a command as a shell gets it names the cheap model and effort, and a permission mode that keeps them.
 ///
-/// It does not take the shell's quotes apart. A prompt that names one of them again is refused too, because nobody could tell
-/// it from an option without knowing every shell.
+/// A resume names no mode when the conversation keeps its own, which was looked at when it started.
 #[must_use]
 pub fn is_cheap_line(line: &str) -> bool {
-    static NAMED: LazyLock<Option<Regex>> = LazyLock::new(|| {
-        Regex::new(r#"(--model|--effort|--permission-mode)(?:=|\s+)["']?([^\s"']*)["']?(?:\s|$)"#).ok()
-    });
-    let Some(named) = &*NAMED else {
-        return false;
+    let has_a_mode = if line.contains(PERMISSION_MODE) {
+        named_once(line, PERMISSION_MODE).is_some_and(|mode| PERMISSION_MODES.contains(&mode))
+    } else {
+        named_once(line, "--resume").is_some()
     };
-    !line.contains(OTHER_MODEL)
-        && OPTIONS.iter().all(|(name, values)| {
-            let mut found = named.captures_iter(line).filter(|found| &found[1] == *name);
-            let (Some(option), None) = (found.next(), found.next()) else {
-                return false;
-            };
-            let before = option.get(1).map_or("", |flag| &line[..flag.start()]);
-            line.matches(name).count() == 1
-                && values.contains(&&option[2])
-                && before.ends_with(char::is_whitespace)
-                && !before
-                    .split_whitespace()
-                    .any(|word| PROMPT_FOLLOWS.contains(&word))
-                && ['"', '\'']
-                    .iter()
-                    .all(|quote| before.matches(*quote).count() % 2 == 0)
-        })
+    has_a_mode
+        && !line.contains(OTHER_MODEL)
+        && named_once(line, "--model") == Some(MODEL)
+        && named_once(line, "--effort") == Some(EFFORT)
+}
+
+/// What the command says for this option, when it names it once and before the prompt.
+///
+/// It does not take the shell's quotes apart. With a prompt that names the option again it says nothing too, because nobody could
+/// tell it from an option without knowing every shell.
+fn named_once<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+    static NAMED: LazyLock<Option<Regex>> = LazyLock::new(|| {
+        Regex::new(r#"(--model|--effort|--permission-mode|--resume)(?:=|\s+)["']?([^\s"']*)["']?(?:\s|$)"#)
+            .ok()
+    });
+    let option = NAMED
+        .as_ref()?
+        .captures_iter(line)
+        .find(|found| &found[1] == name)?;
+    let before = &line[..option.get(1)?.start()];
+    let is_an_option = line.matches(name).count() == 1
+        && before.ends_with(char::is_whitespace)
+        && !before
+            .split_whitespace()
+            .any(|word| PROMPT_FOLLOWS.contains(&word))
+        && ['"', '\'']
+            .iter()
+            .all(|quote| before.matches(*quote).count() % 2 == 0);
+    option.get(2).filter(|_| is_an_option).map(|value| value.as_str())
 }
 
 /// Whether a line that the app types into a running Claude keeps it cheap. All that changes neither does.
@@ -190,6 +195,10 @@ mod tests {
             ("--permission-mode acceptEdits --permission-mode plan", false),
             ("--dangerously-skip-permissions", false),
             ("", false),
+            // A paused agent goes on in the mode it had.
+            (r#"--resume "1b21f8d3""#, true),
+            ("--permission-mode plan --resume 1b21f8d3", false),
+            ("-- --resume 1b21f8d3", false),
         ] {
             let line = format!("claude --model haiku --effort low {mode}");
             assert_eq!(is_cheap_line(&line), expected, "{line}");

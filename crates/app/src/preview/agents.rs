@@ -178,7 +178,12 @@ mod tests {
         assert!(real.get("CLAUDE_CONFIG_DIR").is_none_or(Option::is_none));
         assert!(!real.keys().any(|name| name.starts_with("MOCK_")));
         // The user's own settings may offer an advisor on a larger model.
-        assert_eq!(real["CLAUDE_CODE_DISABLE_ADVISOR_TOOL"].as_deref(), Some("1"));
+        assert!(
+            real["ANTHROPIC_DEFAULT_OPUS_MODEL"]
+                .as_deref()
+                .unwrap()
+                .contains("haiku")
+        );
     }
 
     /// A long prompt goes to the program behind a `.cmd`, which the app has to find.
