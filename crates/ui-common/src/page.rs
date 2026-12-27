@@ -67,7 +67,7 @@ pub fn focus(element: &WebElement) {
 }
 
 /// Runs `call` in the component that is drawn or handled now, whenever the browser asks for it.
-fn here<Input: 'static>(mut call: impl FnMut(Input) + 'static) -> impl FnMut(Input) + 'static {
+pub fn here<Input: 'static>(mut call: impl FnMut(Input) + 'static) -> impl FnMut(Input) + 'static {
     // Between two drawings there is a runtime and no component. The root stands in for one.
     let place = Runtime::try_current().map(|runtime| {
         let scope = runtime.try_current_scope_id().unwrap_or(ScopeId::ROOT);

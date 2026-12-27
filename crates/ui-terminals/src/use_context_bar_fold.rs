@@ -7,7 +7,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_ui_common::page::{self, ElementRef, SizeWatch, all_in};
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
+use kangentic_ui_stores_board::screen::use_effect_on;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::{CssStyleDeclaration, Element as WebElement, MutationObserver, MutationObserverInit};
@@ -149,14 +149,13 @@ pub fn use_context_bar_fold(bar: &ElementRef, active: bool, frozen: bool) -> BTr
             }
         };
         let sizes = Rc::new(RefCell::new(watch_row()));
-        let screens = Screens::here();
         let changed = {
             let (sizes, mut recompute) = (Rc::clone(&sizes), recompute.clone());
-            Closure::<dyn FnMut()>::new(move || {
-                let _screens = screens.enter();
+            let mut changed = page::here(move |()| {
                 sizes.replace(watch_row());
                 recompute();
-            })
+            });
+            Closure::<dyn FnMut()>::new(move || changed(()))
         };
         let observer = MutationObserver::new(changed.as_ref().unchecked_ref()).ok()?;
         let what = MutationObserverInit::new();

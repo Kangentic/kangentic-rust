@@ -21,7 +21,7 @@ use kangentic_ui_common::activity_mark::ActivityMark;
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
 use kangentic_ui_common::kebab_menu::{KebabMenuDivider, KebabMenuItem};
 use kangentic_ui_common::marks::ActivityMarkName;
-use kangentic_ui_common::page::{WebEvent, use_element_ref};
+use kangentic_ui_common::page::{WebEvent, here, use_element_ref};
 use kangentic_ui_common::{Portal, Tooltip};
 use kangentic_ui_helpers_text::page::TimerId;
 use kangentic_ui_helpers_text::tooltip::tip_label;
@@ -91,9 +91,9 @@ fn use_minute_clock(page: &CommandTerminalPage) -> f64 {
     use_effect_on((), {
         let page = page.clone();
         move |()| {
-            let (page, screens) = (page.clone(), Screens::here());
+            let page = page.clone();
             let next = Rc::new(std::cell::Cell::new(None::<TimerId>));
-            tick(&page, &screens, now, &next);
+            tick(&page, now, &next);
             Subscription::new(move || {
                 if let Some(timer) = next.take() {
                     page.windows.timers.clear_timeout(timer);
@@ -104,23 +104,16 @@ fn use_minute_clock(page: &CommandTerminalPage) -> f64 {
     now()
 }
 
-fn tick(
-    page: &CommandTerminalPage,
-    screens: &Screens,
-    mut now: Signal<f64>,
-    next: &Rc<std::cell::Cell<Option<TimerId>>>,
-) {
-    let (again, screens, waits) = (page.clone(), screens.clone(), Rc::clone(next));
-    let timer = page.windows.timers.set_timeout(
-        MINUTE_MS,
-        Box::new(move || {
-            {
-                let _screen = screens.enter();
-                now.set(time_of_day(&again));
-            }
-            tick(&again, &screens, now, &waits);
-        }),
-    );
+fn tick(page: &CommandTerminalPage, mut now: Signal<f64>, next: &Rc<std::cell::Cell<Option<TimerId>>>) {
+    let (again, waits) = (page.clone(), Rc::clone(next));
+    let mut ring = here(move |()| {
+        now.set(time_of_day(&again));
+        tick(&again, now, &waits);
+    });
+    let timer = page
+        .windows
+        .timers
+        .set_timeout(MINUTE_MS, Box::new(move || ring(())));
     next.set(Some(timer));
 }
 
