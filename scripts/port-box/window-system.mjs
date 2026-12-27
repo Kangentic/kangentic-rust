@@ -19,7 +19,11 @@ const data = path.join(home, 'data');
 const settings = path.join(home, 'settings');
 fs.mkdirSync(data);
 // A form shows the effort only for an agent that is there. The mock says its version and its help, and nothing starts it here.
-fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ agent: { cliPaths: { claude: path.resolve('tests/fixtures/mock-claude.js') } } }));
+// The first start of a version opens the page of what is new, some moments later and over whatever is played then.
+fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
+  agent: { cliPaths: { claude: path.resolve('tests/fixtures/mock-claude.js') } },
+  lastWhatsNewShownVersion: JSON.parse(fs.readFileSync('package.json', 'utf8')).version,
+}));
 fs.mkdirSync(path.join(settings, 'gtk-3.0'), { recursive: true });
 fs.mkdirSync(pictures, { recursive: true });
 // A desktop that asks for less movement, which 0.74.0 does not follow.
