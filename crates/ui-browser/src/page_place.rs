@@ -254,12 +254,17 @@ impl PagePlace {
             is_moving,
             ..self.0.state.get()
         };
-        let bounds = places.page.unwrap_or_else(|| Rect::new(0.0, 0.0, 0.0, 0.0));
+        // A window that is kept out of sight keeps the size of its page, which an agent may still drive.
+        let last = self.0.last_place.borrow().as_ref().map(|last| last.bounds);
+        let bounds = places.page.filter(Rect::has_area).or(last);
+        let bounds = bounds.unwrap_or_else(|| Rect::new(0.0, 0.0, 0.0, 0.0));
         let decided = cover(state, &places);
         self.0.wants_picture.set(decided == Cover::Picture);
         match decided {
             Cover::Nothing => {
-                self.place(bounds, Vec::new(), false, false);
+                // No mouse reaches a page out of sight. One that takes no input would not take the keyboard either, and a
+                // page may ask for that as soon as it has loaded.
+                self.place(bounds, Vec::new(), false, true);
                 self.drop_picture();
             }
             Cover::Page { cuts } => {
@@ -276,7 +281,7 @@ impl PagePlace {
                     bounds,
                     last.map(|last| last.cuts).unwrap_or_default(),
                     is_shown,
-                    false,
+                    !is_shown,
                 );
                 if self.0.picture.get().0.is_none() && !self.0.has_no_picture.get() {
                     self.take_picture();
@@ -297,8 +302,9 @@ impl PagePlace {
             tint: PageTint::of_agent(self.0.is_driving.get(), self.0.is_stopped.get()),
         };
         let last = self.0.last_place.borrow().clone();
-        // A window opens out of sight, and stays there until it has something to show.
-        if last.as_ref() == Some(&place) || (last.is_none() && !is_shown) {
+        // A window opens out of sight and with no size. It gets its size before it has something to show, because a page
+        // measures itself while it loads, and one that is covered fits itself to its window too.
+        if last.as_ref() == Some(&place) || (last.is_none() && !is_shown && !bounds.has_area()) {
             return;
         }
         self.0.page.webview.place(&place);
