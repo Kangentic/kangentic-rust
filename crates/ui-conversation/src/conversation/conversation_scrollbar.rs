@@ -6,7 +6,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::page::{
-    ElementRef, Frame, Listener, SizeWatch, Timeout, scroll_offset, use_element_ref,
+    ElementRef, Frame, Listener, SizeWatch, Timeout, scroll_offset, use_element_ref, window,
 };
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_kit::Icon;
@@ -19,7 +19,7 @@ use super::conversation_view::LogicalScroll;
 use super::display_rows::DisplayRows;
 use super::entry::EntryParts;
 use super::scrollbar_math::{
-    BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, ScrollGeometry, ThumbGeometry, compute_thumb_geometry,
+    BOTTOM_EPSILON_PX, ScrollGeometry, ScrollbarLook, ThumbGeometry, compute_thumb_geometry,
     is_scrolled_to_bottom, shows_rail, thumb_position_to_offset,
 };
 use crate::page::{capture_pointer, client_y_of, px, set_scroll_top};
@@ -51,6 +51,8 @@ impl LogicalDrag {
 /// A drag that rests this long in history that is not loaded asks for it.
 const FAR_REST_MS: i32 = 120;
 const FAR_RETRY_MS: i32 = 1000;
+/// The thumb is drawn at its exact place once nothing scrolled for this long, as the list is.
+const REST_MS: i32 = 150;
 
 const RAIL_WIDTH_PX: f64 = 14.0;
 const THUMB_MARGIN_PX: f64 = 3.0;
@@ -74,6 +76,11 @@ struct Dragging {
     /// As the state of the same name, and right at once.
     drag_logical: Cell<Option<LogicalDrag>>,
     scroll_read: RefCell<Option<Frame>>,
+    /// As the page said last. A drawing takes it from here.
+    read: Cell<Option<ScrollGeometry>>,
+    drawn: Cell<Option<ScrollbarLook>>,
+    /// Draws what a scroll left out.
+    rest: RefCell<Option<Timeout>>,
     drag_apply: RefCell<Option<Frame>>,
     pending_offset: Cell<Option<f64>>,
     rest_timer: RefCell<Option<Timeout>>,
@@ -163,6 +170,53 @@ impl FarSeek {
     }
 }
 
+impl Dragging {
+    /// Whether the page would look the same with the thumb where this geometry puts it. In this web view a frame
+    /// that changes anything costs the one after it, and in a long conversation most turns of the wheel move the
+    /// thumb by a part of a pixel.
+    fn looks_as_drawn(&self, geometry: ScrollGeometry, rail: &ElementRef) -> bool {
+        let Some((drawn, rail)) = self.drawn.get().zip(rail.get()) else {
+            return false;
+        };
+        if self.press.get().is_some() {
+            return false;
+        }
+        let next = ScrollbarLook {
+            geometry,
+            thumb: thumb_at(geometry, self.logical.borrow().as_ref(), None).0,
+        };
+        let ratio = window().map_or(1.0, |window| window.device_pixel_ratio());
+        next.is_painted_as(&drawn, rail.get_bounding_client_rect().top(), ratio)
+    }
+}
+
+/// The thumb, and how much of the whole transcript the view shows. A drag into history that is not loaded holds
+/// the thumb where it is.
+fn thumb_at(
+    geometry: ScrollGeometry,
+    logical: Option<&LogicalScroll>,
+    far_drag: Option<LogicalDrag>,
+) -> (ThumbGeometry, f64) {
+    let ScrollGeometry {
+        scroll_top,
+        scroll_height,
+        client_height: rail_size,
+    } = geometry;
+    let Some(logical) = logical else {
+        let thumb = compute_thumb_geometry(scroll_top, scroll_height, rail_size, rail_size);
+        return (thumb, 0.0);
+    };
+    let logical_top = logical.at_offset(scroll_top);
+    let viewport_logical = (logical.at_offset(scroll_top + rail_size) - logical_top).max(1.0);
+    let thumb = compute_thumb_geometry(
+        far_drag.map_or(logical_top, |drag| drag.logical),
+        logical.total(),
+        far_drag.map_or(viewport_logical, |drag| drag.viewport_logical),
+        rail_size,
+    );
+    (thumb, viewport_logical)
+}
+
 fn geometry_of(container: &WebElement) -> ScrollGeometry {
     ScrollGeometry {
         scroll_top: scroll_offset(container, "scrollTop"),
@@ -203,6 +257,7 @@ pub fn ConversationScrollbar(
         let dragging = Rc::clone(&dragging);
         move || {
             dragging.scroll_read.take();
+            dragging.rest.take();
             dragging.drag_apply.take();
             dragging.rest_timer.take();
             dragging.let_go.take();
@@ -210,16 +265,18 @@ pub fn ConversationScrollbar(
     });
 
     use_effect_on(rows.len(), {
-        let (container, dragging) = (container.clone(), Rc::clone(&dragging));
+        let (container, dragging, rail) = (container.clone(), Rc::clone(&dragging), rail.clone());
         move |_| {
             let element = container.get()?;
             let mut read = {
-                let element = element.clone();
+                let (element, dragging) = (element.clone(), Rc::clone(&dragging));
                 move || {
-                    let next = Some(geometry_of(&element));
+                    let next = geometry_of(&element);
+                    dragging.read.set(Some(next));
+                    dragging.rest.take();
                     // Writing the same draws again.
-                    if *read_geometry.peek() != next {
-                        read_geometry.set(next);
+                    if dragging.drawn.get().map(|drawn| drawn.geometry) != Some(next) {
+                        read_geometry.set(Some(next));
                     }
                 }
             };
@@ -228,14 +285,22 @@ pub fn ConversationScrollbar(
             if let Some(sizes) = &sizes {
                 sizes.watch(&element);
             }
+            let scrolled = element.clone();
             let scroll = Listener::bubble(&element, "scroll", move |_| {
                 if dragging.scroll_read.borrow().is_some() {
                     return;
                 }
                 let (mut read, waiting) = (read.clone(), Rc::clone(&dragging));
+                let (element, rail) = (scrolled.clone(), rail.clone());
                 let frame = Frame::new(move || {
                     waiting.scroll_read.take();
-                    read();
+                    let next = geometry_of(&element);
+                    if held_far.peek().is_none() && waiting.looks_as_drawn(next, &rail) {
+                        waiting.read.set(Some(next));
+                        drop(waiting.rest.replace(Timeout::new(REST_MS, read)));
+                    } else {
+                        read();
+                    }
                 });
                 dragging.scroll_read.replace(frame);
             });
@@ -244,34 +309,23 @@ pub fn ConversationScrollbar(
     });
 
     let was_read = read_geometry().is_some();
-    let geometry = read_geometry().unwrap_or_default();
+    let geometry = dragging.read.get().unwrap_or_default();
     let ScrollGeometry {
         scroll_top,
         scroll_height,
         client_height: rail_size,
     } = geometry;
-    let logical_top = logical
-        .as_ref()
-        .map_or(0.0, |logical| logical.at_offset(scroll_top));
-    let viewport_logical = logical.as_ref().map_or(0.0, |logical| {
-        (logical.at_offset(scroll_top + rail_size) - logical_top).max(1.0)
-    });
     let far_drag = drag_logical()
         .filter(|drag| drag.is_far)
         .or(held_far())
         .filter(|_| logical.is_some());
+    let (thumb, _) = thumb_at(geometry, logical.as_ref(), far_drag);
     let ThumbGeometry {
         thumb_top,
         thumb_size,
-    } = match &logical {
-        Some(logical) => compute_thumb_geometry(
-            far_drag.map_or(logical_top, |drag| drag.logical),
-            logical.total(),
-            far_drag.map_or(viewport_logical, |drag| drag.viewport_logical),
-            rail_size,
-        ),
-        None => compute_thumb_geometry(scroll_top, scroll_height, rail_size, rail_size),
-    };
+    } = thumb;
+    let look = ScrollbarLook { geometry, thumb };
+    dragging.drawn.set(was_read.then_some(look));
 
     let flush_drag_offset = {
         let (container, dragging) = (container.clone(), Rc::clone(&dragging));
@@ -283,9 +337,12 @@ pub fn ConversationScrollbar(
         })
     };
     let handle_pointer_down = {
-        let (dragging, rail) = (Rc::clone(&dragging), rail.clone());
+        let (dragging, rail, logical) = (Rc::clone(&dragging), rail.clone(), logical.clone());
         move |event: PointerEvent| {
             event.prevent_default();
+            // The thumb may have been drawn a part of a pixel ago.
+            let geometry = dragging.read.get().unwrap_or_default();
+            let (thumb, viewport_logical) = thumb_at(geometry, logical.as_ref(), far_drag);
             // The original throws here for a pointer that is gone, so nothing is dragged.
             let rail = rail.get();
             if !rail.is_some_and(|rail| capture_pointer(&rail, event.pointer_id())) {
@@ -295,7 +352,7 @@ pub fn ConversationScrollbar(
             dragging.press.set(Some(Press {
                 pointer_id: event.pointer_id(),
                 start_client_y: client_y_of(&event),
-                start_thumb_top: thumb_top,
+                start_thumb_top: thumb.thumb_top,
                 viewport_logical: far_drag.map_or(viewport_logical, |held| held.viewport_logical),
             }));
             if far_drag.is_some() {
@@ -417,7 +474,6 @@ pub fn ConversationScrollbar(
         }
     });
 
-    let distance_from_bottom = scroll_height - (scroll_top + rail_size);
     let is_at_bottom = is_scrolled_to_bottom(geometry, BOTTOM_EPSILON_PX);
     let shows_rail = shows_rail(geometry, logical.is_some());
     let drag_label_ts = logical
@@ -441,7 +497,7 @@ pub fn ConversationScrollbar(
     let anchored_row = rows.get(anchored_index).filter(|_| logical.is_none());
     let shows_thumb_wide = is_dragging() || is_hovering_rail();
     let bubble_top = px(thumb_top.max(0.0));
-    let is_far_from_end = distance_from_bottom > FAR_FROM_BOTTOM_PX || !window_reaches_tail;
+    let is_far_from_end = look.is_far_from_end() || !window_reaches_tail;
     rsx! {
         if far_drag.is_some() {
             ConversationSkeleton {

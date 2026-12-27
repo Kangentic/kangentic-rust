@@ -69,6 +69,51 @@ pub fn compute_thumb_geometry(
     }
 }
 
+/// The scrollbar of one drawing, or of one that is not drawn yet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScrollbarLook {
+    pub geometry: ScrollGeometry,
+    pub thumb: ThumbGeometry,
+}
+
+impl ScrollbarLook {
+    #[must_use]
+    pub fn is_far_from_end(&self) -> bool {
+        let ScrollGeometry {
+            scroll_top,
+            scroll_height,
+            client_height,
+        } = self.geometry;
+        scroll_height - (scroll_top + client_height) > FAR_FROM_BOTTOM_PX
+    }
+
+    /// Whether both are the same picture. A browser paints a box from one whole pixel of the screen to another, so
+    /// a thumb that moves by less stays where it is. `rail_top` is where the rail starts in the window.
+    #[must_use]
+    pub fn is_painted_as(&self, other: &Self, rail_top: f64, device_pixel_ratio: f64) -> bool {
+        let edges = |thumb: ThumbGeometry| {
+            // Chromium lays out in parts of a pixel this large, and drops what is smaller.
+            let laid_out = |length: f64| (length * device_pixel_ratio * 64.0).floor() / 64.0;
+            let top = rail_top * device_pixel_ratio + laid_out(thumb.thumb_top);
+            [top.round(), (top + laid_out(thumb.thumb_size)).round()]
+        };
+        let rest = |look: &Self| {
+            (
+                shows_rail(look.geometry, false),
+                look.geometry.client_height.to_bits(),
+                is_scrolled_to_bottom(look.geometry, BOTTOM_EPSILON_PX),
+                look.is_far_from_end(),
+            )
+        };
+        let is_same_edge = |(own, other): (f64, f64)| (own - other).abs() < 0.5;
+        rest(self) == rest(other)
+            && edges(self.thumb)
+                .into_iter()
+                .zip(edges(other.thumb))
+                .all(is_same_edge)
+    }
+}
+
 /// A row that was measured, and where it starts in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MeasuredRow {
@@ -165,4 +210,63 @@ pub fn thumb_position_to_offset(
         0.0
     };
     progress * (total_size - viewport_size).max(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ScrollGeometry, ScrollbarLook, compute_thumb_geometry};
+
+    const RAIL_TOP: f64 = 100.25;
+
+    /// A conversation of 200,000 px in a view of 500.
+    fn look(scroll_top: f64) -> ScrollbarLook {
+        let geometry = ScrollGeometry {
+            scroll_top,
+            scroll_height: 200_000.0,
+            client_height: 500.0,
+        };
+        ScrollbarLook {
+            geometry,
+            thumb: compute_thumb_geometry(scroll_top, 200_000.0, 500.0, 500.0),
+        }
+    }
+
+    /// How often a wheel that turns 100 times changes the picture.
+    fn pictures(device_pixel_ratio: f64) -> usize {
+        let mut shown = look(100_000.0);
+        let mut count = 0;
+        for turn in 1..=100 {
+            let next = look(100_000.0 - f64::from(turn) * 120.0);
+            if !next.is_painted_as(&shown, RAIL_TOP, device_pixel_ratio) {
+                shown = next;
+                count += 1;
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn a_thumb_that_stays_on_its_pixel_is_the_same_picture() {
+        // The thumb moves 27.2 px in all. Where it starts on its first pixel decides about one more.
+        assert!(matches!(pictures(1.0), 27 | 28));
+        assert!(matches!(pictures(2.0), 54 | 55));
+    }
+
+    #[test]
+    fn a_thumb_that_moves_a_whole_pixel_never_is() {
+        let pixel = 199_500.0 / 452.0;
+        for ratio in [1.0, 1.25, 1.5, 2.0] {
+            let (from, to) = (look(100_000.0), look(100_000.0 + pixel * 1.01));
+            assert!(!to.is_painted_as(&from, RAIL_TOP, ratio));
+        }
+    }
+
+    #[test]
+    fn the_button_to_the_end_changes_the_picture() {
+        let end = 199_500.0;
+        // It comes, and further up it says that the end is far.
+        assert!(!look(end - 4.5).is_painted_as(&look(end - 3.5), RAIL_TOP, 1.0));
+        assert!(!look(end - 4000.5).is_painted_as(&look(end - 3999.5), RAIL_TOP, 1.0));
+        assert!(look(end - 4.5).is_painted_as(&look(end - 5.5), RAIL_TOP, 1.0));
+    }
 }
