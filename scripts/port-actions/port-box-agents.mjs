@@ -1,14 +1,19 @@
 // The rows of scripts/port-actions.mjs that start agents, in the test container and nowhere else.
 //
-//   cargo run -p kangentic-app -- screens
-//   node scripts/port-actions/port-box-agents.mjs [--runs <n>] [--screens <folder>] [--wait-minutes <n>]
+//   cargo run -p kangentic-app -- screens --small
+//   node scripts/port-actions/port-box-agents.mjs [--probe <name>] [--runs <n>] [--only <parts>] [--program <p>] [--hold <ms>]
+//                                                 [--screens <folder>] [--wait-minutes <n>]
 //
+//   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes
+//   --only <parts>      only these parts of the probe, with commas
+//   --program <p>       only electron or only port. For the launch probe
+//   --hold <ms>         hold the page at each press, which every number has to show. For the launch probe
 //   --runs <n>          measured starts per program (default 3)
 //   --screens <folder>  the port's built page (default crates/app/screens)
 //   --wait-minutes <n>  how long it waits for its turn before it gives up (default 60)
 //
 // It plays the last commit, as scripts/port-box.mjs does, in the same container and after the same queue. What it
-// found is in dist/port-actions/agents. It needs the Linux side of scripts/port-bench (`box-window.mjs`,
+// found is in dist/port-actions/<probe>. It needs the Linux side of scripts/port-bench (`box-window.mjs`,
 // `system-linux.mjs`, `gestures.mjs`).
 //
 // The name of this file has to hold "port-box", because another run asks for the command line of the process that made a
@@ -32,6 +37,10 @@ const LINUX_SIDE = ['box-window.mjs', 'system-linux.mjs', 'gestures.mjs'];
 
 const { values: options } = parseArgs({
   options: {
+    probe: { type: 'string', default: 'agents' },
+    only: { type: 'string' },
+    program: { type: 'string' },
+    hold: { type: 'string' },
     runs: { type: 'string', default: '3' },
     screens: { type: 'string', default: path.join(ROOT, 'crates', 'app', 'screens') },
     'wait-minutes': { type: 'string', default: '60' },
@@ -43,6 +52,9 @@ const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 
 async function main() {
   const runs = Number(options.runs);
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs has to be a whole number above 0');
+  if (!['agents', 'launch'].includes(options.probe)) throw new Error('--probe is agents or launch');
+  const passed = ['only', 'program', 'hold'].flatMap((name) => (options[name] === undefined ? [] : [`--${name}`, options[name]]));
+  if (passed.some((word) => !/^[\w,-]+$/.test(word))) throw new Error('--only, --program and --hold take letters, digits and commas');
   const waitMinutes = Number(options['wait-minutes']);
   if (!(waitMinutes > 0)) throw new Error('--wait-minutes has to be a number above 0');
   const missing = LINUX_SIDE.filter((name) => !fs.existsSync(path.join(ROOT, 'scripts', 'port-bench', name)));
@@ -80,12 +92,12 @@ async function main() {
     git('bundle', 'create', '--quiet', files.bundle, 'HEAD');
     const { packages, play } = containers({ image, commit, wishes: { what: 'agents', inside: [] }, files });
     if (await docker.inContainer(packages) !== 0) throw new Error('The packages could not be fetched. The reason is above');
-    const output = path.join(ROOT, 'dist', 'port-actions', 'agents');
+    const output = path.join(ROOT, 'dist', 'port-actions', options.probe);
     fs.rmSync(output, { recursive: true, force: true });
     fs.mkdirSync(path.dirname(output), { recursive: true });
     const status = await docker.inContainer({
       ...play,
-      command: ['bash', '-lc', `${takeSources(commit)}\nexec node scripts/port-actions/agents-inside.mjs ${runs} ${FOUND}`],
+      command: ['bash', '-lc', `${takeSources(commit)}\nexec node scripts/port-actions/agents-inside.mjs ${options.probe} ${runs} ${FOUND} ${passed.join(' ')}`],
       takes: play.takes.filter(([from]) => from),
       gives: [[FOUND, output]],
     });

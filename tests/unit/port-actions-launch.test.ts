@@ -1,0 +1,38 @@
+/** How `scripts/port-actions/launch.mjs` takes a start apart: which time belongs to git, the shell and the agent. */
+import { describe, expect, it } from 'vitest';
+import { covered, outsideTimes, partsOf } from '../../scripts/port-actions/launch-calls.mjs';
+
+const call = (at: number, event: string, program: string, pid: number, args: string[] = []) => ({ at, event, program, pid, args, cwd: '/' });
+
+const start = [
+  call(1010, 'start', 'git', 1, ['fetch']),
+  call(1030, 'start', 'git', 2, ['rev-parse']),
+  call(1040, 'end', 'git', 2, ['rev-parse']),
+  call(1060, 'end', 'git', 1, ['fetch']),
+  call(1070, 'start', 'bash', 3),
+  call(1071, 'drew', 'bash', 3),
+  call(1180, 'line', 'bash', 3),
+  call(1184, 'start', 'claude', 4),
+  call(1185, 'drew', 'claude', 4),
+];
+
+describe('a start taken apart', () => {
+  it('counts two programs that run together once', () => {
+    const times = [{ from: 0, to: 10, what: 'a' }, { from: 5, to: 8, what: 'b' }, { from: 9, to: 20, what: 'c' }];
+    expect(covered(times, 0, 100)).toBe(20);
+    expect(covered(times, 6, 12)).toBe(6);
+  });
+
+  it('gives the shell the time from the typed line until the agent starts', () => {
+    expect(outsideTimes(start).map(({ from, to }) => [from, to])).toEqual([[1010, 1060], [1030, 1040], [1070, 1071], [1180, 1184], [1184, 1185]]);
+  });
+
+  it('leaves the app what neither a program nor the wait on purpose took', () => {
+    const { outside, wait, own, programs, git } = partsOf(start, 1000, 200);
+    expect({ outside, wait, own, programs, git }).toEqual({ outside: 56, wait: 100, own: 44, programs: 4, git: 2 });
+  });
+
+  it('counts a program that still runs only until the start is over', () => {
+    expect(partsOf([call(1050, 'start', 'git', 1)], 1000, 80).outside).toBe(30);
+  });
+});
