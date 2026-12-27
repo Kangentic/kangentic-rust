@@ -64,6 +64,16 @@ fn rename_to_webp(original: &str) -> String {
     format!("{stem}.webp")
 }
 
+/// The name and the type of a file that should be WebP. A browser that cannot write it gives a PNG without a word, as a
+/// WebKit may, and an agent would be told that a PNG is a WebP.
+fn named_as_written(webp_name: &str, given: &str) -> (String, &'static str) {
+    if given == "image/png" {
+        let stem = webp_name.strip_suffix(".webp").unwrap_or(webp_name);
+        return (format!("{stem}.png"), "image/png");
+    }
+    (webp_name.to_owned(), "image/webp")
+}
+
 fn drawn_size(size: (f64, f64), long_edge: f64) -> ImageDimensions {
     resize_target(size.0, size.1, long_edge).unwrap_or(ImageDimensions {
         width: Number::new(size.0),
@@ -204,10 +214,11 @@ impl Images for BrowserImages {
     }
 
     fn file(&self, encoded: Blob, name: &str) -> Result<File, JsValue> {
+        let (name, media_type) = named_as_written(name, &encoded.type_());
         let options = FilePropertyBag::new();
-        options.set_type("image/webp");
+        options.set_type(media_type);
         options.set_last_modified(js_sys::Date::now());
-        File::new_with_blob_sequence_and_options(&Array::of1(&encoded), name, &options)
+        File::new_with_blob_sequence_and_options(&Array::of1(&encoded), &name, &options)
     }
 }
 
@@ -344,6 +355,13 @@ mod tests {
     }
 
     const LARGE: f64 = MIN_COMPRESS_BYTES + 1.0;
+
+    #[test]
+    fn a_file_is_named_after_what_the_browser_wrote() {
+        let of = |given| named_as_written("shot.webp", given);
+        assert_eq!(of("image/webp"), ("shot.webp".to_owned(), "image/webp"));
+        assert_eq!(of("image/png"), ("shot.png".to_owned(), "image/png"));
+    }
 
     /// The cases of `tests/unit/image-compress.test.ts`.
     #[test]

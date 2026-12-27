@@ -486,6 +486,24 @@ await check('the page reads and writes the clipboard by itself', async () => {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'from the page é');
 });
 
+await check('the page makes a picture smaller, and says what kind it wrote', async () => {
+  // A pasted picture that is too large goes this way, and so do two pictures that are compared.
+  const wrote = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(64, 48);
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#1a7f37';
+    context.fillRect(0, 0, 64, 48);
+    const small = new OffscreenCanvas(32, 24);
+    const drawn = small.getContext('2d');
+    drawn.drawImage(await createImageBitmap(await canvas.convertToBlob({ type: 'image/png' })), 0, 0, 32, 24);
+    const blobs = [await small.convertToBlob({ type: 'image/webp', quality: 0.85 }), await small.convertToBlob({ type: 'image/png' })];
+    return { pixel: [...drawn.getImageData(16, 12, 1, 1).data], types: blobs.map((blob) => blob.type) };
+  });
+  assert.deepEqual(wrote.pixel, [26, 127, 55, 255]);
+  assert.equal(wrote.types[1], 'image/png');
+  return `asked for a WebP it wrote ${wrote.types[0]}`;
+});
+
 await check('a picture of a part of the page', async () => {
   const taken = await page.evaluate(() => {
     const { x: left, y: top, width, height } = document.querySelector('[data-swimlane-name="To Do"]').getBoundingClientRect();
