@@ -113,13 +113,22 @@ export const _electron = {
  */
 const WEBKIT_ON_LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15';
 
+/** What Chromium's `--disable-webgl` does to a page. The specs that read a terminal's text start their browser with it. */
+function hideWebgl(): void {
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function without(this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+    return kind.includes('webgl') ? null : Reflect.apply(getContext, this, [kind, ...rest]);
+  } as typeof getContext;
+}
+
 /** WebKit has no switches of Chromium's, and refuses the permissions it does not know. It reads the clipboard after a key. */
-function withoutChromiumsOwn(browser: Browser): Browser {
+function withoutChromiumsOwn(browser: Browser, switches: string[] = []): Browser {
   const userAgent = process.platform === 'darwin' ? undefined : WEBKIT_ON_LINUX;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext({ userAgent, ...options, permissions: undefined });
     context.grantPermissions = async () => undefined;
+    if (switches.includes('--disable-webgl')) await context.addInitScript(hideWebgl);
     return context;
   };
   return browser;
@@ -130,6 +139,6 @@ const launch = chromium.launch.bind(chromium);
 const launchWebKit = webkit.launch.bind(webkit);
 chromium.launch = async (options) => {
   if (process.env.PORT_SPEC_BROWSER !== 'webkit') return watchBrowser(await launch({ ...options, headless: true }));
-  return watchBrowser(withoutChromiumsOwn(await launchWebKit({ ...options, args: [], headless: true })));
+  return watchBrowser(withoutChromiumsOwn(await launchWebKit({ ...options, args: [], headless: true }), options?.args));
 };
 webkit.launch = chromium.launch;
