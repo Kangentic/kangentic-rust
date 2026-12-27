@@ -139,6 +139,23 @@ pub struct WorktreeSetup {
     pub init_script: Option<String>,
 }
 
+/// Where a task starts: a name, and the commit it leads to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StartPoint {
+    pub name: String,
+    pub commit: String,
+}
+
+/// A worktree that is being made.
+struct NewTree<'a> {
+    task: &'a Task,
+    path: &'a str,
+    branch_name: &'a str,
+    /// The branch was there before, so nothing is cut.
+    has_branch: bool,
+    workers_config: &'a [String],
+}
+
 pub(crate) fn log_create_step(step: &str, started_at: Instant, detail: &str) {
     let elapsed = started_at.elapsed().as_millis();
     tracing::info!("[WORKTREE] create step={step} done in {elapsed}ms{detail}");
@@ -464,72 +481,62 @@ impl WorktreeManager {
                 None => parallel_checkout_config(&self.git, threads()).await,
             }
         };
-        let (workers_config, start_point) = tokio::join!(
-            workers_config,
-            self.resolve_creation_start_point(
-                base_branch,
-                CreationOptions {
-                    refs: Some(refs),
-                    ..options
-                }
-            )
-        );
-        let start_point = start_point?;
+        let from_base = CreationOptions {
+            refs: Some(refs),
+            ..options
+        };
+        let known_start = async {
+            refs.read_ahead(revisions_of_start(base_branch, branch_name))
+                .await;
+            if refs.id_of(branch_name).await.is_some() {
+                return None;
+            }
+            self.start_point_before_fetch(base_branch, refs).await
+        };
+        let (workers_config, known_start) = tokio::join!(workers_config, known_start);
+        let mut tree = NewTree {
+            task,
+            path: &worktree_path,
+            branch_name,
+            has_branch: false,
+            workers_config: &workers_config,
+        };
+        if let Some(known) = known_start {
+            let start_point = self.make_beside_the_fetch(&tree, &known, base_branch, from_base);
+            let (start_point, has_long_paths) = start_point.await?;
+            tracing::info!("[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}");
+            let (configured, fork_point_sha) = tokio::join!(
+                self.configure_new_worktree(&worktree_path, base_branch, has_long_paths),
+                self.branch_tip(branch_name)
+            );
+            configured?;
+            return Ok(WorktreeCreateResult {
+                branch_name: branch_name.to_owned(),
+                worktree_path,
+                worktree_folder: folder_name,
+                base_branch: Some(base_branch.to_owned()),
+                fork_point_sha,
+            });
+        }
+        let start_point = self.resolve_creation_start_point(base_branch, from_base).await?;
         options.progress("creating-worktree");
         options.throw_if_aborted()?;
 
         refs.read_ahead(revisions_of_start(base_branch, branch_name))
             .await;
         let has_branch = refs.id_of(branch_name).await.is_some();
+        tree.has_branch = has_branch;
         // A branch an attempt before left behind, with nothing on it yet, is as good as a new one.
         let is_at_start_point = has_branch && branch_name == auto_branch_name(&task.title, &task.id) && {
             let tip = refs.peel(&format!("refs/heads/{branch_name}")).await;
             tip.is_some() && refs.peel(&start_point).await == tip
         };
-        options.throw_if_aborted()?;
-
-        let reuses_empty_folder = if self.worktrees.exists(&worktree_path).await {
-            self.clear_the_way(task, &worktree_path, options).await?
-        } else {
-            if task.worktree_path.as_ref().is_some_and(|path| !path.is_empty()) {
-                // Git still knows the worktree whose folder is gone, and would refuse the path.
-                if let Err(error) = self.git.raw(&["worktree", "prune"]).await {
-                    tracing::warn!("[WORKTREE] prune before recreating {worktree_path} failed: {error}");
-                }
-                options.throw_if_aborted()?;
-            }
-            false
-        };
-
-        let mut args = long_paths_command_config(platform);
-        args.extend(workers_config);
-        args.extend(["worktree", "add"].map(str::to_owned));
-        if reuses_empty_folder {
-            args.push("--force".to_owned());
-        }
-        let target = if has_branch {
-            vec![worktree_path.as_str(), branch_name]
-        } else {
-            vec!["-b", branch_name, &worktree_path, &start_point]
-        };
-        args.extend(target.into_iter().map(str::to_owned));
-        let started_at = Instant::now();
-        let add = WorktreeAdd {
-            worktree_path: &worktree_path,
-            args: &args,
-            expected: ExpectedHead::Branch(branch_name.to_owned()),
-            reuses_empty_folder,
-            signal: options.signal,
-        };
-        let adding = self.worktrees.add_worktree(&self.git, add);
-        let (added, has_long_paths) = tokio::join!(adding, self.has_long_paths());
-        added.map_err(|error| self.worktrees.with_path_length_cause(error, &worktree_path))?;
+        let has_long_paths = self.make_tree(&tree, &start_point, options).await?;
         if has_branch {
             tracing::info!("[WORKTREE] Created worktree (existing branch): {branch_name}");
         } else {
             tracing::info!("[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}");
         }
-        log_create_step("worktree-add", started_at, "");
         let is_cut_here = !has_branch || is_at_start_point;
         // The settings do not move the branch, so both are read and written at once.
         let fork_point_sha = async {
@@ -551,6 +558,177 @@ impl WorktreeManager {
             base_branch: is_cut_here.then(|| base_branch.to_owned()),
             fork_point_sha,
         })
+    }
+
+    /// Clears the folder and checks the worktree out in it. Whether git uses long paths here already.
+    async fn make_tree(
+        &self,
+        tree: &NewTree<'_>,
+        start_point: &str,
+        options: CreationOptions<'_>,
+    ) -> Result<bool, WorktreeError> {
+        let NewTree { task, path, .. } = *tree;
+        options.throw_if_aborted()?;
+        let reuses_empty_folder = if self.worktrees.exists(path).await {
+            self.clear_the_way(task, path, options).await?
+        } else {
+            if task.worktree_path.as_ref().is_some_and(|path| !path.is_empty()) {
+                // Git still knows the worktree whose folder is gone, and would refuse the path.
+                if let Err(error) = self.git.raw(&["worktree", "prune"]).await {
+                    tracing::warn!("[WORKTREE] prune before recreating {path} failed: {error}");
+                }
+                options.throw_if_aborted()?;
+            }
+            false
+        };
+
+        let mut args = long_paths_command_config(self.worktrees.platform());
+        args.extend_from_slice(tree.workers_config);
+        args.extend(["worktree", "add"].map(str::to_owned));
+        if reuses_empty_folder {
+            args.push("--force".to_owned());
+        }
+        let target = if tree.has_branch {
+            vec![path, tree.branch_name]
+        } else {
+            vec!["-b", tree.branch_name, path, start_point]
+        };
+        args.extend(target.into_iter().map(str::to_owned));
+        let started_at = Instant::now();
+        let add = WorktreeAdd {
+            worktree_path: path,
+            args: &args,
+            expected: ExpectedHead::Branch(tree.branch_name.to_owned()),
+            reuses_empty_folder,
+            signal: options.signal,
+        };
+        let adding = self.worktrees.add_worktree(&self.git, add);
+        let (added, has_long_paths) = tokio::join!(adding, self.has_long_paths());
+        added.map_err(|error| self.worktrees.with_path_length_cause(error, path))?;
+        log_create_step("worktree-add", started_at, "");
+        Ok(has_long_paths)
+    }
+
+    /// Where a task starts as far as this computer knows, when origin still has to be asked. `None` when nothing
+    /// is won by going ahead: the base is no branch, or it was fetched just now.
+    pub(crate) async fn start_point_before_fetch(
+        &self,
+        base_branch: &str,
+        refs: &RefReader<'_>,
+    ) -> Option<StartPoint> {
+        if self
+            .worktrees
+            .git()
+            .has_fetched_lately(&self.project_path, base_branch)
+        {
+            return None;
+        }
+        let BaseRef::Branch {
+            local_sha,
+            remote_sha,
+            ..
+        } = refs.classify_base_ref(base_branch).await
+        else {
+            return None;
+        };
+        let known = KnownTips {
+            local_sha: Some(local_sha),
+            remote_sha: Some(remote_sha),
+        };
+        let name = refs.preferred_branch_start_point(base_branch, known).await?;
+        let commit = refs.peel(&name).await?;
+        Some(StartPoint { name, commit })
+    }
+
+    /// Makes the worktree where the base is now, while origin is asked, and moves it when that brings another
+    /// start. 0.74.0 does the one after the other. No script and no agent has seen the folder yet, so a task
+    /// starts at the same commit as there. Gives the start, and what [`WorktreeManager::make_tree`] does.
+    async fn make_beside_the_fetch(
+        &self,
+        tree: &NewTree<'_>,
+        known: &StartPoint,
+        base_branch: &str,
+        options: CreationOptions<'_>,
+    ) -> Result<(String, bool), WorktreeError> {
+        options.progress("creating-worktree");
+        let (made, start_point) = tokio::join!(
+            self.make_tree(tree, &known.name, options),
+            self.resolve_creation_start_point(base_branch, options)
+        );
+        let own_refs = self.worktrees.git().ref_reader(&self.project_path);
+        let refs = options.refs.unwrap_or(&own_refs);
+        let (path, branch_name) = (tree.path, tree.branch_name);
+        // The next start goes on with a branch that is there. So none may stay behind at the older commit.
+        let start_point = match start_point {
+            Ok(start_point) => start_point,
+            Err(called_off) => {
+                if let Err(error) = self.clear_the_way(tree.task, path, options).await
+                    && !error.is_abort()
+                {
+                    tracing::warn!(
+                        "[WORKTREE] could not clear {path} after its start was called off: {error}"
+                    );
+                }
+                self.remove_branch(branch_name).await;
+                return Err(called_off);
+            }
+        };
+        let has_long_paths = match made {
+            Ok(has_long_paths) => has_long_paths,
+            Err(error) => {
+                if self.branch_tip(branch_name).await.is_some()
+                    && let Some(commit) = refs.peel(&start_point).await
+                {
+                    let branch = format!("refs/heads/{branch_name}");
+                    if let Err(error) = self.git.raw(&["update-ref", &branch, &commit]).await {
+                        tracing::warn!("[WORKTREE] could not move {branch_name} to {start_point}: {error}");
+                    }
+                }
+                return Err(error);
+            }
+        };
+        let moving = self.move_to_start(path, branch_name, known, &start_point, refs, tree.workers_config);
+        if let Err(error) = moving.await {
+            // Never on the older commit. So it is made again, in the way of 0.74.0.
+            tracing::warn!("[WORKTREE] could not move {path} to {start_point}: {error}");
+            self.clear_the_way(tree.task, path, options).await?;
+            self.remove_branch(branch_name).await;
+            self.make_tree(tree, &start_point, options).await?;
+        }
+        Ok((start_point, has_long_paths))
+    }
+
+    /// Moves a task's new branch, which was cut at `known`, to the start that the fetch gave. What a hook or
+    /// a script changed in the folder stays, and git refuses when that is in the way.
+    ///
+    /// # Errors
+    /// When git refuses.
+    pub(crate) async fn move_to_start(
+        &self,
+        worktree_path: &str,
+        branch_name: &str,
+        known: &StartPoint,
+        start_point: &str,
+        refs: &RefReader<'_>,
+        workers_config: &[String],
+    ) -> Result<(), WorktreeError> {
+        let commit = refs.peel(start_point).await;
+        if start_point == known.name && commit.as_ref() == Some(&known.commit) {
+            return Ok(());
+        }
+        let started_at = Instant::now();
+        let git = self.worktrees.git().git_at(worktree_path).await?;
+        let mut args = long_paths_command_config(self.worktrees.platform());
+        args.extend_from_slice(workers_config);
+        args.extend(["switch", "-C", branch_name, start_point].map(str::to_owned));
+        switch_to_new_branch(&git, worktree_path, &args, branch_name, commit.as_deref()).await?;
+        // Git notes origin's branch as the one to pull from, and only for a start on origin.
+        if known.name.starts_with("origin/") && !start_point.starts_with("origin/") {
+            // Without one there is nothing to take back.
+            let _ = git.raw(&["branch", "--unset-upstream", branch_name]).await;
+        }
+        log_create_step("move-to-fetched", started_at, &format!(" (to {start_point})"));
+        Ok(())
     }
 
     /// Removes the task's own leftover at the path. Whether an empty folder is left, which git can use.
@@ -779,7 +957,7 @@ impl WorktreeManager {
     }
 
     /// `switchSpareToNewBranch(sparePath, branchName, startPoint, baseBranch)`: puts a spare on a task's branch.
-    /// The commit the branch is at. `refs` and `workers_config` are what the claim has read already.
+    /// `refs` and `workers_config` are what the claim has read already.
     ///
     /// # Errors
     /// When git refuses.
@@ -788,14 +966,13 @@ impl WorktreeManager {
         spare_path: &str,
         branch_name: &str,
         start_point: &str,
-        base_branch: &str,
         refs: &RefReader<'_>,
-        workers_config: Vec<String>,
-    ) -> Result<Option<String>, WorktreeError> {
+        workers_config: &[String],
+    ) -> Result<(), WorktreeError> {
         let git = self.worktrees.git().git_at(spare_path).await?;
         let start_commit = refs.peel(start_point).await;
         let mut args = long_paths_command_config(self.worktrees.platform());
-        args.extend(workers_config);
+        args.extend_from_slice(workers_config);
         args.extend(["switch", "-c", branch_name, start_point].map(str::to_owned));
         let started_at = Instant::now();
         switch_to_new_branch(&git, spare_path, &args, branch_name, start_commit.as_deref()).await?;
@@ -804,6 +981,20 @@ impl WorktreeManager {
             started_at,
             &format!(" (spare, {branch_name} at {start_point})"),
         );
+        Ok(())
+    }
+
+    /// Notes the base of a spare that has its task's branch now. The commit the branch is at.
+    ///
+    /// # Errors
+    /// When the folder is gone.
+    pub(crate) async fn finish_spare(
+        &self,
+        spare_path: &str,
+        branch_name: &str,
+        base_branch: &str,
+    ) -> Result<Option<String>, WorktreeError> {
+        let git = self.worktrees.git().git_at(spare_path).await?;
         let ((), tip) = tokio::join!(
             self.note_base_branch(&git, base_branch),
             self.branch_tip(branch_name)

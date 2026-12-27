@@ -934,6 +934,68 @@ async fn a_spare_knows_how_long_its_script_took_and_a_claim_how_its_fetch_went()
     assert_eq!(outcomes.load(Ordering::SeqCst), 1);
 }
 
+/// The script changed a file that the new commit changes too. Then the task gets a worktree of its own, and nothing of
+/// the spare is in its way.
+#[tokio::test]
+async fn a_spare_that_cannot_move_to_what_origin_brings_leaves_no_branch() {
+    let origin = Repository::new();
+    origin.write(".gitignore", ".kangentic/\n.env\nruns.txt\n");
+    origin.commit_file("first");
+    let mut fixture = Fixture::new();
+    fixture.repository = origin.clone_here();
+    fixture.repository.write(".env", "secret");
+    let changing = SpareInputs {
+        init_script: "echo changed> first.txt".to_owned(),
+        ..inputs()
+    };
+    fixture.build(&changing).await;
+    origin.write("first.txt", "newer");
+    origin.commit("newer");
+    fixture.fake.clock.advance(60_000);
+    let claim = SpareClaim {
+        inputs: changing,
+        ..fixture.claim_of()
+    };
+    assert!(fixture.pool.claim(claim).await.unwrap().is_none());
+    assert_eq!((fixture.spares().len(), fixture.records().len()), (0, 0));
+    assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
+}
+
+/// 0.74.0 asks origin first. Then this would wait for ever, and the fetch would end after 15 seconds.
+#[tokio::test]
+async fn a_spare_takes_the_branch_while_origin_is_asked_and_moves_to_what_it_brings() {
+    let origin = Repository::new();
+    origin.write(".gitignore", ".kangentic/\n.env\nruns.txt\n");
+    origin.commit_file("first");
+    let mut fixture = Fixture::new();
+    fixture.repository = origin.clone_here();
+    fixture.repository.write(".env", "secret");
+    fixture.build(&inputs()).await;
+    let newest = origin.commit_file("on origin");
+    let answers = format!(
+        "until git rev-parse -q --verify refs/heads/{BRANCH}; do sleep 0.02; done >&2; git-upload-pack"
+    );
+    fixture
+        .repository
+        .git(&["config", "remote.origin.uploadpack", &answers]);
+    fixture.fake.clock.advance(60_000);
+    let outcomes = Arc::new(Mutex::new(Vec::new()));
+    let told = Arc::clone(&outcomes);
+    let claim = SpareClaim {
+        on_fetch_outcome: Some(Arc::new(move |outcome: &FetchIfStaleOutcome| {
+            told.lock().unwrap().push(outcome.clone());
+        })),
+        ..fixture.claim_of()
+    };
+    let claimed = fixture.pool.claim(claim).await.unwrap().unwrap().result;
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Fetched]);
+    assert_eq!(claimed.fork_point_sha, Some(newest.clone()));
+    let tree = &claimed.worktree_path;
+    assert_eq!(git_in(tree, &["rev-parse", "HEAD"]).trim(), newest);
+    assert_eq!(git_in(tree, &["branch", "--show-current"]).trim(), BRANCH);
+    assert_eq!(git_in(tree, &["status", "--porcelain"]), "");
+}
+
 /// The next open of the project discards the spare, so it is no failure.
 #[tokio::test]
 async fn a_discard_that_waits_when_its_project_closes_is_not_reported() {

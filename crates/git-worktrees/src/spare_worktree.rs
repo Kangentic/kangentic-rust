@@ -500,6 +500,9 @@ impl SpareWorktreePool {
                 Err(error) => {
                     if is_spent {
                         self.discard_in_queue(manager, &spare.path, &spare.folder).await;
+                        // It was made by this claim, and may be at an older commit than the task has to start at.
+                        let branch_name = auto_branch_name(&claim.task_title, &claim.task_id);
+                        manager.remove_branch(&branch_name).await;
                     }
                     drop(hold);
                     if error.is_abort() || options.throw_if_aborted().is_err() {
@@ -557,22 +560,43 @@ impl SpareWorktreePool {
             refs: Some(&refs),
             ..options
         };
-        let start_point = manager
-            .resolve_creation_start_point(&base_branch, from_base)
-            .await?;
-        options.progress("creating-worktree");
-        // If the app ends from here on, the spare has no record, and the next start discards it.
-        *is_spent = true;
-        self.worktrees.delete_spare_record(project_path, folder).await?;
+        let fetching = manager.resolve_creation_start_point(&base_branch, from_base);
+        let switch_to = async |start_point: &str| {
+            options.progress("creating-worktree");
+            self.worktrees.delete_spare_record(project_path, folder).await?;
+            manager
+                .switch_spare_to_new_branch(&spare.path, &branch_name, start_point, &refs, &workers_config)
+                .await
+        };
+        // If the app ends after the record is gone, the next start discards the spare.
+        let start_point = match manager.start_point_before_fetch(&base_branch, &refs).await {
+            // It goes to the start that is known while origin is asked, and on to another if that brings one.
+            Some(known) => {
+                *is_spent = true;
+                let (switched, start_point) = tokio::join!(switch_to(&known.name), fetching);
+                switched?;
+                let start_point = start_point?;
+                manager
+                    .move_to_start(
+                        &spare.path,
+                        &branch_name,
+                        &known,
+                        &start_point,
+                        &refs,
+                        &workers_config,
+                    )
+                    .await?;
+                start_point
+            }
+            None => {
+                let start_point = fetching.await?;
+                *is_spent = true;
+                switch_to(&start_point).await?;
+                start_point
+            }
+        };
         let fork_point_sha = manager
-            .switch_spare_to_new_branch(
-                &spare.path,
-                &branch_name,
-                &start_point,
-                &base_branch,
-                &refs,
-                workers_config,
-            )
+            .finish_spare(&spare.path, &branch_name, &base_branch)
             .await?;
         let short_id = js::first_units(&claim.task_id, 8);
         tracing::info!("[SPARE] task {short_id} took {folder} on {branch_name} at {start_point}");

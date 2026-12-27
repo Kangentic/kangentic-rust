@@ -390,6 +390,145 @@ async fn sees_what_a_fetch_brought() {
     assert_eq!(*outcomes.lock().unwrap(), 0, "a tag needs no second fetch");
 }
 
+/// Lets origin answer only when `condition` of the shell holds.
+fn origin_waits_until(clone: &Repository, condition: &str) {
+    let answers = format!("until {condition}; do sleep 0.02; done; git-upload-pack");
+    clone.git(&["config", "remote.origin.uploadpack", &answers]);
+}
+
+/// 0.74.0 asks origin first. Then this would wait for ever, and the fetch would end after 15 seconds.
+#[tokio::test]
+async fn checks_out_while_origin_is_asked_and_moves_to_what_it_brings() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    let newest = origin.commit_file("on origin");
+    origin_waits_until(&clone, &format!("[ -e {TREE}/first.txt ]"));
+    let project = Project::of(clone).await;
+    let outcomes = Mutex::new(Vec::new());
+    let on_fetch_outcome = |outcome: &FetchIfStaleOutcome| outcomes.lock().unwrap().push(outcome.clone());
+    let options = CreationOptions {
+        on_fetch_outcome: Some(&on_fetch_outcome),
+        ..CreationOptions::default()
+    };
+    let made = project
+        .manager
+        .ensure_worktree(&task(5), &config(true, "main"), options)
+        .await;
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Fetched]);
+    let made = created(made.unwrap());
+    assert_eq!(made.fork_point_sha, Some(newest.clone()));
+    assert_eq!(head_of(&project.tree()), newest);
+    assert!(project.repository.exists(&format!("{TREE}/on-origin.txt")));
+    assert_eq!(git_in(&project.tree(), &["status", "--porcelain"]), "");
+    assert_eq!(
+        git_in(&project.tree(), &["branch", "--show-current"]).trim(),
+        BRANCH
+    );
+    assert_eq!(upstream_of(&project), "refs/heads/main");
+}
+
+/// The branch the task's branch pulls from.
+fn upstream_of(project: &Project) -> String {
+    let settings = project.repository.git(&["config", "--local", "--list"]);
+    let key = format!("branch.{BRANCH}.merge=");
+    let upstream = settings.lines().find_map(|line| line.strip_prefix(&key));
+    upstream.unwrap_or_default().to_owned()
+}
+
+/// Somebody took a commit back that this computer still has in its own branch, and that one is ahead now.
+#[tokio::test]
+async fn goes_to_the_branch_here_when_origin_fell_behind_it() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let kept = origin.commit_file("second");
+    origin.commit_file("third");
+    let clone = origin.clone_here();
+    clone.git(&["reset", "-q", "--hard", &kept]);
+    origin.git(&["reset", "-q", "--hard", "HEAD~2"]);
+    let project = Project::of(clone).await;
+    let made = project.create(&task(5)).await;
+    assert_eq!(made.fork_point_sha, Some(kept));
+    assert!(!project.repository.exists(&format!("{TREE}/third.txt")));
+    assert_eq!(upstream_of(&project), "");
+}
+
+fn write_hook(repository: &Repository, script: &str) {
+    let hook = ".git/hooks/post-checkout";
+    repository.write(hook, &format!("#!/bin/sh\n{script}\n"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(repository.at(hook), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// A hook changed a file that the new commit changes too, so git does not move the worktree.
+#[tokio::test]
+async fn a_worktree_that_cannot_move_is_made_again_at_the_right_commit() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    origin.write("first.txt", "newer");
+    origin.commit("newer");
+    write_hook(&clone, "echo hooked > first.txt");
+    let project = Project::of(clone).await;
+    let made = project.create(&task(5)).await;
+    assert_eq!(made.fork_point_sha, Some(head_of(&origin.path())));
+    assert_eq!(head_of(&project.tree()), head_of(&origin.path()));
+    assert_eq!(
+        git_in(&project.tree(), &["branch", "--show-current"]).trim(),
+        BRANCH
+    );
+}
+
+/// The hook changes a file and fails, so the add counts as failed. The branch stays, as in 0.74.0.
+#[tokio::test]
+async fn a_checkout_that_fails_leaves_the_branch_at_the_commit_the_fetch_brought() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    let newest = origin.commit_file("on origin");
+    write_hook(&clone, "echo hooked > first.txt; exit 1");
+    let project = Project::of(clone).await;
+    project.ensure(&task(5)).await.unwrap_err();
+    let tip = project.repository.git(&["rev-parse", BRANCH]);
+    assert_eq!(tip.trim(), newest);
+}
+
+/// It was called off while origin was asked. The next start makes the worktree as if there had been none.
+#[tokio::test]
+async fn a_start_that_was_called_off_during_the_fetch_can_be_made_again() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    origin_waits_until(&clone, "[ -e let-go ]");
+    let project = Project::of(clone).await;
+    let signal = CancellationToken::new();
+    let options = CreationOptions {
+        signal: Some(&signal),
+        ..CreationOptions::default()
+    };
+    let (first_task, on) = (task(5), config(true, "main"));
+    let (result, ()) = tokio::join!(
+        project.manager.ensure_worktree(&first_task, &on, options),
+        async {
+            while !project.repository.exists(&format!("{TREE}/first.txt")) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            signal.cancel();
+        }
+    );
+    assert!(result.unwrap_err().is_abort());
+    assert!(!project.repository.exists(TREE));
+    assert!(!project.manager.local_branch_exists(BRANCH).await);
+    project.repository.write("let-go", "");
+    let newest = origin.commit_file("on origin");
+    let made = project.create(&task(5)).await;
+    assert_eq!(made.fork_point_sha, Some(newest));
+    assert_eq!(made.base_branch.as_deref(), Some("main"));
+}
+
 #[tokio::test]
 async fn a_fetch_that_fails_leaves_the_start_that_was_checked_before() {
     let origin = Repository::new();
@@ -744,9 +883,11 @@ async fn a_spare_has_no_branch_until_a_task_takes_it() {
     git_in(&spare, &["config", "--worktree", "checkout.workers", "3"]);
     assert!(manager.workers_config_at(&spare).await.is_empty());
     let refs = manager.worktrees.git().ref_reader(&manager.project_path);
-    let tip = manager
-        .switch_spare_to_new_branch(&spare, "mine", "main", "main", &refs, Vec::new())
-        .await;
+    manager
+        .switch_spare_to_new_branch(&spare, "mine", "main", &refs, &[])
+        .await
+        .unwrap();
+    let tip = manager.finish_spare(&spare, "mine", "main").await;
     assert_eq!(tip.unwrap(), Some(newer.clone()));
     assert_ne!(start, newer);
     assert_eq!(head_of(&spare), newer);

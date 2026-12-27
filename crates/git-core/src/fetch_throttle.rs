@@ -183,6 +183,13 @@ impl Git {
         }
     }
 
+    /// Whether [`Git::fetch_if_stale`] would not ask origin now, because it just has.
+    #[must_use]
+    pub fn has_fetched_lately(&self, project_path: &str, branch: &str) -> bool {
+        let key = self.fetch_cache_key(project_path, branch);
+        self.fetches().lock().is_fresh(&key, self.parts().clock.now_ms())
+    }
+
     /// `fetchIfStale(git, projectPath, branch, options)`, without the client, which it never uses.
     pub async fn fetch_if_stale(
         &self,
