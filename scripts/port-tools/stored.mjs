@@ -114,10 +114,21 @@ const ANY_LENGTH = /^waitedMs$|^duration_ms$/;
 /** Numbers that are a length of time or a moment, by the name of their field. */
 const TIMED = /(?:^|_)(?:duration|started|ended|mtime)_ms$|(?:duration|total|active|waited|waiting|runtime|rangeStart|rangeEnd|generatedAt|started|ended|mtime)Ms$|^msSince|^uptimeSeconds$/;
 
+/** What a hook is told is an object in base64, which would hide an id in it. Any other word stays as it is. */
+function readBase64(word) {
+  try {
+    const told = JSON.parse(Buffer.from(word, 'base64').toString('utf8'));
+    return told !== null && typeof told === 'object' ? JSON.stringify(told) : word;
+  } catch {
+    return word;
+  }
+}
+
 /** Takes out what differs between two runs of one program: ids by their first place, times, ports and tokens. */
 export function plain(value) {
   const ids = new Map();
   const inText = (text) => text
+    .replace(/[A-Za-z0-9+/]{16,}={0,2}/g, readBase64)
     .replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:<port>')
     .replace(/\b[0-9a-f]{64}\b/g, '<token>')
     // A script of the original, and the one program the port has for all of them. What each is given is compared.

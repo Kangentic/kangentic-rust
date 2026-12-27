@@ -336,6 +336,7 @@ export async function checkMovedOver({ work, say, count }) {
   fs.writeFileSync(path.join(work, 'moved-over.json'), JSON.stringify(results, null, 1));
 
   const { original, port } = results;
+  say(`NOTE    what each play had asked the agent about itself: ${JSON.stringify(Object.fromEntries(Object.entries(results).map(([name, { left }]) => [name, left.files['starts.jsonl'].questions])))}`);
   const twice = results['original, then the original'];
   // Two programs that both refuse, or both leave the conversation where it was, would be equal too.
   const renamed = original.seen['a conversation from before its folder was renamed'];
