@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use kangentic_browser_pane::PaneSystem;
 use kangentic_core_link::{LinkError, Services, SharedState, WindowId};
@@ -26,6 +26,9 @@ use crate::window_messages::{
 const PATIENCE: Duration = Duration::from_secs(10);
 /// The same, where the desk's thread stands still until the answer is there.
 const PATIENCE_OF_THE_DESK: Duration = Duration::from_secs(1);
+
+/// How long a window on Linux may take until it has the size it was given.
+const TAKES_ITS_SIZE: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WindowError {
@@ -57,9 +60,35 @@ struct Inner {
     standing: BTreeMap<Option<u32>, Standing>,
     /// Where each window was when it last was neither maximized, minimized nor on the whole display.
     normal: BTreeMap<Option<u32>, Place>,
+    /// The sizes that windows were given and may not have yet.
+    given: BTreeMap<u32, GivenSize>,
+}
+
+/// On Linux a window moves first and takes its size a little later, so it says once more that it has the old one.
+struct GivenSize {
+    before: (f64, f64),
+    now: (f64, f64),
+    since: Instant,
 }
 
 impl Inner {
+    /// How a window stands that has just said so, with the size it was given and does not have yet.
+    fn with_given_size(&mut self, page: Option<u32>, mut said: Standing) -> Standing {
+        let Some(page) = page else { return said };
+        let Some(given) = self.given.get(&page) else {
+            return said;
+        };
+        let bounds = (said.bounds.width, said.bounds.height);
+        if bounds != given.before || given.since.elapsed() > TAKES_ITS_SIZE {
+            self.given.remove(&page);
+            return said;
+        }
+        said.content.0 += given.now.0 - given.before.0;
+        said.content.1 += given.now.1 - given.before.1;
+        (said.bounds.width, said.bounds.height) = given.now;
+        said
+    }
+
     fn note_place(&mut self, page: Option<u32>) {
         if let Some(now) = self.standing.get(&page)
             && !(now.maximized || now.minimized || now.full_screen)
@@ -135,11 +164,18 @@ impl WindowLink {
 
     /// What the core has told a window counts at once.
     pub fn placed(&self, page: u32, place: Place) {
+        let mut before = None;
         self.changed(Some(page), |standing| {
+            before = Some((standing.bounds.width, standing.bounds.height));
             standing.content.0 += place.width - standing.bounds.width;
             standing.content.1 += place.height - standing.bounds.height;
             standing.bounds = place;
         });
+        let now = (place.width, place.height);
+        if let Some(before) = before.filter(|before| *before != now) {
+            let since = Instant::now();
+            self.inner().given.insert(page, GivenSize { before, now, since });
+        }
     }
 
     /// The same for anything else that the core has told a window. What the window says next counts again.
@@ -161,6 +197,7 @@ impl WindowLink {
         let mut inner = self.inner();
         inner.standing.remove(&Some(page));
         inner.normal.remove(&Some(page));
+        inner.given.remove(&page);
     }
 
     pub fn happened(&self, page: Option<u32>, what: Happened) {
@@ -376,7 +413,7 @@ impl WindowLink {
             async { Ok(()) }
         })?;
         let link = self.clone();
-        services.answer(move |window, stands: WindowStands| {
+        services.answer(move |window, mut stands: WindowStands| {
             let (is_there, is_new) = {
                 let mut inner = link.inner();
                 if stands.page.is_none() {
@@ -385,6 +422,7 @@ impl WindowLink {
                     inner.note_place(None);
                     (true, is_new)
                 } else {
+                    stands.now = inner.with_given_size(stands.page, stands.now);
                     // One that the core has destroyed can still be on its way out.
                     let standing = inner.standing.get_mut(&stands.page);
                     let is_there = standing.map(|standing| *standing = stands.now).is_some();
@@ -546,5 +584,49 @@ mod tests {
         program.request(&stands).await.unwrap();
         assert_eq!(link.standing(Some(3)), None);
         assert!(news.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_window_that_moves_before_it_takes_its_size_does_not_take_the_size_back() {
+        let (link, _news) = new_link();
+        let place = |x, width, height| Place {
+            x,
+            y: 0.0,
+            width,
+            height,
+        };
+        let stands = |bounds: Place| Standing {
+            bounds,
+            content: (bounds.width, bounds.height - 30.0),
+            ..Standing::default()
+        };
+        let says = |bounds| {
+            let mut inner = link.inner();
+            let now = inner.with_given_size(Some(3), stands(bounds));
+            inner.standing.insert(Some(3), now);
+        };
+        let has = || link.standing(Some(3)).unwrap();
+
+        says(place(0.0, 1200.0, 800.0));
+        link.placed(3, place(10.0, 700.0, 500.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 500.0)));
+        // It has moved, and says so with its old size.
+        says(place(10.0, 1200.0, 800.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 500.0)));
+        // The next size is given before it has the first.
+        link.placed(3, place(10.0, 700.0, 620.0));
+        says(place(10.0, 700.0, 500.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 620.0)));
+        // It may only be as large as it likes, and what it says then counts.
+        says(place(10.0, 700.0, 600.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 600.0)));
+        says(place(10.0, 700.0, 500.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 500.0)));
+
+        // One that never takes the size has its old one again after a while.
+        link.placed(3, place(10.0, 900.0, 500.0));
+        link.inner().given.get_mut(&3).unwrap().since -= TAKES_ITS_SIZE * 2;
+        says(place(10.0, 700.0, 500.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 500.0)));
     }
 }
