@@ -57,7 +57,8 @@ export function busiest(profile, fromMicros, toMicros, limit = 15) {
   return addUp(profile, fromMicros, toMicros, limit, (sample) => names.get(sample));
 }
 
-/** The same with the time of all that each one called. A function that calls itself counts once. */
+/** The same with the time of all that each one called. A function that calls itself counts once. Of a page in wasm only the
+ *  port's own functions count, because the library's take every place of the list. */
 export function busiestWithCallees(profile, fromMicros, toMicros, limit = 80) {
   const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
   const callers = new Map(profile.nodes.flatMap((node) => (node.children ?? []).map((child) => [child, node.id])));
@@ -65,7 +66,10 @@ export function busiestWithCallees(profile, fromMicros, toMicros, limit = 80) {
   const stackOf = (sample) => {
     if (!stacks.has(sample)) {
       const names = new Set();
-      for (let at = sample; at !== undefined; at = callers.get(at)) names.add(nameOf(nodes.get(at)));
+      for (let at = sample; at !== undefined; at = callers.get(at)) {
+        const { functionName, url } = nodes.get(at).callFrame;
+        if (!url.endsWith('.wasm') || functionName.includes('kangentic_')) names.add(nameOf(nodes.get(at)));
+      }
       stacks.set(sample, names);
     }
     return stacks.get(sample);
