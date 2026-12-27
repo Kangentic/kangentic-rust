@@ -455,7 +455,7 @@ try {
   await idOf(page, 'Task 3, with an accent: é');
   say('edited Task 3');
 
-  if (await page.evaluate((wanted) => !!document.querySelector(wanted), WINDOW)) await press(page, '[data-testid="task-detail-close"]');
+  // Save closes the window. A press on its cross would find nothing, or half of it.
   await gone(page, WINDOW);
 
   const tenth = await idOf(page, 'Task 10');
