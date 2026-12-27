@@ -187,8 +187,8 @@ impl WorkerHost for Host {
     }
 }
 
-/// The files of the agents, for a read of a whole conversation.
-struct WholeFiles(AgentFiles);
+/// The files of the agents, for a read of a whole conversation. A read waits while a step holds the lock.
+struct WholeFiles(AgentFiles, Arc<Mutex<()>>);
 
 macro_rules! never {
     ($($name:ident($($argument:ty),*) -> $answer:ty;)+) => {
@@ -200,6 +200,7 @@ macro_rules! never {
 
 impl Files for WholeFiles {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
+        drop(self.1.lock().unwrap());
         Ok(FileStat {
             kind: EntryKind::File,
             size: self.0.bytes(path)?.len() as u64,
@@ -380,6 +381,7 @@ struct Asking {
     worker: Rc<Worker<Host>>,
     timeline: Timeline,
     labels: Arc<Mutex<Vec<&'static str>>>,
+    reads: Arc<Mutex<()>>,
     hook: RefCell<Option<Hook>>,
 }
 
@@ -387,6 +389,7 @@ impl Asking {
     fn new() -> Rc<Self> {
         let (world, timeline) = (World::default(), Timeline::default());
         let labels: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+        let reads = Arc::<Mutex<()>>::default();
         let projects = Projects::new(&["p".to_owned(), "q".to_owned()]);
         for project_id in ["p", "q"] {
             let database = projects.of(project_id);
@@ -413,7 +416,7 @@ impl Asking {
             stamps: Arc::new(RecordedStamps),
             zone: TimeZone::UTC,
             agents: world.agents(),
-            files: Arc::new(WholeFiles(world.files.clone())),
+            files: Arc::new(WholeFiles(world.files.clone(), Arc::clone(&reads))),
             archive_files: Arc::new(world.files.clone()),
             phones: Arc::new(Phones),
             platform: Platform::Windows,
@@ -426,6 +429,7 @@ impl Asking {
             world,
             timeline,
             labels,
+            reads,
             hook: RefCell::default(),
         });
         let hooked = Rc::downgrade(&asking);
@@ -531,7 +535,16 @@ impl Asking {
                 let answers = asks
                     .iter()
                     .map(|(method, params)| async { told(self.worker.handle(method, params.clone()).await) });
-                json!(join_all(answers).await)
+                let mut answers = Box::pin(join_all(answers));
+                // In the original no read ends before all of them have begun. Here one could on a busy computer, because
+                // its thread runs beside this one.
+                let held = self.reads.lock().unwrap();
+                let at_once = (&mut answers).now_or_never();
+                drop(held);
+                match at_once {
+                    Some(answers) => json!(answers),
+                    None => json!(answers.await),
+                }
             }
             "settle" => {
                 self.timeline.run(|| false).await;
