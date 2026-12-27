@@ -115,7 +115,7 @@ impl Command {
         let (mut pages, mut unfocused, mut minimized) = (None, false, false);
         let (mut without_runtime, mut built_screens) = (false, false);
         let (mut dry_run, mut only_here) = (false, false);
-        let mut screens = Screens::Quick;
+        let (mut screens, mut like_a_person) = (Screens::Quick, false);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 (UNFOCUSED, None | Some("live" | WAITING_WINDOW)) => unfocused = true,

@@ -88,14 +88,30 @@ async function openWebKit() {
   return { window: { ended: opened.ended, kill: opened.kill }, page, thrown: [] };
 }
 
+/**
+ * Runs in the page from its first moment. A large board draws the cards that fit first, and a press outside of a column
+ * is answered before the others follow (`first_cards.rs` of `ui-board`). So a press in every frame keeps it half drawn.
+ * A timer would not do: on a busy computer it rings later than the pause after a press.
+ */
+function holdTheRest() {
+  if (window.holding !== undefined) return;
+  window.holding = true;
+  const pressAgain = () => {
+    if (!window.holding) return;
+    document.body?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    requestAnimationFrame(pressAgain);
+  };
+  pressAgain();
+}
+
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
-async function open() {
+async function open({ early = watchPresses } = {}) {
   const started = performance.now();
   if (process.platform === 'linux') {
     app = await openWebKit();
-    await app.page.evaluate(watchPresses);
+    await app.page.evaluate(early);
   } else {
-    await openWebView2();
+    await openWebView2(early);
   }
   const { page } = app;
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
@@ -107,7 +123,7 @@ async function open() {
   return app;
 }
 
-async function openWebView2() {
+async function openWebView2(early) {
   const port = await freePort();
   const window = spawn(program, [], {
     env: {
@@ -138,8 +154,8 @@ async function openWebView2() {
   await page.send('Runtime.enable');
   // The page that is there now can still be the empty one before the app's.
   await page.send('Page.enable');
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchPresses})()` });
-  await page.evaluate(watchPresses);
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${early})()` });
+  await page.evaluate(early);
 }
 
 /** Closes the window as its cross does, and waits until its process has ended. */
@@ -365,9 +381,13 @@ const allCards = (page, count) => page.waitFor((wanted) => document.querySelecto
 /** The columns as they are drawn, without the numbers that count up in each drawing. */
 const markup = (page) => page.evaluate(() => document.querySelector('[data-board-lanes]').outerHTML.replace(/(id|describedby|controls)="[^"]*"/g, '$1=""'));
 
-/** Opens the large board and keeps it half drawn. */
+/** The driver of WebKit runs nothing in a page before it is there, so on Linux the large board fills while it is used. */
+const CAN_HOLD = process.platform !== 'linux';
+
+/** Opens the large board, and keeps it half drawn where that can be done. */
 async function openHalfDrawn(expected) {
-  const { page } = await open({ early: holdTheRest });
+  const { page } = await open(CAN_HOLD ? { early: holdTheRest } : {});
+  if (!CAN_HOLD) return page;
   // The first cards after the first drawing can come before the first press that is heard.
   await sleep(500);
   const shown = await cardIds(page);
@@ -550,7 +570,7 @@ try {
   const LIST = '[data-swimlane-name="To Do"] [data-swimlane-task-list]';
   page = await openHalfDrawn(large);
   const { x, y } = await center(page, LIST);
-  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 300 });
+  if (CAN_HOLD) await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 300 });
   await allCards(page, 300);
   assert.deepEqual(await cardIds(page), large, 'every card in its order');
   const last = await page.evaluate((selector) => {
@@ -561,7 +581,7 @@ try {
   }, LIST);
   assert.deepEqual(last, { id: large['To Do'].at(-1), isInView: true }, 'the end of the column');
   await close(app);
-  say('scrolled a half drawn board of 300 tasks: every card was there at once');
+  say(`scrolled a ${CAN_HOLD ? 'half drawn ' : ''}board of 300 tasks: every card was there at once`);
 
   page = await openHalfDrawn(large);
   await press(page, 'input[placeholder="Search board..."]');
@@ -582,7 +602,7 @@ try {
   await sleep(500);
   assert.equal(await markup(page), filled, 'a board that filled is the same as one drawn whole');
   await close(app);
-  say('found a card on it that was not drawn yet, and let it fill: the same as a board drawn whole');
+  say('found its last card, and let the board fill: the same as a board drawn whole');
 
   page = await openHalfDrawn(large);
   const [moved, ...left] = large['To Do'];

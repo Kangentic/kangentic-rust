@@ -27,7 +27,7 @@ use tauri::{
 use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
-use crate::core::{CoreProgram, find_core, is_test, stop_core};
+use crate::core::{CoreProgram, build_of, find_core, is_test, stop_core};
 #[cfg(target_os = "linux")]
 use crate::displays::DrawnBy;
 use crate::displays::{as_displays, desks, place, put_at};
@@ -54,7 +54,6 @@ use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
 use crate::window_crashes;
 #[cfg(target_os = "macos")]
 use crate::window_crashes::page_ended;
-use crate::window_crashes::watch;
 use crate::window_files::{self, DroppedFiles, tell_paths};
 use crate::window_menu;
 use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
@@ -491,6 +490,7 @@ fn open_and_stay(
     ];
     #[cfg(target_os = "linux")]
     webkit::before_windows();
+    mark("tauri-asked");
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder
@@ -524,7 +524,7 @@ fn open_and_stay(
     let code = {
         // The window a person opened, as `is_alone` of `open` says. A preview ends with its window.
         let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
-        let stays = has_core && preview.is_none() && !unfocused && !is_test();
+        let stays = has_core && preview.is_none() && !how.unfocused && !is_test();
         app.run_return(move |app, event| crate::mac_app::live_in_dock(app, &event, stays))
     };
     #[cfg(not(target_os = "macos"))]
@@ -560,10 +560,6 @@ impl Early {
 }
 
 /// Where the window library puts a window whose place is known, so that it shows before its browser is there.
-#[cfg_attr(
-    not(windows),
-    expect(dead_code, reason = "only the library of Windows has the window first")
-)]
 struct AtOnce {
     corner: (f64, f64),
     size: (f64, f64),
@@ -891,6 +887,17 @@ fn remove_deleted_profiles(browser: &AppBrowser) {
             );
         }
     });
+}
+
+/// What the browser would be started with now.
+#[cfg(windows)]
+pub fn browser_arguments_now(guard: &RunGuard) -> String {
+    browser_arguments(draws_without_graphics_card(settings_of(guard).as_deref()))
+}
+
+/// Read here, because the window opens before there is a core.
+fn settings_of(guard: &RunGuard) -> Option<String> {
+    fs::read_to_string(guard.data_dir().join("config.json")).ok()
 }
 
 /// `resolveGraphicsMode()`, as far as the settings say it. A graphics process that crashes ends the window at most, and
