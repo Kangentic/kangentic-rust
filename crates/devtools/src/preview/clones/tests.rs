@@ -37,7 +37,27 @@ async fn clears_nothing_but_a_folder_of_a_clone() {
 fn puts_every_column_on_the_cheap_model_as_the_original_does() {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "cheap-overrides") {
         // A board that cannot be read leaves no file either.
-        let overrides = cheap_overrides(&case.argument::<String>(0)).unwrap_or_default();
+        let overrides = cheap_overrides(&case.argument::<String>(0), &[AUTO_MODE]).unwrap_or_default();
         case.assert_returns(&overrides);
     }
+}
+
+#[test]
+fn a_real_agent_gets_no_column_in_plan_mode() {
+    let team = r#"{ "columns": [{ "id": "a", "permissionMode": "plan" }, { "id": "b", "permissionMode": "dontAsk" }] }"#;
+    let modes = |replaced| {
+        let local = cheap_overrides(team, replaced).unwrap().unwrap();
+        let local: Value = serde_json::from_str(&local).unwrap();
+        let mode = |column: usize| {
+            local["columns"][column]["permissionMode"]
+                .as_str()
+                .map(str::to_owned)
+        };
+        (mode(0), mode(1))
+    };
+    assert_eq!(modes(&[AUTO_MODE]), (None, None));
+    assert_eq!(
+        modes(&[AUTO_MODE, PLAN_MODE]),
+        (Some("acceptEdits".to_owned()), None)
+    );
 }

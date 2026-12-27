@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kangentic_agent_claude::claude::cheap_start::PROGRAM;
+use kangentic_agent_claude::claude::cheap_start::{ENVIRONMENT, PROGRAM};
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
 
 use super::data::TASK_TAG;
@@ -45,7 +45,7 @@ impl PreviewAgents {
         }
         match self {
             Self::Real => {
-                window.env(WHICH, REAL);
+                window.env(WHICH, REAL).envs(ENVIRONMENT);
             }
             Self::Mock => {
                 // So neither the mock agent nor a real one that somebody types in a terminal finds the user's.
@@ -177,6 +177,8 @@ mod tests {
         assert_eq!(real[WHICH].as_deref(), Some(REAL));
         assert!(real.get("CLAUDE_CONFIG_DIR").is_none_or(Option::is_none));
         assert!(!real.keys().any(|name| name.starts_with("MOCK_")));
+        // The user's own settings may offer an advisor on a larger model.
+        assert_eq!(real["CLAUDE_CODE_DISABLE_ADVISOR_TOOL"].as_deref(), Some("1"));
     }
 
     /// A long prompt goes to the program behind a `.cmd`, which the app has to find.

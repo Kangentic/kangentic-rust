@@ -60,6 +60,7 @@ use crate::core::log::Records;
 use crate::core::outside::{Log, NoReports};
 use crate::core::shared::OpenNow;
 use crate::core::thread::Registry;
+use crate::preview::PreviewAgents;
 
 /// Times the starts of programs on the desk's thread. A start elsewhere holds up no window, and the original does not see
 /// those of its other processes either.
@@ -254,6 +255,10 @@ impl Developer {
             Arc::clone(&from.starting.off_main),
             Arc::new(previews::TrustOfAgents(Arc::clone(&from.sides.agents.registry))),
         );
+        let clones = match PreviewAgents::here() {
+            PreviewAgents::Mock => clones,
+            PreviewAgents::Real => clones.without_plan_mode(),
+        };
         let seeds = Seeds::new(SeedParts {
             clones: clones.clone(),
             app: Arc::new(AppForSeeds {

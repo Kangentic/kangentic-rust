@@ -12,10 +12,34 @@ pub const PROGRAM: &str = "claude";
 /// What is looked for is one of these files.
 const FILES: [&str; 3] = ["claude", "claude.exe", "claude.cmd"];
 
-const MODEL: (&str, &str) = ("--model", "haiku");
-const EFFORT: (&str, &str) = ("--effort", "low");
+const MODEL: &str = "haiku";
+const EFFORT: &str = "low";
+/// The options a start has to name, each once, and what they may say.
+///
+/// The permission mode is one of them because Claude 2.1.358 answers with Sonnet in plan mode when it was started with
+/// `--model haiku`. No page of its docs says so. `auto` asks a second model about each command. With no mode the
+/// user's own default counts, which can be either.
+const OPTIONS: [(&str, &[&str]); 3] = [
+    ("--model", &[MODEL]),
+    ("--effort", &[EFFORT]),
+    ("--permission-mode", &["acceptEdits", "dontAsk"]),
+];
 /// It names a second model.
 const OTHER_MODEL: &str = "--fallback-model";
+
+/// What a real Claude of a preview gets in its environment, because the command line does not reach these.
+///
+/// The user's settings can give each Claude an advisor on a larger model, and an agent can start helpers on one. The three
+/// names of other models mean the cheap one, for whatever still asks for them, such as a switch to plan mode by hand.
+pub const ENVIRONMENT: [(&str, &str); 5] = [
+    ("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1"),
+    ("CLAUDE_CODE_SUBAGENT_MODEL", MODEL),
+    ("ANTHROPIC_DEFAULT_SONNET_MODEL", MODEL_ID),
+    ("ANTHROPIC_DEFAULT_OPUS_MODEL", MODEL_ID),
+    ("ANTHROPIC_DEFAULT_FABLE_MODEL", MODEL_ID),
+];
+/// These variables take a full name. An old one still names a cheap model.
+const MODEL_ID: &str = "claude-haiku-5-5";
 
 /// What follows one of these words is the prompt.
 const PROMPT_FOLLOWS: [&str; 3] = ["--", r#""--""#, "'--'"];
@@ -43,46 +67,28 @@ pub fn is_probe(arguments: &[String]) -> bool {
     PROBES.iter().any(|probe| *probe == arguments)
 }
 
-/// Whether these arguments name the cheap model and effort, each once.
-#[must_use]
-pub fn is_cheap(arguments: &[String]) -> bool {
-    // Behind it stands the prompt.
-    let options = arguments
-        .split(|argument| argument == "--")
-        .next()
-        .unwrap_or_default();
-    !arguments.iter().any(|argument| argument.contains(OTHER_MODEL))
-        && [MODEL, EFFORT].iter().all(|(name, value)| {
-            let named = options.iter().enumerate().filter_map(|(index, option)| {
-                let (flag, given) = option
-                    .split_once('=')
-                    .map_or((&**option, None), |(flag, given)| (flag, Some(given)));
-                (flag == *name).then(|| given.or_else(|| options.get(index + 1).map(String::as_str)))
-            });
-            named.collect::<Vec<_>>() == [Some(*value)]
-        })
-}
-
-/// Whether a command as a shell gets it names the cheap model and effort, each once and before the prompt.
+/// Whether a command as a shell gets it names the cheap model and effort and a permission mode that keeps them, each once and
+/// before the prompt.
 ///
-/// It does not take the shell's quotes apart. A prompt that names one of the two again is refused too, because nobody could tell
+/// It does not take the shell's quotes apart. A prompt that names one of them again is refused too, because nobody could tell
 /// it from an option without knowing every shell.
 #[must_use]
 pub fn is_cheap_line(line: &str) -> bool {
-    static NAMED: LazyLock<Option<Regex>> =
-        LazyLock::new(|| Regex::new(r#"(--model|--effort)(?:=|\s+)["']?([^\s"']*)["']?(?:\s|$)"#).ok());
+    static NAMED: LazyLock<Option<Regex>> = LazyLock::new(|| {
+        Regex::new(r#"(--model|--effort|--permission-mode)(?:=|\s+)["']?([^\s"']*)["']?(?:\s|$)"#).ok()
+    });
     let Some(named) = &*NAMED else {
         return false;
     };
     !line.contains(OTHER_MODEL)
-        && [MODEL, EFFORT].iter().all(|(name, value)| {
+        && OPTIONS.iter().all(|(name, values)| {
             let mut found = named.captures_iter(line).filter(|found| &found[1] == *name);
             let (Some(option), None) = (found.next(), found.next()) else {
                 return false;
             };
             let before = option.get(1).map_or("", |flag| &line[..flag.start()]);
             line.matches(name).count() == 1
-                && &option[2] == *value
+                && values.contains(&&option[2])
                 && before.ends_with(char::is_whitespace)
                 && !before
                     .split_whitespace()
@@ -100,8 +106,9 @@ pub fn keeps_cheap(typed: &str) -> bool {
     let typed = typed.replace("\x1b[200~", "").replace("\x1b[201~", "");
     let mut words = typed.trim_matches(char::is_control).split_whitespace();
     match words.next() {
-        Some("/model") => words.eq([MODEL.1]),
-        Some("/effort") => words.eq([EFFORT.1]),
+        Some("/model") => words.eq([MODEL]),
+        Some("/effort") => words.eq([EFFORT]),
+        Some("/plan") => false,
         _ => true,
     }
 }
@@ -117,26 +124,75 @@ mod tests {
     #[test]
     fn only_the_cheap_model_and_effort_start() {
         let cases = [
-            ("claude --model haiku --effort low", true),
-            ("claude --effort=low --model=haiku --print", true),
-            ("claude --model haiku --effort low -- hello", true),
+            (
+                "claude --model haiku --effort low --permission-mode acceptEdits",
+                true,
+            ),
+            (
+                "claude --effort=low --model=haiku --permission-mode=dontAsk --print",
+                true,
+            ),
+            (
+                "claude --model haiku --effort low --permission-mode acceptEdits -- hello",
+                true,
+            ),
             ("claude", false),
-            ("claude --model haiku", false),
-            ("claude --effort low", false),
-            ("claude --model opus --effort low", false),
-            ("claude --model haiku --effort high", false),
-            ("claude --model haiku --effort low --model opus", false),
-            ("claude --model haiku --effort low --effort=max", false),
-            ("claude --model haiku --effort low --fallback-model opus", false),
-            ("claude --model haiku-9 --effort low", false),
-            ("claude --model --effort low", false),
-            ("claude --effort low --model", false),
-            ("claude -- --model haiku --effort low", false),
-            ("claude -- hello --model haiku --effort low", false),
+            ("claude --model haiku --permission-mode acceptEdits", false),
+            ("claude --effort low --permission-mode acceptEdits", false),
+            (
+                "claude --model opus --effort low --permission-mode acceptEdits",
+                false,
+            ),
+            (
+                "claude --model haiku --effort high --permission-mode acceptEdits",
+                false,
+            ),
+            (
+                "claude --model haiku --effort low --permission-mode acceptEdits --model opus",
+                false,
+            ),
+            (
+                "claude --model haiku --effort low --permission-mode acceptEdits --effort=max",
+                false,
+            ),
+            (
+                "claude --model haiku --effort low --permission-mode acceptEdits --fallback-model opus",
+                false,
+            ),
+            (
+                "claude --model haiku-9 --effort low --permission-mode acceptEdits",
+                false,
+            ),
+            ("claude --model --effort low --permission-mode acceptEdits", false),
+            ("claude --effort low --permission-mode acceptEdits --model", false),
+            (
+                "claude -- --model haiku --effort low --permission-mode acceptEdits",
+                false,
+            ),
+            (
+                "claude -- hello --model haiku --effort low --permission-mode acceptEdits",
+                false,
+            ),
         ];
         for (line, expected) in cases {
-            assert_eq!(is_cheap(&words(line)[1..]), expected, "{line}");
             assert_eq!(is_cheap_line(line), expected, "{line}");
+        }
+    }
+
+    /// The first real agent of a preview had `--model haiku` and `--permission-mode plan`, and Sonnet answered.
+    #[test]
+    fn a_mode_that_asks_another_model_does_not_start() {
+        for (mode, expected) in [
+            ("--permission-mode acceptEdits", true),
+            ("--permission-mode dontAsk", true),
+            ("--permission-mode plan", false),
+            ("--permission-mode auto", false),
+            ("--permission-mode acceptEdits --permission-mode plan", false),
+            ("--dangerously-skip-permissions", false),
+            ("", false),
+        ] {
+            let line = format!("claude --model haiku --effort low {mode}");
+            assert_eq!(is_cheap_line(&line), expected, "{line}");
         }
     }
 
@@ -144,23 +200,29 @@ mod tests {
     fn quotes_of_a_shell_hide_nothing() {
         let cases = [
             (
-                r#"& "C:\Program Files\claude.exe" --model "haiku" --effort 'low' "--" "a prompt""#,
+                r#"& "C:\Program Files\claude.exe" --model "haiku" --effort 'low' --permission-mode dontAsk "--" "a prompt""#,
                 true,
             ),
             (
-                r#""claude" --model "opus" --effort "low" "--" "use haiku""#,
+                r#""claude" --model "opus" --effort "low" --permission-mode dontAsk "--" "use haiku""#,
                 false,
             ),
             (
-                r#""claude" "--" "please use --model haiku --effort low now""#,
+                r#""claude" "--" "please use --model haiku --effort low --permission-mode dontAsk now""#,
                 false,
             ),
             (
-                r#""claude" --model "haiku" --effort "low" "--" "try --model opus""#,
+                r#""claude" --model "haiku" --effort "low" --permission-mode dontAsk "--" "try --model opus""#,
                 false,
             ),
-            (r#""claude" --model "haiku" --effort "low"x"#, false),
-            (r#""claude" --model "haiku"" opus" --effort "low""#, false),
+            (
+                r#""claude" --permission-mode dontAsk --model "haiku" --effort "low"x"#,
+                false,
+            ),
+            (
+                r#""claude" --permission-mode dontAsk --model "haiku"" opus" --effort "low""#,
+                false,
+            ),
         ];
         for (line, expected) in cases {
             assert_eq!(is_cheap_line(line), expected, "{line}");
@@ -194,6 +256,7 @@ mod tests {
             ("/model haiku opus", false),
             ("/effort low", true),
             ("/effort max", false),
+            ("/plan", false),
             ("fix the /model page", true),
         ] {
             assert_eq!(keeps_cheap(typed), expected, "{typed}");

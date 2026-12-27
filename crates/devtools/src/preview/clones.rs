@@ -34,7 +34,8 @@ const PREVIEW_MODEL: &str = "haiku";
 const PREVIEW_EFFORT: &str = "low";
 /// What a column on `auto` gets, which the cheap model does not offer.
 const PREVIEW_PERMISSION_MODE: &str = "acceptEdits";
-const REPLACED_PERMISSION_MODE: &str = "auto";
+const AUTO_MODE: &str = "auto";
+const PLAN_MODE: &str = "plan";
 
 const CLONE_ATTEMPTS: u32 = 3;
 /// Another session's git can pack an object away in the middle of a clone. Two waits outlast that.
@@ -138,6 +139,7 @@ pub struct PreviewCloneParts {
 pub struct PreviewClones {
     parts: PreviewCloneParts,
     created: Arc<AtomicU32>,
+    has_no_plan_mode: bool,
 }
 
 impl PreviewClones {
@@ -146,6 +148,17 @@ impl PreviewClones {
         Self {
             parts,
             created: Arc::default(),
+            has_no_plan_mode: false,
+        }
+    }
+
+    /// Also takes the plan mode out of their columns, in which a real agent answers with a larger model than it was started on.
+    /// The original leaves it in.
+    #[must_use]
+    pub fn without_plan_mode(self) -> Self {
+        Self {
+            has_no_plan_mode: true,
+            ..self
         }
     }
 
@@ -307,13 +320,18 @@ impl PreviewClones {
     /// `forcePreviewCheapModels(cloneDir)`: writes `kangentic.local.json`, which goes over the team's board.
     async fn force_cheap_models(&self, folder: &str) {
         let (parts, clone_folder) = (self.parts.clone(), folder.to_owned());
+        let replaced: &[&str] = if self.has_no_plan_mode {
+            &[AUTO_MODE, PLAN_MODE]
+        } else {
+            &[AUTO_MODE]
+        };
         let forced = blocking(move || {
             let path = |name| parts.git.platform.join(&[&clone_folder, name]);
             if !parts.files.exists(&path(TEAM_CONFIG)) {
                 return Ok(());
             }
             let team = parts.files.read_text(&path(TEAM_CONFIG))?;
-            match cheap_overrides(&team)? {
+            match cheap_overrides(&team, replaced)? {
                 Some(local) => parts.files.write(&path(LOCAL_CONFIG), local.as_bytes()),
                 None => Ok(()),
             }
@@ -387,7 +405,7 @@ async fn clear(
 /// The text of `kangentic.local.json` for this board: every column on the cheap model, and on some a few
 /// automations to look at. `None` when the board has no column with an id, because a column the team's file
 /// does not know would be added as a new one.
-fn cheap_overrides(team: &str) -> io::Result<Option<String>> {
+fn cheap_overrides(team: &str, replaced_modes: &[&str]) -> io::Result<Option<String>> {
     let team: Value = parse_json(team).map_err(io::Error::other)?;
     let Some(columns) = team.get("columns").and_then(Value::as_array) else {
         return Ok(None);
@@ -395,7 +413,10 @@ fn cheap_overrides(team: &str) -> io::Result<Option<String>> {
     if columns.iter().any(Value::is_null) {
         return Err(io::Error::other("a column is null"));
     }
-    let overrides: Vec<Value> = columns.iter().filter_map(override_of).collect();
+    let overrides: Vec<Value> = columns
+        .iter()
+        .filter_map(|column| override_of(column, replaced_modes))
+        .collect();
     if overrides.is_empty() {
         return Ok(None);
     }
@@ -403,14 +424,14 @@ fn cheap_overrides(team: &str) -> io::Result<Option<String>> {
     Ok(Some(format!("{local}\n")))
 }
 
-fn override_of(column: &Value) -> Option<Value> {
+fn override_of(column: &Value, replaced_modes: &[&str]) -> Option<Value> {
     let text = |key: &str| column.get(key).and_then(Value::as_str);
     let mut fields = Map::new();
     fields.insert("id".to_owned(), json!(text("id")?));
     fields.insert("modelOverride".to_owned(), json!(PREVIEW_MODEL));
     fields.insert("effortOverride".to_owned(), json!(PREVIEW_EFFORT));
-    // Only `auto`: `plan` is a way of working, not how much an agent may do.
-    if text("permissionMode") == Some(REPLACED_PERMISSION_MODE) {
+    // The original replaces only `auto`: `plan` is a way of working, not how much an agent may do.
+    if text("permissionMode").is_some_and(|mode| replaced_modes.contains(&mode)) {
         fields.insert("permissionMode".to_owned(), json!(PREVIEW_PERMISSION_MODE));
     }
     if let Some(automations) = text("name").and_then(shown_automations) {

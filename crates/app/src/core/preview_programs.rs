@@ -52,7 +52,9 @@ const POLICY_QUESTION: [&str; 4] = ["-NoProfile", "-NonInteractive", "-Command",
 enum Refused {
     #[error("only the mock agent starts here. The real one needs `preview --real-agents`")]
     OnlyTheMock,
-    #[error("a real agent starts only on the cheapest model at the lowest effort")]
+    #[error(
+        "a real agent starts only on the cheapest model at the lowest effort, and in the mode Accept Edits or Don't Ask, because others ask a larger model"
+    )]
     NotCheap,
     #[error("two real agents run already, and more do not start here")]
     TooMany,
@@ -264,7 +266,8 @@ mod tests {
     use super::*;
 
     const MOCK: &str = r"C:\data\mock-agent\claude.cmd";
-    const CHEAP: &str = r#""C:\bin\claude.exe" --model "haiku" --effort "low" "--" "hello""#;
+    const CHEAP: &str =
+        r#""C:\bin\claude.exe" --model "haiku" --effort "low" --permission-mode acceptEdits "--" "hello""#;
 
     fn asked<'a>(
         session_id: &'a str,
@@ -304,7 +307,14 @@ mod tests {
                 Err(Refused::NotCheap),
             ),
             ("claude", Err(Refused::NotCheap)),
-            ("codex --model haiku --effort low", Err(Refused::NotCheap)),
+            (
+                "claude --model haiku --effort low --permission-mode plan",
+                Err(Refused::NotCheap),
+            ),
+            (
+                "codex --model haiku --effort low --permission-mode acceptEdits",
+                Err(Refused::NotCheap),
+            ),
         ] {
             assert_eq!(real.check(asked("1", command, &nobody)), expected, "{command}");
         }
