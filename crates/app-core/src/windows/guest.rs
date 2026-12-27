@@ -370,7 +370,7 @@ impl GuestRules {
         }
     }
 
-    /// The events of a WebView2 page. It zooms by itself and tells the result, and it tells of no mouse button, so
+    /// The events of a WebView2 page. It zooms by itself and tells the result. It tells of no mouse button itself, so
     /// the page is the user's again when it gets the keyboard.
     pub fn pane_event(&self, event: &PaneEvent) {
         match event {
