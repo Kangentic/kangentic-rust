@@ -228,10 +228,11 @@ impl ConfigManager {
     }
 
     /// A project's own settings, read from its file now. None when it has none.
+    ///
+    /// Nobody waits for the turn while the file is read. A save or another read that ends meanwhile is the answer.
     #[must_use]
     pub fn load_project_overrides(&self, project: &Path) -> Option<Values> {
-        let turn = self.inner.turn.lock();
-        self.inner.load_project(&turn, project)
+        self.inner.read_again(project)
     }
 
     /// The same, read on another thread.

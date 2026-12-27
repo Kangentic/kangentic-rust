@@ -684,6 +684,44 @@ async fn nobody_waits_for_a_slow_disk_to_read_what_was_saved() {
     assert_eq!(app.writer.writes.load(Ordering::Relaxed), before + 3);
 }
 
+/// The original reads on its one thread, so its recording cannot say this.
+#[tokio::test]
+async fn nobody_waits_for_a_slow_disk_to_read_a_projects_file() {
+    let app = app("win32");
+    app.write(&app.project, r#"{ "theme": "forest" }"#);
+    // The app's and the project's settings are known from here on, so the questions below need no disk.
+    assert_eq!(app.theme(), "forest");
+    app.write(&app.project, r#"{ "theme": "ember" }"#);
+    let file = config_file(&app.project);
+    let reads = || {
+        let reads = app.disk.reads.lock().unwrap();
+        reads.iter().filter(|read| **read == file).count()
+    };
+    let before = reads();
+    let slow = app.disk.slow.hold();
+    let (settings, project) = (app.settings.clone(), app.project.clone());
+    let reader = std::thread::spawn(move || settings.load_project_overrides(&project));
+    app.until(|| reads() == before + 1).await;
+
+    // Asked on a thread of their own, so that a question which waits fails the test instead of stopping it.
+    let (sender, answer) = std::sync::mpsc::channel();
+    let (settings, project) = (app.settings.clone(), app.project.clone());
+    std::thread::spawn(move || {
+        let theme = settings.load()["theme"].clone();
+        sender
+            .send((theme, settings.known_project_overrides(&project)))
+            .ok();
+    });
+    assert_eq!(
+        answer.recv_timeout(Duration::from_secs(30)),
+        Ok((json!("dark"), Some(themed("forest")))),
+        "an answer while the disk is held"
+    );
+    assert!(!reader.is_finished(), "the file is still being read");
+    drop(slow);
+    assert_eq!(reader.join().unwrap(), Some(themed("ember")));
+}
+
 #[tokio::test]
 async fn a_save_says_whether_it_is_on_the_disk() {
     let app = app("win32");
