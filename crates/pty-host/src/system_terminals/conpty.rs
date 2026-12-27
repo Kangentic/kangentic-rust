@@ -372,7 +372,8 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
             code: code_of(&error),
         })?;
     drop((console_input, console_output));
-    // Nothing could end it later. Closing its console, which the way out does, ends it now.
+    // Windows takes a program of its Store out of every job. Nothing could end such a shell later. Closing its console, which the
+    // way out does, ends it now.
     let fence = Fence::here();
     if fence.is_of_a_preview() && !fence.holds(shell.process.as_handle()) {
         return Err(refused("the shell did not start inside the preview"));

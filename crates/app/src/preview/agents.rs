@@ -4,6 +4,7 @@
 //! `core/preview_programs.rs` holds that one to the cheapest model at the lowest effort. Neither opens anything: that takes the
 //! job of the preview (`core/may_start.rs`).
 
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -15,7 +16,7 @@ use kangentic_agent_common::shared::inherited_session::is_of_a_session;
 use super::data::TASK_TAG;
 use crate::core::{home_folder, plain_path};
 
-/// Only the supervisor sets it. Whatever else it says is the mock agent.
+/// Only the supervisor sets it. Any other value means the mock agent.
 const WHICH: &str = "KANGENTIC_PREVIEW_AGENTS";
 const REAL: &str = "real";
 
@@ -39,13 +40,16 @@ impl PreviewAgents {
     pub fn give(self, window: &mut Command, data: &Path) {
         without_the_session(window);
         window.env_remove(TASK_TAG);
+        if let Some(path) = std::env::var_os("PATH").and_then(|path| without_the_store(&path)) {
+            window.env("PATH", path);
+        }
         match self {
             Self::Real => {
                 window.env(WHICH, REAL);
             }
             Self::Mock => {
                 // So neither the mock agent nor a real one that somebody types in a terminal finds the user's.
-                window.env("CLAUDE_CONFIG_DIR", Path::new(&home_folder(data)).join(".claude"));
+                window.env("CLAUDE_CONFIG_DIR", settings_folder(data));
                 // It stays on the screen, works on each message and keeps its conversation, as a real one.
                 window.envs([
                     ("MOCK_CLAUDE_TUI_REPAINT", "1"),
@@ -67,6 +71,28 @@ pub fn without_the_session(command: &mut Command) {
     }
 }
 
+/// A PATH that finds no program of the Microsoft Store, or `None` when it has none already.
+///
+/// Windows puts such a program in a job of its own, outside of the preview's, and lets nobody add it. So it would outlive the
+/// preview, and the app could not end it. PowerShell 7 is often one. A terminal then opens the next shell of the list.
+fn without_the_store(path: &OsStr) -> Option<OsString> {
+    let is_the_stores = |folder: &PathBuf| {
+        let mut parts = folder.components();
+        parts.any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
+    };
+    let folders: Vec<_> = std::env::split_paths(path).collect();
+    if !folders.iter().any(is_the_stores) {
+        return None;
+    }
+    let others = folders.into_iter().filter(|folder| !is_the_stores(folder));
+    std::env::join_paths(others).ok()
+}
+
+/// `~/.claude` of the mock agent.
+fn settings_folder(data: &Path) -> PathBuf {
+    Path::new(&home_folder(data)).join(".claude")
+}
+
 /// The program of the mock agent, in the data of a preview.
 pub fn mock_agent(data: &Path) -> PathBuf {
     let ending = if cfg!(windows) { ".cmd" } else { "" };
@@ -77,6 +103,8 @@ pub fn mock_agent(data: &Path) -> PathBuf {
 
 /// Writes it. On Windows it has the shape of the wrapper that the original's tests use, which the app knows how to read.
 pub fn write_mock_agent(data: &Path, checkout: &Path) -> io::Result<PathBuf> {
+    // Nobody signs in here, which makes it on the user's own account.
+    fs::create_dir_all(settings_folder(data))?;
     let program = mock_agent(data);
     if let Some(folder) = program.parent() {
         fs::create_dir_all(folder)?;
@@ -110,9 +138,21 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn a_window_finds_no_program_of_the_store() {
+        let path = |folders: &[&str]| std::env::join_paths(folders).unwrap();
+        let git = Path::new("programs").join("git");
+        let git = git.to_str().unwrap();
+        let aliases = Path::new("local").join("Microsoft").join("WindowsApps");
+        let packages = Path::new("programs").join("windowsapps").join("PowerShell_7");
+        let all = path(&[aliases.to_str().unwrap(), git, packages.to_str().unwrap(), "last"]);
+        assert_eq!(without_the_store(&all), Some(path(&[git, "last"])));
+        assert_eq!(without_the_store(&path(&[git, "last"])), None);
+    }
+
     /// What a command changes of its environment.
     fn changes(command: &Command) -> HashMap<String, Option<String>> {
-        let text = |text: &std::ffi::OsStr| text.to_string_lossy().into_owned();
+        let text = |text: &OsStr| text.to_string_lossy().into_owned();
         let changes = command.get_envs();
         changes
             .map(|(name, value)| (text(name), value.map(text)))
@@ -149,6 +189,7 @@ mod tests {
         fs::write(&script, "").unwrap();
         let program = write_mock_agent(&folder.path().join("data"), &checkout).unwrap();
         assert_eq!(program, mock_agent(&folder.path().join("data")));
+        assert!(settings_folder(&folder.path().join("data")).is_dir());
         if cfg!(windows) {
             let shims = NpmShims::new(&SystemFiles, Platform::current());
             let environment = batch_shim_environment_of(None);
