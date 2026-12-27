@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -6,6 +6,7 @@ use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::local_artifacts::{MAX_ARTIFACT_FILE_BYTES, never_copied};
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
 use kangentic_shared_content::artifacts::task_artifacts::{ArtifactListItem, list_artifacts};
+use kangentic_shared_content::artifacts::viewer_protocol::ARTIFACT_VIEWER_PARTITION;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ArtifactImportFileInput, LocalArtifact, Task};
 use kangentic_ui_common::Tooltip;
@@ -324,6 +325,14 @@ pub fn ArtifactsOverview(
         is_busy,
         onopen,
     };
+    let expected = use_hook(|| Rc::new(RefCell::new(None)));
+    use_effect_on(showing, {
+        let app = app.clone();
+        move |showing| {
+            let next = showing.then(|| app.elsewhere.expect_guest_page(ARTIFACT_VIEWER_PARTITION));
+            drop(expected.replace(next));
+        }
+    });
     let retaken_this_open = use_hook(|| Rc::new(Cell::new(false)));
     use_effect_on(
         (showing, artifacts.clone(), project_id.clone(), task.id.clone()),

@@ -62,6 +62,12 @@ pub trait Elsewhere {
     /// Draws a page of another site.
     fn guest_page(&self, page: GuestPage) -> Element;
 
+    /// A page of this profile is likely to be drawn soon, until the answer is dropped. The original makes no page before it
+    /// is drawn. The port's browser takes longer to make one, so it does that while the person still chooses.
+    fn expect_guest_page(&self, _partition: &'static str) -> Subscription {
+        Subscription::new(|| {})
+    }
+
     /// The terminal of the agent in the drawer. It fills the element it stands in, with `FileDropOverlay` before it and
     /// `TerminalFindBar` after it.
     fn agent_terminal(&self, terminal: AgentTerminal) -> Element;

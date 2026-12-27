@@ -64,6 +64,20 @@ impl Request for OpenPane {
     type Answer = OpenedPane;
 }
 
+/// The page shows what a pane of this jar is opened from, or shows it no more. The core makes one ahead meanwhile, because
+/// making a pane takes the browser longer than all else that the pane's page needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExpectPane {
+    pub partition: String,
+    pub is_expected: bool,
+}
+
+impl Request for ExpectPane {
+    const NAME: &'static str = "pane.expect";
+    type Answer = ();
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ActOnPane {
     pub key: u64,

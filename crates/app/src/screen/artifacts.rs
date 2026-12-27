@@ -15,8 +15,10 @@ use kangentic_ui_artifacts::guest::GuestPage;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::OnboardingProgress;
 use kangentic_ui_changes::line_comment_field;
 use kangentic_ui_stores::{Shared, Subscription};
+use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_terminals::context_bar_pill::PILL;
 use kangentic_ui_terminals::elapsed_time::ElapsedTime;
+use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlTextAreaElement;
 
 use super::app::{App, Links};
@@ -24,6 +26,7 @@ use super::file_paths::path_for_file;
 use super::guest_page::GuestPageView;
 use super::pop_out::CONFIG;
 use super::terminals::{DrawerTerminal, image_paste};
+use crate::pane_messages::ExpectPane;
 
 impl Elsewhere for Links {
     fn is_any_overlay_open(&self) -> bool {
@@ -47,6 +50,24 @@ impl Elsewhere for Links {
         rsx! {
             GuestPageView { page }
         }
+    }
+
+    fn expect_guest_page(&self, partition: &'static str) -> Subscription {
+        let core = self.app().core.clone();
+        let tell = move |is_expected| {
+            let partition = partition.to_owned();
+            // A page that is not made ahead is made when it is drawn.
+            drop(ask(
+                &core,
+                spawn_local,
+                ExpectPane {
+                    partition,
+                    is_expected,
+                },
+            ));
+        };
+        tell(true);
+        Subscription::new(move || tell(false))
     }
 
     fn agent_terminal(&self, terminal: AgentTerminal) -> Element {
