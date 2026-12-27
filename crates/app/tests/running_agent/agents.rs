@@ -16,7 +16,9 @@ use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, PrChecksSendResultOutcome,
 };
 
-use super::columns::{heard, row};
+use super::columns::heard;
+#[cfg(unix)]
+use super::columns::row;
 use super::task_window::say_in;
 #[cfg(unix)]
 use super::task_window::{git_in, recorded, write_gh};
