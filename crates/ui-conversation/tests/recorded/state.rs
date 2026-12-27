@@ -173,6 +173,57 @@ fn holds_a_conversation_as_the_original_did() {
     });
 }
 
+/// When a conversation that is still going asks again, if each answer takes `took` ms. The first one is there at once.
+fn live_reads(took: u32, total: u32) -> Vec<u32> {
+    let window = Rc::new(FakeWindow::default());
+    let conversation = Conversation::new(window.clone(), Rc::new(|| {}));
+    let options = ConversationStateOptions {
+        anchor_session_id: "s1".to_owned(),
+        ..ConversationStateOptions::default()
+    };
+    let draw = || {
+        conversation.draw(options.clone());
+        conversation.after_draw();
+    };
+    draw();
+    let whole = json!({
+        "sessionId": "s1", "taskId": null, "taskTitle": "One", "agentName": "claude", "startedAt": "",
+        "sessionStatus": "running", "source": "live", "sourcePath": null, "entries": [], "degraded": false,
+        "sessions": [], "revision": 1,
+    });
+    play(
+        &window,
+        &[vec![json!("answer"), json!("transcripts.get"), whole]],
+        |_, _| {},
+    );
+    draw();
+    window.take_lines();
+    let (mut reads, mut answers_at) = (Vec::new(), None);
+    for now in 1..=total {
+        let mut steps = vec![vec![json!("wait"), json!(1)]];
+        if answers_at == Some(now) {
+            let same = json!({ "unchanged": true, "revision": 1 });
+            steps.push(vec![json!("answer"), json!("transcripts.get"), same]);
+        }
+        let lines = play(&window, &steps, |_, _| {});
+        if lines.concat().iter().any(|line| line[1] == "transcripts.get") {
+            reads.push(now);
+            answers_at = Some(now + took);
+        }
+    }
+    reads
+}
+
+#[test]
+fn reads_a_live_conversation_twice_a_second_and_a_slow_one_less_often() {
+    assert_eq!(live_reads(10, 2100), [500, 1010, 1520, 2030]);
+    // Ten times as long as the answer took, as from a host.
+    assert_eq!(live_reads(100, 3000), [500, 1600, 2700]);
+    // Never less often than in 0.74.0, as long as it answers in time.
+    assert_eq!(live_reads(400, 6000), [500, 3000, 5500]);
+    assert_eq!(live_reads(2400, 7000), [500, 3400, 6300]);
+}
+
 #[test]
 fn knows_the_same_route_again() {
     check("route-signature", |case| {

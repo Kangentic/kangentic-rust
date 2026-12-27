@@ -33,8 +33,12 @@ use super::tui_anchor::match_tui_viewport_to_row;
 use super::use_conversation_paging::{ConversationPaging, ConversationPagingOptions, Pager, Transcript};
 use super::window::{ConversationWindow, use_conversation_window};
 
-/// How often a conversation that is still going is read again.
+/// How often 0.74.0 reads a conversation that is still going. Here it is the most that a new turn waits.
 const LIVE_REFRESH_MS: f64 = 2500.0;
+/// How long after an answer such a conversation is read again. Without news that costs a look at its files.
+const LIVE_REST_MS: f64 = 500.0;
+/// A read that takes longer, such as one from a host, is followed by a rest of this many times its length.
+const LIVE_REST_FACTOR: f64 = 10.0;
 /// How long after a failed first read it is tried again.
 const READER_RETRY_MS: f64 = 5000.0;
 const COPIED_MS: f64 = 1500.0;
@@ -314,7 +318,6 @@ struct Poll {
     session_id: String,
     project_id: Option<String>,
     want_whole: Cell<bool>,
-    in_flight: Cell<bool>,
     timer: RefCell<Option<Subscription>>,
 }
 
@@ -760,21 +763,19 @@ impl Conversation {
             session_id,
             project_id,
             want_whole: Cell::new(false),
-            in_flight: Cell::new(false),
             timer: RefCell::default(),
         });
-        self.poll_later(&poll);
+        self.poll_later(&poll, LIVE_REST_MS);
         Subscription::new(move || {
             drop(ends);
             drop(poll.timer.take());
         })
     }
 
-    fn poll_later(&self, poll: &Rc<Poll>) {
+    fn poll_later(&self, poll: &Rc<Poll>, delay_ms: f64) {
         let next = Rc::downgrade(poll);
-        let timer = self.later(LIVE_REFRESH_MS, move |conversation| {
+        let timer = self.later(delay_ms, move |conversation| {
             if let Some(poll) = next.upgrade() {
-                conversation.poll_later(&poll);
                 conversation.read_change(&poll);
             }
         });
@@ -782,10 +783,8 @@ impl Conversation {
         drop(poll.timer.replace(Some(timer)));
     }
 
+    /// Reads what changed, and sets the time of the next read once the answer is there.
     fn read_change(&self, poll: &Rc<Poll>) {
-        if poll.in_flight.replace(true) {
-            return;
-        }
         let revision = self
             .held
             .borrow()
@@ -799,18 +798,23 @@ impl Conversation {
         });
         let (itself, poll) = (self.itself.clone(), Rc::clone(poll));
         let window = Rc::clone(&self.window);
+        let asked_at = window.now();
         self.go(async move {
             let answer = asked.await;
-            poll.in_flight.set(false);
-            match answer {
-                Ok(answer) if !poll.life.is_over() => {
-                    if let Some(conversation) = itself.upgrade() {
-                        conversation.keep_change(&poll, answer);
-                    }
-                }
-                Ok(_) => {}
+            let rest_ms = match &answer {
+                Ok(_) => live_rest_ms(window.now() - asked_at),
+                // Each failure is a report, so there are no more of them than in the original.
+                Err(_) => LIVE_REFRESH_MS,
+            };
+            let conversation = itself.upgrade().filter(|_| !poll.life.is_over());
+            if let Some(conversation) = &conversation {
+                conversation.poll_later(&poll, rest_ms);
+            }
+            match (answer, conversation) {
+                (Ok(answer), Some(conversation)) => conversation.keep_change(&poll, answer),
+                (Ok(_), None) => {}
                 // As in the original, also when the conversation has closed since.
-                Err(error) => window.report_failure("conversation", "live_poll", &error),
+                (Err(error), _) => window.report_failure("conversation", "live_poll", &error),
             }
         });
     }
@@ -832,6 +836,14 @@ impl Conversation {
             self.change(|held| held.response = Some(Shared::new(next)));
         }
     }
+}
+
+/// How long to wait after an answer that took `took_ms`. A read is never asked for later than in 0.74.0, unless the one
+/// before it took almost as long as the whole time between two of them there.
+fn live_rest_ms(took_ms: f64) -> f64 {
+    (took_ms * LIVE_REST_FACTOR)
+        .min(LIVE_REFRESH_MS - took_ms)
+        .max(LIVE_REST_MS)
 }
 
 /// Whether a text is there and not empty: what `if (text)` asks.

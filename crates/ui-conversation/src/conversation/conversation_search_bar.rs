@@ -16,7 +16,9 @@ use serde::Serialize;
 use super::display_rows::{DisplayRows, Row};
 use crate::page::blur;
 
-const DEBOUNCE_MS: i32 = 120;
+/// The search starts as soon as the page has done what the key asks of it, and another key before that calls it off.
+/// 0.74.0 waits 120 ms for the typing to rest. Here a search of 1,200 turns takes less than a frame.
+const SEARCH_AFTER_MS: i32 = 0;
 const MAX_RESULTS: usize = 200;
 /// What shows before and after a hit, in UTF-16 units.
 const SNIPPET_RADIUS: usize = 40;
@@ -90,16 +92,16 @@ pub fn ConversationSearchBar(
     input: ElementRef,
 ) -> Element {
     let mut query = use_signal(String::new);
-    let mut debounced_query = use_signal(String::new);
+    let mut searched = use_signal(String::new);
     let mut current_match = use_signal(|| None::<String>);
     use_effect_on(query(), move |typed| {
         let typed = typed.clone();
-        Timeout::new(DEBOUNCE_MS, move || {
-            debounced_query.set(typed);
+        Timeout::new(SEARCH_AFTER_MS, move || {
+            searched.set(typed);
             current_match.set(None);
         })
     });
-    let matches = use_memo_with((rows, debounced_query()), |(rows, query)| {
+    let matches = use_memo_with((rows, searched()), |(rows, query)| {
         Rc::new(find_matches(rows, query))
     });
     let count = matches.len();
@@ -147,7 +149,7 @@ pub fn ConversationSearchBar(
     let position = current.map_or(0, |current| current + 1);
     let count_label = if count > 0 {
         t!("{position} of {total}", position = position, total = count)
-    } else if js::trim(&debounced_query.read()).is_empty() {
+    } else if js::trim(&searched.read()).is_empty() {
         String::new()
     } else {
         t!("No results")
