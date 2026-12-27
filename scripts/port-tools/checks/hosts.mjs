@@ -347,8 +347,14 @@ async function play(kind, { home, folder, server, say }) {
     said['removed'] = await ask('ssh', 'removeHost', hostId);
     said['removed: hosts and projects'] = [await ask('ssh', 'listHosts'), (await ask('projects', 'list')).value.map(({ name }) => name)];
     said['removed: its key'] = fs.readFileSync(path.join(HOST_HOME, '.ssh', 'authorized_keys'), 'utf8').trim().split('\n').filter(Boolean).length;
-    said['added again'] = await ask('ssh', 'addHost', { ...input, expectedFingerprint: changed.fingerprint });
+    const back = await ask('ssh', 'addHost', { ...input, expectedFingerprint: changed.fingerprint });
+    // Its projects start once the host said what it still runs. The link that comes up asks that too, and whoever asks second
+    // does not wait, so the answer can come before.
+    if (back.value) back.value.host.reveal_pending = 'soon';
+    said['added again'] = back;
     await inState('connected');
+    said['added again: its projects may start'] = await until('the start of its projects', async () => (await host()).host.reveal_pending === false)
+      .catch((error) => error.message);
     said['added again: projects'] = (await ask('projects', 'list')).value.map(({ name }) => name);
     said['cleared'] = await ask('ssh', 'clearHostData', hostId);
     said['cleared: projects and the folder there'] = [(await ask('projects', 'list')).value.map(({ name }) => name), fs.existsSync(path.join(HOST_PROJECT, 'README.md'))];
