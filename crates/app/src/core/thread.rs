@@ -181,7 +181,7 @@ pub struct DeskThread {
     pub pushes: Pushes,
     /// The way to the window's program.
     window: WindowLink,
-    /// Whether agents run in this core, which is only in the test container.
+    /// Whether agents run in this core.
     pub has_sessions: bool,
     /// The variables of the core.
     pub homes: OwnHomes,

@@ -2,7 +2,7 @@
 //!
 //! On Windows a start holds its thread, for 17 to 71 ms and for far longer beside other starts. The core answers every
 //! message on one thread. The original starts nothing on that one either: its terminal host does it
-//! (`.claude/rules/main-starts-no-process.md`). The test container has that host. Elsewhere this stands in for it.
+//! (`.claude/rules/main-starts-no-process.md`). Where agents start, there is that host. Elsewhere this stands in for it.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

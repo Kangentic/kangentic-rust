@@ -1,5 +1,5 @@
 //! What the core does when a task's agent ends its turn: the column's rows, the task's next column, and the messages that
-//! waited for the agent. Only in the test container, because only there an agent runs.
+//! waited for the agent. Only where `may_start.rs` lets agents start.
 //!
 //! The rules are in `kangentic-automations`. Here its parts are made, and hear the session manager.
 

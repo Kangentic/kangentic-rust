@@ -185,7 +185,7 @@ pub struct ProgramFrom<'a> {
     pub shared: &'a Shared,
     pub projects: ProjectMessages,
     pub workflows: Rc<Workflows>,
-    /// Only with agents, so only in the test container.
+    /// Only with agents, so only where `may_start.rs` lets them start.
     pub agents: Option<AgentsOfProgram>,
     pub homes: OwnHomes,
     pub awake: Awake,

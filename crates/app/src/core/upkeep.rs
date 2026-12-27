@@ -1,7 +1,7 @@
 //! What the core does for the sessions that run, with nobody asking: it writes what each has used, so a crash loses
 //! little, it tells the Agent Monitor and the sidebar of each change, it checks the tools' connection once an agent has
-//! started, and it knows which tasks are open in a window, so none of those is paused for being idle. Only in the test
-//! container, because only there an agent runs.
+//! started, and it knows which tasks are open in a window, so none of those is paused for being idle. Only where
+//! `may_start.rs` lets agents start.
 
 use std::rc::Rc;
 use std::sync::Arc;

@@ -4,7 +4,7 @@
 //! data folder, they see no variable of this computer, and they find no program. So no settings, sign-in or
 //! conversation of the owner's agents is read. The only program they could start is Git (`programs.rs`).
 //!
-//! In the test container they have its home folder, its variables and its programs (`starting.rs`).
+//! Which home folder, variables and programs they have is up to `starting.rs`.
 
 use std::env::consts::EXE_SUFFIX;
 use std::io;

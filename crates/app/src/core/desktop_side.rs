@@ -100,7 +100,7 @@ pub struct DesktopSide {
     pub clipboard: Rc<ClipboardMessages>,
     pub notifications: Rc<NotificationMessages>,
     pub windows: Rc<WindowMessages>,
-    /// Only with agents, so only in the test container.
+    /// Only with agents, so only where `may_start.rs` lets them start.
     news: Option<(Rc<DesktopNotifier>, Rc<AppBadge>)>,
 }
 

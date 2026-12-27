@@ -62,7 +62,7 @@ pub struct DeveloperFrom<'a> {
     pub shared: &'a Shared,
     pub starting: &'a Starting,
     pub sides: &'a Sides<'a>,
-    /// Only with agents, so only in the test container.
+    /// Only with agents, so only where `may_start.rs` lets them start.
     pub live: Option<&'a LiveAgents>,
     pub artifacts: &'a ArtifactSide,
     pub browsers: &'a BrowserSide,

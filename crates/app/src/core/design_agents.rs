@@ -1,5 +1,5 @@
-//! The Design agents of the tasks, and what the artifacts hear of every agent. Only in the test container, because only
-//! there an agent runs.
+//! The Design agents of the tasks, and what the artifacts hear of every agent. Only where `may_start.rs` lets agents
+//! start.
 //!
 //! The rules are in `kangentic-diagnostics` and `kangentic-artifact-store`. `design_app.rs`, `design_adapters.rs`,
 //! `design_store.rs` and `design_serves.rs` answer what they ask.

@@ -1,5 +1,5 @@
 //! What a workflow asks of the agents of its tasks, and of the one that plans it, in a core that runs none,
-//! as every core outside the test container.
+//! as every core that `may_start.rs` lets start none.
 
 use std::collections::HashSet;
 

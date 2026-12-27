@@ -1,5 +1,5 @@
-//! What an agent reaches another agent with, through the tool server: `McpSteeringContext`. Only in the test container,
-//! because only there an agent runs.
+//! What an agent reaches another agent with, through the tool server: `McpSteeringContext`. Only where `may_start.rs`
+//! lets agents start.
 //!
 //! The rules are in `kangentic-tool-server` and `kangentic-app-core`. The tools ask from threads of their own, and the
 //! answers are on the desk's.

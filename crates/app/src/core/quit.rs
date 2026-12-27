@@ -48,7 +48,7 @@ pub struct Quit {
     app: Rc<CoreParts>,
     timers: Rc<Timers>,
     has_begun: Cell<bool>,
-    /// What it ends stays whole until then. None on this computer, where no agent runs.
+    /// What it ends stays whole until then. None where no agent runs.
     live: Option<LiveAgents>,
 }
 
@@ -98,7 +98,7 @@ impl Quit {
         self.has_begun.get()
     }
 
-    /// What may end the processes this core started. Only the test container has any.
+    /// What may end the processes this core started. There are some only where agents start.
     pub fn processes(&self) -> Option<Arc<dyn Processes>> {
         self.live
             .is_some()

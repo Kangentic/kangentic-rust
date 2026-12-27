@@ -1,5 +1,5 @@
-//! The messages about sessions, and what the core does when a session tells something. Only with [`LiveAgents`], so
-//! only in the test container. Elsewhere `nothing_yet.rs` says that there are no sessions.
+//! The messages about sessions, and what the core does when a session tells something. Only with [`LiveAgents`].
+//! Elsewhere `nothing_yet.rs` says that there are no sessions.
 
 use std::cell::RefCell;
 use std::rc::Rc;

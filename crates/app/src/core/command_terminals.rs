@@ -1,5 +1,5 @@
-//! The Command Terminals: their slots, the conversations they had, what they leave running, and their names. Only in the
-//! test container, because only there an agent runs.
+//! The Command Terminals: their slots, the conversations they had, what they leave running, and their names. Only
+//! where `may_start.rs` lets agents start.
 //!
 //! The rules are in `kangentic-app-messages` and `kangentic-app-services`. Here their parts are made in the order of the
 //! original, and hear the session manager.

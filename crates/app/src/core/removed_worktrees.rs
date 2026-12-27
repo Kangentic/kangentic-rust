@@ -41,8 +41,8 @@ pub fn let_go_of_removed(git: &GitSide) {
         .set_worktree_removing_listener(Some(Arc::new(removing)));
 }
 
-/// `setWorktreeRemovedListener`. The agents write into the settings of their CLIs, so this belongs to a core that has
-/// agents, which is one in the test container.
+/// `setWorktreeRemovedListener`. The agents write into the settings of their CLIs, so this belongs to a core that
+/// has agents.
 pub fn tell_the_agents(
     desk: &Desk,
     shared: &Shared,

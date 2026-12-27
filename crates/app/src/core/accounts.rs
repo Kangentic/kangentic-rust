@@ -1,7 +1,7 @@
 //! The accounts of the agents: the list, its order, and which one an agent runs as.
 //!
 //! Their rows are in the core's global database, and their folders are inside its data folder. A sign-in starts the
-//! agent's own program in a terminal of the program that has the terminals. That one runs in the test container alone,
+//! agent's own program in a terminal of the program that has the terminals. That one runs only where `may_start.rs` lets it,
 //! so elsewhere a sign-in answers that it did not start.
 
 use std::path::Path;

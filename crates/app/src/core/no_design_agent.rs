@@ -1,5 +1,5 @@
-//! What is true for the artifacts of a core with no Design agent and no agent's terminal. No agent runs outside the test
-//! container.
+//! What is true for the artifacts of a core with no Design agent and no agent's terminal. `may_start.rs` says which
+//! core that is.
 
 use std::sync::Arc;
 

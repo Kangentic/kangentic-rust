@@ -23,7 +23,7 @@ pub struct Service {
 
 /// The rest of what opening a project does: its clean-up, its fetches, its pull requests and its search.
 pub const OPEN_PROJECT: &str = "the open project";
-/// The process that has the terminals. Only the test container has one.
+/// The process that has the terminals. There is one only where agents start.
 pub const TERMINAL_HOST: &str = "the terminals";
 /// The connections to the computers of the user. Only the test container makes any.
 pub const HOSTS: &str = "the hosts";
@@ -32,7 +32,7 @@ pub const PHONES: &str = "the phones";
 /// Which servers are GitLab's or Bitbucket's.
 pub const SIGN_INS: &str = "the sign-ins";
 pub const SEARCH_INDEX: &str = "the search index";
-/// Starts the tasks of the workflows, and looks for turns that hang. Only the test container has agents to start.
+/// Starts the tasks of the workflows, and looks for turns that hang. Only where `may_start.rs` lets agents start.
 pub const WORKFLOWS: &str = "the workflows";
 /// The server that agents ask.
 pub const TOOL_SERVER: &str = "the tool server";

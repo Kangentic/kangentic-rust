@@ -1,7 +1,7 @@
 //! The runs of an agent that the app makes by itself: the check of a step, a task's name, a drafted text, a task's
 //! summary and an answer about the project.
 //!
-//! They ask the same adapters as everything else. Outside the test container those find no program, so there such a
+//! They ask the same adapters as everything else. Where no agent starts those find no program, so there such a
 //! run says that the agent is not installed.
 
 use std::rc::Rc;

@@ -1,7 +1,7 @@
 //! What the agents' tools ask about the agents of tasks. The parts that need no session are the same in every core.
 //!
 //! A tool changes the board for real here. What it would say to a running agent waits for the task's next one, and what
-//! would start an agent gives the task its worktree and its branch, where no agent can run. In the test container the
+//! would start an agent gives the task its worktree and its branch, where no agent can run. Where agents start, the
 //! sessions come from `live.rs`.
 
 use std::cell::RefCell;

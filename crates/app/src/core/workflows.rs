@@ -123,7 +123,7 @@ pub struct WorkflowsFrom<'a> {
     pub known: &'a AgentSide,
     pub board: &'a BoardSide,
     pub launches: &'a Rc<dyn LaunchReports>,
-    /// Only in the test container.
+    /// Only where `may_start.rs` lets agents start.
     pub agents: Option<WorkflowAgentsFrom<'a>>,
 }
 
@@ -133,7 +133,7 @@ pub struct WorkflowSide {
     pub messages: Rc<WorkflowMessages>,
     /// Takes what is made of the workflows.
     pub after: AfterWorkflows,
-    /// Only with agents, so only in the test container.
+    /// Only with agents, so only where `may_start.rs` lets them start.
     pub running: Option<RunningWorkflows>,
 }
 

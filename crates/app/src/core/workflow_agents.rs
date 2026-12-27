@@ -1,5 +1,5 @@
-//! What a workflow asks of the agents of its tasks, and of the one that plans it. Only with [`LiveAgents`], so only in
-//! the test container. Elsewhere `no_workflow_agents.rs` answers.
+//! What a workflow asks of the agents of its tasks, and of the one that plans it. Only with [`LiveAgents`].
+//! Elsewhere `no_workflow_agents.rs` answers.
 //!
 //! The rules are in `kangentic-workflow-core`. Here each of its questions goes to the part of the app that knows.
 

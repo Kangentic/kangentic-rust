@@ -1,7 +1,7 @@
 //! Moving a card: the one mover of the app, with all that a move changes.
 //!
-//! On this computer a move makes the worktree and the branch, and starts no agent ([`WorktreeOnly`]). In the test
-//! container the starts of `spawns.rs` do both.
+//! Where no agent starts, a move makes the worktree and the branch ([`WorktreeOnly`]). Elsewhere the
+//! starts of `spawns.rs` do both.
 
 use std::cell::RefCell;
 use std::error::Error;

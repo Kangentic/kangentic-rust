@@ -1,5 +1,5 @@
-//! Writes down when each agent worked and when it waited, which the usage numbers and the task's report read. Only in the
-//! test container, because only there an agent runs.
+//! Writes down when each agent worked and when it waited, which the usage numbers and the task's report read. Only
+//! where `may_start.rs` lets agents start.
 
 use std::cell::RefCell;
 use std::rc::Rc;

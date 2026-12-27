@@ -1,7 +1,7 @@
 //! What the rest of the core asks of the sessions and the agents, one field for each question.
 //!
-//! On this computer [`NoAgents`] answers them all. In the test container the sessions that run do. Who asks does not
-//! know which of the two it is.
+//! Where `may_start.rs` lets no agent start, [`NoAgents`] answers them all. Elsewhere the sessions that run
+//! do. Who asks does not know which of the two it is.
 
 use std::rc::Rc;
 use std::sync::Arc;

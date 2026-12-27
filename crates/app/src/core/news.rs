@@ -51,7 +51,7 @@ pub struct NewsFrom {
     pub http: Arc<dyn Http>,
     pub off_main: Arc<OffMain>,
     pub quit_cause: Arc<QuitCause>,
-    /// Only with agents, so only in the test container.
+    /// Only with agents, so only where `may_start.rs` lets them start.
     pub sessions: Option<Rc<SessionManager>>,
     pub starts: Rc<SpawnProgress>,
 }

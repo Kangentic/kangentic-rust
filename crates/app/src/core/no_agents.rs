@@ -1,6 +1,6 @@
 //! What is true of a core that runs no session and no agent, for the parts that ask about sessions.
 //!
-//! `agent_parts.rs` names each part. In the test container `live.rs` answers for most of them.
+//! `agent_parts.rs` names each part. Where agents start, `live.rs` answers for most of them.
 
 use indexmap::IndexMap;
 use kangentic_accounts::startup::FirstAgent;
@@ -619,7 +619,7 @@ impl TaskSessions for NoAgents {
     }
 }
 
-/// A Stop script starts a program of the user's, so it waits for the test container.
+/// A Stop script starts a program of the user's, so there is none without agents.
 impl TerminalStops for NoAgents {
     fn stop_before_reap<'a>(
         &'a self,

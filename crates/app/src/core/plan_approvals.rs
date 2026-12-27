@@ -1,5 +1,5 @@
-//! Whether the app approves an agent's plan, kept beside each session in the file that the agent's hook reads. Only in
-//! the test container, because only there an agent runs.
+//! Whether the app approves an agent's plan, kept beside each session in the file that the agent's hook reads. Only
+//! where `may_start.rs` lets agents start.
 //!
 //! The writer waits for a read of its file and holds a lock while it reads a board, so it never works on the desk's
 //! thread. What it reads there it asks for, one question at a time.

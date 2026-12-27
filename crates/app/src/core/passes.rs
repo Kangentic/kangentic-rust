@@ -1,5 +1,5 @@
-//! What brings the agents of a project back when it opens, and starts the ones its columns ask for. Only in the test
-//! container, because only there an agent starts.
+//! What brings the agents of a project back when it opens, and starts the ones its columns ask for. Only where
+//! `may_start.rs` lets agents start.
 //!
 //! The rules are in `kangentic-accounts::startup`. Here its questions go to the sessions, the settings and the locks of
 //! this core.

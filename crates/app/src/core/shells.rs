@@ -1,5 +1,5 @@
-//! The plain shell beside a task: what its service asks of the sessions and the projects of this core. Only in the test
-//! container, because only there a terminal runs.
+//! The plain shell beside a task: what its service asks of the sessions and the projects of this core. Only where
+//! `may_start.rs` lets terminals start.
 
 use std::sync::Arc;
 
