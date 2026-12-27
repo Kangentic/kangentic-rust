@@ -30,6 +30,7 @@ pub mod git_worktree_report;
 pub mod kangentic_worktree_path;
 pub mod line_count;
 pub mod push_command;
+pub mod ref_reader;
 pub mod remote_git;
 pub mod spawn_with_abort;
 pub mod task_worktree_folder;

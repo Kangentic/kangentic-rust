@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::git::Git;
 use crate::git_spawn::GitSpawnOptions;
+use crate::ref_reader::RefReader;
 
 const TAG_FETCH_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -193,14 +194,10 @@ impl Git {
 
     /// `classifyBaseRef(projectPath, base)`
     pub async fn classify_base_ref(&self, project_path: &str, base: &str) -> BaseRef {
-        let peel = |reference: String| async move {
-            Ok::<_, Infallible>(self.peel_to_commit(project_path, &reference).await)
-        };
-        let Ok(base_ref) = classify_base_ref_with(peel, base).await;
-        base_ref
+        self.ref_reader(project_path).classify_base_ref(base).await
     }
 
-    async fn branch_form(
+    pub(crate) async fn branch_form(
         &self,
         project_path: &str,
         local_sha: Option<&str>,
@@ -214,33 +211,15 @@ impl Git {
         form
     }
 
-    /// `preferredBranchStartPoint(projectPath, name, known)`. The branch here goes by its full ref, so a tag of
-    /// the same name is never taken for it.
+    /// [`RefReader::preferred_branch_start_point`], for a caller that asks nothing else.
     pub async fn preferred_branch_start_point(
         &self,
         project_path: &str,
         name: &str,
         known: KnownTips,
     ) -> Option<String> {
-        let local_ref = format!("refs/heads/{name}");
-        let remote_ref = format!("refs/remotes/origin/{name}");
-        let tip = |known: Option<Option<String>>, reference: String| async move {
-            match known {
-                Some(known) => known,
-                None => self.peel_to_commit(project_path, &reference).await,
-            }
-        };
-        let (local_sha, remote_sha) = tokio::join!(
-            tip(known.local_sha, local_ref.clone()),
-            tip(known.remote_sha, remote_ref),
-        );
-        let form = self
-            .branch_form(project_path, local_sha.as_deref(), remote_sha.as_deref())
-            .await?;
-        Some(match form {
-            BranchForm::Local => local_ref,
-            BranchForm::Remote => format!("origin/{name}"),
-        })
+        let refs = self.ref_reader(project_path);
+        refs.preferred_branch_start_point(name, known).await
     }
 
     /// `fetchTagFromOrigin(projectPath, name, { signal })`: whether the tag is here now.
@@ -324,6 +303,55 @@ impl Git {
             ),
             Err(error) => failed(GitResolveRefFailure::Git, what_git_said(&error)),
         }
+    }
+}
+
+/// The revisions that say what a branch of this name is: here, on origin, and by the name origin's goes by.
+#[must_use]
+pub fn revisions_of_base(name: &str) -> [String; 3] {
+    ["refs/heads/", "refs/remotes/origin/", "origin/"].map(|start| format!("{start}{name}^{{commit}}"))
+}
+
+impl RefReader<'_> {
+    /// `classifyBaseRef(projectPath, base)`
+    pub async fn classify_base_ref(&self, base: &str) -> BaseRef {
+        let name = js::trim(base);
+        if is_plausible_ref_name(name) {
+            self.read_ahead(revisions_of_base(name).to_vec()).await;
+        }
+        let peel = |reference: String| async move { Ok::<_, Infallible>(self.peel(&reference).await) };
+        let Ok(base_ref) = classify_base_ref_with(peel, base).await;
+        base_ref
+    }
+
+    /// `preferredBranchStartPoint(projectPath, name, known)`. The branch here goes by its full ref, so a tag of
+    /// the same name is never taken for it.
+    pub async fn preferred_branch_start_point(&self, name: &str, known: KnownTips) -> Option<String> {
+        let local_ref = format!("refs/heads/{name}");
+        let remote_ref = format!("refs/remotes/origin/{name}");
+        let unknown = [
+            (known.local_sha.is_none(), local_ref.as_str()),
+            (known.remote_sha.is_none(), remote_ref.as_str()),
+        ];
+        let unknown: Vec<&str> = unknown
+            .into_iter()
+            .filter_map(|(is_unknown, reference)| is_unknown.then_some(reference))
+            .collect();
+        self.read_commits(&unknown).await;
+        let tip = async |known: Option<Option<String>>, reference: &str| match known {
+            Some(known) => known,
+            None => self.peel(reference).await,
+        };
+        let local_sha = tip(known.local_sha, &local_ref).await;
+        let remote_sha = tip(known.remote_sha, &remote_ref).await;
+        let form = self
+            .git()
+            .branch_form(self.repository(), local_sha.as_deref(), remote_sha.as_deref())
+            .await?;
+        Some(match form {
+            BranchForm::Local => local_ref,
+            BranchForm::Remote => format!("origin/{name}"),
+        })
     }
 }
 
@@ -447,13 +475,19 @@ mod tests {
     #[tokio::test]
     async fn says_why_git_did_not_run_when_git_said_nothing() {
         let fake = fake_git();
-        for _ in 0..4 {
-            fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
+        fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
+        let git = fake.git.clone();
+        let showing = tokio::spawn(async move { git.resolve_ref_for_display("/p", "v9.9.9", false).await });
+        // It asks for the branch and then for the tag, and git starts for neither.
+        for asked in 1..=2 {
+            while fake.processes.lines().len() < asked {
+                tokio::task::yield_now().await;
+            }
+            fake.processes.last().exits(128);
         }
-        let shown = fake.git.resolve_ref_for_display("/p", "v9.9.9", false).await;
         let expected = (GitResolveRefFailure::Git, "spawn git ENOENT".to_owned());
-        assert_eq!(reason(shown), expected);
-        assert_eq!(fake.lines().len(), 4);
+        assert_eq!(reason(showing.await.unwrap()), expected);
+        assert_eq!(fake.lines(), ["git rev-parse --verify v9.9.9^{commit}"]);
     }
 
     #[tokio::test]

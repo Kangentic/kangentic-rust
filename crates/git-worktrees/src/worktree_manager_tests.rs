@@ -658,7 +658,10 @@ async fn a_checkout_that_cannot_note_its_base_goes_on() {
     let fake = fake_worktrees_at_host(&remote);
     let tree = fake.host_folder("tree");
     let manager = fake.worktrees.manager(&tree).await.unwrap();
-    manager.configure_new_worktree(&tree, "main").await.unwrap();
+    manager
+        .configure_new_worktree(&tree, "main", false)
+        .await
+        .unwrap();
     let notes = commands(&remote, "config --worktree").len();
     assert_eq!(
         (notes, commands(&remote, "config kangentic.baseBranch").len()),
@@ -695,9 +698,10 @@ async fn a_spare_has_no_branch_until_a_task_takes_it() {
 
     let newer = project.repository.commit_file("second");
     assert!(!project.manager.local_branch_exists("mine").await);
-    let tip = project
-        .manager
-        .switch_spare_to_new_branch(&spare, "mine", "main", "main")
+    let manager = &project.manager;
+    let refs = manager.worktrees.git().ref_reader(&manager.project_path);
+    let tip = manager
+        .switch_spare_to_new_branch(&spare, "mine", "main", "main", &refs, Vec::new())
         .await;
     assert_eq!(tip.unwrap(), Some(newer.clone()));
     assert_ne!(start, newer);

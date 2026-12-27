@@ -1,0 +1,263 @@
+//! What the refs of one repository lead to, asked for together and remembered for one piece of work.
+//!
+//! The original starts one `git rev-parse` for each ref, and asks for some of them two or three times while it makes a
+//! worktree. A start of a program is most of what such a question costs, on Windows above all.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use kangentic_agent_common::process::{ChildEvent, CliStopMode, SpawnOptions};
+
+use crate::base_ref::is_option_shaped_ref;
+use crate::git::Git;
+use crate::git_object_reader::{GitObjectHeader, parse_object_header};
+
+/// Reads refs, each of them once until [`RefReader::forget`].
+pub struct RefReader<'a> {
+    git: &'a Git,
+    repository: &'a str,
+    seen: Mutex<Seen>,
+}
+
+#[derive(Default)]
+struct Seen {
+    /// The id behind each revision that was asked for. `None` when git knows none.
+    ids: HashMap<String, Option<String>>,
+    /// Those that were forgotten. The next question takes them along, because one more name costs nothing.
+    forgotten: Vec<String>,
+}
+
+fn commit_of(reference: &str) -> String {
+    format!("{reference}^{{commit}}")
+}
+
+/// Git takes one name in a line, and reads any other as it is.
+fn is_one_line(revision: &str) -> bool {
+    !revision.is_empty() && !revision.contains(['\r', '\n'])
+}
+
+impl Git {
+    /// Reads the refs of this repository, for one piece of work.
+    #[must_use]
+    pub fn ref_reader<'a>(&'a self, repository: &'a str) -> RefReader<'a> {
+        RefReader {
+            git: self,
+            repository,
+            seen: Mutex::default(),
+        }
+    }
+
+    /// The id behind each revision, from one run of git. The names go in on stdin. Always on this computer, as
+    /// [`Git::peel_to_commit`]. Without an answer of git there is none for any of them.
+    async fn ids_of(&self, repository: &str, revisions: &[String]) -> Vec<Option<String>> {
+        let args = ["cat-file", "--batch-check"].map(str::to_owned);
+        let options = SpawnOptions {
+            cwd: Some(repository.to_owned()),
+            env: (self.parts().environment)(),
+            ..SpawnOptions::default()
+        };
+        let mut run = self.parts().off_main.spawn_off_main("git", &args, &options);
+        let mut names = revisions.join("\n");
+        names.push('\n');
+        run.child.handle.write_stdin(names.as_bytes());
+        run.child.handle.end_stdin();
+
+        let mut printed = Vec::new();
+        let mut lines = 0;
+        while lines < revisions.len() {
+            match run.child.events.recv().await {
+                Some(ChildEvent::Stdout(data)) => {
+                    lines += data.iter().filter(|byte| **byte == b'\n').count();
+                    printed.extend_from_slice(&data);
+                }
+                Some(ChildEvent::Failed(_)) => {
+                    run.stopper.stop(CliStopMode::Process);
+                    break;
+                }
+                Some(ChildEvent::Close(_)) | None => break,
+                Some(_) => {}
+            }
+        }
+        let printed = String::from_utf8_lossy(&printed);
+        let mut lines = printed.lines();
+        revisions
+            .iter()
+            .map(|_| match parse_object_header(lines.next()?)? {
+                GitObjectHeader::Object { object_id, .. } => Some(object_id),
+                GitObjectHeader::Missing => None,
+            })
+            .collect()
+    }
+}
+
+impl RefReader<'_> {
+    pub(crate) const fn git(&self) -> &Git {
+        self.git
+    }
+
+    pub(crate) const fn repository(&self) -> &str {
+        self.repository
+    }
+
+    fn seen(&self) -> MutexGuard<'_, Seen> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Asks for the commits of these refs at once, for whoever asks for one of them later.
+    pub async fn read_commits(&self, references: &[&str]) {
+        let revisions: Vec<String> = references.iter().map(|reference| commit_of(reference)).collect();
+        self.read_ahead(revisions).await;
+    }
+
+    /// Asks for these revisions at once.
+    pub async fn read_ahead(&self, revisions: Vec<String>) {
+        let unread: Vec<String> = {
+            let mut seen = self.seen();
+            let mut unread: Vec<String> = Vec::with_capacity(revisions.len());
+            for revision in revisions {
+                let can_ask = is_one_line(&revision) && !is_option_shaped_ref(&revision);
+                if can_ask && !seen.ids.contains_key(&revision) && !unread.contains(&revision) {
+                    unread.push(revision);
+                }
+            }
+            if unread.is_empty() {
+                return;
+            }
+            for revision in std::mem::take(&mut seen.forgotten) {
+                if !unread.contains(&revision) {
+                    unread.push(revision);
+                }
+            }
+            unread
+        };
+        let ids = self.git.ids_of(self.repository, &unread).await;
+        self.seen().ids.extend(unread.into_iter().zip(ids));
+    }
+
+    /// `git rev-parse --verify <revision>`: the id behind it.
+    pub async fn id_of(&self, revision: &str) -> Option<String> {
+        self.read_ahead(vec![revision.to_owned()]).await;
+        self.seen().ids.get(revision).cloned().flatten()
+    }
+
+    /// `peelToCommit(projectPath, ref)`
+    pub async fn peel(&self, reference: &str) -> Option<String> {
+        if reference.is_empty() || is_option_shaped_ref(reference) {
+            return None;
+        }
+        self.id_of(&commit_of(reference)).await
+    }
+
+    /// Something may have moved the refs, such as a fetch.
+    pub fn forget(&self) {
+        let mut seen = self.seen();
+        let known: Vec<String> = seen.ids.drain().map(|(revision, _)| revision).collect();
+        seen.forgotten.extend(known);
+        seen.forgotten.sort_unstable();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{Asked, Repository, fake_git, real_git};
+
+    /// `git rev-parse`, which the original asks.
+    fn rev_parse(repository: &Repository, revision: &str) -> Option<String> {
+        let output = std::process::Command::new("git")
+            .args(["rev-parse", "--verify", "--quiet", revision])
+            .current_dir(repository.path())
+            .output()
+            .unwrap();
+        let printed = String::from_utf8(output.stdout).unwrap();
+        output.status.success().then(|| printed.trim().to_owned())
+    }
+
+    // runs-here: it starts only git, in repositories of its own.
+    #[tokio::test]
+    async fn knows_what_rev_parse_says() {
+        let repository = Repository::new();
+        let (git, folder) = (real_git(), repository.path());
+        assert_eq!(git.ref_reader(&folder).id_of("HEAD").await, None);
+
+        let first = repository.commit_file("first");
+        repository.git(&["tag", "-a", "v1.0.0", "-m", "release"]);
+        repository.git(&["tag", "both"]);
+        repository.git(&["tag", "tree", "HEAD^{tree}"]);
+        repository.commit_file("second");
+        repository.git(&["branch", "both"]);
+        repository.git(&["branch", "with/slash"]);
+        repository.git(&["update-ref", "refs/remotes/origin/main", "HEAD~1"]);
+        let names = [
+            "HEAD",
+            "refs/heads/main",
+            "refs/remotes/origin/main",
+            "origin/main",
+            "both",
+            "refs/heads/both",
+            "refs/tags/both",
+            "refs/tags/v1.0.0",
+            "v1.0.0",
+            "tree",
+            "with/slash",
+            "nowhere",
+            "two words",
+            "refs/heads/nowhere",
+            &first,
+            &first[..7],
+        ];
+        let reader = git.ref_reader(&folder);
+        reader.read_commits(&names).await;
+        reader.read_ahead(names.map(str::to_owned).to_vec()).await;
+        for name in names {
+            let commit = commit_of(name);
+            assert_eq!(reader.peel(name).await, rev_parse(&repository, &commit), "{name}");
+            assert_eq!(reader.id_of(name).await, rev_parse(&repository, name), "{name}");
+            let alone = git.peel_to_commit(&folder, name).await;
+            assert_eq!(reader.peel(name).await, alone, "{name}");
+        }
+        for refused in ["", "--output=pwned", "two\nlines"] {
+            assert_eq!(reader.peel(refused).await, None);
+        }
+        assert_eq!(git.ref_reader(&repository.at("gone")).peel("HEAD").await, None);
+    }
+
+    #[tokio::test]
+    async fn asks_git_once_until_it_is_told_to_forget() {
+        const ID: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let fake = fake_git();
+        let git = fake.git.clone();
+        let reading = tokio::spawn(async move {
+            let reader = git.ref_reader("/repository");
+            reader.read_commits(&["HEAD", "refs/heads/main"]).await;
+            let before = [reader.peel("HEAD").await, reader.peel("refs/heads/main").await];
+            reader.forget();
+            (before, reader.peel("HEAD").await)
+        });
+        tokio::task::yield_now().await;
+        let child = fake.processes.last();
+        assert_eq!(
+            child.asked(),
+            [
+                Asked::Write("HEAD^{commit}\nrefs/heads/main^{commit}\n".to_owned()),
+                Asked::EndStdin
+            ]
+        );
+        // The answer can come in pieces, and nobody waits for the end of git.
+        child.prints(&format!("{ID} commit 2"));
+        child.prints("00\nrefs/heads/main^{commit} missing\n");
+        while fake.processes.lines().len() < 2 {
+            tokio::task::yield_now().await;
+        }
+        let again = fake.processes.last();
+        assert_eq!(
+            again.asked()[0],
+            Asked::Write("HEAD^{commit}\nrefs/heads/main^{commit}\n".to_owned())
+        );
+        again.exits(128);
+        let (before, after) = reading.await.unwrap();
+        assert_eq!(before, [Some(ID.to_owned()), None]);
+        assert_eq!(after, None);
+        assert_eq!(fake.processes.lines(), ["git cat-file --batch-check"; 2]);
+    }
+}

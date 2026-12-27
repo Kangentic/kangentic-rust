@@ -4,10 +4,11 @@ use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_shared_domain::js;
 use tokio_util::sync::CancellationToken;
 
-use crate::base_ref::{BaseRef, KnownTips};
+use crate::base_ref::{BaseRef, KnownTips, revisions_of_base};
 use crate::error::GitError;
 use crate::fetch_throttle::{FetchFailureReason, FetchIfStaleOutcome, FetchOptions};
 use crate::git::Git;
+use crate::ref_reader::RefReader;
 
 const MAX_LISTED_BRANCHES: usize = 10;
 
@@ -61,22 +62,6 @@ impl Git {
         self.peel_to_commit(project_path, reference).await.is_some()
     }
 
-    async fn local_start_point(&self, project_path: &str, base: &str) -> Option<String> {
-        let base_ref = self.classify_base_ref(project_path, base).await;
-        if let BaseRef::Branch {
-            local_sha,
-            remote_sha,
-        } = base_ref
-        {
-            let known = KnownTips {
-                local_sha: Some(local_sha),
-                remote_sha: Some(remote_sha),
-            };
-            return self.preferred_branch_start_point(project_path, base, known).await;
-        }
-        base_ref.fixed_start_point().map(str::to_owned)
-    }
-
     async fn list_branches(&self, project_path: &str) -> Vec<String> {
         let args = ["branch", "--format=%(refname:short)"];
         let output = self.exec_git(project_path, &args).await.unwrap_or_default();
@@ -89,8 +74,7 @@ impl Git {
             .collect()
     }
 
-    /// `resolveWorktreeBase(projectPath, taskBaseBranch, defaultBaseBranch, { signal })`. A base the task names
-    /// is the only one tried. Otherwise it is the project's, then `main`, then `master`.
+    /// [`RefReader::resolve_worktree_base`], for a caller that asks nothing else.
     pub async fn resolve_worktree_base(
         &self,
         project_path: &str,
@@ -98,15 +82,50 @@ impl Git {
         default_base_branch: &str,
         signal: Option<&CancellationToken>,
     ) -> Result<WorktreeBaseResolution, GitError> {
-        if !self.has_commits(project_path).await {
-            return Ok(WorktreeBaseResolution::NoCommits);
+        let refs = self.ref_reader(project_path);
+        refs.resolve_worktree_base(task_base_branch, default_base_branch, signal)
+            .await
+    }
+}
+
+impl RefReader<'_> {
+    async fn local_start_point(&self, base: &str) -> Option<String> {
+        let base_ref = self.classify_base_ref(base).await;
+        if let BaseRef::Branch {
+            local_sha,
+            remote_sha,
+        } = base_ref
+        {
+            let known = KnownTips {
+                local_sha: Some(local_sha),
+                remote_sha: Some(remote_sha),
+            };
+            return self.preferred_branch_start_point(base, known).await;
         }
+        base_ref.fixed_start_point().map(str::to_owned)
+    }
+
+    /// `resolveWorktreeBase(projectPath, taskBaseBranch, defaultBaseBranch, { signal })`. A base the task names
+    /// is the only one tried. Otherwise it is the project's, then `main`, then `master`.
+    pub async fn resolve_worktree_base(
+        &self,
+        task_base_branch: Option<&str>,
+        default_base_branch: &str,
+        signal: Option<&CancellationToken>,
+    ) -> Result<WorktreeBaseResolution, GitError> {
+        let (git, project_path) = (self.git(), self.repository());
         let task_base = task_base_branch.map(js::trim).filter(|base| !base.is_empty());
         let explicit = task_base.is_some();
         let candidates = match task_base {
             Some(base) => vec![base.to_owned()],
             None => dedupe(&[default_base_branch, "main", "master"]),
         };
+        let mut first = vec!["HEAD".to_owned()];
+        first.extend(candidates.iter().take(1).flat_map(|base| revisions_of_base(base)));
+        self.read_ahead(first).await;
+        if self.id_of("HEAD").await.is_none() {
+            return Ok(WorktreeBaseResolution::NoCommits);
+        }
         let resolved = |candidate: &str, start_point: String| {
             Ok(WorktreeBaseResolution::Resolved {
                 base_branch: candidate.to_owned(),
@@ -114,11 +133,11 @@ impl Git {
             })
         };
         for candidate in &candidates {
-            if let Some(start_point) = self.local_start_point(project_path, candidate).await {
+            if let Some(start_point) = self.local_start_point(candidate).await {
                 return resolved(candidate, start_point);
             }
         }
-        self.git_at(project_path).await?;
+        git.git_at(project_path).await?;
         for candidate in &candidates {
             if signal.is_some_and(CancellationToken::is_cancelled) {
                 return Err(AbortError.into());
@@ -127,11 +146,10 @@ impl Git {
                 signal: signal.cloned(),
                 non_interactive: false,
             };
-            let fetched = self.fetch_if_stale(project_path, candidate, options).await;
+            let fetched = git.fetch_if_stale(project_path, candidate, options).await;
+            self.forget();
             if fetched.start_point == format!("origin/{candidate}")
-                && self
-                    .ref_resolves_locally(project_path, &fetched.start_point)
-                    .await
+                && self.peel(&fetched.start_point).await.is_some()
             {
                 return resolved(candidate, fetched.start_point);
             }
@@ -141,18 +159,18 @@ impl Git {
             );
             if explicit
                 && is_origin_reachable
-                && self.fetch_tag_from_origin(project_path, candidate, signal).await
+                && git.fetch_tag_from_origin(project_path, candidate, signal).await
             {
                 return resolved(candidate, format!("refs/tags/{candidate}"));
             }
-            if let Some(start_point) = self.local_start_point(project_path, candidate).await {
+            if let Some(start_point) = self.local_start_point(candidate).await {
                 return resolved(candidate, start_point);
             }
         }
         Ok(WorktreeBaseResolution::Unresolvable(UnresolvableBase {
             attempted: candidates,
             explicit,
-            available_branches: self.list_branches(project_path).await,
+            available_branches: git.list_branches(project_path).await,
         }))
     }
 }
@@ -194,7 +212,7 @@ pub fn describe_unresolvable_base(failure: &UnresolvableBase) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, fake_git, printed, real_git};
+    use crate::test_support::{Asked, Repository, fake_git, real_git};
     use kangentic_port_fixtures::load;
     use serde_json::Value;
 
@@ -334,23 +352,37 @@ mod tests {
             let folder = tempfile::tempdir().unwrap();
             let path = folder.path().to_str().unwrap().to_owned();
             let fake = fake_git();
-            // It has a commit, and no ref is known.
-            fake.answer(printed("a1b2c3d\n"));
             let git = fake.git.clone();
             let resolving =
                 tokio::spawn(async move { git.resolve_worktree_base(&path, Some("v1"), "main", None).await });
-            for fetch in 1..=fetches {
-                let is_asked = async {
-                    while fake.processes.started().len() < fetch {
-                        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            let mut played = 0;
+            let playing = async {
+                while !resolving.is_finished() {
+                    tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                    if fake.processes.started().len() == played {
+                        continue;
                     }
-                };
-                tokio::time::timeout(std::time::Duration::from_secs(20), is_asked)
-                    .await
-                    .unwrap();
-                fake.processes.last().complains(said);
-                fake.processes.last().exits(128);
-            }
+                    played += 1;
+                    let git = fake.processes.last();
+                    if let Some(Asked::Write(names)) = git.asked().first() {
+                        // It has a commit, and no ref is known.
+                        for name in names.lines() {
+                            git.prints(&if name == "HEAD" {
+                                format!("{} commit 200\n", "a".repeat(40))
+                            } else {
+                                format!("{name} missing\n")
+                            });
+                        }
+                        git.exits(0);
+                    } else {
+                        git.complains(said);
+                        git.exits(128);
+                    }
+                }
+            };
+            tokio::time::timeout(std::time::Duration::from_secs(20), playing)
+                .await
+                .unwrap();
             assert_eq!(
                 resolving.await.unwrap().unwrap(),
                 unresolvable(&["v1"], true, &[])
@@ -359,7 +391,9 @@ mod tests {
                 "git fetch --no-auto-gc origin v1",
                 "git fetch --no-auto-gc --no-tags origin refs/tags/v1:refs/tags/v1",
             ];
-            assert_eq!(fake.processes.lines(), lines[..fetches]);
+            let mut asked = fake.processes.lines();
+            asked.retain(|line| line.starts_with("git fetch"));
+            assert_eq!(asked, lines[..fetches]);
         }
     }
 

@@ -28,6 +28,7 @@ use crate::git_queue::GitLockOptions;
 use crate::worktree_creation_registry::{CreationHold, path_key};
 use crate::worktree_manager::{
     CreationOptions, WorktreeCreateResult, WorktreeManager, WorktreeSetup, auto_branch_name,
+    revisions_of_start,
 };
 use crate::worktree_removal::{WorktreeRemovalCaller, WorktreeRemovalOptions, WorktreeRemovalProfile};
 use crate::worktrees::{Worktrees, blocking, lock, random_hex};
@@ -466,8 +467,8 @@ impl SpareWorktreePool {
         let options = CreationOptions {
             on_progress: claim.on_progress.as_deref().map(|told| told as _),
             signal: claim.signal.as_ref(),
-            verified_start_point: None,
             on_fetch_outcome: claim.on_fetch_outcome.as_deref().map(|told| told as _),
+            ..CreationOptions::default()
         };
         options.progress("fetching");
         options.throw_if_aborted()?;
@@ -525,13 +526,15 @@ impl SpareWorktreePool {
             return Ok(Taken::Stale);
         }
         let branch_name = auto_branch_name(&claim.task_title, &claim.task_id);
+        let refs = self.worktrees.git().ref_reader(project_path);
+        let everything = revisions_of_start(&claim.inputs.base_branch, &branch_name);
+        let (workers_config, ()) = tokio::join!(manager.workers_config(), refs.read_ahead(everything));
         // The new worktree goes on with the branch an earlier one left.
-        if manager.local_branch_exists(&branch_name).await {
+        if refs.peel(&format!("refs/heads/{branch_name}")).await.is_some() {
             return Ok(Taken::LeftAlone);
         }
-        let git = self.worktrees.git();
-        let resolution = git
-            .resolve_worktree_base(project_path, None, &claim.inputs.base_branch, options.signal)
+        let resolution = refs
+            .resolve_worktree_base(None, &claim.inputs.base_branch, options.signal)
             .await?;
         let WorktreeBaseResolution::Resolved {
             base_branch,
@@ -542,6 +545,7 @@ impl SpareWorktreePool {
         };
         let from_base = CreationOptions {
             verified_start_point: Some(&verified),
+            refs: Some(&refs),
             ..options
         };
         let start_point = manager
@@ -552,7 +556,14 @@ impl SpareWorktreePool {
         *is_spent = true;
         self.worktrees.delete_spare_record(project_path, folder).await?;
         let fork_point_sha = manager
-            .switch_spare_to_new_branch(&spare.path, &branch_name, &start_point, &base_branch)
+            .switch_spare_to_new_branch(
+                &spare.path,
+                &branch_name,
+                &start_point,
+                &base_branch,
+                &refs,
+                workers_config,
+            )
             .await?;
         let short_id = js::first_units(&claim.task_id, 8);
         tracing::info!("[SPARE] task {short_id} took {folder} on {branch_name} at {start_point}");

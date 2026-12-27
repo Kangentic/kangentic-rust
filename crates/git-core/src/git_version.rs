@@ -3,6 +3,7 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_shared_domain::js;
 
 use crate::git::Git;
@@ -45,9 +46,22 @@ impl Git {
         let git = self.clone();
         let version = self.installed_version().get(
             move || async move {
-                let here = (git.parts().current_directory)().ok_or(())?;
-                let client = git.git_at(&here).await.map_err(|_| ())?;
-                let output = client.raw(&["--version"]).await.map_err(|_| ())?;
+                let output = match (git.parts().current_directory)() {
+                    Some(here) => {
+                        let client = git.git_at(&here).await.map_err(|_| ())?;
+                        client.raw(&["--version"]).await.map_err(|_| ())?
+                    }
+                    // The version is the same in every folder.
+                    None => {
+                        let args = ["--version".to_owned()];
+                        let options = ExecOptions {
+                            windows_hide: true,
+                            ..ExecOptions::default()
+                        };
+                        let run = git.parts().off_main.exec_file_async("git", &args, options);
+                        run.await.map_err(|_| ())?.stdout
+                    }
+                };
                 parse_git_version(&output).ok_or(())
             },
             false,

@@ -11,11 +11,12 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_analytics_push::analytics::handled_report::ReportLevel;
 use kangentic_git_core::GitError;
 use kangentic_git_core::base_branch::{WorktreeBaseResolution, describe_unresolvable_base};
-use kangentic_git_core::base_ref::{BaseRef, KnownTips};
+use kangentic_git_core::base_ref::{BaseRef, KnownTips, revisions_of_base};
 use kangentic_git_core::fetch_throttle::{FetchIfStaleOutcome, FetchOptions};
 use kangentic_git_core::git_client::GitClient;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_core::git_version::is_version_at_least;
+use kangentic_git_core::ref_reader::RefReader;
 use kangentic_git_core::task_worktree_folder::{
     task_worktree_folder_for, task_worktree_path_for, worktrees_root_for,
 };
@@ -67,6 +68,8 @@ pub struct CreationOptions<'a> {
     pub verified_start_point: Option<&'a str>,
     /// Told how the fetch of the base went.
     pub on_fetch_outcome: Option<&'a (dyn Fn(&FetchIfStaleOutcome) + Send + Sync)>,
+    /// What the caller has read of the project's refs. Nothing is asked twice then.
+    pub refs: Option<&'a RefReader<'a>>,
 }
 
 impl CreationOptions<'_> {
@@ -220,6 +223,15 @@ fn threads() -> usize {
     std::thread::available_parallelism().map_or(1, usize::from)
 }
 
+/// All that a start on this base with this branch asks of the project's refs, for one question to git.
+pub(crate) fn revisions_of_start(base_branch: &str, branch_name: &str) -> Vec<String> {
+    let mut revisions = vec!["HEAD".to_owned()];
+    revisions.extend(revisions_of_base(base_branch));
+    revisions.push(branch_name.to_owned());
+    revisions.push(format!("refs/heads/{branch_name}^{{commit}}"));
+    revisions
+}
+
 /// The name a branch of this app's own gets.
 pub(crate) fn auto_branch_name(title: &str, task_id: &str) -> String {
     let slug = slugify(title, SLUG_LENGTH);
@@ -335,16 +347,19 @@ impl WorktreeManager {
             "" => "main",
             branch => branch,
         };
-        let git = self.worktrees.git();
-        let resolution = git
-            .resolve_worktree_base(
-                &self.project_path,
-                task.base_branch.as_deref(),
-                default_base,
-                options.signal,
-            )
-            .await?;
-        let (base_branch, start_point) = match resolution {
+        let refs = self.worktrees.git().ref_reader(&self.project_path);
+        let auto_name = auto_branch_name(&task.title, &task.id);
+        let branch_name = task.branch_name.as_deref().unwrap_or(&auto_name);
+        let base = task.base_branch.as_deref().map(js::trim);
+        let base = base.filter(|base| !base.is_empty()).unwrap_or(default_base);
+        let everything = revisions_of_start(base, branch_name);
+        let (workers_config, resolution) =
+            tokio::join!(parallel_checkout_config(&self.git, threads()), async {
+                refs.read_ahead(everything).await;
+                refs.resolve_worktree_base(task.base_branch.as_deref(), default_base, options.signal)
+                    .await
+            });
+        let (base_branch, start_point) = match resolution? {
             WorktreeBaseResolution::NoCommits => {
                 let skip = WorktreeSkip::Because(WorktreeSkipReason::NoCommits);
                 return Ok(EnsureWorktreeResult::Skipped(skip));
@@ -359,10 +374,11 @@ impl WorktreeManager {
         };
         let options = CreationOptions {
             verified_start_point: Some(&start_point),
+            refs: Some(&refs),
             ..options
         };
         let created = self
-            .create_worktree(task, &base_branch, task.branch_name.as_deref(), options)
+            .create_from(task, &base_branch, branch_name, Some(workers_config), options)
             .await?;
         Ok(EnsureWorktreeResult::Created(created))
     }
@@ -379,6 +395,28 @@ impl WorktreeManager {
         custom_branch_name: Option<&str>,
         options: CreationOptions<'_>,
     ) -> Result<WorktreeCreateResult, WorktreeError> {
+        let refs = self.worktrees.git().ref_reader(&self.project_path);
+        let options = CreationOptions {
+            refs: Some(options.refs.unwrap_or(&refs)),
+            ..options
+        };
+        let auto_name = auto_branch_name(&task.title, &task.id);
+        let branch_name = custom_branch_name.unwrap_or(&auto_name);
+        self.create_from(task, base_branch, branch_name, None, options)
+            .await
+    }
+
+    /// `workers_config` is what [`parallel_checkout_config`] said, when the caller asked it before.
+    async fn create_from(
+        &self,
+        task: &Task,
+        base_branch: &str,
+        branch_name: &str,
+        workers_config: Option<Vec<String>>,
+        options: CreationOptions<'_>,
+    ) -> Result<WorktreeCreateResult, WorktreeError> {
+        let own_refs = self.worktrees.git().ref_reader(&self.project_path);
+        let refs = options.refs.unwrap_or(&own_refs);
         let platform = self.worktrees.platform();
         let number = task.display_id.get();
         if number.fract() != 0.0 || number <= 0.0 {
@@ -388,8 +426,6 @@ impl WorktreeManager {
             )));
         }
         let folder_name = task_worktree_folder_for(task);
-        let auto_name = auto_branch_name(&task.title, &task.id);
-        let branch_name = custom_branch_name.unwrap_or(&auto_name);
         let worktrees_folder = worktrees_root_for(&self.project_path, platform);
         let worktree_path = task_worktree_path_for(task, &self.project_path, platform);
 
@@ -402,22 +438,34 @@ impl WorktreeManager {
         }
 
         options.progress("fetching");
+        let workers_config = async {
+            match workers_config {
+                Some(config) => config,
+                None => parallel_checkout_config(&self.git, threads()).await,
+            }
+        };
         let (workers_config, start_point) = tokio::join!(
-            parallel_checkout_config(&self.git, threads()),
-            self.resolve_creation_start_point(base_branch, options)
+            workers_config,
+            self.resolve_creation_start_point(
+                base_branch,
+                CreationOptions {
+                    refs: Some(refs),
+                    ..options
+                }
+            )
         );
         let start_point = start_point?;
         options.progress("creating-worktree");
         options.throw_if_aborted()?;
 
-        let has_branch = self
-            .git
-            .raw(&["rev-parse", "--verify", branch_name])
-            .await
-            .is_ok();
+        refs.read_ahead(revisions_of_start(base_branch, branch_name))
+            .await;
+        let has_branch = refs.id_of(branch_name).await.is_some();
         // A branch an attempt before left behind, with nothing on it yet, is as good as a new one.
-        let is_at_start_point =
-            has_branch && branch_name == auto_name && self.branch_tip_equals(branch_name, &start_point).await;
+        let is_at_start_point = has_branch && branch_name == auto_branch_name(&task.title, &task.id) && {
+            let tip = refs.peel(&format!("refs/heads/{branch_name}")).await;
+            tip.is_some() && refs.peel(&start_point).await == tip
+        };
         options.throw_if_aborted()?;
 
         let reuses_empty_folder = if self.worktrees.exists(&worktree_path).await {
@@ -453,7 +501,8 @@ impl WorktreeManager {
             reuses_empty_folder,
             signal: options.signal,
         };
-        let added = self.worktrees.add_worktree(&self.git, add).await;
+        let adding = self.worktrees.add_worktree(&self.git, add);
+        let (added, has_long_paths) = tokio::join!(adding, self.has_long_paths());
         added.map_err(|error| self.worktrees.with_path_length_cause(error, &worktree_path))?;
         if has_branch {
             tracing::info!("[WORKTREE] Created worktree (existing branch): {branch_name}");
@@ -461,14 +510,20 @@ impl WorktreeManager {
             tracing::info!("[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}");
         }
         log_create_step("worktree-add", started_at, "");
-        self.configure_new_worktree(&worktree_path, base_branch).await?;
-
         let is_cut_here = !has_branch || is_at_start_point;
-        let fork_point_sha = if is_cut_here {
-            self.branch_tip(branch_name).await
-        } else {
-            None
+        // The settings do not move the branch, so both are read and written at once.
+        let fork_point_sha = async {
+            if is_cut_here {
+                self.branch_tip(branch_name).await
+            } else {
+                None
+            }
         };
+        let (configured, fork_point_sha) = tokio::join!(
+            self.configure_new_worktree(&worktree_path, base_branch, has_long_paths),
+            fork_point_sha
+        );
+        configured?;
         Ok(WorktreeCreateResult {
             branch_name: branch_name.to_owned(),
             worktree_path,
@@ -548,7 +603,9 @@ impl WorktreeManager {
     ) -> Result<String, WorktreeError> {
         let started_at = Instant::now();
         let git = self.worktrees.git();
-        let base = git.classify_base_ref(&self.project_path, base_branch).await;
+        let own_refs = git.ref_reader(&self.project_path);
+        let refs = options.refs.unwrap_or(&own_refs);
+        let base = refs.classify_base_ref(base_branch).await;
         if let Some(start_point) = base.fixed_start_point() {
             let kind = if matches!(base, BaseRef::Tag { .. }) {
                 "tag"
@@ -567,10 +624,12 @@ impl WorktreeManager {
         if let Some(on_fetch_outcome) = options.on_fetch_outcome {
             on_fetch_outcome(&fetched.outcome);
         }
+        if fetched.outcome != FetchIfStaleOutcome::Throttled {
+            refs.forget();
+        }
         let fetched = fetched.start_point;
         // A repository can be told to fetch other branches only. Then origin's stays as it was, or missing.
-        let has_landed = fetched == format!("origin/{base_branch}")
-            && git.ref_resolves_locally(&self.project_path, &fetched).await;
+        let has_landed = fetched == format!("origin/{base_branch}") && refs.peel(&fetched).await.is_some();
         let start_point = if has_landed {
             let local_sha = match base {
                 BaseRef::Branch { local_sha, .. } => local_sha,
@@ -580,7 +639,7 @@ impl WorktreeManager {
                 local_sha: Some(local_sha),
                 ..KnownTips::default()
             };
-            let preferred = git.preferred_branch_start_point(&self.project_path, base_branch, known);
+            let preferred = refs.preferred_branch_start_point(base_branch, known);
             preferred.await.unwrap_or(fetched)
         } else {
             options.verified_start_point.map_or(fetched, str::to_owned)
@@ -590,15 +649,27 @@ impl WorktreeManager {
         Ok(start_point)
     }
 
+    /// Whether the repository's own settings let git use long paths already, as an earlier worktree left them.
+    async fn has_long_paths(&self) -> bool {
+        let asked = ["config", "--local", "--type=bool", "--get", "core.longpaths"];
+        self.worktrees.platform().is_windows()
+            && self
+                .git
+                .raw(&asked)
+                .await
+                .is_ok_and(|said| js::trim(&said) == "true")
+    }
+
     /// `configureNewWorktree(worktreePath, baseBranch)`
     async fn configure_new_worktree(
         &self,
         worktree_path: &str,
         base_branch: &str,
+        has_long_paths: bool,
     ) -> Result<(), WorktreeError> {
         let started_at = Instant::now();
         let git = self.worktrees.git().git_at(worktree_path).await?;
-        if self.worktrees.platform().is_windows() {
+        if self.worktrees.platform().is_windows() && !has_long_paths {
             // The worktree works without it, except for long file names.
             let _ = git.raw(&["config", "core.longpaths", "true"]).await;
         }
@@ -660,14 +731,16 @@ impl WorktreeManager {
             reuses_empty_folder: false,
             signal: options.signal,
         };
-        let added = self.worktrees.add_worktree(&self.git, add).await;
+        let adding = self.worktrees.add_worktree(&self.git, add);
+        let (added, has_long_paths) = tokio::join!(adding, self.has_long_paths());
         added.map_err(|error| self.worktrees.with_path_length_cause(error, &worktree_path))?;
         log_create_step(
             "worktree-add",
             started_at,
             &format!(" (spare, detached at {start_point})"),
         );
-        self.configure_new_worktree(&worktree_path, base_branch).await?;
+        self.configure_new_worktree(&worktree_path, base_branch, has_long_paths)
+            .await?;
         Ok(worktree_path)
     }
 
@@ -676,23 +749,27 @@ impl WorktreeManager {
         self.branch_tip(branch_name).await.is_some()
     }
 
+    /// `parallelCheckoutConfig(git)` for this project.
+    pub(crate) async fn workers_config(&self) -> Vec<String> {
+        parallel_checkout_config(&self.git, threads()).await
+    }
+
     /// `switchSpareToNewBranch(sparePath, branchName, startPoint, baseBranch)`: puts a spare on a task's branch.
-    /// The commit the branch is at.
+    /// The commit the branch is at. `refs` and `workers_config` are what the claim has read already.
     ///
     /// # Errors
     /// When git refuses.
-    pub async fn switch_spare_to_new_branch(
+    pub(crate) async fn switch_spare_to_new_branch(
         &self,
         spare_path: &str,
         branch_name: &str,
         start_point: &str,
         base_branch: &str,
+        refs: &RefReader<'_>,
+        workers_config: Vec<String>,
     ) -> Result<Option<String>, WorktreeError> {
         let git = self.worktrees.git().git_at(spare_path).await?;
-        let (workers_config, start_commit) = tokio::join!(
-            parallel_checkout_config(&git, threads()),
-            start_commit_of(&git, start_point)
-        );
+        let start_commit = refs.peel(start_point).await;
         let mut args = long_paths_command_config(self.worktrees.platform());
         args.extend(workers_config);
         args.extend(["switch", "-c", branch_name, start_point].map(str::to_owned));
@@ -703,8 +780,11 @@ impl WorktreeManager {
             started_at,
             &format!(" (spare, {branch_name} at {start_point})"),
         );
-        self.note_base_branch(&git, base_branch).await;
-        Ok(self.branch_tip(branch_name).await)
+        let ((), tip) = tokio::join!(
+            self.note_base_branch(&git, base_branch),
+            self.branch_tip(branch_name)
+        );
+        Ok(tip)
     }
 
     async fn commit_of(&self, reference: &str) -> Option<String> {
@@ -717,14 +797,6 @@ impl WorktreeManager {
     /// `branchTip(branchName)`
     async fn branch_tip(&self, branch_name: &str) -> Option<String> {
         self.commit_of(&format!("refs/heads/{branch_name}")).await
-    }
-
-    /// `branchTipEquals(branchName, startPoint)`
-    async fn branch_tip_equals(&self, branch_name: &str, start_point: &str) -> bool {
-        match self.branch_tip(branch_name).await {
-            Some(tip) => self.commit_of(start_point).await == Some(tip),
-            None => false,
-        }
     }
 
     /// `setUpWorktree(worktreePath, setup, options)`
