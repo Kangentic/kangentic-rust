@@ -2,6 +2,7 @@
 //! a long conversation takes a while.
 
 use std::error::Error;
+use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, mirror_path_to_host, place_of_record};
@@ -25,7 +26,8 @@ pub type ReadError = Box<dyn Error + Send + Sync>;
 /// `ParsedTranscript`: a conversation as its agent's adapter reads it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParsedTranscript {
-    pub entries: Vec<TranscriptEntry>,
+    /// What is too long in an entry is cut (`truncateEntries`).
+    pub entries: Arc<Vec<TranscriptEntry>>,
     /// The file it is from. `None` when there is none.
     pub source_path: Option<String>,
 }
@@ -41,7 +43,7 @@ pub enum SavedFrom {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SavedConversation {
-    pub entries: Vec<TranscriptEntry>,
+    pub entries: Arc<Vec<TranscriptEntry>>,
     pub from: SavedFrom,
 }
 
@@ -56,9 +58,6 @@ pub trait ConversationReader: Send + Sync {
         session_type: &str,
         conversation: StoredConversation,
     ) -> Later<Result<ParsedTranscript, ReadError>>;
-
-    /// `truncateEntries`: cuts what is too long in each entry.
-    fn clamp(&self, entries: Vec<TranscriptEntry>) -> Vec<TranscriptEntry>;
 
     /// `readSavedConversation`: what the app kept of it.
     fn saved(&self, agent_session_id: &str) -> Later<Result<Option<SavedConversation>, ReadError>>;
@@ -113,14 +112,16 @@ pub async fn render_structured_transcript(
         place: place.clone(),
         reported_path: record.transcript_path.clone(),
     };
-    let ParsedTranscript { entries, source_path } = reader.parse(&record.session_type, conversation).await?;
+    let ParsedTranscript {
+        mut entries,
+        source_path,
+    } = reader.parse(&record.session_type, conversation).await?;
     let host_source_path = match (&source_path, &place) {
         (Some(path), Some(CliPlace::Ssh(place))) if !path.is_empty() => {
             mirror_path_to_host(path, place, platform)
         }
         _ => None,
     };
-    let mut entries = reader.clamp(entries);
     let mut saved_from = None;
     if entries.is_empty()
         && let Some(saved) = reader.saved(&record.agent_session_id).await?

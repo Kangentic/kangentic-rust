@@ -17,8 +17,8 @@ use kangentic_remote_link::protocol::messages::PathPresence;
 use kangentic_search_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_search_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::{
-    GitTaskChangesResult, ResolvedExecutionTarget, TaskReport, TranscriptEntry, UsageDashboardStats,
-    UsageStatsScope, UsageTimePeriod, Workflow,
+    GitTaskChangesResult, ResolvedExecutionTarget, TaskReport, UsageDashboardStats, UsageStatsScope,
+    UsageTimePeriod, Workflow,
 };
 use kangentic_workflow_core::{WorkflowError, workflow_title_key};
 use serde::de::DeserializeOwned;
@@ -163,15 +163,13 @@ impl ConversationReader for Said {
             let entries = said.entry("conversation", "entries");
             let path = said.entry("conversation", "path");
             Ok(ParsedTranscript {
-                entries: entries.map_or_else(Vec::new, |entries| serde_json::from_value(entries).unwrap()),
+                // None of them is long enough to be cut.
+                entries: entries.map_or_else(Arc::default, |entries| {
+                    Arc::new(serde_json::from_value(entries).unwrap())
+                }),
                 source_path: path.and_then(|path| path.as_str().map(str::to_owned)),
             })
         })
-    }
-
-    /// No recorded entry is long enough to be cut.
-    fn clamp(&self, entries: Vec<TranscriptEntry>) -> Vec<TranscriptEntry> {
-        entries
     }
 
     fn saved(&self, agent_session_id: &str) -> Later<Result<Option<SavedConversation>, ReadError>> {
@@ -180,7 +178,7 @@ impl ConversationReader for Said {
             said.note_wait(asked).await;
             let saved = said.entry("conversation", "saved");
             Ok(saved.map(|saved| SavedConversation {
-                entries: serde_json::from_value(saved["entries"].clone()).unwrap(),
+                entries: Arc::new(serde_json::from_value(saved["entries"].clone()).unwrap()),
                 from: match saved["source"].as_str().unwrap() {
                     "archive" => SavedFrom::Archive,
                     _ => SavedFrom::Index,

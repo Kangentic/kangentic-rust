@@ -10,7 +10,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_core::adapter::{AgentAdapter, Asked, Conversation, Feature, RunTranscript};
 use kangentic_agent_core::transcripts::{
     ArchivedConversation, ArchivedPage, ConversationStore, HistoryPageRequest, LocateRequest, ReadFacts,
-    ResolvedTaskTranscript, TranscriptCache, Transcripts, TurnReader, truncate_entries,
+    ResolvedTaskTranscript, TranscriptCache, Transcripts, TurnReader,
 };
 use kangentic_agent_launch::conversation::{CallWindow, format_conversation_tail};
 use kangentic_analytics_push::analytics::caught::{Caught, Facts};
@@ -19,7 +19,7 @@ use kangentic_search_index::calls::RetrievalRequest;
 use kangentic_search_index::connection::IndexDatabase;
 use kangentic_search_index::remote_targets::{RemoteTargets, adopt_remote_targets};
 use kangentic_shared_types::{
-    ConversationExtent, ConversationSessionMeta, Number, OrUnknown, SessionRecordStatus, TranscriptEntry,
+    ConversationExtent, ConversationSessionMeta, Number, OrUnknown, SessionRecordStatus,
     TranscriptLocateResponse, TranscriptPageDirection, TranscriptPageResponse,
     TranscriptPageUnavailableReason, TranscriptSource, TranscriptTimelineResponse,
     TranscriptUnavailableReason,
@@ -37,6 +37,7 @@ use super::failures;
 use super::history_reads::{HistoryReadQueue, NotRead};
 use super::methods::{Answered, WorkerHost, answer, unreadable, wire};
 use super::phones::{PhoneTranscripts, Phones};
+use super::read_again::ReadAgain;
 use super::requests::{
     LocateTurn, MobileRelease, MobileSync, ReadFinalReply, ReadLatestTurnMessages, ReadOwnerReplies,
     ReadPage, ReadRecapTail, ReadTaskTranscript, ReadTimeline, ReadToolCounts, ReadToolResultTokens,
@@ -99,6 +100,7 @@ impl<Database: IndexDatabase> ConversationStore for Store<Database> {
 struct ToolReads<'a, Host> {
     agents: WorkerAgents,
     transcripts: Arc<Transcripts>,
+    again: Arc<ReadAgain>,
     archive: ArchiveReader,
     host: &'a Host,
     project_id: Option<String>,
@@ -128,21 +130,18 @@ impl<Host: WorkerHost> ConversationReader for ToolReads<'_, Host> {
         let parsing = self
             .agents
             .of_session(session_type)
-            .and_then(|adapter| adapter.parse_transcript(conversation));
+            .and_then(|adapter| adapter.parse_transcript(conversation.clone()));
+        let (again, session_type) = (Arc::clone(&self.again), session_type.to_owned());
         Box::pin(async move {
             let Some(parsing) = parsing else {
                 return Ok(ParsedTranscript::default());
             };
-            let parsed = parsing.await?;
+            let parsed = again.read(&session_type, conversation, parsing).await?;
             Ok(ParsedTranscript {
-                entries: Arc::unwrap_or_clone(parsed.entries),
+                entries: parsed.entries,
                 source_path: parsed.source_path,
             })
         })
-    }
-
-    fn clamp(&self, entries: Vec<TranscriptEntry>) -> Vec<TranscriptEntry> {
-        Arc::unwrap_or_clone(truncate_entries(Arc::new(entries)))
     }
 
     fn saved(&self, agent_session_id: &str) -> Later<Result<Option<SavedConversation>, ReadError>> {
@@ -160,7 +159,7 @@ impl<Host: WorkerHost> ConversationReader for ToolReads<'_, Host> {
             };
             let saved = transcripts.read_saved(&store, &agent_session_id).await;
             Ok(saved.map(|saved| SavedConversation {
-                entries: Arc::unwrap_or_clone(saved.entries),
+                entries: saved.entries,
                 from: if saved.source == TranscriptSource::Archive {
                     SavedFrom::Archive
                 } else {
@@ -319,6 +318,8 @@ async fn asked<T>(asked: Option<Asked<Option<T>>>) -> Result<Option<T>, WorkerEr
 pub(super) struct Conversations {
     agents: WorkerAgents,
     transcripts: Arc<Transcripts>,
+    /// For the tools.
+    again: Arc<ReadAgain>,
     turns: TurnReader,
     archive: ArchiveReader,
     history: HistoryReadQueue,
@@ -335,10 +336,12 @@ impl Conversations {
         phones: Arc<dyn PhoneTranscripts>,
         platform: Platform,
     ) -> Self {
+        let again = Arc::new(ReadAgain::new(Arc::clone(&files), Arc::clone(&clock)));
         let cache = Arc::new(TranscriptCache::new(files));
         let registry = Arc::clone(&agents.registry);
         Self {
             transcripts: Arc::new(Transcripts::new(registry, Arc::clone(&cache), clock)),
+            again,
             turns: TurnReader::new(cache),
             agents,
             archive,
@@ -637,6 +640,7 @@ impl Conversations {
             let reads = ToolReads {
                 agents: self.agents.clone(),
                 transcripts: Arc::clone(&self.transcripts),
+                again: Arc::clone(&self.again),
                 archive: self.archive.clone(),
                 host,
                 project_id: request.project_id.filter(|id| !id.is_empty()),

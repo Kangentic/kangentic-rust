@@ -45,6 +45,9 @@ const NOW_MS: f64 = 1_798_103_287_654.0;
 const WORK_MS: f64 = 7.0;
 /// The recorder gives every file this time.
 const FILE_MS: u64 = 1_767_225_600_000;
+/// The same for a read of a whole conversation: a day after `NOW_MS`. The tools read a file at rest once, and the original
+/// reads it for each call.
+const WRITTEN_MS: u64 = 1_798_189_687_654;
 
 const VECTORS: &str =
     "CREATE TABLE IF NOT EXISTS memory_vec_conversation (rowid INTEGER PRIMARY KEY, embedding BLOB)";
@@ -200,7 +203,7 @@ impl Files for WholeFiles {
         Ok(FileStat {
             kind: EntryKind::File,
             size: self.0.bytes(path)?.len() as u64,
-            modified_ns: i128::from(FILE_MS) * 1_000_000,
+            modified_ns: i128::from(WRITTEN_MS) * 1_000_000,
             inode: 1,
             owner: None,
             mode: None,
