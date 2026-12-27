@@ -16,7 +16,7 @@ use crate::outside::{ReportLevel, ReportTags, caught_error};
 
 /// The files of one project, as they were read before a turn.
 pub(super) struct Ahead {
-    project: PathBuf,
+    pub(super) project: PathBuf,
     /// The folder, once the port was allowed to use it.
     folder: PathBuf,
     /// [`Files::generation`] before the read.
@@ -67,6 +67,13 @@ fn same_error(error: &io::Error) -> io::Error {
     match error.raw_os_error() {
         Some(code) => io::Error::from_raw_os_error(code),
         None => error.kind().into(),
+    }
+}
+
+impl Ahead {
+    /// Whether a write ended since it was read.
+    pub(super) fn is_stale(&self, state: &State) -> bool {
+        self.generation != state.files.generation
     }
 }
 

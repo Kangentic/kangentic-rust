@@ -319,14 +319,30 @@ impl Setup {
         ["team", "local"].map(|name| std::fs::read_to_string(self.file(name)).ok())
     }
 
+    /// The original watches from the moment it opens a project.
+    fn until_watched(&self) {
+        let is_watching = || {
+            let state = self.manager.inner.state.lock();
+            state
+                .active
+                .as_ref()
+                .is_some_and(|active| active.watches.is_some())
+        };
+        while !is_watching() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     /// One of the steps the recording does not record.
     fn prepare(&self, step: &[Value]) -> bool {
         let text = |index: usize| step.get(index).and_then(Value::as_str);
         match text(0).unwrap() {
             "remote" | "ephemeral" => {}
-            "attach" => self
-                .manager
-                .attach(PROJECT, &self.project, Arc::new(self.events.clone())),
+            "attach" => {
+                let window = Arc::new(self.events.clone());
+                self.manager.attach(PROJECT, &self.project, window);
+                self.until_watched();
+            }
             "sql" => {
                 let connection = self.databases.project(PROJECT).unwrap();
                 for index in 1..step.len() {
@@ -621,6 +637,7 @@ async fn a_project_nobody_could_look_up_is_not_taken_for_a_local_one() {
     setup.host.lock().answers = "no projects".to_owned();
     let manager = &setup.manager;
     manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    setup.until_watched();
     let watched = setup
         .watches
         .0
@@ -691,6 +708,21 @@ async fn nobody_waits_for_a_slow_disk_to_read_what_was_set() {
     assert_eq!(second.await.unwrap().as_deref(), Some("first"), "in their order");
     let team = setup.read_both()[0].take().unwrap();
     assert!(team.contains(r#""stopScript": "second""#), "{team}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_that_a_write_overtook_are_read_again_before_the_turn() {
+    let setup = setup_with(STOPS);
+    let (inner, project) = (&setup.manager.inner, &*setup.project);
+    let ahead = inner.read_ahead(Some(project), false);
+    let written = setup.manager.set_stop_script(project, Some("written meanwhile"));
+    written.unwrap();
+    let (text, _) = inner.turn_with(None, ahead, |turn| {
+        let ahead = turn.ahead.as_ref().unwrap();
+        assert!(!ahead.is_stale(&turn.state), "else the turn asks the disk");
+        turn.text_at(&setup.file("team")).unwrap()
+    });
+    assert!(text.contains("written meanwhile"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

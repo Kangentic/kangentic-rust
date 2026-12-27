@@ -227,14 +227,27 @@ struct ParsedFile {
     migrated: Option<Arc<Values>>,
 }
 
+/// How often a turn reads its files again because of a write that ended meanwhile. After that it reads them itself.
+const READS_AGAIN: usize = 5;
+
+type Watches = Vec<Box<dyn Send + Sync>>;
+
 /// The project whose board is open.
 struct Active {
     number: u64,
     id: String,
     project: PathBuf,
     is_team_local: bool,
-    /// Kept only to be dropped.
-    _watches: Vec<Box<dyn Send + Sync>>,
+    /// Kept only to be dropped. None until they are there.
+    watches: Option<Watches>,
+}
+
+/// The files of a project that was just opened.
+struct ToWatch {
+    /// That of its [`Active`].
+    number: u64,
+    project: PathBuf,
+    files: Vec<BoardFile>,
 }
 
 /// One piece of work, which nothing else gets between.
@@ -268,14 +281,26 @@ impl Inner {
     fn turn_with<T>(
         self: &Arc<Self>,
         asked: Option<Option<Open>>,
-        ahead: Option<Ahead>,
+        mut ahead: Option<Ahead>,
         work: impl FnOnce(&mut Turn<'_>) -> T,
     ) -> (T, Option<BoardFileError>) {
+        let mut reads_left = READS_AGAIN;
         let (answer, writes) = {
-            let _databases = self.outside.databases.hold();
+            let (_databases, state) = loop {
+                let databases = self.outside.databases.hold();
+                let state = self.state.lock();
+                let stale = ahead.take_if(|ahead| reads_left > 0 && ahead.is_stale(&state));
+                let Some(stale) = stale else {
+                    break (databases, state);
+                };
+                // A write ended meanwhile. The files are read again with nothing held.
+                drop((state, databases));
+                reads_left -= 1;
+                ahead = self.read_ahead(Some(&stale.project), stale.is_kept);
+            };
             let mut turn = Turn {
                 inner: self,
-                state: self.state.lock(),
+                state,
                 asked,
                 ahead,
                 writes: Vec::new(),
@@ -314,6 +339,43 @@ impl Inner {
             notice();
             drop(telling);
         }
+    }
+}
+
+impl Inner {
+    /// Begins to watch, and keeps it for as long as the project is open. It opens the folder, so nobody waits for it.
+    fn watch(self: &Arc<Self>, to_watch: ToWatch) {
+        let ToWatch {
+            number,
+            project,
+            files,
+        } = to_watch;
+        let Ok(folder) = self.outside.databases.paths().check_project(&project) else {
+            return;
+        };
+        if !self.turn(|turn| turn.is_current(number)) {
+            return;
+        }
+        let watch = |file: BoardFile| {
+            let inner = Arc::downgrade(self);
+            let on_change = move || {
+                let Some(inner) = inner.upgrade() else { return };
+                let runtime = inner.outside.runtime.clone();
+                // The watcher's thread must not wait for a turn, because who has one can wait for the watcher.
+                runtime.spawn_blocking(move || inner.change(None, |turn| turn.file_changed(number, file)));
+            };
+            let watcher = &self.outside.watcher;
+            watcher.watch(&folder.join(file.name()), WATCH_DEBOUNCE, Box::new(on_change))
+        };
+        let mut watches = Some(Watches::from_iter(files.into_iter().map(watch)));
+        self.turn(|turn| {
+            let active = turn.state.active.as_mut();
+            if let Some(active) = active.filter(|active| active.number == number) {
+                active.watches = watches.take();
+            }
+        });
+        // Those of a project that was left meanwhile end here, with nothing held.
+        drop(watches);
     }
 }
 
@@ -427,7 +489,8 @@ impl Turn<'_> {
         board_priority_levels(self.inner.outside.priority_levels.as_ref(), project_id)
     }
 
-    fn attach(&mut self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) {
+    /// Answers what is to be watched from now on.
+    fn attach(&mut self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) -> ToWatch {
         self.detach();
         // Its warnings are of a moment before another project was open.
         self.state
@@ -440,10 +503,10 @@ impl Turn<'_> {
             id: project_id.to_owned(),
             project: project.to_path_buf(),
             is_team_local: false,
-            _watches: Vec::new(),
+            watches: None,
         });
         *self.inner.open.lock() = Some((project_id.to_owned(), project.to_path_buf()));
-        let mut watches = Vec::from_iter(self.watch(project, BoardFile::Local, number));
+        let mut files = vec![BoardFile::Local];
         let is_team_local = match self.find_host_file(project) {
             Ok(Some(file)) => {
                 file.is_applied = false;
@@ -451,7 +514,7 @@ impl Turn<'_> {
                 false
             }
             Ok(None) => {
-                watches.extend(self.watch(project, BoardFile::Team, number));
+                files.push(BoardFile::Team);
                 true
             }
             // The original throws here, and has then settled nothing. A project taken for one of this computer would stay
@@ -463,27 +526,24 @@ impl Turn<'_> {
         };
         if let Some(active) = &mut self.state.active {
             active.is_team_local = is_team_local;
-            active._watches = watches;
         }
-    }
-
-    fn watch(&self, project: &Path, file: BoardFile, number: u64) -> Option<Box<dyn Send + Sync>> {
-        let path = self.path_of(project, file).ok()?;
-        let inner = Arc::downgrade(self.inner);
-        let on_change = move || {
-            let Some(inner) = inner.upgrade() else { return };
-            let runtime = inner.outside.runtime.clone();
-            // The watcher's thread must not wait for a turn, because a turn can wait for the watcher to stop.
-            runtime.spawn_blocking(move || inner.change(None, |turn| turn.file_changed(number, file)));
-        };
-        let watcher = &self.inner.outside.watcher;
-        Some(watcher.watch(&path, WATCH_DEBOUNCE, Box::new(on_change)))
+        ToWatch {
+            number,
+            project: project.to_path_buf(),
+            files,
+        }
     }
 
     /// The timers that end a write's suppression, and those that try a write again, go on as in the original.
     fn detach(&mut self) {
         self.state.write_back = None;
-        self.state.active = None;
+        if let Some(active) = self.state.active.take() {
+            // A watch waits for its thread when it ends.
+            self.inner
+                .outside
+                .runtime
+                .spawn_blocking(move || drop(active.watches));
+        }
         *self.inner.open.lock() = None;
         self.state.is_writing_back = false;
         self.state.team_hash = None;
@@ -571,9 +631,14 @@ impl BoardConfigManager {
         self.inner.turn(|turn| turn.state.on_applied = Some(listener));
     }
 
-    /// Makes a project the open one, and watches its files.
+    /// Makes a project the open one, and watches its files. The watch begins without a wait for it.
     pub fn attach(&self, project_id: &str, project: &Path, window: Arc<dyn BoardWindow>) {
-        self.inner.turn(|turn| turn.attach(project_id, project, window));
+        let to_watch = self.inner.turn(|turn| turn.attach(project_id, project, window));
+        let inner = Arc::clone(&self.inner);
+        self.inner
+            .outside
+            .runtime
+            .spawn_blocking(move || inner.watch(to_watch));
     }
 
     /// Leaves the open project. A write-back that waits is dropped.
