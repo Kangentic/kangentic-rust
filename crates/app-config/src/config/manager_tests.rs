@@ -3,7 +3,7 @@
 use super::*;
 use crate::config::LaunchEnvironment;
 use crate::disk::{DiskError, LocalDisk, Syscall};
-use crate::fakes::Reports;
+use crate::fakes::{Reports, SlowDisk};
 use crate::outside::Later;
 use kangentic_port_fixtures::{Case, load};
 use serde_json::json;
@@ -47,6 +47,7 @@ impl Disk for CountedDisk {
 }
 
 struct Writer {
+    slow: SlowDisk,
     refuses: AtomicBool,
     writes: AtomicUsize,
     notices: Arc<WriteFailureNotices>,
@@ -55,6 +56,7 @@ struct Writer {
 impl SafeWrite for Writer {
     fn write_json(&self, path: &Path, value: &Value, source: &'static str) -> bool {
         self.writes.fetch_add(1, Ordering::Relaxed);
+        self.slow.wait();
         let written = if self.refuses.load(Ordering::Relaxed) {
             Err(io::ErrorKind::PermissionDenied.into())
         } else {
@@ -150,6 +152,7 @@ fn app(platform: &'static str) -> App {
     let notices = Arc::new(WriteFailureNotices::new(reports.clone()));
     let disk = Arc::new(CountedDisk::default());
     let writer = Arc::new(Writer {
+        slow: SlowDisk::default(),
         refuses: AtomicBool::default(),
         writes: AtomicUsize::default(),
         notices: Arc::clone(&notices),
@@ -221,6 +224,15 @@ impl App {
 
     fn theme_on_disk(&self) -> String {
         let content = fs::read(config_file(&self.project)).unwrap();
+        values::parse(&content).unwrap()["theme"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    /// The theme in the app's own file.
+    fn own_theme_on_disk(&self) -> String {
+        let content = fs::read(self.paths.config_file()).unwrap();
         values::parse(&content).unwrap()["theme"]
             .as_str()
             .unwrap()
@@ -632,4 +644,93 @@ async fn a_real_project_is_left_alone() {
     let content = fs::read_to_string(config_file(&real)).unwrap();
     assert_eq!(content, r#"{ "theme": "forest" }"#);
     assert!(!app.disk.reads.lock().unwrap().contains(&config_file(&real)));
+}
+
+#[tokio::test]
+async fn nobody_waits_for_a_slow_disk_to_read_what_was_saved() {
+    let app = app("win32");
+    app.write(&app.project, r#"{ "note": "by hand" }"#);
+    assert_eq!(app.settings.load()["theme"], "dark");
+    let before = app.writer.writes.load(Ordering::Relaxed);
+    let slow = app.writer.slow.hold();
+    let first = app.settings.save_later(&themed("forest"));
+    app.until(|| app.writer.writes.load(Ordering::Relaxed) == before + 1)
+        .await;
+    let second = app.settings.save_later(&themed("clay"));
+    let third = app.settings.save_later(&themed("ember"));
+    // Each of these would wait for the disk, were the settings held while they are written.
+    assert_eq!(
+        (app.settings.load()["theme"].as_str(), app.theme()),
+        (Some("ember"), "ember".to_owned())
+    );
+    app.settings
+        .save_project_overrides_later(&app.project, themed("sky"));
+    assert_eq!(app.theme(), "sky");
+    assert_eq!(
+        app.settings.known_project_overrides(&app.project),
+        Some(themed("sky"))
+    );
+    drop(slow);
+    assert!(first.await && second.await && third.await);
+    assert!(app.settings.project_overrides_written(&app.project).await);
+    assert_eq!(
+        (app.own_theme_on_disk(), app.theme_on_disk()),
+        ("ember".to_owned(), "sky".to_owned())
+    );
+    // The first, the last with the one before it, and the project's.
+    assert_eq!(app.writer.writes.load(Ordering::Relaxed), before + 3);
+}
+
+#[tokio::test]
+async fn a_save_says_whether_it_is_on_the_disk() {
+    let app = app("win32");
+    assert!(app.settings.save_later(&themed("forest")).await);
+    assert_eq!(app.own_theme_on_disk(), "forest");
+    app.writer.refuses.store(true, Ordering::Relaxed);
+    assert!(!app.settings.save_later(&themed("clay")).await);
+    assert_eq!(
+        (
+            app.own_theme_on_disk().as_str(),
+            app.settings.load()["theme"].as_str()
+        ),
+        ("forest", Some("clay"))
+    );
+    app.settings
+        .save_project_overrides_later(&app.project, themed("sky"));
+    assert!(!app.settings.project_overrides_written(&app.project).await);
+    app.writer.refuses.store(false, Ordering::Relaxed);
+    assert!(app.settings.save(&themed("ember")));
+    assert_eq!(app.own_theme_on_disk(), "ember");
+}
+
+#[tokio::test]
+async fn a_quit_right_after_a_save_loses_nothing() {
+    let app = app("win32");
+    app.write(&app.project, r#"{ "note": "by hand" }"#);
+    // This thread runs the work too, and never gets to it before the quit.
+    drop(app.settings.save_later(&themed("forest")));
+    app.settings
+        .save_project_overrides_later(&app.project, themed("sky"));
+    app.settings.flush_unwritten_project_overrides();
+    assert_eq!(
+        (app.own_theme_on_disk(), app.theme_on_disk()),
+        ("forest".to_owned(), "sky".to_owned())
+    );
+    assert!(app.settings.project_overrides_written(&app.project).await);
+    assert_eq!(app.theme(), "sky");
+}
+
+#[tokio::test]
+async fn a_read_on_another_thread_never_undoes_a_save() {
+    let app = app("win32");
+    app.write(&app.project, r#"{ "theme": "forest" }"#);
+    let read = app.settings.load_project_overrides_later(&app.project);
+    app.settings
+        .save_project_overrides_later(&app.project, themed("sky"));
+    assert_eq!(read.await, Some(themed("sky")));
+    assert!(app.settings.project_overrides_written(&app.project).await);
+    app.write(&app.project, r#"{ "theme": "rust" }"#);
+    let read = app.settings.load_project_overrides_later(&app.project);
+    assert_eq!(read.await, Some(themed("rust")));
+    assert_eq!(app.theme(), "rust");
 }

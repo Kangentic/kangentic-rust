@@ -12,18 +12,24 @@ use kangentic_shared_types::ShortcutConfig;
 use serde_json::{Value, json};
 
 use super::apply::unreadable_automations_reason;
+use super::files::Writer;
 use super::host_file::HostText;
 use super::load::ReadProblem;
 use super::{BoardFile, Turn, WRITE_BACK_AFTER, WRITE_BACK_RETRIES, WRITE_BACK_RETRY_AFTER};
 use crate::config::Values;
 use crate::config::board::check::validate_board_config;
 use crate::config::board::columns::{BoardLanes, json_of};
-use crate::config::board::file::{BoardFileError, MODIFIED_BY, content_matches, write_board_file};
+use crate::config::board::file::{BoardFileError, MODIFIED_BY, content_matches};
 use crate::config::board::format::{FORMAT_WITH_PROMPTS, LOCAL_FILE, TEAM_FILE};
 use crate::config::board::host::HostTeamProblem;
 use crate::config::board::json::{is_nothing, is_truthy, json_equal, list, text};
 use crate::config::board::split::split_board_config;
 use crate::outside::caught_error;
+
+/// Why the board is not in its file, for who asked to have it there.
+pub(super) fn write_back_failed() -> String {
+    format!("Writing {TEAM_FILE} failed. The log has the details.")
+}
 
 /// Whether the file has columns, or something in their place.
 fn carries_columns(config: &Values) -> bool {
@@ -54,12 +60,18 @@ impl Turn<'_> {
         config.insert(MODIFIED_BY.to_owned(), self.inner.fingerprint.clone().into());
     }
 
-    /// Writes a file on this computer, and answers the hash of its text.
-    fn write_here(&self, project: &Path, file: BoardFile, config: &Values) -> Result<String, BoardFileError> {
+    /// Has a file on this computer written, and answers the hash of its text.
+    fn write_here(
+        &mut self,
+        project: &Path,
+        file: BoardFile,
+        config: &Values,
+        is_active: bool,
+    ) -> Result<String, BoardFileError> {
         let path = self
             .path_of(project, file)
             .map_err(|refused| BoardFileError::unreadable(file.name(), &refused.to_string(), false))?;
-        Ok(write_board_file(&*self.inner.outside.disk, &path, config)?)
+        Ok(self.write_soon((project, file), path, config, is_active))
     }
 
     /// Writes one file, and remembers its text when its project is the open one, so that the watcher does not
@@ -74,7 +86,7 @@ impl Turn<'_> {
         let hash = if file == BoardFile::Team && self.host_file(project).is_some() {
             self.write_host_file(project, config)
         } else {
-            self.write_here(project, file, config)?
+            self.write_here(project, file, config, is_active)?
         };
         if is_active {
             match file {
@@ -249,7 +261,7 @@ impl Turn<'_> {
         }
         let number = self.next_number();
         self.state.write_back = Some(number);
-        self.after(WRITE_BACK_AFTER, move |turn| {
+        self.after_reading(WRITE_BACK_AFTER, None, move |turn| {
             if turn.state.write_back == Some(number) {
                 turn.state.write_back = None;
                 turn.export();
@@ -286,7 +298,9 @@ impl Turn<'_> {
                 return self.skip_write_back(project_id, project, file, &problem, attempt);
             }
         }
+        self.writer = Writer::WriteBack;
         let stored = self.store_board(project_id, project, is_active);
+        self.writer = Writer::Setting;
         if is_active {
             self.forget_files();
             if self.state.is_writing_back {
@@ -298,7 +312,7 @@ impl Turn<'_> {
             Err(error) => {
                 tracing::warn!("[BOARD_CONFIG] Write-back failed: {error}");
                 self.report(caught_error(&*error), "write_back");
-                Some(format!("Writing {TEAM_FILE} failed. The log has the details."))
+                Some(write_back_failed())
             }
         }
     }
@@ -317,7 +331,7 @@ impl Turn<'_> {
                 self.write_back_after_read(project_id, project, attempt);
             } else {
                 let (project_id, project) = (project_id.to_owned(), project.to_path_buf());
-                self.after(WRITE_BACK_RETRY_AFTER, move |turn| {
+                self.after_reading(WRITE_BACK_RETRY_AFTER, Some(project.clone()), move |turn| {
                     turn.write_back(&project_id, &project, attempt + 1);
                 });
             }
@@ -432,9 +446,7 @@ impl Turn<'_> {
             self.state.is_writing_back = true;
         }
         self.write(project, BoardFile::Local, &config, is_active)?;
-        if let Some(applied) = self.state.applied_local.get_mut(project_id) {
-            *applied = Some(config);
-        }
+        self.applied_with_write(project_id, config);
         Ok(())
     }
 
@@ -452,7 +464,7 @@ impl Turn<'_> {
             if problem.is_transient() && attempt < WRITE_BACK_RETRIES {
                 let (project_id, project) = (project_id.to_owned(), project.to_path_buf());
                 let column_id = column_id.to_owned();
-                self.after(WRITE_BACK_RETRY_AFTER, move |turn| {
+                self.after_reading(WRITE_BACK_RETRY_AFTER, Some(project.clone()), move |turn| {
                     turn.remove_local_column(&project_id, &project, &column_id, attempt + 1);
                 });
             } else {
@@ -463,7 +475,10 @@ impl Turn<'_> {
             }
             return;
         }
-        if let Err(error) = self.drop_local_entry(project_id, project, column_id) {
+        self.writer = Writer::DeletedColumn;
+        let dropped = self.drop_local_entry(project_id, project, column_id);
+        self.writer = Writer::Setting;
+        if let Err(error) = dropped {
             tracing::warn!("[BOARD_CONFIG] Removing a deleted column from the local file failed: {error}");
         }
         if self.is_active(project_id, project) {

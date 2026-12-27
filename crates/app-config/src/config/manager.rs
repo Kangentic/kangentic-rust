@@ -2,8 +2,12 @@
 //!
 //! Reading a project's settings happens many times for each move of a card. So they are served from memory, and
 //! a check in the background picks up a change another program made to the file.
+//!
+//! A write never keeps a reader waiting: what is saved holds in memory first, and is written without the turn. The core's
+//! thread saves with the functions that end in `_later`, which wait for the disk on another thread.
 
 use std::cell::RefCell;
+use std::future::Future;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -22,7 +26,7 @@ use super::board::is_truthy;
 use super::values::{self, Values, pick_overridable_subset, platform_defaults};
 use super::{AppPaths, WriteFailureNotices};
 use crate::disk::{Disk, FileStamp};
-use crate::outside::{OpenReads, ReportTags, SafeWrite, SyncWorkTimer};
+use crate::outside::{Later, OpenReads, ReportTags, SafeWrite, SyncWorkTimer};
 
 /// Settings that a save replaces whole, so that an entry can be taken out of them.
 const DICTIONARY_PATHS: [&str; 15] = [
@@ -88,6 +92,9 @@ pub struct ConfigManager {
 struct Inner {
     paths: AppPaths,
     outside: SettingsOutside,
+    /// One write of a file at a time, so that the newest settings are written last. Who needs the turn too takes this
+    /// one first.
+    writing: ReentrantMutex<()>,
     /// One thread at a time, as in the original, which has one. The same thread may ask again, because what a
     /// failed write tells can come back here. So no borrow of the state is kept while something else is called.
     turn: ReentrantMutex<RefCell<State>>,
@@ -98,6 +105,10 @@ type Turn<'inner> = ReentrantMutexGuard<'inner, RefCell<State>>;
 #[derive(Default)]
 struct State {
     global: Option<Arc<Values>>,
+    /// How often the app's settings were saved.
+    global_saves: u64,
+    /// The last of those saves that was tried on the disk, and whether it got there.
+    global_written: Option<(u64, bool)>,
     /// By [`project_key`].
     projects: IndexMap<PathBuf, ProjectSettings>,
     /// Saves that wait for a read to end, with their answer once they did.
@@ -175,6 +186,7 @@ impl ConfigManager {
             inner: Arc::new(Inner {
                 paths,
                 outside,
+                writing: ReentrantMutex::default(),
                 turn: ReentrantMutex::default(),
             }),
         }
@@ -190,7 +202,21 @@ impl ConfigManager {
 
     /// Changes the app's settings. False when they did not reach the disk. They hold until a restart then.
     pub fn save(&self, changes: &Values) -> bool {
-        self.inner.save(&self.inner.turn.lock(), changes)
+        let save = self.inner.change(&self.inner.turn.lock(), changes);
+        self.inner.write_global(save)
+    }
+
+    /// [`ConfigManager::save`] for a thread that others wait for. The change counts when this returns, and the answer comes
+    /// once it is on the disk. It is written without anybody waiting for that answer too.
+    pub fn save_later(&self, changes: &Values) -> impl Future<Output = bool> + Send + use<> {
+        let save = self.inner.change(&self.inner.turn.lock(), changes);
+        let inner = Arc::clone(&self.inner);
+        let written = self
+            .inner
+            .outside
+            .runtime
+            .spawn_blocking(move || inner.write_global(save));
+        async move { written.await.unwrap_or(false) }
     }
 
     /// A project's own settings, read from its file now. None when it has none.
@@ -200,6 +226,27 @@ impl ConfigManager {
         self.inner.load_project(&turn, project)
     }
 
+    /// The same, read on another thread.
+    pub fn load_project_overrides_later(
+        &self,
+        project: &Path,
+    ) -> impl Future<Output = Option<Values>> + Send + use<> {
+        let (inner, project) = (Arc::clone(&self.inner), project.to_path_buf());
+        async move {
+            let read = inner.blocking(move |inner| inner.read_again(&project));
+            read.await.flatten()
+        }
+    }
+
+    /// A project's own settings as they are known, without a look at the disk.
+    #[must_use]
+    pub fn known_project_overrides(&self, project: &Path) -> Option<Values> {
+        let turn = self.inner.turn.lock();
+        let state = turn.borrow();
+        let known = state.projects.get(&self.inner.key(project))?;
+        known.values.as_deref().cloned()
+    }
+
     /// Replaces a project's own settings. They count from here on.
     ///
     /// False when they did not reach the disk. True also when the write waits for a read to end:
@@ -207,31 +254,37 @@ impl ConfigManager {
     pub fn save_project_overrides(&self, project: &Path, mut settings: Values) -> bool {
         clean_older_prompts(&mut settings);
         let inner = &self.inner;
-        let turn = inner.turn.lock();
+        let _writing = inner.writing.lock();
         let key = inner.key(project);
+        {
+            let turn = inner.turn.lock();
+            inner.remember(&turn, project, Some(settings), None, None, true);
+            if turn.borrow().queued.contains_key(&key) {
+                return true;
+            }
+        }
+        match inner.outside.open_reads.blocking_rename(&config_file(project)) {
+            Some(read) => {
+                inner.write_after(project, key, Some(read));
+                true
+            }
+            None => inner.write_unwritten(&key),
+        }
+    }
+
+    /// [`ConfigManager::save_project_overrides`] for a thread that others wait for.
+    /// [`ConfigManager::project_overrides_written`] says whether they reached the disk.
+    pub fn save_project_overrides_later(&self, project: &Path, mut settings: Values) {
+        clean_older_prompts(&mut settings);
+        let inner = &self.inner;
+        let key = inner.key(project);
+        let turn = inner.turn.lock();
         inner.remember(&turn, project, Some(settings), None, None, true);
         if turn.borrow().queued.contains_key(&key) {
-            return true;
+            return;
         }
-        let Some(read) = inner.outside.open_reads.blocking_rename(&config_file(project)) else {
-            return inner.write_unwritten(&turn, &key);
-        };
-        let (sender, receiver) = watch::channel(None);
-        turn.borrow_mut().queued.insert(key.clone(), receiver);
-        let inner = Arc::clone(inner);
-        let folder = config_folder(project);
-        self.inner.outside.runtime.spawn(async move {
-            read.await;
-            let write = move |inner: &Inner| {
-                let turn = inner.turn.lock();
-                turn.borrow_mut().queued.shift_remove(&key);
-                // A project that was removed meanwhile must not get its folder back.
-                let written = inner.outside.disk.exists(&folder) && inner.write_unwritten(&turn, &key);
-                let _ = sender.send(Some(written));
-            };
-            inner.blocking(write).await;
-        });
-        true
+        let read = inner.outside.open_reads.blocking_rename(&config_file(project));
+        inner.write_after(project, key, read);
     }
 
     /// Whether the last save of a project's settings is on disk, once a waiting one is done.
@@ -247,6 +300,8 @@ impl ConfigManager {
             return answer.unwrap_or(false);
         }
         let is_unwritten = move |inner: &Inner| {
+            // One that is being written is neither yet.
+            let _writing = inner.writing.lock();
             let turn = inner.turn.lock();
             let state = turn.borrow();
             state.projects.get(&key).is_some_and(|known| known.is_unwritten)
@@ -255,17 +310,20 @@ impl ConfigManager {
     }
 
     /// Writes every save that is not on disk, when the app quits. One that a read holds up is written over the
-    /// file as it stands.
+    /// file as it stands. The app's own settings are among them when their last save was not tried yet.
     pub fn flush_unwritten_project_overrides(&self) {
         let inner = &self.inner;
-        let turn = inner.turn.lock();
-        let unwritten: Vec<(PathBuf, ProjectSettings)> = turn
-            .borrow()
-            .projects
-            .iter()
-            .filter(|(_, known)| known.is_unwritten)
-            .map(|(key, known)| (key.clone(), known.clone()))
-            .collect();
+        let _writing = inner.writing.lock();
+        let (last_save, unwritten): (u64, Vec<(PathBuf, ProjectSettings)>) = {
+            let turn = inner.turn.lock();
+            let state = turn.borrow();
+            let unwritten = state.projects.iter().filter(|(_, known)| known.is_unwritten);
+            let unwritten = unwritten.map(|(key, known)| (key.clone(), known.clone()));
+            (state.global_saves, unwritten.collect())
+        };
+        if last_save > 0 {
+            inner.write_global(last_save);
+        }
         for (key, known) in unwritten {
             if !inner.outside.disk.exists(&config_folder(&known.project)) {
                 continue;
@@ -275,9 +333,9 @@ impl ConfigManager {
                 .open_reads
                 .is_rename_blocked(&config_file(&known.project))
             {
-                inner.write_in_place(&turn, &key, &known);
+                inner.write_in_place(&key, &known);
             } else {
-                inner.write_unwritten(&turn, &key);
+                inner.write_unwritten(&key);
             }
         }
     }
@@ -371,11 +429,16 @@ impl Inner {
         if is_marked || is_unreadable {
             return global;
         }
-        self.save(turn, &Values::new());
-        self.load(turn)
+        // Nobody else can write yet: every save loads the settings first, and has to wait for this turn to do so.
+        let save = self.change(turn, &Values::new());
+        let marked = self.load(turn);
+        let is_written = self.write_settings(&marked);
+        turn.borrow_mut().global_written = Some((save, is_written));
+        marked
     }
 
-    fn save(&self, turn: &Turn<'_>, changes: &Values) -> bool {
+    /// Changes the app's settings in memory. The answer is the number of this save.
+    fn change(&self, turn: &Turn<'_>, changes: &Values) -> u64 {
         let current = self.load(turn);
         let mut changes = changes.clone();
         changes.shift_remove(BOARD_PROMPTS);
@@ -384,10 +447,35 @@ impl Inner {
             dictionary_paths: &DICTIONARY_PATHS,
         };
         let merged = deep_merge((*current).clone(), &changes, options);
-        turn.borrow_mut().global = Some(Arc::new(merged.clone()));
-        self.outside
-            .writer
-            .write_json(&self.paths.config_file(), &Value::Object(merged), GLOBAL_SOURCE)
+        let mut state = turn.borrow_mut();
+        state.global = Some(Arc::new(merged));
+        state.global_saves += 1;
+        state.global_saves
+    }
+
+    /// Writes the app's settings as they are now, unless this save went to the disk with a later one. False when it did not
+    /// get there.
+    fn write_global(&self, save: u64) -> bool {
+        let _writing = self.writing.lock();
+        let (newest, settings) = {
+            let turn = self.turn.lock();
+            let state = turn.borrow();
+            if let Some((tried, is_written)) = state.global_written
+                && tried >= save
+            {
+                return is_written;
+            }
+            (state.global_saves, state.global.clone())
+        };
+        let is_written = settings.is_some_and(|settings| self.write_settings(&settings));
+        self.turn.lock().borrow_mut().global_written = Some((newest, is_written));
+        is_written
+    }
+
+    fn write_settings(&self, settings: &Values) -> bool {
+        let settings = Value::Object(settings.clone());
+        let writer = &self.outside.writer;
+        writer.write_json(&self.paths.config_file(), &settings, GLOBAL_SOURCE)
     }
 
     /// Whether the port may use the project's folder. The port's own limit, which the original has no part of.
@@ -406,18 +494,31 @@ impl Inner {
         if let Some(known) = known.filter(|known| known.is_unwritten) {
             return known.values.map(Arc::unwrap_or_clone);
         }
+        let read = self.read_file(project);
+        self.take_file(turn, project, read)
+    }
+
+    /// The text of a project's file. None when there is none.
+    fn read_file(&self, project: &Path) -> Option<(Vec<u8>, Option<FileStamp>)> {
+        if !self.may_open(project) {
+            return None;
+        }
         let file = config_file(project);
         let disk = &self.outside.disk;
-        let read = if self.may_open(project) {
-            // Before the read, so a write after it shows at the next check.
-            let stamp = disk.stamp(&file).ok();
-            let started = Instant::now();
-            let raw = disk.read(&file);
-            (self.outside.timer)("config:project-read", started.elapsed());
-            raw.ok().map(|raw| (raw, stamp))
-        } else {
-            None
-        };
+        // Before the read, so a write after it shows at the next check.
+        let stamp = disk.stamp(&file).ok();
+        let started = Instant::now();
+        let raw = disk.read(&file);
+        (self.outside.timer)("config:project-read", started.elapsed());
+        raw.ok().map(|raw| (raw, stamp))
+    }
+
+    fn take_file(
+        &self,
+        turn: &Turn<'_>,
+        project: &Path,
+        read: Option<(Vec<u8>, Option<FileStamp>)>,
+    ) -> Option<Values> {
         let Some((raw, stamp)) = read else {
             self.remember(turn, project, None, None, None, false);
             return None;
@@ -425,6 +526,30 @@ impl Inner {
         let settings = parse_project_settings(&raw).flatten();
         self.remember(turn, project, settings.clone(), Some(raw.into()), stamp, false);
         settings
+    }
+
+    /// [`Inner::load_project`], with the turn free while the disk is asked.
+    fn read_again(&self, project: &Path) -> Option<Values> {
+        let known = || {
+            let turn = self.turn.lock();
+            let state = turn.borrow();
+            let known = state.projects.get(&self.key(project));
+            known.map(|known| (known.entry, known.is_unwritten, known.values.clone()))
+        };
+        let before = known();
+        if let Some((_, true, values)) = before {
+            return values.map(Arc::unwrap_or_clone);
+        }
+        let read = self.read_file(project);
+        let turn = self.turn.lock();
+        let now = known();
+        if let Some((entry, _, values)) = now
+            && before.is_none_or(|(before, ..)| before != entry)
+        {
+            // A save or another read came first, and it knows better.
+            return values.map(Arc::unwrap_or_clone);
+        }
+        self.take_file(&turn, project, read)
     }
 
     fn remember(
@@ -453,9 +578,34 @@ impl Inner {
         state.projects.insert(self.key(project), known);
     }
 
+    /// Writes a project's last save on another thread, once `read` lets go of its file. Until then it is in `queued`, and
+    /// a save that comes meanwhile goes with it.
+    fn write_after(self: &Arc<Self>, project: &Path, key: PathBuf, read: Option<Later<()>>) {
+        let (sender, receiver) = watch::channel(None);
+        self.turn.lock().borrow_mut().queued.insert(key.clone(), receiver);
+        let inner = Arc::clone(self);
+        let folder = config_folder(project);
+        self.outside.runtime.spawn(async move {
+            let has_waited = read.is_some();
+            if let Some(read) = read {
+                read.await;
+            }
+            let write = move |inner: &Inner| {
+                let _writing = inner.writing.lock();
+                inner.turn.lock().borrow_mut().queued.shift_remove(&key);
+                // A project that was removed meanwhile must not get its folder back.
+                let may_write = !has_waited || inner.outside.disk.exists(&folder);
+                let written = may_write && inner.write_unwritten(&key);
+                let _ = sender.send(Some(written));
+            };
+            inner.blocking(write).await;
+        });
+    }
+
     /// Writes a project's last save, unless that is done.
-    fn write_unwritten(&self, turn: &Turn<'_>, key: &Path) -> bool {
-        let known = turn.borrow().projects.get(key).cloned();
+    fn write_unwritten(&self, key: &Path) -> bool {
+        let _writing = self.writing.lock();
+        let known = self.turn.lock().borrow().projects.get(key).cloned();
         let Some(known) = known.filter(|known| known.is_unwritten) else {
             return true;
         };
@@ -470,14 +620,14 @@ impl Inner {
             return false;
         }
         let stamp = self.outside.disk.stamp(&file).ok();
-        if let Some(now) = current(&mut turn.borrow_mut(), key, known.entry) {
+        if let Some(now) = current(&mut self.turn.lock().borrow_mut(), key, known.entry) {
             now.is_unwritten = false;
             now.stamp = stamp;
         }
         true
     }
 
-    fn write_in_place(&self, turn: &Turn<'_>, key: &Path, known: &ProjectSettings) {
+    fn write_in_place(&self, key: &Path, known: &ProjectSettings) {
         if !self.may_open(&known.project) {
             return;
         }
@@ -490,7 +640,7 @@ impl Inner {
         let content = format!("{}\n", stringify_pretty(&value));
         match self.outside.disk.write(&file, content.as_bytes()) {
             Ok(()) => {
-                if let Some(now) = current(&mut turn.borrow_mut(), key, known.entry) {
+                if let Some(now) = current(&mut self.turn.lock().borrow_mut(), key, known.entry) {
                     now.is_unwritten = false;
                 }
             }

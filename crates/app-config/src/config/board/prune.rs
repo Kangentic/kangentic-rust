@@ -34,12 +34,17 @@ pub(crate) fn prune_deleted_column(
     if pruned == PrunedReferences::default() {
         return pruned;
     }
-    let Err(error) = write(profiles) else {
-        return pruned;
-    };
+    match write(profiles) {
+        Ok(()) => pruned,
+        Err(error) => not_pruned(&error, reports),
+    }
+}
+
+/// The profiles are as they were, because their file could not be written.
+pub(crate) fn not_pruned(error: &BoardFileError, reports: &dyn ErrorReports) -> PrunedReferences {
     if !matches!(error, BoardFileError::Unreadable(_)) {
         let tags = ReportTags::from([("stage", "profile_prune".to_owned())]);
-        reports.report(REPORT_SOURCE, &caught_error(&error), tags, ReportLevel::Warning);
+        reports.report(REPORT_SOURCE, &caught_error(error), tags, ReportLevel::Warning);
     }
     tracing::warn!("[BOARD_CONFIG] Deleted column left in Board Profiles: {error}");
     PrunedReferences::default()

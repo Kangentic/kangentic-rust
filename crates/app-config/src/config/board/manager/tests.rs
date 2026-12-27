@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -20,7 +20,7 @@ use crate::config::board::tests::{CountedStamps, changes, tables, unique_name};
 use crate::config::{AppPaths, LaunchEnvironment};
 use crate::databases::{ProjectAccess, SoftDatabase};
 use crate::disk::{DiskError, FileStamp, LocalDisk, Syscall};
-use crate::fakes::{Quitting, Reports};
+use crate::fakes::{Quitting, Reports, SlowDisk};
 use crate::outside::{HandledReport, caught_error};
 
 const PROJECT: &str = "p";
@@ -64,6 +64,8 @@ impl ErrorReports for Events {
 struct BusyDisk {
     busy: Mutex<HashMap<String, fn() -> io::Error>>,
     is_full: AtomicBool,
+    slow: SlowDisk,
+    writes: AtomicUsize,
 }
 
 impl Disk for BusyDisk {
@@ -84,6 +86,8 @@ impl Disk for BusyDisk {
         }
     }
     fn write(&self, path: &Path, content: &[u8]) -> Result<(), DiskError> {
+        self.writes.fetch_add(1, Ordering::Relaxed);
+        self.slow.wait();
         if self.is_full.load(Ordering::Relaxed) {
             return Err(DiskError {
                 syscall: Syscall::Write,
@@ -652,4 +656,101 @@ async fn a_board_applied_early_is_applied_again_only_after_another_project() {
     attach(PROJECT);
     manager.apply_config_on_open().unwrap();
     assert_eq!(setup.events.take(), applied);
+}
+
+const STOPS: &str = r#"{ "version": 1, "columns": [], "stopScript": "before" }"#;
+
+/// Waits until as many writes began.
+async fn until_writing(setup: &Setup, writes: usize) {
+    while setup.disk.writes.load(Ordering::Relaxed) < writes {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nobody_waits_for_a_slow_disk_to_read_what_was_set() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    manager.attach(PROJECT, &project, Arc::new(setup.events.clone()));
+    let slow = setup.disk.slow.hold();
+    let folder = project.clone();
+    let first = manager.later(move |manager| manager.set_stop_script(&folder, Some("first")));
+    until_writing(&setup, 1).await;
+    // Each of these would wait for the disk, were anything held while the file is written.
+    assert_eq!(manager.stop_script_for_path(&project).as_deref(), Some("first"));
+    assert!(manager.exists());
+    drop(setup.databases.project(PROJECT).unwrap());
+    let folder = project.clone();
+    let second = manager.later(move |manager| {
+        let there = manager.stop_script_for_path(&folder);
+        manager.set_stop_script(&folder, Some("second")).unwrap();
+        there
+    });
+    drop(slow);
+    assert!(first.await.unwrap().is_ok());
+    assert_eq!(second.await.unwrap().as_deref(), Some("first"), "in their order");
+    let team = setup.read_both()[0].take().unwrap();
+    assert!(team.contains(r#""stopScript": "second""#), "{team}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_that_fails_leaves_the_text_of_the_file() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, &*setup.project);
+    manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
+    setup.disk.is_full.store(true, Ordering::Relaxed);
+    manager.set_stop_script(project, Some("lost")).unwrap_err();
+    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("before"));
+    assert_eq!(setup.read_both()[0].as_deref(), Some(STOPS));
+    setup.disk.is_full.store(false, Ordering::Relaxed);
+    manager.set_stop_script(project, Some("kept")).unwrap();
+    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("kept"));
+}
+
+/// The original does the work before another message can open a project.
+#[tokio::test(flavor = "multi_thread")]
+async fn work_for_later_is_for_the_project_that_was_open() {
+    let setup = setup_with(STOPS);
+    let other = setup.project.with_file_name("two");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join(TEAM_FILE), STOPS).unwrap();
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    let slow = setup.disk.slow.hold();
+    let first = manager.later(|manager| manager.set_default_base_branch("first"));
+    until_writing(&setup, 1).await;
+    let second = manager.later(|manager| {
+        manager.set_shortcuts(&[], BoardFile::Local).unwrap();
+        manager.set_default_base_branch("second").unwrap();
+        manager.default_base_branch()
+    });
+    manager.attach("two", &other, Arc::new(setup.events.clone()));
+    drop(slow);
+    first.await.unwrap().unwrap();
+    assert_eq!(second.await.unwrap().as_deref(), Some("second"));
+    assert_eq!(std::fs::read_to_string(other.join(TEAM_FILE)).unwrap(), STOPS);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 1);
+    let [team, local] = setup.read_both();
+    assert!(team.unwrap().contains(r#""defaultBaseBranch": "second""#));
+    assert!(local.is_some());
+    assert_eq!(
+        manager.default_base_branch(),
+        None,
+        "of the project that is open now"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quit_waits_for_what_was_asked_for_later() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, setup.project.clone());
+    let slow = setup.disk.slow.hold();
+    let folder = project.clone();
+    drop(manager.later(|_| panic!("a mistake in one of them")));
+    drop(manager.later(move |manager| manager.set_stop_script(&folder, Some("last"))));
+    assert!(!manager.finish_later_work(Duration::from_millis(50)));
+    drop(slow);
+    assert!(manager.finish_later_work(Duration::from_secs(30)));
+    let team = setup.read_both()[0].take().unwrap();
+    assert!(team.contains(r#""stopScript": "last""#), "{team}");
 }

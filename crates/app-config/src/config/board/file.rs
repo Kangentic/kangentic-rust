@@ -76,8 +76,10 @@ pub(crate) fn config_matches(existing: &Values, config: &Values) -> bool {
     are_members_written_the_same(existing, config, Some(MODIFIED_BY))
 }
 
-/// Writes the file whole, by way of a second one, and answers the hash of its text.
-pub(crate) fn write_board_file(disk: &dyn Disk, file: &Path, value: &Values) -> Result<String, DiskError> {
+/// Writes the file whole, by way of a second one, and answers the hash of its text. The manager does the same in two
+/// steps.
+#[cfg(test)]
+fn write_board_file(disk: &dyn Disk, file: &Path, value: &Values) -> Result<String, DiskError> {
     let content = serialize_board_json(value);
     replace_file(disk, file, &content)?;
     Ok(hash_text(&content))
@@ -92,7 +94,7 @@ pub fn atomic_write_json(disk: &dyn Disk, file: &Path, value: &Value) -> Result<
     replace_file(disk, file, &(stringify_pretty(value) + "\n"))
 }
 
-fn replace_file(disk: &dyn Disk, file: &Path, content: &str) -> Result<(), DiskError> {
+pub(crate) fn replace_file(disk: &dyn Disk, file: &Path, content: &str) -> Result<(), DiskError> {
     let mut beside = file.as_os_str().to_owned();
     beside.push(format!(".tmp.{}", std::process::id()));
     let beside = PathBuf::from(beside);

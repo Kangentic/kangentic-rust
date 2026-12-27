@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::host_file::HostText;
 use super::{BoardFile, BoardPromptLists, ParsedFile, Turn};
 use crate::config::Values;
-use crate::config::board::file::{BoardFileError, config_matches, hash_text, read_text};
+use crate::config::board::file::{BoardFileError, config_matches, hash_text};
 use crate::config::board::format::{
     file_format_version_for, is_newer_file_format, migrate_board_column_fields, newer_format_reason,
     parse_config_json, read_serve_config,
@@ -98,6 +98,9 @@ pub(super) fn empty_config(file: BoardFile) -> Values {
 impl Turn<'_> {
     /// Where a file is, once the port may use the project's folder. Every read, write and watch asks.
     pub(super) fn path_of(&self, project: &Path, file: BoardFile) -> Result<PathBuf, RunRefused> {
+        if let Some(folder) = self.known_folder(project) {
+            return Ok(folder.join(file.name()));
+        }
         let paths = self.inner.outside.databases.paths();
         Ok(paths.check_project(project)?.join(file.name()))
     }
@@ -105,7 +108,7 @@ impl Turn<'_> {
     /// The text of a file on this computer. None when it cannot be read, whatever the reason.
     fn local_text(&self, project: &Path, file: BoardFile) -> Option<String> {
         let path = self.path_of(project, file).ok()?;
-        read_text(&*self.inner.outside.disk, &path).ok()
+        self.text_at(&path).ok()
     }
 
     /// The text of a file, or None when there is none.
@@ -121,7 +124,7 @@ impl Turn<'_> {
             };
         }
         let path = self.path_of(project, file).map_err(ReadProblem::Refused)?;
-        match read_text(&*self.inner.outside.disk, &path) {
+        match self.text_at(&path) {
             Ok(raw) => Ok(Some(raw)),
             Err(error) => match errno_name(&error) {
                 "ENOENT" => Ok(None),
@@ -212,7 +215,7 @@ impl Turn<'_> {
             return file.is_too_large || file.content.text().is_some_and(|content| !is_blank(content));
         }
         let path = self.path_of(project, BoardFile::Team);
-        path.is_ok_and(|path| self.inner.outside.disk.exists(&path))
+        path.is_ok_and(|path| self.is_there(&path))
     }
 
     /// The hash of a file's text, or None when it cannot be read.
@@ -262,7 +265,7 @@ impl Turn<'_> {
         self.load(project, BoardFile::Local)
     }
 
-    fn load(&mut self, project: &Path, file: BoardFile) -> Option<Arc<Values>> {
+    pub(super) fn load(&mut self, project: &Path, file: BoardFile) -> Option<Arc<Values>> {
         let is_active = self.is_active_path(project);
         let known = match file {
             BoardFile::Team => &self.state.team,

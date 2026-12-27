@@ -3,13 +3,16 @@
 //! The original does everything on one thread, and hands work to it with timers and promises. Here each such
 //! piece of work is a [`Turn`]: it has the open databases and the manager's state to itself, in that order, so
 //! that no other thread can hold one and wait for the other. What the rest of the app is told comes after the
-//! turn, in the order it was said, because that code can come back here.
+//! turn, in the order it was said, because that code can come back here. The files are read before a turn and written
+//! after it (`files.rs`), because every message of the app may wait for one.
 //!
 //! Every function that is not `async` can wait for the disk and for other threads. Call it from
 //! `spawn_blocking`, never from a task.
 
 mod apply;
+mod files;
 mod host_file;
+mod later;
 mod load;
 mod save;
 
@@ -25,13 +28,16 @@ use kangentic_shared_types::{BoardServeConfig, ShortcutConfig};
 use parking_lot::{Mutex, MutexGuard};
 use tokio::runtime::Handle;
 
+use self::files::{Ahead, Files, PendingWrite, Writer};
 use self::host_file::HostFile;
+use self::later::WorkQueue;
+use self::save::write_back_failed;
 use super::automations::UniqueName;
 use super::file::{BoardFileError, board_fingerprint};
 use super::format::{LOCAL_FILE, TEAM_FILE};
 use super::host::HostTeamFiles;
 use super::priorities::{PriorityLevel, PriorityLevelLookup, board_priority_levels};
-use super::prune::{PrunedReferences, REPORT_SOURCE, prune_deleted_column};
+use super::prune::{PrunedReferences, REPORT_SOURCE, not_pruned, prune_deleted_column};
 use crate::config::Values;
 use crate::databases::Databases;
 use crate::disk::Disk;
@@ -145,12 +151,22 @@ pub struct BoardPromptLists {
 #[derive(Clone)]
 pub struct BoardConfigManager {
     inner: Arc<Inner>,
+    queue: Arc<WorkQueue>,
+    /// The project that was open when this work was asked, in [`BoardConfigManager::later`].
+    asked: Option<Option<Open>>,
 }
+
+/// The open project's id and folder.
+type Open = (String, PathBuf);
 
 struct Inner {
     outside: BoardConfigOutside,
     fingerprint: String,
+    /// One write at a time. Who needs the state too takes this one first.
+    writing: Mutex<()>,
     state: Mutex<State>,
+    /// The same as `active` of the state, for who cannot wait for a turn to end.
+    open: Mutex<Option<Open>>,
 }
 
 type Notice = Box<dyn FnOnce() + Send>;
@@ -181,6 +197,7 @@ struct State {
     applied_local: HashMap<String, Option<Values>>,
     on_applied: Option<Arc<dyn Fn() + Send + Sync>>,
     host_files: HashMap<PathBuf, HostFile>,
+    files: Files,
     notices: VecDeque<Notice>,
     is_telling: bool,
 }
@@ -224,20 +241,53 @@ struct Active {
 struct Turn<'inner> {
     inner: &'inner Arc<Inner>,
     state: MutexGuard<'inner, State>,
+    /// Which project is meant by the open one, when that is not the one of the state.
+    asked: Option<Option<Open>>,
+    /// What was read before the turn.
+    ahead: Option<Ahead>,
+    /// What is written after it.
+    writes: Vec<PendingWrite>,
+    writer: Writer,
 }
 
 impl Inner {
+    /// Work that hardly ever needs a file.
     fn turn<T>(self: &Arc<Self>, work: impl FnOnce(&mut Turn<'_>) -> T) -> T {
-        let answer = {
+        self.turn_with(None, None, work).0
+    }
+
+    /// Work that reads the files again, and may write them. The error is of a write that `work` took for done.
+    fn change<T>(
+        self: &Arc<Self>,
+        project: Option<&Path>,
+        work: impl FnOnce(&mut Turn<'_>) -> T,
+    ) -> (T, Option<BoardFileError>) {
+        self.turn_with(None, self.read_ahead(project, false), work)
+    }
+
+    fn turn_with<T>(
+        self: &Arc<Self>,
+        asked: Option<Option<Open>>,
+        ahead: Option<Ahead>,
+        work: impl FnOnce(&mut Turn<'_>) -> T,
+    ) -> (T, Option<BoardFileError>) {
+        let (answer, writes) = {
             let _databases = self.outside.databases.hold();
             let mut turn = Turn {
                 inner: self,
                 state: self.state.lock(),
+                asked,
+                ahead,
+                writes: Vec::new(),
+                writer: Writer::Setting,
             };
-            work(&mut turn)
+            let answer = work(&mut turn);
+            turn.keep_known_files();
+            (answer, turn.writes)
         };
+        let failed = self.write_out(writes);
         self.tell();
-        answer
+        (answer, failed)
     }
 
     /// Passes on what was said, one at a time. A thread that finds another at it leaves its own to that one.
@@ -291,6 +341,29 @@ impl Turn<'_> {
         });
     }
 
+    /// [`Turn::after`] for work that writes the files of a project, or of the open one.
+    fn after_reading(
+        &self,
+        delay: Duration,
+        project: Option<PathBuf>,
+        work: impl FnOnce(&mut Turn<'_>) + Send + 'static,
+    ) {
+        let inner = Arc::downgrade(self.inner);
+        self.inner.outside.runtime.spawn(async move {
+            tokio::time::sleep(delay).await;
+            let Some(inner) = inner.upgrade() else { return };
+            // It says itself what went wrong.
+            let write = move || {
+                let mut ahead = inner.read_ahead(project.as_deref(), false);
+                if let Some(ahead) = &mut ahead {
+                    ahead.is_kept = true;
+                }
+                drop(inner.turn_with(None, ahead, work));
+            };
+            let _ = tokio::task::spawn_blocking(write).await;
+        });
+    }
+
     fn say(&mut self, notice: impl FnOnce() + Send + 'static) {
         self.state.notices.push_back(Box::new(notice));
     }
@@ -310,8 +383,10 @@ impl Turn<'_> {
         }
     }
 
-    /// The open project's id and folder.
-    fn active(&self) -> Option<(String, PathBuf)> {
+    fn active(&self) -> Option<Open> {
+        if let Some(asked) = &self.asked {
+            return asked.clone();
+        }
         let active = self.state.active.as_ref()?;
         Some((active.id.clone(), active.project.clone()))
     }
@@ -367,6 +442,7 @@ impl Turn<'_> {
             is_team_local: false,
             _watches: Vec::new(),
         });
+        *self.inner.open.lock() = Some((project_id.to_owned(), project.to_path_buf()));
         let mut watches = Vec::from_iter(self.watch(project, BoardFile::Local, number));
         let is_team_local = match self.find_host_file(project) {
             Ok(Some(file)) => {
@@ -398,7 +474,7 @@ impl Turn<'_> {
             let Some(inner) = inner.upgrade() else { return };
             let runtime = inner.outside.runtime.clone();
             // The watcher's thread must not wait for a turn, because a turn can wait for the watcher to stop.
-            runtime.spawn_blocking(move || inner.turn(|turn| turn.file_changed(number, file)));
+            runtime.spawn_blocking(move || inner.change(None, |turn| turn.file_changed(number, file)));
         };
         let watcher = &self.inner.outside.watcher;
         Some(watcher.watch(&path, WATCH_DEBOUNCE, Box::new(on_change)))
@@ -408,6 +484,7 @@ impl Turn<'_> {
     fn detach(&mut self) {
         self.state.write_back = None;
         self.state.active = None;
+        *self.inner.open.lock() = None;
         self.state.is_writing_back = false;
         self.state.team_hash = None;
         self.state.local_hash = None;
@@ -439,12 +516,54 @@ impl BoardConfigManager {
     #[must_use]
     pub fn new(outside: BoardConfigOutside) -> Self {
         Self {
+            queue: Arc::default(),
+            asked: None,
             inner: Arc::new(Inner {
                 fingerprint: board_fingerprint(&outside.host_name, &outside.user_name),
                 outside,
+                writing: Mutex::default(),
                 state: Mutex::default(),
+                open: Mutex::default(),
             }),
         }
+    }
+
+    /// Work that looks at the files of a project, or of the open one.
+    fn look<T>(&self, project: Option<&Path>, work: impl FnOnce(&mut Turn<'_>) -> T) -> T {
+        self.turn(project, true, work).0
+    }
+
+    /// Work that reads the files again, and may write them. The error is of a write that `work` took for done.
+    fn change<T>(
+        &self,
+        project: Option<&Path>,
+        work: impl FnOnce(&mut Turn<'_>) -> T,
+    ) -> (T, Option<BoardFileError>) {
+        self.turn(project, false, work)
+    }
+
+    fn turn<T>(
+        &self,
+        project: Option<&Path>,
+        is_look: bool,
+        work: impl FnOnce(&mut Turn<'_>) -> T,
+    ) -> (T, Option<BoardFileError>) {
+        let ahead = match (project, &self.asked) {
+            (None, Some(None)) => None,
+            (None, Some(Some((_, asked)))) => self.inner.read_ahead(Some(asked), is_look),
+            _ => self.inner.read_ahead(project, is_look),
+        };
+        self.inner.turn_with(self.asked.clone(), ahead, work)
+    }
+
+    /// [`Self::change`] of a setting. The outer error is of the file as it stands, the inner one of its write.
+    fn set(
+        &self,
+        project: Option<&Path>,
+        work: impl FnOnce(&mut Turn<'_>) -> Result<(), BoardFileError>,
+    ) -> Result<Result<(), BoardFileError>, BoardFileError> {
+        let (answer, failed) = self.change(project, work);
+        answer.map(|()| failed.map_or(Ok(()), Err))
     }
 
     /// Set what runs after every apply, such as starting the agents that a column's new limit lets run.
@@ -467,8 +586,10 @@ impl BoardConfigManager {
     /// # Errors
     /// When the database fails.
     pub fn apply_config(&self, project_id: &str, project: &Path) -> Result<BoardApplied, RepositoryError> {
-        self.inner
-            .turn(|turn| turn.apply_config(project_id, project, Text::show))
+        self.change(Some(project), |turn| {
+            turn.apply_config(project_id, project, Text::show)
+        })
+        .0
     }
 
     /// The same for an agent, with the warnings in English.
@@ -480,8 +601,10 @@ impl BoardConfigManager {
         project_id: &str,
         project: &Path,
     ) -> Result<BoardApplied, RepositoryError> {
-        self.inner
-            .turn(|turn| turn.apply_config(project_id, project, Text::english))
+        self.change(Some(project), |turn| {
+            turn.apply_config(project_id, project, Text::english)
+        })
+        .0
     }
 
     /// Applies the text of a team's file, for a project that was just made. Warnings are in English.
@@ -502,7 +625,14 @@ impl BoardConfigManager {
     /// # Errors
     /// When the database fails.
     pub fn apply_config_on_open(&self) -> Result<Vec<String>, RepositoryError> {
-        self.inner.turn(|turn| turn.apply_config_on_open())
+        let apply = |turn: &mut Turn<'_>| {
+            // Another one was opened since this was asked, and the files of this one wait until it is opened again.
+            if turn.active_project() != turn.state.active.as_ref().map(|active| active.project.clone()) {
+                return Ok(Vec::new());
+            }
+            turn.apply_config_on_open()
+        };
+        self.change(None, apply).0
     }
 
     /// The same before the project is opened. [`Self::apply_config_on_open`] then answers these warnings, and applies the
@@ -511,7 +641,7 @@ impl BoardConfigManager {
     /// # Errors
     /// When the database fails.
     pub fn apply_config_early(&self) -> Result<(), RepositoryError> {
-        self.inner.turn(|turn| turn.apply_config_early())
+        self.change(None, |turn| turn.apply_config_early()).0
     }
 
     /// Takes over a change of the files that the user said yes to.
@@ -523,8 +653,8 @@ impl BoardConfigManager {
         project_id: &str,
         project: &Path,
     ) -> Result<Vec<String>, RepositoryError> {
-        self.inner
-            .turn(|turn| turn.apply_file_change(project_id, project))
+        self.change(Some(project), |turn| turn.apply_file_change(project_id, project))
+            .0
     }
 
     /// Remember a project's warnings, and show them.
@@ -543,7 +673,7 @@ impl BoardConfigManager {
     /// Whether the open project has a team's file.
     #[must_use]
     pub fn exists(&self) -> bool {
-        self.inner.turn(|turn| {
+        self.look(None, |turn| {
             let project = turn.active_project();
             project.is_some_and(|project| turn.exists(&project))
         })
@@ -551,7 +681,7 @@ impl BoardConfigManager {
 
     #[must_use]
     pub fn exists_for_path(&self, project: &Path) -> bool {
-        self.inner.turn(|turn| turn.exists(project))
+        self.look(Some(project), |turn| turn.exists(project))
     }
 
     /// What to wait for before the open project's files are applied. None when they are on this computer.
@@ -597,7 +727,7 @@ impl BoardConfigManager {
     }
 
     fn of_active<T>(&self, read: impl FnOnce(&mut Turn<'_>, &Path) -> Option<T>) -> Option<T> {
-        self.inner.turn(|turn| {
+        self.look(None, |turn| {
             let project = turn.active_project()?;
             read(turn, &project)
         })
@@ -610,7 +740,7 @@ impl BoardConfigManager {
 
     #[must_use]
     pub fn default_base_branch_for_path(&self, project: &Path) -> Option<String> {
-        self.inner.turn(|turn| turn.default_base_branch(project))
+        self.look(Some(project), |turn| turn.default_base_branch(project))
     }
 
     /// Saves the open project's base branch in the team's file. A write that fails is only logged, as in the
@@ -619,13 +749,17 @@ impl BoardConfigManager {
     /// # Errors
     /// When the file as it stands cannot be read.
     pub fn set_default_base_branch(&self, branch: &str) -> Result<(), BoardFileError> {
-        self.inner.turn(|turn| turn.set_default_base_branch(branch))
+        let set = self.set(None, |turn| turn.set_default_base_branch(branch))?;
+        if let Err(error) = set {
+            tracing::warn!("[BOARD_CONFIG] setDefaultBaseBranch failed: {error}");
+        }
+        Ok(())
     }
 
     /// What stops a project's processes, or None.
     #[must_use]
     pub fn stop_script_for_path(&self, project: &Path) -> Option<String> {
-        self.inner.turn(|turn| turn.stop_script(project))
+        self.look(Some(project), |turn| turn.stop_script(project))
     }
 
     /// Saves the Stop script in the file that has it already, and else in the team's.
@@ -633,19 +767,20 @@ impl BoardConfigManager {
     /// # Errors
     /// When a file cannot be read or written.
     pub fn set_stop_script(&self, project: &Path, script: Option<&str>) -> Result<(), BoardFileError> {
-        self.inner.turn(|turn| turn.set_stop_script(project, script))
+        self.set(Some(project), |turn| turn.set_stop_script(project, script))?
+            .inspect_err(|error| tracing::warn!("[BOARD_CONFIG] setStopScript failed: {error}"))
     }
 
     /// How a task's work is served, for its Design agent.
     #[must_use]
     pub fn serve_for_path(&self, project: &Path) -> Option<BoardServeConfig> {
-        self.inner.turn(|turn| turn.serve(project))
+        self.look(Some(project), |turn| turn.serve(project))
     }
 
     /// The profiles of a project, or of the open one.
     #[must_use]
     pub fn board_profiles(&self, project: Option<&Path>) -> Vec<Values> {
-        self.inner.turn(|turn| turn.board_profiles(project))
+        self.look(project, |turn| turn.board_profiles(project))
     }
 
     /// Replaces the profiles of a project, or of the open one. One without an id gets one.
@@ -657,7 +792,8 @@ impl BoardConfigManager {
         profiles: Vec<Values>,
         project: Option<&Path>,
     ) -> Result<(), BoardFileError> {
-        self.inner.turn(|turn| turn.set_board_profiles(profiles, project))
+        self.set(project, |turn| turn.set_board_profiles(profiles, project))?
+            .inspect_err(|error| tracing::warn!("[BOARD_CONFIG] setBoardProfiles failed: {error}"))
     }
 
     /// Takes a deleted column out of the profiles. Do it before the write-back, which carries the profiles over
@@ -668,13 +804,20 @@ impl BoardConfigManager {
         column_name: &str,
         project: Option<&Path>,
     ) -> PrunedReferences {
-        self.inner.turn(|turn| {
+        let reports = &self.inner.outside.reports;
+        let (pruned, failed) = self.change(project, |turn| {
             let profiles = turn.board_profiles(project);
-            let reports = Arc::clone(&turn.inner.outside.reports);
-            prune_deleted_column(profiles, column_id, column_name, &*reports, |pruned| {
+            prune_deleted_column(profiles, column_id, column_name, &**reports, |pruned| {
                 turn.set_board_profiles(pruned, project)
             })
-        })
+        });
+        match failed {
+            Some(error) => {
+                tracing::warn!("[BOARD_CONFIG] setBoardProfiles failed: {error}");
+                not_pruned(&error, &**reports)
+            }
+            None => pruned,
+        }
     }
 
     /// The open project's shortcuts, each with the file it is from as its `source`.
@@ -686,7 +829,7 @@ impl BoardConfigManager {
 
     #[must_use]
     pub fn shortcuts_for_path(&self, project: &Path) -> Vec<Values> {
-        self.inner.turn(|turn| turn.shortcuts(project))
+        self.look(Some(project), |turn| turn.shortcuts(project))
     }
 
     /// Replaces the shortcuts of one of the open project's files. A write that fails is only logged, as in the
@@ -695,12 +838,16 @@ impl BoardConfigManager {
     /// # Errors
     /// When the file as it stands cannot be read.
     pub fn set_shortcuts(&self, shortcuts: &[ShortcutConfig], file: BoardFile) -> Result<(), BoardFileError> {
-        self.inner.turn(|turn| turn.set_shortcuts(shortcuts, file))
+        let set = self.set(None, |turn| turn.set_shortcuts(shortcuts, file))?;
+        if let Err(error) = set {
+            tracing::warn!("[BOARD_CONFIG] setShortcuts({}) failed: {error}", file.word());
+        }
+        Ok(())
     }
 
     #[must_use]
     pub fn prompt_entries_for_path(&self, project: &Path) -> BoardPromptLists {
-        self.inner.turn(|turn| turn.prompt_entries(project))
+        self.look(Some(project), |turn| turn.prompt_entries(project))
     }
 
     /// Replaces the prompts of one file. Each is saved with its keys in the order they are given.
@@ -713,7 +860,7 @@ impl BoardConfigManager {
         file: BoardFile,
         project: &Path,
     ) -> Result<(), BoardFileError> {
-        self.inner.turn(|turn| turn.set_prompts(prompts, file, project))
+        self.set(Some(project), |turn| turn.set_prompts(prompts, file, project))?
     }
 
     /// Writes the open project's board to its files, once no change came for a moment.
@@ -723,23 +870,25 @@ impl BoardConfigManager {
 
     /// Writes a project's board to its files now. The answer is why it was not saved, in English.
     pub fn write_back_for_project(&self, project_id: &str, project: &Path) -> Option<String> {
-        self.inner.turn(|turn| {
+        let (reason, failed) = self.change(Some(project), |turn| {
             if turn.inner.outside.is_ephemeral {
                 return None;
             }
             turn.write_back(project_id, project, 0)
-        })
+        });
+        reason.or_else(|| failed.map(|_| write_back_failed()))
     }
 
     /// Writes the open project's board to its files now.
     pub fn export_from_database(&self) {
-        self.inner.turn(|turn| turn.export());
+        self.change(None, |turn| turn.export());
     }
 
     /// Takes a deleted column out of the local file.
     pub fn remove_local_column(&self, project_id: &str, project: &Path, column_id: &str) {
-        self.inner
-            .turn(|turn| turn.remove_local_column(project_id, project, column_id, 0));
+        self.change(Some(project), |turn| {
+            turn.remove_local_column(project_id, project, column_id, 0);
+        });
     }
 }
 
