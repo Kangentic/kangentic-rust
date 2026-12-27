@@ -1,6 +1,8 @@
 //! `fixtures/record/board.ts`
 
+use std::future::ready;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
@@ -23,10 +25,22 @@ use super::settings::{self, call as settings_call};
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Windows};
 use crate::attachments::AttachmentOpener;
-use crate::board::{AutomationReruns, BoardFiles, BoardMessages, PlanApprovals};
+use crate::board::{AutomationReruns, BoardFiles, BoardMessages, FileFailure, FileWork, PlanApprovals};
 use crate::register_all::messages::{self, Answering, Answers};
 
+impl FakeApp {
+    fn ask_files(&self, name: &str, values: Value) -> Result<Value, FileFailure> {
+        self.ask(name, values)
+            .map_err(|failure| failure.to_string().into())
+    }
+}
+
 impl BoardFiles for FakeApp {
+    fn apart(&self, work: FileWork) -> LocalBoxFuture<'static, ()> {
+        work(self);
+        Box::pin(ready(()))
+    }
+
     fn exists(&self) -> bool {
         self.tell::<Option<bool>>("exists", json!([])).unwrap_or_default()
     }
@@ -35,8 +49,8 @@ impl BoardFiles for FakeApp {
         self.tell("export", json!([]))
     }
 
-    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, Failure> {
-        let warnings = self.ask("apply-file", json!([project_id, project_path]))?;
+    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, FileFailure> {
+        let warnings = self.ask_files("apply-file", json!([project_id, project_path]))?;
         Ok(serde_json::from_value::<Option<_>>(warnings)?.unwrap_or_default())
     }
 
@@ -50,9 +64,9 @@ impl BoardFiles for FakeApp {
         profiles.unwrap_or_default()
     }
 
-    fn set_profiles(&self, profiles: Vec<FileValues>, project_path: Option<&str>) -> Result<(), Failure> {
+    fn set_profiles(&self, profiles: Vec<FileValues>, project_path: Option<&str>) -> Result<(), FileFailure> {
         let asked = json!([project_path, profiles]);
-        self.ask("set-profiles", asked).map(drop)
+        self.ask_files("set-profiles", asked).map(drop)
     }
 
     fn prune_deleted_column(&self, column_id: &str, column_name: &str) {
@@ -75,8 +89,9 @@ impl BoardFiles for FakeApp {
         &self,
         shortcuts: &[ShortcutConfig],
         target: BoardConfigSetShortcutsTarget,
-    ) -> Result<(), Failure> {
-        self.ask("set-shortcuts", json!([target, shortcuts])).map(drop)
+    ) -> Result<(), FileFailure> {
+        self.ask_files("set-shortcuts", json!([target, shortcuts]))
+            .map(drop)
     }
 
     fn prompt_entries(&self, project_path: &str) -> RawPromptEntries {
@@ -93,21 +108,21 @@ impl BoardFiles for FakeApp {
         entries: &[BoardPromptEntry],
         scope: BoardPromptScope,
         project_path: &str,
-    ) -> Result<(), Failure> {
+    ) -> Result<(), FileFailure> {
         let target = match scope {
             BoardPromptScope::Team => "team",
             BoardPromptScope::Personal => "local",
         };
         let asked = json!([target, project_path, entries]);
-        self.ask("set-prompts", asked).map(drop)
+        self.ask_files("set-prompts", asked).map(drop)
     }
 
-    fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure> {
-        self.ask("set-branch", json!([branch])).map(drop)
+    fn set_default_base_branch(&self, branch: &str) -> Result<(), FileFailure> {
+        self.ask_files("set-branch", json!([branch])).map(drop)
     }
 
-    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), Failure> {
-        self.ask("set-stop-script", json!([project_path, script]))
+    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), FileFailure> {
+        self.ask_files("set-stop-script", json!([project_path, script]))
             .map(drop)
     }
 
@@ -195,7 +210,7 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
         announcer: announcer_of(fake),
         opener: fake.clone(),
         files: fake.clone(),
-        settings: Rc::new(NoSettings),
+        settings: Arc::new(NoSettings),
         propagation: settings.propagation.clone(),
         plan_approvals: fake.clone(),
         reruns: fake.clone(),
@@ -211,6 +226,11 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
 /// What a message answers.
 pub(super) fn said(result: Result<impl Serialize, Failure>) -> Answer {
     Answer::Now(result.map(|value| json!(value)))
+}
+
+/// The same for one that waits only for the board's files, which are there at once here.
+fn at_once(work: impl Future<Output = Result<impl Serialize, Failure>>) -> Answer {
+    said(work.now_or_never().unwrap())
 }
 
 /// What a message answers that is waited for.
@@ -243,12 +263,12 @@ fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
         ipc::SWIMLANE_LIST => said(messages.list_columns(optional(2).as_deref())),
         ipc::SWIMLANE_CREATE => said(messages.create_column(values.get(2), second().as_deref())),
         ipc::SWIMLANE_UPDATE => said(messages.update_column(values.get(2), second().as_deref())),
-        ipc::SWIMLANE_DELETE => said(messages.delete_column(&first(), second().as_deref())),
+        ipc::SWIMLANE_DELETE => at_once(messages.delete_column(&first(), second().as_deref())),
         ipc::SWIMLANE_REORDER => said(messages.reorder_columns(values.get(2), second().as_deref())),
         ipc::AUTOMATION_LIST => said(messages.list_automations(optional(2).as_deref())),
         ipc::AUTOMATION_REPLACE_FOR_COLUMN => {
             let rows: Vec<_> = values.get(3);
-            said(messages.replace_automations(&first(), &rows, optional(4).as_deref()))
+            at_once(messages.replace_automations(&first(), &rows, optional(4).as_deref()))
         }
         ipc::AUTOMATION_RUNS_FOR_TASK => said(messages.automation_runs(&first(), second().as_deref())),
         ipc::AUTOMATION_RUN_AGAIN => {
@@ -259,28 +279,28 @@ fn message(messages: &BoardMessages, values: &Values<'_>) -> Answer {
                 ran.await
             })
         }
-        ipc::BOARD_CONFIG_EXISTS => said(Ok(messages.has_board_file())),
+        ipc::BOARD_CONFIG_EXISTS => at_once(messages.has_board_file()),
         ipc::BOARD_CONFIG_EXPORT => {
-            messages.export_board_file();
+            messages.export_board_file().now_or_never().unwrap().unwrap();
             Answer::Nothing
         }
-        ipc::BOARD_CONFIG_APPLY => said(messages.apply_board_file(&first())),
+        ipc::BOARD_CONFIG_APPLY => at_once(messages.apply_board_file(&first())),
         ipc::BOARD_CONFIG_GET_LAST_WARNINGS => said(Ok(messages.last_warnings(&first()))),
-        ipc::BOARD_CONFIG_GET_BOARD_PROFILES => said(messages.board_profiles(optional(2).as_deref())),
+        ipc::BOARD_CONFIG_GET_BOARD_PROFILES => at_once(messages.board_profiles(optional(2).as_deref())),
         ipc::BOARD_CONFIG_SET_BOARD_PROFILES => {
-            said(messages.set_board_profiles(values.get(2), second().as_deref()))
+            at_once(messages.set_board_profiles(values.get(2), second().as_deref()))
         }
-        ipc::BOARD_CONFIG_GET_SHORTCUTS => said(Ok(messages.shortcuts())),
+        ipc::BOARD_CONFIG_GET_SHORTCUTS => at_once(messages.shortcuts()),
         ipc::BOARD_CONFIG_SET_SHORTCUTS => {
             let shortcuts: Vec<_> = values.get(2);
-            said(messages.set_shortcuts(&shortcuts, values.get(3)))
+            at_once(messages.set_shortcuts(shortcuts, values.get(3)))
         }
-        ipc::BOARD_CONFIG_GET_PROMPTS => said(messages.prompts(&values.get(2))),
+        ipc::BOARD_CONFIG_GET_PROMPTS => at_once(messages.prompts(&values.get(2))),
         ipc::BOARD_CONFIG_APPLY_PROMPT_CHANGE => {
-            said(messages.apply_prompt_change(&values.get(2), &values.get(3)))
+            at_once(messages.apply_prompt_change(&values.get(2), &values.get(3)))
         }
-        ipc::BOARD_CONFIG_SET_DEFAULT_BASE_BRANCH => said(messages.set_default_base_branch(&first())),
-        ipc::BOARD_CONFIG_SET_STOP_SCRIPT => said(messages.set_stop_script(&first(), second().as_deref())),
+        ipc::BOARD_CONFIG_SET_DEFAULT_BASE_BRANCH => at_once(messages.set_default_base_branch(&first())),
+        ipc::BOARD_CONFIG_SET_STOP_SCRIPT => at_once(messages.set_stop_script(&first(), second().as_deref())),
         other => unreachable!("{other}"),
     }
 }

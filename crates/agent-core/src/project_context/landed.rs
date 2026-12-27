@@ -86,7 +86,7 @@ impl PromptFilesHost for AppFiles {
 
     fn save_project_settings(&self, project_path: &str, settings: Values) {
         self.settings
-            .save_project_overrides(Path::new(project_path), settings);
+            .save_project_overrides_later(Path::new(project_path), settings);
     }
 
     fn notify_prompts_changed(&self, project_path: &str) {
@@ -143,8 +143,8 @@ impl SavedFiles for AppFiles {
     fn save_label_colors(&self, colors: &IndexMap<String, String>) {
         let mut changes = Values::new();
         changes.insert("backlog".to_owned(), json!({ "labelColors": colors }));
-        // A write that failed is told and reported there.
-        self.settings.save(&changes);
+        // A write that failed is told and reported there, and nobody waits for it.
+        drop(self.settings.save_later(&changes));
     }
 }
 

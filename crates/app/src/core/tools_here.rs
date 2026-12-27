@@ -245,7 +245,7 @@ impl RegistrationApp for ToolsHere {
         // `project_overrides_written` says whether it reached the disk.
         self.tools
             .settings
-            .save_project_overrides(Path::new(folder), overrides);
+            .save_project_overrides_later(Path::new(folder), overrides);
     }
 
     fn project_overrides_written<'a>(&'a self, folder: &'a str) -> BoxFuture<'a, bool> {

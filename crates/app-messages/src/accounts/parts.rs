@@ -154,7 +154,7 @@ impl AccountSettings for ConfigManager {
         let mut agent = agent.cloned().unwrap_or_default();
         agent.insert("accounts".to_owned(), json!(next));
         // The settings themselves tell when a write fails.
-        let _was_written = self.save(&Values::from_iter([("agent".to_owned(), Value::Object(agent))]));
+        drop(self.save_later(&Values::from_iter([("agent".to_owned(), Value::Object(agent))])));
     }
 
     fn cli_path(&self, agent: &str) -> Option<String> {

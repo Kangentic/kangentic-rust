@@ -1,9 +1,13 @@
 //! `board.ts`: the messages about attachments, columns, automations and the files of a board.
 
+use std::cell::Cell;
+use std::error::Error;
 use std::fmt;
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_launch::board_prompts::{
     PromptFilesHost, RawPromptEntries, apply_project_board_prompt_change, read_project_prompt_files,
@@ -30,13 +34,24 @@ use kangentic_shared_types::{
 };
 use serde::Deserialize as _;
 use serde_json::{Value, json};
+use tokio::sync::oneshot;
 
 use crate::app::{Failure, Windows};
 use crate::attachments::{AttachmentOpener, refuse_too_large};
 use crate::strategy_propagation::StrategyPropagation;
 
+/// Why a board's file could not be read or written. It can go to the thread that asked.
+pub type FileFailure = Box<dyn Error + Send + Sync>;
+
+/// Work with a board's files that waits for the disk.
+pub type FileWork = Box<dyn FnOnce(&dyn BoardFiles) + Send>;
+
 /// `boardConfigManager`, for what the user edits of a board. Without a folder it is the open project that is meant.
 pub trait BoardFiles {
+    /// Does `work` on a thread that nobody else waits for, after all that was asked before it. The open project of `work` is
+    /// the one that is open now. It is done without a wait for the answer too.
+    fn apart(&self, work: FileWork) -> LocalBoxFuture<'static, ()>;
+
     /// `exists`
     fn exists(&self) -> bool;
 
@@ -47,7 +62,7 @@ pub trait BoardFiles {
     ///
     /// # Errors
     /// When the board cannot be written.
-    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, Failure>;
+    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, FileFailure>;
 
     /// `getLastWarnings`
     fn last_warnings(&self, project_id: &str) -> Vec<String>;
@@ -59,7 +74,7 @@ pub trait BoardFiles {
     ///
     /// # Errors
     /// When the file cannot be read or written, as in what is below.
-    fn set_profiles(&self, profiles: Vec<Values>, project_path: Option<&str>) -> Result<(), Failure>;
+    fn set_profiles(&self, profiles: Vec<Values>, project_path: Option<&str>) -> Result<(), FileFailure>;
 
     /// `pruneDeletedColumnFromProfiles`, which reports its own failure.
     fn prune_deleted_column(&self, column_id: &str, column_name: &str);
@@ -78,7 +93,7 @@ pub trait BoardFiles {
         &self,
         shortcuts: &[ShortcutConfig],
         target: BoardConfigSetShortcutsTarget,
-    ) -> Result<(), Failure>;
+    ) -> Result<(), FileFailure>;
 
     /// `getPromptEntriesForPath`
     fn prompt_entries(&self, project_path: &str) -> RawPromptEntries;
@@ -92,19 +107,19 @@ pub trait BoardFiles {
         entries: &[BoardPromptEntry],
         scope: BoardPromptScope,
         project_path: &str,
-    ) -> Result<(), Failure>;
+    ) -> Result<(), FileFailure>;
 
     /// `setDefaultBaseBranch`
     ///
     /// # Errors
     /// See [`BoardFiles::set_profiles`].
-    fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure>;
+    fn set_default_base_branch(&self, branch: &str) -> Result<(), FileFailure>;
 
     /// `setStopScript`
     ///
     /// # Errors
     /// See [`BoardFiles::set_profiles`].
-    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), Failure>;
+    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), FileFailure>;
 
     /// `writeBack`: the open board goes to its file soon.
     fn write_back(&self);
@@ -113,7 +128,39 @@ pub trait BoardFiles {
     fn write_back_for_project(&self, project_id: &str, project_path: &str);
 }
 
+/// Work with a board's files ended without an answer, because the app quits.
+#[derive(Debug, Clone, Copy, thiserror::Error)]
+#[error("The app quits.")]
+struct NotDone;
+
+/// [`BoardFiles::apart`] with an answer.
+fn apart<T: Send + 'static, Work: FnOnce(&dyn BoardFiles) -> T + Send + 'static>(
+    files: &dyn BoardFiles,
+    work: Work,
+) -> impl Future<Output = Result<T, Failure>> + use<T, Work> {
+    let (sender, answer) = oneshot::channel();
+    let done = files.apart(Box::new(move |files| {
+        let _ = sender.send(work(files));
+    }));
+    async move {
+        done.await;
+        Ok(answer.await.map_err(|_| NotDone)?)
+    }
+}
+
+/// [`apart`] for work that can fail.
+async fn try_apart<T: Send + 'static>(
+    files: &dyn BoardFiles,
+    work: impl FnOnce(&dyn BoardFiles) -> Result<T, FileFailure> + Send + 'static,
+) -> Result<T, Failure> {
+    apart(files, work).await?.map_err(|failure| failure as Failure)
+}
+
 impl BoardFiles for BoardConfigManager {
+    fn apart(&self, work: FileWork) -> LocalBoxFuture<'static, ()> {
+        Box::pin(self.later(move |files| work(files)).map(drop))
+    }
+
     fn exists(&self) -> bool {
         Self::exists(self)
     }
@@ -122,7 +169,7 @@ impl BoardFiles for BoardConfigManager {
         self.export_from_database();
     }
 
-    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, Failure> {
+    fn apply_file_change(&self, project_id: &str, project_path: &str) -> Result<Vec<String>, FileFailure> {
         Ok(Self::apply_file_change(self, project_id, project_path.as_ref())?)
     }
 
@@ -134,7 +181,7 @@ impl BoardFiles for BoardConfigManager {
         self.board_profiles(project_path.map(str::as_ref))
     }
 
-    fn set_profiles(&self, profiles: Vec<Values>, project_path: Option<&str>) -> Result<(), Failure> {
+    fn set_profiles(&self, profiles: Vec<Values>, project_path: Option<&str>) -> Result<(), FileFailure> {
         Ok(self.set_board_profiles(profiles, project_path.map(str::as_ref))?)
     }
 
@@ -154,7 +201,7 @@ impl BoardFiles for BoardConfigManager {
         &self,
         shortcuts: &[ShortcutConfig],
         target: BoardConfigSetShortcutsTarget,
-    ) -> Result<(), Failure> {
+    ) -> Result<(), FileFailure> {
         let file = match target {
             BoardConfigSetShortcutsTarget::Team => BoardFile::Team,
             BoardConfigSetShortcutsTarget::Local => BoardFile::Local,
@@ -175,7 +222,7 @@ impl BoardFiles for BoardConfigManager {
         entries: &[BoardPromptEntry],
         scope: BoardPromptScope,
         project_path: &str,
-    ) -> Result<(), Failure> {
+    ) -> Result<(), FileFailure> {
         let file = match scope {
             BoardPromptScope::Team => BoardFile::Team,
             BoardPromptScope::Personal => BoardFile::Local,
@@ -187,11 +234,11 @@ impl BoardFiles for BoardConfigManager {
         Ok(Self::set_prompts(self, entries, file, project_path.as_ref())?)
     }
 
-    fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure> {
+    fn set_default_base_branch(&self, branch: &str) -> Result<(), FileFailure> {
         Ok(Self::set_default_base_branch(self, branch)?)
     }
 
-    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), Failure> {
+    fn set_stop_script(&self, project_path: &str, script: Option<&str>) -> Result<(), FileFailure> {
         Ok(Self::set_stop_script(self, project_path.as_ref(), script)?)
     }
 
@@ -296,7 +343,7 @@ pub struct BoardMessages {
     pub announcer: TaskWriteAnnouncer,
     pub opener: Rc<dyn AttachmentOpener>,
     pub files: Rc<dyn BoardFiles>,
-    pub settings: Rc<dyn ProjectOverrides>,
+    pub settings: Arc<dyn ProjectOverrides + Send + Sync>,
     pub propagation: StrategyPropagation,
     pub plan_approvals: Rc<dyn PlanApprovals>,
     pub reruns: Rc<dyn AutomationReruns>,
@@ -482,7 +529,7 @@ impl BoardMessages {
     ///
     /// # Errors
     /// See [`Self::create_column`].
-    pub fn delete_column(&self, id: &str, expected_project_id: Option<&str>) -> Result<(), Failure> {
+    pub async fn delete_column(&self, id: &str, expected_project_id: Option<&str>) -> Result<(), Failure> {
         let project_id = self.refuse_unless_open(expected_project_id)?;
         let project_id = project_id.as_deref();
         let repos = self.repos.of(project_id)?;
@@ -490,13 +537,18 @@ impl BoardMessages {
         repos.swimlanes().delete(id)?;
         drop(repos);
         let project_path = self.repos.open.path().filter(|path| !path.is_empty());
-        if let Some((project_id, project_path)) = given(project_id).zip(project_path) {
-            self.files.remove_local_column(project_id, &project_path, id);
-        }
-        // Before the write-back, which takes the profiles from the file.
-        if let Some(deleted) = deleted {
-            self.files.prune_deleted_column(&deleted.id, &deleted.name);
-        }
+        let local = given(project_id).map(str::to_owned).zip(project_path);
+        let column_id = id.to_owned();
+        let pruned = apart(&*self.files, move |files| {
+            if let Some((project_id, project_path)) = local {
+                files.remove_local_column(&project_id, &project_path, &column_id);
+            }
+            // Before the write-back, which takes the profiles from the file.
+            if let Some(deleted) = deleted {
+                files.prune_deleted_column(&deleted.id, &deleted.name);
+            }
+        });
+        pruned.await?;
         self.files.write_back();
         self.columns_changed(project_id, vec![id.to_owned()])
     }
@@ -534,7 +586,7 @@ impl BoardMessages {
     ///
     /// # Errors
     /// See [`Self::list_attachments`].
-    pub fn replace_automations(
+    pub async fn replace_automations(
         &self,
         swimlane_id: &str,
         rows: &[AutomationWriteInput],
@@ -548,7 +600,11 @@ impl BoardMessages {
             None => None,
         };
         match other {
-            Some(other) => self.files.write_back_for_project(&other.id, &other.path),
+            Some(other) => {
+                let write =
+                    move |files: &dyn BoardFiles| files.write_back_for_project(&other.id, &other.path);
+                apart(&*self.files, write).await?;
+            }
             None => self.files.write_back(),
         }
         Ok(replaced)
@@ -589,14 +645,19 @@ impl BoardMessages {
     }
 
     /// `IPC.BOARD_CONFIG_EXISTS`
-    #[must_use]
-    pub fn has_board_file(&self) -> bool {
-        self.files.exists()
+    ///
+    /// # Errors
+    /// When the app quits, as in what is below.
+    pub async fn has_board_file(&self) -> Result<bool, Failure> {
+        apart(&*self.files, |files| files.exists()).await
     }
 
     /// `IPC.BOARD_CONFIG_EXPORT`
-    pub fn export_board_file(&self) {
-        self.files.export();
+    ///
+    /// # Errors
+    /// See [`Self::has_board_file`].
+    pub async fn export_board_file(&self) -> Result<(), Failure> {
+        apart(&*self.files, |files| files.export()).await
     }
 
     /// `IPC.BOARD_CONFIG_APPLY`: brings a changed file to its board, which need not be the open one. The answer is
@@ -604,14 +665,17 @@ impl BoardMessages {
     ///
     /// # Errors
     /// A refusal when there is no such project. Otherwise when its board cannot be written.
-    pub fn apply_board_file(&self, project_id: &str) -> Result<Vec<String>, Failure> {
+    pub async fn apply_board_file(&self, project_id: &str) -> Result<Vec<String>, Failure> {
         let project = self.project(project_id)?;
         let project = project.ok_or_else(|| RefusalError::new(format!("Project {project_id} not found")))?;
-        run_with_project_log(ProjectLogTarget::new(&project.name, None), || {
-            let warnings = self.files.apply_file_change(project_id, &project.path)?;
-            self.plan_approvals.refresh(Some(project_id));
-            Ok(warnings)
-        })
+        let log = ProjectLogTarget::new(&project.name, None);
+        let (id, log_there) = (project.id, log.clone());
+        let applied = try_apart(&*self.files, move |files| {
+            run_with_project_log(log_there, || files.apply_file_change(&id, &project.path))
+        });
+        let warnings = applied.await?;
+        run_with_project_log(log, || self.plan_approvals.refresh(Some(project_id)));
+        Ok(warnings)
     }
 
     /// `IPC.BOARD_CONFIG_GET_LAST_WARNINGS`
@@ -624,13 +688,15 @@ impl BoardMessages {
     ///
     /// # Errors
     /// When the projects cannot be read.
-    pub fn board_profiles(&self, project_id: Option<&str>) -> Result<Vec<Values>, Failure> {
+    pub async fn board_profiles(&self, project_id: Option<&str>) -> Result<Vec<Values>, Failure> {
         let Some(other) = self.other(project_id) else {
-            return Ok(self.files.profiles(None));
+            return apart(&*self.files, |files| files.profiles(None)).await;
         };
         let path = self.project(other)?.map(|project| project.path);
-        let path = path.filter(|path| !path.is_empty());
-        Ok(path.map_or_else(Vec::new, |path| self.files.profiles(Some(&path))))
+        match path.filter(|path| !path.is_empty()) {
+            Some(path) => apart(&*self.files, move |files| files.profiles(Some(&path))).await,
+            None => Ok(Vec::new()),
+        }
     }
 
     /// `IPC.BOARD_CONFIG_SET_BOARD_PROFILES`: replaces the whole list. The sessions of the open board get the new
@@ -638,19 +704,44 @@ impl BoardMessages {
     ///
     /// # Errors
     /// A refusal when there is no such project. Otherwise when the file or the board cannot be read or written.
-    pub fn set_board_profiles(&self, profiles: Vec<Values>, project_id: Option<&str>) -> Result<(), Failure> {
+    pub async fn set_board_profiles(
+        &self,
+        profiles: Vec<Values>,
+        project_id: Option<&str>,
+    ) -> Result<(), Failure> {
+        self.change_board_profiles(project_id, move |_| Ok(profiles))
+            .await
+    }
+
+    /// The same with a list that is made of the one in the file, which `change` can ask for.
+    ///
+    /// # Errors
+    /// See [`Self::set_board_profiles`]. Otherwise those of `change`.
+    pub async fn change_board_profiles(
+        &self,
+        project_id: Option<&str>,
+        change: impl FnOnce(&dyn Fn() -> Vec<Values>) -> Result<Vec<Values>, FileFailure> + Send + 'static,
+    ) -> Result<(), Failure> {
         if let Some(other) = self.other(project_id) {
             let path = self.project(other)?.map(|project| project.path);
             let path = path.filter(|path| !path.is_empty());
             let path = path.ok_or_else(|| RefusalError::new(format!("Project {other} not found")))?;
-            self.files.set_profiles(profiles, Some(&path))?;
+            let set = try_apart(&*self.files, move |files| {
+                files.set_profiles(change(&|| files.profiles(Some(&path)))?, Some(&path))
+            });
+            set.await?;
             self.plan_approvals.refresh(Some(other));
             return Ok(());
         }
         let project_id = self.open_id();
-        let previous = typed_profiles(&self.files.profiles(None));
-        let next = typed_profiles(&profiles);
-        self.files.set_profiles(profiles, None)?;
+        let set = try_apart(&*self.files, |files| {
+            let there = files.profiles(None);
+            let profiles = change(&|| there.clone())?;
+            let changed = (typed_profiles(&there), typed_profiles(&profiles));
+            files.set_profiles(profiles, None)?;
+            Ok(changed)
+        });
+        let (previous, next) = set.await?;
         self.propagation
             .propagate_profiles(&previous, &next, project_id.as_deref())?;
         self.plan_approvals.refresh(project_id.as_deref());
@@ -658,21 +749,23 @@ impl BoardMessages {
     }
 
     /// `IPC.BOARD_CONFIG_GET_SHORTCUTS`
-    #[must_use]
-    pub fn shortcuts(&self) -> Vec<Values> {
-        self.files.shortcuts()
+    ///
+    /// # Errors
+    /// See [`Self::has_board_file`].
+    pub async fn shortcuts(&self) -> Result<Vec<Values>, Failure> {
+        apart(&*self.files, |files| files.shortcuts()).await
     }
 
     /// `IPC.BOARD_CONFIG_SET_SHORTCUTS`
     ///
     /// # Errors
     /// When the file cannot be read or written.
-    pub fn set_shortcuts(
+    pub async fn set_shortcuts(
         &self,
-        shortcuts: &[ShortcutConfig],
+        shortcuts: Vec<ShortcutConfig>,
         target: BoardConfigSetShortcutsTarget,
     ) -> Result<(), Failure> {
-        self.files.set_shortcuts(shortcuts, target)
+        try_apart(&*self.files, move |files| files.set_shortcuts(&shortcuts, target)).await
     }
 
     /// Prompts are read and written for the project a menu names, which need not be the open one.
@@ -690,9 +783,13 @@ impl BoardMessages {
     ///
     /// # Errors
     /// A refusal for a folder that is no project's. Otherwise when the projects cannot be read.
-    pub fn prompts(&self, project_path: &Value) -> Result<BoardPromptFiles, Failure> {
-        let path = self.known_path(project_path)?;
-        Ok(read_project_prompt_files(&PromptFiles(self), path))
+    pub async fn prompts(&self, project_path: &Value) -> Result<BoardPromptFiles, Failure> {
+        let path = self.known_path(project_path)?.to_owned();
+        let settings = Arc::clone(&self.settings);
+        let read = move |files: &dyn BoardFiles| {
+            read_project_prompt_files(&PromptFiles::new(files, &*settings), &path)
+        };
+        apart(&*self.files, read).await
     }
 
     /// `IPC.BOARD_CONFIG_APPLY_PROMPT_CHANGE`
@@ -700,7 +797,7 @@ impl BoardMessages {
     /// # Errors
     /// A refusal for a folder that is no project's, and for what is no change. Otherwise when a file cannot be
     /// written.
-    pub fn apply_prompt_change(
+    pub async fn apply_prompt_change(
         &self,
         project_path: &Value,
         change: &Value,
@@ -711,25 +808,40 @@ impl BoardMessages {
             return Err(invalid().into());
         }
         let change = serde::Deserialize::deserialize(change).map_err(|_| invalid())?;
-        apply_project_board_prompt_change(&PromptFiles(self), path, &change, language())
+        let (locale, settings) = (language(), Arc::clone(&self.settings));
+        let project_path = path.to_owned();
+        let applied = try_apart(&*self.files, move |files| {
+            let host = PromptFiles::new(files, &*settings);
+            let result = apply_project_board_prompt_change(&host, &project_path, &change, locale);
+            result.map(|result| (result, host.has_changed.get()))
+        });
+        let (result, has_changed) = applied.await?;
+        if has_changed {
+            let channel = ipc::BOARD_CONFIG_PROMPTS_CHANGED;
+            self.windows.broadcast(channel, &[json!(path)]);
+        }
+        Ok(result)
     }
 
     /// `IPC.BOARD_CONFIG_SET_DEFAULT_BASE_BRANCH`
     ///
     /// # Errors
     /// When the file cannot be read or written.
-    pub fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure> {
-        self.files.set_default_base_branch(branch)
+    pub async fn set_default_base_branch(&self, branch: &str) -> Result<(), Failure> {
+        let branch = branch.to_owned();
+        try_apart(&*self.files, move |files| files.set_default_base_branch(&branch)).await
     }
 
     /// `IPC.BOARD_CONFIG_SET_STOP_SCRIPT`
     ///
     /// # Errors
     /// A refusal when there is no such project. Otherwise when the file cannot be read or written.
-    pub fn set_stop_script(&self, project_id: &str, script: Option<&str>) -> Result<(), Failure> {
+    pub async fn set_stop_script(&self, project_id: &str, script: Option<&str>) -> Result<(), Failure> {
         let project = self.project(project_id)?;
         let project = project.ok_or_else(|| RefusalError::new("Unknown project"))?;
-        self.files.set_stop_script(&project.path, script)
+        let script = script.map(str::to_owned);
+        let set = move |files: &dyn BoardFiles| files.set_stop_script(&project.path, script.as_deref());
+        try_apart(&*self.files, set).await
     }
 }
 
@@ -739,13 +851,28 @@ impl fmt::Debug for BoardMessages {
     }
 }
 
-struct PromptFiles<'a>(&'a BoardMessages);
+struct PromptFiles<'a> {
+    files: &'a dyn BoardFiles,
+    settings: &'a dyn ProjectOverrides,
+    /// The windows are told on the thread that asked.
+    has_changed: Cell<bool>,
+}
+
+impl<'a> PromptFiles<'a> {
+    fn new(files: &'a dyn BoardFiles, settings: &'a dyn ProjectOverrides) -> Self {
+        Self {
+            files,
+            settings,
+            has_changed: Cell::new(false),
+        }
+    }
+}
 
 impl PromptFilesHost for PromptFiles<'_> {
-    type Failure = Failure;
+    type Failure = FileFailure;
 
     fn prompt_entries(&self, project_path: &str) -> RawPromptEntries {
-        self.0.files.prompt_entries(project_path)
+        self.files.prompt_entries(project_path)
     }
 
     fn save_prompts(
@@ -753,20 +880,19 @@ impl PromptFilesHost for PromptFiles<'_> {
         project_path: &str,
         scope: BoardPromptScope,
         entries: &[BoardPromptEntry],
-    ) -> Result<(), Failure> {
-        self.0.files.set_prompts(entries, scope, project_path)
+    ) -> Result<(), FileFailure> {
+        self.files.set_prompts(entries, scope, project_path)
     }
 
     fn project_settings(&self, project_path: &str) -> Option<Values> {
-        self.0.settings.load(project_path)
+        self.settings.load(project_path)
     }
 
     fn save_project_settings(&self, project_path: &str, settings: Values) {
-        self.0.settings.save(project_path, settings);
+        self.settings.save(project_path, settings);
     }
 
-    fn notify_prompts_changed(&self, project_path: &str) {
-        let channel = ipc::BOARD_CONFIG_PROMPTS_CHANGED;
-        self.0.windows.broadcast(channel, &[json!(project_path)]);
+    fn notify_prompts_changed(&self, _project_path: &str) {
+        self.has_changed.set(true);
     }
 }

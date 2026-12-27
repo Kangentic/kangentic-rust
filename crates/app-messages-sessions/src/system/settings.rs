@@ -1,7 +1,7 @@
 //! The settings of the app and of its projects, and what follows when they change.
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -35,13 +35,19 @@ pub trait SettingsStore {
     /// `getEffectiveConfig`: those that hold in a project, or the app's own without one.
     fn effective(&self, project_path: Option<&str>) -> Arc<Values>;
 
-    /// `save`: false when they did not reach the disk.
+    /// `save`: false when they did not reach the disk. It waits for the disk.
     fn save(&self, changes: &Values) -> bool;
 
-    /// `loadProjectOverrides`
-    fn project_overrides(&self, project_path: &str) -> Option<Values>;
+    /// The same, with the disk on another thread. The changes count when this returns.
+    fn save_later(&self, changes: &Values) -> LocalBoxFuture<'static, bool>;
 
-    /// `saveProjectOverrides`
+    /// `loadProjectOverrides`, read on another thread.
+    fn project_overrides(&self, project_path: &str) -> LocalBoxFuture<'static, Option<Values>>;
+
+    /// What [`SettingsStore::project_overrides`] read last, with every save since.
+    fn known_project_overrides(&self, project_path: &str) -> Option<Values>;
+
+    /// `saveProjectOverrides`: they count when this returns, and are written on another thread.
     fn save_project_overrides(&self, project_path: &str, overrides: Values);
 
     /// `projectOverridesWritten`: waits until they are on the disk, and says whether they are.
@@ -61,13 +67,20 @@ impl SettingsStore for ConfigManager {
         Self::save(self, changes)
     }
 
-    fn project_overrides(&self, project_path: &str) -> Option<Values> {
-        self.load_project_overrides(Path::new(project_path))
+    fn save_later(&self, changes: &Values) -> LocalBoxFuture<'static, bool> {
+        Box::pin(Self::save_later(self, changes))
+    }
+
+    fn project_overrides(&self, project_path: &str) -> LocalBoxFuture<'static, Option<Values>> {
+        Box::pin(self.load_project_overrides_later(Path::new(project_path)))
+    }
+
+    fn known_project_overrides(&self, project_path: &str) -> Option<Values> {
+        Self::known_project_overrides(self, Path::new(project_path))
     }
 
     fn save_project_overrides(&self, project_path: &str, overrides: Values) {
-        // Whether it reached the disk is asked of `project_overrides_written`.
-        Self::save_project_overrides(self, Path::new(project_path), overrides);
+        self.save_project_overrides_later(Path::new(project_path), overrides);
     }
 
     fn project_overrides_written(&self, project_path: &str) -> LocalBoxFuture<'static, bool> {
@@ -78,27 +91,31 @@ impl SettingsStore for ConfigManager {
 
 /// `boardConfigManager`: what a project's own files say.
 pub trait BoardSettings {
-    /// `getDefaultBaseBranch`, of the open project.
-    fn default_base_branch(&self) -> Option<String>;
-
-    /// `getDefaultBaseBranchForPath`
-    fn default_base_branch_of(&self, project_path: &str) -> Option<String>;
-
-    /// `getStopScriptForPath`
-    fn stop_script_of(&self, project_path: &str) -> Option<String>;
+    /// `getDefaultBaseBranch` of the open project, or `getDefaultBaseBranchForPath` of `other`, and `getStopScriptForPath` of
+    /// `project_path`. The files are read on another thread when they are not known.
+    fn branch_and_stop_script(
+        &self,
+        other: Option<&str>,
+        project_path: Option<&str>,
+    ) -> LocalBoxFuture<'static, (Option<String>, Option<String>)>;
 }
 
 impl BoardSettings for BoardConfigManager {
-    fn default_base_branch(&self) -> Option<String> {
-        Self::default_base_branch(self)
-    }
-
-    fn default_base_branch_of(&self, project_path: &str) -> Option<String> {
-        self.default_base_branch_for_path(Path::new(project_path))
-    }
-
-    fn stop_script_of(&self, project_path: &str) -> Option<String> {
-        self.stop_script_for_path(Path::new(project_path))
+    fn branch_and_stop_script(
+        &self,
+        other: Option<&str>,
+        project_path: Option<&str>,
+    ) -> LocalBoxFuture<'static, (Option<String>, Option<String>)> {
+        let of_other = other.map(PathBuf::from);
+        let path = project_path.map(PathBuf::from);
+        let read = self.soon(other.map(Path::new), move |board| {
+            let branch = match of_other {
+                Some(other) => board.default_base_branch_for_path(&other),
+                None => board.default_base_branch(),
+            };
+            (branch, path.and_then(|path| board.stop_script_for_path(&path)))
+        });
+        Box::pin(async move { read.await.unwrap_or_default() })
     }
 }
 
@@ -266,19 +283,19 @@ impl SettingsMessages {
     /// # Errors
     /// A refusal for a project that is not there, and when the projects cannot be read. When `git` is `null` and
     /// the project's files have only a stop script, the original has no branch to keep and fails, and so does this.
-    pub fn get(&self, project_id: Option<&str>) -> Result<Arc<Values>, Failure> {
+    pub async fn get(&self, project_id: Option<&str>) -> Result<Arc<Values>, Failure> {
         let other = project_id.filter(|id| !id.is_empty() && self.repos.open.id().as_deref() != Some(id));
-        let (project_path, board_branch) = if let Some(id) = other {
+        let project_path = if let Some(id) = other {
             let project = self.repos.projects.get(id)?;
-            let project = project.ok_or_else(|| RefusalError::new("Unknown project"))?;
-            let branch = self.boards.default_base_branch_of(&project.path);
-            (Some(project.path), branch)
+            Some(project.ok_or_else(|| RefusalError::new("Unknown project"))?.path)
         } else {
-            (self.open_path(), self.boards.default_base_branch())
+            self.open_path()
         };
+        let of_other = project_path.as_deref().filter(|_| other.is_some());
+        let with_script = project_path.as_deref().filter(|path| !path.is_empty());
+        let (board_branch, stop_script) = self.boards.branch_and_stop_script(of_other, with_script).await;
         let config = self.settings.effective(project_path.as_deref());
         let board_branch = filled(board_branch);
-        let stop_script = filled(project_path).and_then(|path| self.boards.stop_script_of(&path));
         if board_branch.is_none() && stop_script.as_deref().is_none_or(str::is_empty) {
             return Ok(config);
         }
@@ -305,10 +322,10 @@ impl SettingsMessages {
         self.settings.load()
     }
 
-    /// `IPC.CONFIG_SET`: changes the app's settings, and has everything that keeps one take it up.
-    #[must_use]
-    pub fn set(&self, config: &Values) -> ConfigSetResult {
-        let persisted = self.settings.save(config);
+    /// `IPC.CONFIG_SET`: changes the app's settings, and has everything that keeps one take it up. All of that is done
+    /// before the first wait, which is for the disk.
+    pub async fn set(&self, config: &Values) -> ConfigSetResult {
+        let written = self.settings.save_later(config);
         self.followers.apply_runtime(self.open_path().as_deref());
         if changes(config, "agent") {
             self.followers.refresh_plan_approvals();
@@ -341,6 +358,7 @@ impl SettingsMessages {
         if changes(config, "knowledgeGraph") {
             self.followers.reconcile_embed_worker();
         }
+        let persisted = written.await;
         ConfigSetResult { persisted }
     }
 
@@ -351,9 +369,8 @@ impl SettingsMessages {
     }
 
     /// `IPC.CONFIG_GET_PROJECT`: the open project's own settings.
-    #[must_use]
-    pub fn get_project(&self) -> Option<Values> {
-        self.settings.project_overrides(&self.open_path()?)
+    pub async fn get_project(&self) -> Option<Values> {
+        self.settings.project_overrides(&self.open_path()?).await
     }
 
     /// `IPC.CONFIG_SET_PROJECT`
@@ -384,9 +401,9 @@ impl SettingsMessages {
     ///
     /// # Errors
     /// A refusal for a folder that is no project's, and when the projects cannot be read.
-    pub fn get_project_by_path(&self, project_path: &str) -> Result<Option<Values>, Failure> {
+    pub async fn get_project_by_path(&self, project_path: &str) -> Result<Option<Values>, Failure> {
         self.project_at(project_path)?;
-        Ok(self.settings.project_overrides(project_path))
+        Ok(self.settings.project_overrides(project_path).await)
     }
 
     /// `IPC.CONFIG_SET_PROJECT_BY_PATH`
@@ -426,7 +443,9 @@ impl SettingsMessages {
     pub async fn sync_default_to_projects(&self, defaults: &Values) -> Result<usize, Failure> {
         let projects = self.repos.projects.list()?;
         for project in &projects {
-            let existing = self.settings.project_overrides(&project.path);
+            self.settings.project_overrides(&project.path).await;
+            // One that was saved since the read is in it.
+            let existing = self.settings.known_project_overrides(&project.path);
             let merged = deep_merge_config(existing.unwrap_or_default(), defaults);
             self.settings.save_project_overrides(&project.path, merged);
         }

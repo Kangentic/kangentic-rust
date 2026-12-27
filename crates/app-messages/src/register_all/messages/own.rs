@@ -4,6 +4,7 @@ use kangentic_agents_opencode_goose::task_detail::OwnedDetail;
 use kangentic_app_config::config::Values;
 use kangentic_artifact_viewer::bridge::messages;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, BoardProfile, Number};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -161,8 +162,8 @@ pub fn board(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
         now(to, part, |part, _, asked: Update| {
             part.update_column(asked.input, asked.project_id.as_deref())
         });
-        now(to, part, |part, _, asked: Delete| {
-            part.delete_column(&asked.id, asked.project_id.as_deref())
+        later(to, part, |part, _, asked: Delete| async move {
+            part.delete_column(&asked.id, asked.project_id.as_deref()).await
         });
         now(to, part, |part, _, asked: Reorder| {
             part.reorder_columns(asked.ids, asked.project_id.as_deref())
@@ -174,8 +175,10 @@ pub fn board(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
         now(to, part, |part, _, asked: List| {
             part.list_automations(asked.project_id.as_deref())
         });
-        now(to, part, |part, _, asked: ReplaceForColumn| {
-            part.replace_automations(&asked.swimlane_id, &asked.rows, asked.project_id.as_deref())
+        later(to, part, |part, _, asked: ReplaceForColumn| async move {
+            let project_id = asked.project_id.as_deref();
+            part.replace_automations(&asked.swimlane_id, &asked.rows, project_id)
+                .await
         });
         now(to, part, |part, _, asked: RunsForTask| {
             part.automation_runs(&asked.task_id, asked.project_id.as_deref())
@@ -225,9 +228,13 @@ const ENTRY_MEMBERS: [&str; 10] = [
     "sessionSpawnStrategy",
 ];
 
+fn values_of(entry: impl Serialize) -> Result<Values, serde_json::Error> {
+    serde_json::from_value(serde_json::to_value(entry)?)
+}
+
 /// The profiles to save, in the order of the file and with all that the window never saw. The original's window hands
 /// back the objects it got, and a team commits the file, so a save moves none of its lines.
-fn as_filed(there: Vec<Values>, mut asked: Vec<BoardProfile>) -> Result<Vec<Values>, Failure> {
+fn as_filed(there: Vec<Values>, mut asked: Vec<BoardProfile>) -> Result<Vec<Values>, serde_json::Error> {
     let mut saved = Vec::new();
     for filed in there {
         let Some(shown) = read::<BoardProfile>(&filed) else {
@@ -240,13 +247,17 @@ fn as_filed(there: Vec<Values>, mut asked: Vec<BoardProfile>) -> Result<Vec<Valu
         }
     }
     for profile in asked {
-        saved.push(retyped(profile)?);
+        saved.push(values_of(profile)?);
     }
     Ok(saved)
 }
 
 /// The profile of the file with what is new in `asked`. `shown` is what the window got of it.
-fn changed(mut filed: Values, shown: &BoardProfile, asked: BoardProfile) -> Result<Values, Failure> {
+fn changed(
+    mut filed: Values,
+    shown: &BoardProfile,
+    asked: BoardProfile,
+) -> Result<Values, serde_json::Error> {
     filed.insert("name".to_owned(), json!(asked.name));
     if asked.description != shown.description {
         match asked.description {
@@ -263,7 +274,7 @@ fn changed(mut filed: Values, shown: &BoardProfile, asked: BoardProfile) -> Resu
             _ => {
                 let mut members = there.and_then(Value::as_object).cloned().unwrap_or_default();
                 members.retain(|name, _| !ENTRY_MEMBERS.contains(&name.as_str()));
-                members.extend(retyped::<Values>(entry)?);
+                members.extend(values_of(entry)?);
                 Value::Object(members)
             }
         };
@@ -277,42 +288,47 @@ fn changed(mut filed: Values, shown: &BoardProfile, asked: BoardProfile) -> Resu
 fn board_file(to: &mut impl Answers, part: &impl Has<BoardMessages>) {
     use messages::board_config::*;
 
-    now(to, part, |part, _, _: Exists| Ok(part.has_board_file()));
-    now(to, part, |part, _, _: Export| {
-        part.export_board_file();
-        Ok(())
+    later(to, part, |part, _, _: Exists| async move {
+        part.has_board_file().await
     });
-    now(to, part, |part, _, asked: Apply| {
-        part.apply_board_file(&asked.project_id)
+    later(to, part, |part, _, _: Export| async move {
+        part.export_board_file().await
+    });
+    later(to, part, |part, _, asked: Apply| async move {
+        part.apply_board_file(&asked.project_id).await
     });
     now(to, part, |part, _, asked: GetLastWarnings| {
         Ok(part.last_warnings(&asked.project_id))
     });
-    now(to, part, |part, _, asked: GetBoardProfiles| {
-        Ok(readable(part.board_profiles(asked.project_id.as_deref())?))
+    later(to, part, |part, _, asked: GetBoardProfiles| async move {
+        Ok(readable(part.board_profiles(asked.project_id.as_deref()).await?))
     });
-    now(to, part, |part, _, asked: SetBoardProfiles| {
-        let project_id = asked.project_id.as_deref();
-        let profiles = as_filed(part.board_profiles(project_id)?, asked.profiles)?;
-        part.set_board_profiles(profiles, project_id)
+    later(to, part, |part, _, asked: SetBoardProfiles| async move {
+        let profiles = asked.profiles;
+        part.change_board_profiles(asked.project_id.as_deref(), move |there| {
+            Ok(as_filed(there(), profiles)?)
+        })
+        .await
     });
-    now(to, part, |part, _, _: GetShortcuts| {
-        Ok(part.shortcuts().iter().filter_map(shown).collect())
+    later(to, part, |part, _, _: GetShortcuts| async move {
+        Ok(part.shortcuts().await?.iter().filter_map(shown).collect())
     });
-    now(to, part, |part, _, asked: SetShortcuts| {
-        part.set_shortcuts(&asked.actions, asked.target)
+    later(to, part, |part, _, asked: SetShortcuts| async move {
+        part.set_shortcuts(asked.actions, asked.target).await
     });
-    now(to, part, |part, _, asked: GetPrompts| {
-        part.prompts(&json!(asked.project_path))
+    later(to, part, |part, _, asked: GetPrompts| async move {
+        part.prompts(&json!(asked.project_path)).await
     });
-    now(to, part, |part, _, asked: ApplyPromptChange| {
+    later(to, part, |part, _, asked: ApplyPromptChange| async move {
         part.apply_prompt_change(&json!(asked.project_path), &json!(asked.change))
+            .await
     });
-    now(to, part, |part, _, asked: SetDefaultBaseBranch| {
-        part.set_default_base_branch(&asked.branch)
+    later(to, part, |part, _, asked: SetDefaultBaseBranch| async move {
+        part.set_default_base_branch(&asked.branch).await
     });
-    now(to, part, |part, _, asked: SetStopScript| {
+    later(to, part, |part, _, asked: SetStopScript| async move {
         part.set_stop_script(&asked.project_id, asked.script.as_deref())
+            .await
     });
 }
 

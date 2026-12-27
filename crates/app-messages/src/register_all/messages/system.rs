@@ -67,28 +67,34 @@ pub fn settings(to: &mut impl Answers, part: &impl Has<SettingsMessages>) {
     use messages::config::*;
 
     let patch = |overrides: Option<Values>| overrides.map(ConfigPatch);
-    now(to, part, |part, _, asked: Get| {
-        let settings = part.get(asked.project_id.as_deref())?;
+    later(to, part, |part, _, asked: Get| async move {
+        let settings = part.get(asked.project_id.as_deref()).await?;
         Ok(app_config(&settings))
     });
     now(to, part, |part, _, _: GetGlobal| {
         Ok(app_config(&part.get_global()))
     });
-    now(to, part, |part, _, asked: Set| Ok(part.set(&asked.config.0)));
+    later(to, part, |part, _, asked: Set| async move {
+        Ok(part.set(&asked.config.0).await)
+    });
     now(to, part, |part, _, asked: SetSync| {
         // The page is closing, and nobody reads whether it was written.
         let _ = part.set_now(&asked.config.0);
         Ok(())
     });
-    now(to, part, move |part, _, _: GetProjectOverrides| {
-        Ok(patch(part.get_project()))
+    later(to, part, move |part, _, _: GetProjectOverrides| async move {
+        Ok(patch(part.get_project().await))
     });
     later(to, part, |part, _, asked: SetProjectOverrides| async move {
         part.set_project(asked.overrides.0).await
     });
-    now(to, part, move |part, _, asked: GetProjectOverridesByPath| {
-        Ok(patch(part.get_project_by_path(&asked.project_path)?))
-    });
+    later(
+        to,
+        part,
+        move |part, _, asked: GetProjectOverridesByPath| async move {
+            Ok(patch(part.get_project_by_path(&asked.project_path).await?))
+        },
+    );
     later(to, part, |part, _, asked: SetProjectOverridesByPath| async move {
         part.set_project_by_path(&asked.project_path, asked.overrides.0)
             .await
