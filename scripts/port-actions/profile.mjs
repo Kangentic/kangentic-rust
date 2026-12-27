@@ -29,7 +29,8 @@ function readCalls() {
 }
 
 function nameOf({ callFrame: { functionName, url, lineNumber } }) {
-  return `${functionName || `(no name, line ${lineNumber + 1})`}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
+  const place = lineNumber === undefined ? '' : `, line ${lineNumber + 1}`;
+  return `${functionName || `(no name${place})`}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
 }
 
 /** Add up the samples inside one span of page time by the names `namesOf` gives for each, the largest first. */
