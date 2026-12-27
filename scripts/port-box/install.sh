@@ -94,9 +94,10 @@ if [ "$what" = fetch ]; then
   else
     dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     check_gone
+    # The driver by its file, because it has no package of its own here.
     dnf install -y -q --setopt=install_weak_deps=False \
       ca-certificates curl xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
-      xwininfo xdotool webkit2gtk-driver > /dev/null
+      xwininfo xdotool /usr/bin/WebKitWebDriver > /dev/null
   fi
   curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz
   echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum --check --quiet
