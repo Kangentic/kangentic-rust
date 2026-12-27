@@ -2,8 +2,9 @@
 //!
 //! One program under several names, compiled with `rustc` alone. By the name it is called with it is
 //!
-//! * `claude`: the agent. It draws its mark at once, waits as an agent does that is still starting, and then becomes the
-//!   mock agent of `scripts/port-bench`. What the app adds to a start is then not hidden behind the start of Node.
+//! * `claude`: the agent. It draws its mark at once, and again for each new size, as an agent does: both programs wait up to
+//!   400 ms for that. It waits as an agent does that is still starting, and then becomes the mock agent of
+//!   `scripts/port-bench`. What the app adds to a start is then not hidden behind the start of Node.
 //! * `bash` without a command: a shell. It draws its mark, reads a line, and lets the real shell run it.
 //! * anything else, such as `git` or the `sleep` of a setup script: it runs the real program of that name, and notes when that began and ended.
 //!
@@ -22,16 +23,24 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const INSIDE: &str = "PORT_STAND_IN_INSIDE";
 /// `MARKS` in `launch-page.mjs` has the same colors.
 const SHELL_MARK: &str = "\x1b[48;2;0;90;255m        \x1b[0m";
-const AGENT_MARK: &str = "\x1b[48;2;255;140;0m        \x1b[0m";
+/// The agent's whole screen: the alternate one, no cursor, cleared, and its mark on two lines.
+const AGENT_FRAME: &str = "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[1;1H\x1b[48;2;255;140;0m        \x1b[0m\x1b[2;1H\x1b[48;2;255;140;0m        \x1b[0m";
 /// Long enough that a terminal which comes on the screen late still shows the mark, before the mock agent draws over it.
 const AGENT_STARTS_FOR: Duration = Duration::from_millis(2500);
 const SIGINT: i32 = 2;
+const SIGWINCH: i32 = 28;
 
 unsafe extern "C" {
     fn signal(number: i32, handler: extern "C" fn(i32)) -> usize;
+    fn write(file: i32, data: *const u8, length: usize) -> isize;
 }
 
 extern "C" fn stay(_number: i32) {}
+
+extern "C" fn draw_again(_number: i32) {
+    // SAFETY: a signal handler may call `write`, and the text lives as long as the program.
+    unsafe { write(1, AGENT_FRAME.as_ptr(), AGENT_FRAME.len()) };
+}
 
 struct Log {
     file: PathBuf,
@@ -140,7 +149,9 @@ fn agent(log: &Log, folder: &Path) -> io::Error {
     let asks_only = log.arguments.iter().any(|argument| ["--version", "--help", "-h", "-p", "--print"].contains(&argument.as_str()));
     log.note("start");
     if !asks_only {
-        say(&format!("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[1;1H{AGENT_MARK}\x1b[2;1H{AGENT_MARK}"));
+        // SAFETY: the handler only writes. Starting the mock agent takes it away again.
+        unsafe { signal(SIGWINCH, draw_again) };
+        say(AGENT_FRAME);
         log.note("drew");
         thread::sleep(AGENT_STARTS_FOR);
     }
