@@ -504,6 +504,21 @@ await check('the page makes a picture smaller, and says what kind it wrote', asy
   return `asked for a WebP it wrote ${wrote.types[0]}`;
 });
 
+await check('a video in a board plays', async () => {
+  const [, clip] = fs.readFileSync(path.join('tests', 'ui', 'artifact-viewer-page.spec.ts'), 'utf8').match(/^const WEBM_CLIP = '(.+)';$/m);
+  const seen = await page.evaluate(async (bytes) => {
+    const video = Object.assign(document.createElement('video'), { muted: true, loop: true, src: `data:video/webm;base64,${bytes}` });
+    document.body.append(video);
+    await video.play().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const said = { at: video.currentTime, error: video.error?.code ?? 0, mp4: video.canPlayType('video/mp4; codecs="avc1.42E01E"') };
+    video.remove();
+    return said;
+  }, clip);
+  assert.ok(seen.at > 0 && seen.error === 0, JSON.stringify(seen));
+  return `and H.264, by its own word: ${seen.mp4 || 'no'}`;
+});
+
 await check('a picture of a part of the page', async () => {
   const taken = await page.evaluate(() => {
     const { x: left, y: top, width, height } = document.querySelector('[data-swimlane-name="To Do"]').getBoundingClientRect();
