@@ -158,9 +158,16 @@ impl LocalArtifactFs {
                 None => return Ok(None),
             },
         };
-        let real_file = unless_missing(self.disk().real_path(file_path), "realpath", file_path)?;
-        let is_inside = |real_file: String| is_inside_root(self.local.platform, real_root, &real_file);
-        Ok(real_file.is_some_and(is_inside).then_some(stat))
+        let Some(real_file) = unless_missing(self.disk().real_path(file_path), "realpath", file_path)? else {
+            return Ok(None);
+        };
+        let is_inside = |real_root: &str| is_inside_root(self.local.platform, real_root, &real_file);
+        if is_inside(real_root) {
+            return Ok(Some(stat));
+        }
+        // The folder can be another one since the first of the files was read. The original asks for each file.
+        let now = unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)?;
+        Ok(now.is_some_and(|now| is_inside(&now)).then_some(stat))
     }
 
     fn read_inside(

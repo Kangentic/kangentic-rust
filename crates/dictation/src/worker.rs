@@ -39,8 +39,8 @@ pub async fn run_worker(parts: EngineParts) -> Infallible {
         for line in std::io::stdin().lock().lines() {
             let Ok(line) = line else { break };
             match serde_json::from_str(&line) {
-                // At once, even while a decode holds the other thread: outside the test container nothing else ends
-                // this process.
+                // At once, even while a decode holds the other thread. Where no agent may start, nothing else ends this
+                // process. That is so outside the test container and a preview.
                 Ok(WorkerRequest::Shutdown) => break,
                 Ok(request) => {
                     if requests.send(request).is_err() {

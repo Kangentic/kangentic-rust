@@ -14,14 +14,14 @@ const TELL: &str = "tellSideButton";
 /// `pointerdown` is heard too, because a page that cancels it gets no `mousedown`. `buttons` says what is held, so the
 /// second of the two tells nothing.
 ///
-/// `input` is for any press and any key, and says no more. One in 200 ms is enough: a page stays the agent's for 400 ms after
-/// its last call, so a press that counts never hides behind one that does not.
+/// `input` is for any press and any key, and says no more. One press is a `pointerdown` and a `mousedown` of the same time, and
+/// is told once. A key that stays down is told every 200 ms.
 const SCRIPT: &str = r"(() => {
   const sides = [[8, 'back'], [16, 'forward']];
   let held = 0;
   let last = -200;
   const input = (event) => {
-    if (!event.isTrusted || event.timeStamp - last < 200) return;
+    if (!event.isTrusted || event.timeStamp === last || (event.repeat && event.timeStamp - last < 200)) return;
     last = event.timeStamp;
     tellSideButton('input');
   };
@@ -34,7 +34,7 @@ const SCRIPT: &str = r"(() => {
   const heard = (event) => { if (event.isTrusted) now(event.buttons); };
   for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) addEventListener(name, heard, true);
   for (const name of ['pointerdown', 'mousedown', 'keydown']) addEventListener(name, input, true);
-  document.addEventListener('mouseleave', () => now(0));
+  document.addEventListener('mouseleave', (event) => { if (event.isTrusted) now(0); });
 })()";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,8 +43,9 @@ pub enum Side {
     Forward,
 }
 
-/// What a side button did over a page. One that is held comes up when the pointer leaves, or when another page comes: the
-/// old one cannot tell any more, and the new one never saw it go down.
+/// What a side button did over a page. One that is held comes up when the pointer leaves, as in the original, and when another
+/// page comes, where the original waits for the button. The old page cannot tell any more, and the new one never saw it go
+/// down, so the microphone would stay open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SidePress {
     pub side: Side,
@@ -79,6 +80,31 @@ impl PageInput {
     }
 }
 
+/// The side buttons that are down over a page.
+#[derive(Default)]
+struct Held(Vec<Side>);
+
+impl Held {
+    /// What an event of the pane says that somebody did.
+    fn hear(&mut self, method: &str, params: &Value) -> Vec<PageInput> {
+        if method == "Page.frameNavigated" {
+            if params.pointer("/frame/parentId").is_some() {
+                return Vec::new();
+            }
+            let up = |side| PageInput::Side(SidePress { side, is_down: false });
+            return self.0.drain(..).map(up).collect();
+        }
+        let told = PageInput::read(params);
+        if let Some(PageInput::Side(press)) = told {
+            self.0.retain(|side| *side != press.side);
+            if press.is_down {
+                self.0.push(press.side);
+            }
+        }
+        told.into_iter().collect()
+    }
+}
+
 /// Tells `run` each of them, until the pane is gone or `run` answers false. Call it before the pane loads its first page: the
 /// script is in every page that comes after this.
 pub fn hear_page_input(
@@ -96,27 +122,9 @@ pub fn hear_page_input(
     async move {
         // A pane that is gone has none.
         let Ok(mut events) = events.await else { return };
-        let mut held = Vec::new();
+        let mut held = Held::default();
         while let Some(event) = events.recv().await {
-            let told = if &*event.method == "Page.frameNavigated" {
-                let is_whole_page = event.params.pointer("/frame/parentId").is_none();
-                let gone = if is_whole_page {
-                    std::mem::take(&mut held)
-                } else {
-                    Vec::new()
-                };
-                let up = |side| PageInput::Side(SidePress { side, is_down: false });
-                gone.into_iter().map(up).collect()
-            } else {
-                Vec::from_iter(PageInput::read(&event.params))
-            };
-            for input in told {
-                if let PageInput::Side(press) = input {
-                    held.retain(|side| *side != press.side);
-                    if press.is_down {
-                        held.push(press.side);
-                    }
-                }
+            for input in held.hear(&event.method, &event.params) {
                 if !run(input) {
                     return;
                 }
@@ -139,5 +147,28 @@ mod tests {
         assert_eq!(told(TELL, "down left"), None);
         assert_eq!(told(TELL, "down"), None);
         assert_eq!(told("another", "down back"), None);
+    }
+
+    #[test]
+    fn a_held_button_comes_up_with_another_page_and_not_with_a_frame() {
+        let press = |side, is_down| PageInput::Side(SidePress { side, is_down });
+        let mut held = Held::default();
+        let tell = |held: &mut Held, payload: &str| {
+            held.hear(
+                "Runtime.bindingCalled",
+                &json!({ "name": TELL, "payload": payload }),
+            )
+        };
+        let page = json!({ "frame": { "id": "1" } });
+        let frame = json!({ "frame": { "id": "2", "parentId": "1" } });
+        assert_eq!(tell(&mut held, "down back"), [press(Side::Back, true)]);
+        assert_eq!(tell(&mut held, "down forward"), [press(Side::Forward, true)]);
+        assert_eq!(tell(&mut held, "up back"), [press(Side::Back, false)]);
+        assert_eq!(held.hear("Page.frameNavigated", &frame), []);
+        assert_eq!(
+            held.hear("Page.frameNavigated", &page),
+            [press(Side::Forward, false)]
+        );
+        assert_eq!(held.hear("Page.frameNavigated", &page), []);
     }
 }

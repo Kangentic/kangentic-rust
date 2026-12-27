@@ -6,6 +6,7 @@ use std::pin::Pin;
 
 use futures_util::{StreamExt, stream};
 use serde::{Deserialize, Serialize};
+use tokio::task::unconstrained;
 
 use crate::loopback::is_loopback_host;
 
@@ -69,6 +70,10 @@ pub type JarReply<Output> = Pin<Box<dyn Future<Output = Result<Output, CookieJar
 pub trait CookieJar: Send + Sync {
     /// Whether a page uses this jar now, so that reading it opens nothing.
     fn is_open(&self) -> bool;
+    /// Until the jar takes writes at once. Many that wait for one page by themselves go on in any order.
+    fn until_ready(&self) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(std::future::ready(()))
+    }
     fn cookies(&self) -> JarReply<Vec<Cookie>>;
     /// Answers once the browser has the question, with the answer still to come. What a page changes after that is not
     /// in it, so a page can load without waiting for it.
@@ -224,13 +229,18 @@ pub(crate) async fn write_cookies(
         })
     });
     // In their order, so that the last of two with one name wins, as it did.
+    target.until_ready().await;
     let mut copies = stream::iter(copies).buffered(WRITTEN_AT_ONCE);
-    while let Some(copy) = copies.next().await {
-        match copy {
-            Some(cookie) => skipped.push(cookie),
-            None => copied += 1,
+    // A task that has done much at once has to pause, and tokio then wakes what waits in it the last first.
+    unconstrained(async {
+        while let Some(copy) = copies.next().await {
+            match copy {
+                Some(cookie) => skipped.push(cookie),
+                None => copied += 1,
+            }
         }
-    }
+    })
+    .await;
     // The copies serve this run also when they do not reach the disk now.
     let _ = target.flush().await;
     CookieCopyResult {

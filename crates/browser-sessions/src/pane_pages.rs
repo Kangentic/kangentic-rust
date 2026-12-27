@@ -51,8 +51,8 @@ pub struct PanePages {
     policy: Arc<GuestPolicy>,
     runtime: Handle,
     open: Mutex<Vec<(ProfileName, Weak<PanePage>)>>,
-    /// The jars whose page is on its way. Each ends when its [`PageOnItsWay`] goes.
-    on_their_way: Mutex<HashMap<ProfileName, watch::Receiver<()>>>,
+    /// The pages on their way to each jar. Each ends when its [`PageOnItsWay`] goes.
+    on_their_way: Mutex<HashMap<ProfileName, Vec<watch::Receiver<()>>>>,
 }
 
 /// Says that a jar is about to have a page, until it is dropped. Its cookies are asked of that page then, and no hidden
@@ -82,17 +82,20 @@ impl PanePages {
         let (over, waits) = watch::channel(());
         let mut on_their_way = lock(&self.on_their_way);
         // One whose sender is gone has come.
-        on_their_way.retain(|_, waits| waits.has_changed().is_ok());
-        on_their_way.insert(profile, waits);
+        on_their_way.retain(|_, pages| {
+            pages.retain(|page| page.has_changed().is_ok());
+            !pages.is_empty()
+        });
+        on_their_way.entry(profile).or_default().push(waits);
         Ok(PageOnItsWay(over))
     }
 
-    /// Until no page of this jar is on its way.
+    /// Until none of the pages has to come that are on their way to this jar now.
     pub(crate) async fn page_has_come(&self, profile: &ProfileName) {
-        let waits = lock(&self.on_their_way).get(profile).cloned();
-        if let Some(mut waits) = waits {
+        let pages = lock(&self.on_their_way).get(profile).cloned();
+        for mut page in pages.unwrap_or_default() {
             // It only ever ends.
-            let _ = waits.changed().await;
+            let _ = page.changed().await;
         }
     }
 

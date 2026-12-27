@@ -140,12 +140,12 @@ impl DictationSide {
     /// `event.sender`
     pub fn window_of(&self) -> impl Fn(SenderPage) -> PageOfDictation + use<> {
         let pages = self.pages.clone();
-        move |page| pages.of(page.id)
+        move |page| pages.of(pages.window_with(page.id))
     }
 
     pub fn page_left(&self) -> impl Fn(u32) + use<> {
         let pages = self.pages.clone();
-        move |page| pages.left(page)
+        move |page| pages.left(pages.window_with(page))
     }
 
     pub fn ending(&self) -> impl FnOnce() + use<> {
@@ -215,8 +215,8 @@ impl SpanLabels for NoSteps {
     fn set_sync_span_label_sink(&self, _sink: Option<SpanLabelSink>) {}
 }
 
-/// `execFileAsync`, with no window. Outside the test container the core may not start the program that knows the name of the
-/// graphics card, so there it is not known.
+/// `execFileAsync`, with no window. Where no agent may start, neither may the program that knows the name of the graphics
+/// card, and the name is not known. That is so outside the test container and a preview.
 fn run_with(off_main: Arc<OffMain>) -> RunProgram {
     Arc::new(move |program, arguments, limit| {
         let off_main = Arc::clone(&off_main);
@@ -348,10 +348,10 @@ impl MicrophoneAccess for AskedByTheWebView {
     }
 }
 
-type OnLeft = Box<dyn Fn() + Send + Sync>;
+type OnLeft = Arc<dyn Fn() + Send + Sync>;
 
-/// A page of one of the app's windows, from its first press until it closes, crashes or loads again. Then it is a new one,
-/// though its number stays.
+/// `event.sender`: what one of the app's windows shows, from its first press until the window closes. It stays the same one
+/// when it loads again or crashes, as in the original.
 #[derive(Clone)]
 pub struct PageOfDictation(Arc<OnePage>);
 
@@ -391,16 +391,17 @@ impl DictationWindow for PageOfDictation {
         self.0.pushes.send_to(self.0.to, channel, &values);
     }
 
-    fn on_left(&self, left: OnLeft) {
-        lock(&self.0.on_left).push(left);
+    fn on_left(&self, left: Box<dyn Fn() + Send + Sync>) {
+        lock(&self.0.on_left).push(Arc::from(left));
     }
 }
 
-/// The pages that pressed so far, by their numbers. A copy is the same ones.
+/// The windows that pressed so far, by the numbers of their pages. The main one is under none, because its page has a new
+/// number after each load. A copy is the same ones.
 #[derive(Clone)]
 struct PagesOfDictation {
     desktop: Desktop,
-    open: Rc<RefCell<HashMap<u32, PageOfDictation>>>,
+    open: Rc<RefCell<HashMap<Option<u32>, PageOfDictation>>>,
 }
 
 impl PagesOfDictation {
@@ -409,29 +410,31 @@ impl PagesOfDictation {
             desktop: desktop.clone(),
             open: Rc::default(),
         };
-        let number_of = |desktop: &Desktop, page: Option<u32>| page.unwrap_or_else(|| desktop.main_page_id());
         let heard = pages.clone();
-        desktop.on_happened(Rc::new(move |page, what| {
-            if matches!(what, Happened::StartedLoading | Happened::Closed) {
-                heard.left(number_of(&heard.desktop, page));
-            }
+        desktop.on_happened(Rc::new(move |window, what| match what {
+            Happened::StartedLoading => heard.left(window),
+            Happened::Closed => heard.closed(window),
+            _ => {}
         }));
         let heard = pages.clone();
         desktop.on_crashed(Rc::new(move |gone| {
             if gone.what == BrowserProcess::Page {
-                heard.left(number_of(&heard.desktop, gone.page));
+                heard.left(gone.page);
             }
         }));
         pages
     }
 
-    fn of(&self, page: u32) -> PageOfDictation {
+    fn window_with(&self, page: u32) -> Option<u32> {
+        (page != self.desktop.main_page_id()).then_some(page)
+    }
+
+    fn of(&self, window: Option<u32>) -> PageOfDictation {
         let mut open = self.open.borrow_mut();
-        let made = open.entry(page).or_insert_with(|| {
-            let is_main = page == self.desktop.main_page_id();
+        let made = open.entry(window).or_insert_with(|| {
             PageOfDictation(Arc::new(OnePage {
                 pushes: self.desktop.pushes.clone(),
-                to: if is_main { MAIN_PAGE } else { page },
+                to: window.unwrap_or(MAIN_PAGE),
                 is_gone: AtomicBool::new(false),
                 on_left: Mutex::default(),
             }))
@@ -439,8 +442,19 @@ impl PagesOfDictation {
         made.clone()
     }
 
-    fn left(&self, page: u32) {
-        let Some(gone) = self.open.borrow_mut().remove(&page) else {
+    /// The page of this window is gone, and the window can show the next one.
+    fn left(&self, window: Option<u32>) {
+        let page = self.open.borrow().get(&window).cloned();
+        let Some(page) = page else { return };
+        // Not under the lock, because what they call can come back here.
+        let heard = lock(&page.0.on_left).clone();
+        for left in heard {
+            left();
+        }
+    }
+
+    fn closed(&self, window: Option<u32>) {
+        let Some(gone) = self.open.borrow_mut().remove(&window) else {
             return;
         };
         gone.0.is_gone.store(true, Ordering::Release);
@@ -476,9 +490,15 @@ mod tests {
         }
     }
 
-    /// Whether the page got the session.
-    async fn press(owners: &SessionOwners<PageOfDictation>, page: &PageOfDictation, session: &str) -> bool {
+    /// Whether the page got the session. `meanwhile` happens while it starts.
+    async fn press_and(
+        owners: &SessionOwners<PageOfDictation>,
+        page: &PageOfDictation,
+        session: &str,
+        meanwhile: impl FnOnce(),
+    ) -> bool {
         let begin = async || {
+            meanwhile();
             Ok::<_, Infallible>(DictationStartResult {
                 dictation_session_id: session.to_owned(),
                 engine_id: DictationEngineId::Stub,
@@ -489,6 +509,10 @@ mod tests {
         };
         let Ok(outcome) = owners.start(page, begin).await;
         json!(outcome).get("refused").is_none()
+    }
+
+    async fn press(owners: &SessionOwners<PageOfDictation>, page: &PageOfDictation, session: &str) -> bool {
+        press_and(owners, page, session, || {}).await
     }
 
     #[tokio::test]
@@ -503,29 +527,46 @@ mod tests {
         let sessions = Arc::new(Sessions::default());
         let owners = SessionOwners::new(sessions.clone());
 
-        assert!(press(&owners, &pages.of(1), "one").await);
-        assert_eq!(pages.of(1).0.to, MAIN_PAGE);
+        let of = |page| pages.of(pages.window_with(page));
+        assert!(press(&owners, &of(1), "one").await);
+        assert_eq!(of(1).0.to, MAIN_PAGE);
         assert!(
-            !press(&owners, &pages.of(5), "two").await,
+            !press(&owners, &of(5), "two").await,
             "another window has a session"
         );
 
-        // The main window loads again and keeps its number.
+        // The main window loads again, and its page has a new number.
+        let before = of(1);
         desktop.happened(None, Happened::StartedLoading);
+        desktop.numbers.main.store(2, Ordering::Relaxed);
+        assert!(of(2) == before, "it is the same window");
         assert_eq!(*lock(&sessions.0), ["one"]);
-        assert!(press(&owners, &pages.of(5), "two").await);
-        assert_eq!(pages.of(5).0.to, 5);
-        assert!(!press(&owners, &pages.of(1), "three").await);
+        assert!(press(&owners, &of(5), "two").await);
+        assert_eq!(of(5).0.to, 5);
+        assert!(!press(&owners, &of(2), "three").await);
         desktop.happened(Some(5), Happened::Moved);
         assert_eq!(lock(&sessions.0).len(), 1, "a window that moves stays");
 
         desktop.happened(Some(5), Happened::Closed);
         assert_eq!(*lock(&sessions.0), ["one", "two"]);
         assert!(
-            press(&owners, &pages.of(5), "three").await,
+            press(&owners, &of(5), "three").await,
             "a page that comes back can press"
         );
-        pages.left(5);
+        pages.left(Some(5));
         assert_eq!(*lock(&sessions.0), ["one", "two", "three"]);
+
+        // The original cancels what a page has when it loads again, and a session that is still starting is not among that.
+        let loads_again = || desktop.happened(None, Happened::StartedLoading);
+        assert!(press_and(&owners, &of(2), "four", loads_again).await);
+        assert_eq!(lock(&sessions.0).len(), 3);
+        assert!(!press(&owners, &of(5), "five").await);
+        loads_again();
+        assert_eq!(*lock(&sessions.0), ["one", "two", "three", "four"]);
+
+        // Of a window that closed meanwhile it is cancelled.
+        let closes = || desktop.happened(Some(5), Happened::Closed);
+        assert!(press_and(&owners, &of(5), "five", closes).await);
+        assert_eq!(lock(&sessions.0).last().unwrap(), "five");
     }
 }

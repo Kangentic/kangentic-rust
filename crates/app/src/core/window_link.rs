@@ -66,7 +66,8 @@ struct Inner {
 
 /// On Linux a window moves first and takes its size a little later, so it says once more that it has the old one.
 struct GivenSize {
-    before: (f64, f64),
+    /// The sizes it may still say that it has, in their order. The next one can be given before it has the last.
+    before: Vec<(f64, f64)>,
     now: (f64, f64),
     since: Instant,
 }
@@ -75,16 +76,19 @@ impl Inner {
     /// How a window stands that has just said so, with the size it was given and does not have yet.
     fn with_given_size(&mut self, page: Option<u32>, mut said: Standing) -> Standing {
         let Some(page) = page else { return said };
-        let Some(given) = self.given.get(&page) else {
+        let Some(given) = self.given.get_mut(&page) else {
             return said;
         };
-        let bounds = (said.bounds.width, said.bounds.height);
-        if bounds != given.before || given.since.elapsed() > TAKES_ITS_SIZE {
+        let has = (said.bounds.width, said.bounds.height);
+        let at = given.before.iter().position(|before| *before == has);
+        let Some(at) = at.filter(|_| given.since.elapsed() <= TAKES_ITS_SIZE) else {
             self.given.remove(&page);
             return said;
-        }
-        said.content.0 += given.now.0 - given.before.0;
-        said.content.1 += given.now.1 - given.before.1;
+        };
+        // Those before it are over.
+        given.before.drain(..at);
+        said.content.0 += given.now.0 - has.0;
+        said.content.1 += given.now.1 - has.1;
         (said.bounds.width, said.bounds.height) = given.now;
         said
     }
@@ -172,9 +176,14 @@ impl WindowLink {
             standing.bounds = place;
         });
         let now = (place.width, place.height);
-        if let Some(before) = before.filter(|before| *before != now) {
+        if let Some(last) = before.filter(|before| *before != now) {
+            let mut inner = self.inner();
+            let given = inner.given.remove(&page);
+            let given = given.filter(|given| given.since.elapsed() <= TAKES_ITS_SIZE);
+            let mut before = given.map(|given| given.before).unwrap_or_default();
+            before.push(last);
             let since = Instant::now();
-            self.inner().given.insert(page, GivenSize { before, now, since });
+            inner.given.insert(page, GivenSize { before, now, since });
         }
     }
 
@@ -615,6 +624,8 @@ mod tests {
         assert_eq!(has(), stands(place(10.0, 700.0, 500.0)));
         // The next size is given before it has the first.
         link.placed(3, place(10.0, 700.0, 620.0));
+        says(place(10.0, 1200.0, 800.0));
+        assert_eq!(has(), stands(place(10.0, 700.0, 620.0)));
         says(place(10.0, 700.0, 500.0));
         assert_eq!(has(), stands(place(10.0, 700.0, 620.0)));
         // It may only be as large as it likes, and what it says then counts.

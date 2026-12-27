@@ -68,7 +68,7 @@ async fn a_real_worker_can_be_killed() {
     assert!(matches!(next(&mut worker).await, WorkerEvent::Exited(Some(_))));
 }
 
-/// Outside the test container nothing is killed.
+/// Where no agent may start, nothing is killed. That is so outside the test container and a preview.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the VM"]
 async fn a_real_worker_ends_itself_once_its_input_closes() {

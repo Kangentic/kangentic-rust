@@ -184,7 +184,7 @@ pub trait BrowserStores {
     /// `enumerateProjectPartitions`: the jars of a project, and the one that all share.
     fn partitions(&self, project_id: Option<&str>) -> Vec<String>;
 
-    /// Empties a jar: what its sites keep, its cache and its sign-ins. It begins with this call.
+    /// Empties a jar of what its sites keep, its cache and its sign-ins.
     fn empty_partition(&self, partition: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
     /// `syncJarFromIdentity`, for a page of the app that shows a browser page of this jar next. It begins with this call.
@@ -363,12 +363,18 @@ impl BrowserStores for AppBrowser {
 
     fn empty_partition(&self, partition: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let name = partition.strip_prefix("persist:").unwrap_or(partition);
-        let emptying = ProfileName::from_jar(name).map(|profile| self.panes.clear_profile(&profile));
-        let (jars, seeder, partition) = (self.jars.clone(), self.seeder.clone(), partition.to_owned());
+        let profile = ProfileName::from_jar(name);
+        let (panes, jars, seeder) = (self.panes.clone(), self.jars.clone(), self.seeder.clone());
+        let partition = partition.to_owned();
         Box::pin(async move {
-            seeder.empty(&partition, emptying?).await?;
-            jars.forget(&partition);
-            Ok(())
+            let profile = profile?;
+            // While the seeder keeps the copies away, or one of them writes back what this empties.
+            let emptying = async {
+                panes.clear_profile(&profile).await?;
+                jars.forget(&partition);
+                Ok(())
+            };
+            seeder.empty(&partition, emptying).await
         })
     }
 

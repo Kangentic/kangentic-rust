@@ -12,7 +12,7 @@
 //! is ever in the identity jar, so only this module changes it, and what it holds is remembered.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,8 +20,9 @@ use futures_util::future::join_all;
 use kangentic_browser_driver::{Machine, Subscription};
 use kangentic_shared_domain::browser::{BROWSER_PARTITION, browser_partition_for_project_identity};
 use tokio::runtime::Handle;
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use tokio::task::AbortHandle;
+use tokio::time::timeout;
 
 use crate::cookies::{
     Cookie, CookieCopyFilter, CookieJar, CookieJarError, cookie_to_set_details, is_local_cookie_domain,
@@ -63,9 +64,14 @@ struct Seeder {
     remembered: Mutex<HashMap<String, Arc<Remembered>>>,
 }
 
-/// The cookies of an identity jar. `None` until they were read. The lock is held while the jar changes. Whoever takes
-/// [`KnownJar::seen`] too takes that first.
-type Remembered = tokio::sync::Mutex<Option<Vec<Cookie>>>;
+#[derive(Default)]
+struct Remembered {
+    /// The cookies of an identity jar. `None` until they were read. The lock is held while the jar changes. Whoever takes
+    /// [`KnownJar::seen`] too takes that first.
+    cookies: tokio::sync::Mutex<Option<Vec<Cookie>>>,
+    /// How often the jar was emptied. A sign-in that was read before the last time does not go back into it.
+    times_emptied: AtomicU64,
+}
 
 pub struct JarSeeder(Arc<Seeder>);
 
@@ -146,12 +152,15 @@ impl JarSeeder {
         }
     }
 
-    /// Empties a jar with this. No task gets what an identity jar held before.
+    /// Empties a jar with this. No task gets what an identity jar held before. Begin `emptying` only when it is waited for,
+    /// or a copy that runs still writes what it read before.
     pub async fn empty<Output>(&self, partition: &str, emptying: impl Future<Output = Output>) -> Output {
         let remembered = self.0.remembered(partition);
-        let mut remembered = remembered.lock().await;
-        *remembered = None;
-        emptying.await
+        let mut cookies = remembered.cookies.lock().await;
+        *cookies = None;
+        let output = emptying.await;
+        remembered.times_emptied.fetch_add(1, Ordering::SeqCst);
+        output
     }
 
     /// Does [`JarSeeder::write_back`] after each document of this page and every [`LOOK_EVERY`], for as long as the
@@ -161,36 +170,37 @@ impl JarSeeder {
         if let Some(known) = lock(&self.0.known).get(&guest.jar) {
             known.was_used.store(true, Ordering::SeqCst);
         }
-        let look = || {
-            let (seeder, partition) = (Arc::clone(&self.0), guest.jar.clone());
-            Box::new(move || {
-                let (seeder, partition) = (Arc::clone(&seeder), partition.clone());
-                let runtime = seeder.runtime.clone();
-                runtime.spawn(async move { seeder.write_back_known(&partition).await });
-            })
-        };
-        guest.keep(guest.page.on_dom_ready(look()));
-        // Or the next pane of the project would have to wait for that look.
-        guest.keep(guest.page.on_gone(look()));
         let (seeder, partition) = (Arc::clone(&self.0), guest.jar.clone());
-        let looks = self.0.runtime.spawn(async move {
-            loop {
-                tokio::time::sleep(LOOK_EVERY).await;
+        guest.keep(guest.page.on_dom_ready(Box::new(move || {
+            let (seeder, partition) = (Arc::clone(&seeder), partition.clone());
+            let runtime = seeder.runtime.clone();
+            runtime.spawn(async move { seeder.write_back_known(&partition).await });
+        })));
+        let is_over = Arc::new(Notify::new());
+        let gone = Arc::clone(&is_over);
+        guest.keep(guest.page.on_gone(Box::new(move || gone.notify_one())));
+        guest.keep(Subscription::new(EndsLooks(Arc::clone(&is_over))));
+        let (seeder, partition) = (Arc::clone(&self.0), guest.jar.clone());
+        self.0.runtime.spawn(async move {
+            // It ends between two looks only. One that is stopped can have copied half of a sign-in.
+            while timeout(LOOK_EVERY, is_over.notified()).await.is_err() {
                 // A look at a jar with no page would open one.
                 if seeder.jars.jar(&partition).is_open() {
                     seeder.write_back_known(&partition).await;
                 }
             }
+            // Or the next pane of the project would have to wait for this one.
+            seeder.write_back_known(&partition).await;
         });
-        guest.keep(Subscription::new(EndsWithPage(looks.abort_handle())));
     }
 }
 
-struct EndsWithPage(AbortHandle);
+/// Ends the looks at a page that nobody holds any more.
+struct EndsLooks(Arc<Notify>);
 
-impl Drop for EndsWithPage {
+impl Drop for EndsLooks {
     fn drop(&mut self) {
-        self.0.abort();
+        self.0.notify_one();
     }
 }
 
@@ -224,7 +234,7 @@ impl Seeder {
 
     async fn identity_cookies(&self, identity: &str) -> Result<Vec<Cookie>, CookieJarError> {
         let remembered = self.remembered(identity);
-        let mut remembered = remembered.lock().await;
+        let mut remembered = remembered.cookies.lock().await;
         if let Some(cookies) = &*remembered {
             return Ok(cookies.clone());
         }
@@ -246,7 +256,8 @@ impl Seeder {
                 self.write_back(other_partition, other).await;
             }
         }));
-        // Side by side, for the first page of a project. A failure shows when they are taken below.
+        // The first read of the identity jar takes long, so it is made meanwhile. What it holds is taken below, after the news
+        // has come, and a read that failed is made again there.
         let _ = tokio::join!(bring_news, self.identity_cookies(&known.identity));
         let mut seen = Arc::clone(&known.seen).lock_owned().await;
         // By the page this copy is for, also when the copy fails.
@@ -260,14 +271,21 @@ impl Seeder {
             Err(error) => Err(error),
         };
         // What the jar holds before the page loads is no news, also after a copy that failed. The page does not wait for
-        // the answer: the first question about a new jar takes the browser longer than a page.
-        if let Ok(answer) = jar.ask_cookies().await {
-            self.runtime.spawn(async move {
-                if let Ok(cookies) = answer.await {
-                    *seen = Some(cookies);
-                }
-            });
-        }
+        // the answer, because the first question about a new jar takes the browser longer than a page.
+        let asked = jar.ask_cookies().await;
+        self.runtime.spawn(async move {
+            let mut cookies = match asked {
+                Ok(answer) => answer.await,
+                Err(error) => Err(error),
+            };
+            if cookies.is_err() {
+                // At once, or a sign-in until the next look would pass for one that was there before.
+                cookies = jar.cookies().await;
+            }
+            if let Ok(cookies) = cookies {
+                *seen = Some(cookies);
+            }
+        });
         copied
     }
 
@@ -281,6 +299,8 @@ impl Seeder {
     async fn write_back(&self, partition: &str, known: &Arc<KnownJar>) {
         let mut seen = known.seen.lock().await;
         let jar = self.jars.jar(partition);
+        let remembered = self.remembered(&known.identity);
+        let times_emptied = remembered.times_emptied.load(Ordering::SeqCst);
         // Asked before the look: a page that closes during it leaves the jar to be looked at once more.
         known.was_used.store(jar.is_open(), Ordering::SeqCst);
         let Ok(cookies) = jar.cookies().await else {
@@ -293,8 +313,11 @@ impl Seeder {
             return;
         };
         let identity = self.jars.jar(&known.identity);
-        let remembered = self.remembered(&known.identity);
-        let mut remembered = remembered.lock().await;
+        let mut identity_cookies = remembered.cookies.lock().await;
+        if remembered.times_emptied.load(Ordering::SeqCst) != times_emptied {
+            // The person cleared these.
+            return;
+        }
         let mut has_copied = false;
         for cookie in &news {
             if is_local_cookie_domain(cookie.domain.as_deref().unwrap_or_default()) {
@@ -307,7 +330,7 @@ impl Seeder {
         }
         if has_copied {
             // As the browser has them. A read that fails is made again when a task takes them.
-            *remembered = identity.cookies().await.ok();
+            *identity_cookies = identity.cookies().await.ok();
             self.flush_later(known, identity);
         }
     }

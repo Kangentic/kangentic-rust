@@ -39,15 +39,7 @@ impl Computer for SystemComputer {
     }
 
     fn processors(&self) -> Processors {
-        let system = System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing()));
-        let processors = system.cpus();
-        Processors {
-            count: u32::try_from(processors.len()).unwrap_or(u32::MAX),
-            model: processors
-                .first()
-                .map(|processor| processor.brand().to_owned())
-                .unwrap_or_default(),
-        }
+        processors()
     }
 
     fn total_memory_bytes(&self) -> u64 {
@@ -79,19 +71,35 @@ impl Computer for SystemComputer {
     }
 
     fn gl_renderer(&self) -> BoxFuture<Option<String>> {
-        let name = graphics_name(|| self.processors().model);
-        Box::pin(std::future::ready(name))
+        // It reads files.
+        Box::pin(async { tokio::task::spawn_blocking(graphics_name).await.ok().flatten() })
     }
 }
 
-/// The original asks Chromium what the driver calls the card. No page of the port can say: the web views of macOS and Linux
-/// hide the name.
+fn processors() -> Processors {
+    let system = System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing()));
+    let processors = system.cpus();
+    Processors {
+        count: u32::try_from(processors.len()).unwrap_or(u32::MAX),
+        model: processors
+            .first()
+            .map(|processor| processor.brand().to_owned())
+            .unwrap_or_default(),
+    }
+}
+
+/// What Chromium says of the card in a Mac with Apple's processor. Both have one name, such as `Apple M3 Pro`.
+fn apple_renderer(processor: &str) -> String {
+    format!("ANGLE (Apple, ANGLE Metal Renderer: {processor}, Unspecified Version)")
+}
+
+/// The original asks Chromium what the driver calls the card. No page of the port can say, because the web views of macOS
+/// and Linux hide the name.
 ///
-/// On a Mac with Apple's processor both have one name, such as `Apple M3 Pro`. On Linux NVIDIA's own driver writes it down,
-/// and any other card goes without.
-fn graphics_name(processor: impl FnOnce() -> String) -> Option<String> {
+/// On Linux NVIDIA's own driver writes it down, and any other card goes without. So does a Mac with Intel's processor.
+fn graphics_name() -> Option<String> {
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        return Some(processor());
+        return Some(apple_renderer(&processors().model));
     }
     if !cfg!(target_os = "linux") {
         return None;
@@ -140,4 +148,19 @@ fn graphics_vendors() -> Option<Vec<u32>> {
 #[cfg(not(any(windows, target_os = "linux")))]
 fn graphics_vendors() -> Option<Vec<u32>> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::detect::clean_gl_renderer;
+    use super::*;
+
+    /// The text is the one the original's test has for such a Mac.
+    #[test]
+    fn a_mac_names_its_card_as_the_original_does() {
+        assert_eq!(
+            clean_gl_renderer(&apple_renderer("Apple M3 Pro")),
+            "ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version"
+        );
+    }
 }

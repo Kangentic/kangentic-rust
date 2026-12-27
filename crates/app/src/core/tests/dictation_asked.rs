@@ -12,7 +12,7 @@ fn settings() -> Value {
         "enabled": true,
         "language": "en",
         "engineMode": "remote",
-        "remote": { "baseUrl": "http://127.0.0.1:9/v1", "model": "whisper-1" },
+        "remote": { "url": "http://127.0.0.1:9/v1", "model": "whisper-1" },
         "mode": "balanced"
     })
 }
@@ -29,8 +29,9 @@ async fn a_press_says_why_it_cannot_listen() {
     // The page of a press that failed is not in the way of the next one.
     let again = desktop
         .send::<dictation::Start>(json!({ "options": settings() }))
-        .await;
-    assert!(again.is_err());
+        .await
+        .unwrap_err();
+    assert_eq!(again.message, refused.message);
 }
 
 // runs-here: it reads what this computer has, and starts nothing
