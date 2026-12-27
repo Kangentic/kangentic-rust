@@ -20,6 +20,7 @@ mod names;
 mod notices;
 mod settings;
 mod small;
+mod start_checkout;
 mod terminal_world;
 mod wiring;
 #[expect(dead_code, reason = "other crates use more of it")]
