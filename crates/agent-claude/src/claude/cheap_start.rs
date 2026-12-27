@@ -20,6 +20,8 @@ const EFFORT: &str = "low";
 /// asks a second model about each command. With no mode the user's own default counts, which can be either.
 const PERMISSION_MODES: [&str; 2] = ["acceptEdits", "dontAsk"];
 const PERMISSION_MODE: &str = "--permission-mode";
+/// It is a mode too, with an option of its own. The one that only allows it, `--allow-dangerously-skip-permissions`, is not.
+const BYPASS: &str = "--dangerously-skip-permissions";
 /// It names a second model.
 const OTHER_MODEL: &str = "--fallback-model";
 
@@ -65,13 +67,14 @@ pub fn is_probe(arguments: &[String]) -> bool {
 
 /// Whether a command as a shell gets it names the cheap model and effort, and a permission mode that keeps them.
 ///
-/// A resume names no mode when the conversation keeps its own, which was looked at when it started.
+/// A resume names no mode when the conversation keeps its own, and also in a column with the mode `default`. The line does not
+/// say which of the two it is, so both pass. For the second one only [`ENVIRONMENT`] keeps a larger model away.
 #[must_use]
 pub fn is_cheap_line(line: &str) -> bool {
     let has_a_mode = if line.contains(PERMISSION_MODE) {
         named_once(line, PERMISSION_MODE).is_some_and(|mode| PERMISSION_MODES.contains(&mode))
     } else {
-        named_once(line, "--resume").is_some()
+        named_once(line, "--resume").is_some() && !line.contains(BYPASS)
     };
     has_a_mode
         && !line.contains(OTHER_MODEL)
@@ -199,6 +202,8 @@ mod tests {
             (r#"--resume "1b21f8d3""#, true),
             ("--permission-mode plan --resume 1b21f8d3", false),
             ("-- --resume 1b21f8d3", false),
+            ("--dangerously-skip-permissions --resume 1b21f8d3", false),
+            ("--allow-dangerously-skip-permissions --resume 1b21f8d3", true),
         ] {
             let line = format!("claude --model haiku --effort low {mode}");
             assert_eq!(is_cheap_line(&line), expected, "{line}");
