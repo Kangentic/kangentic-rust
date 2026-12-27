@@ -313,9 +313,15 @@ async function play(kind, { home, folder, server, say }) {
     await server.cut();
     server.newKey();
     await server.start();
-    await ask('ssh', 'reconnectHost', hostId);
-    await until('the changed key', async () => !['connected', 'connecting', 'reconnecting'].includes((await host()).state));
-    said['another key: the host'] = { ...await host(), since: null };
+    // The answer has the words of ssh. The link goes on dialing by itself, and each dial that ends puts its own reason over
+    // them, so the host itself shows either.
+    const refused = await ask('ssh', 'reconnectHost', hostId);
+    said['another key: asked to connect'] = { ...refused, value: { ...refused.value, since: null } };
+    const ofTheLink = 'the peer ended the connection';
+    said['another key: the host'] = await until(ofTheLink, async () => {
+      const now = await host();
+      return now.detail === ofTheLink && { ...now, since: null };
+    }, 40_000).catch((error) => error.message);
     const { value: changed } = await ask('ssh', 'probeChangedKey', hostId);
     said['another key: what is shown'] = { knewTheOldOne: changed.previousFingerprint === key.fingerprint, isAnother: changed.fingerprint !== key.fingerprint };
     said['another key: a wrong one'] = await ask('ssh', 'trustNewKey', hostId, key.fingerprint);
