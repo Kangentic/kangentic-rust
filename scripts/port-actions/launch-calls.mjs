@@ -18,9 +18,11 @@ export function readCalls(file, offset = 0) {
 /**
  * The stretches of time that belong to a program the app started, as `{ from, to, what }`. A shell counts while it
  * starts, and from a typed line until the agent starts. An agent counts until it drew. Every other program counts whole.
- * One that still runs has no end yet.
+ * One that still runs has no end yet. `isBeside` marks a git that no start waits for: the status of a folder, and
+ * all that begins after the shell did.
  */
 export function outsideTimes(events) {
+  const shellAt = events.find(({ event, program }) => event === 'start' && program === 'bash')?.at ?? Infinity;
   const times = [];
   const open = new Map();
   const typed = [];
@@ -28,7 +30,7 @@ export function outsideTimes(events) {
     const what = [program, ...args].join(' ');
     if (event === 'start') {
       if (program === 'claude' && typed.length > 0) times.push({ from: typed.shift().at, to: at, what: 'the shell runs the line' });
-      open.set(pid, { from: at, what });
+      open.set(pid, { from: at, what, isBeside: program === 'git' && (at > shellAt || args.includes('--no-optional-locks')) });
     } else if (event === 'line') {
       typed.push({ at, pid });
     } else if (open.has(pid)) {
@@ -53,11 +55,15 @@ export function covered(times, from, to) {
   return total;
 }
 
-/** The parts of one start: the whole, what was not the app, the wait on purpose, what is left for the app, and the programs. */
-export function partsOf(events, from, whole) {
+/**
+ * The parts of one start: the whole, what was not the app, the wait on purpose, what is left for the app, and the
+ * programs. With `isMany` it is the start of many, where a later one waits for git after the first one has its shell.
+ */
+export function partsOf(events, from, whole, { isMany = false } = {}) {
   const to = from + whole;
   const during = events.filter(({ at }) => at >= from && at <= to);
-  const outside = covered(outsideTimes(events), from, to);
+  const times = outsideTimes(events);
+  const outside = covered(times.filter(({ isBeside, what }) => !isBeside || (isMany && !what.includes('--no-optional-locks'))), from, to);
   const drew = during.find(({ program, event }) => program === 'bash' && event === 'drew');
   const line = during.find(({ event }) => event === 'line');
   const typing = drew && line ? line.at - drew.at : 0;
@@ -65,6 +71,7 @@ export function partsOf(events, from, whole) {
   return {
     whole, outside, wait, own: Math.max(0, whole - outside - wait),
     programs: during.filter(({ event }) => event === 'start').length,
+    beside: times.filter((time) => time.isBeside && time.from >= from && time.from <= to).length,
     git: during.filter(({ event, program }) => event === 'start' && program === 'git').length,
   };
 }
@@ -72,7 +79,7 @@ export function partsOf(events, from, whole) {
 /** The start step by step, for a reader: when each thing happened after the press. */
 export function storyOf(events, from, seen) {
   const steps = [
-    ...outsideTimes(events).filter(({ from: at }) => at >= from).map(({ from: at, to, what }) => ({ at: at - from, for: to === Infinity ? null : to - at, what })),
+    ...outsideTimes(events).filter(({ from: at }) => at >= from).map(({ from: at, to, what, isBeside }) => ({ at: at - from, for: to === Infinity ? null : to - at, what: `${isBeside ? '(beside) ' : ''}${what}` })),
     ...events.filter(({ at, event }) => at >= from && ['line', 'drew'].includes(event)).map(({ at, event, program }) => ({ at: at - from, for: 0, what: `${program}: ${event}` })),
     ...Object.entries(seen).map(([name, at]) => ({ at, for: 0, what: `page: ${name}` })),
   ];

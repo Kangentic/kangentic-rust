@@ -32,6 +32,18 @@ describe('a start taken apart', () => {
     expect({ outside, wait, own, programs, git }).toEqual({ outside: 56, wait: 100, own: 44, programs: 4, git: 2 });
   });
 
+  it('gives the app the time of a git that nothing waits for', () => {
+    const beside = [
+      call(1010, 'start', 'git', 1, ['--no-optional-locks', 'status']),
+      call(1050, 'end', 'git', 1, ['--no-optional-locks', 'status']),
+      call(1070, 'start', 'bash', 3),
+      call(1071, 'drew', 'bash', 3),
+      call(1080, 'start', 'git', 5, ['remote']),
+      call(1090, 'end', 'git', 5, ['remote']),
+    ];
+    expect(partsOf(beside, 1000, 100)).toMatchObject({ outside: 1, own: 99, git: 2, beside: 2 });
+  });
+
   it('counts a program that still runs only until the start is over', () => {
     expect(partsOf([call(1050, 'start', 'git', 1)], 1000, 80).outside).toBe(30);
   });

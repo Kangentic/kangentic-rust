@@ -5,7 +5,7 @@
 //! * `claude`: the agent. It draws its mark at once, waits as an agent does that is still starting, and then becomes the
 //!   mock agent of `scripts/port-bench`. What the app adds to a start is then not hidden behind the start of Node.
 //! * `bash` without a command: a shell. It draws its mark, reads a line, and lets the real shell run it.
-//! * anything else, such as `git`: it runs the real program of that name, and notes when that began and ended.
+//! * anything else, such as `git` or the `sleep` of a setup script: it runs the real program of that name, and notes when that began and ended.
 //!
 //! `calls.log` beside it gets one line of JSON for each event. `agent.conf` beside it names Node and the mock agent.
 //! For the test container, so for Linux.
@@ -23,8 +23,8 @@ const INSIDE: &str = "PORT_STAND_IN_INSIDE";
 /// `MARKS` in `launch-page.mjs` has the same colors.
 const SHELL_MARK: &str = "\x1b[48;2;0;90;255m        \x1b[0m";
 const AGENT_MARK: &str = "\x1b[48;2;255;140;0m        \x1b[0m";
-/// Long enough for a few frames, so the page's probe meets the mark before the mock agent draws over it.
-const AGENT_STARTS_FOR: Duration = Duration::from_millis(400);
+/// Long enough that a terminal which comes on the screen late still shows the mark, before the mock agent draws over it.
+const AGENT_STARTS_FOR: Duration = Duration::from_millis(2500);
 const SIGINT: i32 = 2;
 
 unsafe extern "C" {

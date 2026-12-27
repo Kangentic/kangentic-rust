@@ -2,7 +2,7 @@
 import { format, median } from '../port-bench/numbers.mjs';
 
 const PARTS = [
-  ['first', 'First sign'], ['whole', 'Whole'], ['outside', 'Not the app'], ['wait', 'Wait on purpose'], ['own', 'The app'], ['programs', 'Programs'], ['git', 'Git'],
+  ['first', 'First sign'], ['whole', 'Whole'], ['outside', 'Not the app'], ['wait', 'Wait on purpose'], ['own', 'The app'], ['programs', 'Programs'], ['git', 'Git'], ['beside', 'Git beside'],
 ];
 
 function cell(rows, part) {

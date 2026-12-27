@@ -109,7 +109,7 @@ export async function clockGap(page) {
  * Press, and give the time of each sign after it. `signs` holds conditions of `installClock`, or `{ mark, within }`. One
  * with `isExtra` is noted when it comes and is not waited for. `meanwhile` runs after the press.
  */
-export async function timeLaunch(page, { event, signs, press, meanwhile, timeoutMs = 60_000 }) {
+export async function timeLaunch(page, { event, signs, press, meanwhile, timeoutMs = 20_000 }) {
   const early = await page.evaluate(armLaunch, { event, signs });
   if (early.length > 0) throw new Error(`the page showed ${early.join(', ')} before the press`);
   await press();

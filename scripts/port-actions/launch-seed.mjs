@@ -33,7 +33,7 @@ const settings = {
     cooldownSeconds: 60,
   },
   // The regular fetch would come in between, and decide which start finds a fresh one.
-  git: { worktreesEnabled: true, autoFetch: false, prAutoRefresh: false, initScript: null },
+  git: { worktreesEnabled: true, autoFetch: false, prAutoRefresh: false },
   agent: { permissionMode: 'acceptEdits', cliPaths: {} },
 };
 
@@ -52,7 +52,7 @@ function makeRepository(home) {
   const modules = path.join(project, 'node_modules', 'a-package');
   fs.mkdirSync(modules, { recursive: true });
   for (let file = 0; file < MODULES; file += 1) fs.writeFileSync(path.join(modules, `file-${file}.js`), 'module.exports = 1;\n');
-  fs.writeFileSync(path.join(project, '.gitignore'), 'node_modules\n');
+  fs.writeFileSync(path.join(project, '.gitignore'), 'node_modules\nsetup-done\n');
   const origin = path.join(home, 'origin.git');
   git('init', '-b', 'main');
   git('config', 'user.name', 'port-bench');
@@ -107,10 +107,13 @@ export async function seedLaunch(electron, home, logFile, { agent, mostAgents })
   }
 }
 
-/** Give every new worktree of a home a Post-Worktree Script. Nothing may run on the home. */
+/**
+ * Give every new worktree of a home a Post-Worktree Script. Nothing may run on the home. The project's own file, because
+ * Electron copies the settings into it when it makes a project, and they win.
+ */
 export function addWorktreeScript(home, script) {
-  const file = homeFolders(home).settings;
+  const file = path.join(homeFolders(home).project, '.kangentic', 'config.json');
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  saved.git.initScript = script;
+  saved.git = { ...saved.git, initScript: script };
   fs.writeFileSync(file, JSON.stringify(saved));
 }
