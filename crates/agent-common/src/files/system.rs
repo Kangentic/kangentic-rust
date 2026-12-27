@@ -151,6 +151,17 @@ impl Files for SystemFiles {
             .collect()
     }
 
+    /// The system names the kind while it lists, so nothing is asked for each name.
+    fn kinds_in(&self, directory: &str) -> io::Result<Vec<(String, EntryKind)>> {
+        fs::read_dir(directory)?
+            .map(|entry| {
+                let entry = entry?;
+                let kind = entry.file_type().map_or(EntryKind::Other, kind_of);
+                Ok((entry.file_name().to_string_lossy().into_owned(), kind))
+            })
+            .collect()
+    }
+
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
         fs::write(path, contents)
     }
@@ -240,6 +251,10 @@ mod tests {
         SystemFiles.write(&format!("{first}/a"), b"12345").unwrap();
         assert_eq!(SystemFiles.read_start(&format!("{first}/a"), 3).unwrap(), b"123");
         assert_eq!(SystemFiles.names_in(&first).unwrap(), ["a"]);
+        let file = ("a".to_owned(), EntryKind::File);
+        assert_eq!(SystemFiles.kinds_in(&first).unwrap(), [file]);
+        let above = SystemFiles.kinds_in(folder.path().to_str().unwrap()).unwrap();
+        assert!(above.len() == 2 && above.iter().all(|(_, kind)| *kind == EntryKind::Directory));
         assert_eq!(SystemFiles.stat(&first).unwrap().kind, EntryKind::Directory);
         SystemFiles.remove_tree(&first).unwrap();
         SystemFiles.remove_tree(&first).unwrap();

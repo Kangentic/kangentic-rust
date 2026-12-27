@@ -380,7 +380,13 @@ impl LocalArtifactStore {
             .filter(|entry| entry.is_directory && is_local_artifact_id(&entry.name))
             .map(|entry| entry.name.as_str())
             .collect();
-        let records = map_in_batches(&ids, IO_CONCURRENCY, |id| self.get(task_id, id)).await?;
+        let paths = ids.iter().map(|id| self.record_path(task_id, id));
+        let paths = paths.collect::<Result<Vec<_>>>()?;
+        let read = self.files.read_files(&paths, RECORD_MAX_BYTES, IO_CONCURRENCY);
+        let record = |(bytes, id): (Option<Vec<u8>>, &&str)| {
+            record::parse_record(&bytes?, task_id, id, &self.machine.now())
+        };
+        let records: Vec<_> = read.await?.into_iter().zip(&ids).map(record).collect();
         for (id, record) in ids.iter().zip(&records) {
             if record.is_none() {
                 self.remove_abandoned_artifact(task_id, id).await?;

@@ -93,6 +93,15 @@ pub trait ArtifactFs: Send + Sync {
     fn join(&self, parts: &[&str]) -> String;
     /// `None` for a file that is not there, or that a link leads out of the folder.
     async fn read_file(&self, file_path: &str, max_bytes: u64) -> Result<Option<Vec<u8>>>;
+    /// [`ArtifactFs::read_file`] for each path, at most `limit` at once, with the answers in their order.
+    async fn read_files(
+        &self,
+        file_paths: &[String],
+        max_bytes: u64,
+        limit: usize,
+    ) -> Result<Vec<Option<Vec<u8>>>> {
+        map_in_batches(file_paths, limit, |path| self.read_file(path, max_bytes)).await
+    }
     /// `None` as in [`ArtifactFs::read_file`].
     async fn open_read(&self, file_path: &str) -> Result<Option<Arc<dyn ArtifactReadHandle>>>;
     async fn write_file(&self, file_path: &str, bytes: &[u8]) -> Result<()>;

@@ -111,6 +111,14 @@ pub trait Files: Send + Sync {
     fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>>;
     /// The names in a folder.
     fn names_in(&self, directory: &str) -> io::Result<Vec<String>>;
+    /// The names in a folder, each with what it is, a link as a link.
+    fn kinds_in(&self, directory: &str) -> io::Result<Vec<(String, EntryKind)>> {
+        let kind_of = |name: String| {
+            let stat = self.link_stat(&format!("{directory}/{name}"));
+            (name, stat.map_or(EntryKind::Other, |stat| stat.kind))
+        };
+        Ok(self.names_in(directory)?.into_iter().map(kind_of).collect())
+    }
     /// Replaces the file when it is there.
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()>;
     fn copy(&self, from: &str, to: &str) -> io::Result<()>;

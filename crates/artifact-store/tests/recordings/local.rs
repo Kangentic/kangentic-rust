@@ -182,6 +182,12 @@ async fn a_folder_link_never_leads_a_call_out_of_the_folder() {
     let secret = files.join(&[files.root(), "linked", "secret.txt"]);
     assert_eq!(files.read_file(&secret, 99).await.unwrap(), None);
     assert!(files.open_read(&secret).await.unwrap().is_none());
+    // Read together too, also after a file that is inside.
+    let page = files.join(&[files.root(), "task", "index.html"]);
+    files.write_file(&page, b"page").await.unwrap();
+    let missing = files.join(&[files.root(), "task", "none"]);
+    let together = files.read_files(&[page, secret.clone(), missing], 99, 1).await;
+    assert_eq!(together.unwrap(), [Some(b"page".to_vec()), None, None]);
     let refusal = |name: &str| format!("Refused a path that leads out of the artifacts folder: {name}");
     let error = files.write_file(&secret, b"changed").await.unwrap_err();
     assert_eq!(error.to_string(), refusal("secret.txt"));
@@ -220,6 +226,17 @@ async fn a_folder_link_that_stays_inside_is_followed() {
     let real = Path::new(files.root()).join("real");
     fs::create_dir_all(&real).unwrap();
     link_folder(&real, &Path::new(files.root()).join("linked"));
+    // In a list a link is no folder, as Node's `isDirectory` says.
+    let task = files.join(&[files.root(), "task"]);
+    fs::create_dir_all(Path::new(&task).join("folder")).unwrap();
+    link_folder(&real, &Path::new(&task).join("linked"));
+    let mut listed = files.list_dir(&task).await.unwrap().unwrap();
+    listed.sort_unstable_by(|left, right| left.name.cmp(&right.name));
+    let kinds: Vec<_> = listed
+        .iter()
+        .map(|entry| (entry.name.as_str(), entry.is_directory))
+        .collect();
+    assert_eq!(kinds, [("folder", true), ("linked", false)]);
     let page = files.join(&[files.root(), "linked", "index.html"]);
     files.write_file(&page, b"page").await.unwrap();
     assert_eq!(fs::read_to_string(real.join("index.html")).unwrap(), "page");

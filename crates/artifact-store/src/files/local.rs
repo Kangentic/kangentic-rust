@@ -1,7 +1,7 @@
 //! A project's folder on this computer. A link in it never leads a read or a write out of it.
 
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
@@ -11,7 +11,8 @@ use kangentic_shared_content::artifacts::local_artifacts::ARTIFACTS_FOLDER;
 use kangentic_shared_types::ValueLocation;
 
 use super::{
-    ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle, is_inside_root, outside_folder,
+    ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle, is_inside_root, map_in_batches,
+    outside_folder,
 };
 use crate::blocking;
 use crate::error::{Result, copy_failed, disk_failed, failed, open_file_failed, rename_failed};
@@ -140,7 +141,9 @@ impl LocalArtifactFs {
         Ok(total)
     }
 
-    fn plain_file_inside(&self, file_path: &str) -> Result<Option<FileStat>> {
+    /// `real_root` keeps where the root really is for the files that are read together. To resolve it takes
+    /// as long as to read a small file.
+    fn plain_file_inside(&self, file_path: &str, real_root: &OnceLock<String>) -> Result<Option<FileStat>> {
         self.guard(file_path)?;
         let Some(stat) = unless_missing(self.disk().link_stat(file_path), "lstat", file_path)? else {
             return Ok(None);
@@ -148,12 +151,35 @@ impl LocalArtifactFs {
         if stat.kind != EntryKind::File {
             return Ok(None);
         }
-        let real_root = unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)?;
+        let real_root = match real_root.get() {
+            Some(known) => known,
+            None => match unless_missing(self.disk().real_path(&self.root), "realpath", &self.root)? {
+                Some(found) => real_root.get_or_init(|| found),
+                None => return Ok(None),
+            },
+        };
         let real_file = unless_missing(self.disk().real_path(file_path), "realpath", file_path)?;
-        let (Some(real_root), Some(real_file)) = (real_root, real_file) else {
+        let is_inside = |real_file: String| is_inside_root(self.local.platform, real_root, &real_file);
+        Ok(real_file.is_some_and(is_inside).then_some(stat))
+    }
+
+    fn read_inside(
+        &self,
+        file_path: &str,
+        max_bytes: u64,
+        real_root: &OnceLock<String>,
+    ) -> Result<Option<Vec<u8>>> {
+        let Some(stat) = self.plain_file_inside(file_path, real_root)? else {
             return Ok(None);
         };
-        Ok(is_inside_root(self.local.platform, &real_root, &real_file).then_some(stat))
+        if stat.size > max_bytes {
+            let name = self.local.platform.basename(file_path);
+            return Err(failed(&format!(
+                "{name} is {} bytes, over the {max_bytes}-byte limit.",
+                stat.size
+            )));
+        }
+        unless_missing(self.disk().read(file_path), "open", file_path)
     }
 
     fn make_folder_of(&self, path: &str) -> Result<()> {
@@ -241,26 +267,27 @@ impl ArtifactFs for LocalArtifactFs {
 
     async fn read_file(&self, file_path: &str, max_bytes: u64) -> Result<Option<Vec<u8>>> {
         let (this, path) = (self.clone(), file_path.to_owned());
-        blocking(move || {
-            let Some(stat) = this.plain_file_inside(&path)? else {
-                return Ok(None);
-            };
-            if stat.size > max_bytes {
-                let name = this.local.platform.basename(&path);
-                return Err(failed(&format!(
-                    "{name} is {} bytes, over the {max_bytes}-byte limit.",
-                    stat.size
-                )));
-            }
-            unless_missing(this.disk().read(&path), "open", &path)
-        })
-        .await
+        blocking(move || this.read_inside(&path, max_bytes, &OnceLock::new())).await
+    }
+
+    async fn read_files(
+        &self,
+        file_paths: &[String],
+        max_bytes: u64,
+        limit: usize,
+    ) -> Result<Vec<Option<Vec<u8>>>> {
+        let real_root = Arc::new(OnceLock::new());
+        let read = |path: &String| {
+            let (this, path, real_root) = (self.clone(), path.clone(), real_root.clone());
+            blocking(move || this.read_inside(&path, max_bytes, &real_root))
+        };
+        map_in_batches(file_paths, limit, read).await
     }
 
     async fn open_read(&self, file_path: &str) -> Result<Option<Arc<dyn ArtifactReadHandle>>> {
         let (this, path) = (self.clone(), file_path.to_owned());
         blocking(move || {
-            let Some(stat) = this.plain_file_inside(&path)? else {
+            let Some(stat) = this.plain_file_inside(&path, &OnceLock::new())? else {
                 return Ok(None);
             };
             let Some(mut file) = unless_missing(this.disk().open_to_read(&path), "open", &path)? else {
@@ -317,15 +344,15 @@ impl ArtifactFs for LocalArtifactFs {
         self.guard(folder_path)?;
         let (this, folder) = (self.clone(), folder_path.to_owned());
         blocking(move || {
-            let Some(names) = unless_missing(this.names_in(&folder), "scandir", &folder)? else {
+            let Some(mut found) = unless_missing(this.disk().kinds_in(&folder), "scandir", &folder)? else {
                 return Ok(None);
             };
-            let entries = names.into_iter().map(|name| {
-                let stat = this.disk().link_stat(&this.join(&[&folder, &name]));
-                ArtifactDirEntry {
-                    name,
-                    is_directory: stat.is_ok_and(|stat| stat.kind == EntryKind::Directory),
-                }
+            if !this.local.platform.is_windows() {
+                found.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+            }
+            let entries = found.into_iter().map(|(name, kind)| ArtifactDirEntry {
+                name,
+                is_directory: kind == EntryKind::Directory,
             });
             Ok(Some(entries.collect()))
         })
