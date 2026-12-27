@@ -487,8 +487,11 @@ await check('the page reads and writes the clipboard by itself', async () => {
 });
 
 await check('the page makes a picture smaller, and says what kind it wrote', async () => {
-  // A pasted picture that is too large goes this way, and so do two pictures that are compared.
-  const wrote = await page.evaluate(async () => {
+  // A pasted picture that is too large goes this way, and so do two pictures that are compared. A .bmp that is dropped on a
+  // terminal is copied as PNG, because the agents do not read it. This one is a single red pixel.
+  const bmp = [0x42, 0x4d, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 4, 0, 0, 0,
+    0x13, 0x0b, 0, 0, 0x13, 0x0b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0x00, 0xff, 0x00];
+  const wrote = await page.evaluate(async (bytes) => {
     const canvas = new OffscreenCanvas(64, 48);
     const context = canvas.getContext('2d');
     context.fillStyle = '#1a7f37';
@@ -497,8 +500,11 @@ await check('the page makes a picture smaller, and says what kind it wrote', asy
     const drawn = small.getContext('2d');
     drawn.drawImage(await createImageBitmap(await canvas.convertToBlob({ type: 'image/png' })), 0, 0, 32, 24);
     const blobs = [await small.convertToBlob({ type: 'image/webp', quality: 0.85 }), await small.convertToBlob({ type: 'image/png' })];
-    return { pixel: [...drawn.getImageData(16, 12, 1, 1).data], types: blobs.map((blob) => blob.type) };
-  });
+    const pixel = [...drawn.getImageData(16, 12, 1, 1).data];
+    drawn.drawImage(await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/bmp' })), 0, 0);
+    return { pixel, red: [...drawn.getImageData(0, 0, 1, 1).data], types: blobs.map((blob) => blob.type) };
+  }, bmp);
+  assert.deepEqual(wrote.red, [255, 0, 0, 255], 'a .bmp is read');
   assert.deepEqual(wrote.pixel, [26, 127, 55, 255]);
   assert.equal(wrote.types[1], 'image/png');
   return `asked for a WebP it wrote ${wrote.types[0]}`;
