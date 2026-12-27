@@ -399,7 +399,7 @@ impl PushNotifier {
     }
 
     /// The session manager's `exit`. `intentional` is what the app or the user ended.
-    pub fn session_exit(&self, session_id: &str, exit_code: i32, intentional: bool) {
+    pub fn session_exit(&self, session_id: &str, exit_code: i64, intentional: bool) {
         let session_id = session_id.to_owned();
         self.run(move |shared| shared.session_ended(&session_id, exit_code, intentional));
     }
@@ -571,7 +571,7 @@ impl Shared {
         }
     }
 
-    fn session_ended(self: &Arc<Self>, session_id: &str, exit_code: i32, intentional: bool) {
+    fn session_ended(self: &Arc<Self>, session_id: &str, exit_code: i64, intentional: bool) {
         let Some(mut state) = self.live_state() else {
             return;
         };

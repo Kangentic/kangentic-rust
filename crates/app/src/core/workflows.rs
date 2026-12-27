@@ -29,9 +29,9 @@ use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_app_services::task_delete::{TaskDeletion, WorkflowNews};
 use kangentic_app_services::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_app_services::task_write_announce::{BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer};
-use kangentic_automations::ChokepointReports;
 use kangentic_automations::app::Reports as _;
 use kangentic_automations::workflows::RowRules;
+use kangentic_automations::{ChokepointReports, StoppedMarks};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{CappedColumnTask, TaskLinkRepository, TaskRepository};
 use kangentic_mobile_protocol::events::event::BoardChange;
@@ -246,13 +246,7 @@ impl WorkflowSide {
             databases: Rc::new(shared.projects.clone()),
             sessions: Rc::clone(&shared.agents.of_workflows),
             deliveries: parts.deliveries,
-            notices: Rc::new(NoticesToWindows {
-                pushes: desk.pushes.clone(),
-                board: shared.board.clone(),
-                announcer: shared.announcer(),
-                notifier: shared.notifier.clone(),
-                phones: shared.phones.clone(),
-            }),
+            notices: Rc::new(NoticesToWindows::new(desk, shared)),
             automation_rules: Rc::new(RowRules),
             board_profiles: rules.clone(),
             agents: known.clone(),
@@ -357,6 +351,24 @@ struct NoticesToWindows {
     announcer: TaskWriteAnnouncer,
     notifier: NotifierLater,
     phones: PhonesLater,
+    stopped: StoppedMarks,
+}
+
+impl NoticesToWindows {
+    fn new(desk: &Desk, shared: &Shared) -> Self {
+        Self {
+            pushes: desk.pushes.clone(),
+            board: shared.board.clone(),
+            announcer: shared.announcer(),
+            notifier: shared.notifier.clone(),
+            phones: shared.phones.clone(),
+            stopped: StoppedMarks {
+                databases: Rc::new(shared.projects.clone()),
+                stamps: Rc::new(SystemStamps),
+                tasks: Rc::clone(&shared.agents.stopped),
+            },
+        }
+    }
 }
 
 impl Notices for NoticesToWindows {
@@ -380,7 +392,9 @@ impl Notices for NoticesToWindows {
         self.phones.workflow_completed(event);
     }
 
-    fn stopped_mark_changed(&self, _project_id: &str, _task_id: &str) {}
+    fn stopped_mark_changed(&self, project_id: &str, task_id: &str) {
+        self.stopped.refresh(project_id, task_id);
+    }
 
     fn workflow_stalled(&self, event: &WorkflowStalledEvent) {
         self.pushes.send_on(ipc::WORKFLOW_STALLED, &[json!(event)]);
@@ -530,5 +544,80 @@ impl EventLoop for Rules {
 
     fn precise_ms(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1e3
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_automations::app::{StoppedTasks, TaskStop};
+    use kangentic_db_repositories::{AutomationRunRepository, WorkflowTask};
+    use kangentic_run_guard::RunGuard;
+    use kangentic_workflow_core::app::Databases as _;
+    use tokio::runtime::Handle;
+    use tokio::task::LocalSet;
+
+    use super::*;
+    use crate::core::agent_parts::AgentParts;
+    use crate::core::desktop::PageNumbers;
+    use crate::core::no_agents::NoAgents;
+
+    #[derive(Default)]
+    struct Marks(RefCell<Vec<(String, Option<TaskStop>)>>);
+
+    impl StoppedTasks for Marks {
+        fn set_stopped(&self, task_id: &str, stop: Option<TaskStop>) {
+            self.0.borrow_mut().push((task_id.to_owned(), stop));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_task_of_a_workflow_that_stalls_is_marked_as_stopped() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+        let desk = LocalSet::new()
+            .run_until(async { Desk::new(&guard, Handle::current(), timers) })
+            .await
+            .unwrap();
+        let marks = Rc::new(Marks::default());
+        let mut parts = AgentParts::none(NoAgents);
+        parts.stopped = marks.clone();
+        let project = desk.first_project().unwrap().unwrap().id;
+        let (shared, notices) = LocalSet::new()
+            .run_until(async {
+                let shared = Shared::new(&desk, PageNumbers::default(), parts);
+                let notices = NoticesToWindows::new(&desk, &shared);
+                (shared, notices)
+            })
+            .await;
+        let database = shared.projects.get(&project).unwrap();
+        let column: String = database
+            .query_row("SELECT id FROM swimlanes WHERE name = 'Executing'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        let input = json!({ "title": "Paint it", "description": "", "swimlane_id": column });
+        let input = serde_json::from_value(input).unwrap();
+        let task = TaskRepository::new(&database, &SystemStamps)
+            .create(input)
+            .unwrap();
+        database
+            .execute(
+                "UPDATE tasks SET workflow_id = 'workflow' WHERE id = ?1",
+                [&task.id],
+            )
+            .unwrap();
+        let place = WorkflowTask {
+            workflow_id: "workflow",
+            task_id: &task.id,
+            swimlane_id: &column,
+        };
+        let runs = AutomationRunRepository::new(&database, &SystemStamps);
+        runs.record_workflow_stall(place, "It did not answer.", 4.into())
+            .unwrap();
+
+        notices.stopped_mark_changed(&project, &task.id);
+        assert_eq!(*marks.0.borrow(), [(task.id, Some(TaskStop::Turn))]);
     }
 }

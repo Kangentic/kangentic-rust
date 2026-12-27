@@ -333,10 +333,7 @@ fn tell(notifier: &PushNotifier, step: &Step) -> bool {
     let notice = step.value(1);
     match step.name() {
         "activity" => notifier.session_activity(step.text(1), read(step.value(2))),
-        "exit" => {
-            let exit_code = i32::try_from(step.number(2)).unwrap();
-            notifier.session_exit(step.text(1), exit_code, step.value(3) == true);
-        }
+        "exit" => notifier.session_exit(step.text(1), step.number(2), step.value(3) == true),
         "plan-exit" => notifier.plan_exit(step.text(1)),
         "turn-ended" => notifier.turn_ended(&EndedTurn {
             project_id: step.text(1).to_owned(),

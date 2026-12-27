@@ -122,12 +122,11 @@ impl DesignServeApp for DesignApp {
         dev_ports::release_dev_port_for_task(&self.0.ports, ledger_key);
     }
 
-    fn host_of_project(&self, project_id: &str) -> Option<String> {
-        let found = self.0.hosts.get()?.forwards.host_of_project(project_id);
-        found.unwrap_or_else(|error| {
-            tracing::error!("[remote] the projects cannot be read: {error}");
-            None
-        })
+    fn host_of_project(&self, project_id: &str) -> Result<Option<String>, Cause> {
+        let Some(hosting) = self.0.hosts.get() else {
+            return Ok(None);
+        };
+        hosting.forwards.host_of_project(project_id).map_err(cause)
     }
 
     fn sync_port_forwards(&self) -> Answer<'_, ()> {

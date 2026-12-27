@@ -66,6 +66,59 @@ async fn a_task_gets_a_worktree_that_follows_its_title_and_goes_with_it() {
 
 // runs-here: the only process is git, in a temp folder
 #[tokio::test]
+async fn a_worktree_gets_the_files_and_the_shared_folders_of_the_settings() {
+    let desktop = start();
+    let project = desktop.project_path().await;
+    let folder = Path::new(&project);
+    fill_repository(folder);
+    for shared in ["node_modules", "heavy", "alone"] {
+        std::fs::create_dir(folder.join(shared)).unwrap();
+        std::fs::write(folder.join(shared).join("in.txt"), shared).unwrap();
+    }
+    std::fs::write(folder.join(".env"), "KEY=1\n").unwrap();
+    // Only a folder that git ignores is shared.
+    std::fs::write(folder.join(".gitignore"), "node_modules\nheavy\nalone\n").unwrap();
+    let made_with = async |title: &str, git: Value| {
+        desktop
+            .send::<config::Set>(json!({ "config": { "git": git } }))
+            .await
+            .unwrap();
+        let input =
+            json!({ "title": title, "description": "", "swimlane_id": desktop.column("Planning").await });
+        let asked = json!({ "input": input, "projectId": null });
+        let task = desktop.send::<task_messages::Create>(asked).await.unwrap();
+        std::path::PathBuf::from(task.worktree_path.unwrap())
+    };
+
+    let settings = json!({ "copyFiles": [".env"], "linkNodeModules": true, "linkFolders": ["heavy"] });
+    let first = made_with("All of them", settings).await;
+    let read = |path: std::path::PathBuf| std::fs::read_to_string(path).ok();
+    assert_eq!(read(first.join(".env")).as_deref(), Some("KEY=1\n"));
+    assert_eq!(
+        read(first.join("node_modules").join("in.txt")).as_deref(),
+        Some("node_modules")
+    );
+    assert_eq!(read(first.join("heavy").join("in.txt")).as_deref(), Some("heavy"));
+    assert!(!first.join("alone").exists());
+    // A copy is its own, and a shared folder is the same one.
+    std::fs::write(folder.join(".env"), "KEY=2\n").unwrap();
+    std::fs::write(folder.join("heavy").join("in.txt"), "heavier").unwrap();
+    assert_eq!(read(first.join(".env")).as_deref(), Some("KEY=1\n"));
+    assert_eq!(
+        read(first.join("heavy").join("in.txt")).as_deref(),
+        Some("heavier")
+    );
+
+    let settings = json!({ "copyFiles": [], "linkNodeModules": false, "linkFolders": [] });
+    let second = made_with("None of them", settings).await;
+    assert!(second.join("changed.txt").is_file());
+    for left_out in [".env", "node_modules", "heavy"] {
+        assert!(!second.join(left_out).exists(), "{left_out}");
+    }
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
 async fn an_item_of_the_backlog_gets_a_worktree_on_the_board() {
     let desktop = start();
     let project = desktop.project_path().await;

@@ -10,13 +10,13 @@ use std::io::Write as _;
 #[cfg(unix)]
 use kangentic_artifact_viewer::bridge::messages::leftover_processes;
 use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
-use kangentic_core_link::{JoinFrom, SnapshotOf};
+use kangentic_core_link::{Follower, JoinFrom, SnapshotOf};
 #[cfg(unix)]
 use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, PrChecksSendResultOutcome,
 };
 
-use super::columns::heard;
+use super::columns::{heard, row};
 use super::task_window::say_in;
 #[cfg(unix)]
 use super::task_window::{git_in, recorded, write_gh};
@@ -550,6 +550,50 @@ impl Topic for WindowAsks {
     type Change = Value;
 }
 
+/// What the window is asked to do next of this kind.
+async fn asked_of_the_window(asks: &mut Follower<WindowAsks>, what: &str) -> Value {
+    let asked = async {
+        loop {
+            if let Update::Change { change, .. } = asks.next().await.unwrap()
+                && change["call"]["do"] == json!(what)
+            {
+                break change["call"]["with"].clone();
+            }
+        }
+    };
+    let asked = timeout(LIMIT, asked).await;
+    asked.unwrap_or_else(|_| panic!("never: {what}"))
+}
+
+/// `notify-adapter.ts` and `stop-script`: the notice of a column is one of the desktop, and what runs for a project is stopped by
+/// its own script before its task is done.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_column_shows_a_notice_on_the_desktop_and_a_task_that_is_done_runs_the_stop_script() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let script = json!({ "projectId": project.id, "script": "printf stopped >> stopped.txt" });
+    core.ask("boardConfig:setStopScript", script).await;
+    let words = json!({ "title": "Look at {{title}}", "body": "It is ready." });
+    core.give_rows("Testing", &[row("Notice", "notify", "enter", words)])
+        .await;
+    let mut asks = core.window.follow::<WindowAsks>().await.unwrap();
+
+    let task = core.working_task().await;
+    core.move_to(&task.id, "Testing").await;
+    let notice = asked_of_the_window(&mut asks, "showNotice").await;
+    assert_eq!(
+        (&notice["title"], &notice["body"]),
+        (&json!(format!("Look at {}", task.title)), &json!("It is ready.")),
+        "{notice}"
+    );
+    let stopped = Path::new(&project.path).join("stopped.txt");
+    assert!(!stopped.exists());
+    core.move_to(&task.id, "Done").await;
+    until("the Stop script has run", LIMIT, || stopped.exists()).await;
+    core.finish_run().await;
+}
+
 /// `link-path-service.ts`: Ctrl and a click on a path show the file in its folder, and a path that leads nowhere does not.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -581,16 +625,7 @@ async fn a_path_that_an_agent_printed_is_shown_in_its_folder() {
         let asked = json!({ "sessionId": session, "printedPath": name });
         assert_eq!(core.send::<sessions::RevealLinkPath>(asked).await, is_there);
     }
-    let shown = async {
-        loop {
-            if let Update::Change { change, .. } = asks.next().await.unwrap()
-                && change["call"]["do"] == json!("revealPath")
-            {
-                break change["call"]["with"].clone();
-            }
-        }
-    };
-    assert_eq!(timeout(LIMIT, shown).await.unwrap(), json!(file));
+    assert_eq!(asked_of_the_window(&mut asks, "revealPath").await, json!(file));
     core.finish_run().await;
 }
 

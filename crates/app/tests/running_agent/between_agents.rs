@@ -316,6 +316,40 @@ pub(super) fn tell_hooks(folder: &Path, settings: &Value, event: &Value) -> Vec<
     answers
 }
 
+/// `plan-exit` of `sessions.ts`: once a plan is approved, its task goes where the column says, and its agent goes on there.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_end_of_a_plan_moves_the_task_to_the_column_that_its_own_names() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let target = core.column("Code Review").await;
+    change_column(&core, "Planning", json!({ "plan_exit_target_id": target })).await;
+    let input =
+        json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
+    let task = core
+        .send::<tasks::Create>(json!({ "input": input, "projectId": null }))
+        .await;
+    move_to(&core, &task, "Planning").await;
+    agent_of(&core, &project, &task).await;
+
+    let folder = Path::new(&project.path);
+    let session = folder
+        .join(".kangentic/sessions")
+        .join(session_of(&core, &project.id, &task));
+    let settings = fs::read_to_string(session.join("settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    let ended = |tool: &str| json!({ "hook_event_name": "PostToolUse", "tool_name": tool, "tool_use_id": tool, "tool_input": {} });
+    tell_hooks(folder, &settings, &ended("Read"));
+    sleep(Duration::from_secs(2)).await;
+    assert!(core.is_in(&task.id, "Planning").await);
+    tell_hooks(folder, &settings, &ended("ExitPlanMode"));
+    found("the task has moved", async || {
+        core.is_in(&task.id, "Code Review").await.then_some(())
+    })
+    .await;
+    core.finish_run().await;
+}
+
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_plan_approves_itself_while_its_column_says_so() {

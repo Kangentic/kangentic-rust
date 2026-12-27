@@ -95,7 +95,7 @@ pub trait DesignServeApp: Send + Sync {
     /// `releaseDevPortForTask(ledgerKey)`
     fn release_dev_port_for_task(&self, ledger_key: &str);
     /// `getPortForwardPlan()?.hostOfProject(projectId)`
-    fn host_of_project(&self, project_id: &str) -> Option<String>;
+    fn host_of_project(&self, project_id: &str) -> Result<Option<String>, Cause>;
     /// `getPortForwardPlan()?.syncNow()`
     fn sync_port_forwards(&self) -> Answer<'_, ()>;
     /// `hostAccessFor(hostId)`
@@ -196,7 +196,7 @@ impl DesignServeDeps for AppDeps {
             let (app, key, project) = (Arc::clone(&self.app), ledger_key.clone(), project_id.to_owned());
             let (held, host_id, range) = blocking(move || {
                 let held = app.dev_ports_for_task(&key);
-                let host_id = app.host_of_project(&project);
+                let host_id = app.host_of_project(&project)?;
                 let project_path = app.project_path_of(&project)?;
                 let range = app.dev_server_config(project_path.as_deref())?;
                 Ok::<_, Cause>((held, host_id, range))
@@ -281,7 +281,10 @@ impl DesignServeDeps for AppDeps {
     fn is_listening<'a>(&'a self, project_id: &'a str, port: u16) -> BoxFuture<'a, bool> {
         Box::pin(async move {
             let (app, project) = (Arc::clone(&self.app), project_id.to_owned());
-            let host_id = blocking(move || app.host_of_project(&project)).await;
+            // The original's watch of the server ends when the projects cannot be read. Here the next poll asks again.
+            let Ok(host_id) = blocking(move || app.host_of_project(&project)).await else {
+                return false;
+            };
             if let Some(host_id) = host_id {
                 let Some(access) = self.app.host_access_for(&host_id) else {
                     return false;

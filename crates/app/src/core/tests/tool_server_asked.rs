@@ -324,6 +324,62 @@ async fn an_agent_attaches_only_a_file_of_a_test_project() {
     assert_eq!(attached.as_deref(), Some("notes.txt"));
 }
 
+/// `capabilityGate`, which comes before the look for a page. A switch counts from the next call on.
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn an_agent_does_in_the_browser_only_what_the_settings_allow() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let refused = async |settings: Value| {
+        let asked = json!({ "config": { "browserAutomation": settings } });
+        desktop.send::<config::Set>(asked).await.unwrap();
+        let mut refused = Vec::new();
+        for (tool, arguments) in [
+            ("kangentic_browser_query_dom", json!({})),
+            ("kangentic_browser_click", json!({ "selector": "a" })),
+            (
+                "kangentic_browser_navigate",
+                json!({ "url": "https://example.com" }),
+            ),
+            ("kangentic_browser_eval", json!({ "expression": "1" })),
+        ] {
+            let (text, is_error) = agent.call(tool, arguments).await;
+            assert!(is_error, "{tool} has no page: {text}");
+            if text.contains("is turned off") {
+                refused.push(tool.trim_start_matches("kangentic_browser_"));
+            }
+        }
+        refused
+    };
+    let switches = |interaction: bool, navigation: bool, eval: bool| json!({ "enabled": true, "allowInteraction": interaction, "allowNavigation": navigation, "allowEval": eval });
+    assert_eq!(refused(json!({})).await, ["eval"]);
+    assert_eq!(refused(switches(true, true, true)).await, Vec::<&str>::new());
+    assert_eq!(refused(switches(false, true, true)).await, ["click"]);
+    assert_eq!(refused(switches(true, false, true)).await, ["navigate"]);
+    // With the main switch off there is no such tool.
+    assert_eq!(refused(json!({ "enabled": false })).await, Vec::<&str>::new());
+    let (text, _) = agent.call("kangentic_browser_query_dom", json!({})).await;
+    assert!(text.contains("not found"), "{text}");
+
+    // Only pages of this computer.
+    let local = json!({ "enabled": true, "allowNavigation": true, "restrictNavigationToLocalhost": true });
+    desktop
+        .send::<config::Set>(json!({ "config": { "browserAutomation": local } }))
+        .await
+        .unwrap();
+    let there = agent.call(
+        "kangentic_browser_navigate",
+        json!({ "url": "https://example.com" }),
+    );
+    let here = agent.call(
+        "kangentic_browser_navigate",
+        json!({ "url": "http://localhost:3000" }),
+    );
+    let ((there, _), (here, _)) = (there.await, here.await);
+    assert_ne!(there, here);
+    assert!(there.contains("localhost"), "{there}");
+}
+
 /// Asks every tool of the list in the settings. The answer is the names that the server does not have.
 async fn tools_missing(desktop: &Desktop) -> Vec<String> {
     let original = repository_file("src/renderer/components/settings/mcp-tool-manifest.ts");

@@ -1,6 +1,8 @@
 //! The messages about a task's artifacts, asked of the running core. The folder, the database and the server are read
 //! back. What is expected is what the handlers of `local-artifacts.ts` do for a task whose agent does not run.
 
+use std::time::Duration;
+
 use kangentic_artifact_viewer::bridge::messages::local_artifacts as asked;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -34,6 +36,33 @@ async fn fetched(url: &str) -> String {
     let mut answer = Vec::new();
     stream.read_to_end(&mut answer).await.unwrap();
     String::from_utf8_lossy(&answer).into_owned()
+}
+
+// runs-here: the server listens on 127.0.0.1
+#[tokio::test]
+async fn a_task_that_is_done_loses_its_artifacts_only_when_the_setting_says_so() {
+    let desktop = start();
+    for (on_done, is_kept) in [("keep", true), ("delete", false)] {
+        let settings = json!({ "config": { "artifacts": { "onDone": on_done } } });
+        desktop.send::<config::Set>(settings).await.unwrap();
+        let (task, project, folder) = task_with_folder(&desktop).await;
+        let of_task = json!({ "taskId": task.id, "projectId": project });
+        let canvas = desktop.send::<asked::NewCanvas>(of_task.clone()).await.unwrap();
+        desktop.move_to(&task, "Done", None).await;
+        // They go after the answer to the move.
+        let gone = async {
+            loop {
+                let listed = desktop.send::<asked::List>(of_task.clone()).await.unwrap();
+                if listed.is_empty() && !folder.join(&canvas.id).exists() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        let limit = Duration::from_secs(if is_kept { 1 } else { 30 });
+        let is_gone = tokio::time::timeout(limit, gone).await.is_ok();
+        assert_eq!(is_gone, !is_kept, "{on_done}");
+    }
 }
 
 // runs-here: the server listens on 127.0.0.1

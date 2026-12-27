@@ -116,11 +116,7 @@ fn tell_notifier(notifier: &PushNotifier, event: &ManagerEvent) {
             session_id,
             exit_code,
             intentional,
-        } => {
-            // Windows has codes above the signed ones, which the notifier cannot take. The phone reads -1 for them.
-            let exit_code = i32::try_from(*exit_code).unwrap_or(-1);
-            notifier.session_exit(session_id, exit_code, *intentional);
-        }
+        } => notifier.session_exit(session_id, *exit_code, *intentional),
         ManagerEvent::PlanExit { session_id } => notifier.plan_exit(session_id),
         ManagerEvent::TurnEnded(turn) => notifier.turn_ended(&EndedTurn {
             project_id: turn.project_id.clone(),

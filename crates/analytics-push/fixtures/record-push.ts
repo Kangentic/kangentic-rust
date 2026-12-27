@@ -245,6 +245,8 @@ const notifierInputs: Step[][] = [
   [['registrations', [IOS]], ...settled],
   // Ends, plans, starts and workflows.
   [['exit', 'session-1', 0, true], ['exit', 'session-2', 1, false], ['exit', 'session-3', -1]],
+  // A program that Windows ended has a code above the signed ones.
+  [['exit', 'session-1', 3221225786]],
   [['plan-exit', 'session-1']],
   [['stalled', 'task-1'], ['stalled', 'task-1'], ['plan-exit', 'task-1']],
   [['registrations', [IOS]], ['stalled', 'task-1'], ['plan-exit', 's'], ['exit', 's', 2], ['workflow-complete', { projectId: 'project-1', workflowId: 'w', title: 'Budgets', taskCount: 2 }]],

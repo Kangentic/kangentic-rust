@@ -12,6 +12,8 @@ use crate::test_support::{Reports, Repository, fake_git, real_git};
 const PROJECT: &str = "project-1";
 const PROJECT_PATH: &str = "/projects/app";
 const TASK: &str = "task-1";
+/// The host of a project while the projects cannot be read.
+const UNREADABLE: &str = "unreadable";
 
 struct FakeApp {
     project_path: Option<&'static str>,
@@ -125,8 +127,11 @@ impl DesignServeApp for FakeApp {
         self.note(format!("release {ledger_key}"));
     }
 
-    fn host_of_project(&self, _project_id: &str) -> Option<String> {
-        self.host.map(str::to_owned)
+    fn host_of_project(&self, _project_id: &str) -> Result<Option<String>, Cause> {
+        match self.host {
+            Some(UNREADABLE) => Err(Arc::new(PlainError::new("the projects cannot be read"))),
+            host => Ok(host.map(str::to_owned)),
+        }
     }
 
     fn sync_port_forwards(&self) -> Answer<'_, ()> {
@@ -303,6 +308,20 @@ async fn takes_no_port_the_other_computer_uses() {
     assert_eq!(deps.reserve_port(PROJECT, TASK).await.unwrap(), None);
     let (deps, _) = deps_of(on_host(Some(Err(()))));
     assert!(deps.reserve_port(PROJECT, TASK).await.is_err());
+}
+
+#[tokio::test]
+async fn a_project_whose_host_cannot_be_read_is_not_one_of_this_computer() {
+    let (deps, app) = deps_of(FakeApp {
+        host: Some(UNREADABLE),
+        ..FakeApp::default()
+    });
+    assert!(deps.reserve_port(PROJECT, TASK).await.is_err());
+    assert!(app.requests.lock().unwrap().is_empty());
+
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    assert!(!deps.is_listening(PROJECT, port).await);
 }
 
 #[tokio::test]
