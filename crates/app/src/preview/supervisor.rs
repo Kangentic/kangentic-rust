@@ -27,9 +27,8 @@ use super::options::PreviewWindow;
 use super::together::Together;
 use super::window::{NEW_CORE, QUIT, WINDOW};
 use crate::core::{build_of, copy_of, stop_core};
-use crate::dev::IS_DEV;
 use crate::error::AppError;
-use crate::live::{self, FOLDER, Styles, Tools, cargo, page_server, plain, say_to, viewer_build};
+use crate::live::{self, FOLDER, Styles, Tools, page_server, plain, say_to, viewer_build};
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 
@@ -84,6 +83,9 @@ fn hold_together(
         PreviewAgents::Mock => "Agents: the mock one.",
         PreviewAgents::Real => "Agents: real ones, on the cheapest model at the lowest effort.",
     });
+    if let Some(missing) = original_program().ok().and_then(|app| live::missing_beside(&app)) {
+        log.say(&missing);
+    }
     if let Ok(program) = std::env::current_exe() {
         // For whoever has lost what the launcher said.
         log.say(&format!("Watch: {}", watch_with(&program, port)));
@@ -379,10 +381,7 @@ impl<'a> Preview<'a> {
     }
 
     fn build_program(&self) -> Result<Builder, AppError> {
-        let mut build = cargo(self.checkout);
-        build.args(["build", "-p", live::APP]);
-        build.args(live::features(IS_DEV)).stdin(Stdio::null());
-        self.log.start(build, "cargo")
+        self.log.start(live::programs_build(self.checkout), "cargo")
     }
 
     /// Asks until there is an answer. `None` when somebody asked for the end first.

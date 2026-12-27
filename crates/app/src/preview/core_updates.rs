@@ -18,6 +18,7 @@ use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, Wa
 use super::children::Builder;
 use crate::core::build_of;
 use crate::error::AppError;
+use crate::live::beside;
 use crate::place::comparable;
 
 /// An editor writes a file in more than one step, and an agent writes more than one file.
@@ -74,7 +75,7 @@ impl CoreUpdates {
         Ok(Self {
             // While somebody else's build writes it, there is none.
             shown: build_of(&program).unwrap_or_default(),
-            sources: sources_of(&program),
+            sources: sources_of_all(&program),
             has_failed: false,
             crates,
             program,
@@ -124,7 +125,7 @@ impl CoreUpdates {
     /// The program that Cargo has written last is the one that opens now.
     pub fn is_shown(&mut self) {
         self.has_failed = false;
-        self.sources = sources_of(&self.program);
+        self.sources = sources_of_all(&self.program);
         self.shown = build_of(&self.program).unwrap_or_default();
     }
 
@@ -133,7 +134,7 @@ impl CoreUpdates {
         if !succeeded {
             return Found::Failed;
         }
-        self.sources = sources_of(&self.program);
+        self.sources = sources_of_all(&self.program);
         // While somebody else's build writes the program, there is none.
         let newest = build_of(&self.program)
             .ok()
@@ -147,6 +148,12 @@ impl CoreUpdates {
             _ => Found::Nothing,
         }
     }
+}
+
+/// The sources of the app and of what it starts from beside itself. A change of the second alone brings no new core.
+fn sources_of_all(app: &Path) -> HashSet<PathBuf> {
+    let others = beside(app).flat_map(|program| sources_of(&program));
+    sources_of(app).into_iter().chain(others).collect()
 }
 
 /// All that Cargo read to build the program, in every crate, as it wrote it down for `make`. A file that only the page has
@@ -235,6 +242,22 @@ mod tests {
         fs::write(&program, "of its own build").unwrap();
         assert_eq!(updates.built(true), Found::NewProgram);
         assert_eq!(updates.built(true), Found::Nothing, "it is told once");
+
+        // The hook program has a list of its own, and the core stays when only that one changed.
+        let hook = source.with_file_name("hook.rs");
+        fs::write(&hook, "").unwrap();
+        for other in beside(&program) {
+            let list = format!("{}: {}\n", other.display(), hook.display()).replace("\\ ", "\\\\ ");
+            fs::write(other.with_extension("d"), list).unwrap();
+        }
+        assert_eq!(updates.built(true), Found::Nothing);
+        fs::write(&hook, "changed").unwrap();
+        assert!(
+            next(&mut updates).is_err(),
+            "it asked for a build of the hook program"
+        );
+        assert_eq!(updates.built(true), Found::Nothing, "the app is the same");
+
         fs::write(&program, "of its own build, again").unwrap();
         updates.due = Some((source, Instant::now()));
         assert_eq!(updates.built(true), Found::Nothing, "one more is to come");

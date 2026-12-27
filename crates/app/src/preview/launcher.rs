@@ -17,7 +17,7 @@ use super::options::{NO_ACTIVITY_HOLD, Open, REAL_AGENTS};
 use crate::core::{build_of, copy_of};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
-use crate::live::{Tools, plain};
+use crate::live::{Tools, beside_build, finish, missing_beside, plain};
 use crate::place::{COPIED_FROM, Place, folder_in, original_program, runs_from_copies};
 
 /// How the commands of a preview are typed. All its parts are built with the features of the program that starts it, so
@@ -59,6 +59,11 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     println!("[preview] Worktree:     {}", worktree.display());
     // Said here and not only in the log.
     Tools::find(place)?;
+    let app = original_program().map_err(AppError::io("cannot tell where this program is"))?;
+    // `cargo run` has built the app alone. An older one of these is better than none, so a failure does not end it.
+    if let Err(error) = finish(beside_build(worktree), "cargo") {
+        println!("[preview] What the app starts from beside itself did not build: {error}");
+    }
     wait_for_the_last_one(worktree)?;
     // Until this function ends, and with it the wait for the supervisor.
     let _turn = turn_to_start().map_err(AppError::io("cannot take a turn to start the preview"))?;
@@ -99,10 +104,7 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         .args(open.real_agents.then_some(REAL_AGENTS))
         .arg(NO_ACTIVITY_HOLD)
         .envs(open.env.iter().map(|(name, value)| (name, value)))
-        .env(
-            COPIED_FROM,
-            original_program().map_err(AppError::io("cannot tell where this program is"))?,
-        );
+        .env(COPIED_FROM, &app);
     let started =
         start_detached(&mut supervisor).map_err(AppError::io("cannot start the preview's supervisor"))?;
 
@@ -117,6 +119,9 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     }
     if open.real_agents {
         println!("[preview]   Agents:  real ones, on the cheapest model at the lowest effort");
+    }
+    if let Some(missing) = missing_beside(&app) {
+        println!("[preview]   {missing}");
     }
     let log = files.log();
     println!("[preview]   Log:     {}", log.display());
