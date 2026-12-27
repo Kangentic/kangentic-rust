@@ -185,13 +185,21 @@ fn apply_entries_removed(data: &mut Record, folders: &[&str], platform: Platform
     before - projects.len()
 }
 
+fn is_below(folder: &str, key: &str, platform: Platform) -> bool {
+    let below = format!("{}/", comparable_key(folder.trim_end_matches('/'), platform));
+    comparable_key(key, platform).starts_with(&below)
+}
+
 /// `before` with what `after` says of the folders below `folder`.
 fn changed_only_below(folder: &str, before: &Record, after: &Record, platform: Platform) -> Record {
-    let below = format!("{}/", comparable_key(folder.trim_end_matches('/'), platform));
-    let is_below = |key: &String| comparable_key(key, platform).starts_with(&below);
+    let is_below = |key: &String| is_below(folder, key, platform);
     let mut changed = before.clone();
     let none = Record::new();
     let wanted = after.get("projects").and_then(Value::as_object).unwrap_or(&none);
+    // Looking for the list would add an empty one.
+    if !before.contains_key("projects") && !wanted.keys().any(is_below) {
+        return changed;
+    }
     if let Some(projects) = projects_of(&mut changed) {
         projects.retain(|key, _| !is_below(key) || wanted.contains_key(key));
         for (key, entry) in wanted.iter().filter(|(key, _)| is_below(key)) {
@@ -404,7 +412,10 @@ impl ClaudeTrust {
     /// When the file cannot be written.
     pub async fn sweep_removed_folder_entries(&self) -> Result<usize, ClaudeTrustError> {
         let machine = self.machine.clone();
-        let gone = blocking(move || gone_folders(&machine)).await;
+        let mut gone = blocking(move || gone_folders(&machine)).await;
+        if let Some(folder) = self.only_below.get() {
+            gone.retain(|key| is_below(folder, key, self.machine.platform));
+        }
         if gone.is_empty() {
             return Ok(0);
         }

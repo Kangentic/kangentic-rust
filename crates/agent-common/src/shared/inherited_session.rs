@@ -4,12 +4,16 @@
 //! model, the hooks and the tools of the agent that started it.
 
 /// How the names of the agents' own variables begin. A sign-in by a key is among them, because it is the session's.
-const OF_AGENTS: [&str; 7] = [
+const OF_AGENTS: [&str; 10] = [
     "CLAUDE",
     "ANTHROPIC_",
     "CODEX_",
     "GEMINI_CLI_",
+    "GEMINI_FORCE_",
     "GROK_AUTH_",
+    // `KILO_CONFIG_CONTENT` has the address and the token of the app's tool server in it.
+    "KILO_",
+    "KIMI_",
     "OPENCODE_",
     "QWEN_CODE_",
 ];
@@ -46,6 +50,9 @@ mod tests {
             "CLAUDE_CONFIG_DIR",
             "Claude_Code_Effort_Level",
             "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+            "KILO_CONFIG_CONTENT",
+            "KIMI_MODEL_THINKING_EFFORT",
+            "GEMINI_FORCE_ENCRYPTED_FILE_STORAGE",
             "KANGENTIC_MCP_TOKEN",
             "KANGENTIC_EVENTS_PATH",
         ] {

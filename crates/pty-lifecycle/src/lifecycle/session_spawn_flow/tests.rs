@@ -388,12 +388,30 @@ impl StartGate for ShutGate {
 fn a_start_that_the_gate_refuses_opens_no_terminal() {
     let gate = Rc::new(ShutGate::default());
     let fakes = fakes().with_gate(gate.clone());
+    let sibling = json!([{ "id": "session-0000", "status": "running", "pty": 9 }]);
+    seed_rows(&fakes, serde_json::from_value(sibling).unwrap());
     let outcome = fakes.start(request(&json!({ "command": "agent --model x" })), None);
     let refusal = outcome.err().unwrap().to_string();
     assert!(refusal.contains("not here"), "{refusal}");
     assert_eq!(fakes.host.starts.borrow().len(), 1, "a terminal was opened");
     let asked = gate.0.take();
     assert_eq!(asked, [(Some("agent --model x".to_owned()), true, false)]);
+    let sibling = fakes.rows.find("session-0000").unwrap();
+    assert!(
+        sibling.pty().is_some(),
+        "the task's other session lost its terminal"
+    );
+    assert_eq!(fakes.calls_of(&ENDS), Vec::<Value>::new());
+}
+
+/// It runs already, so there is nothing to ask about.
+#[test]
+fn a_terminal_that_is_taken_back_passes_no_gate() {
+    let gate = Rc::new(ShutGate::default());
+    let fakes = fakes().with_gate(gate.clone());
+    let pty = FakePty::logged(7, &fakes.log);
+    assert!(fakes.start(request(&json!({})), Some(pty)).is_ok());
+    assert!(gate.0.take().is_empty());
 }
 
 /// An agent on a host outlives the app, so a quit does not end the one that is being taken back.

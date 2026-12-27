@@ -26,7 +26,12 @@ impl Processes for SystemProcesses {
     /// Has to be called inside a tokio runtime.
     fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
         let (events, receiver) = mpsc::unbounded_channel();
-        let started = if ends_by_number(command) {
+        let program = if options.shell {
+            first_word(command)
+        } else {
+            command
+        };
+        let started = if ends_by_number(program) {
             Err(failure(command, "EPERM"))
         } else {
             start_program(command, args, options)
@@ -87,6 +92,15 @@ fn has_no_process(status: ExitStatus) -> Arc<dyn ChildHandle> {
     })
 }
 
+/// The program of a line for a shell.
+fn first_word(line: &str) -> &str {
+    let line = line.trim_start();
+    match line.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next().unwrap_or_default(),
+        None => line.split_whitespace().next().unwrap_or_default(),
+    }
+}
+
 /// `taskkill` follows the numbers of parents, which Windows gives out again, so it could end a program of somebody else.
 /// [`Processes::end_tree`] is there for it.
 fn ends_by_number(command: &str) -> bool {
@@ -99,7 +113,7 @@ fn ends_by_number(command: &str) -> bool {
 fn end_held_tree(pid: u32, tell: impl FnOnce(i64) + Send + 'static) {
     match Fence::here().hold_tree(pid) {
         Ok(tree) => {
-            let work = move || tell(i64::from(tree.end().ended == 0));
+            let work = move || tell(i64::from(!tree.end().is_root_gone));
             match tokio::runtime::Handle::try_current() {
                 Ok(runtime) => drop(runtime.spawn_blocking(work)),
                 Err(_) => work(),
@@ -110,7 +124,7 @@ fn end_held_tree(pid: u32, tell: impl FnOnce(i64) + Send + 'static) {
     }
 }
 
-/// Elsewhere nobody asks for it: a tree there is ended through its group.
+/// Elsewhere nobody asks for it, because a tree there is ended through its group.
 #[cfg(unix)]
 fn end_held_tree(_pid: u32, tell: impl FnOnce(i64) + Send + 'static) {
     tell(1);
@@ -695,22 +709,34 @@ mod tests {
     // runs-here: It is refused, and nothing starts.
     #[tokio::test]
     async fn starts_no_taskkill() {
-        for command in ["taskkill", r"C:\Windows\System32\TASKKILL.exe"] {
-            let child = SystemProcesses.spawn(command, &[], &SpawnOptions::default());
+        for (command, shell) in [
+            ("taskkill", false),
+            (r"C:\Windows\System32\TASKKILL.exe", false),
+            ("taskkill /pid 1", true),
+            (r#""C:\Windows\System32\taskkill.exe" /pid 1"#, true),
+        ] {
+            let options = SpawnOptions {
+                shell,
+                ..SpawnOptions::default()
+            };
+            let child = SystemProcesses.spawn(command, &[], &options);
             assert_eq!(child.handle.pid(), None);
             assert!(matches!(all(child).await[0], ChildEvent::Failed(_)));
         }
     }
 
-    // runs-here: No process has this number.
+    // runs-here: No process has the first number. The second is this test itself, which no fence lets it end.
     #[tokio::test]
-    async fn says_as_taskkill_that_a_process_is_not_there() {
-        let code = if cfg!(windows) { 128 } else { 1 };
-        let told = all(SystemProcesses.end_tree(0x7FFF_FFF0)).await;
-        assert_eq!(
-            told,
-            [ChildEvent::Exit(exited(code)), ChildEvent::Close(exited(code))]
-        );
+    async fn says_as_taskkill_that_a_process_is_not_there_or_may_not_be_ended() {
+        let gone = if cfg!(windows) { 128 } else { 1 };
+        for (pid, code) in [(0x7FFF_FFF0, gone), (std::process::id(), 1)] {
+            let told = all(SystemProcesses.end_tree(pid)).await;
+            assert_eq!(
+                told,
+                [ChildEvent::Exit(exited(code)), ChildEvent::Close(exited(code))],
+                "{pid}"
+            );
+        }
     }
 
     // runs-here: It asks whether this test's own process is there, and sends nothing.

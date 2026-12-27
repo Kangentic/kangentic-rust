@@ -1,7 +1,7 @@
 //! Which agent a preview starts, and what its programs see of the session that it was opened from.
 //!
 //! The mock agent is `tests/fixtures/mock-claude.js`, which costs nothing. `--real-agents` picks the real one, and
-//! `core/preview_programs.rs` holds that one to the cheapest model at the lowest effort. Neither opens anything: that takes the
+//! `core/preview_programs.rs` holds that one to the cheapest model at the lowest effort. Neither opens anything. That takes the
 //! job of the preview (`core/may_start.rs`).
 
 use std::ffi::{OsStr, OsString};

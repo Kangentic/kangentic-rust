@@ -37,7 +37,7 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-run-guard = { path = "../run-guard" }
+kangentic-run-guard.workspace = true
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 indexmap.workspace = true

@@ -5,7 +5,7 @@
 //!   no summary is ever asked of a real one. Everything else counts as a program that could not start: `gh`, a user's script
 //!   and WSL, whose programs would run outside the job.
 //! - **Terminals** ([`PreviewTerminals`]): a shell, with no agent among its arguments.
-//! - **Sessions** ([`PreviewGate`]): what is typed into such a shell for an agent, checked when nothing changes it any more.
+//! - **Sessions** ([`PreviewGate`]): the command that starts an agent in such a shell, checked before the terminal opens.
 //!
 //! A person can still type any command in a terminal. It runs in the job like the rest.
 
@@ -76,6 +76,19 @@ fn file_name(program: &str) -> String {
     name.strip_suffix(".exe").map_or(name.clone(), str::to_owned)
 }
 
+/// Whether this `bash` opens WSL. Windows has one in its own folder, and looks there first for one without a folder.
+fn is_bash_of_wsl(shell: &str) -> bool {
+    if file_name(shell) != "bash" {
+        return false;
+    }
+    let mut parts = shell.rsplit(['/', '\\']).skip(1);
+    parts.next().map_or(cfg!(windows), |folder| {
+        ["System32", "Sysnative", "WindowsApps"]
+            .iter()
+            .any(|of_windows| of_windows.eq_ignore_ascii_case(folder))
+    })
+}
+
 /// A path as every shell's spelling of it: `/c/a/b`, `C:/a/b` and `c:\a\b` are the same.
 fn spelled_plainly(path: &str) -> String {
     let path = path.replace('\\', "/").to_lowercase();
@@ -135,7 +148,7 @@ impl PreviewPrograms {
             PreviewAgents::Real => {
                 let (program, rest) = split_head(line);
                 let words: Vec<String> = rest.split_whitespace().map(str::to_owned).collect();
-                is_program(program) && is_probe(&words)
+                is_program(program) && is_probe(&words) && is_only_arguments(line)
             }
         }
     }
@@ -179,6 +192,9 @@ fn check_terminal(file: &str, args: &RawArguments) -> Result<(), Refused> {
     if !SHELLS.contains(&&*file_name(file)) {
         return Err(Refused::NoShell);
     }
+    if is_bash_of_wsl(file) {
+        return Err(Refused::Elsewhere);
+    }
     let names_an_agent = match args {
         RawArguments::List(words) => words.iter().any(|word| is_named_in(word)),
         RawArguments::Line(line) => is_named_in(line),
@@ -219,7 +235,7 @@ impl PreviewGate {
     }
 
     fn check(&self, start: AskedStart<'_>) -> Result<(), Refused> {
-        if start.is_remote || parse_wsl_shell_spec(start.shell).is_some() {
+        if start.is_remote || parse_wsl_shell_spec(start.shell).is_some() || is_bash_of_wsl(start.shell) {
             return Err(Refused::Elsewhere);
         }
         let command = start.command.unwrap_or_default();
@@ -261,6 +277,7 @@ mod tests {
     use std::cell::Cell;
     use std::sync::Mutex;
 
+    use kangentic_agent_common::shared::child_env::Environment;
     use kangentic_run_guard::RunGuard;
 
     use super::*;
@@ -331,16 +348,17 @@ mod tests {
             ..asked("1", "", &nobody)
         };
         assert_eq!(gate.check(without_agent("pwsh", None)), Ok(()));
-        assert_eq!(gate.check(without_agent("bash", Some("npm run serve"))), Ok(()));
-        let named = without_agent("bash", Some("cd /a && claude"));
+        let git_bash = r"C:\Program Files\Git\bin\bash.exe";
+        assert_eq!(gate.check(without_agent(git_bash, Some("npm run serve"))), Ok(()));
+        let named = without_agent(git_bash, Some("cd /a && claude"));
         assert_eq!(gate.check(named), Err(Refused::AgentInATerminal));
-        assert_eq!(
-            gate.check(without_agent("wsl -d Ubuntu", None)),
-            Err(Refused::Elsewhere)
-        );
+        for of_wsl in ["wsl -d Ubuntu", r"C:\Windows\System32\bash.exe"] {
+            let refused = gate.check(without_agent(of_wsl, None));
+            assert_eq!(refused, Err(Refused::Elsewhere), "{of_wsl}");
+        }
         let afar = AskedStart {
             is_remote: true,
-            ..without_agent("bash", None)
+            ..without_agent(git_bash, None)
         };
         assert_eq!(gate.check(afar), Err(Refused::Elsewhere));
     }
@@ -350,6 +368,11 @@ mod tests {
         let gate = PreviewGate::new(PreviewAgents::Real, Path::new(MOCK));
         let runs = Cell::new(true);
         let is_running = |_: &str| runs.get();
+        let half_a_minute_passes = || {
+            for since in gate.started.borrow_mut().values_mut() {
+                *since = since.checked_sub(HAS_STARTED).unwrap();
+            }
+        };
         for (id, expected) in [
             ("1", Ok(())),
             ("2", Ok(())),
@@ -362,9 +385,10 @@ mod tests {
         runs.set(false);
         // They may be about to open their terminals.
         assert_eq!(gate.check(asked("3", CHEAP, &is_running)), Err(Refused::TooMany));
-        for since in gate.started.borrow_mut().values_mut() {
-            *since = since.checked_sub(HAS_STARTED).unwrap();
-        }
+        runs.set(true);
+        half_a_minute_passes();
+        assert_eq!(gate.check(asked("3", CHEAP, &is_running)), Err(Refused::TooMany));
+        runs.set(false);
         assert_eq!(gate.check(asked("3", CHEAP, &is_running)), Ok(()));
     }
 
@@ -375,6 +399,8 @@ mod tests {
         for (file, args, expected) in [
             (r"C:\Program Files\PowerShell\7\pwsh.exe", &none, Ok(())),
             ("/bin/bash", &words(&["--login"]), Ok(())),
+            (r"C:\Program Files\Git\bin\bash.exe", &none, Ok(())),
+            ("C:/windows/system32/bash.exe", &none, Err(Refused::Elsewhere)),
             ("wsl.exe", &none, Err(Refused::NoShell)),
             ("node", &none, Err(Refused::NoShell)),
             (r"C:\bin\claude.exe", &none, Err(Refused::NoShell)),
@@ -391,6 +417,42 @@ mod tests {
         ] {
             assert_eq!(check_terminal(file, args), expected, "{file} {args:?}");
         }
+    }
+
+    /// Notes what would open, and opens nothing.
+    #[derive(Default)]
+    struct Opened(RefCell<Vec<String>>);
+
+    impl TerminalStarter for Opened {
+        fn start(&self, start: TerminalStart<'_>) -> Result<StartedTerminal, StartFailure> {
+            self.0.borrow_mut().push(start.file.to_owned());
+            Err(StartFailure::NotStarted { code: 2 })
+        }
+    }
+
+    // runs-here: What would open a terminal is the double above, which only writes the name down.
+    #[test]
+    fn a_refused_terminal_is_not_opened() {
+        let terminals = PreviewTerminals(Opened::default());
+        let environment = Environment::default();
+        let open = |file: &str| {
+            let started = terminals.start(TerminalStart {
+                file,
+                args: &RawArguments::List(Vec::new()),
+                cwd: "/",
+                env: &environment,
+                columns: 80,
+                rows: 24,
+                name: "xterm-256color",
+            });
+            started.err().unwrap()
+        };
+        assert_eq!(open("pwsh.exe"), StartFailure::NotStarted { code: 2 });
+        let StartFailure::Refused(refused) = open("node") else {
+            panic!("it was opened");
+        };
+        assert!(refused.message.contains("it opens shells and nothing else"));
+        assert_eq!(terminals.0.0.take(), ["pwsh.exe"]);
     }
 
     /// Notes what would start.
@@ -424,6 +486,7 @@ mod tests {
             (line(".exe"), false, false),
             (r#""C:\bin\claude.cmd" --version"#.to_owned(), false, true),
             (r#""C:\bin\claude.cmd" --version & calc"#.to_owned(), false, false),
+            (r"calc&C:\bin\claude.cmd --version".to_owned(), false, false),
             (
                 r#""C:\bin\claude.cmd" --print --model haiku"#.to_owned(),
                 false,

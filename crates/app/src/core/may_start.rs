@@ -7,7 +7,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use kangentic_pty_lifecycle::spawn::start_gate::StartGate;
-use kangentic_run_guard::{NotTheTestBox, PreviewJob, RunGuard, TestBox};
+use kangentic_run_guard::{NotInAPreview, NotTheTestBox, PreviewJob, RunGuard, TestBox};
 
 use super::agents::home_folder;
 use super::preview_programs::PreviewGate;
@@ -20,12 +20,20 @@ pub enum MayStart {
     InPreview(PreviewJob, PreviewAgents),
 }
 
+/// Why this is neither of the two places.
+#[derive(Debug, Clone, Copy, thiserror::Error)]
+#[error("{no_box}. And {no_preview}")]
+pub struct MayNotStart {
+    no_box: NotTheTestBox,
+    no_preview: NotInAPreview,
+}
+
 impl MayStart {
     /// # Errors
     /// When this is neither of the two places.
-    pub fn here(guard: &RunGuard) -> Result<Self, NotTheTestBox> {
-        TestBox::here().map(Self::InTestBox).or_else(|refused| {
-            let job = PreviewJob::here(guard).map_err(|_| refused)?;
+    pub fn here(guard: &RunGuard) -> Result<Self, MayNotStart> {
+        TestBox::here().map(Self::InTestBox).or_else(|no_box| {
+            let job = PreviewJob::here(guard).map_err(|no_preview| MayNotStart { no_box, no_preview })?;
             Ok(Self::InPreview(job, PreviewAgents::here()))
         })
     }

@@ -13,7 +13,7 @@ pub enum AppError {
     #[error(transparent)]
     Refused(#[from] kangentic_run_guard::RunRefused),
     #[error(transparent)]
-    NotTheTestBox(#[from] kangentic_run_guard::NotTheTestBox),
+    MayNotStart(#[from] crate::core::MayNotStart),
     #[error("cannot tell where to keep the port's data, because {variable} is not set")]
     NoDataHome { variable: &'static str },
     #[error(

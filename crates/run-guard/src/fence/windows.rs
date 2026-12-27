@@ -1,9 +1,11 @@
 //! The fence on Windows: a job.
 //!
-//! A program that a program in the job starts is in the job too, and none can leave, because the job does not let it. The job of
-//! a preview has a name, so that each program of the preview can ask for it. **Only the supervisor keeps a handle to it.** Windows
-//! ends all that is in the job when the last handle closes, so a supervisor that crashes takes its preview with it. Everybody else
-//! opens the job for one question and closes it again.
+//! A program that a program in the job starts is in the job too, and none can leave, because the job does not let it. The one
+//! exception is a program of the Microsoft Store, which Windows starts in a job of its own. The fence refuses those.
+//!
+//! The job of a preview has a name, so that each program of the preview can ask for it. **Only the supervisor keeps a handle to
+//! it.** Windows ends all that is in the job when the last handle closes, so a supervisor that crashes takes its preview with it.
+//! Everybody else opens the job for one question and closes it again.
 
 use std::ffi::c_void;
 use std::io;
@@ -261,7 +263,7 @@ fn has_ended(process: BorrowedHandle<'_>) -> bool {
     unsafe { WaitForSingleObject(raw(process), 0) == WAIT_OBJECT_0 }
 }
 
-/// The only place that ends a process by a handle. [`Fence::check`] has said yes to this very one.
+/// The only place that ends a process by a handle. [`Fence::check`] has said yes to exactly this one.
 fn end_open(process: BorrowedHandle<'_>) -> Result<(), NotEnded> {
     if has_ended(process) {
         return Err(NotEnded::Gone);
@@ -280,8 +282,26 @@ fn end_open(process: BorrowedHandle<'_>) -> Result<(), NotEnded> {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TreeEnd {
     pub ended: usize,
-    /// Children that are not behind the fence, or that Windows did not let go. Nothing below them was looked at.
+    /// Processes that are still there: outside the fence, or Windows did not end them. The log has each.
     pub refused: usize,
+    /// Whether the one that it was asked for is gone.
+    pub is_root_gone: bool,
+}
+
+impl TreeEnd {
+    /// Counts what became of one process. Says whether it is gone.
+    fn count(&mut self, pid: u32, ended: Result<(), NotEnded>) -> bool {
+        match ended {
+            Ok(()) => self.ended += 1,
+            Err(NotEnded::Gone) => {}
+            Err(why) => {
+                refused(pid, why);
+                self.refused += 1;
+                return false;
+            }
+        }
+        true
+    }
 }
 
 /// A process that is held, and may be ended with all it started.
@@ -311,7 +331,7 @@ impl Fence {
         }
     }
 
-    /// Ends one process. `started` is when it started, where the caller knows it: then a later process with its number is let be.
+    /// Ends one process. `started` is when it started, where the caller knows it. A later process with its number is let be then.
     ///
     /// # Errors
     /// When it was not ended. The log has the refusal.
@@ -371,16 +391,18 @@ impl Tree {
         let own_pid = std::process::id();
         let mut done = TreeEnd::default();
         let mut is_own_among_them = false;
-        let mut seen = vec![self.root.pid];
+        let root_pid = self.root.pid;
+        let mut seen = vec![root_pid];
         let mut held = vec![self.root];
         let mut next = 0;
         for _ in 0..MOST_ROUNDS {
             for process in &held[next..] {
                 if process.pid == own_pid {
                     is_own_among_them = true;
-                } else if process.end().is_ok() {
-                    done.ended += 1;
+                    continue;
                 }
+                let is_gone = done.count(process.pid, process.end());
+                done.is_root_gone |= is_gone && process.pid == root_pid;
             }
             next = held.len();
             for (pid, parent_pid) in processes() {
@@ -390,18 +412,17 @@ impl Tree {
                 let Some(parent) = held.iter().find(|parent| parent.pid == parent_pid) else {
                     continue;
                 };
-                let Ok(child) = Held::open(pid) else {
-                    continue;
+                let child = match Held::open(pid) {
+                    Ok(child) if child.started < parent.started => continue,
+                    Ok(child) => self.fence.check(child.process.as_handle()).map(|()| child),
+                    Err(why) => Err(why),
                 };
-                if child.started < parent.started {
-                    continue;
-                }
+                // Once is enough for the log.
                 seen.push(pid);
-                match self.fence.check(child.process.as_handle()) {
-                    Ok(()) => held.push(child),
+                match child {
+                    Ok(child) => held.push(child),
                     Err(why) => {
-                        refused(pid, why);
-                        done.refused += 1;
+                        done.count(pid, Err(why));
                     }
                 }
             }
@@ -409,8 +430,15 @@ impl Tree {
                 break;
             }
         }
-        if is_own_among_them && self.fence.end(own_pid, None).is_ok() {
-            done.ended += 1;
+        // Nothing below runs when this works.
+        if is_own_among_them {
+            match self.fence.end(own_pid, None) {
+                Ok(()) => {
+                    done.ended += 1;
+                    done.is_root_gone |= own_pid == root_pid;
+                }
+                Err(_) => done.refused += 1,
+            }
         }
         done
     }
@@ -508,6 +536,14 @@ mod tests {
         let started = start_of(own).unwrap();
         assert_eq!(fence.end(pid, Some(started + 1)), Err(NotEnded::Gone));
         assert_eq!(fence.end(0, None), Err(NotEnded::Gone));
+    }
+
+    #[test]
+    fn an_end_that_windows_refused_is_counted() {
+        let mut done = TreeEnd::default();
+        assert!(done.count(7, Ok(())) && done.count(7, Err(NotEnded::Gone)));
+        assert!(!done.count(7, Err(NotEnded::Refused)) && !done.count(7, Err(NotEnded::Outside)));
+        assert_eq!((done.ended, done.refused), (1, 2));
     }
 
     #[test]

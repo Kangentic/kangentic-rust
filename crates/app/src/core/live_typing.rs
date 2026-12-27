@@ -73,6 +73,25 @@ pub struct LiveTyping {
     pub stays_cheap: bool,
 }
 
+/// Refuses a line that gives an agent another model or effort.
+fn check_cheap(typed: &str) -> Result<(), Caught> {
+    if keeps_cheap(typed) {
+        return Ok(());
+    }
+    tracing::warn!("[preview] a change of the model or the effort was not typed");
+    let error = CaughtError {
+        name: Some("Error".to_owned()),
+        message: "This preview keeps its agents on the cheapest model at the lowest effort".to_owned(),
+        ..CaughtError::default()
+    };
+    let facts = Facts {
+        error,
+        is_user_configuration: true,
+        ..Facts::default()
+    };
+    Err(Caught::new(facts, None))
+}
+
 pub(super) fn milliseconds(count: f64) -> Duration {
     Duration::try_from_secs_f64(count / 1000.0).unwrap_or_default()
 }
@@ -260,20 +279,8 @@ impl SubmitSessions for LiveTyping {
     }
 
     fn write(&self, session_id: &str, data: &str) -> Result<(), Caught> {
-        if self.stays_cheap && !keeps_cheap(data) {
-            tracing::warn!("[preview] a change of the model or the effort was not typed");
-            let error = CaughtError {
-                name: Some("Error".to_owned()),
-                message: "This preview keeps its agents on the cheapest model at the lowest effort"
-                    .to_owned(),
-                ..CaughtError::default()
-            };
-            let facts = Facts {
-                error,
-                is_user_configuration: true,
-                ..Facts::default()
-            };
-            return Err(Caught::new(facts, None));
+        if self.stays_cheap {
+            check_cheap(data)?;
         }
         self.manager.write(session_id, data, WriteOrigin::System);
         Ok(())
@@ -548,6 +555,23 @@ impl TerminalPaste for LivePaste {
     }
 }
 
+/// The paste of a preview with real agents. A message is pasted and not typed, and `/model` works in one too.
+struct CheapPaste(Rc<dyn TerminalPaste>);
+
+impl TerminalPaste for CheapPaste {
+    fn submit(
+        &self,
+        session_id: &str,
+        content: &str,
+        options: PasteOptions,
+    ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        match check_cheap(content) {
+            Ok(()) => self.0.submit(session_id, content, options),
+            Err(refused) => Box::pin(async move { Err(refused.into()) }),
+        }
+    }
+}
+
 /// `paste-engine.ts`, for whoever has only the error.
 pub struct LivePasteErrors;
 
@@ -642,7 +666,57 @@ impl TypingParts {
             typed,
         }
     }
+
+    /// The paste for every part that sends a message.
+    pub fn paste_for_all(&self) -> Rc<dyn TerminalPaste> {
+        let paste = Rc::new(self.paste.clone());
+        if self.sessions.stays_cheap {
+            Rc::new(CheapPaste(paste))
+        } else {
+            paste
+        }
+    }
 }
 
 /// A part that exists only once others that already hold this do.
 pub type Later<T> = Rc<OnceCell<T>>;
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+
+    /// Notes what it was given.
+    #[derive(Default)]
+    struct Pasted(RefCell<Vec<String>>);
+
+    impl TerminalPaste for Pasted {
+        fn submit(
+            &self,
+            _session_id: &str,
+            content: &str,
+            _options: PasteOptions,
+        ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+            self.0.borrow_mut().push(content.to_owned());
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[test]
+    fn a_real_agent_gets_no_larger_model_by_a_message() {
+        let pasted = Rc::new(Pasted::default());
+        let paste = CheapPaste(pasted.clone());
+        let send = |content: &str| {
+            let sent = paste.submit("1", content, PasteOptions::default());
+            sent.now_or_never().expect("nothing waits here")
+        };
+        assert!(send("use /model opus for it").is_ok());
+        assert!(send("/model haiku").is_ok());
+        for refused in ["/model opus", "/effort max", "/plan"] {
+            let error = send(refused).unwrap_err().to_string();
+            assert!(error.contains("the cheapest model"), "{refused}: {error}");
+        }
+        assert_eq!(pasted.0.take(), ["use /model opus for it", "/model haiku"]);
+    }
+}

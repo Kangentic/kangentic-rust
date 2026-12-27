@@ -131,7 +131,7 @@ pub trait WindowsApi: Copy {
 
 /// The one call that ends a process.
 pub trait Terminator {
-    /// `TerminateProcess`. Says whether it worked. `pid` is only for the log: the handle says which process it is.
+    /// `TerminateProcess`. Says whether it worked. `pid` is only for the log. The handle says which process it is.
     fn terminate(&self, pid: u32, process: Handle) -> bool;
 }
 

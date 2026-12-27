@@ -21,7 +21,9 @@ describe('port-safety', () => {
   it('knows the door that every end goes through', () => {
     expect(found('#[test]\nfn ends() { Fence::here().end(pid, None); }')).toEqual(['ends']);
     expect(found('fn stop() { Fence::here()\n    .hold_tree(pid); }\n#[test]\nfn ends() { stop(); }')).toEqual(['ends']);
+    expect(found('#[test]\nfn ends() { let fence = Fence::around(&guard); fence.signal_group(pid, kill); }')).toEqual(['ends']);
     expect(found('#[test]\nfn asks() { Fence::here().is_of_a_preview(); }')).toEqual([]);
+    expect(found('#[test]\nfn reads() { let at = found.end(); }')).toEqual([]);
   });
 
   it('follows a test through a helper and through the type that does the work', () => {

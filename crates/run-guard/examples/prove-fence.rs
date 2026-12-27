@@ -4,12 +4,14 @@
 //!
 //! It starts copies of itself and no other program, some inside the job of a made-up preview and some outside. Each way of ending
 //! goes for both, and the one outside has to run on every time. A copy that nobody ends goes away after a minute.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::zombie_processes,
-    clippy::undocumented_unsafe_blocks,
-    reason = "a proof stops at the first thing that is not so"
+#![cfg_attr(
+    windows,
+    expect(
+        clippy::unwrap_used,
+        clippy::panic,
+        clippy::zombie_processes,
+        reason = "a proof stops at the first thing that is not so"
+    )
 )]
 
 #[cfg(not(windows))]
@@ -146,6 +148,7 @@ mod proof {
     fn break_away() {
         let by_flag = another_of_this_with(&["wait"], CREATE_NO_WINDOW.0 | CREATE_BREAKAWAY_FROM_JOB.0);
         let by_flag = by_flag.unwrap_or_else(|_| another_of_this(&["wait"]));
+        // SAFETY: the job stays open, because nothing closes it, and the structure is the one of this class, with its size.
         unsafe {
             let job = CreateJobObjectW(None, None).unwrap();
             let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -165,6 +168,7 @@ mod proof {
         let [mut start, mut exit, mut kernel, mut user] = [FILETIME::default(); 4];
         let process = HANDLE(child.as_raw_handle());
         let (start_at, exit_at) = (&raw mut start, &raw mut exit);
+        // SAFETY: the child holds the handle, and the call writes one time into each of the four.
         unsafe { GetProcessTimes(process, start_at, exit_at, &raw mut kernel, &raw mut user) }.unwrap();
         (u64::from(start.dwHighDateTime) << 32) | u64::from(start.dwLowDateTime)
     }
@@ -195,6 +199,7 @@ mod proof {
 
     fn is_listed(pid: u32) -> bool {
         use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+        // SAFETY: the handle is asked while it is open, and closed once.
         unsafe {
             let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
                 return false;
@@ -268,6 +273,7 @@ mod proof {
         let done = fence.hold_tree(child.id()).unwrap().end();
         // Windows gives each of the two a console host. That is inside too, and may leave before it is ended.
         assert!((2..=4).contains(&done.ended) && done.refused == 0, "{done:?}");
+        assert!(done.is_root_gone);
         assert!(is_gone(&mut child) && has_ended(fence, grandchild));
         bench.show("with all it started");
 

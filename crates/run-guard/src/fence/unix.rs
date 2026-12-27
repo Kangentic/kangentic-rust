@@ -102,16 +102,13 @@ fn signal_held(
     // SAFETY: it takes two numbers and gives a descriptor.
     let held = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
     if held < 0 {
-        // A system from before 5.3, or one whose rules forbid the call.
-        if matches!(
-            io::Error::last_os_error().raw_os_error(),
-            Some(libc::ENOSYS | libc::EPERM)
-        ) {
-            is_it()?;
-            // SAFETY: it takes two numbers and touches no memory of this program.
-            return error_of(unsafe { libc::kill(pid, signal.number()) }.into());
+        if io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+            return Err(NotEnded::Gone);
         }
-        return Err(NotEnded::Gone);
+        // A system from before 5.3, one whose rules forbid the call, or no descriptor left. The process may well be there.
+        is_it()?;
+        // SAFETY: it takes two numbers and touches no memory of this program.
+        return error_of(unsafe { libc::kill(pid, signal.number()) }.into());
     }
     let held = libc::c_int::try_from(held).map_err(|_| NotEnded::Refused)?;
     // SAFETY: the descriptor is open, and nothing else owns it.

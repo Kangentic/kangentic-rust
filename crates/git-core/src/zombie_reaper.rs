@@ -401,16 +401,24 @@ impl ZombieReaper {
             let ended = async {
                 while let Some(event) = run.events.recv().await {
                     match event {
-                        ChildEvent::Exit(status) => return status.code == Some(0),
-                        ChildEvent::Failed(_) => return false,
+                        ChildEvent::Exit(status) if status.code == Some(0) => return Ok(()),
+                        ChildEvent::Exit(status) => {
+                            let code = status.code.unwrap_or(-1);
+                            return Err(format!("taskkill exited with code {code}"));
+                        }
+                        ChildEvent::Failed(error) => return Err(error.message),
                         _ => {}
                     }
                 }
-                false
+                Err("taskkill gave no exit code".to_owned())
             };
-            let has_ended = tokio::time::timeout(TASKKILL_TIMEOUT, ended).await;
-            if !has_ended.unwrap_or(false) && is_process_alive(&**processes, pid) {
-                tracing::warn!("[REAPER] taskkill failed for pid={pid}");
+            let too_late = || format!("taskkill timed out after {}ms", TASKKILL_TIMEOUT.as_millis());
+            let ended = tokio::time::timeout(TASKKILL_TIMEOUT, ended).await;
+            let ended = ended.unwrap_or_else(|_| Err(too_late()));
+            if let Err(error) = ended
+                && is_process_alive(&**processes, pid)
+            {
+                tracing::warn!("[REAPER] taskkill failed for pid={pid}: {error}");
             }
             return;
         }

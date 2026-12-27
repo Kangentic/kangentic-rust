@@ -220,6 +220,25 @@ fn only_git(programs: &OnlyGit) -> ProgramLookup {
 mod tests {
     use super::*;
 
+    /// Every Claude of the user has the same `.claude.json` open.
+    // runs-here: It asks for two programs that are answered without a look at the path, and starts none.
+    #[tokio::test]
+    async fn a_real_agent_is_trusted_below_the_data_of_the_preview_only() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let see = |agents| SeenByAgents::in_preview(&guard, agents, "own".to_owned()).unwrap();
+        let real = see(PreviewAgents::Real);
+        let data = plain(guard.data_dir()).display().to_string();
+        assert_eq!(real.trusted_only_below, Some(data));
+        assert_eq!(real.home, user_home().unwrap());
+        // Whoever runs this has Git. The agents do not find it.
+        assert!((real.look_up)("git".to_owned()).await.is_empty());
+
+        let mock = see(PreviewAgents::Mock);
+        assert_eq!(mock.home, "own");
+        assert!((mock.look_up)(cheap_start::PROGRAM.to_owned()).await.is_empty());
+    }
+
     #[test]
     fn the_mock_agent_has_none_of_the_users_folders() {
         let names = [

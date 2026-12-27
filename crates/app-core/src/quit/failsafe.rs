@@ -47,7 +47,7 @@ fn end_own_tree() -> bool {
     use kangentic_run_guard::Fence;
 
     let own_tree = Fence::here().hold_tree(std::process::id());
-    own_tree.is_ok_and(|tree| tree.end().ended > 0)
+    own_tree.is_ok_and(|tree| tree.end().is_root_gone)
 }
 
 #[cfg(not(windows))]

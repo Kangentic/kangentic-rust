@@ -1,6 +1,6 @@
 //! What a preview of the port asks before a session starts. 0.74.0 has nothing like it, and every other app has no gate.
 
-/// A start that is about to happen, with its command as it will be typed.
+/// A start that is about to happen, with the command that its terminal will run.
 #[derive(Clone, Copy)]
 pub struct AskedStart<'a> {
     pub session_id: &'a str,

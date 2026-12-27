@@ -47,6 +47,10 @@ impl Processes for CountedProcesses {
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
         SystemProcesses.signal(target, signal)
     }
+
+    fn end_tree(&self, pid: u32) -> Child {
+        SystemProcesses.end_tree(pid)
+    }
 }
 
 /// Nobody reads what is reported.

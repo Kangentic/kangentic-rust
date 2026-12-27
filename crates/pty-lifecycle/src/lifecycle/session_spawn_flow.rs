@@ -353,7 +353,8 @@ impl SpawnFlow {
         self.check_not_ended(&id)?;
         // A terminal that was taken back runs already.
         if let Some(gate) = self.gate.as_ref().filter(|_| !is_rejoin) {
-            // Nothing changes the command after this. It is typed as it is, or from the launcher made of it.
+            // Nothing changes the command after this. What is typed is the command, a launcher made of it, or on Windows the
+            // program that its `.cmd` would start.
             let why = gate.refusal(AskedStart {
                 session_id: &id,
                 shell: &shell,

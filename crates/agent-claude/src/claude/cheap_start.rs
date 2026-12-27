@@ -11,6 +11,8 @@ use regex::Regex;
 pub const PROGRAM: &str = "claude";
 /// What is looked for is one of these files.
 const FILES: [&str; 3] = ["claude", "claude.exe", "claude.cmd"];
+/// A shell starts it by these files too. The app never does.
+const OTHER_FILES: [&str; 2] = ["claude.ps1", "claude.bat"];
 
 const MODEL: &str = "haiku";
 const EFFORT: &str = "low";
@@ -48,15 +50,19 @@ const PROBES: [&[&str]; 3] = [&["--version"], &["--help"], &["auth", "status"]];
 /// Whether the file at `path` is a Claude by its name.
 #[must_use]
 pub fn is_program(path: &str) -> bool {
+    is_one_of(&FILES, path)
+}
+
+fn is_one_of(names: &[&str], path: &str) -> bool {
     let file = path.rsplit(['/', '\\']).next().unwrap_or_default();
-    FILES.iter().any(|name| name.eq_ignore_ascii_case(file))
+    names.iter().any(|name| name.eq_ignore_ascii_case(file))
 }
 
 /// Whether one of the words of `text` is a Claude by its name.
 #[must_use]
 pub fn is_named_in(text: &str) -> bool {
     text.split(|letter: char| letter.is_whitespace() || "\"'`&;|()=".contains(letter))
-        .any(is_program)
+        .any(|word| is_program(word) || is_one_of(&OTHER_FILES, word))
 }
 
 /// Whether these arguments ask no model for anything.
@@ -74,9 +80,10 @@ pub fn is_cheap_line(line: &str) -> bool {
     let has_a_mode = if line.contains(PERMISSION_MODE) {
         named_once(line, PERMISSION_MODE).is_some_and(|mode| PERMISSION_MODES.contains(&mode))
     } else {
-        named_once(line, "--resume").is_some() && !line.contains(BYPASS)
+        named_once(line, "--resume").is_some()
     };
     has_a_mode
+        && !line.contains(BYPASS)
         && !line.contains(OTHER_MODEL)
         && named_once(line, "--model") == Some(MODEL)
         && named_once(line, "--effort") == Some(EFFORT)
@@ -197,6 +204,15 @@ mod tests {
             ("--permission-mode auto", false),
             ("--permission-mode acceptEdits --permission-mode plan", false),
             ("--dangerously-skip-permissions", false),
+            // The option wins over the mode.
+            (
+                "--permission-mode acceptEdits --dangerously-skip-permissions",
+                false,
+            ),
+            (
+                "--permission-mode acceptEdits --allow-dangerously-skip-permissions",
+                true,
+            ),
             ("", false),
             // A paused agent goes on in the mode it had.
             (r#"--resume "1b21f8d3""#, true),
@@ -285,6 +301,7 @@ mod tests {
             assert!(!is_program(other), "{other}");
         }
         assert!(is_named_in(r#"cd here; & "C:\bin\claude.cmd" --print"#));
+        assert!(is_named_in(r"C:\bin\claude.ps1 --print") && !is_program("claude.ps1"));
         assert!(!is_named_in("npm run serve -- --folder .claude/pages"));
     }
 }

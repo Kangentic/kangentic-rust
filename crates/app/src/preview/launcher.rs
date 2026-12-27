@@ -83,7 +83,12 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     // The app whose terminal this is has set some for its own agent.
     without_the_session(&mut supervisor);
     for (name, _) in std::env::vars_os() {
-        if name != TASK_TAG && name.to_string_lossy().starts_with("KANGENTIC_") {
+        // Windows does not tell capital letters apart.
+        let is_of_the_app = name
+            .to_string_lossy()
+            .to_ascii_uppercase()
+            .starts_with("KANGENTIC_");
+        if name != TASK_TAG && is_of_the_app {
             supervisor.env_remove(name);
         }
     }

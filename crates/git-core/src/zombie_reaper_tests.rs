@@ -320,6 +320,21 @@ async fn ends_a_tree_by_its_pid_on_windows_without_the_host() {
     assert_eq!(fake.processes.signals(), looked);
 }
 
+/// 0 says that it is gone. After any other answer it looks whether the process is still there, for the log.
+#[tokio::test(start_paused = true)]
+async fn takes_the_answer_of_an_end_by_pid_on_windows() {
+    for (code, looked) in [(0, 0), (1, 1), (128, 1)] {
+        let (fake, reaper) = reaper_on(Platform::Windows);
+        let start = tokio::time::Instant::now();
+        // The end is asked for first, and answered then.
+        tokio::join!(reaper.kill_process(200), async {
+            fake.processes.last().exits(code);
+        });
+        assert_eq!(start.elapsed(), std::time::Duration::ZERO);
+        assert_eq!(fake.processes.signals().len(), looked, "{code}");
+    }
+}
+
 #[tokio::test]
 async fn asks_for_every_stop_before_one_answers() {
     let (fake, reaper) = reaper_on(Platform::Windows);

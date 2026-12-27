@@ -111,7 +111,7 @@ use tokio::runtime::Handle;
 pub use self::agents::home_folder;
 pub use self::app_program::{CARRIES_ON, is_test};
 pub use self::desk::app_paths;
-pub use self::may_start::MayStart;
+pub use self::may_start::{MayNotStart, MayStart};
 pub use self::paths::plain as plain_path;
 pub use self::preview_programs::PreviewTerminals;
 pub use self::start::{COPY, CoreProgram, build_of, copy_of, find_core, stop_core, write_failure};
