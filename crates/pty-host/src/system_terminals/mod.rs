@@ -14,13 +14,19 @@
 mod command_line;
 #[cfg(windows)]
 mod conpty;
+#[cfg(windows)]
+mod console_library;
 #[cfg(any(unix, test))]
 mod exec_path;
+#[cfg(any(windows, test))]
+mod first_question;
 #[cfg(unix)]
 mod posix;
 
 #[cfg(windows)]
 use self::conpty::start_terminal;
+#[cfg(windows)]
+pub use self::console_library::use_newer_console;
 #[cfg(unix)]
 use self::posix::start_terminal;
 use crate::core::terminal::{StartFailure, StartedTerminal, TerminalStart, TerminalStarter};

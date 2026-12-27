@@ -22,6 +22,11 @@ pub const VIEWER_FOLDER: &str = "artifact-viewer";
 pub const SPEECH_FOLDER: &str = "speech";
 pub const SEARCH_FOLDER: &str = "search";
 
+/// Microsoft's newer console. Its two files are a pair, and this version has the hashes that the test below knows.
+#[cfg_attr(not(windows), allow(dead_code, reason = "only Windows has it"))]
+pub const CONSOLE_FOLDER: &str = "conpty";
+const CONSOLE_VERSION: &str = "1.25.260303002";
+
 /// Where the file comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
@@ -100,6 +105,16 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
             )),
             format!("{SEARCH_FOLDER}/{file}"),
         ));
+    }
+    if system == "windows" {
+        for file in ["conpty.dll", "OpenConsole.exe"] {
+            files.push(shipped(
+                Source::Npm(format!(
+                    "node-pty/third_party/conpty/{CONSOLE_VERSION}/win10-{processor}/{file}"
+                )),
+                format!("{CONSOLE_FOLDER}/{file}"),
+            ));
+        }
     }
     // The original has both on every system.
     for icon in ["icon.ico", "icon.png"] {
@@ -182,6 +197,7 @@ mod tests {
     use kangentic_agent_common::files::SystemFiles;
     use kangentic_agents_opencode_goose::opencode::{OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN};
     use kangentic_app_core::windows::icon_path;
+    use sha2::{Digest, Sha256};
 
     const SYSTEMS: [(&str, Platform); 3] = [
         ("windows", Platform::Windows),
@@ -234,6 +250,31 @@ mod tests {
                     .filter(|name| source.contains(&format!("\"{name}\"")));
                 assert!(opened.count() > 0, "{system}: {opener} opens none of {names:?}");
             }
+        }
+    }
+
+    /// The two files are checked when their package moves on, and nothing but this pair was tried.
+    #[test]
+    fn the_newer_console_is_the_pair_that_was_tried() {
+        let hashes = [
+            ("x86_64", "conpty.dll", "3319b484b80bb53d1f4d0a9eb0ea60fd0f61da69db7280ca43b84215f19245ff"),
+            ("x86_64", "OpenConsole.exe", "7f68c840226505004215c0b82d4e502c24b5bc3f4b93c4baaaa19bd679c0def8"),
+            ("aarch64", "conpty.dll", "b3a9f975c51d5b9b96d290bf784e990e3f85203b063c21614457353f566266ff"),
+            ("aarch64", "OpenConsole.exe", "7fa560be0c9b6c81db5d1b855a4a6e0f3ee5a2ea75d36eebb3ae44443b8d4866"),
+        ];
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let checkout = checkout.canonicalize().unwrap();
+        for (processor, name, expected) in hashes {
+            let to = format!("{CONSOLE_FOLDER}/{name}");
+            let files = list("windows", processor);
+            let Source::Npm(file) = &files.iter().find(|file| file.to == to).unwrap().from else {
+                panic!("{to} comes from its package");
+            };
+            let mut places = checkout.ancestors().map(|above| above.join("node_modules").join(file));
+            let place = places.find(|place| place.is_file()).unwrap();
+            let found = Sha256::digest(std::fs::read(place).unwrap());
+            let found: String = found.iter().map(|byte| format!("{byte:02x}")).collect();
+            assert_eq!(found, expected, "{processor} {name}");
         }
     }
 

@@ -6,6 +6,7 @@
 //!
 //! Only a kill closes a console. After a shell that ended by itself it stays until this process ends, because
 //! closing it would end every program that shell left in it. node-pty forgets such a console, and never closes it.
+//! The newer console (`console_library`) ends by itself with the last of them.
 
 use std::cell::RefCell;
 use std::fs::File;
@@ -27,9 +28,7 @@ use kangentic_run_guard::Fence;
 use tokio::sync::{mpsc, oneshot};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
-use windows::Win32::System::Console::{
-    COORD, ClosePseudoConsole, CreatePseudoConsole, HPCON, ResizePseudoConsole, SetConsoleCtrlHandler,
-};
+use windows::Win32::System::Console::{COORD, HPCON, SetConsoleCtrlHandler};
 use windows::Win32::System::Pipes::CreatePipe;
 use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
@@ -40,6 +39,8 @@ use windows::Win32::System::Threading::{
 use windows::core::{Error as WindowsError, HSTRING, PCWSTR, PWSTR};
 
 use super::command_line::{check_program, command_line};
+use super::console_library::Console;
+use super::first_question::{ANSWER, FirstQuestion};
 use super::{READ_BYTES, READS_AHEAD, check_size, cut_size, size_or_default};
 use crate::core::terminal::{
     StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
@@ -47,29 +48,6 @@ use crate::core::terminal::{
 
 /// The room of each pipe to a console.
 const PIPE_BYTES: u32 = 128 * 1024;
-
-/// A pseudo console. Closing it tells every program in it, and the ones that do not listen are ended.
-struct Console(HPCON);
-
-impl Console {
-    fn new(size: COORD, input: &OwnedHandle, output: &OwnedHandle) -> windows::core::Result<Self> {
-        // SAFETY: both pipe ends are open through the call, which makes copies of its own.
-        unsafe { CreatePseudoConsole(size, raw(input), raw(output), 0) }.map(Self)
-    }
-
-    fn resize(&self, size: COORD) {
-        // node-pty does not look at the answer either.
-        // SAFETY: the console is open for as long as this value lives.
-        unsafe { ResizePseudoConsole(self.0, size) }.ok();
-    }
-}
-
-impl Drop for Console {
-    fn drop(&mut self) {
-        // SAFETY: this value alone has the console, and is gone after this.
-        unsafe { ClosePseudoConsole(self.0) };
-    }
-}
 
 /// The program that was started in a console, held on to so that its number stays its own.
 struct Shell {
@@ -131,7 +109,7 @@ impl ConsoleAttribute {
         // SAFETY: `list` has the room the system asked for, aligned for a pointer.
         unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &raw mut bytes) }?;
         let attribute = Self(room);
-        let value = std::ptr::with_exposed_provenance(console.0.0.cast_unsigned());
+        let value = std::ptr::with_exposed_provenance(console.handle.0.cast_unsigned());
         // SAFETY: the list was made just now, and this attribute takes the console itself as its value.
         unsafe {
             UpdateProcThreadAttribute(
@@ -233,11 +211,34 @@ fn no_console<E>(_: E) -> StartFailure {
 
 /// Reads until the console is closed. What nobody takes is dropped, because a console that cannot print does
 /// not close.
-fn read_output(mut from: impl Read, output: &mpsc::Sender<Vec<u8>>) {
+fn read_output(mut from: impl Read, output: &mpsc::Sender<Vec<u8>>, mut asking: Option<Asking>) {
     let mut buffer = vec![0; READ_BYTES];
     while let Ok(length @ 1..) = from.read(&mut buffer) {
-        let _ = output.blocking_send(buffer[..length].to_vec());
+        let mut printed = buffer[..length].to_vec();
+        if let Some(Asking { question, input }) = &mut asking {
+            let (rest, is_asked) = question.take_out(printed);
+            printed = rest;
+            if is_asked {
+                // A terminal that was closed meanwhile needs no answer.
+                let _ = input.send(ANSWER.to_owned());
+                // The writer ends when nobody can type any more, so this has to go too.
+                asking = None;
+            }
+        }
+        if !printed.is_empty() {
+            let _ = output.blocking_send(printed);
+        }
     }
+    let rest = asking.map(|asking| asking.question.rest());
+    if let Some(rest) = rest.filter(|rest| !rest.is_empty()) {
+        let _ = output.blocking_send(rest);
+    }
+}
+
+/// For a console that asks something before it does anything.
+struct Asking {
+    question: FirstQuestion,
+    input: std_mpsc::Sender<String>,
 }
 
 /// Writes until the terminal lets go of its input or a write fails.
@@ -362,8 +363,8 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
 
     let (console_input, input) = pipe().map_err(no_console)?;
     let (output, console_output) = pipe().map_err(no_console)?;
-    let console =
-        Console::new(console_size(columns, rows), &console_input, &console_output).map_err(no_console)?;
+    let size = console_size(columns, rows);
+    let console = Console::new(size, raw(&console_input), raw(&console_output)).map_err(no_console)?;
     // A program that ignores Ctrl+C hands that on to what it starts.
     // SAFETY: it takes no pointer.
     unsafe { SetConsoleCtrlHandler(None, false) }.ok();
@@ -378,10 +379,15 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     if fence.is_of_a_preview() && !fence.holds(shell.process.as_handle()) {
         return Err(refused("the shell did not start inside the preview"));
     }
+    console.let_end_with_its_programs();
 
     let shell = Arc::new(shell);
     let is_open = Arc::new(AtomicBool::new(true));
     let (text, texts) = std_mpsc::channel();
+    let asking = console.asks_first().then(|| Asking {
+        question: FirstQuestion::default(),
+        input: text.clone(),
+    });
     // From here on, whatever goes wrong closes the console, because the terminal does when it is dropped.
     let terminal = ConsoleTerminal {
         shell: Arc::clone(&shell),
@@ -393,7 +399,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     let (exit, exited) = oneshot::channel();
     let (failure, input_failed) = oneshot::channel();
     let no_thread = |error: io::Error| refused(error.to_string());
-    on_a_thread("read", move || read_output(File::from(output), &chunk)).map_err(no_thread)?;
+    on_a_thread("read", move || read_output(File::from(output), &chunk, asking)).map_err(no_thread)?;
     on_a_thread("write", move || {
         write_input(File::from(input), &texts, &is_open, failure);
     })
@@ -473,8 +479,22 @@ mod tests {
         drop(chunks);
         let printed = vec![b'x'; READ_BYTES * 3];
         let mut rest = printed.as_slice();
-        read_output(&mut rest, &chunk);
+        read_output(&mut rest, &chunk, None);
         assert!(rest.is_empty());
+    }
+
+    #[test]
+    fn a_console_that_asks_first_gets_one_answer_and_nobody_sees_the_question() {
+        let (chunk, mut chunks) = mpsc::channel(READS_AHEAD);
+        let (text, texts) = std_mpsc::channel();
+        let asking = Asking {
+            question: FirstQuestion::default(),
+            input: text,
+        };
+        read_output(&b"\x1b[c\x1b[?1004hPS> \x1b[c"[..], &chunk, Some(asking));
+        assert_eq!(chunks.try_recv().unwrap(), b"\x1b[?1004hPS> \x1b[c");
+        // The other end is gone, so the writer would end here.
+        assert_eq!(texts.into_iter().collect::<Vec<_>>(), ["\x1b[?1;2c"]);
     }
 
     #[test]
