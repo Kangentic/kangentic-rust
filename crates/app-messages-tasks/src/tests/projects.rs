@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::error::Error;
+use std::future::ready;
 use std::io;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -444,6 +445,20 @@ impl ProjectGit for Desk {
     }
 }
 
+impl Desk {
+    fn apply_board(&self) -> Result<Vec<String>, RepositoryError> {
+        let answer = self.fake.ask("apply-board", json!([]));
+        let warnings = answer.map(typed::<Option<Vec<String>>>);
+        let warnings = warnings.map_err(|error| {
+            RepositoryError::Sqlite(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                Some(error.to_string()),
+            ))
+        })?;
+        Ok(warnings.unwrap_or_default())
+    }
+}
+
 impl ProjectBoard for Desk {
     fn attach(&self, project_id: &str, project_path: &str) {
         self.fake.tell("attach-board", json!([project_id, project_path]))
@@ -462,24 +477,24 @@ impl ProjectBoard for Desk {
         self.fake.quiet("has-board", "").unwrap_or(true)
     }
 
-    fn apply_on_open(&self) -> Result<Vec<String>, RepositoryError> {
-        let answer = self.fake.ask("apply-board", json!([]));
-        let warnings = answer.map(typed::<Option<Vec<String>>>);
-        let warnings = warnings.map_err(|error| {
-            RepositoryError::Sqlite(rusqlite::Error::SqliteFailure(
-                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
-                Some(error.to_string()),
-            ))
-        })?;
-        Ok(warnings.unwrap_or_default())
+    fn reconcile(&self) -> LocalBoxFuture<'static, Result<Vec<String>, RepositoryError>> {
+        let warnings = if ProjectBoard::exists(self) {
+            self.apply_board()
+        } else {
+            Ok(Vec::new())
+        };
+        if warnings.is_ok() {
+            self.fake.tell::<()>("export-board", json!([]));
+        }
+        Box::pin(ready(warnings))
+    }
+
+    fn read_files(&self, _project_path: &str) -> LocalBoxFuture<'static, ()> {
+        Box::pin(ready(()))
     }
 
     fn apply_early(&self) -> Result<(), RepositoryError> {
-        self.apply_on_open().map(drop)
-    }
-
-    fn export(&self) {
-        self.fake.tell("export-board", json!([]))
+        self.apply_board().map(drop)
     }
 
     fn send_open_warnings(&self, project_id: &str, warnings: Vec<String>) {

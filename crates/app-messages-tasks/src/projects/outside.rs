@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -311,20 +311,22 @@ pub trait ProjectBoard {
 
     fn exists(&self) -> bool;
 
-    /// `applyConfigOnOpen`: the warnings.
+    /// `applyConfigOnOpen` when there is a team's file, and then `exportFromDb`, on a thread that may wait for the disk.
+    /// The answer is the warnings.
     ///
     /// # Errors
     /// When the project's database cannot be read or written.
-    fn apply_on_open(&self) -> Result<Vec<String>, RepositoryError>;
+    fn reconcile(&self) -> LocalBoxFuture<'static, Result<Vec<String>, RepositoryError>>;
 
-    /// The same for the first board, before the project is opened. [`Self::apply_on_open`] then has these warnings.
+    /// Reads the files of the open project on a thread that may wait for the disk. What asks for something of them after
+    /// that finds it in memory.
+    fn read_files(&self, project_path: &str) -> LocalBoxFuture<'static, ()>;
+
+    /// `applyConfigOnOpen` for the first board, before the project is opened. [`Self::reconcile`] then has these warnings.
     ///
     /// # Errors
-    /// Those of [`Self::apply_on_open`].
+    /// Those of [`Self::reconcile`].
     fn apply_early(&self) -> Result<(), RepositoryError>;
-
-    /// `exportFromDb`
-    fn export(&self);
 
     fn send_open_warnings(&self, project_id: &str, warnings: Vec<String>);
 
@@ -363,16 +365,30 @@ impl ProjectBoard for AppProjectBoard {
         self.board.exists()
     }
 
-    fn apply_on_open(&self) -> Result<Vec<String>, RepositoryError> {
-        self.board.apply_config_on_open()
+    fn reconcile(&self) -> LocalBoxFuture<'static, Result<Vec<String>, RepositoryError>> {
+        let reconciled = self.board.later(|board| {
+            let warnings = if board.exists() {
+                board.apply_config_on_open()?
+            } else {
+                Vec::new()
+            };
+            board.export_from_database();
+            Ok(warnings)
+        });
+        // There is no answer when the app quits, and nobody to show it to.
+        Box::pin(async move { reconciled.await.unwrap_or_else(|| Ok(Vec::new())) })
+    }
+
+    fn read_files(&self, project_path: &str) -> LocalBoxFuture<'static, ()> {
+        let folder = PathBuf::from(project_path);
+        let read = self
+            .board
+            .later(move |board| drop(board.board_profiles(Some(&folder))));
+        Box::pin(async move { read.await.unwrap_or_default() })
     }
 
     fn apply_early(&self) -> Result<(), RepositoryError> {
         self.board.apply_config_early()
-    }
-
-    fn export(&self) {
-        self.board.export_from_database();
     }
 
     fn send_open_warnings(&self, project_id: &str, warnings: Vec<String>) {

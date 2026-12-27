@@ -172,33 +172,31 @@ impl ProjectParts {
                     return;
                 }
             }
-            let warnings = parts.reconcile_board_config();
+            let warnings = parts.reconcile_board_config().await;
+            if !is_shown() {
+                return;
+            }
             parts.board.send_open_warnings(&opened.id, warnings);
         });
     }
 
-    fn reconcile_board_config(&self) -> Vec<String> {
+    async fn reconcile_board_config(&self) -> Vec<String> {
         let translate = self.translate;
         let not_applied = |reason: String| vec![translate(&team_not_applied_warning(&reason))];
         if let Some(blocked) = self.board.blocked_reason() {
             return not_applied(translate(&blocked));
         }
-        let warnings = if self.board.exists() {
-            match self.board.apply_on_open() {
-                Ok(warnings) => warnings,
-                Err(error) => {
-                    tracing::error!("[PROJECT_OPEN] Deferred board config work failed: {error}");
-                    self.report_pass(RecoveryPass::DeferredBoardConfig, &error.into());
-                    return not_applied(translate(&log_has_details_reason()));
-                }
+        let warnings = match self.board.reconcile().await {
+            Ok(warnings) => warnings,
+            Err(error) => {
+                tracing::error!("[PROJECT_OPEN] Deferred board config work failed: {error}");
+                self.report_pass(RecoveryPass::DeferredBoardConfig, &error.into());
+                return not_applied(translate(&log_has_details_reason()));
             }
-        } else {
-            Vec::new()
         };
         for warning in &warnings {
             tracing::warn!("[BOARD_CONFIG] Initial reconcile: {warning}");
         }
-        self.board.export();
         warnings
     }
 
@@ -212,6 +210,7 @@ impl ProjectParts {
             if parts.app.is_shutting_down() {
                 return;
             }
+            parts.board.read_files(&opened.path).await;
             match parts.board_snapshot(&opened) {
                 Ok(snapshot) => parts.started.count_board(&snapshot),
                 Err(error) => tracing::warn!("[ANALYTICS] board_snapshot failed: {error}"),
@@ -294,6 +293,7 @@ impl ProjectMessages {
         Box::pin(async move {
             let parts = &messages.parts;
             let standing = verifying.await?;
+            parts.board.read_files(&project.path).await;
             let recovers = !matches!(standing, Standing::Foreign { .. });
             parts.start_issue_titles(&project);
             let recovered = messages.clean_and_resume(&project, &standing).await;
