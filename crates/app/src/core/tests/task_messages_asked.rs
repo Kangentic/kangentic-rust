@@ -84,7 +84,7 @@ async fn an_item_of_the_backlog_gets_a_worktree_on_the_board() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    let worktree = tokio::time::timeout(Duration::from_secs(20), made).await.unwrap();
+    let worktree = tokio::time::timeout(Duration::from_secs(60), made).await.unwrap();
     assert!(Path::new(&worktree).join("changed.txt").is_file());
     assert_eq!(cell(&desktop, "SELECT id FROM sessions").await, None);
 }

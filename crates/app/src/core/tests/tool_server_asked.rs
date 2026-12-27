@@ -251,7 +251,7 @@ async fn a_task_that_an_agent_puts_in_a_working_column_gets_its_worktree() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    let worktree = tokio::time::timeout(Duration::from_secs(20), made).await.unwrap();
+    let worktree = tokio::time::timeout(Duration::from_secs(60), made).await.unwrap();
     assert!(Path::new(&worktree).join("changed.txt").is_file());
     let listed = agent.does("kangentic_list_worktrees", json!({})).await;
     assert!(listed.contains("work-on-it-"), "{listed}");

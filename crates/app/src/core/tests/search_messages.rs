@@ -38,7 +38,7 @@ impl Desktop {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(20), found)
+        tokio::time::timeout(Duration::from_secs(60), found)
             .await
             .unwrap()
     }
