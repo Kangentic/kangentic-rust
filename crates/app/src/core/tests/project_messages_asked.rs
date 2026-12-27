@@ -8,6 +8,8 @@ use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
 use super::git_messages::{fill_repository, git};
 use super::original::until_written;
 use super::*;
+use crate::core::shared::AppProjects;
+use kangentic_workflow_core::app::Projects;
 
 impl Desktop {
     async fn current(&self) -> Project {
@@ -133,6 +135,24 @@ async fn a_project_that_is_recorded_outside_is_not_deleted() {
     let refused = desktop.send::<project_messages::Delete>(asked).await.unwrap_err();
     assert!(refused.message.contains("is not a project inside"), "{refused}");
     assert!(own.is_dir());
+}
+
+/// The folder of a project is looked at once in each turn of the core's thread. That one was allowed says nothing of
+/// another, also when both belong to one project.
+#[tokio::test]
+async fn a_project_that_moves_outside_is_refused_at_once() {
+    let desktop = start();
+    let outside = tempfile::tempdir().unwrap();
+    let project = desktop.made("other").await;
+    let path = text(outside.path());
+    let in_one_turn = move |desk: &Desk| {
+        let projects = AppProjects::new(desk);
+        assert!(Projects::get(&projects, &project.id).unwrap().is_some());
+        desk.projects(|projects| projects.update_path(&project.id, &path))?;
+        Ok(Projects::get(&projects, &project.id).unwrap_err().to_string())
+    };
+    let refused = desktop.desk.ask(in_one_turn).await.unwrap();
+    assert!(refused.contains("is not a project inside"), "{refused}");
 }
 
 // runs-here: the only process is git, in a temp folder
