@@ -37,7 +37,7 @@ use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_
 use kangentic_ui_settings::index_sources::{SourceRequirementInput, source_requirements};
 use kangentic_ui_sidebar::board_manager::automation_icons::AutomationIcon;
 use kangentic_ui_stats_accounts::settings::shared as settings;
-use kangentic_ui_stores::Shared;
+use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_task_detail::elsewhere::{
     AdvancedOverrides, ArtifactsField, BranchName, CompletedConversation, DesignerState, Elsewhere,
     FileStatusLook, OpenWindow, PromptsFlyout, PromptsPopover, SourceRequirementsInput, SubtitleBranchPicker,
@@ -52,6 +52,7 @@ use kangentic_ui_terminals::terminal_tab::{LinkBrowser, TerminalTab};
 use kangentic_ui_terminals::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
 
 use super::app::Links;
+use super::browser::expect_browser;
 
 /// The conversation of a finished task.
 #[component]
@@ -390,6 +391,10 @@ impl Elsewhere for Links {
                 test_id_prefix: flyout.test_id_prefix,
             }
         }
+    }
+
+    fn expect_browser(&self, task_id: &str, project_id: &str) -> Subscription {
+        expect_browser(&self.app().windows, task_id, project_id)
     }
 
     fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind {

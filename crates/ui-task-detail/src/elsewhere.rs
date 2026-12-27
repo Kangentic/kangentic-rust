@@ -12,7 +12,7 @@ use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_helpers_text::worktree_placement::{HintPart, WorktreeBlocker};
 use kangentic_ui_kit::icon::IconData;
-use kangentic_ui_stores::Shared;
+use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 
 /// A window inside this one, as `useWindowStore` lists it.
@@ -322,6 +322,11 @@ pub trait Elsewhere {
     fn prompts_popover(&self, popover: PromptsPopover) -> Element;
     /// `PromptsFlyout`
     fn prompts_flyout(&self, flyout: PromptsFlyout) -> Element;
+    /// The pointer came to the button that opens the browser of this task or terminal. The answer is dropped when it leaves.
+    /// The original makes the page when it is pressed. The port's browser takes longer to make one, so it starts here.
+    fn expect_browser(&self, _task_id: &str, _project_id: &str) -> Subscription {
+        Subscription::new(|| {})
+    }
     /// `browserBadgeKind`
     fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind;
     /// `ArtifactsField`

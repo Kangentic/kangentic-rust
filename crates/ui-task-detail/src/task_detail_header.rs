@@ -1,5 +1,8 @@
 //! The bar on top of a task's window: `TaskDetailHeader.tsx`.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{tasks, transcripts};
@@ -581,6 +584,17 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
         }
     });
     let prompts_open = use_signal(|| false);
+    let expected_browser = use_hook(|| Rc::new(RefCell::new(None)));
+    let expect_browser = use_callback({
+        let (app, expected) = (app.clone(), Rc::clone(&expected_browser));
+        let (task_id, project_id) = (task.id.clone(), project_id.clone());
+        let has_page = props.browser_open || props.browser_alive;
+        move |()| {
+            let project_id = project_id.as_deref().filter(|_| !has_page);
+            let next = project_id.map(|project_id| app.elsewhere.expect_browser(&task_id, project_id));
+            drop(expected.replace(next));
+        }
+    });
     let edit_issues = use_callback({
         let (task_id, onedit) = (task.id.clone(), props.onedit);
         move |()| {
@@ -773,7 +787,11 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
                         }
                     }
                     if shows("browser") {
-                        div { "data-pill-id": "browser", class: "relative flex-shrink-0",
+                        div {
+                            onpointerenter: move |_| expect_browser.call(()),
+                            onpointerleave: move |_| drop(expected_browser.take()),
+                            "data-pill-id": "browser",
+                            class: "relative flex-shrink-0",
                             HeaderActionButton {
                                 icon: GLOBE,
                                 onclick: move |_| props.ontogglebrowser.call(()),

@@ -19,6 +19,7 @@ use kangentic_ui_common::tooltip::TooltipRow;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_helpers_text::terminal_find::TerminalFind;
 use kangentic_ui_helpers_text::terminal_links::link_targets::TerminalLinkBrowser;
+use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::{CommandTerminalTone, PaneViewMode};
 use web_sys::HtmlElement;
 
@@ -215,6 +216,11 @@ pub trait CommandTerminalOthers {
         site: ArrivalFocusSite,
         element: Option<&HtmlElement>,
     ) -> bool;
+    /// The pointer came to the button that opens the browser of this task or terminal. The answer is dropped when it leaves.
+    /// The original makes the page when it is pressed. The port's browser takes longer to make one, so it starts here.
+    fn expect_browser(&self, _owner_key: &str, _project_id: &str) -> Subscription {
+        Subscription::new(|| {})
+    }
     /// `browserBadgeKind`
     fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind;
     /// `useGitActions(checkout, true)`

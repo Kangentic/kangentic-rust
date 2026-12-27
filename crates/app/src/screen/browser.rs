@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use kangentic_artifact_viewer::bridge::messages::browser::EnsureJar;
 use kangentic_shared_types::SessionStatus;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_app::terminal_page::SessionLine;
@@ -17,10 +18,13 @@ use kangentic_ui_helpers_text::task_link_browser::{TaskBrowserStores, TaskLinkBr
 use kangentic_ui_hooks::use_dictation::DictationActions;
 use kangentic_ui_hooks::use_link_opener;
 use kangentic_ui_kit::link::Core;
+use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::sessions::DetailOptions;
 use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
+use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_windows::WindowsApp;
+use wasm_bindgen_futures::spawn_local;
 
 use crate::pane_messages::PaneTells;
 
@@ -69,6 +73,24 @@ pub fn app_panes(windows: &WindowsApp) -> AppPanes {
         let _ = windows;
         ElementPanes
     }
+}
+
+/// A pointer on its way to another button is gone from this one sooner, in milliseconds.
+const RESTS_AFTER_MS: f64 = 40.0;
+
+/// Gets the page of this owner's pane ready while the pointer rests on the button that opens it. The core brings the
+/// project's sign-ins to its jar, and makes the page, which it closes again when nobody asks for it.
+pub fn expect_browser(windows: &WindowsApp, owner_key: &str, project_id: &str) -> Subscription {
+    let core = windows.core.clone();
+    let asked = EnsureJar {
+        task_id: owner_key.to_owned(),
+        project_id: Some(project_id.to_owned()),
+    };
+    // A pane whose page is not ready gets it when it opens.
+    let expect = move || drop(ask(&core, spawn_local, asked));
+    let timer = windows.timers.set_timeout(RESTS_AFTER_MS, Box::new(expect));
+    let timers = Rc::clone(&windows.timers);
+    Subscription::new(move || timers.clear_timeout(timer))
 }
 
 /// The browser of a task, as a link finds it that knows only the task.

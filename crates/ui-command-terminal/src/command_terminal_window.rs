@@ -507,6 +507,19 @@ fn HeaderPills(
         page.others
             .browser_badge_kind(panes.browser_crash, panes.browser_driving)
     });
+    let expected_browser = use_hook(|| Rc::new(RefCell::new(None)));
+    let expect_browser = {
+        let (page, expected) = (page.clone(), Rc::clone(&expected_browser));
+        let has_page = panes.browser_open || panes.browser_alive;
+        let owner_key = panes.owner_key.clone().filter(|_| !has_page);
+        let project_id = panes.shell_params.project_id.clone();
+        move |_| {
+            let next = owner_key
+                .as_ref()
+                .map(|owner_key| page.others.expect_browser(owner_key, &project_id));
+            drop(expected.replace(next));
+        }
+    };
     let changes_tip = if panes.changes_open {
         t!("Hide changes")
     } else {
@@ -600,7 +613,11 @@ fn HeaderPills(
                 }
             }
             if shows("browser") {
-                div { "data-pill-id": "browser", class: "relative flex-shrink-0",
+                div {
+                    onpointerenter: expect_browser,
+                    onpointerleave: move |_| drop(expected_browser.take()),
+                    "data-pill-id": "browser",
+                    class: "relative flex-shrink-0",
                     HeaderActionButton {
                         icon: GLOBE,
                         onclick: move |_| calls.toggle_browser.call(()),

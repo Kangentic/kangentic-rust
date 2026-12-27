@@ -19,6 +19,7 @@ use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_common::portal::Draw;
 use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_sidebar::sidebar::project_sidebar::command_terminal_summary_label::command_terminal_summary_label;
+use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 use kangentic_ui_task_detail::command_palette_popover::CommandPalettePopover;
 use kangentic_ui_task_detail::git::git_badge::{changes_badge_kind, changes_facts};
@@ -35,6 +36,7 @@ use kangentic_ui_terminals::terminal_find_bar::TerminalFindBar;
 use web_sys::HtmlElement;
 
 use super::app::Links;
+use super::browser::expect_browser;
 use super::terminals::{PaneOfCommandTerminal, use_command_file_drop, use_command_pane, use_command_refit};
 
 /// The find bar of a terminal of the Command Terminal.
@@ -81,6 +83,10 @@ impl CommandTerminalOthers for Links {
     ) -> bool {
         let around = &self.app().around;
         around.may_take_arrival_focus(Some(session_id), site, element)
+    }
+
+    fn expect_browser(&self, owner_key: &str, project_id: &str) -> Subscription {
+        expect_browser(&self.app().windows, owner_key, project_id)
     }
 
     fn browser_badge_kind(&self, crash: Option<BrowserCrashKind>, driving: bool) -> IconBadgeKind {
