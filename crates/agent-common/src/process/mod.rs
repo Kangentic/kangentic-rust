@@ -138,7 +138,8 @@ pub struct SpawnOptions {
     pub detached: bool,
     /// See [`ChildStdio`].
     pub stdio: ChildStdio,
-    /// Show no console window on Windows.
+    /// Show no console window on Windows, as the original asks for it. Here none shows either way, because this app
+    /// has no console that a program could use instead.
     pub windows_hide: bool,
     /// Leave it running when the app quits.
     pub outlives_app: bool,

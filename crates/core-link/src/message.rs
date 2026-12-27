@@ -62,8 +62,8 @@ impl fmt::Display for TerminalId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum JoinFrom {
-    /// The oldest byte still held. A busy terminal that holds all it can may drop that byte before it is
-    /// sent, and the first thing the window then reads is a gap.
+    /// The first byte the terminal wrote. When it is no longer held, the first thing the window reads is a gap up
+    /// to the oldest byte that is.
     Oldest,
     /// The first byte the window does not have: how many it read before, or the offset a screen
     /// snapshot was taken at.

@@ -195,6 +195,11 @@ const alone = (element: Element): string => {
   for (const field of copy.querySelectorAll('textarea')) field.textContent = '';
   // As the browser writes it, however it was given.
   for (const styled of [copy, ...copy.querySelectorAll('[style]')]) {
+    // The port's marks rest outside the picture, which the original's do not. It changes no box and no picture.
+    if (styled instanceof SVGElement && styled.style.getPropertyValue('content-visibility')) {
+      styled.style.removeProperty('content-visibility');
+      if (styled.style.length === 0) styled.removeAttribute('style');
+    }
     if ((styled instanceof HTMLElement || styled instanceof SVGElement) && styled.hasAttribute('style')) styled.setAttribute('style', styled.style.cssText);
   }
   return copy.outerHTML;

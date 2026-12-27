@@ -102,15 +102,18 @@ export async function measureOnce(program, home, seeded, { refreshMs, allowAgent
   };
 
   const measureMinimized = async () => {
-    // The page would otherwise go on as if somebody looked at it.
-    await page.send('Emulation.setFocusEmulationEnabled', { enabled: false });
-    if (minimizeWindows(running.root.pid, true) === 0) throw new Error('the program has no window to minimize');
     try {
-      await sleep(MINIMIZED_MS);
-      await measureLoad('memoryMinimized', 'cpuMinimized');
+      // The page would otherwise go on as if somebody looked at it.
+      await page.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+      if (minimizeWindows(running.root.pid, true) === 0) throw new Error('the program has no window to minimize');
+      try {
+        await sleep(MINIMIZED_MS);
+        await measureLoad('memoryMinimized', 'cpuMinimized');
+      } finally {
+        minimizeWindows(running.root.pid, false);
+        running.sendToBack();
+      }
     } finally {
-      minimizeWindows(running.root.pid, false);
-      running.sendToBack();
       await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
       await sleep(1000);
     }

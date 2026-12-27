@@ -4,8 +4,10 @@
  *
  * Each does what `mock-terminal-agent.js` does: it redraws ten times a second, calls a tool every five seconds with a
  * hook before and after it and a status line, and answers a key by swapping its block. The page asks and hears
- * through the same functions as always. What is typed goes to the window's program and back before the letter comes,
- * and so does each piece of output. What is not in it: the terminal host, and the window's work for the pushes.
+ * through the same functions as always. What is typed goes to the window's program, and then through it to the core and
+ * back before the letter comes. Each piece of output takes the second way too. The core stands in for the terminal host,
+ * which is as far from the window, and a real key needs one call less. What is not in it: the terminal host's own work,
+ * an agent, and the window's work for the pushes.
  */
 
 /* global window, performance, TextEncoder */
@@ -34,7 +36,7 @@ export function playAgents({ colors, projectId, taskIds }) {
     pushes(JSON.stringify({ change: { revision, change: { channel, method, params } } }));
   };
 
-  /** To the window's program and back through a channel, as output comes. */
+  /** To the core and back through the window's program and a channel, as output comes from the terminal host. */
   const comeAcross = async () => {
     const updates = new core.Channel();
     const came = new Promise((resolve) => { updates.onmessage = resolve; });

@@ -18,28 +18,33 @@ const WINDOW = ['--window-position=60,30', '--window-size=1600,1113'];
 export async function startPortInBox(program, environment, port, log) {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const window = await startBoxWindow(program.executable, environment);
-  const folder = path.join(environment.TMPDIR, 'port-page');
-  fs.mkdirSync(folder, { recursive: true });
-  const script = path.join(folder, 'window.js');
-  fs.writeFileSync(script, boxPageScript(window.port));
-  const server = await startServer({ folder: path.join(repositoryRoot, 'crates', 'app', 'screens'), before: [script] });
-  const browser = spawn(chromium.executablePath(), [
-    ...KEEP_DRAWING, ...BOX_BROWSER, ...WINDOW,
-    '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--password-store=basic',
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${path.join(folder, 'browser')}`,
-    `--app=http://localhost:${server.port}/`,
-  ], { env: environment, stdio: ['ignore', log, log] });
-  await new Promise((resolve, reject) => {
-    browser.once('spawn', resolve);
-    browser.once('error', reject);
-  });
-  return {
-    child: window.child,
-    browserPid: browser.pid,
-    async close() {
-      window.end();
-      await server.close();
-    },
+  let server = null;
+  let browser = null;
+  const close = async () => {
+    browser?.kill();
+    window.end();
+    await server?.close();
   };
+  try {
+    const folder = path.join(environment.TMPDIR, 'port-page');
+    fs.mkdirSync(folder, { recursive: true });
+    const script = path.join(folder, 'window.js');
+    fs.writeFileSync(script, boxPageScript(window.port));
+    server = await startServer({ folder: path.join(repositoryRoot, 'crates', 'app', 'screens'), before: [script] });
+    browser = spawn(chromium.executablePath(), [
+      ...KEEP_DRAWING, ...BOX_BROWSER, ...WINDOW,
+      '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--password-store=basic',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${path.join(folder, 'browser')}`,
+      `--app=http://localhost:${server.port}/`,
+    ], { env: environment, stdio: ['ignore', log, log] });
+    await new Promise((resolve, reject) => {
+      browser.once('spawn', resolve);
+      browser.once('error', reject);
+    });
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  return { child: window.child, browserPid: browser.pid, close };
 }

@@ -32,7 +32,8 @@ pub struct ExecOptions {
     pub timeout: Option<Duration>,
     /// End it past this many bytes of output. Node's 1 MB when it is missing.
     pub max_buffer: Option<usize>,
-    /// Show no console window on Windows.
+    /// Show no console window on Windows, as the original asks for it. Here none shows either way, because this app
+    /// has no console that a program could use instead.
     pub windows_hide: bool,
 }
 

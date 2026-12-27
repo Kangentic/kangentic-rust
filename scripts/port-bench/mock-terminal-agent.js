@@ -44,7 +44,8 @@ if (args.includes('--help') || args.includes('-h')) {
 
 const settingsIndex = args.indexOf('--settings');
 const sessionFolder = settingsIndex === -1 ? null : path.dirname(args[settingsIndex + 1]);
-const sessionId = args[args.indexOf('--session-id') + 1] ?? '';
+const sessionIndex = args.indexOf('--session-id');
+const sessionId = sessionIndex === -1 ? '' : args[sessionIndex + 1] ?? '';
 const modeFile = process.env.PORT_BENCH_MODE_FILE;
 const runsHooks = Boolean(process.env.PORT_BENCH_RUN_HOOKS);
 const answerDelayMs = Number(process.env.PORT_BENCH_ANSWER_DELAY_MS ?? 0);

@@ -9,7 +9,7 @@
 //   --rounds <n>       times each program climbs, in turns (default 3)
 //   --profile          also says in which functions the page spends its time at each step
 //   --trace            the same for the browser's own work, such as styles and paint
-//   --out <folder>     where the table and results.json go
+//   --out <folder>     where table.md and results.json go (default a new temporary folder)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -101,9 +101,11 @@ async function climb(program, home, seeded, steps, logFile) {
       const end = openWindow();
       const before = await page.evaluate(() => window.__played.told);
       const workBefore = await readWork(page);
+      const workFrom = performance.now();
       await sleep(LOAD_MS);
       const work = await readWork(page);
-      for (const [name, was] of Object.entries(workBefore)) work[name] = (work[name] - was) / (LOAD_MS / 1000);
+      const seconds = (performance.now() - workFrom) / 1000;
+      for (const [name, was] of Object.entries(workBefore)) work[name] = (work[name] - was) / seconds;
       const told = await page.evaluate(() => window.__played.told) - before;
       const used = end();
       if (options.trace) console.log((await tracePage(page, 3000)).join('\n'));
@@ -137,8 +139,11 @@ async function climb(program, home, seeded, steps, logFile) {
     if (shot) fs.writeFileSync(path.join(path.dirname(logFile), 'failed.png'), Buffer.from(shot.data, 'base64'));
     throw error;
   } finally {
-    stopCore(program, home);
-    await running.stop({ closes: false });
+    try {
+      stopCore(program, home);
+    } finally {
+      await running.stop({ closes: false });
+    }
   }
   return rows;
 }
@@ -193,8 +198,10 @@ async function main() {
       fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(climbs));
     }
   }
-  console.log(`\n${tableOf(climbs)}`);
-  fs.rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  const table = tableOf(climbs);
+  fs.writeFileSync(path.join(out, 'table.md'), `${table}\n`);
+  console.log(`\n${table}\n\nWritten to ${out}`);
+  fs.rmSync(out === work ? path.join(work, 'home') : work, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 try {

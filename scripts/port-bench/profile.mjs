@@ -67,12 +67,16 @@ export async function profilePage(page, milliseconds) {
   ];
 }
 
-/** Notes in the page what happens between a key and its letter: what is sent, what comes, and each drawn frame. */
+/**
+ * Notes in the page what happens between a key and its letter: what is sent, what comes, and each drawn frame.
+ * `window.__portBench.endNotes` puts the page back, because the drags after it are timed too.
+ */
 function noteKeys() {
   const notes = [];
   window.__portBench.notes = notes;
   const note = (what, from = performance.now(), to = from) => { if (notes.length < 20_000) notes.push({ what, from, to }); };
-  window.addEventListener('keydown', (event) => { note('key', event.timeStamp, performance.now()); }, true);
+  const heardKey = (event) => { note('key', event.timeStamp, performance.now()); };
+  window.addEventListener('keydown', heardKey, true);
   const { send } = this;
   this.send = (text) => {
     note(`says ${/"command":"([a-z_]+)"/.exec(text)?.[1]}`);
@@ -100,6 +104,13 @@ function noteKeys() {
       });
     });
   };
+  window.__portBench.endNotes = () => {
+    window.removeEventListener('keydown', heardKey, true);
+    // The page has none of its own there: the socket's own one shows again.
+    delete this.send;
+    this.onmessage = hears;
+    window.requestAnimationFrame = ask;
+  };
 }
 
 /** The way of eight keys, as lines to read. `timeKeys` presses them. */
@@ -108,7 +119,11 @@ export async function followKeys(page, timeKeys) {
   const { objects } = await page.send('Runtime.queryObjects', { prototypeObjectId: sockets.objectId });
   const { result: socket } = await page.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this[0]; }' });
   await page.send('Runtime.callFunctionOn', { objectId: socket.objectId, functionDeclaration: noteKeys.toString() });
-  await timeKeys();
+  try {
+    await timeKeys();
+  } finally {
+    await page.evaluate(() => window.__portBench.endNotes());
+  }
   const notes = await page.evaluate(() => window.__portBench.notes);
   const keys = notes.filter(({ what }) => what === 'key').slice(-9, -1);
   return keys.flatMap((key) => {

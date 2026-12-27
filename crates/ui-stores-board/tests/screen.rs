@@ -122,6 +122,33 @@ fn only_the_readers_of_a_part_are_drawn_and_one_that_went_hears_nothing() {
 }
 
 #[component]
+fn Chosen() -> Element {
+    let is_second = use_shown(&OTHER, (), |state, ()| state.command_bar_visible);
+    let id = if is_second { "two" } else { "one" };
+    rsx! { Shell { id } }
+}
+
+#[test]
+fn a_reader_that_asks_for_another_part_hears_of_that_one_only() {
+    let mut dom = VirtualDom::new(Chosen);
+    let (store, other) = (Store::<SessionState>::default(), Store::<SessionState>::default());
+    let _shows = dom.in_scope(ScopeId::ROOT, || {
+        (show_store(&store, &SESSIONS), show_store(&other, &OTHER))
+    });
+    dom.rebuild_in_place();
+    other.set(|state| state.command_bar_visible = true);
+    settle(&mut dom);
+    assert_eq!(heard(), ["one false", "two false"]);
+
+    store.set(|state| state.register_shell_pane_mount("one"));
+    settle(&mut dom);
+    assert_eq!(heard(), [""; 0]);
+    store.set(|state| state.register_shell_pane_mount("two"));
+    settle(&mut dom);
+    assert_eq!(heard(), ["two true"]);
+}
+
+#[component]
 fn Effect() -> Element {
     let name = NAME.with_borrow(Clone::clone);
     if name.is_empty() {

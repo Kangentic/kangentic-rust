@@ -60,8 +60,8 @@ struct Held {
     /// The offset of the first byte in `bytes`.
     start: u64,
     ended: bool,
-    /// A window was told to read on from here, and until when it is waited for.
-    promised: Option<(u64, Instant)>,
+    /// Where windows were told to read on from, and until when each is waited for.
+    promised: Vec<(u64, Instant)>,
     readers: HashMap<u64, Reader>,
     next_reader: u64,
 }
@@ -85,15 +85,29 @@ impl Held {
 
     /// How many bytes to keep once the output ends at `end`.
     fn wanted(&mut self, end: u64, limits: &OutputLimits) -> usize {
-        if self.promised.is_some_and(|(_, until)| until <= Instant::now()) {
-            self.promised = None;
+        if !self.promised.is_empty() {
+            let now = Instant::now();
+            self.promised.retain(|(_, until)| *until > now);
         }
-        let promised = self.promised.map(|(from, _)| from);
+        let promised = self.promised.iter().map(|(from, _)| *from);
         let waited_for = self.readers.values().map(|reader| reader.position);
         let oldest = waited_for.chain(promised).min().unwrap_or(end);
         // One that does not fit is more than `retain` in any case.
         let waits = usize::try_from(end.saturating_sub(oldest)).unwrap_or(usize::MAX);
         waits.max(limits.settled).min(limits.retain)
+    }
+
+    /// Gives back what a window that was behind has taken, also when the terminal writes no more.
+    fn settle(&mut self, limits: &OutputLimits) {
+        if self.bytes.capacity() > 2 * limits.settled {
+            let wanted = self.wanted(self.end(), limits);
+            if wanted == limits.settled {
+                let over = self.bytes.len().saturating_sub(wanted);
+                self.bytes.drain(..over);
+                self.start += over as u64;
+                self.bytes.shrink_to(wanted);
+            }
+        }
     }
 }
 
@@ -105,7 +119,7 @@ impl TerminalOutput {
                 bytes: VecDeque::new(),
                 start: 0,
                 ended: false,
-                promised: None,
+                promised: Vec::new(),
                 readers: HashMap::new(),
                 next_reader: 0,
             }),
@@ -127,7 +141,7 @@ impl TerminalOutput {
             for reader in held.readers.values_mut() {
                 reader.behind += bytes.len() as u64;
             }
-            // What goes, goes first, and the room grows to what is wanted and no further.
+            // What goes, goes first, and the room grows to what may be kept and no further.
             let kept = &bytes[bytes.len().saturating_sub(retain)..];
             let over = (held.bytes.len() + kept.len()).saturating_sub(retain);
             held.bytes.drain(..over);
@@ -135,8 +149,13 @@ impl TerminalOutput {
             let length = held.bytes.len();
             let needed = length + kept.len();
             if needed > held.bytes.capacity() {
-                let room = (2 * held.bytes.capacity()).min(retain).max(needed);
-                held.bytes.reserve_exact(room - length);
+                let room = if retain > self.limits.settled {
+                    // A window is behind. With no room to spare each piece would move all that waits for it.
+                    (needed + needed / 4).min(self.limits.retain)
+                } else {
+                    (2 * held.bytes.capacity()).min(retain)
+                };
+                held.bytes.reserve_exact(room.max(needed) - length);
             } else if held.bytes.capacity() > 2 * needed.max(self.limits.settled) {
                 // A window was behind and is not any more.
                 held.bytes.shrink_to(needed.max(self.limits.settled));
@@ -159,12 +178,8 @@ impl TerminalOutput {
         let mut held = self.lock();
         let end = held.end();
         let now = Instant::now();
-        // An older place that somebody may still come for stays the first.
-        let from = held
-            .promised
-            .filter(|(_, until)| *until > now)
-            .map_or(end, |(from, _)| from);
-        held.promised = Some((from, now + self.limits.stall));
+        held.promised.retain(|(_, until)| *until > now);
+        held.promised.push((end, now + self.limits.stall));
         end
     }
 
@@ -237,12 +252,15 @@ impl TerminalOutput {
         let mut held = self.lock();
         let end = held.end();
         let position = match from {
-            JoinFrom::Oldest => held.start,
+            // Not the first byte held, or the window would never learn that there was more.
+            JoinFrom::Oldest => 0,
             JoinFrom::Offset(asked) if asked > end => return Err(end),
             JoinFrom::Offset(asked) => asked,
         };
         // The window that was waited for. From here on its own place keeps what it needs.
-        held.promised = held.promised.filter(|(from, _)| *from != position);
+        if let Some(place) = held.promised.iter().position(|(from, _)| *from == position) {
+            held.promised.swap_remove(place);
+        }
         let id = held.next_reader;
         held.next_reader += 1;
         held.readers.insert(
@@ -316,6 +334,7 @@ impl OutputReader {
             reader.position = self.position;
             reader.progress = Instant::now();
             reader.stalled = false;
+            held.settle(&self.output.limits);
         }
         self.output.moved.notify_waiters();
     }
@@ -352,7 +371,11 @@ impl OutputReader {
 
 impl Drop for OutputReader {
     fn drop(&mut self) {
-        self.output.lock().readers.remove(&self.id);
+        {
+            let mut held = self.output.lock();
+            held.readers.remove(&self.id);
+            held.settle(&self.output.limits);
+        }
         self.output.moved.notify_waiters();
     }
 }
@@ -612,8 +635,18 @@ mod tests {
         let bytes = vec![b'y'; 600];
         assert_eq!(reader.next(2000).await, Chunk::Bytes { at: 500, bytes });
         drop(reader);
+        output.append(&[b'z'; 300]);
+        assert_eq!(
+            output.held().1.len(),
+            300,
+            "the first came, and the second is waited for"
+        );
+        let mut second = output.join(JoinFrom::Offset(1100)).unwrap();
+        let bytes = vec![b'z'; 300];
+        assert_eq!(second.next(2000).await, Chunk::Bytes { at: 1100, bytes });
+        drop(second);
         output.append(b"!");
-        assert_eq!(output.held().1.len(), 100, "it came");
+        assert_eq!(output.held().1.len(), 100, "both came");
 
         // One that never comes is waited for as long as one that stalls.
         let _ = output.offset();
@@ -622,6 +655,47 @@ mod tests {
         tokio::time::advance(SETTLES.stall).await;
         output.append(b"?");
         assert_eq!(output.held().1.len(), 100);
+    }
+
+    #[tokio::test]
+    async fn one_that_reads_from_the_start_is_told_what_is_gone() {
+        let output = output(SETTLES);
+        output.append(&[b'x'; 5000]);
+        let mut reader = output.join(JoinFrom::Oldest).unwrap();
+        assert_eq!(reader.next(2000).await, Chunk::Gap { from: 0, to: 4900 });
+        assert_eq!(
+            reader.next(2000).await,
+            Chunk::Bytes {
+                at: 4900,
+                bytes: vec![b'x'; 100]
+            }
+        );
+        assert!(!waits(&output).await, "what is gone holds nothing up");
+    }
+
+    #[tokio::test]
+    async fn gives_the_memory_back_when_a_window_has_caught_up() {
+        let output = output(SETTLES);
+        let mut slow = output.join(JoinFrom::Oldest).unwrap();
+        let mut moves = 0;
+        let mut room = 0;
+        for _ in 0..90 {
+            output.append(&[b'x'; 10]);
+            let now = output.lock().bytes.capacity();
+            moves += u32::from(now != room);
+            room = now;
+        }
+        assert!(moves < 20, "{moves} moves for 90 pieces");
+        assert_eq!(
+            slow.next(900).await,
+            Chunk::Bytes {
+                at: 0,
+                bytes: vec![b'x'; 900]
+            }
+        );
+        slow.delivered();
+        assert_eq!(output.held().1.len(), 100, "and the terminal wrote nothing since");
+        assert!(output.lock().bytes.capacity() <= 200);
     }
 
     #[test]

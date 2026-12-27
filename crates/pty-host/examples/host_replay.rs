@@ -393,10 +393,10 @@ mod replay {
         for word in words.iter().skip(1) {
             let wanted: u64 = word.parse().unwrap();
             IS_PACED.store(false, Ordering::Relaxed);
-            for _ in last.0..wanted {
+            for index in last.0..wanted {
                 let session = spawn("busy").await;
                 // Eight are on screen, as in the bench.
-                if last.0 < 8 {
+                if index < 8 {
                     read(guard.clone(), session, |_| {}).await;
                 }
             }
