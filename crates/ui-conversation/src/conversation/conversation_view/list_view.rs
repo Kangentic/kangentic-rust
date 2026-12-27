@@ -12,7 +12,9 @@ use web_sys::{Element, HtmlElement, ScrollBehavior, ScrollToOptions};
 use super::ConversationViewPaging;
 use crate::conversation::conversation_paging::WindowEdge;
 use crate::conversation::display_rows::{DisplayRows, Row};
-use crate::conversation::rows_while_scrolling::{NextDrawing, next_drawing, rows_while_scrolling};
+use crate::conversation::rows_while_scrolling::{
+    NextDrawing, SCROLL_RESTS_AFTER_MS, next_drawing, rows_while_scrolling,
+};
 use crate::conversation::scrollbar_math::{
     BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom, shows_rail,
 };
@@ -23,8 +25,6 @@ use crate::conversation::virtual_list::{
 };
 use crate::page::{PassiveListener, set_scroll_top, user_agent};
 
-/// The library takes the list to rest after this long without a scroll.
-const SCROLL_RESTS_AFTER_MS: i32 = 150;
 const WHEEL_RESTS_AFTER_MS: i32 = 150;
 /// History is asked for when the reader is this many windows away from it.
 const PREFETCH_VIEWPORTS: f64 = 2.0;

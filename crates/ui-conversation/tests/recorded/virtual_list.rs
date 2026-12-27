@@ -139,6 +139,8 @@ struct Host {
     page: Page,
     is_attached: bool,
     must_draw: bool,
+    /// The first and the last row of the last drawing, and where each row between them stood in it.
+    stood: Option<(usize, usize, Vec<Option<f64>>)>,
     /// The rows in the page, in the order they came, and their places.
     nodes: Vec<(usize, usize)>,
     /// The rows whose height the size watch tells in this frame, in the order it was asked.
@@ -155,6 +157,13 @@ impl Host {
     /// Does what the list asks for.
     fn follow(&mut self) {
         let asks = self.list.take_asks();
+        if asks.redraw && !asks.has_moved && !self.must_draw && self.list.is_scrolling() {
+            // The view lets such a drawing wait, so no row that is drawn may have to move.
+            let stood = self.stood.take();
+            let stands = stood.as_ref().map(|(first, last, _)| self.places(*first, *last));
+            assert_eq!(stands, stood);
+            self.stood = stood;
+        }
         self.must_draw |= asks.redraw;
         self.waiting
             .extend(asks.frame_at_top.then_some(Waiting::FrameAtTop));
@@ -165,6 +174,11 @@ impl Host {
         if asks.measure {
             self.news = self.nodes.iter().map(|(row, _)| *row).collect();
         }
+    }
+
+    fn places(&mut self, first: usize, last: usize) -> (usize, usize, Vec<Option<f64>>) {
+        let start = |index| self.list.placed_item(index).map(|item| item.start);
+        (first, last, (first..=last).map(start).collect())
     }
 
     fn draw(&mut self) {
@@ -178,6 +192,7 @@ impl Host {
         self.list.set_rows(self.rows.clone(), options);
         let drawn = self.list.drawn_rows();
         let start = drawn.and_then(|drawn| self.list.drawn_item(drawn.first));
+        self.stood = drawn.map(|drawn| self.places(drawn.first, drawn.last));
         let total = self.list.total_size();
         self.page.note(json!([
             "drawn",

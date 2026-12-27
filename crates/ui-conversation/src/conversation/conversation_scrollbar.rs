@@ -18,6 +18,7 @@ use super::conversation_skeleton::ConversationSkeleton;
 use super::conversation_view::LogicalScroll;
 use super::display_rows::DisplayRows;
 use super::entry::EntryParts;
+use super::rows_while_scrolling::SCROLL_RESTS_AFTER_MS;
 use super::scrollbar_math::{
     BOTTOM_EPSILON_PX, ScrollGeometry, ScrollbarLook, ThumbGeometry, compute_thumb_geometry,
     is_scrolled_to_bottom, shows_rail, thumb_position_to_offset,
@@ -51,8 +52,6 @@ impl LogicalDrag {
 /// A drag that rests this long in history that is not loaded asks for it.
 const FAR_REST_MS: i32 = 120;
 const FAR_RETRY_MS: i32 = 1000;
-/// The thumb is drawn at its exact place once nothing scrolled for this long, as the list is.
-const REST_MS: i32 = 150;
 
 const RAIL_WIDTH_PX: f64 = 14.0;
 const THUMB_MARGIN_PX: f64 = 3.0;
@@ -79,7 +78,7 @@ struct Dragging {
     /// As the page said last. A drawing takes it from here.
     read: Cell<Option<ScrollGeometry>>,
     drawn: Cell<Option<ScrollbarLook>>,
-    /// Draws what a scroll left out.
+    /// Draws the thumb at its exact place when the scroll rests, as the list does with its rows.
     rest: RefCell<Option<Timeout>>,
     drag_apply: RefCell<Option<Frame>>,
     pending_offset: Cell<Option<f64>>,
@@ -297,7 +296,7 @@ pub fn ConversationScrollbar(
                     let next = geometry_of(&element);
                     if held_far.peek().is_none() && waiting.looks_as_drawn(next, &rail) {
                         waiting.read.set(Some(next));
-                        drop(waiting.rest.replace(Timeout::new(REST_MS, read)));
+                        drop(waiting.rest.replace(Timeout::new(SCROLL_RESTS_AFTER_MS, read)));
                     } else {
                         read();
                     }
@@ -480,10 +479,10 @@ pub fn ConversationScrollbar(
         .as_ref()
         .zip(drag_logical())
         .and_then(|(logical, drag)| logical.time_at(drag.logical));
-    use_effect_on(shows_rail, move |shows_rail| {
-        // The view knows before this has asked the page.
-        if let Some(changed) = onshowrailchange.filter(|_| was_read) {
-            changed.call(*shows_rail);
+    // The view guesses it before this has asked the page, so it hears the first answer too when that is no.
+    use_effect_on(was_read.then_some(shows_rail), move |shows_rail| {
+        if let Some((changed, shows_rail)) = onshowrailchange.zip(*shows_rail) {
+            changed.call(shows_rail);
         }
     });
 

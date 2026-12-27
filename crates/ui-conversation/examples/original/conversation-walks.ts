@@ -65,6 +65,8 @@ const VIEWS: Walk[] = [
   ]),
   view('copies a heading and a paragraph', { entries: [agent('blocks', 0, [says('## HEADING_ALPHA\n\nPARAGRAPH_BODY_ALPHA.')])] }, [{ copy: 'css:[data-turn-uuid="blocks"]' }]),
   view('that fits has no rail', { entries: many(2) }, [{ wait: 300 }, { wheel: [0, 1], on: LIST }, { set: { props: { entries: many(12) } } }, { wait: 300 }, { set: { props: { entries: many(2) } } }, { wait: 300 }]),
+  view('that is lower than it was thought has no rail', { entries: Array.from({ length: 8 }, (_, index) => ({ kind: 'system', uuid: `boundary-${index}`, ts: at(index), subtype: 'session_boundary', text: 'New session' })) }, [{ wait: 300 }]),
+  view('that comes back shorter has no rail', { entries: many(12) }, [{ wait: 300 }, { set: { props: { entries: [] } } }, { wait: 300 }, { set: { props: { entries: many(2) } } }, { wait: 300 }]),
   view('a wide table and a long word', { entries: [agent('wide', 0, [says(`| ${Array.from({ length: 30 }, (_, index) => `Col${index}`).join(' | ')} |\n|${' --- |'.repeat(30)}\n| ${Array.from({ length: 30 }, (_, index) => `Val${index}`).join(' | ')} |\n\n${'Unbreakable'.repeat(20)}`)])] }, [{ wait: 300 }], { width: 420 }),
   view('a turn that comes twice', { entries: [user('same', 0, 'DUPUUID_FIRST'), agent('other', 1, [says('DUPUUID_MIDDLE')]), user('same', 2, 'DUPUUID_REPLAY')] }, [{ wait: 100 }]),
   view('degraded', { entries: many(3), degraded: true, source: 'index', archivedAgentName: 'Claude Code' }, []),

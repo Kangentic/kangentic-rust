@@ -6,11 +6,15 @@
 
 use super::virtual_list::{DrawnRows, OVERSCAN};
 
+/// The library takes the list to rest after this long without a scroll.
+pub const SCROLL_RESTS_AFTER_MS: i32 = 150;
 /// With fewer rows than this beyond the view, more are drawn.
 const FEW: usize = 4;
 /// So many are drawn beyond the view then.
 const MANY: usize = OVERSCAN + 4;
-/// Rows the reader scrolled away from stay until they are this far off.
+/// A drawing leaves out rows the reader scrolled away from once they are this far off. The next drawing comes some
+/// `MANY - FEW` rows later, so until then there are up to 40, and near an end of
+/// the list, where no more rows can come, a few more.
 const LEFT_BEHIND: usize = 32;
 
 /// When the rows for a new place of the view have to be drawn.
@@ -52,11 +56,8 @@ pub fn rows_while_scrolling(drawn: DrawnRows, in_view: DrawnRows, last_row: usiz
         // A jump. Nothing that is in the page is of use.
         return around(OVERSCAN);
     }
-    if drawn.first <= few.first && drawn.last >= few.last {
-        return DrawnRows {
-            first: drawn.first,
-            last: drawn.last.min(last_row),
-        };
+    if has_around(drawn, in_view, FEW, last_row) {
+        return drawn;
     }
     DrawnRows {
         first: if drawn.first > few.first {
@@ -99,7 +100,9 @@ mod tests {
                 "{drawn:?} for {in_view:?}"
             );
             assert!(drawn.last <= LAST_ROW);
-            assert!(drawn.last - drawn.first <= 5 + 2 * LEFT_BEHIND);
+            let left_behind = in_view.first.saturating_sub(drawn.first);
+            let left_behind = left_behind.max(drawn.last.saturating_sub(in_view.last));
+            assert!(left_behind <= LEFT_BEHIND + MANY, "{drawn:?} for {in_view:?}");
         }
         count
     }
