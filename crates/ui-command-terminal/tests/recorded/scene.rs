@@ -262,6 +262,14 @@ impl Play {
         }
     }
 
+    /// Mounts a hook, and leaves without an answer what it asks. Nothing of it is written down.
+    pub fn mount_unanswered(&self, name: &str, values: &[Value]) {
+        self.mount(name.to_owned(), values);
+        self.settle();
+        self.scene.calls.take();
+        self.scene.lines.take();
+    }
+
     /// Lets everything go on that can.
     fn settle(&self) {
         for _ in 0..8 {

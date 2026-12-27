@@ -1,22 +1,66 @@
 //! The search in the ended conversations: in their names at once, and in their text once the main process answers.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_artifact_viewer::bridge::messages::sessions::SearchCommandTerminalHistory;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, Number};
+use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_memo_with};
+use kangentic_ui_hooks::search_as_typed::SearchAsTyped;
 use kangentic_ui_stores_board::screen::use_effect_on;
-use kangentic_ui_stores_board::{Rows, Shared, Subscription};
+use kangentic_ui_stores_board::{Rows, Shared};
 use serde::Serialize;
 
-use crate::command_terminal_page::use_command_terminal_page;
+use crate::command_terminal_page::{CommandTerminalPage, use_command_terminal_page};
 use crate::earlier_search::{EarlierMatch, HighlightedText, MatchedRange, match_earlier_entries};
 
-const TEXT_SEARCH_DEBOUNCE_MS: f64 = 200.0;
+/// How long the typing rests at most before the text is searched. 0.74.0 always waits for it.
+const TEXT_SEARCH_REST_MS: f64 = 200.0;
+
+/// What is searched: the project, and what is typed.
+type SearchKey = (String, String);
+type TextSearch = SearchAsTyped<SearchKey, Result<CommandTerminalHistorySearchResult, CaughtError>>;
+
+/// Runs a search among the work of the page.
+struct PageWork(CommandTerminalPage);
+
+impl Spawn for PageWork {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        drop(self.0.start(work));
+    }
+}
+
+/// The searches in the text of the ended conversations. The newest answer goes to `answer`.
+fn text_search(page: CommandTerminalPage, answer: Live<Option<TextAnswer>>) -> TextSearch {
+    let timers = Rc::clone(&page.windows.timers);
+    let work = Rc::new(PageWork(page.clone()));
+    let ask = move |(project_id, query): &SearchKey| {
+        let asked = page.ask(SearchCommandTerminalHistory {
+            project_id: project_id.clone(),
+            query: query.clone(),
+        });
+        Box::pin(asked) as LocalBoxFuture<'static, _>
+    };
+    let hear = move |(project_id, query): SearchKey, result: Result<_, CaughtError>| {
+        let result = result.unwrap_or(CommandTerminalHistorySearchResult {
+            indexing_off: false,
+            hits: Vec::new(),
+        });
+        answer.set(|Whole(answer)| {
+            *answer = Some(TextAnswer {
+                project_id,
+                query,
+                result,
+            });
+        });
+    };
+    SearchAsTyped::new(TEXT_SEARCH_REST_MS, timers, work, Box::new(ask), Box::new(hear))
+}
 
 #[derive(Clone, PartialEq)]
 struct TextAnswer {
@@ -88,41 +132,10 @@ pub fn use_earlier_search(
     let project_id = project_id.filter(|id| !id.is_empty()).map(str::to_owned);
     let trimmed = js::trim(query).to_owned();
     let answer = use_hook(Live::<Option<TextAnswer>>::default);
-    let newest_read = use_hook(|| Rc::new(Cell::new(0_u64)));
-
-    use_effect_on((project_id.clone(), trimmed.clone()), {
-        let answer = answer.clone();
-        move |(project_id, query)| {
-            let read = newest_read.get() + 1;
-            newest_read.set(read);
-            let project_id = project_id.clone().filter(|_| !query.is_empty())?;
-            let (query, timers) = (query.clone(), Rc::clone(&page.windows.timers));
-            let search = move || {
-                let asked = page.ask(SearchCommandTerminalHistory {
-                    project_id: project_id.clone(),
-                    query: query.clone(),
-                });
-                drop(page.start(async move {
-                    let nothing = CommandTerminalHistorySearchResult {
-                        indexing_off: false,
-                        hits: Vec::new(),
-                    };
-                    let result = asked.await.unwrap_or(nothing);
-                    if read == newest_read.get() {
-                        answer.set(|Whole(answer)| {
-                            *answer = Some(TextAnswer {
-                                project_id,
-                                query,
-                                result,
-                            });
-                        });
-                    }
-                }));
-            };
-            let timer = timers.set_timeout(TEXT_SEARCH_DEBOUNCE_MS, Box::new(search));
-            Some(Subscription::new(move || timers.clear_timeout(timer)))
-        }
-    });
+    let search = use_hook(|| text_search(page, answer.clone()));
+    let wanted = project_id.clone().filter(|_| !trimmed.is_empty());
+    let wanted = wanted.map(|project_id| (project_id, trimmed.clone()));
+    use_effect_on(wanted, move |wanted| search.want(wanted.clone()));
 
     // An answer for the start of what is typed now stays until the next one comes.
     let is_held = |answer: &TextAnswer| {
