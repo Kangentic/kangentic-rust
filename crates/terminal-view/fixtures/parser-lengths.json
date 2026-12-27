@@ -2,9 +2,9 @@
   "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
   "cases": [
     {"input":["x",10000000],"output":[10000000,2,10000000,3]},
-    {"input":["x",10000002],"output":[2,3]},
+    {"input":["x",10000001],"output":[2,3]},
     {"input":["日",10000000],"output":[10000000,2,10000000,3]},
     {"input":["🎉",5000000],"output":[10000000,2,10000000,3]},
-    {"input":["🎉",5000002],"output":[2,3]}
+    {"input":["🎉",5000001],"output":[2,3]}
   ]
 }

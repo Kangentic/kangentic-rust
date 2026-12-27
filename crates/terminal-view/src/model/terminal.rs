@@ -23,9 +23,9 @@ const MIN_COLUMNS: usize = 2;
 const MIN_ROWS: usize = 1;
 /// A repeated letter is printed in parts of about this many bytes.
 const REPEATED_PART: usize = 4096;
-/// The most characters a repeated letter with marks on it may add. One of any length can be asked for 2,147,483,647
-/// times, and nothing else a program writes takes more memory than the program sent.
-const MOST_REPEATED: usize = 10_000_000;
+/// The most bytes one code adds by repeating a letter with marks on it, less what its row already holds of such letters.
+/// A mark can join the same cell each time, so without an end a short code could fill the memory.
+const MOST_REPEATED: usize = 65_536;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MouseProtocol {
@@ -998,32 +998,45 @@ impl Content {
         }
         let buffer = self.buffer();
         let mut text = String::new();
+        let mut held = 0;
         if let (Some(line), Ok(column)) = (
             buffer.line(buffer.y),
             usize::try_from(buffer.x - self.preceding.width as i32),
         ) {
             line.push_text(column, &mut text);
+            held = line.combined_len();
         }
-        let characters = text.chars().count();
-        if characters == 0 {
+        let mut characters = text.chars();
+        let Some(first) = characters.next() else {
+            return;
+        };
+        let width = usize::from(wcwidth_v11(first));
+        let count = if width > 0 && characters.next().is_none() {
+            self.repeats_that_show(count as usize, width)
+        } else {
+            // Each mark can join the same cell, so every one of them counts.
+            (count as usize).min(MOST_REPEATED.saturating_sub(held) / text.len())
+        };
+        if count == 0 {
             return;
         }
-        let mut count = self.repeats_that_show(count as usize);
-        if characters > 1 {
-            count = count.min(MOST_REPEATED / characters);
-        }
-        let in_part = (REPEATED_PART / text.len()).clamp(1, count.max(1));
+        let in_part = (REPEATED_PART / text.len()).clamp(1, count);
         let part = text.repeat(in_part);
         let whole = iter::repeat_n(part.as_str(), count / in_part);
         let rest = &part[..count % in_part * text.len()];
         self.print_run(whole.chain(iter::once(rest).filter(|rest| !rest.is_empty())));
     }
 
-    /// The count of a repeated letter with no more rows than it takes to fill the screen and the history twice. xterm
+    /// The count of a repeated letter with no more than it takes to fill the screen and the history three times. xterm
     /// prints them all, up to 2,147,483,647. Once every row holds the letter, only the place in the last row still
-    /// changes, so whole rows are left out.
-    fn repeats_that_show(&self, count: usize) -> usize {
-        let in_row = self.columns / self.preceding.width.max(1) as usize;
+    /// changes, so whole rows are left out. `width` is the letter's own, because after a resize the cell that is
+    /// repeated can hold another letter than the last one printed.
+    fn repeats_that_show(&self, count: usize, width: usize) -> usize {
+        if !self.modes.wraparound {
+            // At the end of the row, each one goes over the last or is dropped.
+            return count.min(self.columns);
+        }
+        let in_row = self.columns / width;
         let full = in_row * self.buffer().max_len();
         if count <= full * 3 {
             return count;

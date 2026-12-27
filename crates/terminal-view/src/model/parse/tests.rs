@@ -97,17 +97,18 @@ fn hands_over_what_the_original_does() {
 #[test]
 fn drops_a_text_as_long_as_the_original_does() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "parser-lengths") {
-        let half = case.argument::<String>(0).repeat(case.argument::<usize>(1) / 2);
+        let (unit, count): (String, usize) = (case.argument(0), case.argument(1));
+        let (start, end) = (unit.repeat(count / 2), unit.repeat(count - count / 2));
         let mut log = Log::default();
         let mut parser = Parser::new();
         for piece in [
             "\x1b]52;",
-            &half,
-            &half,
+            &start,
+            &end,
             "\x07\x1b]52;ab\x07",
             "\x1bP$q",
-            &half,
-            &half,
+            &start,
+            &end,
             "\x1b\\\x1bP$qabc\x1b\\",
         ] {
             parser.advance(&mut log, piece);

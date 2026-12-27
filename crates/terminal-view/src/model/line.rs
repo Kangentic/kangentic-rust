@@ -238,6 +238,11 @@ impl Line {
         }
     }
 
+    /// The bytes that letters with marks on them take.
+    pub(super) fn combined_len(&self) -> usize {
+        self.combined.0.iter().map(|(_, text)| text.len()).sum()
+    }
+
     /// Writes one cell. A column past the end is ignored, as a write past a typed array is.
     pub fn set(&mut self, column: usize, code: u32, width: u32, attributes: &Attributes) {
         if column >= self.columns {

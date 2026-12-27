@@ -178,4 +178,11 @@ export const HABITS: Record<string, GridCase> = {
   'repeat after a string nobody reads': [[12, 3], 10, [`a${ESC}_Gx${CSI}2b\r\nb${ESC}_Gx\x9c${CSI}2b\r\nc${ESC}Xx${CSI}2b`]],
   'repeat until every line is full': [[7, 3], 2, [`ab${CSI}199b`, `\r\n日${CSI}198b`, `${CSI}?7l\r\nxe\u0301${CSI}197b`, `${CSI}?7h${CSI}1;2r${CSI}H12${CSI}196b`]],
   'repeat far past the last line': [[7, 3], 2, [`ab${CSI}70000b`, `\r\n日${CSI}70001b`, `${CSI}4h\r\nx${CSI}70002b`]],
+  'repeat in several parts': [[80, 24], 200, [`a${CSI}5000b`, `\r\n日${CSI}5000b`]],
+  'repeat with no wrapping': [[6, 3], 10, [`${CSI}?7la${CSI}70000b\r\n日${CSI}70000b`, `\r\nx日${CSI}4h${CSI}70001b`]],
+  'repeat a wide letter with a mark and no wrapping': [[6, 3], 10, [`${CSI}?7lab日\u0301${CSI}200b`]],
+  'repeat a mark on its own': [[5, 2], 1, [`${CSI}?7l${CSI}3G\u0301c日${CSI}200b`]],
+  'repeat after a resize': [[10, 3], 10, [`${CSI}?1049habcdef日`, { size: [6, 3] }, `${CSI}100b`]],
+  'repeat inside margins on the second screen': [[7, 4], 2, [`${CSI}?1049h${CSI}2;3r${CSI}2Hab${CSI}70000b`, `${CSI}4Hc${CSI}70001b`]],
+  'colors and styles past their range': [[8, 3], 10, [`${CSI}38;2;300;256;1;48:2::511:0:0mx${CSI}0;4:6my${CSI}0;3ma${CSI}23mb`]],
 };

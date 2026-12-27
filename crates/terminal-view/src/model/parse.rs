@@ -156,14 +156,17 @@ impl Parser {
                     if !matches!(code, CANCEL | SUBSTITUTE) {
                         self.end_string(commands, step.action);
                     }
-                    self.system_command.close();
-                    self.status_request.close();
                     if code == ESCAPE {
                         next = State::Escape;
                     }
                     self.clear();
                     commands.end_sequence();
                 }
+            }
+            // An 8 bit code ends a string too, and has an action of its own.
+            if next != self.state && matches!(self.state, State::OscString | State::DcsPassthrough) {
+                self.system_command.close();
+                self.status_request.close();
             }
             self.state = next;
             index = end;

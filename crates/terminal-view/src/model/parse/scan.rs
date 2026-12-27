@@ -1,7 +1,7 @@
 //! Finds where a run of plain text ends.
 
 /// The first byte, in UTF-8, of U+0080 to U+00BF. Up to U+009F those are control codes.
-pub(super) const UPPER_CONTROL_LEAD: u8 = 0xC2;
+const UPPER_CONTROL_LEAD: u8 = 0xC2;
 const DELETE: u8 = 0x7F;
 
 const STEP: usize = 8;

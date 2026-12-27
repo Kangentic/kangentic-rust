@@ -60,8 +60,9 @@ export function lengths(unit: string, count: number): number[] {
   const keep = (text: string): boolean => { found.push(text.length); return true; };
   parser.registerOscHandler(52, new OscHandler(keep));
   parser.registerDcsHandler({ intermediates: '$', final: 'q' }, new DcsHandler(keep));
-  const half = unit.repeat(count / 2);
-  parse(parser, ['\x1b]52;', half, half, '\x07\x1b]52;ab\x07', '\x1bP$q', half, half, '\x1b\\\x1bP$qabc\x1b\\']);
+  const start = unit.repeat(count >> 1);
+  const end = unit.repeat(count - (count >> 1));
+  parse(parser, ['\x1b]52;', start, end, '\x07\x1b]52;ab\x07', '\x1bP$q', start, end, '\x1b\\\x1bP$qabc\x1b\\']);
   return found;
 }
 
@@ -94,5 +95,5 @@ export const PARSED: string[][] = [
   ['\ufeffa\x1b\ufeff[1\ufeffmb', '\ufeff', '\x1b]0;x\ufeffy\x07'],
   ['ab\x08c\x18d\x1ae\x7ff\x19g\x1ch\x00i'],
 ];
-/** The longest text xterm takes, one unit more, and the same in letters of three bytes and of two units. */
-export const LONG: [string, number][] = [['x', 10_000_000], ['x', 10_000_002], ['\u65e5', 10_000_000], ['\u{1f389}', 5_000_000], ['\u{1f389}', 5_000_002]];
+/** The longest text xterm takes, one letter more, and the same in letters of three bytes and of two units. */
+export const LONG: [string, number][] = [['x', 10_000_000], ['x', 10_000_001], ['\u65e5', 10_000_000], ['\u{1f389}', 5_000_000], ['\u{1f389}', 5_000_001]];

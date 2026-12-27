@@ -236,6 +236,45 @@ proptest! {
     }
 }
 
+/// Every last byte of a control sequence with every mark and byte before it, and the largest number twice.
+#[test]
+fn no_code_stops_at_the_largest_number() {
+    let mut terminal = open([30, 8], 20);
+    for mark in ["", "<", "=", ">", "?"] {
+        for before in ["", " ", "!", "\"", "$", "'"] {
+            for last in '@'..='~' {
+                terminal.write(&format!("a\x1b[{mark}2147483647;2147483647{before}{last}b"));
+                terminal.take_events();
+            }
+        }
+    }
+    terminal.write("\x18\x1b\\\x1bcok");
+    let buffer = terminal.content().buffer();
+    assert!(buffer.lines.len() <= 28);
+    assert_eq!(buffer.lines[0].text(true, 0, None), "ok");
+}
+
+/// xterm adds every mark it is asked for. Here one short code after the other must not fill the memory.
+#[test]
+fn repeated_marks_stay_small() {
+    let marks = "\u{301}".repeat(500);
+    for (setup, code) in [
+        ("", "e\u{301}\x1b[2147483647b".to_owned()),
+        ("", format!("a{marks}\x1b[2147483647b")),
+        ("\x1b[?7lab", "日\u{301}\x1b[2147483647b".to_owned()),
+    ] {
+        let mut terminal = open([6, 3], 2);
+        terminal.write(setup);
+        for _ in 0..200 {
+            terminal.write(&code);
+        }
+        for line in &terminal.content().buffer().lines {
+            let units: usize = (0..line.len()).map(|column| line.units(column)).sum();
+            assert!(units < 100_000, "{units}");
+        }
+    }
+}
+
 fn session(name: &str, scrollback: usize, sizes: &[[usize; 2]]) -> Value {
     let file = format!(
         "{}/../../tests/captures/fixtures/demo/{name}.json",
