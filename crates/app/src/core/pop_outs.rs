@@ -403,7 +403,8 @@ impl PopOutApp for AppOfPopOuts {
         };
         match pop_out_bounds_change(&self.configs.load(), kind, window, display_at) {
             Ok(Some(change)) => {
-                self.configs.save(&change);
+                // It is written without anybody waiting for the answer.
+                drop(self.configs.save_later(&change));
             }
             Ok(None) => {}
             Err(error) => tracing::error!("[pop-out] The place of {kind} was not saved: {error}"),

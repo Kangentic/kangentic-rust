@@ -52,7 +52,8 @@ pub fn keep_the_place(desk: &Desk, desktop: &Desktop) {
         let (configs, link) = (configs.clone(), link.clone());
         waiting.set(Some(timers.after(SAVE_DELAY, move || {
             if let Some(change) = link.standing(None).and_then(place_to_save) {
-                configs.save(&change);
+                // It is written without anybody waiting for the answer.
+                drop(configs.save_later(&change));
             }
         })));
     }));
