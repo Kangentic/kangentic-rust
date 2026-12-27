@@ -12,6 +12,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::DevtoolsRegister;
 use kangentic_app_services::task_cleanup::outside::WorktreePreviews;
 use kangentic_browser_driver::DiskShotFiles;
@@ -123,22 +124,32 @@ impl WorktreePreviews for StopsOfPreviews {
     }
 }
 
-/// The original writes to the agent's settings in the user's home folder, which the port never touches.
-struct TrustsNothing;
+/// Writes to the agent's settings in the home folder that the agents have. That is the user's own only in a preview with real
+/// agents, and there nothing changes but what is said of this preview's folders (`Starting::agents`).
+pub struct TrustOfAgents(pub Arc<AgentRegistry>);
 
 #[async_trait]
-impl PreviewAgents for TrustsNothing {
-    async fn ensure_trust(&self, _agent: &str, _folder: &str) -> Result<(), String> {
-        Ok(())
+impl PreviewAgents for TrustOfAgents {
+    async fn ensure_trust(&self, agent: &str, folder: &str) -> Result<(), String> {
+        let Some(adapter) = self.0.get(agent) else {
+            return Ok(());
+        };
+        let trusted = adapter.ensure_trust(folder, None);
+        trusted.await.map_err(|error| error.to_string())
     }
 
-    async fn decline_external_instruction_imports(&self, _agent: &str, _folder: &str) -> Result<(), String> {
-        Ok(())
+    async fn decline_external_instruction_imports(&self, agent: &str, folder: &str) -> Result<(), String> {
+        let adapter = self.0.get(agent);
+        let Some(declined) = adapter.and_then(|adapter| adapter.decline_external_instruction_imports(folder))
+        else {
+            return Ok(());
+        };
+        declined.await.map_err(|error| error.to_string())
     }
 }
 
 /// The projects of a preview. Each is a clone below the test projects.
-pub fn clones(app: AppData, off_main: Arc<OffMain>) -> PreviewClones {
+pub fn clones(app: AppData, off_main: Arc<OffMain>, agents: Arc<dyn PreviewAgents>) -> PreviewClones {
     PreviewClones::new(PreviewCloneParts {
         app,
         git: PreviewGit {
@@ -146,7 +157,7 @@ pub fn clones(app: AppData, off_main: Arc<OffMain>) -> PreviewClones {
             environment: process_environment(),
             platform: Platform::current(),
         },
-        agents: Arc::new(TrustsNothing),
+        agents,
         files: Arc::new(SystemFiles),
         clock: Arc::new(SystemClock),
     })
@@ -166,6 +177,19 @@ mod tests {
     use crate::core::outside::{Log, NoReports};
     use crate::core::programs::OnlyGit;
     use crate::core::tests::git_messages::{fill_repository, git};
+
+    struct TrustsNothing;
+
+    #[async_trait]
+    impl PreviewAgents for TrustsNothing {
+        async fn ensure_trust(&self, _: &str, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        async fn decline_external_instruction_imports(&self, _: &str, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+    }
 
     /// The guard lets through one command that reads the worktree. This is that command as the clones ask it.
     // runs-here: the only process is git, in a temp folder
@@ -195,7 +219,7 @@ mod tests {
         let programs = Elsewhere(Arc::new(only_git.previews(Some(from.clone()))));
         let off_main = OffMain::new(Arc::new(programs), Platform::current(), None);
 
-        let copies = clones(data, Arc::new(off_main));
+        let copies = clones(data, Arc::new(off_main), Arc::new(TrustsNothing));
         for name in ["Project 1", "Project 2"] {
             let project = copies.create(&from).await.unwrap();
             assert_eq!(project.name, name);

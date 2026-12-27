@@ -870,6 +870,7 @@ impl SessionManager {
             refusals: self.refusals.borrow().clone(),
             hook_node: parts.hook_node.clone(),
             home: parts.home.clone(),
+            gate: parts.gate.clone(),
         });
         let request = SpawnRequest {
             input: start.input.clone(),

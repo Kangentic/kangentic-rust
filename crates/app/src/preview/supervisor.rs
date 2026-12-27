@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 use kangentic_app_core::start::DEV_RESTART_BACKGROUND_LINE;
 use kangentic_run_guard::RunGuard;
 
+use super::agents::{PreviewAgents, write_mock_agent};
 use super::children::Builder;
 use super::core_updates::{CoreUpdates, Found};
 use super::data;
@@ -42,7 +43,7 @@ const SERVER_AGAIN: Duration = Duration::from_secs(15);
 
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
-pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> {
+pub fn run(place: &Place, port: u16, fresh: bool, agents: PreviewAgents) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let files = Files::new(checkout, port);
     files
@@ -51,13 +52,13 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
     let log = OpenOptions::new().create(true).append(true).open(files.log());
     let log = Log(log.map_err(AppError::io("cannot write the log of the preview"))?);
     // Nobody sees what this program prints.
-    hold_together(place, port, fresh, &files, &log).inspect_err(|error| log.say(&error.to_string()))
+    hold_together(place, port, (fresh, agents), &files, &log).inspect_err(|error| log.say(&error.to_string()))
 }
 
 fn hold_together(
     place: &Place,
     port: u16,
-    fresh: bool,
+    how: (bool, PreviewAgents),
     files: &Files,
     log: &Log,
 ) -> Result<ExitCode, AppError> {
@@ -79,6 +80,10 @@ fn hold_together(
     let stop = Stop::watch(files.clone());
     let data = place.preview_data_dir();
     log.say(&format!("Data: {}", data.display()));
+    log.say(match how.1 {
+        PreviewAgents::Mock => "Agents: the mock one.",
+        PreviewAgents::Real => "Agents: real ones, on the cheapest model at the lowest effort.",
+    });
     if let Ok(program) = std::env::current_exe() {
         // For whoever has lost what the launcher said.
         log.say(&format!("Watch: {}", watch_with(&program, port)));
@@ -86,7 +91,7 @@ fn hold_together(
 
     // The builders end with the preview. What the window started stays until its core has written its last.
     let mut together = None;
-    let ended = Preview::prepare(place, port, fresh, files, log, &stop).and_then(|mut preview| {
+    let ended = Preview::prepare(place, port, how, files, log, &stop).and_then(|mut preview| {
         let held = Together::new(&preview.guard);
         let held = held.map_err(AppError::io("cannot hold the programs of the preview together"))?;
         preview.run(together.insert(held))
@@ -215,6 +220,7 @@ struct Preview<'a> {
     program: PathBuf,
     port: u16,
     fresh: bool,
+    agents: PreviewAgents,
     builders: Option<Running>,
 }
 
@@ -229,7 +235,7 @@ impl<'a> Preview<'a> {
     fn prepare(
         place: &'a Place,
         port: u16,
-        fresh: bool,
+        (fresh, agents): (bool, PreviewAgents),
         files: &'a Files,
         log: &'a Log,
         stop: &'a Stop,
@@ -254,6 +260,7 @@ impl<'a> Preview<'a> {
             program: newest.join(format!("{}{}", live::APP, std::env::consts::EXE_SUFFIX)),
             port,
             fresh,
+            agents,
             builders: None,
         };
         fs::create_dir_all(newest).map_err(AppError::io("cannot use the preview's folder"))?;
@@ -397,12 +404,15 @@ impl<'a> Preview<'a> {
 
     /// The seeds of the original, and the copies of the worktree that are its two projects.
     fn fill(&self) -> Result<Vec<Builder>, AppError> {
-        let seeded = data::seed(
-            self.guard.data_dir(),
-            self.checkout,
-            env!("CARGO_PKG_VERSION"),
-            &now_iso(),
-        );
+        let data = self.guard.data_dir();
+        let agent = match self.agents {
+            PreviewAgents::Mock => write_mock_agent(data, self.checkout).map(Some),
+            PreviewAgents::Real => Ok(None),
+        };
+        let seeded = agent.and_then(|agent| {
+            let version = env!("CARGO_PKG_VERSION");
+            data::seed(data, self.checkout, version, &now_iso(), agent.as_deref())
+        });
         if let Err(error) = seeded {
             self.log.say(&format!("the settings are not all there: {error}"));
         }
@@ -501,6 +511,7 @@ impl<'a> Preview<'a> {
             in_background,
         );
         let mut command = plain(&copy().map_err(failed())?, &std::env::temp_dir());
+        self.agents.give(&mut command, self.guard.data_dir());
         command
             .arg(WINDOW)
             .args(window.arguments())

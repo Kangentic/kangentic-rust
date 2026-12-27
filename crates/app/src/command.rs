@@ -2,7 +2,7 @@
 
 use crate::dev::IS_DEV;
 use crate::error::AppError;
-use crate::preview::{self, PreviewWindow, is_launch_argument};
+use crate::preview::{self, PreviewAgents, PreviewWindow, is_launch_argument};
 
 /// The words the core starts its workers with.
 pub const SEARCH_WORKER: &str = "search-worker";
@@ -28,7 +28,11 @@ pub enum Command {
     /// Opens a preview of this worktree, stops it, or watches it.
     Preview(preview::Asked),
     /// The process that holds a preview together. `preview` starts it.
-    PreviewServer { port: u16, fresh: bool },
+    PreviewServer {
+        port: u16,
+        fresh: bool,
+        agents: PreviewAgents,
+    },
     /// Deletes the data that previews left. A preview that ends starts it.
     PreviewSweep,
     /// The window of a preview. The server starts it.
@@ -156,10 +160,11 @@ fn core(mut arguments: impl Iterator<Item = String>) -> Result<Command, AppError
 }
 
 fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppError> {
-    let (mut port, mut fresh) = (None, false);
+    let (mut port, mut fresh, mut agents) = (None, false, PreviewAgents::Mock);
     for argument in arguments {
         match argument.as_str() {
             "--fresh" => fresh = true,
+            preview::REAL_AGENTS => agents = PreviewAgents::Real,
             preview::NO_ACTIVITY_HOLD => {}
             other => {
                 port = preview::port_of(other);
@@ -172,7 +177,7 @@ fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppErr
     let port = port.ok_or_else(|| AppError::UnknownArgument {
         argument: preview::SUPERVISOR.to_owned(),
     })?;
-    Ok(Command::PreviewServer { port, fresh })
+    Ok(Command::PreviewServer { port, fresh, agents })
 }
 
 #[cfg(test)]
@@ -233,8 +238,16 @@ mod tests {
         let expected = Command::PreviewServer {
             port: 5174,
             fresh: true,
+            agents: PreviewAgents::Mock,
         };
         assert_eq!(parse(server).ok(), IS_DEV.then_some(expected));
+        let real = Command::PreviewServer {
+            port: 5174,
+            fresh: false,
+            agents: PreviewAgents::Real,
+        };
+        let server = "preview-server --port=5174 --real-agents";
+        assert_eq!(parse(server).ok(), IS_DEV.then_some(real));
         let stop = Command::Preview(preview::Asked::Stop { port: None });
         assert_eq!(parse("preview --stop").unwrap(), stop);
         let window = parse("preview-window --server=127.0.0.1:5174 --program=app --ephemeral");

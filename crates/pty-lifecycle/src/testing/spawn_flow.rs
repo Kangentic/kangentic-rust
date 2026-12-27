@@ -41,6 +41,7 @@ use crate::remote_sessions::{
 use crate::session_row::SessionRow;
 use crate::spawn::spawn_failure_handler::SpawnRequest;
 use crate::spawn::start_error::{LiveRefusal, LiveRefusalOutcome, StartError};
+use crate::spawn::start_gate::StartGate;
 
 /// Hooks that are only passed on. Nothing reads a file here.
 struct Unread;
@@ -511,6 +512,7 @@ impl FlowStory {
             refusals: refusals.clone(),
             hook_node,
             home: "/home/dev".to_owned(),
+            gate: None,
         };
         Self {
             log,
@@ -523,6 +525,16 @@ impl FlowStory {
             refusals,
             outside,
             flow: Rc::new(flow),
+        }
+    }
+
+    /// With somebody who is asked before each start.
+    pub fn with_gate(self, gate: Rc<dyn StartGate>) -> Self {
+        let mut flow = Rc::into_inner(self.flow).expect("nobody else has the flow yet");
+        flow.gate = Some(gate);
+        Self {
+            flow: Rc::new(flow),
+            ..self
         }
     }
 

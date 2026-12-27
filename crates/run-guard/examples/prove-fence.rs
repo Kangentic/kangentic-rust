@@ -266,7 +266,8 @@ mod proof {
         let grandchild = number_from(&mut child);
         assert_eq!(fence.hold_tree(stranger).unwrap_err(), NotEnded::Outside);
         let done = fence.hold_tree(child.id()).unwrap().end();
-        assert_eq!((done.ended, done.refused), (2, 0));
+        // Windows gives each of the two a console host. That is inside too, and may leave before it is ended.
+        assert!((2..=4).contains(&done.ended) && done.refused == 0, "{done:?}");
         assert!(is_gone(&mut child) && has_ended(fence, grandchild));
         bench.show("with all it started");
 

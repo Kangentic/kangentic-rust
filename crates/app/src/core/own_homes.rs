@@ -140,3 +140,27 @@ fn home_variables(registry: &AgentRegistry) -> Arc<[HomeVariables]> {
     };
     registry.list().into_iter().filter_map(of_agent).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_agent_common::shared::inherited_session::is_of_a_session;
+    use kangentic_run_guard::RunGuard;
+
+    use super::super::agents::{AgentSide, NothingStarts};
+    use super::super::starting::Starting;
+    use super::*;
+
+    /// A preview is started from an agent's terminal, and its own agents must not get that agent's account.
+    #[tokio::test]
+    async fn a_preview_drops_the_home_of_every_agent() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let starting = Starting::new(&guard, folder.path()).unwrap();
+        let known = AgentSide::new(&starting, folder.path(), Arc::new(NothingStarts)).unwrap();
+        let homes = home_variables(&known.registry);
+        assert!(!homes.is_empty());
+        for name in homes.iter().flat_map(|home| &home.variables) {
+            assert!(is_of_a_session(name), "{name} stays");
+        }
+    }
+}

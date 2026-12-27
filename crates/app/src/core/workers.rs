@@ -2,8 +2,7 @@
 //! the model of the search by meaning. Each is this program again, with another word.
 //!
 //! A worker finds the data folder as the core did, because it gets the same variables. It ends once its input closes,
-//! so none outlives the core. Outside the test container a worker that hangs is ended in that way too, and nothing is
-//! killed.
+//! so none outlives the core. Where `may_start.rs` lets nothing be ended, a worker that hangs is ended in that way too.
 
 use std::io;
 use std::process::ExitCode;
@@ -49,7 +48,7 @@ impl Workers {
         use crate::command::{EMBED_WORKER, SEARCH_WORKER};
 
         let program = std::env::current_exe()?;
-        let kills = starting.in_box.is_some();
+        let kills = starting.may_start.is_some();
         Ok(Self {
             search: Arc::new(SearchWorkerProgram {
                 program: program.clone(),

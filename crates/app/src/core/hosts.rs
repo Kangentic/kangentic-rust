@@ -1,6 +1,6 @@
 //! The computers that are reached over SSH: `createRemoteHosting` and `registerSshHostHandlers`.
 //!
-//! Only a core that runs agents has a hosting, so only the test container does. Which project is on a host is a fact of
+//! Only the test container has a hosting. A preview runs agents too, and reaches no other computer. Which project is on a host is a fact of
 //! the database, and every core knows it. So nothing takes such a project for one of this computer: without a hosting
 //! each question about it fails with "not connected".
 

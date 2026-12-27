@@ -1,6 +1,7 @@
 //! The host on this computer: `initialize(message)` with real terminals, programs and files.
 //!
-//! Nothing here decides anything, and no test runs it. It can start agents and end processes.
+//! Nothing here decides anything, and no test runs it. It can start agents and end processes. What it may start is the choice of
+//! the program that runs it ([`Starts`]).
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::{Clock, SystemClock};
-use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::child_env::child_process_env;
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_agent_common::utility_process::event_loop_watchdog::{
@@ -26,8 +27,11 @@ use kangentic_pty_output::process_tag::readers::system::system_reader;
 use kangentic_pty_output::process_tag::readers::tool::SystemTools;
 use kangentic_pty_output::process_tag::reap::TaggedReaper;
 use kangentic_remote_hosts::host_router::ssh_connection;
+use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::helper_server::{CoreEvents, PtyCore};
-use kangentic_remote_link::process::{ProgramEnv, ProgramStarter as SshStarter};
+use kangentic_remote_link::process::{
+    ProgramEnv, ProgramStart, ProgramStarter as SshStarter, RunningProgram,
+};
 use kangentic_remote_link::protocol::messages::PtyEvent;
 use kangentic_remote_link::system_programs::SystemPrograms;
 use kangentic_run_guard::RunGuard;
@@ -40,6 +44,7 @@ use super::ssh_programs::stop_tree;
 use super::{CoreWiring, HostEnd, HostParts, RemoteParts, run_host};
 use crate::core::agent::TerminalAgent;
 use crate::core::handle::PtyHostCore;
+use crate::core::terminal::TerminalStarter;
 use crate::core::{
     CoreDeps, CoreParts, LoadOrphanApi, PromptDrafts, ReaperSurroundings, TaggedProcesses, TraceTerminal,
 };
@@ -71,6 +76,33 @@ pub struct ScreenParts<G> {
     pub agent_of: AgentNamed,
 }
 
+/// What this host starts programs with.
+pub struct Starts {
+    pub processes: Arc<dyn Processes>,
+    pub terminals: Box<dyn TerminalStarter + Send>,
+    /// Whether it reaches other computers.
+    pub has_ssh: bool,
+}
+
+impl Default for Starts {
+    /// Whatever it is asked to.
+    fn default() -> Self {
+        Self {
+            processes: Arc::new(SystemProcesses),
+            terminals: Box::new(SystemTerminals),
+            has_ssh: true,
+        }
+    }
+}
+
+struct NoSsh;
+
+impl SshStarter for NoSsh {
+    fn start(&self, _start: ProgramStart) -> Result<RunningProgram, RemoteError> {
+        Err(RemoteError::new("spawn ssh EPERM"))
+    }
+}
+
 /// The host as a program runs it. Call it once in a process, which it logs for from then on. `is_development` is
 /// `__KANGENTIC_DEV__`: with it the host tells the app of slow work and traces its terminals.
 ///
@@ -79,6 +111,7 @@ pub struct ScreenParts<G> {
 pub async fn run_system_host<G: Grid + 'static>(
     guard: &RunGuard,
     is_development: bool,
+    starts: Starts,
     make_screens: impl FnOnce() -> ScreenParts<G> + Send + 'static,
 ) -> Result<HostEnd, LinkError> {
     let outbox = Arc::<Outbox>::default();
@@ -90,9 +123,10 @@ pub async fn run_system_host<G: Grid + 'static>(
         .with(timing);
     // A program that logs somewhere already keeps doing so.
     let _ = tracing::subscriber::set_global_default(subscriber);
+    let remote = remote_parts(starts.has_ssh);
     let parts = HostParts {
-        make_core: Box::new(move |wiring| core_parts(wiring, is_development, make_screens)),
-        remote: remote_parts(),
+        make_core: Box::new(move |wiring| core_parts(wiring, is_development, starts, make_screens)),
+        remote,
     };
     run_host(guard, outbox, parts).await
 }
@@ -119,7 +153,7 @@ fn parts_on_a_host<G>(emit: EmitEvent, coalesce: Duration, screens: ScreenParts<
     let monitor = Arc::clone(LagMonitor::global());
     let measuring: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
     let errors = Arc::new(HostHandledErrors::new(Arc::clone(&emit)));
-    let starter = ProgramStarter::system(None, Arc::clone(&monitor));
+    let starter = ProgramStarter::system(Arc::new(SystemProcesses), None, Arc::clone(&monitor));
     let own = Arc::clone(&starter.own);
     let programs: Rc<dyn SpawnService> = Rc::new(LocalSpawnService::new(
         Arc::clone(&emit),
@@ -170,8 +204,9 @@ pub fn ssh_programs() -> (Arc<dyn SshStarter>, ProgramEnv) {
     )
 }
 
-fn remote_parts() -> RemoteParts {
+fn remote_parts(has_ssh: bool) -> RemoteParts {
     let (programs, env) = ssh_programs();
+    let programs = if has_ssh { programs } else { Arc::new(NoSsh) };
     RemoteParts {
         connect_to: ssh_connection(Arc::clone(&programs), Arc::clone(&env)),
         programs,
@@ -182,6 +217,7 @@ fn remote_parts() -> RemoteParts {
 fn core_parts<G>(
     wiring: CoreWiring,
     is_development: bool,
+    starts: Starts,
     make_screens: impl FnOnce() -> ScreenParts<G>,
 ) -> CoreParts<G> {
     let CoreWiring {
@@ -208,7 +244,7 @@ fn core_parts<G>(
         monitor: Arc::clone(&monitor),
         clock: Arc::clone(&measuring),
     };
-    let starter = ProgramStarter::system(init.main_executable, Arc::clone(&monitor));
+    let starter = ProgramStarter::system(starts.processes, init.main_executable, Arc::clone(&monitor));
     let own = Arc::clone(&starter.own);
     let (load_orphan_api, pin_run) = orphan_api();
     let programs: Rc<dyn SpawnService> = Rc::new(WorkerSpawnService::on_a_thread(
@@ -228,7 +264,7 @@ fn core_parts<G>(
         resolve_agent: Box::new(move |_, name| agent_of(name.filter(|name| !name.is_empty())?)),
         transcripts: Some(Rc::new(HostTranscripts::on_a_thread(transcripts, on_slow_span))),
         coalesce: COALESCE,
-        terminals: Box::new(SystemTerminals),
+        terminals: starts.terminals,
         windows: Some(terminals),
         own,
         load_orphan_api: Some(load_orphan_api),

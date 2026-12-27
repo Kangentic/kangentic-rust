@@ -645,9 +645,9 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
     let probes = folder.join("agent-probe-cache.json");
     known.detection.store.enable(&probes.to_string_lossy());
     let server = ServerLater::default();
-    let live = match starting.in_box {
-        Some(in_box) => Some(LiveAgents::new(
-            in_box,
+    let live = match starting.may_start {
+        Some(may_start) => Some(LiveAgents::new(
+            may_start,
             (guard, server.clone(), &records),
             &desk,
             &starting,

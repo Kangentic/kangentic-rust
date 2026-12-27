@@ -387,6 +387,7 @@ impl Player {
             platform,
             arch: "x64",
             home: "/home/dev".to_owned(),
+            gate: None,
             main_pid: 1000,
             resting_grid_delay: RESTING_GRID_DELAY,
             main,

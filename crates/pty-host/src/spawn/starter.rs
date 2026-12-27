@@ -10,7 +10,7 @@ use kangentic_activity_tracking::background_shell::process_table::{
 use kangentic_activity_tracking::background_shell::process_tree::ProcessInfo;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::{Child, Processes, SpawnOptions, SystemProcesses};
+use kangentic_agent_common::process::{Child, Processes, SpawnOptions};
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 
 use super::own_executable::{OwnExecutables, SpawnKind, spawn_span_label};
@@ -43,14 +43,18 @@ pub struct ProgramStarter {
 }
 
 impl ProgramStarter {
-    /// Starts programs on this computer.
+    /// Starts programs on this computer, through `processes`.
     #[must_use]
-    pub fn system(main_program: Option<String>, monitor: Arc<LagMonitor>) -> Self {
+    pub fn system(
+        processes: Arc<dyn Processes>,
+        main_program: Option<String>,
+        monitor: Arc<LagMonitor>,
+    ) -> Self {
         let platform = Platform::current();
         let program = std::env::current_exe().unwrap_or_default();
         let program = program.to_string_lossy().into_owned();
         Self {
-            processes: Arc::new(SystemProcesses),
+            processes,
             platform,
             own: Arc::new(OwnExecutables::new(
                 program,

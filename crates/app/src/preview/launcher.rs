@@ -10,13 +10,15 @@ use std::time::{Duration, Instant};
 use kangentic_core_link::start_detached;
 use kangentic_run_guard::RunGuard;
 
+use super::agents::without_the_session;
+use super::data::TASK_TAG;
 use super::files::{Files, Running, is_alive, running_previews, turn_to_start};
-use super::options::{NO_ACTIVITY_HOLD, Open};
+use super::options::{NO_ACTIVITY_HOLD, Open, REAL_AGENTS};
 use crate::core::{build_of, copy_of};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::live::{Tools, plain};
-use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program, runs_from_copies};
+use crate::place::{COPIED_FROM, Place, folder_in, original_program, runs_from_copies};
 
 /// How the commands of a preview are typed. All its parts are built with the features of the program that starts it, so
 /// they are named here and nowhere else.
@@ -78,14 +80,20 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     let program = program_of_supervisor(place)?;
     println!("[preview] Starting the preview in the background (no terminal; the window opens minimized)...");
     let mut supervisor = plain(&program, &std::env::temp_dir());
+    // The app whose terminal this is has set some for its own agent.
+    without_the_session(&mut supervisor);
+    for (name, _) in std::env::vars_os() {
+        if name != TASK_TAG && name.to_string_lossy().starts_with("KANGENTIC_") {
+            supervisor.env_remove(name);
+        }
+    }
     supervisor
         .arg(SUPERVISOR)
         .arg(format!("--port={port}"))
         .args(open.fresh.then_some("--fresh"))
+        .args(open.real_agents.then_some(REAL_AGENTS))
         .arg(NO_ACTIVITY_HOLD)
         .envs(open.env.iter().map(|(name, value)| (name, value)))
-        // The app whose terminal this is may have named its own.
-        .env_remove(DATA_DIR)
         .env(
             COPIED_FROM,
             original_program().map_err(AppError::io("cannot tell where this program is"))?,
@@ -101,6 +109,9 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
             .map(|(name, value)| format!("{name}={value}"))
             .collect();
         println!("[preview]   Env:     {}", named.join(" "));
+    }
+    if open.real_agents {
+        println!("[preview]   Agents:  real ones, on the cheapest model at the lowest effort");
     }
     let log = files.log();
     println!("[preview]   Log:     {}", log.display());

@@ -3,6 +3,7 @@
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
+use kangentic_agent_common::shared::inherited_session::is_of_a_session;
 use kangentic_app_core::program::LaunchArguments;
 use kangentic_app_core::relaunch::DEV_RESTART_FILE_FLAG;
 use kangentic_app_core::start::BACKGROUND_LAUNCH_ARG;
@@ -13,6 +14,9 @@ use crate::place::{COPIED_FROM, DATA_DIR};
 
 /// Tells the app whose agent started a watcher that the watcher is no work of that agent. It is only read there.
 pub const NO_ACTIVITY_HOLD: &str = "--kangentic-no-activity-hold";
+
+/// Picks the real agent in place of the mock one.
+pub const REAL_AGENTS: &str = "--real-agents";
 
 const FOLDER: &str = "--cwd=";
 const EPHEMERAL: &str = "--ephemeral";
@@ -54,6 +58,8 @@ pub enum Asked {
 pub struct Open {
     /// The first start of a new user, with no project and none of the seeds.
     pub fresh: bool,
+    /// Its agents are real ones, and cost the owner tokens.
+    pub real_agents: bool,
     pub env: Vec<(String, String)>,
     /// Nobody is going to watch it, so the command for that is not printed.
     pub without_watcher: bool,
@@ -65,6 +71,7 @@ impl Asked {
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
                 "--fresh" => open.fresh = true,
+                REAL_AGENTS => open.real_agents = true,
                 "--stop" => stop = true,
                 "--wait" => wait = true,
                 "--no-watch" => open.without_watcher = true,
@@ -115,6 +122,11 @@ fn variable(assignment: &str) -> Result<(String, String), AppError> {
     if DECIDES_WHERE.iter().any(|name| name.eq_ignore_ascii_case(key)) {
         return refused(format!(
             "--env cannot set {key}, because a preview finds its data and its log by it"
+        ));
+    }
+    if is_of_a_session(key) {
+        return refused(format!(
+            "--env cannot set {key}, because the agents of a preview get nothing from another session"
         ));
     }
     if value.contains(NOT_IN_A_VALUE) {
@@ -215,6 +227,7 @@ mod tests {
         assert_eq!(parse("").unwrap(), Asked::Open(Open::default()));
         let open = Open {
             fresh: true,
+            real_agents: true,
             env: vec![
                 ("ONE".to_owned(), "a=b".to_owned()),
                 ("_two".to_owned(), String::new()),
@@ -222,7 +235,7 @@ mod tests {
             without_watcher: true,
         };
         assert_eq!(
-            parse("--fresh --env ONE=a=b --env=_two= --no-watch").unwrap(),
+            parse("--fresh --real-agents --env ONE=a=b --env=_two= --no-watch").unwrap(),
             Asked::Open(open)
         );
         assert_eq!(parse("--stop").unwrap(), Asked::Stop { port: None });
@@ -247,6 +260,8 @@ mod tests {
             "--env TEMP=elsewhere",
             "--env LocalAppData=elsewhere",
             "--env KANGENTIC_DATA_DIR=elsewhere",
+            "--env CLAUDE_CONFIG_DIR=elsewhere",
+            "--env kangentic_preview_agents=real",
             "--port=x",
             "--port=0",
             "--terminal",

@@ -1,4 +1,4 @@
-//! The link to the paired phones, for the whole core: only in the test container, as the agents that a phone steers.
+//! The link to the paired phones, for the whole core: only in the test container. A preview has agents, and no link.
 //!
 //! [`PhonesLater`] is there from the start, for the parts that tell a phone something. The link itself is made after the
 //! board, because it loads the certificates of the computer, and what a page asks waits for it. The quit ends it.

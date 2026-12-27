@@ -62,6 +62,7 @@ use kangentic_pty_lifecycle::readers::wsl_hook_inbox::WslHooks;
 use kangentic_pty_lifecycle::remote_sessions::LiveRefusals;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
+use kangentic_pty_lifecycle::spawn::start_gate::StartGate;
 use kangentic_shared_types::{AppConfig, Number, Session};
 use kangentic_transitions::column_capacity::ColumnHolder;
 use serde_json::Value;
@@ -135,6 +136,8 @@ pub struct ManagerParts {
     pub arch: &'static str,
     /// `os.homedir()`
     pub home: String,
+    /// Asked before each start. Only a preview has one.
+    pub gate: Option<Rc<dyn StartGate>>,
     /// `process.pid`
     pub main_pid: u32,
     pub resting_grid_delay: Duration,

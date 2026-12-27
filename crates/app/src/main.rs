@@ -179,7 +179,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             window::open(&guard, &window::Shows::Nothing, (true, false), false)
         }
         Command::Preview(asked) => preview::run(asked),
-        Command::PreviewServer { port, fresh } => preview::supervise(port, fresh),
+        Command::PreviewServer { port, fresh, agents } => preview::supervise(port, fresh, agents),
         Command::PreviewSweep => preview::sweep(),
         Command::PreviewWindow(preview) => window::open_preview(&guard, &preview),
         Command::Core { build } => {
@@ -190,7 +190,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             }
             ended
         }
-        Command::Terminals => terminal_host::run(kangentic_run_guard::TestBox::here()?, &guard),
+        Command::Terminals => terminal_host::run(core::MayStart::here(&guard)?, &guard, &place),
         Command::SearchWorker => core::become_search_worker(&guard),
         Command::EmbedWorker => core::become_embed_worker(),
         Command::Stop => {

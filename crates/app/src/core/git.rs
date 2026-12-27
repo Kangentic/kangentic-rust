@@ -84,6 +84,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use super::desk::Desk;
+use super::may_start::MayStart;
 use super::outside::{Log, SilentTelemetry};
 use super::pull_requests::PullRequestMessages;
 use super::shared::{Facts, OnTheDesk, Shared};
@@ -164,7 +165,7 @@ impl GitSide {
             off_main,
             look_up,
             temp_directory,
-            in_box,
+            may_start,
             ..
         } = starting.clone();
         let files = Arc::new(SystemFiles);
@@ -240,7 +241,7 @@ impl GitSide {
             vault: Arc::new(SecretVault::new(secret_store(
                 secret_files.clone(),
                 data_folder,
-                in_box,
+                may_start.and_then(MayStart::in_test_box),
             ))),
             files: secret_files,
             config_folder: data_folder.to_owned(),

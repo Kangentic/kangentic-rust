@@ -1,7 +1,7 @@
 //! The sessions: the host with the terminals, the session manager over it, and the engine that says what each agent does.
 //!
-//! All that starts an agent or ends a process hangs off [`SessionSide::new`], which takes the proof that this is the
-//! test container. Without it the core has no session manager at all, and `no_agents.rs` answers.
+//! All that starts an agent or ends a process hangs off [`SessionSide::new`], which takes the proof of `may_start.rs`.
+//! Without it the core has no session manager at all, and `no_agents.rs` answers.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -60,12 +60,13 @@ use kangentic_pty_sessions::reports::task_reap::TaskReapReporter;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
 use kangentic_pull_requests::registry::PullRequestRegistry;
 use kangentic_remote_hosts::host_file_sync::HostFileSyncs;
-use kangentic_run_guard::{RunGuard, TestBox};
+use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 
 use super::developer::TracesOfSessions;
 use super::git::NoUsage;
 use super::live_typing::Later;
+use super::may_start::MayStart;
 use super::outside::{Log, LogUntilQuit, SilentTelemetry};
 use super::tools::ServerLater;
 use super::wsl::RunRelays;
@@ -75,6 +76,8 @@ use crate::place::DATA_DIR;
 /// What the sessions take of the rest of the core.
 pub struct SessionOutside {
     pub guard: RunGuard,
+    /// `os.homedir()`, as the agents see it.
+    pub home: String,
     pub traces: TracesOfSessions,
     /// The runtime with threads of its own. The talk with the host goes on there while this thread is busy.
     pub link: Handle,
@@ -175,9 +178,10 @@ fn start_host(program: &Path, data_dir: &Path) -> io::Result<u32> {
 
 impl SessionSide {
     /// Has to be called on the desk's thread, inside its `LocalSet`.
-    pub fn new(_: TestBox, outside: SessionOutside) -> io::Result<Self> {
+    pub fn new(may_start: MayStart, outside: SessionOutside) -> io::Result<Self> {
         let SessionOutside {
             guard,
+            home,
             traces,
             link,
             main,
@@ -196,8 +200,6 @@ impl SessionSide {
         let platform = Platform::current();
         let files = Arc::new(SystemFiles);
         let processes: Arc<dyn Processes> = Arc::new(SystemProcesses);
-        let home = std::env::home_dir().ok_or_else(|| io::Error::other("there is no home folder"))?;
-        let home = home.display().to_string();
         let program = std::env::current_exe()?;
 
         let host_reports = Arc::new(PtyHostReports::new(ReportParts {
@@ -211,6 +213,7 @@ impl SessionSide {
             files: files.clone(),
         }));
         let is_alive = Arc::clone(&processes);
+        let gate = may_start.gate(&guard);
         let data_dir = guard.data_dir().to_owned();
         let main_executable = Some(program.display().to_string());
         let launcher = LinkLauncher::new(LauncherParts {
@@ -355,6 +358,7 @@ impl SessionSide {
             platform,
             arch: node_arch(),
             home,
+            gate,
             main_pid: std::process::id(),
             resting_grid_delay: RESTING_GRID_DELAY,
             main: main.clone(),

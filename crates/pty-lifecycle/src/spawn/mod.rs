@@ -10,6 +10,7 @@ pub mod shell_launch;
 pub mod shell_resolver;
 pub mod spawn_failure_handler;
 pub mod start_error;
+pub mod start_gate;
 pub mod typed_launch;
 pub mod typed_launch_input;
 

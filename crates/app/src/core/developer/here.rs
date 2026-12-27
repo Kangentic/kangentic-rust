@@ -249,7 +249,11 @@ impl Developer {
             stop: Arc::clone(&begun.stop),
         };
         let machinery = self.machinery(begun, from, app, (&config_dir, sessions));
-        let clones = previews::clones(data.clone(), Arc::clone(&from.starting.off_main));
+        let clones = previews::clones(
+            data.clone(),
+            Arc::clone(&from.starting.off_main),
+            Arc::new(previews::TrustOfAgents(Arc::clone(&from.sides.agents.registry))),
+        );
         let seeds = Seeds::new(SeedParts {
             clones: clones.clone(),
             app: Arc::new(AppForSeeds {

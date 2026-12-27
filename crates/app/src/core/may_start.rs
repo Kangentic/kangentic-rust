@@ -1,0 +1,64 @@
+//! Where this program may start agents and terminals and end processes.
+//!
+//! [`MayStart`] is the proof, and all that starts or ends one takes it. Two places have it: the test container, and a preview
+//! whose launcher has put it in a job (`kangentic_run_guard::fence`). Everywhere else nobody can make one.
+
+use std::path::Path;
+use std::rc::Rc;
+
+use kangentic_pty_lifecycle::spawn::start_gate::StartGate;
+use kangentic_run_guard::{NotTheTestBox, PreviewJob, RunGuard, TestBox};
+
+use super::agents::home_folder;
+use super::preview_programs::PreviewGate;
+use crate::preview::{PreviewAgents, mock_agent};
+
+/// Whether a preview may do it at all.
+const PREVIEWS_ARE_OPEN: bool = false;
+
+/// See the module. A copy is the same one.
+#[derive(Debug, Clone, Copy)]
+pub enum MayStart {
+    InTestBox(TestBox),
+    InPreview(PreviewJob, PreviewAgents),
+}
+
+impl MayStart {
+    /// # Errors
+    /// When this is neither of the two places.
+    pub fn here(guard: &RunGuard) -> Result<Self, NotTheTestBox> {
+        TestBox::here().map(Self::InTestBox).or_else(|refused| {
+            let job = PREVIEWS_ARE_OPEN.then(|| PreviewJob::here(guard).ok()).flatten();
+            job.map(|job| Self::InPreview(job, PreviewAgents::here()))
+                .ok_or(refused)
+        })
+    }
+
+    /// The home folder that the agents have. `None` is the user's own. The mock agent has one in the preview's data.
+    pub fn own_home(self, data_folder: &Path) -> Option<String> {
+        matches!(self, Self::InPreview(_, PreviewAgents::Mock)).then(|| home_folder(data_folder))
+    }
+
+    /// What is asked before each start of a session.
+    pub fn gate(self, guard: &RunGuard) -> Option<Rc<dyn StartGate>> {
+        match self {
+            Self::InTestBox(_) => None,
+            Self::InPreview(_, agents) => {
+                Some(Rc::new(PreviewGate::new(agents, &mock_agent(guard.data_dir()))))
+            }
+        }
+    }
+
+    /// For what a preview does not do. It connects to no SSH host, and to no relay of the phones.
+    pub const fn in_test_box(self) -> Option<TestBox> {
+        match self {
+            Self::InTestBox(in_box) => Some(in_box),
+            Self::InPreview(..) => None,
+        }
+    }
+
+    /// Whether every agent that runs costs the owner tokens, so what is typed into one is looked at too.
+    pub fn has_real_agents(self) -> bool {
+        matches!(self, Self::InPreview(_, PreviewAgents::Real))
+    }
+}

@@ -126,6 +126,7 @@ impl AgentSide {
             home,
             environment,
             look_up,
+            trusted_only_below,
         } = starting.agents.clone();
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
         let distros = Arc::new(WslDistros::new(run_wsl(off_main.clone()), clock.clone()));
@@ -285,6 +286,9 @@ impl AgentSide {
             machine: claude_machine.clone(),
         };
         let claude = Arc::new(ClaudeAgent::new(claude));
+        if let Some(folder) = trusted_only_below {
+            claude.adapter().trust().change_only_below(&folder);
+        }
         let codex = Arc::new(CodexAgent::new(CodexServices {
             machine: codex_machine.clone(),
             detection: detection.clone(),

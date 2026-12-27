@@ -44,7 +44,7 @@ use crate::remote_sessions::{
 };
 use crate::session_host::{PtyExit, SessionHost, SpawnParams, SpawnSessions};
 use crate::session_row::{Grid, NewSessionState, RunningSession, SessionRow, SessionRows};
-use crate::spawn::agent_start_refused::{AgentStartRefusedError, assert_agent_cwd_exists};
+use crate::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal, assert_agent_cwd_exists};
 use crate::spawn::pty_spawn::failure::RemoteSpawnStep;
 use crate::spawn::pty_spawn::{ShellInvocation, SpawnCwdResolution, resolve_shell_args, resolve_spawn_cwd};
 use crate::spawn::remote_spawn::{REMOTE_HOST_PLATFORM, RemoteSpawnPlan, plan_remote_spawn};
@@ -52,6 +52,7 @@ use crate::spawn::spawn_failure_handler::{
     SpawnAttempt, SpawnFailureContext, SpawnRequest, exit_sequence_of, handle_spawn_failure, new_session,
 };
 use crate::spawn::start_error::{LiveRefusal, LiveRefusalOutcome, SpawnFailure, StartError};
+use crate::spawn::start_gate::{AskedStart, StartGate};
 use crate::spawn::typed_launch::{
     Launcher, TYPED_LINE_BYTE_BUDGET, TypedLaunch, launch_refusal, launcher_file_path,
 };
@@ -115,6 +116,8 @@ pub struct SpawnFlow {
     pub hook_node: Arc<HookNode>,
     /// `os.homedir()`
     pub home: String,
+    /// Only a preview has one.
+    pub gate: Option<Rc<dyn StartGate>>,
 }
 
 /// A start on an SSH host.
@@ -348,6 +351,22 @@ impl SpawnFlow {
         let new_id = || uuid::Uuid::new_v4().to_string();
         let id = input.id.clone().unwrap_or_else(new_id);
         self.check_not_ended(&id)?;
+        // A terminal that was taken back runs already.
+        if let Some(gate) = self.gate.as_ref().filter(|_| !is_rejoin) {
+            // Nothing changes the command after this. It is typed as it is, or from the launcher made of it.
+            let why = gate.refusal(AskedStart {
+                session_id: &id,
+                shell: &shell,
+                command,
+                has_agent: agent.is_some(),
+                is_remote: remote.is_some(),
+                is_running: &|id| self.rows.get(id).is_some_and(|row| row.pty().is_some()),
+            });
+            if let Some(why) = why {
+                tracing::warn!("[preview] a start was refused: {why}");
+                return Err(refused(StartRefusal::ByGate { why }.into()).into());
+            }
+        }
         self.drain(&siblings);
 
         let is_wsl_shell = remote.is_none() && parse_wsl_shell_spec(&shell).is_some();

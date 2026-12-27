@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 use std::io::{self, ErrorKind};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use kangentic_agent_claude::Machine;
@@ -185,6 +185,22 @@ fn apply_entries_removed(data: &mut Record, folders: &[&str], platform: Platform
     before - projects.len()
 }
 
+/// `before` with what `after` says of the folders below `folder`.
+fn changed_only_below(folder: &str, before: &Record, after: &Record, platform: Platform) -> Record {
+    let below = format!("{}/", comparable_key(folder.trim_end_matches('/'), platform));
+    let is_below = |key: &String| comparable_key(key, platform).starts_with(&below);
+    let mut changed = before.clone();
+    let none = Record::new();
+    let wanted = after.get("projects").and_then(Value::as_object).unwrap_or(&none);
+    if let Some(projects) = projects_of(&mut changed) {
+        projects.retain(|key, _| !is_below(key) || wanted.contains_key(key));
+        for (key, entry) in wanted.iter().filter(|(key, _)| is_below(key)) {
+            projects.insert(key.clone(), entry.clone());
+        }
+    }
+    changed
+}
+
 fn parse_object(raw: &str) -> Option<Record> {
     serde_json::from_str(raw).ok()
 }
@@ -248,6 +264,8 @@ pub struct ClaudeTrust {
     private_files: Arc<dyn WriteWithMode>,
     /// The files whose left-over copies are gone since the app started, so not every start reads the folder.
     swept: Arc<Mutex<HashSet<String>>>,
+    /// See [`Self::change_only_below`].
+    only_below: Arc<OnceLock<String>>,
 }
 
 impl std::fmt::Debug for ClaudeTrust {
@@ -265,7 +283,16 @@ impl ClaudeTrust {
             lock,
             private_files,
             swept: Arc::default(),
+            only_below: Arc::default(),
         }
+    }
+
+    /// From now on a change reaches the entries of folders below `folder` and nothing else in the file. A preview of the port
+    /// asks for it, because every Claude of the user has the file open. 0.74.0 changes more there: it closes the diff panel for
+    /// all of them, and drops the entries of other projects' worktrees that are gone.
+    pub fn change_only_below(&self, folder: &str) {
+        // The first one stays.
+        let _ = self.only_below.set(trust_key(&self.machine, folder, None));
     }
 
     /// `ensureWorktreeTrust(worktreePath, place)`. A start uses [`Self::ensure_spawn_config`], which does this too.
@@ -415,10 +442,19 @@ impl ClaudeTrust {
             let Some(mut data) = read_for_write(&trust.machine, &path) else {
                 return Ok(());
             };
-            if apply(&trust.machine, &mut data) {
-                trust.write_claude_json(&path, data)
-            } else {
-                Ok(())
+            let before = trust.only_below.get().map(|folder| (folder, data.clone()));
+            if !apply(&trust.machine, &mut data) {
+                return Ok(());
+            }
+            match before {
+                None => trust.write_claude_json(&path, data),
+                Some((folder, before)) => {
+                    let changed = changed_only_below(folder, &before, &data, trust.machine.platform);
+                    if changed == before {
+                        return Ok(());
+                    }
+                    trust.write_claude_json(&path, changed)
+                }
             }
         };
         let (lock, at) = (self.lock.clone(), place.cloned());

@@ -7,6 +7,7 @@ pub mod background_sessions;
 pub mod background_shell_transcript;
 pub mod background_task_output;
 pub mod browser_servers;
+pub mod cheap_start;
 pub mod claude_json_lock;
 pub mod cli_run;
 pub mod design_canvas;

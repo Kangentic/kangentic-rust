@@ -18,10 +18,14 @@
 //! Nothing is ended either. The original ends a Git that takes too long. Here its caller hears that it was ended, and
 //! Git runs on to its own end.
 //!
-//! Agents and their terminals do not come here. `session_side.rs` starts those, and only in the test container.
+//! In a preview that its launcher has put in a job, a Git that takes too long is ended, because the fence sees to it that
+//! nothing else is.
+//!
+//! Agents and their terminals do not come here. `session_side.rs` starts those, and only where `may_start.rs` lets it.
 
 use std::env;
 use std::ffi::OsStr;
+use std::fmt::Display;
 use std::fs;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -105,6 +109,7 @@ pub struct OnlyGit {
     start: Arc<dyn Processes>,
     /// The worktree that this core shows a preview of.
     previewed: Option<String>,
+    may_be_ended: bool,
 }
 
 impl OnlyGit {
@@ -116,6 +121,7 @@ impl OnlyGit {
             texts,
             start,
             previewed: None,
+            may_be_ended: false,
         }
     }
 
@@ -125,6 +131,18 @@ impl OnlyGit {
             previewed: worktree,
             ..self
         }
+    }
+
+    /// Lets whoever started a Git end it too.
+    pub fn may_be_ended(self) -> Self {
+        Self {
+            may_be_ended: true,
+            ..self
+        }
+    }
+
+    pub fn is_git(&self, command: &str) -> bool {
+        command == "git" || self.git().is_some_and(|git| git == Path::new(command))
     }
 
     /// Where Git is, for whoever asks without starting it.
@@ -139,8 +157,7 @@ impl OnlyGit {
         args: &[String],
         options: &SpawnOptions,
     ) -> Result<SpawnOptions, Refused> {
-        let is_git = command == "git" || self.git().is_some_and(|git| git == Path::new(command));
-        if !is_git || options.shell || options.windows_verbatim_arguments {
+        if !self.is_git(command) || options.shell || options.windows_verbatim_arguments {
             return Err(Refused::NotGit(command.to_owned()));
         }
         let mut options = options.clone();
@@ -349,13 +366,7 @@ impl Processes for OnlyGit {
     fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
         let options = match self.allowed(command, args, options) {
             Ok(options) => options,
-            Err(refused) => {
-                let error = NodeError {
-                    message: format!("spawn {command} EPERM: {refused}"),
-                    code: Some("EPERM".to_owned()),
-                };
-                return never_started(error);
-            }
+            Err(refused) => return never_started(not_permitted(command, &refused)),
         };
         let Some(git) = &self.git else {
             return never_started(NodeError {
@@ -363,7 +374,12 @@ impl Processes for OnlyGit {
                 code: Some("ENOENT".to_owned()),
             });
         };
-        left_alone(self.start.spawn(&git.to_string_lossy(), args, &options))
+        let child = self.start.spawn(&git.to_string_lossy(), args, &options);
+        if self.may_be_ended {
+            child
+        } else {
+            left_alone(child)
+        }
     }
 
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
@@ -424,7 +440,15 @@ fn drive_of(path: &Path) -> Option<u8> {
     }
 }
 
-fn never_started(error: NodeError) -> Child {
+pub fn not_permitted(command: &str, why: &dyn Display) -> NodeError {
+    NodeError {
+        message: format!("spawn {command} EPERM: {why}"),
+        code: Some("EPERM".to_owned()),
+    }
+}
+
+/// A child that is over before it began.
+pub fn never_started(error: NodeError) -> Child {
     let (events, receiver) = mpsc::unbounded_channel();
     let status = ExitStatus {
         code: Some(-1),

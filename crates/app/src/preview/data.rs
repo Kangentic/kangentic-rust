@@ -24,7 +24,7 @@ const TRY_AGAIN: Duration = Duration::from_millis(200);
 /// The word that starts the program that deletes it.
 pub const SWEEPER: &str = "preview-sweep";
 /// By it the app of a task knows which programs are that task's.
-const TASK_TAG: &str = "KANGENTIC_TASK_ID";
+pub const TASK_TAG: &str = "KANGENTIC_TASK_ID";
 
 /// Where the original puts the projects of a preview, below the folder of the test projects.
 pub const PROJECTS: &str = "preview-projects";
@@ -110,13 +110,17 @@ pub fn sweep(data: &Path) {
     }
 }
 
-/// What the original's `dev.js` writes, so the board shows at once: the first steps are done, and nothing is new.
-pub fn seed(data: &Path, checkout: &Path, version: &str, now: &str) -> io::Result<()> {
-    let config = json!({
+/// What the original's `dev.js` writes, so the board shows at once: the first steps are done, and nothing is new. `agent` is
+/// the program of the mock agent, when the preview has that one.
+pub fn seed(data: &Path, checkout: &Path, version: &str, now: &str, agent: Option<&Path>) -> io::Result<()> {
+    let mut config = json!({
         "hasCompletedFirstRun": true,
         "lastWhatsNewShownVersion": version,
         "artifacts": { "designAgent": { "agent": "claude", "model": "haiku", "effort": "low" } },
     });
+    if let Some(agent) = agent {
+        config["agent"] = json!({ "cliPaths": { "claude": agent.display().to_string() } });
+    }
     write(&data.join("config.json"), &config)?;
     let feed = fs::read(checkout.join("announcements.json"))?;
     let feed: Value = serde_json::from_slice(&feed)?;

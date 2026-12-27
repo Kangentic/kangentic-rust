@@ -7,6 +7,7 @@ pub mod child_tree_stop;
 pub mod cli_output_shape;
 pub mod escape_html;
 pub mod git_file_pointer;
+pub mod inherited_session;
 pub mod map_with_concurrency;
 pub mod path_containment;
 pub mod paths;

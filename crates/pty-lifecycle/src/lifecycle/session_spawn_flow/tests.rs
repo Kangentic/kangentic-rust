@@ -370,6 +370,32 @@ fn starts_nothing_during_a_quit() {
     assert_eq!(ended, [json!(["relay.release", ID]), json!(["pty.kill", 1])]);
 }
 
+/// Lets nothing through, and notes what it was asked.
+#[derive(Default)]
+struct ShutGate(RefCell<Vec<(Option<String>, bool, bool)>>);
+
+impl StartGate for ShutGate {
+    fn refusal(&self, start: AskedStart<'_>) -> Option<String> {
+        let command = start.command.map(str::to_owned);
+        self.0
+            .borrow_mut()
+            .push((command, start.has_agent, start.is_remote));
+        Some("not here".to_owned())
+    }
+}
+
+#[test]
+fn a_start_that_the_gate_refuses_opens_no_terminal() {
+    let gate = Rc::new(ShutGate::default());
+    let fakes = fakes().with_gate(gate.clone());
+    let outcome = fakes.start(request(&json!({ "command": "agent --model x" })), None);
+    let refusal = outcome.err().unwrap().to_string();
+    assert!(refusal.contains("not here"), "{refusal}");
+    assert_eq!(fakes.host.starts.borrow().len(), 1, "a terminal was opened");
+    let asked = gate.0.take();
+    assert_eq!(asked, [(Some("agent --model x".to_owned()), true, false)]);
+}
+
 /// An agent on a host outlives the app, so a quit does not end the one that is being taken back.
 #[test]
 fn a_quit_leaves_a_terminal_that_is_taken_back() {

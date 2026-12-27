@@ -12,8 +12,9 @@ use std::time::Duration;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_claude::claude::cheap_start::keeps_cheap;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
-use kangentic_analytics_push::analytics::caught::Caught;
+use kangentic_analytics_push::analytics::caught::{Caught, Facts};
 use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
 use kangentic_app_messages_tasks::own_call_turn_wait::OwnCalls;
 use kangentic_app_services::exit_message_delivery::ExitMessages;
@@ -45,6 +46,7 @@ use kangentic_pty_sessions::typing::output_settle::{SettleOptions, wait_for_outp
 use kangentic_pty_sessions::typing::paste_engine::{
     self, PasteEngine, PasteError, PasteFailure, PasteHeldStage, PasteSubmitError, SubmissionVerifier,
 };
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, SubmissionContext};
 use kangentic_transitions::main_thread::{self as transitions, Listening};
 use kangentic_transitions::paint_give_up::PAINT_GIVE_UP;
@@ -67,6 +69,8 @@ pub struct LiveTyping {
     pub main: MainThread,
     /// The sessions whose own call the app answers right now.
     pub own_calls: OwnCalls,
+    /// Whether a line that gives an agent another model or effort is refused, as in a preview with real agents.
+    pub stays_cheap: bool,
 }
 
 pub(super) fn milliseconds(count: f64) -> Duration {
@@ -256,6 +260,21 @@ impl SubmitSessions for LiveTyping {
     }
 
     fn write(&self, session_id: &str, data: &str) -> Result<(), Caught> {
+        if self.stays_cheap && !keeps_cheap(data) {
+            tracing::warn!("[preview] a change of the model or the effort was not typed");
+            let error = CaughtError {
+                name: Some("Error".to_owned()),
+                message: "This preview keeps its agents on the cheapest model at the lowest effort"
+                    .to_owned(),
+                ..CaughtError::default()
+            };
+            let facts = Facts {
+                error,
+                is_user_configuration: true,
+                ..Facts::default()
+            };
+            return Err(Caught::new(facts, None));
+        }
         self.manager.write(session_id, data, WriteOrigin::System);
         Ok(())
     }

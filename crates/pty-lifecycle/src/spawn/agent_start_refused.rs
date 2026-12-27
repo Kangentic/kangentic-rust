@@ -62,6 +62,9 @@ pub enum StartRefusal {
         detail: BatchShimGiveUpDetail,
         refused_for: BatchShimRefusedFor,
     },
+    /// Only a preview of the port refuses this way.
+    #[error("This preview does not start it: {why}")]
+    ByGate { why: String },
 }
 
 /// `AgentStartRefusedError`
@@ -90,6 +93,7 @@ impl AgentStartRefusedError {
             StartRefusal::CwdMissing { .. } => "AgentCwdMissingError",
             StartRefusal::CommandTooLong => "AgentCommandTooLongError",
             StartRefusal::BatchShimUnresolved { .. } => "AgentBatchShimUnresolvedError",
+            StartRefusal::ByGate { .. } => "AgentStartRefusedError",
         }
     }
 
@@ -100,6 +104,7 @@ impl AgentStartRefusedError {
             StartRefusal::CwdMissing { cwd } => start_blocked_reason_for_cwd(cwd),
             StartRefusal::CommandTooLong => StartBlockedReason::PromptTooLong,
             StartRefusal::BatchShimUnresolved { refused_for, .. } => refused_for.reason(),
+            StartRefusal::ByGate { .. } => StartBlockedReason::SpawnFailed,
         }
     }
 }

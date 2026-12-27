@@ -11,9 +11,10 @@
 //!   of the task waits seconds.
 //! - The window and its core are those of the app. The window hears the supervisor through its input (`window.rs`).
 //!
-//! The supervisor and the window run from copies, so cargo can build this program while a preview is open. A preview starts
-//! no agent on this computer, because nothing of the port does outside the test container.
+//! The supervisor and the window run from copies, so cargo can build this program while a preview is open. All that the window
+//! starts is in one job of the preview (`together.rs`), and which agents start in it is `agents.rs`.
 
+mod agents;
 mod children;
 mod core_updates;
 mod data;
@@ -28,10 +29,11 @@ mod window;
 
 use std::process::ExitCode;
 
+pub use self::agents::{PreviewAgents, mock_agent};
 pub use self::data::{SWEEPER, TRASH};
 pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::launcher::SUPERVISOR;
-pub use self::options::{Asked, NO_ACTIVITY_HOLD, PreviewWindow, is_launch_argument, port_of};
+pub use self::options::{Asked, NO_ACTIVITY_HOLD, PreviewWindow, REAL_AGENTS, is_launch_argument, port_of};
 pub use self::together::wait_until_inside;
 pub use self::window::{EPHEMERAL_ARGUMENT, WINDOW, hear_the_supervisor, show_minimized};
 
@@ -48,8 +50,8 @@ pub fn run(asked: Asked) -> Result<ExitCode, AppError> {
 }
 
 /// The supervisor, which the launcher starts.
-pub fn supervise(port: u16, fresh: bool) -> Result<ExitCode, AppError> {
-    supervisor::run(&Place::of_checkout()?, port, fresh)
+pub fn supervise(port: u16, fresh: bool, agents: PreviewAgents) -> Result<ExitCode, AppError> {
+    supervisor::run(&Place::of_checkout()?, port, fresh, agents)
 }
 
 /// Deletes what every preview moved aside.

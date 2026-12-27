@@ -1,30 +1,36 @@
 //! Which programs the core may start, decided once. In the test container it may start any, and sees the home folder and
-//! the variables there. Everywhere else it is Git alone (`programs.rs`), and the agents see an empty computer.
+//! the variables there. In a preview it is what `preview_programs.rs` lets through. Everywhere else it is Git alone
+//! (`programs.rs`), and the agents see an empty computer.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use kangentic_agent_claude::claude::cheap_start;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::ReadEnvironment;
 use kangentic_agent_common::agent::which::{ProgramLookup, look_up_on_path};
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::child_env::{Environment, process_environment};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_run_guard::{RunGuard, TestBox};
+use kangentic_run_guard::RunGuard;
 
 use super::agents::home_folder;
 use super::app_program::previewed_worktree;
 use super::developer::Developer;
 use super::elsewhere::Elsewhere;
+use super::may_start::MayStart;
+use super::paths::plain;
+use super::preview_programs::PreviewPrograms;
 use super::programs::OnlyGit;
+use crate::preview::{PreviewAgents, mock_agent};
 
 /// See the module. A copy is the same one.
 #[derive(Clone)]
 pub struct Starting {
-    /// There only in the test container.
-    pub in_box: Option<TestBox>,
+    /// There only where agents and terminals start.
+    pub may_start: Option<MayStart>,
     /// Starts what the core lets start, for every part that asks.
     pub off_main: Arc<OffMain>,
     /// Starts the user's login shell, and nothing else.
@@ -41,22 +47,122 @@ pub struct SeenByAgents {
     pub home: String,
     pub environment: ReadEnvironment,
     pub look_up: ProgramLookup,
+    /// The folder below which they may be trusted. `None` leaves the agent's own file to them whole.
+    pub trusted_only_below: Option<String>,
+}
+
+impl SeenByAgents {
+    /// An empty computer.
+    fn nothing(home: String) -> Self {
+        Self {
+            home,
+            environment: Arc::new(Environment::default),
+            look_up: Arc::new(|_| Box::pin(async { Vec::new() })),
+            trusted_only_below: None,
+        }
+    }
+
+    /// What there is in a preview. The mock agent is named in the settings, so nobody looks for it.
+    fn in_preview(guard: &RunGuard, agents: PreviewAgents, home: String) -> io::Result<Self> {
+        if agents == PreviewAgents::Mock {
+            let own = home.clone();
+            return Ok(Self {
+                environment: Arc::new(move || at_home(process_environment(), &own)),
+                ..Self::nothing(home)
+            });
+        }
+        let environment: ReadEnvironment = Arc::new(process_environment);
+        let on_path = look_up_on_path(
+            Arc::new(SystemFiles),
+            Arc::clone(&environment),
+            Platform::current(),
+        );
+        Ok(Self {
+            home: user_home()?,
+            environment,
+            look_up: Arc::new(move |name| {
+                if name == cheap_start::PROGRAM {
+                    on_path(name)
+                } else {
+                    Box::pin(async { Vec::new() })
+                }
+            }),
+            trusted_only_below: Some(plain(guard.data_dir()).display().to_string()),
+        })
+    }
+}
+
+/// The user's folders, all in this one.
+fn at_home(mut environment: Environment, home: &str) -> Environment {
+    let of_user = [
+        "HOME",
+        "USERPROFILE",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "APPDATA",
+        "LOCALAPPDATA",
+    ];
+    environment.retain(|name, _| !of_user.iter().any(|known| known.eq_ignore_ascii_case(name)));
+    let app_data = Path::new(home).join("AppData");
+    for (name, folder) in [
+        ("HOME", PathBuf::from(home)),
+        ("USERPROFILE", PathBuf::from(home)),
+        ("APPDATA", app_data.join("Roaming")),
+        ("LOCALAPPDATA", app_data.join("Local")),
+    ] {
+        environment.insert(name.to_owned(), folder.display().to_string());
+    }
+    environment
+}
+
+/// `os.homedir()`
+pub fn user_home() -> io::Result<String> {
+    let home = std::env::home_dir().ok_or_else(|| io::Error::other("there is no home folder"))?;
+    Ok(home.display().to_string())
+}
+
+/// What the process with the terminals starts programs with in a preview, where the core has them all started by it.
+pub fn programs_of_host(
+    guard: &RunGuard,
+    agents: PreviewAgents,
+    data_folder: &Path,
+    previewed: Option<String>,
+) -> Arc<dyn Processes> {
+    let git = OnlyGit::new(guard.clone(), texts_of(data_folder), Arc::new(SystemProcesses));
+    in_job(git.previews(previewed), agents, guard, Arc::new(SystemProcesses))
+}
+
+fn in_job(
+    git: OnlyGit,
+    agents: PreviewAgents,
+    guard: &RunGuard,
+    start: Arc<dyn Processes>,
+) -> Arc<dyn Processes> {
+    Arc::new(PreviewPrograms {
+        git: git.may_be_ended(),
+        agents,
+        mock: mock_agent(guard.data_dir()),
+        start,
+    })
+}
+
+/// A folder of the core's own, because Git is let at no other file outside the test projects.
+fn texts_of(data_folder: &Path) -> PathBuf {
+    data_folder.join("temp")
 }
 
 impl Starting {
     pub fn new(guard: &RunGuard, data_folder: &Path) -> io::Result<Self> {
         let platform = Platform::current();
-        // A folder of the core's own, because Git is let at no other file outside the test projects.
-        let texts = data_folder.join("temp");
+        let texts = texts_of(data_folder);
         std::fs::create_dir_all(&texts)?;
         let temp_directory = texts.display().to_string();
-        let in_box = TestBox::here().ok();
-        if in_box.is_some() {
+        let may_start = MayStart::here(guard).ok();
+        if let Some(MayStart::InTestBox(_)) = may_start {
             let environment: ReadEnvironment = Arc::new(process_environment);
             let look_up = look_up_on_path(Arc::new(SystemFiles), Arc::clone(&environment), platform);
-            let home = std::env::home_dir().ok_or_else(|| io::Error::other("there is no home folder"))?;
             return Ok(Self {
-                in_box,
+                may_start,
                 off_main: Arc::new(OffMain::new(
                     Developer::times_starts(Arc::new(SystemProcesses)),
                     platform,
@@ -70,29 +176,33 @@ impl Starting {
                 look_up: Arc::clone(&look_up),
                 temp_directory,
                 agents: SeenByAgents {
-                    home: home.display().to_string(),
+                    home: user_home()?,
                     environment,
                     look_up,
+                    trusted_only_below: None,
                 },
             });
         }
         let processes = Developer::times_starts(Arc::new(SystemProcesses));
-        let programs = OnlyGit::new(guard.clone(), texts, processes);
-        let programs = Arc::new(programs.previews(previewed_worktree()));
-        let look_up = only_git(&programs);
+        let git = OnlyGit::new(guard.clone(), texts, Arc::clone(&processes));
+        let git = git.previews(previewed_worktree());
+        let look_up = only_git(&git);
         let home = home_folder(data_folder);
         std::fs::create_dir_all(&home)?;
+        let (programs, agents) = match may_start {
+            Some(MayStart::InPreview(_, agents)) => (
+                in_job(git, agents, guard, processes),
+                SeenByAgents::in_preview(guard, agents, home)?,
+            ),
+            _ => (Arc::new(git) as Arc<dyn Processes>, SeenByAgents::nothing(home)),
+        };
         Ok(Self {
-            in_box,
+            may_start,
             off_main: Arc::new(OffMain::new(Arc::new(Elsewhere(programs)), platform, None)),
             login_shell: None,
             look_up,
             temp_directory,
-            agents: SeenByAgents {
-                home,
-                environment: Arc::new(Environment::default),
-                look_up: Arc::new(|_| Box::pin(async { Vec::new() })),
-            },
+            agents,
         })
     }
 }
@@ -104,4 +214,27 @@ fn only_git(programs: &OnlyGit) -> ProgramLookup {
         let found: Vec<String> = git.clone().filter(|_| name == "git").into_iter().collect();
         Box::pin(async move { found })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mock_agent_has_none_of_the_users_folders() {
+        let names = [
+            "UserProfile",
+            "HOMEDRIVE",
+            "HomePath",
+            "APPDATA",
+            "LocalAppData",
+            "PATH",
+        ];
+        let of_user = names.map(|name| (name.to_owned(), "of-the-user".to_owned()));
+        let seen = at_home(Environment::from_iter(of_user), "own");
+        let left: Vec<_> = seen.iter().filter(|(_, value)| *value == "of-the-user").collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert_eq!(seen["PATH"], "of-the-user");
+        assert_eq!(seen["USERPROFILE"], "own");
+    }
 }

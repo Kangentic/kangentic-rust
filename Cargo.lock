@@ -4124,6 +4124,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-speed-kit",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",

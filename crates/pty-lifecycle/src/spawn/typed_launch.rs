@@ -465,7 +465,8 @@ fn with_plain_percents(cmd_line: &str) -> String {
 }
 
 /// A command as its program, without quotes, and everything after it.
-fn split_head(command: &str) -> (&str, &str) {
+#[must_use]
+pub fn split_head(command: &str) -> (&str, &str) {
     for quote in ['"', '\''] {
         if let Some((head, rest)) = command
             .strip_prefix(quote)
