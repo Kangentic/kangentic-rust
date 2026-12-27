@@ -28,8 +28,6 @@ sources = [
     "src/main/agent/transcript-history.ts",
     "src/main/agent/transcript-service.ts",
 ]
-open = [
-]
 
 [lints]
 workspace = true

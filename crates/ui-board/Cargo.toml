@@ -51,7 +51,6 @@ sources = [
     "src/renderer/components/debug/ActivityDebugOverlay.tsx",
     "src/renderer/components/debug/ActivityTimeline.tsx",
 ]
-open = []
 
 [lints]
 workspace = true

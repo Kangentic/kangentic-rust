@@ -15,6 +15,7 @@ sources = [
     "src/renderer/utils/icon-registry.ts",
     "src/renderer/utils/idle-toast.ts",
     "src/renderer/utils/incoming-write-queue.ts",
+    "src/renderer/utils/intent-keyboard-sensor.ts",
     "src/renderer/utils/link-open.ts",
     "src/renderer/utils/markdown-alert-kinds.ts",
     "src/renderer/utils/markdown-document-pipeline.ts",
@@ -85,10 +86,6 @@ sources = [
     "src/renderer/utils/workflow-refusal.ts",
     "src/renderer/utils/worktree-placement.tsx",
     "src/renderer/utils/write-batcher.ts",
-]
-partial = [
-    { path = "src/renderer/utils/intent-keyboard-sensor.ts", left = "IntentKeyboardSensor, which extends a class of the drag library" },
-    { path = "src/renderer/utils/swimlane-icons.tsx", left = "the elements RegistryIcon, ShortcutGlyph, ColumnGlyph and SwimlaneIcon" },
 ]
 
 [lints]
