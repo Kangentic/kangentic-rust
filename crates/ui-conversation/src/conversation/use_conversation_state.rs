@@ -19,7 +19,6 @@ use kangentic_shared_types::{
 use kangentic_ui_hooks::reactive::Effect;
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
-use kangentic_ui_stores_board::window::Answer;
 use kangentic_ui_stores_board::{Shared, Subscription, start};
 
 use super::conversation_paging::{Tail, TimeRange};
@@ -309,13 +308,6 @@ struct Drawn {
     copy_notice: Option<Entry>,
 }
 
-/// The route of a task, asked for before the drawing that needs it.
-struct EarlyRoute {
-    project_id: String,
-    task_id: String,
-    answer: Answer<Vec<TaskReportRouteColumn>>,
-}
-
 /// One round of reads of a conversation that is still going.
 struct Poll {
     life: Life,
@@ -333,7 +325,6 @@ pub struct Conversation {
     pager: RefCell<Option<Rc<Pager>>>,
     held: RefCell<Held>,
     drawn: RefCell<Option<Drawn>>,
-    early_route: RefCell<Option<EarlyRoute>>,
     isolated: Memo<String, Shared<IndexSet<String>>>,
     ranges: Memo<RangesKey, Shared<Vec<TimeRange>>>,
     slices: Memo<SliceKey, Shared<ConversationSlice>>,
@@ -365,7 +356,6 @@ impl Conversation {
                 initial_position: None,
             }),
             drawn: RefCell::default(),
-            early_route: RefCell::default(),
             isolated: Memo::default(),
             ranges: Memo::default(),
             slices: Memo::default(),
@@ -589,10 +579,6 @@ impl Conversation {
                 let project_id = project_id.clone().filter(|id| !id.is_empty())?;
                 Some(self.read_route(project_id, task_id, *read_request))
             });
-        // Without an answer in it, this drawing is from before the route was asked for.
-        if drawn.response.is_some() {
-            self.early_route.take();
-        }
         let pager = self.pager.borrow().clone();
         if let Some(pager) = pager {
             pager.after_draw();
@@ -719,11 +705,7 @@ impl Conversation {
             conversation.change(|held| {
                 match answer {
                     Ok(TranscriptsGetResult::TranscriptGetResponse(response)) => {
-                        let response: Transcript = response.into();
-                        if held.response.is_none() {
-                            conversation.ask_route_early(of.1.as_deref(), response.about.task_id.as_deref());
-                        }
-                        held.response = Some(Shared::new(response));
+                        held.response = Some(Shared::new(response.into()));
                     }
                     Ok(TranscriptsGetResult::TranscriptUnchangedResponse(_)) => {}
                     // A change of nothing that is held.
@@ -740,27 +722,9 @@ impl Conversation {
         });
     }
 
-    /// The core answers while the page draws the turns, which show only once the route is there.
-    fn ask_route_early(&self, project_id: Option<&str>, task_id: Option<&str>) {
-        let named = |id: Option<&str>| id.filter(|id| !id.is_empty()).map(str::to_owned);
-        if let Some((project_id, task_id)) = named(project_id).zip(named(task_id)) {
-            let answer = self.window.task_route(project_id.clone(), task_id.clone());
-            self.early_route.replace(Some(EarlyRoute {
-                project_id,
-                task_id,
-                answer,
-            }));
-        }
-    }
-
     fn read_route(&self, project_id: String, task_id: String, read_request: u32) -> Subscription {
         let (life, ends) = life();
-        let early = self.early_route.take();
-        let early = early.filter(|early| early.project_id == project_id && early.task_id == task_id);
-        let asked = match early {
-            Some(early) => early.answer,
-            None => self.window.task_route(project_id, task_id.clone()),
-        };
+        let asked = self.window.task_route(project_id, task_id.clone());
         let itself = self.itself.clone();
         self.go(async move {
             let answer = asked.await;
